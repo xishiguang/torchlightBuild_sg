@@ -290,8 +290,9 @@
                                         <Border x:Name="Bd" Background="#10131B"
                                                 BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" CornerRadius="6">
                                             <Grid>
-                                                <ContentPresenter Margin="8,0,18,0" VerticalAlignment="Center" HorizontalAlignment="Left"
-                                                                  Content="{Binding SelectedItem.Label, RelativeSource={RelativeSource AncestorType={x:Type ComboBox}}}" />
+                                                <TextBlock Margin="8,0,18,0" VerticalAlignment="Center" HorizontalAlignment="Left"
+                                                           Text="{Binding SelectedItem.Label, RelativeSource={RelativeSource AncestorType={x:Type ComboBox}}}"
+                                                           Foreground="#FFFFFF" />
                                                 <Path Data="M 0 0 L 4 4 L 8 0" Stroke="{StaticResource Brush.TextMuted}" StrokeThickness="1.4"
                                                       HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0" />
                                             </Grid>
@@ -1382,7 +1383,7 @@
                                                               SelectedItem="{Binding SelectedRoll, Mode=TwoWay}">
                                                         <ComboBox.ItemTemplate>
                                                             <DataTemplate>
-                                                                <TextBlock Text="{Binding Label}" />
+                                                                <TextBlock Text="{Binding Label}" Foreground="#FFFFFF" />
                                                             </DataTemplate>
                                                         </ComboBox.ItemTemplate>
                                                     </ComboBox>
