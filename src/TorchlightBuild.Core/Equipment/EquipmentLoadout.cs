@@ -40,7 +40,8 @@ public sealed class EquipmentAffixChoice
 /// 装备构成：固有词条（跟随基底，只读）+ 基础词条最多 2 条（<see cref="BaseAffixes"/>，来自基础词缀池，可空可换可清）
 /// + 3 个前缀槽 + 3 个后缀槽。
 /// 保存限制：至臻词缀最多 <see cref="MaxPinnacleCount"/> 条、进阶词缀最多 <see cref="MaxAdvancedCount"/> 条，
-/// 超出时 <see cref="CanSave"/> 为 <c>false</c>，不允许保存装备。
+/// 且同一词缀（同词缀族或同文本模板，跨基础词条 / 前缀 / 后缀池同样算重复）最多选择 1 次（固有词条由基底固定，不参与去重）。
+/// 违反规则时 <see cref="CanSave"/> 为 <c>false</c>，不允许保存装备。
 /// </para>
 /// </summary>
 public sealed class EquipmentInstance
@@ -146,7 +147,7 @@ public sealed class EquipmentInstance
     /// <summary>已选中的进阶词缀条数（统计前缀 + 后缀）。</summary>
     public int AdvancedCount => _prefixes.Concat(_suffixes).Count(c => c?.Affix.Library == EquipmentAffixLibraryKind.Advanced);
 
-    /// <summary>是否满足保存条件（至臻 ≤ 2、进阶 ≤ 2）。</summary>
+    /// <summary>是否满足保存条件（至臻 ≤ 2、进阶 ≤ 2，且无重复词缀）。</summary>
     public bool CanSave => ValidateCraftLimits().Count == 0;
 
     /// <summary>返回当前装备构成违反的保存规则说明；空列表表示可以保存。</summary>
@@ -163,13 +164,75 @@ public sealed class EquipmentInstance
             errors.Add($"进阶词缀最多 {MaxAdvancedCount} 条，当前已选 {AdvancedCount} 条");
         }
 
+        var occupied = AllCraftSlots().Where(s => s.Choice is not null).ToList();
+        var reported = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 1; i < occupied.Count; i++)
+        {
+            for (int j = 0; j < i; j++)
+            {
+                EquipmentAffixDefinition currentAffix = occupied[i].Choice!.Affix;
+                EquipmentAffixDefinition earlierAffix = occupied[j].Choice!.Affix;
+                if (IsSameAffix(currentAffix, earlierAffix))
+                {
+                    string key = currentAffix.Template;
+                    if (reported.Add(key))
+                    {
+                        errors.Add($"同一词缀不能选择两条：「{ShortLabel(currentAffix)}」已在{occupied[j].Label}，不能再放入{occupied[i].Label}");
+                    }
+
+                    break;
+                }
+            }
+        }
+
         return errors;
     }
 
-    /// <summary>设置指定基础词条槽（0 ~ 1）的词缀（必须来自该装备词缀库的 <c>BaseAffixes</c>）。</summary>
+    /// <summary>判断两条词缀是否视为同一条词缀：同词缀族（Id 相同，含不同 T 阶）或同文本模板（跨基础 / 前 / 后缀池）。</summary>
+    public static bool IsSameAffix(EquipmentAffixDefinition a, EquipmentAffixDefinition b)
+        => ReferenceEquals(a, b)
+           || string.Equals(a.Id, b.Id, StringComparison.Ordinal)
+           || string.Equals(a.Template, b.Template, StringComparison.Ordinal);
+
+    /// <summary>
+    /// 查找指定词缀已被其他槽位占用的槽位名称（如「前缀 1」「基础词条 2」）；未被其他槽位占用返回 <c>null</c>。
+    /// 排除 <paramref name="excludeCategory"/> + <paramref name="excludeSlotIndex"/> 指定的当前编辑槽位自身（允许原槽位换档或重选）。
+    /// </summary>
+    public string? FindAffixOccupiedSlotLabel(
+        EquipmentAffixDefinition? affix,
+        EquipmentAffixCategory excludeCategory,
+        int excludeSlotIndex)
+    {
+        if (affix is null)
+        {
+            return null;
+        }
+
+        foreach ((string label, EquipmentAffixCategory category, int index, EquipmentAffixChoice? choice) in AllCraftSlots())
+        {
+            if (category == excludeCategory && index == excludeSlotIndex)
+            {
+                continue;
+            }
+
+            if (choice is not null && IsSameAffix(choice.Affix, affix))
+            {
+                return label;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>指定词缀是否已被其他槽位选用（同一装备不能重复选择两条相同词缀）。</summary>
+    public bool IsAffixSelectedElsewhere(EquipmentAffixDefinition? affix, EquipmentAffixCategory excludeCategory, int excludeSlotIndex)
+        => FindAffixOccupiedSlotLabel(affix, excludeCategory, excludeSlotIndex) is not null;
+
+    /// <summary>设置指定基础词条槽（0 ~ 1）的词缀（必须来自该装备词缀库的 <c>BaseAffixes</c>，且未被其他槽位选用）。</summary>
     public bool SetBaseAffix(int slotIndex, EquipmentAffixDefinition affix)
     {
-        if (slotIndex < 0 || slotIndex >= BaseAffixSlotCount || !IsInPool(affix, EquipmentAffixCategory.Base))
+        if (slotIndex < 0 || slotIndex >= BaseAffixSlotCount || !IsInPool(affix, EquipmentAffixCategory.Base)
+            || IsAffixSelectedElsewhere(affix, EquipmentAffixCategory.Base, slotIndex))
         {
             return false;
         }
@@ -288,7 +351,8 @@ public sealed class EquipmentInstance
         EquipmentAffixCategory expectedCategory,
         string? tierLabel)
     {
-        if (slotIndex < 0 || slotIndex >= CraftedSlotCount || !IsInPool(affix, expectedCategory))
+        if (slotIndex < 0 || slotIndex >= CraftedSlotCount || !IsInPool(affix, expectedCategory)
+            || IsAffixSelectedElsewhere(affix, expectedCategory, slotIndex))
         {
             return false;
         }
@@ -341,6 +405,30 @@ public sealed class EquipmentInstance
         {
             throw new ArgumentOutOfRangeException(nameof(itemLevel), itemLevel, $"物品等级必须在 {MinItemLevel} ~ {MaxItemLevel} 之间。");
         }
+    }
+
+    private IEnumerable<(string Label, EquipmentAffixCategory Category, int Index, EquipmentAffixChoice? Choice)> AllCraftSlots()
+    {
+        for (int i = 0; i < BaseAffixSlotCount; i++)
+        {
+            yield return ($"基础词条 {i + 1}", EquipmentAffixCategory.Base, i, _baseAffixes[i]);
+        }
+
+        for (int i = 0; i < CraftedSlotCount; i++)
+        {
+            yield return ($"前缀 {i + 1}", EquipmentAffixCategory.Prefix, i, _prefixes[i]);
+        }
+
+        for (int i = 0; i < CraftedSlotCount; i++)
+        {
+            yield return ($"后缀 {i + 1}", EquipmentAffixCategory.Suffix, i, _suffixes[i]);
+        }
+    }
+
+    private static string ShortLabel(EquipmentAffixDefinition affix)
+    {
+        string text = affix.Template.Replace('\n', ' ').Trim();
+        return text.Length <= 32 ? text : text[..32] + "…";
     }
 
     private bool IsInPool(EquipmentAffixDefinition? affix, EquipmentAffixCategory expectedCategory)
@@ -482,7 +570,7 @@ public sealed class EquipmentLoadout
         return CreateDraft(baseDefinition, itemLevel);
     }
 
-    /// <summary>提交一份新建草稿到装备库：只有满足保存规则（至臻 ≤ 2、进阶 ≤ 2）才入库并分配正式实例 id。</summary>
+    /// <summary>提交一份新建草稿到装备库：只有满足保存规则（至臻 ≤ 2、进阶 ≤ 2、无重复词缀）才入库并分配正式实例 id。</summary>
     public bool TryCommitNewDraft(EquipmentInstance draft, out EquipmentInstance? saved)
     {
         saved = null;

@@ -308,8 +308,10 @@ public class EquipmentLoadoutTests
 
         // 基础词缀 / 显式指定其他 T 阶不受影响
         Assert.Same(set.BaseAffixes[0].BestTier, set.BaseAffixes[0].DefaultTier);
-        Assert.True(claw.SetPrefix(1, prefix, "3"));
-        Assert.Equal("3", claw.Prefixes[1]!.Tier.Tier);
+        Assert.True(claw.SetPrefix(0, prefix, "3")); // 同槽位换 T 阶允许
+        Assert.Equal("3", claw.Prefixes[0]!.Tier.Tier);
+        Assert.False(claw.SetPrefix(1, prefix, "3")); // 同一词缀即使不同 T 阶也不能放入第二个槽位
+        Assert.Null(claw.Prefixes[1]);
     }
 
     [Fact]
@@ -374,6 +376,8 @@ public class EquipmentLoadoutTests
 
         // 再升回 100：T1 已解锁，默认再选仍为 T1；已存在的 T 阶若仍可用则保留
         instance.SetItemLevel(100);
+        Assert.False(instance.SetPrefix(1, normal)); // 槽 0 仍占用 normal，不可重复放入槽 1
+        instance.ClearPrefix(0);
         Assert.True(instance.SetPrefix(1, normal));
         Assert.Equal("1", instance.Prefixes[1]!.Tier.Tier);
         instance.SetItemLevel(90);
@@ -398,6 +402,73 @@ public class EquipmentLoadoutTests
         Assert.Throws<ArgumentOutOfRangeException>(() => claw.SetItemLevel(0));
         Assert.Throws<ArgumentOutOfRangeException>(() => claw.SetItemLevel(101));
         Assert.Equal(75, claw.ItemLevel);
+    }
+
+    [Fact]
+    public void Same_Affix_Cannot_Be_Put_Into_Two_Slots_Even_With_Different_Tiers()
+    {
+        var loadout = new EquipmentLoadout(Db);
+        EquipmentInstance claw = loadout.Add("claw");
+        EquipmentAffixSet set = claw.AffixSet!;
+        EquipmentAffixDefinition prefix = set.Prefixes.First(a => a.FindTier("1") is not null && a.FindTier("2") is not null);
+
+        Assert.True(claw.SetPrefix(0, prefix, "1"));
+        Assert.True(claw.IsAffixSelectedElsewhere(prefix, EquipmentAffixCategory.Prefix, 1));
+        Assert.False(claw.IsAffixSelectedElsewhere(prefix, EquipmentAffixCategory.Prefix, 0)); // 当前槽位自身不算重复
+        Assert.Equal("前缀 1", claw.FindAffixOccupiedSlotLabel(prefix, EquipmentAffixCategory.Prefix, 1));
+
+        // 不同 T 阶、另一个前缀槽也拒绝；原槽位保持不变
+        Assert.False(claw.SetPrefix(1, prefix, "2"));
+        Assert.False(claw.SetPrefix(2, prefix));
+        Assert.Null(claw.Prefixes[1]);
+        Assert.Equal("1", claw.Prefixes[0]!.Tier.Tier);
+        Assert.Equal(1, claw.PrefixCount);
+
+        // 当前槽位自身换 T 阶允许
+        Assert.True(claw.SetPrefix(0, prefix, "2"));
+        Assert.Equal("2", claw.Prefixes[0]!.Tier.Tier);
+
+        // 清空原槽位后即可在其他槽位选择
+        Assert.True(claw.ClearPrefix(0));
+        Assert.Null(claw.FindAffixOccupiedSlotLabel(prefix, EquipmentAffixCategory.Prefix, 1));
+        Assert.True(claw.SetPrefix(1, prefix, "2"));
+
+        // 后缀槽、基础词条槽同理
+        EquipmentAffixDefinition suffix = set.Suffixes[0];
+        Assert.True(claw.SetSuffix(0, suffix));
+        Assert.False(claw.SetSuffix(1, suffix));
+        Assert.True(claw.SetPrefixTier(1, prefix.FindTier("1")!)); // 切回已选词缀的其它档位不影响去重
+
+        EquipmentAffixDefinition baseAffix = set.BaseAffixes[0];
+        Assert.True(claw.SetBaseAffix(0, baseAffix));
+        Assert.False(claw.SetBaseAffix(1, baseAffix));
+        Assert.Equal("基础词条 1", claw.FindAffixOccupiedSlotLabel(baseAffix, EquipmentAffixCategory.Base, 1));
+        Assert.True(claw.CanSave);
+    }
+
+    [Fact]
+    public void Same_Template_Across_Base_And_Crafted_Pools_Is_Also_Duplicate()
+    {
+        var loadout = new EquipmentLoadout(Db);
+        EquipmentInstance helmet = loadout.Add("str-helmet");
+        EquipmentAffixSet set = helmet.AffixSet!;
+
+        // 力量头部「基础词条池」与「前缀池」都有模板为「# 力量」的词缀（不同 modifierId）
+        EquipmentAffixDefinition baseStrength = set.BaseAffixes.First(a => a.Template == "# 力量");
+        EquipmentAffixDefinition prefixStrength = set.Prefixes.First(a => a.Template == "# 力量");
+        Assert.NotEqual(baseStrength.Id, prefixStrength.Id);
+
+        Assert.True(helmet.SetBaseAffix(0, baseStrength));
+        Assert.False(helmet.SetPrefix(0, prefixStrength));
+        Assert.Equal("基础词条 1", helmet.FindAffixOccupiedSlotLabel(prefixStrength, EquipmentAffixCategory.Prefix, 0));
+
+        Assert.True(helmet.ClearBaseAffix(0));
+        Assert.True(helmet.SetPrefix(0, prefixStrength));
+        Assert.False(helmet.SetBaseAffix(1, baseStrength)); // 反向同样拦截
+        Assert.Equal("前缀 1", helmet.FindAffixOccupiedSlotLabel(baseStrength, EquipmentAffixCategory.Base, 1));
+
+        Assert.Empty(helmet.ValidateCraftLimits());
+        Assert.True(helmet.CanSave);
     }
 
     [Fact]

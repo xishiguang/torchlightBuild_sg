@@ -90,7 +90,7 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
 
     public bool ShowNoInherentAffixes => !HasInherentAffixes;
 
-    public string RuleText => $"结构：固有词条（随基底）+ 基础词条最多 2 条 + 3 前缀 + 3 后缀 · 物品等级 {Instance.ItemLevel} 决定可选 T 阶，T 阶在选词缀时直接指定";
+    public string RuleText => $"结构：固有词条（随基底）+ 基础词条最多 2 条 + 3 前缀 + 3 后缀 · 物品等级 {Instance.ItemLevel} 决定可选 T 阶，T 阶在选词缀时直接指定 · 同一词缀不可重复选择";
 
     public string ItemLevelText
     {
@@ -119,7 +119,7 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
     public bool IsSaveBlocked => !CanSave;
 
     public string SaveBlockHintText => CanSave
-        ? "保存规则：至臻词缀、进阶词缀各最多 2 条；未保存关闭不会改动装备库"
+        ? "保存规则：至臻词缀、进阶词缀各最多 2 条；同一词缀不能重复选择；未保存关闭不会改动装备库"
         : "无法保存：" + string.Join("；", Instance.ValidateCraftLimits());
 
     public string LimitSummaryText => $"至臻 {Instance.PinnacleCount}/2 · 进阶 {Instance.AdvancedCount}/2";
@@ -158,7 +158,7 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
 
     public string PickerSummaryText => $"匹配 {FilteredAffixes.Count} 条（{LabelOf(_pickCategory)}池当前等级可出词缀）"
         + (_pickCategory.IsCraftable()
-            ? $" · 物品等级 {Instance.ItemLevel} · 可在卡片上选 T 阶（默认 T1，未达 T1 取当前最高可用档）· 当前 {LimitSummaryText}"
+            ? $" · 物品等级 {Instance.ItemLevel} · 可在卡片上选 T 阶（默认 T1，未达 T1 取当前最高可用档）· 当前 {LimitSummaryText} · 已被其他槽位选用的词缀不可重复选"
             : $" · 基础词条最多 2 条（已放 {Instance.BaseAffixCount}/2）");
 
     public bool HasNoAffixMatch => FilteredAffixes.Count == 0;
@@ -324,7 +324,12 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
 
         foreach (EquipmentAffixDefinition affix in source)
         {
-            FilteredAffixes.Add(new EquipmentAffixPickOptionViewModel(affix, Instance.ItemLevel, SelectAffixFromPicker));
+            string? occupiedLabel = Instance.FindAffixOccupiedSlotLabel(affix, _pickCategory, _pickSlotIndex);
+            FilteredAffixes.Add(new EquipmentAffixPickOptionViewModel(
+                affix,
+                Instance.ItemLevel,
+                SelectAffixFromPicker,
+                occupiedLabel));
         }
 
         OnPropertyChanged(nameof(PickerSummaryText));
@@ -333,6 +338,12 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
 
     private void SelectAffixFromPicker(EquipmentAffixDefinition affix, EquipmentAffixTier tier)
     {
+        if (Instance.IsAffixSelectedElsewhere(affix, _pickCategory, _pickSlotIndex))
+        {
+            RefreshAll();
+            return;
+        }
+
         bool ok = _pickCategory switch
         {
             EquipmentAffixCategory.Base => Instance.SetBaseAffix(_pickSlotIndex, affix),
@@ -521,10 +532,12 @@ public sealed class EquipmentAffixPickOptionViewModel : ObservableObject
     public EquipmentAffixPickOptionViewModel(
         EquipmentAffixDefinition affix,
         int itemLevel,
-        Action<EquipmentAffixDefinition, EquipmentAffixTier> onSelect)
+        Action<EquipmentAffixDefinition, EquipmentAffixTier> onSelect,
+        string? occupiedSlotLabel = null)
     {
         Affix = affix;
         ItemLevel = itemLevel;
+        OccupiedSlotLabel = occupiedSlotLabel;
         DefaultTier = affix.DefaultTierForItemLevel(itemLevel) ?? affix.BestTier;
         TierOptions = affix.AvailableTiers(itemLevel)
             .Select(t => new EquipmentAffixTierOptionViewModel(t))
@@ -538,12 +551,24 @@ public sealed class EquipmentAffixPickOptionViewModel : ObservableObject
                 string.Equals(o.Tier.Tier, SelectedTier.Tier, StringComparison.Ordinal),
                 SelectTier))
             .ToList();
-        SelectCommand = new RelayCommand(() => onSelect(affix, SelectedTier));
+        SelectCommand = new RelayCommand(
+            _ => { if (!IsDuplicateBlocked) onSelect(affix, SelectedTier); },
+            _ => !IsDuplicateBlocked);
     }
 
     public EquipmentAffixDefinition Affix { get; }
 
     public int ItemLevel { get; }
+
+    /// <summary>该词缀已被占用的其他槽位名称（如「前缀 1」）；未被占用为 <c>null</c>。</summary>
+    public string? OccupiedSlotLabel { get; }
+
+    /// <summary>已被其他槽位选用：同一装备不能选择两条相同词缀，卡片不可重复选入。</summary>
+    public bool IsDuplicateBlocked => OccupiedSlotLabel is not null;
+
+    public bool CanPick => !IsDuplicateBlocked;
+
+    public string OccupiedBadgeText => OccupiedSlotLabel is null ? string.Empty : $"已选于{OccupiedSlotLabel}";
 
     public EquipmentAffixTier DefaultTier { get; }
 
@@ -593,7 +618,7 @@ public sealed class EquipmentAffixPickOptionViewModel : ObservableObject
 
     public string SelectButtonText => Affix.Category.IsCraftable() ? $"选择 {SelectedTier.TierLabel}" : "选择";
 
-    public string DefaultCaptionText => $"已选 {SelectedTier.TierLabel}";
+    public string DefaultCaptionText => IsDuplicateBlocked ? $"已在 {OccupiedSlotLabel} 选用" : $"已选 {SelectedTier.TierLabel}";
 
     public string TemplateLineText => $"模板：{Affix.Template.Replace(" / ", "；")}";
 
@@ -607,14 +632,21 @@ public sealed class EquipmentAffixPickOptionViewModel : ObservableObject
         ? $"{TierLines.Count}/{Affix.TierCount} 个 T 阶当前可选 · 可在下方点选 T 阶行或右侧下拉选档"
         : $"基础词条 · {Affix.BestTier.TierLabel}";
 
-    public string SelectButtonToolTip => Affix.Category.IsCraftable()
-        ? $"按当前选定的 {SelectedTier.TierLabel} 档位加入该词缀；注意至臻 / 进阶各最多 2 条"
-        : "加入该基础词条槽位（最多 2 条）";
+    public string SelectButtonToolTip => IsDuplicateBlocked
+        ? $"该词缀已在{OccupiedSlotLabel}选用，同一装备不能选择两条相同词缀；如需调整请先清空原槽位"
+        : Affix.Category.IsCraftable()
+            ? $"按当前选定的 {SelectedTier.TierLabel} 档位加入该词缀；注意至臻 / 进阶各最多 2 条，且不可重复选同一词缀"
+            : "加入该基础词条槽位（最多 2 条，且不可与已有词缀重复）";
 
     public ICommand SelectCommand { get; }
 
     private void SelectTier(EquipmentAffixTier tier)
     {
+        if (IsDuplicateBlocked)
+        {
+            return;
+        }
+
         EquipmentAffixTierOptionViewModel? option = TierOptions.FirstOrDefault(o => ReferenceEquals(o.Tier, tier))
             ?? TierOptions.FirstOrDefault(o => string.Equals(o.Tier.Tier, tier.Tier, StringComparison.Ordinal));
         if (option is not null)
