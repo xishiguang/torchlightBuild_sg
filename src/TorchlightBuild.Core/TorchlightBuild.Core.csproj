@@ -18,6 +18,8 @@
     <EmbeddedResource Include="Data\memories.json" LogicalName="TorchlightBuild.Core.Data.memories.json" />
     <!-- 天赋板数据：由 tools/fetch_tlidb_talents.py 抓取 tlidb.com 生成 -->
     <EmbeddedResource Include="Data\talents.json" LogicalName="TorchlightBuild.Core.Data.talents.json" />
+    <!-- 技能数据：由 tools/fetch_tlidb_skills.py 抓取 tlidb.com 生成 -->
+    <EmbeddedResource Include="Data\skills.json" LogicalName="TorchlightBuild.Core.Data.skills.json" />
   </ItemGroup>
 
 </Project>

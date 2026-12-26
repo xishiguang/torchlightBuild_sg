@@ -1,0 +1,282 @@
+namespace TorchlightBuild.Core.Skills;
+
+/// <summary>
+/// 技能卡片上的一行基础数值（如「主属性：力量」「魔力消耗 2」「施法速度 1」「伤害倍率 228%」「冷却时间 6 秒」
+/// 「魔力消耗倍率 110.0%」「魔力封印 50%」），按页面顺序保留原始文本。
+/// </summary>
+public sealed class SkillStat
+{
+    public SkillStat(string label, string value)
+    {
+        if (string.IsNullOrWhiteSpace(label))
+        {
+            throw new ArgumentException("技能数值行的名称不能为空。", nameof(label));
+        }
+
+        Label = label.Trim();
+        Value = value?.Trim() ?? string.Empty;
+    }
+
+    /// <summary>数值名称（如「主属性」「魔力消耗」「施法速度」「伤害倍率」「冷却时间」「魔力消耗倍率」「魔力封印」）。</summary>
+    public string Label { get; }
+
+    /// <summary>数值文本（如「力量, 智慧」「228%」「6 秒」）。</summary>
+    public string Value { get; }
+}
+
+/// <summary>技能在某一级的数据：该等级的完整描述文本 + 可选的伤害倍率摘要。</summary>
+public sealed class SkillLevel
+{
+    public SkillLevel(int level, string text, string? damageSummary = null)
+    {
+        if (level < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(level), level, "技能等级必须大于等于 1。");
+        }
+
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            throw new ArgumentException($"技能 {level} 级的描述不能为空。", nameof(text));
+        }
+
+        Level = level;
+        Text = text;
+        DamageSummary = string.IsNullOrWhiteSpace(damageSummary) ? null : damageSummary.Trim();
+    }
+
+    /// <summary>技能等级（从 1 开始）。</summary>
+    public int Level { get; }
+
+    /// <summary>该等级的技能描述（纯文本，换行符为 \n；段落之间以空行分隔）。</summary>
+    public string Text { get; }
+
+    /// <summary>tlidb「damage_effective」栏位文本（如「伤害倍率 130%」）；没有该栏位时为 null。</summary>
+    public string? DamageSummary { get; }
+
+    /// <summary>是否有伤害倍率摘要。</summary>
+    public bool HasDamageSummary => DamageSummary is not null;
+}
+
+/// <summary>
+/// 一个技能（主动 / 辅助 / 被动），数据来自 tlidb 三个技能列表页与各技能详情页
+/// （由 <c>tools/fetch_tlidb_skills.py</c> 生成 <c>Data/skills.json</c>）。
+/// <para>
+/// 标签（<see cref="Tags"/>）= 页面原文原生标签（保持页面顺序）+ 类型标签（主动 / 辅助 / 被动，见 <see cref="SkillRules.TagName"/>），
+/// 每个技能必定带有自己的类型标签且只出现一次。
+/// </para>
+/// <para>
+/// 等级数据（<see cref="Levels"/>）：主动技能 1 ~ 20 级，辅助 / 被动技能 1 ~ 40 级，连续无缺级；
+/// 页面上没有「成长」表的固定描述技能（主动 11 个、辅助 3 个）的 <see cref="Levels"/> 为空，
+/// 说明保存在 <see cref="SimpleText"/> / <see cref="DetailsText"/> 中。
+/// </para>
+/// </summary>
+public sealed class Skill
+{
+    private readonly Dictionary<int, SkillLevel> _levelsByNumber;
+
+    public Skill(
+        string id,
+        string name,
+        SkillKind kind,
+        IReadOnlyList<string> tags,
+        string simpleText,
+        string detailsText,
+        string iconUrl = "",
+        IReadOnlyList<SkillStat>? stats = null,
+        IReadOnlyList<SkillLevel>? levels = null,
+        string weaponRestriction = "",
+        IReadOnlyList<string>? minionSkills = null)
+    {
+        if (string.IsNullOrWhiteSpace(id))
+        {
+            throw new ArgumentException("技能 id 不能为空。", nameof(id));
+        }
+
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            throw new ArgumentException("技能名称不能为空。", nameof(name));
+        }
+
+        if (string.IsNullOrWhiteSpace(simpleText))
+        {
+            throw new ArgumentException($"技能 {id} 缺少 Simple 描述。", nameof(simpleText));
+        }
+
+        string kindTag = SkillRules.TagName(kind);
+        if (tags is null || tags.Count == 0)
+        {
+            throw new ArgumentException($"技能 {id} 必须至少包含类型标签「{kindTag}」。", nameof(tags));
+        }
+
+        var seenTags = new HashSet<string>(StringComparer.Ordinal);
+        foreach (string tag in tags)
+        {
+            if (string.IsNullOrWhiteSpace(tag))
+            {
+                throw new ArgumentException($"技能 {id} 的标签不能为空。", nameof(tags));
+            }
+
+            if (!seenTags.Add(tag))
+            {
+                throw new ArgumentException($"技能 {id} 的标签重复：{tag}", nameof(tags));
+            }
+        }
+
+        if (!seenTags.Contains(kindTag))
+        {
+            throw new ArgumentException($"技能 {id} 的标签缺少类型标签「{kindTag}」。", nameof(tags));
+        }
+
+        var levelList = levels ?? Array.Empty<SkillLevel>();
+        _levelsByNumber = new Dictionary<int, SkillLevel>(levelList.Count);
+        int maxLevel = SkillRules.MaxLevel(kind);
+        if (levelList.Count > 0)
+        {
+            if (levelList.Count != maxLevel)
+            {
+                throw new ArgumentException(
+                    $"{kindTag}技能 {id} 的等级数据应为 1 ~ {maxLevel} 级共 {maxLevel} 条（或没有成长表时为空），实际 {levelList.Count} 条。",
+                    nameof(levels));
+            }
+
+            for (int i = 0; i < levelList.Count; i++)
+            {
+                SkillLevel level = levelList[i] ?? throw new ArgumentException($"技能 {id} 的等级数据不能包含 null。", nameof(levels));
+                if (level.Level != i + 1)
+                {
+                    throw new ArgumentException($"技能 {id} 的等级数据必须从 1 开始连续递增：第 {i + 1} 条为 {level.Level} 级。", nameof(levels));
+                }
+
+                _levelsByNumber.Add(level.Level, level);
+            }
+        }
+
+        Id = id;
+        Name = name;
+        Kind = kind;
+        Tags = tags;
+        SimpleText = simpleText;
+        DetailsText = detailsText ?? string.Empty;
+        IconUrl = iconUrl ?? string.Empty;
+        Stats = stats ?? Array.Empty<SkillStat>();
+        Levels = levelList;
+        WeaponRestriction = weaponRestriction ?? string.Empty;
+        MinionSkills = minionSkills ?? Array.Empty<string>();
+        PrimaryAttributes = ParsePrimaryAttributes(Stats);
+    }
+
+    /// <summary>tlidb 页面 slug（如 <c>Leap_Attack</c>），三类技能之间全局唯一。</summary>
+    public string Id { get; }
+
+    /// <summary>技能名称（如「跃击」「散射」「狂猛」）。</summary>
+    public string Name { get; }
+
+    /// <summary>技能大类：主动 / 辅助 / 被动。</summary>
+    public SkillKind Kind { get; }
+
+    /// <summary>类型标签：主动 / 辅助 / 被动（每个技能的 <see cref="Tags"/> 都包含它）。</summary>
+    public string KindTag => SkillRules.TagName(Kind);
+
+    /// <summary>收录的等级上限：主动 20，辅助 / 被动 40。</summary>
+    public int MaxLevel => SkillRules.MaxLevel(Kind);
+
+    /// <summary>页面上的原生标签（保持页面顺序）+ 类型标签（主动 / 辅助 / 被动）。</summary>
+    public IReadOnlyList<string> Tags { get; }
+
+    /// <summary>图标地址（tlidb CDN 的 128px 图标）。</summary>
+    public string IconUrl { get; }
+
+    /// <summary>卡片「Simple」描述（满级数值的简写版；固定描述技能即其完整说明）。</summary>
+    public string SimpleText { get; }
+
+    /// <summary>卡片「Details」描述（结构化逐条说明；辅助技能页面没有 Details，为空字符串）。</summary>
+    public string DetailsText { get; }
+
+    /// <summary>卡片基础数值（按页面顺序：主属性 / 魔力消耗 / 施法速度 / 伤害倍率 / 冷却时间 / 魔力消耗倍率 / 魔力封印）。</summary>
+    public IReadOnlyList<SkillStat> Stats { get; }
+
+    /// <summary>主属性列表（由 <see cref="Stats"/> 的「主属性」行拆分，如「力量, 智慧」→ [力量, 智慧]）；没有该行时为空。</summary>
+    public IReadOnlyList<string> PrimaryAttributes { get; }
+
+    /// <summary>逐级数据：主动 1 ~ 20 级、辅助 / 被动 1 ~ 40 级；固定描述技能为空。</summary>
+    public IReadOnlyList<SkillLevel> Levels { get; }
+
+    /// <summary>是否有逐级成长数据（页面存在「成长」表）。</summary>
+    public bool HasLevels => Levels.Count > 0;
+
+    /// <summary>武器限定说明（如「限定空手、剑、斧、锤、武杖、锡杖」）；没有时为空字符串。</summary>
+    public string WeaponRestriction { get; }
+
+    /// <summary>召唤物技能名称（主动 / 被动召唤技能卡片上的「召唤物技能: A, B」）；没有时为空。</summary>
+    public IReadOnlyList<string> MinionSkills { get; }
+
+    /// <summary>是否带有某个标签（精确匹配，区分大小写）。</summary>
+    public bool HasTag(string tag) => tag is not null && Tags.Contains(tag, StringComparer.Ordinal);
+
+    /// <summary>按名称取卡片数值（如 <c>Stat("伤害倍率")</c> → <c>228%</c>）；不存在时返回 null。</summary>
+    public string? Stat(string label)
+    {
+        if (string.IsNullOrWhiteSpace(label))
+        {
+            return null;
+        }
+
+        foreach (SkillStat stat in Stats)
+        {
+            if (string.Equals(stat.Label, label, StringComparison.Ordinal))
+            {
+                return stat.Value;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>取某一级的逐级数据（精确等级）；没有成长表或越界时返回 null。</summary>
+    public SkillLevel? LevelAt(int level) => _levelsByNumber.TryGetValue(level, out SkillLevel? item) ? item : null;
+
+    /// <summary>
+    /// 取某一级的描述文本：有成长表时按等级取（越界自动夹到 1 ~ <see cref="MaxLevel"/>）；
+    /// 没有成长表的固定描述技能直接返回 <see cref="DetailsText"/>（为空时回退 <see cref="SimpleText"/>）。
+    /// </summary>
+    public string TextAt(int level)
+    {
+        if (!HasLevels)
+        {
+            return string.IsNullOrWhiteSpace(DetailsText) ? SimpleText : DetailsText;
+        }
+
+        int clamped = Math.Clamp(level, 1, MaxLevel);
+        return _levelsByNumber[clamped].Text;
+    }
+
+    /// <summary>取某一级的伤害倍率摘要（如「伤害倍率 130%」）；没有成长表或该级没有摘要时返回 null。</summary>
+    public string? DamageSummaryAt(int level)
+    {
+        if (!HasLevels)
+        {
+            return null;
+        }
+
+        int clamped = Math.Clamp(level, 1, MaxLevel);
+        return _levelsByNumber[clamped].DamageSummary;
+    }
+
+    private static IReadOnlyList<string> ParsePrimaryAttributes(IReadOnlyList<SkillStat> stats)
+    {
+        foreach (SkillStat stat in stats)
+        {
+            if (!string.Equals(stat.Label, "主属性", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            return stat.Value
+                .Split(new[] { ',', '，', '、' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Where(s => s.Length > 0)
+                .ToList();
+        }
+
+        return Array.Empty<string>();
+    }
+}

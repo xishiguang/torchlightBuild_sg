@@ -32,7 +32,8 @@ torchlightBuild_sg/
 │  │  ├─ Items/AffixCatalog.cs       # 词缀库页词缀总览 + 搜索（见 8.5）
 │  │  ├─ Heroes/                     # ★ 英雄与英雄特性（见第 7 节）
 │  │  ├─ Talents/                    # ★ 天赋板（30 块：6「……之神」+ 24 进阶板，见 7.7）
-│  │  └─ Data/heroes.json, memories.json, talents.json  # 内嵌资源（tlidb 抓取）
+│  │  ├─ Skills/                     # ★ 技能库（主动 214 / 辅助 155 / 被动 55，见第 10 节）
+│  │  └─ Data/heroes.json, memories.json, talents.json, skills.json  # 内嵌资源（tlidb 抓取）
 │  └─ TorchlightBuild.App/           # WPF 界面
 │     ├─ MainWindow.xaml             # 顶栏（品牌 + Tab）+ 内容区 + 状态栏
 │     ├─ Themes/                     # Colors / Controls / Templates
@@ -45,7 +46,8 @@ torchlightBuild_sg/
 ├─ tools/fetch_tlidb_heroes.py       # 抓取 tlidb 英雄数据 → heroes.json + PNG 图标
 ├─ tools/fetch_tlidb_memories.py     # 抓取 tlidb 追忆数据 → memories.json + PNG 图标
 ├─ tools/fetch_tlidb_talents.py      # 抓取 tlidb 天赋板数据 → talents.json + 天赋板头像 PNG
-└─ tests/TorchlightBuild.Core.Tests/ # xUnit 测试（公式 + 词条库 + 英雄特性 + 追忆 + 词缀总览）
+├─ tools/fetch_tlidb_skills.py       # 抓取 tlidb 技能数据 → skills.json（主动 / 辅助 / 被动，见第 10 节）
+└─ tests/TorchlightBuild.Core.Tests/ # xUnit 测试（公式 + 词条库 + 英雄特性 + 追忆 + 词缀总览 + 天赋板 + 技能库）
 ```
 
 ## 3. 构建 / 运行 / 测试
@@ -438,7 +440,40 @@ dotnet run --project src/TorchlightBuild.App
 - **界面字体颜色（硬性规则）**：界面基底为黑色，任何文字都必须使用白色 / 浅色字体（`Brush.TextPrimary` = `#ECEFF6` 或 `#FFFFFF`），**禁止默认黑色字体**。尤其是「词缀选择的 roll 值」—— 下拉框选中值（`RollComboBoxStyle` 模板里的 `TextBlock`）与下拉项（`ComboBox.ItemTemplate` 里的 `TextBlock`）都必须显式写 `Foreground="#FFFFFF"`（不要依赖继承，`ContentPresenter` / 自定义 `DataTemplate` 内的 `TextBlock` 不写 `Foreground` 会落到默认黑字，在黑色基底上看不见）。新增任何控件模板 / 下拉框 / 列表项时同样遵守。
 - **中文输入法（硬性规则）**：需要中文输入的搜索框 / 文本框**禁止用 `Text="{Binding ..., UpdateSourceTrigger=PropertyChanged}"` 双向绑定做实时过滤**（WPF + 微软拼音在输入法组合期间会被绑定回写打断，表现无法输入中文或丢字）。统一做法：`TextBox` 不绑 `Text`，在 code-behind 的 `TextChanged` 里把文本推给 ViewModel（如 `CharacterView.HeroQueryBox` → `HeroQuery`），输入法组合交给 `TextBox` 原生处理，只在字符提交后触发过滤。
 
-## 10. 路线图
+## 10. 技能库（主动 / 辅助 / 被动）
+
+> 数据来源：[tlidb.com/cn/Active_Skill](https://tlidb.com/cn/Active_Skill)、[Support_Skill](https://tlidb.com/cn/Support_Skill)、[Passive_Skill](https://tlidb.com/cn/Passive_Skill) 三个列表页与全部技能详情页。
+> 抓取脚本 `tools/fetch_tlidb_skills.py`（带缓存 `tools/.cache/skills/`，支持 `--offline`）→ 产出 `src/TorchlightBuild.Core/Data/skills.json`（内嵌资源，逻辑名 `TorchlightBuild.Core.Data.skills.json`，约 3.4 MB）。刷新：`python tools/fetch_tlidb_skills.py` → `dotnet test`。
+> 规则调整必须同步本节、Core 代码注释与 `SkillDatabaseTests`。
+
+### 10.1 三个技能库与数量
+
+| 技能库 | `SkillKind` | 类型标签 | 数量 | 收录等级 | tlidb 列表页 |
+| --- | --- | --- | --- | --- | --- |
+| 主动技能库 `SkillDatabase.ActiveSkills` | `Active` | `主动` | 214 | 1 ~ 20 | Active_Skill |
+| 辅助技能库 `SkillDatabase.SupportSkills` | `Support` | `辅助` | 155 | 1 ~ 40 | Support_Skill |
+| 被动技能库 `SkillDatabase.PassiveSkills` | `Passive` | `被动` | 55 | 1 ~ 40 | Passive_Skill |
+
+- `SkillDatabase.AllSkills` = 主动 → 辅助 → 被动（各自保持 tlidb 列表页顺序），共 424 个；`id`（tlidb slug，如 `Leap_Attack` / `Multiple_Projectiles` / `Fearless`）全局唯一。
+- **等级范围**：主动技能只收录 **1 ~ 20 级**（tlidb 页面 21 ~ 40 级是 20 级的重复值，脚本不解析；模型层也校验主动技能等级数据只能是 1 ~ 20）；辅助 / 被动收录 **1 ~ 40 级**（`SkillRules.ActiveMaxLevel = 20`、`SupportMaxLevel = 40`、`PassiveMaxLevel = 40`，`SkillRules.MaxLevel(kind)`）。
+- **固定描述技能**：页面没有「成长」表的技能不提供逐级数值，`levels` 为空数组（`HasLevels == false`）——主动 11 个（`Defensive_Buffer`、`Charging_Warcry`、`Summon_Grim_Phantom`、`Thundercloud_Surge`、`Gold_Rush`、`Withering_Payback`、`Vendetta`、`Endless_Vendetta`、`Stasis_Vault`、`Supreme_Descent`、`Selves_of_All_Realms`）、辅助 3 个（`Cost_Conversion`、`Resilient`、`Thrive_in_Adversity`）、被动 0 个；其说明保存在 `simpleText` / `detailsText` 中。
+
+### 10.2 标签规则（必须遵守）
+
+- 每个技能的 `Tags` = **页面列表页的原生标签**（保持页面顺序、去重，如 位移 / 攻击 / 近战 / 物理 / 破击 / 范围 / 力量 / 法术 / 召唤 / 光环 …）+ **类型标签**（主动 / 辅助 / 被动，常量 `SkillRules.ActiveTag` / `SupportTag` / `PassiveTag`，`SkillRules.TagName(kind)`）。
+- 每个技能**必须**带有自己的类型标签且恰好出现一次（`Skill` 构造时校验）：主动技能带 `主动`；辅助技能带 `辅助`（辅助列表页原生已含「辅助」，不重复追加）；被动技能追加 `被动`。原生标签来自列表页（含 力量 / 敏捷 / 智慧 等主属性标签，卡片内标签不含主属性）。全部技能合并后共 46 种标签。
+- 查询：`skill.HasTag(tag)`、`SkillDatabase.FindByTag(tag)`（保持 主动 → 辅助 → 被动 顺序；如 `FindByTag("主动")` = 214、`FindByTag("辅助")` = 155、`FindByTag("被动")` = 55、`FindByTag("法术")` = 147、`FindByTag("召唤")` = 31、`FindByTag("投射物")` = 63、`FindByTag("光环")` = 48）。
+
+### 10.3 数据结构（`Core/Skills/`）
+
+- `Skill`（`Skill.cs`）：`Id`、`Name`、`Kind`、`KindTag`、`MaxLevel`、`Tags`、`IconUrl`（tlidb CDN 128px 图标地址）、`SimpleText`（卡片 Simple 描述，满级数值的简写版）、`DetailsText`（卡片 Details 描述；辅助技能没有 Details 为空串）、`Stats`、`PrimaryAttributes`、`Levels`、`HasLevels`、`WeaponRestriction`（武器限定，41 个主动技能有）、`MinionSkills`（「召唤物技能: A, B」，3 个主动 + 5 个被动召唤技能有）。
+- `Stats`（`SkillStat { Label, Value }`，按页面顺序）：tlidb 卡片的全部数值行 —— `主属性`（`PrimaryAttributes` 按 `,` `，` `、` 拆分为列表，如 `Chromatic_Shot` → 力量 / 敏捷 / 智慧）、`魔力消耗`、`施法速度`、`伤害倍率`、`冷却时间`、`魔力消耗倍率`（辅助技能）、`魔力封印`（被动技能）；`skill.Stat("伤害倍率")` 取文本值（如 `228%`）。
+- `Levels`（`SkillLevel { Level, Text, DamageSummary }`）：每级一条，`Text` 为纯文本描述（`<br>` → 换行、`<hr>` → 空行分段、`<e>` 保留链接文字、HTML 实体反转义）；`DamageSummary` 来自 tlidb `damage_effective` 栏位（如「伤害倍率 130%」；主动 133 个、被动 8 个技能有此栏位，辅助没有）。`TextAt(level)` 有成长表时按等级取（越界夹到 1 ~ MaxLevel）、`DamageSummaryAt(level)` 同理；固定描述技能 `TextAt` 返回 `DetailsText`（为空时 `SimpleText`）。
+- **未收录**：召唤技能页面的「Minion /N」召唤物属性表（`skill_level / hp / damage / armour` 等）与「Alts / Skill Shop」等页面附属块不在技能等级数据范围内。
+- `SkillDatabase`（`SkillDatabase.cs`）：`Default`（内嵌加载一次）/ `FromJson` / `LoadEmbedded` / `Find(id)` / `ByKind(kind)` / `FindByTag(tag)`、`ActiveSource` / `SupportSource` / `PassiveSource` / `FetchedAt` / `Note`；构造时校验 id 唯一、`kind` 与所在数组一致、等级数据完整连续。
+- **尚未接入**：技能库目前只有 Core 数据层与测试，尚未接入技能页（7.6 仍为样式占位）、计算页与词缀库；技能数值尚未参与伤害计算。
+
+## 11. 路线图
 
 - [x] 角色页布局：左 1/3 角色选择 + 大图；右 2/3 上下 1 : 2 = 追忆选择（0~3 槽位）/ 英雄特性
 - [x] 英雄特性数据接入（28 个英雄，tlidb 抓取；特性分两种：非树状 = 四个互斥选择（需求等级 1 默认激活，45 / 60 / 75 由 本源 / 守己 / 奋进 追忆激活），树状 = 每携带一个追忆特性天赋点 +1；3 个树状特性英雄的选点规则与界面）
@@ -448,6 +483,8 @@ dotnet run --project src/TorchlightBuild.App
 - [x] 计算页：只读展示其他页签物品的词缀列表，三级展开（来源页签 → 实际物品 → 物品上的词条；当前为「角色」页签下 英雄特性 + 追忆 1 / 2 / 3 的 5 个词条位；已移除原临时输入 / 指标卡 / 生存伤害明细）
 - [x] 词缀库页签（顶栏右侧，计算左侧）：只读展示全部已记录词缀（追忆词缀 234 + 通用词条库 13）并支持关键词搜索
 - [x] 天赋页：选择天赋板界面（4 个槽位；1 号槽位只能选 6 块「……之神」基础板，2 ~ 4 号槽位从 24 块进阶板中选择，排除新神 / 冥王；数据 `talents.json` + 30 张头像；节点树仍为静态占位）
+- [x] 技能库（第 10 节）：主动 214（1 ~ 20 级）/ 辅助 155（1 ~ 40 级）/ 被动 55（1 ~ 40 级），页面原生标签 + 主动 / 辅助 / 被动类型标签（`skills.json` + `SkillDatabase`；仅数据层）
+- [ ] 技能页接入技能库（技能选择、主动 / 辅助 / 被动槽位、标签过滤与计算页词缀列表）
 - [ ] 天赋树数据与加点逻辑（每块天赋板的节点 / 连线 / 点数、天赋点消耗与重置）
 - [ ] 计算页词缀列表接入装备 / 天赋 / 神格 / 天命 / 宠物物品模型
 - [ ] 输出与生存计算规则在计算页重新呈现（词缀参与计算、公式明细）
