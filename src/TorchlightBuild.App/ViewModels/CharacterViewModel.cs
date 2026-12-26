@@ -31,6 +31,8 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
     private HeroTraitSelection _selection = null!;
     private HeroTrait? _focusedTreeTrait;
     private bool _isHeroPickerOpen;
+    private string _heroQuery = string.Empty;
+    private IReadOnlyList<HeroOptionViewModel> _filteredHeroes = Array.Empty<HeroOptionViewModel>();
     private double _treeCanvasHeight = 320;
     private int _focusedRank = 1;
     private int _selectedMemorySlot;
@@ -41,6 +43,7 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         _database = database;
 
         Heroes = _database.Heroes.Select(h => new HeroOptionViewModel(h, OnHeroOptionSelected)).ToList();
+        FilteredHeroes = Heroes;
         TraitGroups = new ObservableCollection<TraitGroupViewModel>();
         TreeNodes = new ObservableCollection<TraitNodeViewModel>();
         TreeEdges = new ObservableCollection<TraitEdgeViewModel>();
@@ -56,8 +59,8 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         RefreshMemorySlots();
         MemoryEditor.Load(_state.Memories.Origin, _memoryDb[MemoryKind.Origin]);
 
-        PreviousHeroCommand = new RelayCommand(() => StepHero(-1));
-        NextHeroCommand = new RelayCommand(() => StepHero(+1));
+        OpenHeroPickerCommand = new RelayCommand(OpenHeroPicker);
+        CloseHeroPickerCommand = new RelayCommand(CloseHeroPicker);
 
         Hero initial = _database.Find(state.SelectedHeroId) ?? _database.Heroes[0];
         _state.HeroTraitRank = Math.Clamp(5, 1, Math.Max(1, initial.MaxTier));
@@ -96,16 +99,52 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         ? "树状特性：先点亮前置节点，才能点亮后续节点；3 个特性点，根节点常驻。"
         : "3 个特性点：需求等级 1 的基础特性常驻；需求等级 45 / 60 / 75 每组只能选一个。";
 
-    /// <summary>角色选择弹层是否展开（ToggleButton 双向绑定）。</summary>
+    /// <summary>角色选择弹窗是否展开（点击角色大图打开）。</summary>
     public bool IsHeroPickerOpen
     {
         get => _isHeroPickerOpen;
         set => SetProperty(ref _isHeroPickerOpen, value);
     }
 
-    public ICommand PreviousHeroCommand { get; }
+    /// <summary>弹窗内的角色名称搜索关键词（空格分隔多个关键词时需全部命中，不区分大小写）。</summary>
+    public string HeroQuery
+    {
+        get => _heroQuery;
+        set
+        {
+            if (SetProperty(ref _heroQuery, value ?? string.Empty))
+            {
+                RefreshHeroFilter();
+            }
+        }
+    }
 
-    public ICommand NextHeroCommand { get; }
+    /// <summary>弹窗里当前展示的角色（按 <see cref="HeroQuery"/> 过滤后）。</summary>
+    public IReadOnlyList<HeroOptionViewModel> FilteredHeroes
+    {
+        get => _filteredHeroes;
+        private set
+        {
+            if (SetProperty(ref _filteredHeroes, value))
+            {
+                OnPropertyChanged(nameof(HasNoHeroMatch));
+            }
+        }
+    }
+
+    /// <summary>搜索无结果时为 true（用于显示无匹配提示）。</summary>
+    public bool HasNoHeroMatch => FilteredHeroes.Count == 0;
+
+    /// <summary>弹窗右上角的统计文案。</summary>
+    public string HeroPickerSummaryText => string.IsNullOrWhiteSpace(_heroQuery)
+        ? $"共 {Heroes.Count} 个角色"
+        : $"共 {Heroes.Count} 个角色 · 匹配 {FilteredHeroes.Count} 个";
+
+    /// <summary>点击角色大图：打开选择角色弹窗（清空上次的搜索词）。</summary>
+    public ICommand OpenHeroPickerCommand { get; }
+
+    /// <summary>关闭选择角色弹窗。</summary>
+    public ICommand CloseHeroPickerCommand { get; }
 
     // ---------- 特性点与特性等级 ----------
 
@@ -263,6 +302,11 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         _state.HeroTraits = _selection;
         RefreshTraitViews();
 
+        foreach (HeroOptionViewModel option in Heroes)
+        {
+            option.IsCurrent = ReferenceEquals(option.Hero, hero);
+        }
+
         OnPropertyChanged(nameof(CurrentHero));
         OnPropertyChanged(nameof(Portrait));
         OnPropertyChanged(nameof(HeroName));
@@ -355,6 +399,25 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         }
     }
 
+    private void OpenHeroPicker()
+    {
+        HeroQuery = string.Empty;
+        RefreshHeroFilter();
+        IsHeroPickerOpen = true;
+    }
+
+    private void CloseHeroPicker() => IsHeroPickerOpen = false;
+
+    private void RefreshHeroFilter()
+    {
+        string[] terms = _heroQuery.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        FilteredHeroes = terms.Length == 0
+            ? Heroes
+            : Heroes.Where(o => terms.All(o.Matches)).ToList();
+
+        OnPropertyChanged(nameof(HeroPickerSummaryText));
+    }
+
     private void OnHeroOptionSelected(HeroOptionViewModel option)
     {
         IsHeroPickerOpen = false;
@@ -362,23 +425,6 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         {
             LoadHero(option.Hero);
         }
-    }
-
-    private void StepHero(int delta)
-    {
-        IReadOnlyList<Hero> all = _database.Heroes;
-        int index = 0;
-        for (int i = 0; i < all.Count; i++)
-        {
-            if (ReferenceEquals(all[i], _currentHero))
-            {
-                index = i;
-                break;
-            }
-        }
-
-        int next = (index + delta + all.Count) % all.Count;
-        LoadHero(all[next]);
     }
 
     private void OnRankSelected(RankChoiceViewModel choice)

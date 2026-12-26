@@ -134,7 +134,7 @@
                         <CheckBox Content="智慧" Style="{StaticResource ChipCheckStyle}"
                                   IsChecked="{Binding UsesIntelligence, Mode=TwoWay}" />
                     </StackPanel>
-                    <TextBlock Text="连锁属性每 1 点提供 +0.5% 额外伤害（独立乘区），例如 200 点力量 → ×2.0；属性值在「角色」页填写。"
+                    <TextBlock Text="连锁属性每 1 点提供 +0.5% 额外伤害（独立乘区），例如 200 点力量 → ×2.0；属性值来自追忆等词条加成。"
                                FontSize="12" Margin="0,8,0,0"
                                Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap" />
                 </StackPanel>

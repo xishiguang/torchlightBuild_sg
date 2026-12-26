@@ -6,9 +6,11 @@ using TorchlightBuild.Core.Heroes;
 
 namespace TorchlightBuild.App.ViewModels;
 
-/// <summary>角色选择弹层里的一项（头像 + 角色名 + 特性流派 + 机制角标）。</summary>
-public sealed class HeroOptionViewModel
+/// <summary>角色选择弹窗里的一项（头像 + 角色名 + 特性流派 + 机制角标）。</summary>
+public sealed class HeroOptionViewModel : ObservableObject
 {
+    private bool _isCurrent;
+
     public HeroOptionViewModel(Hero hero, Action<HeroOptionViewModel> onSelect)
     {
         Hero = hero;
@@ -25,7 +27,17 @@ public sealed class HeroOptionViewModel
 
     public bool IsTree => Hero.IsTree;
 
+    /// <summary>是否为当前已选角色（弹窗里高亮并显示「当前」角标）。</summary>
+    public bool IsCurrent
+    {
+        get => _isCurrent;
+        set => SetProperty(ref _isCurrent, value);
+    }
+
     public ImageBrush? PortraitBrush => AssetImages.HeroPortraitBrush(Hero.Portrait);
+
+    /// <summary>按角色名称搜索：单个关键词是否命中（不区分大小写）。</summary>
+    public bool Matches(string keyword) => DisplayName.Contains(keyword, StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>特性等级（1~N）的一个可选档位。</summary>

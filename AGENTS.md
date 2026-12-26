@@ -179,7 +179,7 @@ dotnet run --project src/TorchlightBuild.App
 
 **天赋点（写死，供后续天赋页使用）**：`TalentPoints = 等级 − 1 + 16`（1 级 16、90 级 105；等级下限 1），实现为 `GameConstants.TalentPointsForLevel(int)` 与 `BuildState.TalentPoints`，等级变化时同步发出 `PropertyChanged(nameof(TalentPoints))`。目前不参与生存 / 伤害计算，待天赋页接入。
 
-> 现阶段这些字段由界面手动输入：角色页（等级 + 力量/敏捷/智慧）、技能页（点伤配置）、计算页「基础输入（临时）」卡片。
+> 现阶段这些字段的界面输入：角色页（仅角色等级）、技能页（点伤配置）。力量 / 敏捷 / 智慧已不在角色页手动编辑，改由追忆等词条的属性加成经 `AffixTotals` 提供（`BuildState.Strength/Dexterity/Intelligence` 字段仍保留供计算）。
 > 物品 / 词条接入后由 `AffixTotals` 汇总填入同一批字段，计算层不变。
 
 ### 6.2 伤害（`DamageCalculator`）
@@ -307,8 +307,9 @@ dotnet run --project src/TorchlightBuild.App
 
 - 整体：角色页根 `Grid` 高度绑定外层 `ScrollViewer.ViewportHeight`（`MinHeight = 520`），页面铺满视口、不产生外层滚动；列宽 `1* / 16 / 2*`。
 - **左 1/3：角色选择 + 大图**（单张卡片，图片区 `*` 拉伸、信息区 `Auto`）：
-  - 头像（`Uniform`，`MaxWidth/MaxHeight = 340`，居中偏上）、左上「更换角色 ▾」弹层（列出 28 个英雄：小头像 + 角色名 + 机制角标）、右上机制角标（普通 · 3 点特性 / 特殊 · 树状特性）、左右切换箭头、底部渐变上的角色名与特性名；
-  - 底部信息：英雄描述、角色等级输入框（绑定 `BuildState.Level`）、推荐核心技能。
+  - 角色大图：整张图片即「更换角色」按钮（`HeroImageButtonStyle`，点击执行 `OpenHeroPickerCommand`；悬停时蒙一层暗色；左上角「更换角色 ▾」提示胶囊、右上机制角标、底部渐变上的角色名与特性名；头像 `Uniform`，`MaxWidth/MaxHeight = 340`）。**无左右切换按钮**；
+  - **选择角色弹窗**（`IsHeroPickerOpen` 控制显隐的居中遮罩，角色页 `Panel.ZIndex = 70`）：标题栏（`×` 关闭）、名称搜索框（`HeroQuery`，空格分隔多关键词需同时命中、不区分大小写，匹配角色 `DisplayName` 即「角色名 · 特性名」）、右上统计（`HeroPickerSummaryText`）、3 列卡片网格（`FilteredHeroes`；卡片 = 头像 + 名称 + 「树状特性 / 3 点特性」；当前角色高亮并带 ✓ 角标）、无匹配提示（`HasNoHeroMatch`）、底栏「关闭」。点卡片切换角色并关闭弹窗（`CloseHeroPickerCommand`）；
+  - 底部信息：英雄描述、角色等级输入框（绑定 `BuildState.Level`）、推荐核心技能。力量 / 敏捷 / 智慧不在界面编辑（`BuildState` 字段保留供计算层使用）。
 - **右 2/3**：`Grid` 行高 `1* / 14 / 2*`。
   - 上 1/3「追忆选择」卡片：标题 +「槽位 0 – 3」角标 + 右上「点击追忆图标编辑」；4 个槽位（`MemorySlotViewModel`，`CharacterViewModel.MemorySlots`）横向等分 —— 槽位 0 锁定置灰、不可点；槽位 1 / 2 / 3 分别显示 本源的追忆 / 守己的追忆 / 奋进的追忆 的图标、名称与两行状态「稀有度 · 等级/上限」「特性 +N」。**点击 1 / 2 / 3 图标弹出编辑弹窗**（`MemoryEditorViewModel`，`CharacterViewModel.MemoryEditor`；角色页最上层遮罩，`MemoryEditor.IsOpen` 控制显隐，标题栏 `×` 与底栏「完成」均调用 `CloseCommand` 关闭）：稀有度 5 档（普通白 / 魔法蓝 / 稀有紫 / 卓越金 / 至臻红）、强化等级输入（上限随稀有度）、特性等级加成提示、5 个词条位（基础 1 + 固有 2 + 随机 2；点击词条位在弹窗内展开按标签过滤的候选列表，`×` 清空；区间型词缀右侧出现 roll 下拉框）。规则见第 8 节。
   - 下 2/3「英雄特性」卡片：头部 = 标题 + 特性点徽标（`PointsText`）+ 机制提示 + 右侧特性等级按钮（1~N）与追忆加成提示（`TraitRankBonusText`，有追忆特性等级加成时显示）；特性文本按生效等级（所选档位 + 追忆加成，不超过英雄最高档 `MaxTier`）显示。内容区按机制二选一：
