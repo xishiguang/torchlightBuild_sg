@@ -1,26 +1,113 @@
 namespace TorchlightBuild.Core;
 
 /// <summary>
-/// 占位系数表：骨架阶段用一组可运行的简化系数让计算链路跑通，
-/// 后续应按游戏实际机制与版本数值逐项校准（集中在此处便于替换）。
+/// 基础规则常数表：数值来自游戏帮助手册 / 编年史（tlidb）公开的基础机制说明。
+/// 规则与公式集中在此处，改系数必须同步更新测试断言与 <c>AGENTS.md</c> 第 6 节。
 /// </summary>
 public static class GameConstants
 {
-    /// <summary>每点力量提供的最大生命（占位系数，待校准）。</summary>
-    public const double LifePerStrength = 1.0;
+    // ---------- 属性 ----------
 
-    /// <summary>每点智慧提供的最大护盾（占位系数，待校准）。</summary>
-    public const double EnergyShieldPerIntelligence = 1.0;
+    /// <summary>技能关联属性（主属性）每 1 点提供的额外伤害：0.5%（独立乘区，多主属性先叠加）。</summary>
+    public const double DamageBonusPerAttributePoint = 0.005;
 
-    /// <summary>护甲减伤曲线常数：减伤率 = 护甲 / (护甲 + 常数)（占位系数，待校准）。</summary>
-    public const double ArmorConstant = 5000.0;
+    // ---------- 暴击 ----------
 
-    /// <summary>护甲物理减伤率上限（占位值）。</summary>
-    public const double MaxPhysicalReduction = 0.90;
+    /// <summary>基础暴击值默认值（法术技能默认 500；攻击技能取武器基础暴击值）。</summary>
+    public const double DefaultBaseCritValue = 500;
 
-    /// <summary>抗性上限（占位值，例如 0.75 表示 75%）。</summary>
-    public const double MaxResistance = 0.75;
+    /// <summary>暴击值换算：100 暴击值 = 1% 暴击率 → 最终暴击值 / 10000 = 暴击率（小数）。</summary>
+    public const double CritValuePerFullCritChance = 10000;
 
-    /// <summary>抗性下限（占位值，例如 -0.60 表示 -60%）。</summary>
-    public const double MinResistance = -0.60;
+    /// <summary>默认暴击伤害：150%。</summary>
+    public const double DefaultCritDamagePercent = 150;
+
+    // ---------- 移动 ----------
+
+    /// <summary>基础移动速度：每秒 6.5 米。</summary>
+    public const double BaseMovementSpeed = 6.5;
+
+    // ---------- 抗性 ----------
+
+    /// <summary>抗性基础上限：60%。</summary>
+    public const double BaseResistanceCap = 0.60;
+
+    /// <summary>抗性上限可通过「抗性上限」提高到的最高值：90%。</summary>
+    public const double MaxResistanceCap = 0.90;
+
+    // ---------- 生命 ----------
+
+    /// <summary>玩家初始（1 级）最大生命。</summary>
+    public const double BaseLife = 50;
+
+    /// <summary>每升 1 级增加的最大生命。</summary>
+    public const double LifePerLevel = 13;
+
+    // ---------- 护盾 ----------
+
+    /// <summary>护盾充能的基础间隔：2 秒（一段时间未受伤害后才开始充能）。</summary>
+    public const double ShieldRechargeDelaySeconds = 2.0;
+
+    /// <summary>英雄初始护盾充能速率：每秒 20% 最大护盾。</summary>
+    public const double ShieldRechargePercentPerSecond = 20.0;
+
+    // ---------- 护甲 ----------
+
+    public const double ArmorFormulaCoefficient = 0.9;
+    public const double ArmorFormulaConstant = 3000;
+    public const double ArmorFormulaEnemyLevelFactor = 300;
+    public const int ArmorFormulaEnemyLevelCap = 90;
+
+    /// <summary>对非物理伤害，护甲提供的减伤率只生效 60%。</summary>
+    public const double ArmorNonPhysicalEffectiveness = 0.60;
+
+    /// <summary>护甲减伤上限：80%。</summary>
+    public const double ArmorDamageReductionCap = 0.80;
+
+    // ---------- 怪物护甲 ----------
+
+    public const double MonsterArmorFormulaCoefficient = 0.9;
+    public const double MonsterArmorFormulaConstant = 30000;
+
+    /// <summary>怪物护甲上限（随等级提升，最高 27273）。</summary>
+    public const double MaxMonsterArmor = 27273;
+
+    /// <summary>
+    /// 怪物护甲达到上限的等级。tlidb 未公开逐级怪物护甲表，当前按 1 级 0 到 90 级 27273 线性插值（占位，待校准）。
+    /// </summary>
+    public const int MonsterArmorMaxLevel = 90;
+
+    // ---------- 闪避 ----------
+
+    /// <summary>等级每升 1 级增加的闪避值。</summary>
+    public const double EvasionPerLevel = 2;
+
+    /// <summary>闪避几率上限：75%。</summary>
+    public const double EvasionChanceCap = 0.75;
+
+    /// <summary>对法术伤害，闪避值额外降低 40%。</summary>
+    public const double EvasionSpellPenalty = 0.40;
+
+    /// <summary>闪避公式中敌人命中值的放大系数。</summary>
+    public const double EnemyHitMultiplier = 1.15;
+
+    /// <summary>闪避公式中玩家闪避值的系数。</summary>
+    public const double EvasionFormulaFactor = 0.5;
+
+    /// <summary>闪避公式中玩家闪避值的指数。</summary>
+    public const double EvasionFormulaExponent = 0.75;
+
+    /// <summary>怪物命中值下限（1 级）。</summary>
+    public const double MinEnemyHitRating = 130;
+
+    /// <summary>怪物命中值上限（90 级及以上）。</summary>
+    public const double MaxEnemyHitRating = 680;
+
+    // ---------- 返还 ----------
+
+    /// <summary>生命返还 / 护盾返还的上限：30%。</summary>
+    public const double RegainCapRatio = 0.30;
+
+    /// <summary>返还间隔基础值：0.5 秒（生命返还与护盾返还的间隔独立）。</summary>
+    public const double RegainIntervalSeconds = 0.5;
 }

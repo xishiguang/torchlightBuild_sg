@@ -424,6 +424,23 @@
                                    Foreground="{StaticResource Brush.TextPrimary}" Margin="6,0,0,0" VerticalAlignment="Center"
                                    TextTrimming="CharacterEllipsis" MaxWidth="170" />
                     </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="力量" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" />
+                        <TextBox Margin="6,0,0,0"
+                                 Style="{StaticResource LevelBoxStyle}"
+                                 ToolTip="力量：主属性包含力量的技能每点 +0.5% 额外伤害"
+                                 Text="{Binding State.Strength, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Text="敏捷" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                        <TextBox Margin="6,0,0,0"
+                                 Style="{StaticResource LevelBoxStyle}"
+                                 ToolTip="敏捷：主属性包含敏捷的技能每点 +0.5% 额外伤害"
+                                 Text="{Binding State.Dexterity, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Text="智慧" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                        <TextBox Margin="6,0,0,0"
+                                 Style="{StaticResource LevelBoxStyle}"
+                                 ToolTip="智慧：主属性包含智慧的技能每点 +0.5% 额外伤害"
+                                 Text="{Binding State.Intelligence, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
                 </StackPanel>
             </Grid>
         </Border>

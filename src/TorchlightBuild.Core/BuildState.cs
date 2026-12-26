@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using TorchlightBuild.Core.Calculation;
 using TorchlightBuild.Core.Heroes;
 
 namespace TorchlightBuild.Core;
@@ -11,94 +12,204 @@ namespace TorchlightBuild.Core;
 /// 150 表示 150%）；计算层内部一律换算为小数（0.75、1.50）后再参与运算。
 /// </para>
 /// <para>
-/// 默认值是一套“示例角色”数值，仅用于让骨架打开即有结果可看。
+/// 默认值是“示例角色”数值（让骨架打开即有结果可看），<b>不代表任何真实 BD</b>；
+/// 规则本身见 <c>AGENTS.md</c> 第 6 节。
 /// </para>
 /// </summary>
 public sealed class BuildState : INotifyPropertyChanged
 {
     private int _level = 90;
 
-    private double _strength = 120;
-    private double _dexterity = 80;
-    private double _intelligence = 150;
+    private double _strength = 300;
+    private double _dexterity;
+    private double _intelligence;
 
-    private double _baseLife = 1200;
-    private double _baseEnergyShield = 150;
-    private double _armor = 2500;
+    // ---------- 技能 / 点伤 ----------
+    private string _mainSkillName = "占位主技能";
+    private DamageKind _damageKind = DamageKind.Attack;
+    private GameAttribute _skillAttributes = GameAttribute.Strength;
+    private double _skillBaseDamage = 100;
+    private double _baseSpeed = 1.2;
+    private double _speedIncreasedPercent = 20;
+    private double _increasedDamagePercent = 100;
+    private double _moreDamagePercent = 20;
+    private double _baseCritValue = GameConstants.DefaultBaseCritValue;
+    private double _addedCritValue;
+    private double _critValueIncreasedPercent = 100;
+    private double _critDamagePercent = GameConstants.DefaultCritDamagePercent;
 
-    private double _fireResistancePercent = 75;
+    // ---------- 移动 ----------
+    private double _movementSpeedIncreasedPercent;
+
+    // ---------- 防御 ----------
+    private double _armor = 20000;
+    private double _evasion = 3000;
+    private double _fireResistancePercent = 60;
     private double _iceResistancePercent = 45;
     private double _lightningResistancePercent = 30;
-    private double _erosionResistancePercent = 20;
+    private double _erosionResistancePercent = 10;
+    private double _resistanceCapBonusPercent;
+    private double _lifeFlatBonus;
+    private double _lifeIncreasedPercent = 50;
+    private double _energyShieldFlatBonus = 600;
+    private double _energyShieldIncreasedPercent = 100;
+    private int _enemyLevel = 90;
 
-    private string _mainSkillName = "占位主技能";
-    private double _skillBaseDamage = 120;
-    private double _increasedDamagePercent = 150;
-    private double _moreDamagePercent = 20;
-    private double _critChancePercent = 35;
-    private double _critMultiplierPercent = 180;
-    private double _skillSpeed = 1.6;
-
+    // ---------- 英雄与特性 ----------
     private string _selectedHeroId = string.Empty;
     private int _heroTraitRank = 1;
     private HeroTraitSelection? _heroTraits;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    // ---------- 角色：基础信息 ----------
+    // ==================== 角色 ====================
 
-    /// <summary>角色等级（骨架阶段仅作展示，不参与公式）。</summary>
+    /// <summary>角色等级：最大生命 = 50 + 13 × (等级 − 1)</summary>
     public int Level
     {
         get => _level;
-        set => Set(ref _level, value);
+        set => Set(ref _level, Math.Max(1, value));
     }
 
-    /// <summary>力量：占位公式中每点提供 <see cref="GameConstants.LifePerStrength"/> 点生命。</summary>
+    /// <summary>力量：仅对主属性包含力量的技能提供每点 +0.5% 额外伤害。</summary>
     public double Strength
     {
         get => _strength;
         set => Set(ref _strength, value);
     }
 
-    /// <summary>敏捷：字段已预留，暂未接入占位公式。</summary>
+    /// <summary>敏捷：仅对主属性包含敏捷的技能提供每点 +0.5% 额外伤害。</summary>
     public double Dexterity
     {
         get => _dexterity;
         set => Set(ref _dexterity, value);
     }
 
-    /// <summary>智慧：占位公式中每点提供 <see cref="GameConstants.EnergyShieldPerIntelligence"/> 点护盾。</summary>
+    /// <summary>智慧：仅对主属性包含智慧的技能提供每点 +0.5% 额外伤害。</summary>
     public double Intelligence
     {
         get => _intelligence;
         set => Set(ref _intelligence, value);
     }
 
-    // ---------- 角色：生存基础 ----------
+    // ==================== 技能 / 点伤 ====================
 
-    /// <summary>基础生命（装备与天赋加成前的裸值）。</summary>
-    public double BaseLife
+    /// <summary>主技能名称（仅展示，不参与计算）。</summary>
+    public string MainSkillName
     {
-        get => _baseLife;
-        set => Set(ref _baseLife, value);
+        get => _mainSkillName;
+        set => Set(ref _mainSkillName, value ?? string.Empty);
     }
 
-    /// <summary>基础护盾（装备与天赋加成前的裸值）。</summary>
-    public double BaseEnergyShield
+    /// <summary>点伤类型：攻击 / 法术 / 持续点伤（三者基础来源与结算方式不同）。</summary>
+    public DamageKind DamageKind
     {
-        get => _baseEnergyShield;
-        set => Set(ref _baseEnergyShield, value);
+        get => _damageKind;
+        set => Set(ref _damageKind, value);
     }
 
-    /// <summary>护甲值，用于计算物理减伤率。</summary>
+    /// <summary>技能的主属性（可多选）；关联属性点每点 +0.5% 额外伤害，多主属性先叠加点数。</summary>
+    public GameAttribute SkillAttributes
+    {
+        get => _skillAttributes;
+        set => Set(ref _skillAttributes, value);
+    }
+
+    /// <summary>
+    /// 基础点伤。含义随 <see cref="DamageKind"/> 变化：
+    /// 攻击 = 武器基础点伤；法术 = 技能基础点伤；持续点伤 = 每秒基础持续点伤。
+    /// </summary>
+    public double SkillBaseDamage
+    {
+        get => _skillBaseDamage;
+        set => Set(ref _skillBaseDamage, value);
+    }
+
+    /// <summary>
+    /// 基础速度（次/秒）：攻击 = 武器基础攻击速度；法术 = 技能基础施法速度；持续点伤不使用。
+    /// 每秒输出间隔 = 1 / (基础速度 × (1 + 速度提高%))。
+    /// </summary>
+    public double BaseSpeed
+    {
+        get => _baseSpeed;
+        set => Set(ref _baseSpeed, value);
+    }
+
+    /// <summary>攻速 / 施法速度提高（普通百分比，单位：百分点）。</summary>
+    public double SpeedIncreasedPercent
+    {
+        get => _speedIncreasedPercent;
+        set => Set(ref _speedIncreasedPercent, value);
+    }
+
+    /// <summary>增伤（加法区间），单位：百分点。</summary>
+    public double IncreasedDamagePercent
+    {
+        get => _increasedDamagePercent;
+        set => Set(ref _increasedDamagePercent, value);
+    }
+
+    /// <summary>更多伤害（独立乘区），单位：百分点。</summary>
+    public double MoreDamagePercent
+    {
+        get => _moreDamagePercent;
+        set => Set(ref _moreDamagePercent, value);
+    }
+
+    /// <summary>基础暴击值：默认为 500（法术技能默认 500；攻击技能取武器基础暴击值）。</summary>
+    public double BaseCritValue
+    {
+        get => _baseCritValue;
+        set => Set(ref _baseCritValue, value);
+    }
+
+    /// <summary>固定暴击值加成（直接加到基础暴击值上）。</summary>
+    public double AddedCritValue
+    {
+        get => _addedCritValue;
+        set => Set(ref _addedCritValue, value);
+    }
+
+    /// <summary>暴击值百分比提高（普通百分比，单位：百分点）。</summary>
+    public double CritValueIncreasedPercent
+    {
+        get => _critValueIncreasedPercent;
+        set => Set(ref _critValueIncreasedPercent, value);
+    }
+
+    /// <summary>暴击伤害：默认 150%（即 1.5 倍）；单位：百分点。</summary>
+    public double CritDamagePercent
+    {
+        get => _critDamagePercent;
+        set => Set(ref _critDamagePercent, value);
+    }
+
+    // ==================== 移动 ====================
+
+    /// <summary>移动速度提高（百分比，单位：百分点）。基础移动速度 6.5 米/秒。</summary>
+    public double MovementSpeedIncreasedPercent
+    {
+        get => _movementSpeedIncreasedPercent;
+        set => Set(ref _movementSpeedIncreasedPercent, value);
+    }
+
+    // ==================== 防御 ====================
+
+    /// <summary>护甲值（来自装备 / 天赋等；玩家初始 0，下限 0）。</summary>
     public double Armor
     {
         get => _armor;
         set => Set(ref _armor, value);
     }
 
-    /// <summary>火焰抗性，单位：百分点。</summary>
+    /// <summary>额外闪避值（装备 / 天赋等提供；等级自身提供 2 点/级，由计算层加上）。</summary>
+    public double Evasion
+    {
+        get => _evasion;
+        set => Set(ref _evasion, value);
+    }
+
+    /// <summary>火焰抗性，单位：百分点（基础 0，上限受抗性上限约束）。</summary>
     public double FireResistancePercent
     {
         get => _fireResistancePercent;
@@ -126,58 +237,49 @@ public sealed class BuildState : INotifyPropertyChanged
         set => Set(ref _erosionResistancePercent, value);
     }
 
-    // ---------- 技能：主技能占位配置 ----------
-
-    /// <summary>主技能名称（仅展示）。</summary>
-    public string MainSkillName
+    /// <summary>抗性上限提高（百分点）：基础上限 60%，最高可提高到 90%。</summary>
+    public double ResistanceCapBonusPercent
     {
-        get => _mainSkillName;
-        set => Set(ref _mainSkillName, value ?? string.Empty);
+        get => _resistanceCapBonusPercent;
+        set => Set(ref _resistanceCapBonusPercent, value);
     }
 
-    /// <summary>技能基础伤害。</summary>
-    public double SkillBaseDamage
+    /// <summary>额外最大生命（固定值，来自词条 / 装备等）。</summary>
+    public double LifeFlatBonus
     {
-        get => _skillBaseDamage;
-        set => Set(ref _skillBaseDamage, value);
+        get => _lifeFlatBonus;
+        set => Set(ref _lifeFlatBonus, value);
     }
 
-    /// <summary>增伤加成（加法区间），单位：百分点。</summary>
-    public double IncreasedDamagePercent
+    /// <summary>最大生命提高（普通百分比，单位：百分点）。</summary>
+    public double LifeIncreasedPercent
     {
-        get => _increasedDamagePercent;
-        set => Set(ref _increasedDamagePercent, value);
+        get => _lifeIncreasedPercent;
+        set => Set(ref _lifeIncreasedPercent, value);
     }
 
-    /// <summary>更多伤害加成（独立乘区），单位：百分点。</summary>
-    public double MoreDamagePercent
+    /// <summary>额外最大护盾（固定值，来自词条 / 装备等；玩家初始无护盾）。</summary>
+    public double EnergyShieldFlatBonus
     {
-        get => _moreDamagePercent;
-        set => Set(ref _moreDamagePercent, value);
+        get => _energyShieldFlatBonus;
+        set => Set(ref _energyShieldFlatBonus, value);
     }
 
-    /// <summary>暴击率，单位：百分点。</summary>
-    public double CritChancePercent
+    /// <summary>最大护盾提高（普通百分比，单位：百分点）。</summary>
+    public double EnergyShieldIncreasedPercent
     {
-        get => _critChancePercent;
-        set => Set(ref _critChancePercent, value);
+        get => _energyShieldIncreasedPercent;
+        set => Set(ref _energyShieldIncreasedPercent, value);
     }
 
-    /// <summary>暴击伤害，单位：百分点（150 表示 150%，即 1.5 倍）。</summary>
-    public double CritMultiplierPercent
+    /// <summary>用于计算的敌人等级（护甲公式取 Min(等级, 90)，怪物命中值查表）。</summary>
+    public int EnemyLevel
     {
-        get => _critMultiplierPercent;
-        set => Set(ref _critMultiplierPercent, value);
+        get => _enemyLevel;
+        set => Set(ref _enemyLevel, Math.Max(1, value));
     }
 
-    /// <summary>每秒攻击 / 施法次数。</summary>
-    public double SkillSpeed
-    {
-        get => _skillSpeed;
-        set => Set(ref _skillSpeed, value);
-    }
-
-    // ---------- 角色：英雄与英雄特性 ----------
+    // ==================== 英雄与英雄特性 ====================
 
     /// <summary>当前选中的英雄 id（对应 <see cref="HeroDatabase"/> 中的 <see cref="Hero.Id"/>）；空串表示未选择。</summary>
     public string SelectedHeroId

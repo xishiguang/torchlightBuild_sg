@@ -1,17 +1,164 @@
+using System.ComponentModel;
 using TorchlightBuild.Core;
+using TorchlightBuild.Core.Calculation;
 
 namespace TorchlightBuild.App.ViewModels;
 
 /// <summary>
-/// 「技能」页：骨架阶段只有单个「主技能」占位配置，直接读写共享的 <see cref="BuildState"/>。
-/// 后续扩展为技能库 + 辅助技能 + 独立乘区列表。
+/// 「技能」页：配置主技能的点伤类型（攻击 / 法术 / 持续点伤）、关联属性与基础数值。
+/// 攻击的三项基础值来自武器，法术的三项来自技能，持续点伤的基础值为每秒伤害且不参与暴击与速度结算。
 /// </summary>
-public sealed class SkillViewModel
+public sealed class SkillViewModel : ObservableObject, IDisposable
 {
+    private readonly BuildState _state;
+
     public SkillViewModel(BuildState state)
     {
-        State = state;
+        _state = state;
+        _state.PropertyChanged += OnStateChanged;
     }
 
-    public BuildState State { get; }
+    /// <summary>共享的构建状态（各输入框直接绑定它）。</summary>
+    public BuildState State => _state;
+
+    // ---------- 点伤类型（三选一） ----------
+
+    public bool IsAttack
+    {
+        get => _state.DamageKind == DamageKind.Attack;
+        set
+        {
+            if (value)
+            {
+                SetKind(DamageKind.Attack);
+            }
+        }
+    }
+
+    public bool IsSpell
+    {
+        get => _state.DamageKind == DamageKind.Spell;
+        set
+        {
+            if (value)
+            {
+                SetKind(DamageKind.Spell);
+            }
+        }
+    }
+
+    public bool IsDot
+    {
+        get => _state.DamageKind == DamageKind.DamageOverTime;
+        set
+        {
+            if (value)
+            {
+                SetKind(DamageKind.DamageOverTime);
+            }
+        }
+    }
+
+    /// <summary>是否为击中类伤害（攻击 / 法术）；持续点伤不暴击、不乘速度。</summary>
+    public bool IsHitDamage => _state.DamageKind != DamageKind.DamageOverTime;
+
+    // ---------- 关联属性（多选） ----------
+
+    public bool UsesStrength
+    {
+        get => _state.SkillAttributes.HasFlag(GameAttribute.Strength);
+        set => SetAttribute(GameAttribute.Strength, value);
+    }
+
+    public bool UsesDexterity
+    {
+        get => _state.SkillAttributes.HasFlag(GameAttribute.Dexterity);
+        set => SetAttribute(GameAttribute.Dexterity, value);
+    }
+
+    public bool UsesIntelligence
+    {
+        get => _state.SkillAttributes.HasFlag(GameAttribute.Intelligence);
+        set => SetAttribute(GameAttribute.Intelligence, value);
+    }
+
+    // ---------- 随点伤类型变化的文案 ----------
+
+    public string BaseDamageLabel => _state.DamageKind switch
+    {
+        DamageKind.Attack => "武器基础点伤（每击）",
+        DamageKind.Spell => "技能基础点伤（每击）",
+        _ => "每秒基础持续点伤",
+    };
+
+    public string SpeedLabel => _state.DamageKind switch
+    {
+        DamageKind.Attack => "武器基础攻击速度（次/秒）",
+        DamageKind.Spell => "技能基础施法速度（次/秒）",
+        _ => "基础速度（持续点伤不结算）",
+    };
+
+    public string KindHint => _state.DamageKind switch
+    {
+        DamageKind.Attack => "攻击：基础点伤、基础暴击值、基础速度都来自武器；吃「攻击速度提高」。",
+        DamageKind.Spell => "法术：基础点伤、基础暴击值、基础速度都来自技能；吃「施法速度提高」。",
+        _ => "持续点伤：基础值为每秒伤害；不暴击，也不按攻击 / 施法速度结算（每秒输出 = 暴击前每秒伤害）。",
+    };
+
+    public void Dispose()
+    {
+        _state.PropertyChanged -= OnStateChanged;
+    }
+
+    private void SetKind(DamageKind kind)
+    {
+        if (_state.DamageKind == kind)
+        {
+            return;
+        }
+
+        _state.DamageKind = kind;
+        RefreshKindDependent();
+    }
+
+    private void SetAttribute(GameAttribute attribute, bool selected)
+    {
+        GameAttribute next = selected
+            ? _state.SkillAttributes | attribute
+            : _state.SkillAttributes & ~attribute;
+        if (next == _state.SkillAttributes)
+        {
+            return;
+        }
+
+        _state.SkillAttributes = next;
+        OnPropertyChanged(nameof(UsesStrength));
+        OnPropertyChanged(nameof(UsesDexterity));
+        OnPropertyChanged(nameof(UsesIntelligence));
+    }
+
+    private void OnStateChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(BuildState.DamageKind))
+        {
+            RefreshKindDependent();
+        }
+        else if (e.PropertyName == nameof(BuildState.SkillAttributes))
+        {
+            OnPropertyChanged(nameof(UsesStrength));
+            OnPropertyChanged(nameof(UsesDexterity));
+            OnPropertyChanged(nameof(UsesIntelligence));
+        }
+    }
+
+    private void RefreshKindDependent()
+    {
+        OnPropertyChanged(nameof(IsAttack));
+        OnPropertyChanged(nameof(IsSpell));
+        OnPropertyChanged(nameof(IsDot));
+        OnPropertyChanged(nameof(IsHitDamage));
+        OnPropertyChanged(nameof(BaseDamageLabel));
+        OnPropertyChanged(nameof(SpeedLabel));
+        OnPropertyChanged(nameof(KindHint));
+    }
 }

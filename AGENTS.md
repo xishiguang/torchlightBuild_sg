@@ -22,10 +22,10 @@ torchlightBuild_sg/
 ├─ src/
 │  ├─ TorchlightBuild.Core/          # 核心：模型 + 计算（无 UI 依赖）
 │  │  ├─ BuildState.cs               # 角色可调输入（INotifyPropertyChanged）
-│  │  ├─ GameConstants.cs            # 占位系数表（待校准）
+│  │  ├─ GameConstants.cs            # 基础常数表（规则见第 6 节）
 │  │  ├─ StatKeys.cs                 # 属性键常量（“同名”判定依据）
 │  │  ├─ Results.cs                  # BuildResult / SurvivalResult / DamageResult
-│  │  ├─ Calculation/                # BuildCalculator / SurvivalCalculator / DamageCalculator
+│  │  ├─ Calculation/                # BuildCalculator / SurvivalCalculator / DamageCalculator / 公式与怪物表
 │  │  ├─ Affix/                      # ★ 词条库（见第 5 节）
 │  │  ├─ Heroes/                     # ★ 英雄与英雄特性（见第 7 节）
 │  │  └─ Data/heroes.json            # 英雄特性数据（内嵌资源，tlidb 抓取）
@@ -62,12 +62,12 @@ dotnet run --project src/TorchlightBuild.App
 | --- | --- | --- |
 | 角色 | `CharacterView` | 左 1/3 角色选择 + 大图（28 英雄）；右 2/3 上下 1 : 2 —— 上 1/3 追忆选择（0~3 四个槽位，占位）、下 2/3 英雄特性选择（见第 7 节） |
 | 装备 | `PlaceholderView` | 占位面板 |
-| 技能 | `SkillView` | 可编辑主技能占位配置，已接入计算 |
+| 技能 | `SkillView` | 点伤类型（攻击/法术/持续点伤）、关联属性（多选）、基础点伤/速度/暴击/增伤/更多/速度提高，已接入计算 |
 | 天赋 | `PlaceholderView` | 占位面板 |
 | 神格 | `PlaceholderView` | 占位面板 |
 | 宠物 | `PlaceholderView` | 占位面板 |
 | 追随者 | `PlaceholderView` | 占位面板 |
-| 计算（置右） | `CalculatorView` | 实时汇总生存 + 伤害，并记录当前英雄与特性选择（订阅 `BuildState.PropertyChanged` 自动重算） |
+| 计算（置右） | `CalculatorView` | 页面顶部基础输入（临时：敌人等级/护甲/闪避/四系抗性/抗性上限/生命护盾加成/移速）+ 指标卡 + 生存/伤害明细 + 英雄与特性记录 + 公式说明；订阅 `BuildState.PropertyChanged` 自动重算 |
 
 ## 5. 词条库设计（核心规则，必须遵守）
 
@@ -152,26 +152,97 @@ dotnet run --project src/TorchlightBuild.App
 - `AffixSeedData.CreateDefinitions()` 提供 13 条**示例**词条，覆盖全部 6 个来源标签、匕首 / 法杖两个位置标签，以及普通 / 额外两种类型；`AffixLibrary.CreateWithSeedData()` 构造带种子数据的库。
 - 这些数值是**占位示例**，不是游戏真实数值；接入真实数据时整体替换，或构造空库后用 `Import` 导入（保持 5 档结构）。
 
-## 6. 现有计算公式（初版占位，系数待校准）
+## 6. 基础数值与公式（生存 / 伤害 / 机动）
 
-所有占位系数集中在 `GameConstants`，改系数必须同步更新测试断言。
+> 规则来源：游戏帮助手册 / tlidb 编年史（生命、护盾、护甲、闪避、抵抗、返还、暴击、力量/敏捷/智慧、移动速度页）。
+> 实现位于 `src/TorchlightBuild.Core/Calculation/`；常数集中在 `GameConstants`，改常数必须同步更新本节与测试。
+> 单位约定：`BuildState` 中带 `Percent` 的输入一律是“百分点”（75 表示 75%），计算层内部换算为小数。
 
-**生存**（`SurvivalCalculator`）：
-- 最大生命 = 基础生命 + 力量 × `LifePerStrength`
-- 最大护盾 = 基础护盾 + 智慧 × `EnergyShieldPerIntelligence`
-- 有效生命池 = 最大生命 + 最大护盾
-- 护甲物理减伤 = 护甲 ÷ (护甲 + `ArmorConstant`)，上限 `MaxPhysicalReduction`（90%）
-- 抗性减伤 = clamp(抗性%, `MinResistance`(−60%), `MaxResistance`(75%) )
-- 物理等效生命 = 生命池 ÷ (1 − 物理减伤)；元素等效生命 = 生命池 ÷ (1 − 四系平均抗性)
+### 6.1 输入（`BuildState`）
 
-**伤害**（`DamageCalculator`）：
-- 理论单次命中 = 技能基础伤害 × (1 + 增伤%) × (1 + 更多伤害%)
-- 暴击期望乘区 = 1 + 暴击率 × (暴击伤害 − 1)（暴击率钳制 0~100%，暴击伤害不低于 100%）
-- 期望单次命中 = 理论单次命中 × 暴击期望乘区；预期 DPS = 期望单次命中 × 每秒攻击 / 施法次数
+| 分组 | 字段 | 说明 |
+| --- | --- | --- |
+| 角色 | `Level` / `Strength` / `Dexterity` / `Intelligence` | 等级 1 起；三维只参与「关联属性加伤」（不再提供生命 / 护盾） |
+| 技能 | `DamageKind` / `SkillAttributes` / `SkillBaseDamage` / `BaseSpeed` | 点伤类型（攻击/法术/持续点伤）、主属性（可多选）、基础点伤、基础速度 |
+| 技能 | `IncreasedDamagePercent` / `MoreDamagePercent` / `SpeedIncreasedPercent` | 增伤（加算）、更多伤害（独立乘区）、速度提高 |
+| 暴击 | `BaseCritValue` / `AddedCritValue` / `CritValueIncreasedPercent` / `CritDamagePercent` | 基础暴击值默认 500、固定加成、暴击值提高%、暴击伤害默认 150% |
+| 机动 | `MovementSpeedIncreasedPercent` | 移动速度提高 |
+| 防御 | `Armor` / `Evasion` / 四系 `*ResistancePercent` / `ResistanceCapBonusPercent` | 护甲（初始 0）、额外闪避值（等级自带 +2/级）、四系抗性、抗性上限提高 |
+| 资源 | `LifeFlatBonus` / `LifeIncreasedPercent` / `EnergyShieldFlatBonus` / `EnergyShieldIncreasedPercent` | 额外生命 / 护盾、生命 / 护盾提高% |
+| 环境 | `EnemyLevel` | 护甲公式与怪物命中查表用（默认 90） |
 
-> 注意：当前 `BuildState` 的字段是直接输入，**尚未接入 `AffixTotals`**。
-> 下一步接入建议：物品实例保存一组 `RolledAffix` → `AffixAggregator.Aggregate` 得到 `AffixTotals` →
-> 计算层用 `totals.Apply(stat, 基础值)` 求各属性最终值，再代入上面的公式。
+> 现阶段这些字段由界面手动输入：角色页（等级 + 力量/敏捷/智慧）、技能页（点伤配置）、计算页「基础输入（临时）」卡片。
+> 物品 / 词条接入后由 `AffixTotals` 汇总填入同一批字段，计算层不变。
+
+### 6.2 伤害（`DamageCalculator`）
+
+**三类点伤**
+
+| 类型 `DamageKind` | 基础点伤 | 基础暴击值 | 基础速度 | 暴击 | 速度结算 |
+| --- | --- | --- | --- | --- | --- |
+| 攻击 `Attack` | 武器基础点伤 | 武器基础暴击值 | 武器基础攻速 | ✅ | 乘攻击速度 |
+| 法术 `Spell` | 技能基础点伤 | 技能基础暴击值（默认 500） | 技能基础施法速度 | ✅ | 乘施法速度 |
+| 持续点伤 `DamageOverTime` | 每秒基础持续点伤 | — | — | ❌ 不暴击 | ❌ 不乘速度 |
+
+**公式**
+1. 属性乘区 = `1 + 0.5% × Σ(技能主属性点数)`；主属性 = `SkillAttributes` 勾选的属性，多主属性**先叠加点数再计算**；未勾选时为 1（来源：力量/敏捷/智慧页「每 1 点额外增加 0.5% 主属性包含该属性的技能的伤害」）。
+2. 暴击前伤害 = `基础点伤 × 属性乘区 × (1 + 增伤% / 100) × (1 + 更多伤害% / 100)`。
+3. 最终暴击值 = `(基础暴击值 + 固定暴击值加成) × (1 + 暴击值提高% / 100)`；实际暴击率 = `clamp(最终暴击值 / 10000, 0, 1)`（100 暴击值 = 1% 暴击率，500 → 5%；等价口述公式「基础暴击率 + 暴击值提高 / 10000」）。
+4. 暴击伤害 = `max(暴击伤害% / 100, 1)`，默认 150%（1.5 倍）；暴击期望乘区 = `1 + 暴击率 × (暴击伤害 − 1)`。
+5. 攻击 / 法术：速度 = `基础速度 × (1 + 速度提高% / 100)`；输出间隔 = `1 ÷ 速度`；期望单次命中 = `暴击前伤害 × 暴击期望乘区`；预期 DPS = `期望单次命中 × 速度`。
+6. 持续点伤：暴击率 = 0、暴击期望乘区 = 1、速度 = 0；`ExpectedHit` 语义为「每秒伤害 = 暴击前伤害」，预期 DPS = 该值。
+7. 移动速度 = `6.5 × (1 + 移动速度提高% / 100)` 米/秒（`BuildCalculator.MovementSpeed`，结果在 `BuildResult.Character.MovementSpeed`）。
+
+边界：负的增伤 / 更多伤害 / 速度提高 / 基础点伤 / 基础速度按 0 处理；暴击值提高下限 −100%；暴击率上限 100%。
+
+### 6.3 生存（`SurvivalCalculator`）
+
+**生命与护盾**
+- 最大生命 = `(50 + 13 × (等级 − 1) + 额外生命) × (1 + 生命提高% / 100)`；1 级 50，90 级 1207。
+- 最大护盾 = `额外护盾 × (1 + 护盾提高% / 100)`；玩家初始无护盾。
+- 护盾是防御属性，**受击时先于生命结算**；有效生命池 = 最大生命 + 最大护盾。
+- 护盾充能：未受伤害 **2 秒**后开始（不含受伤缓冲）；每秒充能 **20% 最大护盾**；最大护盾为 0 或已满时不能充能。当前只输出延迟与每秒充能量，不模拟计时。
+- 返还：击中时立即返还已损失生命 / 护盾的一部分；生命返还与护盾返还上限均为 **30%**（`LifeRegainCap = 最大生命 × 30%`、`ShieldRegainCap = 最大护盾 × 30%`），间隔 **0.5 秒**且两者独立；不模拟实际回收量（取决于击中伤害）。
+
+**护甲**
+- 作用于击中、间接和反射伤害（当前 EHP 只按击中归类）；玩家初始 0，下限 0。
+- 玩家护甲减伤率 = `护甲 / (0.9 × 护甲 + 3000 + 300 × Min(敌人等级, 90))`。
+- 对非物理伤害，护甲减伤率只生效 **60%**：`Min(原始减伤率 × 60%, 80%)`。
+- 护甲减伤上限 **80%**（物理与非物理分别封顶）。
+- 怪物护甲减伤率 = `怪物护甲 / (0.9 × 怪物护甲 + 30000)`，怪物护甲 0 ~ 27273。
+- **占位假设**：tlidb 未公开逐级怪物护甲表，`EnemyTable.ArmorAt(level)` 按 1 级 0 → 90 级 27273 线性插值，待真实数据校准。
+
+**抗性**
+- 四系：火焰、冰冷、闪电、腐蚀；玩家基础 0。
+- 基础上限 **60%**，可由「抗性上限提高」提升，最高 **90%**；有效抗性 = `Min(抗性, 上限)`；负抗性不封底（按原值，伤害放大）。
+
+**闪避**
+- 针对击中；被闪避的击中不造成伤害及后续效果；对怪物造成的击中不会被闪避。
+- 闪避值 = `2 × (等级 − 1) + 额外闪避值`，下限 0；1 级 0。
+- 闪避率 = `1 − (敌人命中 × 1.15) / (敌人命中 + 0.5 × 闪避值^0.75)`，上限 **75%**。
+- 对法术伤害，闪避值额外降低 **40%**（用 `闪避值 × 0.6` 代入同一公式）。
+- 敌人命中值：按 tlidb Monster 表的等级查表（1 级 130、6 级 180、…、90 级 680；分段常数，见 `EnemyTable.HitBreakpoints`），上限 680。
+
+**等效生命（EHP）**
+- 物理击中 = `生命池 / ((1 − 攻击闪避率) × (1 − 护甲物理减伤))`。
+- 元素法术 = `生命池 / ((1 − 法术闪避率) × (1 − 护甲非物理减伤) × (1 − 四系平均有效抗性))`。
+- 持续伤害 = `生命池 / (1 − 四系平均有效抗性)`（持续伤害不吃闪避与护甲）。
+
+> 尚未纳入：格挡、伤害减免、几率避免伤害、受伤缓冲、屏障、临时生命、护甲减伤穿透、异常状态等。
+
+### 6.4 代码位置
+
+| 文件 | 职责 |
+| --- | --- |
+| `GameConstants.cs` | 全部基础常数（生命 50/13、护盾 2 秒/20%、护甲公式系数与上限、暴击 500/150、抗性 60/90、闪避公式系数、返还 30%/0.5 秒等） |
+| `Calculation/DamageKind.cs` / `GameAttribute.cs` | 点伤类型枚举 / 主属性 `[Flags]` 枚举与显示名 |
+| `Calculation/EnemyTable.cs` | 怪物命中值分段表 + 怪物护甲（占位线性） |
+| `Calculation/CombatFormulas.cs` | `ArmorFormula`（玩家 / 怪物）、`EvasionFormula` |
+| `Calculation/DamageCalculator.cs` | 三类点伤、属性、暴击、速度 |
+| `Calculation/SurvivalCalculator.cs` | 生命 / 护盾 / 护甲 / 抗性 / 闪避 / 充能 / 返还 / EHP |
+| `Calculation/BuildCalculator.cs` | 汇总入口 + 移动速度 |
+| `Results.cs` | `BuildResult` / `SurvivalResult` / `DamageResult` / `CharacterResult` |
+| `BuildState.cs` | 全部可调输入（含语义注释） |
 
 ## 7. 英雄与英雄特性（角色页）
 
@@ -250,11 +321,13 @@ dotnet run --project src/TorchlightBuild.App
 
 - [x] 角色页布局：左 1/3 角色选择 + 大图；右 2/3 上下 1 : 2 = 追忆选择（0~3 槽位占位）/ 英雄特性
 - [x] 英雄特性数据接入（28 个英雄，tlidb 抓取；普通 3 点特性 + 3 个树状特性英雄的选点规则与界面）
+- [x] 基础数值与公式：生命/护盾/护甲/抗性/闪避/充能/返还/EHP + 三类点伤/属性/暴击/速度/移动速度（含测试与计算页明细）
 - [ ] 英雄特性效果折算为词条 / 规则，并接入 `AffixTotals` 与计算页
 - [ ] 追忆选择：接入追忆数据，按「追忆」标签过滤词条并挂入 0~3 槽位
-- [ ] 基础属性 / 生存基础输入面板的新位置（当前已从角色页移出，数值仍保留在 `BuildState`）
+- [x] 基础输入位置：角色页（等级/三维）、技能页（点伤配置）、计算页（临时防御/资源输入）
+- [ ] 基础输入迁入物品 / 词条汇总后，移除计算页的临时输入卡片
 - [ ] 物品模型：装备、追忆、天赋、神格、天命、宠物均由 `RolledAffix` 列表构成，带容器标签
 - [ ] 词条库接入计算层：用 `AffixTotals.Apply` 替换 `BuildState` 的直接输入
 - [ ] 装备 / 追忆 / 天赋 / 神格 / 宠物 / 追随者 页签从占位面板变为可用界面（选物品、按标签过滤选词条、选 t 阶、掷值）
 - [ ] 真实词条数据导入（统一经 `AffixLibrary.Import`）
-- [ ] 按游戏实际机制校准 `GameConstants` 与各技能公式
+- [ ] 校准待确认项：怪物护甲逐级表（当前线性占位）、各技能逐技能公式；补齐格挡/减伤/受伤缓冲/屏障等未纳入机制

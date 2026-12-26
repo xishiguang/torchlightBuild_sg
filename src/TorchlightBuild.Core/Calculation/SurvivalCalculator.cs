@@ -3,14 +3,16 @@ using TorchlightBuild.Core;
 namespace TorchlightBuild.Core.Calculation;
 
 /// <summary>
-/// 生存计算（初版占位公式，系数据 <see cref="GameConstants"/>，待按游戏机制校准）：
+/// 生存计算（规则见 <c>AGENTS.md</c> 第 6 节）：
 /// <list type="bullet">
-///   <item>最大生命 = 基础生命 + 力量 × LifePerStrength</item>
-///   <item>最大护盾 = 基础护盾 + 智慧 × EnergyShieldPerIntelligence</item>
-///   <item>有效生命池 = 最大生命 + 最大护盾</item>
-///   <item>护甲物理减伤 = 护甲 / (护甲 + ArmorConstant)，并受上限约束</item>
-///   <item>抗性减伤 = clamp(抗性%, MinResistance, MaxResistance)</item>
-///   <item>物理等效生命 = 生命池 / (1 − 物理减伤)；元素等效生命 = 生命池 / (1 − 四系平均减伤)</item>
+///   <item>最大生命 = (50 + 13 × (等级 − 1) + 额外生命) × (1 + 生命提高%)</item>
+///   <item>最大护盾 = 额外护盾 × (1 + 护盾提高%)；玩家初始无护盾；护盾先于生命结算</item>
+///   <item>护甲减伤率 = 护甲 / (0.9 × 护甲 + 3000 + 300 × Min(敌人等级, 90))，上限 80%；非物理伤害只生效 60%</item>
+///   <item>抗性：基础上限 60%，可由抗性上限提高到最高 90%；有效抗性 = min(抗性, 上限)</item>
+///   <item>闪避率 = 1 − 敌人命中 × 1.15 / (敌人命中 + 0.5 × 闪避值^0.75)，上限 75%；法术伤害的闪避值额外降低 40%</item>
+///   <item>护盾充能：未受伤害 2 秒后开始，每秒 20% 最大护盾</item>
+///   <item>返还：生命 / 护盾返还上限均为 30%，间隔 0.5 秒（两者独立）</item>
+///   <item>等效生命 = 有效生命池 ÷ 各层减伤（闪避 × 护甲 × 抗性）</item>
 /// </list>
 /// </summary>
 public static class SurvivalCalculator
@@ -19,41 +21,83 @@ public static class SurvivalCalculator
     {
         ArgumentNullException.ThrowIfNull(state);
 
-        double maxLife = Math.Max(0, state.BaseLife) + Math.Max(0, state.Strength) * GameConstants.LifePerStrength;
-        double maxEnergyShield = Math.Max(0, state.BaseEnergyShield)
-                                 + Math.Max(0, state.Intelligence) * GameConstants.EnergyShieldPerIntelligence;
+        int enemyLevel = Math.Max(1, state.EnemyLevel);
+
+        // ---------- 生命 / 护盾 ----------
+        double levelLife = GameConstants.BaseLife + GameConstants.LifePerLevel * Math.Max(0, state.Level - 1);
+        double maxLife = NonNegative((levelLife + state.LifeFlatBonus) * (1.0 + state.LifeIncreasedPercent / 100.0));
+        double maxEnergyShield = NonNegative(state.EnergyShieldFlatBonus * (1.0 + state.EnergyShieldIncreasedPercent / 100.0));
         double pool = maxLife + maxEnergyShield;
 
+        // ---------- 护甲 ----------
         double armor = Math.Max(0, state.Armor);
-        double physicalReduction = armor <= 0
-            ? 0
-            : Math.Min(armor / (armor + GameConstants.ArmorConstant), GameConstants.MaxPhysicalReduction);
+        double armorRaw = ArmorFormula.PlayerReduction(armor, enemyLevel);
+        double armorPhysical = Math.Min(armorRaw, GameConstants.ArmorDamageReductionCap);
+        double armorNonPhysical = Math.Min(armorRaw * GameConstants.ArmorNonPhysicalEffectiveness, GameConstants.ArmorDamageReductionCap);
 
-        double fire = ClampResistance(state.FireResistancePercent);
-        double ice = ClampResistance(state.IceResistancePercent);
-        double lightning = ClampResistance(state.LightningResistancePercent);
-        double erosion = ClampResistance(state.ErosionResistancePercent);
-        double averageElemental = (fire + ice + lightning + erosion) / 4.0;
+        // ---------- 抗性 ----------
+        double resistanceCap = Math.Clamp(
+            GameConstants.BaseResistanceCap + Math.Max(0, state.ResistanceCapBonusPercent) / 100.0,
+            GameConstants.BaseResistanceCap,
+            GameConstants.MaxResistanceCap);
+        double fire = EffectiveResistance(state.FireResistancePercent, resistanceCap);
+        double ice = EffectiveResistance(state.IceResistancePercent, resistanceCap);
+        double lightning = EffectiveResistance(state.LightningResistancePercent, resistanceCap);
+        double erosion = EffectiveResistance(state.ErosionResistancePercent, resistanceCap);
+        double averageResistance = (fire + ice + lightning + erosion) / 4.0;
 
-        double physicalEhp = pool / (1.0 - physicalReduction);
-        double elementalEhp = pool / (1.0 - averageElemental);
+        // ---------- 闪避 ----------
+        double evasionRating = Math.Max(0, GameConstants.EvasionPerLevel * Math.Max(0, state.Level - 1) + state.Evasion);
+        double enemyHit = EnemyTable.HitRatingAt(enemyLevel);
+        double dodgeAttack = EvasionFormula.Chance(evasionRating, enemyHit);
+        double dodgeSpell = EvasionFormula.Chance(
+            evasionRating * (1.0 - GameConstants.EvasionSpellPenalty),
+            enemyHit);
+
+        // ---------- 护盾充能 / 返还 ----------
+        const double rechargeRatePercent = GameConstants.ShieldRechargePercentPerSecond;
+        double rechargePerSecond = maxEnergyShield * rechargeRatePercent / 100.0;
+        double lifeRegainCap = maxLife * GameConstants.RegainCapRatio;
+        double shieldRegainCap = maxEnergyShield * GameConstants.RegainCapRatio;
+
+        // ---------- 等效生命 ----------
+        // 物理击中（攻击）：闪避（攻击）→ 护甲（物理全额）
+        double physicalHitEhp = pool / ((1.0 - dodgeAttack) * (1.0 - armorPhysical));
+        // 元素法术：闪避（法术，闪避值 −40%）→ 护甲（非物理 60%）→ 平均抗性
+        double elementalSpellEhp = pool / ((1.0 - dodgeSpell) * (1.0 - armorNonPhysical) * (1.0 - averageResistance));
+        // 持续伤害：不吃闪避与护甲，只吃抗性
+        double dotEhp = pool / (1.0 - averageResistance);
 
         return new SurvivalResult(
             MaxLife: maxLife,
             MaxEnergyShield: maxEnergyShield,
             EffectivePool: pool,
-            PhysicalReduction: physicalReduction,
+            ResistanceCap: resistanceCap,
             FireResistance: fire,
             IceResistance: ice,
             LightningResistance: lightning,
             ErosionResistance: erosion,
-            AverageElementalReduction: averageElemental,
-            PhysicalEhp: physicalEhp,
-            ElementalEhp: elementalEhp);
+            AverageResistance: averageResistance,
+            Armor: armor,
+            ArmorReductionPhysical: armorPhysical,
+            ArmorReductionNonPhysical: armorNonPhysical,
+            EvasionRating: evasionRating,
+            EnemyHitRating: enemyHit,
+            EvasionChanceAttack: dodgeAttack,
+            EvasionChanceSpell: dodgeSpell,
+            ShieldRechargeDelaySeconds: GameConstants.ShieldRechargeDelaySeconds,
+            ShieldRechargeRatePercent: rechargeRatePercent,
+            ShieldRechargePerSecond: rechargePerSecond,
+            LifeRegainCap: lifeRegainCap,
+            ShieldRegainCap: shieldRegainCap,
+            RegainIntervalSeconds: GameConstants.RegainIntervalSeconds,
+            PhysicalHitEhp: physicalHitEhp,
+            ElementalSpellEhp: elementalSpellEhp,
+            DamageOverTimeEhp: dotEhp);
     }
 
-    /// <summary>把“百分点”形式的抗性输入换算为受上下限约束的小数减伤率。</summary>
-    public static double ClampResistance(double percent)
+    /// <summary>把“百分点”形式的抗性换算为受抗性上限约束的有效抗性（小数）。</summary>
+    public static double EffectiveResistance(double percent, double cap)
     {
         double fraction = percent / 100.0;
         if (double.IsNaN(fraction))
@@ -61,6 +105,8 @@ public static class SurvivalCalculator
             return 0;
         }
 
-        return Math.Clamp(fraction, GameConstants.MinResistance, GameConstants.MaxResistance);
+        return Math.Min(fraction, cap);
     }
+
+    private static double NonNegative(double value) => double.IsNaN(value) || value < 0 ? 0 : value;
 }

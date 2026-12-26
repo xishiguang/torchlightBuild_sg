@@ -4,14 +4,25 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d"
-             d:DesignHeight="700" d:DesignWidth="1180">
+             d:DesignHeight="900" d:DesignWidth="1180">
+
+    <UserControl.Resources>
+        <Style x:Key="CalcInputStyle" TargetType="TextBox" BasedOn="{StaticResource InputBoxStyle}">
+            <Setter Property="Margin" Value="0,5,0,0" />
+            <Setter Property="Padding" Value="9,6" />
+            <Setter Property="FontSize" Value="13" />
+        </Style>
+        <Style x:Key="CalcFieldLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource FieldLabelStyle}">
+            <Setter Property="FontSize" Value="12.5" />
+        </Style>
+    </UserControl.Resources>
 
     <StackPanel>
         <!-- 页头 -->
         <Grid Margin="2,0,0,16">
             <StackPanel>
                 <TextBlock Text="计算" Style="{StaticResource PageTitleStyle}" />
-                <TextBlock Text="汇总生存与伤害结果：修改「角色」「技能」页的任意输入后自动重算，也可点击右侧按钮手动刷新。"
+                <TextBlock Text="按基础规则汇总生存与伤害：角色 / 技能页与下方基础输入任意改动后自动重算，也可点击右侧按钮手动刷新。"
                            Style="{StaticResource PageSubtitleStyle}" />
             </StackPanel>
             <Button Content="重新计算"
@@ -29,49 +40,147 @@
                     <TextBlock Text="{Binding Result.Survival.EffectivePool, StringFormat={}{0:N0}}"
                                Style="{StaticResource MetricValueStyle}"
                                Foreground="{StaticResource Brush.Life}" />
-                    <TextBlock Text="生命 + 护盾" Style="{StaticResource MetricHintStyle}" />
+                    <TextBlock Text="生命 + 护盾（护盾先结算）" Style="{StaticResource MetricHintStyle}" />
                 </StackPanel>
             </Border>
 
             <Border Style="{StaticResource MetricCardStyle}" Margin="6,0">
                 <StackPanel>
-                    <TextBlock Text="物理等效生命" Style="{StaticResource MetricLabelStyle}" />
-                    <TextBlock Text="{Binding Result.Survival.PhysicalEhp, StringFormat={}{0:N0}}"
+                    <TextBlock Text="物理击中 · 等效生命" Style="{StaticResource MetricLabelStyle}" />
+                    <TextBlock Text="{Binding Result.Survival.PhysicalHitEhp, StringFormat={}{0:N0}}"
                                Style="{StaticResource MetricValueStyle}"
                                Foreground="{StaticResource Brush.Accent}" />
-                    <TextBlock Text="护甲减伤后" Style="{StaticResource MetricHintStyle}" />
+                    <TextBlock Text="闪避 × 护甲减伤后" Style="{StaticResource MetricHintStyle}" />
                 </StackPanel>
             </Border>
 
             <Border Style="{StaticResource MetricCardStyle}" Margin="6,0">
                 <StackPanel>
-                    <TextBlock Text="元素等效生命" Style="{StaticResource MetricLabelStyle}" />
-                    <TextBlock Text="{Binding Result.Survival.ElementalEhp, StringFormat={}{0:N0}}"
+                    <TextBlock Text="元素法术 · 等效生命" Style="{StaticResource MetricLabelStyle}" />
+                    <TextBlock Text="{Binding Result.Survival.ElementalSpellEhp, StringFormat={}{0:N0}}"
                                Style="{StaticResource MetricValueStyle}"
                                Foreground="{StaticResource Brush.Shield}" />
-                    <TextBlock Text="平均抗性后" Style="{StaticResource MetricHintStyle}" />
+                    <TextBlock Text="闪避 × 护甲(60%) × 抗性" Style="{StaticResource MetricHintStyle}" />
                 </StackPanel>
             </Border>
 
             <Border Style="{StaticResource MetricCardStyle}" Margin="6,0">
                 <StackPanel>
                     <TextBlock Text="期望单次命中" Style="{StaticResource MetricLabelStyle}" />
-                    <TextBlock Text="{Binding Result.Damage.ExpectedHitWithCrit, StringFormat={}{0:N1}}"
+                    <TextBlock Text="{Binding Result.Damage.ExpectedHit, StringFormat={}{0:N2}}"
                                Style="{StaticResource MetricValueStyle}" />
-                    <TextBlock Text="含暴击期望" Style="{StaticResource MetricHintStyle}" />
+                    <TextBlock Text="含暴击期望（持续点伤为每秒）" Style="{StaticResource MetricHintStyle}" />
                 </StackPanel>
             </Border>
 
             <Border Style="{StaticResource MetricCardStyle}" Margin="6,0">
                 <StackPanel>
                     <TextBlock Text="预期 DPS" Style="{StaticResource MetricLabelStyle}" />
-                    <TextBlock Text="{Binding Result.Damage.ExpectedDps, StringFormat={}{0:N1}}"
+                    <TextBlock Text="{Binding Result.Damage.ExpectedDps, StringFormat={}{0:N2}}"
                                Style="{StaticResource MetricValueStyle}"
                                Foreground="{StaticResource Brush.Accent}" />
-                    <TextBlock Text="命中 × 攻速" Style="{StaticResource MetricHintStyle}" />
+                    <TextBlock Text="命中 × 每秒攻击 / 施法次数" Style="{StaticResource MetricHintStyle}" />
                 </StackPanel>
             </Border>
         </UniformGrid>
+
+        <!-- 基础输入（临时：装备 / 天赋 / 追忆接入前手动填写） -->
+        <Border Style="{StaticResource CardStyle}" Margin="0,16,0,0">
+            <StackPanel>
+                <Grid>
+                    <StackPanel>
+                        <TextBlock Text="基础输入（临时）" Style="{StaticResource CardTitleStyle}" />
+                        <TextBlock Text="装备 / 天赋 / 追忆接入前的临时输入，语义等同于普通词条（固定值相加、百分比相加）；接入词条库后由汇总结果填充。属性在「角色」页、技能参数在「技能」页。"
+                                   Style="{StaticResource CardHintStyle}" />
+                    </StackPanel>
+                    <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" Orientation="Horizontal">
+                        <TextBlock Text="当前移动速度" FontSize="12" Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" />
+                        <TextBlock Margin="6,0,0,0" FontSize="14" FontWeight="Bold"
+                                   FontFamily="{StaticResource Font.Numeric}"
+                                   Foreground="{StaticResource Brush.Accent}"
+                                   Text="{Binding Result.Character.MovementSpeed, StringFormat={}{0:0.00} 米/秒}" />
+                    </StackPanel>
+                </Grid>
+
+                <Grid Margin="0,6,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="14" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="14" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="14" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- 第一行：敌人等级 / 护甲 / 额外闪避 / 抗性上限 -->
+                    <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,10,0,0">
+                        <TextBlock Text="敌人等级（护甲公式按 Min(等级,90)）" Style="{StaticResource CalcFieldLabelStyle}" />
+                        <TextBox Text="{Binding State.EnemyLevel, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource CalcInputStyle}" />
+                    </StackPanel>
+                    <StackPanel Grid.Row="0" Grid.Column="2" Margin="0,10,0,0">
+                        <TextBlock Text="护甲（初始 0）" Style="{StaticResource CalcFieldLabelStyle}" />
+                        <TextBox Text="{Binding State.Armor, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource CalcInputStyle}" />
+                    </StackPanel>
+                    <StackPanel Grid.Row="0" Grid.Column="4" Margin="0,10,0,0">
+                        <TextBlock Text="额外闪避值（等级另 +2/级）" Style="{StaticResource CalcFieldLabelStyle}" />
+                        <TextBox Text="{Binding State.Evasion, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource CalcInputStyle}" />
+                    </StackPanel>
+                    <StackPanel Grid.Row="0" Grid.Column="6" Margin="0,10,0,0">
+                        <TextBlock Text="抗性上限提高（% · 最高到 90%）" Style="{StaticResource CalcFieldLabelStyle}" />
+                        <TextBox Text="{Binding State.ResistanceCapBonusPercent, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource CalcInputStyle}" />
+                    </StackPanel>
+
+                    <!-- 第二行：四系抗性 -->
+                    <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,10,0,0">
+                        <TextBlock Text="火焰抗性（%）" Style="{StaticResource CalcFieldLabelStyle}" />
+                        <TextBox Text="{Binding State.FireResistancePercent, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource CalcInputStyle}" />
+                    </StackPanel>
+                    <StackPanel Grid.Row="1" Grid.Column="2" Margin="0,10,0,0">
+                        <TextBlock Text="冰冷抗性（%）" Style="{StaticResource CalcFieldLabelStyle}" />
+                        <TextBox Text="{Binding State.IceResistancePercent, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource CalcInputStyle}" />
+                    </StackPanel>
+                    <StackPanel Grid.Row="1" Grid.Column="4" Margin="0,10,0,0">
+                        <TextBlock Text="闪电抗性（%）" Style="{StaticResource CalcFieldLabelStyle}" />
+                        <TextBox Text="{Binding State.LightningResistancePercent, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource CalcInputStyle}" />
+                    </StackPanel>
+                    <StackPanel Grid.Row="1" Grid.Column="6" Margin="0,10,0,0">
+                        <TextBlock Text="腐蚀抗性（%）" Style="{StaticResource CalcFieldLabelStyle}" />
+                        <TextBox Text="{Binding State.ErosionResistancePercent, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource CalcInputStyle}" />
+                    </StackPanel>
+
+                    <!-- 第三行：生命 / 护盾加成 -->
+                    <StackPanel Grid.Row="2" Grid.Column="0" Margin="0,10,0,0">
+                        <TextBlock Text="额外生命（固定值）" Style="{StaticResource CalcFieldLabelStyle}" />
+                        <TextBox Text="{Binding State.LifeFlatBonus, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource CalcInputStyle}" />
+                    </StackPanel>
+                    <StackPanel Grid.Row="2" Grid.Column="2" Margin="0,10,0,0">
+                        <TextBlock Text="生命提高（%）" Style="{StaticResource CalcFieldLabelStyle}" />
+                        <TextBox Text="{Binding State.LifeIncreasedPercent, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource CalcInputStyle}" />
+                    </StackPanel>
+                    <StackPanel Grid.Row="2" Grid.Column="4" Margin="0,10,0,0">
+                        <TextBlock Text="额外护盾（固定值）" Style="{StaticResource CalcFieldLabelStyle}" />
+                        <TextBox Text="{Binding State.EnergyShieldFlatBonus, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource CalcInputStyle}" />
+                    </StackPanel>
+                    <StackPanel Grid.Row="2" Grid.Column="6" Margin="0,10,0,0">
+                        <TextBlock Text="护盾提高（%）" Style="{StaticResource CalcFieldLabelStyle}" />
+                        <TextBox Text="{Binding State.EnergyShieldIncreasedPercent, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource CalcInputStyle}" />
+                    </StackPanel>
+
+                    <!-- 第四行：移动速度 -->
+                    <StackPanel Grid.Row="3" Grid.Column="0" Margin="0,10,0,0">
+                        <TextBlock Text="移动速度提高（% · 基础 6.5 米/秒）" Style="{StaticResource CalcFieldLabelStyle}" />
+                        <TextBox Text="{Binding State.MovementSpeedIncreasedPercent, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource CalcInputStyle}" />
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </Border>
 
         <!-- 明细：生存 / 伤害 -->
         <Grid Margin="0,16,0,0">
@@ -82,25 +191,27 @@
             </Grid.ColumnDefinitions>
 
             <!-- 生存明细 -->
-            <Border Grid.Column="0" Style="{StaticResource CardStyle}">
+            <Border Grid.Column="0" Style="{StaticResource CardStyle}" VerticalAlignment="Top">
                 <StackPanel>
                     <TextBlock Text="生存明细" Style="{StaticResource CardTitleStyle}" />
                     <ItemsControl ItemsSource="{Binding SurvivalRows}" Margin="0,8,0,0">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,0,0,1" Padding="0,9">
+                                <Border BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,0,0,1" Padding="0,8">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <TextBlock Text="{Binding Label}"
-                                                   FontSize="13.5"
+                                                   FontSize="13"
                                                    Foreground="{StaticResource Brush.TextSecondary}"
-                                                   VerticalAlignment="Center" />
+                                                   VerticalAlignment="Center"
+                                                   TextWrapping="Wrap" />
                                         <TextBlock Grid.Column="1"
                                                    Text="{Binding Value}"
-                                                   FontSize="13.5"
+                                                   Margin="10,0,0,0"
+                                                   FontSize="13"
                                                    FontWeight="SemiBold"
                                                    FontFamily="{StaticResource Font.Numeric}"
                                                    Foreground="{StaticResource Brush.TextPrimary}"
@@ -114,25 +225,27 @@
             </Border>
 
             <!-- 伤害明细 -->
-            <Border Grid.Column="2" Style="{StaticResource CardStyle}">
+            <Border Grid.Column="2" Style="{StaticResource CardStyle}" VerticalAlignment="Top">
                 <StackPanel>
                     <TextBlock Text="伤害明细" Style="{StaticResource CardTitleStyle}" />
                     <ItemsControl ItemsSource="{Binding DamageRows}" Margin="0,8,0,0">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,0,0,1" Padding="0,9">
+                                <Border BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,0,0,1" Padding="0,8">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <TextBlock Text="{Binding Label}"
-                                                   FontSize="13.5"
+                                                   FontSize="13"
                                                    Foreground="{StaticResource Brush.TextSecondary}"
-                                                   VerticalAlignment="Center" />
+                                                   VerticalAlignment="Center"
+                                                   TextWrapping="Wrap" />
                                         <TextBlock Grid.Column="1"
                                                    Text="{Binding Value}"
-                                                   FontSize="13.5"
+                                                   Margin="10,0,0,0"
+                                                   FontSize="13"
                                                    FontWeight="SemiBold"
                                                    FontFamily="{StaticResource Font.Numeric}"
                                                    Foreground="{StaticResource Brush.TextPrimary}"
@@ -188,13 +301,21 @@
         <!-- 公式说明 -->
         <Border Margin="0,16,0,0" Background="{StaticResource Brush.AccentSoft}" CornerRadius="10" Padding="16,12">
             <StackPanel>
-                <TextBlock Text="公式说明（初版占位，系数均集中在 src/TorchlightBuild.Core/GameConstants.cs）"
+                <TextBlock Text="基础公式（规则来源：游戏帮助手册 / 编年史；常数集中在 src/TorchlightBuild.Core/GameConstants.cs）"
                            FontSize="12.5"
                            FontWeight="SemiBold"
                            Foreground="{StaticResource Brush.Accent}" />
-                <TextBlock Margin="0,6,0,0" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}" TextWrapping="Wrap">
-                    <Run Text="生存：" />最大生命 = 基础生命 + 力量 × 系数；最大护盾 = 基础护盾 + 智慧 × 系数；有效生命池 = 两者之和；护甲减伤 = 护甲 ÷ (护甲 + 常数)，上限 90%；抗性减伤钳制在 −60% ~ 75%；等效生命 = 生命池 ÷ (1 − 对应减伤率)。<LineBreak />
-                    <Run Text="伤害：" />理论单次命中 = 基础伤害 × (1 + 增伤%) × (1 + 更多伤害%)；暴击期望乘区 = 1 + 暴击率 × (暴击伤害 − 1)；预期 DPS = 理论单次命中 × 暴击期望乘区 × 每秒攻击 / 施法次数。
+                <TextBlock Margin="0,6,0,0" FontSize="12.5" LineHeight="20" Foreground="{StaticResource Brush.TextSecondary}" TextWrapping="Wrap">
+                    <Run Text="生命 / 护盾：" FontWeight="SemiBold" />最大生命 = (50 + 13 × (等级 − 1) + 额外生命) × (1 + 生命提高%)；最大护盾 = 额外护盾 × (1 + 护盾提高%)，初始无护盾；护盾先于生命结算。<LineBreak />
+                    <Run Text="护盾充能：" FontWeight="SemiBold" />未受伤害 2 秒后开始，每秒充能 20% 最大护盾（最大护盾为 0 或已满时不充能）。<LineBreak />
+                    <Run Text="护甲：" FontWeight="SemiBold" />减伤率 = 护甲 ÷ (0.9 × 护甲 + 3000 + 300 × Min(敌人等级, 90))，上限 80%；对非物理伤害只生效 60%。<LineBreak />
+                    <Run Text="抗性：" FontWeight="SemiBold" />基础 0，基础上限 60%，可由「抗性上限」提高到最高 90%；有效抗性 = min(抗性, 上限)。<LineBreak />
+                    <Run Text="闪避：" FontWeight="SemiBold" />闪避值 = 2 × (等级 − 1) + 额外闪避；闪避率 = 1 − 敌人命中 × 1.15 ÷ (敌人命中 + 0.5 × 闪避值^0.75)，上限 75%；法术伤害的闪避值额外降低 40%。<LineBreak />
+                    <Run Text="返还：" FontWeight="SemiBold" />击中时立即返还已损失生命 / 护盾的一部分；生命返还与护盾返还上限均为 30%，间隔 0.5 秒且互相独立。<LineBreak />
+                    <Run Text="等效生命：" FontWeight="SemiBold" />物理击中 = 生命池 ÷ ((1 − 攻击闪避率) × (1 − 护甲物理减伤))；元素法术 = 生命池 ÷ ((1 − 法术闪避率) × (1 − 护甲非物理减伤) × (1 − 平均抗性))；持续伤害 = 生命池 ÷ (1 − 平均抗性)。<LineBreak />
+                    <Run Text="伤害：" FontWeight="SemiBold" />属性乘区 = 1 + 0.5% × 关联属性点合计；暴击前伤害 = 基础点伤 × 属性乘区 × (1 + 增伤%) × (1 + 更多伤害%)；最终暴击值 = (基础暴击值 + 固定加成) × (1 + 暴击值提高%)，实际暴击率 = 最终暴击值 ÷ 10000（上限 100%）；暴击伤害默认 150%；暴击期望乘区 = 1 + 暴击率 × (暴击伤害 − 1)。<LineBreak />
+                    <Run Text="速度与持续：" FontWeight="SemiBold" />攻击 / 法术：速度 = 基础速度 × (1 + 速度提高%)，输出间隔 = 1 ÷ 速度，DPS = 期望单次命中 × 速度；持续点伤：基础值为每秒伤害，不暴击、不乘速度；移动速度 = 6.5 × (1 + 移动速度提高%) 米/秒。<LineBreak />
+                    <Run Text="待校准：" FontWeight="SemiBold" />怪物护甲随等级的表 tlidb 未公开，当前按 1 级 0 → 90 级 27273 线性插值（占位）；怪物命中值按 tlidb Monster 表等级查表（1 级 130 → 90 级 680）。
                 </TextBlock>
             </StackPanel>
         </Border>
