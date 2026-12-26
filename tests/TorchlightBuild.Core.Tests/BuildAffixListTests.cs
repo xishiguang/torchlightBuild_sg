@@ -76,7 +76,8 @@ public class BuildAffixListTests
         Assert.Equal("固有 1", critDamage.SlotLabel);
         Assert.Equal("T1", critDamage.TierBadge);
         Assert.Equal("暴击伤害", critDamage.Name);
-        Assert.Equal("+(38-42)% 暴击伤害", critDamage.Text);
+        // 默认取上限 roll（42）；改 roll 后展示所选数值
+        Assert.Equal("+42% 暴击伤害", critDamage.Text);
 
         BuildAffixLine traitLevel = group.Lines[2];
         Assert.Equal("固有 2", traitLevel.SlotLabel);

@@ -153,6 +153,48 @@ public sealed class MemoryState
         }
     }
 
+    /// <summary>
+    /// 按词条位与序号设置已选词缀的 roll 值（品质比例 [0, 1]）；未装配词缀时忽略。
+    /// 只改变数值与展示文本，不改变词缀定义与档位。
+    /// </summary>
+    public void SetAffixRoll(MemoryAffixSlot slot, int index, double ratio)
+    {
+        double clamped = double.IsNaN(ratio) ? MemoryAffixRef.DefaultRatio : Math.Clamp(ratio, 0.0, 1.0);
+        switch (slot)
+        {
+            case MemoryAffixSlot.Base:
+                if (index != 0)
+                {
+                    throw new ArgumentOutOfRangeException(nameof(index), "基础词条位只有 1 个（序号 0）。");
+                }
+
+                if (BaseAffix is not null)
+                {
+                    BaseAffix = BaseAffix.With(BaseAffix.TierIndex, clamped);
+                }
+
+                break;
+            case MemoryAffixSlot.Inherent:
+                int inherentIndex = ValidateIndex(index, MemoryRules.InherentAffixCount);
+                if (_inherent[inherentIndex] is { } inherent)
+                {
+                    _inherent[inherentIndex] = inherent.With(inherent.TierIndex, clamped);
+                }
+
+                break;
+            case MemoryAffixSlot.Random:
+                int randomIndex = ValidateIndex(index, MemoryRules.RandomAffixCount);
+                if (_random[randomIndex] is { } random)
+                {
+                    _random[randomIndex] = random.With(random.TierIndex, clamped);
+                }
+
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(slot), slot, "未知的追忆词条位。");
+        }
+    }
+
     /// <summary>清空全部词条（保留稀有度与强化等级）。</summary>
     public void ClearAffixes()
     {
@@ -168,10 +210,8 @@ public sealed class MemoryState
         ? 0
         : BaseAffix.Definition.ValueAt(BaseAffix.Definition.TierIndexForLevel(Level), BaseAffix.Ratio);
 
-    /// <summary>基础词条在当前强化等级下的展示文本；未装配时返回空串。</summary>
-    public string BaseAffixText => BaseAffix is null
-        ? string.Empty
-        : BaseAffix.Definition.TextAt(BaseAffix.Definition.TierIndexForLevel(Level));
+    /// <summary>基础词条在当前强化等级与所选 roll 值下的展示文本；未装配时返回空串。</summary>
+    public string BaseAffixText => BaseAffix?.DisplayText ?? string.Empty;
 
     /// <summary>基础词条在当前强化等级下对应的 tlidb 档位标签（如 "17"）；未装配时为 null。</summary>
     public string? BaseAffixTierLabel => BaseAffix is null

@@ -70,7 +70,9 @@ public sealed class MemorySlotViewModel : ObservableObject
             return;
         }
 
-        string bonus = memory.TraitLevelBonusFromLevel > 0 ? $" · 特性 +{memory.TraitLevelBonusFromLevel}" : string.Empty;
-        StateText = $"{memory.Rarity.DisplayName()} · {memory.Level}/{memory.MaxLevel} 级{bonus}";
+        string main = $"{memory.Rarity.DisplayName()} · {memory.Level}/{memory.MaxLevel} 级";
+        StateText = memory.TraitLevelBonusFromLevel > 0
+            ? $"{main}\n特性 +{memory.TraitLevelBonusFromLevel}"
+            : main;
     }
 }

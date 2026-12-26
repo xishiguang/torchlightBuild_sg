@@ -132,7 +132,7 @@ public static class BuildAffixListBuilder
             SlotLabel: SlotLabel(slot, index),
             TierBadge: affix.TierBadge,
             Name: affix.Definition.Name,
-            Text: affix.Text,
+            Text: affix.DisplayText,
             IsEmpty: false);
     }
 

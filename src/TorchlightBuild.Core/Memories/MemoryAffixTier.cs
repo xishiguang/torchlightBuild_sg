@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
 using TorchlightBuild.Core.Affix;
 
 namespace TorchlightBuild.Core.Memories;
@@ -75,6 +77,95 @@ public sealed class MemoryAffixTier
 
         double clamped = double.IsNaN(ratio) ? 1 : Math.Clamp(ratio, 0.0, 1.0);
         return Min!.Value + clamped * (Max!.Value - Min!.Value);
+    }
+
+    /// <summary>
+    /// 该档位可选的 roll 值列表（由小到大）：区间型词缀列举区间内全部整数（如 2~4 → 2, 3, 4）；
+    /// 非整数区间按 10 等分取点；固定值（下限 = 上限）与纯文本词缀返回空列表。
+    /// </summary>
+    public IReadOnlyList<double> RollValues()
+    {
+        if (!HasRange)
+        {
+            return Array.Empty<double>();
+        }
+
+        double min = Min!.Value;
+        double max = Max!.Value;
+        bool integerBounds = Math.Abs(min - Math.Round(min)) < 1e-9 && Math.Abs(max - Math.Round(max)) < 1e-9;
+
+        if (integerBounds && max - min <= 100)
+        {
+            var integers = new List<double>((int)(max - min) + 1);
+            for (double v = Math.Round(min); v <= Math.Round(max) + 1e-9; v += 1)
+            {
+                integers.Add(v);
+            }
+
+            return integers;
+        }
+
+        var points = new List<double>(11);
+        for (int i = 0; i <= 10; i++)
+        {
+            double value = Math.Round(min + (max - min) * i / 10.0, 2, MidpointRounding.AwayFromZero);
+            if (points.Count == 0 || Math.Abs(points[^1] - value) > 1e-9)
+            {
+                points.Add(value);
+            }
+        }
+
+        return points;
+    }
+
+    /// <summary>把 roll 值换算为品质比例 [0, 1]（下限 → 0，上限 → 1，越界钳制）。</summary>
+    public double RatioForValue(double value)
+    {
+        if (!HasNumeric || !HasRange)
+        {
+            return 1.0;
+        }
+
+        return Math.Clamp((value - Min!.Value) / (Max!.Value - Min!.Value), 0.0, 1.0);
+    }
+
+    /// <summary>
+    /// 把展示文本里的区间 / 数值替换为指定 roll 值：
+    /// 如 <c>+(2-4)% 火焰抗性上限</c> 取值 3 → <c>+3% 火焰抗性上限</c>；纯文本词缀原样返回。
+    /// </summary>
+    public string TextForValue(double value)
+    {
+        if (!HasNumeric)
+        {
+            return Text;
+        }
+
+        string rolled = FormatNumber(value);
+        if (!HasRange)
+        {
+            return Text;
+        }
+
+        string rangePattern = @"\(\s*" + Regex.Escape(FormatNumber(Min!.Value)) + @"\s*[-~]\s*"
+            + Regex.Escape(FormatNumber(Max!.Value)) + @"\s*\)";
+        if (Regex.IsMatch(Text, rangePattern))
+        {
+            return Regex.Replace(Text, rangePattern, rolled, RegexOptions.None, TimeSpan.FromSeconds(1));
+        }
+
+        // 兜底：文本里直接替换第一个出现的下限数字
+        string raw = FormatNumber(Min!.Value);
+        int index = Text.IndexOf(raw, StringComparison.Ordinal);
+        return index < 0 ? Text : string.Concat(Text.AsSpan(0, index), rolled, Text.AsSpan(index + raw.Length));
+    }
+
+    /// <summary>数值的展示格式：整数不带小数点，其余去掉多余尾零（最多 3 位小数）。</summary>
+    public static string FormatNumber(double value)
+    {
+        double rounded = Math.Round(value, 3, MidpointRounding.AwayFromZero);
+        return Math.Abs(rounded - Math.Round(rounded)) < 1e-9
+            ? ((long)Math.Round(rounded)).ToString(CultureInfo.InvariantCulture)
+            : rounded.ToString("0.###", CultureInfo.InvariantCulture);
     }
 
     public override string ToString() => $"{Label}: {Text}";

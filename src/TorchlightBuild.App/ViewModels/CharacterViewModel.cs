@@ -184,7 +184,7 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
 
     private void OnMemorySlotSelected(MemorySlotViewModel slot)
     {
-        if (!slot.IsSelectable || _selectedMemorySlot == slot.Index)
+        if (!slot.IsSelectable)
         {
             return;
         }
@@ -192,6 +192,7 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         _selectedMemorySlot = slot.Index;
         MemoryKind kind = (MemoryKind)slot.Index;
         MemoryEditor.Load(_state.Memories[kind], _memoryDb[kind]);
+        MemoryEditor.Open();
         RefreshMemorySlots();
         OnPropertyChanged(nameof(SelectedMemorySlotIndex));
     }

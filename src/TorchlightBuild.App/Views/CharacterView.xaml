@@ -266,6 +266,105 @@
             </Setter>
         </Style>
 
+        <!-- 追忆 roll 值下拉框 -->
+        <Style x:Key="RollComboBoxItemStyle" TargetType="ComboBoxItem">
+            <Setter Property="Foreground" Value="{StaticResource Brush.TextPrimary}" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="FontFamily" Value="{StaticResource Font.Numeric}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBoxItem">
+                        <Border x:Name="Bd" Background="Transparent" CornerRadius="5" Padding="8,3">
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource Brush.Hover}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource Brush.AccentSoft}" />
+                                <Setter Property="Foreground" Value="{StaticResource Brush.Accent}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="RollComboBoxStyle" TargetType="ComboBox">
+            <Setter Property="Foreground" Value="{StaticResource Brush.TextPrimary}" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="FontFamily" Value="{StaticResource Font.Numeric}" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="Width" Value="58" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="MaxDropDownHeight" Value="220" />
+            <Setter Property="ItemContainerStyle" Value="{StaticResource RollComboBoxItemStyle}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid>
+                            <ToggleButton x:Name="Toggle" Focusable="False" ClickMode="Press"
+                                          IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource AncestorType={x:Type ComboBox}}}">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border x:Name="Bd" Background="#10131B"
+                                                BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" CornerRadius="6">
+                                            <Grid>
+                                                <ContentPresenter Margin="8,0,18,0" VerticalAlignment="Center" HorizontalAlignment="Left"
+                                                                  Content="{Binding SelectedItem.Label, RelativeSource={RelativeSource AncestorType={x:Type ComboBox}}}" />
+                                                <Path Data="M 0 0 L 4 4 L 8 0" Stroke="{StaticResource Brush.TextMuted}" StrokeThickness="1.4"
+                                                      HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                            </Grid>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brush.Accent}" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom"
+                                   AllowsTransparency="True" Focusable="False" PopupAnimation="Fade" StaysOpen="False">
+                                <Border Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}"
+                                        BorderThickness="1" CornerRadius="8" Margin="0,3,0,0" Padding="3"
+                                        MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType={x:Type ComboBox}}}">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                                        <ItemsPresenter />
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 追忆编辑弹窗底栏的「完成」按钮 -->
+        <Style x:Key="MemoryDoneButtonStyle" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="#1A1408" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{StaticResource Brush.Accent}" CornerRadius="7" Padding="18,5">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.85" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- 特性等级数字按钮 -->
         <Style x:Key="RankButtonStyle" TargetType="Button">
             <Setter Property="Width" Value="28" />
@@ -600,13 +699,13 @@
                 <RowDefinition Height="2*" />
             </Grid.RowDefinitions>
 
-            <!-- 上 1/3：追忆选择（0 ~ 3 四个槽位） -->
+            <!-- 上 1/3：追忆选择（0 ~ 3 四个槽位；点击 1 / 2 / 3 图标打开编辑弹窗） -->
             <Border Grid.Row="0" Style="{StaticResource CardStyle}" Padding="20,12">
-                <Grid x:Name="MemoryEditorHost">
+                <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
                     <!-- 标题行 -->
@@ -617,13 +716,14 @@
                                 <TextBlock Text="槽位 0 – 3" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource Brush.Accent}" />
                             </Border>
                         </StackPanel>
-                        <TextBlock Text="0 号暂不可选 · 每件追忆：1 基础 + 2 固有 + 2 随机"
+                        <TextBlock Text="点击追忆图标编辑"
                                    FontSize="11" Foreground="{StaticResource Brush.TextMuted}"
                                    HorizontalAlignment="Right" VerticalAlignment="Center" />
                     </Grid>
 
                     <!-- 四个追忆槽位：0 锁定；1 / 2 / 3 为 本源的追忆 / 守己的追忆 / 奋进的追忆 -->
-                    <ItemsControl Grid.Row="1" ItemsSource="{Binding MemorySlots}" Margin="0,8,0,0">
+                    <ItemsControl Grid.Row="1" ItemsSource="{Binding MemorySlots}" Margin="0,8,0,0"
+                                  VerticalAlignment="Center">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <UniformGrid Rows="1" Columns="4" />
@@ -634,20 +734,20 @@
                                 <Button Style="{StaticResource MemorySlotButtonStyle}"
                                         Command="{Binding SelectCommand}"
                                         IsEnabled="{Binding IsSelectable}"
-                                        Margin="0,0,6,0"
+                                        Margin="0,0,8,0"
                                         ToolTip="{Binding StateText}">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
-                                        <Border Width="34" Height="34" CornerRadius="7" Background="#1A1F2B"
+                                        <Border Width="48" Height="48" CornerRadius="9" Background="#1A1F2B"
                                                 BorderBrush="{StaticResource Brush.Border}" BorderThickness="1">
                                             <Grid>
                                                 <Image Source="{Binding Icon}" Stretch="UniformToFill"
                                                        RenderOptions.BitmapScalingMode="HighQuality" />
                                                 <TextBlock Text="{Binding IndexText}"
-                                                           FontSize="15" FontWeight="Bold"
+                                                           FontSize="20" FontWeight="Bold"
                                                            FontFamily="{StaticResource Font.Numeric}"
                                                            Foreground="{StaticResource Brush.TextMuted}"
                                                            HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -664,13 +764,13 @@
                                                 </TextBlock>
                                             </Grid>
                                         </Border>
-                                        <StackPanel Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold"
+                                        <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold"
                                                        Foreground="{StaticResource Brush.TextPrimary}"
                                                        TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Text="{Binding StateText}" FontSize="10" Margin="0,2,0,0"
+                                            <TextBlock Text="{Binding StateText}" FontSize="10.5" Margin="0,3,0,0"
                                                        Foreground="{StaticResource Brush.TextMuted}"
-                                                       TextTrimming="CharacterEllipsis" />
+                                                       TextWrapping="Wrap" />
                                         </StackPanel>
                                     </Grid>
                                 </Button>
@@ -678,193 +778,10 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
 
-                    <!-- 追忆编辑：稀有度 / 等级 / 特性等级提示 / 5 个词条位（高度不足时内部滚动） -->
-                    <ScrollViewer Grid.Row="2" Margin="0,8,0,0"
-                                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                                  Focusable="False">
-                        <StackPanel>
-                            <!-- 稀有度 + 等级 + 特性等级加成 -->
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="稀有度" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" Margin="0,0,6,0" />
-                                    <ItemsControl ItemsSource="{Binding MemoryEditor.RarityOptions}">
-                                        <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate>
-                                                <StackPanel Orientation="Horizontal" />
-                                            </ItemsPanelTemplate>
-                                        </ItemsControl.ItemsPanel>
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Button Style="{StaticResource MemoryRarityChipStyle}"
-                                                        Content="{Binding Label}"
-                                                        Foreground="{Binding ColorBrush}"
-                                                        Command="{Binding SelectCommand}"
-                                                        ToolTip="{Binding ToolTipText}" />
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </StackPanel>
-
-                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="等级" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" Margin="0,0,6,0" />
-                                    <TextBox Width="42"
-                                             Style="{StaticResource LevelBoxStyle}"
-                                             TextAlignment="Center"
-                                             ToolTip="追忆强化等级（上限由稀有度决定：普通 10 / 魔法 20 / 稀有 30 / 卓越 40 / 至臻 50）"
-                                             Text="{Binding MemoryEditor.Level, UpdateSourceTrigger=PropertyChanged}" />
-                                    <TextBlock Text="{Binding MemoryEditor.MaxLevelText}" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}"
-                                               VerticalAlignment="Center" Margin="4,0,10,0" />
-                                    <TextBlock Text="{Binding MemoryEditor.TraitBonusText}" FontSize="11" VerticalAlignment="Center">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock">
-                                                <Setter Property="Foreground" Value="{StaticResource Brush.TextMuted}" />
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding MemoryEditor.HasTraitLevelBonus}" Value="True">
-                                                        <Setter Property="Foreground" Value="{StaticResource Brush.Accent}" />
-                                                        <Setter Property="FontWeight" Value="SemiBold" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
-                                </StackPanel>
-                            </Grid>
-
-                            <!-- 5 个词条位：基础 1 + 固有 2 + 随机 2 -->
-                            <ItemsControl ItemsSource="{Binding MemoryEditor.AffixSlots}" Margin="0,7,0,0">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Grid Margin="0,0,0,4">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-
-                                            <!-- 词条位标签 -->
-                                            <Border Background="#1E2433" CornerRadius="5" Padding="6,3" VerticalAlignment="Center" MinWidth="44">
-                                                <TextBlock Text="{Binding SlotLabel}" FontSize="10.5" FontWeight="SemiBold"
-                                                           Foreground="{StaticResource Brush.TextSecondary}" HorizontalAlignment="Center" />
-                                            </Border>
-
-                                            <!-- 当前词缀：点击打开候选列表（按标签过滤） -->
-                                            <Button Grid.Column="1" Margin="6,0,0,0"
-                                                    Style="{StaticResource MemoryAffixRowStyle}"
-                                                    Command="{Binding OpenCommand}"
-                                                    ToolTip="点击选择词缀（按 { 追忆, 追忆名, 词条位 } 标签从追忆词缀库过滤）">
-                                                <Grid>
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="Auto" />
-                                                        <ColumnDefinition Width="*" />
-                                                        <ColumnDefinition Width="Auto" />
-                                                    </Grid.ColumnDefinitions>
-                                                    <TextBlock Text="{Binding Name}" FontSize="12" MaxWidth="112"
-                                                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
-                                                        <TextBlock.Style>
-                                                            <Style TargetType="TextBlock">
-                                                                <Setter Property="FontWeight" Value="SemiBold" />
-                                                                <Setter Property="Foreground" Value="{StaticResource Brush.TextPrimary}" />
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding IsEmpty}" Value="True">
-                                                                        <Setter Property="FontWeight" Value="Normal" />
-                                                                        <Setter Property="Foreground" Value="{StaticResource Brush.TextMuted}" />
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </TextBlock.Style>
-                                                    </TextBlock>
-                                                    <TextBlock Grid.Column="1" Text="{Binding Detail}" FontSize="11"
-                                                               Foreground="{StaticResource Brush.TextSecondary}"
-                                                               VerticalAlignment="Center" Margin="8,0,4,0"
-                                                               TextTrimming="CharacterEllipsis" />
-                                                    <Border Grid.Column="2" Background="{StaticResource Brush.AccentSoft}" CornerRadius="4"
-                                                            Padding="5,1" VerticalAlignment="Center"
-                                                            Visibility="{Binding HasBadge, Converter={StaticResource BoolToVisibility}}">
-                                                        <TextBlock Text="{Binding Badge}" FontSize="10" FontWeight="SemiBold"
-                                                                   Foreground="{StaticResource Brush.Accent}" />
-                                                    </Border>
-                                                </Grid>
-                                            </Button>
-
-                                            <!-- 清空词条位 -->
-                                            <Button Grid.Column="2" Content="×"
-                                                    Style="{StaticResource MemoryClearButtonStyle}"
-                                                    Command="{Binding ClearCommand}"
-                                                    Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisibility}}"
-                                                    ToolTip="清空该词条位" />
-                                        </Grid>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-                    </ScrollViewer>
-
-                    <!-- 追忆词缀选择器：候选列表来自当前追忆该词条位的词缀池（按标签过滤） -->
-                    <Popup IsOpen="{Binding MemoryEditor.IsPickerOpen, Mode=TwoWay}"
-                           PlacementTarget="{Binding ElementName=MemoryEditorHost}"
-                           Placement="Bottom"
-                           VerticalOffset="6"
-                           AllowsTransparency="True"
-                           PopupAnimation="Fade"
-                           StaysOpen="False">
-                        <Border Background="{StaticResource Brush.Surface}"
-                                BorderBrush="{StaticResource Brush.Border}"
-                                BorderThickness="1"
-                                CornerRadius="12"
-                                Padding="10,10,10,8"
-                                Margin="0,4,8,10"
-                                Width="440"
-                                MaxHeight="330">
-                            <Border.Effect>
-                                <DropShadowEffect BlurRadius="18" ShadowDepth="4" Opacity="0.45" Color="#000000" />
-                            </Border.Effect>
-                            <Grid>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="*" />
-                                </Grid.RowDefinitions>
-                                <Grid Margin="4,0,0,8">
-                                    <TextBlock Text="{Binding MemoryEditor.PickerTitle}" FontSize="12.5" FontWeight="SemiBold"
-                                               Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
-                                    <Button Content="关闭" Style="{StaticResource MemoryPickerCloseStyle}"
-                                            Command="{Binding MemoryEditor.ClosePickerCommand}"
-                                            HorizontalAlignment="Right" />
-                                </Grid>
-                                <ScrollViewer Grid.Row="1" MaxHeight="270"
-                                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                                              Focusable="False">
-                                    <ItemsControl ItemsSource="{Binding MemoryEditor.PickerCandidates}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Button Style="{StaticResource MemoryPickerItemStyle}" Command="{Binding SelectCommand}">
-                                                    <Grid>
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="Auto" />
-                                                            <ColumnDefinition Width="*" />
-                                                            <ColumnDefinition Width="Auto" />
-                                                        </Grid.ColumnDefinitions>
-                                                        <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold"
-                                                                   Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
-                                                        <TextBlock Grid.Column="1" Text="{Binding SampleText}" FontSize="11.5"
-                                                                   Foreground="{StaticResource Brush.TextSecondary}"
-                                                                   Margin="10,0,6,0" VerticalAlignment="Center" TextWrapping="Wrap" />
-                                                        <TextBlock Grid.Column="2" Text="{Binding Badge}" FontSize="10" FontWeight="SemiBold"
-                                                                   Foreground="{StaticResource Brush.Accent}" VerticalAlignment="Center" />
-                                                    </Grid>
-                                                </Button>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </ScrollViewer>
-                            </Grid>
-                        </Border>
-                    </Popup>
+                    <!-- 底部说明 -->
+                    <TextBlock Grid.Row="2" Margin="0,8,0,0" FontSize="11" Foreground="{StaticResource Brush.TextMuted}"
+                               Text="0 号暂不可选 · 每件追忆：1 基础 + 2 固有 + 2 随机 · 点击 1 / 2 / 3 号追忆图标打开编辑弹窗（稀有度、等级、词缀与 roll 值）"
+                               TextWrapping="Wrap" />
                 </Grid>
             </Border>
 
@@ -1137,5 +1054,246 @@
                 </Grid>
             </Border>
         </Grid>
+        <!-- ==================== 追忆编辑弹窗（模态遮罩，点击追忆图标打开） ==================== -->
+        <Grid Grid.ColumnSpan="3" Panel.ZIndex="80"
+              Visibility="{Binding MemoryEditor.IsOpen, Converter={StaticResource BoolToVisibility}}"
+              Background="#B80B0D12">
+            <Border Width="700" MaxHeight="560" VerticalAlignment="Center" HorizontalAlignment="Center"
+                    Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1"
+                    CornerRadius="14">
+                <Grid x:Name="MemoryDialogHost">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- 弹窗标题 -->
+                    <Border Grid.Row="0" BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,0,0,1" Padding="18,12">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Border Width="42" Height="42" CornerRadius="8" Background="#1A1F2B"
+                                    BorderBrush="{StaticResource Brush.Border}" BorderThickness="1">
+                                <Image Source="{Binding MemoryEditor.Icon}" Stretch="UniformToFill"
+                                       RenderOptions.BitmapScalingMode="HighQuality" />
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding MemoryEditor.Title}" FontSize="15" FontWeight="SemiBold"
+                                           Foreground="{StaticResource Brush.TextPrimary}" />
+                                <TextBlock Text="编辑追忆 · 稀有度 / 强化等级 / 词缀与 roll 值" FontSize="11" Margin="0,2,0,0"
+                                           Foreground="{StaticResource Brush.TextMuted}" />
+                            </StackPanel>
+                            <Button Grid.Column="2" Content="×" Style="{StaticResource MemoryClearButtonStyle}"
+                                    Command="{Binding MemoryEditor.CloseCommand}" ToolTip="关闭" VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+
+                    <!-- 弹窗内容 + 词缀选择器（内嵌覆盖层） -->
+                    <Grid Grid.Row="1">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                            <StackPanel Margin="18,14,18,12">
+                                <!-- 稀有度 -->
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="稀有度" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <ItemsControl ItemsSource="{Binding MemoryEditor.RarityOptions}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Orientation="Horizontal" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Style="{StaticResource MemoryRarityChipStyle}"
+                                                        Content="{Binding Label}"
+                                                        Foreground="{Binding ColorBrush}"
+                                                        Command="{Binding SelectCommand}"
+                                                        ToolTip="{Binding ToolTipText}" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock Text="切换后等级自动设为该稀有度上限" FontSize="10.5" Margin="8,0,0,0"
+                                               Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" />
+                                </StackPanel>
+
+                                <!-- 等级 + 特性加成 -->
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,12,0,0">
+                                    <TextBlock Text="强化等级" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <TextBox Width="46"
+                                             Style="{StaticResource LevelBoxStyle}"
+                                             TextAlignment="Center"
+                                             ToolTip="追忆强化等级（上限由稀有度决定：普通 10 / 魔法 20 / 稀有 30 / 卓越 40 / 至臻 50）"
+                                             Text="{Binding MemoryEditor.Level, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Text="{Binding MemoryEditor.MaxLevelText}" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}"
+                                               VerticalAlignment="Center" Margin="4,0,12,0" />
+                                    <TextBlock Text="{Binding MemoryEditor.TraitBonusText}" FontSize="11" VerticalAlignment="Center">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="{StaticResource Brush.TextMuted}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding MemoryEditor.HasTraitLevelBonus}" Value="True">
+                                                        <Setter Property="Foreground" Value="{StaticResource Brush.Accent}" />
+                                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
+
+                                <!-- 5 个词条位：基础 1 + 固有 2 + 随机 2（区间型词缀可选 roll 值） -->
+                                <ItemsControl ItemsSource="{Binding MemoryEditor.AffixSlots}" Margin="0,12,0,0">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,0,0,5">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+
+                                                <!-- 词条位标签 -->
+                                                <Border Background="#1E2433" CornerRadius="5" Padding="6,3" VerticalAlignment="Center" MinWidth="46">
+                                                    <TextBlock Text="{Binding SlotLabel}" FontSize="10.5" FontWeight="SemiBold"
+                                                               Foreground="{StaticResource Brush.TextSecondary}" HorizontalAlignment="Center" />
+                                                </Border>
+
+                                                <!-- 当前词缀：点击打开候选列表（按标签过滤） -->
+                                                <Button Grid.Column="1" Margin="6,0,0,0"
+                                                        Style="{StaticResource MemoryAffixRowStyle}"
+                                                        Command="{Binding OpenCommand}"
+                                                        ToolTip="点击选择词缀（按 { 追忆, 追忆名, 词条位 } 标签从追忆词缀库过滤）">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Text="{Binding Name}" FontSize="12" MaxWidth="140"
+                                                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                                                    <Setter Property="Foreground" Value="{StaticResource Brush.TextPrimary}" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsEmpty}" Value="True">
+                                                                            <Setter Property="FontWeight" Value="Normal" />
+                                                                            <Setter Property="Foreground" Value="{StaticResource Brush.TextMuted}" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                        <TextBlock Grid.Column="1" Text="{Binding Detail}" FontSize="11"
+                                                                   Foreground="{StaticResource Brush.TextSecondary}"
+                                                                   VerticalAlignment="Center" Margin="8,0,4,0"
+                                                                   TextTrimming="CharacterEllipsis" />
+                                                        <Border Grid.Column="2" Background="{StaticResource Brush.AccentSoft}" CornerRadius="4"
+                                                                Padding="5,1" VerticalAlignment="Center"
+                                                                Visibility="{Binding HasBadge, Converter={StaticResource BoolToVisibility}}">
+                                                            <TextBlock Text="{Binding Badge}" FontSize="10" FontWeight="SemiBold"
+                                                                       Foreground="{StaticResource Brush.Accent}" />
+                                                        </Border>
+                                                    </Grid>
+                                                </Button>
+
+                                                <!-- 区间型词缀的 roll 值选择 -->
+                                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0"
+                                                            Visibility="{Binding HasRoll, Converter={StaticResource BoolToVisibility}}"
+                                                            ToolTip="{Binding RollRangeText}">
+                                                    <TextBlock Text="roll" FontSize="10" Foreground="{StaticResource Brush.TextMuted}"
+                                                               VerticalAlignment="Center" Margin="0,0,4,0" />
+                                                    <ComboBox Style="{StaticResource RollComboBoxStyle}"
+                                                              ItemsSource="{Binding RollOptions}"
+                                                              SelectedItem="{Binding SelectedRoll, Mode=TwoWay}">
+                                                        <ComboBox.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <TextBlock Text="{Binding Label}" />
+                                                            </DataTemplate>
+                                                        </ComboBox.ItemTemplate>
+                                                    </ComboBox>
+                                                </StackPanel>
+
+                                                <!-- 清空词条位 -->
+                                                <Button Grid.Column="3" Content="×"
+                                                        Style="{StaticResource MemoryClearButtonStyle}"
+                                                        Command="{Binding ClearCommand}"
+                                                        Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisibility}}"
+                                                        ToolTip="清空该词条位" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <TextBlock Margin="0,4,0,0" FontSize="10.5" Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap"
+                                           Text="点击词条位选择词缀（按标签过滤）；区间型词缀可在右侧选择 roll 值（如 +(2-4)% → 2 / 3 / 4），默认取上限。" />
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <!-- 词缀选择器覆盖层（候选来自当前追忆该词条位的词缀池） -->
+                        <Grid Background="#D90F1116"
+                              Visibility="{Binding MemoryEditor.IsPickerOpen, Converter={StaticResource BoolToVisibility}}">
+                            <Border Width="470" MaxHeight="360" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                    Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}"
+                                    BorderThickness="1" CornerRadius="12" Padding="10,10,10,8">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+                                    <Grid Margin="4,0,0,8">
+                                        <TextBlock Text="{Binding MemoryEditor.PickerTitle}" FontSize="12.5" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
+                                        <Button Content="关闭" Style="{StaticResource MemoryPickerCloseStyle}"
+                                                Command="{Binding MemoryEditor.ClosePickerCommand}"
+                                                HorizontalAlignment="Right" />
+                                    </Grid>
+                                    <ScrollViewer Grid.Row="1" MaxHeight="300"
+                                                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                                  Focusable="False">
+                                        <ItemsControl ItemsSource="{Binding MemoryEditor.PickerCandidates}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Button Style="{StaticResource MemoryPickerItemStyle}" Command="{Binding SelectCommand}">
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold"
+                                                                       Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
+                                                            <TextBlock Grid.Column="1" Text="{Binding SampleText}" FontSize="11.5"
+                                                                       Foreground="{StaticResource Brush.TextSecondary}"
+                                                                       Margin="10,0,6,0" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                                            <TextBlock Grid.Column="2" Text="{Binding Badge}" FontSize="10" FontWeight="SemiBold"
+                                                                       Foreground="{StaticResource Brush.Accent}" VerticalAlignment="Center" />
+                                                        </Grid>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </Grid>
+                            </Border>
+                        </Grid>
+                    </Grid>
+
+                    <!-- 弹窗底栏 -->
+                    <Border Grid.Row="2" BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,1,0,0" Padding="18,10">
+                        <Grid>
+                            <TextBlock Text="修改会立即生效并同步到「计算」页词缀列表" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" />
+                            <Button Content="完成" Command="{Binding MemoryEditor.CloseCommand}" HorizontalAlignment="Right"
+                                    Style="{StaticResource MemoryDoneButtonStyle}" />
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Border>
+        </Grid>
+
     </Grid>
 </UserControl>
