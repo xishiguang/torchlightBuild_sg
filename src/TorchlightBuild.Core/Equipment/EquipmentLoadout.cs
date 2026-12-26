@@ -3,11 +3,17 @@ using System.Collections.ObjectModel;
 namespace TorchlightBuild.Core.Equipment;
 
 /// <summary>
-/// 装备实例上已选择的一条词缀：<see cref="Affix"/>（词缀族）+ 当前选中的 T 阶 <see cref="Tier"/>。
+/// 装备实例上已选择的一条词缀：<see cref="Affix"/>（词缀族）+ 当前选中的 T 阶 <see cref="Tier"/> + 各数值区间的 roll 值。
+/// 对象不可变：修改 roll 值通过 <see cref="WithRollValues"/> 生成新实例，保证草稿副本与已保存实例互不影响。
 /// </summary>
 public sealed class EquipmentAffixChoice
 {
-    public EquipmentAffixChoice(EquipmentAffixDefinition affix, EquipmentAffixTier tier)
+    private readonly double[] _rollValues;
+
+    /// <param name="affix">词缀定义。</param>
+    /// <param name="tier">选定的 T 阶。</param>
+    /// <param name="rollValues">各数值区间选定的 roll 值；未给出或缺位的区间默认取上限（满值 Max），越界自动钳制到 [Min, Max]。</param>
+    public EquipmentAffixChoice(EquipmentAffixDefinition affix, EquipmentAffixTier tier, IReadOnlyList<double>? rollValues = null)
     {
         ArgumentNullException.ThrowIfNull(affix);
         ArgumentNullException.ThrowIfNull(tier);
@@ -18,6 +24,15 @@ public sealed class EquipmentAffixChoice
 
         Affix = affix;
         Tier = tier;
+        _rollValues = new double[tier.Ranges.Count];
+        for (int i = 0; i < tier.Ranges.Count; i++)
+        {
+            EquipmentAffixRange range = tier.Ranges[i];
+            double value = rollValues is not null && i < rollValues.Count ? rollValues[i] : range.Max;
+            _rollValues[i] = double.IsNaN(value) || double.IsInfinity(value)
+                ? range.Max
+                : Math.Clamp(value, range.Min, range.Max);
+        }
     }
 
     public EquipmentAffixDefinition Affix { get; }
@@ -26,11 +41,39 @@ public sealed class EquipmentAffixChoice
 
     public string TierLabel => Tier.TierLabel;
 
+    /// <summary>原始区间模板文本（如 <c>+(23-25)% 生命返还</c>）；按 roll 渲染后的文本请用 <see cref="DisplayText"/>。</summary>
     public string Text => Tier.Text;
+
+    /// <summary>按当前所选 roll 值渲染后的展示文本（如 roll=24 → <c>+24% 生命返还</c>）。</summary>
+    public string DisplayText => Tier.TextForValues(_rollValues);
+
+    /// <summary>各数值区间当前选定的 roll 值（长度等于 <c>Tier.Ranges.Count</c>，固定值区间为其固定值）。</summary>
+    public IReadOnlyList<double> RollValues => Array.AsReadOnly(_rollValues);
+
+    /// <summary>当前词缀 T 阶是否含可选 roll 的波动数值区间。</summary>
+    public bool HasRollRange => Tier.HasRange;
+
+    /// <summary>生成同一词缀同一 T 阶、替换 roll 值后的新选择实例。</summary>
+    public EquipmentAffixChoice WithRollValues(IReadOnlyList<double>? rollValues)
+        => new(Affix, Tier, rollValues);
+
+    /// <summary>切换到同一词缀的另一 T 阶：各区间 roll 比例保持不变（新档位默认取对应比例值）。</summary>
+    public EquipmentAffixChoice WithTier(EquipmentAffixTier newTier)
+    {
+        ArgumentNullException.ThrowIfNull(newTier);
+        var values = new double[newTier.Ranges.Count];
+        for (int i = 0; i < values.Length; i++)
+        {
+            double ratio = i < Tier.Ranges.Count ? Tier.Ranges[i].RatioForValue(_rollValues[i]) : 1.0;
+            values[i] = newTier.Ranges[i].ValueAt(ratio);
+        }
+
+        return new EquipmentAffixChoice(Affix, newTier, values);
+    }
 
     public EquipmentAffixCategory Category => Affix.Category;
 
-    public override string ToString() => $"{TierLabel} {Text.Replace('\n', ' ')}";
+    public override string ToString() => $"{TierLabel} {DisplayText.Replace('\n', ' ')}";
 }
 
 /// <summary>
@@ -259,8 +302,8 @@ public sealed class EquipmentInstance
     public bool IsAffixSelectedElsewhere(EquipmentAffixDefinition? affix, EquipmentAffixCategory excludeCategory, int excludeSlotIndex)
         => FindAffixOccupiedSlotLabel(affix, excludeCategory, excludeSlotIndex) is not null;
 
-    /// <summary>设置指定基础词条槽（0 ~ 1）的词缀（必须来自该装备词缀库的 <c>BaseAffixes</c>、未被其他槽位选用，且槽位对当前物品等级已解锁）。</summary>
-    public bool SetBaseAffix(int slotIndex, EquipmentAffixDefinition affix)
+    /// <summary>设置指定基础词条槽（0 ~ 1）的词缀（必须来自该装备词缀库的 <c>BaseAffixes</c>、未被其他槽位选用，且槽位对当前物品等级已解锁），可指定各区间 roll 值。</summary>
+    public bool SetBaseAffix(int slotIndex, EquipmentAffixDefinition affix, IReadOnlyList<double>? rollValues = null)
     {
         if (slotIndex < 0 || slotIndex >= MaxBaseAffixCount || !IsInPool(affix, EquipmentAffixCategory.Base)
             || IsAffixSelectedElsewhere(affix, EquipmentAffixCategory.Base, slotIndex))
@@ -268,11 +311,11 @@ public sealed class EquipmentInstance
             return false;
         }
 
-        _baseAffixes[slotIndex] = new EquipmentAffixChoice(affix, affix.BestTier);
+        _baseAffixes[slotIndex] = new EquipmentAffixChoice(affix, affix.BestTier, rollValues);
         return true;
     }
 
-    /// <summary>设置第 1 个基础词条槽（兼容旧调用；建议用 <see cref="SetBaseAffix(int, EquipmentAffixDefinition)"/> 指定槽位）。</summary>
+    /// <summary>设置第 1 个基础词条槽（兼容旧调用；建议用 <see cref="SetBaseAffix(int, EquipmentAffixDefinition, IReadOnlyList{double})"/> 指定槽位）。</summary>
     public bool SetBaseAffix(EquipmentAffixDefinition affix) => SetBaseAffix(0, affix);
 
     /// <summary>清空指定基础词条槽（0 ~ 1）。</summary>
@@ -327,13 +370,32 @@ public sealed class EquipmentInstance
         }
     }
 
-    /// <summary>给指定前缀槽（0 ~ 2）放入词缀；默认按当前物品等级取 T1（未解锁 T1 时取当前最高可出档），也可指定已解锁的 <paramref name="tierLabel"/>。</summary>
-    public bool SetPrefix(int slotIndex, EquipmentAffixDefinition affix, string? tierLabel = null)
-        => SetCrafted(_prefixes, slotIndex, affix, EquipmentAffixCategory.Prefix, tierLabel);
+    /// <summary>给指定前缀槽（0 ~ 2）放入词缀；默认按当前物品等级取 T1（未解锁 T1 时取当前最高可出档），也可指定已解锁的 <paramref name="tierLabel"/> 与 roll 值。</summary>
+    public bool SetPrefix(int slotIndex, EquipmentAffixDefinition affix, string? tierLabel = null, IReadOnlyList<double>? rollValues = null)
+        => SetCrafted(_prefixes, slotIndex, affix, EquipmentAffixCategory.Prefix, tierLabel, rollValues);
 
-    /// <summary>给指定后缀槽（0 ~ 2）放入词缀；默认按当前物品等级取 T1（未解锁 T1 时取当前最高可出档），也可指定已解锁的 <paramref name="tierLabel"/>。</summary>
-    public bool SetSuffix(int slotIndex, EquipmentAffixDefinition affix, string? tierLabel = null)
-        => SetCrafted(_suffixes, slotIndex, affix, EquipmentAffixCategory.Suffix, tierLabel);
+    /// <summary>给指定后缀槽（0 ~ 2）放入词缀；默认按当前物品等级取 T1（未解锁 T1 时取当前最高可出档），也可指定已解锁的 <paramref name="tierLabel"/> 与 roll 值。</summary>
+    public bool SetSuffix(int slotIndex, EquipmentAffixDefinition affix, string? tierLabel = null, IReadOnlyList<double>? rollValues = null)
+        => SetCrafted(_suffixes, slotIndex, affix, EquipmentAffixCategory.Suffix, tierLabel, rollValues);
+
+    /// <summary>调整已放入词缀槽（基础 / 前缀 / 后缀）的 roll 值；空槽或数值区间不存在时返回 <c>false</c>。</summary>
+    public bool SetRollValues(EquipmentAffixCategory category, int slotIndex, IReadOnlyList<double>? rollValues)
+    {
+        EquipmentAffixChoice?[]? target = category switch
+        {
+            EquipmentAffixCategory.Base => _baseAffixes,
+            EquipmentAffixCategory.Prefix => _prefixes,
+            EquipmentAffixCategory.Suffix => _suffixes,
+            _ => null,
+        };
+        if (target is null || slotIndex < 0 || slotIndex >= target.Length || target[slotIndex] is null)
+        {
+            return false;
+        }
+
+        target[slotIndex] = target[slotIndex]!.WithRollValues(rollValues);
+        return true;
+    }
 
     /// <summary>清空指定前缀槽（0 ~ 2）。</summary>
     public bool ClearPrefix(int slotIndex)
@@ -404,7 +466,8 @@ public sealed class EquipmentInstance
         int slotIndex,
         EquipmentAffixDefinition affix,
         EquipmentAffixCategory expectedCategory,
-        string? tierLabel)
+        string? tierLabel,
+        IReadOnlyList<double>? rollValues)
     {
         if (slotIndex < 0 || slotIndex >= CraftedSlotCount || !IsInPool(affix, expectedCategory)
             || IsAffixSelectedElsewhere(affix, expectedCategory, slotIndex)
@@ -421,7 +484,7 @@ public sealed class EquipmentInstance
             return false;
         }
 
-        target[slotIndex] = new EquipmentAffixChoice(affix, tier);
+        target[slotIndex] = new EquipmentAffixChoice(affix, tier, rollValues);
         return true;
     }
 
@@ -438,7 +501,7 @@ public sealed class EquipmentInstance
             return false;
         }
 
-        target[slotIndex] = new EquipmentAffixChoice(current.Affix, tier);
+        target[slotIndex] = current.WithTier(tier);
         return true;
     }
 
@@ -452,7 +515,7 @@ public sealed class EquipmentInstance
         EquipmentAffixTier? tier = choice.Affix.IsTierAvailable(choice.Tier, ItemLevel)
             ? choice.Tier
             : choice.Affix.DefaultTierForItemLevel(ItemLevel);
-        return tier is null ? null : new EquipmentAffixChoice(choice.Affix, tier);
+        return tier is null ? null : choice.WithTier(tier);
     }
 
     public static void ValidateItemLevel(int itemLevel)

@@ -231,6 +231,27 @@
             </Setter>
         </Style>
 
+        <!-- 词缀 roll 值下拉框：深底白字，项显示 Label -->
+        <Style x:Key="EquipRollComboBoxStyle" TargetType="ComboBox" BasedOn="{StaticResource EquipSlotComboBoxStyle}">
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="MaxDropDownHeight" Value="240" />
+            <Setter Property="ItemContainerStyle" Value="{StaticResource EquipSlotComboItemStyle}" />
+            <Setter Property="ItemTemplate">
+                <Setter.Value>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding Label}" Foreground="#F4F6FA" FontSize="12.5"
+                                   VerticalAlignment="Center" FontFamily="{StaticResource Font.Numeric}" />
+                    </DataTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Opacity" Value="0.45" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
         <!-- 打造弹窗可选卡片（类型 / 武器基底）：选中态金色描边高亮 -->
         <Style x:Key="CraftSelectCardStyle" TargetType="Button" BasedOn="{StaticResource EquipSmallButtonStyle}">
             <Setter Property="Background" Value="#0E131D" />
@@ -324,6 +345,30 @@
                                 </Style>
                             </TextBlock.Style>
                         </TextBlock>
+                        <WrapPanel Orientation="Horizontal" Margin="0,4,0,0"
+                                   Visibility="{Binding HasRollFields, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="roll" FontSize="10.5" FontWeight="SemiBold" Foreground="#8CE6A8"
+                                       VerticalAlignment="Center" Margin="0,0,6,0" ToolTip="调整当前词缀的 roll 数值（可选区间内任意档位）" />
+                            <ItemsControl ItemsSource="{Binding RollFields}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,1,12,1"
+                                                    ToolTip="{Binding ToolTipText}">
+                                            <TextBlock Text="{Binding LabelText}" FontSize="10.5" Foreground="#A8B4C8"
+                                                       VerticalAlignment="Center" Margin="0,0,4,0" />
+                                            <ComboBox Style="{StaticResource EquipRollComboBoxStyle}" Width="76" Height="25"
+                                                      ItemsSource="{Binding Options}"
+                                                      SelectedItem="{Binding SelectedOption, Mode=TwoWay}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </WrapPanel>
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
                         <Button Content="{Binding PickButtonText}" Style="{StaticResource EquipSmallButtonStyle}"
@@ -992,6 +1037,37 @@
                                                                             <TextBlock Text="{Binding SelectedTierMetaText}" FontSize="10.5" Foreground="#7FD3F2" Margin="0,2,0,0" />
                                                                         </StackPanel>
                                                                     </DockPanel>
+                                                                </Border>
+
+                                                                <!-- roll 值选择：按当前选定 T 阶的各波动数值区间分别给下拉框（默认满值），预览实时联动 -->
+                                                                <Border Background="#101C15" BorderBrush="#2E5B42" BorderThickness="1" CornerRadius="6"
+                                                                        Padding="8,5" Margin="0,6,0,0" IsEnabled="{Binding CanPick}"
+                                                                        ToolTip="选择该词缀数值区间内的 roll 值（默认满值上限），预览文本与入槽效果同步更新"
+                                                                        Visibility="{Binding HasRollFields, Converter={StaticResource BoolToVisibility}}">
+                                                                    <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                                        <TextBlock Text="{Binding RollSectionTitle}" FontSize="11.5" FontWeight="SemiBold"
+                                                                                   Foreground="#8CE6A8" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                                        <ItemsControl ItemsSource="{Binding RollFields}">
+                                                                            <ItemsControl.ItemsPanel>
+                                                                                <ItemsPanelTemplate>
+                                                                                    <WrapPanel Orientation="Horizontal" />
+                                                                                </ItemsPanelTemplate>
+                                                                            </ItemsControl.ItemsPanel>
+                                                                            <ItemsControl.ItemTemplate>
+                                                                                <DataTemplate>
+                                                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,12,2"
+                                                                                                ToolTip="{Binding ToolTipText}">
+                                                                                        <TextBlock Text="{Binding LabelText}" FontSize="11" Foreground="#C9D4E6"
+                                                                                                   VerticalAlignment="Center" Margin="0,0,5,0"
+                                                                                                   FontFamily="{StaticResource Font.Numeric}" />
+                                                                                        <ComboBox Style="{StaticResource EquipRollComboBoxStyle}" Width="84" Height="27"
+                                                                                                  ItemsSource="{Binding Options}"
+                                                                                                  SelectedItem="{Binding SelectedOption, Mode=TwoWay}" />
+                                                                                    </StackPanel>
+                                                                                </DataTemplate>
+                                                                            </ItemsControl.ItemTemplate>
+                                                                        </ItemsControl>
+                                                                    </WrapPanel>
                                                                 </Border>
 
                                                                 <TextBlock Text="{Binding TemplateLineText}" FontSize="11" Foreground="#8C96AB"

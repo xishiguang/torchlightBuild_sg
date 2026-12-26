@@ -826,9 +826,9 @@ internal static class EquipmentFormatHelper
             lines.Add("固：" + string.Join(" · ", instance.InherentAffixes.Select(a => SingleLine(a.Text))));
         }
 
-        lines.AddRange(instance.BaseAffixes.Where(c => c is not null).Select(c => "基：" + SingleLine(c!.Text)));
-        lines.AddRange(instance.Prefixes.Where(c => c is not null).Select(c => "前：" + SingleLine(c!.Text)));
-        lines.AddRange(instance.Suffixes.Where(c => c is not null).Select(c => "后：" + SingleLine(c!.Text)));
+        lines.AddRange(instance.BaseAffixes.Where(c => c is not null).Select(c => "基：" + SingleLine(c!.DisplayText)));
+        lines.AddRange(instance.Prefixes.Where(c => c is not null).Select(c => "前：" + SingleLine(c!.DisplayText)));
+        lines.AddRange(instance.Suffixes.Where(c => c is not null).Select(c => "后：" + SingleLine(c!.DisplayText)));
         return string.Join("\n", lines);
     }
 
@@ -858,21 +858,21 @@ internal static class EquipmentFormatHelper
         for (int i = 0; i < instance.MaxBaseAffixCount; i++)
         {
             EquipmentAffixChoice? b = instance.BaseAffixes[i];
-            lines.Add($"基础词条 {i + 1}：{(b is null ? "（空）" : SingleLine(b.Text))}");
+            lines.Add($"基础词条 {i + 1}：{(b is null ? "（空）" : SingleLine(b.DisplayText))}");
         }
 
         lines.Add($"—— 前缀 {instance.PrefixCount}/3 ——");
         for (int i = 0; i < EquipmentInstance.CraftedSlotCount; i++)
         {
             EquipmentAffixChoice? p = instance.Prefixes[i];
-            lines.Add($"前缀 {i + 1}：{(p is null ? "（空）" : p.TierLabel + " " + p.Text)}");
+            lines.Add($"前缀 {i + 1}：{(p is null ? "（空）" : p.TierLabel + " " + p.DisplayText)}");
         }
 
         lines.Add($"—— 后缀 {instance.SuffixCount}/3 ——");
         for (int i = 0; i < EquipmentInstance.CraftedSlotCount; i++)
         {
             EquipmentAffixChoice? s = instance.Suffixes[i];
-            lines.Add($"后缀 {i + 1}：{(s is null ? "（空）" : s.TierLabel + " " + s.Text)}");
+            lines.Add($"后缀 {i + 1}：{(s is null ? "（空）" : s.TierLabel + " " + s.DisplayText)}");
         }
 
         lines.Add($"词缀库计数：至臻 {instance.PinnacleCount}/2 · 进阶 {instance.AdvancedCount}/2");

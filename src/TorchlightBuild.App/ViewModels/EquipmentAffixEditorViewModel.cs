@@ -170,9 +170,9 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
 
     public string PickerSummaryText => $"匹配 {FilteredAffixes.Count} 条（{LabelOf(_pickCategory)}池当前等级可出词缀）"
         + (_pickCategory.IsCraftable()
-            ? $" · 物品等级 {Instance.ItemLevel} · 可在卡片上选 T 阶（默认 T1，未达 T1 取当前最高可用档）· 当前 {LimitSummaryText} · 已被其他槽位选用的词缀不可重复选"
+            ? $" · 物品等级 {Instance.ItemLevel} · 卡片选 T 阶与 roll 值（默认满值）· 当前 {LimitSummaryText} · 已被其他槽位选用的词缀不可重复选"
             + (Instance.IsPriceless ? "" : " · 非珍品不可选至臻词缀（仅物品等级 100 可选）")
-            : $" · 基础词条最多 {Instance.MaxBaseAffixCount} 条（已放 {Instance.BaseAffixCount}/{Instance.MaxBaseAffixCount}）"
+            : $" · 基础词条最多 {Instance.MaxBaseAffixCount} 条（已放 {Instance.BaseAffixCount}/{Instance.MaxBaseAffixCount}）· roll 值默认满值可在卡片调整"
             + (Instance.IsPriceless ? "（珍品装备）" : "（物品等级 100 珍品装备解锁第 2 条基础词条）"));
 
     public bool HasNoAffixMatch => FilteredAffixes.Count == 0;
@@ -357,7 +357,7 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
         OnPropertyChanged(nameof(HasNoAffixMatch));
     }
 
-    private void SelectAffixFromPicker(EquipmentAffixDefinition affix, EquipmentAffixTier tier)
+    private void SelectAffixFromPicker(EquipmentAffixDefinition affix, EquipmentAffixTier tier, IReadOnlyList<double> rollValues)
     {
         if (Instance.IsAffixSelectedElsewhere(affix, _pickCategory, _pickSlotIndex)
             || (affix.IsPinnacle && !Instance.IsPriceless)
@@ -369,9 +369,9 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
 
         bool ok = _pickCategory switch
         {
-            EquipmentAffixCategory.Base => Instance.SetBaseAffix(_pickSlotIndex, affix),
-            EquipmentAffixCategory.Prefix => Instance.SetPrefix(_pickSlotIndex, affix, tier.Tier),
-            EquipmentAffixCategory.Suffix => Instance.SetSuffix(_pickSlotIndex, affix, tier.Tier),
+            EquipmentAffixCategory.Base => Instance.SetBaseAffix(_pickSlotIndex, affix, rollValues),
+            EquipmentAffixCategory.Prefix => Instance.SetPrefix(_pickSlotIndex, affix, tier.Tier, rollValues),
+            EquipmentAffixCategory.Suffix => Instance.SetSuffix(_pickSlotIndex, affix, tier.Tier, rollValues),
             _ => false,
         };
 
@@ -512,11 +512,28 @@ public sealed class EquipmentAffixSlotEditorRowViewModel : ObservableObject
 
     public string AffixText => IsSlotLocked
         ? LockedHintText
-        : Choice?.Text.Replace('\n', ' ') ?? $"空槽位（点击右侧按钮从{CategoryLabel}池添加）";
+        : Choice?.DisplayText.Replace('\n', ' ') ?? $"空槽位（点击右侧按钮从{CategoryLabel}池添加）";
 
     public string AffixToolTip => Choice is { } choice
-        ? $"{CategoryLabel} · {(choice.Affix.Library?.DisplayName() ?? "基础词条池")}\n{choice.Tier.Text}\n词缀模板：{choice.Affix.Template}"
+        ? $"{CategoryLabel} · {(choice.Affix.Library?.DisplayName() ?? "基础词条池")}\n{choice.DisplayText}\n原始区间：{choice.Tier.Text}\n词缀模板：{choice.Affix.Template}"
         : $"{SlotLabel}：尚未添加";
+
+    private IReadOnlyList<EquipmentAffixRollFieldViewModel> _rollFields = Array.Empty<EquipmentAffixRollFieldViewModel>();
+
+    /// <summary>已选词缀各波动数值区间的 roll 下拉项（可在槽位卡直接微调 roll）。</summary>
+    public IReadOnlyList<EquipmentAffixRollFieldViewModel> RollFields
+    {
+        get => _rollFields;
+        private set
+        {
+            if (SetProperty(ref _rollFields, value))
+            {
+                OnPropertyChanged(nameof(HasRollFields));
+            }
+        }
+    }
+
+    public bool HasRollFields => !IsSlotLocked && RollFields.Count > 0;
 
     public string PickButtonText => IsSlotLocked ? "未解锁" : HasAffix ? "更换" : $"+ 添加{CategoryLabel}";
 
@@ -543,6 +560,46 @@ public sealed class EquipmentAffixSlotEditorRowViewModel : ObservableObject
         OnPropertyChanged(nameof(PickButtonText));
         OnPropertyChanged(nameof(LibraryTagText));
         OnPropertyChanged(nameof(HasLibraryTag));
+        OnPropertyChanged(nameof(HasRollFields));
+        RefreshRollFields();
+    }
+
+    private void RefreshRollFields()
+    {
+        if (IsSlotLocked || Choice is not { HasRollRange: true } choice)
+        {
+            RollFields = Array.Empty<EquipmentAffixRollFieldViewModel>();
+            return;
+        }
+
+        var fields = new List<EquipmentAffixRollFieldViewModel>();
+        for (int i = 0; i < choice.Tier.Ranges.Count; i++)
+        {
+            EquipmentAffixRange range = choice.Tier.Ranges[i];
+            if (!range.HasRange)
+            {
+                continue;
+            }
+
+            int rangeIndex = i;
+            fields.Add(new EquipmentAffixRollFieldViewModel(range, i, choice.RollValues[i], (_, value) =>
+            {
+                if (Choice is not { } current)
+                {
+                    return;
+                }
+
+                var values = current.RollValues.ToArray();
+                values[rangeIndex] = value;
+                if (_owner.Instance.SetRollValues(Category, SlotIndex, values))
+                {
+                    OnPropertyChanged(nameof(AffixText));
+                    OnPropertyChanged(nameof(AffixToolTip));
+                }
+            }));
+        }
+
+        RollFields = fields;
     }
 }
 
@@ -566,18 +623,21 @@ public sealed class EquipmentAffixTierOptionViewModel
 /// </summary>
 public sealed class EquipmentAffixPickOptionViewModel : ObservableObject
 {
+    private readonly Action<EquipmentAffixDefinition, EquipmentAffixTier, IReadOnlyList<double>> _onSelect;
     private EquipmentAffixTierOptionViewModel? _selectedTierOption;
     private bool _isTierListExpanded;
+    private IReadOnlyList<EquipmentAffixRollFieldViewModel> _rollFields = Array.Empty<EquipmentAffixRollFieldViewModel>();
 
     public EquipmentAffixPickOptionViewModel(
         EquipmentAffixDefinition affix,
         int itemLevel,
-        Action<EquipmentAffixDefinition, EquipmentAffixTier> onSelect,
+        Action<EquipmentAffixDefinition, EquipmentAffixTier, IReadOnlyList<double>> onSelect,
         string? occupiedSlotLabel = null)
     {
         Affix = affix;
         ItemLevel = itemLevel;
         OccupiedSlotLabel = occupiedSlotLabel;
+        _onSelect = onSelect;
         DefaultTier = affix.DefaultTierForItemLevel(itemLevel) ?? affix.BestTier;
         TierOptions = affix.AvailableTiers(itemLevel)
             .Select(t => new EquipmentAffixTierOptionViewModel(t))
@@ -591,11 +651,29 @@ public sealed class EquipmentAffixPickOptionViewModel : ObservableObject
                 string.Equals(o.Tier.Tier, SelectedTier.Tier, StringComparison.Ordinal),
                 SelectTier))
             .ToList();
+        RollFields = BuildRollFields(SelectedTier);
         SelectCommand = new RelayCommand(
-            _ => { if (!IsDuplicateBlocked) onSelect(affix, SelectedTier); },
+            _ => { if (!IsDuplicateBlocked) _onSelect(affix, SelectedTier, CurrentRollValues()); },
             _ => !IsDuplicateBlocked);
         ToggleTierListCommand = new RelayCommand(() => IsTierListExpanded = !IsTierListExpanded);
     }
+
+    /// <summary>当前选定 T 阶下各波动数值区间的 roll 值下拉项（默认满值）。</summary>
+    public IReadOnlyList<EquipmentAffixRollFieldViewModel> RollFields
+    {
+        get => _rollFields;
+        private set
+        {
+            if (SetProperty(ref _rollFields, value))
+            {
+                OnPropertyChanged(nameof(HasRollFields));
+            }
+        }
+    }
+
+    public bool HasRollFields => RollFields.Count > 0;
+
+    public string RollSectionTitle => RollFields.Count > 1 ? $"roll 值（{RollFields.Count} 项，默认满值）" : "roll 值（默认满值）";
 
     public EquipmentAffixDefinition Affix { get; }
 
@@ -633,6 +711,8 @@ public sealed class EquipmentAffixPickOptionViewModel : ObservableObject
                 line.IsSelected = string.Equals(line.Tier.Tier, value.Tier.Tier, StringComparison.Ordinal);
             }
 
+            RollFields = BuildRollFields(SelectedTier);
+            OnPropertyChanged(nameof(RollSectionTitle));
             NotifySelectedTierChanged();
         }
     }
@@ -641,7 +721,7 @@ public sealed class EquipmentAffixPickOptionViewModel : ObservableObject
 
     public string SelectedTierBadgeText => SelectedTier.TierLabel;
 
-    public string SelectedTierText => SelectedTier.Text;
+    public string SelectedTierText => SelectedTier.TextForValues(CurrentRollValues());
 
     public string SelectedTierMetaText
     {
@@ -729,6 +809,107 @@ public sealed class EquipmentAffixPickOptionViewModel : ObservableObject
         OnPropertyChanged(nameof(SelectButtonText));
         OnPropertyChanged(nameof(DefaultCaptionText));
         OnPropertyChanged(nameof(SelectButtonToolTip));
+    }
+
+    private IReadOnlyList<EquipmentAffixRollFieldViewModel> BuildRollFields(EquipmentAffixTier tier)
+    {
+        var fields = new List<EquipmentAffixRollFieldViewModel>();
+        for (int i = 0; i < tier.Ranges.Count; i++)
+        {
+            EquipmentAffixRange range = tier.Ranges[i];
+            if (range.HasRange)
+            {
+                fields.Add(new EquipmentAffixRollFieldViewModel(range, i, range.Max, OnRollValueChanged));
+            }
+        }
+
+        return fields;
+    }
+
+    private void OnRollValueChanged(int rangeIndex, double value)
+    {
+        // 刷新预览文本为当前所选 T 阶 + 当前 roll 值的实际效果
+        OnPropertyChanged(nameof(SelectedTierText));
+    }
+
+    private double[] CurrentRollValues()
+    {
+        var values = SelectedTier.Ranges.Select(r => r.Max).ToArray();
+        foreach (EquipmentAffixRollFieldViewModel field in RollFields)
+        {
+            if (field.RangeIndex < values.Length)
+            {
+                values[field.RangeIndex] = field.SelectedValue;
+            }
+        }
+
+        return values;
+    }
+}
+
+/// <summary>词缀数值区间的一个可选 roll 值下拉选项。</summary>
+public sealed class EquipmentAffixRollOptionViewModel
+{
+    public EquipmentAffixRollOptionViewModel(double value, string label)
+    {
+        Value = value;
+        Label = label;
+    }
+
+    public double Value { get; }
+
+    public string Label { get; }
+}
+
+/// <summary>词缀选中档位中一个波动数值区间的 roll 值选择项（一条词缀有多个区间时会有多个该选择项）。</summary>
+public sealed class EquipmentAffixRollFieldViewModel : ObservableObject
+{
+    private readonly Action<int, double> _onRollChanged;
+    private EquipmentAffixRollOptionViewModel? _selectedOption;
+
+    public EquipmentAffixRollFieldViewModel(EquipmentAffixRange range, int rangeIndex, double initialValue, Action<int, double> onRollChanged)
+    {
+        Range = range;
+        RangeIndex = rangeIndex;
+        _onRollChanged = onRollChanged;
+        Options = range.RollValues()
+            .Select(v => new EquipmentAffixRollOptionViewModel(v, EquipmentAffixRange.FormatNumber(v)))
+            .ToList();
+        LabelText = range.ToString();
+        ToolTipText = $"数值区间 {EquipmentAffixRange.FormatNumber(range.Min)} ~ {EquipmentAffixRange.FormatNumber(range.Max)}"
+            + (range.Percent ? "%" : string.Empty) + $" 的 roll 值（默认满值 {EquipmentAffixRange.FormatNumber(range.Max)}）";
+        double target = double.IsNaN(initialValue) ? range.Max : Math.Clamp(initialValue, range.Min, range.Max);
+        _selectedOption = Options.FirstOrDefault(o => Math.Abs(o.Value - target) < 1e-6) ?? Options.LastOrDefault();
+    }
+
+    public EquipmentAffixRange Range { get; }
+
+    public int RangeIndex { get; }
+
+    public IReadOnlyList<EquipmentAffixRollOptionViewModel> Options { get; }
+
+    /// <summary>区间标签（如 <c>61-63</c>、<c>71-74%</c>），便于多区间词缀区分调的是哪一项数值。</summary>
+    public string LabelText { get; }
+
+    public string ToolTipText { get; }
+
+    public double SelectedValue => _selectedOption?.Value ?? Range.Max;
+
+    public EquipmentAffixRollOptionViewModel? SelectedOption
+    {
+        get => _selectedOption;
+        set
+        {
+            if (!SetProperty(ref _selectedOption, value))
+            {
+                return;
+            }
+
+            if (value is not null)
+            {
+                _onRollChanged(RangeIndex, value.Value);
+            }
+        }
     }
 }
 

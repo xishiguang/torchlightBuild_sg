@@ -38,6 +38,53 @@ public sealed class EquipmentAffixRange
     /// <summary>是否是波动区间（下限 ≠ 上限）。</summary>
     public bool HasRange => Max - Min > 1e-9;
 
+    /// <summary>
+    /// 该数值区间可选的 roll 值列表（由小到大）：整数区间且跨度 ≤ 100 时列出全部整数（如 23~25 → 23, 24, 25）；
+    /// 小数区间或跨度 &gt; 100 时按 10 等分取点（四舍五入到 2 位小数去重）；固定值返回空列表。
+    /// </summary>
+    public IReadOnlyList<double> RollValues()
+    {
+        if (!HasRange)
+        {
+            return Array.Empty<double>();
+        }
+
+        bool integerBounds = Math.Abs(Min - Math.Round(Min)) < 1e-9 && Math.Abs(Max - Math.Round(Max)) < 1e-9;
+        if (integerBounds && Max - Min <= 100)
+        {
+            var integers = new List<double>((int)(Max - Min) + 1);
+            for (double v = Math.Round(Min); v <= Math.Round(Max) + 1e-9; v += 1)
+            {
+                integers.Add(v);
+            }
+
+            return integers;
+        }
+
+        var points = new List<double>(11);
+        for (int i = 0; i <= 10; i++)
+        {
+            double value = Math.Round(Min + (Max - Min) * i / 10.0, 2, MidpointRounding.AwayFromZero);
+            if (points.Count == 0 || Math.Abs(points[^1] - value) > 1e-9)
+            {
+                points.Add(value);
+            }
+        }
+
+        return points;
+    }
+
+    /// <summary>把 roll 值换算为区间比例 [0, 1]（下限 → 0，上限 → 1，越界钳制）。</summary>
+    public double RatioForValue(double value)
+    {
+        if (!HasRange)
+        {
+            return 1.0;
+        }
+
+        return Math.Clamp((value - Min) / (Max - Min), 0.0, 1.0);
+    }
+
     /// <summary>按品质比例 [0, 1] 取值：0 = 下限，1 = 上限；固定值恒为 <see cref="Min"/>。</summary>
     public double ValueAt(double ratio)
     {

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Text.RegularExpressions;
 
 namespace TorchlightBuild.Core.Equipment;
 
@@ -87,6 +88,43 @@ public sealed class EquipmentAffixTier
 
     /// <summary>是否含波动区间（任一数值项下限 ≠ 上限）。</summary>
     public bool HasRange => Ranges.Any(r => r.HasRange);
+
+    /// <summary>
+    /// 按各数值项的 roll 值渲染展示文本：把每个波动区间的 <c>(min-max)</c> 段替换为对应 roll 值（去掉括号区间），
+    /// 固定值段与纯文本词条原样保留。未提供或缺位的数值项默认取上限（满值 <see cref="EquipmentAffixRange.Max"/>）。
+    /// 例如 <c>+(23-25)% 生命返还</c> 取 24 → <c>+24% 生命返还</c>；<c>(61-63)-(75-77)</c> 取 62、76 → <c>62-76</c>。
+    /// </summary>
+    public string TextForValues(IReadOnlyList<double>? rollValues)
+    {
+        if (Ranges.Count == 0 || !HasRange)
+        {
+            return Text;
+        }
+
+        string current = Text;
+        for (int i = 0; i < Ranges.Count; i++)
+        {
+            EquipmentAffixRange range = Ranges[i];
+            if (!range.HasRange)
+            {
+                continue;
+            }
+
+            double value = rollValues is not null && i < rollValues.Count ? rollValues[i] : range.Max;
+            if (double.IsNaN(value) || double.IsInfinity(value))
+            {
+                value = range.Max;
+            }
+
+            value = Math.Clamp(value, range.Min, range.Max);
+            string pattern = @"\(\s*" + Regex.Escape(EquipmentAffixRange.FormatNumber(range.Min)) + @"\s*[-~]\s*"
+                + Regex.Escape(EquipmentAffixRange.FormatNumber(range.Max)) + @"\s*\)";
+            var regex = new Regex(pattern, RegexOptions.None, TimeSpan.FromSeconds(1));
+            current = regex.Replace(current, EquipmentAffixRange.FormatNumber(value), 1);
+        }
+
+        return current;
+    }
 
     public override string ToString() => $"{TierLabel} {Text.Replace('\n', ' ')}";
 }

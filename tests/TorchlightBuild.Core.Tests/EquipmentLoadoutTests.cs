@@ -605,4 +605,89 @@ public class EquipmentLoadoutTests
         EquipmentAffixTier? expected = noT1.Tiers.FirstOrDefault(t => t.Level <= 100);
         Assert.Equal(expected, noT1.DefaultTierForItemLevel(100));
     }
+
+    [Fact]
+    public void Roll_Range_Enumerates_Values_And_Computes_Ratios()
+    {
+        var intRange = new EquipmentAffixRange(23, 25, true);
+        Assert.True(intRange.HasRange);
+        Assert.Equal(new double[] { 23, 24, 25 }, intRange.RollValues());
+        Assert.Equal(0.5, intRange.RatioForValue(24));
+        Assert.Equal(25, intRange.ValueAt(1));
+
+        var negRange = new EquipmentAffixRange(-11, -10, true);
+        Assert.Equal(new double[] { -11, -10 }, negRange.RollValues());
+
+        var fixedRange = new EquipmentAffixRange(4, 4, false);
+        Assert.False(fixedRange.HasRange);
+        Assert.Empty(fixedRange.RollValues());
+
+        var decimalRange = new EquipmentAffixRange(0.28, 0.3, false);
+        Assert.Contains(0.3, decimalRange.RollValues());
+        Assert.All(decimalRange.RollValues(), v => Assert.InRange(v, 0.28, 0.3));
+    }
+
+    [Fact]
+    public void Tier_TextForValues_Formats_Single_Multi_And_Negative_Ranges()
+    {
+        var single = new EquipmentAffixTier("1", "m1", "+(23-25)% 生命返还", new[] { new EquipmentAffixRange(23, 25, true) });
+        Assert.Equal("+25% 生命返还", single.TextForValues(null)); // 默认满值
+        Assert.Equal("+24% 生命返还", single.TextForValues(new double[] { 24 }));
+        Assert.Equal("+23% 生命返还", single.TextForValues(new double[] { 10 })); // 越界钳制到下限
+
+        var multi = new EquipmentAffixTier("1", "m2", "攻击附加 (10-13) - (14-19) 点物理伤害",
+            new[] { new EquipmentAffixRange(10, 13, false), new EquipmentAffixRange(14, 19, false) });
+        Assert.Equal("攻击附加 11 - 16 点物理伤害", multi.TextForValues(new double[] { 11, 16 }));
+        Assert.Equal("攻击附加 12 - 19 点物理伤害", multi.TextForValues(new double[] { 12 })); // 缺省第二项取上限
+
+        var neg = new EquipmentAffixTier("1", "m3", "+(71-74)% 该装备攻击速度；额外 (-11--10)% 攻击伤害",
+            new[] { new EquipmentAffixRange(71, 74, true), new EquipmentAffixRange(-11, -10, true) });
+        Assert.Equal("+72% 该装备攻击速度；额外 -11% 攻击伤害", neg.TextForValues(new double[] { 72, -11 }));
+
+        // 文本中固定值不带括号时，波动区间仍能精确替换
+        var partialFixed = new EquipmentAffixTier("1", "m4", "该装备附加 4 - (5-7) 点物理伤害",
+            new[] { new EquipmentAffixRange(4, 4, false), new EquipmentAffixRange(5, 7, false) });
+        Assert.Equal("该装备附加 4 - 6 点物理伤害", partialFixed.TextForValues(new double[] { 4, 6 }));
+    }
+
+    [Fact]
+    public void Equipment_RollValues_Default_To_Max_Persist_And_Isolate_Between_Copies()
+    {
+        var loadout = new EquipmentLoadout();
+        EquipmentInstance draft = loadout.CreateDraft(EquipmentBaseDatabase.Default.ByTypeId("claw")[0], 100);
+        EquipmentAffixSet set = draft.AffixSet!;
+        EquipmentAffixDefinition affix = set.Prefixes.First(a => a.DefaultTierForItemLevel(100)?.HasRange == true);
+        EquipmentAffixTier tier = affix.DefaultTierForItemLevel(100)!;
+        int rangeIndex = tier.Ranges.ToList().FindIndex(r => r.HasRange);
+        EquipmentAffixRange range = tier.Ranges[rangeIndex];
+        double minOption = range.RollValues().First();
+
+        // 默认满值
+        Assert.True(draft.SetPrefix(0, affix, tier.Tier));
+        EquipmentAffixChoice choice = draft.Prefixes[0]!;
+        Assert.Equal(range.Max, choice.RollValues[rangeIndex]);
+        Assert.Equal(tier.Text, choice.Text);
+        Assert.Equal(tier.TextForValues(choice.RollValues), choice.DisplayText);
+
+        // 指定非满 roll 值入槽
+        Assert.True(draft.SetPrefix(0, affix, tier.Tier, new[] { minOption }));
+        Assert.Equal(minOption, draft.Prefixes[0]!.RollValues[rangeIndex]);
+        Assert.Contains(EquipmentAffixRange.FormatNumber(minOption), draft.Prefixes[0]!.DisplayText);
+        Assert.DoesNotContain("(" + EquipmentAffixRange.FormatNumber(range.Min), draft.Prefixes[0]!.DisplayText);
+
+        // SetRollValues 更新已入槽词缀
+        double midOption = range.RollValues().Count > 2 ? range.RollValues()[1] : range.Min;
+        Assert.True(draft.SetRollValues(EquipmentAffixCategory.Prefix, 0, new[] { midOption }));
+        Assert.Equal(midOption, draft.Prefixes[0]!.RollValues[rangeIndex]);
+
+        // 副本改 roll 不影响原实例，保存入库后保留 roll
+        EquipmentInstance copy = draft.CreateCopy("copy");
+        Assert.True(copy.SetRollValues(EquipmentAffixCategory.Prefix, 0, new[] { range.Max }));
+        Assert.Equal(range.Max, copy.Prefixes[0]!.RollValues[rangeIndex]);
+        Assert.Equal(midOption, draft.Prefixes[0]!.RollValues[rangeIndex]);
+
+        Assert.True(loadout.TryCommitNewDraft(draft, out EquipmentInstance? saved));
+        Assert.Equal(midOption, saved!.Prefixes[0]!.RollValues[rangeIndex]);
+        Assert.Equal(draft.Prefixes[0]!.DisplayText, saved.Prefixes[0]!.DisplayText);
+    }
 }
