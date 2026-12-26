@@ -20,6 +20,10 @@
     <EmbeddedResource Include="Data\talents.json" LogicalName="TorchlightBuild.Core.Data.talents.json" />
     <!-- 技能数据：由 tools/fetch_tlidb_skills.py 抓取 tlidb.com 生成 -->
     <EmbeddedResource Include="Data\skills.json" LogicalName="TorchlightBuild.Core.Data.skills.json" />
+    <!-- 装备物品库数据（38 种装备类型的基础装备 + 基础词条）：由 tools/fetch_tlidb_equipments.py 抓取 tlidb.com Craft 页生成 -->
+    <EmbeddedResource Include="Data\equipments.json" LogicalName="TorchlightBuild.Core.Data.equipments.json" />
+    <!-- 装备词缀库数据（38 种装备类型的打造词缀库：前缀 / 后缀全部 T 阶 + 基础词缀 + 侵蚀基底）：由 tools/fetch_tlidb_equipment_affixes.py 抓取 tlidb.com 装备详情页生成 -->
+    <EmbeddedResource Include="Data\equipment_affixes.json" LogicalName="TorchlightBuild.Core.Data.equipment_affixes.json" />
   </ItemGroup>
 
 </Project>

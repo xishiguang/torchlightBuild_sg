@@ -24,10 +24,11 @@
         <views:TalentView />
     </DataTemplate>
 
-    <!-- 以下 4 个占位页签共用 PlaceholderView -->
     <DataTemplate DataType="{x:Type vm:EquipmentViewModel}">
-        <views:PlaceholderView />
+        <views:EquipmentView />
     </DataTemplate>
+
+    <!-- 以下 3 个占位页签共用 PlaceholderView -->
 
     <DataTemplate DataType="{x:Type vm:DivinityViewModel}">
         <views:PlaceholderView />

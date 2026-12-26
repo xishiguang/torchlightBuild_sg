@@ -1,0 +1,114 @@
+using System.Collections.ObjectModel;
+
+namespace TorchlightBuild.Core.Equipment;
+
+/// <summary>
+/// 一条装备词缀（词缀族）：同一条词缀的全部 T 阶，按由好到差排列（前缀 / 后缀如 T0+ → T0 → T1 … T7；
+/// 基础词缀 / 侵蚀基底只有 1 个档位）。
+/// <para>
+/// 前缀 / 后缀必须带词缀库（<see cref="Library"/> = 初阶词缀 / 进阶词缀 / 至臻词缀）；
+/// 基础词缀与侵蚀基底没有词缀库（<see cref="Library"/> 为 <c>null</c>）。
+/// </para>
+/// </summary>
+public sealed class EquipmentAffixDefinition
+{
+    public EquipmentAffixDefinition(
+        string id,
+        EquipmentAffixCategory category,
+        EquipmentAffixLibraryKind? library,
+        string template,
+        IReadOnlyList<EquipmentAffixTier> tiers)
+    {
+        if (string.IsNullOrWhiteSpace(id))
+        {
+            throw new ArgumentException("词缀 id 不能为空。", nameof(id));
+        }
+
+        if (string.IsNullOrWhiteSpace(template))
+        {
+            throw new ArgumentException($"词缀 {id} 的文本模板（template）不能为空。", nameof(template));
+        }
+
+        if (category.IsCraftable() && library is null)
+        {
+            throw new ArgumentException($"词缀 {id} 是{category.DisplayName()}，必须带词缀库（初阶 / 进阶 / 至臻词缀）。", nameof(library));
+        }
+
+        if (!category.IsCraftable() && library is not null)
+        {
+            throw new ArgumentException($"词缀 {id} 是{category.DisplayName()}，没有词缀库（library 必须为 null）。", nameof(library));
+        }
+
+        ArgumentNullException.ThrowIfNull(tiers);
+        if (tiers.Count == 0)
+        {
+            throw new ArgumentException($"词缀 {id} 至少需要一个 T 阶。", nameof(tiers));
+        }
+
+        if (tiers.Any(t => t is null))
+        {
+            throw new ArgumentException($"词缀 {id} 的 T 阶不能包含 null。", nameof(tiers));
+        }
+
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (EquipmentAffixTier tier in tiers)
+        {
+            if (!seen.Add(tier.Tier))
+            {
+                throw new ArgumentException($"词缀 {id} 的 T 阶 {tier.TierLabel} 重复。", nameof(tiers));
+            }
+        }
+
+        if (!category.IsCraftable() && tiers.Count != 1)
+        {
+            throw new ArgumentException($"词缀 {id} 是{category.DisplayName()}，只能有一个档位。", nameof(tiers));
+        }
+
+        Id = id;
+        Category = category;
+        Library = library;
+        Template = template;
+        Tiers = new ReadOnlyCollection<EquipmentAffixTier>(tiers.ToList());
+    }
+
+    /// <summary>全局唯一 id：<c>equipment.{装备id}.{prefix|suffix|base|corrosion}.{首档 modifierId}</c>。</summary>
+    public string Id { get; }
+
+    /// <summary>词缀类别（前缀 / 后缀 / 基础词缀 / 侵蚀基底）。</summary>
+    public EquipmentAffixCategory Category { get; }
+
+    /// <summary>类别显示名（中文）。</summary>
+    public string CategoryName => Category.DisplayName();
+
+    /// <summary>词缀库（初阶词缀 / 进阶词缀 / 至臻词缀）；基础词缀与侵蚀基底为 <c>null</c>。</summary>
+    public EquipmentAffixLibraryKind? Library { get; }
+
+    /// <summary>是否带词缀库（前缀 / 后缀为 true）。</summary>
+    public bool HasLibrary => Library is not null;
+
+    /// <summary>
+    /// 文本模板：把词缀文本里的数值项替换为 <c>#</c>（百分比保留 <c>%</c>），多行用 <c> / </c> 连接。
+    /// 例如 <c># 最大生命</c>、<c>#% 攻击与施法速度 / #% 召唤物攻击与施法速度</c>；取最好档（首行）的文本。
+    /// </summary>
+    public string Template { get; }
+
+    /// <summary>全部 T 阶，顺序与 tlidb 一致（由好到差：0+、0、1 … 7）。</summary>
+    public IReadOnlyList<EquipmentAffixTier> Tiers { get; }
+
+    /// <summary>T 阶数量。</summary>
+    public int TierCount => Tiers.Count;
+
+    /// <summary>最好档（第一个 T 阶）。</summary>
+    public EquipmentAffixTier BestTier => Tiers[0];
+
+    /// <summary>取指定下标的 T 阶（越界钳制到首尾）。</summary>
+    public EquipmentAffixTier TierAt(int index) => Tiers[Math.Clamp(index, 0, Tiers.Count - 1)];
+
+    /// <summary>按 T 阶标签查找（如 <c>0+</c>、<c>1</c>、<c>7</c>）；找不到返回 <c>null</c>。</summary>
+    public EquipmentAffixTier? FindTier(string tier)
+        => string.IsNullOrEmpty(tier)
+            ? null
+            : Tiers.FirstOrDefault(t => string.Equals(t.Tier, tier, StringComparison.Ordinal));
+
+    public override string ToString() => $"{Template}（{Id}）";
+}

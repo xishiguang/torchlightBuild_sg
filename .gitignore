@@ -42,3 +42,4 @@ $RECYCLE.BIN/
 
 # ---------- 抓取脚本缓存 ----------
 tools/.cache/
+__pycache__/

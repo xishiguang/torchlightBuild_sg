@@ -157,36 +157,6 @@
             </Setter>
         </Style>
 
-        <!-- 「新神的造像」按钮 -->
-        <Style x:Key="TalentNewGodButtonStyle" TargetType="Button">
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Focusable" Value="False" />
-            <Setter Property="Height" Value="42" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd"
-                                BorderBrush="#5B626F"
-                                BorderThickness="1"
-                                CornerRadius="3">
-                            <Border.Background>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                    <GradientStop Color="#3E434E" Offset="0" />
-                                    <GradientStop Color="#232730" Offset="1" />
-                                </LinearGradientBrush>
-                            </Border.Background>
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="#A9B2C2" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
         <!-- ============ 天赋树连线 ============ -->
         <Style x:Key="TalentEdgeStyle" TargetType="Line">
             <Setter Property="Stroke" Value="#7F8899" />
@@ -204,7 +174,7 @@
     </UserControl.Resources>
 
     <!--
-        天赋页按视口高度铺满：左侧「总览（含天赋点 已用/总）+ 4 个天赋板槽位 + 新神的造像」；
+        天赋页按视口高度铺满：左侧「总览（含天赋点 已用/总）+ 4 个天赋板槽位」；
         右侧按当前槽位状态二选一：选择界面（按之神分 6 列；1 号槽位只能选 6 块「……之神」，2 ~ 4 号槽位选 24 块进阶板）/ 已选天赋板的真实天赋树（Viewbox 等比缩放）。
     -->
     <Grid Height="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType={x:Type ScrollViewer}}}"
@@ -249,7 +219,7 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
 
-                    <!-- ==================== 左侧：总览 + 4 个天赋板槽位 + 新神的造像 ==================== -->
+                    <!-- ==================== 左侧：总览 + 4 个天赋板槽位 ==================== -->
                     <StackPanel Grid.Column="0">
                         <!-- 总览标题条（右侧显示天赋点 已用 / 总，总 = 角色等级 − 1 + 16） -->
                         <Border Height="32" CornerRadius="3" BorderBrush="#3B4252" BorderThickness="1" Margin="0,0,0,26">
@@ -314,25 +284,6 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
 
-                        <!-- 新神的造像 -->
-                        <Button Style="{StaticResource TalentNewGodButtonStyle}" Margin="0,24,0,0"
-                                ToolTip="新神的造像（占位）">
-                            <StackPanel Orientation="Horizontal">
-                                <Canvas Width="15" Height="15" VerticalAlignment="Center">
-                                    <Ellipse Canvas.Left="0" Canvas.Top="0" Width="3.2" Height="3.2" Fill="#E3E8F1" />
-                                    <Ellipse Canvas.Left="5.9" Canvas.Top="0" Width="3.2" Height="3.2" Fill="#E3E8F1" />
-                                    <Ellipse Canvas.Left="11.8" Canvas.Top="0" Width="3.2" Height="3.2" Fill="#E3E8F1" />
-                                    <Ellipse Canvas.Left="0" Canvas.Top="5.9" Width="3.2" Height="3.2" Fill="#E3E8F1" />
-                                    <Ellipse Canvas.Left="5.9" Canvas.Top="5.9" Width="3.2" Height="3.2" Fill="#E3E8F1" />
-                                    <Ellipse Canvas.Left="11.8" Canvas.Top="5.9" Width="3.2" Height="3.2" Fill="#E3E8F1" />
-                                    <Ellipse Canvas.Left="0" Canvas.Top="11.8" Width="3.2" Height="3.2" Fill="#E3E8F1" />
-                                    <Ellipse Canvas.Left="5.9" Canvas.Top="11.8" Width="3.2" Height="3.2" Fill="#E3E8F1" />
-                                    <Ellipse Canvas.Left="11.8" Canvas.Top="11.8" Width="3.2" Height="3.2" Fill="#E3E8F1" />
-                                </Canvas>
-                                <TextBlock Text="新神的造像" FontSize="13.5" FontWeight="SemiBold" Foreground="#EEF1F7"
-                                           Margin="10,0,0,0" VerticalAlignment="Center" />
-                            </StackPanel>
-                        </Button>
                     </StackPanel>
 
                     <!-- ==================== 右侧：三种状态（之神选择 / 进阶板选择 / 天赋树） ==================== -->

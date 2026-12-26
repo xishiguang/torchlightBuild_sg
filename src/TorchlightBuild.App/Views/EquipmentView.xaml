@@ -1,0 +1,416 @@
+<UserControl x:Class="TorchlightBuild.App.Views.EquipmentView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d"
+             d:DesignHeight="660" d:DesignWidth="1232">
+
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+
+        <!-- 面板通用卡片 -->
+        <Style x:Key="EquipPanelStyle" TargetType="Border">
+            <Setter Property="Background" Value="#141923" />
+            <Setter Property="BorderBrush" Value="#2A3344" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="12" />
+        </Style>
+
+        <!-- 小按钮（深色底 + 金色 / 浅色字，避免黑底黑字） -->
+        <Style x:Key="EquipSmallButtonStyle" TargetType="Button">
+            <Setter Property="Foreground" Value="#ECEFF6" />
+            <Setter Property="Background" Value="#1E2636" />
+            <Setter Property="BorderBrush" Value="#3B4A63" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Padding" Value="10,4" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#2B374E" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#E8A33D" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#161C28" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 「新增」按钮：金色描边深色底 -->
+        <Style x:Key="EquipAddButtonStyle" TargetType="Button" BasedOn="{StaticResource EquipSmallButtonStyle}">
+            <Setter Property="Foreground" Value="#F5BE55" />
+            <Setter Property="Background" Value="#231D12" />
+            <Setter Property="BorderBrush" Value="#7D5E28" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Padding" Value="13,4" />
+        </Style>
+
+        <!-- 分类筛选胶囊 -->
+        <Style x:Key="EquipFilterPillStyle" TargetType="Button">
+            <Setter Property="Foreground" Value="#C9D1E0" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Margin" Value="0,0,6,6" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="#1A2130" BorderBrush="#2E384C" BorderThickness="1"
+                                CornerRadius="11" Padding="10,3">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#E8A33D" />
+                            </Trigger>
+                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#332816" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#E8A33D" />
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 已装备下拉框：黑底白字、右侧下拉箭头、底部细线（参照截图） -->
+        <Style x:Key="EquipSlotComboItemStyle" TargetType="ComboBoxItem">
+            <Setter Property="Foreground" Value="#F4F6FA" />
+            <Setter Property="FontSize" Value="13.5" />
+            <Setter Property="Padding" Value="10,8" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBoxItem">
+                        <Border x:Name="Bd" Background="#0B0D12" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#232C3E" />
+                            </Trigger>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#232C3E" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#2C3549" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="EquipSlotComboBoxStyle" TargetType="ComboBox">
+            <Setter Property="Background" Value="#020305" />
+            <Setter Property="Foreground" Value="#F4F6FA" />
+            <Setter Property="BorderBrush" Value="#4A5160" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Margin" Value="0,4" />
+            <Setter Property="MaxDropDownHeight" Value="320" />
+            <Setter Property="ItemContainerStyle" Value="{StaticResource EquipSlotComboItemStyle}" />
+            <Setter Property="ItemTemplate">
+                <Setter.Value>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding DisplayText}"
+                                   Foreground="#F4F6FA"
+                                   FontSize="14"
+                                   VerticalAlignment="Center" />
+                    </DataTemplate>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid>
+                            <Border x:Name="MainBorder"
+                                    Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="2" />
+                            <ToggleButton x:Name="DropDownToggle"
+                                          IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                          Focusable="False"
+                                          ClickMode="Press">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border Background="Transparent">
+                                            <Grid>
+                                                <Path Data="M0,0 L5,6 L10,0 Z"
+                                                      Fill="#D5DBE6"
+                                                      Width="10" Height="7"
+                                                      HorizontalAlignment="Right"
+                                                      VerticalAlignment="Center"
+                                                      Margin="0,0,9,0" />
+                                            </Grid>
+                                        </Border>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <ContentPresenter x:Name="ContentSite"
+                                              IsHitTestVisible="False"
+                                              Content="{TemplateBinding SelectedItem}"
+                                              ContentTemplate="{TemplateBinding ItemTemplate}"
+                                              HorizontalAlignment="Left"
+                                              VerticalAlignment="Center"
+                                              Margin="10,0,32,0" />
+                            <Popup x:Name="Popup"
+                                   Placement="Bottom"
+                                   IsOpen="{TemplateBinding IsDropDownOpen}"
+                                   AllowsTransparency="True"
+                                   Focusable="False">
+                                <Grid MinWidth="{TemplateBinding ActualWidth}" MaxHeight="{TemplateBinding MaxDropDownHeight}">
+                                    <Border Background="#0B0D12"
+                                            BorderBrush="#5B6578"
+                                            BorderThickness="1"
+                                            CornerRadius="2"
+                                            SnapsToDevicePixels="True">
+                                        <ScrollViewer CanContentScroll="True"
+                                                      SnapsToDevicePixels="True"
+                                                      VerticalScrollBarVisibility="Auto">
+                                            <StackPanel IsItemsHost="True"
+                                                        KeyboardNavigation.DirectionalNavigation="Contained" />
+                                        </ScrollViewer>
+                                    </Border>
+                                </Grid>
+                            </Popup>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="MainBorder" Property="BorderBrush" Value="#A6B1C4" />
+                            </Trigger>
+                            <Trigger Property="IsDropDownOpen" Value="True">
+                                <Setter TargetName="MainBorder" Property="BorderBrush" Value="#E8A33D" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Height="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType={x:Type ScrollViewer}}}"
+          MinHeight="620">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="14" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="14" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- ==================== 左侧 1/3：已装备区域（10 个部位下拉框） ==================== -->
+        <Border Grid.Column="0" Style="{StaticResource EquipPanelStyle}" Padding="14,14">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Grid Margin="2,0,2,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal">
+                        <Border Width="4" Height="18" CornerRadius="2" Background="#E8A33D" VerticalAlignment="Center" />
+                        <TextBlock Text="已装备" FontSize="16" FontWeight="Bold" Foreground="#F4F6FA" Margin="9,0,0,0" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Text="{Binding EquippedCountText}" FontSize="12" Foreground="#E8A33D"
+                               VerticalAlignment="Center" FontFamily="{StaticResource Font.Numeric}" />
+                </Grid>
+
+                <TextBlock Grid.Row="1" Text="下拉选择装备；从装备库装备后会移入对应槽位，选「无」卸下"
+                           FontSize="11.5" Foreground="#8C96AB" Margin="2,0,0,10" TextWrapping="Wrap" />
+
+                <Border Grid.Row="2" Background="#000000" BorderBrush="#2E3542" BorderThickness="1" CornerRadius="4" Padding="8,4">
+                    <ItemsControl ItemsSource="{Binding SlotRows}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="1" Rows="10" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <ComboBox Style="{StaticResource EquipSlotComboBoxStyle}"
+                                          ItemsSource="{Binding Options}"
+                                          SelectedItem="{Binding SelectedOption, Mode=TwoWay}"
+                                          ToolTip="{Binding SelectedOption.ToolTipText}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- ==================== 中间 1/3：装备库区域（已新增的物品） ==================== -->
+        <Border Grid.Column="2" Style="{StaticResource EquipPanelStyle}" Padding="14,14">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Grid Margin="2,0,2,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal">
+                        <Border Width="4" Height="18" CornerRadius="2" Background="#4CC2FF" VerticalAlignment="Center" />
+                        <TextBlock Text="装备库" FontSize="16" FontWeight="Bold" Foreground="#F4F6FA" Margin="9,0,0,0" VerticalAlignment="Center" />
+                        <Border Background="#22344D" CornerRadius="9" Padding="8,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding LibraryCountText}" FontSize="11.5" FontWeight="SemiBold" Foreground="#7FD3F2" />
+                        </Border>
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock Grid.Row="1" Text="已新增的物品；点击卡片「装备」自动穿戴到适配槽位，或点「移除」"
+                           FontSize="11.5" Foreground="#8C96AB" Margin="2,0,0,10" TextWrapping="Wrap" />
+
+                <Grid Grid.Row="2">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl ItemsSource="{Binding LibraryItems}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="#0E121B" BorderBrush="#2A3446" BorderThickness="1"
+                                            CornerRadius="9" Padding="12,10" Margin="0,0,0,9"
+                                            ToolTip="{Binding ToolTipText}">
+                                        <StackPanel>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="{Binding Name}" FontSize="14.5" FontWeight="Bold" Foreground="#F4F6FA" VerticalAlignment="Center" />
+                                                    <Border Background="#1B2940" BorderBrush="#2F4A6E" BorderThickness="1" CornerRadius="8" Padding="7,1" Margin="8,0,0,0">
+                                                        <TextBlock Text="{Binding CategoryName}" FontSize="11" Foreground="#8CCBFF" />
+                                                    </Border>
+                                                </StackPanel>
+                                                <TextBlock Grid.Column="1" Text="{Binding InstanceTag}" FontSize="11" Foreground="#6E778C"
+                                                           FontFamily="{StaticResource Font.Numeric}" VerticalAlignment="Center" />
+                                            </Grid>
+
+                                            <TextBlock Text="{Binding AffixSummary}" FontSize="12" Foreground="#B8C2D6"
+                                                       TextWrapping="Wrap" LineHeight="17" Margin="0,7,0,9" MaxHeight="52" TextTrimming="CharacterEllipsis" />
+
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                                <Button Content="移除" Style="{StaticResource EquipSmallButtonStyle}"
+                                                        Command="{Binding RemoveCommand}" Padding="10,3" Margin="0,0,8,0" />
+                                                <Button Content="装备" Style="{StaticResource EquipAddButtonStyle}"
+                                                        Command="{Binding EquipCommand}" Padding="12,3" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+
+                    <!-- 空状态提示 -->
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
+                                IsHitTestVisible="False"
+                                Visibility="{Binding ShowLibraryEmpty, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="装备库为空" FontSize="15" FontWeight="SemiBold" Foreground="#8C96AB" HorizontalAlignment="Center" />
+                        <TextBlock Text="在右侧「装备新增」点击「新增」添加装备"
+                                   FontSize="12" Foreground="#6E778C" Margin="0,8,0,0" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Grid>
+            </Grid>
+        </Border>
+
+        <!-- ==================== 右侧 1/3：装备新增区域（装备物品库） ==================== -->
+        <Border Grid.Column="4" Style="{StaticResource EquipPanelStyle}" Padding="14,14">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Grid Margin="2,0,2,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal">
+                        <Border Width="4" Height="18" CornerRadius="2" Background="#4ADE80" VerticalAlignment="Center" />
+                        <TextBlock Text="装备新增" FontSize="16" FontWeight="Bold" Foreground="#F4F6FA" Margin="9,0,0,0" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Text="装备物品库 · 38 件" FontSize="11.5" Foreground="#8C96AB" VerticalAlignment="Center" />
+                </Grid>
+
+                <!-- 分类筛选 -->
+                <ItemsControl Grid.Row="1" ItemsSource="{Binding CategoryFilters}" Margin="0,2,0,6">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Content="{Binding Label}" Style="{StaticResource EquipFilterPillStyle}" Command="{Binding SelectCommand}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <TextBlock Grid.Row="2" Text="物品库来自 tlidb Craft 基础装备（类型 + 基础词条）" FontSize="11.5" Foreground="#8C96AB" Margin="2,0,0,8" />
+
+                <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl ItemsSource="{Binding AddItems}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="#0E121B" BorderBrush="#2A3446" BorderThickness="1"
+                                        CornerRadius="9" Padding="12,10" Margin="0,0,0,8"
+                                        ToolTip="{Binding ToolTipText}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="Bold" Foreground="#F4F6FA" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding CategoryName}" FontSize="11" Foreground="#8C96AB" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding AffixSummary}" FontSize="11.5" Foreground="#AEB8CC"
+                                                       TextWrapping="Wrap" LineHeight="16" Margin="0,5,8,0" MaxHeight="38" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <Button Grid.Column="1" Content="+ 新增" Style="{StaticResource EquipAddButtonStyle}"
+                                                Command="{Binding AddCommand}" VerticalAlignment="Center" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+
+                <!-- 操作反馈 -->
+                <Border Grid.Row="4" Background="#101826" BorderBrush="#28364C" BorderThickness="1" CornerRadius="7"
+                        Padding="10,7" Margin="0,8,0,0">
+                    <TextBlock Text="{Binding AddStatusText}" FontSize="11.5" Foreground="#E8C478"
+                               TextWrapping="Wrap" VerticalAlignment="Center" />
+                </Border>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>
