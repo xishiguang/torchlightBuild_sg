@@ -37,9 +37,25 @@ public class TalentPointsTests
         state.Level = 90;
         Assert.Equal(105, state.TalentPoints);
 
-        state.Level = 0; // 等级下限 1
-        Assert.Equal(1, state.Level);
-        Assert.Equal(16, state.TalentPoints);
+        state.Level = 0; // 超出 1 ~ 100，重置为 90
+        Assert.Equal(90, state.Level);
+        Assert.Equal(105, state.TalentPoints);
+    }
+
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(45, 45)]
+    [InlineData(100, 100)]
+    [InlineData(0, 90)]
+    [InlineData(-5, 90)]
+    [InlineData(101, 90)]
+    [InlineData(150, 90)]
+    [InlineData(99999, 90)]
+    public void BuildState_Level_OutOfRangeResetsToNinety(int input, int expected)
+    {
+        BuildState state = new() { Level = input };
+        Assert.Equal(expected, state.Level);
+        Assert.Equal(GameConstants.TalentPointsForLevel(expected), state.TalentPoints);
     }
 
     [Fact]

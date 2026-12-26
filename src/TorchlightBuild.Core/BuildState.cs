@@ -64,14 +64,24 @@ public sealed class BuildState : INotifyPropertyChanged
 
     // ==================== 角色 ====================
 
-    /// <summary>角色等级：最大生命 = 50 + 13 × (等级 − 1)</summary>
+    /// <summary>角色等级下限。</summary>
+    public const int MinCharacterLevel = 1;
+
+    /// <summary>角色等级上限。</summary>
+    public const int MaxCharacterLevel = 100;
+
+    /// <summary>角色等级默认值（超出 1 ~ 100 时重置为该值）。</summary>
+    public const int DefaultCharacterLevel = 90;
+
+    /// <summary>角色等级：范围 1 ~ 100，超出重置为 90；最大生命 = 50 + 13 × (等级 − 1)</summary>
     public int Level
     {
         get => _level;
         set
         {
+            int normalized = value is >= MinCharacterLevel and <= MaxCharacterLevel ? value : DefaultCharacterLevel;
             int previous = _level;
-            if (Set(ref _level, Math.Max(1, value)) && previous != _level)
+            if (Set(ref _level, normalized) && previous != _level)
             {
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(TalentPoints)));
             }

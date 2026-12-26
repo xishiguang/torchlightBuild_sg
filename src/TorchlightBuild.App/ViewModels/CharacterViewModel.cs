@@ -95,8 +95,23 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
 
     // ---------- 角色选择 ----------
 
-    /// <summary>共享的构建状态（角色等级输入直接绑定 <see cref="BuildState.Level"/>）。</summary>
+    /// <summary>共享的构建状态（角色等级经 <see cref="LevelText"/> 校验后写入 <see cref="BuildState.Level"/>）。</summary>
     public BuildState State => _state;
+
+    /// <summary>
+    /// 角色等级输入文本：仅接受 1 ~ 100 的整数；超出范围或非数字时重置为 90（<see cref="BuildState.DefaultCharacterLevel"/>），
+    /// 并把输入框文本同步刷新为重置后的值。
+    /// </summary>
+    public string LevelText
+    {
+        get => _state.Level.ToString();
+        set
+        {
+            int level = int.TryParse(value?.Trim(), out int parsed) ? parsed : BuildState.DefaultCharacterLevel;
+            _state.Level = level;
+            OnPropertyChanged(nameof(LevelText));
+        }
+    }
 
     /// <summary>全部可选英雄（tlidb 列表顺序）。</summary>
     public IReadOnlyList<HeroOptionViewModel> Heroes { get; }
@@ -113,8 +128,6 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
     public string TraitName => _currentHero.TraitName;
 
     public string HeroDescription => _currentHero.Description;
-
-    public string RecommendedSkillText => string.IsNullOrWhiteSpace(_currentHero.RecommendedSkill) ? "—" : _currentHero.RecommendedSkill;
 
     public bool IsTreeHero => _currentHero.IsTree;
 
@@ -357,6 +370,7 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         }
 
         // 角色等级变化：特性解锁状态随之变化
+        OnPropertyChanged(nameof(LevelText));
         _selection.SetCharacterLevel(_state.Level);
         _state.NotifyHeroTraitsChanged();
         RefreshTraitViews();
@@ -392,7 +406,6 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(HeroName));
         OnPropertyChanged(nameof(TraitName));
         OnPropertyChanged(nameof(HeroDescription));
-        OnPropertyChanged(nameof(RecommendedSkillText));
         OnPropertyChanged(nameof(IsTreeHero));
         OnPropertyChanged(nameof(IsNormalHero));
         OnPropertyChanged(nameof(MechanicBadge));

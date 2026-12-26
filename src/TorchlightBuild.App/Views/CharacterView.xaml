@@ -610,7 +610,7 @@
                     </Grid>
                 </Button>
 
-                <!-- 角色信息：简介 + 等级 + 推荐核心技能 -->
+                <!-- 角色信息：简介 + 等级 -->
                 <StackPanel Grid.Row="1" Margin="16,10,16,14">
                     <TextBlock Text="{Binding HeroDescription}" TextWrapping="Wrap" FontSize="12" LineHeight="18"
                                Foreground="{StaticResource Brush.TextSecondary}" MaxHeight="54" TextTrimming="CharacterEllipsis" />
@@ -618,12 +618,8 @@
                         <TextBlock Text="角色等级" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" />
                         <TextBox Margin="6,0,0,0"
                                  Style="{StaticResource LevelBoxStyle}"
-                                 ToolTip="角色等级：影响特性解锁（45 / 60 / 75 级）"
-                                 Text="{Binding State.Level, UpdateSourceTrigger=PropertyChanged}" />
-                        <TextBlock Text="推荐核心技能" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" Margin="12,0,0,0" />
-                        <TextBlock Text="{Binding RecommendedSkillText}" FontSize="12" FontWeight="SemiBold"
-                                   Foreground="{StaticResource Brush.TextPrimary}" Margin="6,0,0,0" VerticalAlignment="Center"
-                                   TextTrimming="CharacterEllipsis" MaxWidth="170" />
+                                 ToolTip="角色等级：1 ~ 100，超出重置为 90；影响特性解锁（45 / 60 / 75 级）"
+                                 Text="{Binding LevelText, UpdateSourceTrigger=PropertyChanged}" />
                     </StackPanel>
                 </StackPanel>
             </Grid>
