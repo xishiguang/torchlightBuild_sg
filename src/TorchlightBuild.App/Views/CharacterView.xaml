@@ -1155,8 +1155,9 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="搜索" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center" />
-                        <TextBox Grid.Column="1" Style="{StaticResource InputBoxStyle}" Margin="10,0,0,0"
-                                 Text="{Binding HeroQuery, UpdateSourceTrigger=PropertyChanged}"
+                        <TextBox x:Name="HeroQueryBox" Grid.Column="1" Style="{StaticResource InputBoxStyle}" Margin="10,0,0,0"
+                                 TextChanged="OnHeroQueryTextChanged"
+                                 InputMethod.IsInputMethodEnabled="True"
                                  ToolTip="按角色名或特性流派名搜索：空格分隔多个关键词时需同时命中（不区分大小写）" />
                         <TextBlock Grid.Column="2" Text="{Binding HeroPickerSummaryText}" FontSize="11.5"
                                    Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" Margin="12,0,0,0" />
