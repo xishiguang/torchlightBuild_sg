@@ -45,8 +45,9 @@ public sealed class SkillLoadout
     }
 
     /// <summary>
-    /// 设置某一行的主技能（传 null 清空）。主动行只接受 <see cref="SkillKind.Active"/>，
-    /// 被动行只接受 <see cref="SkillKind.Passive"/>，类型不符或 id 不存在时抛 <see cref="ArgumentException"/>。
+    /// 设置某一行的主技能。传非 null id 为选择 / 切换主技能（保留该行已装配的辅助技能）；
+    /// 传 <c>null</c> 为清空主技能（<b>连带清空该行全部 5 个辅助技能槽</b>）。
+    /// 主动行只接受 <see cref="SkillKind.Active"/>，被动行只接受 <see cref="SkillKind.Passive"/>，类型不符或 id 不存在时抛 <see cref="ArgumentException"/>。
     /// </summary>
     public void SetSkill(bool isPassive, int row, string? skillId)
     {
@@ -67,10 +68,24 @@ public sealed class SkillLoadout
         if (isPassive)
         {
             _passiveSkills[row] = skillId;
+            if (skillId is null)
+            {
+                for (int slot = 0; slot < SupportSlotCount; slot++)
+                {
+                    _passiveSupports[row, slot] = null;
+                }
+            }
         }
         else
         {
             _activeSkills[row] = skillId;
+            if (skillId is null)
+            {
+                for (int slot = 0; slot < SupportSlotCount; slot++)
+                {
+                    _activeSupports[row, slot] = null;
+                }
+            }
         }
     }
 

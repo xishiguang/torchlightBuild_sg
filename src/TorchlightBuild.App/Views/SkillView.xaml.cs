@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using TorchlightBuild.App.ViewModels;
 
 namespace TorchlightBuild.App.Views;
@@ -54,5 +55,29 @@ public partial class SkillView : UserControl
         {
             _viewModel.PickerQuery = PickerQueryBox.Text;
         }
+    }
+
+    /// <summary>右键主技能六边形：快速清空该主技能，并连带清空该行全部辅助技能。</summary>
+    private void OnMainSkillSlotRightClick(object sender, MouseButtonEventArgs e)
+    {
+        SkillViewModel? vm = _viewModel ?? DataContext as SkillViewModel;
+        if (vm is not null && sender is Button { DataContext: SkillSlotRowViewModel row })
+        {
+            vm.ClearMainSkillSlot(row);
+        }
+
+        e.Handled = true;
+    }
+
+    /// <summary>右键辅助技能槽：只清空该辅助技能槽。</summary>
+    private void OnSupportSlotRightClick(object sender, MouseButtonEventArgs e)
+    {
+        SkillViewModel? vm = _viewModel ?? DataContext as SkillViewModel;
+        if (vm is not null && sender is Button { DataContext: SkillNodeViewModel node })
+        {
+            vm.ClearSupportSlot(node);
+        }
+
+        e.Handled = true;
     }
 }

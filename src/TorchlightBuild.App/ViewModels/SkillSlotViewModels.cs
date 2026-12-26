@@ -88,8 +88,8 @@ public sealed class SkillNodeViewModel : ObservableObject
     public string SkillFallbackText => SupportFallbackText;
 
     public string ToolTipText => _support is null
-        ? $"点击选择辅助技能（耗能 {EnergyCost}）"
-        : $"{_support.Name} · 耗能 {EnergyCost} · 点击更换或清空辅助技能";
+        ? $"左键选择辅助技能（耗能 {EnergyCost}，左侧低耗能空槽优先）\n右键快速清空该辅助槽"
+        : $"{_support.Name} · 耗能 {EnergyCost}\n左键更换（左侧空槽优先） · 右键快速清空";
 
     /// <summary>该辅助槽提供的能量（主动行 0 / 10 / 15 / 50 / 100；被动行 10 / 10 / 15 / 50 / 100）。</summary>
     public int EnergyCost => SkillLoadout.SupportEnergyCost(Row.IsPassive, Column);
@@ -171,8 +171,8 @@ public sealed class SkillSlotRowViewModel : ObservableObject
     public string SelectedSkillName => _skill?.Name ?? string.Empty;
 
     public string SkillToolTip => _skill is null
-        ? (IsPassive ? "点击选择被动技能" : "点击选择主动技能")
-        : $"{_skill.Name}\n点击更换或清空{(IsPassive ? "被动" : "主动")}技能";
+        ? $"左键选择{(IsPassive ? "被动" : "主动")}技能\n右键清空该槽（连带辅助技能）"
+        : $"{_skill.Name}\n左键切换技能（保留辅助技能） · 右键清空主技能及辅助技能";
 
     internal void SetSkill(Skill? skill)
     {

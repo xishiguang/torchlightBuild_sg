@@ -26,6 +26,7 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
     private bool _isPickerOpen;
     private SkillSlotRowViewModel? _pickerRow;
     private SkillNodeViewModel? _pickerNode;
+    private SkillNodeViewModel? _pickerTargetNode;
     private SkillKind _pickerKind;
     private string _pickerQuery = string.Empty;
     private IReadOnlyList<SkillPickerItemViewModel> _pickerItems = Array.Empty<SkillPickerItemViewModel>();
@@ -141,7 +142,7 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
 
     /// <summary>弹窗提示文案：选择辅助技能时提示同组不可重复。</summary>
     public string PickerHintText => _pickerKind == SkillKind.Support
-        ? "同一行技能为一组，组内不能重复使用相同的辅助技能"
+        ? "同一行不能重复辅助技能；左侧有空的低耗能槽位时自动优先填入最左侧空槽"
         : string.Empty;
 
     /// <summary>是否显示弹窗提示文案。</summary>
@@ -312,6 +313,7 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
     {
         _pickerRow = row;
         _pickerNode = null;
+        _pickerTargetNode = null;
         _pickerKind = row.IsPassive ? SkillKind.Passive : SkillKind.Active;
         OpenPicker();
     }
@@ -329,16 +331,25 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
     {
         // 每次打开都重建卡片（数量最多 214 张），并把当前已选中的技能标为 IsCurrent；
         // 选辅助技能时把本组（同一行）其他槽位已使用的辅助技能标为 IsUnavailable（不可重复选择）
-        string? currentId = GetPickerCurrentSkillId();
         SkillSlotRowViewModel? row = _pickerRow;
         SkillNodeViewModel? node = _pickerNode;
-        bool supportMode = _pickerKind == SkillKind.Support && row is not null && node is not null;
+        _pickerTargetNode = _pickerKind == SkillKind.Support && row is not null && node is not null
+            ? ResolveSupportTargetNode(row, node)
+            : null;
+        SkillNodeViewModel? targetNode = _pickerTargetNode ?? node;
+        if (targetNode is not null)
+        {
+            SetHighlight(targetNode);
+        }
+
+        string? currentId = GetPickerCurrentSkillId();
+        bool supportMode = _pickerKind == SkillKind.Support && row is not null && targetNode is not null;
         _pickerItems = Database.ByKind(_pickerKind)
             .Select(skill => new SkillPickerItemViewModel(
                 skill,
                 skill.Id == currentId,
                 OnPickerItemSelected,
-                supportMode && Loadout.IsSupportInRow(row!.IsPassive, row.RowIndex, skill.Id, node!.Column)))
+                supportMode && Loadout.IsSupportInRow(row!.IsPassive, row.RowIndex, skill.Id, targetNode!.Column)))
             .ToList();
         PickerTags = SkillSearch.NativeTagCounts(Database.ByKind(_pickerKind))
             .Select(tagCount => new SkillPickerTagViewModel(tagCount, OnPickerTagSelectionChanged))
@@ -397,10 +408,18 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
             return null;
         }
 
-        return _pickerNode is not null
-            ? _pickerNode.SupportSkill?.Id
+        SkillNodeViewModel? effectiveNode = _pickerTargetNode ?? _pickerNode;
+        return effectiveNode is not null
+            ? effectiveNode.SupportSkill?.Id
             : _pickerRow.Skill?.Id;
     }
+
+    /// <summary>
+    /// 选择辅助技能时的实际落点：从被点击槽位向左看（能耗相同或更低），有空的辅助槽时取最左侧的空槽；
+    /// 左侧（含自身）无空槽时才落到被点击的槽位本身。
+    /// </summary>
+    private static SkillNodeViewModel ResolveSupportTargetNode(SkillSlotRowViewModel row, SkillNodeViewModel clicked)
+        => row.Nodes.Take(clicked.Column + 1).FirstOrDefault(n => n.SupportSkill is null) ?? clicked;
 
     private void OnPickerItemSelected(SkillPickerItemViewModel item)
     {
@@ -411,17 +430,43 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
 
         if (_pickerNode is not null)
         {
-            Loadout.SetSupport(_pickerRow.IsPassive, _pickerRow.RowIndex, _pickerNode.Column, item.Skill.Id);
-            _pickerNode.SetSupport(item.Skill);
+            SkillNodeViewModel target = _pickerTargetNode ?? _pickerNode;
+            Loadout.SetSupport(_pickerRow.IsPassive, _pickerRow.RowIndex, target.Column, item.Skill.Id);
+            target.SetSupport(item.Skill);
+            SetHighlight(target);
             RefreshEnergy();
         }
         else
         {
+            // 直接切换主技能：保留该行已装配的辅助技能
             Loadout.SetSkill(_pickerRow.IsPassive, _pickerRow.RowIndex, item.Skill.Id);
             _pickerRow.SetSkill(item.Skill);
         }
 
         IsPickerOpen = false;
+    }
+
+    /// <summary>清空主技能槽，并连带清空该行全部辅助技能槽（右键快捷清空与弹窗「清空该槽」共用）。</summary>
+    public void ClearMainSkillSlot(SkillSlotRowViewModel row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        Loadout.SetSkill(row.IsPassive, row.RowIndex, null);
+        row.SetSkill(null);
+        foreach (SkillNodeViewModel node in row.Nodes)
+        {
+            node.SetSupport(null);
+        }
+
+        RefreshEnergy();
+    }
+
+    /// <summary>只清空指定辅助技能槽。</summary>
+    public void ClearSupportSlot(SkillNodeViewModel node)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        Loadout.SetSupport(node.Row.IsPassive, node.Row.RowIndex, node.Column, null);
+        node.SetSupport(null);
+        RefreshEnergy();
     }
 
     private void ClearPickerSelection()
@@ -433,14 +478,11 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
 
         if (_pickerNode is not null)
         {
-            Loadout.SetSupport(_pickerRow.IsPassive, _pickerRow.RowIndex, _pickerNode.Column, null);
-            _pickerNode.SetSupport(null);
-            RefreshEnergy();
+            ClearSupportSlot(_pickerTargetNode ?? _pickerNode);
         }
         else
         {
-            Loadout.SetSkill(_pickerRow.IsPassive, _pickerRow.RowIndex, null);
-            _pickerRow.SetSkill(null);
+            ClearMainSkillSlot(_pickerRow);
         }
 
         IsPickerOpen = false;

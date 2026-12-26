@@ -177,10 +177,91 @@
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
 
-        <!-- ============ 辅助技能槽：与对应主动 / 被动技能框样式完全一致（主动蓝 / 被动红六边形，空槽加号，已选显示图标，无锁定图标） ============ -->
+        <!-- ============ 辅助技能槽样式：与主技能同款六边形配色 / 加号 / 图标，但整体缩小一号（40 × 45，主技能 50 × 56） ============ -->
+        <Style x:Key="SkillSupportButtonStyle" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid Width="40" Height="45" Background="Transparent">
+                            <Viewbox Width="40" Height="45" Stretch="Uniform">
+                                <Grid Width="50" Height="56">
+                                    <Canvas x:Name="ActivePlus" Width="50" Height="56">
+                                        <Path Data="{StaticResource HexPlusGeometry}"
+                                              Fill="{StaticResource ActivePlusFill}"
+                                              Stroke="#5AC9FF" StrokeThickness="1.5"
+                                              Effect="{StaticResource GlowBluePlus}" />
+                                        <Path Data="{StaticResource PlusCrossGeometry}"
+                                              Width="18" Height="18" Stretch="Uniform"
+                                              Canvas.Left="16" Canvas.Top="19"
+                                              Fill="#E6F5FF" Effect="{StaticResource GlowCross}" />
+                                    </Canvas>
+                                    <Canvas x:Name="PassivePlus" Width="50" Height="56" Visibility="Collapsed">
+                                        <Path Data="{StaticResource HexPlusGeometry}"
+                                              Fill="{StaticResource PassivePlusFill}"
+                                              Stroke="#FF5A5A" StrokeThickness="1.5"
+                                              Effect="{StaticResource GlowRedPlus}" />
+                                        <Path Data="{StaticResource PlusCrossGeometry}"
+                                              Width="18" Height="18" Stretch="Uniform"
+                                              Canvas.Left="16" Canvas.Top="19"
+                                              Fill="#FFE6E6" Effect="{StaticResource GlowCross}" />
+                                    </Canvas>
+                                    <Canvas x:Name="SelectedSkill" Width="50" Height="56" Visibility="Collapsed">
+                                        <Path x:Name="SelectedHex" Data="{StaticResource HexPlusGeometry}"
+                                              Fill="{StaticResource ActivePlusFill}"
+                                              Stroke="#5AC9FF" StrokeThickness="1.5"
+                                              Effect="{StaticResource GlowBluePlus}" />
+                                        <Border x:Name="SelectedIconBox" Canvas.Left="8" Canvas.Top="9" Width="34" Height="34"
+                                                CornerRadius="6" Background="{Binding SkillBrush}"
+                                                BorderBrush="#D8F4FF" BorderThickness="1" />
+                                        <Grid x:Name="SelectedFallback" Canvas.Left="8" Canvas.Top="9" Width="34" Height="34"
+                                              Visibility="Collapsed">
+                                            <TextBlock Text="{Binding SkillFallbackText}" FontSize="17" FontWeight="Bold"
+                                                       Foreground="#F0F9FF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Grid>
+                                    </Canvas>
+                                </Grid>
+                            </Viewbox>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsPassive}" Value="True">
+                                <Setter TargetName="ActivePlus" Property="Visibility" Value="Collapsed" />
+                                <Setter TargetName="PassivePlus" Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding HasSkill}" Value="True">
+                                <Setter TargetName="ActivePlus" Property="Visibility" Value="Collapsed" />
+                                <Setter TargetName="PassivePlus" Property="Visibility" Value="Collapsed" />
+                                <Setter TargetName="SelectedSkill" Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding IsPassive}" Value="True" />
+                                    <Condition Binding="{Binding HasSkill}" Value="True" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter TargetName="SelectedHex" Property="Fill" Value="{StaticResource PassivePlusFill}" />
+                                <Setter TargetName="SelectedHex" Property="Stroke" Value="#FF5A5A" />
+                                <Setter TargetName="SelectedHex" Property="Effect" Value="{StaticResource GlowRedPlus}" />
+                                <Setter TargetName="SelectedIconBox" Property="BorderBrush" Value="#FFD6D6" />
+                            </MultiDataTrigger>
+                            <DataTrigger Binding="{Binding ShowSkillFallback}" Value="True">
+                                <Setter TargetName="SelectedIconBox" Property="Visibility" Value="Collapsed" />
+                                <Setter TargetName="SelectedFallback" Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Opacity" Value="0.86" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ============ 辅助技能槽：比主技能小一号的同配色六边形（左键选择、右键清空） ============ -->
         <DataTemplate x:Key="SkillNodeTemplate">
-            <Button Style="{StaticResource SkillPlusButtonStyle}"
+            <Button Style="{StaticResource SkillSupportButtonStyle}"
                     Command="{Binding PickCommand}"
+                    PreviewMouseRightButtonUp="OnSupportSlotRightClick"
                     ToolTip="{Binding ToolTipText}"
                     HorizontalAlignment="Center" VerticalAlignment="Center" />
         </DataTemplate>
@@ -217,6 +298,7 @@
                         <Button Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center"
                                 Style="{StaticResource SkillPlusButtonStyle}"
                                 Command="{Binding PickSkillCommand}"
+                                PreviewMouseRightButtonUp="OnMainSkillSlotRightClick"
                                 ToolTip="{Binding SkillToolTip}" />
                         <TextBlock Grid.Column="2" Text="{Binding SelectedSkillName}" FontSize="12" FontWeight="SemiBold"
                                    Foreground="#EEF5FF" VerticalAlignment="Center" Margin="4,0,6,0"

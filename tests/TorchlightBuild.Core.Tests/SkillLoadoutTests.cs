@@ -300,4 +300,58 @@ public class SkillLoadoutTests
             Assert.DoesNotContain(".webp", skill.IconFileName);
         });
     }
+
+    [Fact]
+    public void SetSkill_Null_Clears_Row_Supports_But_Switching_Skill_Keeps_Them()
+    {
+        var loadout = new SkillLoadout(Db);
+        string activeA = Db.ActiveSkills[0].Id;
+        string activeB = Db.ActiveSkills[1].Id;
+        string passiveA = Db.PassiveSkills[0].Id;
+        string passiveB = Db.PassiveSkills[1].Id;
+        string supA = Db.SupportSkills[0].Id;
+        string supB = Db.SupportSkills[1].Id;
+        string supC = Db.SupportSkills[2].Id;
+
+        // 主动行：切换主技能保留辅助；清空主技能连带清空本行辅助，其他行不受影响
+        loadout.SetSkill(false, 0, activeA);
+        loadout.SetSupport(false, 0, 0, supA); // 0
+        loadout.SetSupport(false, 0, 2, supB); // 15
+        loadout.SetSupport(false, 0, 4, supC); // 100
+        loadout.SetSkill(false, 1, activeB);
+        loadout.SetSupport(false, 1, 1, supA); // 第 2 行允许重复 supA，耗能 10
+
+        int energyBeforeSwitch = loadout.EnergyUsed;
+        Assert.Equal(125, energyBeforeSwitch);
+        loadout.SetSkill(false, 0, activeB); // 直接切换主动技能
+        Assert.Equal(activeB, loadout.GetSkill(false, 0));
+        Assert.Equal(supA, loadout.GetSupport(false, 0, 0));
+        Assert.Equal(supB, loadout.GetSupport(false, 0, 2));
+        Assert.Equal(supC, loadout.GetSupport(false, 0, 4));
+        Assert.Equal(125, loadout.EnergyUsed);
+
+        loadout.SetSkill(false, 0, null); // 清空主动技能 → 连带清空辅助
+        Assert.Null(loadout.GetSkill(false, 0));
+        for (int slot = 0; slot < SkillLoadout.SupportSlotCount; slot++)
+        {
+            Assert.Null(loadout.GetSupport(false, 0, slot));
+        }
+
+        Assert.Equal(10, loadout.EnergyUsed); // 只剩第 2 行的 10
+        Assert.Equal(activeB, loadout.GetSkill(false, 1));
+        Assert.Equal(supA, loadout.GetSupport(false, 1, 1));
+
+        // 被动行同理
+        loadout.SetSkill(true, 2, passiveA);
+        loadout.SetSupport(true, 2, 0, supA); // 10
+        loadout.SetSupport(true, 2, 3, supB); // 50
+        loadout.SetSkill(true, 2, passiveB);  // 切换被动保留辅助
+        Assert.Equal(passiveB, loadout.GetSkill(true, 2));
+        Assert.Equal(supB, loadout.GetSupport(true, 2, 3));
+
+        loadout.SetSkill(true, 2, null);
+        Assert.Null(loadout.GetSkill(true, 2));
+        Assert.All(Enumerable.Range(0, SkillLoadout.SupportSlotCount), slot => Assert.Null(loadout.GetSupport(true, 2, slot)));
+        Assert.Equal(10, loadout.EnergyUsed); // 不受被动行影响的第 2 主动行仍为 10
+    }
 }
