@@ -1,0 +1,126 @@
+<Window x:Class="TorchlightBuild.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d"
+        Title="TorchlightBuild_sg · 火炬之光：无限 BD 模拟器"
+        Width="1340" Height="840"
+        MinWidth="1140" MinHeight="700"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource Brush.Background}"
+        FontFamily="Microsoft YaHei UI, Segoe UI"
+        TextOptions.TextFormattingMode="Display"
+        UseLayoutRounding="True">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- ============ 顶部：品牌 + Tab 导航（「计算」固定在右侧） ============ -->
+        <Border Grid.Row="0"
+                Background="{StaticResource Brush.Surface}"
+                BorderBrush="{StaticResource Brush.Border}"
+                BorderThickness="0,0,0,1"
+                Padding="22,14,22,6">
+            <StackPanel>
+                <!-- 品牌行 -->
+                <Grid>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Width="36" Height="36" CornerRadius="10">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                    <GradientStop Color="#F6C15A" Offset="0" />
+                                    <GradientStop Color="#D9822B" Offset="1" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+                            <TextBlock Text="TL"
+                                       Foreground="#191006"
+                                       FontWeight="Black"
+                                       FontSize="15"
+                                       FontFamily="Bahnschrift, Segoe UI"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                        </Border>
+                        <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="TorchlightBuild_sg"
+                                       FontSize="17"
+                                       FontWeight="Bold"
+                                       Foreground="{StaticResource Brush.TextPrimary}" />
+                            <TextBlock Text="火炬之光：无限 · BD 生存与伤害模拟器"
+                                       FontSize="11.5"
+                                       Foreground="{StaticResource Brush.TextMuted}"
+                                       Margin="0,2,0,0" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <Border HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            Background="{StaticResource Brush.AccentSoft}"
+                            CornerRadius="7"
+                            Padding="10,4">
+                        <TextBlock Text="骨架版 v0.1.0"
+                                   FontSize="11.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource Brush.Accent}" />
+                    </Border>
+                </Grid>
+
+                <!-- Tab 行 -->
+                <Grid Margin="0,14,0,0">
+                    <ItemsControl ItemsSource="{Binding LeftTabs}" HorizontalAlignment="Left">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <RadioButton Content="{Binding Title}"
+                                             GroupName="MainTabs"
+                                             Style="{StaticResource TabButtonStyle}"
+                                             IsChecked="{Binding IsSelected, Mode=TwoWay}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <!-- 置右的「计算」页签 -->
+                    <RadioButton Content="{Binding CalculatorTab.Title}"
+                                 GroupName="MainTabs"
+                                 Style="{StaticResource TabButtonStyle}"
+                                 HorizontalAlignment="Right"
+                                 IsChecked="{Binding CalculatorTab.IsSelected, Mode=TwoWay}" />
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- ============ 内容区 ============ -->
+        <ScrollViewer Grid.Row="1"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled"
+                      Padding="24,20,24,24"
+                      Focusable="False">
+            <ContentControl Content="{Binding SelectedTab.Content}" Focusable="False" />
+        </ScrollViewer>
+
+        <!-- ============ 状态栏 ============ -->
+        <Border Grid.Row="2"
+                Background="{StaticResource Brush.Surface}"
+                BorderBrush="{StaticResource Brush.Border}"
+                BorderThickness="0,1,0,0"
+                Padding="24,7">
+            <Grid>
+                <TextBlock Text="骨架版本 · 公式为初版占位实现，系数集中在 GameConstants，待按游戏实际机制校准"
+                           FontSize="11.5"
+                           Foreground="{StaticResource Brush.TextMuted}" />
+                <TextBlock HorizontalAlignment="Right"
+                           FontSize="11.5"
+                           Foreground="{StaticResource Brush.TextMuted}"
+                           Text="{Binding ActiveTabTitle, StringFormat=当前页：{0}}" />
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

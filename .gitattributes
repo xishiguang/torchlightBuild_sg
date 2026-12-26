@@ -1,0 +1,8 @@
+# 统一使用 LF 换行，避免 Windows 下 CRLF 转换告警
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.ico binary
+*.dll binary
+*.exe binary

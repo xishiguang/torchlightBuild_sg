@@ -1,0 +1,40 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:vm="clr-namespace:TorchlightBuild.App.ViewModels"
+                    xmlns:views="clr-namespace:TorchlightBuild.App.Views">
+
+    <!-- 页签内容 ViewModel → View 的映射（ContentControl 依据此选择界面） -->
+    <DataTemplate DataType="{x:Type vm:CharacterViewModel}">
+        <views:CharacterView />
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type vm:SkillViewModel}">
+        <views:SkillView />
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type vm:CalculatorViewModel}">
+        <views:CalculatorView />
+    </DataTemplate>
+
+    <!-- 以下 5 个占位页签共用 PlaceholderView -->
+    <DataTemplate DataType="{x:Type vm:EquipmentViewModel}">
+        <views:PlaceholderView />
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type vm:TalentViewModel}">
+        <views:PlaceholderView />
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type vm:DivinityViewModel}">
+        <views:PlaceholderView />
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type vm:PetViewModel}">
+        <views:PlaceholderView />
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type vm:FollowerViewModel}">
+        <views:PlaceholderView />
+    </DataTemplate>
+
+</ResourceDictionary>

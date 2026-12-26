@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>TorchlightBuild.App</RootNamespace>
+    <AssemblyName>TorchlightBuild.App</AssemblyName>
+    <LangVersion>latest</LangVersion>
+    <Version>0.1.0</Version>
+    <Product>TorchlightBuild_sg</Product>
+    <AssemblyTitle>火炬之光：无限 BD 模拟器（骨架版）</AssemblyTitle>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\TorchlightBuild.Core\TorchlightBuild.Core.csproj" />
+  </ItemGroup>
+
+</Project>

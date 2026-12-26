@@ -1,0 +1,98 @@
+<UserControl x:Class="TorchlightBuild.App.Views.SkillView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d"
+             d:DesignHeight="640" d:DesignWidth="1180">
+
+    <StackPanel>
+        <!-- 页头 -->
+        <StackPanel Margin="2,0,0,16">
+            <TextBlock Text="技能" Style="{StaticResource PageTitleStyle}" />
+            <TextBlock Text="配置主技能的基础伤害与乘区，用于估算期望单次命中与持续输出（DPS）；改动实时反映到「计算」页。"
+                       Style="{StaticResource PageSubtitleStyle}" />
+        </StackPanel>
+
+        <!-- 主技能占位卡片 -->
+        <Border Style="{StaticResource CardStyle}">
+            <StackPanel>
+                <TextBlock Text="主技能（占位）" Style="{StaticResource CardTitleStyle}" />
+                <TextBlock Text="当前只保留单技能估算所需的最小输入集；技能库、辅助技能与独立乘区将在后续版本接入。"
+                           Style="{StaticResource CardHintStyle}" />
+
+                <!-- 技能名称：整行 -->
+                <StackPanel Margin="0,16,0,0">
+                    <TextBlock Text="技能名称（仅展示，不参与计算）" Style="{StaticResource FieldLabelStyle}" />
+                    <TextBox Margin="0,6,0,0"
+                             Text="{Binding State.MainSkillName, UpdateSourceTrigger=PropertyChanged}"
+                             Style="{StaticResource InputBoxStyle}" />
+                </StackPanel>
+
+                <!-- 其余数值：两列三行 -->
+                <Grid Margin="0,14,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="18" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- 第一行 -->
+                    <StackPanel Grid.Row="0" Grid.Column="0">
+                        <TextBlock Text="技能基础伤害" Style="{StaticResource FieldLabelStyle}" />
+                        <TextBox Margin="0,6,0,0"
+                                 Text="{Binding State.SkillBaseDamage, UpdateSourceTrigger=PropertyChanged}"
+                                 Style="{StaticResource InputBoxStyle}" />
+                    </StackPanel>
+                    <StackPanel Grid.Row="0" Grid.Column="2">
+                        <TextBlock Text="每秒攻击 / 施法次数" Style="{StaticResource FieldLabelStyle}" />
+                        <TextBox Margin="0,6,0,0"
+                                 Text="{Binding State.SkillSpeed, UpdateSourceTrigger=PropertyChanged}"
+                                 Style="{StaticResource InputBoxStyle}" />
+                    </StackPanel>
+
+                    <!-- 第二行 -->
+                    <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,14,0,0">
+                        <TextBlock Text="增伤 (%)  — 加法区间" Style="{StaticResource FieldLabelStyle}" />
+                        <TextBox Margin="0,6,0,0"
+                                 Text="{Binding State.IncreasedDamagePercent, UpdateSourceTrigger=PropertyChanged}"
+                                 Style="{StaticResource InputBoxStyle}" />
+                    </StackPanel>
+                    <StackPanel Grid.Row="1" Grid.Column="2" Margin="0,14,0,0">
+                        <TextBlock Text="更多伤害 (%)  — 独立乘区" Style="{StaticResource FieldLabelStyle}" />
+                        <TextBox Margin="0,6,0,0"
+                                 Text="{Binding State.MoreDamagePercent, UpdateSourceTrigger=PropertyChanged}"
+                                 Style="{StaticResource InputBoxStyle}" />
+                    </StackPanel>
+
+                    <!-- 第三行 -->
+                    <StackPanel Grid.Row="2" Grid.Column="0" Margin="0,14,0,0">
+                        <TextBlock Text="暴击率 (%)" Style="{StaticResource FieldLabelStyle}" />
+                        <TextBox Margin="0,6,0,0"
+                                 Text="{Binding State.CritChancePercent, UpdateSourceTrigger=PropertyChanged}"
+                                 Style="{StaticResource InputBoxStyle}" />
+                    </StackPanel>
+                    <StackPanel Grid.Row="2" Grid.Column="2" Margin="0,14,0,0">
+                        <TextBlock Text="暴击伤害 (%)  — 150 即 1.5 倍" Style="{StaticResource FieldLabelStyle}" />
+                        <TextBox Margin="0,6,0,0"
+                                 Text="{Binding State.CritMultiplierPercent, UpdateSourceTrigger=PropertyChanged}"
+                                 Style="{StaticResource InputBoxStyle}" />
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- 后续规划说明 -->
+        <Border Margin="0,16,0,0" Background="{StaticResource Brush.AccentSoft}" CornerRadius="10" Padding="16,12">
+            <TextBlock TextWrapping="Wrap" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}">
+                <Run Text="后续规划：" FontWeight="SemiBold" Foreground="{StaticResource Brush.Accent}" />
+                <Run Text="技能库与技能标签、辅助技能连接、更多独立乘区（攻速 / 附加伤害 / 异常状态等）以及逐技能伤害公式，均从这一页扩展。" />
+            </TextBlock>
+        </Border>
+    </StackPanel>
+</UserControl>
