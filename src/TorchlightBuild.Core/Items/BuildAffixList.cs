@@ -36,24 +36,45 @@ public sealed record BuildAffixGroup(
 }
 
 /// <summary>
-/// 一次汇总得到的词缀总览：全部物品分组 + 统计。
+/// 词缀总览的第一级：来源页签（如「角色」「装备」），其下挂该页签里的全部实际物品。
+/// </summary>
+public sealed record BuildAffixTab(
+    string TabLabel,
+    IReadOnlyList<BuildAffixGroup> Groups)
+{
+    /// <summary>该页签下的物品数量。</summary>
+    public int ItemCount => Groups.Count;
+
+    /// <summary>该页签下已选词缀总数（不含空位）。</summary>
+    public int AffixCount => Groups.Sum(g => g.AffixCount);
+
+    /// <summary>该页签下的空位数量。</summary>
+    public int EmptySlotCount => Groups.Sum(g => g.EmptySlotCount);
+}
+
+/// <summary>
+/// 一次汇总得到的词缀总览：全部物品分组 + 按来源页签归并的三级结构 + 统计。
+/// 三级层次：来源页签（<see cref="Tabs"/>）→ 实际物品（<see cref="BuildAffixTab.Groups"/>）→ 物品上的词条（<see cref="BuildAffixGroup.Lines"/>）。
 /// </summary>
 public sealed record BuildAffixList(
     IReadOnlyList<BuildAffixGroup> Groups,
+    IReadOnlyList<BuildAffixTab> Tabs,
     int ItemCount,
     int AffixCount,
     int EmptySlotCount)
 {
     /// <summary>空列表（尚未构建或没有任何物品时使用）。</summary>
-    public static BuildAffixList Empty { get; } = new(Array.Empty<BuildAffixGroup>(), 0, 0, 0);
+    public static BuildAffixList Empty { get; } = new(Array.Empty<BuildAffixGroup>(), Array.Empty<BuildAffixTab>(), 0, 0, 0);
 }
 
 /// <summary>
 /// 词缀总览收集器：把其他页签物品上的全部词缀汇总为 <see cref="BuildAffixList"/>，供「计算」页只读展示。
 /// <para>
 /// 规则：计算页当前<b>只展示词缀、不计算实际输出与生存</b>（规则后续填充）。
+/// 三级层次：来源页签（角色 / 装备 …）→ 实际物品 → 物品上的词条。
 /// 已接入物品：角色页的追忆 1 / 2 / 3（槽位 0 未开放，不列出；每个追忆 5 个词条位：基础 1 + 固有 2 + 随机 2）；
-/// 装备 / 天赋 / 神格 / 天命 / 宠物页签尚未接入物品模型，接入后在此为每个物品追加一个分组。
+/// 装备 / 天赋 / 神格 / 天命 / 宠物页签尚未接入物品模型，接入后在 <see cref="Build"/> 为每个物品追加一个分组（<see cref="BuildAffixGroup.SourceTab"/> 填对应页签名），
+/// 一级页签由 <see cref="Build"/> 按 <see cref="BuildAffixGroup.SourceTab"/> 自动归并。
 /// </para>
 /// </summary>
 public static class BuildAffixListBuilder
@@ -75,7 +96,14 @@ public static class BuildAffixListBuilder
         int itemCount = groups.Count;
         int affixCount = groups.Sum(g => g.AffixCount);
         int emptyCount = groups.Sum(g => g.EmptySlotCount);
-        return new BuildAffixList(groups, itemCount, affixCount, emptyCount);
+
+        // 第一级按来源页签归并（保持物品出现顺序：角色在前，后续接入的页签按追加顺序排列）
+        List<BuildAffixTab> tabs = groups
+            .GroupBy(g => g.SourceTab)
+            .Select(g => new BuildAffixTab(g.Key, g.ToList()))
+            .ToList();
+
+        return new BuildAffixList(groups, tabs, itemCount, affixCount, emptyCount);
     }
 
     private static BuildAffixGroup BuildMemoryGroup(MemoryState memory)

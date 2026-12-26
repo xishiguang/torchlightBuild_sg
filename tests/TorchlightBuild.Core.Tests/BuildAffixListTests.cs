@@ -126,6 +126,45 @@ public class BuildAffixListTests
     }
 
     [Fact]
+    public void Build_TabsGroupItemsBySourceTab_ThreeLevelHierarchy()
+    {
+        var state = new BuildState();
+        MemoryState origin = state.Memories.Origin;
+        origin.SetRarity(MemoryRarity.Rare);
+        origin.SetLevel(30);
+        origin.SetBaseAffix(Affix(MemoryKind.Origin, MemoryAffixSlot.Base, "力量"));
+        origin.SetInherent(0, Affix(MemoryKind.Origin, MemoryAffixSlot.Inherent, "暴击伤害"), 0);
+        state.Memories.Discipline.SetBaseAffix(Affix(MemoryKind.Discipline, MemoryAffixSlot.Base, "最大生命"));
+
+        BuildAffixList list = BuildAffixListBuilder.Build(state);
+
+        // 第一级：来源页签（当前仅接入角色页）
+        BuildAffixTab tab = Assert.Single(list.Tabs);
+        Assert.Equal("角色", tab.TabLabel);
+
+        // 第二级：页签下的实际物品，顺序与 Groups 一致
+        Assert.Equal(
+            list.Groups.Select(g => g.ItemTitle),
+            tab.Groups.Select(g => g.ItemTitle));
+        Assert.Equal(new[] { "追忆 1 · 本源的追忆", "追忆 2 · 守己的追忆", "追忆 3 · 奋进的追忆" },
+            tab.Groups.Select(g => g.ItemTitle));
+
+        // 第三级：物品上的词条（每件 5 个词条位）
+        Assert.All(tab.Groups, g => Assert.Equal(5, g.Lines.Count));
+
+        // 页签统计与总览一致
+        Assert.Equal(3, tab.ItemCount);
+        Assert.Equal(3, tab.AffixCount);
+        Assert.Equal(12, tab.EmptySlotCount);
+        Assert.Equal(list.ItemCount, tab.ItemCount);
+        Assert.Equal(list.AffixCount, tab.AffixCount);
+        Assert.Equal(list.EmptySlotCount, tab.EmptySlotCount);
+
+        // 空列表没有页签
+        Assert.Empty(BuildAffixList.Empty.Tabs);
+    }
+
+    [Fact]
     public void Build_SlotZeroIsNotListed_AndDoesNotAffectCounts()
     {
         var state = new BuildState();
