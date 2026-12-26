@@ -58,7 +58,6 @@ public sealed class BuildState : INotifyPropertyChanged
 
     // ---------- 英雄与特性 ----------
     private string _selectedHeroId = string.Empty;
-    private int _heroTraitRank = 1;
     private HeroTraitSelection? _heroTraits;
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -299,24 +298,6 @@ public sealed class BuildState : INotifyPropertyChanged
         set => Set(ref _selectedHeroId, value ?? string.Empty);
     }
 
-    /// <summary>特性等级（1 起，通常最高 5；创想鬼才的分支特性数据到 6）。决定显示各特性的哪一档数值。</summary>
-    public int HeroTraitRank
-    {
-        get => _heroTraitRank;
-        set
-        {
-            int clamped = Math.Max(1, value);
-            if (_heroTraitRank == clamped)
-            {
-                return;
-            }
-
-            _heroTraitRank = clamped;
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HeroTraitRank)));
-            NotifyHeroTraitsChanged();
-        }
-    }
-
     /// <summary>
     /// 当前英雄的特性选择器（基础特性 + 已点亮的特性 + 剩余特性点）。
     /// 选择变化后由界面调用 <see cref="NotifyHeroTraitsChanged"/> 通知订阅者（如「计算」页）。
@@ -351,8 +332,14 @@ public sealed class BuildState : INotifyPropertyChanged
     /// </summary>
     public MemoryLoadout Memories => _memories;
 
-    /// <summary>追忆提供的英雄特性等级加成（强化 30 / 50 级 +1 与词条「英雄特性等级」固定值）。</summary>
-    public int MemoryTraitLevelBonus => MemoryCalculator.Summarize(_memories).TraitLevelBonus;
+    /// <summary>
+    /// 指定追忆为「对应特性」提供的英雄特性等级加成（强化 30 / 50 级各 +1，加上该追忆词条「英雄特性等级」固定值）。
+    /// 对应关系：本源的追忆 ↔ 特性 1、守己的追忆 ↔ 特性 2、奋进的追忆 ↔ 特性 3。
+    /// </summary>
+    public int MemoryTraitLevelBonusFor(MemoryKind kind) => _memories.TraitLevelBonusFor(kind);
+
+    /// <summary>指定追忆对应特性的当前等级 = 基础 1 级 + 该追忆提供的加成。</summary>
+    public int TraitLevelForMemory(MemoryKind kind) => _memories.TraitLevelFor(kind);
 
     /// <summary>追忆装配发生变化后，通知外部（计算页、特性展示等）刷新。</summary>
     public void NotifyMemoriesChanged()

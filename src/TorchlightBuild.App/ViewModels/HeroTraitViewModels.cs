@@ -40,31 +40,6 @@ public sealed class HeroOptionViewModel : ObservableObject
     public bool Matches(string keyword) => DisplayName.Contains(keyword, StringComparison.OrdinalIgnoreCase);
 }
 
-/// <summary>特性等级（1~N）的一个可选档位。</summary>
-public sealed class RankChoiceViewModel : ObservableObject
-{
-    private bool _isSelected;
-
-    public RankChoiceViewModel(int value, Action<RankChoiceViewModel> onSelect)
-    {
-        Value = value;
-        Label = value.ToString();
-        SelectCommand = new RelayCommand(() => onSelect(this));
-    }
-
-    public int Value { get; }
-
-    public string Label { get; }
-
-    public ICommand SelectCommand { get; }
-
-    public bool IsSelected
-    {
-        get => _isSelected;
-        set => SetProperty(ref _isSelected, value);
-    }
-}
-
 /// <summary>普通英雄的基础特性（需求等级 1，常驻生效，不占特性点；界面上默认点亮）。</summary>
 public sealed class BaseTraitViewModel : ObservableObject
 {
@@ -197,7 +172,7 @@ public sealed class TraitOptionViewModel : ObservableObject
         private set => SetProperty(ref _toolTipText, value);
     }
 
-    public void Refresh(HeroTraitSelection selection, int rank)
+    public void Refresh(HeroTraitSelection selection, int rank, string levelNote = "")
     {
         HeroTraitState state = selection.GetState(Trait);
         IsSelected = state == HeroTraitState.Selected;
@@ -212,6 +187,11 @@ public sealed class TraitOptionViewModel : ObservableObject
         };
         string lines = string.Join("\n", Trait.LinesAt(rank));
         string head = $"{Trait.Name}（需求等级 {Trait.RequiredLevel}）· {StateHint}";
+        if (!string.IsNullOrEmpty(levelNote))
+        {
+            head += "\n" + levelNote;
+        }
+
         ToolTipText = string.IsNullOrEmpty(lines) ? head : head + "\n" + lines;
     }
 }
@@ -229,6 +209,8 @@ public sealed class TraitColumnViewModel : ObservableObject
     private string _centerToolTipText = string.Empty;
     private bool _hasSelection;
     private bool _centerIsLocked;
+    private int _rank = 1;
+    private string _levelNote = string.Empty;
 
     public TraitColumnViewModel(
         int index,
@@ -270,6 +252,34 @@ public sealed class TraitColumnViewModel : ObservableObject
     public double CenterLeft => CenterX - MedallionSize / 2.0;
 
     public double CenterTop => CenterY - MedallionSize / 2.0;
+
+    /// <summary>该列（对应追忆）的特性等级：基础 1 级 + 对应追忆提供的加成（不超过英雄最高档）。</summary>
+    public int Rank
+    {
+        get => _rank;
+        private set
+        {
+            if (SetProperty(ref _rank, value))
+            {
+                OnPropertyChanged(nameof(LevelText));
+            }
+        }
+    }
+
+    /// <summary>徽章右下角显示的等级角标，例如「Lv.2」。</summary>
+    public string LevelText => $"Lv.{_rank}";
+
+    /// <summary>特性等级构成说明（悬停徽章 / 等级角标时显示），例如「特性等级 2（基础 1 + 守己的追忆 30 级 +1）」。</summary>
+    public string LevelNote
+    {
+        get => _levelNote;
+        private set => SetProperty(ref _levelNote, value);
+    }
+
+    /// <summary>等级角标在设计画布上的左上角坐标（贴在徽章右下角）。</summary>
+    public double LevelLeft => CenterX + 8;
+
+    public double LevelTop => CenterY + 12;
 
     /// <summary>点击中央徽章：未选择时点亮预览特性，已点亮时切换取消（唯一候选不可取消）。</summary>
     public ICommand CenterClickCommand { get; }
@@ -322,11 +332,13 @@ public sealed class TraitColumnViewModel : ObservableObject
         private set => SetProperty(ref _centerToolTipText, value);
     }
 
-    public void Refresh(HeroTraitSelection selection, int rank)
+    public void Refresh(HeroTraitSelection selection, int rank, string levelNote = "")
     {
+        Rank = rank;
+        LevelNote = levelNote;
         foreach (TraitOptionViewModel option in Options)
         {
-            option.Refresh(selection, rank);
+            option.Refresh(selection, rank, levelNote);
         }
 
         TraitOptionViewModel? selected = Options.FirstOrDefault(o => o.IsSelected);
@@ -358,6 +370,11 @@ public sealed class TraitColumnViewModel : ObservableObject
         };
         string lines = string.Join("\n", preview.Trait.LinesAt(rank));
         string head = $"{preview.Trait.Name}（需求等级 {preview.Trait.RequiredLevel}）· {stateText}";
+        if (!string.IsNullOrEmpty(levelNote))
+        {
+            head += "\n" + levelNote;
+        }
+
         CenterToolTipText = string.IsNullOrEmpty(lines) ? head : head + "\n" + lines;
     }
 }
@@ -527,17 +544,23 @@ public sealed class TraitNodeViewModel : ObservableObject
         get
         {
             string lines = string.Join("\n", Trait.LinesAt(_rank));
-            return string.IsNullOrEmpty(lines)
-                ? $"{Trait.Name} · {StateText}"
-                : $"{Trait.Name} · {StateText}\n{lines}";
+            string head = $"{Trait.Name} · {StateText}";
+            if (!string.IsNullOrEmpty(_levelNote))
+            {
+                head += "\n" + _levelNote;
+            }
+
+            return string.IsNullOrEmpty(lines) ? head : head + "\n" + lines;
         }
     }
 
     private int _rank = 1;
+    private string _levelNote = string.Empty;
 
-    public void Refresh(HeroTraitSelection selection, int rank)
+    public void Refresh(HeroTraitSelection selection, int rank, string levelNote = "")
     {
         _rank = rank;
+        _levelNote = levelNote;
         State = selection.GetState(Trait);
         OnPropertyChanged(nameof(ToolTipText));
     }
@@ -561,6 +584,7 @@ public sealed class TraitDetailViewModel : ObservableObject
     private ImageBrush? _iconBrush;
     private string _requiredText = string.Empty;
     private string _stateText = string.Empty;
+    private string _levelText = string.Empty;
     private IReadOnlyList<string> _lines = Array.Empty<string>();
 
     public string Name
@@ -587,18 +611,26 @@ public sealed class TraitDetailViewModel : ObservableObject
         private set => SetProperty(ref _stateText, value);
     }
 
+    /// <summary>当前查看节点的特性等级构成说明（如「特性等级 2（基础 1 + 守己的追忆 30 级 +1）」）。</summary>
+    public string LevelText
+    {
+        get => _levelText;
+        private set => SetProperty(ref _levelText, value);
+    }
+
     public IReadOnlyList<string> Lines
     {
         get => _lines;
         private set => SetProperty(ref _lines, value);
     }
 
-    public void Update(HeroTrait trait, string stateText, int rank)
+    public void Update(HeroTrait trait, string stateText, int rank, string levelNote = "")
     {
         Name = trait.Name;
         IconBrush = AssetImages.TraitIconBrush(trait.Icon);
         RequiredText = $"需求等级 {trait.RequiredLevel}";
         StateText = stateText;
+        LevelText = levelNote;
         Lines = trait.LinesAt(rank);
     }
 }

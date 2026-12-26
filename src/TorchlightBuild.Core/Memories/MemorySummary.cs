@@ -78,7 +78,28 @@ public sealed class MemorySummary
     /// <summary>来自追忆强化等级的「特性等级 +1」（30 级 / 50 级各 +1，三个追忆累加）。</summary>
     public int TraitLevelFromMemoryLevel { get; init; }
 
-    /// <summary>追忆提供的特性等级总加成 = 词条固定值 + 强化等级加成。</summary>
+    /// <summary>本源的追忆为对应特性（1 号特性）提供的特性等级加成（强化等级 + 词条固定值）。</summary>
+    public int OriginTraitLevelBonus { get; init; }
+
+    /// <summary>守己的追忆为对应特性（2 号特性）提供的特性等级加成（强化等级 + 词条固定值）。</summary>
+    public int DisciplineTraitLevelBonus { get; init; }
+
+    /// <summary>奋进的追忆为对应特性（3 号特性）提供的特性等级加成（强化等级 + 词条固定值）。</summary>
+    public int ProgressTraitLevelBonus { get; init; }
+
+    /// <summary>单个追忆为「对应特性」提供的特性等级加成（强化 30 / 50 级 + 词条「英雄特性等级」）。</summary>
+    public int TraitLevelBonusFor(MemoryKind kind) => kind switch
+    {
+        MemoryKind.Origin => OriginTraitLevelBonus,
+        MemoryKind.Discipline => DisciplineTraitLevelBonus,
+        MemoryKind.Progress => ProgressTraitLevelBonus,
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "未知的追忆种类。"),
+    };
+
+    /// <summary>单个追忆对应特性的最终等级 = 基础 1 级 + 该追忆提供的加成。</summary>
+    public int TraitLevelFor(MemoryKind kind) => 1 + TraitLevelBonusFor(kind);
+
+    /// <summary>追忆提供的特性等级总加成（三个追忆累加）= 词条固定值 + 强化等级加成。</summary>
     public int TraitLevelBonus => (int)Math.Round(TraitLevelFlat, MidpointRounding.AwayFromZero) + TraitLevelFromMemoryLevel;
 
     /// <summary>是否对任何已接入的属性产生了非零加成。</summary>

@@ -62,7 +62,7 @@ public class BuildAffixListTests
         Assert.Equal(1, group.EmptySlotCount);
         Assert.Equal(4, list.AffixCount);
         Assert.Equal(11, list.EmptySlotCount);
-        Assert.Equal("稀有（紫）· 30 / 30 级 · 特性等级 +1", group.ItemSubtitle);
+        Assert.Equal("稀有（紫）· 30 / 30 级 · 特性等级 +3", group.ItemSubtitle); // 30 级 +1 + 固有「+2 英雄特性等级」
         Assert.Equal(MemoryRarities.ColorHex(MemoryRarity.Rare), group.AccentHex);
 
         BuildAffixLine baseLine = group.Lines[0];

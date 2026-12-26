@@ -676,14 +676,85 @@ public class MemoryTests
     }
 
     [Fact]
+    public void TraitLevel_IsPerCorrespondingMemory()
+    {
+        var loadout = new MemoryLoadout();
+
+        // 本源的追忆（对应特性 1）：稀有 30 级（+1）+ 固有「+2 英雄特性等级」= +3 → 特性 1 等级 = 1 + 3 = 4
+        loadout.Origin.SetRarity(MemoryRarity.Rare);
+        loadout.Origin.SetLevel(30);
+        loadout.Origin.SetInherent(0, Affix(Origin, MemoryAffixSlot.Inherent, "英雄特性等级"), 0);
+
+        // 守己的追忆（对应特性 2）：未强化、无词条 → +0 → 特性 2 等级 = 1
+        // 奋进的追忆（对应特性 3）：至臻 50 级（+2）、无词条 → +2 → 特性 3 等级 = 3
+        loadout.Progress.SetRarity(MemoryRarity.Pinnacle);
+        loadout.Progress.SetLevel(50);
+
+        MemorySummary summary = MemoryCalculator.Summarize(loadout);
+        Assert.Equal(3, summary.TraitLevelBonusFor(MemoryKind.Origin));
+        Assert.Equal(0, summary.TraitLevelBonusFor(MemoryKind.Discipline));
+        Assert.Equal(2, summary.TraitLevelBonusFor(MemoryKind.Progress));
+        Assert.Equal(4, summary.TraitLevelFor(MemoryKind.Origin));
+        Assert.Equal(1, summary.TraitLevelFor(MemoryKind.Discipline));
+        Assert.Equal(3, summary.TraitLevelFor(MemoryKind.Progress));
+        Assert.Equal(5, summary.TraitLevelBonus); // 三个追忆累加仅作汇总参考
+
+        // 单个追忆自身也暴露同一套加成（词条固定值只作用于该追忆对应的特性）
+        Assert.Equal(3, loadout.Origin.TraitLevelBonus);
+        Assert.Equal(2, loadout.Origin.TraitLevelFlat);
+        Assert.Equal(0, loadout.Discipline.TraitLevelBonus);
+        Assert.Equal(2, loadout.Progress.TraitLevelBonus);
+        Assert.Equal(4, loadout.TraitLevelFor(MemoryKind.Origin));
+
+        // 词条移动后，加成跟随追忆：把守己的追忆也放一条「+2 英雄特性等级」
+        loadout.Discipline.SetInherent(1, Affix(Discipline, MemoryAffixSlot.Inherent, "英雄特性等级"), 0);
+        Assert.Equal(2, loadout.TraitLevelBonusFor(MemoryKind.Discipline));
+        Assert.Equal(3, loadout.TraitLevelFor(MemoryKind.Discipline));
+        Assert.Equal(4, loadout.TraitLevelFor(MemoryKind.Origin)); // 不受影响（仍为 基础 1 + 30 级 +1 + 词条 +2）
+    }
+
+    [Fact]
+    public void TraitLevel_TwoSourcesStack_OnSameMemory()
+    {
+        var state = new MemoryState(MemoryKind.Discipline);
+        state.SetRarity(MemoryRarity.Pinnacle);
+
+        state.SetLevel(29);
+        Assert.Equal(0, state.TraitLevelBonus);
+
+        state.SetLevel(30); // 30 级 +1
+        Assert.Equal(1, state.TraitLevelBonus);
+
+        state.SetLevel(49);
+        Assert.Equal(1, state.TraitLevelBonus);
+
+        state.SetLevel(50); // 50 级再 +1 → 2
+        Assert.Equal(2, state.TraitLevelBonus);
+
+        // 词条 +2 叠加在等级加成之上 → 4
+        state.SetInherent(0, Affix(Discipline, MemoryAffixSlot.Inherent, "英雄特性等级"), 0);
+        Assert.Equal(2, state.TraitLevelFlat);
+        Assert.Equal(4, state.TraitLevelBonus);
+
+        // 清空词条后回到等级加成
+        state.SetInherent(0, null);
+        Assert.Equal(0, state.TraitLevelFlat);
+        Assert.Equal(2, state.TraitLevelBonus);
+    }
+
+    [Fact]
     public void BinarySearch_TraitLevelBonusIsVisibleOnBuildState()
     {
         var state = new BuildState();
-        Assert.Equal(0, state.MemoryTraitLevelBonus); // 默认空装配
+        Assert.Equal(0, state.MemoryTraitLevelBonusFor(MemoryKind.Origin)); // 默认空装配
+        Assert.Equal(1, state.TraitLevelForMemory(MemoryKind.Origin));      // 基础 1 级
 
         state.Memories.Origin.SetRarity(MemoryRarity.Rare);
         state.Memories.Origin.SetLevel(30);
         state.Memories.Origin.SetInherent(0, Affix(Origin, MemoryAffixSlot.Inherent, "英雄特性等级"), 0);
-        Assert.Equal(3, state.MemoryTraitLevelBonus);
+        Assert.Equal(3, state.MemoryTraitLevelBonusFor(MemoryKind.Origin));
+        Assert.Equal(4, state.TraitLevelForMemory(MemoryKind.Origin));
+        Assert.Equal(0, state.MemoryTraitLevelBonusFor(MemoryKind.Discipline)); // 只作用于对应追忆
+        Assert.Equal(1, state.TraitLevelForMemory(MemoryKind.Progress));
     }
 }

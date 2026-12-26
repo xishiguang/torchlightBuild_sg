@@ -38,6 +38,12 @@ public sealed class MemoryLoadout
     /// <summary>按追忆种类取状态。</summary>
     public MemoryState this[MemoryKind kind] => this[(int)kind];
 
+    /// <summary>指定追忆为「对应特性」提供的特性等级加成（强化等级加成 + 词条固定值）。</summary>
+    public int TraitLevelBonusFor(MemoryKind kind) => this[kind].TraitLevelBonus;
+
+    /// <summary>指定追忆对应特性的最终等级 = 基础 1 级 + 该追忆提供的加成（未按英雄最高档截断）。</summary>
+    public int TraitLevelFor(MemoryKind kind) => 1 + TraitLevelBonusFor(kind);
+
     /// <summary>三个槽位是否都没有装配任何词条。</summary>
     public bool IsEmpty => All.All(m => !m.HasAnyAffix);
 

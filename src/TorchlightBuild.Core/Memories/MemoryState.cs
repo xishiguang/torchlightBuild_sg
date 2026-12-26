@@ -36,6 +36,35 @@ public sealed class MemoryState
     /// <summary>强化等级带来的特性等级加成：30 级 +1，50 级再 +1（0 ~ 2）。</summary>
     public int TraitLevelBonusFromLevel => MemoryRules.TraitLevelBonusFromLevel(Level);
 
+    /// <summary>该追忆词条提供的「英雄特性等级」固定值合计（如固有词条 +2；纯文本词条不计）。</summary>
+    public int TraitLevelFlat
+    {
+        get
+        {
+            double total = 0;
+            foreach (MemoryAffixRef affix in AllAffixes)
+            {
+                MemoryAffixDefinition definition = affix.Definition;
+                if (!definition.Numeric || definition.Stat != StatKeys.TraitLevel)
+                {
+                    continue;
+                }
+
+                total += definition.Slot == MemoryAffixSlot.Base
+                    ? definition.ValueAt(definition.TierIndexForLevel(Level), affix.Ratio)
+                    : affix.Value;
+            }
+
+            return (int)Math.Round(total, MidpointRounding.AwayFromZero);
+        }
+    }
+
+    /// <summary>
+    /// 该追忆为「对应特性」提供的特性等级总加成 = 强化等级加成（30 / 50 级各 +1）+ 词条固定值。
+    /// 特性与追忆一一对应：1 号特性 ↔ 本源的追忆、2 号 ↔ 守己的追忆、3 号 ↔ 奋进的追忆。
+    /// </summary>
+    public int TraitLevelBonus => TraitLevelBonusFromLevel + TraitLevelFlat;
+
     /// <summary>基础词条（1 条）。</summary>
     public MemoryAffixRef? BaseAffix { get; private set; }
 

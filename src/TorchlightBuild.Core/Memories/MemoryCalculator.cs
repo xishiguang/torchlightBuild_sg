@@ -32,6 +32,7 @@ public static class MemoryCalculator
         double critDamageFlat = 0, attackCritDamageFlat = 0, spellCritDamageFlat = 0;
         double traitLevelFlat = 0;
         int traitLevelFromLevel = 0;
+        int originTraitBonus = 0, disciplineTraitBonus = 0, progressTraitBonus = 0;
         int equipped = 0;
         int numericAffixes = 0;
 
@@ -43,6 +44,7 @@ public static class MemoryCalculator
                 equipped++;
             }
 
+            double memoryTraitFlat = 0;
             foreach (MemoryAffixRef affix in memory.AllAffixes)
             {
                 MemoryAffixDefinition definition = affix.Definition;
@@ -162,13 +164,28 @@ public static class MemoryCalculator
                         break;
 
                     case StatKeys.TraitLevel:
-                        traitLevelFlat += value;
+                        memoryTraitFlat += value;
                         break;
 
                     default:
                         numericAffixes--;
                         break; // 其他属性已计入数值条数之外（未接入计算）
                 }
+            }
+
+            traitLevelFlat += memoryTraitFlat;
+            int memoryTraitBonus = memory.TraitLevelBonusFromLevel + (int)Math.Round(memoryTraitFlat, MidpointRounding.AwayFromZero);
+            switch (memory.Kind)
+            {
+                case MemoryKind.Origin:
+                    originTraitBonus = memoryTraitBonus;
+                    break;
+                case MemoryKind.Discipline:
+                    disciplineTraitBonus = memoryTraitBonus;
+                    break;
+                case MemoryKind.Progress:
+                    progressTraitBonus = memoryTraitBonus;
+                    break;
             }
         }
 
@@ -202,6 +219,9 @@ public static class MemoryCalculator
             SpellCritDamageFlatPercent = spellCritDamageFlat,
             TraitLevelFlat = traitLevelFlat,
             TraitLevelFromMemoryLevel = traitLevelFromLevel,
+            OriginTraitLevelBonus = originTraitBonus,
+            DisciplineTraitLevelBonus = disciplineTraitBonus,
+            ProgressTraitLevelBonus = progressTraitBonus,
         };
     }
 }

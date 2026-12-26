@@ -342,39 +342,6 @@
             </Setter>
         </Style>
 
-        <!-- 特性等级数字按钮 -->
-        <Style x:Key="RankButtonStyle" TargetType="Button">
-            <Setter Property="Width" Value="28" />
-            <Setter Property="Height" Value="26" />
-            <Setter Property="Margin" Value="0,0,6,0" />
-            <Setter Property="FontSize" Value="12.5" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="{StaticResource Brush.TextSecondary}" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Focusable" Value="False" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" Background="{StaticResource Brush.InputBackground}" CornerRadius="7" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brush.Accent}" />
-                                <Setter Property="Foreground" Value="{StaticResource Brush.TextPrimary}" />
-                            </Trigger>
-                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource Brush.Accent}" />
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brush.Accent}" />
-                                <Setter Property="Foreground" Value="#1A1206" />
-                                <Setter Property="FontWeight" Value="Bold" />
-                            </DataTrigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
         <!-- 普通英雄星座：六边形候选节点轮廓（扁平六边形，70 × 62） -->
         <PathGeometry x:Key="TraitHexGeometry" Figures="M17.5,0 L52.5,0 L70,31 L52.5,62 L17.5,62 L0,31 Z" />
 
@@ -749,7 +716,7 @@
 
                     <!-- 底部说明 -->
                     <TextBlock Grid.Row="2" Margin="0,8,0,0" FontSize="11" Foreground="{StaticResource Brush.TextMuted}"
-                               Text="0 号暂不可选 · 每件追忆：1 基础 + 2 固有 + 2 随机 · 点击 1 / 2 / 3 号追忆图标打开编辑弹窗（稀有度、等级、词缀与 roll 值）"
+                               Text="0 号暂不可选 · 每件追忆：1 基础 + 2 固有 + 2 随机 · 追忆 1 / 2 / 3 分别对应特性 1 / 2 / 3 的等级（基础 1 级 + 追忆 30 / 50 级各 +1 + 词条「英雄特性等级」）· 点击追忆图标编辑"
                                TextWrapping="Wrap" />
                 </Grid>
             </Border>
@@ -779,25 +746,6 @@
                             <TextBlock Text="{Binding MechanicHint}" Style="{StaticResource CardHintStyle}" />
                         </StackPanel>
 
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top" Margin="16,2,0,0">
-                            <TextBlock Text="特性等级" FontSize="12" Foreground="{StaticResource Brush.TextSecondary}" VerticalAlignment="Center" />
-                            <TextBlock Text="{Binding TraitRankBonusText}" FontSize="11" FontWeight="SemiBold"
-                                       Foreground="{StaticResource Brush.Accent}" VerticalAlignment="Center" Margin="6,0,0,0"
-                                       ToolTip="追忆强化到 30 / 50 级时，特性等级各 +1"
-                                       Visibility="{Binding HasTraitRankBonus, Converter={StaticResource BoolToVisibility}}" />
-                            <ItemsControl ItemsSource="{Binding RankChoices}" Margin="10,0,0,0">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <StackPanel Orientation="Horizontal" />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Button Style="{StaticResource RankButtonStyle}" Content="{Binding Label}" Command="{Binding SelectCommand}" />
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
                     </Grid>
 
                     <!-- 特性内容 -->
@@ -973,6 +921,30 @@
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
 
+                                    <!-- 三列特性等级角标（Lv.N = 基础 1 级 + 对应追忆加成；1 号特性 ↔ 本源、2 号 ↔ 守己、3 号 ↔ 奋进） -->
+                                    <ItemsControl ItemsSource="{Binding TraitColumns}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <Canvas />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemContainerStyle>
+                                            <Style TargetType="ContentPresenter">
+                                                <Setter Property="Canvas.Left" Value="{Binding LevelLeft}" />
+                                                <Setter Property="Canvas.Top" Value="{Binding LevelTop}" />
+                                            </Style>
+                                        </ItemsControl.ItemContainerStyle>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="#F2141B2E" BorderBrush="{StaticResource Brush.Accent}" BorderThickness="1"
+                                                        CornerRadius="9" Padding="6,1" ToolTip="{Binding LevelNote}">
+                                                    <TextBlock Text="{Binding LevelText}" FontSize="10.5" FontWeight="Bold"
+                                                               Foreground="#F6D58E" />
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
                                     <!-- 基础特性：左侧大光球（默认点亮） -->
                                     <Canvas>
                                         <Grid Canvas.Left="{Binding BaseOrbLeft}" Canvas.Top="{Binding BaseOrbTop}"
@@ -1098,6 +1070,7 @@
                                             <TextBlock Text="{Binding RequiredText}" FontSize="11" Foreground="{StaticResource Brush.TextMuted}"
                                                        HorizontalAlignment="Right" VerticalAlignment="Center" />
                                         </Grid>
+                                        <TextBlock Text="{Binding LevelText}" FontSize="11" Foreground="{StaticResource Brush.TextSecondary}" TextWrapping="Wrap" Margin="0,2,0,0" />
                                         <TextBlock Text="{Binding StateText}" FontSize="11" Foreground="{StaticResource Brush.Accent}" TextWrapping="Wrap" Margin="0,2,0,0" />
                                         <ItemsControl ItemsSource="{Binding Lines}" Margin="0,3,0,0">
                                             <ItemsControl.ItemTemplate>

@@ -13,8 +13,13 @@ namespace TorchlightBuild.App.ViewModels;
 /// 「角色」页：左侧 1/3 为角色选择 + 角色大图（28 个英雄，含特殊树状特性英雄）；
 /// 右侧 2/3 上下分割：上 1/3 为「追忆选择」（0 ~ 3 四个槽位），下 2/3 为英雄特性选择。
 /// <para>
-/// 选人、点特性、改特性等级、改角色等级、调整追忆后，都会把最新的 <see cref="HeroTraitSelection"/>
+/// 选人、点特性、改角色等级、调整追忆后，都会把最新的 <see cref="HeroTraitSelection"/>
 /// 或变更通知写入 <see cref="BuildState"/>，供「计算」页刷新词缀列表。
+/// </para>
+/// <para>
+/// 特性等级不再手动选择：每个特性（1 / 2 / 3 组）的等级 = 基础 1 级 + 对应追忆提供的加成
+/// （1 号特性 ↔ 本源的追忆、2 号 ↔ 守己的追忆、3 号 ↔ 奋进的追忆；追忆 30 / 50 级各 +1，
+/// 追忆词条「英雄特性等级」固定值直接相加）；基础特性不对应追忆，固定 1 级。
 /// </para>
 /// </summary>
 public sealed class CharacterViewModel : ObservableObject, IDisposable
@@ -48,7 +53,6 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
     private string _heroQuery = string.Empty;
     private IReadOnlyList<HeroOptionViewModel> _filteredHeroes = Array.Empty<HeroOptionViewModel>();
     private double _treeCanvasHeight = 320;
-    private int _focusedRank = 1;
     private int _selectedMemorySlot;
 
     public CharacterViewModel(BuildState state, HeroDatabase database)
@@ -63,7 +67,6 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         TraitLinks = new ObservableCollection<TraitLinkViewModel>();
         TreeNodes = new ObservableCollection<TraitNodeViewModel>();
         TreeEdges = new ObservableCollection<TraitEdgeViewModel>();
-        RankChoices = new ObservableCollection<RankChoiceViewModel>();
         TreeDetail = new TraitDetailViewModel();
         BaseTrait = new BaseTraitViewModel();
 
@@ -79,7 +82,6 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         CloseHeroPickerCommand = new RelayCommand(CloseHeroPicker);
 
         Hero initial = _database.Find(state.SelectedHeroId) ?? _database.Heroes[0];
-        _state.HeroTraitRank = Math.Clamp(5, 1, Math.Max(1, initial.MaxTier));
         LoadHero(initial);
 
         _state.PropertyChanged += OnStatePropertyChanged;
@@ -112,8 +114,8 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
     public string MechanicBadge => IsTreeHero ? "特殊 · 树状特性" : "普通 · 3 点特性";
 
     public string MechanicHint => IsTreeHero
-        ? "树状特性：先点亮前置节点，才能点亮后续节点；3 个特性点，根节点常驻。"
-        : "3 个特性点：需求等级 1 的基础特性常驻；需求等级 45 / 60 / 75 每组只能选一个。";
+        ? "树状特性：先点亮前置节点，才能点亮后续节点；3 个特性点，根节点常驻。特性等级由对应需求等级组的追忆决定（基础 1 级 + 追忆加成）。"
+        : "3 个特性点：需求等级 1 的基础特性常驻；需求等级 45 / 60 / 75 每组只能选一个。特性 1 / 2 / 3 的等级分别由 本源 / 守己 / 奋进 追忆决定（基础 1 级，追忆 30 / 50 级各 +1，词条「英雄特性等级」再加）。";
 
     /// <summary>角色选择弹窗是否展开（点击角色大图打开）。</summary>
     public bool IsHeroPickerOpen
@@ -170,11 +172,6 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
 
     public int PointsTotal => _selection.PointsTotal;
 
-    /// <summary>当前特性等级（1 起；通常最高 5，创想鬼才的分支特性到 6）。</summary>
-    public int SelectedRank => _focusedRank;
-
-    public ObservableCollection<RankChoiceViewModel> RankChoices { get; }
-
     // ---------- 普通英雄：基础特性光球 + 三列互斥特性（星座式面板） ----------
 
     public BaseTraitViewModel BaseTrait { get; }
@@ -228,19 +225,6 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
     /// <summary>当前查看的槽位编号（1 ~ 3；0 号槽位不可选）。</summary>
     public int SelectedMemorySlotIndex => _selectedMemorySlot;
 
-    /// <summary>追忆提供的特性等级加成文案（无加成时为空）。</summary>
-    public string TraitRankBonusText
-    {
-        get
-        {
-            int bonus = _state.MemoryTraitLevelBonus;
-            return bonus > 0 ? $"追忆 +{bonus}" : string.Empty;
-        }
-    }
-
-    /// <summary>是否有追忆提供的特性等级加成。</summary>
-    public bool HasTraitRankBonus => _state.MemoryTraitLevelBonus > 0;
-
     public void Dispose() => _state.PropertyChanged -= OnStatePropertyChanged;
 
     // ---------- 内部逻辑 ----------
@@ -291,14 +275,75 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>生效特性等级 = 界面所选特性等级 + 追忆提供的特性等级加成（不超过该英雄最高档）。</summary>
-    private int EffectiveRank
+    /// <summary>
+    /// 特性对应的追忆：按需求等级分组顺序一一对应 —— 第 1 组 ↔ 本源的追忆、第 2 组 ↔ 守己的追忆、
+    /// 第 3 组 ↔ 奋进的追忆；基础特性不对应追忆（返回 null）。
+    /// </summary>
+    private MemoryKind? MemoryKindForTrait(HeroTrait trait)
     {
-        get
+        if (trait.IsBase)
         {
-            int max = Math.Max(1, _currentHero.MaxTier);
-            return Math.Clamp(_focusedRank + _state.MemoryTraitLevelBonus, 1, max);
+            return null;
         }
+
+        IReadOnlyList<int> levels = _currentHero.IsTree
+            ? _currentHero.Traits.Where(t => !t.IsBase).Select(t => t.RequiredLevel).Distinct().OrderBy(l => l).ToList()
+            : _currentHero.ChoiceGroups.Select(g => g.RequiredLevel).ToList();
+
+        int index = 0;
+        for (; index < levels.Count; index++)
+        {
+            if (levels[index] == trait.RequiredLevel)
+            {
+                break;
+            }
+        }
+
+        if (index >= levels.Count)
+        {
+            index = levels.Count - 1;
+        }
+
+        return (MemoryKind)(Math.Clamp(index, 0, MemoryRules.OpenSlots.Count) + 1);
+    }
+
+    /// <summary>特性等级 = 基础 1 级 + 对应追忆提供的加成（不超过该特性最高档）；基础特性固定 1 级。</summary>
+    private int TraitRankFor(HeroTrait trait)
+    {
+        MemoryKind? kind = MemoryKindForTrait(trait);
+        if (kind is null)
+        {
+            return 1;
+        }
+
+        int max = Math.Max(1, trait.MaxTier);
+        return Math.Clamp(1 + _state.MemoryTraitLevelBonusFor(kind.Value), 1, max);
+    }
+
+    /// <summary>特性等级构成说明（用于 ToolTip 与树节点详情）。</summary>
+    private string TraitLevelNote(HeroTrait trait, int rank)
+    {
+        MemoryKind? kind = MemoryKindForTrait(trait);
+        if (kind is null)
+        {
+            return "特性等级 1（基础特性固定 1 级）";
+        }
+
+        MemoryState memory = _state.Memories[kind.Value];
+        var parts = new List<string> { "基础 1" };
+        int fromLevel = memory.TraitLevelBonusFromLevel;
+        if (fromLevel > 0)
+        {
+            parts.Add($"追忆 {memory.Level} 级 +{fromLevel}");
+        }
+
+        int fromAffix = memory.TraitLevelFlat;
+        if (fromAffix > 0)
+        {
+            parts.Add($"追忆词条 +{fromAffix}");
+        }
+
+        return $"特性等级 {rank}（{string.Join(" + ", parts)} · 来自「{kind.Value.DisplayName()}」）";
     }
 
     private void OnStatePropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -319,13 +364,9 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         _currentHero = hero;
         _state.SelectedHeroId = hero.Id;
 
-        _focusedRank = Math.Clamp(_state.HeroTraitRank, 1, Math.Max(1, hero.MaxTier));
-        _state.HeroTraitRank = _focusedRank;
-
         _selection = new HeroTraitSelection(hero, _state.Level);
         _focusedTreeTrait = hero.BaseTrait;
 
-        BuildRankChoices();
         if (hero.IsTree)
         {
             BuildTree();
@@ -353,17 +394,6 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsNormalHero));
         OnPropertyChanged(nameof(MechanicBadge));
         OnPropertyChanged(nameof(MechanicHint));
-        OnPropertyChanged(nameof(SelectedRank));
-    }
-
-    private void BuildRankChoices()
-    {
-        RankChoices.Clear();
-        int max = Math.Max(1, _currentHero.MaxTier);
-        for (int rank = 1; rank <= max; rank++)
-        {
-            RankChoices.Add(new RankChoiceViewModel(rank, OnRankSelected));
-        }
     }
 
     private void BuildGroups()
@@ -545,18 +575,6 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void OnRankSelected(RankChoiceViewModel choice)
-    {
-        if (_focusedRank == choice.Value)
-        {
-            return;
-        }
-
-        _focusedRank = choice.Value;
-        _state.HeroTraitRank = choice.Value;
-        RefreshTraitViews();
-    }
-
     private void OnTraitOptionClicked(TraitOptionViewModel option)
     {
         if (option.IsSelected)
@@ -604,23 +622,15 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
 
     private void RefreshTraitViews()
     {
-        int rank = EffectiveRank;
         OnPropertyChanged(nameof(PointsText));
         OnPropertyChanged(nameof(PointsUsed));
-        OnPropertyChanged(nameof(SelectedRank));
-        OnPropertyChanged(nameof(TraitRankBonusText));
-        OnPropertyChanged(nameof(HasTraitRankBonus));
-
-        foreach (RankChoiceViewModel choice in RankChoices)
-        {
-            choice.IsSelected = choice.Value == _focusedRank;
-        }
 
         if (_currentHero.IsTree)
         {
             foreach (TraitNodeViewModel node in TreeNodes)
             {
-                node.Refresh(_selection, rank);
+                int rank = TraitRankFor(node.Trait);
+                node.Refresh(_selection, rank, TraitLevelNote(node.Trait, rank));
             }
 
             foreach (TraitEdgeViewModel edge in TreeEdges)
@@ -628,14 +638,22 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
                 edge.IsActive = _selection.IsSelected(edge.ChildId);
             }
 
-            UpdateTreeDetail(rank);
+            UpdateTreeDetail();
         }
         else
         {
-            BaseTrait.Update(_currentHero.BaseTrait, rank);
+            BaseTrait.Update(_currentHero.BaseTrait, 1);
             foreach (TraitColumnViewModel column in TraitColumns)
             {
-                column.Refresh(_selection, rank);
+                HeroTrait? representative = column.Options.FirstOrDefault()?.Trait;
+                if (representative is null)
+                {
+                    column.Refresh(_selection, 1);
+                    continue;
+                }
+
+                int rank = TraitRankFor(representative);
+                column.Refresh(_selection, rank, TraitLevelNote(representative, rank));
             }
 
             foreach (TraitLinkViewModel link in TraitLinks)
@@ -645,13 +663,15 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void UpdateTreeDetail(int rank)
+    private void UpdateTreeDetail()
     {
         HeroTrait? trait = _focusedTreeTrait ?? _currentHero.BaseTrait;
         if (trait is null)
         {
             return;
         }
+
+        int rank = TraitRankFor(trait);
 
         HeroTraitState state = _selection.GetState(trait);
         string stateText = state switch
@@ -666,6 +686,6 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
             _ => string.Empty,
         };
 
-        TreeDetail.Update(trait, stateText, rank);
+        TreeDetail.Update(trait, stateText, rank, TraitLevelNote(trait, rank));
     }
 }

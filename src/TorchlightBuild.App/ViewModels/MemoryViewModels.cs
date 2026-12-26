@@ -435,14 +435,18 @@ public sealed class MemoryEditorViewModel : ObservableObject
         OnPropertyChanged(nameof(Level));
         OnPropertyChanged(nameof(MaxLevelText));
 
-        int bonus = memory.TraitLevelBonusFromLevel;
-        TraitBonusText = bonus switch
+        int fromLevel = memory.TraitLevelBonusFromLevel;
+        int fromAffix = memory.TraitLevelFlat;
+        int total = memory.TraitLevelBonus;
+        TraitBonusText = total switch
         {
             0 => "强化到 30 / 50 级各 +1 特性等级",
-            1 => "特性等级 +1（已强化到 30 级）",
-            _ => $"特性等级 +{bonus}（30 / 50 级）",
+            _ when fromAffix > 0 && fromLevel > 0 => $"对应特性等级 +{total}（强化 +{fromLevel}、词条 +{fromAffix}）",
+            _ when fromAffix > 0 => $"对应特性等级 +{total}（词条 +{fromAffix}）",
+            1 => "对应特性等级 +1（已强化到 30 级）",
+            _ => $"对应特性等级 +{total}（30 / 50 级）",
         };
-        HasTraitLevelBonus = bonus > 0;
+        HasTraitLevelBonus = total > 0;
 
         foreach (MemoryAffixSlotViewModel slot in AffixSlots)
         {
