@@ -273,4 +273,100 @@ public class EquipmentLoadoutTests
         Assert.True(claw.SetPrefix(1, prefix, "3"));
         Assert.Equal("3", claw.Prefixes[1]!.Tier.Tier);
     }
+
+    [Fact]
+    public void ItemLevel_Defaults_To_100_And_Filters_Available_Tiers_And_Default_Tier()
+    {
+        var loadout = new EquipmentLoadout(Db);
+        EquipmentInstance claw = loadout.Add("claw");
+        Assert.Equal(EquipmentInstance.DefaultItemLevel, 100);
+        Assert.Equal(100, claw.ItemLevel);
+
+        EquipmentAffixDefinition prefix = claw.AffixSet!.Prefixes.First(a =>
+            a.FindTier("1") is { Level: 86 } && a.FindTier("2") is { Level: 82 } && a.FindTier("3") is { Level: 76 });
+
+        // 物品等级 100：可选档只包含 Lv ≤ 100，默认 T1
+        Assert.Equal("1", prefix.DefaultTierForItemLevel(100)!.Tier);
+        Assert.True(claw.SetPrefix(0, prefix));
+        Assert.Equal("1", claw.Prefixes[0]!.Tier.Tier);
+
+        // 物品等级 80：T1（Lv.86）与 T2（Lv.82）都不可出，默认取当前最高可出档 T3（Lv.76）
+        claw.SetItemLevel(80);
+        Assert.Equal(80, claw.ItemLevel);
+        Assert.All(prefix.AvailableTiers(80), t => Assert.True(t.Level <= 80));
+        Assert.DoesNotContain(prefix.AvailableTiers(80), t => t.Tier is "0+" or "0" or "1" or "2");
+        Assert.Equal("3", prefix.DefaultTierForItemLevel(80)!.Tier);
+        Assert.True(claw.SetPrefix(0, prefix));
+        Assert.Equal("3", claw.Prefixes[0]!.Tier.Tier);
+
+        // 显式指定未解锁的 T1 或切换到 T1 均被拒绝
+        Assert.False(claw.SetPrefix(0, prefix, "1"));
+        Assert.False(claw.SetPrefixTier(0, prefix.FindTier("1")!));
+        Assert.False(claw.SetPrefixTier(0, prefix.FindTier("2")!));
+
+        // 物品等级 50：默认取当前最高可出档（Lv ≤ 50 中最好的一档）
+        claw.SetItemLevel(50);
+        EquipmentAffixTier expectedAt50 = prefix.Tiers.First(t => t.Level <= 50);
+        Assert.Equal(expectedAt50.Tier, prefix.DefaultTierForItemLevel(50)!.Tier);
+        Assert.True(claw.SetPrefix(0, prefix));
+        Assert.Equal(expectedAt50.Tier, claw.Prefixes[0]!.Tier.Tier);
+    }
+
+    [Fact]
+    public void SetItemLevel_Clamps_Existing_Choices_And_Clears_Affixes_Not_Rollable_At_Low_Level()
+    {
+        var loadout = new EquipmentLoadout(Db);
+        EquipmentAffixDatabase affixDb = EquipmentAffixDatabase.Default;
+        var highLevelOnly = Db.Equipments
+            .Select(def => (def, affix: affixDb.Find(def.Id)!.Prefixes.FirstOrDefault(a => a.Tiers.Min(t => t.Level) >= 80)))
+            .First(x => x.affix is not null);
+
+        EquipmentInstance instance = loadout.Add(highLevelOnly.def.Id, 100);
+        EquipmentAffixSet set = instance.AffixSet!;
+        EquipmentAffixDefinition normal = set.Prefixes.First(a => a.FindTier("1") is { Level: 86 });
+        Assert.True(instance.SetPrefix(0, normal)); // T1
+        Assert.True(instance.SetPrefix(1, highLevelOnly.affix!)); // 全部档位 Lv ≥ 80
+
+        instance.SetItemLevel(50);
+        // 槽 0 的普通词缀未解锁 T1，自动收敛到当前默认最高可出档；槽 1 完全不可出，清空
+        Assert.NotNull(instance.Prefixes[0]);
+        Assert.Equal(normal.DefaultTierForItemLevel(50)!.Tier, instance.Prefixes[0]!.Tier.Tier);
+        Assert.Null(instance.Prefixes[1]);
+        Assert.Equal(1, instance.PrefixCount);
+
+        // 再升回 100：T1 已解锁，默认再选仍为 T1；已存在的 T 阶若仍可用则保留
+        instance.SetItemLevel(100);
+        Assert.True(instance.SetPrefix(1, normal));
+        Assert.Equal("1", instance.Prefixes[1]!.Tier.Tier);
+        instance.SetItemLevel(90);
+        Assert.Equal("1", instance.Prefixes[1]!.Tier.Tier);
+
+        // 基础词缀不受物品等级影响
+        Assert.NotNull(instance.BaseAffix);
+        instance.SetItemLevel(1);
+        Assert.NotNull(instance.BaseAffix);
+    }
+
+    [Fact]
+    public void ItemLevel_Outside_Range_Is_Rejected()
+    {
+        var loadout = new EquipmentLoadout(Db);
+        Assert.Throws<ArgumentOutOfRangeException>(() => loadout.Add("claw", 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => loadout.Add("claw", 101));
+
+        EquipmentInstance claw = loadout.Add("claw", 75);
+        Assert.Equal(75, claw.ItemLevel);
+        Assert.Throws<ArgumentOutOfRangeException>(() => claw.SetItemLevel(0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => claw.SetItemLevel(101));
+        Assert.Equal(75, claw.ItemLevel);
+    }
+
+    [Fact]
+    public void No_T1_Affix_At_ItemLevel_100_Falls_Back_To_Best_Available_Tier()
+    {
+        EquipmentAffixDefinition noT1 = EquipmentAffixDatabase.Default.AllAffixes
+            .First(a => a.Category == EquipmentAffixCategory.Prefix && a.FindTier("1") is null);
+        EquipmentAffixTier? expected = noT1.Tiers.FirstOrDefault(t => t.Level <= 100);
+        Assert.Equal(expected, noT1.DefaultTierForItemLevel(100));
+    }
 }

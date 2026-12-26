@@ -47,19 +47,30 @@ public sealed class EquipmentInstance
     /// <summary>每件装备的前缀 / 后缀槽位数量。</summary>
     public const int CraftedSlotCount = 3;
 
+    /// <summary>物品等级下限、默认与上限。</summary>
+    public const int MinItemLevel = 1;
+    public const int DefaultItemLevel = 100;
+    public const int MaxItemLevel = 100;
+
     private readonly EquipmentAffixChoice?[] _prefixes = new EquipmentAffixChoice?[CraftedSlotCount];
     private readonly EquipmentAffixChoice?[] _suffixes = new EquipmentAffixChoice?[CraftedSlotCount];
 
-    public EquipmentInstance(string instanceId, EquipmentDefinition definition, EquipmentAffixSet? affixSet = null)
+    public EquipmentInstance(
+        string instanceId,
+        EquipmentDefinition definition,
+        EquipmentAffixSet? affixSet = null,
+        int itemLevel = DefaultItemLevel)
     {
         if (string.IsNullOrWhiteSpace(instanceId))
         {
             throw new ArgumentException("装备实例 id 不能为空。", nameof(instanceId));
         }
 
+        ValidateItemLevel(itemLevel);
         ArgumentNullException.ThrowIfNull(definition);
         InstanceId = instanceId;
         Definition = definition;
+        ItemLevel = itemLevel;
         AffixSet = affixSet ?? EquipmentAffixDatabase.Default.Find(definition.Id);
 
         EquipmentAffixDefinition? defaultBase = AffixSet?.BaseAffixes.FirstOrDefault();
@@ -71,6 +82,9 @@ public sealed class EquipmentInstance
 
     /// <summary>对应的装备物品库定义（装备类型 + 基础词条）。</summary>
     public EquipmentDefinition Definition { get; }
+
+    /// <summary>武器 / 装备物品等级（默认 100，范围 1 ~ 100）；决定前后缀可选的 T 阶。</summary>
+    public int ItemLevel { get; private set; }
 
     /// <summary>该装备类型对应的词缀库（前缀 / 后缀 / 基础词缀池）。</summary>
     public EquipmentAffixSet? AffixSet { get; }
@@ -102,11 +116,27 @@ public sealed class EquipmentInstance
         return true;
     }
 
-    /// <summary>给指定前缀槽（0 ~ 2）放入词缀；默认取 T1 词缀（无 T1 时取最好档），也可指定 <paramref name="tierLabel"/>（如 <c>"2"</c>）。</summary>
+    /// <summary>
+    /// 调整装备物品等级（1 ~ 100），并收敛已选前后缀：
+    /// 当前 T 阶在新等级仍可用则保留；不可用则改取该新等级下的默认档；该词缀在新等级完全不可出则清空该槽。
+    /// </summary>
+    public void SetItemLevel(int itemLevel)
+    {
+        ValidateItemLevel(itemLevel);
+        ItemLevel = itemLevel;
+
+        for (int i = 0; i < CraftedSlotCount; i++)
+        {
+            _prefixes[i] = ClampChoiceToItemLevel(_prefixes[i]);
+            _suffixes[i] = ClampChoiceToItemLevel(_suffixes[i]);
+        }
+    }
+
+    /// <summary>给指定前缀槽（0 ~ 2）放入词缀；默认按当前物品等级取 T1（未解锁 T1 时取当前最高可出档），也可指定已解锁的 <paramref name="tierLabel"/>。</summary>
     public bool SetPrefix(int slotIndex, EquipmentAffixDefinition affix, string? tierLabel = null)
         => SetCrafted(_prefixes, slotIndex, affix, EquipmentAffixCategory.Prefix, tierLabel);
 
-    /// <summary>给指定后缀槽（0 ~ 2）放入词缀；默认取 T1 词缀（无 T1 时取最好档），也可指定 <paramref name="tierLabel"/>。</summary>
+    /// <summary>给指定后缀槽（0 ~ 2）放入词缀；默认按当前物品等级取 T1（未解锁 T1 时取当前最高可出档），也可指定已解锁的 <paramref name="tierLabel"/>。</summary>
     public bool SetSuffix(int slotIndex, EquipmentAffixDefinition affix, string? tierLabel = null)
         => SetCrafted(_suffixes, slotIndex, affix, EquipmentAffixCategory.Suffix, tierLabel);
 
@@ -154,8 +184,10 @@ public sealed class EquipmentInstance
             return false;
         }
 
-        EquipmentAffixTier? tier = tierLabel is null ? affix.DefaultTier : affix.FindTier(tierLabel);
-        if (tier is null)
+        EquipmentAffixTier? tier = tierLabel is null
+            ? affix.DefaultTierForItemLevel(ItemLevel)
+            : affix.FindTier(tierLabel);
+        if (tier is null || !affix.IsTierAvailable(tier, ItemLevel))
         {
             return false;
         }
@@ -164,7 +196,7 @@ public sealed class EquipmentInstance
         return true;
     }
 
-    private static bool SetTier(EquipmentAffixChoice?[] target, int slotIndex, EquipmentAffixTier tier)
+    private bool SetTier(EquipmentAffixChoice?[] target, int slotIndex, EquipmentAffixTier tier)
     {
         if (slotIndex < 0 || slotIndex >= CraftedSlotCount || target[slotIndex] is null || tier is null)
         {
@@ -172,13 +204,34 @@ public sealed class EquipmentInstance
         }
 
         EquipmentAffixChoice current = target[slotIndex]!;
-        if (!current.Affix.Tiers.Contains(tier))
+        if (!current.Affix.IsTierAvailable(tier, ItemLevel))
         {
             return false;
         }
 
         target[slotIndex] = new EquipmentAffixChoice(current.Affix, tier);
         return true;
+    }
+
+    private EquipmentAffixChoice? ClampChoiceToItemLevel(EquipmentAffixChoice? choice)
+    {
+        if (choice is null)
+        {
+            return null;
+        }
+
+        EquipmentAffixTier? tier = choice.Affix.IsTierAvailable(choice.Tier, ItemLevel)
+            ? choice.Tier
+            : choice.Affix.DefaultTierForItemLevel(ItemLevel);
+        return tier is null ? null : new EquipmentAffixChoice(choice.Affix, tier);
+    }
+
+    public static void ValidateItemLevel(int itemLevel)
+    {
+        if (itemLevel < MinItemLevel || itemLevel > MaxItemLevel)
+        {
+            throw new ArgumentOutOfRangeException(nameof(itemLevel), itemLevel, $"物品等级必须在 {MinItemLevel} ~ {MaxItemLevel} 之间。");
+        }
     }
 
     private bool IsInPool(EquipmentAffixDefinition? affix, EquipmentAffixCategory expectedCategory)
@@ -280,13 +333,13 @@ public sealed class EquipmentLoadout
     /// <summary>已穿戴的装备件数（0 ~ 10）。</summary>
     public int EquippedCount => _equipped.Count(e => e is not null);
 
-    /// <summary>按装备物品库 id 新增一件装备到中间装备库（允许同名多件），返回新实例。</summary>
-    public EquipmentInstance Add(string equipmentId)
+    /// <summary>按装备物品库 id 新增一件装备到中间装备库（允许同名多件），返回新实例；<paramref name="itemLevel"/> 默认 100。</summary>
+    public EquipmentInstance Add(string equipmentId, int itemLevel = EquipmentInstance.DefaultItemLevel)
     {
         EquipmentDefinition definition = _database.Find(equipmentId)
             ?? throw new ArgumentException($"装备物品库中不存在装备：{equipmentId}", nameof(equipmentId));
 
-        var instance = new EquipmentInstance($"e{++_nextSequence}", definition);
+        var instance = new EquipmentInstance($"e{++_nextSequence}", definition, itemLevel: itemLevel);
         _library.Add(instance);
         return instance;
     }

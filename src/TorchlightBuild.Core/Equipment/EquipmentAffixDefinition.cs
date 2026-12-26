@@ -102,10 +102,47 @@ public sealed class EquipmentAffixDefinition
     public EquipmentAffixTier BestTier => Tiers[0];
 
     /// <summary>
-    /// 选择词缀时的默认使用档位：前缀 / 后缀优先取 <b>T1</b>（<c>Tier == "1"</c>），该词缀没有 T1 时回退为最好档 <see cref="BestTier"/>；
-    /// 基础词缀 / 侵蚀基底为唯一档位。
+    /// 默认物品等级（100）下选择词缀时的默认档位：前缀 / 后缀优先取 <b>T1</b>（<c>Tier == "1"</c>），
+    /// 无 T1 时取最好档 <see cref="BestTier"/>；基础词缀 / 侵蚀基底为唯一档位。
     /// </summary>
-    public EquipmentAffixTier DefaultTier => Category.IsCraftable() ? FindTier("1") ?? BestTier : BestTier;
+    public EquipmentAffixTier DefaultTier => DefaultTierForItemLevel(EquipmentInstance.DefaultItemLevel) ?? BestTier;
+
+    /// <summary>某 T 阶在给定装备物品等级下是否已解锁（前缀 / 后缀要求 <c>Lv ≤ 物品等级</c>；基础词缀 Lv=0 恒可选）。</summary>
+    public bool IsTierAvailable(EquipmentAffixTier? tier, int itemLevel)
+        => tier is not null
+           && Tiers.Contains(tier)
+           && (!Category.IsCraftable() || tier.Level <= itemLevel);
+
+    /// <summary>给定装备物品等级下可选的全部 T 阶（保持由好到差顺序）。</summary>
+    public IReadOnlyList<EquipmentAffixTier> AvailableTiers(int itemLevel)
+        => Category.IsCraftable()
+            ? new ReadOnlyCollection<EquipmentAffixTier>(Tiers.Where(t => t.Level <= itemLevel).ToList())
+            : Tiers;
+
+    /// <summary>给定装备物品等级下是否至少有一个可选 T 阶。</summary>
+    public bool HasAvailableTier(int itemLevel)
+        => !Category.IsCraftable() || Tiers.Any(t => t.Level <= itemLevel);
+
+    /// <summary>
+    /// 给定装备物品等级下的默认档位：前缀 / 后缀优先 T1（T1 的 Lv ≤ 物品等级）；
+    /// 物品等级不够 T1（或该词缀无 T1）时，取当前物品等级能出现的最高档（Tiers 中首个 Lv ≤ 物品等级者）；
+    /// 若该物品等级下没有任何可出 T 阶则返回 <c>null</c>。基础词缀恒为唯一档。
+    /// </summary>
+    public EquipmentAffixTier? DefaultTierForItemLevel(int itemLevel)
+    {
+        if (!Category.IsCraftable())
+        {
+            return BestTier;
+        }
+
+        EquipmentAffixTier? t1 = FindTier("1");
+        if (t1 is not null && t1.Level <= itemLevel)
+        {
+            return t1;
+        }
+
+        return Tiers.FirstOrDefault(t => t.Level <= itemLevel);
+    }
 
     /// <summary>取指定下标的 T 阶（越界钳制到首尾）。</summary>
     public EquipmentAffixTier TierAt(int index) => Tiers[Math.Clamp(index, 0, Tiers.Count - 1)];

@@ -16,10 +16,12 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
     private int _pickSlotIndex;
     private EquipmentAffixLibraryKind? _selectedLibrary;
     private string _searchQuery = string.Empty;
+    private string _itemLevelText;
 
     public EquipmentAffixEditorViewModel(EquipmentInstance instance, Action close, Action onChanged)
     {
         Instance = instance ?? throw new ArgumentNullException(nameof(instance));
+        _itemLevelText = instance.ItemLevel.ToString();
         _onChanged = onChanged ?? throw new ArgumentNullException(nameof(onChanged));
         AffixSet = instance.AffixSet ?? EquipmentAffixDatabase.Default.Find(instance.Definition.Id)
             ?? throw new InvalidOperationException($"找不到装备 {instance.Definition.Name} 的词缀库。");
@@ -72,7 +74,15 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
 
     public string InstanceTag => $"#{Instance.InstanceId.TrimStart('e')}";
 
-    public string RuleText => "结构：基础词缀 1 条（装备底子自带）+ 3 条前缀 + 3 条后缀 · 词缀来自该装备类型的词缀库 · 新选前后缀默认使用 T1";
+    public string RuleText => $"结构：基础词缀 1 条 + 3 前缀 + 3 后缀 · 物品等级 {Instance.ItemLevel} 决定可选 T 阶（Lv ≤ {Instance.ItemLevel}）· 默认 T1，未达 T1 时取当前最高可用档";
+
+    public string ItemLevelText
+    {
+        get => _itemLevelText;
+        private set => SetProperty(ref _itemLevelText, value);
+    }
+
+    public string ItemLevelBadgeText => $"物品等级 {Instance.ItemLevel}";
 
     public string BaseAffixText => Instance.BaseAffix is { } choice
         ? $"{choice.Text.Replace('\n', ' ')}"
@@ -110,13 +120,58 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
     }
 
     public string PickerSummaryText => $"匹配 {FilteredAffixes.Count} 条（{_pickCategory.DisplayName()}词缀池共 {_poolForPick.Count()} 条）"
-        + (_pickCategory.IsCraftable() ? " · 点「选择」默认使用 T1（无 T1 取最好档）" : string.Empty);
+        + (_pickCategory.IsCraftable() ? $" · 物品等级 {Instance.ItemLevel} 可出现的词缀 · 默认 T1（未达 T1 取当前最高可用档）" : string.Empty);
 
     public bool HasNoAffixMatch => FilteredAffixes.Count == 0;
 
     public string PickerEmptyHint => $"没有匹配「{_searchQuery}」的{_pickCategory.DisplayName()}词缀。";
 
     private IEnumerable<EquipmentAffixDefinition> _poolForPick => AffixSet.ByCategory(_pickCategory);
+
+    /// <summary>由物品等级输入框 TextChanged 调用：合法 1 ~ 100 实时生效并刷新可选 T 阶，不打断输入过程。</summary>
+    public void SetItemLevelInput(string? text)
+    {
+        string raw = text ?? string.Empty;
+        if (string.Equals(_itemLevelText, raw, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _itemLevelText = raw;
+        if (int.TryParse(raw.Trim(), out int level)
+            && level >= EquipmentInstance.MinItemLevel
+            && level <= EquipmentInstance.MaxItemLevel
+            && level != Instance.ItemLevel)
+        {
+            ApplyItemLevel(level);
+        }
+    }
+
+    /// <summary>物品等级输入框失焦时回写规范后的整数文本。</summary>
+    public string CommitItemLevelText()
+    {
+        if (int.TryParse(_itemLevelText.Trim(), out int level))
+        {
+            level = Math.Clamp(level, EquipmentInstance.MinItemLevel, EquipmentInstance.MaxItemLevel);
+            if (level != Instance.ItemLevel)
+            {
+                ApplyItemLevel(level);
+            }
+        }
+
+        _itemLevelText = Instance.ItemLevel.ToString();
+        OnPropertyChanged(nameof(ItemLevelText));
+        return ItemLevelText;
+    }
+
+    private void ApplyItemLevel(int level)
+    {
+        Instance.SetItemLevel(level);
+        OnPropertyChanged(nameof(ItemLevelBadgeText));
+        OnPropertyChanged(nameof(RuleText));
+        _onChanged();
+        RefreshAll();
+    }
 
     /// <summary>由界面 TextChanged 事件调用（避免中文输入法组合串被 TwoWay 绑定打断）。</summary>
     public void SetSearchQuery(string? query)
@@ -169,6 +224,11 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
             .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
         IEnumerable<EquipmentAffixDefinition> source = _poolForPick;
+        if (_pickCategory.IsCraftable())
+        {
+            source = source.Where(a => a.HasAvailableTier(Instance.ItemLevel));
+        }
+
         if (_selectedLibrary is { } library)
         {
             source = source.Where(a => a.Library == library);
@@ -183,7 +243,7 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
 
         foreach (EquipmentAffixDefinition affix in source)
         {
-            FilteredAffixes.Add(new EquipmentAffixPickOptionViewModel(affix, SelectAffixFromPicker));
+            FilteredAffixes.Add(new EquipmentAffixPickOptionViewModel(affix, Instance.ItemLevel, SelectAffixFromPicker));
         }
 
         OnPropertyChanged(nameof(PickerSummaryText));
@@ -237,6 +297,8 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
         OnPropertyChanged(nameof(BaseAffixTierLabel));
         OnPropertyChanged(nameof(PrefixCountText));
         OnPropertyChanged(nameof(SuffixCountText));
+        OnPropertyChanged(nameof(RuleText));
+        OnPropertyChanged(nameof(ItemLevelBadgeText));
     }
 }
 
@@ -341,6 +403,7 @@ public sealed class EquipmentAffixSlotEditorRowViewModel : ObservableObject
             else
             {
                 var options = choice.Affix.Tiers
+                    .Where(t => choice.Affix.IsTierAvailable(t, _owner.Instance.ItemLevel))
                     .Select(t => new EquipmentAffixTierOptionViewModel(t))
                     .ToList();
                 TierOptions = options;
@@ -376,20 +439,31 @@ public sealed class EquipmentAffixTierOptionViewModel
     public string DisplayText { get; }
 }
 
-/// <summary>词缀选择列表中的一条可选词缀：展示默认档位数值主行与全部 T 阶的完整数值，选择后默认使用 T1。</summary>
+/// <summary>词缀选择列表中的一条可选词缀：只列当前物品等级可选 T 阶；默认优先 T1，未达 T1 时取当前最高可用档。</summary>
 public sealed class EquipmentAffixPickOptionViewModel
 {
-    public EquipmentAffixPickOptionViewModel(EquipmentAffixDefinition affix, Action<EquipmentAffixDefinition> onSelect)
+    public EquipmentAffixPickOptionViewModel(
+        EquipmentAffixDefinition affix,
+        int itemLevel,
+        Action<EquipmentAffixDefinition> onSelect)
     {
         Affix = affix;
-        DefaultTier = affix.DefaultTier;
-        TierLines = affix.Tiers
+        ItemLevel = itemLevel;
+        DefaultTier = affix.DefaultTierForItemLevel(itemLevel) ?? affix.BestTier;
+        TierLines = affix.AvailableTiers(itemLevel)
             .Select(t => new EquipmentAffixTierLineViewModel(t, string.Equals(t.Tier, DefaultTier.Tier, StringComparison.Ordinal)))
             .ToList();
         SelectCommand = new RelayCommand(() => onSelect(affix));
     }
 
+    public EquipmentAffixPickOptionViewModel(EquipmentAffixDefinition affix, Action<EquipmentAffixDefinition> onSelect)
+        : this(affix, EquipmentInstance.DefaultItemLevel, onSelect)
+    {
+    }
+
     public EquipmentAffixDefinition Affix { get; }
+
+    public int ItemLevel { get; }
 
     public EquipmentAffixTier DefaultTier { get; }
 
@@ -397,9 +471,22 @@ public sealed class EquipmentAffixPickOptionViewModel
 
     public string DefaultTierText => DefaultTier.Text;
 
-    public string DefaultTierMetaText => DefaultTier.Level > 0
-        ? $"默认选中档位 · 需求等级 Lv.{DefaultTier.Level}"
-        : "默认选中档位";
+    public string DefaultTierMetaText
+    {
+        get
+        {
+            if (!Affix.Category.IsCraftable())
+            {
+                return $"基础词缀自带档位 · {DefaultTier.TierLabel}";
+            }
+
+            return DefaultTier.Tier == "1"
+                ? $"默认使用 T1 · 需求等级 Lv.{DefaultTier.Level}（物品等级 {ItemLevel} 已满足）"
+                : $"物品等级 {ItemLevel} 未解锁 T1，默认使用当前最高可出档（需求 Lv.{DefaultTier.Level}）";
+        }
+    }
+
+    public string DefaultCaptionText => $"默认 {DefaultTier.TierLabel}";
 
     public string TemplateLineText => $"模板：{Affix.Template.Replace(" / ", "；")}";
 
@@ -410,11 +497,11 @@ public sealed class EquipmentAffixPickOptionViewModel
     public bool HasLibrary => Affix.HasLibrary;
 
     public string MetaText => Affix.Category.IsCraftable()
-        ? $"{Affix.TierCount} 个 T 阶 · 点「选择」默认 {DefaultTier.TierLabel}"
+        ? $"{TierLines.Count}/{Affix.TierCount} 个 T 阶当前可选 · 点「选择」默认 {DefaultTier.TierLabel}"
         : Affix.BestTier.TierLabel;
 
     public string SelectButtonToolTip => Affix.Category.IsCraftable()
-        ? $"加入该词缀，默认使用 {DefaultTier.TierLabel} 词缀；选中后可在槽位卡片的 T 阶下拉框切换其他档位"
+        ? $"加入该词缀，按物品等级 {ItemLevel} 默认使用 {DefaultTier.TierLabel}；槽位 T 阶下拉框也只列出当前已解锁档位"
         : "加入该基础词缀";
 
     public ICommand SelectCommand { get; }

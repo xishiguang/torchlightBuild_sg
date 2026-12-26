@@ -201,6 +201,34 @@
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <!-- 打造弹窗可选卡片（类型 / 武器基底）：选中态金色描边高亮 -->
+        <Style x:Key="CraftSelectCardStyle" TargetType="Button" BasedOn="{StaticResource EquipSmallButtonStyle}">
+            <Setter Property="Background" Value="#0E131D" />
+            <Setter Property="BorderBrush" Value="#2B364B" />
+            <Setter Property="Padding" Value="12,8" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                    <Setter Property="Background" Value="#2A2214" />
+                    <Setter Property="BorderBrush" Value="#E8A33D" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="CraftItemLevelBoxStyle" TargetType="TextBox">
+            <Setter Property="Background" Value="#080B11" />
+            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="CaretBrush" Value="#FFFFFF" />
+            <Setter Property="BorderBrush" Value="#4B5A74" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontFamily" Value="{StaticResource Font.Numeric}" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+        </Style>
     </UserControl.Resources>
 
     <Grid Height="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType={x:Type ScrollViewer}}}"
@@ -282,7 +310,7 @@
                     </StackPanel>
                 </Grid>
 
-                <TextBlock Grid.Row="1" Text="已新增的物品；点「词缀」按词缀库编辑基础词缀与 3 前 3 后，点「装备」穿戴"
+                <TextBlock Grid.Row="1" Text="已打造的物品；点「词缀」按物品等级编辑基础词缀与 3 前 3 后，点「装备」穿戴"
                            FontSize="11.5" Foreground="#8C96AB" Margin="2,0,0,10" TextWrapping="Wrap" />
 
                 <Grid Grid.Row="2">
@@ -303,6 +331,9 @@
                                                     <TextBlock Text="{Binding Name}" FontSize="14.5" FontWeight="Bold" Foreground="#F4F6FA" VerticalAlignment="Center" />
                                                     <Border Background="#1B2940" BorderBrush="#2F4A6E" BorderThickness="1" CornerRadius="8" Padding="7,1" Margin="8,0,0,0">
                                                         <TextBlock Text="{Binding CategoryName}" FontSize="11" Foreground="#8CCBFF" />
+                                                    </Border>
+                                                    <Border Background="#1D261B" BorderBrush="#3B5C3E" BorderThickness="1" CornerRadius="8" Padding="7,1" Margin="5,0,0,0">
+                                                        <TextBlock Text="{Binding ItemLevelText}" FontSize="11" Foreground="#9CE8A8" />
                                                     </Border>
                                                 </StackPanel>
                                                 <TextBlock Grid.Column="1" Text="{Binding InstanceTag}" FontSize="11" Foreground="#6E778C"
@@ -341,19 +372,17 @@
                                 IsHitTestVisible="False"
                                 Visibility="{Binding ShowLibraryEmpty, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock Text="装备库为空" FontSize="15" FontWeight="SemiBold" Foreground="#8C96AB" HorizontalAlignment="Center" />
-                        <TextBlock Text="在右侧「装备新增」点击「新增」添加装备"
+                        <TextBlock Text="点击右侧「新增打造装备」添加装备"
                                    FontSize="12" Foreground="#6E778C" Margin="0,8,0,0" HorizontalAlignment="Center" />
                     </StackPanel>
                 </Grid>
             </Grid>
         </Border>
 
-        <!-- ==================== 右侧 1/3：装备新增区域（装备物品库） ==================== -->
+        <!-- ==================== 右侧 1/3：装备新增（仅保留「新增打造装备」按钮） ==================== -->
         <Border Grid.Column="4" Style="{StaticResource EquipPanelStyle}" Padding="14,14">
             <Grid>
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
@@ -366,64 +395,176 @@
                     </Grid.ColumnDefinitions>
                     <StackPanel Orientation="Horizontal">
                         <Border Width="4" Height="18" CornerRadius="2" Background="#4ADE80" VerticalAlignment="Center" />
-                        <TextBlock Text="装备新增" FontSize="16" FontWeight="Bold" Foreground="#F4F6FA" Margin="9,0,0,0" VerticalAlignment="Center" />
+                        <TextBlock Text="装备打造" FontSize="16" FontWeight="Bold" Foreground="#F4F6FA" Margin="9,0,0,0" VerticalAlignment="Center" />
                     </StackPanel>
-                    <TextBlock Grid.Column="1" Text="装备物品库 · 38 件" FontSize="11.5" Foreground="#8C96AB" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Text="类型 → 基底 → 物品等级" FontSize="11.5" Foreground="#8C96AB" VerticalAlignment="Center" />
                 </Grid>
 
-                <!-- 分类筛选 -->
-                <ItemsControl Grid.Row="1" ItemsSource="{Binding CategoryFilters}" Margin="0,2,0,6">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <WrapPanel Orientation="Horizontal" />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Button Content="{Binding Label}" Style="{StaticResource EquipFilterPillStyle}" Command="{Binding SelectCommand}" />
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                <Grid Grid.Row="1">
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Button Content="新增打造装备" Style="{StaticResource EquipAddButtonStyle}"
+                                Command="{Binding OpenCraftDialogCommand}"
+                                FontSize="18" Padding="30,14" MinWidth="220"
+                                ToolTip="依次选择类型、武器基底与物品等级（默认 100），再添加词缀" />
+                        <TextBlock Text="可选 T 阶随物品等级变化&#x0a;默认 T1，等级不够 T1 时自动取当前最高可出档"
+                                   FontSize="12" Foreground="#8C96AB" TextAlignment="Center" LineHeight="19" Margin="0,16,0,0" />
+                    </StackPanel>
+                </Grid>
 
-                <TextBlock Grid.Row="2" Text="来自装备物品库；点「+ 新增」加入装备库并打开词缀编辑" FontSize="11.5" Foreground="#8C96AB" Margin="2,0,0,8" />
-
-                <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <ItemsControl ItemsSource="{Binding AddItems}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Border Background="#0E121B" BorderBrush="#2A3446" BorderThickness="1"
-                                        CornerRadius="9" Padding="12,10" Margin="0,0,0,8"
-                                        ToolTip="{Binding ToolTipText}">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel>
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="Bold" Foreground="#F4F6FA" VerticalAlignment="Center" />
-                                                <TextBlock Text="{Binding CategoryName}" FontSize="11" Foreground="#8C96AB" Margin="8,0,0,0" VerticalAlignment="Center" />
-                                            </StackPanel>
-                                            <TextBlock Text="{Binding AffixSummary}" FontSize="11.5" Foreground="#AEB8CC"
-                                                       TextWrapping="Wrap" LineHeight="16" Margin="0,5,8,0" MaxHeight="38" TextTrimming="CharacterEllipsis" />
-                                        </StackPanel>
-                                        <Button Grid.Column="1" Content="+ 新增" Style="{StaticResource EquipAddButtonStyle}"
-                                                Command="{Binding AddCommand}" VerticalAlignment="Center" />
-                                    </Grid>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
-
-                <!-- 操作反馈 -->
-                <Border Grid.Row="4" Background="#101826" BorderBrush="#28364C" BorderThickness="1" CornerRadius="7"
+                <!-- 操作反馈（非按钮） -->
+                <Border Grid.Row="2" Background="#101826" BorderBrush="#28364C" BorderThickness="1" CornerRadius="7"
                         Padding="10,7" Margin="0,8,0,0">
                     <TextBlock Text="{Binding AddStatusText}" FontSize="11.5" Foreground="#E8C478"
                                TextWrapping="Wrap" VerticalAlignment="Center" />
                 </Border>
             </Grid>
         </Border>
+        </Grid>
+
+        <!-- ==================== 新增打造装备弹窗（类型 → 武器基底 → 物品等级） ==================== -->
+        <Grid Panel.ZIndex="80" Background="#C8000000"
+              Visibility="{Binding IsCraftDialogOpen, Converter={StaticResource BoolToVisibility}}">
+            <Border Width="900" MaxHeight="710" Margin="16"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Background="#141923" BorderBrush="#E8A33D" BorderThickness="1.2" CornerRadius="12" Padding="18,16">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Border Width="4" Height="18" CornerRadius="2" Background="#4ADE80" VerticalAlignment="Center" />
+                            <TextBlock Text="新增打造装备" FontSize="17" FontWeight="Bold" Foreground="#F4F6FA" Margin="9,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="关闭" Style="{StaticResource EquipSmallButtonStyle}"
+                                Command="{Binding CloseCraftDialogCommand}" Padding="12,4" />
+                    </Grid>
+
+                    <TextBlock Grid.Row="1" Text="流程：1. 选择类型 → 2. 选择武器基底 → 3. 武器物品等级（默认 100）→ 确认后添加词缀"
+                               FontSize="12" Foreground="#E8C478" Margin="2,8,0,12" />
+
+                    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                <TextBlock Text="1. 选择类型" FontSize="14" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center" />
+                                <TextBlock Text="先确定装备大类，再挑选对应基底" FontSize="12" Foreground="#8C96AB" Margin="10,0,0,0" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <ItemsControl ItemsSource="{Binding CraftTypeOptions}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Style="{StaticResource CraftSelectCardStyle}" Width="128" Height="50"
+                                                Margin="0,0,8,6" Command="{Binding SelectCommand}">
+                                            <StackPanel HorizontalAlignment="Center">
+                                                <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold"
+                                                           Foreground="#F4F6FA" HorizontalAlignment="Center" />
+                                                <TextBlock Text="{Binding CountText}" FontSize="10.5"
+                                                           Foreground="#8C96AB" HorizontalAlignment="Center" Margin="0,3,0,0" />
+                                            </StackPanel>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <StackPanel Orientation="Horizontal" Margin="0,14,0,8">
+                                <TextBlock Text="2. 选择武器基底" FontSize="14" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center" />
+                                <TextBlock Text="基底自带基础词缀，确认后可更换并打造 3 前 3 后" FontSize="12" Foreground="#8C96AB" Margin="10,0,0,0" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <Grid>
+                                <ItemsControl ItemsSource="{Binding CraftBaseOptions}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel Orientation="Horizontal" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Style="{StaticResource CraftSelectCardStyle}" Width="202" Height="66"
+                                                    Margin="0,0,8,6" Padding="10,6" Command="{Binding SelectCommand}"
+                                                    ToolTip="{Binding ToolTipText}">
+                                                <StackPanel>
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="Bold" Foreground="#FFFFFF" />
+                                                        <TextBlock Text="{Binding CategoryName}" FontSize="10.5" Foreground="#8CCBFF" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                    <TextBlock Text="{Binding AffixSummary}" FontSize="10.5" Foreground="#AEB8CC"
+                                                               TextWrapping="Wrap" MaxHeight="30" Margin="0,3,0,0" LineHeight="15" />
+                                                </StackPanel>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Text="{Binding CraftBaseEmptyHint}" FontSize="12.5" Foreground="#8C96AB"
+                                           Margin="4,6,0,12" IsHitTestVisible="False">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasSelectedCraftCategory}" Value="False">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
+
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- 第 3 步物品等级固定在滚动区之外，始终可见 -->
+                    <StackPanel Grid.Row="3" Margin="0,8,0,0">
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                            <TextBlock Text="3. 武器物品等级" FontSize="14" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center" />
+                            <TextBlock Text="范围 1 ~ 100，默认 100；装备可选的 T 阶随此等级变动" FontSize="12" Foreground="#8C96AB" Margin="10,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Border Background="#0D1420" BorderBrush="#2A3A54" BorderThickness="1" CornerRadius="8" Padding="12,9">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBox x:Name="CraftItemLevelBox" Width="96" Height="34"
+                                             Style="{StaticResource CraftItemLevelBoxStyle}"
+                                             Text="{Binding CraftItemLevelText, Mode=OneWay}"
+                                             TextChanged="OnCraftItemLevelTextChanged"
+                                             LostFocus="OnCraftItemLevelLostFocus"
+                                             ToolTip="输入 1 ~ 100 的整数物品等级" />
+                                    <TextBlock Text="级" FontSize="13" Foreground="#DCE6F5" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding CraftLevelHintText}" FontSize="12" Foreground="#E8C478"
+                                               TextWrapping="Wrap" Margin="14,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <TextBlock Text="{Binding CraftTierSummaryText}" FontSize="11" Foreground="#8C96AB"
+                                           TextWrapping="Wrap" Margin="0,6,0,0" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <Grid Grid.Row="4" Margin="0,12,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding CraftSelectionSummaryText}" FontSize="12.5" Foreground="#9CE8A8" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal">
+                            <Button Content="取消" Style="{StaticResource EquipSmallButtonStyle}"
+                                    Command="{Binding CloseCraftDialogCommand}" Padding="16,6" Margin="0,0,10,0" />
+                            <Button Content="确认基底，开始打造" Style="{StaticResource EquipAddButtonStyle}"
+                                    Command="{Binding ConfirmCraftCommand}" Padding="18,6" FontSize="13.5" />
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+            </Border>
         </Grid>
 
         <!-- ==================== 词缀编辑弹窗（基础词缀 + 3 前缀 + 3 后缀，词缀来自该装备类型的词缀库） ==================== -->
@@ -466,11 +607,28 @@
                         <Grid Visibility="{Binding ShowSlotsPanel, Converter={StaticResource BoolToVisibility}}">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
                                 <RowDefinition Height="*" />
                             </Grid.RowDefinitions>
 
+                            <!-- 武器物品等级：改动后实时刷新可选 T 阶并收敛已选档位 -->
+                            <Border Grid.Row="0" Background="#0D1420" BorderBrush="#2A3A54" BorderThickness="1" CornerRadius="8" Padding="12,7" Margin="0,0,0,10">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="武器物品等级" FontSize="13" FontWeight="Bold" Foreground="#F5BE55" VerticalAlignment="Center" />
+                                    <TextBox x:Name="EditorItemLevelBox" Width="78" Height="30" Margin="10,0,10,0"
+                                             Style="{StaticResource CraftItemLevelBoxStyle}" FontSize="13"
+                                             Text="{Binding ItemLevelText, Mode=OneWay}"
+                                             TextChanged="OnEditorItemLevelTextChanged"
+                                             LostFocus="OnEditorItemLevelLostFocus"
+                                             ToolTip="范围 1 ~ 100，默认 100；改动后可选 T 阶按 Lv ≤ 物品等级 过滤" />
+                                    <TextBlock Text="{Binding ItemLevelBadgeText}" FontSize="12" Foreground="#9CE8A8" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                    <TextBlock Text="仅显示 Lv ≤ 物品等级的 T 阶；降低等级会自动调整超出等级的已选档位"
+                                               FontSize="11.5" Foreground="#8C96AB" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+
                             <!-- 基础词缀（装备底子自带 1 条） -->
-                            <Border Grid.Row="0" Background="#0E1522" BorderBrush="#2A3A54" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,12">
+                            <Border Grid.Row="1" Background="#0E1522" BorderBrush="#2A3A54" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,12">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
@@ -492,7 +650,7 @@
                             </Border>
 
                             <!-- 前缀 3 槽 + 后缀 3 槽 -->
-                            <Grid Grid.Row="1">
+                            <Grid Grid.Row="2">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="14" />
@@ -655,7 +813,7 @@
                                                                 <TextBlock Text="{Binding MetaText}" FontSize="11" Foreground="#8C96AB" Margin="8,0,0,0" VerticalAlignment="Center" />
                                                             </StackPanel>
 
-                                                            <!-- 默认选中档位（T1）数值主行 -->
+                                                            <!-- 当前物品等级默认选中档位（优先 T1，未达 T1 取当前最高可用档）数值主行 -->
                                                             <Border Background="#13263A" BorderBrush="#2F6494" BorderThickness="1" CornerRadius="6"
                                                                     Padding="8,6" Margin="0,7,0,0">
                                                                 <DockPanel>
@@ -675,7 +833,7 @@
                                                             <TextBlock Text="{Binding TemplateLineText}" FontSize="11" Foreground="#8C96AB"
                                                                        TextWrapping="Wrap" Margin="2,5,0,4" />
 
-                                                            <!-- 全部 T 阶数值明细（高亮默认选中的 T1 行） -->
+                                                            <!-- 当前物品等级可选 T 阶数值明细（高亮默认选中的档位行） -->
                                                             <ItemsControl ItemsSource="{Binding TierLines}">
                                                                 <ItemsControl.ItemTemplate>
                                                                     <DataTemplate>
@@ -709,7 +867,7 @@
                                                             <Button Content="选择" Style="{StaticResource EquipAddButtonStyle}"
                                                                     Command="{Binding SelectCommand}" Padding="14,5"
                                                                     ToolTip="{Binding SelectButtonToolTip}" />
-                                                            <TextBlock Text="默认 T1" FontSize="10.5" Foreground="#8C96AB"
+                                                            <TextBlock Text="{Binding DefaultCaptionText}" FontSize="10.5" Foreground="#E8C478" FontWeight="SemiBold"
                                                                        HorizontalAlignment="Center" Margin="0,5,0,0" />
                                                         </StackPanel>
                                                     </Grid>
