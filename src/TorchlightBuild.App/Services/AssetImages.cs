@@ -17,6 +17,32 @@ public static class AssetImages
     /// <summary>特性图标（文件名如 <c>310001.png</c>）。</summary>
     public static ImageSource? TraitIcon(string? fileName) => Load("Heroes/Traits", fileName);
 
+    /// <summary>特性图标的灰度版本（未点亮的天赋节点使用，带缓存）。</summary>
+    public static ImageSource? TraitIconGray(string? fileName)
+    {
+        if (string.IsNullOrWhiteSpace(fileName))
+        {
+            return null;
+        }
+
+        string key = "Heroes/Traits/gray/" + fileName;
+        lock (Cache)
+        {
+            if (Cache.TryGetValue(key, out ImageSource? cached))
+            {
+                return cached;
+            }
+        }
+
+        ImageSource? result = TraitIcon(fileName) is BitmapSource bitmap ? ToGray(bitmap) : null;
+        lock (Cache)
+        {
+            Cache[key] = result;
+        }
+
+        return result;
+    }
+
     /// <summary>追忆图标（文件名如 <c>memory_origin.png</c>，位于 Assets/Memories 下）。</summary>
     public static ImageSource? MemoryIcon(string? fileName) => Load("Memories", fileName);
 
@@ -25,6 +51,27 @@ public static class AssetImages
 
     /// <summary>把特性图标包成画刷；无图片时返回 <c>null</c>。</summary>
     public static ImageBrush? TraitIconBrush(string? fileName) => ToBrush(TraitIcon(fileName));
+
+    private static ImageSource? ToGray(BitmapSource source)
+    {
+        var converted = new FormatConvertedBitmap(source, PixelFormats.Bgra32, null, 0);
+        int width = converted.PixelWidth;
+        int height = converted.PixelHeight;
+        int stride = width * 4;
+        var pixels = new byte[stride * height];
+        converted.CopyPixels(pixels, stride, 0);
+        for (int i = 0; i < pixels.Length; i += 4)
+        {
+            byte luminance = (byte)Math.Min(255, (int)(0.299 * pixels[i + 2] + 0.587 * pixels[i + 1] + 0.114 * pixels[i]) + 28);
+            pixels[i] = luminance;
+            pixels[i + 1] = luminance;
+            pixels[i + 2] = luminance;
+        }
+
+        BitmapSource gray = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, pixels, stride);
+        gray.Freeze();
+        return gray;
+    }
 
     private static ImageBrush? ToBrush(ImageSource? source)
     {

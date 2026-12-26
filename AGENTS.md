@@ -60,7 +60,7 @@ dotnet run --project src/TorchlightBuild.App
 - 页面分为多个 Tab，在**顶部**切换，顺序固定为：
   **角色、装备、技能、天赋、神格、宠物、追随者**（靠左），以及**固定在顶栏右侧的「词缀库」「计算」**（词缀库在计算左侧）。
 - Tab 列表在 `MainViewModel` 中组装；「词缀库」是 `AffixLibraryTab`、「计算」是 `CalculatorTab`，一起绑定到顶栏右侧的 RadioButton（顺序：词缀库、计算）。
-- 新增页签的步骤：写 ViewModel（占位页签继承 `PlaceholderTabViewModel`）→ 写/复用 View → 在 `Themes/Templates.xaml` 注册 `DataTemplate` → 在 `MainViewModel` 的 `LeftTabs` 里加一行。
+- 新增页签的步骤：写 ViewModel（仍为占位状态的页签继承 `PlaceholderTabViewModel`）→ 写/复用 View → 在 `Themes/Templates.xaml` 注册 `DataTemplate` → 在 `MainViewModel` 的 `LeftTabs` 里加一行。
 - 各页签当前状态：
 
 | 页签 | 视图 | 状态 |
@@ -68,7 +68,7 @@ dotnet run --project src/TorchlightBuild.App
 | 角色 | `CharacterView` | 左 1/3 上下 2 : 3 —— 上 2/5 角色大图（点击更换角色）+ 等级，下 3/5 已选择的特性 + 追忆属性（28 英雄）；右 2/3 上下 1 : 2 —— 上 1/3 追忆选择（槽位 0 锁定；1/2/3 = 本源的追忆 / 守己的追忆 / 奋进的追忆，稀有度 / 等级 / 5 个词条位，见第 8 节）、下 2/3 英雄特性选择（见第 7 节） |
 | 装备 | `PlaceholderView` | 占位面板 |
 | 技能 | `SkillView` | 技能槽位样式（参照游戏技能页）：主动技能 5 行（列头 0 / 10 / 15 / 50 / 100）+ 被动技能 4 行（列头 10 / 10 / 15 / 50 / 100），每行 = 六边形加号按钮 + 横线 + 5 个等级节点（已解锁 / 六边锁 / 纯锁 / 高亮）；暂为样式占位，点伤配置模型保留在 `SkillViewModel` / `BuildState` 暂不在界面编辑（见 7.6） |
-| 天赋 | `PlaceholderView` | 占位面板 |
+| 天赋 | `TalentView` | 天赋板布局（参照游戏内天赋页）：左侧「总览 + 知识之神 / 魔导师 / 巫妖 / 督军 + 新神的造像」；右侧顶部为英雄头像、两枚已加点数徽章（12 / 24）、「当前天赋板已加24点天赋」与「重选 / 清空」，下方为 0 / 3 / 6 / 9 / 12 / 15 / 18 横向刻度与节点树（7 列 × 6 行，点亮节点青色光环 + 右上星芒，未点亮灰度，右下角已投入点数，点亮连线青色发光）；**仅还原布局与视觉状态（同技能页），节点 / 连线 / 点数为静态占位，天赋树数据与加点逻辑未接入**；左侧天赋板点击只切换高亮（见 7.7） |
 | 神格 | `PlaceholderView` | 占位面板 |
 | 宠物 | `PlaceholderView` | 占位面板 |
 | 追随者 | `PlaceholderView` | 占位面板 |
@@ -344,6 +344,20 @@ dotnet run --project src/TorchlightBuild.App
 - 节点状态（`SkillNodeState`，`SkillSlotViewModels.cs`）：`Unlocked`（亮青六边形 + 右上四角星，青色发光）、`LockedFrame`（暗六边形 + 锁 + 淡星点）、`LockedPlain`（仅锁图标）、`Highlighted`（大外轮廓六边形 + 左右装饰线与菱形 + 发光内六边形 + 中心圆白点）。
 - 数据（`SkillViewModel`）：`ActiveSkillRows` / `PassiveSkillRows`（`SkillSlotRowViewModel`）+ `ActiveColumnHeaders` / `PassiveColumnHeaders`；节点状态行分布按参考截图写死 —— 主动 5 行：`U U F F F`、`U F F P P`、`U G F P P`、`U F F F F`、`U U F F F`；被动 4 行：`F F F P P`、`F F F P P`、`F F F F P`、`F F F P P`（U=Unlocked、F=LockedFrame、P=LockedPlain、G=Highlighted）。后续接入技能库后改为由技能数据驱动。
 - 原「主技能占位配置」表单（点伤类型、关联属性、基础数值、规则说明）已从界面移除，但 `SkillViewModel` 的原成员与 `BuildState` 字段保留未删。
+
+### 7.7 天赋页界面约定
+
+- 参照游戏内天赋页重做（用户提供截图），**仅还原布局与视觉状态**（与 7.6 技能页同一处理方式）：天赋树数据、加点逻辑、词条库与「计算」页接入均未实现；节点 / 连线 / 点数 / 已加点数均为静态占位；左侧天赋板点击只切换高亮。
+- 根 `Grid` 高度绑定外层 `ScrollViewer.ViewportHeight`（`MinHeight = 560`），整页一张圆角背景卡（`CornerRadius = 14`，深蓝渐变 `#111C30 → #0B1424 → #080E18`）；右侧叠加蓝色径向辉光与虚化英雄立绘（`Watermark`，`Opacity = 0.16`，`BlurEffect Radius = 58`，`IsHitTestVisible = False`）。
+- 左侧（宽 `204`）：
+  - 顶部「总览」条（高 32，灰渐变 + 书签图标 + 白字）；
+  - 4 块天赋板按钮（`TalentBoardViewModel`，高 56、间距 8，`TalentBoardButtonStyle`：左亮右暗横向渐变底 + 左侧圆形图标框（38，边框取板色）+ 白字名称）：**知识之神**（`#3B4F7E → #1A2136`，默认选中）/ **魔导师**（`#2C3F9E → #1A2148`）/ **巫妖**（`#7A2B9A → #2C163E`）/ **督军**（`#9C6120 → #34200E`）；选中态为白色描边 + 蓝白外发光，点击 `SelectCommand` 互斥切换；
+  - 下方「新神的造像」按钮（灰渐变 + 3×3 点阵图标，占位）。
+- 右侧顶部信息条：圆形英雄头像（暗色 `Opacity = 0.55`）→ 两枚已加点数徽章（`MedallionA` 蓝环 12 点 / `MedallionB` 紫环 24 点，直径 66，左下角圆形点数角标）→ 文案「当前天赋板已加24点天赋」+「重选 / 清空」按钮（`TalentActionButtonStyle`，118 × 30，占位无逻辑）。
+- 右侧主体为 `Viewbox` 等比缩放的节点树画布（设计尺寸 `1000 × 432`，`TalentViewModel.CanvasWidth/CanvasHeight`）：
+  - **刻度**：0 / 3 / 6 / 9 / 12 / 15 / 18 七个标签（`TrackLabels`，`Font.Numeric` 粗体白字）沿横线（`TrackY = 36`，`#C8CED9` 透明度 0.55）等距排列，并与 7 列节点中心对齐（列 X = `70 + 143 × i`，行 Y = `102 + 60 × r`，共 6 行）；
+  - **节点**（`TalentNodeViewModel`，直径 54，占位 27 个）：点亮（`TalentNodeState.Lit`）＝彩色图标 + 青色发光圆环（`TalentNodeGlow`）+ 蓝底白字点数角标；未点亮（`Locked`）＝**灰度图标**（`AssetImages.TraitIconGray`，原色图降饱和并提亮）+ 灰色圆盘 + 灰字角标；`HasSpark` 的节点右上角叠加绿色四角星芒（`TalentSparkGeometry`）；
+  - **连线**（`TalentEdgeViewModel`，`TalentEdgeStyle`）：两端都点亮时为青色发光 `#9AD8FF`，否则深灰 `#3D4656`；18 列（最右列）另有一条竖向青色高亮光带。
 
 ## 8. 追忆（角色页）
 
