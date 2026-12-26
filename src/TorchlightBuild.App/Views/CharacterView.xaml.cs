@@ -4,8 +4,8 @@ using System.Windows.Input;
 namespace TorchlightBuild.App.Views;
 
 /// <summary>
-/// 「角色」页：左侧 1/3 角色选择大图（点击头像区可切换 28 个英雄）+ 英雄特性选择；
-/// 右侧 2/3 为「追忆选择」占位面板。
+/// 「角色」页：左侧 1/3 为角色选择 + 大图（可切换 28 个英雄）；
+/// 右侧 2/3 上下 1 : 2 —— 上 1/3 为追忆选择（0 ~ 3 四个槽位），下 2/3 为英雄特性选择。
 /// </summary>
 public partial class CharacterView : UserControl
 {

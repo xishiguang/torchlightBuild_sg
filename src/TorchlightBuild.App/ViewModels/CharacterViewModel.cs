@@ -10,8 +10,8 @@ using TorchlightBuild.Core.Heroes;
 namespace TorchlightBuild.App.ViewModels;
 
 /// <summary>
-/// 「角色」页：左侧 1/3 为角色选择大图（28 个英雄，含特殊树状特性英雄），
-/// 下方是英雄特性选择；右侧 2/3 为「追忆选择」占位面板。
+/// 「角色」页：左侧 1/3 为角色选择 + 角色大图（28 个英雄，含特殊树状特性英雄）；
+/// 右侧 2/3 上下分割：上 1/3 为「追忆选择」（0 ~ 3 四个槽位），下 2/3 为英雄特性选择。
 /// <para>
 /// 选人、点特性、改特性等级、改角色等级后，都会把最新的 <see cref="HeroTraitSelection"/>
 /// 或变更通知写入 <see cref="BuildState"/>，供「计算」页实时重算。
@@ -19,7 +19,9 @@ namespace TorchlightBuild.App.ViewModels;
 /// </summary>
 public sealed class CharacterViewModel : ObservableObject, IDisposable
 {
-    private const double TreeCanvasDefaultWidth = 392;
+    // 树状画布的设计坐标系宽度：实际显示由界面 Viewbox 等比缩放到可用区域
+    private const double TreeCanvasDefaultWidth = 760;
+    private const int MemorySlotCount = 4;
 
     private readonly BuildState _state;
     private readonly HeroDatabase _database;
@@ -31,6 +33,7 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
     private bool _isHeroPickerOpen;
     private double _treeCanvasHeight = 320;
     private int _focusedRank = 1;
+    private int _selectedMemorySlot;
 
     public CharacterViewModel(BuildState state, HeroDatabase database)
     {
@@ -44,6 +47,10 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         RankChoices = new ObservableCollection<RankChoiceViewModel>();
         TreeDetail = new TraitDetailViewModel();
         BaseTrait = new BaseTraitViewModel();
+        MemorySlots = Enumerable.Range(0, MemorySlotCount)
+            .Select(i => new MemorySlotViewModel(i, OnMemorySlotSelected))
+            .ToList();
+        RefreshMemorySlots();
 
         PreviousHeroCommand = new RelayCommand(() => StepHero(-1));
         NextHeroCommand = new RelayCommand(() => StepHero(+1));
@@ -131,14 +138,45 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
 
     public TraitDetailViewModel TreeDetail { get; }
 
-    // ---------- 追忆占位面板的说明数据 ----------
+    // ---------- 右上：追忆选择（0 ~ 3 四个槽位） ----------
+
+    /// <summary>追忆槽位 0 / 1 / 2 / 3。</summary>
+    public IReadOnlyList<MemorySlotViewModel> MemorySlots { get; }
+
+    /// <summary>当前查看的槽位编号（0 ~ 3）。</summary>
+    public int SelectedMemorySlotIndex => _selectedMemorySlot;
+
+    /// <summary>当前槽位说明（追忆数据尚未接入，仅占位文案）。</summary>
+    public string MemoryHint
+        => $"当前槽位 {_selectedMemorySlot}：空槽位 · 未挂入追忆。接入后按「{AffixTags.Reminiscence}」标签从词条库过滤选择，普通词条相加、额外词条相乘。";
 
     public string MemoryAffixCountText
-        => $"词条库中带「{AffixTags.Reminiscence}」标签的词条：{_affixLibrary.FindByTag(AffixTags.Reminiscence).Count()} 条（内置示例占位数据）";
+        => $"词条库「{AffixTags.Reminiscence}」标签：{_affixLibrary.FindByTag(AffixTags.Reminiscence).Count()} 条（示例）";
 
     public void Dispose() => _state.PropertyChanged -= OnStatePropertyChanged;
 
     // ---------- 内部逻辑 ----------
+
+    private void OnMemorySlotSelected(MemorySlotViewModel slot)
+    {
+        if (_selectedMemorySlot == slot.Index)
+        {
+            return;
+        }
+
+        _selectedMemorySlot = slot.Index;
+        RefreshMemorySlots();
+        OnPropertyChanged(nameof(SelectedMemorySlotIndex));
+        OnPropertyChanged(nameof(MemoryHint));
+    }
+
+    private void RefreshMemorySlots()
+    {
+        foreach (MemorySlotViewModel slot in MemorySlots)
+        {
+            slot.IsSelected = slot.Index == _selectedMemorySlot;
+        }
+    }
 
     private void OnStatePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
