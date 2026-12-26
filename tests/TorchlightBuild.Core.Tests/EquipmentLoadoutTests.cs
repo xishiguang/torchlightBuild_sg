@@ -148,16 +148,19 @@ public class EquipmentLoadoutTests
     }
 
     [Fact]
-    public void New_Instance_Has_One_Default_Base_Affix_And_Three_Empty_Prefix_And_Suffix_Slots()
+    public void New_Instance_Has_Specific_Base_Inherent_Two_Empty_Base_And_Three_Crafted_Slots()
     {
         var loadout = new EquipmentLoadout(Db);
         EquipmentInstance claw = loadout.Add("claw");
         EquipmentAffixSet affixSet = EquipmentAffixDatabase.Default.Find("claw")!;
 
         Assert.Equal(affixSet, claw.AffixSet);
-        Assert.NotNull(claw.BaseAffix);
-        Assert.Equal(EquipmentAffixCategory.Base, claw.BaseAffix!.Category);
-        Assert.Equal(affixSet.BaseAffixes[0].Id, claw.BaseAffix.Affix.Id);
+        Assert.NotNull(claw.Base);
+        Assert.Equal("claw", claw.Base.TypeId);
+        Assert.Same(claw.Base.InherentAffixes, claw.InherentAffixes);
+        Assert.Equal(2, claw.BaseAffixes.Count);
+        Assert.All(claw.BaseAffixes, b => Assert.Null(b));
+        Assert.Equal(0, claw.BaseAffixCount);
 
         Assert.Equal(3, claw.Prefixes.Count);
         Assert.Equal(3, claw.Suffixes.Count);
@@ -341,10 +344,11 @@ public class EquipmentLoadoutTests
         instance.SetItemLevel(90);
         Assert.Equal("1", instance.Prefixes[1]!.Tier.Tier);
 
-        // 基础词缀不受物品等级影响
-        Assert.NotNull(instance.BaseAffix);
+        // 基础词条不受物品等级影响
+        Assert.True(instance.SetBaseAffix(1, set.BaseAffixes[0]));
         instance.SetItemLevel(1);
-        Assert.NotNull(instance.BaseAffix);
+        Assert.NotNull(instance.BaseAffixes[1]);
+        Assert.Null(instance.BaseAffix);
     }
 
     [Fact]

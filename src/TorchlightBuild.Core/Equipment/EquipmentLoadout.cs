@@ -34,12 +34,13 @@ public sealed class EquipmentAffixChoice
 }
 
 /// <summary>
-/// 一件加入装备库（或已穿戴）的装备实例：引用 <see cref="Definition"/>，并带有本次实例的唯一 id
-/// （同一基础装备可以在装备库中存在多件，靠 <see cref="InstanceId"/> 区分）。
+/// 一件装备实例（草稿或已加入装备库 / 已穿戴）：由具体装备基底 <see cref="Base"/>（如 寂夜破空之爪）、
+/// 所属装备类型 <see cref="Definition"/>（如 爪）与词缀库 <see cref="AffixSet"/> 构成。
 /// <para>
-/// 词缀结构：基础词缀 1 条（装备底子自带，默认取该装备词缀库的第一条基础词缀，可更换）+
-/// 固定 3 个前缀槽（<see cref="Prefixes"/>，空槽为 <c>null</c>）+ 固定 3 个后缀槽（<see cref="Suffixes"/>）。
-/// 可选词缀来自该装备类型对应的 <see cref="EquipmentAffixSet"/>（<see cref="EquipmentAffixDatabase"/>）。
+/// 装备构成：固有词条（跟随基底，只读）+ 基础词条最多 2 条（<see cref="BaseAffixes"/>，来自基础词缀池，可空可换可清）
+/// + 3 个前缀槽 + 3 个后缀槽。
+/// 保存限制：至臻词缀最多 <see cref="MaxPinnacleCount"/> 条、进阶词缀最多 <see cref="MaxAdvancedCount"/> 条，
+/// 超出时 <see cref="CanSave"/> 为 <c>false</c>，不允许保存装备。
 /// </para>
 /// </summary>
 public sealed class EquipmentInstance
@@ -47,11 +48,19 @@ public sealed class EquipmentInstance
     /// <summary>每件装备的前缀 / 后缀槽位数量。</summary>
     public const int CraftedSlotCount = 3;
 
+    /// <summary>基础词条槽位数量（最多 2 条）。</summary>
+    public const int BaseAffixSlotCount = 2;
+
+    /// <summary>至臻词缀与进阶词缀各自允许的最大条数。</summary>
+    public const int MaxPinnacleCount = 2;
+    public const int MaxAdvancedCount = 2;
+
     /// <summary>物品等级下限、默认与上限。</summary>
     public const int MinItemLevel = 1;
     public const int DefaultItemLevel = 100;
     public const int MaxItemLevel = 100;
 
+    private readonly EquipmentAffixChoice?[] _baseAffixes = new EquipmentAffixChoice?[BaseAffixSlotCount];
     private readonly EquipmentAffixChoice?[] _prefixes = new EquipmentAffixChoice?[CraftedSlotCount];
     private readonly EquipmentAffixChoice?[] _suffixes = new EquipmentAffixChoice?[CraftedSlotCount];
 
@@ -59,7 +68,8 @@ public sealed class EquipmentInstance
         string instanceId,
         EquipmentDefinition definition,
         EquipmentAffixSet? affixSet = null,
-        int itemLevel = DefaultItemLevel)
+        int itemLevel = DefaultItemLevel,
+        EquipmentBaseDefinition? baseDefinition = null)
     {
         if (string.IsNullOrWhiteSpace(instanceId))
         {
@@ -68,20 +78,32 @@ public sealed class EquipmentInstance
 
         ValidateItemLevel(itemLevel);
         ArgumentNullException.ThrowIfNull(definition);
+        EquipmentBaseDefinition resolvedBase = baseDefinition
+            ?? EquipmentBaseDatabase.Default.ByTypeId(definition.Id).FirstOrDefault()
+            ?? throw new InvalidOperationException($"装备类型 {definition.Name}（{definition.Id}）没有可用的具体装备基底。");
+        if (!string.Equals(resolvedBase.TypeId, definition.Id, StringComparison.Ordinal))
+        {
+            throw new ArgumentException($"基底 {resolvedBase.Name} 属于类型 {resolvedBase.TypeId}，不能用于类型 {definition.Id}。", nameof(baseDefinition));
+        }
+
         InstanceId = instanceId;
         Definition = definition;
+        Base = resolvedBase;
         ItemLevel = itemLevel;
         AffixSet = affixSet ?? EquipmentAffixDatabase.Default.Find(definition.Id);
-
-        EquipmentAffixDefinition? defaultBase = AffixSet?.BaseAffixes.FirstOrDefault();
-        BaseAffix = defaultBase is null ? null : new EquipmentAffixChoice(defaultBase, defaultBase.BestTier);
     }
 
-    /// <summary>实例唯一 id（由 <see cref="EquipmentLoadout"/> 按序号生成，如 <c>e1</c>、<c>e2</c>）。</summary>
+    /// <summary>实例唯一 id（由 <see cref="EquipmentLoadout"/> 按序号生成，如 <c>e1</c>、<c>e2</c>；未保存草稿为临时 id）。</summary>
     public string InstanceId { get; }
 
-    /// <summary>对应的装备物品库定义（装备类型 + 基础词条）。</summary>
+    /// <summary>所属装备类型（如 爪 / 力量头部），决定词缀库与可装备槽位。</summary>
     public EquipmentDefinition Definition { get; }
+
+    /// <summary>具体装备基底（如 寂夜破空之爪、猎龙者利爪），决定固有词条。</summary>
+    public EquipmentBaseDefinition Base { get; }
+
+    /// <summary>跟随基底的固有词条（只读，不可更换或清空）。</summary>
+    public IReadOnlyList<EquipmentInherentAffix> InherentAffixes => Base.InherentAffixes;
 
     /// <summary>武器 / 装备物品等级（默认 100，范围 1 ~ 100）；决定前后缀可选的 T 阶。</summary>
     public int ItemLevel { get; private set; }
@@ -89,8 +111,14 @@ public sealed class EquipmentInstance
     /// <summary>该装备类型对应的词缀库（前缀 / 后缀 / 基础词缀池）。</summary>
     public EquipmentAffixSet? AffixSet { get; }
 
-    /// <summary>装备底子自带的基础词缀（1 条，默认第一条基础词缀）。</summary>
-    public EquipmentAffixChoice? BaseAffix { get; private set; }
+    /// <summary>基础词条槽（固定 2 格，空槽为 <c>null</c>，合计 0 ~ 2 条）。</summary>
+    public IReadOnlyList<EquipmentAffixChoice?> BaseAffixes => Array.AsReadOnly(_baseAffixes);
+
+    /// <summary>第 1 条基础词条（兼容旧代码；等价于 <c>BaseAffixes[0]</c>）。</summary>
+    public EquipmentAffixChoice? BaseAffix => _baseAffixes[0];
+
+    /// <summary>已放入的基础词条数（0 ~ 2）。</summary>
+    public int BaseAffixCount => _baseAffixes.Count(c => c is not null);
 
     /// <summary>3 个前缀槽（长度恒为 3，空槽为 <c>null</c>）。</summary>
     public IReadOnlyList<EquipmentAffixChoice?> Prefixes => Array.AsReadOnly(_prefixes);
@@ -104,15 +132,56 @@ public sealed class EquipmentInstance
     /// <summary>已放入的后缀条数（0 ~ 3）。</summary>
     public int SuffixCount => _suffixes.Count(c => c is not null);
 
-    /// <summary>更换底子自带的基础词缀（必须来自该装备词缀库的 <c>BaseAffixes</c>）。</summary>
-    public bool SetBaseAffix(EquipmentAffixDefinition affix)
+    /// <summary>已选中的至臻词缀条数（统计前缀 + 后缀）。</summary>
+    public int PinnacleCount => _prefixes.Concat(_suffixes).Count(c => c?.Affix.Library == EquipmentAffixLibraryKind.Pinnacle);
+
+    /// <summary>已选中的进阶词缀条数（统计前缀 + 后缀）。</summary>
+    public int AdvancedCount => _prefixes.Concat(_suffixes).Count(c => c?.Affix.Library == EquipmentAffixLibraryKind.Advanced);
+
+    /// <summary>是否满足保存条件（至臻 ≤ 2、进阶 ≤ 2）。</summary>
+    public bool CanSave => ValidateCraftLimits().Count == 0;
+
+    /// <summary>返回当前装备构成违反的保存规则说明；空列表表示可以保存。</summary>
+    public IReadOnlyList<string> ValidateCraftLimits()
     {
-        if (!IsInPool(affix, EquipmentAffixCategory.Base))
+        var errors = new List<string>();
+        if (PinnacleCount > MaxPinnacleCount)
+        {
+            errors.Add($"至臻词缀最多 {MaxPinnacleCount} 条，当前已选 {PinnacleCount} 条");
+        }
+
+        if (AdvancedCount > MaxAdvancedCount)
+        {
+            errors.Add($"进阶词缀最多 {MaxAdvancedCount} 条，当前已选 {AdvancedCount} 条");
+        }
+
+        return errors;
+    }
+
+    /// <summary>设置指定基础词条槽（0 ~ 1）的词缀（必须来自该装备词缀库的 <c>BaseAffixes</c>）。</summary>
+    public bool SetBaseAffix(int slotIndex, EquipmentAffixDefinition affix)
+    {
+        if (slotIndex < 0 || slotIndex >= BaseAffixSlotCount || !IsInPool(affix, EquipmentAffixCategory.Base))
         {
             return false;
         }
 
-        BaseAffix = new EquipmentAffixChoice(affix!, affix!.BestTier);
+        _baseAffixes[slotIndex] = new EquipmentAffixChoice(affix, affix.BestTier);
+        return true;
+    }
+
+    /// <summary>设置第 1 个基础词条槽（兼容旧调用；建议用 <see cref="SetBaseAffix(int, EquipmentAffixDefinition)"/> 指定槽位）。</summary>
+    public bool SetBaseAffix(EquipmentAffixDefinition affix) => SetBaseAffix(0, affix);
+
+    /// <summary>清空指定基础词条槽（0 ~ 1）。</summary>
+    public bool ClearBaseAffix(int slotIndex)
+    {
+        if (slotIndex < 0 || slotIndex >= BaseAffixSlotCount)
+        {
+            return false;
+        }
+
+        _baseAffixes[slotIndex] = null;
         return true;
     }
 
@@ -171,6 +240,37 @@ public sealed class EquipmentInstance
     /// <summary>切换已放入后缀的 T 阶。</summary>
     public bool SetSuffixTier(int slotIndex, EquipmentAffixTier tier)
         => SetTier(_suffixes, slotIndex, tier);
+
+    /// <summary>复制一份独立的草稿副本（基底、词缀库、物品等级与全部词缀槽一致，后续修改互不影响）。</summary>
+    public EquipmentInstance CreateCopy(string instanceId)
+    {
+        var copy = new EquipmentInstance(instanceId, Definition, AffixSet, ItemLevel, Base);
+        copy.CopyCraftFrom(this);
+        return copy;
+    }
+
+    /// <summary>把另一份同基底装备草稿的词缀与物品等级整体写入当前实例（用于保存草稿时提交）。</summary>
+    public void CopyCraftFrom(EquipmentInstance other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        if (!string.Equals(other.Base.Id, Base.Id, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException($"草稿基底（{other.Base.Name}）与目标装备基底（{Base.Name}）不一致，不能保存。");
+        }
+
+        ValidateItemLevel(other.ItemLevel);
+        ItemLevel = other.ItemLevel;
+        for (int i = 0; i < BaseAffixSlotCount; i++)
+        {
+            _baseAffixes[i] = other._baseAffixes[i];
+        }
+
+        for (int i = 0; i < CraftedSlotCount; i++)
+        {
+            _prefixes[i] = other._prefixes[i];
+            _suffixes[i] = other._suffixes[i];
+        }
+    }
 
     private bool SetCrafted(
         EquipmentAffixChoice?[] target,
@@ -240,7 +340,7 @@ public sealed class EquipmentInstance
            && AffixSet is not null
            && AffixSet.ByCategory(expectedCategory).Any(a => string.Equals(a.Id, affix.Id, StringComparison.Ordinal));
 
-    public override string ToString() => $"{Definition.Name}（{InstanceId}）";
+    public override string ToString() => $"{Base.Name}（{Definition.Name} · {InstanceId}）";
 }
 
 /// <summary>
@@ -333,15 +433,97 @@ public sealed class EquipmentLoadout
     /// <summary>已穿戴的装备件数（0 ~ 10）。</summary>
     public int EquippedCount => _equipped.Count(e => e is not null);
 
-    /// <summary>按装备物品库 id 新增一件装备到中间装备库（允许同名多件），返回新实例；<paramref name="itemLevel"/> 默认 100。</summary>
-    public EquipmentInstance Add(string equipmentId, int itemLevel = EquipmentInstance.DefaultItemLevel)
+    /// <summary>
+    /// 按装备类型 id 新增一件装备到中间装备库（允许同名多件），返回新实例；<paramref name="itemLevel"/> 默认 100。
+    /// 可传 <paramref name="baseId"/> 指定具体装备基底，不传则取该类型下第一个基底。
+    /// </summary>
+    public EquipmentInstance Add(string equipmentId, int itemLevel = EquipmentInstance.DefaultItemLevel, string? baseId = null)
     {
         EquipmentDefinition definition = _database.Find(equipmentId)
             ?? throw new ArgumentException($"装备物品库中不存在装备：{equipmentId}", nameof(equipmentId));
-
-        var instance = new EquipmentInstance($"e{++_nextSequence}", definition, itemLevel: itemLevel);
+        EquipmentBaseDefinition resolvedBase = ResolveBaseForType(equipmentId, baseId);
+        var instance = new EquipmentInstance($"e{++_nextSequence}", definition, itemLevel: itemLevel, baseDefinition: resolvedBase);
         _library.Add(instance);
         return instance;
+    }
+
+    /// <summary>按具体基底 id 直接新增一件装备到装备库（基底必须存在于基底库且类型在装备物品库中）。</summary>
+    public EquipmentInstance AddBase(string baseId, int itemLevel = EquipmentInstance.DefaultItemLevel)
+    {
+        EquipmentBaseDefinition baseDefinition = EquipmentBaseDatabase.Default.Find(baseId)
+            ?? throw new ArgumentException($"具体装备基底库中不存在基底：{baseId}", nameof(baseId));
+        return Add(baseDefinition.TypeId, itemLevel, baseDefinition.Id);
+    }
+
+    /// <summary>创建一份尚未入库的装备草稿（不写入装备库，供词缀编辑窗口修改并在点「保存装备」时提交）。</summary>
+    public EquipmentInstance CreateDraft(EquipmentBaseDefinition baseDefinition, int itemLevel = EquipmentInstance.DefaultItemLevel)
+    {
+        ArgumentNullException.ThrowIfNull(baseDefinition);
+        _ = _database.Find(baseDefinition.TypeId)
+            ?? throw new ArgumentException($"基底 {baseDefinition.Name} 的装备类型 {baseDefinition.TypeId} 不在装备物品库中。", nameof(baseDefinition));
+        return new EquipmentInstance("draft", _database.Find(baseDefinition.TypeId)!, itemLevel: itemLevel, baseDefinition: baseDefinition);
+    }
+
+    /// <summary>按基底 id 创建一份尚未入库的装备草稿。</summary>
+    public EquipmentInstance CreateDraft(string baseId, int itemLevel = EquipmentInstance.DefaultItemLevel)
+    {
+        EquipmentBaseDefinition baseDefinition = EquipmentBaseDatabase.Default.Find(baseId)
+            ?? throw new ArgumentException($"具体装备基底库中不存在基底：{baseId}", nameof(baseId));
+        return CreateDraft(baseDefinition, itemLevel);
+    }
+
+    /// <summary>提交一份新建草稿到装备库：只有满足保存规则（至臻 ≤ 2、进阶 ≤ 2）才入库并分配正式实例 id。</summary>
+    public bool TryCommitNewDraft(EquipmentInstance draft, out EquipmentInstance? saved)
+    {
+        saved = null;
+        if (draft is null || !draft.CanSave || _database.Find(draft.Base.TypeId) is null)
+        {
+            return false;
+        }
+
+        EquipmentDefinition definition = _database.Find(draft.Base.TypeId)!;
+        var instance = new EquipmentInstance($"e{++_nextSequence}", definition, draft.AffixSet, draft.ItemLevel, draft.Base);
+        instance.CopyCraftFrom(draft);
+        _library.Add(instance);
+        saved = instance;
+        return true;
+    }
+
+    /// <summary>把草稿的词缀与物品等级保存到装备库或已穿戴槽位中的目标实例；超限或基底不一致返回 <c>false</c> 且不修改目标。</summary>
+    public bool TrySaveDraftTo(string instanceId, EquipmentInstance draft)
+    {
+        if (string.IsNullOrEmpty(instanceId) || draft is null || !draft.CanSave)
+        {
+            return false;
+        }
+
+        EquipmentInstance? target = _library.FirstOrDefault(i => string.Equals(i.InstanceId, instanceId, StringComparison.Ordinal))
+            ?? _equipped.FirstOrDefault(i => i is not null && string.Equals(i.InstanceId, instanceId, StringComparison.Ordinal));
+        if (target is null || !string.Equals(target.Base.Id, draft.Base.Id, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        target.CopyCraftFrom(draft);
+        return true;
+    }
+
+    private static EquipmentBaseDefinition ResolveBaseForType(string typeId, string? baseId)
+    {
+        EquipmentBaseDefinition? resolved = baseId is null
+            ? EquipmentBaseDatabase.Default.ByTypeId(typeId).FirstOrDefault()
+            : EquipmentBaseDatabase.Default.Find(baseId);
+        if (resolved is null)
+        {
+            throw new ArgumentException($"找不到具体装备基底：{baseId ?? "(默认)"}", nameof(baseId));
+        }
+
+        if (!string.Equals(resolved.TypeId, typeId, StringComparison.Ordinal))
+        {
+            throw new ArgumentException($"基底 {resolved.Name} 属于类型 {resolved.TypeId}，不属于 {typeId}。", nameof(baseId));
+        }
+
+        return resolved;
     }
 
     /// <summary>从装备库移除一件物品（不影响已穿戴在其他槽位的物品）；不存在返回 <c>false</c>。</summary>

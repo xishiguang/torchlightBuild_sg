@@ -229,6 +229,73 @@
             <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="HorizontalContentAlignment" Value="Center" />
         </Style>
+
+        <!-- 「保存装备」按钮：深绿底浅绿字；超限时置灰（浅灰字，绝不黑底黑字） -->
+        <Style x:Key="EquipSaveButtonStyle" TargetType="Button" BasedOn="{StaticResource EquipSmallButtonStyle}">
+            <Setter Property="Foreground" Value="#9CE8A8" />
+            <Setter Property="Background" Value="#152A1E" />
+            <Setter Property="BorderBrush" Value="#3F8C58" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Padding" Value="20,7" />
+            <Style.Triggers>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Foreground" Value="#AEB8CC" />
+                    <Setter Property="Background" Value="#2A3242" />
+                    <Setter Property="BorderBrush" Value="#4A556B" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- 槽位编辑卡模板（基础词条 2 格、前缀 3 格、后缀 3 格共用） -->
+        <DataTemplate x:Key="AffixSlotCardTemplate">
+            <Border Background="#0E121B" BorderBrush="#2A3446" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,8,8"
+                    ToolTip="{Binding AffixToolTip}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding SlotLabel}" FontSize="11.5" Foreground="#8C96AB" VerticalAlignment="Center" />
+                            <Border CornerRadius="5" Padding="5,0" Margin="7,0,0,0" VerticalAlignment="Center"
+                                    Background="#231D12" BorderBrush="#7D5E28" BorderThickness="1"
+                                    Visibility="{Binding HasLibraryTag, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="{Binding LibraryTagText}" FontSize="10">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="#F5BE55" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding LibraryTagText}" Value="进阶词缀">
+                                                    <Setter Property="Foreground" Value="#7FD3F2" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Border>
+                        </StackPanel>
+                        <TextBlock Text="{Binding AffixText}" FontSize="12.5" FontWeight="SemiBold"
+                                   Foreground="#F4F6FA" TextWrapping="Wrap" Margin="0,4,8,2" LineHeight="18" />
+                        <ComboBox Width="156" HorizontalAlignment="Left"
+                                  Style="{StaticResource EquipSlotComboBoxStyle}"
+                                  FontSize="12" Margin="0,2,0,0" Padding="6,0"
+                                  ItemsSource="{Binding TierOptions}"
+                                  SelectedItem="{Binding SelectedTierOption, Mode=TwoWay}"
+                                  ToolTip="切换 T 阶（不同 T 阶数值区间不同）"
+                                  Visibility="{Binding ShowTierCombo, Converter={StaticResource BoolToVisibility}}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <Button Content="{Binding PickButtonText}" Style="{StaticResource EquipSmallButtonStyle}"
+                                Command="{Binding PickCommand}" Padding="10,4" FontSize="11.5" />
+                        <Button Content="清空" Style="{StaticResource EquipSmallButtonStyle}"
+                                Command="{Binding ClearCommand}" Padding="10,2" FontSize="11" Margin="0,5,0,0"
+                                HorizontalAlignment="Center"
+                                Visibility="{Binding HasAffix, Converter={StaticResource BoolToVisibility}}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </DataTemplate>
     </UserControl.Resources>
 
     <Grid Height="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType={x:Type ScrollViewer}}}"
@@ -310,7 +377,7 @@
                     </StackPanel>
                 </Grid>
 
-                <TextBlock Grid.Row="1" Text="已打造的物品；点「词缀」按物品等级编辑基础词缀与 3 前 3 后，点「装备」穿戴"
+                <TextBlock Grid.Row="1" Text="已保存的打造装备；点「词缀」在草稿中编辑并保存，点「装备」穿戴"
                            FontSize="11.5" Foreground="#8C96AB" Margin="2,0,0,10" TextWrapping="Wrap" />
 
                 <Grid Grid.Row="2">
@@ -327,30 +394,39 @@
                                                     <ColumnDefinition Width="*" />
                                                     <ColumnDefinition Width="Auto" />
                                                 </Grid.ColumnDefinitions>
-                                                <StackPanel Orientation="Horizontal">
+                                                <WrapPanel Orientation="Horizontal">
                                                     <TextBlock Text="{Binding Name}" FontSize="14.5" FontWeight="Bold" Foreground="#F4F6FA" VerticalAlignment="Center" />
                                                     <Border Background="#1B2940" BorderBrush="#2F4A6E" BorderThickness="1" CornerRadius="8" Padding="7,1" Margin="8,0,0,0">
-                                                        <TextBlock Text="{Binding CategoryName}" FontSize="11" Foreground="#8CCBFF" />
+                                                        <TextBlock Text="{Binding TypeName}" FontSize="11" Foreground="#8CCBFF" />
                                                     </Border>
                                                     <Border Background="#1D261B" BorderBrush="#3B5C3E" BorderThickness="1" CornerRadius="8" Padding="7,1" Margin="5,0,0,0">
                                                         <TextBlock Text="{Binding ItemLevelText}" FontSize="11" Foreground="#9CE8A8" />
                                                     </Border>
-                                                </StackPanel>
+                                                </WrapPanel>
                                                 <TextBlock Grid.Column="1" Text="{Binding InstanceTag}" FontSize="11" Foreground="#6E778C"
-                                                           FontFamily="{StaticResource Font.Numeric}" VerticalAlignment="Center" />
+                                                           FontFamily="{StaticResource Font.Numeric}" VerticalAlignment="Center" Margin="8,0,0,0" />
                                             </Grid>
 
-                                            <StackPanel Orientation="Horizontal" Margin="0,7,0,0">
-                                                <Border Background="#192231" BorderBrush="#2E3C52" BorderThickness="1" CornerRadius="7" Padding="6,1" Margin="0,0,6,0">
-                                                    <TextBlock Text="{Binding PrefixCountText}" FontSize="11" Foreground="#7FD3F2" />
+                                            <WrapPanel Margin="0,7,0,1">
+                                                <Border Background="#192231" BorderBrush="#2E3C52" BorderThickness="1" CornerRadius="7" Padding="6,1" Margin="0,0,5,4">
+                                                    <TextBlock Text="{Binding BaseAffixCountText}" FontSize="10.5" Foreground="#7FD3F2" />
                                                 </Border>
-                                                <Border Background="#192231" BorderBrush="#2E3C52" BorderThickness="1" CornerRadius="7" Padding="6,1">
-                                                    <TextBlock Text="{Binding SuffixCountText}" FontSize="11" Foreground="#F5BE55" />
+                                                <Border Background="#192231" BorderBrush="#2E3C52" BorderThickness="1" CornerRadius="7" Padding="6,1" Margin="0,0,5,4">
+                                                    <TextBlock Text="{Binding PrefixCountText}" FontSize="10.5" Foreground="#7FD3F2" />
                                                 </Border>
-                                            </StackPanel>
+                                                <Border Background="#192231" BorderBrush="#2E3C52" BorderThickness="1" CornerRadius="7" Padding="6,1" Margin="0,0,5,4">
+                                                    <TextBlock Text="{Binding SuffixCountText}" FontSize="10.5" Foreground="#F5BE55" />
+                                                </Border>
+                                                <Border Background="#231D12" BorderBrush="#7D5E28" BorderThickness="1" CornerRadius="7" Padding="6,1" Margin="0,0,5,4">
+                                                    <TextBlock Text="{Binding PinnacleCountText}" FontSize="10.5" Foreground="#F5BE55" />
+                                                </Border>
+                                                <Border Background="#1B2433" BorderBrush="#3B536E" BorderThickness="1" CornerRadius="7" Padding="6,1" Margin="0,0,5,4">
+                                                    <TextBlock Text="{Binding AdvancedCountText}" FontSize="10.5" Foreground="#8CCBFF" />
+                                                </Border>
+                                            </WrapPanel>
 
                                             <TextBlock Text="{Binding AffixSummary}" FontSize="11.5" Foreground="#B8C2D6"
-                                                       TextWrapping="Wrap" LineHeight="16" Margin="0,6,0,8" MaxHeight="64" />
+                                                       TextWrapping="Wrap" LineHeight="16" Margin="0,4,0,8" />
 
                                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                                                 <Button Content="移除" Style="{StaticResource EquipSmallButtonStyle}"
@@ -406,8 +482,8 @@
                                 Command="{Binding OpenCraftDialogCommand}"
                                 FontSize="18" Padding="30,14" MinWidth="220"
                                 ToolTip="依次选择类型、武器基底与物品等级（默认 100），再添加词缀" />
-                        <TextBlock Text="可选 T 阶随物品等级变化&#x0a;默认 T1，等级不够 T1 时自动取当前最高可出档"
-                                   FontSize="12" Foreground="#8C96AB" TextAlignment="Center" LineHeight="19" Margin="0,16,0,0" />
+                        <TextBlock Text="基底自带固有词条（点伤 / 攻速 / 暴击等）&#x0a;基础词条最多 2 条 · 前缀 3 条 · 后缀 3 条&#x0a;至臻词缀与进阶词缀各最多 2 条，超限不可保存&#x0a;可选 T 阶随物品等级变化，默认 T1"
+                                   FontSize="12" Foreground="#8C96AB" TextAlignment="Center" LineHeight="20" Margin="0,16,0,0" />
                     </StackPanel>
                 </Grid>
 
@@ -421,10 +497,10 @@
         </Border>
         </Grid>
 
-        <!-- ==================== 新增打造装备弹窗（类型 → 武器基底 → 物品等级） ==================== -->
+        <!-- ==================== 新增打造装备弹窗（类型 → 具体装备基底 → 物品等级） ==================== -->
         <Grid Panel.ZIndex="80" Background="#C8000000"
               Visibility="{Binding IsCraftDialogOpen, Converter={StaticResource BoolToVisibility}}">
-            <Border Width="900" MaxHeight="710" Margin="16"
+            <Border Width="960" MaxHeight="730" Margin="16"
                     HorizontalAlignment="Center" VerticalAlignment="Center"
                     Background="#141923" BorderBrush="#E8A33D" BorderThickness="1.2" CornerRadius="12" Padding="18,16">
                 <Grid>
@@ -449,14 +525,14 @@
                                 Command="{Binding CloseCraftDialogCommand}" Padding="12,4" />
                     </Grid>
 
-                    <TextBlock Grid.Row="1" Text="流程：1. 选择类型 → 2. 选择武器基底 → 3. 武器物品等级（默认 100）→ 确认后添加词缀"
-                               FontSize="12" Foreground="#E8C478" Margin="2,8,0,12" />
+                    <TextBlock Grid.Row="1" Text="流程：1. 选择类型 → 2. 选择具体装备基底（如 寂夜破空之爪 / 猎龙者利爪）→ 3. 物品等级（默认 100）→ 编辑词缀后点「保存装备」入库"
+                               FontSize="12" Foreground="#E8C478" Margin="2,8,0,12" TextWrapping="Wrap" />
 
                     <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                                 <TextBlock Text="1. 选择类型" FontSize="14" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center" />
-                                <TextBlock Text="先确定装备大类，再挑选对应基底" FontSize="12" Foreground="#8C96AB" Margin="10,0,0,0" VerticalAlignment="Center" />
+                                <TextBlock Text="先确定装备大类，再挑选该大类下的具体基底" FontSize="12" Foreground="#8C96AB" Margin="10,0,0,0" VerticalAlignment="Center" />
                             </StackPanel>
                             <ItemsControl ItemsSource="{Binding CraftTypeOptions}">
                                 <ItemsControl.ItemsPanel>
@@ -466,7 +542,7 @@
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Button Style="{StaticResource CraftSelectCardStyle}" Width="128" Height="50"
+                                        <Button Style="{StaticResource CraftSelectCardStyle}" Width="134" Height="50"
                                                 Margin="0,0,8,6" Command="{Binding SelectCommand}">
                                             <StackPanel HorizontalAlignment="Center">
                                                 <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold"
@@ -479,10 +555,28 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
 
-                            <StackPanel Orientation="Horizontal" Margin="0,14,0,8">
-                                <TextBlock Text="2. 选择武器基底" FontSize="14" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center" />
-                                <TextBlock Text="基底自带基础词缀，确认后可更换并打造 3 前 3 后" FontSize="12" Foreground="#8C96AB" Margin="10,0,0,0" VerticalAlignment="Center" />
-                            </StackPanel>
+                            <Grid Margin="0,12,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="2. 选择装备基底" FontSize="14" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center" />
+                                    <TextBlock Text="基底决定固有词条（基础点伤、攻速、暴击值等）" FontSize="11.5" Foreground="#8C96AB" Margin="10,0,0,0" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding CraftBaseCountText}" FontSize="11.5" Foreground="#7FD3F2" Margin="10,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                    <TextBlock Text="搜索基底" FontSize="11.5" Foreground="#8C96AB" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <TextBox x:Name="CraftBaseSearchBox" Width="186" Height="28"
+                                             Background="#0B0E14" Foreground="#F4F6FA" CaretBrush="#FFFFFF"
+                                             BorderBrush="#3B4A63" BorderThickness="1" Padding="9,0" FontSize="12"
+                                             VerticalContentAlignment="Center"
+                                             Text="{Binding CraftBaseSearchText, Mode=OneWay}"
+                                             TextChanged="OnCraftBaseSearchTextChanged"
+                                             ToolTip="按基底名称或类型名搜索（如 利爪、破空、爪）" />
+                                </StackPanel>
+                            </Grid>
+
                             <Grid>
                                 <ItemsControl ItemsSource="{Binding CraftBaseOptions}">
                                     <ItemsControl.ItemsPanel>
@@ -492,44 +586,41 @@
                                     </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Button Style="{StaticResource CraftSelectCardStyle}" Width="202" Height="66"
-                                                    Margin="0,0,8,6" Padding="10,6" Command="{Binding SelectCommand}"
+                                            <Button Style="{StaticResource CraftSelectCardStyle}" Width="292" Height="78"
+                                                    Margin="0,0,8,8" Padding="10,7" Command="{Binding SelectCommand}"
                                                     ToolTip="{Binding ToolTipText}">
                                                 <StackPanel>
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="Bold" Foreground="#FFFFFF" />
-                                                        <TextBlock Text="{Binding CategoryName}" FontSize="10.5" Foreground="#8CCBFF" Margin="6,0,0,0" VerticalAlignment="Center" />
-                                                    </StackPanel>
-                                                    <TextBlock Text="{Binding AffixSummary}" FontSize="10.5" Foreground="#AEB8CC"
-                                                               TextWrapping="Wrap" MaxHeight="30" Margin="0,3,0,0" LineHeight="15" />
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF" TextTrimming="CharacterEllipsis" MaxWidth="150" />
+                                                            <TextBlock Text="{Binding TypeName}" FontSize="10.5" Foreground="#8CCBFF" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                                        </StackPanel>
+                                                        <TextBlock Grid.Column="1" Text="{Binding RequiredLevelText}" FontSize="10.5" Foreground="#E8C478" VerticalAlignment="Center" />
+                                                    </Grid>
+                                                    <TextBlock Text="{Binding AffixSummary}" FontSize="11" Foreground="#B8C2D6"
+                                                               TextWrapping="Wrap" MaxHeight="34" Margin="0,5,0,0" LineHeight="16" />
                                                 </StackPanel>
                                             </Button>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
                                 <TextBlock Text="{Binding CraftBaseEmptyHint}" FontSize="12.5" Foreground="#8C96AB"
-                                           Margin="4,6,0,12" IsHitTestVisible="False">
-                                    <TextBlock.Style>
-                                        <Style TargetType="TextBlock">
-                                            <Setter Property="Visibility" Value="Collapsed" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding HasSelectedCraftCategory}" Value="False">
-                                                    <Setter Property="Visibility" Value="Visible" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </TextBlock.Style>
-                                </TextBlock>
+                                           Margin="4,6,0,12" IsHitTestVisible="False"
+                                           Visibility="{Binding HasCraftBaseEmpty, Converter={StaticResource BoolToVisibility}}" />
                             </Grid>
 
                         </StackPanel>
                     </ScrollViewer>
 
                     <!-- 第 3 步物品等级固定在滚动区之外，始终可见 -->
-                    <StackPanel Grid.Row="3" Margin="0,8,0,0">
+                    <StackPanel Grid.Row="3" Margin="0,6,0,0">
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                             <TextBlock Text="3. 武器物品等级" FontSize="14" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center" />
-                            <TextBlock Text="范围 1 ~ 100，默认 100；装备可选的 T 阶随此等级变动" FontSize="12" Foreground="#8C96AB" Margin="10,0,0,0" VerticalAlignment="Center" />
+                            <TextBlock Text="范围 1 ~ 100，默认 100；装备可选的 T 阶随此等级变动（固有词条与物品等级无关）" FontSize="12" Foreground="#8C96AB" Margin="10,0,0,0" VerticalAlignment="Center" />
                         </StackPanel>
                         <Border Background="#0D1420" BorderBrush="#2A3A54" BorderThickness="1" CornerRadius="8" Padding="12,9">
                             <StackPanel>
@@ -544,8 +635,10 @@
                                     <TextBlock Text="{Binding CraftLevelHintText}" FontSize="12" Foreground="#E8C478"
                                                TextWrapping="Wrap" Margin="14,0,0,0" VerticalAlignment="Center" />
                                 </StackPanel>
-                                <TextBlock Text="{Binding CraftTierSummaryText}" FontSize="11" Foreground="#8C96AB"
+                                <TextBlock Text="{Binding CraftSelectedBaseInherentText}" FontSize="11.5" Foreground="#7FD3F2"
                                            TextWrapping="Wrap" Margin="0,6,0,0" />
+                                <TextBlock Text="{Binding CraftTierSummaryText}" FontSize="11" Foreground="#8C96AB"
+                                           TextWrapping="Wrap" Margin="0,4,0,0" />
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -560,17 +653,18 @@
                             <Button Content="取消" Style="{StaticResource EquipSmallButtonStyle}"
                                     Command="{Binding CloseCraftDialogCommand}" Padding="16,6" Margin="0,0,10,0" />
                             <Button Content="确认基底，开始打造" Style="{StaticResource EquipAddButtonStyle}"
-                                    Command="{Binding ConfirmCraftCommand}" Padding="18,6" FontSize="13.5" />
+                                    Command="{Binding ConfirmCraftCommand}" Padding="18,6" FontSize="13.5"
+                                    ToolTip="进入词缀编辑草稿；满足至臻/进阶各最多 2 条并点击「保存装备」后才会加入装备库" />
                         </StackPanel>
                     </Grid>
                 </Grid>
             </Border>
         </Grid>
 
-        <!-- ==================== 词缀编辑弹窗（基础词缀 + 3 前缀 + 3 后缀，词缀来自该装备类型的词缀库） ==================== -->
+        <!-- ==================== 词缀编辑弹窗（固有词条 + 2 基础词条 + 3 前缀 + 3 后缀，草稿保存制） ==================== -->
         <Grid Panel.ZIndex="70" Background="#C0000000"
               Visibility="{Binding IsAffixEditorOpen, Converter={StaticResource BoolToVisibility}}">
-            <Border Width="900" MaxHeight="690" Margin="16"
+            <Border Width="960" MaxHeight="730" Margin="16"
                     HorizontalAlignment="Center" VerticalAlignment="Center"
                     Background="#141923" BorderBrush="#E8A33D" BorderThickness="1.2" CornerRadius="12" Padding="18,16">
                 <Grid>
@@ -592,294 +686,347 @@
                             <Border Background="#1B2940" BorderBrush="#2F4A6E" BorderThickness="1" CornerRadius="8" Padding="7,1" Margin="10,0,0,0" VerticalAlignment="Center">
                                 <TextBlock Text="{Binding AffixEditor.CategoryText}" FontSize="11" Foreground="#8CCBFF" />
                             </Border>
-                            <TextBlock Text="{Binding AffixEditor.InstanceTag}" FontSize="12" Foreground="#6E778C" Margin="8,0,0,0" VerticalAlignment="Center"
-                                       FontFamily="{StaticResource Font.Numeric}" />
+                            <TextBlock Text="{Binding AffixEditor.BaseTagText}" FontSize="12" Foreground="#E8C478" Margin="10,0,0,0" VerticalAlignment="Center" />
                         </StackPanel>
                         <Button Grid.Column="1" Content="关闭" Style="{StaticResource EquipSmallButtonStyle}"
-                                Command="{Binding CloseAffixEditorCommand}" Padding="12,4" />
+                                Command="{Binding CloseAffixEditorCommand}" Padding="12,4"
+                                ToolTip="放弃本次未保存的修改并关闭窗口" />
                     </Grid>
 
-                    <TextBlock Grid.Row="1" Text="{Binding AffixEditor.RuleText}" FontSize="11.5" Foreground="#E8C478" Margin="2,7,0,12" />
+                    <TextBlock Grid.Row="1" Text="{Binding AffixEditor.RuleText}" FontSize="11.5" Foreground="#E8C478" Margin="2,7,0,12" TextWrapping="Wrap" />
 
                     <!-- 弹窗主体（DataContext = AffixEditor） -->
                     <Grid Grid.Row="2" DataContext="{Binding AffixEditor}">
-                        <!-- A. 槽位编辑视图 -->
-                        <Grid Visibility="{Binding ShowSlotsPanel, Converter={StaticResource BoolToVisibility}}">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="*" />
-                            </Grid.RowDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
 
-                            <!-- 武器物品等级：改动后实时刷新可选 T 阶并收敛已选档位 -->
-                            <Border Grid.Row="0" Background="#0D1420" BorderBrush="#2A3A54" BorderThickness="1" CornerRadius="8" Padding="12,7" Margin="0,0,0,10">
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="武器物品等级" FontSize="13" FontWeight="Bold" Foreground="#F5BE55" VerticalAlignment="Center" />
-                                    <TextBox x:Name="EditorItemLevelBox" Width="78" Height="30" Margin="10,0,10,0"
-                                             Style="{StaticResource CraftItemLevelBoxStyle}" FontSize="13"
-                                             Text="{Binding ItemLevelText, Mode=OneWay}"
-                                             TextChanged="OnEditorItemLevelTextChanged"
-                                             LostFocus="OnEditorItemLevelLostFocus"
-                                             ToolTip="范围 1 ~ 100，默认 100；改动后可选 T 阶按 Lv ≤ 物品等级 过滤" />
-                                    <TextBlock Text="{Binding ItemLevelBadgeText}" FontSize="12" Foreground="#9CE8A8" VerticalAlignment="Center" Margin="0,0,10,0" />
-                                    <TextBlock Text="仅显示 Lv ≤ 物品等级的 T 阶；降低等级会自动调整超出等级的已选档位"
-                                               FontSize="11.5" Foreground="#8C96AB" VerticalAlignment="Center" TextWrapping="Wrap" />
-                                </StackPanel>
-                            </Border>
+                        <!-- 视图区 -->
+                        <Grid Grid.Row="0">
+                            <!-- A. 槽位编辑视图 -->
+                            <Grid Visibility="{Binding ShowSlotsPanel, Converter={StaticResource BoolToVisibility}}">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
 
-                            <!-- 基础词缀（装备底子自带 1 条） -->
-                            <Border Grid.Row="1" Background="#0E1522" BorderBrush="#2A3A54" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,12">
+                                <!-- 武器物品等级 + 至臻/进阶计数 -->
+                                <Border Grid.Row="0" Background="#0D1420" BorderBrush="#2A3A54" BorderThickness="1" CornerRadius="8" Padding="12,7" Margin="0,0,0,10">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="物品等级" FontSize="13" FontWeight="Bold" Foreground="#F5BE55" VerticalAlignment="Center" />
+                                            <TextBox x:Name="EditorItemLevelBox" Width="74" Height="30" Margin="10,0,8,0"
+                                                     Style="{StaticResource CraftItemLevelBoxStyle}" FontSize="13"
+                                                     Text="{Binding ItemLevelText, Mode=OneWay}"
+                                                     TextChanged="OnEditorItemLevelTextChanged"
+                                                     LostFocus="OnEditorItemLevelLostFocus"
+                                                     ToolTip="范围 1 ~ 100，默认 100；改动后可选 T 阶按 Lv ≤ 物品等级 过滤" />
+                                            <TextBlock Text="仅显示 Lv ≤ 物品等级的 T 阶；固有词条与基础词条不受影响"
+                                                       FontSize="11.5" Foreground="#8C96AB" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                                            <Border BorderThickness="1" CornerRadius="7" Padding="10,3" Margin="0,0,8,0">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="Background" Value="#231D12" />
+                                                        <Setter Property="BorderBrush" Value="#7D5E28" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsPinnacleOverLimit}" Value="True">
+                                                                <Setter Property="Background" Value="#3A1520" />
+                                                                <Setter Property="BorderBrush" Value="#E05263" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <TextBlock Text="{Binding PinnacleCountText}" FontSize="12.5" FontWeight="Bold" Foreground="#F5BE55" FontFamily="{StaticResource Font.Numeric}">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="#F5BE55" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsPinnacleOverLimit}" Value="True">
+                                                                    <Setter Property="Foreground" Value="#FF8A96" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </Border>
+                                            <Border BorderThickness="1" CornerRadius="7" Padding="10,3">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="Background" Value="#1B2433" />
+                                                        <Setter Property="BorderBrush" Value="#3B536E" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsAdvancedOverLimit}" Value="True">
+                                                                <Setter Property="Background" Value="#3A1520" />
+                                                                <Setter Property="BorderBrush" Value="#E05263" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <TextBlock Text="{Binding AdvancedCountText}" FontSize="12.5" FontWeight="Bold" Foreground="#8CCBFF" FontFamily="{StaticResource Font.Numeric}">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="#8CCBFF" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsAdvancedOverLimit}" Value="True">
+                                                                    <Setter Property="Foreground" Value="#FF8A96" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </Border>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+
+                                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                    <StackPanel>
+                                        <!-- 固有词条（跟随具体基底，只读） -->
+                                        <Border Background="#111728" BorderBrush="#3A4668" BorderThickness="1" CornerRadius="8" Padding="12,9" Margin="0,0,0,10">
+                                            <StackPanel>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="固有词条" FontSize="13" FontWeight="Bold" Foreground="#C4B5FD" VerticalAlignment="Center" />
+                                                    <TextBlock Text="（跟随装备基底，固定不可修改）" FontSize="11.5" Foreground="#8C96AB" VerticalAlignment="Center" Margin="6,0,0,0" />
+                                                    <TextBlock Text="{Binding Base.RequiredLevelText}" FontSize="11" Foreground="#E8C478" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                                </StackPanel>
+                                                <ItemsControl ItemsSource="{Binding InherentAffixes}" Margin="0,6,0,0">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <WrapPanel Orientation="Horizontal" />
+                                                        </ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Border Background="#1B2540" BorderBrush="#3D5080" BorderThickness="1" CornerRadius="6" Padding="9,3" Margin="0,0,6,4">
+                                                                <TextBlock Text="{Binding Text}" FontSize="12.5" FontWeight="SemiBold" Foreground="#F4F6FA" />
+                                                            </Border>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                                <TextBlock Text="该基底在物品库中未列出固有词条" FontSize="11.5" Foreground="#8C96AB" Margin="0,4,0,0"
+                                                           Visibility="{Binding ShowNoInherentAffixes, Converter={StaticResource BoolToVisibility}}" />
+                                            </StackPanel>
+                                        </Border>
+
+                                        <!-- 基础词条（可有两条） -->
+                                        <Border Background="#0E1522" BorderBrush="#2A3A54" BorderThickness="1" CornerRadius="8" Padding="12,9" Margin="0,0,0,10">
+                                            <StackPanel>
+                                                <StackPanel Orientation="Horizontal" Margin="0,0,0,7">
+                                                    <TextBlock Text="基础词条" FontSize="13.5" FontWeight="Bold" Foreground="#7FD3F2" />
+                                                    <TextBlock Text="{Binding BaseAffixCountText}" FontSize="12" Foreground="#F5BE55" Margin="8,0,0,0" FontFamily="{StaticResource Font.Numeric}" />
+                                                    <TextBlock Text="（最多 2 条，可空、可更换、可清空）" FontSize="11.5" Foreground="#8C96AB" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                                <ItemsControl ItemsSource="{Binding BaseAffixRows}" ItemTemplate="{StaticResource AffixSlotCardTemplate}">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <UniformGrid Columns="2" />
+                                                        </ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </Border>
+
+                                        <!-- 前缀 3 槽 + 后缀 3 槽 -->
+                                        <Grid Margin="0,2,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="8" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <Grid Grid.Column="0">
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
+                                                </Grid.RowDefinitions>
+                                                <StackPanel Orientation="Horizontal" Margin="2,0,0,7">
+                                                    <TextBlock Text="前缀" FontSize="13.5" FontWeight="Bold" Foreground="#F4F6FA" />
+                                                    <TextBlock Text="{Binding PrefixCountText}" FontSize="12" Foreground="#F5BE55" Margin="8,0,0,0" FontFamily="{StaticResource Font.Numeric}" />
+                                                </StackPanel>
+                                                <ItemsControl Grid.Row="1" ItemsSource="{Binding PrefixRows}" ItemTemplate="{StaticResource AffixSlotCardTemplate}" />
+                                            </Grid>
+
+                                            <Grid Grid.Column="2">
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
+                                                </Grid.RowDefinitions>
+                                                <StackPanel Orientation="Horizontal" Margin="2,0,0,7">
+                                                    <TextBlock Text="后缀" FontSize="13.5" FontWeight="Bold" Foreground="#F4F6FA" />
+                                                    <TextBlock Text="{Binding SuffixCountText}" FontSize="12" Foreground="#F5BE55" Margin="8,0,0,0" FontFamily="{StaticResource Font.Numeric}" />
+                                                </StackPanel>
+                                                <ItemsControl Grid.Row="1" ItemsSource="{Binding SuffixRows}" ItemTemplate="{StaticResource AffixSlotCardTemplate}" />
+                                            </Grid>
+                                        </Grid>
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </Grid>
+
+                            <!-- B. 词缀库选择视图 -->
+                            <Grid Visibility="{Binding IsPickerOpen, Converter={StaticResource BoolToVisibility}}">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <StackPanel>
-                                        <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="基础词缀" FontSize="13" FontWeight="Bold" Foreground="#7FD3F2" VerticalAlignment="Center" />
-                                            <TextBlock Text="（装备底子自带 1 条）" FontSize="11.5" Foreground="#8C96AB" VerticalAlignment="Center" Margin="4,0,0,0" />
-                                            <Border Background="#192D40" CornerRadius="6" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding BaseAffixTierLabel}" FontSize="11" Foreground="#7FD3F2" />
-                                            </Border>
-                                        </StackPanel>
-                                        <TextBlock Text="{Binding BaseAffixText}" FontSize="12.5" Foreground="#F4F6FA" TextWrapping="Wrap" Margin="0,5,10,0" LineHeight="18" />
-                                    </StackPanel>
-                                    <Button Grid.Column="1" Content="更换基础词缀" Style="{StaticResource EquipSmallButtonStyle}"
-                                            Command="{Binding PickBaseCommand}" VerticalAlignment="Center" Padding="11,5" />
+                                    <TextBlock Text="{Binding PickerTitle}" FontSize="13.5" FontWeight="Bold" Foreground="#F4F6FA" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                    <Button Grid.Column="1" Content="返回槽位" Style="{StaticResource EquipSmallButtonStyle}"
+                                            Command="{Binding BackToSlotsCommand}" Padding="11,4" />
                                 </Grid>
-                            </Border>
 
-                            <!-- 前缀 3 槽 + 后缀 3 槽 -->
-                            <Grid Grid.Row="2">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="14" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-
-                                <Grid Grid.Column="0">
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="*" />
-                                    </Grid.RowDefinitions>
-                                    <StackPanel Orientation="Horizontal" Margin="2,0,0,7">
-                                        <TextBlock Text="前缀" FontSize="13.5" FontWeight="Bold" Foreground="#F4F6FA" />
-                                        <TextBlock Text="{Binding PrefixCountText}" FontSize="12" Foreground="#F5BE55" Margin="8,0,0,0" FontFamily="{StaticResource Font.Numeric}" />
-                                    </StackPanel>
-                                    <ItemsControl Grid.Row="1" ItemsSource="{Binding PrefixRows}">
+                                <StackPanel Grid.Row="1" Margin="0,9,0,6">
+                                    <ItemsControl ItemsSource="{Binding LibraryFilters}"
+                                                  Visibility="{Binding ShowLibraryFilters, Converter={StaticResource BoolToVisibility}}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel Orientation="Horizontal" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <Border Background="#0E121B" BorderBrush="#2A3446" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,8"
-                                                        ToolTip="{Binding AffixToolTip}">
-                                                    <Grid>
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="*" />
-                                                            <ColumnDefinition Width="Auto" />
-                                                        </Grid.ColumnDefinitions>
-                                                        <StackPanel>
-                                                            <TextBlock Text="{Binding SlotLabel}" FontSize="11" Foreground="#8C96AB" />
-                                                            <TextBlock Text="{Binding AffixText}" FontSize="12.5" FontWeight="SemiBold"
-                                                                       Foreground="#F4F6FA" TextWrapping="Wrap" Margin="0,3,8,2" LineHeight="18" />
-                                                            <ComboBox Width="148" HorizontalAlignment="Left"
-                                                                      Style="{StaticResource EquipSlotComboBoxStyle}"
-                                                                      FontSize="12" Margin="0,2,0,0" Padding="6,0"
-                                                                      ItemsSource="{Binding TierOptions}"
-                                                                      SelectedItem="{Binding SelectedTierOption, Mode=TwoWay}"
-                                                                      ToolTip="切换 T 阶（不同 T 阶数值区间不同）"
-                                                                      Visibility="{Binding HasAffix, Converter={StaticResource BoolToVisibility}}" />
-                                                        </StackPanel>
-                                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center">
-                                                            <Button Content="{Binding PickButtonText}" Style="{StaticResource EquipSmallButtonStyle}"
-                                                                    Command="{Binding PickCommand}" Padding="10,4" FontSize="11.5" />
-                                                            <Button Content="清空" Style="{StaticResource EquipSmallButtonStyle}"
-                                                                    Command="{Binding ClearCommand}" Padding="10,2" FontSize="11" Margin="0,5,0,0"
-                                                                    HorizontalAlignment="Center"
-                                                                    Visibility="{Binding HasAffix, Converter={StaticResource BoolToVisibility}}" />
-                                                        </StackPanel>
-                                                    </Grid>
-                                                </Border>
+                                                <Button Content="{Binding Label}" Style="{StaticResource EquipFilterPillStyle}" Command="{Binding SelectCommand}" />
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
-                                </Grid>
+                                    <TextBox x:Name="AffixPickerSearchBox" Height="31" Margin="0,4,0,0"
+                                             Background="#0B0E14" Foreground="#F4F6FA" CaretBrush="#FFFFFF"
+                                             BorderBrush="#3B4A63" BorderThickness="1" Padding="9,0" FontSize="12.5"
+                                             VerticalContentAlignment="Center"
+                                             ToolTip="输入词缀文本关键词搜索（支持中文，空格分隔多个关键词）"
+                                             TextChanged="OnAffixPickerSearchTextChanged" />
+                                </StackPanel>
 
-                                <Grid Grid.Column="2">
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="*" />
-                                    </Grid.RowDefinitions>
-                                    <StackPanel Orientation="Horizontal" Margin="2,0,0,7">
-                                        <TextBlock Text="后缀" FontSize="13.5" FontWeight="Bold" Foreground="#F4F6FA" />
-                                        <TextBlock Text="{Binding SuffixCountText}" FontSize="12" Foreground="#F5BE55" Margin="8,0,0,0" FontFamily="{StaticResource Font.Numeric}" />
-                                    </StackPanel>
-                                    <ItemsControl Grid.Row="1" ItemsSource="{Binding SuffixRows}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Border Background="#0E121B" BorderBrush="#2A3446" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,8"
-                                                        ToolTip="{Binding AffixToolTip}">
-                                                    <Grid>
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="*" />
-                                                            <ColumnDefinition Width="Auto" />
-                                                        </Grid.ColumnDefinitions>
-                                                        <StackPanel>
-                                                            <TextBlock Text="{Binding SlotLabel}" FontSize="11" Foreground="#8C96AB" />
-                                                            <TextBlock Text="{Binding AffixText}" FontSize="12.5" FontWeight="SemiBold"
-                                                                       Foreground="#F4F6FA" TextWrapping="Wrap" Margin="0,3,8,2" LineHeight="18" />
-                                                            <ComboBox Width="148" HorizontalAlignment="Left"
-                                                                      Style="{StaticResource EquipSlotComboBoxStyle}"
-                                                                      FontSize="12" Margin="0,2,0,0" Padding="6,0"
-                                                                      ItemsSource="{Binding TierOptions}"
-                                                                      SelectedItem="{Binding SelectedTierOption, Mode=TwoWay}"
-                                                                      ToolTip="切换 T 阶（不同 T 阶数值区间不同）"
-                                                                      Visibility="{Binding HasAffix, Converter={StaticResource BoolToVisibility}}" />
-                                                        </StackPanel>
-                                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center">
-                                                            <Button Content="{Binding PickButtonText}" Style="{StaticResource EquipSmallButtonStyle}"
-                                                                    Command="{Binding PickCommand}" Padding="10,4" FontSize="11.5" />
-                                                            <Button Content="清空" Style="{StaticResource EquipSmallButtonStyle}"
-                                                                    Command="{Binding ClearCommand}" Padding="10,2" FontSize="11" Margin="0,5,0,0"
-                                                                    HorizontalAlignment="Center"
-                                                                    Visibility="{Binding HasAffix, Converter={StaticResource BoolToVisibility}}" />
-                                                        </StackPanel>
-                                                    </Grid>
-                                                </Border>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
+                                <TextBlock Grid.Row="2" Text="{Binding PickerSummaryText}" FontSize="11.5" Foreground="#8C96AB" Margin="2,0,0,6" TextWrapping="Wrap" />
+
+                                <Grid Grid.Row="3">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                        <ItemsControl ItemsSource="{Binding FilteredAffixes}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border Background="#0E121B" BorderBrush="#2A3446" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,8">
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <StackPanel>
+                                                                <StackPanel Orientation="Horizontal">
+                                                                    <Border Background="#231D12" BorderBrush="#7D5E28" BorderThickness="1" CornerRadius="6" Padding="5,0">
+                                                                        <TextBlock Text="{Binding LibraryName}" FontSize="10.5" Foreground="#F5BE55" />
+                                                                    </Border>
+                                                                    <TextBlock Text="{Binding MetaText}" FontSize="11" Foreground="#8C96AB" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                                                </StackPanel>
+
+                                                                <!-- 当前物品等级默认选中档位（优先 T1，未达 T1 取当前最高可用档）数值主行 -->
+                                                                <Border Background="#13263A" BorderBrush="#2F6494" BorderThickness="1" CornerRadius="6"
+                                                                        Padding="8,6" Margin="0,7,0,0">
+                                                                    <DockPanel>
+                                                                        <Border DockPanel.Dock="Left" Background="#1E4C78" CornerRadius="5" Padding="6,1"
+                                                                                VerticalAlignment="Top" Margin="0,1,9,0">
+                                                                            <TextBlock Text="{Binding DefaultTierBadgeText}" FontSize="12" FontWeight="Bold"
+                                                                                       Foreground="#FFFFFF" FontFamily="{StaticResource Font.Numeric}" />
+                                                                        </Border>
+                                                                        <StackPanel>
+                                                                            <TextBlock Text="{Binding DefaultTierText}" FontSize="13" FontWeight="SemiBold"
+                                                                                       Foreground="#FFFFFF" TextWrapping="Wrap" LineHeight="19" />
+                                                                            <TextBlock Text="{Binding DefaultTierMetaText}" FontSize="10.5" Foreground="#7FD3F2" Margin="0,2,0,0" />
+                                                                        </StackPanel>
+                                                                    </DockPanel>
+                                                                </Border>
+
+                                                                <TextBlock Text="{Binding TemplateLineText}" FontSize="11" Foreground="#8C96AB"
+                                                                           TextWrapping="Wrap" Margin="2,5,0,4" />
+
+                                                                <!-- 当前物品等级可选 T 阶数值明细（高亮默认选中的档位行） -->
+                                                                <ItemsControl ItemsSource="{Binding TierLines}">
+                                                                    <ItemsControl.ItemTemplate>
+                                                                        <DataTemplate>
+                                                                            <Border x:Name="TierRow" Background="#0A0E15" BorderBrush="#1E2838" BorderThickness="1"
+                                                                                    CornerRadius="5" Padding="7,3" Margin="0,0,0,4"
+                                                                                    ToolTip="{Binding ToolTipText}">
+                                                                                <DockPanel>
+                                                                                    <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Width="86" VerticalAlignment="Top" Margin="0,1,4,0">
+                                                                                        <TextBlock x:Name="RowTierLabel" Text="{Binding TierLabel}" FontSize="11" FontWeight="Bold"
+                                                                                                   Foreground="#9AA6BC" FontFamily="{StaticResource Font.Numeric}" />
+                                                                                        <TextBlock Text="{Binding LevelText}" FontSize="10" Foreground="#6E7A91"
+                                                                                                   Margin="4,0,0,0" VerticalAlignment="Center" />
+                                                                                    </StackPanel>
+                                                                                    <TextBlock x:Name="RowTierText" Text="{Binding Text}" FontSize="11.5" Foreground="#DCE6F5"
+                                                                                               TextWrapping="Wrap" LineHeight="16" />
+                                                                                </DockPanel>
+                                                                            </Border>
+                                                                            <DataTemplate.Triggers>
+                                                                                <DataTrigger Binding="{Binding IsDefault}" Value="True">
+                                                                                    <Setter TargetName="TierRow" Property="Background" Value="#1B2E22" />
+                                                                                    <Setter TargetName="TierRow" Property="BorderBrush" Value="#3F7A56" />
+                                                                                    <Setter TargetName="RowTierLabel" Property="Foreground" Value="#8CE6A8" />
+                                                                                    <Setter TargetName="RowTierText" Property="Foreground" Value="#F2FFF5" />
+                                                                                </DataTrigger>
+                                                                            </DataTemplate.Triggers>
+                                                                        </DataTemplate>
+                                                                    </ItemsControl.ItemTemplate>
+                                                                </ItemsControl>
+                                                            </StackPanel>
+                                                            <StackPanel Grid.Column="1" VerticalAlignment="Top" Margin="12,0,0,0" HorizontalAlignment="Center">
+                                                                <Button Content="选择" Style="{StaticResource EquipAddButtonStyle}"
+                                                                        Command="{Binding SelectCommand}" Padding="14,5"
+                                                                        ToolTip="{Binding SelectButtonToolTip}" />
+                                                                <TextBlock Text="{Binding DefaultCaptionText}" FontSize="10.5" Foreground="#E8C478" FontWeight="SemiBold"
+                                                                           HorizontalAlignment="Center" Margin="0,5,0,0" />
+                                                            </StackPanel>
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                    <TextBlock Text="{Binding PickerEmptyHint}" FontSize="12.5" Foreground="#8C96AB"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                                               Visibility="{Binding HasNoAffixMatch, Converter={StaticResource BoolToVisibility}}" />
                                 </Grid>
                             </Grid>
                         </Grid>
 
-                        <!-- B. 词缀库选择视图 -->
-                        <Grid Visibility="{Binding IsPickerOpen, Converter={StaticResource BoolToVisibility}}">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="*" />
-                            </Grid.RowDefinitions>
-
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="{Binding PickerTitle}" FontSize="13.5" FontWeight="Bold" Foreground="#F4F6FA" VerticalAlignment="Center" />
-                                <Button Grid.Column="1" Content="返回槽位" Style="{StaticResource EquipSmallButtonStyle}"
-                                        Command="{Binding BackToSlotsCommand}" Padding="11,4" />
-                            </Grid>
-
-                            <StackPanel Grid.Row="1" Margin="0,9,0,6">
-                                <ItemsControl ItemsSource="{Binding LibraryFilters}"
-                                              Visibility="{Binding ShowLibraryFilters, Converter={StaticResource BoolToVisibility}}">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <WrapPanel Orientation="Horizontal" />
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Button Content="{Binding Label}" Style="{StaticResource EquipFilterPillStyle}" Command="{Binding SelectCommand}" />
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                                <TextBox x:Name="AffixPickerSearchBox" Height="31" Margin="0,4,0,0"
-                                         Background="#0B0E14" Foreground="#F4F6FA" CaretBrush="#FFFFFF"
-                                         BorderBrush="#3B4A63" BorderThickness="1" Padding="9,0" FontSize="12.5"
-                                         VerticalContentAlignment="Center"
-                                         ToolTip="输入词缀文本关键词搜索（支持中文，空格分隔多个关键词）"
-                                         TextChanged="OnAffixPickerSearchTextChanged" />
+                        <!-- 底部固定保存操作栏：始终可见 -->
+                        <Grid Grid.Row="1" Margin="0,12,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding SaveBlockHintText}" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="#9CE8A8" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsSaveBlocked}" Value="True">
+                                                <Setter Property="Foreground" Value="#FF8A96" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                <Button Content="取消" Style="{StaticResource EquipSmallButtonStyle}"
+                                        Command="{Binding CloseCommand}" Padding="16,7" Margin="0,0,10,0"
+                                        ToolTip="放弃未保存修改并关闭" />
+                                <Button Content="保存装备" Style="{StaticResource EquipSaveButtonStyle}"
+                                        Command="{Binding SaveEquipmentCommand}" IsEnabled="{Binding CanSave}"
+                                        ToolTip="保存当前词缀配置（至臻词缀与进阶词缀各最多 2 条）" />
                             </StackPanel>
-
-                            <TextBlock Grid.Row="2" Text="{Binding PickerSummaryText}" FontSize="11.5" Foreground="#8C96AB" Margin="2,0,0,6" />
-
-                            <Grid Grid.Row="3">
-                                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                                    <ItemsControl ItemsSource="{Binding FilteredAffixes}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Border Background="#0E121B" BorderBrush="#2A3446" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,8">
-                                                    <Grid>
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="*" />
-                                                            <ColumnDefinition Width="Auto" />
-                                                        </Grid.ColumnDefinitions>
-                                                        <StackPanel>
-                                                            <StackPanel Orientation="Horizontal">
-                                                                <Border Background="#231D12" BorderBrush="#7D5E28" BorderThickness="1" CornerRadius="6" Padding="5,0">
-                                                                    <TextBlock Text="{Binding LibraryName}" FontSize="10.5" Foreground="#F5BE55" />
-                                                                </Border>
-                                                                <TextBlock Text="{Binding MetaText}" FontSize="11" Foreground="#8C96AB" Margin="8,0,0,0" VerticalAlignment="Center" />
-                                                            </StackPanel>
-
-                                                            <!-- 当前物品等级默认选中档位（优先 T1，未达 T1 取当前最高可用档）数值主行 -->
-                                                            <Border Background="#13263A" BorderBrush="#2F6494" BorderThickness="1" CornerRadius="6"
-                                                                    Padding="8,6" Margin="0,7,0,0">
-                                                                <DockPanel>
-                                                                    <Border DockPanel.Dock="Left" Background="#1E4C78" CornerRadius="5" Padding="6,1"
-                                                                            VerticalAlignment="Top" Margin="0,1,9,0">
-                                                                        <TextBlock Text="{Binding DefaultTierBadgeText}" FontSize="12" FontWeight="Bold"
-                                                                                   Foreground="#FFFFFF" FontFamily="{StaticResource Font.Numeric}" />
-                                                                    </Border>
-                                                                    <StackPanel>
-                                                                        <TextBlock Text="{Binding DefaultTierText}" FontSize="13" FontWeight="SemiBold"
-                                                                                   Foreground="#FFFFFF" TextWrapping="Wrap" LineHeight="19" />
-                                                                        <TextBlock Text="{Binding DefaultTierMetaText}" FontSize="10.5" Foreground="#7FD3F2" Margin="0,2,0,0" />
-                                                                    </StackPanel>
-                                                                </DockPanel>
-                                                            </Border>
-
-                                                            <TextBlock Text="{Binding TemplateLineText}" FontSize="11" Foreground="#8C96AB"
-                                                                       TextWrapping="Wrap" Margin="2,5,0,4" />
-
-                                                            <!-- 当前物品等级可选 T 阶数值明细（高亮默认选中的档位行） -->
-                                                            <ItemsControl ItemsSource="{Binding TierLines}">
-                                                                <ItemsControl.ItemTemplate>
-                                                                    <DataTemplate>
-                                                                        <Border x:Name="TierRow" Background="#0A0E15" BorderBrush="#1E2838" BorderThickness="1"
-                                                                                CornerRadius="5" Padding="7,3" Margin="0,0,0,4"
-                                                                                ToolTip="{Binding ToolTipText}">
-                                                                            <DockPanel>
-                                                                                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Width="86" VerticalAlignment="Top" Margin="0,1,4,0">
-                                                                                    <TextBlock x:Name="RowTierLabel" Text="{Binding TierLabel}" FontSize="11" FontWeight="Bold"
-                                                                                               Foreground="#9AA6BC" FontFamily="{StaticResource Font.Numeric}" />
-                                                                                    <TextBlock Text="{Binding LevelText}" FontSize="10" Foreground="#6E7A91"
-                                                                                               Margin="4,0,0,0" VerticalAlignment="Center" />
-                                                                                </StackPanel>
-                                                                                <TextBlock x:Name="RowTierText" Text="{Binding Text}" FontSize="11.5" Foreground="#DCE6F5"
-                                                                                           TextWrapping="Wrap" LineHeight="16" />
-                                                                            </DockPanel>
-                                                                        </Border>
-                                                                        <DataTemplate.Triggers>
-                                                                            <DataTrigger Binding="{Binding IsDefault}" Value="True">
-                                                                                <Setter TargetName="TierRow" Property="Background" Value="#1B2E22" />
-                                                                                <Setter TargetName="TierRow" Property="BorderBrush" Value="#3F7A56" />
-                                                                                <Setter TargetName="RowTierLabel" Property="Foreground" Value="#8CE6A8" />
-                                                                                <Setter TargetName="RowTierText" Property="Foreground" Value="#F2FFF5" />
-                                                                            </DataTrigger>
-                                                                        </DataTemplate.Triggers>
-                                                                    </DataTemplate>
-                                                                </ItemsControl.ItemTemplate>
-                                                            </ItemsControl>
-                                                        </StackPanel>
-                                                        <StackPanel Grid.Column="1" VerticalAlignment="Top" Margin="12,0,0,0" HorizontalAlignment="Center">
-                                                            <Button Content="选择" Style="{StaticResource EquipAddButtonStyle}"
-                                                                    Command="{Binding SelectCommand}" Padding="14,5"
-                                                                    ToolTip="{Binding SelectButtonToolTip}" />
-                                                            <TextBlock Text="{Binding DefaultCaptionText}" FontSize="10.5" Foreground="#E8C478" FontWeight="SemiBold"
-                                                                       HorizontalAlignment="Center" Margin="0,5,0,0" />
-                                                        </StackPanel>
-                                                    </Grid>
-                                                </Border>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </ScrollViewer>
-                                <TextBlock Text="{Binding PickerEmptyHint}" FontSize="12.5" Foreground="#8C96AB"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
-                                           Visibility="{Binding HasNoAffixMatch, Converter={StaticResource BoolToVisibility}}" />
-                            </Grid>
                         </Grid>
                     </Grid>
                 </Grid>

@@ -4,30 +4,38 @@ using TorchlightBuild.Core.Equipment;
 namespace TorchlightBuild.App.ViewModels;
 
 /// <summary>
-/// 「装备」页：三栏布局 —— 左侧已装备槽位（下拉选择）、中间装备库（已新增的物品）、右侧「新增打造装备」入口。
-/// 点击新增打造装备后依次选择类型、武器基底、物品等级（默认 100），再加入装备库并打开词缀编辑窗口。
-/// 数据落在 <see cref="EquipmentLoadout"/>，物品来源为 <see cref="EquipmentDatabase"/>（装备物品库）。
+/// 「装备」页：三栏布局 —— 左侧已装备槽位（下拉选择）、中间装备库（已保存的装备）、右侧「新增打造装备」入口。
+/// 打造流程：新增打造装备 → 选择类型（11 大类）→ 选择具体装备基底（如 寂夜破空之爪、猎龙者利爪）→ 物品等级（默认 100）
+/// → 进入词缀编辑（草稿）→ 满足至臻 / 进阶各最多 2 条规则后点「保存装备」才入库。
 /// </summary>
 public sealed class EquipmentViewModel : ObservableObject
 {
     private readonly EquipmentDatabase _database;
+    private readonly EquipmentBaseDatabase _baseDatabase;
     private EquipmentCategory? _selectedCraftCategory;
-    private EquipmentDefinition? _selectedCraftBase;
+    private EquipmentBaseDefinition? _selectedCraftBase;
+    private string _craftBaseSearchText = string.Empty;
     private int _craftItemLevel = EquipmentInstance.DefaultItemLevel;
     private string _craftItemLevelText = EquipmentInstance.DefaultItemLevel.ToString();
     private bool _isCraftDialogOpen;
-    private string _addStatusText = "点击右侧「新增打造装备」，选择类型、基底与物品等级后打造装备";
+    private string _addStatusText = "点击右侧「新增打造装备」，选择类型、具体基底与物品等级后开始打造";
     private bool _isAffixEditorOpen;
     private EquipmentAffixEditorViewModel? _affixEditor;
 
     public EquipmentViewModel()
-        : this(EquipmentDatabase.Default)
+        : this(EquipmentDatabase.Default, EquipmentBaseDatabase.Default)
     {
     }
 
     public EquipmentViewModel(EquipmentDatabase database)
+        : this(database, EquipmentBaseDatabase.Default)
+    {
+    }
+
+    public EquipmentViewModel(EquipmentDatabase database, EquipmentBaseDatabase baseDatabase)
     {
         _database = database ?? throw new ArgumentNullException(nameof(database));
+        _baseDatabase = baseDatabase ?? throw new ArgumentNullException(nameof(baseDatabase));
         Loadout = new EquipmentLoadout(_database);
 
         SlotRows = new ObservableCollection<EquipmentSlotRowViewModel>(
@@ -37,7 +45,7 @@ public sealed class EquipmentViewModel : ObservableObject
         CraftTypeOptions = new ObservableCollection<EquipmentCraftTypeOptionViewModel>(
             EquipmentCategories.All.Select(category => new EquipmentCraftTypeOptionViewModel(
                 category,
-                _database.ByCategory(category).Count,
+                _baseDatabase.ByCategory(category).Count,
                 SelectCraftCategory)));
         CraftBaseOptions = new ObservableCollection<EquipmentCraftBaseOptionViewModel>();
         LibraryItems = new ObservableCollection<EquipmentLibraryItemViewModel>();
@@ -62,11 +70,18 @@ public sealed class EquipmentViewModel : ObservableObject
 
     public RelayCommand ConfirmCraftCommand { get; }
 
-    /// <summary>第 1 步：11 个装备类型。</summary>
+    /// <summary>第 1 步：11 个装备大类（计数为该大类下具体装备基底数量）。</summary>
     public ObservableCollection<EquipmentCraftTypeOptionViewModel> CraftTypeOptions { get; }
 
-    /// <summary>第 2 步：当前选中类型下的武器基底（基础装备）。</summary>
+    /// <summary>第 2 步：当前类型与搜索关键词下的具体装备基底（如 寂夜破空之爪、猎龙者利爪）。</summary>
     public ObservableCollection<EquipmentCraftBaseOptionViewModel> CraftBaseOptions { get; }
+
+    /// <summary>第 2 步基底搜索框文本（OneWay 显示，输入由 TextChanged 推送，避免打断中文输入法）。</summary>
+    public string CraftBaseSearchText
+    {
+        get => _craftBaseSearchText;
+        private set => SetProperty(ref _craftBaseSearchText, value);
+    }
 
     public string CraftItemLevelText
     {
@@ -79,10 +94,6 @@ public sealed class EquipmentViewModel : ObservableObject
     public bool CanConfirmCraft => _selectedCraftBase is not null;
 
     public bool HasSelectedCraftCategory => _selectedCraftCategory is not null;
-
-    public string CraftBaseEmptyHint => HasSelectedCraftCategory
-        ? string.Empty
-        : "请先点击上方一个类型（如 单手 / 双手 / 头部），再选择对应的武器基底。";
 
     public string CraftLevelHintText
     {
@@ -101,10 +112,10 @@ public sealed class EquipmentViewModel : ObservableObject
         {
             if (_selectedCraftBase is null)
             {
-                return "选定基底后，词缀可选的 T 阶会按「Lv ≤ 物品等级」过滤。";
+                return "选定具体基底后，词缀可选的 T 阶会按「Lv ≤ 物品等级」过滤。";
             }
 
-            EquipmentAffixSet? set = EquipmentAffixDatabase.Default.Find(_selectedCraftBase.Id);
+            EquipmentAffixSet? set = EquipmentAffixDatabase.Default.Find(_selectedCraftBase.TypeId);
             if (set is null)
             {
                 return string.Empty;
@@ -112,13 +123,41 @@ public sealed class EquipmentViewModel : ObservableObject
 
             var crafted = set.Prefixes.Concat(set.Suffixes).ToList();
             int available = crafted.Count(a => a.HasAvailableTier(_craftItemLevel));
-            return $"该基底词缀池共 {crafted.Count} 条前后缀，物品等级 {_craftItemLevel} 下可出现 {available} 条（每条词缀仅开放 Lv ≤ {_craftItemLevel} 的 T 阶）。";
+            return $"该基底所属类型（{_selectedCraftBase.TypeName}）词缀池共 {crafted.Count} 条前后缀，物品等级 {_craftItemLevel} 下可出现 {available} 条；固有词条由基底固定提供。";
         }
     }
 
+    public string CraftSelectedBaseInherentText => _selectedCraftBase is null
+        ? string.Empty
+        : $"固有词条：{_selectedCraftBase.InherentSummary}";
+
+    public string CraftBaseCountText
+    {
+        get
+        {
+            if (_selectedCraftCategory is null)
+            {
+                return string.Empty;
+            }
+
+            int total = _baseDatabase.ByCategory(_selectedCraftCategory.Value).Count;
+            return CraftBaseOptions.Count == total
+                ? $"共 {total} 个具体基底"
+                : $"显示 {CraftBaseOptions.Count} / {total} 个基底";
+        }
+    }
+
+    public string CraftBaseEmptyHint => !HasSelectedCraftCategory
+        ? "请先点击上方一个类型（如 单手 / 双手 / 头部），再选择具体装备基底。"
+        : CraftBaseOptions.Count == 0
+            ? "没有匹配当前搜索的具体基底，请换个关键词（如 利爪 / 破空 / 爪）。"
+            : string.Empty;
+
+    public bool HasCraftBaseEmpty => CraftBaseEmptyHint.Length > 0;
+
     public string CraftSelectionSummaryText => _selectedCraftBase is null
-        ? (_selectedCraftCategory is null ? "尚未选择类型与基底" : $"已选类型：{_selectedCraftCategory.Value.DisplayName()}，请选择武器基底")
-        : $"已选：{_selectedCraftCategory?.DisplayName()} / {_selectedCraftBase.Name} · 物品等级 {_craftItemLevel}";
+        ? (_selectedCraftCategory is null ? "尚未选择类型与具体基底" : $"已选类型：{_selectedCraftCategory.Value.DisplayName()}，请选择具体装备基底")
+        : $"已选：{_selectedCraftBase.CategoryName} / {_selectedCraftBase.TypeName} · {_selectedCraftBase.Name} · 物品等级 {_craftItemLevel}";
 
     /// <summary>词缀编辑弹窗是否展开。</summary>
     public bool IsAffixEditorOpen
@@ -127,7 +166,7 @@ public sealed class EquipmentViewModel : ObservableObject
         private set => SetProperty(ref _isAffixEditorOpen, value);
     }
 
-    /// <summary>当前正在编辑词缀的装备实例（弹窗 VM）。</summary>
+    /// <summary>当前正在编辑词缀的装备草稿 VM（保存成功后才写入 Loadout）。</summary>
     public EquipmentAffixEditorViewModel? AffixEditor
     {
         get => _affixEditor;
@@ -136,34 +175,77 @@ public sealed class EquipmentViewModel : ObservableObject
 
     public RelayCommand CloseAffixEditorCommand { get; }
 
+    /// <summary>打开装备库 / 已穿戴装备的词缀编辑窗口（在草稿副本上修改，保存后才写回原实例）。</summary>
     public void OpenAffixEditor(EquipmentInstance instance)
     {
         ArgumentNullException.ThrowIfNull(instance);
-        AffixEditor = new EquipmentAffixEditorViewModel(
-            instance,
-            CloseAffixEditor,
-            () =>
+        EquipmentInstance draft = instance.CreateCopy("draft-edit");
+        OpenAffixEditorCore(draft, instance);
+    }
+
+    private void OpenAffixEditorCore(EquipmentInstance draft, EquipmentInstance? sourceInstance)
+    {
+        var editor = new EquipmentAffixEditorViewModel(
+            draft,
+            close: () =>
             {
-                EquipmentInstance? target = instance;
-                AddStatusText = $"已更新词缀：{target.Definition.Name}（前缀 {target.PrefixCount}/3 · 后缀 {target.SuffixCount}/3）";
-                RefreshAll();
-            });
+                IsAffixEditorOpen = false;
+                AddStatusText = sourceInstance is null
+                    ? $"已取消打造 {draft.Base.Name}，未保存装备"
+                    : $"已关闭词缀编辑，{draft.Base.Name} 的未保存修改已放弃";
+            },
+            onSave: () => TrySaveEditorDraft(draft, sourceInstance));
+        AffixEditor = editor;
         IsAffixEditorOpen = true;
+    }
+
+    private bool TrySaveEditorDraft(EquipmentInstance draft, EquipmentInstance? sourceInstance)
+    {
+        if (!draft.CanSave)
+        {
+            return false;
+        }
+
+        if (sourceInstance is null)
+        {
+            if (!Loadout.TryCommitNewDraft(draft, out EquipmentInstance? saved) || saved is null)
+            {
+                return false;
+            }
+
+            IsAffixEditorOpen = false;
+            AddStatusText = $"已保存装备：{saved.Base.Name}（{saved.Definition.Name} · 物品等级 {saved.ItemLevel} · 至臻 {saved.PinnacleCount}/2 · 进阶 {saved.AdvancedCount}/2）→ 装备库";
+            RefreshAll();
+            return true;
+        }
+
+        if (!Loadout.TrySaveDraftTo(sourceInstance.InstanceId, draft))
+        {
+            return false;
+        }
+
+        IsAffixEditorOpen = false;
+        AddStatusText = $"已保存装备修改：{sourceInstance.Base.Name}（物品等级 {sourceInstance.ItemLevel} · 至臻 {sourceInstance.PinnacleCount}/2 · 进阶 {sourceInstance.AdvancedCount}/2）";
+        RefreshAll();
+        return true;
     }
 
     private void CloseAffixEditor()
     {
-        IsAffixEditorOpen = false;
-        RefreshAll();
+        if (_affixEditor is not null)
+        {
+            _affixEditor.CloseWithoutSaving();
+        }
+        else
+        {
+            IsAffixEditorOpen = false;
+        }
     }
 
-    /// <summary>装备装配数据（10 个已装备槽位 + 装备库列表）。</summary>
     public EquipmentLoadout Loadout { get; }
 
-    /// <summary>左侧已装备槽位（10 行下拉框）。</summary>
     public ObservableCollection<EquipmentSlotRowViewModel> SlotRows { get; }
 
-    /// <summary>中间装备库物品卡片。</summary>
     public ObservableCollection<EquipmentLibraryItemViewModel> LibraryItems { get; }
 
     public string LibraryCountText => $"{Loadout.Library.Count} 件";
@@ -184,6 +266,7 @@ public sealed class EquipmentViewModel : ObservableObject
     {
         _selectedCraftCategory = null;
         _selectedCraftBase = null;
+        CraftBaseSearchText = string.Empty;
         _craftItemLevel = EquipmentInstance.DefaultItemLevel;
         CraftItemLevelText = EquipmentInstance.DefaultItemLevel.ToString();
         foreach (EquipmentCraftTypeOptionViewModel item in CraftTypeOptions)
@@ -201,34 +284,74 @@ public sealed class EquipmentViewModel : ObservableObject
     private void SelectCraftCategory(EquipmentCategory category)
     {
         _selectedCraftCategory = category;
+        CraftBaseSearchText = string.Empty;
         foreach (EquipmentCraftTypeOptionViewModel item in CraftTypeOptions)
         {
             item.IsSelected = item.Category == category;
         }
 
-        CraftBaseOptions.Clear();
-        foreach (EquipmentDefinition definition in _database.ByCategory(category))
+        RebuildCraftBaseOptions(selectFirstIfMissing: true);
+        if (_selectedCraftBase is null)
         {
-            CraftBaseOptions.Add(new EquipmentCraftBaseOptionViewModel(definition, SelectCraftBase));
-        }
-
-        if (CraftBaseOptions.FirstOrDefault() is { } first)
-        {
-            SelectCraftBase(first.Definition);
-        }
-        else
-        {
-            _selectedCraftBase = null;
             NotifyCraftSelectionChanged();
         }
     }
 
-    private void SelectCraftBase(EquipmentDefinition definition)
+    private void RebuildCraftBaseOptions(bool selectFirstIfMissing)
     {
-        _selectedCraftBase = definition;
+        string previousSelectedId = _selectedCraftBase?.Id ?? string.Empty;
+        CraftBaseOptions.Clear();
+        if (_selectedCraftCategory is { } category)
+        {
+            string query = _craftBaseSearchText.Trim();
+            IEnumerable<EquipmentBaseDefinition> source = _baseDatabase.ByCategory(category);
+            if (query.Length > 0)
+            {
+                string[] terms = query.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                foreach (string term in terms)
+                {
+                    source = source.Where(b =>
+                        b.Name.Contains(term, StringComparison.OrdinalIgnoreCase)
+                        || b.TypeName.Contains(term, StringComparison.OrdinalIgnoreCase));
+                }
+            }
+
+            foreach (EquipmentBaseDefinition item in source)
+            {
+                CraftBaseOptions.Add(new EquipmentCraftBaseOptionViewModel(item, SelectCraftBase));
+            }
+        }
+
+        EquipmentCraftBaseOptionViewModel? selected = CraftBaseOptions.FirstOrDefault(o => o.Base.Id == previousSelectedId)
+            ?? (selectFirstIfMissing ? CraftBaseOptions.FirstOrDefault() : null);
+        _selectedCraftBase = selected?.Base;
+        foreach (EquipmentCraftBaseOptionViewModel option in CraftBaseOptions)
+        {
+            option.IsSelected = ReferenceEquals(option.Base, selected?.Base);
+        }
+
+        NotifyCraftSelectionChanged();
+    }
+
+    /// <summary>第 2 步基底搜索输入（TextChanged 调用）：仅刷新候选列表，不回写输入框。</summary>
+    public void SetCraftBaseSearchInput(string? text)
+    {
+        string raw = text ?? string.Empty;
+        if (string.Equals(_craftBaseSearchText, raw, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _craftBaseSearchText = raw;
+        RebuildCraftBaseOptions(selectFirstIfMissing: false);
+    }
+
+    private void SelectCraftBase(EquipmentBaseDefinition baseDefinition)
+    {
+        _selectedCraftBase = baseDefinition;
         foreach (EquipmentCraftBaseOptionViewModel item in CraftBaseOptions)
         {
-            item.IsSelected = ReferenceEquals(item.Definition, definition);
+            item.IsSelected = ReferenceEquals(item.Base, baseDefinition);
         }
 
         NotifyCraftSelectionChanged();
@@ -264,8 +387,7 @@ public sealed class EquipmentViewModel : ObservableObject
             _craftItemLevel = Math.Clamp(value, EquipmentInstance.MinItemLevel, EquipmentInstance.MaxItemLevel);
         }
 
-        _craftItemLevelText = _craftItemLevel.ToString();
-        OnPropertyChanged(nameof(CraftItemLevelText));
+        CraftItemLevelText = _craftItemLevel.ToString();
         OnPropertyChanged(nameof(CraftItemLevel));
         OnPropertyChanged(nameof(CraftLevelHintText));
         OnPropertyChanged(nameof(CraftTierSummaryText));
@@ -276,7 +398,7 @@ public sealed class EquipmentViewModel : ObservableObject
     private int TypicalT1LevelForSelectedBase()
     {
         if (_selectedCraftBase is not null
-            && EquipmentAffixDatabase.Default.Find(_selectedCraftBase.Id) is { } set)
+            && EquipmentAffixDatabase.Default.Find(_selectedCraftBase.TypeId) is { } set)
         {
             return set.Prefixes.Concat(set.Suffixes)
                 .Select(a => a.FindTier("1")?.Level)
@@ -291,9 +413,12 @@ public sealed class EquipmentViewModel : ObservableObject
         OnPropertyChanged(nameof(CanConfirmCraft));
         OnPropertyChanged(nameof(HasSelectedCraftCategory));
         OnPropertyChanged(nameof(CraftBaseEmptyHint));
+        OnPropertyChanged(nameof(HasCraftBaseEmpty));
         OnPropertyChanged(nameof(CraftLevelHintText));
         OnPropertyChanged(nameof(CraftTierSummaryText));
+        OnPropertyChanged(nameof(CraftSelectedBaseInherentText));
         OnPropertyChanged(nameof(CraftSelectionSummaryText));
+        OnPropertyChanged(nameof(CraftBaseCountText));
     }
 
     private void ConfirmCraft()
@@ -304,11 +429,10 @@ public sealed class EquipmentViewModel : ObservableObject
         }
 
         CommitCraftItemLevelText();
-        EquipmentInstance added = Loadout.Add(_selectedCraftBase.Id, _craftItemLevel);
+        EquipmentInstance draft = Loadout.CreateDraft(_selectedCraftBase, _craftItemLevel);
         IsCraftDialogOpen = false;
-        AddStatusText = $"已打造：{added.Definition.Name}（物品等级 {added.ItemLevel}）→ 装备库；词缀可选 T 阶已按物品等级过滤";
-        RefreshAll();
-        OpenAffixEditor(added);
+        AddStatusText = $"正在打造：{draft.Base.Name}（物品等级 {draft.ItemLevel}）—— 保存后才会写入装备库";
+        OpenAffixEditorCore(draft, sourceInstance: null);
     }
 
     private void OnSlotRowSelected(EquipmentSlotRowViewModel row, EquipmentSlotOptionViewModel? option)
@@ -330,7 +454,7 @@ public sealed class EquipmentViewModel : ObservableObject
         {
             if (Loadout.Equip(option.InstanceId, row.SlotIndex))
             {
-                AddStatusText = $"已装备 {row.Label}：{Loadout.GetEquipped(row.SlotIndex)?.Definition.Name}";
+                AddStatusText = $"已装备 {row.Label}：{Loadout.GetEquipped(row.SlotIndex)?.Base.Name}";
             }
         }
 
@@ -354,7 +478,7 @@ public sealed class EquipmentViewModel : ObservableObject
                 {
                     if (Loadout.EquipAuto(item.Instance.InstanceId))
                     {
-                        AddStatusText = $"已装备：{item.Name}（{item.CategoryName}）";
+                        AddStatusText = $"已装备：{item.Name}（{item.TypeName}）";
                     }
                     else
                     {
@@ -385,12 +509,12 @@ public sealed class EquipmentSlotOptionViewModel
     {
         Instance = instance;
         InstanceId = instance?.InstanceId;
-        ItemName = instance?.Definition.Name ?? "无";
+        ItemName = instance?.Base.Name ?? "无";
         CategoryName = instance?.Definition.CategoryName ?? string.Empty;
         DisplayText = $"{label}: {ItemName}";
         ToolTipText = instance is null
             ? $"{label}：无（不装备物品）"
-            : $"{label}：{instance.Definition.Name}（{instance.Definition.CategoryName}）\n{EquipmentFormatHelper.FullAffixText(instance)}";
+            : $"{label}：{instance.Base.Name}（{instance.Definition.CategoryName} · {instance.Definition.Name}）\n{EquipmentFormatHelper.FullAffixText(instance)}";
     }
 
     public EquipmentInstance? Instance { get; }
@@ -401,7 +525,7 @@ public sealed class EquipmentSlotOptionViewModel
 
     public string CategoryName { get; }
 
-    /// <summary>下拉框内与选中态显示文本，形如「武器1: 无」「头盔: 力量头部」。</summary>
+    /// <summary>下拉框内与选中态显示文本，形如「武器1: 无」「武器1: 寂夜破空之爪」。</summary>
     public string DisplayText { get; }
 
     public string ToolTipText { get; }
@@ -493,19 +617,27 @@ public sealed class EquipmentLibraryItemViewModel
 
     public EquipmentInstance Instance { get; }
 
-    public string Name => Instance.Definition.Name;
+    public string Name => Instance.Base.Name;
 
-    public string CategoryName => Instance.Definition.CategoryName;
+    public string TypeName => Instance.Base.TypeName;
+
+    public string CategoryName => Instance.Base.CategoryName;
 
     public string ItemLevelText => $"物品等级 {Instance.ItemLevel}";
+
+    public string BaseAffixCountText => $"基础 {Instance.BaseAffixCount}/2";
 
     public string PrefixCountText => $"前缀 {Instance.PrefixCount}/3";
 
     public string SuffixCountText => $"后缀 {Instance.SuffixCount}/3";
 
+    public string PinnacleCountText => $"至臻 {Instance.PinnacleCount}/2";
+
+    public string AdvancedCountText => $"进阶 {Instance.AdvancedCount}/2";
+
     public string AffixSummary => EquipmentFormatHelper.ShortAffixText(Instance);
 
-    public string ToolTipText => $"{Name}（{CategoryName}）\n{EquipmentFormatHelper.FullAffixText(Instance)}";
+    public string ToolTipText => $"{Name}（{CategoryName} · {TypeName}）\n{EquipmentFormatHelper.FullAffixText(Instance)}";
 
     public string InstanceTag => $"#{Instance.InstanceId.TrimStart('e')}";
 
@@ -544,26 +676,41 @@ public sealed class EquipmentCraftTypeOptionViewModel : ObservableObject
     public RelayCommand SelectCommand { get; }
 }
 
-/// <summary>新增打造弹窗第 2 步的武器基底（基础装备）选项。</summary>
+/// <summary>新增打造弹窗第 2 步的具体装备基底选项（如 寂夜破空之爪、猎龙者利爪）。</summary>
 public sealed class EquipmentCraftBaseOptionViewModel : ObservableObject
 {
     private bool _isSelected;
 
-    public EquipmentCraftBaseOptionViewModel(EquipmentDefinition definition, Action<EquipmentDefinition> onSelect)
+    public EquipmentCraftBaseOptionViewModel(EquipmentBaseDefinition baseDefinition, Action<EquipmentBaseDefinition> onSelect)
     {
-        Definition = definition;
-        SelectCommand = new RelayCommand(() => onSelect(definition));
+        Base = baseDefinition ?? throw new ArgumentNullException(nameof(baseDefinition));
+        SelectCommand = new RelayCommand(() => onSelect(Base));
     }
 
-    public EquipmentDefinition Definition { get; }
+    public EquipmentBaseDefinition Base { get; }
 
-    public string Name => Definition.Name;
+    public string Name => Base.Name;
 
-    public string CategoryName => Definition.CategoryName;
+    public string TypeName => Base.TypeName;
 
-    public string AffixSummary => EquipmentFormatHelper.ShortAffixText(Definition);
+    public string CategoryName => Base.CategoryName;
 
-    public string ToolTipText => $"{Name}（{CategoryName}）\n{EquipmentFormatHelper.FullAffixText(Definition)}";
+    public string RequiredLevelText => Base.RequiredLevelText;
+
+    public string AffixSummary => Base.InherentAffixes.Count == 0
+        ? "固有词条：无"
+        : string.Join(" · ", Base.InherentAffixes.Select(a => a.Text.Replace('\n', ' ')));
+
+    public string ToolTipText
+    {
+        get
+        {
+            string inherent = Base.InherentAffixes.Count == 0
+                ? "（tlidb 未列出固有词条）"
+                : string.Join("\n", Base.InherentAffixes.Select(a => a.Text));
+            return $"{Name}（{CategoryName} · {TypeName} · {RequiredLevelText}）\n固有词条：\n{inherent}";
+        }
+    }
 
     public bool IsSelected
     {
@@ -576,27 +723,17 @@ public sealed class EquipmentCraftBaseOptionViewModel : ObservableObject
 
 internal static class EquipmentFormatHelper
 {
-    public static string ShortAffixText(EquipmentDefinition definition)
-    {
-        string joined = string.Join("；", definition.BaseAffixes
-            .Take(2)
-            .Select(a => a.Text.Replace('\n', ' ').Replace("  ", " ").Trim()));
-        return definition.BaseAffixes.Count > 2 ? joined + $" 等 {definition.BaseAffixCount} 条基础词条" : joined;
-    }
-
-    public static string FullAffixText(EquipmentDefinition definition)
-        => string.Join("\n", definition.BaseAffixes.Select(a => $"{a.TierLabel} {a.Text}"));
-
     public static string ShortAffixText(EquipmentInstance instance)
     {
         var lines = new List<string>();
-        if (instance.BaseAffix is { } baseAffix)
+        if (instance.InherentAffixes.Count > 0)
         {
-            lines.Add("底：" + SingleLine(baseAffix.Text));
+            lines.Add("固：" + string.Join(" · ", instance.InherentAffixes.Select(a => SingleLine(a.Text))));
         }
 
-        lines.AddRange(instance.Prefixes.Where(c => c is not null).Take(2).Select(c => "前：" + SingleLine(c!.Text)));
-        lines.AddRange(instance.Suffixes.Where(c => c is not null).Take(2).Select(c => "后：" + SingleLine(c!.Text)));
+        lines.AddRange(instance.BaseAffixes.Where(c => c is not null).Select(c => "基：" + SingleLine(c!.Text)));
+        lines.AddRange(instance.Prefixes.Where(c => c is not null).Select(c => "前：" + SingleLine(c!.Text)));
+        lines.AddRange(instance.Suffixes.Where(c => c is not null).Select(c => "后：" + SingleLine(c!.Text)));
         return string.Join("\n", lines);
     }
 
@@ -604,10 +741,30 @@ internal static class EquipmentFormatHelper
     {
         var lines = new List<string>
         {
+            $"装备基底：{instance.Base.Name}（{instance.Base.CategoryName} · {instance.Base.TypeName} · {instance.Base.RequiredLevelText}）",
             $"物品等级：{instance.ItemLevel}（仅可出现 Lv ≤ {instance.ItemLevel} 的前后缀档位）",
-            $"基础词缀（底子自带）：{(instance.BaseAffix is { } b ? b.TierLabel + " " + b.Text : "无")}",
-            $"—— 前缀 {instance.PrefixCount}/3 ——",
+            "—— 固有词条（随基底，只读）——",
         };
+        if (instance.InherentAffixes.Count == 0)
+        {
+            lines.Add("（无）");
+        }
+        else
+        {
+            foreach (EquipmentInherentAffix inherent in instance.InherentAffixes)
+            {
+                lines.Add(inherent.Text);
+            }
+        }
+
+        lines.Add($"—— 基础词条 {instance.BaseAffixCount}/2 ——");
+        for (int i = 0; i < EquipmentInstance.BaseAffixSlotCount; i++)
+        {
+            EquipmentAffixChoice? b = instance.BaseAffixes[i];
+            lines.Add($"基础词条 {i + 1}：{(b is null ? "（空）" : SingleLine(b.Text))}");
+        }
+
+        lines.Add($"—— 前缀 {instance.PrefixCount}/3 ——");
         for (int i = 0; i < EquipmentInstance.CraftedSlotCount; i++)
         {
             EquipmentAffixChoice? p = instance.Prefixes[i];
@@ -621,6 +778,7 @@ internal static class EquipmentFormatHelper
             lines.Add($"后缀 {i + 1}：{(s is null ? "（空）" : s.TierLabel + " " + s.Text)}");
         }
 
+        lines.Add($"词缀库计数：至臻 {instance.PinnacleCount}/2 · 进阶 {instance.AdvancedCount}/2");
         return string.Join("\n", lines);
     }
 

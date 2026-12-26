@@ -19,6 +19,14 @@ public partial class EquipmentView : UserControl
         }
     }
 
+    private void OnCraftBaseSearchTextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (sender is TextBox box && DataContext is EquipmentViewModel vm)
+        {
+            vm.SetCraftBaseSearchInput(box.Text);
+        }
+    }
+
     private void OnCraftItemLevelTextChanged(object sender, TextChangedEventArgs e)
     {
         if (sender is TextBox box && DataContext is EquipmentViewModel vm)

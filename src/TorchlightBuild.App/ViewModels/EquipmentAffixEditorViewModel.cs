@@ -5,31 +5,38 @@ using TorchlightBuild.Core.Equipment;
 namespace TorchlightBuild.App.ViewModels;
 
 /// <summary>
-/// 装备词缀编辑窗口（基础词缀 1 条 + 3 前缀 + 3 后缀）：
-/// 词缀候选来自该装备类型的词缀库 <see cref="EquipmentAffixSet"/>；窗口内分「槽位编辑」与「词缀选择」两个视图。
+/// 装备词缀编辑窗口（草稿模式）：编辑对象为一份独立的装备草稿（<see cref="Instance"/>），
+/// 构成 = 固有词条（跟随基底只读）+ 基础词条最多 2 条 + 3 前缀 + 3 后缀。
+/// 至臻词缀与进阶词缀各最多 2 条；超出时 <see cref="CanSave"/> 为 <c>false</c>，「保存装备」按钮禁用且不可保存。
 /// </summary>
 public sealed class EquipmentAffixEditorViewModel : ObservableObject
 {
-    private readonly Action _onChanged;
+    private readonly Action _close;
+    private readonly Func<bool> _onSave;
     private bool _isPickerOpen;
     private EquipmentAffixCategory _pickCategory = EquipmentAffixCategory.Prefix;
     private int _pickSlotIndex;
     private EquipmentAffixLibraryKind? _selectedLibrary;
     private string _searchQuery = string.Empty;
     private string _itemLevelText;
+    private bool _closed;
 
-    public EquipmentAffixEditorViewModel(EquipmentInstance instance, Action close, Action onChanged)
+    public EquipmentAffixEditorViewModel(EquipmentInstance instance, Action close, Func<bool> onSave)
     {
         Instance = instance ?? throw new ArgumentNullException(nameof(instance));
         _itemLevelText = instance.ItemLevel.ToString();
-        _onChanged = onChanged ?? throw new ArgumentNullException(nameof(onChanged));
-        AffixSet = instance.AffixSet ?? EquipmentAffixDatabase.Default.Find(instance.Definition.Id)
-            ?? throw new InvalidOperationException($"找不到装备 {instance.Definition.Name} 的词缀库。");
+        _close = close ?? throw new ArgumentNullException(nameof(close));
+        _onSave = onSave ?? throw new ArgumentNullException(nameof(onSave));
+        AffixSet = instance.AffixSet ?? EquipmentAffixDatabase.Default.Find(instance.Base.TypeId)
+            ?? throw new InvalidOperationException($"找不到装备类型 {instance.Base.TypeName} 的词缀库。");
 
-        CloseCommand = new RelayCommand(() => close());
+        CloseCommand = new RelayCommand(CloseWithoutSaving);
+        SaveEquipmentCommand = new RelayCommand(_ => SaveDraft(), _ => CanSave);
         BackToSlotsCommand = new RelayCommand(ClosePicker);
-        PickBaseCommand = new RelayCommand(() => OpenPicker(EquipmentAffixCategory.Base, -1));
 
+        BaseAffixRows = new ObservableCollection<EquipmentAffixSlotEditorRowViewModel>(
+            Enumerable.Range(0, EquipmentInstance.BaseAffixSlotCount)
+                .Select(i => new EquipmentAffixSlotEditorRowViewModel(this, EquipmentAffixCategory.Base, i)));
         PrefixRows = new ObservableCollection<EquipmentAffixSlotEditorRowViewModel>(
             Enumerable.Range(0, EquipmentInstance.CraftedSlotCount)
                 .Select(i => new EquipmentAffixSlotEditorRowViewModel(this, EquipmentAffixCategory.Prefix, i)));
@@ -50,15 +57,18 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
         RefreshAll();
     }
 
+    /// <summary>正在编辑的草稿实例（与装备库中的实例隔离，保存时才提交）。</summary>
     public EquipmentInstance Instance { get; }
 
     public EquipmentAffixSet AffixSet { get; }
 
     public ICommand CloseCommand { get; }
 
+    public ICommand SaveEquipmentCommand { get; }
+
     public ICommand BackToSlotsCommand { get; }
 
-    public ICommand PickBaseCommand { get; }
+    public ObservableCollection<EquipmentAffixSlotEditorRowViewModel> BaseAffixRows { get; }
 
     public ObservableCollection<EquipmentAffixSlotEditorRowViewModel> PrefixRows { get; }
 
@@ -68,13 +78,19 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
 
     public ObservableCollection<EquipmentAffixPickOptionViewModel> FilteredAffixes { get; }
 
-    public string TitleText => $"{Instance.Definition.Name} · 编辑词缀";
+    public string TitleText => $"{Instance.Base.Name} · 打造装备";
 
-    public string CategoryText => Instance.Definition.CategoryName;
+    public string CategoryText => $"{Instance.Base.CategoryName} · {Instance.Base.TypeName}";
 
-    public string InstanceTag => $"#{Instance.InstanceId.TrimStart('e')}";
+    public string BaseTagText => $"{Instance.Base.RequiredLevelText} · 草稿";
 
-    public string RuleText => $"结构：基础词缀 1 条 + 3 前缀 + 3 后缀 · 物品等级 {Instance.ItemLevel} 决定可选 T 阶（Lv ≤ {Instance.ItemLevel}）· 默认 T1，未达 T1 时取当前最高可用档";
+    public IReadOnlyList<EquipmentInherentAffix> InherentAffixes => Instance.InherentAffixes;
+
+    public bool HasInherentAffixes => InherentAffixes.Count > 0;
+
+    public bool ShowNoInherentAffixes => !HasInherentAffixes;
+
+    public string RuleText => $"结构：固有词条（随基底）+ 基础词条最多 2 条 + 3 前缀 + 3 后缀 · 物品等级 {Instance.ItemLevel} 决定可选 T 阶（默认 T1，未达 T1 取当前最高可用档）";
 
     public string ItemLevelText
     {
@@ -84,15 +100,29 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
 
     public string ItemLevelBadgeText => $"物品等级 {Instance.ItemLevel}";
 
-    public string BaseAffixText => Instance.BaseAffix is { } choice
-        ? $"{choice.Text.Replace('\n', ' ')}"
-        : "未选择基础词缀";
-
-    public string BaseAffixTierLabel => Instance.BaseAffix?.TierLabel ?? string.Empty;
+    public string BaseAffixCountText => $"{Instance.BaseAffixCount} / {EquipmentInstance.BaseAffixSlotCount}";
 
     public string PrefixCountText => $"{Instance.PrefixCount} / {EquipmentInstance.CraftedSlotCount}";
 
     public string SuffixCountText => $"{Instance.SuffixCount} / {EquipmentInstance.CraftedSlotCount}";
+
+    public string PinnacleCountText => $"至臻 {Instance.PinnacleCount} / {EquipmentInstance.MaxPinnacleCount}";
+
+    public string AdvancedCountText => $"进阶 {Instance.AdvancedCount} / {EquipmentInstance.MaxAdvancedCount}";
+
+    public bool IsPinnacleOverLimit => Instance.PinnacleCount > EquipmentInstance.MaxPinnacleCount;
+
+    public bool IsAdvancedOverLimit => Instance.AdvancedCount > EquipmentInstance.MaxAdvancedCount;
+
+    public bool CanSave => Instance.CanSave;
+
+    public bool IsSaveBlocked => !CanSave;
+
+    public string SaveBlockHintText => CanSave
+        ? "保存规则：至臻词缀、进阶词缀各最多 2 条；未保存关闭不会改动装备库"
+        : "无法保存：" + string.Join("；", Instance.ValidateCraftLimits());
+
+    public string LimitSummaryText => $"至臻 {Instance.PinnacleCount}/2 · 进阶 {Instance.AdvancedCount}/2";
 
     public bool IsPickerOpen
     {
@@ -102,14 +132,21 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
             if (SetProperty(ref _isPickerOpen, value))
             {
                 OnPropertyChanged(nameof(ShowSlotsPanel));
-                OnPropertyChanged(nameof(IsPickerOpen));
             }
         }
     }
 
     public bool ShowSlotsPanel => !IsPickerOpen;
 
-    public string PickerTitle => $"选择{_pickCategory.DisplayName()}（{Instance.Definition.Name}词缀库）";
+    private static string LabelOf(EquipmentAffixCategory category) => category switch
+    {
+        EquipmentAffixCategory.Base => "基础词条",
+        EquipmentAffixCategory.Prefix => "前缀",
+        EquipmentAffixCategory.Suffix => "后缀",
+        _ => category.DisplayName(),
+    };
+
+    public string PickerTitle => $"选择{LabelOf(_pickCategory)}（{Instance.Base.Name} · {Instance.Base.TypeName}词缀池）";
 
     public bool ShowLibraryFilters => _pickCategory.IsCraftable();
 
@@ -119,14 +156,53 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
         private set => SetProperty(ref _searchQuery, value);
     }
 
-    public string PickerSummaryText => $"匹配 {FilteredAffixes.Count} 条（{_pickCategory.DisplayName()}词缀池共 {_poolForPick.Count()} 条）"
-        + (_pickCategory.IsCraftable() ? $" · 物品等级 {Instance.ItemLevel} 可出现的词缀 · 默认 T1（未达 T1 取当前最高可用档）" : string.Empty);
+    public string PickerSummaryText => $"匹配 {FilteredAffixes.Count} 条（{LabelOf(_pickCategory)}池当前等级可出词缀）"
+        + (_pickCategory.IsCraftable()
+            ? $" · 物品等级 {Instance.ItemLevel} · 默认 T1（未达 T1 取当前最高可用档）· 当前 {LimitSummaryText}"
+            : $" · 基础词条最多 2 条（已放 {Instance.BaseAffixCount}/2）");
 
     public bool HasNoAffixMatch => FilteredAffixes.Count == 0;
 
-    public string PickerEmptyHint => $"没有匹配「{_searchQuery}」的{_pickCategory.DisplayName()}词缀。";
+    public string PickerEmptyHint => $"没有匹配「{_searchQuery}」的{LabelOf(_pickCategory)}。";
 
-    private IEnumerable<EquipmentAffixDefinition> _poolForPick => AffixSet.ByCategory(_pickCategory);
+    private IEnumerable<EquipmentAffixDefinition> PoolForPick => AffixSet.ByCategory(_pickCategory);
+
+    /// <summary>关闭窗口但不保存（关闭按钮 / 取消按钮 / 外层关闭命令共用）。</summary>
+    public void CloseWithoutSaving()
+    {
+        if (_closed)
+        {
+            return;
+        }
+
+        _closed = true;
+        _close();
+    }
+
+    private void SaveDraft()
+    {
+        if (!CanSave)
+        {
+            NotifyLimitStateChanged();
+            return;
+        }
+
+        CommitItemLevelText();
+        if (!Instance.CanSave)
+        {
+            NotifyLimitStateChanged();
+            return;
+        }
+
+        if (_onSave())
+        {
+            _closed = true;
+        }
+        else
+        {
+            NotifyLimitStateChanged();
+        }
+    }
 
     /// <summary>由物品等级输入框 TextChanged 调用：合法 1 ~ 100 实时生效并刷新可选 T 阶，不打断输入过程。</summary>
     public void SetItemLevelInput(string? text)
@@ -159,17 +235,13 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
             }
         }
 
-        _itemLevelText = Instance.ItemLevel.ToString();
-        OnPropertyChanged(nameof(ItemLevelText));
+        ItemLevelText = Instance.ItemLevel.ToString();
         return ItemLevelText;
     }
 
     private void ApplyItemLevel(int level)
     {
         Instance.SetItemLevel(level);
-        OnPropertyChanged(nameof(ItemLevelBadgeText));
-        OnPropertyChanged(nameof(RuleText));
-        _onChanged();
         RefreshAll();
     }
 
@@ -182,12 +254,21 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
 
     internal void OpenPicker(EquipmentAffixCategory category, int slotIndex)
     {
-        if (category is not (EquipmentAffixCategory.Prefix or EquipmentAffixCategory.Suffix or EquipmentAffixCategory.Base))
+        if (category is EquipmentAffixCategory.Base)
         {
-            return;
+            if (slotIndex < 0 || slotIndex >= EquipmentInstance.BaseAffixSlotCount)
+            {
+                return;
+            }
         }
-
-        if (category.IsCraftable() && (slotIndex < 0 || slotIndex >= EquipmentInstance.CraftedSlotCount))
+        else if (category.IsCraftable())
+        {
+            if (slotIndex < 0 || slotIndex >= EquipmentInstance.CraftedSlotCount)
+            {
+                return;
+            }
+        }
+        else
         {
             return;
         }
@@ -223,13 +304,13 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
         string[] keywords = _searchQuery
             .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-        IEnumerable<EquipmentAffixDefinition> source = _poolForPick;
+        IEnumerable<EquipmentAffixDefinition> source = PoolForPick;
         if (_pickCategory.IsCraftable())
         {
             source = source.Where(a => a.HasAvailableTier(Instance.ItemLevel));
         }
 
-        if (_selectedLibrary is { } library)
+        if (_pickCategory.IsCraftable() && _selectedLibrary is { } library)
         {
             source = source.Where(a => a.Library == library);
         }
@@ -254,16 +335,11 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
     {
         bool ok = _pickCategory switch
         {
-            EquipmentAffixCategory.Base => Instance.SetBaseAffix(affix),
+            EquipmentAffixCategory.Base => Instance.SetBaseAffix(_pickSlotIndex, affix),
             EquipmentAffixCategory.Prefix => Instance.SetPrefix(_pickSlotIndex, affix),
             EquipmentAffixCategory.Suffix => Instance.SetSuffix(_pickSlotIndex, affix),
             _ => false,
         };
-
-        if (ok)
-        {
-            _onChanged();
-        }
 
         ClosePicker();
         RefreshAll();
@@ -271,8 +347,21 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
 
     internal void NotifySlotsEdited()
     {
-        _onChanged();
         RefreshSlotRows();
+        NotifyLimitStateChanged();
+    }
+
+    private void NotifyLimitStateChanged()
+    {
+        OnPropertyChanged(nameof(PinnacleCountText));
+        OnPropertyChanged(nameof(AdvancedCountText));
+        OnPropertyChanged(nameof(LimitSummaryText));
+        OnPropertyChanged(nameof(IsPinnacleOverLimit));
+        OnPropertyChanged(nameof(IsAdvancedOverLimit));
+        OnPropertyChanged(nameof(CanSave));
+        OnPropertyChanged(nameof(IsSaveBlocked));
+        OnPropertyChanged(nameof(SaveBlockHintText));
+        OnPropertyChanged(nameof(PickerSummaryText));
     }
 
     private void RefreshAll()
@@ -283,6 +372,11 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
 
     private void RefreshSlotRows()
     {
+        foreach (EquipmentAffixSlotEditorRowViewModel row in BaseAffixRows)
+        {
+            row.Refresh();
+        }
+
         foreach (EquipmentAffixSlotEditorRowViewModel row in PrefixRows)
         {
             row.Refresh();
@@ -293,16 +387,16 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
             row.Refresh();
         }
 
-        OnPropertyChanged(nameof(BaseAffixText));
-        OnPropertyChanged(nameof(BaseAffixTierLabel));
+        OnPropertyChanged(nameof(BaseAffixCountText));
         OnPropertyChanged(nameof(PrefixCountText));
         OnPropertyChanged(nameof(SuffixCountText));
         OnPropertyChanged(nameof(RuleText));
         OnPropertyChanged(nameof(ItemLevelBadgeText));
+        NotifyLimitStateChanged();
     }
 }
 
-/// <summary>装备词缀编辑窗口中的一个前缀 / 后缀槽位（0 ~ 2 号槽）。</summary>
+/// <summary>装备词缀编辑窗口中的一个槽位（基础词条 0 ~ 1、前缀 / 后缀 0 ~ 2）。</summary>
 public sealed class EquipmentAffixSlotEditorRowViewModel : ObservableObject
 {
     private readonly EquipmentAffixEditorViewModel _owner;
@@ -318,20 +412,28 @@ public sealed class EquipmentAffixSlotEditorRowViewModel : ObservableObject
         _owner = owner;
         Category = category;
         SlotIndex = slotIndex;
-        SlotLabel = $"{category.DisplayName()} {slotIndex + 1}";
+        CategoryLabel = category switch
+        {
+            EquipmentAffixCategory.Base => "基础词条",
+            EquipmentAffixCategory.Prefix => "前缀",
+            EquipmentAffixCategory.Suffix => "后缀",
+            _ => category.DisplayName(),
+        };
+        SlotLabel = $"{CategoryLabel} {slotIndex + 1}";
         PickCommand = new RelayCommand(() => _owner.OpenPicker(category, slotIndex));
         ClearCommand = new RelayCommand(() =>
         {
-            if (category == EquipmentAffixCategory.Prefix)
+            bool ok = category switch
             {
-                _owner.Instance.ClearPrefix(slotIndex);
-            }
-            else
+                EquipmentAffixCategory.Base => _owner.Instance.ClearBaseAffix(slotIndex),
+                EquipmentAffixCategory.Prefix => _owner.Instance.ClearPrefix(slotIndex),
+                EquipmentAffixCategory.Suffix => _owner.Instance.ClearSuffix(slotIndex),
+                _ => false,
+            };
+            if (ok)
             {
-                _owner.Instance.ClearSuffix(slotIndex);
+                _owner.NotifySlotsEdited();
             }
-
-            _owner.NotifySlotsEdited();
         });
     }
 
@@ -339,23 +441,37 @@ public sealed class EquipmentAffixSlotEditorRowViewModel : ObservableObject
 
     public int SlotIndex { get; }
 
+    public string CategoryLabel { get; }
+
     public string SlotLabel { get; }
 
-    public EquipmentAffixChoice? Choice => Category == EquipmentAffixCategory.Prefix
-        ? _owner.Instance.Prefixes[SlotIndex]
-        : _owner.Instance.Suffixes[SlotIndex];
+    public EquipmentAffixChoice? Choice => Category switch
+    {
+        EquipmentAffixCategory.Base => _owner.Instance.BaseAffixes[SlotIndex],
+        EquipmentAffixCategory.Prefix => _owner.Instance.Prefixes[SlotIndex],
+        EquipmentAffixCategory.Suffix => _owner.Instance.Suffixes[SlotIndex],
+        _ => null,
+    };
 
     public bool HasAffix => Choice is not null;
 
     public bool IsEmpty => !HasAffix;
 
-    public string AffixText => Choice?.Text.Replace('\n', ' ') ?? "空槽位（点击右侧按钮从词缀库添加）";
+    public bool IsCrafted => Category.IsCraftable();
+
+    public bool ShowTierCombo => HasAffix && IsCrafted;
+
+    public string AffixText => Choice?.Text.Replace('\n', ' ') ?? $"空槽位（点击右侧按钮从{CategoryLabel}池添加）";
 
     public string AffixToolTip => Choice is { } choice
-        ? $"{choice.Affix.CategoryName} · {choice.Affix.Library?.DisplayName()}\n{choice.Tier.Text}\n词缀模板：{choice.Affix.Template}"
-        : $"{SlotLabel}：尚未添加词缀";
+        ? $"{CategoryLabel} · {(choice.Affix.Library?.DisplayName() ?? "基础词条池")}\n{choice.Tier.Text}\n词缀模板：{choice.Affix.Template}"
+        : $"{SlotLabel}：尚未添加";
 
-    public string PickButtonText => HasAffix ? "更换" : $"+ 添加{Category.DisplayName()}";
+    public string PickButtonText => HasAffix ? "更换" : $"+ 添加{CategoryLabel}";
+
+    public string LibraryTagText => Choice?.Affix.Library?.DisplayName() ?? string.Empty;
+
+    public bool HasLibraryTag => Choice?.Affix.Library is not null;
 
     public ICommand PickCommand { get; }
 
@@ -377,9 +493,12 @@ public sealed class EquipmentAffixSlotEditorRowViewModel : ObservableObject
                 return;
             }
 
-            bool ok = Category == EquipmentAffixCategory.Prefix
-                ? _owner.Instance.SetPrefixTier(SlotIndex, value.Tier)
-                : _owner.Instance.SetSuffixTier(SlotIndex, value.Tier);
+            bool ok = Category switch
+            {
+                EquipmentAffixCategory.Prefix => _owner.Instance.SetPrefixTier(SlotIndex, value.Tier),
+                EquipmentAffixCategory.Suffix => _owner.Instance.SetSuffixTier(SlotIndex, value.Tier),
+                _ => false,
+            };
             if (ok)
             {
                 _owner.NotifySlotsEdited();
@@ -395,7 +514,7 @@ public sealed class EquipmentAffixSlotEditorRowViewModel : ObservableObject
         try
         {
             EquipmentAffixChoice? choice = Choice;
-            if (choice is null)
+            if (choice is null || !Category.IsCraftable())
             {
                 TierOptions = Array.Empty<EquipmentAffixTierOptionViewModel>();
                 SelectedTierOption = null;
@@ -419,9 +538,12 @@ public sealed class EquipmentAffixSlotEditorRowViewModel : ObservableObject
         OnPropertyChanged(nameof(Choice));
         OnPropertyChanged(nameof(HasAffix));
         OnPropertyChanged(nameof(IsEmpty));
+        OnPropertyChanged(nameof(ShowTierCombo));
         OnPropertyChanged(nameof(AffixText));
         OnPropertyChanged(nameof(AffixToolTip));
         OnPropertyChanged(nameof(PickButtonText));
+        OnPropertyChanged(nameof(LibraryTagText));
+        OnPropertyChanged(nameof(HasLibraryTag));
     }
 }
 
@@ -477,7 +599,7 @@ public sealed class EquipmentAffixPickOptionViewModel
         {
             if (!Affix.Category.IsCraftable())
             {
-                return $"基础词缀自带档位 · {DefaultTier.TierLabel}";
+                return $"基础词条自带档位 · {DefaultTier.TierLabel}";
             }
 
             return DefaultTier.Tier == "1"
@@ -486,23 +608,23 @@ public sealed class EquipmentAffixPickOptionViewModel
         }
     }
 
-    public string DefaultCaptionText => $"默认 {DefaultTier.TierLabel}";
+    public string DefaultCaptionText => Affix.Category.IsCraftable() ? $"默认 {DefaultTier.TierLabel}" : DefaultTier.TierLabel;
 
     public string TemplateLineText => $"模板：{Affix.Template.Replace(" / ", "；")}";
 
     public IReadOnlyList<EquipmentAffixTierLineViewModel> TierLines { get; }
 
-    public string LibraryName => Affix.Library?.DisplayName() ?? Affix.CategoryName;
+    public string LibraryName => Affix.Library?.DisplayName() ?? (Affix.Category == EquipmentAffixCategory.Base ? "基础词条" : Affix.CategoryName);
 
     public bool HasLibrary => Affix.HasLibrary;
 
     public string MetaText => Affix.Category.IsCraftable()
         ? $"{TierLines.Count}/{Affix.TierCount} 个 T 阶当前可选 · 点「选择」默认 {DefaultTier.TierLabel}"
-        : Affix.BestTier.TierLabel;
+        : $"基础词条 · {Affix.BestTier.TierLabel}";
 
     public string SelectButtonToolTip => Affix.Category.IsCraftable()
-        ? $"加入该词缀，按物品等级 {ItemLevel} 默认使用 {DefaultTier.TierLabel}；槽位 T 阶下拉框也只列出当前已解锁档位"
-        : "加入该基础词缀";
+        ? $"加入该词缀，按物品等级 {ItemLevel} 默认使用 {DefaultTier.TierLabel}；注意至臻 / 进阶各最多 2 条"
+        : "加入该基础词条槽位（最多 2 条）";
 
     public ICommand SelectCommand { get; }
 }

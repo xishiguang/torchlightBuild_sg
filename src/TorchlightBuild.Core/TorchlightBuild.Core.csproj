@@ -24,6 +24,8 @@
     <EmbeddedResource Include="Data\equipments.json" LogicalName="TorchlightBuild.Core.Data.equipments.json" />
     <!-- 装备词缀库数据（38 种装备类型的打造词缀库：前缀 / 后缀全部 T 阶 + 基础词缀 + 侵蚀基底）：由 tools/fetch_tlidb_equipment_affixes.py 抓取 tlidb.com 装备详情页生成 -->
     <EmbeddedResource Include="Data\equipment_affixes.json" LogicalName="TorchlightBuild.Core.Data.equipment_affixes.json" />
+    <!-- 具体装备基底库（627 个带名称的装备基底及其固有词条）：由 tools/fetch_tlidb_equipment_bases.py 从装备类型页首个页签抓取生成 -->
+    <EmbeddedResource Include="Data\equipment_bases.json" LogicalName="TorchlightBuild.Core.Data.equipment_bases.json" />
   </ItemGroup>
 
 </Project>
