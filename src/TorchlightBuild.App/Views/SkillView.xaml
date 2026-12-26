@@ -219,7 +219,7 @@
                     <Grid.LayoutTransform>
                         <ScaleTransform ScaleX="0.84" ScaleY="0.84" />
                     </Grid.LayoutTransform>
-                    <!-- 已解锁（或放入了辅助技能）：亮青色六边形 + 星点 + 辅助技能图标 -->
+                    <!-- 已解锁（空槽）：亮青色六边形 + 星点 -->
                     <Canvas Width="48" Height="42" HorizontalAlignment="Center" VerticalAlignment="Center"
                             Visibility="{Binding ShowUnlocked, Converter={StaticResource BoolToVisibility}}">
                         <Path Canvas.Left="10" Canvas.Top="5" Data="{StaticResource HexNodeGeometry}"
@@ -228,13 +228,24 @@
                               Effect="{StaticResource GlowCyanNode}" />
                         <Path Canvas.Left="31" Canvas.Top="3" Width="10" Height="10" Data="{StaticResource StarGeometry}"
                               Fill="#C9F4FF" />
-                        <Border Canvas.Left="14" Canvas.Top="11" Width="20" Height="20" CornerRadius="4"
-                                Background="{Binding SupportBrush}" BorderBrush="#9FE8FF" BorderThickness="0.8"
+                    </Canvas>
+
+                    <!-- 已放辅助技能：与同一行主动（蓝）/ 被动（红）技能一致的六边形技能图标 -->
+                    <Canvas Width="48" Height="54" HorizontalAlignment="Center" VerticalAlignment="Center"
+                            Visibility="{Binding ShowSupportNode, Converter={StaticResource BoolToVisibility}}">
+                        <Path x:Name="SupportHex" Data="{StaticResource HexPlusGeometry}" Width="48" Height="54"
+                              Stretch="Uniform"
+                              Fill="{StaticResource ActivePlusFill}"
+                              Stroke="#5AC9FF" StrokeThickness="1.5"
+                              Effect="{StaticResource GlowBluePlus}" />
+                        <Border x:Name="SupportIconBox" Canvas.Left="8" Canvas.Top="11" Width="32" Height="32"
+                                CornerRadius="6" Background="{Binding SupportBrush}" BorderBrush="#D8F4FF" BorderThickness="1"
                                 Visibility="{Binding HasSupportIcon, Converter={StaticResource BoolToVisibility}}" />
-                        <Grid Canvas.Left="14" Canvas.Top="11" Width="20" Height="20"
+                        <Grid x:Name="SupportFallbackBox" Canvas.Left="8" Canvas.Top="11" Width="32" Height="32"
                               Visibility="{Binding ShowSupportFallback, Converter={StaticResource BoolToVisibility}}">
-                            <TextBlock Text="{Binding SupportFallbackText}" FontSize="12" FontWeight="Bold"
-                                       Foreground="#D6F6FF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <TextBlock x:Name="SupportFallbackText" Text="{Binding SupportFallbackText}"
+                                       FontSize="17" FontWeight="Bold"
+                                       Foreground="#F0F9FF" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Grid>
                     </Canvas>
 
@@ -306,18 +317,30 @@
                                  Visibility="{Binding ShowHighlightRing, Converter={StaticResource BoolToVisibility}}" />
                         <Ellipse Canvas.Left="43" Canvas.Top="26" Width="6" Height="6" Fill="#FFFFFF"
                                  Visibility="{Binding ShowHighlightRing, Converter={StaticResource BoolToVisibility}}" />
-                        <!-- 已放辅助技能：高亮框中央显示技能图标 -->
-                        <Border Canvas.Left="35" Canvas.Top="19" Width="22" Height="22" CornerRadius="4"
-                                Background="{Binding SupportBrush}" BorderBrush="#BFF1FF" BorderThickness="1"
+                        <!-- 已放辅助技能：高亮框中央显示与主技能一致的技能图标 -->
+                        <Border x:Name="HighlightIconBox" Canvas.Left="30" Canvas.Top="14" Width="32" Height="32"
+                                CornerRadius="6" Background="{Binding SupportBrush}" BorderBrush="#D8F4FF" BorderThickness="1"
                                 Visibility="{Binding HasSupportIcon, Converter={StaticResource BoolToVisibility}}" />
-                        <Grid Canvas.Left="35" Canvas.Top="19" Width="22" Height="22"
+                        <Grid Canvas.Left="30" Canvas.Top="14" Width="32" Height="32"
                               Visibility="{Binding ShowSupportFallback, Converter={StaticResource BoolToVisibility}}">
-                            <TextBlock Text="{Binding SupportFallbackText}" FontSize="13" FontWeight="Bold"
-                                       Foreground="#F0FBFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <TextBlock x:Name="HighlightFallbackText" Text="{Binding SupportFallbackText}"
+                                       FontSize="17" FontWeight="Bold"
+                                       Foreground="#F0F9FF" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Grid>
                     </Canvas>
                 </Grid>
             </Button>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Row.IsPassive}" Value="True">
+                    <Setter TargetName="SupportHex" Property="Fill" Value="{StaticResource PassivePlusFill}" />
+                    <Setter TargetName="SupportHex" Property="Stroke" Value="#FF5A5A" />
+                    <Setter TargetName="SupportHex" Property="Effect" Value="{StaticResource GlowRedPlus}" />
+                    <Setter TargetName="SupportIconBox" Property="BorderBrush" Value="#FFD6D6" />
+                    <Setter TargetName="SupportFallbackText" Property="Foreground" Value="#FFE6E6" />
+                    <Setter TargetName="HighlightIconBox" Property="BorderBrush" Value="#FFD6D6" />
+                    <Setter TargetName="HighlightFallbackText" Property="Foreground" Value="#FFE6E6" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
         </DataTemplate>
 
         <!-- ============ 一组技能（一行 = 一组：左侧组号 + 主技能槽 + 技能名 + 横线 + 5 个辅助技能槽） ============ -->

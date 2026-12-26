@@ -78,6 +78,7 @@ public sealed class SkillNodeViewModel : ObservableObject
             if (SetProperty(ref _isHighlighted, value))
             {
                 OnPropertyChanged(nameof(ShowUnlocked));
+                OnPropertyChanged(nameof(ShowSupportNode));
                 OnPropertyChanged(nameof(IsLockedFrame));
                 OnPropertyChanged(nameof(IsLockedPlain));
                 OnPropertyChanged(nameof(ShowHighlightRing));
@@ -85,8 +86,14 @@ public sealed class SkillNodeViewModel : ObservableObject
         }
     }
 
-    /// <summary>已解锁样式（青色六边形 + 星点，有辅助技能时中央显示其图标）。</summary>
-    public bool ShowUnlocked => !IsHighlighted && (_support is not null || BaseState == SkillNodeState.Unlocked);
+    /// <summary>已解锁且没有辅助技能时的空槽样式（青色六边形 + 星点）。</summary>
+    public bool ShowUnlocked => !IsHighlighted && _support is null && BaseState == SkillNodeState.Unlocked;
+
+    /// <summary>
+    /// 已放入辅助技能（非高亮）：显示为与同一行主动 / 被动技能一致的六边形图标
+    /// （主动行蓝色、被动行红色，中央同尺寸技能图标）。
+    /// </summary>
+    public bool ShowSupportNode => !IsHighlighted && _support is not null;
 
     /// <summary>未解锁（带节点轮廓）。</summary>
     public bool IsLockedFrame => !IsHighlighted && _support is null && BaseState == SkillNodeState.LockedFrame;
@@ -116,6 +123,7 @@ public sealed class SkillNodeViewModel : ObservableObject
         OnPropertyChanged(nameof(SupportFallbackText));
         OnPropertyChanged(nameof(SupportName));
         OnPropertyChanged(nameof(ShowUnlocked));
+        OnPropertyChanged(nameof(ShowSupportNode));
         OnPropertyChanged(nameof(IsLockedFrame));
         OnPropertyChanged(nameof(IsLockedPlain));
         OnPropertyChanged(nameof(ShowHighlightRing));

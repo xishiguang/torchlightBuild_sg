@@ -65,6 +65,8 @@ dotnet run --project src/TorchlightBuild.App
 
 提交前必须 `dotnet build` 零错误、`dotnet test` 全部通过。改动只需**本地 `git commit`**，不需要每次修改后都推送到 GitHub（除非用户明确要求）。
 
+打包：`dotnet publish src/TorchlightBuild.App/TorchlightBuild.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:DebugSymbols=false -o artifacts/publish`；把 `artifacts/publish/TorchlightBuild.App.exe` 复制到桌面，**文件名为「项目名 + 年月日时分秒」**（`C://Users//时光//Desktop//TorchlightBuild_sg_yyyyMMddHHmmss.exe`，时间取本机当前时间 `date +%Y%m%d%H%M%S`）。每次打包新建一个带时间戳的文件，不再覆盖固定名 `TorchlightBuild_sg.exe`。
+
 ## 4. 界面约定
 
 - 页面分为多个 Tab，在**顶部**切换，顺序固定为：
@@ -358,8 +360,9 @@ dotnet run --project src/TorchlightBuild.App
   - 组卡片（`SkillRowTemplate`）：每行一张圆角 9 卡片（`Margin = 0,1`，主动 `ActiveCardFill` 蓝底 `#2E5E8FAA` 边 / 被动 `PassiveCardFill` 红底 `#309E5B66` 边，由 `DataTemplate.Triggers` 按 `IsPassive` 切换）+ 组号（`SkillSlotRowViewModel.RowNumberText`：01 ~ 05 / 01 ~ 04，主动蓝字 `#7FD3F2` / 被动红字 `#E89797`）+ 主技能按钮（`SkillPlusButtonStyle`：主动蓝色加号 / 被动红色加号 / 已选技能三套 Canvas，按 `IsPassive`、`HasSkill`、`ShowSkillFallback` 用 `DataTrigger` / `MultiDataTrigger` 切换；六边形 50 × 56；已选后中央 34 × 34 技能图标，缺失图标用技能名首字占位）+ 技能名（`SelectedSkillName`，12px SemiBold 浅白，换行最多两行）+ 贯穿横线（`Height = 2`，从六边形中心 x = 64 向右渐隐，主动 `ActiveRowLine` 蓝 / 被动 `PassiveRowLine` 红）+ 5 个辅助技能槽（`UniformGrid` 等分列）。
 - 辅助技能槽节点（`SkillNodeViewModel`，`SkillNodeTemplate`，每个节点包在无边框 `Button` 里，整体 `ScaleTransform = 0.84`）：
   - 底层状态（`SkillNodeState`，无辅助技能时显示）：`Unlocked`（亮青六边形 + 右上四角星，青色发光）、`LockedFrame`（暗六边形 + 锁 + 淡星点）、`LockedPlain`（仅锁图标）；
-  - `IsHighlighted`（当前焦点槽位，初始为主动第 3 组第 2 列）：大外轮廓六边形 + 左右装饰线与菱形；空槽显示发光内六边形 + 中心圆白点，已放辅助技能时中央显示 22 × 22 技能图标；
-  - 放入辅助技能后（非高亮态）节点显示为已解锁青色六边形 + 中央 20 × 20 技能图标（缺失图标用技能名首字占位）；
+  - `IsHighlighted`（当前焦点槽位，初始为主动第 3 组第 2 列）：大外轮廓六边形 + 左右装饰线与菱形；空槽显示发光内六边形 + 中心圆白点，已放辅助技能时中央显示与主技能同款的 32 × 32 技能图标（圆角 6，浅色描边：主动 `#D8F4FF` / 被动 `#FFD6D6`）；
+  - 放入辅助技能后（非高亮态，`ShowSupportNode = !IsHighlighted && _support is not null`）**图标与同一行主动 / 被动技能保持一致**：六边形复用主技能的 `HexPlusGeometry`（48 × 54 等比）、渐变底、描边与发光 —— 主动行 `ActivePlusFill` / `#5AC9FF` / `GlowBluePlus`，被动行 `PassivePlusFill` / `#FF5A5A` / `GlowRedPlus`（由 `DataTemplate.Triggers` 按 `Row.IsPassive` 切换），中央 32 × 32 圆角 6 技能图标（`SupportBrush`，浅色描边 `#D8F4FF` / `#FFD6D6`；缺失图标仍用技能名首字占位 `SupportFallbackText`）；
+  - 空槽的已解锁状态改用 `ShowUnlocked = !IsHighlighted && _support is null && BaseState == SkillNodeState.Unlocked`（亮青六边形 + 右上四角星，不带图标）；
   - 点击任意槽位（含未解锁槽位）：高亮移到该槽位并打开「选择辅助技能」弹窗；ToolTip 显示「点击选择辅助技能（耗能 N）」或「{技能名} · 耗能 N · 点击更换或清空辅助技能」（`EnergyCost = SkillLoadout.SupportEnergyCost(Row.IsPassive, Column)`）。
 - 选择弹窗（`SkillView.xaml` 内 `Panel.ZIndex = 70` 的遮罩 + 居中卡片，宽 `880`、`MaxHeight = 620`，与角色页英雄弹窗同风格）：
   - 标题栏居中显示 `PickerTitle`（选择主动技能 / 选择被动技能 / 选择辅助技能）+ 右上角关闭；选择辅助技能时标题下显示 `PickerHintText`「同一行技能为一组，组内不能重复使用相同的辅助技能」（`HasPickerHint` 控制显示）；
@@ -552,6 +555,7 @@ dotnet run --project src/TorchlightBuild.App
 - [x] 技能库（第 10 节）：主动 214（1 ~ 20 级）/ 辅助 155（1 ~ 40 级）/ 被动 55（1 ~ 40 级），页面原生标签 + 主动 / 辅助 / 被动类型标签（`skills.json` + `SkillDatabase` + 380 张图标）
 - [x] 技能页技能选择（第 7.6）：左侧六边形选主动 / 被动技能、右侧 5 × 9 辅助技能槽选辅助技能，弹窗支持按名称 / 标签搜索与清空该槽，`SkillLoadout` 记录装配
 - [x] 技能页美化与规则：同一行技能为一组、组内辅助技能不可重复（弹窗标记「本组已用」）；右上角能量 = 已用 / 上限（上限 = 430 + 角色等级；主动槽 0 / 10 / 15 / 50 / 100，被动槽 10 / 10 / 15 / 50 / 100）
+- [x] 技能页辅助技能图标与同一行主动 / 被动技能一致：六边形底 / 描边 / 发光与图标尺寸同主技能（主动蓝、被动红），高亮态图标同为 32 × 32
 - [x] 装备物品库（第 11 节）：tlidb Craft 页 38 种装备类型的基础装备 + 785 条基础词条（`equipments.json` + `EquipmentDatabase`；基础装备 = 装备类型 + 基础词缀行，含档位 T0~T2 与数值项）；装备页签 / 词缀库页 / 计算页接入待后续
 - [ ] 技能等级、节点解锁与技能数值接入计算页 / 词缀库 / 伤害计算
 - [x] 天赋树数据与加点逻辑：30 块板真实天赋树（tlidb 详情页 SVG 解析：节点 / 连线 / 核心天赋 + 121 张节点图标 + 132 张核心图标）；天赋点 = 等级 − 1 + 16，4 槽位共享总池；列门槛 / 前置 / 核心天赋（12 / 24 达门槛任选 1 个、组内互斥、跌破自动清空）/ 减点合法性 / LIFO 裁剪；界面左键加点、右键减点、核心天赋点选与取消（词条折算未接入）
