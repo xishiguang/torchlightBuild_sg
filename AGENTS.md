@@ -65,7 +65,7 @@ dotnet run --project src/TorchlightBuild.App
 
 | 页签 | 视图 | 状态 |
 | --- | --- | --- |
-| 角色 | `CharacterView` | 左 1/3 角色选择 + 大图（28 英雄）；右 2/3 上下 1 : 2 —— 上 1/3 追忆选择（槽位 0 锁定；1/2/3 = 本源的追忆 / 守己的追忆 / 奋进的追忆，稀有度 / 等级 / 5 个词条位，见第 8 节）、下 2/3 英雄特性选择（见第 7 节） |
+| 角色 | `CharacterView` | 左 1/3 上下 2 : 3 —— 上 2/5 角色大图（点击更换角色）+ 等级，下 3/5 已选择的特性 + 追忆属性（28 英雄）；右 2/3 上下 1 : 2 —— 上 1/3 追忆选择（槽位 0 锁定；1/2/3 = 本源的追忆 / 守己的追忆 / 奋进的追忆，稀有度 / 等级 / 5 个词条位，见第 8 节）、下 2/3 英雄特性选择（见第 7 节） |
 | 装备 | `PlaceholderView` | 占位面板 |
 | 技能 | `SkillView` | 技能槽位样式（参照游戏技能页）：主动技能 5 行（列头 0 / 10 / 15 / 50 / 100）+ 被动技能 4 行（列头 10 / 10 / 15 / 50 / 100），每行 = 六边形加号按钮 + 横线 + 5 个等级节点（已解锁 / 六边锁 / 纯锁 / 高亮）；暂为样式占位，点伤配置模型保留在 `SkillViewModel` / `BuildState` 暂不在界面编辑（见 7.6） |
 | 天赋 | `PlaceholderView` | 占位面板 |
@@ -254,7 +254,7 @@ dotnet run --project src/TorchlightBuild.App
 
 ## 7. 英雄与英雄特性（角色页）
 
-> 界面规则：**角色页左 1/3 为角色选择 + 大图；右 2/3 上下 1 : 2 —— 上 1/3 为追忆选择（0、1、2、3 四个槽位），下 2/3 为英雄特性选择**。
+> 界面规则：**角色页左 1/3 上下 2 : 3 —— 上 2/5 角色选择 + 大图 + 等级，下 3/5 已选择的特性 + 追忆属性；右 2/3 上下 1 : 2 —— 上 1/3 为追忆选择（0、1、2、3 四个槽位），下 2/3 为英雄特性选择**。
 > 数据与规则若要调整，必须同步更新本节、Core 代码注释与 `HeroTraitSelectionTests` / `HeroDatabaseTests`。
 
 ### 7.1 数据来源与刷新
@@ -310,11 +310,14 @@ dotnet run --project src/TorchlightBuild.App
 
 ### 7.5 角色页界面约定
 
-- 整体：角色页根 `Grid` 高度绑定外层 `ScrollViewer.ViewportHeight`（`MinHeight = 520`），页面铺满视口、不产生外层滚动；列宽 `1* / 16 / 2*`。
-- **左 1/3：角色选择 + 大图**（单张卡片，图片区 `*` 拉伸、信息区 `Auto`）：
-  - 角色大图：整张图片即「更换角色」按钮（`HeroImageButtonStyle`，点击执行 `OpenHeroPickerCommand`；悬停时蒙一层暗色；左上角「更换角色 ▾」提示胶囊、右上机制角标、底部渐变上的角色名与特性名；头像 `Uniform`，`MaxWidth/MaxHeight = 340`）。**无左右切换按钮**；
+- 整体：角色页根 `Grid` 高度绑定外层 `ScrollViewer.ViewportHeight`（`MinHeight = 520`），页面铺满视口、不产生外层滚动；列宽 `1* / 16 / 2*`。左列与右列一样分两张卡片：行高 `2* / 14 / 3*`（上 2/5、下 3/5）。
+- **左上 2/5：角色选择 + 大图 + 等级**（单张卡片，图片区 `*` 拉伸、信息区 `Auto`）：
+  - 角色大图：整张图片即「更换角色」按钮（`HeroImageButtonStyle`，点击执行 `OpenHeroPickerCommand`；悬停时蒙一层暗色；左上角「更换角色 ▾」提示胶囊、右上机制角标、底部渐变上的角色名与特性名；头像 `Uniform`，`MaxWidth = 280`，底部留 42 给名称渐变，不再设 `MinHeight`）。**无左右切换按钮**；
   - **选择英雄特性弹窗**（`IsHeroPickerOpen` 控制显隐的居中遮罩，角色页 `Panel.ZIndex = 70`；布局参考游戏内「选择英雄特性」弹窗）：标题栏仅居中标题「选择英雄特性」+ 右上角 `×` 关闭（无底栏、无图例文字，**不显示「已适配 / 计划中 / 不适配」字样**）；下方搜索框（`HeroQuery`，空格分隔多关键词需同时命中、不区分大小写；命中角色名时保留该角色全部特性卡片，否则只保留命中关键词的特性）；搜索框**不使用 `Text` 双向绑定**，而是由 `CharacterView.xaml.cs` 的 `HeroQueryBox.TextChanged` 把文本推给 `HeroQuery`、打开弹窗时清空（避免 WPF 中文输入法组合期间 `UpdateSourceTrigger=PropertyChanged` 双向绑定回写打断组合、导致无法输入中文）+ 右侧统计（`HeroPickerSummaryText`：「共 N 个角色 · M 个特性」/「匹配 N 个角色 · M 个特性」）；主体按**角色行**分组（`HeroRows` / `FilteredHeroRows`，`HeroPickRowViewModel`：左侧角色名、右侧该角色的特性卡片，行底 `#151821` 圆角面板），每行最多 3 张卡片 196 × 64（`HeroOptionViewModel`，`HeroPickerItemStyle`：方形头像 + 简称序号主标题如「枪 II」「冰 I」+ 金色特性流派名副标题；简称与官方特性顺序见 `HeroPickCatalog`，如冰焰 吉玛为 冰 I 冰火融合 / 冰 II 冰结之心 / 冰 III 欢愉之焰）；当前已选特性为绿色边框 + 深绿底 + 右上角绿色 ✓ 角标（`IsCurrent`），其余卡片悬停金色边框；无匹配提示（`HasNoHeroMatch`）。点卡片切换角色并关闭弹窗（`CloseHeroPickerCommand`）；
-  - 底部信息：英雄描述、角色等级输入框（绑定 `CharacterViewModel.LevelText` → 写入 `BuildState.Level`）。**已删除「推荐核心技能」字样与数值**。力量 / 敏捷 / 智慧不在界面编辑（`BuildState` 字段保留供计算层使用）。
+  - 底部信息：英雄描述（单行截断 `TextTrimming=CharacterEllipsis`，悬停 ToolTip 看全文）、角色等级输入框（绑定 `CharacterViewModel.LevelText` → 写入 `BuildState.Level`）。**已删除「推荐核心技能」字样与数值**。力量 / 敏捷 / 智慧不在界面编辑（`BuildState` 字段保留供计算层使用）。
+- **左下 3/5：已选择的特性 + 追忆属性**（单张卡片，标题行 `Auto` + 内层 `ScrollViewer`）：
+  - 「已选择的特性」：标题 + 数量角标（`SelectedTraitCountText`，如「2 个」）；下方 `WrapPanel` 胶囊列表（`SelectedTraits`，`SelectedTraitViewModel`）= `HeroTraitSelection.ActiveTraits`（基础特性 + 已点亮 / 已选中的特性），每项显示特性名（白字）+ 需求等级标签（「基础」/「45 级」「60 级」「75 级」）+ `Lv.N` 金色角标（特性等级，与特性面板同一套 `TraitRankFor`）；悬停 ToolTip 显示该等级全部效果行。未点亮的特性不会列出；
+  - 「追忆属性」：标题 + 数量角标（`MemoryAttributeCountText`，如「5 项」）；下方 `WrapPanel` 胶囊列表（`MemoryAttributes`，Core `MemoryAttributeListBuilder.Build`）：把三个追忆已选全部词条（基础 + 固有 + 随机）按「属性键 + 数值类型」同名相加汇总，每项显示属性名 + 数值（如「力量 +70」「暴击伤害 +42%」「技能范围 +45%」）；基础词条按当前稀有度档位取值，固有 / 随机按所选 roll 值；纯文本词条（免疫等）无数值、按文本去重单独列出；无任何词条时显示「尚未装配任何追忆词条」。随特性选择、等级、追忆编辑（`RefreshTraitViews` → `RefreshSideSummary`）自动刷新。
 - **右 2/3**：`Grid` 行高 `1* / 14 / 2*`。
   - 上 1/3「追忆选择」卡片：标题 +「槽位 0 – 3」角标 + 右上「点击追忆图标编辑」；4 个槽位（`MemorySlotViewModel`，`CharacterViewModel.MemorySlots`）横向等分 —— 槽位 0 锁定置灰、不可点；槽位 1 / 2 / 3 分别显示 本源的追忆 / 守己的追忆 / 奋进的追忆 的图标、名称与两行状态「稀有度 · 追忆等级」（如「稀有 · 30 级」）「对应特性 +N」（N = 该追忆等级加成 + 词条「英雄特性等级」固定值）；**槽位卡片底色 / 边框 / 文字颜色随追忆稀有度变化**（稀有紫 `#B07CFF`、卓越金 `#F0C24B`、至臻红 `#FF5A5A`：`CardBackground` 为稀有度色 22% 透明底、`CardBorderBrush` 60%、`TitleBrush` 实色、`StateBrush` 85%，槽位 0 保持默认深灰；选中态仅加粗高亮边框不再覆盖底色）。**点击 1 / 2 / 3 图标弹出编辑弹窗**（`MemoryEditorViewModel`，`CharacterViewModel.MemoryEditor`；角色页最上层遮罩，`MemoryEditor.IsOpen` 控制显隐，标题栏 `×` 与底栏「完成」均调用 `CloseCommand` 关闭）：稀有度 3 档（稀有紫 / 卓越金 / 至臻红）、只读追忆等级（随稀有度自动绑定：稀有 30 / 卓越 40 / 至臻 50，不可修改，无输入框）、特性等级加成提示、5 个词条位（基础 1 + 固有 2 + 随机 2；点击词条位在弹窗内展开按标签过滤的候选列表，`×` 清空；区间型词缀右侧出现 roll 下拉框）。规则见第 8 节。
   - 下 2/3「英雄特性」卡片：头部 = 标题 + 徽标（`PointsText`：树状英雄显示「特性点 已用 / 携带追忆数」，如 `特性点 1 / 3`；非树状英雄显示「已激活 X / 4」，如 `已激活 2 / 4`）+ 机制提示（`MechanicHint`，说明两种特性规则；**无手动特性等级按钮**）；特性文本按对应追忆算出的特性等级显示（基础 1 级 + 对应追忆 30 / 50 级加成 + 该追忆词条「英雄特性等级」固定值，不超过该特性 `MaxTier`）。内容区按机制二选一：

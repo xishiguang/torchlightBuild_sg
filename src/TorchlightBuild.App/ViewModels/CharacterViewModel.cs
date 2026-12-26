@@ -250,6 +250,21 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
 
     public TraitDetailViewModel TreeDetail { get; }
 
+    // ---------- 左下：已选择的特性 + 追忆属性 ----------
+
+    /// <summary>当前生效的特性（基础特性 + 已点亮 / 已选中的特性），按特性表顺序。</summary>
+    public IReadOnlyList<SelectedTraitViewModel> SelectedTraits { get; private set; } = Array.Empty<SelectedTraitViewModel>();
+
+    /// <summary>三个追忆已选词条按同名相加汇总出的属性行（含纯文本词条）。</summary>
+    public IReadOnlyList<MemoryAttributeLine> MemoryAttributes { get; private set; } = Array.Empty<MemoryAttributeLine>();
+
+    public string SelectedTraitCountText => $"{SelectedTraits.Count} 个";
+
+    public string MemoryAttributeCountText => $"{MemoryAttributes.Count} 项";
+
+    /// <summary>是否有任何追忆属性可显示（没有时显示空状态提示）。</summary>
+    public bool HasMemoryAttributes => MemoryAttributes.Count > 0;
+
     // ---------- 右上：追忆选择（0 ~ 3 四个槽位） ----------
 
     /// <summary>追忆槽位 0 / 1 / 2 / 3（槽位 0 暂不可选）。</summary>
@@ -651,6 +666,7 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(PointsUsed));
         OnPropertyChanged(nameof(PointsTotal));
         OnPropertyChanged(nameof(MechanicHint));
+        RefreshSideSummary();
 
         if (_currentHero.IsTree)
         {
@@ -690,8 +706,26 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void UpdateTreeDetail()
+    /// <summary>刷新左下「已选择的特性 + 追忆属性」面板数据（特性、等级、追忆词条变化时都会调用）。</summary>
+    private void RefreshSideSummary()
     {
+        var traits = new List<SelectedTraitViewModel>();
+        foreach (HeroTrait trait in _selection.ActiveTraits)
+        {
+            traits.Add(new SelectedTraitViewModel(trait, TraitRankFor(trait)));
+        }
+
+        SelectedTraits = traits;
+        MemoryAttributes = MemoryAttributeListBuilder.Build(_state.Memories);
+
+        OnPropertyChanged(nameof(SelectedTraits));
+        OnPropertyChanged(nameof(MemoryAttributes));
+        OnPropertyChanged(nameof(SelectedTraitCountText));
+        OnPropertyChanged(nameof(MemoryAttributeCountText));
+        OnPropertyChanged(nameof(HasMemoryAttributes));
+    }
+
+    private void UpdateTreeDetail()    {
         HeroTrait? trait = _focusedTreeTrait ?? _currentHero.BaseTrait;
         if (trait is null)
         {

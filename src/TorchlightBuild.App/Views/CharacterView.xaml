@@ -537,7 +537,7 @@
     </UserControl.Resources>
 
     <!--
-        页面按可用视口高度铺满：左 1/3 = 角色选择 + 大图；右 2/3 上下 1 : 2 = 追忆选择 / 英雄特性。
+        页面按可用视口高度铺满：左 1/3 上下 2 : 3 = 角色选择 + 大图 + 等级 / 已选择的特性 + 追忆属性；右 2/3 上下 1 : 2 = 追忆选择 / 英雄特性。
         高度取自外层 ScrollViewer 的视口（角色页自身不滚动，由内部面板各自滚动）。
     -->
     <Grid Height="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType={x:Type ScrollViewer}}}"
@@ -548,83 +548,199 @@
             <ColumnDefinition Width="2*" />
         </Grid.ColumnDefinitions>
 
-        <!-- ==================== 左 1/3：角色选择 + 大图 ==================== -->
-        <Border Grid.Column="0" Style="{StaticResource CardStyle}" Padding="0">
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="*" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
+        <!-- ==================== 左 1/3：上 2/5 角色选择 + 大图 + 等级；下 3/5 已选择的特性 + 追忆属性 ==================== -->
+        <Grid Grid.Column="0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="2*" />
+                <RowDefinition Height="14" />
+                <RowDefinition Height="3*" />
+            </Grid.RowDefinitions>
 
-                <!-- 角色大图：整张图片即「更换角色」按钮，点击后弹出选择角色弹窗 -->
-                <Button Grid.Row="0" Style="{StaticResource HeroImageButtonStyle}"
-                        Command="{Binding OpenHeroPickerCommand}"
-                        ToolTip="点击更换角色">
-                    <Grid MinHeight="280">
-                        <!-- 头像与底色 -->
-                        <Border CornerRadius="12,12,0,0">
-                            <Border.Background>
-                                <RadialGradientBrush GradientOrigin="0.5,0.42" Center="0.5,0.42" RadiusX="0.75" RadiusY="0.75">
-                                    <GradientStop Color="#2B3145" Offset="0" />
-                                    <GradientStop Color="#161A24" Offset="0.6" />
-                                    <GradientStop Color="#0F1116" Offset="1" />
-                                </RadialGradientBrush>
-                            </Border.Background>
-                            <Image Source="{Binding Portrait}"
-                                   Stretch="Uniform"
-                                   MaxWidth="340"
-                                   MaxHeight="340"
-                                   VerticalAlignment="Center"
-                                   Margin="0,0,0,44"
-                                   RenderOptions.BitmapScalingMode="HighQuality" />
-                        </Border>
+            <!-- 上 2/5：角色大图（整张图片即「更换角色」按钮）+ 角色等级 -->
+            <Border Grid.Row="0" Style="{StaticResource CardStyle}" Padding="0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
 
-                        <!-- 左上：更换角色提示（整张图都可点击） -->
-                        <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12"
-                                Background="#CC0F1116" CornerRadius="8" Padding="11,6" BorderBrush="#33FFFFFF" BorderThickness="1">
-                            <TextBlock Text="更换角色 ▾" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextPrimary}" />
-                        </Border>
+                    <!-- 角色大图：整张图片即「更换角色」按钮，点击后弹出选择角色弹窗 -->
+                    <Button Grid.Row="0" Style="{StaticResource HeroImageButtonStyle}"
+                            Command="{Binding OpenHeroPickerCommand}"
+                            ToolTip="点击更换角色">
+                        <Grid>
+                            <!-- 头像与底色 -->
+                            <Border CornerRadius="12,12,0,0">
+                                <Border.Background>
+                                    <RadialGradientBrush GradientOrigin="0.5,0.42" Center="0.5,0.42" RadiusX="0.75" RadiusY="0.75">
+                                        <GradientStop Color="#2B3145" Offset="0" />
+                                        <GradientStop Color="#161A24" Offset="0.6" />
+                                        <GradientStop Color="#0F1116" Offset="1" />
+                                    </RadialGradientBrush>
+                                </Border.Background>
+                                <Image Source="{Binding Portrait}"
+                                       Stretch="Uniform"
+                                       MaxWidth="280"
+                                       VerticalAlignment="Center"
+                                       Margin="0,8,0,42"
+                                       RenderOptions.BitmapScalingMode="HighQuality" />
+                            </Border>
 
-                        <!-- 右上：机制角标 -->
-                        <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12"
-                                Background="#CC0F1116" CornerRadius="7" Padding="9,4" BorderBrush="#33FFFFFF" BorderThickness="1">
-                            <TextBlock Text="{Binding MechanicBadge}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Brush.Accent}" />
-                        </Border>
+                            <!-- 左上：更换角色提示（整张图都可点击） -->
+                            <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12"
+                                    Background="#CC0F1116" CornerRadius="8" Padding="11,6" BorderBrush="#33FFFFFF" BorderThickness="1">
+                                <TextBlock Text="更换角色 ▾" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextPrimary}" />
+                            </Border>
 
-                        <!-- 底部渐变 + 名称 -->
-                        <Border VerticalAlignment="Bottom" Height="86">
-                            <Border.Background>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                    <GradientStop Color="#000F1116" Offset="0" />
-                                    <GradientStop Color="#E60F1116" Offset="0.55" />
-                                    <GradientStop Color="#FA0F1116" Offset="1" />
-                                </LinearGradientBrush>
-                            </Border.Background>
-                            <StackPanel VerticalAlignment="Bottom" Margin="16,0,16,10">
-                                <TextBlock Text="{Binding HeroName}" FontSize="19" FontWeight="Bold" Foreground="{StaticResource Brush.TextPrimary}" />
-                                <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
-                                    <TextBlock Text="英雄特性" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" />
-                                    <TextBlock Text="{Binding TraitName}" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Brush.Accent}" Margin="7,0,0,0" />
+                            <!-- 右上：机制角标 -->
+                            <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12"
+                                    Background="#CC0F1116" CornerRadius="7" Padding="9,4" BorderBrush="#33FFFFFF" BorderThickness="1">
+                                <TextBlock Text="{Binding MechanicBadge}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Brush.Accent}" />
+                            </Border>
+
+                            <!-- 底部渐变 + 名称 -->
+                            <Border VerticalAlignment="Bottom" Height="62">
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                        <GradientStop Color="#000F1116" Offset="0" />
+                                        <GradientStop Color="#E60F1116" Offset="0.5" />
+                                        <GradientStop Color="#FA0F1116" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Border.Background>
+                                <StackPanel VerticalAlignment="Bottom" Margin="14,0,14,8">
+                                    <TextBlock Text="{Binding HeroName}" FontSize="16.5" FontWeight="Bold" Foreground="{StaticResource Brush.TextPrimary}"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                        <TextBlock Text="英雄特性" FontSize="10.5" Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding TraitName}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Brush.Accent}" Margin="6,0,0,0"
+                                                   TextTrimming="CharacterEllipsis" MaxWidth="180" />
+                                    </StackPanel>
                                 </StackPanel>
-                            </StackPanel>
-                        </Border>
-                    </Grid>
-                </Button>
+                            </Border>
+                        </Grid>
+                    </Button>
 
-                <!-- 角色信息：简介 + 等级 -->
-                <StackPanel Grid.Row="1" Margin="16,10,16,14">
-                    <TextBlock Text="{Binding HeroDescription}" TextWrapping="Wrap" FontSize="12" LineHeight="18"
-                               Foreground="{StaticResource Brush.TextSecondary}" MaxHeight="54" TextTrimming="CharacterEllipsis" />
-                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="角色等级" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" />
-                        <TextBox Margin="6,0,0,0"
-                                 Style="{StaticResource LevelBoxStyle}"
-                                 ToolTip="角色等级：1 ~ 100，超出重置为 90；影响特性解锁（45 / 60 / 75 级）"
-                                 Text="{Binding LevelText, UpdateSourceTrigger=PropertyChanged}" />
+                    <!-- 角色信息：简介（单行截断，悬停看全文）+ 等级 -->
+                    <StackPanel Grid.Row="1" Margin="14,8,14,10">
+                        <TextBlock Text="{Binding HeroDescription}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                   FontSize="11.5" Foreground="{StaticResource Brush.TextSecondary}"
+                                   ToolTip="{Binding HeroDescription}" />
+                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="角色等级" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" />
+                            <TextBox Margin="6,0,0,0"
+                                     Style="{StaticResource LevelBoxStyle}"
+                                     ToolTip="角色等级：1 ~ 100，超出重置为 90；影响特性解锁（45 / 60 / 75 级）"
+                                     Text="{Binding LevelText, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
                     </StackPanel>
-                </StackPanel>
-            </Grid>
-        </Border>
+                </Grid>
+            </Border>
+
+            <!-- 下 3/5：已选择的特性 + 追忆属性 -->
+            <Border Grid.Row="2" Style="{StaticResource CardStyle}" Padding="16,12">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Grid.Row="0" Orientation="Horizontal">
+                        <TextBlock Text="已选择的特性" Style="{StaticResource CardTitleStyle}" VerticalAlignment="Center" />
+                        <Border Background="{StaticResource Brush.AccentSoft}" CornerRadius="5" Padding="7,2" Margin="8,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding SelectedTraitCountText}" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource Brush.Accent}" />
+                        </Border>
+                    </StackPanel>
+
+                    <ScrollViewer Grid.Row="1" Margin="0,8,0,0" VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <!-- 当前生效的特性（基础特性 + 已点亮 / 已选中的特性）：名称 + 需求等级 + 特性等级 -->
+                            <ItemsControl ItemsSource="{Binding SelectedTraits}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="#151821" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1"
+                                                CornerRadius="8" Padding="9,5" Margin="0,0,6,6"
+                                                ToolTip="{Binding ToolTipText}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold"
+                                                           Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding TierLabel}" FontSize="10" Foreground="{StaticResource Brush.TextMuted}"
+                                                           Margin="5,0,0,0" VerticalAlignment="Center" />
+                                                <Border Background="{StaticResource Brush.AccentSoft}" CornerRadius="4" Padding="5,1" Margin="6,0,0,0"
+                                                        VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding RankText}" FontSize="10.5" FontWeight="Bold"
+                                                               FontFamily="{StaticResource Font.Numeric}"
+                                                               Foreground="{StaticResource Brush.Accent}" />
+                                                </Border>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <!-- 追忆属性：三个追忆已选词条按同名相加汇总 -->
+                            <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                <TextBlock Text="追忆属性" Style="{StaticResource CardTitleStyle}" VerticalAlignment="Center" />
+                                <Border Background="{StaticResource Brush.AccentSoft}" CornerRadius="5" Padding="7,2" Margin="8,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding MemoryAttributeCountText}" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource Brush.Accent}" />
+                                </Border>
+                            </StackPanel>
+
+                            <ItemsControl ItemsSource="{Binding MemoryAttributes}" Margin="0,8,0,0">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="#151821" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1"
+                                                CornerRadius="8" Padding="8,4" Margin="0,0,6,6">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding Name}" FontSize="11.5" Foreground="{StaticResource Brush.TextSecondary}"
+                                                           VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding ValueText}" FontSize="12" FontWeight="SemiBold"
+                                                           FontFamily="{StaticResource Font.Numeric}"
+                                                           Foreground="{StaticResource Brush.TextPrimary}"
+                                                           Margin="6,0,0,0" VerticalAlignment="Center">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding HasValue}" Value="False">
+                                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <TextBlock Text="尚未装配任何追忆词条" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" Margin="0,4,0,0">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasMemoryAttributes}" Value="False">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
 
         <!-- ==================== 右 2/3：上 1/3 追忆选择 + 下 2/3 英雄特性 ==================== -->
         <Grid Grid.Column="2">
