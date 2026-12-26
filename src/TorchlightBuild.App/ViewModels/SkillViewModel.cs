@@ -74,6 +74,34 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
     /// <summary>当前技能装配（主动 5 行 / 被动 4 行，每行 1 主技能 + 5 辅助槽）。</summary>
     public SkillLoadout Loadout => _loadout ??= new SkillLoadout(Database);
 
+    // ---------- 技能能量（右上角显示 已用 / 上限；上限 = 430 + 角色等级） ----------
+
+    /// <summary>已装配的辅助技能提供的能量（主动行辅助槽 0/10/15/50/100，被动行 10/10/15/50/100）。</summary>
+    public int EnergyUsed => Loadout.EnergyUsed;
+
+    /// <summary>能量上限 = 430 + 角色等级。</summary>
+    public int EnergyCapacity => GameConstants.SkillEnergyCapacityForLevel(_state.Level);
+
+    /// <summary>右上角能量数值文案：<c>已用/上限</c>（如 0/520）。</summary>
+    public string EnergyText => $"{EnergyUsed}/{EnergyCapacity}";
+
+    /// <summary>能量上限公式提示（如「上限 = 430 + 等级 90」）。</summary>
+    public string EnergyCapacityHint => $"上限 = 430 + 等级 {_state.Level}";
+
+    /// <summary>能量徽章悬停说明。</summary>
+    public string EnergyToolTip =>
+        $"能量来自已装配的辅助技能：\n主动技能行辅助槽 0 / 10 / 15 / 50 / 100\n被动技能行辅助槽 10 / 10 / 15 / 50 / 100\n" +
+        $"当前已用 {EnergyUsed}，上限 = 430 + 角色等级 {_state.Level} = {EnergyCapacity}";
+
+    private void RefreshEnergy()
+    {
+        OnPropertyChanged(nameof(EnergyUsed));
+        OnPropertyChanged(nameof(EnergyCapacity));
+        OnPropertyChanged(nameof(EnergyText));
+        OnPropertyChanged(nameof(EnergyCapacityHint));
+        OnPropertyChanged(nameof(EnergyToolTip));
+    }
+
     // ---------- 技能槽位（主动 5 行 / 被动 4 行，列头 0/10/15/50/100 等） ----------
 
     /// <summary>主动技能每行右侧 5 个节点的等级阈值列头。</summary>
@@ -107,6 +135,14 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
         SkillKind.Passive => "选择被动技能",
         _ => "选择辅助技能",
     };
+
+    /// <summary>弹窗提示文案：选择辅助技能时提示同组不可重复。</summary>
+    public string PickerHintText => _pickerKind == SkillKind.Support
+        ? "同一行技能为一组，组内不能重复使用相同的辅助技能"
+        : string.Empty;
+
+    /// <summary>是否显示弹窗提示文案。</summary>
+    public bool HasPickerHint => PickerHintText.Length > 0;
 
     /// <summary>弹窗搜索关键词（空格分隔多个关键词时需全部命中，不区分大小写；匹配技能名或标签）。</summary>
     public string PickerQuery
@@ -267,14 +303,24 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
 
     private void OpenPicker()
     {
-        // 每次打开都重建卡片（数量最多 214 张），并把当前已选中的技能标为 IsCurrent
+        // 每次打开都重建卡片（数量最多 214 张），并把当前已选中的技能标为 IsCurrent；
+        // 选辅助技能时把本组（同一行）其他槽位已使用的辅助技能标为 IsUnavailable（不可重复选择）
         string? currentId = GetPickerCurrentSkillId();
+        SkillSlotRowViewModel? row = _pickerRow;
+        SkillNodeViewModel? node = _pickerNode;
+        bool supportMode = _pickerKind == SkillKind.Support && row is not null && node is not null;
         _pickerItems = Database.ByKind(_pickerKind)
-            .Select(skill => new SkillPickerItemViewModel(skill, skill.Id == currentId, OnPickerItemSelected))
+            .Select(skill => new SkillPickerItemViewModel(
+                skill,
+                skill.Id == currentId,
+                OnPickerItemSelected,
+                supportMode && Loadout.IsSupportInRow(row!.IsPassive, row.RowIndex, skill.Id, node!.Column)))
             .ToList();
         _pickerQuery = string.Empty;
         OnPropertyChanged(nameof(PickerQuery));
         OnPropertyChanged(nameof(PickerTitle));
+        OnPropertyChanged(nameof(PickerHintText));
+        OnPropertyChanged(nameof(HasPickerHint));
         OnPropertyChanged(nameof(HasPickerSelection));
         RefreshPickerFilter();
         IsPickerOpen = true;
@@ -302,7 +348,7 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
 
     private void OnPickerItemSelected(SkillPickerItemViewModel item)
     {
-        if (_pickerRow is null)
+        if (_pickerRow is null || item.IsUnavailable)
         {
             return;
         }
@@ -311,6 +357,7 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
         {
             Loadout.SetSupport(_pickerRow.IsPassive, _pickerRow.RowIndex, _pickerNode.Column, item.Skill.Id);
             _pickerNode.SetSupport(item.Skill);
+            RefreshEnergy();
         }
         else
         {
@@ -332,6 +379,7 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
         {
             Loadout.SetSupport(_pickerRow.IsPassive, _pickerRow.RowIndex, _pickerNode.Column, null);
             _pickerNode.SetSupport(null);
+            RefreshEnergy();
         }
         else
         {
@@ -391,7 +439,11 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
 
     private void OnStateChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(BuildState.DamageKind))
+        if (e.PropertyName == nameof(BuildState.Level))
+        {
+            RefreshEnergy();
+        }
+        else if (e.PropertyName == nameof(BuildState.DamageKind))
         {
             RefreshKindDependent();
         }

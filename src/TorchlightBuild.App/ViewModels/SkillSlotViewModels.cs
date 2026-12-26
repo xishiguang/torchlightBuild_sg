@@ -98,8 +98,11 @@ public sealed class SkillNodeViewModel : ObservableObject
     public bool ShowHighlightRing => IsHighlighted && _support is null;
 
     public string ToolTipText => _support is null
-        ? "点击选择辅助技能"
-        : $"{_support.Name} · 点击更换或清空辅助技能";
+        ? $"点击选择辅助技能（耗能 {EnergyCost}）"
+        : $"{_support.Name} · 耗能 {EnergyCost} · 点击更换或清空辅助技能";
+
+    /// <summary>该辅助槽提供的能量（主动行 0 / 10 / 15 / 50 / 100；被动行 10 / 10 / 15 / 50 / 100）。</summary>
+    public int EnergyCost => SkillLoadout.SupportEnergyCost(Row.IsPassive, Column);
 
     internal void SetSupport(Skill? skill)
     {
@@ -152,6 +155,9 @@ public sealed class SkillSlotRowViewModel : ObservableObject
     /// <summary>行号（从 0 开始）。</summary>
     public int RowIndex { get; }
 
+    /// <summary>组序号文案（01 ~ 05 / 01 ~ 04），用于行首标示「同一行为一组」。</summary>
+    public string RowNumberText => $"{RowIndex + 1:00}";
+
     /// <summary>右侧 5 个辅助技能槽。</summary>
     public IReadOnlyList<SkillNodeViewModel> Nodes { get; }
 
@@ -193,17 +199,24 @@ public sealed class SkillSlotRowViewModel : ObservableObject
     }
 }
 
-/// <summary>技能选择弹窗里的一张技能卡片（图标 + 名称 + 原生标签）。</summary>
+/// <summary>技能选择弹窗里的一张技能卡片（图标 + 名称 + 原生标签）；选择辅助技能时本组已用过的会置灰不可选。</summary>
 public sealed class SkillPickerItemViewModel : ObservableObject
 {
     private bool _isCurrent;
 
-    public SkillPickerItemViewModel(Skill skill, bool isCurrent, Action<SkillPickerItemViewModel> onSelect)
+    public SkillPickerItemViewModel(Skill skill, bool isCurrent, Action<SkillPickerItemViewModel> onSelect, bool isUnavailable = false)
     {
         Skill = skill;
         _isCurrent = isCurrent;
+        IsUnavailable = isUnavailable;
         IconBrush = AssetImages.SkillIconBrush(skill.IconFileName);
-        SelectCommand = new RelayCommand(() => onSelect(this));
+        SelectCommand = new RelayCommand(() =>
+        {
+            if (!IsUnavailable)
+            {
+                onSelect(this);
+            }
+        });
 
         // 只展示页面原生标签（去掉类型标签「主动 / 辅助 / 被动」），最多 4 个
         IReadOnlyList<string> native = skill.Tags.Where(t => !string.Equals(t, skill.KindTag, StringComparison.Ordinal)).Take(4).ToList();
@@ -215,12 +228,20 @@ public sealed class SkillPickerItemViewModel : ObservableObject
             firstLine = firstLine[..120] + "…";
         }
 
-        ToolTipText = firstLine.Length > 0 ? $"{skill.Name}\n{firstLine}" : skill.Name;
+        ToolTipText = IsUnavailable
+            ? $"{skill.Name}\n该辅助技能已在本组其他槽位使用，不能重复装配"
+            : firstLine.Length > 0 ? $"{skill.Name}\n{firstLine}" : skill.Name;
     }
 
     public Skill Skill { get; }
 
     public string Name => Skill.Name;
+
+    /// <summary>辅助技能选择时：该技能已在本组（同一行）的其他辅助槽中使用，不可重复选择。</summary>
+    public bool IsUnavailable { get; }
+
+    /// <summary>卡片右上角「本组已用」角标文案。</summary>
+    public string UnavailableBadgeText => "本组已用";
 
     /// <summary>技能图标画刷；缺失图标时为 null（界面用首字占位）。</summary>
     public ImageBrush? IconBrush { get; }

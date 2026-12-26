@@ -26,6 +26,8 @@
         <StreamGeometry x:Key="DiamondGeometry">M3,0 L6,3 L3,6 L0,3 Z</StreamGeometry>
         <!-- 锁（12 × 14，EvenOdd：锁体 + 半圆锁梁） -->
         <StreamGeometry x:Key="LockGeometry">F0 M2,5 H3 V3.8 A3,3 0 0 1 9,3.8 V5 H10 A1.5,1.5 0 0 1 11.5,6.5 V12 A1.5,1.5 0 0 1 10,13.5 H2 A1.5,1.5 0 0 1 0.5,12 V6.5 A1.5,1.5 0 0 1 2,5 Z M4.5,5 V3.8 A1.5,1.5 0 0 1 7.5,3.8 V5 Z</StreamGeometry>
+        <!-- 闪电（能量图标，10 × 15） -->
+        <StreamGeometry x:Key="BoltGeometry">M6,0 L0,8.4 H4.2 L3,15 L9.6,6 H5.4 Z</StreamGeometry>
 
         <!-- ============ 发光 ============ -->
         <DropShadowEffect x:Key="GlowBluePlus" BlurRadius="16" ShadowDepth="0" Color="#2FA8FF" Opacity="0.85" />
@@ -34,6 +36,7 @@
         <DropShadowEffect x:Key="GlowCyanNode" BlurRadius="8" ShadowDepth="0" Color="#34C6FF" Opacity="0.95" />
         <DropShadowEffect x:Key="GlowCyanStrong" BlurRadius="14" ShadowDepth="0" Color="#3FD0FF" Opacity="1" />
         <DropShadowEffect x:Key="GlowCyanDim" BlurRadius="6" ShadowDepth="0" Color="#2A6580" Opacity="0.55" />
+        <DropShadowEffect x:Key="GlowGold" BlurRadius="9" ShadowDepth="0" Color="#FFC857" Opacity="0.9" />
 
         <!-- ============ 渐变 ============ -->
         <LinearGradientBrush x:Key="ActivePlusFill" StartPoint="0,0" EndPoint="0,1">
@@ -57,6 +60,39 @@
         <LinearGradientBrush x:Key="GlowInnerFill" StartPoint="0,0" EndPoint="0,1">
             <GradientStop Color="#8FEAFF" Offset="0" />
             <GradientStop Color="#2A9FDB" Offset="1" />
+        </LinearGradientBrush>
+        <!-- 行内贯穿横线（主动蓝 / 被动红，向右渐隐） -->
+        <LinearGradientBrush x:Key="ActiveRowLine" StartPoint="0,0" EndPoint="1,0">
+            <GradientStop Color="#CC5CC8F0" Offset="0" />
+            <GradientStop Color="#704F9EC4" Offset="0.42" />
+            <GradientStop Color="#00102233" Offset="1" />
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="PassiveRowLine" StartPoint="0,0" EndPoint="1,0">
+            <GradientStop Color="#CCC9687A" Offset="0" />
+            <GradientStop Color="#709A4C5A" Offset="0.42" />
+            <GradientStop Color="#0024121A" Offset="1" />
+        </LinearGradientBrush>
+        <!-- 行卡片底色 -->
+        <LinearGradientBrush x:Key="ActiveCardFill" StartPoint="0,0" EndPoint="1,0">
+            <GradientStop Color="#C70C1A2C" Offset="0" />
+            <GradientStop Color="#A60A1523" Offset="0.55" />
+            <GradientStop Color="#8C09131E" Offset="1" />
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="PassiveCardFill" StartPoint="0,0" EndPoint="1,0">
+            <GradientStop Color="#C7181119" Offset="0" />
+            <GradientStop Color="#A6130D14" Offset="0.55" />
+            <GradientStop Color="#8C110B11" Offset="1" />
+        </LinearGradientBrush>
+        <!-- 能量徽章底色 -->
+        <LinearGradientBrush x:Key="EnergyBadgeFill" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#E6243352" Offset="0" />
+            <GradientStop Color="#E6131A2E" Offset="1" />
+        </LinearGradientBrush>
+        <!-- 标题左侧双色饰条（蓝 → 红） -->
+        <LinearGradientBrush x:Key="TitleAccentFill" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#5CC8F0" Offset="0" />
+            <GradientStop Color="#9A8ADF" Offset="0.5" />
+            <GradientStop Color="#FF6B6B" Offset="1" />
         </LinearGradientBrush>
 
         <!-- ============ 技能槽主技能按钮（主动蓝 / 被动红；选定后显示技能图标） ============ -->
@@ -151,11 +187,38 @@
             </Setter>
         </Style>
 
+        <!-- ============ 列头耗能胶囊（主动蓝 / 被动红） ============ -->
+        <Style x:Key="ActiveHeaderPillStyle" TargetType="Border">
+            <Setter Property="Background" Value="#CC102B40" />
+            <Setter Property="BorderBrush" Value="#446FA6C8" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="10.5" />
+            <Setter Property="Height" Value="21" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="MinWidth" Value="50" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="PassiveHeaderPillStyle" TargetType="Border">
+            <Setter Property="Background" Value="#CC311A22" />
+            <Setter Property="BorderBrush" Value="#4A9E5F6B" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="10.5" />
+            <Setter Property="Height" Value="21" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="MinWidth" Value="50" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
         <!-- ============ 等级节点（未选择时四态：已解锁 / 六边形锁 / 纯锁 / 高亮；放入辅助技能后显示图标） ============ -->
         <DataTemplate x:Key="SkillNodeTemplate">
             <Button Style="{StaticResource SkillNodeButtonStyle}" Command="{Binding PickCommand}"
                     ToolTip="{Binding ToolTipText}">
                 <Grid Width="86" Height="60" Background="Transparent">
+                    <Grid.LayoutTransform>
+                        <ScaleTransform ScaleX="0.84" ScaleY="0.84" />
+                    </Grid.LayoutTransform>
                     <!-- 已解锁（或放入了辅助技能）：亮青色六边形 + 星点 + 辅助技能图标 -->
                     <Canvas Width="48" Height="42" HorizontalAlignment="Center" VerticalAlignment="Center"
                             Visibility="{Binding ShowUnlocked, Converter={StaticResource BoolToVisibility}}">
@@ -257,68 +320,66 @@
             </Button>
         </DataTemplate>
 
-        <!-- ============ 一行技能槽（左侧主技能槽 + 技能名 + 横线 + 5 个辅助技能槽） ============ -->
+        <!-- ============ 一组技能（一行 = 一组：左侧组号 + 主技能槽 + 技能名 + 横线 + 5 个辅助技能槽） ============ -->
         <DataTemplate x:Key="SkillRowTemplate">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="212" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-
-                <!-- 横线：从主技能槽中心向右贯穿 5 列 -->
-                <Rectangle Grid.ColumnSpan="6" Height="2" VerticalAlignment="Center" Margin="50,0,0,0"
-                           IsHitTestVisible="False">
-                    <Rectangle.Fill>
-                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                            <GradientStop Color="#CC05090F" Offset="0" />
-                            <GradientStop Color="#99070C13" Offset="0.4" />
-                            <GradientStop Color="#66080D14" Offset="1" />
-                        </LinearGradientBrush>
-                    </Rectangle.Fill>
-                </Rectangle>
-
-                <!-- 主技能槽（六边形加号 / 已选技能图标） + 已选技能名 -->
-                <Grid Grid.Column="0" VerticalAlignment="Center">
+            <Border x:Name="RowCard" Margin="0,1" CornerRadius="9" BorderThickness="1"
+                    Background="{StaticResource ActiveCardFill}" BorderBrush="#2E5E8FAA">
+                <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="100" />
+                        <ColumnDefinition Width="212" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <Button Grid.Column="0" HorizontalAlignment="Center" VerticalAlignment="Center"
-                            Style="{StaticResource SkillPlusButtonStyle}"
-                            Command="{Binding PickSkillCommand}"
-                            ToolTip="{Binding SkillToolTip}" />
-                    <TextBlock Grid.Column="1" Text="{Binding SelectedSkillName}" FontSize="11"
-                               Foreground="#E4EEFA" VerticalAlignment="Center" Margin="4,0,8,0"
-                               TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="30"
-                               ToolTip="{Binding SkillToolTip}"
-                               Visibility="{Binding HasSkill, Converter={StaticResource BoolToVisibility}}" />
+
+                    <!-- 横线：从主技能槽中心向右贯穿 5 列 -->
+                    <Rectangle x:Name="RowLine" Grid.ColumnSpan="6" Height="2" VerticalAlignment="Center"
+                               Margin="64,0,6,0" Fill="{StaticResource ActiveRowLine}" IsHitTestVisible="False" />
+
+                    <!-- 组号 + 主技能槽（六边形加号 / 已选技能图标） + 已选技能名 -->
+                    <Grid Grid.Column="0" VerticalAlignment="Center">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="28" />
+                            <ColumnDefinition Width="72" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="RowOrdinal" Grid.Column="0" Text="{Binding RowNumberText}"
+                                   FontFamily="{StaticResource Font.Numeric}" FontSize="11" FontWeight="Bold"
+                                   Foreground="#7FD3F2" Opacity="0.8"
+                                   HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" />
+                        <Button Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                Style="{StaticResource SkillPlusButtonStyle}"
+                                Command="{Binding PickSkillCommand}"
+                                ToolTip="{Binding SkillToolTip}" />
+                        <TextBlock Grid.Column="2" Text="{Binding SelectedSkillName}" FontSize="12" FontWeight="SemiBold"
+                                   Foreground="#EEF5FF" VerticalAlignment="Center" Margin="4,0,6,0"
+                                   TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="34"
+                                   ToolTip="{Binding SkillToolTip}"
+                                   Visibility="{Binding HasSkill, Converter={StaticResource BoolToVisibility}}" />
+                    </Grid>
+
+                    <!-- 5 个辅助技能槽 -->
+                    <ItemsControl Grid.Column="1" Grid.ColumnSpan="5" ItemsSource="{Binding Nodes}"
+                                  ItemTemplate="{StaticResource SkillNodeTemplate}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Rows="1" Columns="5" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
                 </Grid>
-
-                <!-- 5 个辅助技能槽 -->
-                <ItemsControl Grid.Column="1" Grid.ColumnSpan="5" ItemsSource="{Binding Nodes}"
-                              ItemTemplate="{StaticResource SkillNodeTemplate}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <UniformGrid Rows="1" Columns="5" />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                </ItemsControl>
-            </Grid>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsPassive}" Value="True">
+                    <Setter TargetName="RowCard" Property="Background" Value="{StaticResource PassiveCardFill}" />
+                    <Setter TargetName="RowCard" Property="BorderBrush" Value="#309E5B66" />
+                    <Setter TargetName="RowLine" Property="Fill" Value="{StaticResource PassiveRowLine}" />
+                    <Setter TargetName="RowOrdinal" Property="Foreground" Value="#E89797" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
         </DataTemplate>
-
-        <!-- ============ 列头数字胶囊 ============ -->
-        <Style x:Key="SkillColumnHeaderStyle" TargetType="Border">
-            <Setter Property="Background" Value="#9910141E" />
-            <Setter Property="CornerRadius" Value="14" />
-            <Setter Property="Padding" Value="16,3" />
-            <Setter Property="MinWidth" Value="52" />
-            <Setter Property="HorizontalAlignment" Value="Center" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
 
         <!-- ============ 技能选择弹窗：卡片与按钮 ============ -->
         <Style x:Key="SkillPickerItemStyle" TargetType="Button">
@@ -332,7 +393,7 @@
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="Bd" Background="#10131B" BorderBrush="{StaticResource Brush.Border}"
                                 BorderThickness="1" CornerRadius="8" Padding="8,7">
-                            <ContentPresenter />
+                            <ContentPresenter x:Name="Cp" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
@@ -342,6 +403,11 @@
                             <DataTrigger Binding="{Binding IsCurrent}" Value="True">
                                 <Setter TargetName="Bd" Property="Background" Value="#12261F" />
                                 <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brush.Success}" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsUnavailable}" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#13141A" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#2A2B33" />
+                                <Setter TargetName="Cp" Property="Opacity" Value="0.55" />
                             </DataTrigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -402,23 +468,22 @@
         </Style>
     </UserControl.Resources>
 
-    <!-- 技能页：主动 5 行（左侧蓝色六边形） + 被动 4 行（左侧红色六边形）；点击槽位选择技能 -->
+    <!-- 技能页：顶部标题 + 右上角能量；主动 5 组（蓝色）+ 被动 4 组（红色） -->
     <Grid Height="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType={x:Type ScrollViewer}}}"
-          MinHeight="560">
-        <Border CornerRadius="14" BorderBrush="#2A3A4E" BorderThickness="1">
+          MinHeight="630">
+        <Border CornerRadius="14" BorderBrush="#283A50" BorderThickness="1">
             <Border.Background>
                 <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                    <GradientStop Color="#0B131E" Offset="0" />
-                    <GradientStop Color="#0F2033" Offset="0.3" />
-                    <GradientStop Color="#132940" Offset="0.52" />
-                    <GradientStop Color="#1B2130" Offset="0.56" />
-                    <GradientStop Color="#26192A" Offset="0.78" />
-                    <GradientStop Color="#34192A" Offset="1" />
+                    <GradientStop Color="#08111D" Offset="0" />
+                    <GradientStop Color="#0C1A2B" Offset="0.34" />
+                    <GradientStop Color="#111A2B" Offset="0.52" />
+                    <GradientStop Color="#191623" Offset="0.64" />
+                    <GradientStop Color="#24141E" Offset="1" />
                 </LinearGradientBrush>
             </Border.Background>
             <Grid>
-                <!-- 背景光晕：左上蓝（主动区）、左下红（被动区） -->
-                <Ellipse Width="620" Height="460" HorizontalAlignment="Left" VerticalAlignment="Top"
+                <!-- 背景光晕：左上蓝（主动区）、左下红（被动区）、右上淡金（能量区） -->
+                <Ellipse Width="640" Height="420" HorizontalAlignment="Left" VerticalAlignment="Top"
                          IsHitTestVisible="False">
                     <Ellipse.Fill>
                         <RadialGradientBrush>
@@ -428,7 +493,7 @@
                         </RadialGradientBrush>
                     </Ellipse.Fill>
                 </Ellipse>
-                <Ellipse Width="620" Height="380" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                <Ellipse Width="620" Height="360" HorizontalAlignment="Left" VerticalAlignment="Bottom"
                          IsHitTestVisible="False">
                     <Ellipse.Fill>
                         <RadialGradientBrush>
@@ -438,96 +503,201 @@
                         </RadialGradientBrush>
                     </Ellipse.Fill>
                 </Ellipse>
+                <Ellipse Width="420" Height="240" HorizontalAlignment="Right" VerticalAlignment="Top"
+                         IsHitTestVisible="False">
+                    <Ellipse.Fill>
+                        <RadialGradientBrush>
+                            <GradientStop Color="#38D9A441" Offset="0" />
+                            <GradientStop Color="#14D9A441" Offset="0.55" />
+                            <GradientStop Color="#00D9A441" Offset="1" />
+                        </RadialGradientBrush>
+                    </Ellipse.Fill>
+                </Ellipse>
 
-                <Grid Margin="0,12,0,14">
+                <Grid Margin="12,8,12,8">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
-                        <RowDefinition Height="5*" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="4*" />
+                        <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
-                    <!-- ============ 主动技能标题 + 列头 0 / 10 / 15 / 50 / 100 ============ -->
+                    <!-- ============ 顶部：标题 + 右上角能量徽章 ============ -->
                     <Grid Grid.Row="0" Height="42">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="212" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0" Text="主动技能" FontSize="17" FontWeight="SemiBold"
-                                   Foreground="#4CC4E8" VerticalAlignment="Center" HorizontalAlignment="Left"
-                                   Margin="16,0,0,0" />
-                        <ItemsControl Grid.Column="1" Grid.ColumnSpan="5"
-                                      ItemsSource="{Binding ActiveColumnHeaders}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <UniformGrid Rows="1" Columns="5" />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Border Style="{StaticResource SkillColumnHeaderStyle}">
-                                        <TextBlock Text="{Binding}" FontSize="16" FontWeight="Bold"
-                                                   Foreground="#EEF3F8" HorizontalAlignment="Center" />
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Border Width="4" Height="26" CornerRadius="2" Background="{StaticResource TitleAccentFill}" />
+                            <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="技能装配" FontSize="18" FontWeight="Bold"
+                                           Foreground="{StaticResource Brush.TextPrimary}" />
+                                <TextBlock Text="同一行技能为一组，组内不能重复使用相同的辅助技能"
+                                           FontSize="11" Foreground="{StaticResource Brush.TextMuted}" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </StackPanel>
+
+                        <!-- 能量：已用 / 上限（上限 = 430 + 角色等级），来自已装配的辅助技能 -->
+                        <Border HorizontalAlignment="Right" VerticalAlignment="Center" CornerRadius="13"
+                                Background="{StaticResource EnergyBadgeFill}" BorderBrush="#70F6C96B" BorderThickness="1"
+                                Padding="9,5,13,5" ToolTip="{Binding EnergyToolTip}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border Width="24" Height="24" CornerRadius="12" Background="#33FFD166">
+                                    <Path Data="{StaticResource BoltGeometry}" Width="10" Height="14" Stretch="Uniform"
+                                          Fill="#FFD166" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          Effect="{StaticResource GlowGold}" />
+                                </Border>
+                                <TextBlock Text="能量" FontSize="11.5" Foreground="#C4D3E6" Margin="8,0,0,0"
+                                           VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding EnergyText}" FontFamily="{StaticResource Font.Numeric}"
+                                           FontSize="19" FontWeight="Bold" Foreground="#FFE3A0" Margin="8,0,0,0"
+                                           VerticalAlignment="Center" />
+                                <Border Width="1" Height="16" Background="#33FFFFFF" Margin="10,0" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding EnergyCapacityHint}" FontSize="11" Foreground="#9AB0CA"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
                     </Grid>
 
-                    <!-- ============ 主动技能 5 行槽位 ============ -->
-                    <ItemsControl Grid.Row="1" ItemsSource="{Binding ActiveSkillRows}"
-                                  ItemTemplate="{StaticResource SkillRowTemplate}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <UniformGrid Rows="5" Columns="1" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                    </ItemsControl>
+                    <!-- ============ 主动 / 被动两块面板（5 : 4 行高） ============ -->
+                    <Grid Grid.Row="1" Margin="0,4,0,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="5*" />
+                            <RowDefinition Height="4" />
+                            <RowDefinition Height="4*" />
+                        </Grid.RowDefinitions>
 
-                    <!-- ============ 被动技能标题 + 列头 10 / 10 / 15 / 50 / 100 ============ -->
-                    <Grid Grid.Row="2" Height="42">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="212" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0" Text="被动技能" FontSize="17" FontWeight="SemiBold"
-                                   Foreground="#FF5C5C" VerticalAlignment="Center" HorizontalAlignment="Left"
-                                   Margin="16,0,0,0" />
-                        <ItemsControl Grid.Column="1" Grid.ColumnSpan="5"
-                                      ItemsSource="{Binding PassiveColumnHeaders}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <UniformGrid Rows="1" Columns="5" />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Border Style="{StaticResource SkillColumnHeaderStyle}">
-                                        <TextBlock Text="{Binding}" FontSize="16" FontWeight="Bold"
-                                                   Foreground="#EEF3F8" HorizontalAlignment="Center" />
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                        <!-- 主动技能面板 -->
+                        <Border Grid.Row="0" CornerRadius="12" BorderThickness="1" Padding="7,3,7,3"
+                                BorderBrush="#335B9CC4">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                    <GradientStop Color="#3D152E48" Offset="0" />
+                                    <GradientStop Color="#1A0B1726" Offset="1" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="25" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+
+                                <!-- 面板标题 + 列头耗能 0 / 10 / 15 / 50 / 100 -->
+                                <Grid Grid.Row="0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="212" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
+                                        <Border Width="3" Height="14" CornerRadius="1.5" Background="#5AC9FF" />
+                                        <TextBlock Text="主动技能" FontSize="13.5" FontWeight="Bold" Foreground="#8ADCF7"
+                                                   Margin="8,0,0,0" VerticalAlignment="Center" />
+                                        <Border Background="#2A4C6B" CornerRadius="8" Padding="7,1" Margin="8,0,0,0"
+                                                VerticalAlignment="Center">
+                                            <TextBlock Text="5 组" FontSize="10" Foreground="#D4F0FF" />
+                                        </Border>
+                                    </StackPanel>
+                                    <ItemsControl Grid.Column="1" Grid.ColumnSpan="5" ItemsSource="{Binding ActiveColumnHeaders}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <UniformGrid Rows="1" Columns="5" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Style="{StaticResource ActiveHeaderPillStyle}"
+                                                        ToolTip="{Binding StringFormat=该列辅助槽耗能 {0}}">
+                                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                        <Path Data="{StaticResource BoltGeometry}" Width="6" Height="9" Stretch="Uniform"
+                                                              Fill="#FFD166" VerticalAlignment="Center" />
+                                                        <TextBlock Text="{Binding}" FontSize="12.5" FontWeight="Bold"
+                                                                   Foreground="#F2F8FF" Margin="4,0,0,0" />
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Grid>
+
+                                <!-- 主动技能 5 组 -->
+                                <ItemsControl Grid.Row="1" ItemsSource="{Binding ActiveSkillRows}"
+                                              ItemTemplate="{StaticResource SkillRowTemplate}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <UniformGrid Rows="5" Columns="1" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                            </Grid>
+                        </Border>
+
+                        <!-- 被动技能面板 -->
+                        <Border Grid.Row="2" CornerRadius="12" BorderThickness="1" Padding="7,3,7,3"
+                                BorderBrush="#338F4B58">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                    <GradientStop Color="#3D2B1622" Offset="0" />
+                                    <GradientStop Color="#1A170C13" Offset="1" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="25" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+
+                                <!-- 面板标题 + 列头耗能 10 / 10 / 15 / 50 / 100 -->
+                                <Grid Grid.Row="0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="212" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
+                                        <Border Width="3" Height="14" CornerRadius="1.5" Background="#FF6B6B" />
+                                        <TextBlock Text="被动技能" FontSize="13.5" FontWeight="Bold" Foreground="#FF9B9B"
+                                                   Margin="8,0,0,0" VerticalAlignment="Center" />
+                                        <Border Background="#4A2029" CornerRadius="8" Padding="7,1" Margin="8,0,0,0"
+                                                VerticalAlignment="Center">
+                                            <TextBlock Text="4 组" FontSize="10" Foreground="#FFD9D9" />
+                                        </Border>
+                                    </StackPanel>
+                                    <ItemsControl Grid.Column="1" Grid.ColumnSpan="5" ItemsSource="{Binding PassiveColumnHeaders}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <UniformGrid Rows="1" Columns="5" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Style="{StaticResource PassiveHeaderPillStyle}"
+                                                        ToolTip="{Binding StringFormat=该列辅助槽耗能 {0}}">
+                                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                        <Path Data="{StaticResource BoltGeometry}" Width="6" Height="9" Stretch="Uniform"
+                                                              Fill="#FFD166" VerticalAlignment="Center" />
+                                                        <TextBlock Text="{Binding}" FontSize="12.5" FontWeight="Bold"
+                                                                   Foreground="#F8F1F2" Margin="4,0,0,0" />
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Grid>
+
+                                <!-- 被动技能 4 组 -->
+                                <ItemsControl Grid.Row="1" ItemsSource="{Binding PassiveSkillRows}"
+                                              ItemTemplate="{StaticResource SkillRowTemplate}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <UniformGrid Rows="4" Columns="1" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                            </Grid>
+                        </Border>
                     </Grid>
-
-                    <!-- ============ 被动技能 4 行槽位 ============ -->
-                    <ItemsControl Grid.Row="3" ItemsSource="{Binding PassiveSkillRows}"
-                                  ItemTemplate="{StaticResource SkillRowTemplate}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <UniformGrid Rows="4" Columns="1" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                    </ItemsControl>
                 </Grid>
             </Grid>
         </Border>
@@ -546,11 +716,15 @@
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
-                    <!-- 标题栏：居中标题 + 右上角关闭 -->
+                    <!-- 标题栏：居中标题（+ 辅助技能同组不重复提示） + 右上角关闭 -->
                     <Grid Grid.Row="0" Margin="18,14,12,2">
-                        <TextBlock Text="{Binding PickerTitle}" FontSize="16" FontWeight="Bold"
-                                   Foreground="{StaticResource Brush.TextPrimary}"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding PickerTitle}" FontSize="16" FontWeight="Bold"
+                                       Foreground="{StaticResource Brush.TextPrimary}" HorizontalAlignment="Center" />
+                            <TextBlock Text="{Binding PickerHintText}" FontSize="11" Foreground="#8FA3BD"
+                                       HorizontalAlignment="Center" Margin="0,3,0,0"
+                                       Visibility="{Binding HasPickerHint, Converter={StaticResource BoolToVisibility}}" />
+                        </StackPanel>
                         <Button Content="×" Style="{StaticResource PickerCloseButtonStyle}" HorizontalAlignment="Right"
                                 Command="{Binding ClosePickerCommand}" ToolTip="关闭" VerticalAlignment="Center" />
                     </Grid>
@@ -612,6 +786,15 @@
                                                                Foreground="{StaticResource Brush.Accent}"
                                                                TextTrimming="CharacterEllipsis" />
                                                 </StackPanel>
+                                                <!-- 本组已使用（不可重复选择）角标 -->
+                                                <Border Grid.Column="2" CornerRadius="4" Background="#3A2E1A"
+                                                        BorderBrush="#66D9A441" BorderThickness="1" Padding="5,2"
+                                                        VerticalAlignment="Top" HorizontalAlignment="Right"
+                                                        Visibility="{Binding IsUnavailable, Converter={StaticResource BoolToVisibility}}">
+                                                    <TextBlock Text="{Binding UnavailableBadgeText}" FontSize="9.5"
+                                                               Foreground="#F5C46B" />
+                                                </Border>
+                                                <!-- 当前槽位已选角标 -->
                                                 <Border Grid.Column="2" Width="18" Height="18" CornerRadius="9"
                                                         Background="{StaticResource Brush.Success}"
                                                         HorizontalAlignment="Right" VerticalAlignment="Top"

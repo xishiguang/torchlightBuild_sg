@@ -33,7 +33,8 @@ torchlightBuild_sg/
 │  │  ├─ Heroes/                     # ★ 英雄与英雄特性（见第 7 节）
 │  │  ├─ Talents/                    # ★ 天赋板与天赋树（6「……之神」+ 24 进阶板；TalentTree / TalentAllocation 见 7.7）
 │  │  ├─ Skills/                     # ★ 技能库（主动 214 / 辅助 155 / 被动 55）+ SkillLoadout（技能页装配，见第 10 节）
-│  │  └─ Data/heroes.json, memories.json, talents.json, skills.json  # 内嵌资源（tlidb 抓取）
+│  │  ├─ Equipment/                  # ★ 装备物品库：基础装备（38 种装备类型）+ 基础词条（785 条，见第 11 节）
+│  │  └─ Data/heroes.json, memories.json, talents.json, skills.json, equipments.json  # 内嵌资源（tlidb 抓取）
 │  └─ TorchlightBuild.App/           # WPF 界面
 │     ├─ MainWindow.xaml             # 顶栏（品牌 + Tab）+ 内容区 + 状态栏
 │     ├─ Themes/                     # Colors / Controls / Templates
@@ -50,7 +51,8 @@ torchlightBuild_sg/
 ├─ tools/fetch_tlidb_talent_trees.py # 解析 tlidb 天赋板详情页 SVG 天赋树 → talents.json(tree) + 节点 / 核心图标 PNG（支持 --offline）
 ├─ tools/fetch_tlidb_skills.py       # 抓取 tlidb 技能数据 → skills.json（主动 / 辅助 / 被动，见第 10 节）
 ├─ tools/fetch_tlidb_skill_icons.py  # 下载 skills.json 里的 iconUrl → Assets/Skills/*.png（64px 量化 PNG）
-└─ tests/TorchlightBuild.Core.Tests/ # xUnit 测试（公式 + 词条库 + 英雄特性 + 追忆 + 词缀总览 + 天赋板 + 天赋树与加点 + 技能库）
+├─ tools/fetch_tlidb_equipments.py   # 抓取 tlidb Craft 页 → equipments.json（38 种装备类型的基础装备 + 基础词条，见第 11 节）
+└─ tests/TorchlightBuild.Core.Tests/ # xUnit 测试（公式 + 词条库 + 英雄特性 + 追忆 + 词缀总览 + 天赋板 + 天赋树与加点 + 技能库 + 装备物品库）
 ```
 
 ## 3. 构建 / 运行 / 测试
@@ -74,8 +76,8 @@ dotnet run --project src/TorchlightBuild.App
 | 页签 | 视图 | 状态 |
 | --- | --- | --- |
 | 角色 | `CharacterView` | 左 1/3 上下 2 : 3 —— 上 2/5 角色大图（点击更换角色）+ 等级，下 3/5 已选择的特性 + 追忆属性（28 英雄）；右 2/3 上下 1 : 2 —— 上 1/3 追忆选择（槽位 0 锁定；1/2/3 = 本源的追忆 / 守己的追忆 / 奋进的追忆，稀有度 / 等级 / 5 个词条位，见第 8 节）、下 2/3 英雄特性选择（见第 7 节） |
-| 装备 | `PlaceholderView` | 占位面板 |
-| 技能 | `SkillView` | 技能选择（参照游戏技能页）：**主动技能 5 行（列头 0 / 10 / 15 / 50 / 100）+ 被动技能 4 行（列头 10 / 10 / 15 / 50 / 100）**；左侧六边形（主动蓝 / 被动红）点击弹出「选择主动技能 / 选择被动技能」弹窗，右侧 5 × 9 个辅助技能槽点击弹出「选择辅助技能」弹窗；弹窗内技能卡片 = 图标 + 名称 + 原生标签，支持按名称 / 标签搜索（空格分隔多关键词）与「清空该槽」；选定后左侧六边形显示技能图标 + 名称，辅助槽显示辅助技能图标（高亮槽位显示高亮外框 + 图标）；装配写入 `SkillLoadout`（仅类型校验，**技能数值暂未参与计算**，技能等级 / 节点解锁逻辑未接入）（见 7.6） |
+| 装备 | `PlaceholderView` | 占位面板；装备物品库数据与 Core 模型已建立（38 种装备类型的基础装备 + 785 条基础词条，见第 11 节），页签尚未接入 |
+| 技能 | `SkillView` | 技能装配（游戏技能页样式）：**主动技能 5 组（列头耗能 0 / 10 / 15 / 50 / 100）+ 被动技能 4 组（列头耗能 10 / 10 / 15 / 50 / 100）**；**同一行技能为一组，组内不能重复使用相同的辅助技能**（选择弹窗里本组已用的辅助技能置灰 +「本组已用」角标、点击无效）；右上角能量徽章 = 已用 / 上限（上限 = 430 + 角色等级，已用 = 已装配辅助技能按所在槽位耗能累加）；左侧六边形（主动蓝 / 被动红）点击选主动 / 被动技能，右侧 5 × 9 个辅助技能槽点击选辅助技能（弹窗卡片 + 名称 / 标签搜索 +「清空该槽」）；装配写入 `SkillLoadout`（类型校验 + 同组去重 + 能量统计，**技能数值暂未参与计算**，技能等级 / 节点解锁逻辑未接入）（见 7.6） |
 | 天赋 | `TalentView` | 天赋板选择 + **真实天赋树与加点**（参照 tlidb 天赋板详情页）：左侧「总览 + 已用 / 总天赋点 + 4 个天赋板槽位 + 新神的造像」；右侧按槽位状态显示 —— **1 号槽位**：6 块「……之神」旗幡选择界面；**2 ~ 4 号槽位**：24 块进阶板选择界面（排除新神 / 冥王）；**已选定**：真实天赋树（7 列 × 5 行节点 + 连线 + 12 / 24 核心天赋，左键加点、右键减点、点击核心天赋选择 / 取消，共享总池 = 等级 − 1 + 16）；「重选」回到选择界面并清空该槽位加点，「清空」仅重置该槽位加点。词条库与「计算」页尚未接入（见 7.7） |
 | 神格 | `PlaceholderView` | 占位面板 |
 | 宠物 | `PlaceholderView` | 占位面板 |
@@ -344,22 +346,26 @@ dotnet run --project src/TorchlightBuild.App
 
 ### 7.6 技能页界面约定
 
-- 参照游戏技能页重做（用户提供截图），**其他页面与点伤计算逻辑不动**；已接入技能库（第 10 节）：点击槽位打开技能选择弹窗，选定结果存入 `SkillLoadout`，**技能数值暂未参与伤害 / 生存计算**，技能等级与节点解锁（0 / 10 / 15 / 50 / 100 阈值）仍为样式占位。
-- 根 `Grid` 高度绑定外层 `ScrollViewer.ViewportHeight`（`MinHeight = 560`），内部一张圆角卡片（`CornerRadius = 14`，边框 `#2A3A4E`）：背景自上而下由深蓝（主动区）渐变到紫红（被动区），左侧叠加蓝 / 红径向光晕（`IsHitTestVisible = False`）；最上层是技能选择弹窗遮罩（`Panel.ZIndex = 70`）。
-- 结构（`Grid` 行）：主动技能标题行（高 42）→ 主动 5 行槽位（`5*`）→ 被动技能标题行（高 42）→ 被动 4 行槽位（`4*`）。
-  - 列宽：`212`（主技能列，其中前 `100` 为六边形按钮、其余为技能名）+ 5 × `*`（辅助技能槽列）；标题「主动技能」（`#4CC4E8`）/「被动技能」（`#FF5C5C`）在主技能列左对齐；列头数字为深色胶囊（`#9910141E`，白字 16 粗体），主动：`0 / 10 / 15 / 50 / 100`，被动：`10 / 10 / 15 / 50 / 100`。
-  - 行模板（`SkillRowTemplate`）：背景横线（`Height = 2`，从六边形中心 x = 50 向右贯穿 5 列，深色渐变）+ 主技能按钮（`SkillPlusButtonStyle`：`Button` 模板内含主动蓝色加号 / 被动红色加号 / 已选技能三套 Canvas，按行数据 `IsPassive`、`HasSkill`、`ShowSkillFallback` 用 `DataTrigger` / `MultiDataTrigger` 切换；六边形 50 × 56；已选后六边形内显示 34 × 34 技能图标，主动蓝框 / 被动红框，缺失图标时用技能名首字占位）+ 技能名（`SelectedSkillName`，11px，换行最多两行，悬停 ToolTip 看名称与「点击更换或清空」）+ 5 个辅助技能槽（`UniformGrid` 等分列）。
-- 辅助技能槽节点（`SkillNodeViewModel`，每个节点包在一个无边框 `Button` 里，整格可点，悬停手型）：
+- 参照游戏技能页重做（用户提供截图）并美化样式；已接入技能库（第 10 节）：点击槽位打开技能选择弹窗，选定结果存入 `SkillLoadout`，**技能数值暂未参与伤害 / 生存计算**，技能等级与节点解锁（0 / 10 / 15 / 50 / 100 阈值）仍为样式占位。
+- **分组与去重规则**：**同一行技能为一组**（主动 5 组 + 被动 4 组），**一组技能中不能出现相同的辅助技能**。`SkillLoadout.SetSupport` 在同组其他槽位已放入同一辅助技能时抛 `ArgumentException`（同一槽位重复设置同一技能不算冲突；不同行 / 主动与被动行之间允许重复）；`SkillLoadout.IsSupportInRow(isPassive, row, supportId, exceptSlot)` 供界面判断。选择弹窗打开某个辅助槽时，本组其他槽位已用的辅助技能卡片置灰并显示「本组已用」角标（`SkillPickerItemViewModel.IsUnavailable`），点击无效，ToolTip 说明不可重复。
+- **能量规则**：右上角能量徽章显示 `已用/上限`（`SkillViewModel.EnergyText`，如 `0/520`）。**上限 = 430 + 角色等级**（`GameConstants.BaseSkillEnergy = 430`、`GameConstants.SkillEnergyCapacityForLevel(level)`，等级低于 1 按 1 处理；90 级 520、100 级 530）；**已用能量 = 已装配的辅助技能按所在槽位累加**（`SkillLoadout.EnergyUsed`、`SkillLoadout.SupportEnergyCost(isPassive, slot)` / `SupportEnergyCosts(isPassive)`）：主动行辅助槽 `0 / 10 / 15 / 50 / 100`，被动行辅助槽 `10 / 10 / 15 / 50 / 100`；空槽不计，放入 / 替换 / 清空辅助技能及角色等级变化（`BuildState.Level`）时刷新。能量徽章 ToolTip（`EnergyToolTip`）列出两套耗能表与当前计算式，徽章右侧小字 `EnergyCapacityHint` 如「上限 = 430 + 等级 90」。
+- 根 `Grid` 高度绑定外层 `ScrollViewer.ViewportHeight`（`MinHeight = 630`），整页一张圆角卡片（`CornerRadius = 14`，边框 `#283A50`）：深蓝 → 紫红纵向渐变；左上蓝 / 左下红 / 右上淡金径向光晕（`IsHitTestVisible = False`）；最上层是技能选择弹窗遮罩（`Panel.ZIndex = 70`）。
+- 结构：
+  - 顶部栏（高 42）：左侧双色饰条（蓝 → 紫 → 红，`TitleAccentFill`）+ 标题「技能装配」+ 副标题「同一行技能为一组，组内不能重复使用相同的辅助技能」；右侧能量徽章（金色闪电圆底 +「能量」+ `EnergyText`（Bahnschrift 数字 19 粗体金色）+ 分隔线 + `EnergyCapacityHint`；蓝底金边圆角 13，ToolTip = `EnergyToolTip`）。
+  - 两块面板高 `5*` 与 `4*`（中间间距 4）：主动面板（蓝色调，圆角 12，标题「主动技能」+「5 组」胶囊 + 列头耗能胶囊 `ActiveColumnHeaders`）与被动面板（红色调，标题「被动技能」+「4 组」胶囊 + 列头 `PassiveColumnHeaders`）。列头胶囊（`ActiveHeaderPillStyle` / `PassiveHeaderPillStyle`，高 21、圆角 10.5、金色小闪电 + 白字）ToolTip「该列辅助槽耗能 N」。
+  - 列宽：`212`（组号 28 + 主技能六边形 72 + 技能名）+ 5 × `*`（辅助技能槽列）；面板标题行与行模板共用相同列宽。
+  - 组卡片（`SkillRowTemplate`）：每行一张圆角 9 卡片（`Margin = 0,1`，主动 `ActiveCardFill` 蓝底 `#2E5E8FAA` 边 / 被动 `PassiveCardFill` 红底 `#309E5B66` 边，由 `DataTemplate.Triggers` 按 `IsPassive` 切换）+ 组号（`SkillSlotRowViewModel.RowNumberText`：01 ~ 05 / 01 ~ 04，主动蓝字 `#7FD3F2` / 被动红字 `#E89797`）+ 主技能按钮（`SkillPlusButtonStyle`：主动蓝色加号 / 被动红色加号 / 已选技能三套 Canvas，按 `IsPassive`、`HasSkill`、`ShowSkillFallback` 用 `DataTrigger` / `MultiDataTrigger` 切换；六边形 50 × 56；已选后中央 34 × 34 技能图标，缺失图标用技能名首字占位）+ 技能名（`SelectedSkillName`，12px SemiBold 浅白，换行最多两行）+ 贯穿横线（`Height = 2`，从六边形中心 x = 64 向右渐隐，主动 `ActiveRowLine` 蓝 / 被动 `PassiveRowLine` 红）+ 5 个辅助技能槽（`UniformGrid` 等分列）。
+- 辅助技能槽节点（`SkillNodeViewModel`，`SkillNodeTemplate`，每个节点包在无边框 `Button` 里，整体 `ScaleTransform = 0.84`）：
   - 底层状态（`SkillNodeState`，无辅助技能时显示）：`Unlocked`（亮青六边形 + 右上四角星，青色发光）、`LockedFrame`（暗六边形 + 锁 + 淡星点）、`LockedPlain`（仅锁图标）；
-  - `IsHighlighted`（当前焦点槽位，初始为主动第 3 行第 2 列）：大外轮廓六边形 + 左右装饰线与菱形；空槽显示发光内六边形 + 中心圆白点，已放辅助技能时中央显示 22 × 22 技能图标；
+  - `IsHighlighted`（当前焦点槽位，初始为主动第 3 组第 2 列）：大外轮廓六边形 + 左右装饰线与菱形；空槽显示发光内六边形 + 中心圆白点，已放辅助技能时中央显示 22 × 22 技能图标；
   - 放入辅助技能后（非高亮态）节点显示为已解锁青色六边形 + 中央 20 × 20 技能图标（缺失图标用技能名首字占位）；
-  - 点击任意槽位（含未解锁槽位）：高亮移到该槽位并打开「选择辅助技能」弹窗。
+  - 点击任意槽位（含未解锁槽位）：高亮移到该槽位并打开「选择辅助技能」弹窗；ToolTip 显示「点击选择辅助技能（耗能 N）」或「{技能名} · 耗能 N · 点击更换或清空辅助技能」（`EnergyCost = SkillLoadout.SupportEnergyCost(Row.IsPassive, Column)`）。
 - 选择弹窗（`SkillView.xaml` 内 `Panel.ZIndex = 70` 的遮罩 + 居中卡片，宽 `880`、`MaxHeight = 620`，与角色页英雄弹窗同风格）：
-  - 标题栏居中显示 `PickerTitle`（选择主动技能 / 选择被动技能 / 选择辅助技能）+ 右上角关闭；
+  - 标题栏居中显示 `PickerTitle`（选择主动技能 / 选择被动技能 / 选择辅助技能）+ 右上角关闭；选择辅助技能时标题下显示 `PickerHintText`「同一行技能为一组，组内不能重复使用相同的辅助技能」（`HasPickerHint` 控制显示）；
   - 搜索框 `PickerQueryBox` 按名称或标签过滤（空格分隔多关键词需全部命中，不区分大小写；命中名称或任意标签）；**不使用双向 Text 绑定**，改为 `TextChanged` 推送（`SkillView.xaml.cs` `OnPickerQueryTextChanged`），打开弹窗时清空（遵守中文输入法硬性规则）；搜索框右侧「清空该槽」按钮仅在当前槽位已有技能时显示（`HasPickerSelection`），再右侧为统计文案（`PickerSummaryText`：共 N 个技能 / 匹配 N 个技能）；
-  - 技能卡片（`SkillPickerItemStyle`，268 × 68，`WrapPanel` 每行 3 张）：44 × 44 图标（缺失图标用首字占位）+ 名称 + 原生标签（去类型标签，最多 4 个，金色小字）+ 当前已选技能的绿色边框与右上角 ✓（`IsCurrent`）；空结果时显示「没有匹配的技能，换个关键词试试。」；
-  - 点击卡片：写入 `SkillLoadout` 并刷新槽位、关闭弹窗；「清空该槽」：主技能槽清空主技能（该行辅助技能保留），辅助槽只清空该槽位的辅助技能，然后关闭弹窗。
-- 数据（`SkillViewModel`）：`ActiveSkillRows`（5 行）/ `PassiveSkillRows`（4 行，`SkillSlotRowViewModel`）+ `ActiveColumnHeaders` / `PassiveColumnHeaders`；节点底层状态行分布按参考截图写死 —— 主动 5 行：`U U F F F`、`U F F P P`、`U F F P P`、`U F F F F`、`U U F F F`；被动 4 行：`F F F P P`、`F F F P P`、`F F F F P`、`F F F P P`（U=Unlocked、F=LockedFrame、P=LockedPlain；高亮单独用 `IsHighlighted`，初始主动第 3 行第 2 列）。技能数据库首次打开弹窗时才加载（`SkillDatabase.Default` 懒加载）。
+  - 技能卡片（`SkillPickerItemStyle`，268 × 68，`WrapPanel` 每行 3 张）：44 × 44 图标（缺失图标用首字占位）+ 名称 + 原生标签（去类型标签，最多 4 个，金色小字）+ 当前已选技能的绿色边框与右上角 ✓（`IsCurrent`）+ 本组已用辅助技能的暗底暗边、内容透明度 0.55 与右上角「本组已用」金色角标（`IsUnavailable`，`UnavailableBadgeText`）；空结果时显示「没有匹配的技能，换个关键词试试。」；
+  - 点击可用卡片：写入 `SkillLoadout` 并刷新槽位与能量、关闭弹窗；点击不可用卡片无效（`OnPickerItemSelected` 先判断 `IsUnavailable`，`SetSupport` 内部也会拒绝同组重复）；「清空该槽」：主技能槽清空主技能（该行辅助技能保留），辅助槽只清空该槽位的辅助技能，刷新能量后关闭弹窗。
+- 数据（`SkillViewModel`）：`ActiveSkillRows`（5 组）/ `PassiveSkillRows`（4 组，`SkillSlotRowViewModel`）+ `ActiveColumnHeaders`（0 / 10 / 15 / 50 / 100）/ `PassiveColumnHeaders`（10 / 10 / 15 / 50 / 100）+ 能量属性 `EnergyUsed` / `EnergyCapacity` / `EnergyText` / `EnergyCapacityHint` / `EnergyToolTip`；节点底层状态行分布按参考截图写死 —— 主动 5 行：`U U F F F`、`U F F P P`、`U F F P P`、`U F F F F`、`U U F F F`；被动 4 行：`F F F P P`、`F F F P P`、`F F F F P`、`F F F P P`（U=Unlocked、F=LockedFrame、P=LockedPlain；高亮单独用 `IsHighlighted`，初始主动第 3 行第 2 列）。技能数据库首次打开弹窗时才加载（`SkillDatabase.Default` 懒加载）。
 - 原「主技能占位配置」表单（点伤类型、关联属性、基础数值、规则说明）已从界面移除，但 `SkillViewModel` 的原成员与 `BuildState` 字段保留未删。
 
 ### 7.7 天赋页界面约定
@@ -493,11 +499,47 @@ dotnet run --project src/TorchlightBuild.App
 - `Levels`（`SkillLevel { Level, Text, DamageSummary }`）：每级一条，`Text` 为纯文本描述（`<br>` → 换行、`<hr>` → 空行分段、`<e>` 保留链接文字、HTML 实体反转义）；`DamageSummary` 来自 tlidb `damage_effective` 栏位（如「伤害倍率 130%」；主动 133 个、被动 8 个技能有此栏位，辅助没有）。`TextAt(level)` 有成长表时按等级取（越界夹到 1 ~ MaxLevel）、`DamageSummaryAt(level)` 同理；固定描述技能 `TextAt` 返回 `DetailsText`（为空时 `SimpleText`）。
 - **未收录**：召唤技能页面的「Minion /N」召唤物属性表（`skill_level / hp / damage / armour` 等）与「Alts / Skill Shop」等页面附属块不在技能等级数据范围内。
 - `Skill.IconFileName`：本地图标文件名（取 `IconUrl` 最后一段把扩展名换成 `.png`，如 `Icon_Skill_Leapslam_128.png`），对应 `App/Assets/Skills/<IconFileName>`；`tools/fetch_tlidb_skill_icons.py` 下载 385 个去重图标中的 380 个（`Icon_Skill_Blizzard_128`、`Icon_Support_Blind_128`、`UI_SkillIcon_Support_SelflessSpecial_Icon_128`、`UI_Skill_ArrowSpirit_Icon_128`、`UI_Skill_LightingTreat_Icon_128` 在 CDN 上 403 缺失，界面用技能名首字占位）。
-- `SkillLoadout`（`SkillLoadout.cs`）：技能页装配 —— 主动 5 行（`ActiveRowCount = 5`）+ 被动 4 行（`PassiveRowCount = 4`），每行 1 个主技能（`GetSkill` / `SetSkill`）+ 5 个辅助技能槽（`SupportSlotCount = 5`，`GetSupport` / `SetSupport`）；只存 id（null = 未选择），写入时校验：主动行只接受 `Active`、被动行只接受 `Passive`、辅助槽只接受 `Support`，id 不存在或类型不符抛 `ArgumentException`，行号 / 槽位越界抛 `ArgumentOutOfRangeException`。
+- `SkillLoadout`（`SkillLoadout.cs`）：技能页装配 —— 主动 5 行（`ActiveRowCount = 5`）+ 被动 4 行（`PassiveRowCount = 4`），每行 1 个主技能（`GetSkill` / `SetSkill`）+ 5 个辅助技能槽（`SupportSlotCount = 5`，`GetSupport` / `SetSupport`）；只存 id（null = 未选择），写入时校验：主动行只接受 `Active`、被动行只接受 `Passive`、辅助槽只接受 `Support`，id 不存在或类型不符抛 `ArgumentException`，行号 / 槽位越界抛 `ArgumentOutOfRangeException`；**同一行（一组）内不能重复使用相同的辅助技能**（同组其他槽位已有时抛 `ArgumentException`，`IsSupportInRow(isPassive, row, supportId, exceptSlot)` 供界面判断）。
 - `SkillDatabase`（`SkillDatabase.cs`）：`Default`（内嵌加载一次）/ `FromJson` / `LoadEmbedded` / `Find(id)` / `ByKind(kind)` / `FindByTag(tag)`、`ActiveSource` / `SupportSource` / `PassiveSource` / `FetchedAt` / `Note`；构造时校验 id 唯一、`kind` 与所在数组一致、等级数据完整连续。
-- **接入现状**：技能库已接入技能页的技能选择弹窗（7.6，主动 / 被动 / 辅助选择、图标、按名称与标签搜索、清空该槽）；技能等级与节点解锁、技能数值参与伤害计算、计算页词缀列表接入技能词缀均尚未实现。
+- **能量**：主动行辅助槽耗能 `0 / 10 / 15 / 50 / 100`，被动行辅助槽 `10 / 10 / 15 / 50 / 100`（`SupportEnergyCosts(isPassive)` / `SupportEnergyCost(isPassive, slot)`）；`EnergyUsed` = 已装配辅助技能按所在槽位累加（空槽不计）；上限 = 430 + 角色等级（`GameConstants.BaseSkillEnergy` / `SkillEnergyCapacityForLevel`）。
+- **接入现状**：技能库已接入技能页的技能选择弹窗（7.6，主动 / 被动 / 辅助选择、图标、按名称与标签搜索、清空该槽、同组辅助技能去重、能量统计与显示）；技能等级与节点解锁、技能数值参与伤害计算、计算页词缀列表接入技能词缀均尚未实现。
 
-## 11. 路线图
+## 11. 装备物品库（基础装备与基础词条）
+
+> 数据来源：[tlidb.com/cn/Craft](https://tlidb.com/cn/Craft) 的「词缀」页签主表（列 = 词缀效果 / 来源 / 类型）。
+> 刷新：`python tools/fetch_tlidb_equipments.py`（带缓存 `tools/.cache/Craft.html`，支持 `--offline`）→ 产出 `Core/Data/equipments.json`（内嵌资源，逻辑名 `TorchlightBuild.Core.Data.equipments.json`，约 223 KB）。
+> 规则调整必须同步本节、Core 注释与 `EquipmentDatabaseTests`。
+
+### 11.1 收录范围
+
+- 本次只构建 **38 种装备类型** 的基础装备（11 个分类，顺序固定）：
+  - 单手（10）：爪 / 匕首 / 单手剑 / 单手锤 / 单手斧 / 法杖 / 灵杖 / 魔杖 / 手杖 / 手枪；
+  - 双手（9）：双手剑 / 双手锤 / 双手斧 / 锡杖 / 武杖 / 弓 / 弩 / 火枪 / 火炮；
+  - 头部（3）：力量头部 / 敏捷头部 / 智慧头部；胸甲（3）：力量胸甲 / 敏捷胸甲 / 智慧胸甲；
+  - 手套（3）：力量手套 / 敏捷手套 / 智慧手套；鞋子（3）：力量鞋子 / 敏捷鞋子 / 智慧鞋子；
+  - 盾牌（3）：力量盾牌 / 敏捷盾牌 / 智慧盾牌；
+  - 项链 / 戒指 / 灵戒 / 腰带（各 1）。
+- 只读取 Craft 页主表中 **类型 = 基础词缀** 的行（「读取物品的基础词条，形成基础装备」）：每个装备类型形成一件「基础装备」= 装备类型 + 该类型全部基础词条（保持页面顺序）。
+- **不收录**：侵蚀基底、初阶 / 进阶 / 至臻前后缀、传奇装备词缀（如「飞鸟」「混乱终焉」等）、序列词缀，以及追忆 / 神格 / 魂烛 / 追随者等其他表；通用词条库（`AffixSeedData`，占位示例）与追忆词缀库（`memories.json`）保持原样。
+
+### 11.2 数据结构（`Core/Equipment/`）
+
+| 文件 | 职责 |
+| --- | --- |
+| `EquipmentCategory.cs` | `EquipmentCategory` 11 个分类枚举 + `EquipmentCategories`（`All` / `DisplayName` / `TryParse`） |
+| `EquipmentAffixRange.cs` | 基础词条的一个数值项：`Min` / `Max` / `Percent`、`HasRange`、`ValueAt(ratio)`、`FormatNumber` |
+| `EquipmentBaseAffix.cs` | 一条基础词条：`Id`（`equipment.{装备id}.base.{modifierId}`）、`ModifierId`（tlidb `data-modifier-id`）、`Tier`（0 / 1 / 2，`TierLabel` = T0 / T1 / T2）、`Text` / `Lines`、`Ranges`、`HasNumeric` / `HasRange` |
+| `EquipmentDefinition.cs` | 一件基础装备：`Id`（英文名小写连字符，如 `claw` / `str-helmet`）、`Name`、`EnglishName`、`Category`、`BaseAffixes`、`FindBaseAffix(modifierId)` |
+| `EquipmentDatabase.cs` | 读取内嵌 `Data/equipments.json`：`Default` / `FromJson` / `LoadEmbedded`、`Equipments` / `Categories` / `AllBaseAffixes`、`Find` / `FindByName` / `ByCategory` / `FindBaseAffix` / `FindBaseAffixByModifierId` |
+
+- 共 **38 件基础装备、785 条基础词条**（与 tlidb Craft 页主表各类型的「基础词缀」行数一致）：爪 20 / 匕首 20 / 单手剑 20 / 单手锤 20 / 单手斧 20 / 法杖 19 / 灵杖 18 / 魔杖 18 / 手杖 19 / 手枪 19 / 双手剑 23 / 双手锤 24 / 双手斧 23 / 锡杖 21 / 武杖 23 / 弓 23 / 弩 22 / 火枪 22 / 火炮 23 / 力量头部 22 / 敏捷头部 24 / 智慧头部 21 / 力量胸甲 20 / 敏捷胸甲 22 / 智慧胸甲 20 / 力量手套 18 / 敏捷手套 21 / 智慧手套 18 / 力量鞋子 18 / 敏捷鞋子 21 / 智慧鞋子 18 / 力量盾牌 17 / 敏捷盾牌 17 / 智慧盾牌 17 / 项链 25 / 戒指 28 / 灵戒 24 / 腰带 17。
+- 英文名与装备 id 取自 tlidb 英文站 Craft 页（按 modifier-id 集合与中文页一一对应）：爪 = Claw、法杖 = Wand、灵杖 = Rod、魔杖 = Scepter、手杖 = Cane、锡杖 = Tin Staff、武杖 = Cudgel、火炮 = Fire Cannon、力量头部 = STR Helmet、灵戒 = Spirit Ring 等。
+- **档位**：tlidb 原始档位 `tier0 / tier1 / tier2` → `Tier` 0 / 1 / 2（`TierLabel` = T0 / T1 / T2；全库分布 tier0 188 · tier1 193 · tier2 404）。基础词条每条只出现一次，不是同一词条的多个档位区间（与 `AffixDefinition` 的 5 个 t 阶不同）。
+- **文本**：`Text` 为纯文本（去标签、保留 `<e>` 链接文字、`<br/>` → `\n`、`&ndash;` 统一为 ASCII `-`），`Lines` 为按行拆分结果；全库 56 条多行词条（如双手剑「暴击幸运\n(-50--40)% 暴击值」）。
+- **数值项**：每个 `<span class="text-mod">` 解析为一个 `EquipmentAffixRange`：`+(20-24)%` → `Min` 20 / `Max` 24 / `Percent` true；`+(54-74)` → `Min` 54 / `Max` 74 / `Percent` false；`(-50--40)%` → 负区间；固定值（`+1`、`10`、`+100%`）`Min = Max`、`HasRange` false；`Percent` = 该 text-mod 之后紧跟 `%`。全库 923 个数值项（其中 457 个百分比、726 个波动区间）；29 条纯文本词条（如「免疫冰结」）`Ranges` 为空。
+- **尚未完成**：基础词条尚未映射到 `StatKeys` / `AffixKind` / `AffixValueType`（未折算为可聚合词条），未进入 `AffixLibrary`、词缀库页（`AffixCatalogBuilder`）与「计算」页；装备页签仍为占位面板；侵蚀基底、前后缀、传奇词缀与装备实例（掷值、词条位）待后续接入。
+
+## 12. 路线图
 
 - [x] 角色页布局：左 1/3 角色选择 + 大图；右 2/3 上下 1 : 2 = 追忆选择（0~3 槽位）/ 英雄特性
 - [x] 英雄特性数据接入（28 个英雄，tlidb 抓取；特性分两种：非树状 = 四个互斥选择（需求等级 1 默认激活，45 / 60 / 75 由 本源 / 守己 / 奋进 追忆激活），树状 = 每携带一个追忆特性天赋点 +1；3 个树状特性英雄的选点规则与界面）
@@ -509,6 +551,8 @@ dotnet run --project src/TorchlightBuild.App
 - [x] 天赋页：选择天赋板界面（4 个槽位；1 号槽位只能选 6 块「……之神」基础板，2 ~ 4 号槽位从 24 块进阶板中选择，排除新神 / 冥王；数据 `talents.json` + 30 张头像）
 - [x] 技能库（第 10 节）：主动 214（1 ~ 20 级）/ 辅助 155（1 ~ 40 级）/ 被动 55（1 ~ 40 级），页面原生标签 + 主动 / 辅助 / 被动类型标签（`skills.json` + `SkillDatabase` + 380 张图标）
 - [x] 技能页技能选择（第 7.6）：左侧六边形选主动 / 被动技能、右侧 5 × 9 辅助技能槽选辅助技能，弹窗支持按名称 / 标签搜索与清空该槽，`SkillLoadout` 记录装配
+- [x] 技能页美化与规则：同一行技能为一组、组内辅助技能不可重复（弹窗标记「本组已用」）；右上角能量 = 已用 / 上限（上限 = 430 + 角色等级；主动槽 0 / 10 / 15 / 50 / 100，被动槽 10 / 10 / 15 / 50 / 100）
+- [x] 装备物品库（第 11 节）：tlidb Craft 页 38 种装备类型的基础装备 + 785 条基础词条（`equipments.json` + `EquipmentDatabase`；基础装备 = 装备类型 + 基础词缀行，含档位 T0~T2 与数值项）；装备页签 / 词缀库页 / 计算页接入待后续
 - [ ] 技能等级、节点解锁与技能数值接入计算页 / 词缀库 / 伤害计算
 - [x] 天赋树数据与加点逻辑：30 块板真实天赋树（tlidb 详情页 SVG 解析：节点 / 连线 / 核心天赋 + 121 张节点图标 + 132 张核心图标）；天赋点 = 等级 − 1 + 16，4 槽位共享总池；列门槛 / 前置 / 核心天赋（12 / 24 达门槛任选 1 个、组内互斥、跌破自动清空）/ 减点合法性 / LIFO 裁剪；界面左键加点、右键减点、核心天赋点选与取消（词条折算未接入）
 - [ ] 计算页词缀列表接入装备 / 天赋 / 神格 / 天命 / 宠物物品模型

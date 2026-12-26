@@ -30,6 +30,14 @@ public static class GameConstants
     /// <summary>天赋点公式：等级 − 1 + 16（等级低于 1 按 1 处理）。</summary>
     public static int TalentPointsForLevel(int level) => Math.Max(1, level) - 1 + BaseTalentPoints;
 
+    // ---------- 技能能量 ----------
+
+    /// <summary>技能能量上限基数：能量上限 = 430 + 角色等级（写死）。</summary>
+    public const int BaseSkillEnergy = 430;
+
+    /// <summary>技能能量上限公式：430 + 角色等级（等级低于 1 按 1 处理）。</summary>
+    public static int SkillEnergyCapacityForLevel(int level) => BaseSkillEnergy + Math.Max(1, level);
+
     // ---------- 移动 ----------
 
     /// <summary>基础移动速度：每秒 6.5 米。</summary>

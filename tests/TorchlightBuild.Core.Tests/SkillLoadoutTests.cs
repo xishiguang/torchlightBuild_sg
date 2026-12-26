@@ -169,6 +169,124 @@ public class SkillLoadoutTests
     }
 
     [Fact]
+    public void SetSupport_Rejects_Duplicate_Support_In_Same_Row_Group()
+    {
+        var loadout = new SkillLoadout(Db);
+        Assert.Equal(SkillKind.Support, Db.Find(SupportId)!.Kind);
+
+        loadout.SetSupport(false, 1, 0, SupportId);
+
+        // 同一组（同一行）其他槽位放入相同辅助技能 → 拒绝，原槽位不变
+        ArgumentException ex = Assert.Throws<ArgumentException>(() => loadout.SetSupport(false, 1, 3, SupportId));
+        Assert.Contains("不能重复", ex.Message);
+        Assert.Equal(SupportId, loadout.GetSupport(false, 1, 0));
+        Assert.Null(loadout.GetSupport(false, 1, 3));
+
+        // 同一槽位重复设置同一个辅助技能不算冲突
+        loadout.SetSupport(false, 1, 0, SupportId);
+        Assert.Equal(SupportId, loadout.GetSupport(false, 1, 0));
+
+        // 其他行（其他组，无论主动 / 被动）可以放同一个辅助技能
+        loadout.SetSupport(false, 2, 0, SupportId);
+        loadout.SetSupport(true, 0, 4, SupportId);
+        Assert.Equal(SupportId, loadout.GetSupport(false, 2, 0));
+        Assert.Equal(SupportId, loadout.GetSupport(true, 0, 4));
+
+        // 原槽位清空后，该辅助技能可以放到同组其他槽位
+        loadout.SetSupport(false, 1, 0, null);
+        loadout.SetSupport(false, 1, 3, SupportId);
+        Assert.Equal(SupportId, loadout.GetSupport(false, 1, 3));
+
+        // 同一组内放不同辅助技能不受影响
+        loadout.SetSupport(false, 1, 1, SupportId2);
+        Assert.Equal(SupportId2, loadout.GetSupport(false, 1, 1));
+    }
+
+    [Fact]
+    public void IsSupportInRow_Reports_Usage_And_Ignores_Given_Slot()
+    {
+        var loadout = new SkillLoadout(Db);
+        loadout.SetSupport(false, 0, 2, SupportId);
+
+        Assert.True(loadout.IsSupportInRow(false, 0, SupportId));
+        Assert.False(loadout.IsSupportInRow(false, 0, SupportId, exceptSlot: 2));
+        Assert.False(loadout.IsSupportInRow(false, 0, SupportId2));
+        Assert.False(loadout.IsSupportInRow(false, 1, SupportId));
+        Assert.False(loadout.IsSupportInRow(true, 0, SupportId));
+        Assert.False(loadout.IsSupportInRow(false, 0, null));
+        Assert.False(loadout.IsSupportInRow(false, 0, string.Empty));
+
+        loadout.SetSupport(true, 2, 4, SupportId2);
+        Assert.True(loadout.IsSupportInRow(true, 2, SupportId2));
+        Assert.False(loadout.IsSupportInRow(true, 2, SupportId2, exceptSlot: 4));
+    }
+
+    [Fact]
+    public void SupportEnergyCosts_Match_Active_And_Passive_Slot_Tables()
+    {
+        Assert.Equal(new[] { 0, 10, 15, 50, 100 }, SkillLoadout.SupportEnergyCosts(false));
+        Assert.Equal(new[] { 10, 10, 15, 50, 100 }, SkillLoadout.SupportEnergyCosts(true));
+
+        for (int slot = 0; slot < SkillLoadout.SupportSlotCount; slot++)
+        {
+            Assert.Equal(SkillLoadout.SupportEnergyCosts(false)[slot], SkillLoadout.SupportEnergyCost(false, slot));
+            Assert.Equal(SkillLoadout.SupportEnergyCosts(true)[slot], SkillLoadout.SupportEnergyCost(true, slot));
+        }
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => SkillLoadout.SupportEnergyCost(false, 5));
+    }
+
+    [Fact]
+    public void EnergyUsed_Accumulates_From_Used_Support_Slots_And_Reverts_On_Clear()
+    {
+        var loadout = new SkillLoadout(Db);
+        Assert.Equal(0, loadout.EnergyUsed);
+
+        // 主动行：0 / 10 / 15 / 50 / 100（同一组内用不同辅助技能）
+        loadout.SetSupport(false, 0, 0, SupportId);              // +0
+        Assert.Equal(0, loadout.EnergyUsed);
+        loadout.SetSupport(false, 0, 1, SupportId2);             // +10
+        Assert.Equal(10, loadout.EnergyUsed);
+        loadout.SetSupport(false, 0, 2, "Multistrike");          // +15
+        Assert.Equal(25, loadout.EnergyUsed);
+        loadout.SetSupport(false, 0, 3, "Projectile_Split");     // +50
+        Assert.Equal(75, loadout.EnergyUsed);
+        loadout.SetSupport(false, 0, 4, "Increased_Area");       // +100
+        Assert.Equal(175, loadout.EnergyUsed);
+
+        // 被动行：10 / 10 / 15 / 50 / 100
+        loadout.SetSupport(true, 0, 0, SupportId);               // +10
+        Assert.Equal(185, loadout.EnergyUsed);
+        loadout.SetSupport(true, 0, 1, SupportId2);              // +10
+        Assert.Equal(195, loadout.EnergyUsed);
+        loadout.SetSupport(true, 1, 2, "Multistrike");           // +15
+        Assert.Equal(210, loadout.EnergyUsed);
+        loadout.SetSupport(true, 2, 3, "Projectile_Split");      // +50
+        Assert.Equal(260, loadout.EnergyUsed);
+        loadout.SetSupport(true, 3, 4, "Increased_Area");        // +100
+        Assert.Equal(360, loadout.EnergyUsed);
+
+        // 清空槽位后能量回落；替换为另一个辅助技能按新槽位（同一格）计费不变
+        loadout.SetSupport(false, 0, 4, null);
+        Assert.Equal(260, loadout.EnergyUsed);
+        loadout.SetSupport(false, 0, 4, "Increased_Area");
+        Assert.Equal(360, loadout.EnergyUsed);
+        loadout.SetSupport(true, 3, 4, null);
+        Assert.Equal(260, loadout.EnergyUsed);
+    }
+
+    [Fact]
+    public void EnergyCapacity_Is_430_Plus_Character_Level()
+    {
+        Assert.Equal(430, GameConstants.BaseSkillEnergy);
+        Assert.Equal(431, GameConstants.SkillEnergyCapacityForLevel(1));
+        Assert.Equal(520, GameConstants.SkillEnergyCapacityForLevel(90));
+        Assert.Equal(530, GameConstants.SkillEnergyCapacityForLevel(100));
+        Assert.Equal(431, GameConstants.SkillEnergyCapacityForLevel(0));
+        Assert.Equal(431, GameConstants.SkillEnergyCapacityForLevel(-10));
+    }
+
+    [Fact]
     public void IconFileName_Is_Derived_From_IconUrl()
     {
         Assert.Equal("Icon_Skill_Leapslam_128.png", Db.Find(ActiveId)!.IconFileName);

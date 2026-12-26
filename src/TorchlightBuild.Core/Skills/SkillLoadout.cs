@@ -4,7 +4,12 @@ namespace TorchlightBuild.Core.Skills;
 /// 技能页的技能装配：主动技能 5 行 + 被动技能 4 行，每行 1 个主技能（主动 / 被动）+ 5 个辅助技能槽。
 /// <para>
 /// 只存技能 id（未选择时为 null），并校验技能类型：主动行只能放主动技能、被动行只能放被动技能、
-/// 辅助槽只能放辅助技能。只负责数据与校验，不参与伤害 / 生存计算。
+/// 辅助槽只能放辅助技能；**同一行技能为一组，组内不能重复使用相同的辅助技能**。
+/// </para>
+/// <para>
+/// 能量：每位已放入的辅助技能按所在槽位提供能量 —— 主动行 0 / 10 / 15 / 50 / 100，
+/// 被动行 10 / 10 / 15 / 50 / 100；能量上限 = 430 + 角色等级（见 <see cref="GameConstants.SkillEnergyCapacityForLevel"/>）。
+/// 只负责数据与校验，不参与伤害 / 生存计算。
 /// </para>
 /// </summary>
 public sealed class SkillLoadout
@@ -17,6 +22,9 @@ public sealed class SkillLoadout
 
     /// <summary>每行右侧的辅助技能槽数量（列头 0 / 10 / 15 / 50 / 100）。</summary>
     public const int SupportSlotCount = 5;
+
+    private static readonly int[] ActiveEnergyCosts = { 0, 10, 15, 50, 100 };
+    private static readonly int[] PassiveEnergyCosts = { 10, 10, 15, 50, 100 };
 
     private readonly SkillDatabase _database;
     private readonly string?[] _activeSkills = new string?[ActiveRowCount];
@@ -76,7 +84,7 @@ public sealed class SkillLoadout
 
     /// <summary>
     /// 设置某一行某个辅助技能槽的辅助技能（传 null 清空）。只接受 <see cref="SkillKind.Support"/>，
-    /// 放主动 / 被动技能或 id 不存在时抛 <see cref="ArgumentException"/>。
+    /// 放主动 / 被动技能、id 不存在，或该辅助技能已在本组其他辅助槽中使用时抛 <see cref="ArgumentException"/>。
     /// </summary>
     public void SetSupport(bool isPassive, int row, int slot, string? skillId)
     {
@@ -92,6 +100,16 @@ public sealed class SkillLoadout
                     $"辅助技能槽只能放辅助技能，不能放「{skill.Name}」（{skill.KindTag}）。",
                     nameof(skillId));
             }
+
+            for (int other = 0; other < SupportSlotCount; other++)
+            {
+                if (other != slot && string.Equals(GetSupport(isPassive, row, other), skillId, StringComparison.Ordinal))
+                {
+                    throw new ArgumentException(
+                        $"同一组技能中不能重复使用相同的辅助技能：「{skill.Name}」已在本组第 {other + 1} 个辅助槽中。",
+                        nameof(skillId));
+                }
+            }
         }
 
         if (isPassive)
@@ -101,6 +119,81 @@ public sealed class SkillLoadout
         else
         {
             _activeSupports[row, slot] = skillId;
+        }
+    }
+
+    /// <summary>
+    /// 判断某个辅助技能是否已在本组（同一行）的其他辅助槽中使用（用于选择弹窗标记不可重复选择）。
+    /// <paramref name="exceptSlot"/> 指定要忽略的槽位（通常是当前正在编辑的槽位本身）。
+    /// </summary>
+    public bool IsSupportInRow(bool isPassive, int row, string? supportId, int? exceptSlot = null)
+    {
+        ValidateRow(isPassive, row);
+        if (exceptSlot is int ignored)
+        {
+            ValidateSlot(ignored);
+        }
+
+        if (string.IsNullOrEmpty(supportId))
+        {
+            return false;
+        }
+
+        for (int slot = 0; slot < SupportSlotCount; slot++)
+        {
+            if (slot == exceptSlot)
+            {
+                continue;
+            }
+
+            if (string.Equals(GetSupport(isPassive, row, slot), supportId, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>某类技能行 5 个辅助槽的能量值（主动：0 / 10 / 15 / 50 / 100；被动：10 / 10 / 15 / 50 / 100）。</summary>
+    public static IReadOnlyList<int> SupportEnergyCosts(bool isPassive) => isPassive ? PassiveEnergyCosts : ActiveEnergyCosts;
+
+    /// <summary>某一行第 <paramref name="slot"/> 个辅助槽的能量值（按主动 / 被动行取对应表）。</summary>
+    public static int SupportEnergyCost(bool isPassive, int slot)
+    {
+        ValidateSlot(slot);
+        return (isPassive ? PassiveEnergyCosts : ActiveEnergyCosts)[slot];
+    }
+
+    /// <summary>当前已装配的辅助技能提供的总能量（各已占用辅助槽位的能量值之和；空槽位不计）。</summary>
+    public int EnergyUsed
+    {
+        get
+        {
+            int total = 0;
+            for (int row = 0; row < ActiveRowCount; row++)
+            {
+                for (int slot = 0; slot < SupportSlotCount; slot++)
+                {
+                    if (_activeSupports[row, slot] is not null)
+                    {
+                        total += ActiveEnergyCosts[slot];
+                    }
+                }
+            }
+
+            for (int row = 0; row < PassiveRowCount; row++)
+            {
+                for (int slot = 0; slot < SupportSlotCount; slot++)
+                {
+                    if (_passiveSupports[row, slot] is not null)
+                    {
+                        total += PassiveEnergyCosts[slot];
+                    }
+                }
+            }
+
+            return total;
         }
     }
 

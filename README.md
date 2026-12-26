@@ -4,15 +4,15 @@
 
 C# / .NET 8 + WPF 桌面应用，纯 MVVM、零第三方 UI 依赖；计算逻辑独立在 `TorchlightBuild.Core`，配 xUnit 单元测试。
 
-> ⚠️ 当前为骨架版本：基础规则（生命/护盾/护甲/抗性/闪避/暴击/三类点伤等）已按游戏帮助手册实现并有测试覆盖，但**词条区间仍为占位示例**、怪物护甲逐级表为线性占位；追忆基础属性按稀有度三档（稀有 / 卓越 / 至臻）取值；英雄特性为 tlidb 抓取的真实文字数据但尚未折算为词条数值；「计算」页当前只展示其他页签物品的词缀列表（不展示输出与生存），「词缀库」页只读展示全部已记录词缀、支持搜索并可展开查看各档位数值；装备 / 神格 / 宠物 / 追随者页签为占位面板；天赋页已接入 30 块天赋板（6 块「……之神」+ 24 块进阶板）、4 槽位选择界面与真实天赋树（节点 / 连线 / 核心天赋，天赋点 = 等级 − 1 + 16，左键加点、右键减点、核心天赋达门槛点选），但节点效果尚未折算为词条；技能库已收录 tlidb 全部 424 个技能（主动 214 / 辅助 155 / 被动 55，含 1 ~ 20 / 1 ~ 40 级数据与原生标签 + 主动 / 辅助 / 被动标签），技能页已接入技能选择弹窗（主动 / 被动 / 辅助，可按名称与标签搜索），但技能等级、节点解锁与技能数值尚未参与计算。
+> ⚠️ 当前为骨架版本：基础规则（生命/护盾/护甲/抗性/闪避/暴击/三类点伤等）已按游戏帮助手册实现并有测试覆盖，但**词条区间仍为占位示例**、怪物护甲逐级表为线性占位；追忆基础属性按稀有度三档（稀有 / 卓越 / 至臻）取值；英雄特性为 tlidb 抓取的真实文字数据但尚未折算为词条数值；「计算」页当前只展示其他页签物品的词缀列表（不展示输出与生存），「词缀库」页只读展示全部已记录词缀、支持搜索并可展开查看各档位数值；**装备物品库**已从 tlidb Craft 页收录 38 种装备类型的基础装备（785 条基础词条，`equipments.json` + `EquipmentDatabase`），但装备页签仍为占位面板；神格 / 宠物 / 追随者页签为占位面板；天赋页已接入 30 块天赋板（6 块「……之神」+ 24 块进阶板）、4 槽位选择界面与真实天赋树（节点 / 连线 / 核心天赋，天赋点 = 等级 − 1 + 16，左键加点、右键减点、核心天赋达门槛点选），但节点效果尚未折算为词条；技能库已收录 tlidb 全部 424 个技能（主动 214 / 辅助 155 / 被动 55，含 1 ~ 20 / 1 ~ 40 级数据与原生标签 + 主动 / 辅助 / 被动标签），技能页已接入技能选择弹窗（主动 / 被动 / 辅助，可按名称与标签搜索）、同组辅助技能去重（同一行为一组，组内不可重复）与右上角能量显示（已用 / 上限，上限 = 430 + 角色等级；主动槽 0 / 10 / 15 / 50 / 100，被动槽 10 / 10 / 15 / 50 / 100），但技能等级、节点解锁与技能数值尚未参与计算。
 
 ## 功能现状
 
 | 页签 | 状态 |
 | --- | --- |
 | 角色 | ✅ 左 1/3 上下 2 : 3 —— 上 2/5：角色大图（整张图即「更换角色」按钮，点击弹出**选择英雄特性弹窗**：按角色行分组、每行展示该角色的特性卡片「简称序号 + 特性流派名」，可按角色名 / 特性名搜索，当前特性绿色高亮 + ✔，无左右切换与属性输入）+ 底部「角色等级（1 ~ 100，超出重置为 90）」；下 3/5：**已选择的特性**（当前生效特性的名称 + 需求等级 + `Lv.N`，悬停看效果）与**追忆属性**（三个追忆已选词条按同名相加汇总，如「力量 +70」「暴击伤害 +42%」）；右 2/3 上下 1 : 2 —— 上 1/3「追忆选择」（槽位 0 锁定；1 / 2 / 3 = 本源的追忆 / 守己的追忆 / 奋进的追忆，**点击追忆图标弹出编辑弹窗**：稀有度三档（稀有紫 / 卓越金 / 至臻红），追忆等级与稀有度绑定且不可修改（稀有 30 / 卓越 40 / 至臻 50，默认稀有 30 级）、1 基础 + 2 固有 + 2 随机词条按标签过滤选择、区间型词缀可选 roll 值如 2~4、特性等级：基础 1 级 + 对应追忆等级 30 / 50 级各 +1 + 追忆词条「英雄特性等级」如 +2）、下 2/3 英雄特性选择（非树状英雄为**星座式特性面板**：四个互斥选择 —— 左侧基础特性光球默认激活，三列对应需求等级 45 / 60 / 75 三组，分别由 本源 / 守己 / 奋进 追忆激活；中央圆形徽章显示对应特性图标与 `Lv.N` 等级角标，周围六边形节点选择候选特性，选中后金色高亮并点亮连线，列底显示当前选择的特性名称，未选择时红字「未选择特性」；树状英雄保持节点树，每携带一个追忆特性天赋点 +1；特性等级按需求等级对应追忆：45 ↔ 本源、60 ↔ 守己、75 ↔ 奋进） |
-| 装备 | 🧩 占位面板（规划模块列表） |
-| 技能 | ✅ 技能选择（参照游戏技能页）：**主动技能 5 行（列头 0 / 10 / 15 / 50 / 100）+ 被动技能 4 行（列头 10 / 10 / 15 / 50 / 100）**；左侧六边形槽（主动蓝 / 被动红）点击弹出「选择主动技能 / 选择被动技能」弹窗，右侧 5 × 9 个辅助技能槽点击弹出「选择辅助技能」弹窗；弹窗卡片 = 技能图标 + 名称 + 原生标签，支持按名称 / 标签搜索（空格分隔多关键词）与「清空该槽」；选定后六边形显示技能图标 + 名称，辅助槽显示辅助技能图标（当前槽位高亮）；装配记录在 `SkillLoadout`（主动行只收主动、被动行只收被动、辅助槽只收辅助）；技能等级、节点解锁与技能数值参与计算尚未接入 |
+| 装备 | 🧩 占位面板（规划模块列表）；装备物品库数据与 Core 模型已建立（38 种装备类型的基础装备 + 785 条基础词条，见下文「装备物品库」） |
+| 技能 | ✅ 技能装配（参照游戏技能页并美化）：**主动技能 5 组（列头耗能 0 / 10 / 15 / 50 / 100）+ 被动技能 4 组（列头 10 / 10 / 15 / 50 / 100）**，顶部标题 + 右上角**能量徽章**（已用 / 上限，上限 = 430 + 角色等级；主动槽 0 / 10 / 15 / 50 / 100，被动槽 10 / 10 / 15 / 50 / 100，随已装配辅助技能累加）；每行一组圆角卡片（组号 01 ~ 05 / 01 ~ 04 + 主技能六边形 + 技能名 + 贯穿横线 + 5 个辅助槽），**同一组内不能重复使用相同的辅助技能**（弹窗里本组已用卡片置灰 +「本组已用」角标、点击无效）；左侧六边形（主动蓝 / 被动红）点击弹出「选择主动技能 / 选择被动技能」弹窗，辅助槽点击弹出「选择辅助技能」弹窗；弹窗卡片 = 图标 + 名称 + 原生标签，支持按名称 / 标签搜索与「清空该槽」；装配记录在 `SkillLoadout`（类型校验 + 同组去重 + 能量统计）；技能等级、节点解锁与技能数值参与计算尚未接入 |
 | 天赋 | ✅ 天赋板选择 + 真实天赋树与加点（参照 tlidb 天赋板详情页）：左侧「总览 + 天赋点 已用 / 总 + 4 个天赋板槽位 + 新神的造像」；右侧按当前槽位显示 —— **1 号槽位**只能选 6 块「……之神」旗幡（头像 + 神名 + 其下 4 枚进阶板徽记，底部「选择任意一个天赋板」）；**2 ~ 4 号槽位**从 24 块进阶板中选择（按所属之神分 6 列、每列 4 张卡片，排除新神 / 冥王）；**已选定**：天赋板头像 +「{天赋板名} · 当前天赋板已加 N 点天赋」+「重选 / 清空」+ `0 / 3 / 6 / 9 / 12 / 15 / 18` 刻度 + 真实天赋树（7 列 × 5 行节点、连线、顶部 12 / 24 核心天赋）——左键节点加点（+1）、右键节点减点（−1）、点击核心天赋选择 / 取消；天赋点 = 等级 − 1 + 16，4 块板共享总池，等级下降自动按加点顺序撤回超出点数；节点 / 核心效果尚未折算为词条、未接入计算页 |
 | 神格 | 🧩 占位面板 |
 | 宠物 | 🧩 占位面板 |
@@ -50,7 +50,8 @@ dotnet test tests/TorchlightBuild.Core.Tests/TorchlightBuild.Core.Tests.csproj
 │  │  ├─ Heroes/                  # 英雄与英雄特性：Hero / HeroTrait / HeroTraitSelection / HeroDatabase
 │  │  ├─ Talents/                 # 天赋板与天赋树：TalentBoard / TalentRules / TalentDatabase / TalentTree / TalentAllocation（TalentBoardAllocation、TalentLoadout）
 │  │  ├─ Skills/                  # 技能库：Skill / SkillLevel / SkillStat / SkillKind / SkillDatabase / SkillLoadout
-│  │  └─ Data/heroes.json, memories.json, talents.json, skills.json  # 内嵌数据（tlidb 抓取）
+│  │  ├─ Equipment/               # 装备物品库：EquipmentCategory / EquipmentAffixRange / EquipmentBaseAffix / EquipmentDefinition / EquipmentDatabase
+│  │  └─ Data/heroes.json, memories.json, talents.json, skills.json, equipments.json  # 内嵌数据（tlidb 抓取）
 │  └─ TorchlightBuild.App/        # WPF 界面（Themes / ViewModels / Views / Services / Assets/Heroes / Assets/Memories / Assets/Talents / Assets/Skills）
 ├─ tools/fetch_tlidb_heroes.py    # 抓取 tlidb.com/cn/Hero → heroes.json + 头像 / 特性图标 PNG
 ├─ tools/fetch_tlidb_memories.py  # 抓取 tlidb 追忆 → memories.json + 追忆图标 PNG
@@ -58,7 +59,8 @@ dotnet test tests/TorchlightBuild.Core.Tests/TorchlightBuild.Core.Tests.csproj
 ├─ tools/fetch_tlidb_talent_trees.py # 解析 tlidb 天赋板详情页 SVG → talents.json(tree) + 节点 / 核心图标 PNG（支持 --offline）
 ├─ tools/fetch_tlidb_skills.py    # 抓取 tlidb 技能 → skills.json（主动 / 辅助 / 被动）
 ├─ tools/fetch_tlidb_skill_icons.py # 下载 skills.json 的 iconUrl → Assets/Skills/*.png（380 张，5 个 CDN 缺失）
-└─ tests/TorchlightBuild.Core.Tests/  # 单元测试（251 项：生存 / 伤害 / 机动、词条库、英雄特性、追忆与 roll、词缀总览与搜索、档位数值、天赋点、天赋板数据库与槽位规则、天赋树与加点、技能库、技能装配与图标文件名）
+├─ tools/fetch_tlidb_equipments.py # 抓取 tlidb Craft 页 → equipments.json（38 种装备类型的基础装备 + 基础词条，支持 --offline）
+└─ tests/TorchlightBuild.Core.Tests/  # 单元测试（285 项：生存 / 伤害 / 机动、词条库、英雄特性、追忆与 roll、词缀总览与搜索、档位数值、天赋点、天赋板数据库与槽位规则、天赋树与加点、技能库、技能装配 / 同组去重 / 能量与图标文件名、装备物品库）
 ```
 
 ## 词条库设计摘要
@@ -85,6 +87,21 @@ var rolled = new[]
 };
 AffixTotals totals = AffixAggregator.Aggregate(rolled);
 double finalLife = totals.Apply(StatKeys.MaxLife, baseLife: 1000);
+```
+
+## 装备物品库（基础装备）
+
+- **数据**：`tools/fetch_tlidb_equipments.py` 读取 [tlidb.com/cn/Craft](https://tlidb.com/cn/Craft)「词缀」主表中 38 种装备类型的 **基础词缀**（类型 = 基础词缀）→ `Core/Data/equipments.json`（内嵌资源，约 223 KB；刷新：`python tools/fetch_tlidb_equipments.py`，缓存 `tools/.cache/Craft.html`，支持 `--offline`）。
+- **范围**（38 种装备类型 · 11 个分类）：单手 10（爪 / 匕首 / 单手剑 / 单手锤 / 单手斧 / 法杖 / 灵杖 / 魔杖 / 手杖 / 手枪）、双手 9（双手剑 / 双手锤 / 双手斧 / 锡杖 / 武杖 / 弓 / 弩 / 火枪 / 火炮）、头部 3（力量 / 敏捷 / 智慧）、胸甲 3、手套 3、鞋子 3、盾牌 3、项链 / 戒指 / 灵戒 / 腰带各 1。每件「基础装备」= 装备类型 + 该类型的全部基础词条（共 785 条，保持页面顺序）。
+- **字段**：基础词条含 `id`（`equipment.{装备id}.base.{modifierId}`）、`modifierId`（tlidb `data-modifier-id`）、`tier`（tlidb 原始档位 0 / 1 / 2，显示 T0 / T1 / T2）、`text`（纯文本，多行用 `\n`）、`ranges`（`min` / `max` / `percent`，固定值 min = max，纯文本词条为空）。全库 923 个数值项（457 个百分比、726 个波动区间），29 条纯文本词条，56 条多行词条。
+- **模型**（`TorchlightBuild.Core.Equipment`）：`EquipmentDatabase.Default`（`Equipments` / `Categories` / `AllBaseAffixes`、`Find` / `FindByName` / `ByCategory` / `FindBaseAffix` / `FindBaseAffixByModifierId`）、`EquipmentDefinition`、`EquipmentBaseAffix`、`EquipmentAffixRange`、`EquipmentCategory` / `EquipmentCategories`。
+- **尚未接入**：基础词条尚未映射到 `StatKeys` / `AffixKind`（未折算为可聚合词条），未进入词缀库页与「计算」页；装备页签仍为占位面板；侵蚀基底、初阶 / 进阶 / 至臻前后缀、传奇装备词缀等未收录。完整规则见 [`AGENTS.md`](AGENTS.md) 第 11 节。
+
+```csharp
+EquipmentDatabase db = EquipmentDatabase.Default;
+EquipmentDefinition claw = db.Find("claw")!;                 // 爪：20 条基础词条
+EquipmentBaseAffix first = claw.FindBaseAffix("1500100")!;   // 攻击附加 (10-13) - (14-19) 点物理伤害
+double max = first.Ranges[1].Max;                            // 19（T2 档区间上限）
 ```
 
 ## 角色与英雄特性（角色页）
@@ -125,7 +142,7 @@ python tools/fetch_tlidb_heroes.py
 - 每个技能包含：`id`、`name`、`kind`、`tags`、`iconUrl`、`simpleText`、`detailsText`、`stats`（主属性 / 魔力消耗 / 施法速度 / 伤害倍率 / 冷却时间 / 魔力消耗倍率 / 魔力封印）、`weaponRestriction`、`minionSkills` 与逐级 `levels`（`text` + 可选伤害倍率摘要 `damageSummary`，如「伤害倍率 130%」）。
 - 页面没有「成长」表的 14 个固定描述技能（主动 11 + 辅助 3）`levels` 为空，说明保留在 `simpleText` / `detailsText`；`skill.TextAt(level)` 会自动回退。
 - 图标：`tools/fetch_tlidb_skill_icons.py` 把 `iconUrl` 下载为 64px PNG 到 `App/Assets/Skills/`（380 张；5 个 CDN 403 缺失的图标用技能名首字占位）。
-- 技能页接入：左侧六边形选主动 / 被动技能、右侧 45 个辅助技能槽选辅助技能；弹窗支持搜索与「清空该槽」，结果写入 `SkillLoadout`（类型校验）。技能等级 / 节点解锁、计算页与词缀库接入尚未实现；完整规则见 [`AGENTS.md`](AGENTS.md) 第 10 节与 7.6。
+- 技能页接入：左侧六边形选主动 / 被动技能、右侧 45 个辅助技能槽选辅助技能；弹窗支持搜索与「清空该槽」，结果写入 `SkillLoadout`（类型校验）。**同一行技能为一组，组内不能重复使用相同的辅助技能**（选择弹窗里本组已用的辅助技能置灰并标记「本组已用」）。**能量**：右上角显示 `已用/上限`，上限 = 430 + 角色等级（`GameConstants.SkillEnergyCapacityForLevel`），已用 = 已装配辅助技能按槽位累加（主动行辅助槽 0 / 10 / 15 / 50 / 100，被动行辅助槽 10 / 10 / 15 / 50 / 100，`SkillLoadout.EnergyUsed`）。技能等级 / 节点解锁、计算页与词缀库接入尚未实现；完整规则见 [`AGENTS.md`](AGENTS.md) 第 10 节与 7.6。
 
 ## 基础数值与公式（生存 / 伤害 / 机动）
 
@@ -153,7 +170,9 @@ python tools/fetch_tlidb_heroes.py
 
 - [x] 技能库数据：主动 214（1 ~ 20 级）/ 辅助 155（1 ~ 40 级）/ 被动 55（1 ~ 40 级），页面原生标签 + 主动 / 辅助 / 被动标签（`skills.json` + `SkillDatabase` + 380 张图标）
 - [x] 技能页技能选择：左侧六边形选主动 / 被动技能、右侧辅助槽选辅助技能，弹窗按名称 / 标签搜索、可清空该槽（`SkillLoadout`）
+- [x] 技能页美化与规则：同一行技能为一组、组内辅助技能不可重复（弹窗置灰「本组已用」）；右上角能量 = 已用 / 上限（上限 = 430 + 角色等级；主动槽 0 / 10 / 15 / 50 / 100，被动槽 10 / 10 / 15 / 50 / 100）
 - [x] 天赋树数据与加点：30 块板真实天赋树（tlidb 详情页 SVG 解析节点 / 连线 / 核心天赋 + 节点与核心图标）、天赋点 = 等级 − 1 + 16 共享总池、列门槛 / 前置 / 核心天赋点选（12 / 24 组，互斥、跌破清空）/ 减点合法性 / LIFO 裁剪，界面左键加点右键减点
+- [x] 装备物品库数据：tlidb Craft 页 38 种装备类型的基础装备 + 785 条基础词条（`equipments.json` + `EquipmentDatabase`，含档位 T0~T2 与数值项）；装备页签 / 词缀库页 / 计算页接入待后续
 - [ ] 技能等级、节点解锁与技能数值接入计算页 / 词缀库 / 伤害计算
 - [ ] 物品模型：各物品由 `RolledAffix` 列表构成并带容器标签
 - [ ] 词条库接入计算层（用 `AffixTotals.Apply` 产出最终属性）
