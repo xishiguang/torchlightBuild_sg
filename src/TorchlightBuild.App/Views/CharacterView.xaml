@@ -947,7 +947,7 @@
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
 
-                                    <!-- 三列底部激活说明：45 / 60 / 75 级特性组分别由 本源 / 守己 / 奋进 追忆激活 -->
+                                    <!-- 三列底部说明：当前选择的特性名称；未选择时红字提示「未选择特性」 -->
                                     <ItemsControl ItemsSource="{Binding TraitColumns}">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
@@ -965,7 +965,18 @@
                                                 <Border Width="156" Background="#33141B2E" BorderBrush="#5593B4F0" BorderThickness="1"
                                                         CornerRadius="9" Padding="6,2" ToolTip="{Binding ActivationNote}">
                                                     <TextBlock Text="{Binding ActivationText}" FontSize="10.5" FontWeight="SemiBold"
-                                                               Foreground="#C8D6F5" HorizontalAlignment="Center" />
+                                                               HorizontalAlignment="Center">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Foreground" Value="#C8D6F5" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding HasSelection}" Value="False">
+                                                                        <Setter Property="Foreground" Value="#F87171" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
                                                 </Border>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>

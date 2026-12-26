@@ -236,6 +236,10 @@ public sealed class TraitColumnViewModel : ObservableObject
     private bool _centerIsLocked;
     private int _rank = 1;
     private string _levelNote = string.Empty;
+    private string _activationText = MissingTraitText;
+
+    /// <summary>该组未选择特性时列底部显示的红字提示。</summary>
+    public const string MissingTraitText = "未选择特性";
 
     public TraitColumnViewModel(
         int index,
@@ -269,10 +273,12 @@ public sealed class TraitColumnViewModel : ObservableObject
     /// <summary>激活该组的追忆全名，例如「本源的追忆」。</summary>
     public string MemoryName => MemoryKind?.DisplayName() ?? string.Empty;
 
-    /// <summary>列底部激活说明，例如「本源追忆 · 激活 45 级特性」。</summary>
-    public string ActivationText => MemoryKind is null
-        ? string.Empty
-        : $"{MemoryKind.Value.ShortName()}追忆 · 激活 {RequiredLevel} 级特性";
+    /// <summary>列底部说明：当前选择的特性名称；未选择时显示「未选择特性」（红字提醒）。</summary>
+    public string ActivationText
+    {
+        get => _activationText;
+        private set => SetProperty(ref _activationText, value);
+    }
 
     /// <summary>激活说明 / 悬停提示：该组由对应追忆激活，等级也由该追忆决定。</summary>
     public string ActivationNote => MemoryKind is null
@@ -393,6 +399,7 @@ public sealed class TraitColumnViewModel : ObservableObject
         TraitOptionViewModel? preview = selected ?? Options.FirstOrDefault();
 
         HasSelection = selected is not null;
+        ActivationText = selected?.Name ?? MissingTraitText;
         CenterIconBrush = preview?.IconBrush;
         CenterName = preview?.Name ?? string.Empty;
         HeroTraitState previewState = preview is null ? HeroTraitState.Available : selection.GetState(preview.Trait);
