@@ -292,16 +292,15 @@
                                     </TextBlock.Style>
                                 </TextBlock>
                             </Border>
+                            <Border CornerRadius="5" Padding="7,0" Margin="6,0,0,0" VerticalAlignment="Center"
+                                    Background="#142A22" BorderBrush="#2E6B4E" BorderThickness="1"
+                                    Visibility="{Binding ShowCurrentTierBadge, Converter={StaticResource BoolToVisibility}}"
+                                    ToolTip="当前档位（T 阶在选择词缀时指定）">
+                                <TextBlock Text="{Binding CurrentTierBadgeText}" FontSize="10.5" FontWeight="Bold" Foreground="#8CE6A8" FontFamily="{StaticResource Font.Numeric}" />
+                            </Border>
                         </StackPanel>
                         <TextBlock Text="{Binding AffixText}" FontSize="12.5" FontWeight="SemiBold"
                                    Foreground="#F4F6FA" TextWrapping="Wrap" Margin="0,4,8,2" LineHeight="18" />
-                        <ComboBox Width="156" HorizontalAlignment="Left"
-                                  Style="{StaticResource EquipSlotComboBoxStyle}"
-                                  FontSize="12" Margin="0,2,0,0" Padding="6,0"
-                                  ItemsSource="{Binding TierOptions}"
-                                  SelectedItem="{Binding SelectedTierOption, Mode=TwoWay}"
-                                  ToolTip="切换 T 阶（不同 T 阶数值区间不同）"
-                                  Visibility="{Binding ShowTierCombo, Converter={StaticResource BoolToVisibility}}" />
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
                         <Button Content="{Binding PickButtonText}" Style="{StaticResource EquipSmallButtonStyle}"
@@ -853,7 +852,7 @@
                                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,7">
                                                     <TextBlock Text="前缀" FontSize="13.5" FontWeight="Bold" Foreground="#F4F6FA" />
                                                     <TextBlock Text="{Binding PrefixCountText}" FontSize="12" Foreground="#F5BE55" Margin="8,0,0,0" FontFamily="{StaticResource Font.Numeric}" />
-                                                    <TextBlock Text="（3 条，默认 T1）" FontSize="11.5" Foreground="#8C96AB" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                                    <TextBlock Text="（3 条，点「更换 / 添加」时选 T 阶）" FontSize="11.5" Foreground="#8C96AB" Margin="8,0,0,0" VerticalAlignment="Center" />
                                                 </StackPanel>
                                                 <ItemsControl ItemsSource="{Binding PrefixRows}" ItemTemplate="{StaticResource AffixSlotCardTemplate}" />
                                             </StackPanel>
@@ -865,7 +864,7 @@
                                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,7">
                                                     <TextBlock Text="后缀" FontSize="13.5" FontWeight="Bold" Foreground="#F4F6FA" />
                                                     <TextBlock Text="{Binding SuffixCountText}" FontSize="12" Foreground="#F5BE55" Margin="8,0,0,0" FontFamily="{StaticResource Font.Numeric}" />
-                                                    <TextBlock Text="（3 条，默认 T1）" FontSize="11.5" Foreground="#8C96AB" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                                    <TextBlock Text="（3 条，点「更换 / 添加」时选 T 阶）" FontSize="11.5" Foreground="#8C96AB" Margin="8,0,0,0" VerticalAlignment="Center" />
                                                 </StackPanel>
                                                 <ItemsControl ItemsSource="{Binding SuffixRows}" ItemTemplate="{StaticResource AffixSlotCardTemplate}" />
                                             </StackPanel>
@@ -936,19 +935,19 @@
                                                                     <TextBlock Text="{Binding MetaText}" FontSize="11" Foreground="#8C96AB" Margin="8,0,0,0" VerticalAlignment="Center" />
                                                                 </StackPanel>
 
-                                                                <!-- 当前物品等级默认选中档位（优先 T1，未达 T1 取当前最高可用档）数值主行 -->
+                                                                <!-- 当前选定档位数值预览（随右侧下拉或下方点击 T 阶行实时联动） -->
                                                                 <Border Background="#13263A" BorderBrush="#2F6494" BorderThickness="1" CornerRadius="6"
                                                                         Padding="8,6" Margin="0,7,0,0">
                                                                     <DockPanel>
                                                                         <Border DockPanel.Dock="Left" Background="#1E4C78" CornerRadius="5" Padding="6,1"
                                                                                 VerticalAlignment="Top" Margin="0,1,9,0">
-                                                                            <TextBlock Text="{Binding DefaultTierBadgeText}" FontSize="12" FontWeight="Bold"
+                                                                            <TextBlock Text="{Binding SelectedTierBadgeText}" FontSize="12" FontWeight="Bold"
                                                                                        Foreground="#FFFFFF" FontFamily="{StaticResource Font.Numeric}" />
                                                                         </Border>
                                                                         <StackPanel>
-                                                                            <TextBlock Text="{Binding DefaultTierText}" FontSize="13" FontWeight="SemiBold"
+                                                                            <TextBlock Text="{Binding SelectedTierText}" FontSize="13" FontWeight="SemiBold"
                                                                                        Foreground="#FFFFFF" TextWrapping="Wrap" LineHeight="19" />
-                                                                            <TextBlock Text="{Binding DefaultTierMetaText}" FontSize="10.5" Foreground="#7FD3F2" Margin="0,2,0,0" />
+                                                                            <TextBlock Text="{Binding SelectedTierMetaText}" FontSize="10.5" Foreground="#7FD3F2" Margin="0,2,0,0" />
                                                                         </StackPanel>
                                                                     </DockPanel>
                                                                 </Border>
@@ -956,42 +955,65 @@
                                                                 <TextBlock Text="{Binding TemplateLineText}" FontSize="11" Foreground="#8C96AB"
                                                                            TextWrapping="Wrap" Margin="2,5,0,4" />
 
-                                                                <!-- 当前物品等级可选 T 阶数值明细（高亮默认选中的档位行） -->
+                                                                <!-- 当前物品等级可选 T 阶数值行：直接点击某一行即可选定该 T 阶 -->
                                                                 <ItemsControl ItemsSource="{Binding TierLines}">
                                                                     <ItemsControl.ItemTemplate>
                                                                         <DataTemplate>
-                                                                            <Border x:Name="TierRow" Background="#0A0E15" BorderBrush="#1E2838" BorderThickness="1"
-                                                                                    CornerRadius="5" Padding="7,3" Margin="0,0,0,4"
+                                                                            <Button Command="{Binding SelectCommand}" Cursor="Hand"
+                                                                                    Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,0,4"
+                                                                                    HorizontalContentAlignment="Stretch"
                                                                                     ToolTip="{Binding ToolTipText}">
-                                                                                <DockPanel>
-                                                                                    <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Width="86" VerticalAlignment="Top" Margin="0,1,4,0">
-                                                                                        <TextBlock x:Name="RowTierLabel" Text="{Binding TierLabel}" FontSize="11" FontWeight="Bold"
-                                                                                                   Foreground="#9AA6BC" FontFamily="{StaticResource Font.Numeric}" />
-                                                                                        <TextBlock Text="{Binding LevelText}" FontSize="10" Foreground="#6E7A91"
-                                                                                                   Margin="4,0,0,0" VerticalAlignment="Center" />
-                                                                                    </StackPanel>
-                                                                                    <TextBlock x:Name="RowTierText" Text="{Binding Text}" FontSize="11.5" Foreground="#DCE6F5"
-                                                                                               TextWrapping="Wrap" LineHeight="16" />
-                                                                                </DockPanel>
-                                                                            </Border>
-                                                                            <DataTemplate.Triggers>
-                                                                                <DataTrigger Binding="{Binding IsDefault}" Value="True">
-                                                                                    <Setter TargetName="TierRow" Property="Background" Value="#1B2E22" />
-                                                                                    <Setter TargetName="TierRow" Property="BorderBrush" Value="#3F7A56" />
-                                                                                    <Setter TargetName="RowTierLabel" Property="Foreground" Value="#8CE6A8" />
-                                                                                    <Setter TargetName="RowTierText" Property="Foreground" Value="#F2FFF5" />
-                                                                                </DataTrigger>
-                                                                            </DataTemplate.Triggers>
+                                                                                <Button.Template>
+                                                                                    <ControlTemplate TargetType="Button">
+                                                                                        <Border x:Name="TierRow" Background="#0A0E15" BorderBrush="#1E2838" BorderThickness="1"
+                                                                                                CornerRadius="5" Padding="7,3">
+                                                                                            <DockPanel>
+                                                                                                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Width="96" VerticalAlignment="Top" Margin="0,1,4,0">
+                                                                                                    <TextBlock x:Name="RowTierLabel" Text="{Binding TierLabel}" FontSize="11" FontWeight="Bold"
+                                                                                                               Foreground="#9AA6BC" FontFamily="{StaticResource Font.Numeric}" />
+                                                                                                    <TextBlock Text="{Binding LevelText}" FontSize="10" Foreground="#6E7A91"
+                                                                                                               Margin="4,0,0,0" VerticalAlignment="Center" />
+                                                                                                </StackPanel>
+                                                                                                <TextBlock x:Name="RowTierText" Text="{Binding Text}" FontSize="11.5" Foreground="#DCE6F5"
+                                                                                                           TextWrapping="Wrap" LineHeight="16" />
+                                                                                            </DockPanel>
+                                                                                        </Border>
+                                                                                        <ControlTemplate.Triggers>
+                                                                                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                                                <Setter TargetName="TierRow" Property="Background" Value="#1B2E22" />
+                                                                                                <Setter TargetName="TierRow" Property="BorderBrush" Value="#4E9B6E" />
+                                                                                                <Setter TargetName="RowTierLabel" Property="Foreground" Value="#8CE6A8" />
+                                                                                                <Setter TargetName="RowTierText" Property="Foreground" Value="#F2FFF5" />
+                                                                                            </DataTrigger>
+                                                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                                                <Setter TargetName="TierRow" Property="BorderBrush" Value="#E8A33D" />
+                                                                                            </Trigger>
+                                                                                        </ControlTemplate.Triggers>
+                                                                                    </ControlTemplate>
+                                                                                </Button.Template>
+                                                                            </Button>
                                                                         </DataTemplate>
                                                                     </ItemsControl.ItemTemplate>
                                                                 </ItemsControl>
                                                             </StackPanel>
-                                                            <StackPanel Grid.Column="1" VerticalAlignment="Top" Margin="12,0,0,0" HorizontalAlignment="Center">
-                                                                <Button Content="选择" Style="{StaticResource EquipAddButtonStyle}"
-                                                                        Command="{Binding SelectCommand}" Padding="14,5"
+                                                            <StackPanel Grid.Column="1" VerticalAlignment="Top" Margin="12,0,0,0" Width="158">
+                                                                <TextBlock Text="选择 T 阶" FontSize="11.5" FontWeight="SemiBold" Foreground="#DCE6F5"
+                                                                           Margin="2,0,0,4" Visibility="{Binding ShowTierSelector, Converter={StaticResource BoolToVisibility}}" />
+                                                                <ComboBox Style="{StaticResource EquipSlotComboBoxStyle}" Width="158"
+                                                                          FontSize="12.5" Margin="0,0,0,8" Padding="6,0"
+                                                                          ItemsSource="{Binding TierOptions}"
+                                                                          SelectedItem="{Binding SelectedTierOption, Mode=TwoWay}"
+                                                                          ToolTip="选择要打造的 T 阶（只列当前物品等级已解锁的档位）"
+                                                                          Visibility="{Binding ShowTierSelector, Converter={StaticResource BoolToVisibility}}" />
+                                                                <Button Content="{Binding SelectButtonText}" Style="{StaticResource EquipAddButtonStyle}"
+                                                                        Command="{Binding SelectCommand}" Padding="10,5" FontSize="12.5"
+                                                                        HorizontalAlignment="Stretch"
                                                                         ToolTip="{Binding SelectButtonToolTip}" />
                                                                 <TextBlock Text="{Binding DefaultCaptionText}" FontSize="10.5" Foreground="#E8C478" FontWeight="SemiBold"
                                                                            HorizontalAlignment="Center" Margin="0,5,0,0" />
+                                                                <TextBlock Text="也可直接点击左侧某一行 T 阶选定档位" FontSize="10" Foreground="#8C96AB"
+                                                                           TextWrapping="Wrap" TextAlignment="Center" Margin="0,5,0,0"
+                                                                           Visibility="{Binding ShowTierSelector, Converter={StaticResource BoolToVisibility}}" />
                                                             </StackPanel>
                                                         </Grid>
                                                     </Border>
