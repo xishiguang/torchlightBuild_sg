@@ -977,8 +977,14 @@
                                                                 <TextBlock Text="{Binding TemplateLineText}" FontSize="11" Foreground="#8C96AB"
                                                                            TextWrapping="Wrap" Margin="2,5,0,4" />
 
-                                                                <!-- 当前物品等级可选 T 阶数值行：直接点击某一行即可选定该 T 阶 -->
-                                                                <ItemsControl ItemsSource="{Binding TierLines}" IsEnabled="{Binding CanPick}">
+                                                                <!-- 当前物品等级可选 T 阶数值行：默认收起，展开后点击某一行选定该 T 阶 -->
+                                                                <Button Content="{Binding TierListToggleText}" Style="{StaticResource EquipSmallButtonStyle}"
+                                                                        Command="{Binding ToggleTierListCommand}" HorizontalAlignment="Left"
+                                                                        Padding="10,3" Margin="0,2,0,6" FontSize="11.5"
+                                                                        ToolTip="展开或收起该词缀在当前物品等级下的全部可选 T 阶数值行"
+                                                                        Visibility="{Binding ShowTierSelector, Converter={StaticResource BoolToVisibility}}" />
+                                                                <ItemsControl ItemsSource="{Binding TierLines}" IsEnabled="{Binding CanPick}"
+                                                                              Visibility="{Binding IsTierListExpanded, Converter={StaticResource BoolToVisibility}}">
                                                                     <ItemsControl.ItemTemplate>
                                                                         <DataTemplate>
                                                                             <Button Command="{Binding SelectCommand}" Cursor="Hand"
@@ -1034,7 +1040,7 @@
                                                                         ToolTip="{Binding SelectButtonToolTip}" />
                                                                 <TextBlock Text="{Binding DefaultCaptionText}" FontSize="10.5" Foreground="#E8C478" FontWeight="SemiBold"
                                                                            HorizontalAlignment="Center" Margin="0,5,0,0" />
-                                                                <TextBlock Text="也可直接点击左侧某一行 T 阶选定档位" FontSize="10" Foreground="#8C96AB"
+                                                                <TextBlock Text="展开左侧 T 阶数值列表也可点选档位" FontSize="10" Foreground="#8C96AB"
                                                                            TextWrapping="Wrap" TextAlignment="Center" Margin="0,5,0,0"
                                                                            Visibility="{Binding ShowTierSelector, Converter={StaticResource BoolToVisibility}}" />
                                                             </StackPanel>

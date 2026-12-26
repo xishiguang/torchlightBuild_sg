@@ -522,12 +522,13 @@ public sealed class EquipmentAffixTierOptionViewModel
 }
 
 /// <summary>
-/// 词缀选择列表中的一条可选词缀：只列当前物品等级可选 T 阶；可在卡片右侧下拉框或点击 T 阶数值行选定 T 阶，
-/// 点「选择」按所选 T 阶入槽（默认优先 T1，未达 T1 时取当前最高可用档）。
+/// 词缀选择列表中的一条可选词缀：只列当前物品等级可选 T 阶；T 阶数值行列表默认收起，可点展开按钮后点选，
+/// 也可直接用卡片右侧下拉框选定 T 阶，点「选择」按所选 T 阶入槽（默认优先 T1，未达 T1 时取当前最高可用档）。
 /// </summary>
 public sealed class EquipmentAffixPickOptionViewModel : ObservableObject
 {
     private EquipmentAffixTierOptionViewModel? _selectedTierOption;
+    private bool _isTierListExpanded;
 
     public EquipmentAffixPickOptionViewModel(
         EquipmentAffixDefinition affix,
@@ -554,6 +555,7 @@ public sealed class EquipmentAffixPickOptionViewModel : ObservableObject
         SelectCommand = new RelayCommand(
             _ => { if (!IsDuplicateBlocked) onSelect(affix, SelectedTier); },
             _ => !IsDuplicateBlocked);
+        ToggleTierListCommand = new RelayCommand(() => IsTierListExpanded = !IsTierListExpanded);
     }
 
     public EquipmentAffixDefinition Affix { get; }
@@ -624,12 +626,31 @@ public sealed class EquipmentAffixPickOptionViewModel : ObservableObject
 
     public IReadOnlyList<EquipmentAffixTierLineViewModel> TierLines { get; }
 
+    /// <summary>T 阶数值行列表是否展开（默认 <c>false</c> 收起，点「展开 T 阶数值列表」后显示）。</summary>
+    public bool IsTierListExpanded
+    {
+        get => _isTierListExpanded;
+        set
+        {
+            if (SetProperty(ref _isTierListExpanded, value))
+            {
+                OnPropertyChanged(nameof(TierListToggleText));
+            }
+        }
+    }
+
+    public string TierListToggleText => IsTierListExpanded
+        ? "收起 T 阶数值列表 ▴"
+        : $"展开 T 阶数值列表（{TierLines.Count} 档）▾";
+
+    public ICommand ToggleTierListCommand { get; }
+
     public string LibraryName => Affix.Library?.DisplayName() ?? (Affix.Category == EquipmentAffixCategory.Base ? "基础词条" : Affix.CategoryName);
 
     public bool HasLibrary => Affix.HasLibrary;
 
     public string MetaText => Affix.Category.IsCraftable()
-        ? $"{TierLines.Count}/{Affix.TierCount} 个 T 阶当前可选 · 可在下方点选 T 阶行或右侧下拉选档"
+        ? $"{TierLines.Count}/{Affix.TierCount} 个 T 阶当前可选 · 右侧下拉选档或展开数值行点选"
         : $"基础词条 · {Affix.BestTier.TierLabel}";
 
     public string SelectButtonToolTip => IsDuplicateBlocked
