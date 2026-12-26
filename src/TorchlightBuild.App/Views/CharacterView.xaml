@@ -65,18 +65,20 @@
             </Setter>
         </Style>
 
-        <!-- 追忆槽位（0 ~ 3）按钮 -->
+        <!-- 追忆槽位（0 ~ 3）按钮；底色 / 边框 / 文字颜色由 MemorySlotViewModel 按追忆稀有度绑定 -->
         <Style x:Key="MemorySlotButtonStyle" TargetType="Button">
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Focusable" Value="False" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="VerticalContentAlignment" Value="Stretch" />
+            <Setter Property="Background" Value="#10131B" />
+            <Setter Property="BorderBrush" Value="{StaticResource Brush.Border}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="Bd"
-                                Background="#10131B"
-                                BorderBrush="{StaticResource Brush.Border}"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="1"
                                 CornerRadius="10"
                                 Padding="8,7">
@@ -84,15 +86,14 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="#4C5873" />
-                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource Brush.Hover}" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#8A94AD" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.45" />
                             </Trigger>
                             <DataTrigger Binding="{Binding IsSelected}" Value="True">
                                 <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brush.Accent}" />
-                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource Brush.AccentSoft}" />
+                                <Setter TargetName="Bd" Property="BorderThickness" Value="2" />
                             </DataTrigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -666,6 +667,8 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <Button Style="{StaticResource MemorySlotButtonStyle}"
+                                        Background="{Binding CardBackground}"
+                                        BorderBrush="{Binding CardBorderBrush}"
                                         Command="{Binding SelectCommand}"
                                         IsEnabled="{Binding IsSelectable}"
                                         Margin="0,0,8,0"
@@ -700,10 +703,10 @@
                                         </Border>
                                         <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold"
-                                                       Foreground="{StaticResource Brush.TextPrimary}"
+                                                       Foreground="{Binding TitleBrush}"
                                                        TextTrimming="CharacterEllipsis" />
                                             <TextBlock Text="{Binding StateText}" FontSize="10.5" Margin="0,3,0,0"
-                                                       Foreground="{StaticResource Brush.TextMuted}"
+                                                       Foreground="{Binding StateBrush}"
                                                        TextWrapping="Wrap" />
                                         </StackPanel>
                                     </Grid>

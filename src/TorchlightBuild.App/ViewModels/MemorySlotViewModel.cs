@@ -8,11 +8,21 @@ namespace TorchlightBuild.App.ViewModels;
 /// 「角色」页右上「追忆选择」里的一个槽位（编号 0 ~ 3）。
 /// 槽位 0 暂不可选（<see cref="IsSelectable"/> = false）；槽位 1 / 2 / 3 分别对应
 /// 本源的追忆 / 守己的追忆 / 奋进的追忆，带图标并显示稀有度与强化等级。
+/// 卡片底色与文字颜色随追忆稀有度变化（稀有 · 紫 / 卓越 · 金 / 至臻 · 红）。
 /// </summary>
 public sealed class MemorySlotViewModel : ObservableObject
 {
+    private static readonly Brush DefaultCardBackground = Frozen("#10131B");
+    private static readonly Brush DefaultCardBorder = Frozen("#2A3040");
+    private static readonly Brush DefaultTitleBrush = Frozen("#ECEFF6");
+    private static readonly Brush DefaultStateBrush = Frozen("#6E778C");
+
     private bool _isSelected;
     private string _stateText;
+    private Brush _cardBackground = DefaultCardBackground;
+    private Brush _cardBorderBrush = DefaultCardBorder;
+    private Brush _titleBrush = DefaultTitleBrush;
+    private Brush _stateBrush = DefaultStateBrush;
 
     public MemorySlotViewModel(int index, MemoryDefinition? definition, ImageSource? icon, Action<MemorySlotViewModel> onSelect)
     {
@@ -52,6 +62,34 @@ public sealed class MemorySlotViewModel : ObservableObject
         private set => SetProperty(ref _stateText, value);
     }
 
+    /// <summary>卡片底色：随追忆稀有度变化（稀有度颜色的低透明度底色）；槽位 0 为默认深色。</summary>
+    public Brush CardBackground
+    {
+        get => _cardBackground;
+        private set => SetProperty(ref _cardBackground, value);
+    }
+
+    /// <summary>卡片边框色：追忆稀有度颜色；槽位 0 为默认边框色。</summary>
+    public Brush CardBorderBrush
+    {
+        get => _cardBorderBrush;
+        private set => SetProperty(ref _cardBorderBrush, value);
+    }
+
+    /// <summary>标题文字颜色：追忆稀有度颜色（稀有 · 紫 / 卓越 · 金 / 至臻 · 红）；槽位 0 为默认浅色。</summary>
+    public Brush TitleBrush
+    {
+        get => _titleBrush;
+        private set => SetProperty(ref _titleBrush, value);
+    }
+
+    /// <summary>状态文字颜色：与标题同色系的浅一档（稀有度颜色的 85% 不透明度）；槽位 0 为默认灰字。</summary>
+    public Brush StateBrush
+    {
+        get => _stateBrush;
+        private set => SetProperty(ref _stateBrush, value);
+    }
+
     /// <summary>是否为当前查看的槽位（界面上高亮）。</summary>
     public bool IsSelected
     {
@@ -61,12 +99,16 @@ public sealed class MemorySlotViewModel : ObservableObject
 
     public ICommand SelectCommand { get; }
 
-    /// <summary>按当前追忆状态刷新状态文案（稀有度、等级、特性等级加成）。</summary>
+    /// <summary>按当前追忆状态刷新状态文案（稀有度、等级、特性等级加成）与稀有度配色。</summary>
     public void Refresh(MemoryState? memory)
     {
         if (memory is null)
         {
             StateText = "暂不可选";
+            CardBackground = DefaultCardBackground;
+            CardBorderBrush = DefaultCardBorder;
+            TitleBrush = DefaultTitleBrush;
+            StateBrush = DefaultStateBrush;
             return;
         }
 
@@ -74,5 +116,27 @@ public sealed class MemorySlotViewModel : ObservableObject
         StateText = memory.TraitLevelBonus > 0
             ? $"{main}\n对应特性 +{memory.TraitLevelBonus}"
             : main;
+
+        // 底色 / 边框 / 文字颜色随稀有度变化：紫（稀有）/ 金（卓越）/ 红（至臻）
+        string hex = memory.Rarity.ColorHex();
+        CardBackground = Tint(hex, 0x38);
+        CardBorderBrush = Tint(hex, 0x99);
+        TitleBrush = Tint(hex, 0xFF);
+        StateBrush = Tint(hex, 0xD9);
+    }
+
+    private static Brush Tint(string hex, byte alpha)
+    {
+        Color color = (Color)ColorConverter.ConvertFromString(hex)!;
+        var brush = new SolidColorBrush(Color.FromArgb(alpha, color.R, color.G, color.B));
+        brush.Freeze();
+        return brush;
+    }
+
+    private static Brush Frozen(string hex)
+    {
+        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)!);
+        brush.Freeze();
+        return brush;
     }
 }
