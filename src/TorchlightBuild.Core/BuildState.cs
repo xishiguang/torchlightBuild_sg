@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using TorchlightBuild.Core.Calculation;
 using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Memories;
+using TorchlightBuild.Core.Talents;
 
 namespace TorchlightBuild.Core;
 
@@ -382,6 +383,20 @@ public sealed class BuildState : INotifyPropertyChanged
     /// <summary>追忆装配发生变化后，通知外部（计算页、特性展示等）刷新。</summary>
     public void NotifyMemoriesChanged()
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Memories)));
+
+    // ==================== 天赋（天赋页） ====================
+
+    private readonly TalentLoadout _talents = new();
+
+    /// <summary>
+    /// 4 个天赋板槽位（1 ~ 4 号）的装配与加点状态；4 块板共享 <see cref="TalentPoints"/>（等级 − 1 + 16）。
+    /// 加点 / 减点 / 核心天赋选择 / 重选天赋板后由界面调用 <see cref="NotifyTalentsChanged"/> 通知订阅者。
+    /// </summary>
+    public TalentLoadout Talents => _talents;
+
+    /// <summary>天赋加点状态发生变化后通知外部刷新。</summary>
+    public void NotifyTalentsChanged()
+        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Talents)));
 
     private bool Set<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)
     {

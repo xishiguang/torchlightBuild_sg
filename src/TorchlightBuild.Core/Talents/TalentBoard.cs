@@ -38,6 +38,7 @@ public sealed class TalentBoard
         IReadOnlyList<string> tags,
         string flavor,
         string avatar,
+        TalentTree tree,
         IReadOnlyList<string>? children = null)
     {
         if (string.IsNullOrWhiteSpace(id))
@@ -67,6 +68,7 @@ public sealed class TalentBoard
         Tags = tags ?? Array.Empty<string>();
         Flavor = flavor ?? string.Empty;
         Avatar = avatar ?? string.Empty;
+        Tree = tree ?? throw new ArgumentNullException(nameof(tree));
         Children = children ?? Array.Empty<string>();
     }
 
@@ -105,6 +107,9 @@ public sealed class TalentBoard
 
     /// <summary>头像资源文件名（App 端 <c>Assets/Talents</c> 下）。</summary>
     public string Avatar { get; }
+
+    /// <summary>该天赋板的天赋树（节点 / 连线 / 核心天赋）。</summary>
+    public TalentTree Tree { get; }
 
     /// <summary>该「……之神」对应的 4 块进阶天赋板 id（按 tlidb 顺序）；进阶板为空。</summary>
     public IReadOnlyList<string> Children { get; }

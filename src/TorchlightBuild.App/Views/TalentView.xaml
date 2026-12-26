@@ -9,16 +9,11 @@
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
 
-        <!-- 四角星芒（点亮节点右上角的可升级提示） -->
-        <StreamGeometry x:Key="TalentSparkGeometry">M5,0 L6.25,3.75 L10,5 L6.25,6.25 L5,10 L3.75,6.25 L0,5 L3.75,3.75 Z</StreamGeometry>
-
         <!-- ============ 发光 ============ -->
         <DropShadowEffect x:Key="TalentBoardGlow" BlurRadius="16" ShadowDepth="0" Color="#E8F1FF" Opacity="1" />
-        <DropShadowEffect x:Key="TalentNodeGlow" BlurRadius="14" ShadowDepth="0" Color="#5FD3FF" Opacity="0.95" />
-        <DropShadowEffect x:Key="TalentEdgeGlow" BlurRadius="7" ShadowDepth="0" Color="#4FC8FF" Opacity="0.85" />
-        <DropShadowEffect x:Key="TalentSparkGlow" BlurRadius="6" ShadowDepth="0" Color="#9CFFD9" Opacity="0.9" />
-        <DropShadowEffect x:Key="TalentMedalBlueGlow" BlurRadius="18" ShadowDepth="0" Color="#4F9DFF" Opacity="0.9" />
-        <DropShadowEffect x:Key="TalentMedalPurpleGlow" BlurRadius="18" ShadowDepth="0" Color="#C05CFF" Opacity="0.9" />
+        <DropShadowEffect x:Key="TalentNodeAllocatedGlow" BlurRadius="13" ShadowDepth="0" Color="#FFD35A" Opacity="0.95" />
+        <DropShadowEffect x:Key="TalentCoreSelectedGlow" BlurRadius="13" ShadowDepth="0" Color="#FFD35A" Opacity="0.95" />
+        <DropShadowEffect x:Key="TalentEdgeGlow" BlurRadius="6" ShadowDepth="0" Color="#FFD35A" Opacity="0.85" />
 
         <!-- ============ 左侧天赋板槽位（1 ~ 4 号） ============ -->
         <Style x:Key="TalentSlotButtonStyle" TargetType="Button">
@@ -60,7 +55,39 @@
             </Setter>
         </Style>
 
-        <!-- 选择天赋板：整列 / 整张卡片都是按钮（无默认按钮外观） -->
+        <!-- 「……之神」旗幡按钮：悬停时在整列旗幡外描一圈主题亮色高亮 -->
+        <Style x:Key="TalentBannerButtonStyle" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <ContentPresenter />
+                            <Path x:Name="BannerGlow"
+                                  Data="M0,62 Q66,-8 132,62 L132,406 L66,454 L0,406 Z"
+                                  Fill="#12FFFFFF"
+                                  Stroke="{Binding Theme.BrightBrush}"
+                                  StrokeThickness="2"
+                                  StrokeLineJoin="Round"
+                                  Opacity="0"
+                                  Margin="5,0"
+                                  Width="132" Height="458"
+                                  HorizontalAlignment="Left" VerticalAlignment="Top"
+                                  IsHitTestVisible="False" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="BannerGlow" Property="Opacity" Value="1" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 选择天赋板：整列 / 整张卡片 / 天赋树节点都是按钮（无默认按钮外观） -->
         <Style x:Key="TalentPickButtonStyle" TargetType="Button">
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Focusable" Value="False" />
@@ -69,6 +96,31 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <ContentPresenter />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 天赋树节点按钮（左键加点 / 右键减点）：悬停时在 64×64 圆盘外显示白色细环 -->
+        <Style x:Key="TalentNodeButtonStyle" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Width" Value="64" />
+            <Setter Property="Height" Value="64" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid Width="64" Height="64">
+                            <Ellipse x:Name="HoverRing" Width="72" Height="72"
+                                     Stroke="#CCFFFFFF" StrokeThickness="1.6" Visibility="Collapsed" />
+                            <ContentPresenter />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="HoverRing" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -169,14 +221,14 @@
 
         <!-- ============ 天赋树连线 ============ -->
         <Style x:Key="TalentEdgeStyle" TargetType="Line">
-            <Setter Property="Stroke" Value="#3D4656" />
-            <Setter Property="StrokeThickness" Value="1.6" />
+            <Setter Property="Stroke" Value="#7F8899" />
+            <Setter Property="StrokeThickness" Value="2.6" />
             <Setter Property="StrokeStartLineCap" Value="Round" />
             <Setter Property="StrokeEndLineCap" Value="Round" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsActive}" Value="True">
-                    <Setter Property="Stroke" Value="#9AD8FF" />
-                    <Setter Property="StrokeThickness" Value="1.8" />
+                    <Setter Property="Stroke" Value="#FFE9A3" />
+                    <Setter Property="StrokeThickness" Value="2.8" />
                     <Setter Property="Effect" Value="{StaticResource TalentEdgeGlow}" />
                 </DataTrigger>
             </Style.Triggers>
@@ -184,8 +236,8 @@
     </UserControl.Resources>
 
     <!--
-        天赋页按视口高度铺满：左侧「总览 + 4 个天赋板槽位 + 新神的造像」；
-        右侧按当前槽位状态三选一：6 块「……之神」旗幡选择界面 / 24 块进阶板选择界面 / 已选天赋板的节点树（Viewbox 等比缩放）。
+        天赋页按视口高度铺满：左侧「总览（含天赋点 已用/总）+ 4 个天赋板槽位 + 新神的造像」；
+        右侧按当前槽位状态三选一：6 块「……之神」旗幡选择界面 / 24 块进阶板选择界面 / 已选天赋板的真实天赋树（Viewbox 等比缩放）。
     -->
     <Grid Height="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType={x:Type ScrollViewer}}}"
           MinHeight="560">
@@ -231,7 +283,7 @@
 
                     <!-- ==================== 左侧：总览 + 4 个天赋板槽位 + 新神的造像 ==================== -->
                     <StackPanel Grid.Column="0">
-                        <!-- 总览标题条 -->
+                        <!-- 总览标题条（右侧显示天赋点 已用 / 总，总 = 角色等级 − 1 + 16） -->
                         <Border Height="32" CornerRadius="3" BorderBrush="#3B4252" BorderThickness="1" Margin="0,0,0,26">
                             <Border.Background>
                                 <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
@@ -239,11 +291,19 @@
                                     <GradientStop Color="#1E222C" Offset="1" />
                                 </LinearGradientBrush>
                             </Border.Background>
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                <Path Data="M0,0 H11 V15 L5.5,11.2 L0,15 Z" Fill="#C9CFDA" VerticalAlignment="Center" />
-                                <TextBlock Text="总览" FontSize="14" FontWeight="Bold" Foreground="#DDE3EE"
-                                           Margin="12,0,0,0" VerticalAlignment="Center" />
-                            </StackPanel>
+                            <Grid Margin="10,0,8,0">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                    <Path Data="M0,0 H11 V15 L5.5,11.2 L0,15 Z" Fill="#C9CFDA" VerticalAlignment="Center" />
+                                    <TextBlock Text="总览" FontSize="14" FontWeight="Bold" Foreground="#DDE3EE"
+                                               Margin="8,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <TextBlock Text="{Binding TalentPointsText}"
+                                           HorizontalAlignment="Right" VerticalAlignment="Center"
+                                           FontFamily="{StaticResource Font.Numeric}"
+                                           FontSize="11.5" FontWeight="Bold" Foreground="#FFE14D"
+                                           ToolTip="{Binding TalentPointsToolTip}"
+                                           ToolTipService.InitialShowDelay="200" />
+                            </Grid>
                         </Border>
 
                         <!-- 4 个天赋板槽位：空槽位显示「+」，已选择显示头像 + 名称 -->
@@ -272,11 +332,8 @@
                                                     <ColumnDefinition Width="Auto" />
                                                     <ColumnDefinition Width="*" />
                                                 </Grid.ColumnDefinitions>
-                                                <Ellipse Width="34" Height="34" VerticalAlignment="Center">
-                                                    <Ellipse.Fill>
-                                                        <ImageBrush ImageSource="{Binding Board.Avatar}" Stretch="UniformToFill" />
-                                                    </Ellipse.Fill>
-                                                </Ellipse>
+                                                <Ellipse Width="34" Height="34" VerticalAlignment="Center"
+                                                         Fill="{Binding Board.AvatarBrush}" />
                                                 <TextBlock Grid.Column="1" Text="{Binding Board.Name}"
                                                            Margin="10,0,0,0"
                                                            FontSize="14" FontWeight="Bold" Foreground="#F5F2EB"
@@ -310,7 +367,7 @@
                         </Button>
                     </StackPanel>
 
-                    <!-- ==================== 右侧：三种状态（之神选择 / 进阶板选择 / 节点树） ==================== -->
+                    <!-- ==================== 右侧：三种状态（之神选择 / 进阶板选择 / 天赋树） ==================== -->
                     <Grid Grid.Column="2">
 
                         <!-- ========== 状态 1：1 号槽位 → 只能选择 6 块「……之神」基础天赋板 ========== -->
@@ -328,24 +385,16 @@
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Button Style="{StaticResource TalentPickButtonStyle}"
+                                        <Button Style="{StaticResource TalentBannerButtonStyle}"
                                                 Command="{Binding SelectCommand}"
                                                 ToolTip="{Binding ToolTipText}"
                                                 ToolTipService.InitialShowDelay="250">
                                             <Grid Width="132" Height="458" Margin="5,0">
-                                                <!-- 旗幡底：顶部拱形（从头像背后伸出）、底部尖角 -->
+                                                <!-- 旗幡底：顶部拱形（从头像背后伸出）、底部尖角；悬停高亮描边在按钮模板里 -->
                                                 <Path Data="M0,62 Q66,-8 132,62 L132,406 L66,454 L0,406 Z"
                                                       Fill="{Binding Theme.BannerBrush}"
                                                       Stroke="{Binding Theme.BorderBrush}"
                                                       StrokeThickness="1"
-                                                      StrokeLineJoin="Round" />
-                                                <!-- 悬停高亮描边 -->
-                                                <Path x:Name="BannerGlow"
-                                                      Data="M0,62 Q66,-8 132,62 L132,406 L66,454 L0,406 Z"
-                                                      Fill="#12FFFFFF"
-                                                      Stroke="{Binding Theme.BrightBrush}"
-                                                      StrokeThickness="2"
-                                                      Opacity="0"
                                                       StrokeLineJoin="Round" />
 
                                                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Top">
@@ -364,11 +413,8 @@
                                                             </Border.RenderTransform>
                                                         </Border>
                                                         <Ellipse Width="98" Height="98" VerticalAlignment="Top" Margin="0,5,0,0"
-                                                                 Stroke="{Binding Theme.BrightBrush}" StrokeThickness="1.6">
-                                                            <Ellipse.Fill>
-                                                                <ImageBrush ImageSource="{Binding Avatar}" Stretch="UniformToFill" />
-                                                            </Ellipse.Fill>
-                                                        </Ellipse>
+                                                                 Fill="{Binding AvatarBrush}"
+                                                                 Stroke="{Binding Theme.BrightBrush}" StrokeThickness="1.6" />
                                                     </Grid>
 
                                                     <!-- 神名 -->
@@ -399,11 +445,6 @@
                                                 </StackPanel>
                                             </Grid>
                                         </Button>
-                                        <DataTemplate.Triggers>
-                                            <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
-                                                <Setter TargetName="BannerGlow" Property="Opacity" Value="1" />
-                                            </DataTrigger>
-                                        </DataTemplate.Triggers>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
@@ -436,11 +477,8 @@
                                         <StackPanel Margin="6,0">
                                             <!-- 所属之神列头 -->
                                             <StackPanel Orientation="Horizontal" Margin="3,0,0,9" ToolTip="{Binding ToolTipText}">
-                                                <Ellipse Width="24" Height="24" VerticalAlignment="Center">
-                                                    <Ellipse.Fill>
-                                                        <ImageBrush ImageSource="{Binding Avatar}" Stretch="UniformToFill" />
-                                                    </Ellipse.Fill>
-                                                </Ellipse>
+                                                <Ellipse Width="24" Height="24" VerticalAlignment="Center"
+                                                         Fill="{Binding AvatarBrush}" />
                                                 <TextBlock Text="{Binding Name}" Margin="7,0,0,0"
                                                            FontSize="13" FontWeight="Bold"
                                                            Foreground="{Binding Theme.BrightBrush}"
@@ -501,101 +539,131 @@
                                        FontSize="13" Foreground="#9FABC2" />
                         </Grid>
 
-                        <!-- ========== 状态 3：已选择天赋板 → 顶部信息条 + 刻度 + 节点树 ========== -->
+                        <!-- ========== 状态 3：已选择天赋板 → 顶部信息条 + 真实天赋树（12 / 24 核心天赋 + 0~18 刻度 + 节点 / 连线） ========== -->
                         <Grid Visibility="{Binding ShowBoardTree, Converter={StaticResource BoolToVisibility}}">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="*" />
                             </Grid.RowDefinitions>
 
-                            <!-- 顶部：天赋板头像 + 两枚已加点数徽章 + 说明文字 + 重选 / 清空 -->
-                            <StackPanel Orientation="Horizontal" Margin="6,2,0,0">
-                                <Ellipse Width="62" Height="62" Opacity="0.85" VerticalAlignment="Center">
-                                    <Ellipse.Fill>
-                                        <ImageBrush ImageSource="{Binding ActiveAvatar}" Stretch="UniformToFill" />
-                                    </Ellipse.Fill>
-                                </Ellipse>
+                            <!-- 顶部：天赋板头像 + 名称 · 已加 N 点天赋 + 重选 / 清空 + 操作提示 -->
+                            <Grid Margin="6,2,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
 
-                                <!-- 蓝色徽章（12 点） -->
-                                <Grid Width="66" Height="66" Margin="-8,0,0,0" VerticalAlignment="Center">
-                                    <Ellipse Stroke="#86B9FF" StrokeThickness="2" Effect="{StaticResource TalentMedalBlueGlow}">
-                                        <Ellipse.Fill>
-                                            <RadialGradientBrush GradientOrigin="0.5,0.35" Center="0.5,0.42" RadiusX="0.65" RadiusY="0.65">
-                                                <GradientStop Color="#3E63A6" Offset="0" />
-                                                <GradientStop Color="#101A30" Offset="1" />
-                                            </RadialGradientBrush>
-                                        </Ellipse.Fill>
-                                    </Ellipse>
-                                    <Image Source="{Binding MedallionA}" Width="44" Height="44" Stretch="Uniform"
-                                           RenderOptions.BitmapScalingMode="HighQuality" />
-                                    <Border Width="24" Height="24" CornerRadius="12"
-                                            HorizontalAlignment="Left" VerticalAlignment="Bottom"
-                                            Background="#0D131F" BorderBrush="#86B9FF" BorderThickness="1.2">
-                                        <TextBlock Text="{Binding MedallionAPoints}" FontSize="11" FontWeight="Bold"
-                                                   Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    </Border>
-                                </Grid>
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse Width="62" Height="62" Opacity="0.9" VerticalAlignment="Center"
+                                             Fill="{Binding ActiveAvatarBrush}" />
 
-                                <!-- 紫色徽章（24 点） -->
-                                <Grid Width="66" Height="66" Margin="-8,0,0,0" VerticalAlignment="Center">
-                                    <Ellipse Stroke="#E08BFF" StrokeThickness="2" Effect="{StaticResource TalentMedalPurpleGlow}">
-                                        <Ellipse.Fill>
-                                            <RadialGradientBrush GradientOrigin="0.5,0.35" Center="0.5,0.42" RadiusX="0.65" RadiusY="0.65">
-                                                <GradientStop Color="#6A3A96" Offset="0" />
-                                                <GradientStop Color="#1B1230" Offset="1" />
-                                            </RadialGradientBrush>
-                                        </Ellipse.Fill>
-                                    </Ellipse>
-                                    <Image Source="{Binding MedallionB}" Width="44" Height="44" Stretch="Uniform"
-                                           RenderOptions.BitmapScalingMode="HighQuality" />
-                                    <Border Width="24" Height="24" CornerRadius="12"
-                                            HorizontalAlignment="Left" VerticalAlignment="Bottom"
-                                            Background="#150F25" BorderBrush="#E08BFF" BorderThickness="1.2">
-                                        <TextBlock Text="{Binding MedallionBPoints}" FontSize="11" FontWeight="Bold"
-                                                   Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    </Border>
-                                </Grid>
-
-                                <StackPanel Margin="20,0,0,0" VerticalAlignment="Center">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="{Binding ActiveBoard.Name}" FontSize="15" FontWeight="Bold" Foreground="#F5F2EB" />
-                                        <TextBlock Text=" · " FontSize="13.5" Foreground="#8E9AB0" />
-                                        <TextBlock Text="{Binding AddedPointsText}" FontSize="13.5" FontWeight="SemiBold" Foreground="#E9EEF7" />
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="0,9,0,0">
-                                        <Button Content="重选" Style="{StaticResource TalentActionButtonStyle}"
-                                                Command="{Binding ReselectCommand}"
-                                                ToolTip="清空当前槽位已选的天赋板并重新选择" />
-                                        <Button Content="清空" Style="{StaticResource TalentActionButtonStyle}"
-                                                Command="{Binding ClearCommand}"
-                                                Margin="10,0,0,0"
-                                                ToolTip="清空当前槽位已选的天赋板（天赋加点尚未接入）" />
+                                    <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding ActiveBoard.Name}" FontSize="15" FontWeight="Bold" Foreground="#F5F2EB" />
+                                            <TextBlock Text=" · " FontSize="13.5" Foreground="#8E9AB0" />
+                                            <TextBlock Text="{Binding AddedPointsText}" FontSize="13.5" FontWeight="SemiBold" Foreground="#E9EEF7" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,9,0,0">
+                                            <Button Content="重选" Style="{StaticResource TalentActionButtonStyle}"
+                                                    Command="{Binding ReselectCommand}"
+                                                    ToolTip="清空当前槽位已选的天赋板与加点并重新选择" />
+                                            <Button Content="清空" Style="{StaticResource TalentActionButtonStyle}"
+                                                    Command="{Binding ClearCommand}"
+                                                    Margin="10,0,0,0"
+                                                    ToolTip="重置当前天赋板的全部加点（保留天赋板）" />
+                                        </StackPanel>
                                     </StackPanel>
                                 </StackPanel>
-                            </StackPanel>
 
-                            <!-- 刻度 0~18 + 节点树画布（设计尺寸 1000 × 432，Viewbox 等比缩放） -->
+                                <TextBlock Grid.Column="1"
+                                           Text="左键节点加点（+1）· 右键节点减 1 点 · 点击顶部核心天赋选择 / 取消"
+                                           HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                           Margin="0,0,4,6"
+                                           FontSize="11.5" Foreground="#95A0B5" />
+                            </Grid>
+
+                            <!-- 天赋树画布（设计尺寸 960 × 628：顶部核心天赋 + 0~18 刻度 + 7 列 × 5 行节点，Viewbox 等比缩放） -->
                             <Viewbox Grid.Row="1" Stretch="Uniform" StretchDirection="Both"
-                                     Margin="0,6,0,0" VerticalAlignment="Center" HorizontalAlignment="Center">
-                                <Canvas Width="1000" Height="432">
-                                    <!-- 18 列上的竖向高亮光带 -->
-                                    <Rectangle Canvas.Left="926" Canvas.Top="42" Width="3" Height="388">
+                                     Margin="0,8,0,0" VerticalAlignment="Center" HorizontalAlignment="Center">
+                                <Canvas Width="960" Height="628">
+
+                                    <!-- 当前进度光带（随本板已加天数所在列移动） -->
+                                    <Rectangle Canvas.Left="{Binding TrackMarkerLeft}" Canvas.Top="112" Width="4" Height="496">
                                         <Rectangle.Fill>
                                             <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                                <GradientStop Color="#00AFE8FF" Offset="0" />
-                                                <GradientStop Color="#88BFE9FF" Offset="0.22" />
-                                                <GradientStop Color="#D0DBF4FF" Offset="0.55" />
-                                                <GradientStop Color="#00AFE8FF" Offset="1" />
+                                                <GradientStop Color="#00FFE9A3" Offset="0" />
+                                                <GradientStop Color="#66FFE9A3" Offset="0.22" />
+                                                <GradientStop Color="#AAFFE9A3" Offset="0.55" />
+                                                <GradientStop Color="#00FFE9A3" Offset="1" />
                                             </LinearGradientBrush>
                                         </Rectangle.Fill>
                                     </Rectangle>
 
-                                    <!-- 刻度横线 -->
+                                    <!-- 核心天赋门槛标签（12 / 24，黄色） -->
+                                    <ItemsControl ItemsSource="{Binding CoreLabels}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <Canvas />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemContainerStyle>
+                                            <Style TargetType="ContentPresenter">
+                                                <Setter Property="Canvas.Left" Value="{Binding Left}" />
+                                                <Setter Property="Canvas.Top" Value="{Binding Top}" />
+                                            </Style>
+                                        </ItemsControl.ItemContainerStyle>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Text}" Width="40" TextAlignment="Center"
+                                                           FontFamily="{StaticResource Font.Numeric}"
+                                                           FontSize="15" FontWeight="Bold" Foreground="#FFE14D" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <!-- 核心天赋图标（12 / 24 点门槛各一组，点击选择 / 切换 / 取消） -->
+                                    <ItemsControl ItemsSource="{Binding CoreNodes}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <Canvas />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemContainerStyle>
+                                            <Style TargetType="ContentPresenter">
+                                                <Setter Property="Canvas.Left" Value="{Binding Left}" />
+                                                <Setter Property="Canvas.Top" Value="{Binding Top}" />
+                                            </Style>
+                                        </ItemsControl.ItemContainerStyle>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Style="{StaticResource TalentNodeButtonStyle}"
+                                                        Command="{Binding ToggleCommand}"
+                                                        ToolTip="{Binding ToolTipText}"
+                                                        ToolTipService.InitialShowDelay="180"
+                                                        Opacity="{Binding IconOpacity}">
+                                                    <Grid Width="64" Height="64">
+                                                        <Ellipse x:Name="CoreSelectedRing" Width="73" Height="73"
+                                                                 Stroke="#FFE27A" StrokeThickness="2.2" Visibility="Collapsed"
+                                                                 Effect="{StaticResource TalentCoreSelectedGlow}" />
+                                                        <Image Source="{Binding Icon}" Width="64" Height="64" Stretch="Uniform"
+                                                               RenderOptions.BitmapScalingMode="HighQuality" />
+                                                    </Grid>
+                                                </Button>
+                                                <DataTemplate.Triggers>
+                                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                        <Setter TargetName="CoreSelectedRing" Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </DataTemplate.Triggers>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <!-- 刻度横线（0 ~ 18） -->
                                     <Line X1="{Binding TrackStartX}" Y1="{Binding TrackY}"
                                           X2="{Binding TrackEndX}" Y2="{Binding TrackY}"
-                                          Stroke="#C8CED9" StrokeThickness="1.2" Opacity="0.55" />
+                                          Stroke="#C8CED9" StrokeThickness="1.4" Opacity="0.6" />
 
-                                    <!-- 刻度标签 0 / 3 / 6 / 9 / 12 / 15 / 18 -->
+                                    <!-- 刻度圆点 + 数字 0 / 3 / 6 / 9 / 12 / 15 / 18 -->
                                     <ItemsControl ItemsSource="{Binding TrackLabels}">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
@@ -605,19 +673,23 @@
                                         <ItemsControl.ItemContainerStyle>
                                             <Style TargetType="ContentPresenter">
                                                 <Setter Property="Canvas.Left" Value="{Binding Left}" />
-                                                <Setter Property="Canvas.Top" Value="10" />
+                                                <Setter Property="Canvas.Top" Value="{Binding Top}" />
                                             </Style>
                                         </ItemsControl.ItemContainerStyle>
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <TextBlock Text="{Binding Label}" Width="40" TextAlignment="Center"
-                                                           FontFamily="{StaticResource Font.Numeric}"
-                                                           FontSize="12.5" FontWeight="Bold" Foreground="#EEF2F8" />
+                                                <Grid Width="30" Height="30">
+                                                    <Ellipse Fill="#F4F6FA" Stroke="#FFFFFF" StrokeThickness="1.4" />
+                                                    <TextBlock Text="{Binding Label}"
+                                                               FontFamily="{StaticResource Font.Numeric}"
+                                                               FontSize="12.5" FontWeight="Bold" Foreground="#11151D"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                </Grid>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
 
-                                    <!-- 节点连线 -->
+                                    <!-- 节点连线（前置 → 升级；两端都投入点数时金色高亮） -->
                                     <ItemsControl ItemsSource="{Binding Edges}">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
@@ -632,7 +704,7 @@
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
 
-                                    <!-- 节点（圆形图标 + 右下角点数 + 点亮光环 / 星芒） -->
+                                    <!-- 节点（类型配色圆盘 + 黑色图标 + 右下角点数角标：白 = 小型，蓝紫 = 中型，金 = 传奇中型） -->
                                     <ItemsControl ItemsSource="{Binding Nodes}">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
@@ -647,71 +719,41 @@
                                         </ItemsControl.ItemContainerStyle>
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <Grid Width="54" Height="54">
-                                                    <!-- 点亮光环 -->
-                                                    <Ellipse x:Name="Glow" Stroke="#AFE6FF" StrokeThickness="2"
-                                                             Visibility="Collapsed" Effect="{StaticResource TalentNodeGlow}" />
-
-                                                    <!-- 圆盘 -->
-                                                    <Ellipse x:Name="Disc" Stroke="#8B919C" StrokeThickness="1.5">
-                                                        <Ellipse.Fill>
-                                                            <RadialGradientBrush GradientOrigin="0.5,0.38" Center="0.5,0.42" RadiusX="0.62" RadiusY="0.62">
-                                                                <GradientStop Color="#4C525D" Offset="0" />
-                                                                <GradientStop Color="#22262E" Offset="0.72" />
-                                                                <GradientStop Color="#13161B" Offset="1" />
-                                                            </RadialGradientBrush>
-                                                        </Ellipse.Fill>
-                                                    </Ellipse>
-
-                                                    <!-- 图标 -->
-                                                    <Image x:Name="IconImage" Source="{Binding Icon}" Width="40" Height="40"
-                                                           Stretch="Uniform" Opacity="0.72"
-                                                           RenderOptions.BitmapScalingMode="HighQuality" />
-
-                                                    <!-- 已投入点数角标 -->
-                                                    <Border x:Name="Badge" Width="21" Height="21" CornerRadius="10.5"
-                                                            HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                                                            Margin="0,0,-3,-3"
-                                                            Background="#14171D" BorderBrush="#6E7580" BorderThickness="1">
-                                                        <TextBlock x:Name="BadgeText" Text="{Binding PointsText}"
-                                                                   FontFamily="{StaticResource Font.Numeric}"
-                                                                   FontSize="10.5" FontWeight="Bold" Foreground="#C3C9D3"
-                                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                    </Border>
-
-                                                    <!-- 右上角绿色星芒 -->
-                                                    <Canvas x:Name="Spark" Width="18" Height="18"
-                                                            HorizontalAlignment="Right" VerticalAlignment="Top"
-                                                            Margin="0,-7,-6,0" Visibility="Collapsed">
-                                                        <Path Data="{StaticResource TalentSparkGeometry}" Width="12" Height="12"
-                                                              Canvas.Left="2" Canvas.Top="4" Stretch="Uniform"
-                                                              Fill="#D6FFF1" Effect="{StaticResource TalentSparkGlow}" />
-                                                        <Path Data="{StaticResource TalentSparkGeometry}" Width="6" Height="6"
-                                                              Canvas.Left="13" Canvas.Top="1" Stretch="Uniform"
-                                                              Fill="#A9FFDF" Effect="{StaticResource TalentSparkGlow}" />
-                                                    </Canvas>
-                                                </Grid>
+                                                <Button Style="{StaticResource TalentNodeButtonStyle}"
+                                                        Command="{Binding AddCommand}"
+                                                        ToolTip="{Binding ToolTipText}"
+                                                        ToolTipService.InitialShowDelay="180"
+                                                        Opacity="{Binding NodeOpacity}">
+                                                    <Button.InputBindings>
+                                                        <MouseBinding MouseAction="RightClick" Command="{Binding RemoveCommand}" />
+                                                    </Button.InputBindings>
+                                                    <Grid Width="64" Height="64">
+                                                        <!-- 已投入点数光环 -->
+                                                        <Ellipse x:Name="AllocatedRing" Width="74" Height="74"
+                                                                 Stroke="#FFE27A" StrokeThickness="2" Visibility="Collapsed"
+                                                                 Effect="{StaticResource TalentNodeAllocatedGlow}" />
+                                                        <!-- 类型圆盘 -->
+                                                        <Ellipse Fill="{Binding DiscFill}"
+                                                                 Stroke="{Binding DiscStroke}"
+                                                                 StrokeThickness="{Binding DiscStrokeThickness}" />
+                                                        <!-- 节点图标（黑色字形） -->
+                                                        <Image Source="{Binding Icon}" Width="64" Height="64" Stretch="Uniform"
+                                                               RenderOptions.BitmapScalingMode="HighQuality" />
+                                                        <!-- 右下角点数角标（未投入显示最大点数，已投入显示 已投入/最大） -->
+                                                        <Border MinWidth="22" Height="20" CornerRadius="10" Padding="4,0"
+                                                                HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                                                Margin="0,0,-5,-4"
+                                                                Background="#E6121824" BorderBrush="#8A93A5" BorderThickness="1">
+                                                            <TextBlock Text="{Binding BadgeText}"
+                                                                       FontFamily="{StaticResource Font.Numeric}"
+                                                                       FontSize="10.5" FontWeight="Bold" Foreground="#FFE14D"
+                                                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                        </Border>
+                                                    </Grid>
+                                                </Button>
                                                 <DataTemplate.Triggers>
-                                                    <DataTrigger Binding="{Binding IsLit}" Value="True">
-                                                        <Setter TargetName="Glow" Property="Visibility" Value="Visible" />
-                                                        <Setter TargetName="Disc" Property="Stroke" Value="#A9E3FF" />
-                                                        <Setter TargetName="Disc" Property="StrokeThickness" Value="2" />
-                                                        <Setter TargetName="Disc" Property="Fill">
-                                                            <Setter.Value>
-                                                                <RadialGradientBrush GradientOrigin="0.5,0.38" Center="0.5,0.42" RadiusX="0.62" RadiusY="0.62">
-                                                                    <GradientStop Color="#3E5F84" Offset="0" />
-                                                                    <GradientStop Color="#16243A" Offset="0.72" />
-                                                                    <GradientStop Color="#0B1220" Offset="1" />
-                                                                </RadialGradientBrush>
-                                                            </Setter.Value>
-                                                        </Setter>
-                                                        <Setter TargetName="IconImage" Property="Opacity" Value="1" />
-                                                        <Setter TargetName="Badge" Property="Background" Value="#0B1523" />
-                                                        <Setter TargetName="Badge" Property="BorderBrush" Value="#9CD8FF" />
-                                                        <Setter TargetName="BadgeText" Property="Foreground" Value="#FFFFFF" />
-                                                    </DataTrigger>
-                                                    <DataTrigger Binding="{Binding HasSpark}" Value="True">
-                                                        <Setter TargetName="Spark" Property="Visibility" Value="Visible" />
+                                                    <DataTrigger Binding="{Binding IsAllocated}" Value="True">
+                                                        <Setter TargetName="AllocatedRing" Property="Visibility" Value="Visible" />
                                                     </DataTrigger>
                                                 </DataTemplate.Triggers>
                                             </DataTemplate>

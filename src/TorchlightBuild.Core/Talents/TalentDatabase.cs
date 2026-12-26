@@ -140,10 +140,78 @@ public sealed class TalentDatabase
                 dto.Tags ?? new List<string>(),
                 dto.Flavor,
                 dto.Avatar,
+                ParseTree(dto),
                 dto.Children));
         }
 
         return new TalentDatabase(boards, payload.Source ?? string.Empty, payload.FetchedAt ?? string.Empty, payload.Note ?? string.Empty);
+    }
+
+    /// <summary>解析一块天赋板的 tree 字段（节点 / 连线 / 核心天赋）。</summary>
+    private static TalentTree ParseTree(BoardDto dto)
+    {
+        if (dto.Tree?.Nodes is null || dto.Tree.Nodes.Count == 0)
+        {
+            throw new InvalidDataException($"天赋板 {dto.Id} 缺少 tree.nodes 数据。");
+        }
+
+        var nodes = new List<TalentTreeNode>(dto.Tree.Nodes.Count);
+        foreach (TreeNodeDto n in dto.Tree.Nodes)
+        {
+            if (string.IsNullOrWhiteSpace(n.Id))
+            {
+                throw new InvalidDataException($"天赋板 {dto.Id} 存在缺少 id 的节点。");
+            }
+
+            nodes.Add(new TalentTreeNode(
+                n.Id,
+                n.Name ?? string.Empty,
+                TalentTreeRules.ParseKind(n.Kind),
+                n.MaxPoints,
+                n.Column,
+                n.Row,
+                n.RequiredPoints,
+                n.Icon ?? string.Empty,
+                n.Description ?? string.Empty,
+                n.PrerequisiteId));
+        }
+
+        // JSON 中的连线是无序节点 id 对：按列号定向为「左列前置 → 右列升级」
+        var byId = nodes.ToDictionary(n => n.Id, StringComparer.Ordinal);
+        var edges = new List<TalentTreeEdge>();
+        foreach (List<string>? pair in dto.Tree.Edges ?? new List<List<string>>())
+        {
+            if (pair is null || pair.Count != 2)
+            {
+                throw new InvalidDataException($"天赋板 {dto.Id} 的连线格式不正确（应为两个节点 id）。");
+            }
+
+            if (!byId.TryGetValue(pair[0], out TalentTreeNode? a) || !byId.TryGetValue(pair[1], out TalentTreeNode? b))
+            {
+                throw new InvalidDataException($"天赋板 {dto.Id} 的连线引用了不存在的节点：{pair[0]} - {pair[1]}");
+            }
+
+            if (a.Column == b.Column)
+            {
+                throw new InvalidDataException($"天赋板 {dto.Id} 的连线连接了同一列节点：{a.Id} - {b.Id}");
+            }
+
+            edges.Add(a.Column < b.Column ? new TalentTreeEdge(a.Id, b.Id) : new TalentTreeEdge(b.Id, a.Id));
+        }
+
+        var cores = new List<TalentCoreNode>();
+        foreach (CoreTalentDto c in dto.Tree.CoreTalents ?? new List<CoreTalentDto>())
+        {
+            cores.Add(new TalentCoreNode(
+                c.Id ?? string.Empty,
+                c.Name ?? string.Empty,
+                c.RequiredPoints,
+                c.Order,
+                c.Icon ?? string.Empty,
+                c.Description ?? string.Empty));
+        }
+
+        return new TalentTree(nodes, edges, cores);
     }
 
     /// <summary>加载程序集内嵌的 talents.json。</summary>
@@ -200,6 +268,56 @@ public sealed class TalentDatabase
 
         public string Avatar { get; set; } = string.Empty;
 
+        public TreeDto? Tree { get; set; }
+
         public List<string>? Children { get; set; }
+    }
+
+    private sealed class TreeDto
+    {
+        public List<CoreTalentDto>? CoreTalents { get; set; }
+
+        public List<TreeNodeDto>? Nodes { get; set; }
+
+        /// <summary>连线列表：每项为 [节点 id, 节点 id]（顺序无关，解析时按列号定向）。</summary>
+        public List<List<string>>? Edges { get; set; }
+    }
+
+    private sealed class TreeNodeDto
+    {
+        public string? Id { get; set; }
+
+        public string? Name { get; set; }
+
+        public string? Kind { get; set; }
+
+        public int MaxPoints { get; set; }
+
+        public int Column { get; set; }
+
+        public int Row { get; set; }
+
+        public int RequiredPoints { get; set; }
+
+        public string? Icon { get; set; }
+
+        public string? Description { get; set; }
+
+        public string? PrerequisiteId { get; set; }
+    }
+
+    private sealed class CoreTalentDto
+    {
+        public string? Id { get; set; }
+
+        public string? Name { get; set; }
+
+        public int RequiredPoints { get; set; }
+
+        public int Order { get; set; }
+
+        public string? Icon { get; set; }
+
+        public string? Description { get; set; }
     }
 }

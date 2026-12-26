@@ -1,20 +1,12 @@
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
 using TorchlightBuild.App.Services;
+using TorchlightBuild.Core;
 using TorchlightBuild.Core.Talents;
 
 namespace TorchlightBuild.App.ViewModels;
-
-/// <summary>天赋树节点状态（当前仅用于布局占位：已点亮 / 未点亮）。</summary>
-public enum TalentNodeState
-{
-    /// <summary>已点亮（青色光环 + 右上星芒）。</summary>
-    Lit,
-
-    /// <summary>未点亮（灰色）。</summary>
-    Locked,
-}
 
 /// <summary>
 /// 一块天赋板的主题配色（按 6 位「……之神」分 6 套，进阶板沿用所属之神的配色）。
@@ -120,6 +112,7 @@ public sealed class TalentBoardViewModel
         Board = board;
         Theme = theme;
         Avatar = AssetImages.TalentAvatar(board.Avatar);
+        AvatarBrush = ToAvatarBrush(Avatar);
         SelectCommand = new RelayCommand(() => Selected?.Invoke(this));
     }
 
@@ -141,6 +134,9 @@ public sealed class TalentBoardViewModel
 
     public ImageSource? Avatar { get; }
 
+    /// <summary>头像画刷（冻结的 ImageBrush；供 Ellipse.Fill 直接绑定，避免 Freezable 内部绑定在模板卸载时报错）。</summary>
+    public ImageBrush? AvatarBrush { get; }
+
     /// <summary>流派标签（如「单手武器 · 护甲」）。</summary>
     public string TagsText => string.Join(" · ", Board.Tags);
 
@@ -153,6 +149,18 @@ public sealed class TalentBoardViewModel
         : $"{Board.Name}（{Board.Relation}）\n{Board.Summary}\n标签：{TagsText}\n{Board.Flavor}";
 
     public ICommand SelectCommand { get; }
+
+    private static ImageBrush? ToAvatarBrush(ImageSource? source)
+    {
+        if (source is null)
+        {
+            return null;
+        }
+
+        var brush = new ImageBrush(source) { Stretch = Stretch.UniformToFill };
+        brush.Freeze();
+        return brush;
+    }
 }
 
 /// <summary>左侧的一个天赋板槽位（1 ~ 4 号）：未选择时显示「+」，选择后显示该天赋板的头像与名称。</summary>
@@ -201,63 +209,260 @@ public sealed class TalentSlotViewModel : ObservableObject
     public ICommand SelectCommand { get; }
 }
 
-/// <summary>横向刻度上的一条刻度标签（0 / 3 / 6 / 9 / 12 / 15 / 18），X 与该列节点居中对齐。</summary>
+/// <summary>天赋树画布布局常量（设计坐标系 960 × 628，由 Viewbox 等比缩放到可用区域）。</summary>
+internal static class TalentLayout
+{
+    /// <summary>画布宽（SVG 原始 viewBox 宽 896 + 左右各 32 留白）。</summary>
+    public const double CanvasWidth = 960;
+
+    /// <summary>画布高（SVG 原始 y 范围 -100 ~ 528，整体下移 100）。</summary>
+    public const double CanvasHeight = 628;
+
+    /// <summary>节点圆盘直径（SVG 半径 32）。</summary>
+    public const double NodeSize = 64;
+
+    /// <summary>刻度线 Y（SVG y = 24，下移 100）。</summary>
+    public const double TrackY = 124;
+
+    /// <summary>刻度圆点半径（SVG r = 15）。</summary>
+    public const double TrackRadius = 15;
+
+    /// <summary>核心天赋图标边长（SVG 64）。</summary>
+    public const double CoreIconSize = 64;
+
+    /// <summary>核心天赋图标顶部 Y（SVG y = -70，下移 100）。</summary>
+    public const double CoreIconTop = 30;
+
+    /// <summary>核心天赋组内图标间距（SVG 74）。</summary>
+    public const double CoreStepX = 74;
+
+    public const double TrackStartX = 128;
+    public const double TrackEndX = 896;
+
+    /// <summary>第 <paramref name="column"/> 列（0 ~ 6）的圆心 X（SVG 96 + 32，间距 128）。</summary>
+    public static double ColumnX(int column) => 128 + 128 * column;
+
+    /// <summary>第 <paramref name="row"/> 行（0 ~ 4）的圆心 Y（SVG 80 + 100，间距 96）。</summary>
+    public static double RowY(int row) => 180 + 96 * row;
+
+    /// <summary>第 <paramref name="groupIndex"/> 组核心天赋首枚图标的圆心 X（第 1 组 138 / 第 2 组 488）。</summary>
+    public static double CoreCenterX(int groupIndex) => groupIndex == 0 ? 138 : 488;
+}
+
+/// <summary>横向刻度上的一个刻度点（0 / 3 / 6 / 9 / 12 / 15 / 18）：白色圆点 + 黑色数字，圆心与该列节点对齐。</summary>
 public sealed class TalentTrackLabelViewModel
 {
-    public TalentTrackLabelViewModel(double x, string label)
+    public TalentTrackLabelViewModel(double centerX, string label)
     {
-        X = x;
+        CenterX = centerX;
         Label = label;
     }
 
-    public double X { get; }
+    public double CenterX { get; }
 
     public string Label { get; }
 
-    public double Left => X - 20;
+    public double Left => CenterX - TalentLayout.TrackRadius;
+
+    public double Top => TalentLayout.TrackY - TalentLayout.TrackRadius;
 }
 
-/// <summary>天赋树上的一个节点（圆形图标 + 右下角已投入点数 + 点亮光环 / 星芒）。</summary>
+/// <summary>核心天赋门槛标签（黄色「12」/「24」，居中于该组首枚图标上方）。</summary>
+public sealed class TalentCoreLabelViewModel
+{
+    public TalentCoreLabelViewModel(int threshold, double centerX)
+    {
+        Threshold = threshold;
+        CenterX = centerX;
+    }
+
+    public int Threshold { get; }
+
+    public double CenterX { get; }
+
+    public string Text => Threshold.ToString();
+
+    public double Left => CenterX - 20;
+
+    public double Top => 6;
+}
+
+/// <summary>天赋树节点的配色（白色 = 小型天赋 / 蓝紫 = 中型天赋 / 金色 = 传奇中型天赋，与 tlidb 一致）。</summary>
+internal static class TalentNodeVisuals
+{
+    private static readonly Color SmallFillColor = TalentPalette.Parse("#F2F4F8");
+    private static readonly Color SmallStrokeColor = TalentPalette.Parse("#FFFFFF");
+    private static readonly Color MediumFillColor = TalentPalette.Parse("#9393E0");
+    private static readonly Color MediumStrokeColor = TalentPalette.Parse("#3939ED");
+    private static readonly Color LegendaryFillColor = TalentPalette.Parse("#E6D371");
+    private static readonly Color LegendaryStrokeColor = TalentPalette.Parse("#FFD700");
+
+    public static readonly Brush SmallFill = TalentPalette.Solid(SmallFillColor);
+    public static readonly Brush SmallStroke = TalentPalette.Solid(SmallStrokeColor);
+    public static readonly Brush MediumFill = TalentPalette.Solid(MediumFillColor);
+    public static readonly Brush MediumStroke = TalentPalette.Solid(MediumStrokeColor);
+    public static readonly Brush LegendaryFill = TalentPalette.Solid(LegendaryFillColor);
+    public static readonly Brush LegendaryStroke = TalentPalette.Solid(LegendaryStrokeColor);
+
+    /// <summary>节点右下角点数角标的底色（深色半透明，保证黄色数字清晰可读）。</summary>
+    public static readonly Brush BadgeBackground = TalentPalette.Solid(TalentPalette.Parse("#E6121824"));
+
+    public static readonly Brush BadgeBorder = TalentPalette.Solid(TalentPalette.Parse("#8A93A5"));
+
+    public static readonly Brush BadgeForeground = TalentPalette.Solid(TalentPalette.Parse("#FFE14D"));
+
+    public static Brush FillFor(TalentNodeKind kind) => kind switch
+    {
+        TalentNodeKind.Small => SmallFill,
+        TalentNodeKind.Medium => MediumFill,
+        _ => LegendaryFill,
+    };
+
+    public static Brush StrokeFor(TalentNodeKind kind) => kind switch
+    {
+        TalentNodeKind.Small => SmallStroke,
+        TalentNodeKind.Medium => MediumStroke,
+        _ => LegendaryStroke,
+    };
+
+    public static double StrokeThicknessFor(TalentNodeKind kind) => kind == TalentNodeKind.Small ? 2.0 : 3.0;
+}
+
+/// <summary>
+/// 天赋树上的一个节点（圆形图标 + 类型配色 + 右下角点数角标）。
+/// 左键加点 / 右键减点（命令由 <see cref="TalentViewModel"/> 处理）；状态由所属加点快照计算，每次加点后整棵树重建。
+/// </summary>
 public sealed class TalentNodeViewModel
 {
-    public const double Size = 54;
-
-    public TalentNodeViewModel(double centerX, double centerY, string iconFile, int points, TalentNodeState state, bool hasSpark)
+    public TalentNodeViewModel(
+        TalentTreeNode node,
+        int points,
+        TalentAllocateBlock block,
+        int boardSpent,
+        TalentTreeNode? prerequisite,
+        int prerequisitePoints,
+        Action<string> onAdd,
+        Action<string> onRemove)
     {
-        CenterX = centerX;
-        CenterY = centerY;
-        // 未点亮节点使用灰度图标（与游戏内灰色石盘一致），点亮节点使用原色图标
-        Icon = state == TalentNodeState.Lit
-            ? AssetImages.TraitIcon(iconFile + ".png")
-            : AssetImages.TraitIconGray(iconFile + ".png");
+        Node = node;
         Points = points;
-        State = state;
-        HasSpark = hasSpark;
+        Block = block;
+        BoardSpent = boardSpent;
+        Prerequisite = prerequisite;
+        PrerequisitePoints = prerequisitePoints;
+        Icon = AssetImages.TalentNodeIcon(node.Icon);
+        CenterX = TalentLayout.ColumnX(node.Column);
+        CenterY = TalentLayout.RowY(node.Row);
+        DiscFill = TalentNodeVisuals.FillFor(node.Kind);
+        DiscStroke = TalentNodeVisuals.StrokeFor(node.Kind);
+        DiscStrokeThickness = TalentNodeVisuals.StrokeThicknessFor(node.Kind);
+        AddCommand = new RelayCommand(() => onAdd(node.Id));
+        RemoveCommand = new RelayCommand(() => onRemove(node.Id));
+        ToolTipText = BuildToolTip(node, points, block, boardSpent, prerequisite, prerequisitePoints);
     }
+
+    public TalentTreeNode Node { get; }
+
+    public string Id => Node.Id;
+
+    public string Name => Node.Name;
 
     public double CenterX { get; }
 
     public double CenterY { get; }
 
-    public double Left => CenterX - Size / 2;
+    public double Left => CenterX - TalentLayout.NodeSize / 2;
 
-    public double Top => CenterY - Size / 2;
+    public double Top => CenterY - TalentLayout.NodeSize / 2;
 
     public ImageSource? Icon { get; }
 
+    public Brush DiscFill { get; }
+
+    public Brush DiscStroke { get; }
+
+    public double DiscStrokeThickness { get; }
+
     public int Points { get; }
 
-    public string PointsText => Points.ToString();
+    public int MaxPoints => Node.MaxPoints;
 
-    public TalentNodeState State { get; }
+    public TalentAllocateBlock Block { get; }
 
-    public bool IsLit => State == TalentNodeState.Lit;
+    public int BoardSpent { get; }
 
-    /// <summary>点亮节点右上角的绿色星芒（可继续加点）。</summary>
-    public bool HasSpark { get; }
+    public TalentTreeNode? Prerequisite { get; }
+
+    public int PrerequisitePoints { get; }
+
+    /// <summary>已投入点数（> 0 时显示光环 + 边框高亮）。</summary>
+    public bool IsAllocated => Points > 0;
+
+    /// <summary>可继续加点（未满 / 有剩余点数 / 满足本板门槛与前置）。</summary>
+    public bool CanAdd => Block == TalentAllocateBlock.None;
+
+    /// <summary>未投入且当前不可加点 → 压暗显示。</summary>
+    public bool IsDimmed => Points == 0 && Block != TalentAllocateBlock.None;
+
+    public double NodeOpacity => IsDimmed ? 0.7 : 1.0;
+
+    /// <summary>角标文本：未投入显示最大点数（3 / 1），已投入显示「已投入 / 最大」。 </summary>
+    public string BadgeText => Points > 0 ? $"{Points}/{MaxPoints}" : MaxPoints.ToString();
+
+    public string KindName => TalentTreeRules.KindName(Node.Kind);
+
+    public ICommand AddCommand { get; }
+
+    public ICommand RemoveCommand { get; }
+
+    public string ToolTipText { get; }
+
+    private static string BuildToolTip(
+        TalentTreeNode node,
+        int points,
+        TalentAllocateBlock block,
+        int boardSpent,
+        TalentTreeNode? prerequisite,
+        int prerequisitePoints)
+    {
+        var lines = new List<string>
+        {
+            $"{TalentTreeRules.KindName(node.Kind)}（第 {node.Column * TalentTreeRules.PointsPerColumn} 点列）",
+        };
+
+        if (!string.IsNullOrEmpty(node.Description))
+        {
+            lines.Add(node.Description);
+        }
+
+        lines.Add(string.Empty);
+        lines.Add($"已投入：{points} / {node.MaxPoints}");
+        lines.Add($"本板已加：{boardSpent} 点（该列门槛 {node.RequiredPoints} 点）");
+        if (prerequisite is not null)
+        {
+            lines.Add($"前置：{TalentTreeRules.KindName(prerequisite.Kind)}（已投入 {prerequisitePoints} / {prerequisite.MaxPoints}）");
+        }
+
+        lines.Add(block switch
+        {
+            TalentAllocateBlock.None => "左键加点（+1）",
+            TalentAllocateBlock.Maxed => "已加满 · 右键减 1 点",
+            TalentAllocateBlock.NoPoints => "可用天赋点不足（升级角色获得更多天赋点）",
+            TalentAllocateBlock.BoardPoints => $"本板还需 {node.RequiredPoints - boardSpent} 点才能加这一列",
+            TalentAllocateBlock.Prerequisite => "需先激活前置天赋（至少投入 1 点）",
+            _ => string.Empty,
+        });
+
+        if (points > 0)
+        {
+            lines.Add("右键减 1 点");
+        }
+
+        return string.Join("\n", lines);
+    }
 }
 
-/// <summary>天赋树节点之间的一条连线；两端都点亮时以青色发光显示。</summary>
+/// <summary>天赋树节点之间的一条连线（前置 → 升级）；两端都已投入点数时高亮。</summary>
 public sealed class TalentEdgeViewModel
 {
     public TalentEdgeViewModel(TalentNodeViewModel from, TalentNodeViewModel to)
@@ -266,7 +471,7 @@ public sealed class TalentEdgeViewModel
         Y1 = from.CenterY;
         X2 = to.CenterX;
         Y2 = to.CenterY;
-        IsActive = from.IsLit && to.IsLit;
+        IsActive = from.IsAllocated && to.IsAllocated;
     }
 
     public double X1 { get; }
@@ -280,41 +485,119 @@ public sealed class TalentEdgeViewModel
     public bool IsActive { get; }
 }
 
+/// <summary>天赋树顶部的一个核心天赋图标（大点）：本板已投入点数达到门槛后可任选 1 个，可随时切换。</summary>
+public sealed class TalentCoreViewModel
+{
+    public TalentCoreViewModel(
+        TalentCoreNode core,
+        double centerX,
+        bool isSelected,
+        int boardSpent,
+        Action<string> onToggle)
+    {
+        Core = core;
+        CenterX = centerX;
+        IsSelected = isSelected;
+        IsAvailable = boardSpent >= core.RequiredPoints;
+        Icon = AssetImages.TalentCoreIcon(core.Icon);
+        ToggleCommand = new RelayCommand(() => onToggle(core.Id));
+        ToolTipText = BuildToolTip(core, isSelected, IsAvailable, boardSpent);
+    }
+
+    public TalentCoreNode Core { get; }
+
+    public string Id => Core.Id;
+
+    public string Name => Core.Name;
+
+    public int RequiredPoints => Core.RequiredPoints;
+
+    public double CenterX { get; }
+
+    public double Left => CenterX - TalentLayout.CoreIconSize / 2;
+
+    public double Top => TalentLayout.CoreIconTop;
+
+    public ImageSource? Icon { get; }
+
+    /// <summary>当前已选中。</summary>
+    public bool IsSelected { get; }
+
+    /// <summary>本板已投入点数达到门槛，可点击选择。</summary>
+    public bool IsAvailable { get; }
+
+    /// <summary>未达到门槛（压暗、不可选）。</summary>
+    public bool IsLocked => !IsAvailable && !IsSelected;
+
+    public double IconOpacity => IsLocked ? 0.55 : (IsSelected ? 1.0 : 0.9);
+
+    public ICommand ToggleCommand { get; }
+
+    public string ToolTipText { get; }
+
+    private static string BuildToolTip(TalentCoreNode core, bool isSelected, bool isAvailable, int boardSpent)
+    {
+        var lines = new List<string>
+        {
+            $"{core.Name}（核心天赋 · {core.RequiredPoints} 点）",
+        };
+
+        if (!string.IsNullOrEmpty(core.Description))
+        {
+            lines.Add(core.Description);
+        }
+
+        lines.Add(string.Empty);
+        lines.Add(isSelected
+            ? "已选择 · 点击取消（可随时切换同组其他核心天赋）"
+            : isAvailable
+                ? "本板已加天赋点已达标 · 点击选择（不消耗天赋点）"
+                : $"本板已加天赋点不足（需要 {core.RequiredPoints} 点，当前 {boardSpent} 点）");
+        return string.Join("\n", lines);
+    }
+}
+
 /// <summary>
 /// 「天赋」页：按游戏内天赋板界面还原 —— 左侧「总览 + 4 个天赋板槽位 + 新神的造像」。
 /// <para>
 /// 玩家共有 4 个天赋板槽位（<see cref="TalentRules.SlotCount"/>）：点击某个空槽位后，右侧显示「选择任意一个天赋板」——
 /// <b>1 号槽位只能从 6 块「……之神」基础板中选择</b>（每块板下方展示其对应的 4 块进阶板徽记）；
 /// <b>2 ~ 4 号槽位从 24 块进阶板中选择</b>（按所属之神分 6 列，排除「新神」「冥王」）。
-/// 选定后右侧显示该天赋板的节点树（顶部「重选 / 清空」可清空当前槽位重新选择）。
+/// 选定后右侧显示该天赋板的真实天赋树（数据来自 tlidb，见 <see cref="TalentTree"/>）。
 /// </para>
 /// <para>
-/// 当前**仅还原布局与视觉状态**（与技能页相同）：天赋树数据、加点逻辑与词条库尚未接入，
-/// 节点、连线、点数均为静态占位。
+/// <b>天赋点</b>：可用天赋点 = 角色等级 − 1 + 16（<see cref="BuildState.TalentPoints"/>，4 块天赋板共享）。
+/// <b>加点规则</b>（<see cref="TalentBoardAllocation"/>）：左键节点加 1 点（每点消耗 1 点天赋点，节点未满、有剩余点数、
+/// 本板已加点数达到该节点所在列门槛 0 / 3 / 6 / 9 / 12 / 15 / 18、且前置节点已激活）；右键节点减 1 点；
+/// 点击顶部核心天赋（12 / 24 点门槛）选择或取消，同门槛组内互斥，不消耗天赋点。
+/// 「重选」清空当前槽位已选天赋板；「清空」重置当前天赋板的全部加点。
 /// </para>
 /// </summary>
 public sealed class TalentViewModel : ObservableObject
 {
-    // 画布设计尺寸（Viewbox 等比缩放到可用区域）
-    public const double CanvasWidth = 1000;
-    public const double CanvasHeight = 432;
-
-    private const double FirstColumnX = 70;
-    private const double ColumnSpacing = 143;
-    private const double FirstRowY = 102;
-    private const double RowSpacing = 60;
-    private const double TrackLineY = 36;
+    private readonly BuildState _state;
+    private readonly TalentDatabase _database;
 
     private int _activeSlotIndex;
 
-    public TalentViewModel()
-        : this(TalentDatabase.Default)
+    private IReadOnlyList<TalentNodeViewModel> _nodes = Array.Empty<TalentNodeViewModel>();
+    private IReadOnlyList<TalentEdgeViewModel> _edges = Array.Empty<TalentEdgeViewModel>();
+    private IReadOnlyList<TalentCoreViewModel> _coreNodes = Array.Empty<TalentCoreViewModel>();
+    private IReadOnlyList<TalentCoreLabelViewModel> _coreLabels = Array.Empty<TalentCoreLabelViewModel>();
+    private double _trackMarkerLeft = TalentLayout.ColumnX(0) - 2;
+    private string _addedPointsText = "当前天赋板已加0点天赋";
+    private string _talentPointsText = string.Empty;
+    private string _talentPointsToolTip = string.Empty;
+
+    public TalentViewModel(BuildState state)
+        : this(state, TalentDatabase.Default)
     {
     }
 
-    public TalentViewModel(TalentDatabase database)
+    public TalentViewModel(BuildState state, TalentDatabase database)
     {
-        ArgumentNullException.ThrowIfNull(database);
+        _state = state ?? throw new ArgumentNullException(nameof(state));
+        _database = database ?? throw new ArgumentNullException(nameof(database));
 
         // ---------- 30 块天赋板（6 块「……之神」+ 24 块进阶板） ----------
         var byId = new Dictionary<string, TalentBoardViewModel>(StringComparer.Ordinal);
@@ -340,100 +623,16 @@ public sealed class TalentViewModel : ObservableObject
         _activeSlotIndex = 0;
         Slots[0].IsSelected = true;
 
-        // ---------- 天赋板节点树（占位数据，参照游戏内「知识之神」天赋板） ----------
-        TrackLabels = Enumerable.Range(0, 7)
-            .Select(i => new TalentTrackLabelViewModel(ColumnX(i), (i * 3).ToString()))
+        // ---------- 刻度（0 / 3 / 6 / 9 / 12 / 15 / 18） ----------
+        TrackLabels = Enumerable.Range(0, TalentTreeRules.ColumnCount)
+            .Select(i => new TalentTrackLabelViewModel(TalentLayout.ColumnX(i), TalentTreeRules.TrackLabel(i).ToString()))
             .ToList();
-        TrackStartX = FirstColumnX - 48;
-        TrackEndX = ColumnX(6) + 48;
 
-        var nodes = new Dictionary<(int Column, int Row), TalentNodeViewModel>();
+        ReselectCommand = new RelayCommand(ClearActiveBoard);
+        ClearCommand = new RelayCommand(ResetActiveBoardAllocation);
 
-        void Add(int column, int row, string iconFile, int points, TalentNodeState state, bool spark)
-        {
-            nodes[(column, row)] = new TalentNodeViewModel(ColumnX(column), RowY(row), iconFile, points, state, spark);
-        }
-
-        // 7 列（对应刻度 0 / 3 / 6 / 9 / 12 / 15 / 18）× 6 行；
-        // 点亮节点为青色光环 + 右上绿色星芒，未点亮为灰色，右下角为已投入点数。
-        Add(0, 3, "1100001", 3, TalentNodeState.Lit, true);
-
-        Add(1, 1, "1100011", 5, TalentNodeState.Lit, true);
-        Add(1, 2, "1120021", 0, TalentNodeState.Locked, false);
-        Add(1, 4, "1300021", 0, TalentNodeState.Locked, false);
-
-        Add(2, 0, "1400021", 0, TalentNodeState.Locked, false);
-        Add(2, 2, "1100011", 3, TalentNodeState.Lit, true);
-        Add(2, 3, "1110011", 3, TalentNodeState.Lit, true);
-        Add(2, 4, "1100021", 0, TalentNodeState.Locked, false);
-        Add(2, 5, "1100001", 0, TalentNodeState.Lit, true);
-
-        Add(3, 0, "1410021", 0, TalentNodeState.Locked, false);
-        Add(3, 2, "1110011", 3, TalentNodeState.Lit, true);
-        Add(3, 3, "1110012", 3, TalentNodeState.Lit, true);
-        Add(3, 4, "1110021", 0, TalentNodeState.Lit, true);
-        Add(3, 5, "1300031", 0, TalentNodeState.Locked, false);
-
-        Add(4, 0, "1500011", 0, TalentNodeState.Locked, false);
-        Add(4, 1, "1400031", 0, TalentNodeState.Locked, false);
-        Add(4, 3, "1110022", 1, TalentNodeState.Locked, true);
-        Add(4, 4, "1310021", 0, TalentNodeState.Locked, false);
-
-        Add(5, 1, "1400011", 3, TalentNodeState.Lit, true);
-        Add(5, 2, "1410031", 0, TalentNodeState.Locked, false);
-        Add(5, 3, "1400012", 3, TalentNodeState.Lit, true);
-        Add(5, 4, "1400022", 3, TalentNodeState.Lit, true);
-        Add(5, 5, "1120031", 0, TalentNodeState.Lit, true);
-
-        Add(6, 0, "1300032", 0, TalentNodeState.Locked, false);
-        Add(6, 1, "1320021", 1, TalentNodeState.Lit, true);
-        Add(6, 3, "1320022", 1, TalentNodeState.Lit, true);
-        Add(6, 5, "1320023", 1, TalentNodeState.Lit, true);
-
-        Nodes = nodes.Values.OrderBy(n => n.CenterX).ThenBy(n => n.CenterY).ToList();
-
-        TalentNodeViewModel N(int column, int row) => nodes[(column, row)];
-        Edges = new List<TalentEdgeViewModel>
-        {
-            // 0 → 3
-            new(N(0, 3), N(1, 2)),
-            new(N(0, 3), N(1, 4)),
-            // 3 → 6
-            new(N(1, 1), N(2, 2)),
-            new(N(1, 2), N(2, 2)),
-            new(N(1, 4), N(2, 4)),
-            // 6 → 9
-            new(N(2, 0), N(3, 0)),
-            new(N(2, 2), N(3, 2)),
-            new(N(2, 3), N(3, 3)),
-            new(N(2, 4), N(3, 4)),
-            new(N(2, 5), N(3, 5)),
-            // 9 → 12
-            new(N(3, 0), N(4, 0)),
-            new(N(3, 3), N(4, 3)),
-            new(N(3, 4), N(4, 4)),
-            new(N(3, 5), N(4, 4)),
-            // 12 → 15
-            new(N(4, 0), N(5, 1)),
-            new(N(4, 1), N(5, 1)),
-            new(N(4, 3), N(5, 3)),
-            new(N(4, 4), N(5, 4)),
-            // 15 → 18
-            new(N(5, 1), N(6, 1)),
-            new(N(5, 2), N(6, 1)),
-            new(N(5, 3), N(6, 3)),
-            new(N(5, 4), N(6, 5)),
-            new(N(5, 5), N(6, 5)),
-            // 18 列内的纵向连线
-            new(N(6, 1), N(6, 3)),
-            new(N(6, 3), N(6, 5)),
-        };
-
-        MedallionA = AssetImages.TraitIcon("1100021.png");
-        MedallionB = AssetImages.TraitIcon("1320001.png");
-
-        ReselectCommand = new RelayCommand(ClearActiveSlot);
-        ClearCommand = new RelayCommand(ClearActiveSlot);
+        _state.PropertyChanged += OnStatePropertyChanged;
+        RefreshPointsText();
     }
 
     /// <summary>左侧 4 个天赋板槽位（1 ~ 4 号）。</summary>
@@ -457,7 +656,7 @@ public sealed class TalentViewModel : ObservableObject
     /// <summary>当前槽位为空且为 2 ~ 4 号槽位 → 显示 24 块进阶板选择界面。</summary>
     public bool ShowAdvancedPicker => ActiveSlot.IsEmpty && !TalentRules.IsGodSlot(ActiveSlot.Number);
 
-    /// <summary>当前槽位已选择天赋板 → 显示该天赋板的节点树。</summary>
+    /// <summary>当前槽位已选择天赋板 → 显示该天赋板的天赋树。</summary>
     public bool ShowBoardTree => !ActiveSlot.IsEmpty;
 
     /// <summary>选择界面底部提示文案。</summary>
@@ -469,45 +668,82 @@ public sealed class TalentViewModel : ObservableObject
     /// <summary>横向刻度标签（0 / 3 / 6 / 9 / 12 / 15 / 18）。</summary>
     public IReadOnlyList<TalentTrackLabelViewModel> TrackLabels { get; }
 
-    /// <summary>天赋树节点（占位数据）。</summary>
-    public IReadOnlyList<TalentNodeViewModel> Nodes { get; }
+    /// <summary>当前天赋板的天赋树节点（每次加点 / 减点 / 切换槽位后重建）。</summary>
+    public IReadOnlyList<TalentNodeViewModel> Nodes
+    {
+        get => _nodes;
+        private set => SetProperty(ref _nodes, value);
+    }
 
-    /// <summary>天赋树连线（两端都点亮的连线高亮）。</summary>
-    public IReadOnlyList<TalentEdgeViewModel> Edges { get; }
+    /// <summary>当前天赋板的连线（前置 → 升级）。</summary>
+    public IReadOnlyList<TalentEdgeViewModel> Edges
+    {
+        get => _edges;
+        private set => SetProperty(ref _edges, value);
+    }
+
+    /// <summary>当前天赋板的核心天赋（12 / 24 点门槛组）。</summary>
+    public IReadOnlyList<TalentCoreViewModel> CoreNodes
+    {
+        get => _coreNodes;
+        private set => SetProperty(ref _coreNodes, value);
+    }
+
+    /// <summary>核心天赋门槛标签（12 / 24）。</summary>
+    public IReadOnlyList<TalentCoreLabelViewModel> CoreLabels
+    {
+        get => _coreLabels;
+        private set => SetProperty(ref _coreLabels, value);
+    }
+
+    /// <summary>刻度线上当前进度光带的 X（对应当前本板已加点数所在列）。</summary>
+    public double TrackMarkerLeft
+    {
+        get => _trackMarkerLeft;
+        private set => SetProperty(ref _trackMarkerLeft, value);
+    }
 
     /// <summary>刻度横线的起止 X 与 Y。</summary>
-    public double TrackStartX { get; }
+    public double TrackStartX => TalentLayout.TrackStartX;
 
-    public double TrackEndX { get; }
+    public double TrackEndX => TalentLayout.TrackEndX;
 
-    public double TrackY => TrackLineY;
+    public double TrackY => TalentLayout.TrackY;
 
     /// <summary>节点树顶部头像 / 背景立绘：当前天赋板的头像。</summary>
     public ImageSource? ActiveAvatar => ActiveBoard?.Avatar;
 
-    /// <summary>顶部两枚已加点数徽章（蓝 / 紫）。</summary>
-    public ImageSource? MedallionA { get; }
+    /// <summary>当前天赋板头像画刷（冻结的 ImageBrush，供 Ellipse.Fill 直接绑定）。</summary>
+    public ImageBrush? ActiveAvatarBrush => ActiveBoard?.AvatarBrush;
 
-    public ImageSource? MedallionB { get; }
+    /// <summary>「当前天赋板已加 N 点天赋」说明文案（随加点变化）。</summary>
+    public string AddedPointsText
+    {
+        get => _addedPointsText;
+        private set => SetProperty(ref _addedPointsText, value);
+    }
 
-    /// <summary>「当前天赋板已加 24 点天赋」说明文案。</summary>
-    public string AddedPointsText => "当前天赋板已加24点天赋";
+    /// <summary>左侧「总览」里的天赋点文案：<c>天赋点 已用/总</c>（总 = 等级 − 1 + 16）。</summary>
+    public string TalentPointsText
+    {
+        get => _talentPointsText;
+        private set => SetProperty(ref _talentPointsText, value);
+    }
 
-    public string MedallionAPoints => "12";
+    /// <summary>天赋点文案的悬停提示（说明公式与剩余点数）。</summary>
+    public string TalentPointsToolTip
+    {
+        get => _talentPointsToolTip;
+        private set => SetProperty(ref _talentPointsToolTip, value);
+    }
 
-    public string MedallionBPoints => "24";
-
-    /// <summary>「重选」：清空当前槽位已选的天赋板，回到选择界面。</summary>
+    /// <summary>「重选」：清空当前槽位已选的天赋板（连同该板加点），回到选择界面。</summary>
     public ICommand ReselectCommand { get; }
 
-    /// <summary>「清空」：清空当前槽位已选的天赋板，回到选择界面。</summary>
+    /// <summary>「清空」：重置当前天赋板的全部加点（保留天赋板选择）。</summary>
     public ICommand ClearCommand { get; }
 
-    private static double ColumnX(int column) => FirstColumnX + ColumnSpacing * column;
-
-    private static double RowY(int row) => FirstRowY + RowSpacing * row;
-
-    /// <summary>点击左侧某个槽位：切换高亮；空槽位显示选择界面，已选槽位显示其节点树。</summary>
+    /// <summary>点击左侧某个槽位：切换高亮；空槽位显示选择界面，已选槽位显示其天赋树。</summary>
     private void OnSlotSelected(TalentSlotViewModel slot)
     {
         _activeSlotIndex = slot.Index;
@@ -516,10 +752,11 @@ public sealed class TalentViewModel : ObservableObject
             item.IsSelected = ReferenceEquals(item, slot);
         }
 
+        RebuildTree();
         RaiseStateChanged();
     }
 
-    /// <summary>在选择界面点击某块天赋板：按槽位规则装入当前槽位（1 号槽位只能「……之神」，其余槽位只能进阶板）。</summary>
+    /// <summary>在选择界面点击某块天赋板：按槽位规则装入当前槽位，并新建该板的加点状态。</summary>
     private void OnBoardSelected(TalentBoardViewModel board)
     {
         TalentSlotViewModel slot = ActiveSlot;
@@ -529,19 +766,185 @@ public sealed class TalentViewModel : ObservableObject
             return;
         }
 
+        _state.Talents.SetBoard(slot.Number, board.Board);
         slot.Board = board;
+        _state.NotifyTalentsChanged();
+        RebuildTree();
         RaiseStateChanged();
     }
 
-    private void ClearActiveSlot()
+    /// <summary>「重选」：清空当前槽位的天赋板与加点。</summary>
+    private void ClearActiveBoard()
     {
         if (ActiveSlot.Board is null)
         {
             return;
         }
 
+        _state.Talents.ClearBoard(ActiveSlot.Number);
         ActiveSlot.Board = null;
+        _state.NotifyTalentsChanged();
+        RebuildTree();
         RaiseStateChanged();
+    }
+
+    /// <summary>「清空」：重置当前天赋板的全部加点（保留天赋板）。</summary>
+    private void ResetActiveBoardAllocation()
+    {
+        TalentBoardAllocation? allocation = _state.Talents.GetSlot(ActiveSlot.Number);
+        if (allocation is null || allocation.Spent == 0)
+        {
+            return;
+        }
+
+        _state.Talents.ResetSlot(ActiveSlot.Number);
+        _state.NotifyTalentsChanged();
+        RebuildTree();
+    }
+
+    private void AddPoint(string nodeId)
+    {
+        if (!_state.Talents.TryAllocate(ActiveSlot.Number, nodeId, _state.TalentPoints))
+        {
+            return;
+        }
+
+        _state.NotifyTalentsChanged();
+        RebuildTree();
+    }
+
+    private void RemovePoint(string nodeId)
+    {
+        if (!_state.Talents.TryDeallocate(ActiveSlot.Number, nodeId))
+        {
+            return;
+        }
+
+        _state.NotifyTalentsChanged();
+        RebuildTree();
+    }
+
+    private void ToggleCore(string coreId)
+    {
+        TalentBoardAllocation? allocation = _state.Talents.GetSlot(ActiveSlot.Number);
+        if (allocation is null)
+        {
+            return;
+        }
+
+        bool changed = allocation.IsCoreSelected(coreId)
+            ? _state.Talents.TryDeselectCore(ActiveSlot.Number, coreId)
+            : _state.Talents.TrySelectCore(ActiveSlot.Number, coreId);
+        if (!changed)
+        {
+            return;
+        }
+
+        _state.NotifyTalentsChanged();
+        RebuildTree();
+    }
+
+    /// <summary>角色等级变化 → 天赋点总数变化：超出时按 LIFO 撤回最近的加点并刷新界面。</summary>
+    private void OnStatePropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(BuildState.TalentPoints))
+        {
+            return;
+        }
+
+        if (_state.Talents.TrimToTotal(_state.TalentPoints))
+        {
+            _state.NotifyTalentsChanged();
+            RebuildTree();
+        }
+        else
+        {
+            RebuildTree();
+        }
+
+        RefreshPointsText();
+    }
+
+    private void RefreshPointsText()
+    {
+        int total = _state.TalentPoints;
+        int used = _state.Talents.TotalSpent;
+        TalentPointsText = $"天赋点 {used}/{total}";
+        TalentPointsToolTip =
+            $"可用天赋点 = 角色等级 − 1 + 16\n" +
+            $"当前等级 {_state.Level} 级 → {total} 点\n" +
+            $"4 块天赋板共享：已用 {used} 点，剩余 {Math.Max(0, total - used)} 点\n" +
+            "左键节点加点（+1）· 右键节点减 1 点 · 点击顶部核心天赋选择 / 取消";
+    }
+
+    /// <summary>按当前槽位的加点状态重建整棵天赋树（节点 / 连线 / 核心天赋 / 刻度进度）。</summary>
+    private void RebuildTree()
+    {
+        TalentBoardAllocation? allocation = _state.Talents.GetSlot(ActiveSlot.Number);
+        if (allocation is null)
+        {
+            Nodes = Array.Empty<TalentNodeViewModel>();
+            Edges = Array.Empty<TalentEdgeViewModel>();
+            CoreNodes = Array.Empty<TalentCoreViewModel>();
+            CoreLabels = Array.Empty<TalentCoreLabelViewModel>();
+            AddedPointsText = "当前天赋板已加0点天赋";
+            TrackMarkerLeft = TalentLayout.ColumnX(0) - 2;
+            RefreshPointsText();
+            return;
+        }
+
+        TalentTree tree = allocation.Tree;
+        int spent = allocation.Spent;
+        int remaining = _state.Talents.Remaining(_state.TalentPoints);
+
+        var nodeVms = new Dictionary<string, TalentNodeViewModel>(tree.Nodes.Count, StringComparer.Ordinal);
+        var nodes = new List<TalentNodeViewModel>(tree.Nodes.Count);
+        foreach (TalentTreeNode node in tree.Nodes)
+        {
+            TalentTreeNode? prerequisite = tree.FindNode(node.PrerequisiteId);
+            int prerequisitePoints = prerequisite is null ? 0 : allocation.PointsOf(prerequisite.Id);
+            var vm = new TalentNodeViewModel(
+                node,
+                allocation.PointsOf(node.Id),
+                allocation.CanAllocate(node.Id, remaining),
+                spent,
+                prerequisite,
+                prerequisitePoints,
+                AddPoint,
+                RemovePoint);
+            nodeVms[node.Id] = vm;
+            nodes.Add(vm);
+        }
+
+        var edges = new List<TalentEdgeViewModel>(tree.Edges.Count);
+        foreach (TalentTreeEdge edge in tree.Edges)
+        {
+            edges.Add(new TalentEdgeViewModel(nodeVms[edge.PrerequisiteId], nodeVms[edge.NodeId]));
+        }
+
+        var cores = new List<TalentCoreViewModel>(tree.CoreNodes.Count);
+        var labels = new List<TalentCoreLabelViewModel>(tree.CoreThresholds.Count);
+        for (int group = 0; group < tree.CoreThresholds.Count; group++)
+        {
+            int threshold = tree.CoreThresholds[group];
+            IReadOnlyList<TalentCoreNode> members = tree.CoreGroup(threshold);
+            double groupCenter = TalentLayout.CoreCenterX(group);
+            labels.Add(new TalentCoreLabelViewModel(threshold, groupCenter));
+            foreach (TalentCoreNode core in members)
+            {
+                double centerX = groupCenter + TalentLayout.CoreStepX * core.Order;
+                cores.Add(new TalentCoreViewModel(core, centerX, allocation.IsCoreSelected(core.Id), spent, ToggleCore));
+            }
+        }
+
+        Nodes = nodes;
+        Edges = edges;
+        CoreNodes = cores;
+        CoreLabels = labels;
+        AddedPointsText = $"当前天赋板已加{spent}点天赋";
+        int column = Math.Min(spent / TalentTreeRules.PointsPerColumn, TalentTreeRules.ColumnCount - 1);
+        TrackMarkerLeft = TalentLayout.ColumnX(column) - 2;
+        RefreshPointsText();
     }
 
     private void RaiseStateChanged()
@@ -552,6 +955,7 @@ public sealed class TalentViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowAdvancedPicker));
         OnPropertyChanged(nameof(ShowBoardTree));
         OnPropertyChanged(nameof(ActiveAvatar));
+        OnPropertyChanged(nameof(ActiveAvatarBrush));
         OnPropertyChanged(nameof(AdvancedPickerHint));
     }
 }

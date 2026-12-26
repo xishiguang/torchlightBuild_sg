@@ -49,6 +49,12 @@ public static class AssetImages
     /// <summary>天赋板头像（文件名如 <c>talent_god_of_might.png</c>，位于 Assets/Talents 下）。</summary>
     public static ImageSource? TalentAvatar(string? fileName) => Load("Talents", fileName);
 
+    /// <summary>天赋树节点图标（文件名如 <c>jl_atk.png</c>，位于 Assets/Talents/Nodes 下；黑色字形 PNG）。</summary>
+    public static ImageSource? TalentNodeIcon(string? fileName) => Load("Talents/Nodes", fileName);
+
+    /// <summary>核心天赋图标（文件名如 <c>taotai.png</c>，位于 Assets/Talents/Core 下）。</summary>
+    public static ImageSource? TalentCoreIcon(string? fileName) => Load("Talents/Core", fileName);
+
     /// <summary>技能图标（文件名如 <c>Icon_Skill_Leapslam_128.png</c>，位于 Assets/Skills 下；个别 CDN 缺失的图标返回 null）。</summary>
     public static ImageSource? SkillIcon(string? fileName) => Load("Skills", fileName);
 

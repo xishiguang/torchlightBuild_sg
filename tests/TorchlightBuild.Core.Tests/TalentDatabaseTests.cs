@@ -154,7 +154,20 @@ public class TalentDatabaseTests
     public void FromJson_RejectsAdvancedBoardWithUnknownGod()
     {
         const string json = """
-        { "boards": [ { "id": "X", "name": "无主者", "isGod": false, "godId": "Nope" } ] }
+        {
+          "boards": [
+            {
+              "id": "X", "name": "无主者", "isGod": false, "godId": "Nope",
+              "tree": {
+                "nodes": [
+                  { "id": "n-0-0", "name": "小型天赋", "kind": "small", "maxPoints": 3, "column": 0, "row": 0,
+                    "requiredPoints": 0, "icon": "x.png", "description": "+1", "prerequisiteId": null }
+                ],
+                "edges": []
+              }
+            }
+          ]
+        }
         """;
         Assert.Throws<ArgumentException>(() => TalentDatabase.FromJson(json));
     }
