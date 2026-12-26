@@ -186,6 +186,42 @@ public sealed class Skill
     /// <summary>图标地址（tlidb CDN 的 128px 图标）。</summary>
     public string IconUrl { get; }
 
+    /// <summary>
+    /// 本地图标文件名（<c>Assets/Skills/</c> 下的 PNG，如 <c>Icon_Skill_Leapslam_128.png</c>）：
+    /// 取 <see cref="IconUrl"/> 最后一段并把扩展名换成 <c>.png</c>；个别在 CDN 上缺失（403）的图标没有对应 PNG。
+    /// </summary>
+    public string IconFileName
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(IconUrl))
+            {
+                return string.Empty;
+            }
+
+            string file = IconUrl;
+            int query = file.IndexOfAny(new[] { '?', '#' });
+            if (query >= 0)
+            {
+                file = file[..query];
+            }
+
+            int slash = file.LastIndexOf('/');
+            if (slash >= 0)
+            {
+                file = file[(slash + 1)..];
+            }
+
+            int dot = file.LastIndexOf('.');
+            if (dot >= 0)
+            {
+                file = file[..dot];
+            }
+
+            return file.Length == 0 ? string.Empty : file + ".png";
+        }
+    }
+
     /// <summary>卡片「Simple」描述（满级数值的简写版；固定描述技能即其完整说明）。</summary>
     public string SimpleText { get; }
 

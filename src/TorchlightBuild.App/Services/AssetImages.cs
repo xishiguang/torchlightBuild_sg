@@ -49,11 +49,17 @@ public static class AssetImages
     /// <summary>天赋板头像（文件名如 <c>talent_god_of_might.png</c>，位于 Assets/Talents 下）。</summary>
     public static ImageSource? TalentAvatar(string? fileName) => Load("Talents", fileName);
 
+    /// <summary>技能图标（文件名如 <c>Icon_Skill_Leapslam_128.png</c>，位于 Assets/Skills 下；个别 CDN 缺失的图标返回 null）。</summary>
+    public static ImageSource? SkillIcon(string? fileName) => Load("Skills", fileName);
+
     /// <summary>把图片包成圆形头像画刷；无图片时返回 <c>null</c>。</summary>
     public static ImageBrush? HeroPortraitBrush(string? fileName) => ToBrush(HeroPortrait(fileName));
 
     /// <summary>把特性图标包成画刷；无图片时返回 <c>null</c>。</summary>
     public static ImageBrush? TraitIconBrush(string? fileName) => ToBrush(TraitIcon(fileName));
+
+    /// <summary>把技能图标包成画刷（均匀缩放并裁切填满）；无图片时返回 <c>null</c>。</summary>
+    public static ImageBrush? SkillIconBrush(string? fileName) => ToBrush(SkillIcon(fileName));
 
     private static ImageSource? ToGray(BitmapSource source)
     {

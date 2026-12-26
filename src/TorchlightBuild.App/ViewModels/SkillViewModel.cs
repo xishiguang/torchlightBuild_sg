@@ -1,45 +1,78 @@
 using System.ComponentModel;
+using System.Windows.Input;
 using TorchlightBuild.Core;
 using TorchlightBuild.Core.Calculation;
+using TorchlightBuild.Core.Skills;
 
 namespace TorchlightBuild.App.ViewModels;
 
 /// <summary>
-/// 「技能」页：配置主技能的点伤类型（攻击 / 法术 / 持续点伤）、关联属性与基础数值。
-/// 攻击的三项基础值来自武器，法术的三项来自技能，持续点伤的基础值为每秒伤害且不参与暴击与速度结算。
+/// 「技能」页：主动技能 5 行 + 被动技能 4 行。
+/// <para>
+/// 左侧六边形槽（主动蓝 / 被动红）点击后打开主动 / 被动技能选择弹窗；右侧 5 × 9 个辅助技能槽（列头
+/// 0 / 10 / 15 / 50 / 100）点击后打开辅助技能选择弹窗。技能数据来自 <see cref="SkillDatabase"/>（tlidb 抓取），
+/// 装配写入 <see cref="SkillLoadout"/>（只做类型校验，暂不参与伤害 / 生存计算）。
+/// </para>
+/// <para>同时保留「计算基础构成」用的主技能点伤类型 / 关联属性配置（界面暂未展示）。</para>
 /// </summary>
 public sealed class SkillViewModel : ObservableObject, IDisposable
 {
     private readonly BuildState _state;
 
+    private SkillDatabase? _database;
+    private SkillLoadout? _loadout;
+
+    // ---------- 选择弹窗状态 ----------
+    private bool _isPickerOpen;
+    private SkillSlotRowViewModel? _pickerRow;
+    private SkillNodeViewModel? _pickerNode;
+    private SkillKind _pickerKind;
+    private string _pickerQuery = string.Empty;
+    private IReadOnlyList<SkillPickerItemViewModel> _pickerItems = Array.Empty<SkillPickerItemViewModel>();
+    private IReadOnlyList<SkillPickerItemViewModel> _filteredPickerItems = Array.Empty<SkillPickerItemViewModel>();
+    private SkillNodeViewModel? _highlightedNode;
+
     public SkillViewModel(BuildState state)
     {
         _state = state;
 
-        // 技能页槽位（样式占位：主动 5 行 / 被动 4 行，列头与节点状态与游戏技能页一致）
+        // 技能页槽位：主动 5 行 + 被动 4 行（节点底层状态与游戏技能页截图一致；选中辅助技能后覆盖为技能图标）
         ActiveColumnHeaders = new[] { "0", "10", "15", "50", "100" };
         PassiveColumnHeaders = new[] { "10", "10", "15", "50", "100" };
+
         ActiveSkillRows = new[]
         {
-            Row(false, SkillNodeState.Unlocked, SkillNodeState.Unlocked, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame),
-            Row(false, SkillNodeState.Unlocked, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedPlain, SkillNodeState.LockedPlain),
-            Row(false, SkillNodeState.Unlocked, SkillNodeState.Highlighted, SkillNodeState.LockedFrame, SkillNodeState.LockedPlain, SkillNodeState.LockedPlain),
-            Row(false, SkillNodeState.Unlocked, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame),
-            Row(false, SkillNodeState.Unlocked, SkillNodeState.Unlocked, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame),
+            Row(false, 0, SkillNodeState.Unlocked, SkillNodeState.Unlocked, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame),
+            Row(false, 1, SkillNodeState.Unlocked, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedPlain, SkillNodeState.LockedPlain),
+            Row(false, 2, SkillNodeState.Unlocked, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedPlain, SkillNodeState.LockedPlain),
+            Row(false, 3, SkillNodeState.Unlocked, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame),
+            Row(false, 4, SkillNodeState.Unlocked, SkillNodeState.Unlocked, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame),
         };
         PassiveSkillRows = new[]
         {
-            Row(true, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedPlain, SkillNodeState.LockedPlain),
-            Row(true, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedPlain, SkillNodeState.LockedPlain),
-            Row(true, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedPlain),
-            Row(true, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedPlain, SkillNodeState.LockedPlain),
+            Row(true, 0, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedPlain, SkillNodeState.LockedPlain),
+            Row(true, 1, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedPlain, SkillNodeState.LockedPlain),
+            Row(true, 2, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedPlain),
+            Row(true, 3, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedPlain, SkillNodeState.LockedPlain),
         };
+
+        // 默认高亮：主动第 3 行、第 2 个辅助槽（0 / 10 / 15 / 50 / 100 中的 10 列，与游戏技能页截图一致）
+        SetHighlight(ActiveSkillRows[2].Nodes[1]);
+
+        ClosePickerCommand = new RelayCommand(ClosePicker);
+        ClearPickerSelectionCommand = new RelayCommand(ClearPickerSelection);
 
         _state.PropertyChanged += OnStateChanged;
     }
 
     /// <summary>共享的构建状态（各输入框直接绑定它）。</summary>
     public BuildState State => _state;
+
+    /// <summary>技能数据库（首次打开选择弹窗时才加载内嵌的 skills.json）。</summary>
+    public SkillDatabase Database => _database ??= SkillDatabase.Default;
+
+    /// <summary>当前技能装配（主动 5 行 / 被动 4 行，每行 1 主技能 + 5 辅助槽）。</summary>
+    public SkillLoadout Loadout => _loadout ??= new SkillLoadout(Database);
 
     // ---------- 技能槽位（主动 5 行 / 被动 4 行，列头 0/10/15/50/100 等） ----------
 
@@ -55,7 +88,74 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
     /// <summary>被动技能槽位行（4 行）。</summary>
     public IReadOnlyList<SkillSlotRowViewModel> PassiveSkillRows { get; }
 
-    private static SkillSlotRowViewModel Row(bool isPassive, params SkillNodeState[] nodes) => new(isPassive, nodes);
+    private SkillSlotRowViewModel Row(bool isPassive, int rowIndex, params SkillNodeState[] nodes)
+        => new(isPassive, rowIndex, nodes, OnPickSkill, OnPickSupport);
+
+    // ---------- 技能选择弹窗（主动 / 被动 / 辅助共用） ----------
+
+    /// <summary>技能选择弹窗是否展开。</summary>
+    public bool IsPickerOpen
+    {
+        get => _isPickerOpen;
+        private set => SetProperty(ref _isPickerOpen, value);
+    }
+
+    /// <summary>弹窗标题：按当前选择目标显示「选择主动技能 / 选择被动技能 / 选择辅助技能」。</summary>
+    public string PickerTitle => _pickerKind switch
+    {
+        SkillKind.Active => "选择主动技能",
+        SkillKind.Passive => "选择被动技能",
+        _ => "选择辅助技能",
+    };
+
+    /// <summary>弹窗搜索关键词（空格分隔多个关键词时需全部命中，不区分大小写；匹配技能名或标签）。</summary>
+    public string PickerQuery
+    {
+        get => _pickerQuery;
+        set
+        {
+            string next = value ?? string.Empty;
+            if (_pickerQuery == next)
+            {
+                return;
+            }
+
+            _pickerQuery = next;
+            OnPropertyChanged();
+            RefreshPickerFilter();
+        }
+    }
+
+    /// <summary>按搜索词过滤后展示的技能卡片。</summary>
+    public IReadOnlyList<SkillPickerItemViewModel> FilteredPickerItems
+    {
+        get => _filteredPickerItems;
+        private set
+        {
+            if (SetProperty(ref _filteredPickerItems, value))
+            {
+                OnPropertyChanged(nameof(HasNoPickerMatch));
+                OnPropertyChanged(nameof(PickerSummaryText));
+            }
+        }
+    }
+
+    /// <summary>搜索无结果时为 true（显示无匹配提示）。</summary>
+    public bool HasNoPickerMatch => FilteredPickerItems.Count == 0;
+
+    /// <summary>弹窗右上角统计文案。</summary>
+    public string PickerSummaryText => string.IsNullOrWhiteSpace(_pickerQuery)
+        ? $"共 {_pickerItems.Count} 个技能"
+        : $"匹配 {FilteredPickerItems.Count} 个技能";
+
+    /// <summary>当前选择目标是否已有技能（决定「清空该槽」按钮是否显示）。</summary>
+    public bool HasPickerSelection => GetPickerCurrentSkillId() is not null;
+
+    /// <summary>关闭技能选择弹窗。</summary>
+    public ICommand ClosePickerCommand { get; }
+
+    /// <summary>清空当前选择的目标槽位（主技能槽清主技能；辅助槽只清该槽位的辅助技能）。</summary>
+    public ICommand ClearPickerSelectionCommand { get; }
 
     // ---------- 点伤类型（三选一） ----------
 
@@ -145,6 +245,122 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
     {
         _state.PropertyChanged -= OnStateChanged;
     }
+
+    // ==================== 技能选择 ====================
+
+    private void OnPickSkill(SkillSlotRowViewModel row)
+    {
+        _pickerRow = row;
+        _pickerNode = null;
+        _pickerKind = row.IsPassive ? SkillKind.Passive : SkillKind.Active;
+        OpenPicker();
+    }
+
+    private void OnPickSupport(SkillNodeViewModel node)
+    {
+        SetHighlight(node);
+        _pickerRow = node.Row;
+        _pickerNode = node;
+        _pickerKind = SkillKind.Support;
+        OpenPicker();
+    }
+
+    private void OpenPicker()
+    {
+        // 每次打开都重建卡片（数量最多 214 张），并把当前已选中的技能标为 IsCurrent
+        string? currentId = GetPickerCurrentSkillId();
+        _pickerItems = Database.ByKind(_pickerKind)
+            .Select(skill => new SkillPickerItemViewModel(skill, skill.Id == currentId, OnPickerItemSelected))
+            .ToList();
+        _pickerQuery = string.Empty;
+        OnPropertyChanged(nameof(PickerQuery));
+        OnPropertyChanged(nameof(PickerTitle));
+        OnPropertyChanged(nameof(HasPickerSelection));
+        RefreshPickerFilter();
+        IsPickerOpen = true;
+    }
+
+    private void RefreshPickerFilter()
+    {
+        string[] terms = _pickerQuery.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        FilteredPickerItems = terms.Length == 0
+            ? _pickerItems
+            : _pickerItems.Where(item => terms.All(item.Matches)).ToList();
+    }
+
+    private string? GetPickerCurrentSkillId()
+    {
+        if (_pickerRow is null)
+        {
+            return null;
+        }
+
+        return _pickerNode is not null
+            ? _pickerNode.SupportSkill?.Id
+            : _pickerRow.Skill?.Id;
+    }
+
+    private void OnPickerItemSelected(SkillPickerItemViewModel item)
+    {
+        if (_pickerRow is null)
+        {
+            return;
+        }
+
+        if (_pickerNode is not null)
+        {
+            Loadout.SetSupport(_pickerRow.IsPassive, _pickerRow.RowIndex, _pickerNode.Column, item.Skill.Id);
+            _pickerNode.SetSupport(item.Skill);
+        }
+        else
+        {
+            Loadout.SetSkill(_pickerRow.IsPassive, _pickerRow.RowIndex, item.Skill.Id);
+            _pickerRow.SetSkill(item.Skill);
+        }
+
+        IsPickerOpen = false;
+    }
+
+    private void ClearPickerSelection()
+    {
+        if (_pickerRow is null)
+        {
+            return;
+        }
+
+        if (_pickerNode is not null)
+        {
+            Loadout.SetSupport(_pickerRow.IsPassive, _pickerRow.RowIndex, _pickerNode.Column, null);
+            _pickerNode.SetSupport(null);
+        }
+        else
+        {
+            Loadout.SetSkill(_pickerRow.IsPassive, _pickerRow.RowIndex, null);
+            _pickerRow.SetSkill(null);
+        }
+
+        IsPickerOpen = false;
+    }
+
+    private void ClosePicker() => IsPickerOpen = false;
+
+    private void SetHighlight(SkillNodeViewModel node)
+    {
+        if (ReferenceEquals(_highlightedNode, node))
+        {
+            return;
+        }
+
+        if (_highlightedNode is not null)
+        {
+            _highlightedNode.IsHighlighted = false;
+        }
+
+        _highlightedNode = node;
+        node.IsHighlighted = true;
+    }
+
+    // ==================== 点伤类型 / 关联属性（保留原有逻辑） ====================
 
     private void SetKind(DamageKind kind)
     {
