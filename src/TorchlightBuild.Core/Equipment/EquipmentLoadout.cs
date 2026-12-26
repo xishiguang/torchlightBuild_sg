@@ -37,8 +37,8 @@ public sealed class EquipmentAffixChoice
 /// 一件装备实例（草稿或已加入装备库 / 已穿戴）：由具体装备基底 <see cref="Base"/>（如 寂夜破空之爪）、
 /// 所属装备类型 <see cref="Definition"/>（如 爪）与词缀库 <see cref="AffixSet"/> 构成。
 /// <para>
-/// 装备构成：固有词条（跟随基底，只读）+ 基础词条最多 2 条（<see cref="BaseAffixes"/>，来自基础词缀池，可空可换可清）
-/// + 3 个前缀槽 + 3 个后缀槽。
+/// 装备构成：固有词条（跟随基底，只读）+ 基础词条（珍品最多 2 条、非珍品最多 1 条，见 <see cref="MaxBaseAffixCount"/>，可空可换可清）
+/// + 3 个前缀槽 + 3 个后缀槽。物品等级 100 为珍品装备：<see cref="DisplayName"/> 带「（珍品）」，仅珍品可选至臻词缀并拥有 2 个基础词条槽位。
 /// 保存限制：至臻词缀最多 <see cref="MaxPinnacleCount"/> 条、进阶词缀最多 <see cref="MaxAdvancedCount"/> 条，
 /// 且同一词缀（同词缀族或同文本模板，跨基础词条 / 前缀 / 后缀池同样算重复）最多选择 1 次（固有词条由基底固定，不参与去重）。
 /// 违反规则时 <see cref="CanSave"/> 为 <c>false</c>，不允许保存装备。
@@ -56,10 +56,14 @@ public sealed class EquipmentInstance
     public const int MaxPinnacleCount = 2;
     public const int MaxAdvancedCount = 2;
 
-    /// <summary>物品等级下限、默认与上限。</summary>
+    /// <summary>物品等级下限、默认与上限；物品等级 100 即为珍品装备（Priceless）。</summary>
     public const int MinItemLevel = 1;
     public const int DefaultItemLevel = 100;
     public const int MaxItemLevel = 100;
+    public const int PricelessItemLevel = 100;
+
+    /// <summary>非珍品装备允许的最大基础词条条数（只有珍品装备才有第 2 条基础词条槽位）。</summary>
+    public const int NonPricelessMaxBaseAffixCount = 1;
 
     private readonly EquipmentAffixChoice?[] _baseAffixes = new EquipmentAffixChoice?[BaseAffixSlotCount];
     private readonly EquipmentAffixChoice?[] _prefixes = new EquipmentAffixChoice?[CraftedSlotCount];
@@ -114,8 +118,25 @@ public sealed class EquipmentInstance
     /// <summary>跟随基底的固有词条（只读，不可更换或清空）。</summary>
     public IReadOnlyList<EquipmentInherentAffix> InherentAffixes => Base.InherentAffixes;
 
-    /// <summary>武器 / 装备物品等级（默认 100，范围 1 ~ 100）；决定前后缀可选的 T 阶。</summary>
+    /// <summary>武器 / 装备物品等级（默认 100，范围 1 ~ 100）；决定前后缀可选的 T 阶与珍品属性。</summary>
     public int ItemLevel { get; private set; }
+
+    /// <summary>是否珍品装备（物品等级达到 100）：名称后带「（珍品）」，可选至臻词缀，并有 2 条基础词条槽位。</summary>
+    public bool IsPriceless => ItemLevel == PricelessItemLevel;
+
+    /// <summary>装备显示名：物品等级 100（珍品）为「基底名（珍品）」，其余为「基底名」。</summary>
+    public string DisplayName => IsPriceless ? $"{Base.Name}（珍品）" : Base.Name;
+
+    /// <summary>当前物品等级允许的基础词条槽位数（珍品 2 条，非珍品 1 条）。</summary>
+    public int MaxBaseAffixCount => MaxBaseAffixCountForItemLevel(ItemLevel);
+
+    /// <summary>指定物品等级允许的基础词条条数上限（100 为 2，其余为 1）。</summary>
+    public static int MaxBaseAffixCountForItemLevel(int itemLevel)
+        => itemLevel >= PricelessItemLevel ? BaseAffixSlotCount : NonPricelessMaxBaseAffixCount;
+
+    /// <summary>指定物品等级是否允许选择至臻词缀（仅物品等级 100 珍品装备可选）。</summary>
+    public static bool IsPinnacleAllowedForItemLevel(int itemLevel)
+        => itemLevel >= PricelessItemLevel;
 
     /// <summary>该装备类型对应的词缀库（前缀 / 后缀 / 基础词缀池）。</summary>
     public EquipmentAffixSet? AffixSet { get; }
@@ -162,6 +183,16 @@ public sealed class EquipmentInstance
         if (AdvancedCount > MaxAdvancedCount)
         {
             errors.Add($"进阶词缀最多 {MaxAdvancedCount} 条，当前已选 {AdvancedCount} 条");
+        }
+
+        if (!IsPriceless && PinnacleCount > 0)
+        {
+            errors.Add($"只有物品等级 {PricelessItemLevel} 的珍品装备可以选择至臻词缀，当前物品等级 {ItemLevel}");
+        }
+
+        if (BaseAffixCount > MaxBaseAffixCount)
+        {
+            errors.Add($"非珍品装备（物品等级 {ItemLevel}）基础词条最多 {NonPricelessMaxBaseAffixCount} 条，当前已选 {BaseAffixCount} 条（达到物品等级 {PricelessItemLevel} 解锁第 2 条）");
         }
 
         var occupied = AllCraftSlots().Where(s => s.Choice is not null).ToList();
@@ -228,10 +259,10 @@ public sealed class EquipmentInstance
     public bool IsAffixSelectedElsewhere(EquipmentAffixDefinition? affix, EquipmentAffixCategory excludeCategory, int excludeSlotIndex)
         => FindAffixOccupiedSlotLabel(affix, excludeCategory, excludeSlotIndex) is not null;
 
-    /// <summary>设置指定基础词条槽（0 ~ 1）的词缀（必须来自该装备词缀库的 <c>BaseAffixes</c>，且未被其他槽位选用）。</summary>
+    /// <summary>设置指定基础词条槽（0 ~ 1）的词缀（必须来自该装备词缀库的 <c>BaseAffixes</c>、未被其他槽位选用，且槽位对当前物品等级已解锁）。</summary>
     public bool SetBaseAffix(int slotIndex, EquipmentAffixDefinition affix)
     {
-        if (slotIndex < 0 || slotIndex >= BaseAffixSlotCount || !IsInPool(affix, EquipmentAffixCategory.Base)
+        if (slotIndex < 0 || slotIndex >= MaxBaseAffixCount || !IsInPool(affix, EquipmentAffixCategory.Base)
             || IsAffixSelectedElsewhere(affix, EquipmentAffixCategory.Base, slotIndex))
         {
             return false;
@@ -257,8 +288,9 @@ public sealed class EquipmentInstance
     }
 
     /// <summary>
-    /// 调整装备物品等级（1 ~ 100），并收敛已选前后缀：
+    /// 调整装备物品等级（1 ~ 100），并收敛已选词缀：
     /// 当前 T 阶在新等级仍可用则保留；不可用则改取该新等级下的默认档；该词缀在新等级完全不可出则清空该槽。
+    /// 物品等级降到 100 以下（不再是珍品）时：清空全部至臻词缀，基础词条只保留 1 条（若第 1 槽为空且第 2 槽有值则自动上移保留）。
     /// </summary>
     public void SetItemLevel(int itemLevel)
     {
@@ -267,8 +299,31 @@ public sealed class EquipmentInstance
 
         for (int i = 0; i < CraftedSlotCount; i++)
         {
+            if (!IsPriceless)
+            {
+                if (_prefixes[i]?.Affix.IsPinnacle == true)
+                {
+                    _prefixes[i] = null;
+                }
+
+                if (_suffixes[i]?.Affix.IsPinnacle == true)
+                {
+                    _suffixes[i] = null;
+                }
+            }
+
             _prefixes[i] = ClampChoiceToItemLevel(_prefixes[i]);
             _suffixes[i] = ClampChoiceToItemLevel(_suffixes[i]);
+        }
+
+        if (!IsPriceless && _baseAffixes[1] is not null)
+        {
+            if (_baseAffixes[0] is null)
+            {
+                _baseAffixes[0] = _baseAffixes[1];
+            }
+
+            _baseAffixes[1] = null;
         }
     }
 
@@ -352,7 +407,8 @@ public sealed class EquipmentInstance
         string? tierLabel)
     {
         if (slotIndex < 0 || slotIndex >= CraftedSlotCount || !IsInPool(affix, expectedCategory)
-            || IsAffixSelectedElsewhere(affix, expectedCategory, slotIndex))
+            || IsAffixSelectedElsewhere(affix, expectedCategory, slotIndex)
+            || (affix.IsPinnacle && !IsPinnacleAllowedForItemLevel(ItemLevel)))
         {
             return false;
         }

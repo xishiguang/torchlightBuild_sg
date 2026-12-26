@@ -78,11 +78,13 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
 
     public ObservableCollection<EquipmentAffixPickOptionViewModel> FilteredAffixes { get; }
 
-    public string TitleText => $"{Instance.Base.Name} · {Instance.Rarity.DisplayName()}装备";
+    public string TitleText => $"{Instance.DisplayName} · {Instance.Rarity.DisplayName()}装备";
 
     public string CategoryText => $"{Instance.Base.CategoryName} · {Instance.Base.TypeName}";
 
-    public string BaseTagText => $"{Instance.Base.RequiredLevelText} · 草稿";
+    public string BaseTagText => Instance.IsPriceless
+        ? $"{Instance.Base.RequiredLevelText} · 珍品草稿"
+        : $"{Instance.Base.RequiredLevelText} · 草稿";
 
     public IReadOnlyList<EquipmentInherentAffix> InherentAffixes => Instance.InherentAffixes;
 
@@ -90,7 +92,9 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
 
     public bool ShowNoInherentAffixes => !HasInherentAffixes;
 
-    public string RuleText => $"结构：固有词条（随基底）+ 基础词条最多 2 条 + 3 前缀 + 3 后缀 · 物品等级 {Instance.ItemLevel} 决定可选 T 阶，T 阶在选词缀时直接指定 · 同一词缀不可重复选择";
+    public string RuleText => Instance.IsPriceless
+        ? $"珍品装备（物品等级 {Instance.ItemLevel}）：名称附（珍品）· 可选至臻词缀 · 基础词条最多 2 条 + 3 前缀 + 3 后缀 · 同一词缀不可重复选择"
+        : $"非珍品装备（物品等级 {Instance.ItemLevel}）：基础词条最多 1 条，不可选至臻词缀（物品等级 100 珍品装备解锁至臻与第 2 条基础词条）· 3 前缀 + 3 后缀 · 同一词缀不可重复选择";
 
     public string ItemLevelText
     {
@@ -100,7 +104,11 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
 
     public string ItemLevelBadgeText => $"物品等级 {Instance.ItemLevel}";
 
-    public string BaseAffixCountText => $"{Instance.BaseAffixCount} / {EquipmentInstance.BaseAffixSlotCount}";
+    public string ItemLevelHintText => Instance.IsPriceless
+        ? $"仅显示 Lv ≤ {Instance.ItemLevel} 的 T 阶 · 当前为珍品（名称带（珍品））：可选至臻词缀，2 条基础词条槽已开放"
+        : $"仅显示 Lv ≤ {Instance.ItemLevel} 的 T 阶 · 非珍品：基础词条限 1 条、不可选至臻词缀（调至 100 级解锁）";
+
+    public string BaseAffixCountText => $"{Instance.BaseAffixCount} / {Instance.MaxBaseAffixCount}";
 
     public string PrefixCountText => $"{Instance.PrefixCount} / {EquipmentInstance.CraftedSlotCount}";
 
@@ -119,8 +127,12 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
     public bool IsSaveBlocked => !CanSave;
 
     public string SaveBlockHintText => CanSave
-        ? "保存规则：至臻词缀、进阶词缀各最多 2 条；同一词缀不能重复选择；未保存关闭不会改动装备库"
+        ? "保存规则：至臻（仅物品等级 100 珍品可选）与进阶各最多 2 条；基础词条珍品最多 2 条、非珍品最多 1 条；同一词缀不可重复"
         : "无法保存：" + string.Join("；", Instance.ValidateCraftLimits());
+
+    public string BaseAffixSectionHintText => Instance.IsPriceless
+        ? "（珍品装备：最多 2 条，可空、可更换、可清空）"
+        : "（非珍品最多 1 条；物品等级 100 珍品装备解锁第 2 条）";
 
     public string LimitSummaryText => $"至臻 {Instance.PinnacleCount}/2 · 进阶 {Instance.AdvancedCount}/2";
 
@@ -159,11 +171,17 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
     public string PickerSummaryText => $"匹配 {FilteredAffixes.Count} 条（{LabelOf(_pickCategory)}池当前等级可出词缀）"
         + (_pickCategory.IsCraftable()
             ? $" · 物品等级 {Instance.ItemLevel} · 可在卡片上选 T 阶（默认 T1，未达 T1 取当前最高可用档）· 当前 {LimitSummaryText} · 已被其他槽位选用的词缀不可重复选"
-            : $" · 基础词条最多 2 条（已放 {Instance.BaseAffixCount}/2）");
+            + (Instance.IsPriceless ? "" : " · 非珍品不可选至臻词缀（仅物品等级 100 可选）")
+            : $" · 基础词条最多 {Instance.MaxBaseAffixCount} 条（已放 {Instance.BaseAffixCount}/{Instance.MaxBaseAffixCount}）"
+            + (Instance.IsPriceless ? "（珍品装备）" : "（物品等级 100 珍品装备解锁第 2 条基础词条）"));
 
     public bool HasNoAffixMatch => FilteredAffixes.Count == 0;
 
-    public string PickerEmptyHint => $"没有匹配「{_searchQuery}」的{LabelOf(_pickCategory)}。";
+    public string PickerEmptyHint => _pickCategory.IsCraftable()
+        && _selectedLibrary == EquipmentAffixLibraryKind.Pinnacle
+        && !Instance.IsPriceless
+        ? $"只有物品等级 {EquipmentInstance.PricelessItemLevel} 的珍品装备可以选择至臻词缀（当前物品等级 {Instance.ItemLevel}），请先将物品等级调至 100。"
+        : $"没有匹配「{_searchQuery}」的{LabelOf(_pickCategory)}。";
 
     private IEnumerable<EquipmentAffixDefinition> PoolForPick => AffixSet.ByCategory(_pickCategory);
 
@@ -236,6 +254,7 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
         }
 
         ItemLevelText = Instance.ItemLevel.ToString();
+        OnPropertyChanged(nameof(ItemLevelText));
         return ItemLevelText;
     }
 
@@ -256,7 +275,7 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
     {
         if (category is EquipmentAffixCategory.Base)
         {
-            if (slotIndex < 0 || slotIndex >= EquipmentInstance.BaseAffixSlotCount)
+            if (slotIndex < 0 || slotIndex >= Instance.MaxBaseAffixCount)
             {
                 return;
             }
@@ -307,7 +326,8 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
         IEnumerable<EquipmentAffixDefinition> source = PoolForPick;
         if (_pickCategory.IsCraftable())
         {
-            source = source.Where(a => a.HasAvailableTier(Instance.ItemLevel));
+            source = source.Where(a => a.HasAvailableTier(Instance.ItemLevel)
+                && (!a.IsPinnacle || Instance.IsPriceless));
         }
 
         if (_pickCategory.IsCraftable() && _selectedLibrary is { } library)
@@ -333,12 +353,15 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
         }
 
         OnPropertyChanged(nameof(PickerSummaryText));
+        OnPropertyChanged(nameof(PickerEmptyHint));
         OnPropertyChanged(nameof(HasNoAffixMatch));
     }
 
     private void SelectAffixFromPicker(EquipmentAffixDefinition affix, EquipmentAffixTier tier)
     {
-        if (Instance.IsAffixSelectedElsewhere(affix, _pickCategory, _pickSlotIndex))
+        if (Instance.IsAffixSelectedElsewhere(affix, _pickCategory, _pickSlotIndex)
+            || (affix.IsPinnacle && !Instance.IsPriceless)
+            || (_pickCategory == EquipmentAffixCategory.Base && _pickSlotIndex >= Instance.MaxBaseAffixCount))
         {
             RefreshAll();
             return;
@@ -403,10 +426,14 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
         }
 
         OnPropertyChanged(nameof(BaseAffixCountText));
+        OnPropertyChanged(nameof(BaseAffixSectionHintText));
         OnPropertyChanged(nameof(PrefixCountText));
         OnPropertyChanged(nameof(SuffixCountText));
         OnPropertyChanged(nameof(RuleText));
         OnPropertyChanged(nameof(ItemLevelBadgeText));
+        OnPropertyChanged(nameof(ItemLevelHintText));
+        OnPropertyChanged(nameof(TitleText));
+        OnPropertyChanged(nameof(BaseTagText));
         NotifyLimitStateChanged();
     }
 }
@@ -432,7 +459,7 @@ public sealed class EquipmentAffixSlotEditorRowViewModel : ObservableObject
             _ => category.DisplayName(),
         };
         SlotLabel = $"{CategoryLabel} {slotIndex + 1}";
-        PickCommand = new RelayCommand(() => _owner.OpenPicker(category, slotIndex));
+        PickCommand = new RelayCommand(_ => _owner.OpenPicker(category, slotIndex), _ => CanPick);
         ClearCommand = new RelayCommand(() =>
         {
             bool ok = category switch
@@ -471,18 +498,27 @@ public sealed class EquipmentAffixSlotEditorRowViewModel : ObservableObject
 
     public bool IsCrafted => Category.IsCraftable();
 
+    /// <summary>非珍品装备的第 2 个基础词条槽位锁定（物品等级达到 100 才解锁）。</summary>
+    public bool IsSlotLocked => Category == EquipmentAffixCategory.Base && SlotIndex >= _owner.Instance.MaxBaseAffixCount;
+
+    public bool CanPick => !IsSlotLocked;
+
+    public string LockedHintText => $"未解锁：物品等级达到 {EquipmentInstance.PricelessItemLevel}（珍品）才开放第 2 条基础词条";
+
     /// <summary>当前已选档位徽标（只读展示，T 阶在选择词缀时指定，槽位页不再切换 T 阶）。</summary>
     public string CurrentTierBadgeText => IsCrafted && Choice is { } c ? c.TierLabel : string.Empty;
 
     public bool ShowCurrentTierBadge => CurrentTierBadgeText.Length > 0;
 
-    public string AffixText => Choice?.Text.Replace('\n', ' ') ?? $"空槽位（点击右侧按钮从{CategoryLabel}池添加）";
+    public string AffixText => IsSlotLocked
+        ? LockedHintText
+        : Choice?.Text.Replace('\n', ' ') ?? $"空槽位（点击右侧按钮从{CategoryLabel}池添加）";
 
     public string AffixToolTip => Choice is { } choice
         ? $"{CategoryLabel} · {(choice.Affix.Library?.DisplayName() ?? "基础词条池")}\n{choice.Tier.Text}\n词缀模板：{choice.Affix.Template}"
         : $"{SlotLabel}：尚未添加";
 
-    public string PickButtonText => HasAffix ? "更换" : $"+ 添加{CategoryLabel}";
+    public string PickButtonText => IsSlotLocked ? "未解锁" : HasAffix ? "更换" : $"+ 添加{CategoryLabel}";
 
     public string LibraryTagText => Choice?.Affix.Library?.DisplayName() ?? string.Empty;
 
@@ -497,6 +533,9 @@ public sealed class EquipmentAffixSlotEditorRowViewModel : ObservableObject
         OnPropertyChanged(nameof(Choice));
         OnPropertyChanged(nameof(HasAffix));
         OnPropertyChanged(nameof(IsEmpty));
+        OnPropertyChanged(nameof(IsSlotLocked));
+        OnPropertyChanged(nameof(CanPick));
+        OnPropertyChanged(nameof(LockedHintText));
         OnPropertyChanged(nameof(CurrentTierBadgeText));
         OnPropertyChanged(nameof(ShowCurrentTierBadge));
         OnPropertyChanged(nameof(AffixText));

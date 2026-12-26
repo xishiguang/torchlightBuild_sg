@@ -112,6 +112,45 @@ public class EquipmentLoadoutTests
     }
 
     [Fact]
+    public void Priceless_Level100_Appends_Name_Allows_Pinnacle_And_Two_Base_Affixes()
+    {
+        var loadout = new EquipmentLoadout(Db);
+        EquipmentInstance claw = loadout.Add("claw", 100);
+        EquipmentAffixSet set = claw.AffixSet!;
+        EquipmentAffixDefinition pin1 = set.Prefixes.First(a => a.Library == EquipmentAffixLibraryKind.Pinnacle);
+        EquipmentAffixDefinition pin2 = set.Suffixes.First(a => a.Library == EquipmentAffixLibraryKind.Pinnacle);
+
+        Assert.True(claw.IsPriceless);
+        Assert.Equal($"{claw.Base.Name}（珍品）", claw.DisplayName);
+        Assert.Equal(2, claw.MaxBaseAffixCount);
+        Assert.True(claw.SetBaseAffix(0, set.BaseAffixes[0]));
+        Assert.True(claw.SetBaseAffix(1, set.BaseAffixes[1]));
+        Assert.True(claw.SetPrefix(0, pin1));
+        Assert.True(claw.SetSuffix(0, pin2));
+        Assert.Equal(2, claw.BaseAffixCount);
+        Assert.True(claw.CanSave);
+
+        // 降到 99：不再是珍品，名字去掉（珍品），至臻被清空，基础词条收敛为 1 条且第 2 槽拒绝写入
+        claw.SetItemLevel(99);
+        Assert.False(claw.IsPriceless);
+        Assert.Equal(claw.Base.Name, claw.DisplayName);
+        Assert.Equal(1, claw.MaxBaseAffixCount);
+        Assert.Equal(0, claw.PinnacleCount);
+        Assert.Equal(1, claw.BaseAffixCount);
+        Assert.False(claw.SetPrefix(1, pin1));
+        Assert.False(claw.SetSuffix(1, pin2));
+        Assert.False(claw.SetBaseAffix(1, set.BaseAffixes[1]));
+        Assert.True(claw.CanSave);
+
+        // 升回 100 恢复全部珍品能力
+        claw.SetItemLevel(100);
+        Assert.Equal($"{claw.Base.Name}（珍品）", claw.DisplayName);
+        Assert.True(claw.SetPrefix(1, pin1));
+        Assert.True(claw.SetBaseAffix(1, set.BaseAffixes[1]));
+        Assert.True(claw.CanSave);
+    }
+
+    [Fact]
     public void TwoHand_In_Weapon1_Blocks_Weapons_In_Weapon2_But_Allows_Shield()
     {
         var loadout = new EquipmentLoadout(Db);
@@ -466,11 +505,15 @@ public class EquipmentLoadoutTests
         instance.SetItemLevel(90);
         Assert.Equal("1", instance.Prefixes[1]!.Tier.Tier);
 
-        // 基础词条不受物品等级影响
+        // 非珍品（物品等级 < 100）只有 1 条基础词条槽位：第 2 槽不可写入，降到非 100 时第 2 槽自动上移或清空
+        instance.SetItemLevel(100);
         Assert.True(instance.SetBaseAffix(1, set.BaseAffixes[0]));
         instance.SetItemLevel(1);
-        Assert.NotNull(instance.BaseAffixes[1]);
-        Assert.Null(instance.BaseAffix);
+        Assert.Null(instance.BaseAffixes[1]);
+        Assert.NotNull(instance.BaseAffix); // 第 2 槽原内容自动上移到第 1 槽保留
+        Assert.False(instance.SetBaseAffix(1, set.BaseAffixes[1]));
+        Assert.True(instance.SetBaseAffix(0, set.BaseAffixes[1]));
+        Assert.Equal(1, instance.BaseAffixCount);
     }
 
     [Fact]

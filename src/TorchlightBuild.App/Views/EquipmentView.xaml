@@ -45,6 +45,11 @@
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="Bd" Property="Background" Value="#161C28" />
                             </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Foreground" Value="#8C96AB" />
+                                <Setter TargetName="Bd" Property="Background" Value="#1B2230" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#2A3446" />
+                            </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -306,11 +311,23 @@
                             </Border>
                         </StackPanel>
                         <TextBlock Text="{Binding AffixText}" FontSize="12.5" FontWeight="SemiBold"
-                                   Foreground="#F4F6FA" TextWrapping="Wrap" Margin="0,4,8,2" LineHeight="18" />
+                                   TextWrapping="Wrap" Margin="0,4,8,2" LineHeight="18">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="#F4F6FA" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsSlotLocked}" Value="True">
+                                            <Setter Property="Foreground" Value="#8C96AB" />
+                                            <Setter Property="FontWeight" Value="Normal" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
                         <Button Content="{Binding PickButtonText}" Style="{StaticResource EquipSmallButtonStyle}"
-                                Command="{Binding PickCommand}" Padding="12,4" FontSize="11.5" />
+                                Command="{Binding PickCommand}" IsEnabled="{Binding CanPick}" Padding="12,4" FontSize="11.5" />
                         <Button Content="清空" Style="{StaticResource EquipSmallButtonStyle}"
                                 Command="{Binding ClearCommand}" Padding="11,4" FontSize="11.5" Margin="8,0,0,0"
                                 Visibility="{Binding HasAffix, Converter={StaticResource BoolToVisibility}}" />
@@ -756,7 +773,7 @@
                                                      TextChanged="OnEditorItemLevelTextChanged"
                                                      LostFocus="OnEditorItemLevelLostFocus"
                                                      ToolTip="范围 1 ~ 100，默认 100；改动后可选 T 阶按 Lv ≤ 物品等级 过滤" />
-                                            <TextBlock Text="仅显示 Lv ≤ 物品等级的 T 阶；固有词条与基础词条不受影响"
+                                            <TextBlock Text="{Binding ItemLevelHintText}"
                                                        FontSize="11.5" Foreground="#8C96AB" VerticalAlignment="Center" TextWrapping="Wrap" />
                                         </StackPanel>
                                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
@@ -851,7 +868,7 @@
                                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,7">
                                                     <TextBlock Text="基础词条" FontSize="13.5" FontWeight="Bold" Foreground="#7FD3F2" />
                                                     <TextBlock Text="{Binding BaseAffixCountText}" FontSize="12" Foreground="#F5BE55" Margin="8,0,0,0" FontFamily="{StaticResource Font.Numeric}" />
-                                                    <TextBlock Text="（最多 2 条，可空、可更换、可清空）" FontSize="11.5" Foreground="#8C96AB" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                                    <TextBlock Text="{Binding BaseAffixSectionHintText}" FontSize="11.5" Foreground="#8C96AB" Margin="8,0,0,0" VerticalAlignment="Center" />
                                                 </StackPanel>
                                                 <ItemsControl ItemsSource="{Binding BaseAffixRows}" ItemTemplate="{StaticResource AffixSlotCardTemplate}" />
                                             </StackPanel>

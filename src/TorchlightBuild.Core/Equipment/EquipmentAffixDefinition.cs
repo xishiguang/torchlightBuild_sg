@@ -86,6 +86,9 @@ public sealed class EquipmentAffixDefinition
     /// <summary>是否带词缀库（前缀 / 后缀为 true）。</summary>
     public bool HasLibrary => Library is not null;
 
+    /// <summary>是否是至臻词缀（只有物品等级 100 的珍品装备可以选择）。</summary>
+    public bool IsPinnacle => Library == EquipmentAffixLibraryKind.Pinnacle;
+
     /// <summary>
     /// 文本模板：把词缀文本里的数值项替换为 <c>#</c>（百分比保留 <c>%</c>），多行用 <c> / </c> 连接。
     /// 例如 <c># 最大生命</c>、<c>#% 攻击与施法速度 / #% 召唤物攻击与施法速度</c>；取最好档（首行）的文本。
@@ -107,21 +110,25 @@ public sealed class EquipmentAffixDefinition
     /// </summary>
     public EquipmentAffixTier DefaultTier => DefaultTierForItemLevel(EquipmentInstance.DefaultItemLevel) ?? BestTier;
 
-    /// <summary>某 T 阶在给定装备物品等级下是否已解锁（前缀 / 后缀要求 <c>Lv ≤ 物品等级</c>；基础词缀 Lv=0 恒可选）。</summary>
+    /// <summary>某 T 阶在给定装备物品等级下是否已解锁（前缀 / 后缀要求 <c>Lv ≤ 物品等级</c>，且至臻词缀仅限物品等级 100；基础词缀 Lv=0 恒可选）。</summary>
     public bool IsTierAvailable(EquipmentAffixTier? tier, int itemLevel)
         => tier is not null
            && Tiers.Contains(tier)
-           && (!Category.IsCraftable() || tier.Level <= itemLevel);
+           && (!Category.IsCraftable() || tier.Level <= itemLevel)
+           && (!IsPinnacle || itemLevel >= EquipmentInstance.PricelessItemLevel);
 
-    /// <summary>给定装备物品等级下可选的全部 T 阶（保持由好到差顺序）。</summary>
+    /// <summary>给定装备物品等级下可选的全部 T 阶（保持由好到差顺序；至臻词缀非物品等级 100 时返回空列表）。</summary>
     public IReadOnlyList<EquipmentAffixTier> AvailableTiers(int itemLevel)
-        => Category.IsCraftable()
-            ? new ReadOnlyCollection<EquipmentAffixTier>(Tiers.Where(t => t.Level <= itemLevel).ToList())
-            : Tiers;
+        => !Category.IsCraftable()
+            ? Tiers
+            : new ReadOnlyCollection<EquipmentAffixTier>(Tiers
+                .Where(t => t.Level <= itemLevel && (!IsPinnacle || itemLevel >= EquipmentInstance.PricelessItemLevel))
+                .ToList());
 
     /// <summary>给定装备物品等级下是否至少有一个可选 T 阶。</summary>
     public bool HasAvailableTier(int itemLevel)
-        => !Category.IsCraftable() || Tiers.Any(t => t.Level <= itemLevel);
+        => !Category.IsCraftable()
+           || (Tiers.Any(t => t.Level <= itemLevel) && (!IsPinnacle || itemLevel >= EquipmentInstance.PricelessItemLevel));
 
     /// <summary>
     /// 给定装备物品等级下的默认档位：前缀 / 后缀优先 T1（T1 的 Lv ≤ 物品等级）；
@@ -133,6 +140,11 @@ public sealed class EquipmentAffixDefinition
         if (!Category.IsCraftable())
         {
             return BestTier;
+        }
+
+        if (IsPinnacle && itemLevel < EquipmentInstance.PricelessItemLevel)
+        {
+            return null;
         }
 
         EquipmentAffixTier? t1 = FindTier("1");
