@@ -26,20 +26,4 @@ public partial class EquipmentView : UserControl
             vm.SetCraftBaseSearchInput(box.Text);
         }
     }
-
-    private void OnEditorItemLevelTextChanged(object sender, TextChangedEventArgs e)
-    {
-        if (sender is TextBox box && DataContext is EquipmentViewModel vm)
-        {
-            vm.AffixEditor?.SetItemLevelInput(box.Text);
-        }
-    }
-
-    private void OnEditorItemLevelLostFocus(object sender, System.Windows.RoutedEventArgs e)
-    {
-        if (sender is TextBox box && DataContext is EquipmentViewModel vm && vm.AffixEditor is not null)
-        {
-            box.Text = vm.AffixEditor.CommitItemLevelText();
-        }
-    }
 }

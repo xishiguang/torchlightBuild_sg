@@ -7,15 +7,15 @@ namespace TorchlightBuild.App.ViewModels;
 /// <summary>
 /// 「装备」页：三栏布局 —— 左侧已装备槽位（下拉选择）、中间装备库（已保存的装备）、右侧「新增打造装备」入口。
 /// 打造流程：新增打造装备 → 选择类型（11 大类）→ 选择具体装备基底（仅需求等级 ≥ 60，按需求等级倒序）
-/// → 物品等级（下拉选择 100 / 86 / 82，默认 100）
-/// → 进入词缀编辑（草稿）→ 满足至臻 / 进阶各最多 2 条规则后点「保存装备」才入库。
+/// → 确认基底开始打造（默认物品等级 100）→ 进入词缀编辑（草稿，可下拉切换物品等级 100 / 86 / 82）
+/// → 满足至臻 / 进阶各最多 2 条规则后点「保存装备」才入库。
 /// </summary>
 public sealed class EquipmentViewModel : ObservableObject
 {
     /// <summary>新增打造装备时基底列表允许的最低需求等级（低于该等级的基底屏蔽）。</summary>
     public const int MinCraftBaseRequiredLevel = 60;
 
-    /// <summary>新增打造装备时可选的物品等级列表（顺序固定，默认第一个）。</summary>
+    /// <summary>开始打造（词缀编辑）时可选的物品等级下拉档位（顺序固定，默认 100）。</summary>
     public static readonly IReadOnlyList<int> CraftItemLevelChoices = new[] { 100, 86, 82 };
 
     private readonly EquipmentDatabase _database;
@@ -23,10 +23,8 @@ public sealed class EquipmentViewModel : ObservableObject
     private EquipmentCategory? _selectedCraftCategory;
     private EquipmentBaseDefinition? _selectedCraftBase;
     private string _craftBaseSearchText = string.Empty;
-    private int _craftItemLevel = EquipmentInstance.DefaultItemLevel;
-    private EquipmentCraftItemLevelOptionViewModel? _selectedCraftItemLevelOption;
     private bool _isCraftDialogOpen;
-    private string _addStatusText = "点击右侧「新增打造装备」，选择类型、具体基底与物品等级后开始打造";
+    private string _addStatusText = "点击右侧「新增打造装备」，选择类型与具体基底后开始打造（默认物品等级 100，打造中可切换）";
     private bool _isAffixEditorOpen;
     private EquipmentAffixEditorViewModel? _affixEditor;
 
@@ -56,11 +54,6 @@ public sealed class EquipmentViewModel : ObservableObject
                 _baseDatabase.ByCategory(category).Count(b => b.RequiredLevel >= MinCraftBaseRequiredLevel),
                 SelectCraftCategory)));
         CraftBaseOptions = new ObservableCollection<EquipmentCraftBaseOptionViewModel>();
-        CraftItemLevelOptions = CraftItemLevelChoices
-            .Select(level => new EquipmentCraftItemLevelOptionViewModel(level))
-            .ToList();
-        _selectedCraftItemLevelOption = CraftItemLevelOptions[0];
-        _craftItemLevel = _selectedCraftItemLevelOption.Level;
         LibraryItems = new ObservableCollection<EquipmentLibraryItemViewModel>();
 
         OpenCraftDialogCommand = new RelayCommand(OpenCraftDialog);
@@ -96,87 +89,9 @@ public sealed class EquipmentViewModel : ObservableObject
         private set => SetProperty(ref _craftBaseSearchText, value);
     }
 
-    /// <summary>打造弹窗可选的物品等级下拉项（100 / 86 / 82）。</summary>
-    public IReadOnlyList<EquipmentCraftItemLevelOptionViewModel> CraftItemLevelOptions { get; }
-
-    public EquipmentCraftItemLevelOptionViewModel? SelectedCraftItemLevelOption
-    {
-        get => _selectedCraftItemLevelOption;
-        set
-        {
-            if (value is null || !SetProperty(ref _selectedCraftItemLevelOption, value))
-            {
-                return;
-            }
-
-            SetCraftItemLevel(value.Level);
-        }
-    }
-
-    public int CraftItemLevel => _craftItemLevel;
-
-    /// <summary>选择打造装备的物品等级（仅允许 <see cref="CraftItemLevelChoices"/> 中的档位）。</summary>
-    public void SetCraftItemLevel(int itemLevel)
-    {
-        if (!CraftItemLevelChoices.Contains(itemLevel))
-        {
-            return;
-        }
-
-        _craftItemLevel = itemLevel;
-        EquipmentCraftItemLevelOptionViewModel? option = CraftItemLevelOptions
-            .FirstOrDefault(o => o.Level == itemLevel);
-        if (option is not null && !ReferenceEquals(_selectedCraftItemLevelOption, option))
-        {
-            _selectedCraftItemLevelOption = option;
-            OnPropertyChanged(nameof(SelectedCraftItemLevelOption));
-        }
-
-        OnPropertyChanged(nameof(CraftItemLevel));
-        OnPropertyChanged(nameof(CraftLevelHintText));
-        OnPropertyChanged(nameof(CraftTierSummaryText));
-        OnPropertyChanged(nameof(CraftSelectionSummaryText));
-    }
-
     public bool CanConfirmCraft => _selectedCraftBase is not null;
 
     public bool HasSelectedCraftCategory => _selectedCraftCategory is not null;
-
-    public string CraftLevelHintText
-    {
-        get
-        {
-            int t1Level = TypicalT1LevelForSelectedBase();
-            string tierHint = _craftItemLevel >= t1Level
-                ? $"当前物品等级 {_craftItemLevel}：已解锁 T1（常规 T1 需求 Lv.{t1Level}），新选前后缀默认使用 T1"
-                : $"当前物品等级 {_craftItemLevel}：未达 T1 需求（常规 T1 需 Lv.{t1Level}），新选前后缀默认使用当前等级可出现的最高档";
-            string pricelessHint = _craftItemLevel == EquipmentInstance.PricelessItemLevel
-                ? "；属于珍品装备：名称带（珍品），可选至臻词缀，基础词条最多 2 条"
-                : "；非珍品装备：基础词条最多 1 条，不可选至臻词缀（调至 100 级解锁）";
-            return tierHint + pricelessHint;
-        }
-    }
-
-    public string CraftTierSummaryText
-    {
-        get
-        {
-            if (_selectedCraftBase is null)
-            {
-                return "选定具体基底后，词缀可选的 T 阶会按「Lv ≤ 物品等级」过滤。";
-            }
-
-            EquipmentAffixSet? set = EquipmentAffixDatabase.Default.Find(_selectedCraftBase.TypeId);
-            if (set is null)
-            {
-                return string.Empty;
-            }
-
-            var crafted = set.Prefixes.Concat(set.Suffixes).ToList();
-            int available = crafted.Count(a => a.HasAvailableTier(_craftItemLevel));
-            return $"该基底所属类型（{_selectedCraftBase.TypeName}）词缀池共 {crafted.Count} 条前后缀，物品等级 {_craftItemLevel} 下可出现 {available} 条；固有词条由基底固定提供。";
-        }
-    }
 
     public string CraftSelectedBaseInherentText => _selectedCraftBase is null
         ? string.Empty
@@ -209,7 +124,7 @@ public sealed class EquipmentViewModel : ObservableObject
 
     public string CraftSelectionSummaryText => _selectedCraftBase is null
         ? (_selectedCraftCategory is null ? "尚未选择类型与具体基底" : $"已选类型：{_selectedCraftCategory.Value.DisplayName()}，请选择具体装备基底")
-        : $"已选：{_selectedCraftBase.CategoryName} / {_selectedCraftBase.TypeName} · {(_craftItemLevel == EquipmentInstance.PricelessItemLevel ? _selectedCraftBase.Name + "（珍品）" : _selectedCraftBase.Name)} · 物品等级 {_craftItemLevel}";
+        : $"已选：{_selectedCraftBase.CategoryName} / {_selectedCraftBase.TypeName} · {_selectedCraftBase.Name}（珍品） · 默认物品等级 {EquipmentInstance.DefaultItemLevel}（进入打造后可切换）";
 
     /// <summary>词缀编辑弹窗是否展开。</summary>
     public bool IsAffixEditorOpen
@@ -319,11 +234,6 @@ public sealed class EquipmentViewModel : ObservableObject
         _selectedCraftCategory = null;
         _selectedCraftBase = null;
         CraftBaseSearchText = string.Empty;
-        _craftItemLevel = EquipmentInstance.DefaultItemLevel;
-        _selectedCraftItemLevelOption = CraftItemLevelOptions
-            .FirstOrDefault(o => o.Level == EquipmentInstance.DefaultItemLevel) ?? CraftItemLevelOptions.FirstOrDefault();
-        OnPropertyChanged(nameof(CraftItemLevel));
-        OnPropertyChanged(nameof(SelectedCraftItemLevelOption));
         foreach (EquipmentCraftTypeOptionViewModel item in CraftTypeOptions)
         {
             item.IsSelected = false;
@@ -414,27 +324,12 @@ public sealed class EquipmentViewModel : ObservableObject
         NotifyCraftSelectionChanged();
     }
 
-    private int TypicalT1LevelForSelectedBase()
-    {
-        if (_selectedCraftBase is not null
-            && EquipmentAffixDatabase.Default.Find(_selectedCraftBase.TypeId) is { } set)
-        {
-            return set.Prefixes.Concat(set.Suffixes)
-                .Select(a => a.FindTier("1")?.Level)
-                .FirstOrDefault(level => level is > 0) ?? 86;
-        }
-
-        return 86;
-    }
-
     private void NotifyCraftSelectionChanged()
     {
         OnPropertyChanged(nameof(CanConfirmCraft));
         OnPropertyChanged(nameof(HasSelectedCraftCategory));
         OnPropertyChanged(nameof(CraftBaseEmptyHint));
         OnPropertyChanged(nameof(HasCraftBaseEmpty));
-        OnPropertyChanged(nameof(CraftLevelHintText));
-        OnPropertyChanged(nameof(CraftTierSummaryText));
         OnPropertyChanged(nameof(CraftSelectedBaseInherentText));
         OnPropertyChanged(nameof(CraftSelectionSummaryText));
         OnPropertyChanged(nameof(CraftBaseCountText));
@@ -447,9 +342,9 @@ public sealed class EquipmentViewModel : ObservableObject
             return;
         }
 
-        EquipmentInstance draft = Loadout.CreateDraft(_selectedCraftBase, _craftItemLevel);
+        EquipmentInstance draft = Loadout.CreateDraft(_selectedCraftBase, EquipmentInstance.DefaultItemLevel);
         IsCraftDialogOpen = false;
-        AddStatusText = $"正在打造：{draft.DisplayName}（物品等级 {draft.ItemLevel}）—— 保存后才会写入装备库";
+        AddStatusText = $"正在打造：{draft.DisplayName}（物品等级 {draft.ItemLevel}，可在上方切换）—— 保存后才会写入装备库";
         OpenAffixEditorCore(draft, sourceInstance: null);
     }
 
@@ -793,7 +688,7 @@ public sealed class EquipmentCraftBaseOptionViewModel : ObservableObject
     public RelayCommand SelectCommand { get; }
 }
 
-/// <summary>新增打造弹窗第 3 步的物品等级下拉项（100 / 86 / 82）。</summary>
+/// <summary>开始打造（词缀编辑）时物品等级下拉项（100 / 86 / 82）。</summary>
 public sealed class EquipmentCraftItemLevelOptionViewModel
 {
     public EquipmentCraftItemLevelOptionViewModel(int level)

@@ -18,13 +18,14 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
     private int _pickSlotIndex;
     private EquipmentAffixLibraryKind? _selectedLibrary;
     private string _searchQuery = string.Empty;
-    private string _itemLevelText;
     private bool _closed;
 
     public EquipmentAffixEditorViewModel(EquipmentInstance instance, Action close, Func<bool> onSave)
     {
         Instance = instance ?? throw new ArgumentNullException(nameof(instance));
-        _itemLevelText = instance.ItemLevel.ToString();
+        ItemLevelOptions = EquipmentViewModel.CraftItemLevelChoices
+            .Select(level => new EquipmentCraftItemLevelOptionViewModel(level))
+            .ToList();
         _close = close ?? throw new ArgumentNullException(nameof(close));
         _onSave = onSave ?? throw new ArgumentNullException(nameof(onSave));
         AffixSet = instance.AffixSet ?? EquipmentAffixDatabase.Default.Find(instance.Base.TypeId)
@@ -96,10 +97,19 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
         ? $"珍品装备（物品等级 {Instance.ItemLevel}）：名称附（珍品）· 可选至臻词缀 · 基础词条最多 2 条 + 3 前缀 + 3 后缀 · 同一词缀不可重复选择"
         : $"非珍品装备（物品等级 {Instance.ItemLevel}）：基础词条最多 1 条，不可选至臻词缀（物品等级 100 珍品装备解锁至臻与第 2 条基础词条）· 3 前缀 + 3 后缀 · 同一词缀不可重复选择";
 
-    public string ItemLevelText
+    /// <summary>打造时可下拉选择的物品等级档位（100 / 86 / 82）。</summary>
+    public IReadOnlyList<EquipmentCraftItemLevelOptionViewModel> ItemLevelOptions { get; }
+
+    public EquipmentCraftItemLevelOptionViewModel? SelectedItemLevelOption
     {
-        get => _itemLevelText;
-        private set => SetProperty(ref _itemLevelText, value);
+        get => ItemLevelOptions.FirstOrDefault(o => o.Level == Instance.ItemLevel);
+        set
+        {
+            if (value is not null && value.Level != Instance.ItemLevel)
+            {
+                SetItemLevel(value.Level);
+            }
+        }
     }
 
     public string ItemLevelBadgeText => $"物品等级 {Instance.ItemLevel}";
@@ -205,7 +215,6 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
             return;
         }
 
-        CommitItemLevelText();
         if (!Instance.CanSave)
         {
             NotifyLimitStateChanged();
@@ -222,40 +231,18 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
         }
     }
 
-    /// <summary>由物品等级输入框 TextChanged 调用：合法 1 ~ 100 实时生效并刷新可选 T 阶，不打断输入过程。</summary>
-    public void SetItemLevelInput(string? text)
+    /// <summary>切换打造物品等级（范围 1 ~ 100，下拉框提供 100 / 86 / 82 三档），自动收敛可选 T 阶、珍品与基础词条限制并刷新界面。</summary>
+    public void SetItemLevel(int level)
     {
-        string raw = text ?? string.Empty;
-        if (string.Equals(_itemLevelText, raw, StringComparison.Ordinal))
+        if (level < EquipmentInstance.MinItemLevel || level > EquipmentInstance.MaxItemLevel)
         {
             return;
         }
 
-        _itemLevelText = raw;
-        if (int.TryParse(raw.Trim(), out int level)
-            && level >= EquipmentInstance.MinItemLevel
-            && level <= EquipmentInstance.MaxItemLevel
-            && level != Instance.ItemLevel)
+        if (level != Instance.ItemLevel)
         {
             ApplyItemLevel(level);
         }
-    }
-
-    /// <summary>物品等级输入框失焦时回写规范后的整数文本。</summary>
-    public string CommitItemLevelText()
-    {
-        if (int.TryParse(_itemLevelText.Trim(), out int level))
-        {
-            level = Math.Clamp(level, EquipmentInstance.MinItemLevel, EquipmentInstance.MaxItemLevel);
-            if (level != Instance.ItemLevel)
-            {
-                ApplyItemLevel(level);
-            }
-        }
-
-        ItemLevelText = Instance.ItemLevel.ToString();
-        OnPropertyChanged(nameof(ItemLevelText));
-        return ItemLevelText;
     }
 
     private void ApplyItemLevel(int level)
@@ -430,6 +417,7 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
         OnPropertyChanged(nameof(PrefixCountText));
         OnPropertyChanged(nameof(SuffixCountText));
         OnPropertyChanged(nameof(RuleText));
+        OnPropertyChanged(nameof(SelectedItemLevelOption));
         OnPropertyChanged(nameof(ItemLevelBadgeText));
         OnPropertyChanged(nameof(ItemLevelHintText));
         OnPropertyChanged(nameof(TitleText));
