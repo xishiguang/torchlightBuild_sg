@@ -143,6 +143,11 @@ public sealed class TalentBoardViewModel
     /// <summary>进阶板的传承关系（传承 / 侍者）；基础板为空。</summary>
     public string RelationText => Board.Relation;
 
+    /// <summary>选择卡片上的第三行小字：进阶板显示传承关系（传承 / 侍者）；「……之神」基础板显示「基础天赋板 · 主要属性」。</summary>
+    public string CardSubtitle => Board.IsGod
+        ? string.IsNullOrEmpty(Board.PrimaryAttribute) ? "基础天赋板" : $"基础天赋板 · {Board.PrimaryAttribute}"
+        : Board.Relation;
+
     /// <summary>悬停提示：名称、所属 / 属性、标签、简介与可放入的槽位。</summary>
     public string ToolTipText => Board.IsGod
         ? $"{Board.Name}\n主要属性：{Board.PrimaryAttribute} · 标签：{TagsText}\n{Board.Flavor}\n（仅 1 号天赋板可选择「……之神」）"
@@ -207,6 +212,22 @@ public sealed class TalentSlotViewModel : ObservableObject
     }
 
     public ICommand SelectCommand { get; }
+}
+
+/// <summary>选择天赋板界面的一列：列头为所属之神（头像 + 神名），下方为该列可选的卡片（1 号槽位为神本身 / 进阶板为 4 块进阶天赋板）。</summary>
+public sealed class TalentPickerColumnViewModel
+{
+    public TalentPickerColumnViewModel(TalentBoardViewModel god, IReadOnlyList<TalentBoardViewModel> cards)
+    {
+        God = god;
+        Cards = cards;
+    }
+
+    /// <summary>列头对应的「……之神」。</summary>
+    public TalentBoardViewModel God { get; }
+
+    /// <summary>该列可选的卡片（1 号槽位只有该神 1 张；2 ~ 4 号槽位为该神的 4 块进阶板）。</summary>
+    public IReadOnlyList<TalentBoardViewModel> Cards { get; }
 }
 
 /// <summary>天赋树画布布局常量（设计坐标系 960 × 628，由 Viewbox 等比缩放到可用区域）。</summary>
@@ -297,12 +318,21 @@ internal static class TalentNodeVisuals
     private static readonly Color LegendaryFillColor = TalentPalette.Parse("#E6D371");
     private static readonly Color LegendaryStrokeColor = TalentPalette.Parse("#FFD700");
 
+    // 未投入点数（0 点）的节点统一置灰
+    private static readonly Color GrayFillColor = TalentPalette.Parse("#4A5261");
+    private static readonly Color GrayStrokeColor = TalentPalette.Parse("#7C8698");
+
     public static readonly Brush SmallFill = TalentPalette.Solid(SmallFillColor);
     public static readonly Brush SmallStroke = TalentPalette.Solid(SmallStrokeColor);
     public static readonly Brush MediumFill = TalentPalette.Solid(MediumFillColor);
     public static readonly Brush MediumStroke = TalentPalette.Solid(MediumStrokeColor);
     public static readonly Brush LegendaryFill = TalentPalette.Solid(LegendaryFillColor);
     public static readonly Brush LegendaryStroke = TalentPalette.Solid(LegendaryStrokeColor);
+
+    /// <summary>未投入点数节点的灰色圆盘 / 描边。</summary>
+    public static readonly Brush GrayFill = TalentPalette.Solid(GrayFillColor);
+
+    public static readonly Brush GrayStroke = TalentPalette.Solid(GrayStrokeColor);
 
     /// <summary>节点右下角点数角标的底色（深色半透明，保证黄色数字清晰可读）。</summary>
     public static readonly Brush BadgeBackground = TalentPalette.Solid(TalentPalette.Parse("#E6121824"));
@@ -353,9 +383,12 @@ public sealed class TalentNodeViewModel
         Icon = AssetImages.TalentNodeIcon(node.Icon);
         CenterX = TalentLayout.ColumnX(node.Column);
         CenterY = TalentLayout.RowY(node.Row);
-        DiscFill = TalentNodeVisuals.FillFor(node.Kind);
-        DiscStroke = TalentNodeVisuals.StrokeFor(node.Kind);
-        DiscStrokeThickness = TalentNodeVisuals.StrokeThicknessFor(node.Kind);
+        bool allocated = points > 0;
+
+        // 没有投入点数的节点置灰；已投入点数按类型显示白 / 蓝紫 / 金色圆盘
+        DiscFill = allocated ? TalentNodeVisuals.FillFor(node.Kind) : TalentNodeVisuals.GrayFill;
+        DiscStroke = allocated ? TalentNodeVisuals.StrokeFor(node.Kind) : TalentNodeVisuals.GrayStroke;
+        DiscStrokeThickness = allocated ? TalentNodeVisuals.StrokeThicknessFor(node.Kind) : 2.0;
         AddCommand = new RelayCommand(() => onAdd(node.Id));
         RemoveCommand = new RelayCommand(() => onRemove(node.Id));
         ToolTipText = BuildToolTip(node, points, block, boardSpent, prerequisite, prerequisitePoints);
@@ -395,19 +428,23 @@ public sealed class TalentNodeViewModel
 
     public int PrerequisitePoints { get; }
 
-    /// <summary>已投入点数（> 0 时显示光环 + 边框高亮）。</summary>
+    /// <summary>已投入点数（> 0 时显示光环 + 彩色圆盘；0 点时置灰）。</summary>
     public bool IsAllocated => Points > 0;
 
     /// <summary>可继续加点（未满 / 有剩余点数 / 满足本板门槛与前置）。</summary>
     public bool CanAdd => Block == TalentAllocateBlock.None;
 
-    /// <summary>未投入且当前不可加点 → 压暗显示。</summary>
+    /// <summary>未投入且当前不可加点。</summary>
     public bool IsDimmed => Points == 0 && Block != TalentAllocateBlock.None;
 
-    public double NodeOpacity => IsDimmed ? 0.7 : 1.0;
+    /// <summary>节点整体透明度：已投入 1.0；未投入可加 0.85；未投入不可加 0.55。</summary>
+    public double NodeOpacity => IsAllocated ? 1.0 : (IsDimmed ? 0.55 : 0.85);
 
-    /// <summary>角标文本：未投入显示最大点数（3 / 1），已投入显示「已投入 / 最大」。 </summary>
-    public string BadgeText => Points > 0 ? $"{Points}/{MaxPoints}" : MaxPoints.ToString();
+    /// <summary>节点图标（黑色字形）透明度：未投入点数时半透明显示为灰色。</summary>
+    public double IconOpacity => IsAllocated ? 1.0 : 0.55;
+
+    /// <summary>角标文本：始终显示「已投入 / 可点次数」（未投入为 0/3、0/1）。</summary>
+    public string BadgeText => $"{Points}/{MaxPoints}";
 
     public string KindName => TalentTreeRules.KindName(Node.Kind);
 
@@ -500,6 +537,7 @@ public sealed class TalentCoreViewModel
         IsSelected = isSelected;
         IsAvailable = boardSpent >= core.RequiredPoints;
         Icon = AssetImages.TalentCoreIcon(core.Icon);
+        GrayIcon = AssetImages.TalentCoreIconGray(core.Icon);
         ToggleCommand = new RelayCommand(() => onToggle(core.Id));
         ToolTipText = BuildToolTip(core, isSelected, IsAvailable, boardSpent);
     }
@@ -520,6 +558,12 @@ public sealed class TalentCoreViewModel
 
     public ImageSource? Icon { get; }
 
+    /// <summary>灰度图标（未选中的核心天赋置灰显示）。</summary>
+    public ImageSource? GrayIcon { get; }
+
+    /// <summary>显示用图标：已选中显示彩色原图，未选中显示灰度图。</summary>
+    public ImageSource? DisplayIcon => IsSelected ? Icon : GrayIcon;
+
     /// <summary>当前已选中。</summary>
     public bool IsSelected { get; }
 
@@ -529,7 +573,8 @@ public sealed class TalentCoreViewModel
     /// <summary>未达到门槛（压暗、不可选）。</summary>
     public bool IsLocked => !IsAvailable && !IsSelected;
 
-    public double IconOpacity => IsLocked ? 0.55 : (IsSelected ? 1.0 : 0.9);
+    /// <summary>图标透明度：已选中 1.0；达标未选 0.8；未达标 0.45。</summary>
+    public double IconOpacity => IsSelected ? 1.0 : (IsAvailable ? 0.8 : 0.45);
 
     public ICommand ToggleCommand { get; }
 
@@ -577,9 +622,12 @@ public sealed class TalentViewModel : ObservableObject
 {
     private readonly BuildState _state;
     private readonly TalentDatabase _database;
+    private readonly IReadOnlyList<TalentPickerColumnViewModel> _godPickerColumns;
+    private readonly IReadOnlyList<TalentPickerColumnViewModel> _advancedPickerColumns;
 
     private int _activeSlotIndex;
 
+    private IReadOnlyList<TalentPickerColumnViewModel> _pickerColumns = Array.Empty<TalentPickerColumnViewModel>();
     private IReadOnlyList<TalentNodeViewModel> _nodes = Array.Empty<TalentNodeViewModel>();
     private IReadOnlyList<TalentEdgeViewModel> _edges = Array.Empty<TalentEdgeViewModel>();
     private IReadOnlyList<TalentCoreViewModel> _coreNodes = Array.Empty<TalentCoreViewModel>();
@@ -616,6 +664,15 @@ public sealed class TalentViewModel : ObservableObject
             byId[god.Id].Sigils = database.ChildrenOf(god.Id).Select(c => byId[c.Id]).ToList();
         }
 
+        // 选择界面列数据：1 号槽位每列只有「……之神」本身 1 张卡；2 ~ 4 号槽位每列 4 块进阶板
+        _godPickerColumns = GodBoards
+            .Select(god => new TalentPickerColumnViewModel(god, new[] { god }))
+            .ToList();
+        _advancedPickerColumns = GodBoards
+            .Select(god => new TalentPickerColumnViewModel(god, god.Sigils))
+            .ToList();
+        _pickerColumns = _godPickerColumns;
+
         // ---------- 左侧 4 个天赋板槽位（初始全部为空，默认选中 1 号槽位 → 显示 6 块「……之神」） ----------
         Slots = Enumerable.Range(0, TalentRules.SlotCount)
             .Select(i => new TalentSlotViewModel(i, OnSlotSelected))
@@ -650,20 +707,26 @@ public sealed class TalentViewModel : ObservableObject
     /// <summary>当前槽位已装入的天赋板；未选择时为 null。</summary>
     public TalentBoardViewModel? ActiveBoard => ActiveSlot.Board;
 
-    /// <summary>当前槽位为空且为 1 号槽位 → 显示 6 块「……之神」选择界面。</summary>
-    public bool ShowGodPicker => ActiveSlot.IsEmpty && TalentRules.IsGodSlot(ActiveSlot.Number);
-
-    /// <summary>当前槽位为空且为 2 ~ 4 号槽位 → 显示 24 块进阶板选择界面。</summary>
-    public bool ShowAdvancedPicker => ActiveSlot.IsEmpty && !TalentRules.IsGodSlot(ActiveSlot.Number);
+    /// <summary>当前槽位为空 → 显示选择界面（1 号槽位只列 6 块「……之神」，2 ~ 4 号槽位列 24 块进阶板，样式一致）。</summary>
+    public bool ShowPicker => ActiveSlot.IsEmpty;
 
     /// <summary>当前槽位已选择天赋板 → 显示该天赋板的天赋树。</summary>
     public bool ShowBoardTree => !ActiveSlot.IsEmpty;
 
+    /// <summary>选择界面顶部说明：1 号槽位说明只能从 6 块「……之神」中选择，其余槽位显示当前为第几号槽位。</summary>
+    public string PickerHeaderText => TalentRules.IsGodSlot(ActiveSlot.Number)
+        ? "为 1 号天赋板选择「……之神」天赋板（只能从 6 块「……之神」中选择）"
+        : $"为 {ActiveSlot.Number} 号天赋板选择进阶天赋板";
+
     /// <summary>选择界面底部提示文案。</summary>
     public string PickerHint => "选择任意一个天赋板";
 
-    /// <summary>进阶板选择界面左侧的说明文案（提示当前为第几号槽位）。</summary>
-    public string AdvancedPickerHint => $"为 {ActiveSlot.Number} 号天赋板选择进阶天赋板";
+    /// <summary>选择界面按「所属之神」分 6 列的列数据（列头 = 之神，卡片 = 可选天赋板）。</summary>
+    public IReadOnlyList<TalentPickerColumnViewModel> PickerColumns
+    {
+        get => _pickerColumns;
+        private set => SetProperty(ref _pickerColumns, value);
+    }
 
     /// <summary>横向刻度标签（0 / 3 / 6 / 9 / 12 / 15 / 18）。</summary>
     public IReadOnlyList<TalentTrackLabelViewModel> TrackLabels { get; }
@@ -949,14 +1012,14 @@ public sealed class TalentViewModel : ObservableObject
 
     private void RaiseStateChanged()
     {
+        PickerColumns = TalentRules.IsGodSlot(ActiveSlot.Number) ? _godPickerColumns : _advancedPickerColumns;
         OnPropertyChanged(nameof(ActiveSlot));
         OnPropertyChanged(nameof(ActiveBoard));
-        OnPropertyChanged(nameof(ShowGodPicker));
-        OnPropertyChanged(nameof(ShowAdvancedPicker));
+        OnPropertyChanged(nameof(ShowPicker));
         OnPropertyChanged(nameof(ShowBoardTree));
+        OnPropertyChanged(nameof(PickerHeaderText));
         OnPropertyChanged(nameof(ActiveAvatar));
         OnPropertyChanged(nameof(ActiveAvatarBrush));
-        OnPropertyChanged(nameof(AdvancedPickerHint));
     }
 }
 

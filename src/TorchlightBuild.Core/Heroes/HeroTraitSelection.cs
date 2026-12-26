@@ -308,6 +308,52 @@ public sealed class HeroTraitSelection
         AutoSelectForcedGroups();
     }
 
+    /// <summary>
+    /// 默认选择（界面首次载入英雄时调用）：<br/>
+    /// - 普通英雄：每个尚未选择的需求等级组（45 / 60 / 75）自动选中该组第一个可激活的特性（「默认选择第一个」）；<br/>
+    /// - 树状英雄：基础特性默认激活后，按特性定义顺序依次点亮第一个可点亮的节点，直到特性点用完。
+    /// </summary>
+    public void SelectDefaults()
+    {
+        if (_hero.IsTree)
+        {
+            bool changed = true;
+            while (changed && _selected.Count < PointsTotal)
+            {
+                changed = false;
+                foreach (HeroTrait trait in _hero.Traits)
+                {
+                    if (trait.IsBase || _selected.Contains(trait.Id))
+                    {
+                        continue;
+                    }
+
+                    if (GetState(trait) == HeroTraitState.Available && Select(trait.Id))
+                    {
+                        changed = true;
+                        break;
+                    }
+                }
+            }
+
+            return;
+        }
+
+        foreach (HeroTraitGroup group in _hero.ChoiceGroups)
+        {
+            if (group.Traits.Any(t => _selected.Contains(t.Id)))
+            {
+                continue;
+            }
+
+            HeroTrait? first = group.Traits.FirstOrDefault(t => GetState(t) == HeroTraitState.Available);
+            if (first is not null)
+            {
+                Select(first.Id);
+            }
+        }
+    }
+
     /// <summary>非树状：该特性所在需求等级组是否已被对应追忆激活（基础特性或无对应追忆映射时为 true）。</summary>
     private bool IsGroupActivated(HeroTrait trait)
     {

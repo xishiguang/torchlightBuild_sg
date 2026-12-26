@@ -55,6 +55,32 @@ public static class AssetImages
     /// <summary>核心天赋图标（文件名如 <c>taotai.png</c>，位于 Assets/Talents/Core 下）。</summary>
     public static ImageSource? TalentCoreIcon(string? fileName) => Load("Talents/Core", fileName);
 
+    /// <summary>核心天赋图标的灰度版本（未选中的核心天赋置灰显示，带缓存）。</summary>
+    public static ImageSource? TalentCoreIconGray(string? fileName)
+    {
+        if (string.IsNullOrWhiteSpace(fileName))
+        {
+            return null;
+        }
+
+        string key = "Talents/Core/gray/" + fileName;
+        lock (Cache)
+        {
+            if (Cache.TryGetValue(key, out ImageSource? cached))
+            {
+                return cached;
+            }
+        }
+
+        ImageSource? result = TalentCoreIcon(fileName) is BitmapSource bitmap ? ToGray(bitmap) : null;
+        lock (Cache)
+        {
+            Cache[key] = result;
+        }
+
+        return result;
+    }
+
     /// <summary>技能图标（文件名如 <c>Icon_Skill_Leapslam_128.png</c>，位于 Assets/Skills 下；个别 CDN 缺失的图标返回 null）。</summary>
     public static ImageSource? SkillIcon(string? fileName) => Load("Skills", fileName);
 

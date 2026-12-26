@@ -508,6 +508,51 @@ public class HeroTraitSelectionTests
     }
 
     [Fact]
+    public void SelectDefaults_Picks_First_Trait_Of_Each_Group_For_Normal_Hero()
+    {
+        Hero anger = Hero("Anger");
+        var selection = new HeroTraitSelection(anger, 90);
+
+        selection.SelectDefaults();
+
+        // 基础特性 + 45 / 60 / 75 各第一个：怒火 / 义愤填膺 / 顾此失彼 / 尽情挥发
+        Assert.Equal(
+            new[] { "310001", "310011", "310021", "310031" },
+            selection.ActiveTraits.Select(t => t.Id).ToArray());
+        Assert.Equal(3, selection.PointsUsed);
+        Assert.Equal(4, selection.ActivatedCount);
+    }
+
+    [Fact]
+    public void SelectDefaults_Skips_Groups_Above_Character_Level()
+    {
+        Hero anger = Hero("Anger");
+        var selection = new HeroTraitSelection(anger, 40);
+
+        selection.SelectDefaults();
+
+        // 90 级默认 3 个候选都未解锁（60 级唯一候选也需等级达标）→ 只有基础特性激活
+        Assert.Empty(selection.SelectedTraits);
+        Assert.Equal(1, selection.ActivatedCount);
+        Assert.Single(selection.ActiveTraits);
+    }
+
+    [Fact]
+    public void SelectDefaults_For_Tree_Hero_Fills_Points_In_Definition_Order()
+    {
+        Hero thea = Hero("Wisdom_of_The_Gods");
+        var selection = new HeroTraitSelection(thea, 90);
+
+        selection.SelectDefaults();
+
+        // 根节点 + 按定义顺序点亮前 3 个可点亮节点：真知预言(45) → 启示预言(60) → 公正预言(45)
+        Assert.Equal(
+            new[] { "1100001", "1100011", "1100012", "1100021" },
+            selection.ActiveTraits.Select(t => t.Id).ToArray());
+        Assert.Equal(3, selection.PointsUsed);
+    }
+
+    [Fact]
     public void Toggle_Switches_Selected_State_And_Reset_Clears()
     {
         Hero anger = Hero("Anger");

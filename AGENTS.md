@@ -75,10 +75,10 @@ dotnet run --project src/TorchlightBuild.App
 
 | 页签 | 视图 | 状态 |
 | --- | --- | --- |
-| 角色 | `CharacterView` | 左 1/3 上下 2 : 3 —— 上 2/5 角色大图（点击更换角色）+ 等级，下 3/5 已选择的特性 + 追忆属性（28 英雄）；右 2/3 上下 1 : 2 —— 上 1/3 追忆选择（槽位 0 锁定；1/2/3 = 本源的追忆 / 守己的追忆 / 奋进的追忆，稀有度 / 等级 / 5 个词条位，见第 8 节）、下 2/3 英雄特性选择（见第 7 节） |
+| 角色 | `CharacterView` | 左 1/3 上下 2 : 3 —— 上 2/5 角色大图（点击更换角色）+ 等级，下 3/5 已选择的特性 + 追忆属性（28 英雄）；右 2/3 上下 1 : 2 —— 上 1/3 追忆选择（槽位 0 锁定；1/2/3 = 本源的追忆 / 守己的追忆 / 奋进的追忆，稀有度 / 等级 / 5 个词条位，见第 8 节）、下 2/3 英雄特性选择（见第 7 节）；启动默认英雄特性每组选第一个（普通英雄 = 怒火 / 义愤填膺 / 顾此失彼 / 尽情挥发），追忆默认 至臻 50 级 |
 | 装备 | `PlaceholderView` | 占位面板；装备物品库数据与 Core 模型已建立（38 种装备类型的基础装备 + 785 条基础词条，见第 11 节），页签尚未接入 |
 | 技能 | `SkillView` | 技能装配（游戏技能页样式）：**主动技能 5 组（列头耗能 0 / 10 / 15 / 50 / 100）+ 被动技能 4 组（列头耗能 10 / 10 / 15 / 50 / 100）**；**同一行技能为一组，组内不能重复使用相同的辅助技能**（选择弹窗里本组已用的辅助技能置灰 +「本组已用」角标、点击无效）；右上角能量徽章 = 已用 / 上限（上限 = 430 + 角色等级，已用 = 已装配辅助技能按所在槽位耗能累加）；左侧六边形（主动蓝 / 被动红）点击选主动 / 被动技能，右侧 5 × 9 个辅助技能槽点击选辅助技能（弹窗卡片 + 名称 / 标签搜索 +「清空该槽」）；装配写入 `SkillLoadout`（类型校验 + 同组去重 + 能量统计，**技能数值暂未参与计算**，技能等级 / 节点解锁逻辑未接入）（见 7.6） |
-| 天赋 | `TalentView` | 天赋板选择 + **真实天赋树与加点**（参照 tlidb 天赋板详情页）：左侧「总览 + 已用 / 总天赋点 + 4 个天赋板槽位 + 新神的造像」；右侧按槽位状态显示 —— **1 号槽位**：6 块「……之神」旗幡选择界面；**2 ~ 4 号槽位**：24 块进阶板选择界面（排除新神 / 冥王）；**已选定**：真实天赋树（7 列 × 5 行节点 + 连线 + 12 / 24 核心天赋，左键加点、右键减点、点击核心天赋选择 / 取消，共享总池 = 等级 − 1 + 16）；「重选」回到选择界面并清空该槽位加点，「清空」仅重置该槽位加点。词条库与「计算」页尚未接入（见 7.7） |
+| 天赋 | `TalentView` | 天赋板选择 + **真实天赋树与加点**（参照 tlidb 天赋板详情页）：左侧「总览 + 已用 / 总天赋点 + 4 个天赋板槽位 + 新神的造像」；右侧按槽位状态显示 —— **未选择**：按所属之神分 6 列的选择界面（**1 ~ 4 号槽位样式一致**：1 号槽位每列只有该「……之神」1 张卡、只能选 6 块「……之神」；2 ~ 4 号槽位每列 4 块进阶板、共 24 块，排除新神 / 冥王）；**已选定**：真实天赋树（7 列 × 5 行节点 + 连线 + 12 / 24 核心天赋，左键加点、右键减点、点击核心天赋选择 / 取消，共享总池 = 等级 − 1 + 16；未加点节点 / 未选中核心天赋置灰，节点角标始终显示 已投入/可点次数，未投入为 0/3、0/1）；「重选」回到选择界面并清空该槽位加点，「清空」仅重置该槽位加点。词条库与「计算」页尚未接入（见 7.7） |
 | 神格 | `PlaceholderView` | 占位面板 |
 | 宠物 | `PlaceholderView` | 占位面板 |
 | 追随者 | `PlaceholderView` | 占位面板 |
@@ -289,7 +289,7 @@ dotnet run --project src/TorchlightBuild.App
 | `HeroTraitTier.cs` | 一个特性等级的文字行 |
 | `HeroTreeEdge.cs` | `HeroTreeEdge`（父→子）+ `HeroTraitGroup`（互斥组，`IsForced` = 唯一候选） |
 | `HeroDatabase.cs` | 内嵌 JSON 加载（`Default`）、`FromJson`、`Find(id)`、`TreeHeroes` |
-| `HeroTraitSelection.cs` | **规则核心**：`Select` / `Deselect` / `Toggle` / `SetCharacterLevel` / `RefreshMemories` / `Reset` / `GetState` / `ActiveTraits` / `PointsUsed` / `PointsTotal`（= 携带追忆数）/ `CarriedMemoryCount` / `ActivatedCount` / `ChoiceCount`；构造时可传 `isMemoryCarried`（默认三个追忆都携带） |
+| `HeroTraitSelection.cs` | **规则核心**：`Select` / `Deselect` / `Toggle` / `SelectDefaults` / `SetCharacterLevel` / `RefreshMemories` / `Reset` / `GetState` / `ActiveTraits` / `PointsUsed` / `PointsTotal`（= 携带追忆数）/ `CarriedMemoryCount` / `ActivatedCount` / `ChoiceCount`；构造时可传 `isMemoryCarried`（默认三个追忆都携带） |
 
 `HeroTraitState`：`Base` 默认激活（需求等级 1）、`Selected` 已点亮、`Available` 可选、`LevelLocked` 等级不足、`PrerequisiteLocked` 前置未点亮、`PointsExhausted` 特性点用完（树状）、`MemoryLocked` 未携带对应追忆、该需求等级组未激活（非树状）。
 
@@ -311,12 +311,13 @@ dotnet run --project src/TorchlightBuild.App
   - 其余三组**由对应追忆激活**：45 级组 ↔ 本源的追忆、60 级组 ↔ 守己的追忆、75 级组 ↔ 奋进的追忆（`Hero.MemoryKindForTrait`）。未携带对应追忆时组内特性为 `MemoryLocked`、不可选（`IsGroupActivated`）；追忆携带状态变化后调用 `RefreshMemories()` 清理失效已选项并补选唯一候选组；
   - 组内只有 1 个候选（`HeroTraitGroup.IsForced`）且该组已激活（追忆已携带）、角色等级足够时**自动选中且不可取消**（`Reset` / `SetCharacterLevel` / `RefreshMemories` 会补选）；
   - 角色等级 < 需求等级时不可选（`LevelLocked`）；**不再有全局「3 点」限制**；`PointsTotal` 仍等于携带追忆数（= 最多可激活的组数），界面按「已激活（基础 + 各组已选）/ 4」计数（`ActivatedCount` / `ChoiceCount`）。
+- **默认选择（`SelectDefaults`，`CharacterViewModel.LoadHero` 载入英雄时调用）**：普通英雄每个尚未选择的需求等级组（45 / 60 / 75）自动选中该组**第一个可激活**的特性（「英雄特性默认选择第一个」；等级 / 追忆不满足的组跳过）；树状英雄基础特性默认激活后，按特性定义顺序依次点亮第一个可点亮节点直到特性点用完。
 - **角色等级**：`BuildState.Level` 是唯一等级来源；**范围限定 1 ~ 100，超出（或输入非数字）重置为 90**（`BuildState.MinCharacterLevel / MaxCharacterLevel / DefaultCharacterLevel`；输入框经 `CharacterViewModel.LevelText` 校验并回写显示；setter 内同样做范围校验）；等级变化时界面调用 `selection.SetCharacterLevel(level)`，自动清理失效选择（树状连带后代）并补选唯一候选组。
 - **特性等级（由对应追忆决定，界面不再手动选择；树状与非树状同一套映射）**：按需求等级对应 —— **45 级特性 ↔ 本源的追忆、60 级特性 ↔ 守己的追忆、75 级特性 ↔ 奋进的追忆**（`Hero.MemoryKindForRequiredLevel` / `MemoryKindForTrait`）；**每个追忆只影响对应那一档特性**（本源的追忆只影响 45 级特性、守己的追忆只影响 60 级特性、奋进的追忆只影响 75 级特性；树状英雄即 45 / 60 / 75 级节点）。基础特性不对应追忆，固定 1 级。每个特性的等级 = **基础 1 级 + 对应追忆提供的加成**：强化到 30 级 +1、50 级再 +1（`MemoryRules.TraitLevelBonusFromLevel`），再加上该追忆词条「英雄特性等级」固定值（`MemoryState.TraitLevelFlat`，如固有词条 +2）；单个追忆总加成 `MemoryState.TraitLevelBonus`，特性等级 `1 + MemorySummary.TraitLevelBonusFor(kind)`（`MemoryLoadout.TraitLevelFor` / `BuildState.TraitLevelForMemory`；未携带对应追忆时加成为 0），界面按该特性 `MaxTier` 截断（`CharacterViewModel.TraitRankFor`）。特性等级只影响显示哪一档 `tiers` 文本，不影响选点。
 
 ### 7.4 与 BuildState / 计算页的衔接
 
-- `BuildState` 新增：`SelectedHeroId`、`HeroTraits`（`HeroTraitSelection?`），以及按追忆查询携带状态 / 特性等级的 `IsMemoryCarried(kind)` / `CarriedMemoryCount` / `MemoryTraitLevelBonusFor(kind)` / `TraitLevelForMemory(kind)`（已移除手动 `HeroTraitRank`）。`CharacterViewModel.LoadHero` 用 `new HeroTraitSelection(hero, level, state.IsMemoryCarried)` 创建选择器；界面在选点 / 取消 / 换英雄 / 改等级后调用 `State.NotifyHeroTraitsChanged()`，追忆编辑后调用 `selection.RefreshMemories()`。**当前英雄特性只记录选择与文字效果，尚未折算为词条数值**，不参与生存 / 伤害公式；「计算」页目前只展示词缀列表，不展示特性记录。下一步：把特性效果解析为词条或规则（普通/额外、`StatKeys`），经 `AffixAggregator` 进入 `AffixTotals` 后再接入计算。
+- `BuildState` 新增：`SelectedHeroId`、`HeroTraits`（`HeroTraitSelection?`），以及按追忆查询携带状态 / 特性等级的 `IsMemoryCarried(kind)` / `CarriedMemoryCount` / `MemoryTraitLevelBonusFor(kind)` / `TraitLevelForMemory(kind)`（已移除手动 `HeroTraitRank`）。`CharacterViewModel.LoadHero` 用 `new HeroTraitSelection(hero, level, state.IsMemoryCarried)` 创建选择器后立即调用 `_selection.SelectDefaults()`；界面在选点 / 取消 / 换英雄 / 改等级后调用 `State.NotifyHeroTraitsChanged()`，追忆编辑后调用 `selection.RefreshMemories()`。**当前英雄特性只记录选择与文字效果，尚未折算为词条数值**，不参与生存 / 伤害公式；「计算」页目前只展示词缀列表，不展示特性记录。下一步：把特性效果解析为词条或规则（普通/额外、`StatKeys`），经 `AffixAggregator` 进入 `AffixTotals` 后再接入计算。
 
 ### 7.5 角色页界面约定
 
@@ -329,7 +330,7 @@ dotnet run --project src/TorchlightBuild.App
   - 「已选择的特性」：标题 + 数量角标（`SelectedTraitCountText`，如「2 个」）；下方 `WrapPanel` 胶囊列表（`SelectedTraits`，`SelectedTraitViewModel`）= `HeroTraitSelection.ActiveTraits`（基础特性 + 已点亮 / 已选中的特性），每项显示特性名（白字）+ 需求等级标签（「基础」/「45 级」「60 级」「75 级」）+ `Lv.N` 金色角标（特性等级，与特性面板同一套 `TraitRankFor`）；悬停 ToolTip 显示该等级全部效果行。未点亮的特性不会列出；
   - 「追忆属性」：标题 + 数量角标（`MemoryAttributeCountText`，如「5 项」）；下方 `WrapPanel` 胶囊列表（`MemoryAttributes`，Core `MemoryAttributeListBuilder.Build`）：把三个追忆已选全部词条（基础 + 固有 + 随机）按「属性键 + 数值类型」同名相加汇总，每项显示属性名 + 数值（如「力量 +70」「暴击伤害 +42%」「技能范围 +45%」）；基础词条按当前稀有度档位取值，固有 / 随机按所选 roll 值；纯文本词条（免疫等）无数值、按文本去重单独列出；无任何词条时显示「尚未装配任何追忆词条」。随特性选择、等级、追忆编辑（`RefreshTraitViews` → `RefreshSideSummary`）自动刷新。
 - **右 2/3**：`Grid` 行高 `1* / 14 / 2*`。
-  - 上 1/3「追忆选择」卡片：标题 +「槽位 0 – 3」角标 + 右上「点击追忆图标编辑」；4 个槽位（`MemorySlotViewModel`，`CharacterViewModel.MemorySlots`）横向等分 —— 槽位 0 锁定置灰、不可点；槽位 1 / 2 / 3 分别显示 本源的追忆 / 守己的追忆 / 奋进的追忆 的图标、名称与两行状态「稀有度 · 追忆等级」（如「稀有 · 30 级」）「对应特性 +N」（N = 该追忆等级加成 + 词条「英雄特性等级」固定值）；**槽位卡片底色 / 边框 / 文字颜色随追忆稀有度变化**（稀有紫 `#B07CFF`、卓越金 `#F0C24B`、至臻红 `#FF5A5A`：`CardBackground` 为稀有度色 22% 透明底、`CardBorderBrush` 60%、`TitleBrush` 实色、`StateBrush` 85%，槽位 0 保持默认深灰；选中态仅加粗高亮边框不再覆盖底色）。**点击 1 / 2 / 3 图标弹出编辑弹窗**（`MemoryEditorViewModel`，`CharacterViewModel.MemoryEditor`；角色页最上层遮罩，`MemoryEditor.IsOpen` 控制显隐，标题栏 `×` 与底栏「完成」均调用 `CloseCommand` 关闭）：稀有度 3 档（稀有紫 / 卓越金 / 至臻红）、只读追忆等级（随稀有度自动绑定：稀有 30 / 卓越 40 / 至臻 50，不可修改，无输入框）、特性等级加成提示、5 个词条位（基础 1 + 固有 2 + 随机 2；点击词条位在弹窗内展开按标签过滤的候选列表，`×` 清空；区间型词缀右侧出现 roll 下拉框）。规则见第 8 节。
+  - 上 1/3「追忆选择」卡片：标题 +「槽位 0 – 3」角标 + 右上「点击追忆图标编辑」；4 个槽位（`MemorySlotViewModel`，`CharacterViewModel.MemorySlots`）横向等分 —— 槽位 0 锁定置灰、不可点；槽位 1 / 2 / 3 分别显示 本源的追忆 / 守己的追忆 / 奋进的追忆 的图标、名称与两行状态「稀有度 · 追忆等级」（默认「至臻 · 50 级」）「对应特性 +N」（N = 该追忆等级加成 + 词条「英雄特性等级」固定值）；**槽位卡片底色 / 边框 / 文字颜色随追忆稀有度变化**（稀有紫 `#B07CFF`、卓越金 `#F0C24B`、至臻红 `#FF5A5A`：`CardBackground` 为稀有度色 22% 透明底、`CardBorderBrush` 60%、`TitleBrush` 实色、`StateBrush` 85%，槽位 0 保持默认深灰；选中态仅加粗高亮边框不再覆盖底色）。**点击 1 / 2 / 3 图标弹出编辑弹窗**（`MemoryEditorViewModel`，`CharacterViewModel.MemoryEditor`；角色页最上层遮罩，`MemoryEditor.IsOpen` 控制显隐，标题栏 `×` 与底栏「完成」均调用 `CloseCommand` 关闭）：稀有度 3 档（稀有紫 / 卓越金 / 至臻红）、只读追忆等级（随稀有度自动绑定：稀有 30 / 卓越 40 / 至臻 50，不可修改，无输入框）、特性等级加成提示、5 个词条位（基础 1 + 固有 2 + 随机 2；点击词条位在弹窗内展开按标签过滤的候选列表，`×` 清空；区间型词缀右侧出现 roll 下拉框）。规则见第 8 节。
   - 下 2/3「英雄特性」卡片：头部 = 标题 + 徽标（`PointsText`：树状英雄显示「特性点 已用 / 携带追忆数」，如 `特性点 1 / 3`；非树状英雄显示「已激活 X / 4」，如 `已激活 2 / 4`）+ 机制提示（`MechanicHint`，说明两种特性规则；**无手动特性等级按钮**）；特性文本按对应追忆算出的特性等级显示（基础 1 级 + 对应追忆 30 / 50 级加成 + 该追忆词条「英雄特性等级」固定值，不超过该特性 `MaxTier`）。内容区按机制二选一：
     - 普通英雄：**星座式特性面板**（`Border` + `Viewbox`，设计画布 `TraitCanvasWidth = 800` × `TraitCanvasHeight = 400`，按可用区域等比缩放、不滚动；参照用户提供的游戏截图重做，树状英雄不动）：
       - 左：基础特性大光球（`BaseOrbLeft / BaseOrbTop`，直径 112，紫色发光 + 星轨环绕），**默认激活**；下方显示名称与「基础特性 · 默认激活」角标，悬停 ToolTip 显示基础特性完整效果（`BaseTrait.ToolTipText`）；
@@ -382,10 +383,9 @@ dotnet run --project src/TorchlightBuild.App
   - 减点合法性：不能把节点减到 0 而仍有依赖它的后续节点投入了点数（需先取消后续天赋）；减点后本板点数不能跌破其他仍投入点数的节点的门槛；节点减点后仍有剩余点数时也不能跌破它自己的列门槛（减到 0 时只需校验其他节点）。
   - 核心天赋：本板已投入点数达到门槛（基础板 12 / 24；进阶板仅 24）后可任选该组 1 个，同组互斥（直接替换），可随时切换 / 取消；本板点数因减点跌破门槛时自动清空该组选择。门槛标签：基础板 12 点组 3 个、24 点组 3 个；进阶板 24 点组 4 个。
   - 等级下降：`TalentViewModel` 监听 `BuildState.TalentPoints` 调 `TalentLoadout.TrimToTotal`，按全局加点顺序 LIFO 撤回最近投入的点数（核心天赋随门槛不足自动清空），保证状态始终合法。
-- **页面状态**：左侧「总览 + 4 个天赋板槽位 + 新神的造像」；右侧按当前槽位状态三选一（`ShowGodPicker` / `ShowAdvancedPicker` / `ShowBoardTree`）：
-  - **空槽位 + 1 号槽位 → 「……之神」选择界面（参照用户截图）**：右侧 6 列（`GodBoards`，`UniformGrid Columns=6`）旗幡 —— 每列是一块「……之神」：顶部菱形额饰 + 圆形头像（含主题色柔光）、白色粗体神名、下方竖排 **4 枚圆形徽记**（该神对应的 4 块进阶板头像，带悬停 ToolTip）；旗幡为拱形顶（从头像背后伸出）+ 底部尖角，主题色竖向渐变（`TalentThemePalette.BannerBrush`）；整列可点（`TalentPickButtonStyle`，悬停高亮描边 `BannerGlow`）→ 装入 1 号槽位；底部居中提示「选择任意一个天赋板」；
-  - **空槽位 + 2 ~ 4 号槽位 → 进阶板选择界面**：顶部说明「为 N 号天赋板选择进阶天赋板」；下方 6 列（按所属之神分组，列头 = 神头像 + 主题亮色神名）各 4 张进阶板卡片（`TalentAdvancedCardStyle`，78 高：圆形徽记头像 + 名称 + 流派标签 + 传承 / 侍者），悬停主题亮色描边；点击装入当前槽位；底部同一条提示；
-  - **已选槽位 → 该天赋板的真实天赋树**：顶部为当前天赋板头像（`ActiveAvatarBrush`，也是背景虚化立绘）+「{天赋板名} · 当前天赋板已加 N 点天赋」（`AddedPointsText`）+「重选」（`ReselectCommand`：清空当前槽位天赋板与加点，回到选择界面）+「清空」（`ClearCommand`：仅重置当前天赋板加点、保留天赋板）+ 右侧操作提示「左键节点加点（+1）· 右键节点减 1 点 · 点击顶部核心天赋选择 / 取消」；下方 `Viewbox` 等比缩放 `Canvas 960 × 628`（布局常量 `TalentLayout`）：顶部 0 / 3 / 6 / 9 / 12 / 15 / 18 刻度（`TrackLabels` 白圆点 + 黑数字 30×30，x = 128 + 128 × 列号，y = 124）+ 当前板点数进度光带（`TrackMarkerLeft`）；核心天赋：基础板 12 点组（中心 x = 138 / 488，3 个，间距 74）与 24 点组（中心 x = 488 / 838，3 个），进阶板仅 24 点组 4 个（中心 x = 488，间距 74），图标 64px、顶部 y = 30、门槛金色标签在上方（y = 6，`CoreLabels`）；节点 7 列 × 5 行（圆心 x = 128 + 128 × 列号、y = 180 + 96 × 行，节点直径 64，图标为黑色字形 PNG）；连线 `Line` 端点距节点圆心 32（灰 `#7F8899`，两端都已投点时金色 `#FFE9A3` + 发光）。节点按钮（`TalentNodeButtonStyle`）：左键 `AddCommand` 加 1 点、`MouseBinding RightClick` → `RemoveCommand` 减 1 点；圆盘按类型着色（小型白 / 中型蓝紫 `#9393E0` 边 `#3939ED` / 传奇中型金 `#E6D371` 边金），已投点显示外光环（`AllocatedRing`），未投点 `NodeOpacity = 0.7`，右下角黑暗底金字角标 `BadgeText`（未投入显示 `MaxPoints`，已投入显示 `P/M`，如 `2/3`）；悬停环写在按钮 `ControlTemplate` 内（`IsMouseOver` 触发器），不使用跨模板 `RelativeSource` 绑定。核心天赋按钮（`TalentCoreButtonStyle`）：达门槛可点选、同组替换、再点一次取消；选中显示金色 `CoreSelectedRing`，未解锁 `IconOpacity = 0.55`；点击核心天赋经 `TrySelectCore` / `TryDeselectCore` 写入当前槽位。每次加点 / 减点 / 选核心后 `TalentViewModel.RebuildTree()` 重建全部节点 / 连线 / 核心与刻度进度。
+- **页面状态**：左侧「总览 + 4 个天赋板槽位 + 新神的造像」；右侧按当前槽位状态二选一（`ShowPicker` / `ShowBoardTree`）：
+  - **空槽位 → 选择界面（1 ~ 4 号槽位样式一致）**：顶部说明 `PickerHeaderText`（1 号槽位「为 1 号天赋板选择「……之神」天赋板（只能从 6 块「……之神」中选择）」；2 ~ 4 号槽位「为 N 号天赋板选择进阶天赋板」）；下方 6 列（`PickerColumns`，`TalentPickerColumnViewModel`，按所属之神分组，列头 = 神头像 + 主题亮色神名）—— **1 号槽位每列只有该「……之神」1 张卡**（`GodBoards`，卡片副标题 `CardSubtitle` =「基础天赋板 · 主要属性」）；**2 ~ 4 号槽位每列 4 张进阶板卡片**（`TalentAdvancedCardStyle`，78 高：圆形徽记头像 + 名称 + 流派标签 + 传承 / 侍者），悬停主题亮色描边；点击装入当前槽位；底部同一条提示「选择任意一个天赋板」（已移除旧版旗幡界面 `TalentBannerButtonStyle`）；
+  - **已选槽位 → 该天赋板的真实天赋树**：顶部为当前天赋板头像（`ActiveAvatarBrush`，也是背景虚化立绘）+「{天赋板名} · 当前天赋板已加 N 点天赋」（`AddedPointsText`）+「重选」（`ReselectCommand`：清空当前槽位天赋板与加点，回到选择界面）+「清空」（`ClearCommand`：仅重置当前天赋板加点、保留天赋板）+ 右侧操作提示「左键节点加点（+1）· 右键节点减 1 点 · 点击顶部核心天赋选择 / 取消」；下方 `Viewbox` 等比缩放 `Canvas 960 × 628`（布局常量 `TalentLayout`）：顶部 0 / 3 / 6 / 9 / 12 / 15 / 18 刻度（`TrackLabels` 白圆点 + 黑数字 30×30，x = 128 + 128 × 列号，y = 124）+ 当前板点数进度光带（`TrackMarkerLeft`）；核心天赋：基础板 12 点组（中心 x = 138 / 488，3 个，间距 74）与 24 点组（中心 x = 488 / 838，3 个），进阶板仅 24 点组 4 个（中心 x = 488，间距 74），图标 64px、顶部 y = 30、门槛金色标签在上方（y = 6，`CoreLabels`）；节点 7 列 × 5 行（圆心 x = 128 + 128 × 列号、y = 180 + 96 × 行，节点直径 64，图标为黑色字形 PNG）；连线 `Line` 端点距节点圆心 32（灰 `#7F8899`，两端都已投点时金色 `#FFE9A3` + 发光）。节点按钮（`TalentNodeButtonStyle`）：左键 `AddCommand` 加 1 点、`MouseBinding RightClick` → `RemoveCommand` 减 1 点；**没有投入点数的节点置灰**（灰色圆盘 `GrayFill #4A5261` / 描边 `GrayStroke #7C8698`、图标 `IconOpacity = 0.55`、`NodeOpacity` 可加 0.85 / 不可加 0.55）；已投点按类型着色（小型白 / 中型蓝紫 `#9393E0` 边 `#3939ED` / 传奇中型金 `#E6D371` 边金）并显示外光环（`AllocatedRing`）；右下角黑暗底金字角标 `BadgeText` **始终显示「已投入 / 可点次数」**（未投入为 `0/3`、`0/1`，已投入 `1/3`、`3/3`）；悬停环写在按钮 `ControlTemplate` 内（`IsMouseOver` 触发器），不使用跨模板 `RelativeSource` 绑定。核心天赋按钮（`TalentCoreButtonStyle`）：达门槛可点选、同组替换、再点一次取消；**未选中的核心天赋一律置灰**（`DisplayIcon` 未选中时取灰度图 `AssetImages.TalentCoreIconGray`，`IconOpacity` 达标未选 0.8 / 未达标 0.45），选中后显示金色 `CoreSelectedRing` + 彩色原图；点击核心天赋经 `TrySelectCore` / `TryDeselectCore` 写入当前槽位。每次加点 / 减点 / 选核心后 `TalentViewModel.RebuildTree()` 重建全部节点 / 连线 / 核心与刻度进度。
 - 左侧总览条：「总览」+ 金黄色 `TalentPointsText`（「天赋点 已用/总」，如「天赋点 24/105」，ToolTip 说明公式 等级 − 1 + 16）；4 个槽位（`TalentSlotViewModel`，`TalentSlotButtonStyle`）：未选择时居中显示「+」；已选择时显示该天赋板圆形头像（`Board.AvatarBrush`）+ 名称，边框 / 底色取主题色；当前槽位选中态 = 白色 1.8 描边 + 蓝白外发光（`TalentBoardGlow`）。点击槽位切换高亮：空槽位显示对应选择界面，已选槽位显示其天赋树。「新神的造像」按钮仍为占位（无逻辑）。
 - 主题配色（`TalentThemePalette`，App 端，按 `Theme` 键取）：巨力 金 `#E3A83F` / 狩猎 绿 `#78BE45` / 知识 蓝 `#4E90EA` / 征战 红 `#D64C3E` / 欺诈 紫 `#B65CDD` / 机械 青 `#3FB4C6`，各带亮色与深色。
 - 根 `Grid` 高度绑定外层 `ScrollViewer.ViewportHeight`（`MinHeight = 560`），整页一张圆角背景卡（`CornerRadius = 14`，深蓝渐变 `#111C30 → #0B1424 → #080E18`）；右侧叠加蓝色径向辉光与（已选后）虚化的天赋板头像立绘（`Opacity = 0.16`，`BlurEffect Radius = 58`，`IsHitTestVisible = False`）。
@@ -404,7 +404,7 @@ dotnet run --project src/TorchlightBuild.App
 ### 8.2 稀有度与等级
 
 - 稀有度只保留三档与颜色：**稀有（紫）/ 卓越（金）/ 至臻（红）**（普通、魔法已删除，`MemoryRarity` 不含 Common / Magic；`MemoryRarities.All` 只列出这三档）。
-- **追忆等级与稀有度绑定且不可修改**：稀有 30 级、卓越 40 级、至臻 50 级（`MemoryRarities.MaxLevel`）；**默认稀有（30 级）**。`MemoryState.Level => Rarity.MaxLevel()` 为只读派生属性，**没有 `SetLevel`**，`Level` 也没有 setter；`SetRarity` 只切换稀有度并自动同步等级与基础词条档位。编辑弹窗没有等级输入框，只读显示「30 级 / 40 级 / 50 级」。
+- **追忆等级与稀有度绑定且不可修改**：稀有 30 级、卓越 40 级、至臻 50 级（`MemoryRarities.MaxLevel`）；`MemoryState` 构造默认稀有 30 级，**角色页启动默认装配为至臻 50 级**（`MemoryDefaults.DefaultRarity = MemoryRarity.Pinnacle` / `DefaultLevel = 50`）。`MemoryState.Level => Rarity.MaxLevel()` 为只读派生属性，**没有 `SetLevel`**，`Level` 也没有 setter；`SetRarity` 只切换稀有度并自动同步等级与基础词条档位。编辑弹窗没有等级输入框，只读显示「30 级 / 40 级 / 50 级」。
 - **特性等级**：追忆等级 30 级时该追忆提供的特性等级 +1、50 级再 +1（`MemoryRules.TraitLevelBonusFromLevel`，单件最多 +2；即稀有 / 卓越 +1、至臻 +2）；追忆词条「英雄特性等级」为固定值（如固有 +2，`MemoryState.TraitLevelFlat`），计入同一追忆。单个追忆总加成 `MemoryState.TraitLevelBonus = TraitLevelBonusFromLevel + TraitLevelFlat`。**特性等级按对应追忆计算：基础 1 级 + 对应追忆加成**，对应关系（按需求等级，树状与非树状通用）45 级特性 ↔ 本源、60 级 ↔ 守己、75 级 ↔ 奋进（`Hero.MemoryKindForRequiredLevel`；`MemorySummary.TraitLevelBonusFor(kind)` / `TraitLevelFor(kind)`；`BuildState.MemoryTraitLevelBonusFor(kind)` / `TraitLevelForMemory(kind)`，未携带时加成为 0），词条固定值只作用于所在追忆对应的特性；界面按特性 `MaxTier` 截断。槽位卡状态显示「稀有度 · N 级」「对应特性 +N」（总加成），编辑弹窗显示「对应特性等级 +N（追忆等级 30/40/50 级 +a、词条 +b）」，词缀总览副标题显示「稀有度（颜色）· N 级 · 特性等级 +X」。
 
 ### 8.3 词条与数值
@@ -416,7 +416,7 @@ dotnet run --project src/TorchlightBuild.App
   - 奋进的追忆：召唤物攻击速度 `28% / 36% / 44%`；召唤物施法速度 `28% / 36% / 44%`；攻击速度 `28% / 36% / 44%`；施法速度 `28% / 36% / 44%`；移动速度 `19% / 25% / 30%`。
 - 固有词条档位 T1 ~ T3，随机词条档位 T0 ~ T3；界面选择时默认取最好档（下标 0）与满值品质（`ratio = 1`）。
 - **roll 值**：区间型档位（`tier.HasRange`，如 `+(2-4)% 火焰抗性上限`）可在 `tier.RollValues()` 中选择具体数值 —— 整数区间逐整数列举（2 / 3 / 4），非整数区间 10 等分；固定值（下限 = 上限）与纯文本词缀没有 roll 选择。`tier.RatioForValue(value)` 换算 `ratio`，`MemoryState.SetAffixRoll(slot, index, ratio)` 写回且只改数值 / 展示文本不改档位；`MemoryAffixRef.DisplayText = tier.TextForValue(Value)` 把区间替换为所选值（如 `+3% 火焰抗性上限`，负区间 `(-60--40)%` → `-50%`）；原始区间文本仍保留在 `MemoryAffixRef.Text`（词缀库页用）。界面：编辑弹窗每个词条位在 `HasRoll` 时显示 roll 下拉框（`MemoryAffixSlotViewModel.RollOptions` / `SelectedRoll`），默认上限。
-- `BuildState.Memories` 默认即「三个槽位各一件稀有 30 级追忆」（`MemoryState` 构造默认 `MemoryRarity.Rare`、30 级；因此默认汇总 `TraitLevelFromMemoryLevel = 3`）；应用启动时由 `CharacterViewModel` 调用 `MemoryDefaults.Apply` 再为没有基础词条的槽位装上各自第一条基础属性。修改追忆后调用 `BuildState.NotifyMemoriesChanged()`。
+- `BuildState.Memories` 默认即「三个槽位各一件稀有 30 级追忆」（`MemoryState` 构造默认 `MemoryRarity.Rare`、30 级；因此默认汇总 `TraitLevelFromMemoryLevel = 3`）；应用启动时由 `CharacterViewModel` 调用 `MemoryDefaults.Apply` 把三个开放槽位设为默认 **至臻 50 级**并为没有基础词条的槽位装上各自第一条基础属性（基础词条取至臻档）。修改追忆后调用 `BuildState.NotifyMemoriesChanged()`。
 - 追忆汇总 `MemoryCalculator.Summarize` 已被 `DamageCalculator` / `SurvivalCalculator` 读取，但「计算」页当前**只展示词缀列表，不展示也不计算实际输出与生存**。
 
 ### 8.4 计算页词缀列表（三级展开）
@@ -451,7 +451,7 @@ dotnet run --project src/TorchlightBuild.App
 | `Memories/MemoryEnums.cs` | `MemoryKind` / `MemoryRarity`（仅 Rare / Excellent / Pinnacle）/ `MemoryAffixSlot`、`MemoryRules`（数量、上限、特性加成、等级→档位映射）、显示名与颜色、`MemoryRarities.MaxLevel`（稀有 30 / 卓越 40 / 至臻 50） |
 | `Memories/MemoryAffixDefinition.cs`、`MemoryAffixTier.cs` | 追忆词缀定义（档位、`Eligible` 标签过滤、`TextAt` / `ValueAt` / `ValueForLevel`、roll：`RollValues` / `RatioForValue` / `TextForValue`） |
 | `Memories/MemoryDefinition.cs`、`MemoryDatabase.cs` | 一件追忆（图标 + 三个词缀池）；内嵌 `Data/memories.json` 加载 |
-| `Memories/MemoryState.cs`、`MemoryLoadout.cs`、`MemoryDefaults.cs` | 单件追忆的稀有度 / 只读等级（`Level => Rarity.MaxLevel()`，不可修改）/ 已选词条 / roll（`SetAffixRoll`）；三槽位集合；默认装配（稀有 30 级） |
+| `Memories/MemoryState.cs`、`MemoryLoadout.cs`、`MemoryDefaults.cs` | 单件追忆的稀有度 / 只读等级（`Level => Rarity.MaxLevel()`，不可修改）/ 已选词条 / roll（`SetAffixRoll`）；三槽位集合；默认装配（至臻 50 级） |
 | `Memories/MemoryAffixRef.cs`、`MemoryCalculator.cs` | 已选词缀（档位 + 品质比例）与汇总 |
 | `Items/BuildAffixList.cs` | 计算页词缀总览收集器 `BuildAffixListBuilder` |
 | `Items/AffixCatalog.cs` | 词缀库页词缀总览 `AffixCatalogBuilder`（`Build` / `Filter`） |
@@ -555,6 +555,8 @@ dotnet run --project src/TorchlightBuild.App
 - [x] 装备物品库（第 11 节）：tlidb Craft 页 38 种装备类型的基础装备 + 785 条基础词条（`equipments.json` + `EquipmentDatabase`；基础装备 = 装备类型 + 基础词缀行，含档位 T0~T2 与数值项）；装备页签 / 词缀库页 / 计算页接入待后续
 - [ ] 技能等级、节点解锁与技能数值接入计算页 / 词缀库 / 伤害计算
 - [x] 天赋树数据与加点逻辑：30 块板真实天赋树（tlidb 详情页 SVG 解析：节点 / 连线 / 核心天赋 + 121 张节点图标 + 132 张核心图标）；天赋点 = 等级 − 1 + 16，4 槽位共享总池；列门槛 / 前置 / 核心天赋（12 / 24 达门槛任选 1 个、组内互斥、跌破自动清空）/ 减点合法性 / LIFO 裁剪；界面左键加点、右键减点、核心天赋点选与取消（词条折算未接入）
+- [x] 天赋页调整：1 号槽位选择界面与 2 ~ 4 号槽位样式统一（仅 6 块「……之神」）；未投点节点与未选中核心天赋置灰；节点角标始终显示「已投入 / 可点次数」（未投入 0/3、0/1）
+- [x] 角色页默认：英雄特性默认选择第一个（普通英雄每组第一个 / 树状按定义顺序补满）；追忆默认至臻 50 级（三条基础词条取至臻档）
 - [ ] 计算页词缀列表接入装备 / 天赋 / 神格 / 天命 / 宠物物品模型
 - [ ] 输出与生存计算规则在计算页重新呈现（词缀参与计算、公式明细）
 - [ ] 英雄特性效果折算为词条 / 规则，并接入 `AffixTotals` 与计算页

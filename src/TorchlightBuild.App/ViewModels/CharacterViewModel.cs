@@ -76,7 +76,7 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         TreeDetail = new TraitDetailViewModel();
         BaseTrait = new BaseTraitViewModel();
 
-        // 追忆：启动时给 1 / 2 / 3 号槽位套用默认装配（稀有 30 级 + 第一条基础属性）
+        // 追忆：启动时给 1 / 2 / 3 号槽位套用默认装配（至臻 50 级 + 第一条基础属性）
         MemoryDefaults.Apply(_state.Memories, _memoryDb);
         MemorySlots = BuildMemorySlots();
         MemoryEditor = new MemoryEditorViewModel(OnMemoryEdited);
@@ -387,6 +387,7 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         _state.SelectedHeroId = hero.Id;
 
         _selection = new HeroTraitSelection(hero, _state.Level, _state.IsMemoryCarried);
+        _selection.SelectDefaults(); // 英雄特性默认选择第一个（普通英雄每组第一个 / 树状特性按顺序补满点数）
         _focusedTreeTrait = hero.BaseTrait;
 
         if (hero.IsTree)

@@ -55,38 +55,6 @@
             </Setter>
         </Style>
 
-        <!-- 「……之神」旗幡按钮：悬停时在整列旗幡外描一圈主题亮色高亮 -->
-        <Style x:Key="TalentBannerButtonStyle" TargetType="Button">
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Focusable" Value="False" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Grid>
-                            <ContentPresenter />
-                            <Path x:Name="BannerGlow"
-                                  Data="M0,62 Q66,-8 132,62 L132,406 L66,454 L0,406 Z"
-                                  Fill="#12FFFFFF"
-                                  Stroke="{Binding Theme.BrightBrush}"
-                                  StrokeThickness="2"
-                                  StrokeLineJoin="Round"
-                                  Opacity="0"
-                                  Margin="5,0"
-                                  Width="132" Height="458"
-                                  HorizontalAlignment="Left" VerticalAlignment="Top"
-                                  IsHitTestVisible="False" />
-                        </Grid>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="BannerGlow" Property="Opacity" Value="1" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
         <!-- 选择天赋板：整列 / 整张卡片 / 天赋树节点都是按钮（无默认按钮外观） -->
         <Style x:Key="TalentPickButtonStyle" TargetType="Button">
             <Setter Property="Cursor" Value="Hand" />
@@ -237,7 +205,7 @@
 
     <!--
         天赋页按视口高度铺满：左侧「总览（含天赋点 已用/总）+ 4 个天赋板槽位 + 新神的造像」；
-        右侧按当前槽位状态三选一：6 块「……之神」旗幡选择界面 / 24 块进阶板选择界面 / 已选天赋板的真实天赋树（Viewbox 等比缩放）。
+        右侧按当前槽位状态二选一：选择界面（按之神分 6 列；1 号槽位只能选 6 块「……之神」，2 ~ 4 号槽位选 24 块进阶板）/ 已选天赋板的真实天赋树（Viewbox 等比缩放）。
     -->
     <Grid Height="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType={x:Type ScrollViewer}}}"
           MinHeight="560">
@@ -370,103 +338,19 @@
                     <!-- ==================== 右侧：三种状态（之神选择 / 进阶板选择 / 天赋树） ==================== -->
                     <Grid Grid.Column="2">
 
-                        <!-- ========== 状态 1：1 号槽位 → 只能选择 6 块「……之神」基础天赋板 ========== -->
-                        <Grid Visibility="{Binding ShowGodPicker, Converter={StaticResource BoolToVisibility}}">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="*" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-
-                            <ItemsControl ItemsSource="{Binding GodBoards}" VerticalAlignment="Center">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <UniformGrid Columns="6" Rows="1" />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Button Style="{StaticResource TalentBannerButtonStyle}"
-                                                Command="{Binding SelectCommand}"
-                                                ToolTip="{Binding ToolTipText}"
-                                                ToolTipService.InitialShowDelay="250">
-                                            <Grid Width="132" Height="458" Margin="5,0">
-                                                <!-- 旗幡底：顶部拱形（从头像背后伸出）、底部尖角；悬停高亮描边在按钮模板里 -->
-                                                <Path Data="M0,62 Q66,-8 132,62 L132,406 L66,454 L0,406 Z"
-                                                      Fill="{Binding Theme.BannerBrush}"
-                                                      Stroke="{Binding Theme.BorderBrush}"
-                                                      StrokeThickness="1"
-                                                      StrokeLineJoin="Round" />
-
-                                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Top">
-                                                    <!-- 头像：菱形额饰 + 圆形头像 + 柔光 -->
-                                                    <Grid Width="132" Height="116">
-                                                        <Ellipse Width="140" Height="140" VerticalAlignment="Top" Margin="0,-12,0,0"
-                                                                 Fill="{Binding Theme.GlowBrush}" IsHitTestVisible="False" />
-                                                        <Border Width="84" Height="84" CornerRadius="16"
-                                                                HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,12,0,0"
-                                                                Background="{Binding Theme.FrameBrush}"
-                                                                BorderBrush="{Binding Theme.PrimaryBrush}"
-                                                                BorderThickness="2"
-                                                                RenderTransformOrigin="0.5,0.5">
-                                                            <Border.RenderTransform>
-                                                                <RotateTransform Angle="45" />
-                                                            </Border.RenderTransform>
-                                                        </Border>
-                                                        <Ellipse Width="98" Height="98" VerticalAlignment="Top" Margin="0,5,0,0"
-                                                                 Fill="{Binding AvatarBrush}"
-                                                                 Stroke="{Binding Theme.BrightBrush}" StrokeThickness="1.6" />
-                                                    </Grid>
-
-                                                    <!-- 神名 -->
-                                                    <TextBlock Text="{Binding Name}"
-                                                               FontSize="15.5" FontWeight="Bold" Foreground="#F8F5EF"
-                                                               HorizontalAlignment="Center" Margin="0,0,0,14" />
-
-                                                    <!-- 4 枚进阶板徽记 -->
-                                                    <ItemsControl ItemsSource="{Binding Sigils}">
-                                                        <ItemsControl.ItemsPanel>
-                                                            <ItemsPanelTemplate>
-                                                                <StackPanel Orientation="Vertical" />
-                                                            </ItemsPanelTemplate>
-                                                        </ItemsControl.ItemsPanel>
-                                                        <ItemsControl.ItemTemplate>
-                                                            <DataTemplate>
-                                                                <Border Width="46" Height="46" CornerRadius="23" Margin="0,0,0,10"
-                                                                        Background="{Binding Theme.SigilFillBrush}"
-                                                                        BorderBrush="{Binding Theme.PrimaryBrush}"
-                                                                        BorderThickness="1.6"
-                                                                        ToolTip="{Binding ToolTipText}">
-                                                                    <Image Source="{Binding Avatar}" Width="28" Height="28" Stretch="Uniform"
-                                                                           RenderOptions.BitmapScalingMode="HighQuality" />
-                                                                </Border>
-                                                            </DataTemplate>
-                                                        </ItemsControl.ItemTemplate>
-                                                    </ItemsControl>
-                                                </StackPanel>
-                                            </Grid>
-                                        </Button>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-
-                            <TextBlock Grid.Row="1" Text="{Binding PickerHint}"
-                                       HorizontalAlignment="Center" Margin="0,4,0,8"
-                                       FontSize="13" Foreground="#9FABC2" />
-                        </Grid>
-
-                        <!-- ========== 状态 2：2 ~ 4 号槽位 → 24 块进阶天赋板（按所属之神分 6 列） ========== -->
-                        <Grid Visibility="{Binding ShowAdvancedPicker, Converter={StaticResource BoolToVisibility}}">
+                        <!-- ========== 状态 1：未选择天赋板 → 选择界面（按所属之神分 6 列；1 ~ 4 号槽位样式一致，1 号槽位仅 6 块「……之神」） ========== -->
+                        <Grid Visibility="{Binding ShowPicker, Converter={StaticResource BoolToVisibility}}">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="*" />
                                 <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
 
-                            <TextBlock Text="{Binding AdvancedPickerHint}"
+                            <TextBlock Text="{Binding PickerHeaderText}"
                                        FontSize="13.5" FontWeight="SemiBold" Foreground="#DCE3F0"
                                        Margin="6,2,0,8" />
 
-                            <ItemsControl Grid.Row="1" ItemsSource="{Binding GodBoards}" VerticalAlignment="Center">
+                            <ItemsControl Grid.Row="1" ItemsSource="{Binding PickerColumns}" VerticalAlignment="Center">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
                                         <UniformGrid Columns="6" Rows="1" />
@@ -476,17 +360,17 @@
                                     <DataTemplate>
                                         <StackPanel Margin="6,0">
                                             <!-- 所属之神列头 -->
-                                            <StackPanel Orientation="Horizontal" Margin="3,0,0,9" ToolTip="{Binding ToolTipText}">
+                                            <StackPanel Orientation="Horizontal" Margin="3,0,0,9" ToolTip="{Binding God.ToolTipText}">
                                                 <Ellipse Width="24" Height="24" VerticalAlignment="Center"
-                                                         Fill="{Binding AvatarBrush}" />
-                                                <TextBlock Text="{Binding Name}" Margin="7,0,0,0"
+                                                         Fill="{Binding God.AvatarBrush}" />
+                                                <TextBlock Text="{Binding God.Name}" Margin="7,0,0,0"
                                                            FontSize="13" FontWeight="Bold"
-                                                           Foreground="{Binding Theme.BrightBrush}"
+                                                           Foreground="{Binding God.Theme.BrightBrush}"
                                                            VerticalAlignment="Center" />
                                             </StackPanel>
 
-                                            <!-- 该神对应的 4 块进阶天赋板 -->
-                                            <ItemsControl ItemsSource="{Binding Sigils}">
+                                            <!-- 该列可选的天赋板卡片（1 号槽位：该之神 1 张；2 ~ 4 号槽位：4 块进阶板） -->
+                                            <ItemsControl ItemsSource="{Binding Cards}">
                                                 <ItemsControl.ItemsPanel>
                                                     <ItemsPanelTemplate>
                                                         <StackPanel Orientation="Vertical" />
@@ -519,7 +403,7 @@
                                                                     <TextBlock Text="{Binding TagsText}"
                                                                                FontSize="11" Foreground="#A9B4C8" Margin="0,4,0,0"
                                                                                TextTrimming="CharacterEllipsis" />
-                                                                    <TextBlock Text="{Binding RelationText}"
+                                                                    <TextBlock Text="{Binding CardSubtitle}"
                                                                                FontSize="10.5" FontWeight="SemiBold"
                                                                                Foreground="{Binding Theme.BrightBrush}"
                                                                                Margin="0,3,0,0" />
@@ -645,7 +529,7 @@
                                                         <Ellipse x:Name="CoreSelectedRing" Width="73" Height="73"
                                                                  Stroke="#FFE27A" StrokeThickness="2.2" Visibility="Collapsed"
                                                                  Effect="{StaticResource TalentCoreSelectedGlow}" />
-                                                        <Image Source="{Binding Icon}" Width="64" Height="64" Stretch="Uniform"
+                                                        <Image Source="{Binding DisplayIcon}" Width="64" Height="64" Stretch="Uniform"
                                                                RenderOptions.BitmapScalingMode="HighQuality" />
                                                     </Grid>
                                                 </Button>
@@ -704,7 +588,7 @@
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
 
-                                    <!-- 节点（类型配色圆盘 + 黑色图标 + 右下角点数角标：白 = 小型，蓝紫 = 中型，金 = 传奇中型） -->
+                                    <!-- 节点（未投入点数置灰；已投入按类型显示白 / 蓝紫 / 金圆盘 + 黑色图标 + 右下角 已投入/可点次数 角标） -->
                                     <ItemsControl ItemsSource="{Binding Nodes}">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
@@ -736,10 +620,11 @@
                                                         <Ellipse Fill="{Binding DiscFill}"
                                                                  Stroke="{Binding DiscStroke}"
                                                                  StrokeThickness="{Binding DiscStrokeThickness}" />
-                                                        <!-- 节点图标（黑色字形） -->
+                                                        <!-- 节点图标（黑色字形；未投入点数时半透明置灰） -->
                                                         <Image Source="{Binding Icon}" Width="64" Height="64" Stretch="Uniform"
+                                                               Opacity="{Binding IconOpacity}"
                                                                RenderOptions.BitmapScalingMode="HighQuality" />
-                                                        <!-- 右下角点数角标（未投入显示最大点数，已投入显示 已投入/最大） -->
+                                                        <!-- 右下角点数角标（始终显示 已投入/可点次数，未投入为 0/3、0/1） -->
                                                         <Border MinWidth="22" Height="20" CornerRadius="10" Padding="4,0"
                                                                 HorizontalAlignment="Right" VerticalAlignment="Bottom"
                                                                 Margin="0,0,-5,-4"

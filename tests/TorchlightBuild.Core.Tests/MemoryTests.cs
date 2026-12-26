@@ -478,15 +478,15 @@ public class MemoryTests
     }
 
     [Fact]
-    public void Defaults_ApplyRareThirtyWithFirstBaseAffixOnly()
+    public void Defaults_ApplyPinnacleFiftyWithFirstBaseAffixOnly()
     {
         var loadout = new MemoryLoadout();
         MemoryDefaults.Apply(loadout, Db);
 
         foreach (MemoryState memory in loadout.All)
         {
-            Assert.Equal(MemoryRarity.Rare, memory.Rarity);
-            Assert.Equal(30, memory.Level);
+            Assert.Equal(MemoryRarity.Pinnacle, memory.Rarity);
+            Assert.Equal(50, memory.Level);
             Assert.NotNull(memory.BaseAffix);
             Assert.Null(memory.InherentAffixes[0]);
             Assert.Null(memory.InherentAffixes[1]);
@@ -495,11 +495,11 @@ public class MemoryTests
         }
 
         MemorySummary summary = MemoryCalculator.Summarize(loadout);
-        Assert.Equal(70, summary.Strength, 6);              // 本源·力量 稀有档
-        Assert.Equal(257, summary.LifeFlat, 6);             // 守己·最大生命 稀有档
-        Assert.Equal(28, summary.AttackSpeedIncreasedPercent, 6); // 奋进·攻击速度 稀有档
-        Assert.Equal(3, summary.TraitLevelFromMemoryLevel); // 三个 30 级追忆各 +1
-        Assert.Equal(3, summary.TraitLevelBonus);
+        Assert.Equal(110, summary.Strength, 6);              // 本源·力量 至臻档
+        Assert.Equal(403, summary.LifeFlat, 6);              // 守己·最大生命 至臻档
+        Assert.Equal(44, summary.AttackSpeedIncreasedPercent, 6); // 奋进·攻击速度 至臻档
+        Assert.Equal(6, summary.TraitLevelFromMemoryLevel); // 三个 50 级追忆各 +2
+        Assert.Equal(6, summary.TraitLevelBonus);
         Assert.Equal(3, summary.EquippedMemories);
     }
 
