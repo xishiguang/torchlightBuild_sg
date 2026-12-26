@@ -1,0 +1,220 @@
+namespace TorchlightBuild.Core.Memories;
+
+/// <summary>
+/// 一个槽位上的追忆实例：种类（= 槽位）+ 稀有度 + 强化等级 + 已选词条
+/// （1 基础词条、2 固有词条、2 随机词条）。
+/// <para>
+/// 规则（见 AGENTS.md 第 8 节）：稀有度决定最大追忆等级（普通 10 / 魔法 20 / 稀有 30 / 卓越 40 / 至臻 50）；
+/// 强化到 30 / 50 级时该追忆提供的特性等级各 +1；基础词条数值随强化等级变化（40 档线性映射，占位假设）。
+/// </para>
+/// </summary>
+public sealed class MemoryState
+{
+    private readonly MemoryAffixRef?[] _inherent = new MemoryAffixRef?[MemoryRules.InherentAffixCount];
+    private readonly MemoryAffixRef?[] _random = new MemoryAffixRef?[MemoryRules.RandomAffixCount];
+
+    public MemoryState(MemoryKind kind)
+    {
+        Kind = kind;
+    }
+
+    /// <summary>追忆种类（Origin / Discipline / Progress），对应槽位 1 / 2 / 3。</summary>
+    public MemoryKind Kind { get; }
+
+    /// <summary>槽位编号：1 / 2 / 3。</summary>
+    public int Slot => (int)Kind;
+
+    /// <summary>稀有度，决定最大强化等级。默认普通（白色），最大 10 级。</summary>
+    public MemoryRarity Rarity { get; private set; } = MemoryRarity.Common;
+
+    /// <summary>强化等级（1 ~ 稀有度上限）。默认 1 级。</summary>
+    public int Level { get; private set; } = 1;
+
+    /// <summary>当前稀有度的最大强化等级。</summary>
+    public int MaxLevel => Rarity.MaxLevel();
+
+    /// <summary>强化等级带来的特性等级加成：30 级 +1，50 级再 +1（0 ~ 2）。</summary>
+    public int TraitLevelBonusFromLevel => MemoryRules.TraitLevelBonusFromLevel(Level);
+
+    /// <summary>基础词条（1 条）。</summary>
+    public MemoryAffixRef? BaseAffix { get; private set; }
+
+    /// <summary>固有词条（2 条，按槽位先后）。</summary>
+    public IReadOnlyList<MemoryAffixRef?> InherentAffixes => _inherent;
+
+    /// <summary>随机词条（2 条，按槽位先后）。</summary>
+    public IReadOnlyList<MemoryAffixRef?> RandomAffixes => _random;
+
+    /// <summary>是否装配了任意一条词条。</summary>
+    public bool HasAnyAffix => BaseAffix is not null || _inherent.Any(a => a is not null) || _random.Any(a => a is not null);
+
+    /// <summary>已选的全部非空词缀（基础 → 固有 → 随机）。</summary>
+    public IEnumerable<MemoryAffixRef> AllAffixes
+    {
+        get
+        {
+            if (BaseAffix is not null)
+            {
+                yield return BaseAffix;
+            }
+
+            foreach (MemoryAffixRef? affix in _inherent)
+            {
+                if (affix is not null)
+                {
+                    yield return affix;
+                }
+            }
+
+            foreach (MemoryAffixRef? affix in _random)
+            {
+                if (affix is not null)
+                {
+                    yield return affix;
+                }
+            }
+        }
+    }
+
+    /// <summary>设置稀有度：若当前等级超过新上限，则同步压到上限，并同步基础词条档位。</summary>
+    public void SetRarity(MemoryRarity rarity)
+    {
+        Rarity = rarity;
+        if (Level > rarity.MaxLevel())
+        {
+            Level = rarity.MaxLevel();
+        }
+
+        SyncBaseTier();
+    }
+
+    /// <summary>设置强化等级（钳制到 1 ~ 稀有度上限），并同步基础词条档位。</summary>
+    public void SetLevel(int level)
+    {
+        Level = Math.Clamp(level, 1, MaxLevel);
+        SyncBaseTier();
+    }
+
+    /// <summary>装配 / 清空基础词条（传 <c>null</c> 清空）。基础词条的档位由强化等级决定。</summary>
+    public void SetBaseAffix(MemoryAffixDefinition? definition)
+    {
+        if (definition is null)
+        {
+            BaseAffix = null;
+            return;
+        }
+
+        if (definition.Slot != MemoryAffixSlot.Base)
+        {
+            throw new ArgumentException($"词缀 {definition.Id} 不是基础词条，请用 SetInherent / SetRandom 装配。", nameof(definition));
+        }
+
+        BaseAffix = new MemoryAffixRef(definition, definition.TierIndexForLevel(Level));
+    }
+
+    /// <summary>装配 / 清空一条固有词条（<paramref name="index"/> 为 0 或 1；传 <c>null</c> 清空）。</summary>
+    public void SetInherent(int index, MemoryAffixDefinition? definition, int tierIndex = 0, double ratio = MemoryAffixRef.DefaultRatio)
+        => _inherent[ValidateIndex(index, MemoryRules.InherentAffixCount)] = CreateRef(definition, MemoryAffixSlot.Inherent, tierIndex, ratio);
+
+    /// <summary>装配 / 清空一条随机词条（<paramref name="index"/> 为 0 或 1；传 <c>null</c> 清空）。</summary>
+    public void SetRandom(int index, MemoryAffixDefinition? definition, int tierIndex = 0, double ratio = MemoryAffixRef.DefaultRatio)
+        => _random[ValidateIndex(index, MemoryRules.RandomAffixCount)] = CreateRef(definition, MemoryAffixSlot.Random, tierIndex, ratio);
+
+    /// <summary>按词条位与序号取词条（基础只有序号 0）。</summary>
+    public MemoryAffixRef? GetAffix(MemoryAffixSlot slot, int index) => slot switch
+    {
+        MemoryAffixSlot.Base => index == 0 ? BaseAffix : throw new ArgumentOutOfRangeException(nameof(index), "基础词条位只有 1 个（序号 0）。"),
+        MemoryAffixSlot.Inherent => _inherent[ValidateIndex(index, MemoryRules.InherentAffixCount)],
+        MemoryAffixSlot.Random => _random[ValidateIndex(index, MemoryRules.RandomAffixCount)],
+        _ => throw new ArgumentOutOfRangeException(nameof(slot), slot, "未知的追忆词条位。"),
+    };
+
+    /// <summary>按词条位与序号装配 / 清空词条（传 <c>null</c> 清空）。</summary>
+    public void SetAffix(MemoryAffixSlot slot, int index, MemoryAffixDefinition? definition, int tierIndex = 0, double ratio = MemoryAffixRef.DefaultRatio)
+    {
+        switch (slot)
+        {
+            case MemoryAffixSlot.Base:
+                if (index != 0)
+                {
+                    throw new ArgumentOutOfRangeException(nameof(index), "基础词条位只有 1 个（序号 0）。");
+                }
+
+                SetBaseAffix(definition);
+                break;
+            case MemoryAffixSlot.Inherent:
+                SetInherent(index, definition, tierIndex, ratio);
+                break;
+            case MemoryAffixSlot.Random:
+                SetRandom(index, definition, tierIndex, ratio);
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(slot), slot, "未知的追忆词条位。");
+        }
+    }
+
+    /// <summary>清空全部词条（保留稀有度与强化等级）。</summary>
+    public void ClearAffixes()
+    {
+        BaseAffix = null;
+        Array.Clear(_inherent, 0, _inherent.Length);
+        Array.Clear(_random, 0, _random.Length);
+    }
+
+    /// <summary>
+    /// 基础词条在当前强化等级下按追忆等级换算出的数值；未装配基础词条时返回 0。
+    /// </summary>
+    public double BaseAffixValue => BaseAffix is null
+        ? 0
+        : BaseAffix.Definition.ValueAt(BaseAffix.Definition.TierIndexForLevel(Level), BaseAffix.Ratio);
+
+    /// <summary>基础词条在当前强化等级下的展示文本；未装配时返回空串。</summary>
+    public string BaseAffixText => BaseAffix is null
+        ? string.Empty
+        : BaseAffix.Definition.TextAt(BaseAffix.Definition.TierIndexForLevel(Level));
+
+    /// <summary>基础词条在当前强化等级下对应的 tlidb 档位标签（如 "17"）；未装配时为 null。</summary>
+    public string? BaseAffixTierLabel => BaseAffix is null
+        ? null
+        : BaseAffix.Definition.TierAt(BaseAffix.Definition.TierIndexForLevel(Level)).Label;
+
+    private void SyncBaseTier()
+    {
+        if (BaseAffix is null)
+        {
+            return;
+        }
+
+        int tierIndex = BaseAffix.Definition.TierIndexForLevel(Level);
+        if (tierIndex != BaseAffix.TierIndex)
+        {
+            BaseAffix = BaseAffix.With(tierIndex);
+        }
+    }
+
+    private static MemoryAffixRef? CreateRef(MemoryAffixDefinition? definition, MemoryAffixSlot expectedSlot, int tierIndex, double ratio)
+    {
+        if (definition is null)
+        {
+            return null;
+        }
+
+        if (definition.Slot != expectedSlot)
+        {
+            throw new ArgumentException(
+                $"词缀 {definition.Id} 的词条位是 {definition.Slot.DisplayName()}，不能装配到 {expectedSlot.DisplayName()} 位。", nameof(definition));
+        }
+
+        return new MemoryAffixRef(definition, tierIndex, ratio);
+    }
+
+    private static int ValidateIndex(int index, int count)
+    {
+        if (index < 0 || index >= count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(index), index, $"词条序号必须在 0 ~ {count - 1} 之间。");
+        }
+
+        return index;
+    }
+}

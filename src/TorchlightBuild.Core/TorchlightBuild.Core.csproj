@@ -14,6 +14,8 @@
   <ItemGroup>
     <!-- 英雄特性数据：由 tools/fetch_tlidb_heroes.py 抓取 tlidb.com 生成 -->
     <EmbeddedResource Include="Data\heroes.json" LogicalName="TorchlightBuild.Core.Data.heroes.json" />
+    <!-- 英雄追忆词缀数据：由 tools/fetch_tlidb_memories.py 抓取 tlidb.com 生成 -->
+    <EmbeddedResource Include="Data\memories.json" LogicalName="TorchlightBuild.Core.Data.memories.json" />
   </ItemGroup>
 
 </Project>

@@ -27,7 +27,7 @@ public sealed class MainViewModel : ObservableObject
             CreateTab("follower", "追随者", new FollowerViewModel()),
         };
 
-        CalculatorTab = CreateTab("calculator", "计算", new CalculatorViewModel(_state, _heroDb));
+        CalculatorTab = CreateTab("calculator", "计算", new CalculatorViewModel(_state));
 
         _selectedTab = LeftTabs[0];
         SyncSelection();

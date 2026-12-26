@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using TorchlightBuild.Core.Calculation;
 using TorchlightBuild.Core.Heroes;
+using TorchlightBuild.Core.Memories;
 
 namespace TorchlightBuild.Core;
 
@@ -328,6 +329,24 @@ public sealed class BuildState : INotifyPropertyChanged
     /// <summary>特性选择在 <see cref="HeroTraitSelection"/> 内发生变化后，通知外部（计算页等）刷新。</summary>
     public void NotifyHeroTraitsChanged()
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HeroTraits)));
+
+    // ==================== 追忆（槽位 1 / 2 / 3） ====================
+
+    private readonly MemoryLoadout _memories = new();
+
+    /// <summary>
+    /// 三个追忆槽位（1 本源的追忆 / 2 守己的追忆 / 3 奋进的追忆）的装配状态；槽位 0 暂不可选。
+    /// 默认为空装配（不引入任何追忆加成）；界面启动时由角色页应用 <see cref="MemoryDefaults"/> 默认装配。
+    /// 修改后调用 <see cref="NotifyMemoriesChanged"/> 通知计算层重算。
+    /// </summary>
+    public MemoryLoadout Memories => _memories;
+
+    /// <summary>追忆提供的英雄特性等级加成（强化 30 / 50 级 +1 与词条「英雄特性等级」固定值）。</summary>
+    public int MemoryTraitLevelBonus => MemoryCalculator.Summarize(_memories).TraitLevelBonus;
+
+    /// <summary>追忆装配发生变化后，通知外部（计算页、特性展示等）刷新。</summary>
+    public void NotifyMemoriesChanged()
+        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Memories)));
 
     private void Set<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)
     {

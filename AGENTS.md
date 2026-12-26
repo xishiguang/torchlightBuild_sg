@@ -27,17 +27,21 @@ torchlightBuild_sg/
 │  │  ├─ Results.cs                  # BuildResult / SurvivalResult / DamageResult
 │  │  ├─ Calculation/                # BuildCalculator / SurvivalCalculator / DamageCalculator / 公式与怪物表
 │  │  ├─ Affix/                      # ★ 词条库（见第 5 节）
+│  │  ├─ Memories/                   # ★ 追忆（见第 8 节）
+│  │  ├─ Items/BuildAffixList.cs     # 计算页词缀总览收集器
 │  │  ├─ Heroes/                     # ★ 英雄与英雄特性（见第 7 节）
-│  │  └─ Data/heroes.json            # 英雄特性数据（内嵌资源，tlidb 抓取）
+│  │  └─ Data/heroes.json, memories.json  # 内嵌资源（tlidb 抓取）
 │  └─ TorchlightBuild.App/           # WPF 界面
 │     ├─ MainWindow.xaml             # 顶栏（品牌 + Tab）+ 内容区 + 状态栏
 │     ├─ Themes/                     # Colors / Controls / Templates
-│     ├─ Services/AssetImages.cs     # 头像 / 特性图标（pack URI 资源，带缓存）
+│     ├─ Services/AssetImages.cs     # 头像 / 特性图标 / 追忆图标（pack URI 资源，带缓存）
 │     ├─ Assets/Heroes/              # 英雄头像 PNG + Traits/ 特性图标 PNG（脚本生成）
+│     ├─ Assets/Memories/            # 追忆图标 PNG（脚本生成）
 │     ├─ ViewModels/                 # MainViewModel、各页签 VM
 │     └─ Views/                      # CharacterView / SkillView / CalculatorView / PlaceholderView
 ├─ tools/fetch_tlidb_heroes.py       # 抓取 tlidb 英雄数据 → heroes.json + PNG 图标
-└─ tests/TorchlightBuild.Core.Tests/ # xUnit 测试（公式 + 词条库 + 英雄特性）
+├─ tools/fetch_tlidb_memories.py     # 抓取 tlidb 追忆数据 → memories.json + PNG 图标
+└─ tests/TorchlightBuild.Core.Tests/ # xUnit 测试（公式 + 词条库 + 英雄特性 + 追忆 + 词缀总览）
 ```
 
 ## 3. 构建 / 运行 / 测试
@@ -60,14 +64,14 @@ dotnet run --project src/TorchlightBuild.App
 
 | 页签 | 视图 | 状态 |
 | --- | --- | --- |
-| 角色 | `CharacterView` | 左 1/3 角色选择 + 大图（28 英雄）；右 2/3 上下 1 : 2 —— 上 1/3 追忆选择（0~3 四个槽位，占位）、下 2/3 英雄特性选择（见第 7 节） |
+| 角色 | `CharacterView` | 左 1/3 角色选择 + 大图（28 英雄）；右 2/3 上下 1 : 2 —— 上 1/3 追忆选择（槽位 0 锁定；1/2/3 = 本源的追忆 / 守己的追忆 / 奋进的追忆，稀有度 / 等级 / 5 个词条位，见第 8 节）、下 2/3 英雄特性选择（见第 7 节） |
 | 装备 | `PlaceholderView` | 占位面板 |
-| 技能 | `SkillView` | 点伤类型（攻击/法术/持续点伤）、关联属性（多选）、基础点伤/速度/暴击/增伤/更多/速度提高，已接入计算 |
+| 技能 | `SkillView` | 点伤类型（攻击/法术/持续点伤）、关联属性（多选）、基础点伤/速度/暴击/增伤/更多/速度提高 |
 | 天赋 | `PlaceholderView` | 占位面板 |
 | 神格 | `PlaceholderView` | 占位面板 |
 | 宠物 | `PlaceholderView` | 占位面板 |
 | 追随者 | `PlaceholderView` | 占位面板 |
-| 计算（置右） | `CalculatorView` | 页面顶部基础输入（临时：敌人等级/护甲/闪避/四系抗性/抗性上限/生命护盾加成/移速）+ 指标卡 + 生存/伤害明细 + 英雄与特性记录 + 公式说明；订阅 `BuildState.PropertyChanged` 自动重算 |
+| 计算（置右） | `CalculatorView` | **只读展示其他页签物品的全部词缀列表**（`BuildAffixListBuilder`；当前列出追忆 1 / 2 / 3 的 5 个词条位，含未选择空位）；**不展示、不计算实际输出与生存**（规则后续填充） |
 
 ## 5. 词条库设计（核心规则，必须遵守）
 
@@ -293,8 +297,7 @@ dotnet run --project src/TorchlightBuild.App
 
 ### 7.4 与 BuildState / 计算页的衔接
 
-- `BuildState` 新增：`SelectedHeroId`、`HeroTraitRank`、`HeroTraits`（`HeroTraitSelection?`）。界面在选点 / 取消 / 换英雄 / 改等级后调用 `State.NotifyHeroTraitsChanged()`，`CalculatorViewModel` 订阅后刷新「英雄与特性记录」。
-- **当前英雄特性只记录选择与文字效果，尚未折算为词条数值**，不参与生存 / 伤害公式。下一步：把特性效果解析为词条或规则（普通/额外、`StatKeys`），经 `AffixAggregator` 进入 `AffixTotals` 后再接入计算。
+- `BuildState` 新增：`SelectedHeroId`、`HeroTraitRank`、`HeroTraits`（`HeroTraitSelection?`）。界面在选点 / 取消 / 换英雄 / 改等级后调用 `State.NotifyHeroTraitsChanged()`。**当前英雄特性只记录选择与文字效果，尚未折算为词条数值**，不参与生存 / 伤害公式；「计算」页目前只展示词缀列表，不展示特性记录。下一步：把特性效果解析为词条或规则（普通/额外、`StatKeys`），经 `AffixAggregator` 进入 `AffixTotals` 后再接入计算。
 
 ### 7.5 角色页界面约定
 
@@ -303,31 +306,74 @@ dotnet run --project src/TorchlightBuild.App
   - 头像（`Uniform`，`MaxWidth/MaxHeight = 340`，居中偏上）、左上「更换角色 ▾」弹层（列出 28 个英雄：小头像 + 角色名 + 机制角标）、右上机制角标（普通 · 3 点特性 / 特殊 · 树状特性）、左右切换箭头、底部渐变上的角色名与特性名；
   - 底部信息：英雄描述、角色等级输入框（绑定 `BuildState.Level`）、推荐核心技能。
 - **右 2/3**：`Grid` 行高 `1* / 14 / 2*`。
-  - 上 1/3「追忆选择」卡片：标题 +「槽位 0 – 3」角标 + 右上词条库「追忆」标签计数；4 个槽位（ViewModel：`MemorySlotViewModel`，`CharacterViewModel.MemorySlots`）横向等分，每个槽位显示编号 `0/1/2/3`、标题「追忆 N」、状态「空槽位 · 待接入」；点击槽位切换当前查看槽位（高亮），底部说明随 `SelectedMemorySlotIndex` / `MemoryHint` 更新。追忆数据尚未接入，不产生数值。
-  - 下 2/3「英雄特性」卡片：头部 = 标题 + 特性点徽标（`PointsText`）+ 机制提示 + 右侧特性等级按钮（1~N）；内容区按机制二选一：
+  - 上 1/3「追忆选择」卡片（内容超出时内部垂直滚动）：标题 +「槽位 0 – 3」角标 + 提示；4 个槽位（`MemorySlotViewModel`，`CharacterViewModel.MemorySlots`）横向等分 —— 槽位 0 锁定置灰、不可点；槽位 1 / 2 / 3 分别显示 本源的追忆 / 守己的追忆 / 奋进的追忆 的图标、名称与「稀有度 · 等级/上限 · 特性 +N」。下方为当前追忆的编辑面板（`MemoryEditorViewModel`，`CharacterViewModel.MemoryEditor`）：稀有度 5 档（普通白 / 魔法蓝 / 稀有紫 / 卓越金 / 至臻红）、等级输入（上限随稀有度）、特性等级加成提示、5 个词条位（基础 1 + 固有 2 + 随机 2；点击词条位打开按标签过滤的候选 Popup，`×` 清空）。规则见第 8 节。
+  - 下 2/3「英雄特性」卡片：头部 = 标题 + 特性点徽标（`PointsText`）+ 机制提示 + 右侧特性等级按钮（1~N）与追忆加成提示（`TraitRankBonusText`，有追忆特性等级加成时显示）；特性文本按生效等级（所选档位 + 追忆加成，不超过英雄最高档 `MaxTier`）显示。内容区按机制二选一：
     - 普通英雄：内部 `ScrollViewer`（高度不足时滚动）= 基础特性块 + 三个互斥组（芯片选项 + 选中后的效果行，按当前特性等级显示）。
     - 树状英雄：左列 `*` = 节点画布，右列 `300` = 节点详情 + 操作提示（详情列自身可滚动）。点击已点亮节点=取消（级联），点击可选节点=点亮，点击灰色节点=只查看并说明原因。
   - 画布缩放：ViewModel 以设计坐标系 `TreeCanvasDefaultWidth = 760` 计算（`scale = 760 / treeViewBox.width`，节点 `Size = 2 * r * scale`，位置按 viewBox 原点偏移）；界面用 `Viewbox`（`Stretch = Uniform`）把整块画布等比缩放到可用区域，因此整棵树始终完整可见、无需滚动。改设计宽度只需改 `CharacterViewModel.TreeCanvasDefaultWidth`。
 - 28 个英雄由 `HeroDatabase.Default.Heroes` 驱动，界面不硬编码英雄名单。
 
-## 8. 开发约定
+## 8. 追忆（角色页）
+
+> 数据来源：[tlidb.com/cn/Hero_Memories](https://tlidb.com/cn/Hero_Memories)（英雄追忆 / 基础属性 / 固有词缀 / 随机词缀）。刷新：`python tools/fetch_tlidb_memories.py`（带缓存 `tools/.cache/`）→ 产出 `Core/Data/memories.json`（内嵌资源）与 `App/Assets/Memories/memory_*.png`。**复苏词条不纳入**。
+> 规则调整必须同步本节、Core 注释与 `MemoryTests` / `BuildAffixListTests`。
+
+### 8.1 槽位与追忆种类
+
+- 追忆槽位 0 ~ 3：**槽位 0 暂不可选（锁定）**；槽位 1 / 2 / 3 分别固定为 **本源的追忆**（Origin）/ **守己的追忆**（Discipline）/ **奋进的追忆**（Progress），一个槽位只能装对应的那一件追忆。
+- 每个追忆固定 5 个词条位：**基础 1 + 固有 2 + 随机 2**。
+
+### 8.2 稀有度与等级
+
+- 稀有度五档与颜色：普通（白）/ 魔法（蓝）/ 稀有（紫）/ 卓越（金）/ 至臻（红）。
+- 最大追忆等级：普通 10 / 魔法 20 / 稀有 30 / 卓越 40 / 至臻 50；等级范围 1 ~ 上限，降低稀有度时等级被压到新上限。
+- **强化到 30 级、50 级时，该追忆提供的特性等级各 +1**（`MemoryRules.TraitLevelBonusFromLevel`，单件最多 +2）。角色页特性等级的生效值 = 所选档位 + 追忆特性等级加成（`BuildState.MemoryTraitLevelBonus`，含强化加成与词条「英雄特性等级」固定值），不超过英雄 `MaxTier`。
+
+### 8.3 词条与数值
+
+- 词缀池来自 tlidb 原始数据：基础词条 5 条 / 固有词条 37 条 / 随机词条 36 条（每件追忆）；每条词缀带标签 `{ 追忆, 追忆名, 词条位 }`（词条位 = 基础词条 / 固有词条 / 随机词条），界面候选列表用 `MemoryDefinition.Eligible(slot)`（即按标签过滤，匹配规则同 5.4）。
+- 基础词条（基础属性）的数值随追忆等级变化：tlidb 共 40 档（1 档最好 = 50 级，40 档最差 = 1 级），当前按等级 1..50 线性映射到 40 档（**占位假设，待游戏内校准**）。
+- 固有词条档位 T1 ~ T3，随机词条档位 T0 ~ T3；界面选择时默认取最好档（下标 0）与满值品质（`ratio = 1`），文本按所取档位显示。
+- `BuildState.Memories` 默认为空装配（不引入追忆加成）；应用启动时由 `CharacterViewModel` 调用 `MemoryDefaults.Apply` 套用默认装配：三个槽位均为 稀有 30 级 + 各自第一条基础属性。修改追忆后调用 `BuildState.NotifyMemoriesChanged()`。
+- 追忆汇总 `MemoryCalculator.Summarize` 已被 `DamageCalculator` / `SurvivalCalculator` 读取，但「计算」页当前**只展示词缀列表，不展示也不计算实际输出与生存**。
+
+### 8.4 计算页词缀列表
+
+- `BuildAffixListBuilder.Build(BuildState)` 收集其他页签物品的全部词缀（含未选择的空位），`CalculatorViewModel` 订阅 `BuildState.Memories` 变化自动刷新。
+- 当前已接入物品：追忆 1 / 2 / 3（每件 5 行：基础 / 固有 1 / 固有 2 / 随机 1 / 随机 2；基础行显示当前等级对应档位与文本）。装备 / 天赋 / 神格 / 天命 / 宠物尚未接入物品模型，不列出。
+- 后续页签接入物品模型时，在 `BuildAffixListBuilder` 为每个物品追加一个 `BuildAffixGroup` 即可，UI 自动展示。
+
+### 8.5 代码位置
+
+| 文件 | 职责 |
+| --- | --- |
+| `Memories/MemoryEnums.cs` | `MemoryKind` / `MemoryRarity` / `MemoryAffixSlot`、`MemoryRules`（数量、上限、特性加成、等级→档位映射）、显示名与颜色 |
+| `Memories/MemoryAffixDefinition.cs`、`MemoryAffixTier.cs` | 追忆词缀定义（档位、`Eligible` 标签过滤、`TextAt` / `ValueAt` / `ValueForLevel`） |
+| `Memories/MemoryDefinition.cs`、`MemoryDatabase.cs` | 一件追忆（图标 + 三个词缀池）；内嵌 `Data/memories.json` 加载 |
+| `Memories/MemoryState.cs`、`MemoryLoadout.cs`、`MemoryDefaults.cs` | 单件追忆的稀有度 / 等级 / 已选词条；三槽位集合；默认装配 |
+| `Memories/MemoryAffixRef.cs`、`MemoryCalculator.cs` | 已选词缀（档位 + 品质比例）与汇总 |
+| `Items/BuildAffixList.cs` | 计算页词缀总览收集器 `BuildAffixListBuilder` |
+| `App/ViewModels/MemorySlotViewModel.cs`、`MemoryViewModels.cs` | 槽位卡、追忆编辑面板、词缀选择器 |
+
+## 9. 开发约定
 
 - 不新增 NuGet 包（xUnit 测试包除外）；不引入 MVVM / DI 框架；`TorchlightBuild.Core` 不得引用 WPF。
 - 数值计算只写在 `Core`，界面只做绑定与展示；新增计算必须配单元测试。
 - 修改词条规则、公式、系数、种子数据 → 同步更新 `AGENTS.md` 与本文件提到的测试；`dotnet test` 通过后再提交。
 - 不得把示例 / 占位数值表述为游戏真实数值；不确定的数据要明确标注“占位 / 待校准”。
 
-## 9. 路线图
+## 10. 路线图
 
-- [x] 角色页布局：左 1/3 角色选择 + 大图；右 2/3 上下 1 : 2 = 追忆选择（0~3 槽位占位）/ 英雄特性
+- [x] 角色页布局：左 1/3 角色选择 + 大图；右 2/3 上下 1 : 2 = 追忆选择（0~3 槽位）/ 英雄特性
 - [x] 英雄特性数据接入（28 个英雄，tlidb 抓取；普通 3 点特性 + 3 个树状特性英雄的选点规则与界面）
-- [x] 基础数值与公式：生命/护盾/护甲/抗性/闪避/充能/返还/EHP + 三类点伤/属性/暴击/速度/移动速度（含测试与计算页明细）
+- [x] 基础数值与公式：生命/护盾/护甲/抗性/闪避/充能/返还/EHP + 三类点伤/属性/暴击/速度/移动速度（含测试）
+- [x] 追忆：1 / 2 / 3 号槽位接入 tlidb 数据（1 基础 + 2 固有 + 2 随机；稀有度五档与等级上限；30 / 50 级特性 +1；按标签过滤选词条；槽位 0 锁定）
+- [x] 计算页：只读展示其他页签物品的词缀列表（当前为追忆 1 / 2 / 3 的 5 个词条位；已移除原临时输入 / 指标卡 / 生存伤害明细）
+- [ ] 计算页词缀列表接入装备 / 天赋 / 神格 / 天命 / 宠物物品模型
+- [ ] 输出与生存计算规则在计算页重新呈现（词缀参与计算、公式明细）
 - [ ] 英雄特性效果折算为词条 / 规则，并接入 `AffixTotals` 与计算页
-- [ ] 追忆选择：接入追忆数据，按「追忆」标签过滤词条并挂入 0~3 槽位
-- [x] 基础输入位置：角色页（等级/三维）、技能页（点伤配置）、计算页（临时防御/资源输入）
-- [ ] 基础输入迁入物品 / 词条汇总后，移除计算页的临时输入卡片
-- [ ] 物品模型：装备、追忆、天赋、神格、天命、宠物均由 `RolledAffix` 列表构成，带容器标签
+- [ ] 物品模型：装备、追忆、天赋、神格、天命、宠物由 `RolledAffix` 列表构成，带容器标签
 - [ ] 词条库接入计算层：用 `AffixTotals.Apply` 替换 `BuildState` 的直接输入
-- [ ] 装备 / 追忆 / 天赋 / 神格 / 宠物 / 追随者 页签从占位面板变为可用界面（选物品、按标签过滤选词条、选 t 阶、掷值）
+- [ ] 装备 / 天赋 / 神格 / 天命 / 宠物 / 追随者 页签从占位面板变为可用界面（选物品、按标签过滤选词条、选 t 阶、掷值）
 - [ ] 真实词条数据导入（统一经 `AffixLibrary.Import`）
-- [ ] 校准待确认项：怪物护甲逐级表（当前线性占位）、各技能逐技能公式；补齐格挡/减伤/受伤缓冲/屏障等未纳入机制
+- [ ] 校准待确认项：追忆基础属性等级→档位映射（当前 1..50 线性映射到 40 档）、怪物护甲逐级表（当前线性占位）、各技能逐技能公式；补齐格挡/减伤/受伤缓冲/屏障等未纳入机制

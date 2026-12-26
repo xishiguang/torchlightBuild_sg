@@ -1,0 +1,151 @@
+using TorchlightBuild.Core;
+using TorchlightBuild.Core.Items;
+using TorchlightBuild.Core.Memories;
+using Xunit;
+
+namespace TorchlightBuild.Core.Tests;
+
+/// <summary>校验「计算」页的词缀总览收集器：追忆 1 / 2 / 3 的 5 个词条位（含空位）、文本与统计。</summary>
+public class BuildAffixListTests
+{
+    private static readonly MemoryDatabase Db = MemoryDatabase.Default;
+
+    private static MemoryAffixDefinition Affix(MemoryKind kind, MemoryAffixSlot slot, string name)
+        => Db[kind].PoolOf(slot).First(a => a.Name == name);
+
+    [Fact]
+    public void Build_EmptyMemories_ListsThreeMemoriesWithFiveEmptySlotsEach()
+    {
+        var state = new BuildState();
+
+        BuildAffixList list = BuildAffixListBuilder.Build(state);
+
+        Assert.Equal(3, list.ItemCount);
+        Assert.Equal(0, list.AffixCount);
+        Assert.Equal(15, list.EmptySlotCount);
+        Assert.Equal(3, list.Groups.Count);
+
+        Assert.Equal(
+            new[] { "角色", "角色", "角色" },
+            list.Groups.Select(g => g.SourceTab));
+        Assert.Equal(
+            new[] { "追忆 1 · 本源的追忆", "追忆 2 · 守己的追忆", "追忆 3 · 奋进的追忆" },
+            list.Groups.Select(g => g.ItemTitle));
+
+        foreach (BuildAffixGroup group in list.Groups)
+        {
+            Assert.Equal("追忆", group.SourceBadge);
+            Assert.Equal(5, group.Lines.Count);
+            Assert.All(group.Lines, line => Assert.True(line.IsEmpty));
+            Assert.Equal(new[] { "基础", "固有 1", "固有 2", "随机 1", "随机 2" }, group.Lines.Select(l => l.SlotLabel));
+            Assert.Equal(0, group.AffixCount);
+            Assert.Equal(5, group.EmptySlotCount);
+        }
+    }
+
+    [Fact]
+    public void Build_FilledMemories_ListsSlotTierNameAndText()
+    {
+        var state = new BuildState();
+        MemoryState origin = state.Memories.Origin;
+        origin.SetRarity(MemoryRarity.Rare);
+        origin.SetLevel(30);
+        origin.SetBaseAffix(Affix(MemoryKind.Origin, MemoryAffixSlot.Base, "力量"));
+        origin.SetInherent(0, Affix(MemoryKind.Origin, MemoryAffixSlot.Inherent, "暴击伤害"), 0);
+        origin.SetInherent(1, Affix(MemoryKind.Origin, MemoryAffixSlot.Inherent, "英雄特性等级"), 0);
+        origin.SetRandom(0, Affix(MemoryKind.Origin, MemoryAffixSlot.Random, "攻击暴击值"), 2);
+
+        BuildAffixList list = BuildAffixListBuilder.Build(state);
+        BuildAffixGroup group = list.Groups[0];
+
+        Assert.Equal(4, group.AffixCount);
+        Assert.Equal(1, group.EmptySlotCount);
+        Assert.Equal(4, list.AffixCount);
+        Assert.Equal(11, list.EmptySlotCount);
+        Assert.Equal("稀有（紫）· 30 / 30 级 · 特性等级 +1", group.ItemSubtitle);
+        Assert.Equal(MemoryRarities.ColorHex(MemoryRarity.Rare), group.AccentHex);
+
+        BuildAffixLine baseLine = group.Lines[0];
+        Assert.False(baseLine.IsEmpty);
+        Assert.Equal("基础", baseLine.SlotLabel);
+        Assert.Equal("17 档", baseLine.TierBadge);
+        Assert.Equal("力量", baseLine.Name);
+        Assert.Equal("+58 力量", baseLine.Text);
+
+        BuildAffixLine critDamage = group.Lines[1];
+        Assert.Equal("固有 1", critDamage.SlotLabel);
+        Assert.Equal("T1", critDamage.TierBadge);
+        Assert.Equal("暴击伤害", critDamage.Name);
+        Assert.Equal("+(38-42)% 暴击伤害", critDamage.Text);
+
+        BuildAffixLine traitLevel = group.Lines[2];
+        Assert.Equal("固有 2", traitLevel.SlotLabel);
+        Assert.Equal("T1", traitLevel.TierBadge);
+        Assert.Equal("英雄特性等级", traitLevel.Name);
+        Assert.Equal("+2 英雄特性等级", traitLevel.Text);
+
+        BuildAffixLine critValue = group.Lines[3];
+        Assert.Equal("随机 1", critValue.SlotLabel);
+        Assert.Equal("T2", critValue.TierBadge);
+        Assert.Equal("攻击暴击值", critValue.Name);
+        Assert.Equal("+60% 攻击暴击值", critValue.Text);
+
+        // 未选的第 5 个词条位保持空位占位
+        Assert.True(group.Lines[4].IsEmpty);
+        Assert.Equal("随机 2", group.Lines[4].SlotLabel);
+    }
+
+    [Fact]
+    public void Build_BaseAffixLine_FollowsMemoryLevelAndRarity()
+    {
+        var state = new BuildState();
+        MemoryState origin = state.Memories.Origin;
+        origin.SetBaseAffix(Affix(MemoryKind.Origin, MemoryAffixSlot.Base, "力量"));
+
+        // 默认普通 1 级：最差档（档 40，+10 力量），无特性等级加成
+        BuildAffixGroup group = BuildAffixListBuilder.Build(state).Groups[0];
+        Assert.Equal("40 档", group.Lines[0].TierBadge);
+        Assert.Equal("+10 力量", group.Lines[0].Text);
+        Assert.Equal("普通（白）· 1 / 10 级", group.ItemSubtitle);
+
+        // 至臻 50 级：最好档（档 1，+90 力量），特性等级 +2
+        origin.SetRarity(MemoryRarity.Pinnacle);
+        origin.SetLevel(50);
+        group = BuildAffixListBuilder.Build(state).Groups[0];
+        Assert.Equal("1 档", group.Lines[0].TierBadge);
+        Assert.Equal("+90 力量", group.Lines[0].Text);
+        Assert.Equal("至臻（红）· 50 / 50 级 · 特性等级 +2", group.ItemSubtitle);
+
+        // 30 级：档 17（+58 力量），特性等级 +1
+        origin.SetLevel(30);
+        group = BuildAffixListBuilder.Build(state).Groups[0];
+        Assert.Equal("17 档", group.Lines[0].TierBadge);
+        Assert.Equal("+58 力量", group.Lines[0].Text);
+        Assert.Equal("至臻（红）· 30 / 50 级 · 特性等级 +1", group.ItemSubtitle);
+    }
+
+    [Fact]
+    public void Build_SlotZeroIsNotListed_AndDoesNotAffectCounts()
+    {
+        var state = new BuildState();
+        state.Memories.Discipline.SetRarity(MemoryRarity.Excellent);
+        state.Memories.Discipline.SetLevel(40);
+        state.Memories.Discipline.SetBaseAffix(Affix(MemoryKind.Discipline, MemoryAffixSlot.Base, "最大生命"));
+        state.Memories.Discipline.SetInherent(0, Affix(MemoryKind.Discipline, MemoryAffixSlot.Inherent, "最大生命"), 0);
+
+        BuildAffixList list = BuildAffixListBuilder.Build(state);
+
+        Assert.DoesNotContain(list.Groups, g => g.ItemTitle.StartsWith("追忆 0", StringComparison.Ordinal));
+        Assert.Equal(new[] { 1, 2, 3 }, list.Groups.Select(g => g.ItemTitle[3] - '0'));
+        Assert.Equal(3, list.ItemCount);
+
+        BuildAffixGroup discipline = list.Groups[1];
+        Assert.Equal("追忆 2 · 守己的追忆", discipline.ItemTitle);
+        Assert.Equal("卓越（金）· 40 / 40 级 · 特性等级 +1", discipline.ItemSubtitle);
+        Assert.Equal("+271 最大生命", discipline.Lines[0].Text);
+        Assert.Equal("9 档", discipline.Lines[0].TierBadge);
+        Assert.Equal(2, discipline.AffixCount);
+        Assert.Equal(2, list.AffixCount);
+        Assert.Equal(13, list.EmptySlotCount);
+    }
+}

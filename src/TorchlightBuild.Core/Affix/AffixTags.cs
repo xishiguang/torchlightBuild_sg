@@ -8,6 +8,12 @@ public enum AffixTagGroup
 
     /// <summary>装备位置标签：匕首、法杖等。</summary>
     EquipmentSlot,
+
+    /// <summary>追忆种类标签：本源的追忆 / 守己的追忆 / 奋进的追忆（决定词条属于哪一个追忆）。</summary>
+    MemoryKind,
+
+    /// <summary>追忆词条位标签：基础词条 / 固有词条 / 随机词条（决定词条能放进哪个词条位）。</summary>
+    MemorySlot,
 }
 
 /// <summary>
@@ -43,6 +49,18 @@ public static class AffixTags
     public const string Bow = "弓";
     public const string Shield = "盾";
 
+    // ---------- 追忆种类标签（第 3 组） ----------
+
+    public const string MemoryOrigin = "本源的追忆";
+    public const string MemoryDiscipline = "守己的追忆";
+    public const string MemoryProgress = "奋进的追忆";
+
+    // ---------- 追忆词条位标签（第 4 组） ----------
+
+    public const string MemoryBaseAffix = "基础词条";
+    public const string MemoryInherentAffix = "固有词条";
+    public const string MemoryRandomAffix = "随机词条";
+
     private static readonly object SyncRoot = new();
     private static readonly Dictionary<string, AffixTagGroup> Registry = new(StringComparer.Ordinal);
 
@@ -52,6 +70,8 @@ public static class AffixTags
         Register(
             AffixTagGroup.EquipmentSlot,
             Dagger, Staff, LongStaff, OneHandSword, OneHandAxe, OneHandMace, TwoHandSword, TwoHandAxe, TwoHandMace, Bow, Shield);
+        Register(AffixTagGroup.MemoryKind, MemoryOrigin, MemoryDiscipline, MemoryProgress);
+        Register(AffixTagGroup.MemorySlot, MemoryBaseAffix, MemoryInherentAffix, MemoryRandomAffix);
     }
 
     /// <summary>当前已注册的全部标签。</summary>
@@ -136,5 +156,46 @@ public static class AffixTags
                 Registry.Add(tag, group);
             }
         }
+    }
+
+    /// <summary>
+    /// 标签匹配（<see cref="AffixDefinition.IsEligibleFor"/> 与追忆词条共用的规则实现）：
+    /// 按分组逐组判断，只有词条与容器在同一分组都声明了标签、且两组标签没有交集时才判定不匹配；
+    /// 任一方在该分组未声明标签时不构成限制。容器标签必须全部已注册，否则抛 <see cref="ArgumentException"/>。
+    /// </summary>
+    public static bool Matches(IReadOnlyList<string> affixTags, IReadOnlyCollection<string> containerTags)
+    {
+        ArgumentNullException.ThrowIfNull(affixTags);
+        ArgumentNullException.ThrowIfNull(containerTags);
+
+        foreach (string containerTag in containerTags)
+        {
+            if (GroupOf(containerTag) is null)
+            {
+                throw new ArgumentException($"容器使用了未注册的标签「{containerTag}」。", nameof(containerTags));
+            }
+        }
+
+        foreach (AffixTagGroup group in Enum.GetValues<AffixTagGroup>())
+        {
+            List<string> affixTagsInGroup = affixTags.Where(t => GroupOf(t) == group).ToList();
+            if (affixTagsInGroup.Count == 0)
+            {
+                continue; // 词条未在该分组声明标签 → 该分组不构成限制
+            }
+
+            List<string> containerTagsInGroup = containerTags.Where(t => GroupOf(t) == group).ToList();
+            if (containerTagsInGroup.Count == 0)
+            {
+                continue; // 容器未在该分组声明标签 → 该分组不构成限制
+            }
+
+            if (!affixTagsInGroup.Any(t => containerTagsInGroup.Contains(t, StringComparer.Ordinal)))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

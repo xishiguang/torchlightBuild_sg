@@ -29,13 +29,33 @@ public static class StatKeys
 
     // 输出
     public const string Damage = "伤害";
+    public const string AttackDamage = "攻击伤害";
     public const string SpellDamage = "法术伤害";
+    public const string DotDamage = "持续伤害";
     public const string CritChance = "暴击率";
     public const string CritValue = "暴击值";
     public const string CritDamage = "暴击伤害";
+    public const string AttackCritValue = "攻击暴击值";
+    public const string SpellCritValue = "法术暴击值";
+    public const string AttackCritDamage = "攻击暴击伤害";
+    public const string SpellCritDamage = "法术暴击伤害";
     public const string AttackSpeed = "攻击速度";
     public const string CastSpeed = "施法速度";
+    public const string AttackAndCastSpeed = "攻击与施法速度";
     public const string MovementSpeed = "移动速度";
+
+    // 召唤物 / 英雄特性 / 资源
+    public const string TraitLevel = "英雄特性等级";
+    public const string MinionDamage = "召唤物伤害";
+    public const string MinionAttackSpeed = "召唤物攻击速度";
+    public const string MinionCastSpeed = "召唤物施法速度";
+    public const string MinionCritValue = "召唤物暴击值";
+    public const string MinionCritDamage = "召唤物暴击伤害";
+    public const string MaxMana = "最大魔力";
+    public const string FireMaxResistance = "火焰抗性上限";
+    public const string IceMaxResistance = "冰冷抗性上限";
+    public const string LightningMaxResistance = "闪电抗性上限";
+    public const string ErosionMaxResistance = "腐蚀抗性上限";
 
     // 宠物 / 天命
     public const string PetDamage = "宠物伤害";

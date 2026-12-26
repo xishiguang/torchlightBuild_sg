@@ -1,15 +1,16 @@
 using TorchlightBuild.Core;
+using TorchlightBuild.Core.Memories;
 
 namespace TorchlightBuild.Core.Calculation;
 
 /// <summary>
-/// 生存计算（规则见 <c>AGENTS.md</c> 第 6 节）：
+/// 生存计算（规则见 <c>AGENTS.md</c> 第 6、8 节）：
 /// <list type="bullet">
-///   <item>最大生命 = (50 + 13 × (等级 − 1) + 额外生命) × (1 + 生命提高%)</item>
-///   <item>最大护盾 = 额外护盾 × (1 + 护盾提高%)；玩家初始无护盾；护盾先于生命结算</item>
-///   <item>护甲减伤率 = 护甲 / (0.9 × 护甲 + 3000 + 300 × Min(敌人等级, 90))，上限 80%；非物理伤害只生效 60%</item>
+///   <item>最大生命 = (50 + 13 × (等级 − 1) + 额外生命) × (1 + 生命提高%)；额外生命 / 生命提高 = 手工输入 + 追忆词条</item>
+///   <item>最大护盾 = 额外护盾 × (1 + 护盾提高%)；玩家初始无护盾；护盾先于生命结算（同口径叠加追忆词条）</item>
+///   <item>护甲 = (手工输入 + 追忆固定护甲) × (1 + 追忆护甲提高%)；减伤率 = 护甲 / (0.9 × 护甲 + 3000 + 300 × Min(敌人等级, 90))，上限 80%；非物理伤害只生效 60%</item>
 ///   <item>抗性：基础上限 60%，可由抗性上限提高到最高 90%；有效抗性 = min(抗性, 上限)</item>
-///   <item>闪避率 = 1 − 敌人命中 × 1.15 / (敌人命中 + 0.5 × 闪避值^0.75)，上限 75%；法术伤害的闪避值额外降低 40%</item>
+///   <item>闪避值 = (2 × (等级 − 1) + 额外闪避 + 追忆固定闪避) × (1 + 追忆闪避提高%)；闪避率 = 1 − 敌人命中 × 1.15 / (敌人命中 + 0.5 × 闪避值^0.75)，上限 75%；法术伤害的闪避值额外降低 40%</item>
 ///   <item>护盾充能：未受伤害 2 秒后开始，每秒 20% 最大护盾</item>
 ///   <item>返还：生命 / 护盾返还上限均为 30%，间隔 0.5 秒（两者独立）</item>
 ///   <item>等效生命 = 有效生命池 ÷ 各层减伤（闪避 × 护甲 × 抗性）</item>
@@ -21,16 +22,21 @@ public static class SurvivalCalculator
     {
         ArgumentNullException.ThrowIfNull(state);
 
+        MemorySummary memory = MemoryCalculator.Summarize(state.Memories);
         int enemyLevel = Math.Max(1, state.EnemyLevel);
 
         // ---------- 生命 / 护盾 ----------
         double levelLife = GameConstants.BaseLife + GameConstants.LifePerLevel * Math.Max(0, state.Level - 1);
-        double maxLife = NonNegative((levelLife + state.LifeFlatBonus) * (1.0 + state.LifeIncreasedPercent / 100.0));
-        double maxEnergyShield = NonNegative(state.EnergyShieldFlatBonus * (1.0 + state.EnergyShieldIncreasedPercent / 100.0));
+        double lifeFlat = state.LifeFlatBonus + memory.LifeFlat;
+        double lifeIncreased = state.LifeIncreasedPercent + memory.LifeIncreasedPercent;
+        double maxLife = NonNegative((levelLife + lifeFlat) * (1.0 + lifeIncreased / 100.0));
+        double esFlat = state.EnergyShieldFlatBonus + memory.EnergyShieldFlat;
+        double esIncreased = state.EnergyShieldIncreasedPercent + memory.EnergyShieldIncreasedPercent;
+        double maxEnergyShield = NonNegative(esFlat * (1.0 + esIncreased / 100.0));
         double pool = maxLife + maxEnergyShield;
 
         // ---------- 护甲 ----------
-        double armor = Math.Max(0, state.Armor);
+        double armor = Math.Max(0, (state.Armor + memory.ArmorFlat) * (1.0 + memory.ArmorIncreasedPercent / 100.0));
         double armorRaw = ArmorFormula.PlayerReduction(armor, enemyLevel);
         double armorPhysical = Math.Min(armorRaw, GameConstants.ArmorDamageReductionCap);
         double armorNonPhysical = Math.Min(armorRaw * GameConstants.ArmorNonPhysicalEffectiveness, GameConstants.ArmorDamageReductionCap);
@@ -47,7 +53,8 @@ public static class SurvivalCalculator
         double averageResistance = (fire + ice + lightning + erosion) / 4.0;
 
         // ---------- 闪避 ----------
-        double evasionRating = Math.Max(0, GameConstants.EvasionPerLevel * Math.Max(0, state.Level - 1) + state.Evasion);
+        double evasionBase = GameConstants.EvasionPerLevel * Math.Max(0, state.Level - 1) + state.Evasion + memory.EvasionFlat;
+        double evasionRating = Math.Max(0, evasionBase * (1.0 + memory.EvasionIncreasedPercent / 100.0));
         double enemyHit = EnemyTable.HitRatingAt(enemyLevel);
         double dodgeAttack = EvasionFormula.Chance(evasionRating, enemyHit);
         double dodgeSpell = EvasionFormula.Chance(

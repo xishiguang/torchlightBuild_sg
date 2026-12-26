@@ -4,8 +4,8 @@ using System.Windows.Input;
 using System.Windows.Media;
 using TorchlightBuild.App.Services;
 using TorchlightBuild.Core;
-using TorchlightBuild.Core.Affix;
 using TorchlightBuild.Core.Heroes;
+using TorchlightBuild.Core.Memories;
 
 namespace TorchlightBuild.App.ViewModels;
 
@@ -13,8 +13,8 @@ namespace TorchlightBuild.App.ViewModels;
 /// 「角色」页：左侧 1/3 为角色选择 + 角色大图（28 个英雄，含特殊树状特性英雄）；
 /// 右侧 2/3 上下分割：上 1/3 为「追忆选择」（0 ~ 3 四个槽位），下 2/3 为英雄特性选择。
 /// <para>
-/// 选人、点特性、改特性等级、改角色等级后，都会把最新的 <see cref="HeroTraitSelection"/>
-/// 或变更通知写入 <see cref="BuildState"/>，供「计算」页实时重算。
+/// 选人、点特性、改特性等级、改角色等级、调整追忆后，都会把最新的 <see cref="HeroTraitSelection"/>
+/// 或变更通知写入 <see cref="BuildState"/>，供「计算」页刷新词缀列表。
 /// </para>
 /// </summary>
 public sealed class CharacterViewModel : ObservableObject, IDisposable
@@ -25,7 +25,7 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
 
     private readonly BuildState _state;
     private readonly HeroDatabase _database;
-    private readonly AffixLibrary _affixLibrary = AffixLibrary.CreateWithSeedData();
+    private readonly MemoryDatabase _memoryDb = MemoryDatabase.Default;
 
     private Hero _currentHero = null!;
     private HeroTraitSelection _selection = null!;
@@ -47,10 +47,14 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         RankChoices = new ObservableCollection<RankChoiceViewModel>();
         TreeDetail = new TraitDetailViewModel();
         BaseTrait = new BaseTraitViewModel();
-        MemorySlots = Enumerable.Range(0, MemorySlotCount)
-            .Select(i => new MemorySlotViewModel(i, OnMemorySlotSelected))
-            .ToList();
+
+        // 追忆：启动时给 1 / 2 / 3 号槽位套用默认装配（稀有 30 级 + 第一条基础属性）
+        MemoryDefaults.Apply(_state.Memories, _memoryDb);
+        MemorySlots = BuildMemorySlots();
+        MemoryEditor = new MemoryEditorViewModel(OnMemoryEdited);
+        _selectedMemorySlot = (int)MemoryKind.Origin;
         RefreshMemorySlots();
+        MemoryEditor.Load(_state.Memories.Origin, _memoryDb[MemoryKind.Origin]);
 
         PreviousHeroCommand = new RelayCommand(() => StepHero(-1));
         NextHeroCommand = new RelayCommand(() => StepHero(+1));
@@ -140,34 +144,63 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
 
     // ---------- 右上：追忆选择（0 ~ 3 四个槽位） ----------
 
-    /// <summary>追忆槽位 0 / 1 / 2 / 3。</summary>
+    /// <summary>追忆槽位 0 / 1 / 2 / 3（槽位 0 暂不可选）。</summary>
     public IReadOnlyList<MemorySlotViewModel> MemorySlots { get; }
 
-    /// <summary>当前查看的槽位编号（0 ~ 3）。</summary>
+    /// <summary>当前选中槽位的追忆编辑面板（稀有度 / 等级 / 5 个词条位 / 词缀选择器）。</summary>
+    public MemoryEditorViewModel MemoryEditor { get; }
+
+    /// <summary>当前查看的槽位编号（1 ~ 3；0 号槽位不可选）。</summary>
     public int SelectedMemorySlotIndex => _selectedMemorySlot;
 
-    /// <summary>当前槽位说明（追忆数据尚未接入，仅占位文案）。</summary>
-    public string MemoryHint
-        => $"当前槽位 {_selectedMemorySlot}：空槽位 · 未挂入追忆。接入后按「{AffixTags.Reminiscence}」标签从词条库过滤选择，普通词条相加、额外词条相乘。";
+    /// <summary>追忆提供的特性等级加成文案（无加成时为空）。</summary>
+    public string TraitRankBonusText
+    {
+        get
+        {
+            int bonus = _state.MemoryTraitLevelBonus;
+            return bonus > 0 ? $"追忆 +{bonus}" : string.Empty;
+        }
+    }
 
-    public string MemoryAffixCountText
-        => $"词条库「{AffixTags.Reminiscence}」标签：{_affixLibrary.FindByTag(AffixTags.Reminiscence).Count()} 条（示例）";
+    /// <summary>是否有追忆提供的特性等级加成。</summary>
+    public bool HasTraitRankBonus => _state.MemoryTraitLevelBonus > 0;
 
     public void Dispose() => _state.PropertyChanged -= OnStatePropertyChanged;
 
     // ---------- 内部逻辑 ----------
 
+    private List<MemorySlotViewModel> BuildMemorySlots()
+    {
+        var slots = new List<MemorySlotViewModel>(MemorySlotCount);
+        for (int i = 0; i < MemorySlotCount; i++)
+        {
+            MemoryDefinition? definition = _memoryDb.FindBySlot(i);
+            slots.Add(new MemorySlotViewModel(i, definition, AssetImages.MemoryIcon(definition?.Icon), OnMemorySlotSelected));
+        }
+
+        return slots;
+    }
+
     private void OnMemorySlotSelected(MemorySlotViewModel slot)
     {
-        if (_selectedMemorySlot == slot.Index)
+        if (!slot.IsSelectable || _selectedMemorySlot == slot.Index)
         {
             return;
         }
 
         _selectedMemorySlot = slot.Index;
+        MemoryKind kind = (MemoryKind)slot.Index;
+        MemoryEditor.Load(_state.Memories[kind], _memoryDb[kind]);
         RefreshMemorySlots();
         OnPropertyChanged(nameof(SelectedMemorySlotIndex));
-        OnPropertyChanged(nameof(MemoryHint));
+    }
+
+    private void OnMemoryEdited()
+    {
+        _state.NotifyMemoriesChanged();
+        RefreshMemorySlots();
+        RefreshTraitViews();
     }
 
     private void RefreshMemorySlots()
@@ -175,6 +208,20 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         foreach (MemorySlotViewModel slot in MemorySlots)
         {
             slot.IsSelected = slot.Index == _selectedMemorySlot;
+            if (slot.IsSelectable)
+            {
+                slot.Refresh(_state.Memories[(MemoryKind)slot.Index]);
+            }
+        }
+    }
+
+    /// <summary>生效特性等级 = 界面所选特性等级 + 追忆提供的特性等级加成（不超过该英雄最高档）。</summary>
+    private int EffectiveRank
+    {
+        get
+        {
+            int max = Math.Max(1, _currentHero.MaxTier);
+            return Math.Clamp(_focusedRank + _state.MemoryTraitLevelBonus, 1, max);
         }
     }
 
@@ -380,14 +427,16 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
 
     private void RefreshTraitViews()
     {
-        int rank = _focusedRank;
+        int rank = EffectiveRank;
         OnPropertyChanged(nameof(PointsText));
         OnPropertyChanged(nameof(PointsUsed));
         OnPropertyChanged(nameof(SelectedRank));
+        OnPropertyChanged(nameof(TraitRankBonusText));
+        OnPropertyChanged(nameof(HasTraitRankBonus));
 
         foreach (RankChoiceViewModel choice in RankChoices)
         {
-            choice.IsSelected = choice.Value == rank;
+            choice.IsSelected = choice.Value == _focusedRank;
         }
 
         if (_currentHero.IsTree)

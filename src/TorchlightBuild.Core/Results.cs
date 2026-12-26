@@ -1,9 +1,10 @@
 using TorchlightBuild.Core.Calculation;
+using TorchlightBuild.Core.Memories;
 
 namespace TorchlightBuild.Core;
 
-/// <summary>一次计算得到的完整结果：生存 + 伤害 + 角色机动。</summary>
-public sealed record BuildResult(SurvivalResult Survival, DamageResult Damage, CharacterResult Character);
+/// <summary>一次计算得到的完整结果：生存 + 伤害 + 角色机动 + 追忆汇总。</summary>
+public sealed record BuildResult(SurvivalResult Survival, DamageResult Damage, CharacterResult Character, MemorySummary Memories);
 
 /// <summary>角色机动结果。</summary>
 public sealed record CharacterResult(double MovementSpeed);
