@@ -1,0 +1,545 @@
+{
+ "source": "https://tlidb.com/cn/Talent",
+ "fetchedAt": "2026-12-26",
+ "note": "数据来自 tlidb 编年史天赋页（测试期数据，可能随版本变动）；已排除「新神」「冥王」。",
+ "boards": [
+  {
+   "id": "God_of_Might",
+   "name": "巨力之神",
+   "isGod": true,
+   "godId": "God_of_Might",
+   "godName": "巨力之神",
+   "theme": "might",
+   "relation": "",
+   "summary": "",
+   "primaryAttribute": "力量",
+   "tags": [
+    "攻击"
+   ],
+   "flavor": "玛格努斯，无上天神之力",
+   "avatar": "talent_god_of_might.png",
+   "children": [
+    "The_Brave",
+    "Onslaughter",
+    "Warlord",
+    "Warrior"
+   ]
+  },
+  {
+   "id": "Goddess_of_Hunting",
+   "name": "狩猎之神",
+   "isGod": true,
+   "godId": "Goddess_of_Hunting",
+   "godName": "狩猎之神",
+   "theme": "hunting",
+   "relation": "",
+   "summary": "",
+   "primaryAttribute": "敏捷",
+   "tags": [
+    "速度"
+   ],
+   "flavor": "汉娜，群星间的女猎手",
+   "avatar": "talent_goddess_of_hunting.png",
+   "children": [
+    "Marksman",
+    "Bladerunner",
+    "Druid",
+    "Assassin"
+   ]
+  },
+  {
+   "id": "Goddess_of_Knowledge",
+   "name": "知识之神",
+   "isGod": true,
+   "godId": "Goddess_of_Knowledge",
+   "godName": "知识之神",
+   "theme": "knowledge",
+   "relation": "",
+   "summary": "",
+   "primaryAttribute": "智慧",
+   "tags": [
+    "法术"
+   ],
+   "flavor": "伊丝拉菲尔，生灵与梦境的织者",
+   "avatar": "talent_goddess_of_knowledge.png",
+   "children": [
+    "Magister",
+    "Arcanist",
+    "Elementalist",
+    "Prophet"
+   ]
+  },
+  {
+   "id": "God_of_War",
+   "name": "征战之神",
+   "isGod": true,
+   "godId": "God_of_War",
+   "godName": "征战之神",
+   "theme": "war",
+   "relation": "",
+   "summary": "",
+   "primaryAttribute": "力量、敏捷",
+   "tags": [
+    "物理"
+   ],
+   "flavor": "雷尔夫，永恒战场的不败冠军",
+   "avatar": "talent_god_of_war.png",
+   "children": [
+    "Shadowdancer",
+    "Ronin",
+    "Ranger",
+    "Sentinel"
+   ]
+  },
+  {
+   "id": "Goddess_of_Deception",
+   "name": "欺诈之神",
+   "isGod": true,
+   "godId": "Goddess_of_Deception",
+   "godName": "欺诈之神",
+   "theme": "deception",
+   "relation": "",
+   "summary": "",
+   "primaryAttribute": "敏捷、智慧",
+   "tags": [
+    "持续",
+    "腐蚀"
+   ],
+   "flavor": "瓦里哀，役使谎言与幻象的奇术师",
+   "avatar": "talent_goddess_of_deception.png",
+   "children": [
+    "Shadowmaster",
+    "Psychic",
+    "Warlock",
+    "Lich"
+   ]
+  },
+  {
+   "id": "God_of_Machines",
+   "name": "机械之神",
+   "isGod": true,
+   "godId": "God_of_Machines",
+   "godName": "机械之神",
+   "theme": "machines",
+   "relation": "",
+   "summary": "",
+   "primaryAttribute": "力量、智慧",
+   "tags": [
+    "召唤",
+    "哨卫"
+   ],
+   "flavor": "乌洛斯，不朽之躯的塑造者",
+   "avatar": "talent_god_of_machines.png",
+   "children": [
+    "Machinist",
+    "Steel_Vanguard",
+    "Alchemist",
+    "Artisan"
+   ]
+  },
+  {
+   "id": "The_Brave",
+   "name": "勇者",
+   "isGod": false,
+   "godId": "God_of_Might",
+   "godName": "巨力之神",
+   "theme": "might",
+   "relation": "传承",
+   "summary": "巨力之神的传承",
+   "primaryAttribute": "",
+   "tags": [
+    "单手武器",
+    "护甲"
+   ],
+   "flavor": "攻守均衡的战斗大师",
+   "avatar": "talent_the_brave.png"
+  },
+  {
+   "id": "Onslaughter",
+   "name": "猛袭者",
+   "isGod": false,
+   "godId": "God_of_Might",
+   "godName": "巨力之神",
+   "theme": "might",
+   "relation": "侍者",
+   "summary": "巨力之神的侍者，融合征战之神力",
+   "primaryAttribute": "",
+   "tags": [
+    "双手武器",
+    "生命"
+   ],
+   "flavor": "英勇无畏，大刀阔斧",
+   "avatar": "talent_onslaughter.png"
+  },
+  {
+   "id": "Warlord",
+   "name": "督军",
+   "isGod": false,
+   "godId": "God_of_Might",
+   "godName": "巨力之神",
+   "theme": "might",
+   "relation": "侍者",
+   "summary": "巨力之神的侍者，融合机械之神力",
+   "primaryAttribute": "",
+   "tags": [
+    "火焰",
+    "范围"
+   ],
+   "flavor": "恪守骑士之道，惩戒一切邪恶",
+   "avatar": "talent_warlord.png"
+  },
+  {
+   "id": "Warrior",
+   "name": "斗士",
+   "isGod": false,
+   "godId": "God_of_Might",
+   "godName": "巨力之神",
+   "theme": "might",
+   "relation": "传承",
+   "summary": "巨力之神的传承",
+   "primaryAttribute": "",
+   "tags": [
+    "生命"
+   ],
+   "flavor": "坚韧不屈，勇武之师",
+   "avatar": "talent_warrior.png"
+  },
+  {
+   "id": "Marksman",
+   "name": "神射手",
+   "isGod": false,
+   "godId": "Goddess_of_Hunting",
+   "godName": "狩猎之神",
+   "theme": "hunting",
+   "relation": "传承",
+   "summary": "狩猎之神的传承",
+   "primaryAttribute": "",
+   "tags": [
+    "投射物",
+    "闪避"
+   ],
+   "flavor": "精通速度之力的狙击者",
+   "avatar": "talent_marksman.png"
+  },
+  {
+   "id": "Bladerunner",
+   "name": "刀锋行者",
+   "isGod": false,
+   "godId": "Goddess_of_Hunting",
+   "godName": "狩猎之神",
+   "theme": "hunting",
+   "relation": "侍者",
+   "summary": "狩猎之神的侍者，融合征战之神力",
+   "primaryAttribute": "",
+   "tags": [
+    "双持",
+    "攻击速度"
+   ],
+   "flavor": "闪耀于阴影中的寒刃",
+   "avatar": "talent_bladerunner.png"
+  },
+  {
+   "id": "Druid",
+   "name": "德鲁伊",
+   "isGod": false,
+   "godId": "Goddess_of_Hunting",
+   "godName": "狩猎之神",
+   "theme": "hunting",
+   "relation": "侍者",
+   "summary": "狩猎之神的侍者，融合欺诈之神力",
+   "primaryAttribute": "",
+   "tags": [
+    "施法速度",
+    "返还"
+   ],
+   "flavor": "致力于守护自然平衡的隐居者",
+   "avatar": "talent_druid.png"
+  },
+  {
+   "id": "Assassin",
+   "name": "刺客",
+   "isGod": false,
+   "godId": "Goddess_of_Hunting",
+   "godName": "狩猎之神",
+   "theme": "hunting",
+   "relation": "传承",
+   "summary": "狩猎之神的传承",
+   "primaryAttribute": "",
+   "tags": [
+    "闪电"
+   ],
+   "flavor": "无声无息，动如闪电",
+   "avatar": "talent_assassin.png"
+  },
+  {
+   "id": "Magister",
+   "name": "魔导师",
+   "isGod": false,
+   "godId": "Goddess_of_Knowledge",
+   "godName": "知识之神",
+   "theme": "knowledge",
+   "relation": "传承",
+   "summary": "知识之神的传承",
+   "primaryAttribute": "",
+   "tags": [
+    "法术",
+    "护盾"
+   ],
+   "flavor": "深究世界本源的魔法导师",
+   "avatar": "talent_magister.png"
+  },
+  {
+   "id": "Arcanist",
+   "name": "秘术师",
+   "isGod": false,
+   "godId": "Goddess_of_Knowledge",
+   "godName": "知识之神",
+   "theme": "knowledge",
+   "relation": "侍者",
+   "summary": "知识之神的侍者，融合欺诈之神力",
+   "primaryAttribute": "",
+   "tags": [
+    "法术",
+    "魔力"
+   ],
+   "flavor": "醉心于隐秘知识的神秘主义者",
+   "avatar": "talent_arcanist.png"
+  },
+  {
+   "id": "Elementalist",
+   "name": "元素师",
+   "isGod": false,
+   "godId": "Goddess_of_Knowledge",
+   "godName": "知识之神",
+   "theme": "knowledge",
+   "relation": "侍者",
+   "summary": "知识之神的侍者，融合机械之神力",
+   "primaryAttribute": "",
+   "tags": [
+    "引导",
+    "元素"
+   ],
+   "flavor": "引导操纵自然能量，孕育催化元素之力",
+   "avatar": "talent_elementalist.png"
+  },
+  {
+   "id": "Prophet",
+   "name": "先知",
+   "isGod": false,
+   "godId": "Goddess_of_Knowledge",
+   "godName": "知识之神",
+   "theme": "knowledge",
+   "relation": "传承",
+   "summary": "知识之神的传承",
+   "primaryAttribute": "",
+   "tags": [
+    "冰冷"
+   ],
+   "flavor": "洞悉的命运之眼",
+   "avatar": "talent_prophet.png"
+  },
+  {
+   "id": "Shadowdancer",
+   "name": "影舞者",
+   "isGod": false,
+   "godId": "God_of_War",
+   "godName": "征战之神",
+   "theme": "war",
+   "relation": "传承",
+   "summary": "征战之神的传承",
+   "primaryAttribute": "",
+   "tags": [
+    "物理",
+    "触发"
+   ],
+   "flavor": "从阴影中降临，于无声处逝去",
+   "avatar": "talent_shadowdancer.png"
+  },
+  {
+   "id": "Ronin",
+   "name": "神行武士",
+   "isGod": false,
+   "godId": "God_of_War",
+   "godName": "征战之神",
+   "theme": "war",
+   "relation": "侍者",
+   "summary": "征战之神的侍者，融合狩猎之神力",
+   "primaryAttribute": "",
+   "tags": [
+    "近战",
+    "格挡"
+   ],
+   "flavor": "行侠仗义，行踪飘忽",
+   "avatar": "talent_ronin.png"
+  },
+  {
+   "id": "Ranger",
+   "name": "游侠",
+   "isGod": false,
+   "godId": "God_of_War",
+   "godName": "征战之神",
+   "theme": "war",
+   "relation": "侍者",
+   "summary": "征战之神的侍者，融合巨力之神力",
+   "primaryAttribute": "",
+   "tags": [
+    "暴击",
+    "距离"
+   ],
+   "flavor": "专注强力一击的渗透专家，兼顾强大的生存技巧",
+   "avatar": "talent_ranger.png"
+  },
+  {
+   "id": "Sentinel",
+   "name": "铁卫",
+   "isGod": false,
+   "godId": "God_of_War",
+   "godName": "征战之神",
+   "theme": "war",
+   "relation": "传承",
+   "summary": "征战之神的传承",
+   "primaryAttribute": "",
+   "tags": [
+    "格挡",
+    "盾牌"
+   ],
+   "flavor": "坚不可摧的忠诚壁垒",
+   "avatar": "talent_sentinel.png"
+  },
+  {
+   "id": "Shadowmaster",
+   "name": "驭影者",
+   "isGod": false,
+   "godId": "Goddess_of_Deception",
+   "godName": "欺诈之神",
+   "theme": "deception",
+   "relation": "传承",
+   "summary": "欺诈之神的传承",
+   "primaryAttribute": "",
+   "tags": [
+    "腐蚀",
+    "封印"
+   ],
+   "flavor": "着迷于地下世界景象的艺术家",
+   "avatar": "talent_shadowmaster.png"
+  },
+  {
+   "id": "Psychic",
+   "name": "异能者",
+   "isGod": false,
+   "godId": "Goddess_of_Deception",
+   "godName": "欺诈之神",
+   "theme": "deception",
+   "relation": "侍者",
+   "summary": "欺诈之神的侍者，融合狩猎之神力",
+   "primaryAttribute": "",
+   "tags": [
+    "持续"
+   ],
+   "flavor": "背弃常识的狂人，于禁忌中激发超人之力",
+   "avatar": "talent_psychic.png"
+  },
+  {
+   "id": "Warlock",
+   "name": "暗影术士",
+   "isGod": false,
+   "godId": "Goddess_of_Deception",
+   "godName": "欺诈之神",
+   "theme": "deception",
+   "relation": "侍者",
+   "summary": "欺诈之神的侍者，融合知识之神力",
+   "primaryAttribute": "",
+   "tags": [
+    "异常",
+    "负面效果"
+   ],
+   "flavor": "信仰黑暗之力的魔法大师",
+   "avatar": "talent_warlock.png"
+  },
+  {
+   "id": "Lich",
+   "name": "巫妖",
+   "isGod": false,
+   "godId": "Goddess_of_Deception",
+   "godName": "欺诈之神",
+   "theme": "deception",
+   "relation": "传承",
+   "summary": "欺诈之神的传承",
+   "primaryAttribute": "",
+   "tags": [
+    "技能",
+    "封印"
+   ],
+   "flavor": "生灵与亡者的桥梁",
+   "avatar": "talent_lich.png"
+  },
+  {
+   "id": "Machinist",
+   "name": "机械师",
+   "isGod": false,
+   "godId": "God_of_Machines",
+   "godName": "机械之神",
+   "theme": "machines",
+   "relation": "传承",
+   "summary": "机械之神的传承",
+   "primaryAttribute": "",
+   "tags": [
+    "智械",
+    "召唤"
+   ],
+   "flavor": "科技就是力量",
+   "avatar": "talent_machinist.png"
+  },
+  {
+   "id": "Steel_Vanguard",
+   "name": "钢铁先锋",
+   "isGod": false,
+   "godId": "God_of_Machines",
+   "godName": "机械之神",
+   "theme": "machines",
+   "relation": "侍者",
+   "summary": "机械之神的侍者，融合巨力之神力",
+   "primaryAttribute": "",
+   "tags": [
+    "增益效果",
+    "抗性"
+   ],
+   "flavor": "重兵在握，无往不利",
+   "avatar": "talent_steel_vanguard.png"
+  },
+  {
+   "id": "Alchemist",
+   "name": "炼金术士",
+   "isGod": false,
+   "godId": "God_of_Machines",
+   "godName": "机械之神",
+   "theme": "machines",
+   "relation": "侍者",
+   "summary": "机械之神的侍者，融合知识之神力",
+   "primaryAttribute": "",
+   "tags": [
+    "魔灵",
+    "召唤"
+   ],
+   "flavor": "试剂中蕴藏的一半是危险，另一半是希望",
+   "avatar": "talent_alchemist.png"
+  },
+  {
+   "id": "Artisan",
+   "name": "巧匠",
+   "isGod": false,
+   "godId": "God_of_Machines",
+   "godName": "机械之神",
+   "theme": "machines",
+   "relation": "传承",
+   "summary": "机械之神的传承",
+   "primaryAttribute": "",
+   "tags": [
+    "哨卫",
+    "屏障"
+   ],
+   "flavor": "巧手造物的巨匠",
+   "avatar": "talent_artisan.png"
+  }
+ ]
+}

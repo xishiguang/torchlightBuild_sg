@@ -31,17 +31,20 @@ torchlightBuild_sg/
 │  │  ├─ Items/BuildAffixList.cs     # 计算页词缀总览收集器
 │  │  ├─ Items/AffixCatalog.cs       # 词缀库页词缀总览 + 搜索（见 8.5）
 │  │  ├─ Heroes/                     # ★ 英雄与英雄特性（见第 7 节）
-│  │  └─ Data/heroes.json, memories.json  # 内嵌资源（tlidb 抓取）
+│  │  ├─ Talents/                    # ★ 天赋板（30 块：6「……之神」+ 24 进阶板，见 7.7）
+│  │  └─ Data/heroes.json, memories.json, talents.json  # 内嵌资源（tlidb 抓取）
 │  └─ TorchlightBuild.App/           # WPF 界面
 │     ├─ MainWindow.xaml             # 顶栏（品牌 + Tab）+ 内容区 + 状态栏
 │     ├─ Themes/                     # Colors / Controls / Templates
-│     ├─ Services/AssetImages.cs     # 头像 / 特性图标 / 追忆图标（pack URI 资源，带缓存）
+│     ├─ Services/AssetImages.cs     # 头像 / 特性图标 / 追忆图标 / 天赋板头像（pack URI 资源，带缓存）
 │     ├─ Assets/Heroes/              # 英雄头像 PNG + Traits/ 特性图标 PNG（脚本生成）
 │     ├─ Assets/Memories/            # 追忆图标 PNG（脚本生成）
+│     ├─ Assets/Talents/             # 天赋板头像 PNG（脚本生成，30 张）
 │     ├─ ViewModels/                 # MainViewModel、各页签 VM
-│     └─ Views/                      # CharacterView / SkillView / AffixLibraryView / CalculatorView / PlaceholderView
+│     └─ Views/                      # CharacterView / SkillView / TalentView / AffixLibraryView / CalculatorView / PlaceholderView
 ├─ tools/fetch_tlidb_heroes.py       # 抓取 tlidb 英雄数据 → heroes.json + PNG 图标
 ├─ tools/fetch_tlidb_memories.py     # 抓取 tlidb 追忆数据 → memories.json + PNG 图标
+├─ tools/fetch_tlidb_talents.py      # 抓取 tlidb 天赋板数据 → talents.json + 天赋板头像 PNG
 └─ tests/TorchlightBuild.Core.Tests/ # xUnit 测试（公式 + 词条库 + 英雄特性 + 追忆 + 词缀总览）
 ```
 
@@ -68,7 +71,7 @@ dotnet run --project src/TorchlightBuild.App
 | 角色 | `CharacterView` | 左 1/3 上下 2 : 3 —— 上 2/5 角色大图（点击更换角色）+ 等级，下 3/5 已选择的特性 + 追忆属性（28 英雄）；右 2/3 上下 1 : 2 —— 上 1/3 追忆选择（槽位 0 锁定；1/2/3 = 本源的追忆 / 守己的追忆 / 奋进的追忆，稀有度 / 等级 / 5 个词条位，见第 8 节）、下 2/3 英雄特性选择（见第 7 节） |
 | 装备 | `PlaceholderView` | 占位面板 |
 | 技能 | `SkillView` | 技能槽位样式（参照游戏技能页）：主动技能 5 行（列头 0 / 10 / 15 / 50 / 100）+ 被动技能 4 行（列头 10 / 10 / 15 / 50 / 100），每行 = 六边形加号按钮 + 横线 + 5 个等级节点（已解锁 / 六边锁 / 纯锁 / 高亮）；暂为样式占位，点伤配置模型保留在 `SkillViewModel` / `BuildState` 暂不在界面编辑（见 7.6） |
-| 天赋 | `TalentView` | 天赋板布局（参照游戏内天赋页）：左侧「总览 + 知识之神 / 魔导师 / 巫妖 / 督军 + 新神的造像」；右侧顶部为英雄头像、两枚已加点数徽章（12 / 24）、「当前天赋板已加24点天赋」与「重选 / 清空」，下方为 0 / 3 / 6 / 9 / 12 / 15 / 18 横向刻度与节点树（7 列 × 6 行，点亮节点青色光环 + 右上星芒，未点亮灰度，右下角已投入点数，点亮连线青色发光）；**仅还原布局与视觉状态（同技能页），节点 / 连线 / 点数为静态占位，天赋树数据与加点逻辑未接入**；左侧天赋板点击只切换高亮（见 7.7） |
+| 天赋 | `TalentView` | 天赋板选择 + 节点树布局（参照游戏内天赋页）：左侧「总览 + 4 个天赋板槽位 + 新神的造像」；右侧按槽位状态显示 —— **1 号槽位**：6 块「……之神」旗幡选择界面（头像 + 神名 + 4 枚进阶板徽记，底部「选择任意一个天赋板」）；**2 ~ 4 号槽位**：24 块进阶板选择界面（按所属之神分 6 列，每列 4 张卡片，排除新神 / 冥王）；**已选定**：天赋板头像 + 两枚已加点数徽章（12 / 24）+「{天赋板名} · 当前天赋板已加24点天赋」+「重选 / 清空」+ 0 / 3 / 6 / 9 / 12 / 15 / 18 刻度与节点树。**节点树仍为静态占位**（天赋树数据与加点逻辑未接入）（见 7.7） |
 | 神格 | `PlaceholderView` | 占位面板 |
 | 宠物 | `PlaceholderView` | 占位面板 |
 | 追随者 | `PlaceholderView` | 占位面板 |
@@ -347,17 +350,17 @@ dotnet run --project src/TorchlightBuild.App
 
 ### 7.7 天赋页界面约定
 
-- 参照游戏内天赋页重做（用户提供截图），**仅还原布局与视觉状态**（与 7.6 技能页同一处理方式）：天赋树数据、加点逻辑、词条库与「计算」页接入均未实现；节点 / 连线 / 点数 / 已加点数均为静态占位；左侧天赋板点击只切换高亮。
-- 根 `Grid` 高度绑定外层 `ScrollViewer.ViewportHeight`（`MinHeight = 560`），整页一张圆角背景卡（`CornerRadius = 14`，深蓝渐变 `#111C30 → #0B1424 → #080E18`）；右侧叠加蓝色径向辉光与虚化英雄立绘（`Watermark`，`Opacity = 0.16`，`BlurEffect Radius = 58`，`IsHitTestVisible = False`）。
-- 左侧（宽 `204`）：
-  - 顶部「总览」条（高 32，灰渐变 + 书签图标 + 白字）；
-  - 4 块天赋板按钮（`TalentBoardViewModel`，高 56、间距 8，`TalentBoardButtonStyle`：左亮右暗横向渐变底 + 左侧圆形图标框（38，边框取板色）+ 白字名称）：**知识之神**（`#3B4F7E → #1A2136`，默认选中）/ **魔导师**（`#2C3F9E → #1A2148`）/ **巫妖**（`#7A2B9A → #2C163E`）/ **督军**（`#9C6120 → #34200E`）；选中态为白色描边 + 蓝白外发光，点击 `SelectCommand` 互斥切换；
-  - 下方「新神的造像」按钮（灰渐变 + 3×3 点阵图标，占位）。
-- 右侧顶部信息条：圆形英雄头像（暗色 `Opacity = 0.55`）→ 两枚已加点数徽章（`MedallionA` 蓝环 12 点 / `MedallionB` 紫环 24 点，直径 66，左下角圆形点数角标）→ 文案「当前天赋板已加24点天赋」+「重选 / 清空」按钮（`TalentActionButtonStyle`，118 × 30，占位无逻辑）。
-- 右侧主体为 `Viewbox` 等比缩放的节点树画布（设计尺寸 `1000 × 432`，`TalentViewModel.CanvasWidth/CanvasHeight`）：
-  - **刻度**：0 / 3 / 6 / 9 / 12 / 15 / 18 七个标签（`TrackLabels`，`Font.Numeric` 粗体白字）沿横线（`TrackY = 36`，`#C8CED9` 透明度 0.55）等距排列，并与 7 列节点中心对齐（列 X = `70 + 143 × i`，行 Y = `102 + 60 × r`，共 6 行）；
-  - **节点**（`TalentNodeViewModel`，直径 54，占位 27 个）：点亮（`TalentNodeState.Lit`）＝彩色图标 + 青色发光圆环（`TalentNodeGlow`）+ 蓝底白字点数角标；未点亮（`Locked`）＝**灰度图标**（`AssetImages.TraitIconGray`，原色图降饱和并提亮）+ 灰色圆盘 + 灰字角标；`HasSpark` 的节点右上角叠加绿色四角星芒（`TalentSparkGeometry`）；
-  - **连线**（`TalentEdgeViewModel`，`TalentEdgeStyle`）：两端都点亮时为青色发光 `#9AD8FF`，否则深灰 `#3D4656`；18 列（最右列）另有一条竖向青色高亮光带。
+- 数据来源：[tlidb.com/cn/Talent](https://tlidb.com/cn/Talent)「Profession」列表（30 块天赋板，**排除「新神」「冥王」**）；抓取脚本 `tools/fetch_tlidb_talents.py`（带缓存 `tools/.cache/`）→ 产出 `src/TorchlightBuild.Core/Data/talents.json`（内嵌资源，逻辑名 `TorchlightBuild.Core.Data.talents.json`）与 `src/TorchlightBuild.App/Assets/Talents/talent_*.png`（30 张 110×110 头像）。刷新：`python tools/fetch_tlidb_talents.py` → `dotnet test`。
+- **选择规则（`Core/Talents/TalentRules` / `TalentDatabase`，必须遵守）**：玩家共有 **4 个天赋板槽位**（`SlotCount = 4`）；**1 号槽位只能选择 6 块「……之神」基础天赋板**（巨力之神 / 狩猎之神 / 知识之神 / 征战之神 / 欺诈之神 / 机械之神）；**2 ~ 4 号槽位只能从 24 块进阶天赋板中选择**（`GodSlot = 1`、`AdvancedPerGod = 4`；每块「……之神」对应 4 块进阶板 —— 传承 / 侍者，进阶板沿用所属之神的主题色）。`TalentDatabase.BoardsForSlot(int slotNumber)`（槽位 1 ~ 4，越界抛 `ArgumentOutOfRangeException`）是唯一取候选池的入口；`Gods`（6）/ `AdvancedBoards`（24）/ `ChildrenOf(godId)`（4）。`TalentViewModel.OnBoardSelected` 同时校验「1 号槽位只能选基础板、其余槽位只能选进阶板」，不匹配则忽略。
+- **数据模型（`Core/Talents/`）**：`TalentBoard`（`Id` = tlidb slug、`Name`、`IsGod`、`GodId` / `GodName`、`Theme`（might / hunting / knowledge / war / deception / machines）、`Relation`（传承 / 侍者）、`Summary`（如「巨力之神的侍者，融合征战之神力」）、`PrimaryAttribute`、`Tags`、`Flavor`、`Avatar`、`Children`）；`TalentDatabase`（`Default` / `FromJson` / `Find` / `BoardsForSlot` / `ChildrenOf`）。
+- **页面状态**：左侧「总览 + 4 个天赋板槽位 + 新神的造像」；右侧按当前槽位状态三选一（`ShowGodPicker` / `ShowAdvancedPicker` / `ShowBoardTree`）：
+  - **空槽位 + 1 号槽位 → 「……之神」选择界面（参照用户截图）**：右侧 6 列（`GodBoards`，`UniformGrid Columns=6`）旗幡 —— 每列是一块「……之神」：顶部菱形额饰 + 圆形头像（含主题色柔光）、白色粗体神名、下方竖排 **4 枚圆形徽记**（该神对应的 4 块进阶板头像，带悬停 ToolTip）；旗幡为拱形顶（从头像背后伸出）+ 底部尖角，主题色竖向渐变（`TalentThemePalette.BannerBrush`）；整列可点（`TalentPickButtonStyle`，悬停高亮描边 `BannerGlow`）→ 装入 1 号槽位；底部居中提示「选择任意一个天赋板」；
+  - **空槽位 + 2 ~ 4 号槽位 → 进阶板选择界面**：顶部说明「为 N 号天赋板选择进阶天赋板」；下方 6 列（按所属之神分组，列头 = 神头像 + 主题亮色神名）各 4 张进阶板卡片（`TalentAdvancedCardStyle`，78 高：圆形徽记头像 + 名称 + 流派标签 + 传承 / 侍者），悬停主题亮色描边；点击装入当前槽位；底部同一条提示；
+  - **已选槽位 → 该天赋板的节点树**（与上一版一致）：顶部为当前天赋板头像（`ActiveAvatar`，也是背景虚化立绘）+ 蓝 / 紫点数徽章（12 / 24）+「{天赋板名} · 当前天赋板已加24点天赋」+「重选 / 清空」（均清空当前槽位已选天赋板并回到选择界面，`ReselectCommand` / `ClearCommand`）；下方 0 / 3 / 6 / 9 / 12 / 15 / 18 刻度 + 节点树画布。
+- 左侧槽位（`TalentSlotViewModel`，`TalentSlotButtonStyle`）：未选择时居中显示「+」；已选择时显示该天赋板圆形头像 + 名称，边框 / 底色取主题色（`Board.Theme.PrimaryBrush` / `CardBrush`）；当前槽位选中态 = 白色 1.8 描边 + 蓝白外发光（`TalentBoardGlow`）。点击槽位切换高亮：空槽位显示对应选择界面，已选槽位显示其节点树。
+- 主题配色（`TalentThemePalette`，App 端，按 `Theme` 键取）：巨力 金 `#E3A83F` / 狩猎 绿 `#78BE45` / 知识 蓝 `#4E90EA` / 征战 红 `#D64C3E` / 欺诈 紫 `#B65CDD` / 机械 青 `#3FB4C6`，各带亮色与深色。
+- 根 `Grid` 高度绑定外层 `ScrollViewer.ViewportHeight`（`MinHeight = 560`），整页一张圆角背景卡（`CornerRadius = 14`，深蓝渐变 `#111C30 → #0B1424 → #080E18`）；右侧叠加蓝色径向辉光与（已选后）虚化的天赋板头像立绘（`Opacity = 0.16`，`BlurEffect Radius = 58`，`IsHitTestVisible = False`）。
+- **仍为占位**：天赋树数据、加点逻辑、词条库与「计算」页接入均未实现；节点树画布的节点（`TalentNodeViewModel`，27 个）、连线（`TalentEdgeViewModel`，25 条；两端都点亮时青色发光 `#9AD8FF`，否则深灰 `#3D4656`）、点数（12 / 24）与「当前天赋板已加24点天赋」均为静态占位，不随所选天赋板变化；画布设计尺寸 `1000 × 432`（列 X = `70 + 143 × i`，行 Y = `102 + 60 × r`，刻度线 Y = 36），未点亮节点用 `AssetImages.TraitIconGray` 灰度图标；「新神的造像」按钮为占位（无逻辑）。
 
 ## 8. 追忆（角色页）
 
@@ -444,6 +447,8 @@ dotnet run --project src/TorchlightBuild.App
 - [x] 追忆编辑改为点击图标弹出 dialog；删除普通 / 魔法稀有度，默认稀有 30 级，等级不可修改；区间型词缀可选 roll 值（如 2~4）
 - [x] 计算页：只读展示其他页签物品的词缀列表，三级展开（来源页签 → 实际物品 → 物品上的词条；当前为「角色」页签下 英雄特性 + 追忆 1 / 2 / 3 的 5 个词条位；已移除原临时输入 / 指标卡 / 生存伤害明细）
 - [x] 词缀库页签（顶栏右侧，计算左侧）：只读展示全部已记录词缀（追忆词缀 234 + 通用词条库 13）并支持关键词搜索
+- [x] 天赋页：选择天赋板界面（4 个槽位；1 号槽位只能选 6 块「……之神」基础板，2 ~ 4 号槽位从 24 块进阶板中选择，排除新神 / 冥王；数据 `talents.json` + 30 张头像；节点树仍为静态占位）
+- [ ] 天赋树数据与加点逻辑（每块天赋板的节点 / 连线 / 点数、天赋点消耗与重置）
 - [ ] 计算页词缀列表接入装备 / 天赋 / 神格 / 天命 / 宠物物品模型
 - [ ] 输出与生存计算规则在计算页重新呈现（词缀参与计算、公式明细）
 - [ ] 英雄特性效果折算为词条 / 规则，并接入 `AffixTotals` 与计算页

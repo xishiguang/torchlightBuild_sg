@@ -46,6 +46,9 @@ public static class AssetImages
     /// <summary>追忆图标（文件名如 <c>memory_origin.png</c>，位于 Assets/Memories 下）。</summary>
     public static ImageSource? MemoryIcon(string? fileName) => Load("Memories", fileName);
 
+    /// <summary>天赋板头像（文件名如 <c>talent_god_of_might.png</c>，位于 Assets/Talents 下）。</summary>
+    public static ImageSource? TalentAvatar(string? fileName) => Load("Talents", fileName);
+
     /// <summary>把图片包成圆形头像画刷；无图片时返回 <c>null</c>。</summary>
     public static ImageBrush? HeroPortraitBrush(string? fileName) => ToBrush(HeroPortrait(fileName));
 
