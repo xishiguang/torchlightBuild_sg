@@ -375,33 +375,118 @@
             </Setter>
         </Style>
 
-        <!-- 普通英雄：一个特性选项（芯片） -->
-        <Style x:Key="TraitChipStyle" TargetType="Button">
+        <!-- 普通英雄星座：六边形候选节点轮廓（扁平六边形，70 × 62） -->
+        <PathGeometry x:Key="TraitHexGeometry" Figures="M17.5,0 L52.5,0 L70,31 L52.5,62 L17.5,62 L0,31 Z" />
+
+        <!-- 普通英雄星座：候选特性六边形节点（未点亮带锁标，点亮为金色边框 + 高亮图标） -->
+        <Style x:Key="TraitHexNodeStyle" TargetType="Button">
+            <Setter Property="Width" Value="70" />
+            <Setter Property="Height" Value="62" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Focusable" Value="False" />
-            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd"
-                                Background="{StaticResource Brush.SurfaceElevated}"
-                                BorderBrush="{StaticResource Brush.Border}"
-                                BorderThickness="1"
-                                CornerRadius="10"
-                                Padding="8,6,12,6"
-                                Margin="0,0,8,8">
-                            <ContentPresenter />
-                        </Border>
+                        <Grid Background="Transparent">
+                            <Path x:Name="Hex"
+                                  Data="{StaticResource TraitHexGeometry}"
+                                  Fill="#33101B36"
+                                  Stroke="#9FB3D9"
+                                  StrokeThickness="1.4" />
+                            <Ellipse x:Name="IconCircle" Width="48" Height="48"
+                                     Fill="{Binding IconBrush}" Opacity="0.4"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Ellipse x:Name="IconShade" Width="48" Height="48"
+                                     Fill="#990A0F1E"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Canvas x:Name="LockBadge" Width="26" Height="28"
+                                    HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Path Data="M7,13 V9 A6,6 0 0 1 19,9 V13"
+                                      Stroke="#C9D2E6" StrokeThickness="2.4"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                <Border Canvas.Left="4" Canvas.Top="12" Width="18" Height="14"
+                                        CornerRadius="3" Background="#C9D2E6" />
+                                <Ellipse Canvas.Left="11" Canvas.Top="16" Width="4" Height="4" Fill="#2A3350" />
+                            </Canvas>
+                        </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="#4C5873" />
+                                <Setter TargetName="Hex" Property="Stroke" Value="#D2DDF5" />
+                                <Setter TargetName="IconCircle" Property="Opacity" Value="0.62" />
+                                <Setter TargetName="IconShade" Property="Opacity" Value="0.55" />
                             </Trigger>
                             <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brush.Accent}" />
-                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource Brush.AccentSoft}" />
+                                <Setter TargetName="IconCircle" Property="Opacity" Value="1" />
+                                <Setter TargetName="IconShade" Property="Visibility" Value="Collapsed" />
+                                <Setter TargetName="LockBadge" Property="Visibility" Value="Collapsed" />
+                                <Setter TargetName="Hex" Property="Fill" Value="#331C2A52" />
+                                <Setter TargetName="Hex" Property="Stroke" Value="{StaticResource Brush.Accent}" />
+                                <Setter TargetName="Hex" Property="StrokeThickness" Value="2.2" />
+                                <Setter TargetName="Hex" Property="Effect">
+                                    <Setter.Value>
+                                        <DropShadowEffect Color="#F2B24C" BlurRadius="18" ShadowDepth="0" Opacity="0.7" />
+                                    </Setter.Value>
+                                </Setter>
                             </DataTrigger>
                             <DataTrigger Binding="{Binding IsLocked}" Value="True">
-                                <Setter TargetName="Bd" Property="Opacity" Value="0.42" />
+                                <Setter Property="Opacity" Value="0.6" />
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 普通英雄星座：每列中央的圆形徽章（对应第 1 / 2 / 3 特性图标；未选时显示预览图标，不再显示 + 号） -->
+        <Style x:Key="TraitMedallionStyle" TargetType="Button">
+            <Setter Property="Width" Value="62" />
+            <Setter Property="Height" Value="62" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid Background="Transparent">
+                            <Ellipse x:Name="Glow" Width="92" Height="92" Visibility="Collapsed" IsHitTestVisible="False">
+                                <Ellipse.Fill>
+                                    <RadialGradientBrush>
+                                        <GradientStop Color="#99F2B24C" Offset="0" />
+                                        <GradientStop Color="#00F2B24C" Offset="1" />
+                                    </RadialGradientBrush>
+                                </Ellipse.Fill>
+                            </Ellipse>
+                            <Ellipse x:Name="Back" Fill="#0C101C" Stroke="#8795B4" StrokeThickness="1.5" />
+                            <Ellipse x:Name="Icon" Width="48" Height="48"
+                                     Fill="{Binding CenterIconBrush}" Opacity="0.62" />
+                            <Canvas x:Name="LockBadge" Width="20" Height="22"
+                                    HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
+                                <Path Data="M5,10 V7 A5,5 0 0 1 15,7 V10"
+                                      Stroke="#C9D2E6" StrokeThickness="2"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                <Border Canvas.Left="3" Canvas.Top="9" Width="14" Height="11"
+                                        CornerRadius="2.5" Background="#C9D2E6" />
+                                <Ellipse Canvas.Left="8.5" Canvas.Top="12" Width="3" Height="3" Fill="#2A3350" />
+                            </Canvas>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Back" Property="Stroke" Value="#E7D3A2" />
+                                <Setter TargetName="Icon" Property="Opacity" Value="0.85" />
+                            </Trigger>
+                            <DataTrigger Binding="{Binding HasSelection}" Value="True">
+                                <Setter TargetName="Icon" Property="Opacity" Value="1" />
+                                <Setter TargetName="LockBadge" Property="Visibility" Value="Collapsed" />
+                                <Setter TargetName="Glow" Property="Visibility" Value="Visible" />
+                                <Setter TargetName="Back" Property="Stroke" Value="{StaticResource Brush.Accent}" />
+                                <Setter TargetName="Back" Property="StrokeThickness" Value="2.4" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding CenterIsLocked}" Value="True">
+                                <Setter TargetName="Icon" Property="Opacity" Value="0.32" />
+                                <Setter TargetName="LockBadge" Property="Visibility" Value="Visible" />
+                                <Setter TargetName="Back" Property="Stroke" Value="#5D6984" />
+                                <Setter Property="Cursor" Value="Arrow" />
                             </DataTrigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -718,120 +803,215 @@
                     <!-- 特性内容 -->
                     <Grid Grid.Row="1" Margin="0,12,0,0">
 
-                        <!-- 普通英雄：内容超出高度时内部滚动 -->
-                        <ScrollViewer Visibility="{Binding IsNormalHero, Converter={StaticResource BoolToVisibility}}"
-                                      Focusable="False"
-                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                            <StackPanel Visibility="{Binding IsNormalHero, Converter={StaticResource BoolToVisibility}}">
-                                <Border Background="{StaticResource Brush.SurfaceElevated}" CornerRadius="10" Padding="10,9">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="42" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <Border Width="38" Height="38" CornerRadius="19" VerticalAlignment="Top"
-                                                Background="{Binding BaseTrait.IconBrush}"
-                                                BorderBrush="{StaticResource Brush.Accent}" BorderThickness="2" />
-                                        <StackPanel Grid.Column="1" Margin="10,0,0,0">
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="{Binding BaseTrait.Name}" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextPrimary}" />
-                                                <Border Background="{StaticResource Brush.AccentSoft}" CornerRadius="5" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
-                                                    <TextBlock Text="基础特性 · 常驻" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource Brush.Accent}" />
-                                                </Border>
-                                            </StackPanel>
-                                            <ItemsControl ItemsSource="{Binding BaseTrait.Lines}" Margin="0,3,0,0">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <TextBlock Text="{Binding}" Style="{StaticResource EffectLineStyle}" />
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
+                        <!-- 普通英雄：星座式特性面板（基础特性默认点亮；三列对应 45 / 60 / 75 三组互斥特性） -->
+                        <Border Visibility="{Binding IsNormalHero, Converter={StaticResource BoolToVisibility}}"
+                                CornerRadius="12" ClipToBounds="True">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                    <GradientStop Color="#1F2F5A" Offset="0" />
+                                    <GradientStop Color="#182446" Offset="0.55" />
+                                    <GradientStop Color="#111931" Offset="1" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+
+                            <Viewbox Stretch="Uniform" StretchDirection="Both" Margin="2">
+                                <Grid Width="{Binding TraitCanvasWidth}" Height="{Binding TraitCanvasHeight}" ClipToBounds="True">
+
+                                    <!-- 背景装饰：左侧紫色光雾 + 基础特性周围蓝光 + 星轨椭圆 + 大弧线 + 星点 -->
+                                    <Canvas>
+                                        <Ellipse Canvas.Left="-150" Canvas.Top="10" Width="440" Height="380" IsHitTestVisible="False">
+                                            <Ellipse.Fill>
+                                                <RadialGradientBrush GradientOrigin="0.42,0.5" Center="0.42,0.5" RadiusX="0.5" RadiusY="0.5">
+                                                    <GradientStop Color="#997D45F2" Offset="0" />
+                                                    <GradientStop Color="#007D45F2" Offset="1" />
+                                                </RadialGradientBrush>
+                                            </Ellipse.Fill>
+                                        </Ellipse>
+                                        <Ellipse Canvas.Left="-40" Canvas.Top="36" Width="310" Height="310" IsHitTestVisible="False">
+                                            <Ellipse.Fill>
+                                                <RadialGradientBrush GradientOrigin="0.5,0.5" Center="0.5,0.5" RadiusX="0.5" RadiusY="0.5">
+                                                    <GradientStop Color="#80466FE8" Offset="0" />
+                                                    <GradientStop Color="#00466FE8" Offset="1" />
+                                                </RadialGradientBrush>
+                                            </Ellipse.Fill>
+                                        </Ellipse>
+
+                                        <!-- 基础特性周围的三层星轨 -->
+                                        <Ellipse Canvas.Left="27" Canvas.Top="121" Width="170" Height="150"
+                                                 Stroke="#C4B8FF" StrokeThickness="1" Opacity="0.5" RenderTransformOrigin="0.5,0.5">
+                                            <Ellipse.RenderTransform>
+                                                <RotateTransform Angle="-26" />
+                                            </Ellipse.RenderTransform>
+                                        </Ellipse>
+                                        <Ellipse Canvas.Left="-13" Canvas.Top="108" Width="250" Height="176"
+                                                 Stroke="#9DB8F0" StrokeThickness="1" Opacity="0.34" RenderTransformOrigin="0.5,0.5">
+                                            <Ellipse.RenderTransform>
+                                                <RotateTransform Angle="-24" />
+                                            </Ellipse.RenderTransform>
+                                        </Ellipse>
+                                        <Ellipse Canvas.Left="-63" Canvas.Top="71" Width="350" Height="250"
+                                                 Stroke="#86A8EC" StrokeThickness="1" Opacity="0.24" RenderTransformOrigin="0.5,0.5">
+                                            <Ellipse.RenderTransform>
+                                                <RotateTransform Angle="-18" />
+                                            </Ellipse.RenderTransform>
+                                        </Ellipse>
+
+                                        <!-- 贯穿右侧的大弧线 -->
+                                        <Ellipse Canvas.Left="-328" Canvas.Top="-64" Width="880" Height="520"
+                                                 Stroke="#86A8EC" StrokeThickness="1.2" Opacity="0.2" RenderTransformOrigin="0.5,0.5" IsHitTestVisible="False">
+                                            <Ellipse.RenderTransform>
+                                                <RotateTransform Angle="-10" />
+                                            </Ellipse.RenderTransform>
+                                        </Ellipse>
+                                        <Ellipse Canvas.Left="-408" Canvas.Top="-114" Width="1040" Height="620"
+                                                 Stroke="#86A8EC" StrokeThickness="1" Opacity="0.14" RenderTransformOrigin="0.5,0.5" IsHitTestVisible="False">
+                                            <Ellipse.RenderTransform>
+                                                <RotateTransform Angle="-6" />
+                                            </Ellipse.RenderTransform>
+                                        </Ellipse>
+
+                                        <!-- 星点（金色碎片 + 白色小光点） -->
+                                        <Path Canvas.Left="246" Canvas.Top="136" Data="M0,0 L10,4.5 L2,11 Z" Fill="#E8B84A" Opacity="0.85" />
+                                        <Path Canvas.Left="294" Canvas.Top="330" Data="M0,0 L9,4 L1,10 Z" Fill="#E8B84A" Opacity="0.65" />
+                                        <Path Canvas.Left="430" Canvas.Top="64" Data="M0,0 L8,4 L1,9 Z" Fill="#E8B84A" Opacity="0.6" />
+                                        <Path Canvas.Left="560" Canvas.Top="336" Data="M0,0 L10,4.5 L2,11 Z" Fill="#E8B84A" Opacity="0.7" />
+                                        <Path Canvas.Left="738" Canvas.Top="118" Data="M0,0 L9,4 L1,10 Z" Fill="#E8B84A" Opacity="0.85" />
+                                        <Path Canvas.Left="762" Canvas.Top="282" Data="M0,0 L8,4 L1,9 Z" Fill="#E8B84A" Opacity="0.55" />
+                                        <Path Canvas.Left="198" Canvas.Top="342" Data="M0,0 L9,4 L1,10 Z" Fill="#E8B84A" Opacity="0.6" />
+                                        <Path Canvas.Left="646" Canvas.Top="52" Data="M0,0 L8,4 L1,9 Z" Fill="#E8B84A" Opacity="0.55" />
+
+                                        <Ellipse Canvas.Left="240" Canvas.Top="300" Width="4" Height="4" Fill="#D7E4FF" Opacity="0.65" />
+                                        <Ellipse Canvas.Left="384" Canvas.Top="110" Width="4" Height="4" Fill="#D7E4FF" Opacity="0.6" />
+                                        <Ellipse Canvas.Left="520" Canvas.Top="352" Width="4" Height="4" Fill="#D7E4FF" Opacity="0.6" />
+                                        <Ellipse Canvas.Left="700" Canvas.Top="58" Width="4" Height="4" Fill="#D7E4FF" Opacity="0.65" />
+                                        <Ellipse Canvas.Left="770" Canvas.Top="220" Width="4" Height="4" Fill="#D7E4FF" Opacity="0.55" />
+                                        <Ellipse Canvas.Left="152" Canvas.Top="352" Width="4" Height="4" Fill="#D7E4FF" Opacity="0.55" />
+                                    </Canvas>
+
+                                    <!-- 候选节点 → 中央徽章的弧线（选中该特性时高亮） -->
+                                    <ItemsControl ItemsSource="{Binding TraitLinks}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <Canvas />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Canvas>
+                                                    <Path Data="{Binding Geometry}" StrokeThickness="1.4"
+                                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round">
+                                                        <Path.Style>
+                                                            <Style TargetType="Path">
+                                                                <Setter Property="Stroke" Value="#86A6E0" />
+                                                                <Setter Property="Opacity" Value="0.42" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                                        <Setter Property="Stroke" Value="{StaticResource Brush.Accent}" />
+                                                                        <Setter Property="Opacity" Value="0.95" />
+                                                                        <Setter Property="StrokeThickness" Value="2" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Path.Style>
+                                                    </Path>
+                                                    <Ellipse Canvas.Left="{Binding DotLeft}" Canvas.Top="{Binding DotTop}"
+                                                             Width="8" Height="8" Fill="#C8E4FF" Opacity="0.85">
+                                                        <Ellipse.Effect>
+                                                            <DropShadowEffect Color="#7FB6FF" BlurRadius="10" ShadowDepth="0" Opacity="0.9" />
+                                                        </Ellipse.Effect>
+                                                    </Ellipse>
+                                                </Canvas>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <!-- 候选特性六边形节点 -->
+                                    <ItemsControl ItemsSource="{Binding TraitOptions}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <Canvas />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemContainerStyle>
+                                            <Style TargetType="ContentPresenter">
+                                                <Setter Property="Canvas.Left" Value="{Binding Left}" />
+                                                <Setter Property="Canvas.Top" Value="{Binding Top}" />
+                                            </Style>
+                                        </ItemsControl.ItemContainerStyle>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Style="{StaticResource TraitHexNodeStyle}"
+                                                        Command="{Binding ClickCommand}"
+                                                        IsEnabled="{Binding CanClick}"
+                                                        ToolTip="{Binding ToolTipText}"
+                                                        ToolTipService.ShowOnDisabled="True" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <!-- 三列中央图标徽章（对应第 1 / 2 / 3 特性；已选显示选中图标，未选显示该列预览图标） -->
+                                    <ItemsControl ItemsSource="{Binding TraitColumns}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <Canvas />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemContainerStyle>
+                                            <Style TargetType="ContentPresenter">
+                                                <Setter Property="Canvas.Left" Value="{Binding CenterLeft}" />
+                                                <Setter Property="Canvas.Top" Value="{Binding CenterTop}" />
+                                            </Style>
+                                        </ItemsControl.ItemContainerStyle>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Style="{StaticResource TraitMedallionStyle}"
+                                                        Command="{Binding CenterClickCommand}"
+                                                        IsEnabled="{Binding CenterCanClick}"
+                                                        ToolTip="{Binding CenterToolTipText}"
+                                                        ToolTipService.ShowOnDisabled="True" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <!-- 基础特性：左侧大光球（默认点亮） -->
+                                    <Canvas>
+                                        <Grid Canvas.Left="{Binding BaseOrbLeft}" Canvas.Top="{Binding BaseOrbTop}"
+                                              Width="{Binding BaseOrbSize}" Height="{Binding BaseOrbSize}"
+                                              Background="Transparent" ToolTip="{Binding BaseTrait.ToolTipText}">
+                                            <Ellipse Width="164" Height="164" Stroke="#9DB8F0" StrokeThickness="1" Opacity="0.28"
+                                                     HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            <Ellipse Width="138" Height="138" Stroke="#E6DBFF" StrokeThickness="1" Opacity="0.5"
+                                                     HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            <Ellipse Width="112" Height="112" Fill="{Binding BaseTrait.IconBrush}"
+                                                     Stroke="#F4ECFF" StrokeThickness="2.2">
+                                                <Ellipse.Effect>
+                                                    <DropShadowEffect Color="#9C6BFF" BlurRadius="42" ShadowDepth="0" Opacity="0.95" />
+                                                </Ellipse.Effect>
+                                            </Ellipse>
+                                            <Ellipse Width="112" Height="112" Stroke="#55FFFFFF" StrokeThickness="1" />
+                                        </Grid>
+                                        <Ellipse Canvas.Left="186" Canvas.Top="146" Width="9" Height="9" Fill="#E9E2FF" Opacity="0.9">
+                                            <Ellipse.Effect>
+                                                <DropShadowEffect Color="#B79BFF" BlurRadius="10" ShadowDepth="0" Opacity="0.9" />
+                                            </Ellipse.Effect>
+                                        </Ellipse>
+                                        <Ellipse Canvas.Left="48" Canvas.Top="232" Width="8" Height="8" Fill="#DCEBFF" Opacity="0.8" />
+                                        <Ellipse Canvas.Left="174" Canvas.Top="254" Width="6" Height="6" Fill="#DCEBFF" Opacity="0.7" />
+
+                                        <StackPanel Canvas.Left="12" Canvas.Top="270" Width="200" IsHitTestVisible="False">
+                                            <TextBlock Text="{Binding BaseTrait.Name}" FontSize="14.5" FontWeight="SemiBold"
+                                                       Foreground="{StaticResource Brush.TextPrimary}"
+                                                       HorizontalAlignment="Center" TextAlignment="Center" />
+                                            <Border Background="{StaticResource Brush.AccentSoft}" CornerRadius="5" Padding="7,2"
+                                                    HorizontalAlignment="Center" Margin="0,5,0,0">
+                                                <TextBlock Text="基础特性 · 常驻点亮" FontSize="10" FontWeight="SemiBold"
+                                                           Foreground="{StaticResource Brush.Accent}" />
+                                            </Border>
                                         </StackPanel>
-                                    </Grid>
-                                </Border>
-
-                                <ItemsControl ItemsSource="{Binding TraitGroups}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <StackPanel Margin="0,12,0,0">
-                                                <Grid>
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <Border Width="6" Height="6" CornerRadius="3" Background="{StaticResource Brush.Accent}" VerticalAlignment="Center" Margin="0,0,7,0" />
-                                                        <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
-                                                    </StackPanel>
-                                                    <TextBlock Text="{Binding Hint}" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                                                </Grid>
-
-                                                <ItemsControl ItemsSource="{Binding Options}" Margin="0,8,0,0">
-                                                    <ItemsControl.ItemsPanel>
-                                                        <ItemsPanelTemplate>
-                                                            <WrapPanel />
-                                                        </ItemsPanelTemplate>
-                                                    </ItemsControl.ItemsPanel>
-                                                    <ItemsControl.ItemTemplate>
-                                                        <DataTemplate>
-                                                            <Button Style="{StaticResource TraitChipStyle}"
-                                                                    Command="{Binding ClickCommand}"
-                                                                    IsEnabled="{Binding CanClick}"
-                                                                    ToolTip="{Binding ToolTipText}"
-                                                                    ToolTipService.ShowOnDisabled="True">
-                                                                <StackPanel Orientation="Horizontal">
-                                                                    <Border Width="34" Height="34" CornerRadius="17"
-                                                                            Background="{Binding IconBrush}"
-                                                                            BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" />
-                                                                    <StackPanel Margin="8,0,0,0" VerticalAlignment="Center">
-                                                                        <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextPrimary}" />
-                                                                        <TextBlock Text="{Binding StateHint}" FontSize="10.5" Foreground="{StaticResource Brush.TextMuted}" Margin="0,1,0,0" />
-                                                                    </StackPanel>
-                                                                </StackPanel>
-                                                            </Button>
-                                                        </DataTemplate>
-                                                    </ItemsControl.ItemTemplate>
-                                                </ItemsControl>
-
-                                                <!-- 选中特性的效果（按当前特性等级） -->
-                                                <Border Background="{StaticResource Brush.SurfaceElevated}" CornerRadius="8" Padding="10,7,10,8">
-                                                    <Grid>
-                                                        <TextBlock Text="{Binding EmptyHint}" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}">
-                                                            <TextBlock.Style>
-                                                                <Style TargetType="TextBlock">
-                                                                    <Setter Property="Visibility" Value="Collapsed" />
-                                                                    <Style.Triggers>
-                                                                        <DataTrigger Binding="{Binding HasSelection}" Value="False">
-                                                                            <Setter Property="Visibility" Value="Visible" />
-                                                                        </DataTrigger>
-                                                                    </Style.Triggers>
-                                                                </Style>
-                                                            </TextBlock.Style>
-                                                        </TextBlock>
-                                                        <StackPanel>
-                                                            <StackPanel.Style>
-                                                                <Style TargetType="StackPanel">
-                                                                    <Setter Property="Visibility" Value="Visible" />
-                                                                    <Style.Triggers>
-                                                                        <DataTrigger Binding="{Binding HasSelection}" Value="False">
-                                                                            <Setter Property="Visibility" Value="Collapsed" />
-                                                                        </DataTrigger>
-                                                                    </Style.Triggers>
-                                                                </Style>
-                                                            </StackPanel.Style>
-                                                            <TextBlock Text="{Binding SelectedName}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Brush.Accent}" />
-                                                            <ItemsControl ItemsSource="{Binding SelectedLines}" Margin="0,2,0,0">
-                                                                <ItemsControl.ItemTemplate>
-                                                                    <DataTemplate>
-                                                                        <TextBlock Text="{Binding}" Style="{StaticResource EffectLineStyle}" />
-                                                                    </DataTemplate>
-                                                                </ItemsControl.ItemTemplate>
-                                                            </ItemsControl>
-                                                        </StackPanel>
-                                                    </Grid>
-                                                </Border>
-                                            </StackPanel>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </StackPanel>
-                        </ScrollViewer>
+                                    </Canvas>
+                                </Grid>
+                            </Viewbox>
+                        </Border>
 
                         <!-- 特殊英雄：左侧树状画布按可用区域等比缩放（Viewbox），右侧为节点详情 -->
                         <Grid Visibility="{Binding IsTreeHero, Converter={StaticResource BoolToVisibility}}">

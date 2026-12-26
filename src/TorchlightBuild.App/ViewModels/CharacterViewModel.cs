@@ -23,6 +23,20 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
     private const double TreeCanvasDefaultWidth = 760;
     private const int MemorySlotCount = 4;
 
+    // 普通英雄「特性星座」设计画布：1 个基础特性光球（左）+ 3 列可选特性（中央徽章 + 候选六边形节点）
+    private const double TraitCanvasW = 800;
+    private const double TraitCanvasH = 400;
+    private const double TraitCenterY = 196;
+    private const double BaseOrbCenterX = 112;
+    private const double BaseOrbDiameter = 112;
+    private static readonly double[] TraitColumnXs = { 310, 470, 630 };
+
+    // 候选节点相对本列中央徽章的偏移（六边形 70 × 62）
+    private const double TraitHexSideOffsetX = 38;
+    private const double TraitHexNearOffsetY = 84;
+    private const double TraitHexSingleOffsetY = 112;
+    private const double TraitHexFarOffsetY = 158;
+
     private readonly BuildState _state;
     private readonly HeroDatabase _database;
     private readonly MemoryDatabase _memoryDb = MemoryDatabase.Default;
@@ -44,7 +58,9 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
 
         Heroes = _database.Heroes.Select(h => new HeroOptionViewModel(h, OnHeroOptionSelected)).ToList();
         FilteredHeroes = Heroes;
-        TraitGroups = new ObservableCollection<TraitGroupViewModel>();
+        TraitColumns = new ObservableCollection<TraitColumnViewModel>();
+        TraitOptions = new ObservableCollection<TraitOptionViewModel>();
+        TraitLinks = new ObservableCollection<TraitLinkViewModel>();
         TreeNodes = new ObservableCollection<TraitNodeViewModel>();
         TreeEdges = new ObservableCollection<TraitEdgeViewModel>();
         RankChoices = new ObservableCollection<RankChoiceViewModel>();
@@ -159,11 +175,31 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
 
     public ObservableCollection<RankChoiceViewModel> RankChoices { get; }
 
-    // ---------- 普通英雄：基础特性 + 三组互斥选择 ----------
+    // ---------- 普通英雄：基础特性光球 + 三列互斥特性（星座式面板） ----------
 
     public BaseTraitViewModel BaseTrait { get; }
 
-    public ObservableCollection<TraitGroupViewModel> TraitGroups { get; }
+    /// <summary>设计画布宽度（界面用 Viewbox 等比缩放）。</summary>
+    public double TraitCanvasWidth => TraitCanvasW;
+
+    /// <summary>设计画布高度。</summary>
+    public double TraitCanvasHeight => TraitCanvasH;
+
+    /// <summary>基础特性光球在设计画布上的左上角坐标（直径 112）。</summary>
+    public double BaseOrbLeft => BaseOrbCenterX - BaseOrbDiameter / 2.0;
+
+    public double BaseOrbTop => TraitCenterY - BaseOrbDiameter / 2.0;
+
+    public double BaseOrbSize => BaseOrbDiameter;
+
+    /// <summary>三列（需求等级 45 / 60 / 75 三组）的中央徽章与规则。</summary>
+    public ObservableCollection<TraitColumnViewModel> TraitColumns { get; }
+
+    /// <summary>全部候选六边形节点（唯一候选组不生成节点，只在中央徽章显示图标）。</summary>
+    public ObservableCollection<TraitOptionViewModel> TraitOptions { get; }
+
+    /// <summary>候选节点到中央徽章的连线（选中时高亮）。</summary>
+    public ObservableCollection<TraitLinkViewModel> TraitLinks { get; }
 
     // ---------- 树状英雄：节点画布 + 当前节点详情 ----------
 
@@ -332,22 +368,104 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
 
     private void BuildGroups()
     {
-        TraitGroups.Clear();
+        TraitColumns.Clear();
+        TraitOptions.Clear();
+        TraitLinks.Clear();
         TreeNodes.Clear();
         TreeEdges.Clear();
 
+        int columnIndex = 0;
         foreach (HeroTraitGroup group in _currentHero.ChoiceGroups)
         {
-            List<TraitOptionViewModel> options = group.Traits
-                .Select(t => new TraitOptionViewModel(t, OnTraitOptionClicked))
-                .ToList();
-            TraitGroups.Add(new TraitGroupViewModel(group.RequiredLevel, options));
+            double cx = TraitColumnXs[Math.Min(columnIndex, TraitColumnXs.Length - 1)];
+            double cy = TraitCenterY;
+            IReadOnlyList<(double Dx, double Dy)> offsets = ComputeTraitOffsets(group.Traits.Count);
+
+            var options = new List<TraitOptionViewModel>(group.Traits.Count);
+            for (int i = 0; i < group.Traits.Count; i++)
+            {
+                HeroTrait trait = group.Traits[i];
+                double ox = cx + offsets[i].Dx;
+                double oy = cy + offsets[i].Dy;
+                var option = new TraitOptionViewModel(
+                    trait,
+                    left: ox - TraitOptionViewModel.NodeWidth / 2.0,
+                    top: oy - TraitOptionViewModel.NodeHeight / 2.0,
+                    OnTraitOptionClicked);
+                options.Add(option);
+
+                // 唯一候选组自动生效，只在中央徽章显示图标，不画候选六边形
+                if (group.Traits.Count > 1)
+                {
+                    TraitOptions.Add(option);
+                    double bend = ComputeLinkBend(columnIndex, ox - cx, oy - cy);
+                    TraitLinks.Add(new TraitLinkViewModel(trait.Id, ox, oy, cx, cy, bend));
+                }
+            }
+
+            TraitColumns.Add(new TraitColumnViewModel(
+                columnIndex + 1, group, cx, cy, options, OnTraitCenterClicked));
+            columnIndex++;
         }
+    }
+
+    /// <summary>
+    /// 计算一组候选节点相对本列中央徽章的偏移：
+    /// 1 个候选 → 上下各 1 个；2 个 → 上下各 1 个；3 个 → 上 2 下 1；4 个 → 上下各 2；5 个 → 上 3 下 2（按 2 列排布，超出往上下延伸）。
+    /// </summary>
+    private static IReadOnlyList<(double Dx, double Dy)> ComputeTraitOffsets(int count)
+    {
+        if (count == 1)
+        {
+            return new[] { (0.0, 0.0) };
+        }
+
+        int above = (count + 1) / 2;
+        int below = count - above;
+        var offsets = new List<(double Dx, double Dy)>(count);
+        AddSideOffsets(offsets, above, -1);
+        AddSideOffsets(offsets, below, +1);
+        return offsets;
+    }
+
+    private static void AddSideOffsets(List<(double Dx, double Dy)> offsets, int count, int sign)
+    {
+        switch (count)
+        {
+            case 0:
+                return;
+            case 1:
+                offsets.Add((0, sign * TraitHexSingleOffsetY));
+                return;
+            case 2:
+                offsets.Add((-TraitHexSideOffsetX, sign * TraitHexNearOffsetY));
+                offsets.Add((TraitHexSideOffsetX, sign * TraitHexNearOffsetY));
+                return;
+            default:
+                offsets.Add((-TraitHexSideOffsetX, sign * TraitHexNearOffsetY));
+                offsets.Add((TraitHexSideOffsetX, sign * TraitHexNearOffsetY));
+                offsets.Add((0, sign * TraitHexFarOffsetY));
+                return;
+        }
+    }
+
+    /// <summary>连线弧度方向：相邻列左右交错，候选在左侧时反向，形成星座般的弧线。</summary>
+    private static double ComputeLinkBend(int columnIndex, double dx, double dy)
+    {
+        double sign = columnIndex % 2 == 0 ? 1 : -1;
+        if (Math.Abs(dx) > 1)
+        {
+            sign = dx > 0 ? -sign : sign;
+        }
+
+        return 14 * sign;
     }
 
     private void BuildTree()
     {
-        TraitGroups.Clear();
+        TraitColumns.Clear();
+        TraitOptions.Clear();
+        TraitLinks.Clear();
         TreeNodes.Clear();
         TreeEdges.Clear();
 
@@ -454,6 +572,18 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         RefreshTraitViews();
     }
 
+    /// <summary>点击某列中央徽章：已点亮则切换取消（唯一候选不可取消），未点亮则点亮该列预览特性。</summary>
+    private void OnTraitCenterClicked(TraitColumnViewModel column)
+    {
+        TraitOptionViewModel? target = column.Options.FirstOrDefault(o => o.IsSelected) ?? column.Options.FirstOrDefault();
+        if (target is null)
+        {
+            return;
+        }
+
+        OnTraitOptionClicked(target);
+    }
+
     private void OnTreeNodeClicked(TraitNodeViewModel node)
     {
         _focusedTreeTrait = node.Trait;
@@ -503,9 +633,14 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         else
         {
             BaseTrait.Update(_currentHero.BaseTrait, rank);
-            foreach (TraitGroupViewModel group in TraitGroups)
+            foreach (TraitColumnViewModel column in TraitColumns)
             {
-                group.Refresh(_selection, rank);
+                column.Refresh(_selection, rank);
+            }
+
+            foreach (TraitLinkViewModel link in TraitLinks)
+            {
+                link.IsActive = _selection.IsSelected(link.TraitId);
             }
         }
     }
