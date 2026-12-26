@@ -102,11 +102,11 @@ public sealed class EquipmentInstance
         return true;
     }
 
-    /// <summary>给指定前缀槽（0 ~ 2）放入词缀；默认取最好档 T 阶，也可指定 <paramref name="tierLabel"/>（如 <c>"1"</c>）。</summary>
+    /// <summary>给指定前缀槽（0 ~ 2）放入词缀；默认取 T1 词缀（无 T1 时取最好档），也可指定 <paramref name="tierLabel"/>（如 <c>"2"</c>）。</summary>
     public bool SetPrefix(int slotIndex, EquipmentAffixDefinition affix, string? tierLabel = null)
         => SetCrafted(_prefixes, slotIndex, affix, EquipmentAffixCategory.Prefix, tierLabel);
 
-    /// <summary>给指定后缀槽（0 ~ 2）放入词缀；默认取最好档 T 阶，也可指定 <paramref name="tierLabel"/>。</summary>
+    /// <summary>给指定后缀槽（0 ~ 2）放入词缀；默认取 T1 词缀（无 T1 时取最好档），也可指定 <paramref name="tierLabel"/>。</summary>
     public bool SetSuffix(int slotIndex, EquipmentAffixDefinition affix, string? tierLabel = null)
         => SetCrafted(_suffixes, slotIndex, affix, EquipmentAffixCategory.Suffix, tierLabel);
 
@@ -154,7 +154,7 @@ public sealed class EquipmentInstance
             return false;
         }
 
-        EquipmentAffixTier? tier = tierLabel is null ? affix.BestTier : affix.FindTier(tierLabel);
+        EquipmentAffixTier? tier = tierLabel is null ? affix.DefaultTier : affix.FindTier(tierLabel);
         if (tier is null)
         {
             return false;

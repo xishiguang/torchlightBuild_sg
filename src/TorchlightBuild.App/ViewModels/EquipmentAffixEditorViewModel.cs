@@ -72,7 +72,7 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
 
     public string InstanceTag => $"#{Instance.InstanceId.TrimStart('e')}";
 
-    public string RuleText => "结构：基础词缀 1 条（装备底子自带）+ 3 条前缀 + 3 条后缀 · 词缀来自该装备类型的词缀库";
+    public string RuleText => "结构：基础词缀 1 条（装备底子自带）+ 3 条前缀 + 3 条后缀 · 词缀来自该装备类型的词缀库 · 新选前后缀默认使用 T1";
 
     public string BaseAffixText => Instance.BaseAffix is { } choice
         ? $"{choice.Text.Replace('\n', ' ')}"
@@ -109,7 +109,8 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
         private set => SetProperty(ref _searchQuery, value);
     }
 
-    public string PickerSummaryText => $"匹配 {FilteredAffixes.Count} 条（{_pickCategory.DisplayName()}词缀池共 {_poolForPick.Count()} 条）";
+    public string PickerSummaryText => $"匹配 {FilteredAffixes.Count} 条（{_pickCategory.DisplayName()}词缀池共 {_poolForPick.Count()} 条）"
+        + (_pickCategory.IsCraftable() ? " · 点「选择」默认使用 T1（无 T1 取最好档）" : string.Empty);
 
     public bool HasNoAffixMatch => FilteredAffixes.Count == 0;
 
@@ -375,32 +376,80 @@ public sealed class EquipmentAffixTierOptionViewModel
     public string DisplayText { get; }
 }
 
-/// <summary>词缀选择列表中的一条可选词缀。</summary>
+/// <summary>词缀选择列表中的一条可选词缀：展示默认档位数值主行与全部 T 阶的完整数值，选择后默认使用 T1。</summary>
 public sealed class EquipmentAffixPickOptionViewModel
 {
     public EquipmentAffixPickOptionViewModel(EquipmentAffixDefinition affix, Action<EquipmentAffixDefinition> onSelect)
     {
         Affix = affix;
+        DefaultTier = affix.DefaultTier;
+        TierLines = affix.Tiers
+            .Select(t => new EquipmentAffixTierLineViewModel(t, string.Equals(t.Tier, DefaultTier.Tier, StringComparison.Ordinal)))
+            .ToList();
         SelectCommand = new RelayCommand(() => onSelect(affix));
     }
 
     public EquipmentAffixDefinition Affix { get; }
 
-    public string Template => Affix.Template.Replace(" / ", "\n");
+    public EquipmentAffixTier DefaultTier { get; }
+
+    public string DefaultTierBadgeText => DefaultTier.TierLabel;
+
+    public string DefaultTierText => DefaultTier.Text;
+
+    public string DefaultTierMetaText => DefaultTier.Level > 0
+        ? $"默认选中档位 · 需求等级 Lv.{DefaultTier.Level}"
+        : "默认选中档位";
+
+    public string TemplateLineText => $"模板：{Affix.Template.Replace(" / ", "；")}";
+
+    public IReadOnlyList<EquipmentAffixTierLineViewModel> TierLines { get; }
 
     public string LibraryName => Affix.Library?.DisplayName() ?? Affix.CategoryName;
 
     public bool HasLibrary => Affix.HasLibrary;
 
     public string MetaText => Affix.Category.IsCraftable()
-        ? $"{Affix.TierCount} 个 T 阶 · 最好 {Affix.BestTier.TierLabel}"
+        ? $"{Affix.TierCount} 个 T 阶 · 点「选择」默认 {DefaultTier.TierLabel}"
         : Affix.BestTier.TierLabel;
 
-    public string PreviewText => Affix.BestTier.Text.Replace('\n', ' ');
-
-    public string ToolTipText => $"{Affix.CategoryName} · {LibraryName}\n{PreviewText}\n需求等级 Lv.{Affix.BestTier.Level} · 权重 {Affix.BestTier.Weight}";
+    public string SelectButtonToolTip => Affix.Category.IsCraftable()
+        ? $"加入该词缀，默认使用 {DefaultTier.TierLabel} 词缀；选中后可在槽位卡片的 T 阶下拉框切换其他档位"
+        : "加入该基础词缀";
 
     public ICommand SelectCommand { get; }
+}
+
+/// <summary>词缀选择卡片中某一 T 阶的数值行（展示档位、需求等级与完整词缀数值文本）。</summary>
+public sealed class EquipmentAffixTierLineViewModel
+{
+    public EquipmentAffixTierLineViewModel(EquipmentAffixTier tier, bool isDefault)
+    {
+        Tier = tier;
+        IsDefault = isDefault;
+        TierLabel = tier.TierLabel;
+        LevelText = tier.Level > 0 ? $"Lv.{tier.Level}" : string.Empty;
+        Text = tier.Text;
+        RangeSummary = tier.Ranges.Count > 0
+            ? string.Join(" / ", tier.Ranges.Select(r => r.ToString()))
+            : "纯文本词条（无数值区间）";
+    }
+
+    public EquipmentAffixTier Tier { get; }
+
+    public bool IsDefault { get; }
+
+    public string TierLabel { get; }
+
+    public string LevelText { get; }
+
+    public bool HasLevel => LevelText.Length > 0;
+
+    public string Text { get; }
+
+    public string RangeSummary { get; }
+
+    public string ToolTipText => $"数值区间：{RangeSummary}（权重 Wt: {Tier.Weight}）";
 }
 
 /// <summary>词缀库筛选胶囊（全部 / 初阶 / 进阶 / 至臻）。</summary>

@@ -192,8 +192,9 @@ public class EquipmentLoadoutTests
         Assert.False(claw.SetPrefix(0, otherSet.Prefixes[0]));
 
         // 已占用的前缀槽可直接替换为新前缀；也可清空
-        Assert.True(claw.SetPrefix(1, clawSet.Prefixes[5])); // 默认最好档
-        Assert.Equal(clawSet.Prefixes[5].BestTier.Tier, claw.Prefixes[1]!.Tier.Tier);
+        Assert.True(claw.SetPrefix(1, clawSet.Prefixes[5])); // 默认 T1（无 T1 时取最好档）
+        Assert.Equal(clawSet.Prefixes[5].DefaultTier.Tier, claw.Prefixes[1]!.Tier.Tier);
+        Assert.Equal("1", claw.Prefixes[1]!.Tier.Tier);
         Assert.True(claw.ClearPrefix(1));
         Assert.Null(claw.Prefixes[1]);
         Assert.Equal(2, claw.PrefixCount);
@@ -236,5 +237,40 @@ public class EquipmentLoadoutTests
         Assert.Same(claw, equipped);
         Assert.Equal(secondBase.Id, equipped.BaseAffix!.Affix.Id);
         Assert.Equal(1, equipped.PrefixCount);
+    }
+
+    [Fact]
+    public void DefaultTier_Is_T1_For_Crafted_And_BestTier_For_Base_And_Fallback_When_No_T1()
+    {
+        var loadout = new EquipmentLoadout(Db);
+        EquipmentInstance claw = loadout.Add("claw");
+        EquipmentAffixSet set = claw.AffixSet!;
+        EquipmentAffixDatabase db = EquipmentAffixDatabase.Default;
+
+        // 绝大多数前后缀默认档即 T1，且 SetPrefix / SetSuffix 默认写入 T1
+        EquipmentAffixDefinition prefix = set.Prefixes.First(a => a.FindTier("1") is not null);
+        EquipmentAffixDefinition suffix = set.Suffixes.First(a => a.FindTier("1") is not null);
+        Assert.Equal("1", prefix.DefaultTier.Tier);
+        Assert.Equal("1", suffix.DefaultTier.Tier);
+        Assert.True(claw.SetPrefix(0, prefix));
+        Assert.True(claw.SetSuffix(0, suffix));
+        Assert.Equal("1", claw.Prefixes[0]!.Tier.Tier);
+        Assert.Equal("1", claw.Suffixes[0]!.Tier.Tier);
+        Assert.Equal(prefix.DefaultTier.Text, claw.Prefixes[0]!.Text);
+
+        // 没有 T1 的前后缀回退到最好档
+        EquipmentAffixDefinition noT1Prefix = db.AllAffixes.FirstOrDefault(a =>
+            a.Category == EquipmentAffixCategory.Prefix && a.FindTier("1") is null)!;
+        Assert.NotNull(noT1Prefix);
+        Assert.Same(noT1Prefix.BestTier, noT1Prefix.DefaultTier);
+
+        EquipmentAffixDefinition noT1Suffix = db.AllAffixes.First(a =>
+            a.Category == EquipmentAffixCategory.Suffix && a.FindTier("1") is null);
+        Assert.Same(noT1Suffix.BestTier, noT1Suffix.DefaultTier);
+
+        // 基础词缀 / 显式指定其他 T 阶不受影响
+        Assert.Same(set.BaseAffixes[0].BestTier, set.BaseAffixes[0].DefaultTier);
+        Assert.True(claw.SetPrefix(1, prefix, "3"));
+        Assert.Equal("3", claw.Prefixes[1]!.Tier.Tier);
     }
 }

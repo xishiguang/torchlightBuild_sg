@@ -101,6 +101,12 @@ public sealed class EquipmentAffixDefinition
     /// <summary>最好档（第一个 T 阶）。</summary>
     public EquipmentAffixTier BestTier => Tiers[0];
 
+    /// <summary>
+    /// 选择词缀时的默认使用档位：前缀 / 后缀优先取 <b>T1</b>（<c>Tier == "1"</c>），该词缀没有 T1 时回退为最好档 <see cref="BestTier"/>；
+    /// 基础词缀 / 侵蚀基底为唯一档位。
+    /// </summary>
+    public EquipmentAffixTier DefaultTier => Category.IsCraftable() ? FindTier("1") ?? BestTier : BestTier;
+
     /// <summary>取指定下标的 T 阶（越界钳制到首尾）。</summary>
     public EquipmentAffixTier TierAt(int index) => Tiers[Math.Clamp(index, 0, Tiers.Count - 1)];
 
