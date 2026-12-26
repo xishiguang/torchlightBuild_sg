@@ -15,7 +15,7 @@ public enum TalentAllocateBlock
     /// <summary>本板已投入的天赋点未达到该节点所在列的门槛（0 / 3 / 6 / 9 / 12 / 15 / 18）。</summary>
     BoardPoints,
 
-    /// <summary>前置节点尚未激活（至少投入 1 点）。</summary>
+    /// <summary>前置节点未满足要求（中型天赋要求前置小型天赋加满；其余要求前置至少投入 1 点）。</summary>
     Prerequisite,
 }
 
@@ -25,7 +25,7 @@ public enum TalentAllocateBlock
 /// 规则（与 <c>AGENTS.md</c> 7.7 一致）：
 /// 1) 每点消耗 1 点角色可用天赋点（4 块板共享总池：等级 − 1 + 16）；
 /// 2) 节点可加点的前提：未加满、总池还有剩余、本板已投入点数 ≥ 节点 <see cref="TalentTreeNode.RequiredPoints"/>、
-///    且前置节点已激活（投入 ≥ 1 点）；
+///    且前置满足要求（<b>中型天赋必须前置小型天赋加满（3/3）才可点</b>；传奇中型天赋要求前置至少投入 1 点）；
 /// 3) 核心天赋不消耗天赋点：本板已投入点数达到门槛（12 / 24）后可任选 1 个，可随时切换；
 ///    本板点数因减点跌破门槛时自动清空该组选择；
 /// 4) 减点保持状态合法：不能把节点减到 0 而仍有依赖它的后续节点投入了点数，也不能让本板点数跌破其他已加点节点的列门槛。
@@ -103,11 +103,29 @@ public sealed class TalentBoardAllocation
         return _points[index];
     }
 
-    /// <summary>某节点的前置节点是否已激活（无前置视为已满足）。</summary>
+    /// <summary>前置节点需要投入的点数：中型天赋要求前置小型天赋加满（MaxPoints），其余有前置节点要求至少 1 点，无前置为 0。</summary>
+    public static int RequiredPrerequisitePoints(TalentTreeNode node, TalentTreeNode? prerequisiteNode)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        if (node.PrerequisiteId is null || prerequisiteNode is null)
+        {
+            return 0;
+        }
+
+        return node.Kind == TalentNodeKind.Medium ? prerequisiteNode.MaxPoints : 1;
+    }
+
+    /// <summary>某节点的前置条件是否已满足（中型天赋需前置小型天赋加满，无前置视为已满足）。</summary>
     public bool IsPrerequisiteActive(TalentTreeNode node)
     {
         ArgumentNullException.ThrowIfNull(node);
-        return node.PrerequisiteId is null || _points[_nodeIndex[node.PrerequisiteId]] > 0;
+        if (node.PrerequisiteId is null)
+        {
+            return true;
+        }
+
+        TalentTreeNode prerequisite = _tree.Nodes[_nodeIndex[node.PrerequisiteId]];
+        return _points[_nodeIndex[prerequisite.Id]] >= RequiredPrerequisitePoints(node, prerequisite);
     }
 
     /// <summary>指定门槛组当前选中的核心天赋；未选返回 <c>null</c>。</summary>
@@ -182,15 +200,22 @@ public sealed class TalentBoardAllocation
         int after = _points[index] - 1;
         int newSpent = Spent - 1;
 
-        if (after == 0)
+        foreach (string dependentId in _tree.DependentsOf(node.Id))
         {
-            foreach (string dependentId in _tree.DependentsOf(node.Id))
+            int dependentIndex = _nodeIndex[dependentId];
+            if (_points[dependentIndex] <= 0)
             {
-                if (_points[_nodeIndex[dependentId]] > 0)
-                {
-                    reason = "需先取消依赖该节点的后续天赋。";
-                    return false;
-                }
+                continue;
+            }
+
+            TalentTreeNode dependent = _tree.Nodes[dependentIndex];
+            int needed = RequiredPrerequisitePoints(dependent, node);
+            if (after < needed)
+            {
+                reason = after == 0
+                    ? "需先取消依赖该节点的后续天赋。"
+                    : $"前置天赋需保持 {needed} 点才能支撑后续天赋，需先取消依赖该节点的后续天赋。";
+                return false;
             }
         }
 

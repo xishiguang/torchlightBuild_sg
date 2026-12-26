@@ -6,7 +6,7 @@ public enum TalentNodeKind
     /// <summary>小型天赋（白色圆盘，最多 3 点）。</summary>
     Small,
 
-    /// <summary>中型天赋（蓝紫圆盘，最多 3 点；需要先激活前置的小型天赋）。</summary>
+    /// <summary>中型天赋（蓝紫圆盘，最多 3 点；需要先点满前置的小型天赋）。</summary>
     Medium,
 
     /// <summary>传奇中型天赋（金色圆盘，最多 1 点；需要先激活前置的节点）。</summary>
@@ -81,7 +81,7 @@ public static class TalentTreeRules
 /// <see cref="Column"/>（0 ~ 6）对应顶部刻度 0 / 3 / 6 / 9 / 12 / 15 / 18；<see cref="RequiredPoints"/> = 该列门槛，
 /// 即本板已投入天赋点达到该值后该列节点才可加点。
 /// <see cref="PrerequisiteId"/> 为连线左侧的前置节点（小型天赋为 <c>null</c>，中型 / 传奇中型天赋必有一个）：
-/// 前置节点至少投入 1 点后才能给本节点加点。
+/// 中型天赋需前置小型天赋加满（3/3）后才能加点；传奇中型天赋需前置节点至少投入 1 点后才能加点。
 /// </para>
 /// </summary>
 public sealed class TalentTreeNode

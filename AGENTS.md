@@ -383,8 +383,8 @@ dotnet run --project src/TorchlightBuild.App
   - 加点状态：`TalentBoardAllocation`（单块板：`Spent` 本板已投入点数、`PointsOf(nodeId)`、`IsPrerequisiteActive(node)`、`SelectedCoreFor(threshold)`、`IsCoreSelected(coreId)`、`CanAllocate(nodeId, remainingPoints)` 返回 `TalentAllocateBlock { None, Maxed, NoPoints, BoardPoints, Prerequisite }`、`TryAllocate`、`CanDeallocate(nodeId, out reason)`、`TryDeallocate`、`TrySelectCore`、`TryDeselectCore`、`Reset`）；`TalentLoadout`（4 槽位：`GetSlot` / `SetBoard` / `ClearBoard` / `ResetSlot` / `TotalSpent` / `Remaining(totalPoints)` / `TryAllocate(slot, nodeId, totalPoints)` / `TryDeallocate(slot, nodeId)` / `TrySelectCore` / `TryDeselectCore` / `TrimToTotal(totalPoints)` / `ResetAll`；内部 `_history` 记录全局加点顺序）。`BuildState.Talents` 暴露该 `TalentLoadout`，`BuildState.NotifyTalentsChanged()` 通知刷新。
 - **天赋树规则（必须遵守）**：
   - 天赋点：4 块板共享总池 = `等级 − 1 + 16`（`BuildState.TalentPoints`）；每给节点加 1 点消耗 1 点；核心天赋**不消耗**天赋点。
-  - 节点可加点 ⇔ 未加满（`MaxPoints`）+ 剩余总点数 > 0 + 本板已投入点数 ≥ 节点 `RequiredPoints`（列门槛 0 / 3 / 6 / 9 / 12 / 15 / 18）+ 前置节点已投入 ≥ 1 点（小型天赋无前置，视为满足）。
-  - 减点合法性：不能把节点减到 0 而仍有依赖它的后续节点投入了点数（需先取消后续天赋）；减点后本板点数不能跌破其他仍投入点数的节点的门槛；节点减点后仍有剩余点数时也不能跌破它自己的列门槛（减到 0 时只需校验其他节点）。
+  - 节点可加点 ⇔ 未加满（`MaxPoints`）+ 剩余总点数 > 0 + 本板已投入点数 ≥ 节点 `RequiredPoints`（列门槛 0 / 3 / 6 / 9 / 12 / 15 / 18）+ 前置条件满足：**中型天赋必须前置小型天赋加满（3/3，`RequiredPrerequisitePoints`）才可点**（未点满时返回 `TalentAllocateBlock.Prerequisite`，ToolTip「需先点满前置小型天赋（N/3）才可以点中型天赋」）；传奇中型天赋与前置至少 1 点（小型天赋无前置，视为满足）。
+  - 减点合法性：减点后剩余点数若低于任一已加点后续节点的前置需求（中型天赋要求前置保持满点、其余要求保持 ≥ 1 点，减到 0 时同理），必须先取消依赖它的后续天赋；减点后本板点数不能跌破其他仍投入点数的节点的门槛；节点减点后仍有剩余点数时也不能跌破它自己的列门槛（减到 0 时只需校验其他节点）。
   - 核心天赋：本板已投入点数达到门槛（基础板 12 / 24；进阶板仅 24）后可任选该组 1 个，同组互斥（直接替换），可随时切换 / 取消；本板点数因减点跌破门槛时自动清空该组选择。门槛标签：基础板 12 点组 3 个、24 点组 3 个；进阶板 24 点组 4 个。
   - 等级下降：`TalentViewModel` 监听 `BuildState.TalentPoints` 调 `TalentLoadout.TrimToTotal`，按全局加点顺序 LIFO 撤回最近投入的点数（核心天赋随门槛不足自动清空），保证状态始终合法。
 - **页面状态**：左侧「总览 + 4 个天赋板槽位」；右侧按当前槽位状态二选一（`ShowPicker` / `ShowBoardTree`）：

@@ -486,7 +486,9 @@ public sealed class TalentNodeViewModel
             TalentAllocateBlock.Maxed => "已加满 · 右键减 1 点",
             TalentAllocateBlock.NoPoints => "可用天赋点不足（升级角色获得更多天赋点）",
             TalentAllocateBlock.BoardPoints => $"本板还需 {node.RequiredPoints - boardSpent} 点才能加这一列",
-            TalentAllocateBlock.Prerequisite => "需先激活前置天赋（至少投入 1 点）",
+            TalentAllocateBlock.Prerequisite => node.Kind == TalentNodeKind.Medium
+                ? $"需先点满前置小型天赋（{prerequisitePoints}/{prerequisite?.MaxPoints ?? 3}）才可以点中型天赋"
+                : "需先激活前置天赋（至少投入 1 点）",
             _ => string.Empty,
         });
 

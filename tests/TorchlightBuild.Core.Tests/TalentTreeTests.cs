@@ -203,24 +203,66 @@ public class TalentTreeTests
     }
 
     [Fact]
-    public void Prerequisite_Must_Be_Active_To_Allocate_Dependent_Node()
+    public void Medium_Requires_Prerequisite_Small_Maxed()
     {
         TalentBoardAllocation allocation = CreateAllocation();
 
         // 3 点全投在 d 上，达到第 1 列门槛但 a 未激活
-        Assert.True(allocation.TryAllocate("d", 16));
-        Assert.True(allocation.TryAllocate("d", 15));
-        Assert.True(allocation.TryAllocate("d", 14));
+        Assert.True(allocation.TryAllocate("d", 20));
+        Assert.True(allocation.TryAllocate("d", 20));
+        Assert.True(allocation.TryAllocate("d", 20));
         Assert.Equal(3, allocation.Spent);
-        Assert.Equal(TalentAllocateBlock.Prerequisite, allocation.CanAllocate("m", 13));
-        Assert.False(allocation.TryAllocate("m", 13));
+        Assert.Equal(TalentAllocateBlock.Prerequisite, allocation.CanAllocate("m", 17));
+        Assert.False(allocation.TryAllocate("m", 17));
 
-        // 激活 a 后 m 可加点
-        Assert.True(allocation.TryAllocate("a", 13));
-        Assert.Equal(TalentAllocateBlock.None, allocation.CanAllocate("m", 12));
-        Assert.True(allocation.TryAllocate("m", 12));
+        // a 只投 1 点（已激活但未点满 3/3）：中型天赋仍不能点
+        Assert.True(allocation.TryAllocate("a", 17));
+        Assert.False(allocation.IsPrerequisiteActive(allocation.Tree.FindNode("m")!));
+        Assert.Equal(TalentAllocateBlock.Prerequisite, allocation.CanAllocate("m", 16));
+        Assert.False(allocation.TryAllocate("m", 16));
+
+        // a 投到 2 点同样不行
+        Assert.True(allocation.TryAllocate("a", 15));
+        Assert.Equal(TalentAllocateBlock.Prerequisite, allocation.CanAllocate("m", 15));
+
+        // a 加满 3/3 后 m 可加点
+        Assert.True(allocation.TryAllocate("a", 14));
+        Assert.True(allocation.IsPrerequisiteActive(allocation.Tree.FindNode("m")!));
+        Assert.Equal(TalentAllocateBlock.None, allocation.CanAllocate("m", 13));
+        Assert.True(allocation.TryAllocate("m", 13));
         Assert.Equal(1, allocation.PointsOf("m"));
-        Assert.Equal(5, allocation.Spent);
+        Assert.Equal(7, allocation.Spent);
+
+        // 前置传奇 / 非中型节点仍按「至少 1 点」判定
+        Assert.Equal(1, TalentBoardAllocation.RequiredPrerequisitePoints(allocation.Tree.FindNode("l")!, allocation.Tree.FindNode("m")!));
+        Assert.Equal(3, TalentBoardAllocation.RequiredPrerequisitePoints(allocation.Tree.FindNode("m")!, allocation.Tree.FindNode("a")!));
+        Assert.Equal(0, TalentBoardAllocation.RequiredPrerequisitePoints(allocation.Tree.FindNode("a")!, null));
+    }
+
+    [Fact]
+    public void Medium_On_Real_Board_Requires_Full_Small_Prerequisite()
+    {
+        // 真实天赋板：巨力之神 n-2-1（中型，列门槛 6）前置 n-1-1（小型 3 点，前置无）
+        TalentBoardAllocation allocation = new(Db.Find("God_of_Might")!);
+        Allocate(allocation, "n-0-2", 3, 40);
+        Allocate(allocation, "n-1-3", 3, 37);
+        Assert.Equal(6, allocation.Spent);
+        Assert.Equal(TalentAllocateBlock.Prerequisite, allocation.CanAllocate("n-2-1", 34));
+
+        Assert.True(allocation.TryAllocate("n-1-1", 34)); // 前置 1/3
+        Assert.Equal(TalentAllocateBlock.Prerequisite, allocation.CanAllocate("n-2-1", 33));
+
+        Assert.True(allocation.TryAllocate("n-1-1", 33)); // 前置 2/3
+        Assert.Equal(TalentAllocateBlock.Prerequisite, allocation.CanAllocate("n-2-1", 32));
+
+        Assert.True(allocation.TryAllocate("n-1-1", 32)); // 前置 3/3
+        Assert.Equal(TalentAllocateBlock.None, allocation.CanAllocate("n-2-1", 31));
+        Assert.True(allocation.TryAllocate("n-2-1", 31));
+        Assert.Equal(1, allocation.PointsOf("n-2-1"));
+
+        // 中型天赋已加点时，前置小型天赋不能减到未满 3 点
+        Assert.False(allocation.CanDeallocate("n-1-1", out _));
+        Assert.False(allocation.TryDeallocate("n-1-1"));
     }
 
     [Fact]
@@ -262,33 +304,23 @@ public class TalentTreeTests
     {
         TalentBoardAllocation allocation = CreateAllocation();
         Allocate(allocation, "a", 3);
-        Assert.True(allocation.TryAllocate("m", 13)); // spent 4
-        Assert.True(allocation.TryAllocate("d", 12));
-        Assert.True(allocation.TryAllocate("d", 11)); // spent 6
+        Assert.True(allocation.TryAllocate("m", 20)); // spent 4
+        Assert.True(allocation.TryAllocate("d", 20));
+        Assert.True(allocation.TryAllocate("d", 20)); // spent 6
 
-        // 从 a 减到 2 仍 > 0，不影响依赖它的 m：允许
-        Assert.True(allocation.CanDeallocate("a", out string? reason));
-        Assert.Null(reason);
-        Assert.True(allocation.TryDeallocate("a"));
-        Assert.Equal(2, allocation.PointsOf("a"));
-        Assert.Equal(5, allocation.Spent);
-
-        // 再减 a 会因 d 已加点且门槛 0? d 在第 0 列门槛 0，a 在第 0 列门槛 0；m 仍在，a 降到 1 没问题
-        Assert.True(allocation.TryDeallocate("a"));
-        Assert.Equal(1, allocation.PointsOf("a"));
-        Assert.Equal(4, allocation.Spent);
-
-        // a 减到 0 而 m 仍激活 → 必须先取消 m
-        Assert.False(allocation.CanDeallocate("a", out string? blocked));
-        Assert.Contains("后续", blocked);
+        // 前置 a 未满 3 点会破坏已加点的中型 m：a 从 3 减到 2 被拒绝
+        Assert.False(allocation.CanDeallocate("a", out string? reason));
+        Assert.Contains("后续", reason);
         Assert.False(allocation.TryDeallocate("a"));
-        Assert.Equal(1, allocation.PointsOf("a"));
+        Assert.Equal(3, allocation.PointsOf("a"));
 
-        // 先减 m（m = 0）；但此时 spent 4 → 3，d 门槛 0，a 门槛 0，合法
+        // 先取消后续 m（m 减到 0 后，d 门槛 0、spent 仍够）即可减 a
         Assert.True(allocation.TryDeallocate("m"));
         Assert.Equal(0, allocation.PointsOf("m"));
+        Assert.True(allocation.TryDeallocate("a"));
+        Assert.True(allocation.TryDeallocate("a"));
+        Assert.Equal(1, allocation.PointsOf("a"));
         Assert.Equal(3, allocation.Spent);
-        // 现在 a 可以减到 0（剩余 d = 2 点，spent 2）
         Assert.True(allocation.TryDeallocate("a"));
         Assert.Equal(0, allocation.PointsOf("a"));
         Assert.Equal(2, allocation.Spent);
