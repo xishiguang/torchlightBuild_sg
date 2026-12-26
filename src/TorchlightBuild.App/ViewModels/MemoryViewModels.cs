@@ -5,7 +5,7 @@ using TorchlightBuild.Core.Memories;
 
 namespace TorchlightBuild.App.ViewModels;
 
-/// <summary>追忆稀有度按钮：普通（白）/ 魔法（蓝）/ 稀有（紫）/ 卓越（金）/ 至臻（红）。</summary>
+/// <summary>追忆稀有度按钮：稀有（紫）/ 卓越（金）/ 至臻（红）；追忆等级与稀有度绑定（30 / 40 / 50）。</summary>
 public sealed class MemoryRarityOptionViewModel : ObservableObject
 {
     private bool _isSelected;
@@ -22,10 +22,11 @@ public sealed class MemoryRarityOptionViewModel : ObservableObject
 
     public string Label { get; }
 
-    /// <summary>稀有度颜色（白 / 蓝 / 紫 / 金 / 红）。</summary>
+    /// <summary>稀有度颜色（紫 / 金 / 红）。</summary>
     public Brush ColorBrush { get; }
 
-    public string ToolTipText => $"{Label}（{Rarity.ColorName()}）· 最大追忆等级 {Rarity.MaxLevel()} 级";
+    /// <summary>悬停提示：稀有 + 颜色 + 绑定的追忆等级（不可修改）。</summary>
+    public string ToolTipText => $"{Label}（{Rarity.ColorName()}）· 追忆等级 {Rarity.MaxLevel()} 级（不可修改）";
 
     public bool IsSelected
     {
@@ -266,7 +267,7 @@ public sealed class MemoryPickerCandidateViewModel
 }
 
 /// <summary>
-/// 追忆编辑弹窗：点击追忆图标后打开，编辑该追忆的稀有度、强化等级、词条位与词缀 / roll 值。
+/// 追忆编辑弹窗：点击追忆图标后打开，编辑该追忆的稀有度（追忆等级随稀有度自动绑定且不可修改）、词条位与词缀 / roll 值。
 /// 所有修改直接写回 <see cref="MemoryState"/>，再通过 <c>onChanged</c> 通知角色页与计算页刷新。
 /// </summary>
 public sealed class MemoryEditorViewModel : ObservableObject
@@ -312,33 +313,19 @@ public sealed class MemoryEditorViewModel : ObservableObject
     /// <summary>追忆图标。</summary>
     public ImageSource? Icon => AssetImages.MemoryIcon(_definition?.Icon);
 
-    /// <summary>五档稀有度按钮。</summary>
+    /// <summary>三档稀有度按钮（稀有 / 卓越 / 至臻）。</summary>
     public IReadOnlyList<MemoryRarityOptionViewModel> RarityOptions { get; }
 
     /// <summary>五个词条位：基础 1 + 固有 2 + 随机 2。</summary>
     public IReadOnlyList<MemoryAffixSlotViewModel> AffixSlots { get; }
 
-    /// <summary>强化等级（1 ~ 当前稀有度上限）。</summary>
-    public int Level
-    {
-        get => _memory?.Level ?? 1;
-        set
-        {
-            if (_memory is null)
-            {
-                return;
-            }
+    /// <summary>追忆等级：由稀有度决定（稀有 30 / 卓越 40 / 至臻 50），只读不可修改。</summary>
+    public int Level => _memory?.Level ?? MemoryRarity.Rare.MaxLevel();
 
-            _memory.SetLevel(Math.Clamp(value, 1, _memory.MaxLevel));
-            Refresh();
-            _onChanged();
-        }
-    }
+    /// <summary>等级只读文案，例如「30 级」。</summary>
+    public string LevelText => _memory is null ? string.Empty : $"{_memory.Level} 级";
 
-    /// <summary>等级上限文案，例如「/ 30 级」。</summary>
-    public string MaxLevelText => _memory is null ? string.Empty : $"/ {_memory.MaxLevel} 级";
-
-    /// <summary>强化等级带来的特性等级加成说明（30 / 50 级各 +1）。</summary>
+    /// <summary>追忆等级带来的特性等级加成说明（30 / 50 级各 +1）。</summary>
     public string TraitBonusText
     {
         get => _traitBonusText;
@@ -422,7 +409,7 @@ public sealed class MemoryEditorViewModel : ObservableObject
             TraitBonusText = string.Empty;
             HasTraitLevelBonus = false;
             OnPropertyChanged(nameof(Level));
-            OnPropertyChanged(nameof(MaxLevelText));
+            OnPropertyChanged(nameof(LevelText));
             return;
         }
 
@@ -433,19 +420,16 @@ public sealed class MemoryEditorViewModel : ObservableObject
         }
 
         OnPropertyChanged(nameof(Level));
-        OnPropertyChanged(nameof(MaxLevelText));
+        OnPropertyChanged(nameof(LevelText));
 
         int fromLevel = memory.TraitLevelBonusFromLevel;
         int fromAffix = memory.TraitLevelFlat;
         int total = memory.TraitLevelBonus;
-        TraitBonusText = total switch
-        {
-            0 => "强化到 30 / 50 级各 +1 特性等级",
-            _ when fromAffix > 0 && fromLevel > 0 => $"对应特性等级 +{total}（强化 +{fromLevel}、词条 +{fromAffix}）",
-            _ when fromAffix > 0 => $"对应特性等级 +{total}（词条 +{fromAffix}）",
-            1 => "对应特性等级 +1（已强化到 30 级）",
-            _ => $"对应特性等级 +{total}（30 / 50 级）",
-        };
+        TraitBonusText = total <= 0
+            ? "该追忆不提供特性等级加成"
+            : fromAffix > 0
+                ? $"对应特性等级 +{total}（追忆等级 {memory.Level} 级 +{fromLevel}、词条 +{fromAffix}）"
+                : $"对应特性等级 +{total}（追忆等级 {memory.Level} 级 +{fromLevel}）";
         HasTraitLevelBonus = total > 0;
 
         foreach (MemoryAffixSlotViewModel slot in AffixSlots)
@@ -475,9 +459,8 @@ public sealed class MemoryEditorViewModel : ObservableObject
             return;
         }
 
-        // 切换稀有度后，强化等级默认调整为该稀有度的最大等级（普通 10 / 魔法 20 / 稀有 30 / 卓越 40 / 至臻 50）
+        // 追忆等级与稀有度绑定且不可修改（稀有 30 / 卓越 40 / 至臻 50）：设置稀有度即自动变为对应等级
         _memory.SetRarity(option.Rarity);
-        _memory.SetLevel(_memory.MaxLevel);
         Refresh();
         _onChanged();
     }

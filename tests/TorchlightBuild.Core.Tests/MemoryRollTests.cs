@@ -97,7 +97,6 @@ public class MemoryRollTests
         var memory = new MemoryState(MemoryKind.Origin);
         MemoryAffixDefinition def = FireMaxResistance;
         memory.SetRarity(MemoryRarity.Rare);
-        memory.SetLevel(30);
         memory.SetInherent(0, def, 0);
 
         // 默认满值：上限 4
@@ -136,7 +135,6 @@ public class MemoryRollTests
         var state = new BuildState { Level = 90 };
         MemoryState origin = state.Memories.Origin;
         origin.SetRarity(MemoryRarity.Pinnacle);
-        origin.SetLevel(50);
 
         // 固有：移动速度 +(18-22)% → roll 到 20
         MemoryAffixDefinition moveSpeed = Affix(MemoryAffixSlot.Inherent, "移动速度");

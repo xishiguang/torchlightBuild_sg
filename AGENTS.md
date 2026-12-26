@@ -316,7 +316,7 @@ dotnet run --project src/TorchlightBuild.App
   - **选择英雄特性弹窗**（`IsHeroPickerOpen` 控制显隐的居中遮罩，角色页 `Panel.ZIndex = 70`；布局参考游戏内「选择英雄特性」弹窗）：标题栏仅居中标题「选择英雄特性」+ 右上角 `×` 关闭（无底栏、无图例文字，**不显示「已适配 / 计划中 / 不适配」字样**）；下方搜索框（`HeroQuery`，空格分隔多关键词需同时命中、不区分大小写；命中角色名时保留该角色全部特性卡片，否则只保留命中关键词的特性）+ 右侧统计（`HeroPickerSummaryText`：「共 N 个角色 · M 个特性」/「匹配 N 个角色 · M 个特性」）；主体按**角色行**分组（`HeroRows` / `FilteredHeroRows`，`HeroPickRowViewModel`：左侧角色名、右侧该角色的特性卡片，行底 `#151821` 圆角面板），每行最多 3 张卡片 196 × 64（`HeroOptionViewModel`，`HeroPickerItemStyle`：方形头像 + 简称序号主标题如「枪 II」「冰 I」+ 金色特性流派名副标题；简称与官方特性顺序见 `HeroPickCatalog`，如冰焰 吉玛为 冰 I 冰火融合 / 冰 II 冰结之心 / 冰 III 欢愉之焰）；当前已选特性为绿色边框 + 深绿底 + 右上角绿色 ✓ 角标（`IsCurrent`），其余卡片悬停金色边框；无匹配提示（`HasNoHeroMatch`）。点卡片切换角色并关闭弹窗（`CloseHeroPickerCommand`）；
   - 底部信息：英雄描述、角色等级输入框（绑定 `BuildState.Level`）、推荐核心技能。力量 / 敏捷 / 智慧不在界面编辑（`BuildState` 字段保留供计算层使用）。
 - **右 2/3**：`Grid` 行高 `1* / 14 / 2*`。
-  - 上 1/3「追忆选择」卡片：标题 +「槽位 0 – 3」角标 + 右上「点击追忆图标编辑」；4 个槽位（`MemorySlotViewModel`，`CharacterViewModel.MemorySlots`）横向等分 —— 槽位 0 锁定置灰、不可点；槽位 1 / 2 / 3 分别显示 本源的追忆 / 守己的追忆 / 奋进的追忆 的图标、名称与两行状态「稀有度 · 等级/上限」「对应特性 +N」（N = 该追忆强化等级加成 + 词条「英雄特性等级」固定值）。**点击 1 / 2 / 3 图标弹出编辑弹窗**（`MemoryEditorViewModel`，`CharacterViewModel.MemoryEditor`；角色页最上层遮罩，`MemoryEditor.IsOpen` 控制显隐，标题栏 `×` 与底栏「完成」均调用 `CloseCommand` 关闭）：稀有度 5 档（普通白 / 魔法蓝 / 稀有紫 / 卓越金 / 至臻红）、强化等级输入（上限随稀有度）、特性等级加成提示、5 个词条位（基础 1 + 固有 2 + 随机 2；点击词条位在弹窗内展开按标签过滤的候选列表，`×` 清空；区间型词缀右侧出现 roll 下拉框）。规则见第 8 节。
+  - 上 1/3「追忆选择」卡片：标题 +「槽位 0 – 3」角标 + 右上「点击追忆图标编辑」；4 个槽位（`MemorySlotViewModel`，`CharacterViewModel.MemorySlots`）横向等分 —— 槽位 0 锁定置灰、不可点；槽位 1 / 2 / 3 分别显示 本源的追忆 / 守己的追忆 / 奋进的追忆 的图标、名称与两行状态「稀有度 · 追忆等级」（如「稀有 · 30 级」）「对应特性 +N」（N = 该追忆等级加成 + 词条「英雄特性等级」固定值）。**点击 1 / 2 / 3 图标弹出编辑弹窗**（`MemoryEditorViewModel`，`CharacterViewModel.MemoryEditor`；角色页最上层遮罩，`MemoryEditor.IsOpen` 控制显隐，标题栏 `×` 与底栏「完成」均调用 `CloseCommand` 关闭）：稀有度 3 档（稀有紫 / 卓越金 / 至臻红）、只读追忆等级（随稀有度自动绑定：稀有 30 / 卓越 40 / 至臻 50，不可修改，无输入框）、特性等级加成提示、5 个词条位（基础 1 + 固有 2 + 随机 2；点击词条位在弹窗内展开按标签过滤的候选列表，`×` 清空；区间型词缀右侧出现 roll 下拉框）。规则见第 8 节。
   - 下 2/3「英雄特性」卡片：头部 = 标题 + 徽标（`PointsText`：树状英雄显示「特性点 已用 / 携带追忆数」，如 `特性点 1 / 3`；非树状英雄显示「已激活 X / 4」，如 `已激活 2 / 4`）+ 机制提示（`MechanicHint`，说明两种特性规则；**无手动特性等级按钮**）；特性文本按对应追忆算出的特性等级显示（基础 1 级 + 对应追忆 30 / 50 级加成 + 该追忆词条「英雄特性等级」固定值，不超过该特性 `MaxTier`）。内容区按机制二选一：
     - 普通英雄：**星座式特性面板**（`Border` + `Viewbox`，设计画布 `TraitCanvasWidth = 800` × `TraitCanvasHeight = 400`，按可用区域等比缩放、不滚动；参照用户提供的游戏截图重做，树状英雄不动）：
       - 左：基础特性大光球（`BaseOrbLeft / BaseOrbTop`，直径 112，紫色发光 + 星轨环绕），**默认激活**；下方显示名称与「基础特性 · 默认激活」角标，悬停 ToolTip 显示基础特性完整效果（`BaseTrait.ToolTipText`）；
@@ -354,10 +354,9 @@ dotnet run --project src/TorchlightBuild.App
 
 ### 8.2 稀有度与等级
 
-- 稀有度五档与颜色：普通（白）/ 魔法（蓝）/ 稀有（紫）/ 卓越（金）/ 至臻（红）。
-- 最大追忆等级：普通 10 / 魔法 20 / 稀有 30 / 卓越 40 / 至臻 50；等级范围 1 ~ 上限，降低稀有度时等级被压到新上限。
-- **编辑弹窗里选择稀有度后，强化等级自动设为该稀有度的最大等级**（`MemoryEditorViewModel.OnRaritySelected`：`SetRarity` 后 `SetLevel(MaxLevel)`）。
-- **特性等级**：强化到 30 级、50 级时该追忆提供的特性等级各 +1（`MemoryRules.TraitLevelBonusFromLevel`，单件最多 +2）；追忆词条「英雄特性等级」为固定值（如固有 +2，`MemoryState.TraitLevelFlat`），计入同一追忆。单个追忆总加成 `MemoryState.TraitLevelBonus = TraitLevelBonusFromLevel + TraitLevelFlat`。**特性等级按对应追忆计算：基础 1 级 + 对应追忆加成**，对应关系（按需求等级，树状与非树状通用）45 级特性 ↔ 本源、60 级 ↔ 守己、75 级 ↔ 奋进（`Hero.MemoryKindForRequiredLevel`；`MemorySummary.TraitLevelBonusFor(kind)` / `TraitLevelFor(kind)`；`BuildState.MemoryTraitLevelBonusFor(kind)` / `TraitLevelForMemory(kind)`，未携带时加成为 0），词条固定值只作用于所在追忆对应的特性；界面按特性 `MaxTier` 截断。槽位卡状态显示「对应特性 +N」（总加成），编辑弹窗显示「对应特性等级 +N（强化 +a、词条 +b）」，词缀总览副标题显示该追忆的特性等级总加成。
+- 稀有度只保留三档与颜色：**稀有（紫）/ 卓越（金）/ 至臻（红）**（普通、魔法已删除，`MemoryRarity` 不含 Common / Magic；`MemoryRarities.All` 只列出这三档）。
+- **追忆等级与稀有度绑定且不可修改**：稀有 30 级、卓越 40 级、至臻 50 级（`MemoryRarities.MaxLevel`）；**默认稀有（30 级）**。`MemoryState.Level => Rarity.MaxLevel()` 为只读派生属性，**没有 `SetLevel`**，`Level` 也没有 setter；`SetRarity` 只切换稀有度并自动同步等级与基础词条档位。编辑弹窗没有等级输入框，只读显示「30 级 / 40 级 / 50 级」。
+- **特性等级**：追忆等级 30 级时该追忆提供的特性等级 +1、50 级再 +1（`MemoryRules.TraitLevelBonusFromLevel`，单件最多 +2；即稀有 / 卓越 +1、至臻 +2）；追忆词条「英雄特性等级」为固定值（如固有 +2，`MemoryState.TraitLevelFlat`），计入同一追忆。单个追忆总加成 `MemoryState.TraitLevelBonus = TraitLevelBonusFromLevel + TraitLevelFlat`。**特性等级按对应追忆计算：基础 1 级 + 对应追忆加成**，对应关系（按需求等级，树状与非树状通用）45 级特性 ↔ 本源、60 级 ↔ 守己、75 级 ↔ 奋进（`Hero.MemoryKindForRequiredLevel`；`MemorySummary.TraitLevelBonusFor(kind)` / `TraitLevelFor(kind)`；`BuildState.MemoryTraitLevelBonusFor(kind)` / `TraitLevelForMemory(kind)`，未携带时加成为 0），词条固定值只作用于所在追忆对应的特性；界面按特性 `MaxTier` 截断。槽位卡状态显示「稀有度 · N 级」「对应特性 +N」（总加成），编辑弹窗显示「对应特性等级 +N（追忆等级 30/40/50 级 +a、词条 +b）」，词缀总览副标题显示「稀有度（颜色）· N 级 · 特性等级 +X」。
 
 ### 8.3 词条与数值
 
@@ -365,7 +364,7 @@ dotnet run --project src/TorchlightBuild.App
 - 基础词条（基础属性）的数值随追忆等级变化：tlidb 共 40 档（1 档最好 = 50 级，40 档最差 = 1 级），当前按等级 1..50 线性映射到 40 档（**占位假设，待游戏内校准**）。
 - 固有词条档位 T1 ~ T3，随机词条档位 T0 ~ T3；界面选择时默认取最好档（下标 0）与满值品质（`ratio = 1`）。
 - **roll 值**：区间型档位（`tier.HasRange`，如 `+(2-4)% 火焰抗性上限`）可在 `tier.RollValues()` 中选择具体数值 —— 整数区间逐整数列举（2 / 3 / 4），非整数区间 10 等分；固定值（下限 = 上限）与纯文本词缀没有 roll 选择。`tier.RatioForValue(value)` 换算 `ratio`，`MemoryState.SetAffixRoll(slot, index, ratio)` 写回且只改数值 / 展示文本不改档位；`MemoryAffixRef.DisplayText = tier.TextForValue(Value)` 把区间替换为所选值（如 `+3% 火焰抗性上限`，负区间 `(-60--40)%` → `-50%`）；原始区间文本仍保留在 `MemoryAffixRef.Text`（词缀库页用）。界面：编辑弹窗每个词条位在 `HasRoll` 时显示 roll 下拉框（`MemoryAffixSlotViewModel.RollOptions` / `SelectedRoll`），默认上限。
-- `BuildState.Memories` 默认为空装配（不引入追忆加成）；应用启动时由 `CharacterViewModel` 调用 `MemoryDefaults.Apply` 套用默认装配：三个槽位均为 稀有 30 级 + 各自第一条基础属性。修改追忆后调用 `BuildState.NotifyMemoriesChanged()`。
+- `BuildState.Memories` 默认即「三个槽位各一件稀有 30 级追忆」（`MemoryState` 构造默认 `MemoryRarity.Rare`、30 级；因此默认汇总 `TraitLevelFromMemoryLevel = 3`）；应用启动时由 `CharacterViewModel` 调用 `MemoryDefaults.Apply` 再为没有基础词条的槽位装上各自第一条基础属性。修改追忆后调用 `BuildState.NotifyMemoriesChanged()`。
 - 追忆汇总 `MemoryCalculator.Summarize` 已被 `DamageCalculator` / `SurvivalCalculator` 读取，但「计算」页当前**只展示词缀列表，不展示也不计算实际输出与生存**。
 
 ### 8.4 计算页词缀列表（三级展开）
@@ -393,10 +392,10 @@ dotnet run --project src/TorchlightBuild.App
 
 | 文件 | 职责 |
 | --- | --- |
-| `Memories/MemoryEnums.cs` | `MemoryKind` / `MemoryRarity` / `MemoryAffixSlot`、`MemoryRules`（数量、上限、特性加成、等级→档位映射）、显示名与颜色 |
+| `Memories/MemoryEnums.cs` | `MemoryKind` / `MemoryRarity`（仅 Rare / Excellent / Pinnacle）/ `MemoryAffixSlot`、`MemoryRules`（数量、上限、特性加成、等级→档位映射）、显示名与颜色、`MemoryRarities.MaxLevel`（稀有 30 / 卓越 40 / 至臻 50） |
 | `Memories/MemoryAffixDefinition.cs`、`MemoryAffixTier.cs` | 追忆词缀定义（档位、`Eligible` 标签过滤、`TextAt` / `ValueAt` / `ValueForLevel`、roll：`RollValues` / `RatioForValue` / `TextForValue`） |
 | `Memories/MemoryDefinition.cs`、`MemoryDatabase.cs` | 一件追忆（图标 + 三个词缀池）；内嵌 `Data/memories.json` 加载 |
-| `Memories/MemoryState.cs`、`MemoryLoadout.cs`、`MemoryDefaults.cs` | 单件追忆的稀有度 / 等级 / 已选词条 / roll（`SetAffixRoll`）；三槽位集合；默认装配 |
+| `Memories/MemoryState.cs`、`MemoryLoadout.cs`、`MemoryDefaults.cs` | 单件追忆的稀有度 / 只读等级（`Level => Rarity.MaxLevel()`，不可修改）/ 已选词条 / roll（`SetAffixRoll`）；三槽位集合；默认装配（稀有 30 级） |
 | `Memories/MemoryAffixRef.cs`、`MemoryCalculator.cs` | 已选词缀（档位 + 品质比例）与汇总 |
 | `Items/BuildAffixList.cs` | 计算页词缀总览收集器 `BuildAffixListBuilder` |
 | `Items/AffixCatalog.cs` | 词缀库页词缀总览 `AffixCatalogBuilder`（`Build` / `Filter`） |
@@ -417,8 +416,8 @@ dotnet run --project src/TorchlightBuild.App
 - [x] 角色页布局：左 1/3 角色选择 + 大图；右 2/3 上下 1 : 2 = 追忆选择（0~3 槽位）/ 英雄特性
 - [x] 英雄特性数据接入（28 个英雄，tlidb 抓取；特性分两种：非树状 = 四个互斥选择（需求等级 1 默认激活，45 / 60 / 75 由 本源 / 守己 / 奋进 追忆激活），树状 = 每携带一个追忆特性天赋点 +1；3 个树状特性英雄的选点规则与界面）
 - [x] 基础数值与公式：生命/护盾/护甲/抗性/闪避/充能/返还/EHP + 三类点伤/属性/暴击/速度/移动速度（含测试）
-- [x] 追忆：1 / 2 / 3 号槽位接入 tlidb 数据（1 基础 + 2 固有 + 2 随机；稀有度五档与等级上限；30 / 50 级特性 +1；按标签过滤选词条；槽位 0 锁定）
-- [x] 追忆编辑改为点击图标弹出 dialog；切换稀有度等级自动设为该稀有度上限；区间型词缀可选 roll 值（如 2~4）
+- [x] 追忆：1 / 2 / 3 号槽位接入 tlidb 数据（1 基础 + 2 固有 + 2 随机；稀有度三档：稀有 30 / 卓越 40 / 至臻 50，等级与稀有度绑定且不可修改；30 / 50 级特性 +1；按标签过滤选词条；槽位 0 锁定）
+- [x] 追忆编辑改为点击图标弹出 dialog；删除普通 / 魔法稀有度，默认稀有 30 级，等级不可修改；区间型词缀可选 roll 值（如 2~4）
 - [x] 计算页：只读展示其他页签物品的词缀列表，三级展开（来源页签 → 实际物品 → 物品上的词条；当前为「角色」页签下追忆 1 / 2 / 3 的 5 个词条位；已移除原临时输入 / 指标卡 / 生存伤害明细）
 - [x] 词缀库页签（顶栏右侧，计算左侧）：只读展示全部已记录词缀（追忆词缀 234 + 通用词条库 13）并支持关键词搜索
 - [ ] 计算页词缀列表接入装备 / 天赋 / 神格 / 天命 / 宠物物品模型

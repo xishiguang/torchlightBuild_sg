@@ -110,7 +110,7 @@ public static class BuildAffixListBuilder
     {
         string rarityName = memory.Rarity.DisplayName();
         string colorName = memory.Rarity.ColorName();
-        string subtitle = $"{rarityName}（{colorName}）· {memory.Level} / {memory.MaxLevel} 级";
+        string subtitle = $"{rarityName}（{colorName}）· {memory.Level} 级";
         if (memory.TraitLevelBonus > 0)
         {
             subtitle += $" · 特性等级 +{memory.TraitLevelBonus}";

@@ -1,11 +1,12 @@
 namespace TorchlightBuild.Core.Memories;
 
 /// <summary>
-/// 一个槽位上的追忆实例：种类（= 槽位）+ 稀有度 + 强化等级 + 已选词条
+/// 一个槽位上的追忆实例：种类（= 槽位）+ 稀有度 + 已选词条
 /// （1 基础词条、2 固有词条、2 随机词条）。
 /// <para>
-/// 规则（见 AGENTS.md 第 8 节）：稀有度决定最大追忆等级（普通 10 / 魔法 20 / 稀有 30 / 卓越 40 / 至臻 50）；
-/// 强化到 30 / 50 级时该追忆提供的特性等级各 +1；基础词条数值随强化等级变化（40 档线性映射，占位假设）。
+/// 规则（见 AGENTS.md 第 8 节）：追忆等级与稀有度绑定且不可修改 —— 稀有 30 级 / 卓越 40 级 / 至臻 50 级
+/// （默认稀有 30 级）；追忆等级 30 级时该追忆提供的特性等级 +1、50 级再 +1（即稀有 / 卓越 +1、至臻 +2）；
+/// 基础词条数值随追忆等级变化（40 档线性映射，占位假设）。
 /// </para>
 /// </summary>
 public sealed class MemoryState
@@ -24,16 +25,16 @@ public sealed class MemoryState
     /// <summary>槽位编号：1 / 2 / 3。</summary>
     public int Slot => (int)Kind;
 
-    /// <summary>稀有度，决定最大强化等级。默认普通（白色），最大 10 级。</summary>
-    public MemoryRarity Rarity { get; private set; } = MemoryRarity.Common;
+    /// <summary>稀有度，与追忆等级绑定。默认稀有（紫色，30 级）。</summary>
+    public MemoryRarity Rarity { get; private set; } = MemoryRarity.Rare;
 
-    /// <summary>强化等级（1 ~ 稀有度上限）。默认 1 级。</summary>
-    public int Level { get; private set; } = 1;
+    /// <summary>追忆等级：完全由稀有度决定且不可修改（稀有 30 / 卓越 40 / 至臻 50）。</summary>
+    public int Level => Rarity.MaxLevel();
 
-    /// <summary>当前稀有度的最大强化等级。</summary>
+    /// <summary>当前等级（= 稀有度绑定的等级）。</summary>
     public int MaxLevel => Rarity.MaxLevel();
 
-    /// <summary>强化等级带来的特性等级加成：30 级 +1，50 级再 +1（0 ~ 2）。</summary>
+    /// <summary>追忆等级带来的特性等级加成：30 级 +1，50 级再 +1（0 ~ 2）。</summary>
     public int TraitLevelBonusFromLevel => MemoryRules.TraitLevelBonusFromLevel(Level);
 
     /// <summary>该追忆词条提供的「英雄特性等级」固定值合计（如固有词条 +2；纯文本词条不计）。</summary>
@@ -105,22 +106,10 @@ public sealed class MemoryState
         }
     }
 
-    /// <summary>设置稀有度：若当前等级超过新上限，则同步压到上限，并同步基础词条档位。</summary>
+    /// <summary>设置稀有度：等级随稀有度自动变为绑定等级（稀有 30 / 卓越 40 / 至臻 50），并同步基础词条档位。</summary>
     public void SetRarity(MemoryRarity rarity)
     {
         Rarity = rarity;
-        if (Level > rarity.MaxLevel())
-        {
-            Level = rarity.MaxLevel();
-        }
-
-        SyncBaseTier();
-    }
-
-    /// <summary>设置强化等级（钳制到 1 ~ 稀有度上限），并同步基础词条档位。</summary>
-    public void SetLevel(int level)
-    {
-        Level = Math.Clamp(level, 1, MaxLevel);
         SyncBaseTier();
     }
 
@@ -224,7 +213,7 @@ public sealed class MemoryState
         }
     }
 
-    /// <summary>清空全部词条（保留稀有度与强化等级）。</summary>
+    /// <summary>清空全部词条（保留稀有度与等级）。</summary>
     public void ClearAffixes()
     {
         BaseAffix = null;

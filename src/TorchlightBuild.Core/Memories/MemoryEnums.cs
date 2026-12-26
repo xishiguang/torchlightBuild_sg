@@ -17,14 +17,20 @@ public enum MemoryKind
     Progress = 3,
 }
 
-/// <summary>追忆稀有度：普通（白）/ 魔法（蓝）/ 稀有（紫）/ 卓越（金）/ 至臻（红）。</summary>
+/// <summary>
+/// 追忆稀有度：稀有（紫）/ 卓越（金）/ 至臻（红）三档。
+/// 追忆等级与稀有度绑定且不可修改：稀有 30 级、卓越 40 级、至臻 50 级。
+/// </summary>
 public enum MemoryRarity
 {
-    Common,
-    Magic,
-    Rare,
-    Excellent,
-    Pinnacle,
+    /// <summary>稀有（紫）：追忆 30 级。</summary>
+    Rare = 3,
+
+    /// <summary>卓越（金）：追忆 40 级。</summary>
+    Excellent = 4,
+
+    /// <summary>至臻（红）：追忆 50 级。</summary>
+    Pinnacle = 5,
 }
 
 /// <summary>追忆词条位：1 条基础词条 + 2 条固有词条 + 2 条随机词条（复苏词条暂不纳入）。</summary>
@@ -43,7 +49,7 @@ public enum MemoryAffixSlot
 /// <summary>追忆的固定规则常量与派生显示名。</summary>
 public static class MemoryRules
 {
-    /// <summary>追忆的全局最高强化等级（至臻）。</summary>
+    /// <summary>追忆的全局最高等级（至臻 50 级）。</summary>
     public const int AbsoluteMaxLevel = 50;
 
     /// <summary>强化到该等级：追忆提供的特性等级 +1。</summary>
@@ -83,7 +89,7 @@ public static class MemoryRules
 
     /// <summary>
     /// 基础属性档位：tlidb 给出 40 档（档 1 = 最好 = 追忆 50 级，档 40 = 最差 = 追忆 1 级）。
-    /// 这里按强化等级 1..50 线性映射到 [0, tierCount - 1]（0 = 最好档）。
+    /// 这里按追忆等级 1..50 线性映射到 [0, tierCount - 1]（0 = 最好档）。
     /// <para>tlidb 未公开逐级门槛，线性映射为占位假设，待游戏内实测校准。</para>
     /// </summary>
     public static int BaseTierIndexForLevel(int level, int tierCount)
@@ -135,29 +141,26 @@ public static class MemoryKinds
     public static int SlotIndex(this MemoryKind kind) => (int)kind;
 }
 
-/// <summary><see cref="MemoryRarity"/> 的显示名、颜色与最大追忆等级。</summary>
+/// <summary><see cref="MemoryRarity"/> 的显示名、颜色与绑定的追忆等级。</summary>
 public static class MemoryRarities
 {
+    /// <summary>三档稀有度：稀有 / 卓越 / 至臻（普通、魔法已删除）。</summary>
     public static IReadOnlyList<MemoryRarity> All { get; } = new[]
     {
-        MemoryRarity.Common, MemoryRarity.Magic, MemoryRarity.Rare, MemoryRarity.Excellent, MemoryRarity.Pinnacle,
+        MemoryRarity.Rare, MemoryRarity.Excellent, MemoryRarity.Pinnacle,
     };
 
     public static string DisplayName(this MemoryRarity rarity) => rarity switch
     {
-        MemoryRarity.Common => "普通",
-        MemoryRarity.Magic => "魔法",
         MemoryRarity.Rare => "稀有",
         MemoryRarity.Excellent => "卓越",
         MemoryRarity.Pinnacle => "至臻",
         _ => throw new ArgumentOutOfRangeException(nameof(rarity), rarity, "未知的追忆稀有度。"),
     };
 
-    /// <summary>稀有度对应的颜色名：白 / 蓝 / 紫 / 金 / 红。</summary>
+    /// <summary>稀有度对应的颜色名：紫 / 金 / 红。</summary>
     public static string ColorName(this MemoryRarity rarity) => rarity switch
     {
-        MemoryRarity.Common => "白",
-        MemoryRarity.Magic => "蓝",
         MemoryRarity.Rare => "紫",
         MemoryRarity.Excellent => "金",
         MemoryRarity.Pinnacle => "红",
@@ -167,19 +170,15 @@ public static class MemoryRarities
     /// <summary>界面用稀有度颜色（深色主题上的高亮色）。</summary>
     public static string ColorHex(this MemoryRarity rarity) => rarity switch
     {
-        MemoryRarity.Common => "#E6E9F0",
-        MemoryRarity.Magic => "#5AA9FF",
         MemoryRarity.Rare => "#B07CFF",
         MemoryRarity.Excellent => "#F0C24B",
         MemoryRarity.Pinnacle => "#FF5A5A",
         _ => throw new ArgumentOutOfRangeException(nameof(rarity), rarity, "未知的追忆稀有度。"),
     };
 
-    /// <summary>该稀有度的最大追忆等级：普通 10 / 魔法 20 / 稀有 30 / 卓越 40 / 至臻 50。</summary>
+    /// <summary>该稀有度绑定的追忆等级（不可修改）：稀有 30 / 卓越 40 / 至臻 50。</summary>
     public static int MaxLevel(this MemoryRarity rarity) => rarity switch
     {
-        MemoryRarity.Common => 10,
-        MemoryRarity.Magic => 20,
         MemoryRarity.Rare => 30,
         MemoryRarity.Excellent => 40,
         MemoryRarity.Pinnacle => 50,

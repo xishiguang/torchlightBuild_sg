@@ -10,10 +10,10 @@ namespace TorchlightBuild.Core.Memories;
 /// </summary>
 public static class MemoryDefaults
 {
-    /// <summary>默认稀有度：稀有（紫），最大 30 级。</summary>
+    /// <summary>默认稀有度：稀有（紫），绑定追忆等级 30 级。</summary>
     public const MemoryRarity DefaultRarity = MemoryRarity.Rare;
 
-    /// <summary>默认强化等级：30 级（恰好触发第一次特性等级 +1）。</summary>
+    /// <summary>默认追忆等级：30 级（由默认稀有度「稀有」绑定）；写死常量，仅供展示与测试引用。</summary>
     public const int DefaultLevel = 30;
 
     /// <summary>给三个槽位应用默认追忆（已装配词条的槽位保持不动）。</summary>
@@ -31,7 +31,6 @@ public static class MemoryDefaults
             }
 
             state.SetRarity(DefaultRarity);
-            state.SetLevel(DefaultLevel);
             if (state.BaseAffix is null && definition.BaseAffixes.Count > 0)
             {
                 state.SetBaseAffix(definition.BaseAffixes[0]);

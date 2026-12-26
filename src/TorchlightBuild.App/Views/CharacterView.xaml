@@ -100,7 +100,7 @@
             </Setter>
         </Style>
 
-        <!-- 追忆稀有度按钮（普通 / 魔法 / 稀有 / 卓越 / 至臻） -->
+        <!-- 追忆稀有度按钮（稀有 / 卓越 / 至臻；追忆等级与稀有度绑定：30 / 40 / 50） -->
         <Style x:Key="MemoryRarityChipStyle" TargetType="Button">
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Focusable" Value="False" />
@@ -718,7 +718,7 @@
 
                     <!-- 底部说明 -->
                     <TextBlock Grid.Row="2" Margin="0,8,0,0" FontSize="11" Foreground="{StaticResource Brush.TextMuted}"
-                               Text="0 号暂不可选 · 每件追忆：1 基础 + 2 固有 + 2 随机 · 本源 / 守己 / 奋进追忆分别对应 45 / 60 / 75 级特性：激活该组（树状特性每携带一个追忆，特性天赋点 +1）并决定其等级（基础 1 级 + 追忆 30 / 50 级各 +1 + 词条「英雄特性等级」）· 点击追忆图标编辑"
+                               Text="0 号暂不可选 · 每件追忆：1 基础 + 2 固有 + 2 随机 · 稀有度仅 稀有 30 / 卓越 40 / 至臻 50 三档（等级随稀有度绑定，不可修改） · 本源 / 守己 / 奋进追忆分别对应 45 / 60 / 75 级特性：激活该组（树状特性每携带一个追忆，特性天赋点 +1）并决定其等级（基础 1 级 + 追忆 30 / 50 级各 +1 + 词条「英雄特性等级」）· 点击追忆图标编辑"
                                TextWrapping="Wrap" />
                 </Grid>
             </Border>
@@ -1255,7 +1255,7 @@
                             <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
                                 <TextBlock Text="{Binding MemoryEditor.Title}" FontSize="15" FontWeight="SemiBold"
                                            Foreground="{StaticResource Brush.TextPrimary}" />
-                                <TextBlock Text="编辑追忆 · 稀有度 / 强化等级 / 词缀与 roll 值" FontSize="11" Margin="0,2,0,0"
+                                <TextBlock Text="编辑追忆 · 稀有度（决定追忆等级）/ 词缀与 roll 值" FontSize="11" Margin="0,2,0,0"
                                            Foreground="{StaticResource Brush.TextMuted}" />
                             </StackPanel>
                             <Button Grid.Column="2" Content="×" Style="{StaticResource MemoryClearButtonStyle}"
@@ -1286,20 +1286,21 @@
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
-                                    <TextBlock Text="切换后等级自动设为该稀有度上限" FontSize="10.5" Margin="8,0,0,0"
+                                    <TextBlock Text="追忆等级与稀有度绑定：稀有 30 / 卓越 40 / 至臻 50，不可修改" FontSize="10.5" Margin="8,0,0,0"
                                                Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" />
                                 </StackPanel>
 
-                                <!-- 等级 + 特性加成 -->
+                                <!-- 追忆等级（只读，由稀有度绑定）+ 特性加成 -->
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,12,0,0">
-                                    <TextBlock Text="强化等级" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                    <TextBox Width="46"
-                                             Style="{StaticResource LevelBoxStyle}"
-                                             TextAlignment="Center"
-                                             ToolTip="追忆强化等级（上限由稀有度决定：普通 10 / 魔法 20 / 稀有 30 / 卓越 40 / 至臻 50）"
-                                             Text="{Binding MemoryEditor.Level, UpdateSourceTrigger=PropertyChanged}" />
-                                    <TextBlock Text="{Binding MemoryEditor.MaxLevelText}" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}"
-                                               VerticalAlignment="Center" Margin="4,0,12,0" />
+                                    <TextBlock Text="追忆等级" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <Border Background="#1E2433" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1"
+                                            CornerRadius="5" Padding="10,3" MinWidth="46"
+                                            ToolTip="追忆等级与稀有度绑定，不可修改：稀有 30 级 / 卓越 40 级 / 至臻 50 级">
+                                        <TextBlock Text="{Binding MemoryEditor.LevelText}" FontSize="12" FontWeight="SemiBold"
+                                                   Foreground="#FFFFFF" HorizontalAlignment="Center" />
+                                    </Border>
+                                    <TextBlock Text="随稀有度自动绑定，不可修改" FontSize="10.5" Foreground="{StaticResource Brush.TextMuted}"
+                                               VerticalAlignment="Center" Margin="8,0,12,0" />
                                     <TextBlock Text="{Binding MemoryEditor.TraitBonusText}" FontSize="11" VerticalAlignment="Center">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">

@@ -189,55 +189,63 @@ public class MemoryTests
     // ---------- 稀有度与等级 ----------
 
     [Theory]
-    [InlineData(MemoryRarity.Common, "普通", "白", 10)]
-    [InlineData(MemoryRarity.Magic, "魔法", "蓝", 20)]
     [InlineData(MemoryRarity.Rare, "稀有", "紫", 30)]
     [InlineData(MemoryRarity.Excellent, "卓越", "金", 40)]
     [InlineData(MemoryRarity.Pinnacle, "至臻", "红", 50)]
-    public void Rarity_HasExpectedNameColorAndMaxLevel(MemoryRarity rarity, string name, string color, int maxLevel)
+    public void Rarity_HasExpectedNameColorAndLevel(MemoryRarity rarity, string name, string color, int level)
     {
         Assert.Equal(name, rarity.DisplayName());
         Assert.Equal(color, rarity.ColorName());
-        Assert.Equal(maxLevel, rarity.MaxLevel());
+        Assert.Equal(level, rarity.MaxLevel());
     }
 
     [Fact]
-    public void Level_IsClampedByRarity_AndRarityChangeClampsLevel()
+    public void OnlyThreeRarities_Remain_AndCommonMagicAreDeleted()
+    {
+        Assert.Equal(
+            new[] { MemoryRarity.Rare, MemoryRarity.Excellent, MemoryRarity.Pinnacle },
+            MemoryRarities.All);
+        Assert.Equal(new[] { "稀有", "卓越", "至臻" }, MemoryRarities.All.Select(r => r.DisplayName()));
+        Assert.DoesNotContain("普通", Enum.GetNames(typeof(MemoryRarity)));
+        Assert.DoesNotContain("魔法", Enum.GetNames(typeof(MemoryRarity)));
+        Assert.DoesNotContain("Common", Enum.GetNames(typeof(MemoryRarity)));
+        Assert.DoesNotContain("Magic", Enum.GetNames(typeof(MemoryRarity)));
+    }
+
+    [Fact]
+    public void Level_IsBoundToRarity_AndCannotBeModified()
     {
         var state = new MemoryState(MemoryKind.Origin);
-        Assert.Equal(MemoryRarity.Common, state.Rarity);
-        Assert.Equal(1, state.Level);
-        Assert.Equal(10, state.MaxLevel);
+        Assert.Equal(MemoryRarity.Rare, state.Rarity); // 默认稀有
+        Assert.Equal(30, state.Level);                 // 默认 30 级
+        Assert.Equal(30, state.MaxLevel);
 
-        state.SetRarity(MemoryRarity.Rare);
-        state.SetLevel(30);
-        Assert.Equal(30, state.Level);
-        state.SetLevel(99);
-        Assert.Equal(30, state.Level); // 稀有上限 30
-        state.SetLevel(0);
-        Assert.Equal(1, state.Level);
+        state.SetRarity(MemoryRarity.Excellent);
+        Assert.Equal(40, state.Level);
+        Assert.Equal(40, state.MaxLevel);
 
         state.SetRarity(MemoryRarity.Pinnacle);
-        state.SetLevel(50);
         Assert.Equal(50, state.Level);
-        state.SetRarity(MemoryRarity.Common);
-        Assert.Equal(MemoryRarity.Common, state.Rarity);
-        Assert.Equal(10, state.Level); // 稀有度降级后等级被压到 10
+        Assert.Equal(50, state.MaxLevel);
+
+        state.SetRarity(MemoryRarity.Rare);
+        Assert.Equal(30, state.Level);
+
+        // 追忆等级不可修改：不提供 SetLevel 方法，Level 属性也没有 setter
+        Assert.Null(typeof(MemoryState).GetMethod("SetLevel"));
+        Assert.Null(typeof(MemoryState).GetProperty(nameof(MemoryState.Level))!.SetMethod);
     }
 
     [Theory]
-    [InlineData(1, 0)]
-    [InlineData(29, 0)]
-    [InlineData(30, 1)]
-    [InlineData(49, 1)]
-    [InlineData(50, 2)]
-    public void TraitLevelBonus_FromMemoryLevel(int level, int expected)
+    [InlineData(MemoryRarity.Rare, 1)]
+    [InlineData(MemoryRarity.Excellent, 1)]
+    [InlineData(MemoryRarity.Pinnacle, 2)]
+    public void TraitLevelBonus_ComesFromBoundMemoryLevel(MemoryRarity rarity, int expected)
     {
-        Assert.Equal(expected, MemoryRules.TraitLevelBonusFromLevel(level));
-
         var state = new MemoryState(MemoryKind.Origin);
-        state.SetRarity(MemoryRarity.Pinnacle);
-        state.SetLevel(level);
+        state.SetRarity(rarity);
+        Assert.Equal(rarity.MaxLevel(), state.Level);
+        Assert.Equal(expected, MemoryRules.TraitLevelBonusFromLevel(state.Level));
         Assert.Equal(expected, state.TraitLevelBonusFromLevel);
     }
 
@@ -264,23 +272,29 @@ public class MemoryTests
     }
 
     [Fact]
-    public void BaseAffix_TierFollowsLevel_WhenLevelChanges()
+    public void BaseAffix_TierFollowsBoundRarityLevel()
     {
+        MemoryAffixDefinition strength = Affix(Origin, MemoryAffixSlot.Base, "力量");
         var state = new MemoryState(MemoryKind.Origin);
         state.SetRarity(MemoryRarity.Pinnacle);
-        state.SetBaseAffix(Affix(Origin, MemoryAffixSlot.Base, "力量"));
+        state.SetBaseAffix(strength);
 
-        state.SetLevel(1);
-        Assert.Equal(10, state.BaseAffixValue);
-        Assert.Equal("40", state.BaseAffixTierLabel);
+        // 至臻 50 级：最好档（档 1，+90 力量）
+        Assert.Equal(50, state.Level);
+        Assert.Equal(90, state.BaseAffixValue);
+        Assert.Equal("1", state.BaseAffixTierLabel);
 
-        state.SetLevel(30);
+        // 稀有 30 级：档 17（+58 力量）
+        state.SetRarity(MemoryRarity.Rare);
+        Assert.Equal(30, state.Level);
         Assert.Equal(58, state.BaseAffixValue);
         Assert.Equal("17", state.BaseAffixTierLabel);
 
-        state.SetLevel(50);
-        Assert.Equal(90, state.BaseAffixValue);
-        Assert.Equal("1", state.BaseAffixTierLabel);
+        // 卓越 40 级：档位与数值按 40 级重新换算
+        state.SetRarity(MemoryRarity.Excellent);
+        Assert.Equal(40, state.Level);
+        Assert.Equal(strength.ValueForLevel(40), state.BaseAffixValue);
+        Assert.Equal(strength.TierAt(strength.TierIndexForLevel(40)).Label, state.BaseAffixTierLabel);
 
         state.SetBaseAffix(null);
         Assert.Null(state.BaseAffix);
@@ -311,13 +325,16 @@ public class MemoryTests
     // ---------- 汇总（同名相加） ----------
 
     [Fact]
-    public void Summarize_EmptyLoadout_IsEmpty()
+    public void Summarize_DefaultLoadout_IsThreeRareThirtyMemories()
     {
+        // 追忆默认稀有 30 级（等级由稀有度绑定）：三个槽位各提供特性等级 +1
         MemorySummary summary = MemoryCalculator.Summarize(new MemoryLoadout());
-        Assert.Equal(0, summary.EquippedMemories);
-        Assert.Equal(0, summary.TraitLevelBonus);
-        Assert.False(summary.HasAnyEffect);
+        Assert.Equal(3, summary.EquippedMemories);
+        Assert.Equal(3, summary.TraitLevelFromMemoryLevel);
+        Assert.Equal(3, summary.TraitLevelBonus);
+        Assert.True(summary.HasAnyEffect);
         Assert.Equal(0, summary.Strength);
+        Assert.Equal(0, summary.NumericAffixCount);
 
         // null 也能安全汇总
         Assert.Equal(0, MemoryCalculator.Summarize(null).EquippedMemories);
@@ -332,15 +349,14 @@ public class MemoryTests
         // 三个追忆各放一条「+(18-22)% 移动速度」T1（满值 22）：同名相加 = 66
         foreach (MemoryState memory in loadout.All)
         {
-            memory.SetRarity(MemoryRarity.Rare);
-            memory.SetLevel(10); // 10 级，不触发 30 级特性加成
+            memory.SetRarity(MemoryRarity.Rare); // 默认稀有 30 级
             memory.SetInherent(0, moveSpeed, tierIndex: 0);
         }
 
         MemorySummary summary = MemoryCalculator.Summarize(loadout);
         Assert.Equal(66, summary.MovementSpeedIncreasedPercent, 6);
         Assert.Equal(3, summary.EquippedMemories);
-        Assert.Equal(0, summary.TraitLevelBonus);
+        Assert.Equal(3, summary.TraitLevelBonus); // 三个稀有 30 级追忆各 +1
 
         // 品质比例 0.5：每条取中值 20 → 合计 60
         loadout.Origin.SetInherent(0, moveSpeed, tierIndex: 0, ratio: 0.5);
@@ -357,7 +373,6 @@ public class MemoryTests
         // 本源的追忆：稀有 30 级 + 基础力量（58）+ 固有暴击伤害 T1（42）+ 固有英雄特性等级（+2）+ 随机攻击暴击值 T2（60）
         MemoryState origin = loadout.Origin;
         origin.SetRarity(MemoryRarity.Rare);
-        origin.SetLevel(30);
         origin.SetBaseAffix(Affix(Origin, MemoryAffixSlot.Base, "力量"));
         origin.SetInherent(0, Affix(Origin, MemoryAffixSlot.Inherent, "暴击伤害"), 0);
         origin.SetInherent(1, Affix(Origin, MemoryAffixSlot.Inherent, "英雄特性等级"), 0);
@@ -366,14 +381,12 @@ public class MemoryTests
         // 守己的追忆：卓越 40 级 + 基础最大生命（271）+ 固有最大生命 T1（+14%）
         MemoryState discipline = loadout.Discipline;
         discipline.SetRarity(MemoryRarity.Excellent);
-        discipline.SetLevel(40);
         discipline.SetBaseAffix(Affix(Discipline, MemoryAffixSlot.Base, "最大生命"));
         discipline.SetInherent(0, Affix(Discipline, MemoryAffixSlot.Inherent, "最大生命"), 0);
 
         // 奋进的追忆：至臻 50 级 + 基础攻击速度（36%）+ 随机攻击与施法速度 T0（+18%）
         MemoryState progress = loadout.Progress;
         progress.SetRarity(MemoryRarity.Pinnacle);
-        progress.SetLevel(50);
         progress.SetBaseAffix(Affix(Progress, MemoryAffixSlot.Base, "攻击速度"));
         progress.SetRandom(1, Affix(Progress, MemoryAffixSlot.Random, "攻击与施法速度"), 0);
 
@@ -393,29 +406,24 @@ public class MemoryTests
     }
 
     [Fact]
-    public void Summarize_TraitLevelBonus_FromLevelsAndAffixes()
+    public void Summarize_TraitLevelBonus_FromRarityBoundLevelsAndAffixes()
     {
         var loadout = new MemoryLoadout();
-        Assert.Equal(0, MemoryCalculator.Summarize(loadout).TraitLevelBonus);
 
-        loadout.Origin.SetRarity(MemoryRarity.Rare);
-        loadout.Origin.SetLevel(30);
-        Assert.Equal(1, MemoryCalculator.Summarize(loadout).TraitLevelBonus); // 30 级 +1
-
-        loadout.Origin.SetRarity(MemoryRarity.Pinnacle);
-        loadout.Origin.SetLevel(50);
-        Assert.Equal(2, MemoryCalculator.Summarize(loadout).TraitLevelBonus); // 50 级 +2
-
-        loadout.Origin.SetLevel(29);
-        Assert.Equal(0, MemoryCalculator.Summarize(loadout).TraitLevelBonus); // 29 级无加成
-
-        loadout.Progress.SetRarity(MemoryRarity.Rare);
-        loadout.Progress.SetLevel(30);
-        Assert.Equal(1, MemoryCalculator.Summarize(loadout).TraitLevelBonus);
-
-        // 词条「+2 英雄特性等级」叠加在等级加成之上
-        loadout.Origin.SetInherent(0, Affix(Origin, MemoryAffixSlot.Inherent, "英雄特性等级"), 0);
+        // 默认三个追忆都是稀有 30 级：各 +1，合计 3
         Assert.Equal(3, MemoryCalculator.Summarize(loadout).TraitLevelBonus);
+
+        // 本源升为卓越 40 级：仍为 +1，合计不变
+        loadout.Origin.SetRarity(MemoryRarity.Excellent);
+        Assert.Equal(3, MemoryCalculator.Summarize(loadout).TraitLevelBonus);
+
+        // 本源升为至臻 50 级：50 级再 +1 → 本源 +2，合计 4
+        loadout.Origin.SetRarity(MemoryRarity.Pinnacle);
+        Assert.Equal(4, MemoryCalculator.Summarize(loadout).TraitLevelBonus);
+
+        // 词条「+2 英雄特性等级」叠加在等级加成之上 → 本源 +4，合计 6
+        loadout.Origin.SetInherent(0, Affix(Origin, MemoryAffixSlot.Inherent, "英雄特性等级"), 0);
+        Assert.Equal(6, MemoryCalculator.Summarize(loadout).TraitLevelBonus);
     }
 
     [Fact]
@@ -423,7 +431,6 @@ public class MemoryTests
     {
         var loadout = new MemoryLoadout();
         loadout.Origin.SetRarity(MemoryRarity.Rare);
-        loadout.Origin.SetLevel(10);
         MemorySummary before = MemoryCalculator.Summarize(loadout);
 
         loadout.Origin.SetInherent(0, Affix(Origin, MemoryAffixSlot.Inherent, "免疫减速"), 0);
@@ -431,7 +438,7 @@ public class MemoryTests
         Assert.Equal(0, after.NumericAffixCount);
         Assert.Equal(before.MovementSpeedIncreasedPercent, after.MovementSpeedIncreasedPercent);
         Assert.Equal(before.Strength, after.Strength);
-        Assert.Equal(1, after.EquippedMemories);
+        Assert.Equal(3, after.EquippedMemories); // 三个默认稀有 30 级追忆都提供特性等级 +1
     }
 
     [Fact]
@@ -485,14 +492,12 @@ public class MemoryTests
 
         // 追忆：本源 稀有 30 级（基础力量 +58）+ 固有暴击伤害 T1（+42%）+ 随机攻击暴击值 T2（+60%）
         state.Memories.Origin.SetRarity(MemoryRarity.Rare);
-        state.Memories.Origin.SetLevel(30);
         state.Memories.Origin.SetBaseAffix(Affix(Origin, MemoryAffixSlot.Base, "力量"));
         state.Memories.Origin.SetInherent(0, Affix(Origin, MemoryAffixSlot.Inherent, "暴击伤害"), 0);
         state.Memories.Origin.SetRandom(0, Affix(Origin, MemoryAffixSlot.Random, "攻击暴击值"), 2);
 
         // 奋进 至臻 50 级：基础攻击速度 36% + 随机攻击与施法速度 T0 18% + 固有移动速度 T1 22%
         state.Memories.Progress.SetRarity(MemoryRarity.Pinnacle);
-        state.Memories.Progress.SetLevel(50);
         state.Memories.Progress.SetBaseAffix(Affix(Progress, MemoryAffixSlot.Base, "攻击速度"));
         state.Memories.Progress.SetRandom(0, Affix(Progress, MemoryAffixSlot.Random, "攻击与施法速度"), 0);
         state.Memories.Progress.SetInherent(0, Affix(Progress, MemoryAffixSlot.Inherent, "移动速度"), 0);
@@ -516,9 +521,9 @@ public class MemoryTests
         // 移动速度 = 6.5 × (1 + 22%) = 7.93
         Assert.Equal(7.93, result.Character.MovementSpeed, 6);
 
-        // 追忆汇总随结果返回
-        Assert.Equal(3, result.Memories.TraitLevelFromMemoryLevel); // 本源 30 级 +1，奋进 50 级 +2
-        Assert.Equal(3, result.Memories.TraitLevelBonus);
+        // 追忆汇总随结果返回：本源 30 级 +1、守己默认 30 级 +1、奋进 50 级 +2
+        Assert.Equal(4, result.Memories.TraitLevelFromMemoryLevel);
+        Assert.Equal(4, result.Memories.TraitLevelBonus);
     }
 
     [Fact]
@@ -542,13 +547,11 @@ public class MemoryTests
 
         // 奋进：基础攻击速度 36%（法术不吃）+ 随机攻击与施法速度 T0（+18% 同时作用于施法速度）
         state.Memories.Progress.SetRarity(MemoryRarity.Pinnacle);
-        state.Memories.Progress.SetLevel(50);
         state.Memories.Progress.SetBaseAffix(Affix(Progress, MemoryAffixSlot.Base, "攻击速度"));
         state.Memories.Progress.SetRandom(0, Affix(Progress, MemoryAffixSlot.Random, "攻击与施法速度"), 0);
 
         // 本源：随机法术暴击值 T1（+80%）生效、随机攻击暴击值 T0（+104%）对法术不生效
         state.Memories.Origin.SetRarity(MemoryRarity.Rare);
-        state.Memories.Origin.SetLevel(10);
         state.Memories.Origin.SetRandom(0, Affix(Origin, MemoryAffixSlot.Random, "法术暴击值"), 1);
         state.Memories.Origin.SetRandom(1, Affix(Origin, MemoryAffixSlot.Random, "攻击暴击值"), 0);
 
@@ -581,14 +584,12 @@ public class MemoryTests
 
         // 守己 卓越 40 级：基础最大生命 +271、基础护甲值、固有最大生命 T1（+14%）、固有护甲值 T1（+30%）
         state.Memories.Discipline.SetRarity(MemoryRarity.Excellent);
-        state.Memories.Discipline.SetLevel(40);
         state.Memories.Discipline.SetBaseAffix(Affix(Discipline, MemoryAffixSlot.Base, "最大生命"));
         state.Memories.Discipline.SetInherent(0, Affix(Discipline, MemoryAffixSlot.Inherent, "最大生命"), 0);
         state.Memories.Discipline.SetInherent(1, Affix(Discipline, MemoryAffixSlot.Inherent, "护甲值"), 0);
 
         // 奋进 卓越 40 级：基础移动速度（40 级 → 第 9 档 24.7%）
         state.Memories.Progress.SetRarity(MemoryRarity.Excellent);
-        state.Memories.Progress.SetLevel(40);
         state.Memories.Progress.SetBaseAffix(Affix(Progress, MemoryAffixSlot.Base, "移动速度"));
 
         SurvivalResult survival = SurvivalCalculator.Calculate(state);
@@ -625,7 +626,6 @@ public class MemoryTests
 
         // 守己 至臻 50 级：基础护甲值（lv50 最好档）+ 基础闪避值（作为第二词缀不合法，这里用两槽位拆分演示）
         state.Memories.Discipline.SetRarity(MemoryRarity.Pinnacle);
-        state.Memories.Discipline.SetLevel(50);
         state.Memories.Discipline.SetBaseAffix(Affix(Discipline, MemoryAffixSlot.Base, "护甲值"));
         state.Memories.Discipline.SetInherent(0, Affix(Discipline, MemoryAffixSlot.Inherent, "护甲值"), 0);   // +30%
         state.Memories.Discipline.SetInherent(1, Affix(Discipline, MemoryAffixSlot.Inherent, "闪避值"), 0);   // +30%
@@ -661,7 +661,6 @@ public class MemoryTests
 
         // 本源：随机持续伤害 T0（+68%）生效；随机攻击暴击值 / 暴击伤害不参与持续点伤
         state.Memories.Origin.SetRarity(MemoryRarity.Rare);
-        state.Memories.Origin.SetLevel(10);
         state.Memories.Origin.SetRandom(0, Affix(Origin, MemoryAffixSlot.Random, "持续伤害"), 0);
         state.Memories.Origin.SetRandom(1, Affix(Origin, MemoryAffixSlot.Random, "攻击暴击值"), 0);
         state.Memories.Origin.SetInherent(0, Affix(Origin, MemoryAffixSlot.Inherent, "暴击伤害"), 0);
@@ -682,34 +681,32 @@ public class MemoryTests
 
         // 本源的追忆（对应特性 1）：稀有 30 级（+1）+ 固有「+2 英雄特性等级」= +3 → 特性 1 等级 = 1 + 3 = 4
         loadout.Origin.SetRarity(MemoryRarity.Rare);
-        loadout.Origin.SetLevel(30);
         loadout.Origin.SetInherent(0, Affix(Origin, MemoryAffixSlot.Inherent, "英雄特性等级"), 0);
 
-        // 守己的追忆（对应特性 2）：未强化、无词条 → +0 → 特性 2 等级 = 1
+        // 守己的追忆（对应特性 2）：默认稀有 30 级（+1）、无词条 → +1 → 特性 2 等级 = 2
         // 奋进的追忆（对应特性 3）：至臻 50 级（+2）、无词条 → +2 → 特性 3 等级 = 3
         loadout.Progress.SetRarity(MemoryRarity.Pinnacle);
-        loadout.Progress.SetLevel(50);
 
         MemorySummary summary = MemoryCalculator.Summarize(loadout);
         Assert.Equal(3, summary.TraitLevelBonusFor(MemoryKind.Origin));
-        Assert.Equal(0, summary.TraitLevelBonusFor(MemoryKind.Discipline));
+        Assert.Equal(1, summary.TraitLevelBonusFor(MemoryKind.Discipline));
         Assert.Equal(2, summary.TraitLevelBonusFor(MemoryKind.Progress));
         Assert.Equal(4, summary.TraitLevelFor(MemoryKind.Origin));
-        Assert.Equal(1, summary.TraitLevelFor(MemoryKind.Discipline));
+        Assert.Equal(2, summary.TraitLevelFor(MemoryKind.Discipline));
         Assert.Equal(3, summary.TraitLevelFor(MemoryKind.Progress));
-        Assert.Equal(5, summary.TraitLevelBonus); // 三个追忆累加仅作汇总参考
+        Assert.Equal(6, summary.TraitLevelBonus); // 三个追忆累加仅作汇总参考
 
         // 单个追忆自身也暴露同一套加成（词条固定值只作用于该追忆对应的特性）
         Assert.Equal(3, loadout.Origin.TraitLevelBonus);
         Assert.Equal(2, loadout.Origin.TraitLevelFlat);
-        Assert.Equal(0, loadout.Discipline.TraitLevelBonus);
+        Assert.Equal(1, loadout.Discipline.TraitLevelBonus);
         Assert.Equal(2, loadout.Progress.TraitLevelBonus);
         Assert.Equal(4, loadout.TraitLevelFor(MemoryKind.Origin));
 
-        // 词条移动后，加成跟随追忆：把守己的追忆也放一条「+2 英雄特性等级」
+        // 词条移动后，加成跟随追忆：把守己的追忆也放一条「+2 英雄特性等级」→ 守己 +3 → 特性 2 等级 = 4
         loadout.Discipline.SetInherent(1, Affix(Discipline, MemoryAffixSlot.Inherent, "英雄特性等级"), 0);
-        Assert.Equal(2, loadout.TraitLevelBonusFor(MemoryKind.Discipline));
-        Assert.Equal(3, loadout.TraitLevelFor(MemoryKind.Discipline));
+        Assert.Equal(3, loadout.TraitLevelBonusFor(MemoryKind.Discipline));
+        Assert.Equal(4, loadout.TraitLevelFor(MemoryKind.Discipline));
         Assert.Equal(4, loadout.TraitLevelFor(MemoryKind.Origin)); // 不受影响（仍为 基础 1 + 30 级 +1 + 词条 +2）
     }
 
@@ -717,23 +714,32 @@ public class MemoryTests
     public void TraitLevel_TwoSourcesStack_OnSameMemory()
     {
         var state = new MemoryState(MemoryKind.Discipline);
+
+        // 默认稀有 30 级 → +1
+        Assert.Equal(30, state.Level);
+        Assert.Equal(1, state.TraitLevelBonus);
+
+        // 卓越 40 级：仍只触发 30 级那一档 → +1
+        state.SetRarity(MemoryRarity.Excellent);
+        Assert.Equal(40, state.Level);
+        Assert.Equal(1, state.TraitLevelBonus);
+
+        // 至臻 50 级：50 级再 +1 → +2
         state.SetRarity(MemoryRarity.Pinnacle);
-
-        state.SetLevel(29);
-        Assert.Equal(0, state.TraitLevelBonus);
-
-        state.SetLevel(30); // 30 级 +1
-        Assert.Equal(1, state.TraitLevelBonus);
-
-        state.SetLevel(49);
-        Assert.Equal(1, state.TraitLevelBonus);
-
-        state.SetLevel(50); // 50 级再 +1 → 2
+        Assert.Equal(50, state.Level);
         Assert.Equal(2, state.TraitLevelBonus);
 
-        // 词条 +2 叠加在等级加成之上 → 4
+        // 降回稀有 30 级：回到 +1
+        state.SetRarity(MemoryRarity.Rare);
+        Assert.Equal(1, state.TraitLevelBonus);
+
+        // 词条 +2 叠加在等级加成之上 → 3
         state.SetInherent(0, Affix(Discipline, MemoryAffixSlot.Inherent, "英雄特性等级"), 0);
         Assert.Equal(2, state.TraitLevelFlat);
+        Assert.Equal(3, state.TraitLevelBonus);
+
+        // 再升到至臻 50 级：等级 +2 与词条 +2 叠加 → 4
+        state.SetRarity(MemoryRarity.Pinnacle);
         Assert.Equal(4, state.TraitLevelBonus);
 
         // 清空词条后回到等级加成
@@ -746,15 +752,14 @@ public class MemoryTests
     public void BinarySearch_TraitLevelBonusIsVisibleOnBuildState()
     {
         var state = new BuildState();
-        Assert.Equal(0, state.MemoryTraitLevelBonusFor(MemoryKind.Origin)); // 默认空装配
-        Assert.Equal(1, state.TraitLevelForMemory(MemoryKind.Origin));      // 基础 1 级
+        Assert.Equal(1, state.MemoryTraitLevelBonusFor(MemoryKind.Origin)); // 默认稀有 30 级 +1
+        Assert.Equal(2, state.TraitLevelForMemory(MemoryKind.Origin));      // 基础 1 级 + 1
 
         state.Memories.Origin.SetRarity(MemoryRarity.Rare);
-        state.Memories.Origin.SetLevel(30);
         state.Memories.Origin.SetInherent(0, Affix(Origin, MemoryAffixSlot.Inherent, "英雄特性等级"), 0);
         Assert.Equal(3, state.MemoryTraitLevelBonusFor(MemoryKind.Origin));
         Assert.Equal(4, state.TraitLevelForMemory(MemoryKind.Origin));
-        Assert.Equal(0, state.MemoryTraitLevelBonusFor(MemoryKind.Discipline)); // 只作用于对应追忆
-        Assert.Equal(1, state.TraitLevelForMemory(MemoryKind.Progress));
+        Assert.Equal(1, state.MemoryTraitLevelBonusFor(MemoryKind.Discipline)); // 只作用于对应追忆
+        Assert.Equal(2, state.TraitLevelForMemory(MemoryKind.Progress));
     }
 }

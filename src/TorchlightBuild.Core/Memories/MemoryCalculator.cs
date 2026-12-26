@@ -4,7 +4,7 @@ namespace TorchlightBuild.Core.Memories;
 
 /// <summary>
 /// 追忆汇总：把三个追忆槽位上已选的词条按「普通词条同名相加」累加为 <see cref="MemorySummary"/>，
-/// 并统计追忆提供的英雄特性等级加成（强化 30 / 50 级 +1，另加词条上的「英雄特性等级」固定值）。
+/// 并统计追忆提供的英雄特性等级加成（追忆等级 30 / 50 级各 +1，另加词条上的「英雄特性等级」固定值）。
 /// <list type="bullet">
 ///   <item>基础词条：数值取追忆当前等级对应的档位（<see cref="MemoryAffixDefinition.TierIndexForLevel"/>），再按品质比例取值；</item>
 ///   <item>固有 / 随机词条：数值取所选档位（默认按该档上限满值，<see cref="MemoryAffixRef.Ratio"/> = 1）；</item>

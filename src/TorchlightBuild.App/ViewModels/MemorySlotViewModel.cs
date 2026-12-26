@@ -45,7 +45,7 @@ public sealed class MemorySlotViewModel : ObservableObject
     /// <summary>槽位标题：槽位 0 显示「追忆 0」，其余显示追忆全名（本源的追忆等）。</summary>
     public string Title => Definition?.Name ?? "追忆 0";
 
-    /// <summary>槽位状态文案：稀有度 · 等级 / 上限（+ 对应特性等级加成：强化等级 + 词条固定值）；槽位 0 为「暂不可选」。</summary>
+    /// <summary>槽位状态文案：稀有度 · 追忆等级（等级由稀有度绑定，如「稀有 · 30 级」；+ 对应特性等级加成）；槽位 0 为「暂不可选」。</summary>
     public string StateText
     {
         get => _stateText;
@@ -70,7 +70,7 @@ public sealed class MemorySlotViewModel : ObservableObject
             return;
         }
 
-        string main = $"{memory.Rarity.DisplayName()} · {memory.Level}/{memory.MaxLevel} 级";
+        string main = $"{memory.Rarity.DisplayName()} · {memory.Level} 级";
         StateText = memory.TraitLevelBonus > 0
             ? $"{main}\n对应特性 +{memory.TraitLevelBonus}"
             : main;
