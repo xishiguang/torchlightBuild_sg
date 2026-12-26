@@ -313,7 +313,7 @@ dotnet run --project src/TorchlightBuild.App
 - 整体：角色页根 `Grid` 高度绑定外层 `ScrollViewer.ViewportHeight`（`MinHeight = 520`），页面铺满视口、不产生外层滚动；列宽 `1* / 16 / 2*`。
 - **左 1/3：角色选择 + 大图**（单张卡片，图片区 `*` 拉伸、信息区 `Auto`）：
   - 角色大图：整张图片即「更换角色」按钮（`HeroImageButtonStyle`，点击执行 `OpenHeroPickerCommand`；悬停时蒙一层暗色；左上角「更换角色 ▾」提示胶囊、右上机制角标、底部渐变上的角色名与特性名；头像 `Uniform`，`MaxWidth/MaxHeight = 340`）。**无左右切换按钮**；
-  - **选择角色弹窗**（`IsHeroPickerOpen` 控制显隐的居中遮罩，角色页 `Panel.ZIndex = 70`）：标题栏（`×` 关闭）、名称搜索框（`HeroQuery`，空格分隔多关键词需同时命中、不区分大小写，匹配角色 `DisplayName` 即「角色名 · 特性名」）、右上统计（`HeroPickerSummaryText`）、3 列卡片网格（`FilteredHeroes`；卡片 = 头像 + 名称 + 「树状特性 / 四选一特性」；当前角色高亮并带 ✓ 角标）、无匹配提示（`HasNoHeroMatch`）、底栏「关闭」。点卡片切换角色并关闭弹窗（`CloseHeroPickerCommand`）；
+  - **选择英雄特性弹窗**（`IsHeroPickerOpen` 控制显隐的居中遮罩，角色页 `Panel.ZIndex = 70`；布局参考游戏内「选择英雄特性」弹窗）：标题栏仅居中标题「选择英雄特性」+ 右上角 `×` 关闭（无底栏、无图例文字，**不显示「已适配 / 计划中 / 不适配」字样**）；下方搜索框（`HeroQuery`，空格分隔多关键词需同时命中、不区分大小写；命中角色名时保留该角色全部特性卡片，否则只保留命中关键词的特性）+ 右侧统计（`HeroPickerSummaryText`：「共 N 个角色 · M 个特性」/「匹配 N 个角色 · M 个特性」）；主体按**角色行**分组（`HeroRows` / `FilteredHeroRows`，`HeroPickRowViewModel`：左侧角色名、右侧该角色的特性卡片，行底 `#151821` 圆角面板），每行最多 3 张卡片 196 × 64（`HeroOptionViewModel`，`HeroPickerItemStyle`：方形头像 + 简称序号主标题如「枪 II」「冰 I」+ 金色特性流派名副标题；简称与官方特性顺序见 `HeroPickCatalog`，如冰焰 吉玛为 冰 I 冰火融合 / 冰 II 冰结之心 / 冰 III 欢愉之焰）；当前已选特性为绿色边框 + 深绿底 + 右上角绿色 ✓ 角标（`IsCurrent`），其余卡片悬停金色边框；无匹配提示（`HasNoHeroMatch`）。点卡片切换角色并关闭弹窗（`CloseHeroPickerCommand`）；
   - 底部信息：英雄描述、角色等级输入框（绑定 `BuildState.Level`）、推荐核心技能。力量 / 敏捷 / 智慧不在界面编辑（`BuildState` 字段保留供计算层使用）。
 - **右 2/3**：`Grid` 行高 `1* / 14 / 2*`。
   - 上 1/3「追忆选择」卡片：标题 +「槽位 0 – 3」角标 + 右上「点击追忆图标编辑」；4 个槽位（`MemorySlotViewModel`，`CharacterViewModel.MemorySlots`）横向等分 —— 槽位 0 锁定置灰、不可点；槽位 1 / 2 / 3 分别显示 本源的追忆 / 守己的追忆 / 奋进的追忆 的图标、名称与两行状态「稀有度 · 等级/上限」「对应特性 +N」（N = 该追忆强化等级加成 + 词条「英雄特性等级」固定值）。**点击 1 / 2 / 3 图标弹出编辑弹窗**（`MemoryEditorViewModel`，`CharacterViewModel.MemoryEditor`；角色页最上层遮罩，`MemoryEditor.IsOpen` 控制显隐，标题栏 `×` 与底栏「完成」均调用 `CloseCommand` 关闭）：稀有度 5 档（普通白 / 魔法蓝 / 稀有紫 / 卓越金 / 至臻红）、强化等级输入（上限随稀有度）、特性等级加成提示、5 个词条位（基础 1 + 固有 2 + 随机 2；点击词条位在弹窗内展开按标签过滤的候选列表，`×` 清空；区间型词缀右侧出现 roll 下拉框）。规则见第 8 节。
@@ -402,6 +402,7 @@ dotnet run --project src/TorchlightBuild.App
 | `Items/AffixCatalog.cs` | 词缀库页词缀总览 `AffixCatalogBuilder`（`Build` / `Filter`） |
 | `App/ViewModels/AffixLibraryViewModel.cs`、`App/Views/AffixLibraryView.xaml` | 词缀库页（搜索过滤 + 只读列表） |
 | `App/ViewModels/MemorySlotViewModel.cs`、`MemoryViewModels.cs` | 槽位卡、追忆编辑弹窗 VM、词缀选择器、roll 下拉选项 |
+| `App/ViewModels/HeroPickViewModels.cs` | 选择英雄特性弹窗的行分组 `HeroPickRowViewModel` 与角色简称 / 特性官方顺序表 `HeroPickCatalog` |
 
 ## 9. 开发约定
 

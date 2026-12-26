@@ -56,7 +56,7 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
     private HeroTrait? _focusedTreeTrait;
     private bool _isHeroPickerOpen;
     private string _heroQuery = string.Empty;
-    private IReadOnlyList<HeroOptionViewModel> _filteredHeroes = Array.Empty<HeroOptionViewModel>();
+    private IReadOnlyList<HeroPickRowViewModel> _filteredHeroRows = Array.Empty<HeroPickRowViewModel>();
     private double _treeCanvasHeight = 320;
     private int _selectedMemorySlot;
 
@@ -66,7 +66,8 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         _database = database;
 
         Heroes = _database.Heroes.Select(h => new HeroOptionViewModel(h, OnHeroOptionSelected)).ToList();
-        FilteredHeroes = Heroes;
+        HeroRows = HeroPickCatalog.Group(Heroes);
+        FilteredHeroRows = HeroRows;
         TraitColumns = new ObservableCollection<TraitColumnViewModel>();
         TraitOptions = new ObservableCollection<TraitOptionViewModel>();
         TraitLinks = new ObservableCollection<TraitLinkViewModel>();
@@ -99,6 +100,9 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
 
     /// <summary>全部可选英雄（tlidb 列表顺序）。</summary>
     public IReadOnlyList<HeroOptionViewModel> Heroes { get; }
+
+    /// <summary>选择英雄特性弹窗的全部行：按角色分组（左侧角色名、右侧该角色的特性卡片 I / II / III）。</summary>
+    public IReadOnlyList<HeroPickRowViewModel> HeroRows { get; }
 
     public Hero CurrentHero => _currentHero;
 
@@ -142,26 +146,37 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>弹窗里当前展示的角色（按 <see cref="HeroQuery"/> 过滤后）。</summary>
-    public IReadOnlyList<HeroOptionViewModel> FilteredHeroes
+    /// <summary>弹窗里当前展示的角色行（按 <see cref="HeroQuery"/> 过滤后；命中角色名时保留该角色全部特性卡片）。</summary>
+    public IReadOnlyList<HeroPickRowViewModel> FilteredHeroRows
     {
-        get => _filteredHeroes;
+        get => _filteredHeroRows;
         private set
         {
-            if (SetProperty(ref _filteredHeroes, value))
+            if (SetProperty(ref _filteredHeroRows, value))
             {
                 OnPropertyChanged(nameof(HasNoHeroMatch));
+                OnPropertyChanged(nameof(HeroPickerSummaryText));
             }
         }
     }
 
     /// <summary>搜索无结果时为 true（用于显示无匹配提示）。</summary>
-    public bool HasNoHeroMatch => FilteredHeroes.Count == 0;
+    public bool HasNoHeroMatch => FilteredHeroRows.Count == 0;
 
-    /// <summary>弹窗右上角的统计文案。</summary>
-    public string HeroPickerSummaryText => string.IsNullOrWhiteSpace(_heroQuery)
-        ? $"共 {Heroes.Count} 个角色"
-        : $"共 {Heroes.Count} 个角色 · 匹配 {FilteredHeroes.Count} 个";
+    /// <summary>弹窗右上角的统计文案：角色数 · 特性数。</summary>
+    public string HeroPickerSummaryText
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(_heroQuery))
+            {
+                return $"共 {HeroRows.Count} 个角色 · {Heroes.Count} 个特性";
+            }
+
+            int traits = FilteredHeroRows.Sum(r => r.Options.Count);
+            return $"匹配 {FilteredHeroRows.Count} 个角色 · {traits} 个特性";
+        }
+    }
 
     /// <summary>点击角色大图：打开选择角色弹窗（清空上次的搜索词）。</summary>
     public ICommand OpenHeroPickerCommand { get; }
@@ -547,11 +562,30 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
     private void RefreshHeroFilter()
     {
         string[] terms = _heroQuery.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        FilteredHeroes = terms.Length == 0
-            ? Heroes
-            : Heroes.Where(o => terms.All(o.Matches)).ToList();
+        if (terms.Length == 0)
+        {
+            FilteredHeroRows = HeroRows;
+            return;
+        }
 
-        OnPropertyChanged(nameof(HeroPickerSummaryText));
+        var rows = new List<HeroPickRowViewModel>();
+        foreach (HeroPickRowViewModel row in HeroRows)
+        {
+            // 关键词全部命中角色名 → 保留该角色全部特性；否则只保留命中关键词的特性卡片
+            if (terms.All(t => row.CharacterName.Contains(t, StringComparison.OrdinalIgnoreCase)))
+            {
+                rows.Add(row);
+                continue;
+            }
+
+            List<HeroOptionViewModel> matched = row.Options.Where(o => terms.All(o.Matches)).ToList();
+            if (matched.Count > 0)
+            {
+                rows.Add(new HeroPickRowViewModel(row.CharacterName, matched));
+            }
+        }
+
+        FilteredHeroRows = rows;
     }
 
     private void OnHeroOptionSelected(HeroOptionViewModel option)

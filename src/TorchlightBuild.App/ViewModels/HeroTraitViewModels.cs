@@ -7,10 +7,11 @@ using TorchlightBuild.Core.Memories;
 
 namespace TorchlightBuild.App.ViewModels;
 
-/// <summary>角色选择弹窗里的一项（头像 + 角色名 + 特性流派 + 机制角标）。</summary>
+/// <summary>选择英雄特性弹窗里的一张特性卡片（头像 + 简称序号如「枪 II」+ 特性流派名）。</summary>
 public sealed class HeroOptionViewModel : ObservableObject
 {
     private bool _isCurrent;
+    private string _cardTitle = string.Empty;
 
     public HeroOptionViewModel(Hero hero, Action<HeroOptionViewModel> onSelect)
     {
@@ -24,11 +25,23 @@ public sealed class HeroOptionViewModel : ObservableObject
 
     public string DisplayName => Hero.DisplayName;
 
+    /// <summary>卡片主标题，如「枪 II」「药 I」（由选择弹窗按角色简称与官方顺序生成）。</summary>
+    public string CardTitle
+    {
+        get => _cardTitle;
+        set => SetProperty(ref _cardTitle, value);
+    }
+
+    /// <summary>卡片副标题：特性流派名，如「至暗掠影」。</summary>
+    public string TraitName => Hero.TraitName;
+
     public string MechanicLabel => Hero.IsTree ? "树状特性" : "四选一特性";
 
     public bool IsTree => Hero.IsTree;
 
-    /// <summary>是否为当前已选角色（弹窗里高亮并显示「当前」角标）。</summary>
+    public string ToolTipText => $"{Hero.DisplayName}\n{MechanicLabel} · 点击选择";
+
+    /// <summary>是否为当前已选英雄特性（绿色边框 + 右上角 ✔ 角标）。</summary>
     public bool IsCurrent
     {
         get => _isCurrent;
@@ -37,7 +50,7 @@ public sealed class HeroOptionViewModel : ObservableObject
 
     public ImageBrush? PortraitBrush => AssetImages.HeroPortraitBrush(Hero.Portrait);
 
-    /// <summary>按角色名称搜索：单个关键词是否命中（不区分大小写）。</summary>
+    /// <summary>按角色名称 / 特性流派名搜索：单个关键词是否命中（不区分大小写）。</summary>
     public bool Matches(string keyword) => DisplayName.Contains(keyword, StringComparison.OrdinalIgnoreCase);
 }
 
