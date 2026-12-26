@@ -27,22 +27,6 @@ public partial class EquipmentView : UserControl
         }
     }
 
-    private void OnCraftItemLevelTextChanged(object sender, TextChangedEventArgs e)
-    {
-        if (sender is TextBox box && DataContext is EquipmentViewModel vm)
-        {
-            vm.SetCraftItemLevelInput(box.Text);
-        }
-    }
-
-    private void OnCraftItemLevelLostFocus(object sender, System.Windows.RoutedEventArgs e)
-    {
-        if (sender is TextBox box && DataContext is EquipmentViewModel vm)
-        {
-            box.Text = vm.CommitCraftItemLevelText();
-        }
-    }
-
     private void OnEditorItemLevelTextChanged(object sender, TextChangedEventArgs e)
     {
         if (sender is TextBox box && DataContext is EquipmentViewModel vm)

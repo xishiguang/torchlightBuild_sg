@@ -572,14 +572,14 @@
                                 Command="{Binding CloseCraftDialogCommand}" Padding="12,4" />
                     </Grid>
 
-                    <TextBlock Grid.Row="1" Text="流程：1. 选择类型 → 2. 选择具体装备基底（如 寂夜破空之爪 / 猎龙者利爪）→ 3. 物品等级（默认 100）→ 编辑词缀后点「保存装备」入库"
+                    <TextBlock Grid.Row="1" Text="流程：1. 选择类型 → 2. 选择具体装备基底（仅需求等级 ≥ 60，按需求等级从高到低排序）→ 3. 物品等级（下拉选 100 / 86 / 82，默认 100）→ 编辑词缀后点「保存装备」入库"
                                FontSize="12" Foreground="#E8C478" Margin="2,8,0,12" TextWrapping="Wrap" />
 
                     <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                                 <TextBlock Text="1. 选择类型" FontSize="14" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center" />
-                                <TextBlock Text="先确定装备大类，再挑选该大类下的具体基底" FontSize="12" Foreground="#8C96AB" Margin="10,0,0,0" VerticalAlignment="Center" />
+                                <TextBlock Text="先确定装备大类（计数仅统计需求等级 ≥ 60 的基底）" FontSize="12" Foreground="#8C96AB" Margin="10,0,0,0" VerticalAlignment="Center" />
                             </StackPanel>
                             <ItemsControl ItemsSource="{Binding CraftTypeOptions}">
                                 <ItemsControl.ItemsPanel>
@@ -609,7 +609,7 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="2. 选择装备基底" FontSize="14" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center" />
-                                    <TextBlock Text="基底决定固有词条（基础点伤、攻速、暴击值等）" FontSize="11.5" Foreground="#8C96AB" Margin="10,0,0,0" VerticalAlignment="Center" />
+                                    <TextBlock Text="按需求等级从高到低排序，已屏蔽需求等级 60 以下基底" FontSize="11.5" Foreground="#8C96AB" Margin="10,0,0,0" VerticalAlignment="Center" />
                                     <TextBlock Text="{Binding CraftBaseCountText}" FontSize="11.5" Foreground="#7FD3F2" Margin="10,0,0,0" VerticalAlignment="Center" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal">
@@ -666,19 +666,17 @@
                     <!-- 第 3 步物品等级固定在滚动区之外，始终可见 -->
                     <StackPanel Grid.Row="3" Margin="0,6,0,0">
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                            <TextBlock Text="3. 武器物品等级" FontSize="14" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center" />
-                            <TextBlock Text="范围 1 ~ 100，默认 100；装备可选的 T 阶随此等级变动（固有词条与物品等级无关）" FontSize="12" Foreground="#8C96AB" Margin="10,0,0,0" VerticalAlignment="Center" />
+                            <TextBlock Text="3. 选择物品等级" FontSize="14" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center" />
+                            <TextBlock Text="下拉选择 100 / 86 / 82，默认 100；装备可选的 T 阶随此等级变动（固有词条与物品等级无关）" FontSize="12" Foreground="#8C96AB" Margin="10,0,0,0" VerticalAlignment="Center" />
                         </StackPanel>
                         <Border Background="#0D1420" BorderBrush="#2A3A54" BorderThickness="1" CornerRadius="8" Padding="12,9">
                             <StackPanel>
                                 <StackPanel Orientation="Horizontal">
-                                    <TextBox x:Name="CraftItemLevelBox" Width="96" Height="34"
-                                             Style="{StaticResource CraftItemLevelBoxStyle}"
-                                             Text="{Binding CraftItemLevelText, Mode=OneWay}"
-                                             TextChanged="OnCraftItemLevelTextChanged"
-                                             LostFocus="OnCraftItemLevelLostFocus"
-                                             ToolTip="输入 1 ~ 100 的整数物品等级" />
-                                    <TextBlock Text="级" FontSize="13" Foreground="#DCE6F5" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                    <ComboBox x:Name="CraftItemLevelComboBox" Width="180" Height="34" Margin="0"
+                                              Style="{StaticResource EquipSlotComboBoxStyle}" FontSize="13.5"
+                                              ItemsSource="{Binding CraftItemLevelOptions}"
+                                              SelectedItem="{Binding SelectedCraftItemLevelOption, Mode=TwoWay}"
+                                              ToolTip="可选物品等级：100 / 86 / 82；100 级为珍品装备" />
                                     <TextBlock Text="{Binding CraftLevelHintText}" FontSize="12" Foreground="#E8C478"
                                                TextWrapping="Wrap" Margin="14,0,0,0" VerticalAlignment="Center" />
                                 </StackPanel>
