@@ -9,4 +9,12 @@ public partial class EquipmentView : UserControl
     {
         InitializeComponent();
     }
+
+    private void OnAffixPickerSearchTextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (sender is TextBox box && DataContext is TorchlightBuild.App.ViewModels.EquipmentViewModel vm)
+        {
+            vm.AffixEditor?.SetSearchQuery(box.Text);
+        }
+    }
 }

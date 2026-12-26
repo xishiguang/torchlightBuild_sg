@@ -28,4 +28,7 @@ public sealed class AffixLibraryRowViewModel : ObservableObject
 
     /// <summary>各档位数值（由好到差）。</summary>
     public IReadOnlyList<AffixCatalogTier> Tiers => Entry.Tiers;
+
+    /// <summary>展开面板标题：追忆 / 通用词条为「档位数值（由好到差）」，天赋词缀为「效果词条」。</summary>
+    public string PanelTitle => Entry.TierPanelTitle;
 }

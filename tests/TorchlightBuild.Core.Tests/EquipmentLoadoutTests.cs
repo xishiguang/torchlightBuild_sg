@@ -146,4 +146,95 @@ public class EquipmentLoadoutTests
         loadout.ClearLibrary();
         Assert.Empty(loadout.Library);
     }
+
+    [Fact]
+    public void New_Instance_Has_One_Default_Base_Affix_And_Three_Empty_Prefix_And_Suffix_Slots()
+    {
+        var loadout = new EquipmentLoadout(Db);
+        EquipmentInstance claw = loadout.Add("claw");
+        EquipmentAffixSet affixSet = EquipmentAffixDatabase.Default.Find("claw")!;
+
+        Assert.Equal(affixSet, claw.AffixSet);
+        Assert.NotNull(claw.BaseAffix);
+        Assert.Equal(EquipmentAffixCategory.Base, claw.BaseAffix!.Category);
+        Assert.Equal(affixSet.BaseAffixes[0].Id, claw.BaseAffix.Affix.Id);
+
+        Assert.Equal(3, claw.Prefixes.Count);
+        Assert.Equal(3, claw.Suffixes.Count);
+        Assert.All(claw.Prefixes, p => Assert.Null(p));
+        Assert.All(claw.Suffixes, s => Assert.Null(s));
+        Assert.Equal(0, claw.PrefixCount);
+        Assert.Equal(0, claw.SuffixCount);
+    }
+
+    [Fact]
+    public void Prefix_And_Suffix_Slots_Are_Limited_To_Three_And_Match_Category_And_Affix_Set()
+    {
+        var loadout = new EquipmentLoadout(Db);
+        EquipmentInstance claw = loadout.Add("claw");
+        EquipmentAffixSet clawSet = claw.AffixSet!;
+        EquipmentAffixSet otherSet = EquipmentAffixDatabase.Default.Find("str-shield")!;
+
+        // 正确放入 3 条前缀（来自 claw 前缀池），并指定 T 阶
+        for (int i = 0; i < 3; i++)
+        {
+            Assert.True(claw.SetPrefix(i, clawSet.Prefixes[i], "1"));
+            Assert.Equal("1", claw.Prefixes[i]!.Tier.Tier);
+        }
+
+        Assert.Equal(3, claw.PrefixCount);
+        // 第 4 个前缀槽不存在（索引越界）→ 拒绝
+        Assert.False(claw.SetPrefix(3, clawSet.Prefixes[3]));
+        Assert.False(claw.SetPrefix(-1, clawSet.Prefixes[3]));
+
+        // 后缀不能放进前缀槽，其他装备类型的前缀也不能放入 claw
+        Assert.False(claw.SetPrefix(0, clawSet.Suffixes[0]));
+        Assert.False(claw.SetPrefix(0, otherSet.Prefixes[0]));
+
+        // 已占用的前缀槽可直接替换为新前缀；也可清空
+        Assert.True(claw.SetPrefix(1, clawSet.Prefixes[5])); // 默认最好档
+        Assert.Equal(clawSet.Prefixes[5].BestTier.Tier, claw.Prefixes[1]!.Tier.Tier);
+        Assert.True(claw.ClearPrefix(1));
+        Assert.Null(claw.Prefixes[1]);
+        Assert.Equal(2, claw.PrefixCount);
+
+        // 后缀同理
+        for (int i = 0; i < 3; i++)
+        {
+            Assert.True(claw.SetSuffix(i, clawSet.Suffixes[i]));
+        }
+
+        Assert.Equal(3, claw.SuffixCount);
+        Assert.False(claw.SetSuffix(3, clawSet.Suffixes[3]));
+        Assert.False(claw.SetSuffix(0, clawSet.Prefixes[0]));
+        Assert.False(claw.SetSuffix(0, otherSet.Suffixes[0]));
+        Assert.False(claw.SetSuffix(0, clawSet.Suffixes[0], "99")); // 不存在的 T 阶
+
+        // 切换 T 阶
+        EquipmentAffixTier t5 = claw.Suffixes[0]!.Affix.Tiers.Last(t => t.Tier == "5");
+        Assert.True(claw.SetSuffixTier(0, t5));
+        Assert.Equal("5", claw.Suffixes[0]!.Tier.Tier);
+        Assert.False(claw.SetSuffixTier(1, t5)); // 空槽或不同词缀的 T 阶不可直接设置
+    }
+
+    [Fact]
+    public void Base_Affix_Can_Be_Changed_Only_From_Own_Base_Pool_And_Survives_Equip()
+    {
+        var loadout = new EquipmentLoadout(Db);
+        EquipmentInstance claw = loadout.Add("claw");
+        EquipmentAffixSet clawSet = claw.AffixSet!;
+        EquipmentAffixDefinition secondBase = clawSet.BaseAffixes[1];
+
+        Assert.True(claw.SetBaseAffix(secondBase));
+        Assert.Equal(secondBase.Id, claw.BaseAffix!.Affix.Id);
+        Assert.False(claw.SetBaseAffix(clawSet.Prefixes[0]));
+        Assert.False(claw.SetBaseAffix(EquipmentAffixDatabase.Default.Find("str-helmet")!.BaseAffixes[0]));
+
+        claw.SetPrefix(0, clawSet.Prefixes[0]);
+        Assert.True(loadout.Equip(claw.InstanceId, EquipmentLoadout.Weapon1Slot));
+        EquipmentInstance equipped = loadout.GetEquipped(EquipmentLoadout.Weapon1Slot)!;
+        Assert.Same(claw, equipped);
+        Assert.Equal(secondBase.Id, equipped.BaseAffix!.Affix.Id);
+        Assert.Equal(1, equipped.PrefixCount);
+    }
 }

@@ -57,6 +57,8 @@ public sealed class TalentDatabase
                 throw new ArgumentException($"进阶天赋板 {board.Name} 的所属之神不存在：{board.GodId}");
             }
         }
+
+        Affixes = TalentAffixLibrary.FromBoards(boards);
     }
 
     /// <summary>默认数据库（加载程序集内嵌的 talents.json，只加载一次）。</summary>
@@ -64,6 +66,9 @@ public sealed class TalentDatabase
 
     /// <summary>全部天赋板（tlidb 顺序：6 块「……之神」在前，随后 24 块进阶板按所属之神分组）。</summary>
     public IReadOnlyList<TalentBoard> Boards { get; }
+
+    /// <summary>天赋词缀库：30 块天赋板全部天赋点（天赋树节点 882 + 核心天赋 132）的效果词缀（见 <see cref="TalentAffixLibrary"/>）。</summary>
+    public TalentAffixLibrary Affixes { get; }
 
     /// <summary>6 块「……之神」基础天赋板（1 号槽位可选）。</summary>
     public IReadOnlyList<TalentBoard> Gods => _gods;

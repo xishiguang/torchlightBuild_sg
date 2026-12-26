@@ -3,12 +3,54 @@ using System.Collections.ObjectModel;
 namespace TorchlightBuild.Core.Equipment;
 
 /// <summary>
+/// 装备实例上已选择的一条词缀：<see cref="Affix"/>（词缀族）+ 当前选中的 T 阶 <see cref="Tier"/>。
+/// </summary>
+public sealed class EquipmentAffixChoice
+{
+    public EquipmentAffixChoice(EquipmentAffixDefinition affix, EquipmentAffixTier tier)
+    {
+        ArgumentNullException.ThrowIfNull(affix);
+        ArgumentNullException.ThrowIfNull(tier);
+        if (!affix.Tiers.Contains(tier))
+        {
+            throw new ArgumentException($"T 阶 {tier.TierLabel} 不属于词缀 {affix.Id}。", nameof(tier));
+        }
+
+        Affix = affix;
+        Tier = tier;
+    }
+
+    public EquipmentAffixDefinition Affix { get; }
+
+    public EquipmentAffixTier Tier { get; }
+
+    public string TierLabel => Tier.TierLabel;
+
+    public string Text => Tier.Text;
+
+    public EquipmentAffixCategory Category => Affix.Category;
+
+    public override string ToString() => $"{TierLabel} {Text.Replace('\n', ' ')}";
+}
+
+/// <summary>
 /// 一件加入装备库（或已穿戴）的装备实例：引用 <see cref="Definition"/>，并带有本次实例的唯一 id
 /// （同一基础装备可以在装备库中存在多件，靠 <see cref="InstanceId"/> 区分）。
+/// <para>
+/// 词缀结构：基础词缀 1 条（装备底子自带，默认取该装备词缀库的第一条基础词缀，可更换）+
+/// 固定 3 个前缀槽（<see cref="Prefixes"/>，空槽为 <c>null</c>）+ 固定 3 个后缀槽（<see cref="Suffixes"/>）。
+/// 可选词缀来自该装备类型对应的 <see cref="EquipmentAffixSet"/>（<see cref="EquipmentAffixDatabase"/>）。
+/// </para>
 /// </summary>
 public sealed class EquipmentInstance
 {
-    public EquipmentInstance(string instanceId, EquipmentDefinition definition)
+    /// <summary>每件装备的前缀 / 后缀槽位数量。</summary>
+    public const int CraftedSlotCount = 3;
+
+    private readonly EquipmentAffixChoice?[] _prefixes = new EquipmentAffixChoice?[CraftedSlotCount];
+    private readonly EquipmentAffixChoice?[] _suffixes = new EquipmentAffixChoice?[CraftedSlotCount];
+
+    public EquipmentInstance(string instanceId, EquipmentDefinition definition, EquipmentAffixSet? affixSet = null)
     {
         if (string.IsNullOrWhiteSpace(instanceId))
         {
@@ -18,6 +60,10 @@ public sealed class EquipmentInstance
         ArgumentNullException.ThrowIfNull(definition);
         InstanceId = instanceId;
         Definition = definition;
+        AffixSet = affixSet ?? EquipmentAffixDatabase.Default.Find(definition.Id);
+
+        EquipmentAffixDefinition? defaultBase = AffixSet?.BaseAffixes.FirstOrDefault();
+        BaseAffix = defaultBase is null ? null : new EquipmentAffixChoice(defaultBase, defaultBase.BestTier);
     }
 
     /// <summary>实例唯一 id（由 <see cref="EquipmentLoadout"/> 按序号生成，如 <c>e1</c>、<c>e2</c>）。</summary>
@@ -25,6 +71,121 @@ public sealed class EquipmentInstance
 
     /// <summary>对应的装备物品库定义（装备类型 + 基础词条）。</summary>
     public EquipmentDefinition Definition { get; }
+
+    /// <summary>该装备类型对应的词缀库（前缀 / 后缀 / 基础词缀池）。</summary>
+    public EquipmentAffixSet? AffixSet { get; }
+
+    /// <summary>装备底子自带的基础词缀（1 条，默认第一条基础词缀）。</summary>
+    public EquipmentAffixChoice? BaseAffix { get; private set; }
+
+    /// <summary>3 个前缀槽（长度恒为 3，空槽为 <c>null</c>）。</summary>
+    public IReadOnlyList<EquipmentAffixChoice?> Prefixes => Array.AsReadOnly(_prefixes);
+
+    /// <summary>3 个后缀槽（长度恒为 3，空槽为 <c>null</c>）。</summary>
+    public IReadOnlyList<EquipmentAffixChoice?> Suffixes => Array.AsReadOnly(_suffixes);
+
+    /// <summary>已放入的前缀条数（0 ~ 3）。</summary>
+    public int PrefixCount => _prefixes.Count(c => c is not null);
+
+    /// <summary>已放入的后缀条数（0 ~ 3）。</summary>
+    public int SuffixCount => _suffixes.Count(c => c is not null);
+
+    /// <summary>更换底子自带的基础词缀（必须来自该装备词缀库的 <c>BaseAffixes</c>）。</summary>
+    public bool SetBaseAffix(EquipmentAffixDefinition affix)
+    {
+        if (!IsInPool(affix, EquipmentAffixCategory.Base))
+        {
+            return false;
+        }
+
+        BaseAffix = new EquipmentAffixChoice(affix!, affix!.BestTier);
+        return true;
+    }
+
+    /// <summary>给指定前缀槽（0 ~ 2）放入词缀；默认取最好档 T 阶，也可指定 <paramref name="tierLabel"/>（如 <c>"1"</c>）。</summary>
+    public bool SetPrefix(int slotIndex, EquipmentAffixDefinition affix, string? tierLabel = null)
+        => SetCrafted(_prefixes, slotIndex, affix, EquipmentAffixCategory.Prefix, tierLabel);
+
+    /// <summary>给指定后缀槽（0 ~ 2）放入词缀；默认取最好档 T 阶，也可指定 <paramref name="tierLabel"/>。</summary>
+    public bool SetSuffix(int slotIndex, EquipmentAffixDefinition affix, string? tierLabel = null)
+        => SetCrafted(_suffixes, slotIndex, affix, EquipmentAffixCategory.Suffix, tierLabel);
+
+    /// <summary>清空指定前缀槽（0 ~ 2）。</summary>
+    public bool ClearPrefix(int slotIndex)
+    {
+        if (slotIndex < 0 || slotIndex >= CraftedSlotCount)
+        {
+            return false;
+        }
+
+        _prefixes[slotIndex] = null;
+        return true;
+    }
+
+    /// <summary>清空指定后缀槽（0 ~ 2）。</summary>
+    public bool ClearSuffix(int slotIndex)
+    {
+        if (slotIndex < 0 || slotIndex >= CraftedSlotCount)
+        {
+            return false;
+        }
+
+        _suffixes[slotIndex] = null;
+        return true;
+    }
+
+    /// <summary>切换已放入前缀的 T 阶。</summary>
+    public bool SetPrefixTier(int slotIndex, EquipmentAffixTier tier)
+        => SetTier(_prefixes, slotIndex, tier);
+
+    /// <summary>切换已放入后缀的 T 阶。</summary>
+    public bool SetSuffixTier(int slotIndex, EquipmentAffixTier tier)
+        => SetTier(_suffixes, slotIndex, tier);
+
+    private bool SetCrafted(
+        EquipmentAffixChoice?[] target,
+        int slotIndex,
+        EquipmentAffixDefinition affix,
+        EquipmentAffixCategory expectedCategory,
+        string? tierLabel)
+    {
+        if (slotIndex < 0 || slotIndex >= CraftedSlotCount || !IsInPool(affix, expectedCategory))
+        {
+            return false;
+        }
+
+        EquipmentAffixTier? tier = tierLabel is null ? affix.BestTier : affix.FindTier(tierLabel);
+        if (tier is null)
+        {
+            return false;
+        }
+
+        target[slotIndex] = new EquipmentAffixChoice(affix, tier);
+        return true;
+    }
+
+    private static bool SetTier(EquipmentAffixChoice?[] target, int slotIndex, EquipmentAffixTier tier)
+    {
+        if (slotIndex < 0 || slotIndex >= CraftedSlotCount || target[slotIndex] is null || tier is null)
+        {
+            return false;
+        }
+
+        EquipmentAffixChoice current = target[slotIndex]!;
+        if (!current.Affix.Tiers.Contains(tier))
+        {
+            return false;
+        }
+
+        target[slotIndex] = new EquipmentAffixChoice(current.Affix, tier);
+        return true;
+    }
+
+    private bool IsInPool(EquipmentAffixDefinition? affix, EquipmentAffixCategory expectedCategory)
+        => affix is not null
+           && affix.Category == expectedCategory
+           && AffixSet is not null
+           && AffixSet.ByCategory(expectedCategory).Any(a => string.Equals(a.Id, affix.Id, StringComparison.Ordinal));
 
     public override string ToString() => $"{Definition.Name}（{InstanceId}）";
 }

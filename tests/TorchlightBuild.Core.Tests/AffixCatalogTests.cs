@@ -1,28 +1,35 @@
 using TorchlightBuild.Core.Affix;
 using TorchlightBuild.Core.Items;
 using TorchlightBuild.Core.Memories;
+using TorchlightBuild.Core.Talents;
 using Xunit;
 
 namespace TorchlightBuild.Core.Tests;
 
-/// <summary>校验「词缀库」页的词缀总览：两个词缀库全部登记、字段映射与关键词搜索。</summary>
+/// <summary>校验「词缀库」页的词缀总览：三个词缀库（追忆 / 通用 / 天赋）全部登记、字段映射与关键词搜索。</summary>
 public class AffixCatalogTests
 {
     private static readonly MemoryDatabase Db = MemoryDatabase.Default;
     private static readonly AffixLibrary General = AffixLibrary.CreateWithSeedData();
+    private static readonly TalentAffixLibrary Talent = TalentAffixLibrary.Default;
     private static readonly IReadOnlyList<AffixCatalogEntry> All = AffixCatalogBuilder.Build();
 
     private static AffixCatalogEntry ById(string id) => All.Single(e => e.Id == id);
 
     [Fact]
-    public void Build_ListsEveryAffixFromBothLibraries()
+    public void Build_ListsEveryAffixFromAllLibraries()
     {
-        // 追忆词缀库 234 条 + 通用词条库 13 条
-        Assert.Equal(Db.Affixes.Count + General.Count, All.Count);
-        Assert.Equal(247, All.Count);
+        // 追忆词缀库 234 条 + 通用词条库 13 条 + 天赋词缀库 1014 条
+        Assert.Equal(Db.Affixes.Count + General.Count + Talent.Count, All.Count);
+        Assert.Equal(247 + 1014, All.Count);
+        Assert.Equal(1261, All.Count);
 
         Assert.Equal(Db.Affixes.Count, All.Count(e => e.Library == AffixCatalogBuilder.MemoryLibraryLabel));
         Assert.Equal(General.Count, All.Count(e => e.Library == AffixCatalogBuilder.GeneralLibraryLabel));
+        Assert.Equal(Talent.Count, All.Count(e => e.Library == AffixCatalogBuilder.TalentLibraryLabel));
+        Assert.Equal(234, All.Count(e => e.Library == AffixCatalogBuilder.MemoryLibraryLabel));
+        Assert.Equal(13, All.Count(e => e.Library == AffixCatalogBuilder.GeneralLibraryLabel));
+        Assert.Equal(1014, All.Count(e => e.Library == AffixCatalogBuilder.TalentLibraryLabel));
 
         // 全部条目 id 唯一、展示字段不为空
         Assert.Equal(All.Count, All.Select(e => e.Id).Distinct(StringComparer.Ordinal).Count());
@@ -33,7 +40,79 @@ public class AffixCatalogTests
             Assert.False(string.IsNullOrWhiteSpace(entry.EffectText));
             Assert.False(string.IsNullOrWhiteSpace(entry.TierText));
             Assert.NotEmpty(entry.Tags);
+            Assert.False(string.IsNullOrWhiteSpace(entry.TierPanelTitle));
         });
+    }
+
+    [Fact]
+    public void Build_AppendsTalentAffixesAfterMemoryAndGeneral()
+    {
+        // 前 247 条 = 追忆 234 + 通用 13；之后 1014 条为天赋词缀（与天赋词缀库同顺序）
+        Assert.Equal(
+            Talent.All.Select(a => a.Id),
+            All.Skip(247).Select(e => e.Id));
+        Assert.All(All.Skip(247), e => Assert.Equal(AffixCatalogBuilder.TalentLibraryLabel, e.Library));
+    }
+
+    [Fact]
+    public void Build_MapsTalentAffixFields()
+    {
+        // 天赋树节点（多行效果）：巨力之神 n-2-0
+        AffixCatalogEntry node = ById("talent.God_of_Might.n-2-0");
+        Assert.Equal("小型天赋", node.Name);
+        Assert.Equal(AffixCatalogBuilder.TalentLibraryLabel, node.Library);
+        Assert.Equal("巨力之神 · 小型天赋", node.Category);
+        Assert.False(node.IsExtra);
+        Assert.Equal("+10% 攻击暴击值\n+3% 暴击伤害", node.EffectText);
+        Assert.Equal("上限 3 点", node.TierText);
+        Assert.Equal(new[] { "天赋", "巨力之神", "小型天赋" }, node.Tags);
+        Assert.Equal(new[] { "词条 1", "词条 2" }, node.Tiers.Select(t => t.Label));
+        Assert.Equal(new[] { "+10% 攻击暴击值", "+3% 暴击伤害" }, node.Tiers.Select(t => t.Text));
+        Assert.Equal(AffixCatalogBuilder.TalentTierPanelTitle, node.TierPanelTitle);
+        Assert.Equal("效果词条", node.TierPanelTitle);
+        Assert.NotEqual(AffixCatalogBuilder.DefaultTierPanelTitle, node.TierPanelTitle);
+
+        // 单行效果：巨力之神 n-0-2 → 单条效果标「效果」
+        AffixCatalogEntry single = ById("talent.God_of_Might.n-0-2");
+        Assert.Equal("+9% 伤害", single.EffectText);
+        Assert.Equal("上限 3 点", single.TierText);
+        AffixCatalogTier only = Assert.Single(single.Tiers);
+        Assert.Equal("效果", only.Label);
+        Assert.Equal("+9% 伤害", only.Text);
+
+        // 传奇中型天赋：上限 1 点；备注行不进入展开的效果词条
+        AffixCatalogEntry legendary = ById("talent.God_of_Might.n-5-2");
+        Assert.Equal("传奇中型天赋", legendary.Name);
+        Assert.Equal("巨力之神 · 传奇中型天赋", legendary.Category);
+        Assert.Equal("上限 1 点", legendary.TierText);
+        Assert.Equal("+1 坚韧祝福层数上限\n（神格生效上限：1）", legendary.EffectText);
+        AffixCatalogTier legendaryTier = Assert.Single(legendary.Tiers);
+        Assert.Equal("效果", legendaryTier.Label);
+        Assert.Equal("+1 坚韧祝福层数上限", legendaryTier.Text);
+
+        // 核心天赋：名称 = 核心专名，档位 = N 点核心
+        AffixCatalogEntry core = ById("talent.God_of_Might.c-12-0");
+        Assert.Equal("淘汰", core.Name);
+        Assert.Equal("巨力之神 · 核心天赋", core.Category);
+        Assert.Equal("12 点核心", core.TierText);
+        Assert.False(core.IsExtra);
+        Assert.Equal("攻击击中时，淘汰生命值低于 18% 的敌人\n（神格生效上限：1）", core.EffectText);
+        AffixCatalogTier coreTier = Assert.Single(core.Tiers);
+        Assert.Equal("效果", coreTier.Label);
+        Assert.Equal("攻击击中时，淘汰生命值低于 18% 的敌人", coreTier.Text);
+
+        // 核心天赋（多行 + 额外词条）：势大力沉
+        AffixCatalogEntry heavy = ById("talent.God_of_Might.c-24-0");
+        Assert.Equal("势大力沉", heavy.Name);
+        Assert.Equal("24 点核心", heavy.TierText);
+        Assert.True(heavy.IsExtra);
+        Assert.Equal("额外", heavy.KindLabel);
+        Assert.Equal(new[] { "词条 1", "词条 2", "词条 3" }, heavy.Tiers.Select(t => t.Label));
+        Assert.Equal(new[] { "-10% 攻击速度", "额外 +30% 攻击伤害", "额外 +30% 攻击造成的异常伤害" }, heavy.Tiers.Select(t => t.Text));
+
+        // 追忆 / 通用词条的展开面板标题保持「档位数值（由好到差）」
+        Assert.Equal(AffixCatalogBuilder.DefaultTierPanelTitle, ById("memory.origin.base.strength").TierPanelTitle);
+        Assert.Equal(AffixCatalogBuilder.DefaultTierPanelTitle, ById("equip.strength").TierPanelTitle);
     }
 
     [Fact]
@@ -131,6 +210,51 @@ public class AffixCatalogTests
 
         // 词缀库名命中：通用词条 13 条
         Assert.Equal(General.Count, AffixCatalogBuilder.Filter(All, "通用词条").Count);
+    }
+
+    [Fact]
+    public void Filter_ByTalentKeywords_MatchesLibraryBoardKindAndCoreName()
+    {
+        // 词缀库名「天赋词缀」：全部 1014 条天赋词缀
+        IReadOnlyList<AffixCatalogEntry> talent = AffixCatalogBuilder.Filter(All, "天赋词缀");
+        Assert.Equal(Talent.Count, talent.Count);
+        Assert.All(talent, e => Assert.Equal(AffixCatalogBuilder.TalentLibraryLabel, e.Library));
+
+        // 「天赋」命中全部 1014 条天赋词缀 + 通用词条库中标签为「天赋」的 2 条占位示例词条
+        IReadOnlyList<AffixCatalogEntry> talentKeyword = AffixCatalogBuilder.Filter(All, "天赋");
+        Assert.Equal(Talent.Count + 2, talentKeyword.Count);
+        Assert.Equal(Talent.Count, talentKeyword.Count(e => e.Library == AffixCatalogBuilder.TalentLibraryLabel));
+        Assert.Equal(2, talentKeyword.Count(e => e.Library == AffixCatalogBuilder.GeneralLibraryLabel));
+
+        // 天赋板名：巨力之神 26 节点 + 6 核心 = 32 条
+        IReadOnlyList<AffixCatalogEntry> might = AffixCatalogBuilder.Filter(All, "巨力之神");
+        Assert.Equal(32, might.Count);
+        Assert.All(might, e => Assert.StartsWith("巨力之神 · ", e.Category));
+
+        // 节点类型：核心天赋 132 条；小型天赋 395 条（「中型天赋」还会命中「传奇中型天赋」，共 487 条）
+        Assert.Equal(132, AffixCatalogBuilder.Filter(All, "核心天赋").Count);
+        Assert.Equal(395, AffixCatalogBuilder.Filter(All, "小型天赋").Count);
+        Assert.Equal(285 + 202, AffixCatalogBuilder.Filter(All, "中型天赋").Count);
+
+        // 核心天赋名：淘汰（巨力之神 c-12-0 与游侠 n-3-3 两条）
+        IReadOnlyList<AffixCatalogEntry> eliminate = AffixCatalogBuilder.Filter(All, "淘汰");
+        Assert.Equal(2, eliminate.Count);
+        Assert.Contains(eliminate, e => e.Id == "talent.God_of_Might.c-12-0" && e.Name == "淘汰");
+        Assert.All(eliminate, e => Assert.Equal(AffixCatalogBuilder.TalentLibraryLabel, e.Library));
+
+        // 多关键词组合：天赋板 + 效果词
+        IReadOnlyList<AffixCatalogEntry> mightCrit = AffixCatalogBuilder.Filter(All, "巨力之神 暴击");
+        Assert.NotEmpty(mightCrit);
+        Assert.True(mightCrit.Count < might.Count);
+        Assert.All(mightCrit, e =>
+        {
+            Assert.Equal(AffixCatalogBuilder.TalentLibraryLabel, e.Library);
+            Assert.Contains("巨力之神", e.Category);
+            Assert.Contains("暴击", e.SearchText);
+        });
+
+        // 搜索不受其它词缀库干扰：「本源」只命中追忆词缀，不命中天赋词缀
+        Assert.DoesNotContain(AffixCatalogBuilder.Filter(All, "本源"), e => e.Library == AffixCatalogBuilder.TalentLibraryLabel);
     }
 
     [Fact]

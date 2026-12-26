@@ -11,7 +11,9 @@ public sealed class EquipmentViewModel : ObservableObject
 {
     private readonly EquipmentDatabase _database;
     private EquipmentCategoryFilterViewModel? _selectedFilter;
-    private string _addStatusText = "点击「新增」把物品库中的装备加入中间装备库";
+    private string _addStatusText = "点击「新增」把物品库中的装备加入中间装备库，并可在弹出的词缀窗口中按词缀库添加词缀";
+    private bool _isAffixEditorOpen;
+    private EquipmentAffixEditorViewModel? _affixEditor;
 
     public EquipmentViewModel()
         : this(EquipmentDatabase.Default)
@@ -38,6 +40,44 @@ public sealed class EquipmentViewModel : ObservableObject
         _selectedFilter = allFilter;
         LibraryItems = new ObservableCollection<EquipmentLibraryItemViewModel>();
         AddItems = new ObservableCollection<EquipmentAddItemViewModel>();
+        CloseAffixEditorCommand = new RelayCommand(CloseAffixEditor);
+        RefreshAll();
+    }
+
+    /// <summary>词缀编辑弹窗是否展开。</summary>
+    public bool IsAffixEditorOpen
+    {
+        get => _isAffixEditorOpen;
+        private set => SetProperty(ref _isAffixEditorOpen, value);
+    }
+
+    /// <summary>当前正在编辑词缀的装备实例（弹窗 VM）。</summary>
+    public EquipmentAffixEditorViewModel? AffixEditor
+    {
+        get => _affixEditor;
+        private set => SetProperty(ref _affixEditor, value);
+    }
+
+    public RelayCommand CloseAffixEditorCommand { get; }
+
+    public void OpenAffixEditor(EquipmentInstance instance)
+    {
+        ArgumentNullException.ThrowIfNull(instance);
+        AffixEditor = new EquipmentAffixEditorViewModel(
+            instance,
+            CloseAffixEditor,
+            () =>
+            {
+                EquipmentInstance? target = instance;
+                AddStatusText = $"已更新词缀：{target.Definition.Name}（前缀 {target.PrefixCount}/3 · 后缀 {target.SuffixCount}/3）";
+                RefreshAll();
+            });
+        IsAffixEditorOpen = true;
+    }
+
+    private void CloseAffixEditor()
+    {
+        IsAffixEditorOpen = false;
         RefreshAll();
     }
 
@@ -119,6 +159,7 @@ public sealed class EquipmentViewModel : ObservableObject
         {
             LibraryItems.Add(new EquipmentLibraryItemViewModel(
                 instance,
+                onEditAffix: item => OpenAffixEditor(item.Instance),
                 onEquip: item =>
                 {
                     if (Loadout.EquipAuto(item.Instance.InstanceId))
@@ -160,9 +201,10 @@ public sealed class EquipmentViewModel : ObservableObject
         {
             AddItems.Add(new EquipmentAddItemViewModel(definition, item =>
             {
-                Loadout.Add(item.Definition.Id);
-                AddStatusText = $"已新增：{item.Name}（{item.CategoryName}）→ 装备库";
+                EquipmentInstance added = Loadout.Add(item.Definition.Id);
+                AddStatusText = $"已新增：{item.Name}（{item.CategoryName}）→ 装备库，请在词缀窗口中按词缀库添加词缀";
                 RefreshAll();
+                OpenAffixEditor(added);
             }));
         }
     }
@@ -180,7 +222,7 @@ public sealed class EquipmentSlotOptionViewModel
         DisplayText = $"{label}: {ItemName}";
         ToolTipText = instance is null
             ? $"{label}：无（不装备物品）"
-            : $"{label}：{instance.Definition.Name}（{instance.Definition.CategoryName}）\n{EquipmentFormatHelper.FullAffixText(instance.Definition)}";
+            : $"{label}：{instance.Definition.Name}（{instance.Definition.CategoryName}）\n{EquipmentFormatHelper.FullAffixText(instance)}";
     }
 
     public EquipmentInstance? Instance { get; }
@@ -271,10 +313,12 @@ public sealed class EquipmentLibraryItemViewModel
 {
     public EquipmentLibraryItemViewModel(
         EquipmentInstance instance,
+        Action<EquipmentLibraryItemViewModel> onEditAffix,
         Action<EquipmentLibraryItemViewModel> onEquip,
         Action<EquipmentLibraryItemViewModel> onRemove)
     {
         Instance = instance;
+        EditAffixCommand = new RelayCommand(() => onEditAffix(this));
         EquipCommand = new RelayCommand(() => onEquip(this));
         RemoveCommand = new RelayCommand(() => onRemove(this));
     }
@@ -285,11 +329,17 @@ public sealed class EquipmentLibraryItemViewModel
 
     public string CategoryName => Instance.Definition.CategoryName;
 
-    public string AffixSummary => EquipmentFormatHelper.ShortAffixText(Instance.Definition);
+    public string PrefixCountText => $"前缀 {Instance.PrefixCount}/3";
 
-    public string ToolTipText => $"{Name}（{CategoryName}）\n{EquipmentFormatHelper.FullAffixText(Instance.Definition)}";
+    public string SuffixCountText => $"后缀 {Instance.SuffixCount}/3";
+
+    public string AffixSummary => EquipmentFormatHelper.ShortAffixText(Instance);
+
+    public string ToolTipText => $"{Name}（{CategoryName}）\n{EquipmentFormatHelper.FullAffixText(Instance)}";
 
     public string InstanceTag => $"#{Instance.InstanceId.TrimStart('e')}";
+
+    public RelayCommand EditAffixCommand { get; }
 
     public RelayCommand EquipCommand { get; }
 
@@ -357,4 +407,42 @@ internal static class EquipmentFormatHelper
 
     public static string FullAffixText(EquipmentDefinition definition)
         => string.Join("\n", definition.BaseAffixes.Select(a => $"{a.TierLabel} {a.Text}"));
+
+    public static string ShortAffixText(EquipmentInstance instance)
+    {
+        var lines = new List<string>();
+        if (instance.BaseAffix is { } baseAffix)
+        {
+            lines.Add("底：" + SingleLine(baseAffix.Text));
+        }
+
+        lines.AddRange(instance.Prefixes.Where(c => c is not null).Take(2).Select(c => "前：" + SingleLine(c!.Text)));
+        lines.AddRange(instance.Suffixes.Where(c => c is not null).Take(2).Select(c => "后：" + SingleLine(c!.Text)));
+        return string.Join("\n", lines);
+    }
+
+    public static string FullAffixText(EquipmentInstance instance)
+    {
+        var lines = new List<string>
+        {
+            $"基础词缀（底子自带）：{(instance.BaseAffix is { } b ? b.TierLabel + " " + b.Text : "无")}",
+            $"—— 前缀 {instance.PrefixCount}/3 ——",
+        };
+        for (int i = 0; i < EquipmentInstance.CraftedSlotCount; i++)
+        {
+            EquipmentAffixChoice? p = instance.Prefixes[i];
+            lines.Add($"前缀 {i + 1}：{(p is null ? "（空）" : p.TierLabel + " " + p.Text)}");
+        }
+
+        lines.Add($"—— 后缀 {instance.SuffixCount}/3 ——");
+        for (int i = 0; i < EquipmentInstance.CraftedSlotCount; i++)
+        {
+            EquipmentAffixChoice? s = instance.Suffixes[i];
+            lines.Add($"后缀 {i + 1}：{(s is null ? "（空）" : s.TierLabel + " " + s.Text)}");
+        }
+
+        return string.Join("\n", lines);
+    }
+
+    private static string SingleLine(string text) => text.Replace('\n', ' ').Trim();
 }

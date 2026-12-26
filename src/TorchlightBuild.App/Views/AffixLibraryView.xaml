@@ -54,7 +54,7 @@
         <Grid Margin="2,0,0,14">
             <StackPanel>
                 <TextBlock Text="词缀库" Style="{StaticResource PageTitleStyle}" />
-                <TextBlock Text="词缀库中登记的全部词缀（追忆词缀 + 通用词条库），仅展示；可按名称、来源、效果、档位、标签或 ID 搜索，点击词条可展开查看每个档位的数值。"
+                <TextBlock Text="词缀库中登记的全部词缀（追忆词缀 + 通用词条库 + 天赋词缀），仅展示；可按名称、来源、效果、档位、标签或 ID 搜索，点击词条可展开查看档位数值 / 效果词条。"
                            Style="{StaticResource PageSubtitleStyle}" />
             </StackPanel>
             <Border HorizontalAlignment="Right" VerticalAlignment="Center"
@@ -99,7 +99,7 @@
                     </Grid.ColumnDefinitions>
                     <TextBlock Grid.Column="1" Text="来源" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" />
                     <TextBlock Grid.Column="2" Text="词缀" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" />
-                    <TextBlock Grid.Column="3" Text="效果（最好档）" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" />
+                    <TextBlock Grid.Column="3" Text="效果" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" />
                     <TextBlock Grid.Column="4" Text="档位" FontSize="11" Foreground="{StaticResource Brush.TextMuted}"
                                HorizontalAlignment="Right" />
                 </Grid>
@@ -167,7 +167,7 @@
                                     <Border Background="#131722"
                                             Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVisibility}}">
                                         <StackPanel Margin="58,4,18,12">
-                                            <TextBlock Text="档位数值（由好到差）" FontSize="11"
+                                            <TextBlock Text="{Binding PanelTitle}" FontSize="11"
                                                        Foreground="{StaticResource Brush.TextMuted}" Margin="0,4,0,6" />
                                             <ItemsControl ItemsSource="{Binding Tiers}">
                                                 <ItemsControl.ItemTemplate>
