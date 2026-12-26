@@ -6,7 +6,7 @@ namespace TorchlightBuild.Core.Memories;
 /// <para>
 /// 规则（见 AGENTS.md 第 8 节）：追忆等级与稀有度绑定且不可修改 —— 稀有 30 级 / 卓越 40 级 / 至臻 50 级
 /// （默认稀有 30 级）；追忆等级 30 级时该追忆提供的特性等级 +1、50 级再 +1（即稀有 / 卓越 +1、至臻 +2）；
-/// 基础词条数值随追忆等级变化（40 档线性映射，占位假设）。
+/// 基础词条数值随追忆稀有度变化（三档：稀有 / 卓越 / 至臻，对应追忆等级 30 / 40 / 50）。
 /// </para>
 /// </summary>
 public sealed class MemoryState
@@ -52,7 +52,7 @@ public sealed class MemoryState
                 }
 
                 total += definition.Slot == MemoryAffixSlot.Base
-                    ? definition.ValueAt(definition.TierIndexForLevel(Level), affix.Ratio)
+                    ? definition.ValueAt(definition.TierIndexForRarity(Rarity), affix.Ratio)
                     : affix.Value;
             }
 
@@ -113,7 +113,7 @@ public sealed class MemoryState
         SyncBaseTier();
     }
 
-    /// <summary>装配 / 清空基础词条（传 <c>null</c> 清空）。基础词条的档位由强化等级决定。</summary>
+    /// <summary>装配 / 清空基础词条（传 <c>null</c> 清空）。基础词条的档位由追忆稀有度决定（稀有 / 卓越 / 至臻）。</summary>
     public void SetBaseAffix(MemoryAffixDefinition? definition)
     {
         if (definition is null)
@@ -127,7 +127,7 @@ public sealed class MemoryState
             throw new ArgumentException($"词缀 {definition.Id} 不是基础词条，请用 SetInherent / SetRandom 装配。", nameof(definition));
         }
 
-        BaseAffix = new MemoryAffixRef(definition, definition.TierIndexForLevel(Level));
+        BaseAffix = new MemoryAffixRef(definition, definition.TierIndexForRarity(Rarity));
     }
 
     /// <summary>装配 / 清空一条固有词条（<paramref name="index"/> 为 0 或 1；传 <c>null</c> 清空）。</summary>
@@ -222,19 +222,19 @@ public sealed class MemoryState
     }
 
     /// <summary>
-    /// 基础词条在当前强化等级下按追忆等级换算出的数值；未装配基础词条时返回 0。
+    /// 基础词条在当前稀有度档位下换算出的数值；未装配基础词条时返回 0。
     /// </summary>
     public double BaseAffixValue => BaseAffix is null
         ? 0
-        : BaseAffix.Definition.ValueAt(BaseAffix.Definition.TierIndexForLevel(Level), BaseAffix.Ratio);
+        : BaseAffix.Definition.ValueAt(BaseAffix.Definition.TierIndexForRarity(Rarity), BaseAffix.Ratio);
 
-    /// <summary>基础词条在当前强化等级与所选 roll 值下的展示文本；未装配时返回空串。</summary>
+    /// <summary>基础词条在当前稀有度与所选 roll 值下的展示文本；未装配时返回空串。</summary>
     public string BaseAffixText => BaseAffix?.DisplayText ?? string.Empty;
 
-    /// <summary>基础词条在当前强化等级下对应的 tlidb 档位标签（如 "17"）；未装配时为 null。</summary>
+    /// <summary>基础词条在当前稀有度下对应的档位标签（稀有 / 卓越 / 至臻）；未装配时为 null。</summary>
     public string? BaseAffixTierLabel => BaseAffix is null
         ? null
-        : BaseAffix.Definition.TierAt(BaseAffix.Definition.TierIndexForLevel(Level)).Label;
+        : BaseAffix.Definition.TierAt(BaseAffix.Definition.TierIndexForRarity(Rarity)).Label;
 
     private void SyncBaseTier()
     {
@@ -243,7 +243,7 @@ public sealed class MemoryState
             return;
         }
 
-        int tierIndex = BaseAffix.Definition.TierIndexForLevel(Level);
+        int tierIndex = BaseAffix.Definition.TierIndexForRarity(Rarity);
         if (tierIndex != BaseAffix.TierIndex)
         {
             BaseAffix = BaseAffix.With(tierIndex);

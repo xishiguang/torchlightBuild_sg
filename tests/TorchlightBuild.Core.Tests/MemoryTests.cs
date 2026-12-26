@@ -65,10 +65,11 @@ public class MemoryTests
     {
         foreach (MemoryAffixDefinition affix in Db.Affixes.FindBySlot(MemoryAffixSlot.Base))
         {
-            Assert.Equal(40, affix.TierCount);
-            Assert.Equal("1", affix.TierAt(0).Label);   // 档 1 最好
-            Assert.Equal("40", affix.TierAt(39).Label); // 档 40 最差
-            Assert.True(affix.TierAt(0).ValueAt(1) > affix.TierAt(39).ValueAt(1), affix.Id);
+            Assert.Equal(3, affix.TierCount);
+            Assert.Equal("至臻", affix.TierAt(0).Label); // 至臻档最好
+            Assert.Equal("卓越", affix.TierAt(1).Label);
+            Assert.Equal("稀有", affix.TierAt(2).Label); // 稀有档最差
+            Assert.True(affix.TierAt(0).ValueAt(1) > affix.TierAt(2).ValueAt(1), affix.Id);
         }
 
         foreach (MemoryAffixDefinition affix in Db.Affixes.FindBySlot(MemoryAffixSlot.Inherent))
@@ -249,52 +250,87 @@ public class MemoryTests
         Assert.Equal(expected, state.TraitLevelBonusFromLevel);
     }
 
-    // ---------- 基础词条随等级变化 ----------
+    // ---------- 基础词条随稀有度三档变化 ----------
 
     [Fact]
-    public void BaseAffix_ValueScalesWithMemoryLevel()
+    public void BaseAffix_ValuesFollowThreeRarityTiers()
     {
+        // 稀有 / 卓越 / 至臻 三档数值表
+        (MemoryKind Kind, string Name, double Rare, double Excellent, double Pinnacle)[] expected =
+        {
+            (MemoryKind.Origin, "力量", 70, 90, 110),
+            (MemoryKind.Origin, "敏捷", 70, 90, 110),
+            (MemoryKind.Origin, "智慧", 70, 90, 110),
+            (MemoryKind.Origin, "伤害", 84, 108, 132),
+            (MemoryKind.Origin, "召唤物伤害", 84, 108, 132),
+            (MemoryKind.Discipline, "最大生命", 257, 330, 403),
+            (MemoryKind.Discipline, "最大魔力", 140, 180, 220),
+            (MemoryKind.Discipline, "最大护盾", 408, 525, 642),
+            (MemoryKind.Discipline, "护甲值", 3700, 4320, 5280),
+            (MemoryKind.Discipline, "闪避值", 3700, 4320, 5280),
+            (MemoryKind.Progress, "召唤物攻击速度", 28, 36, 44),
+            (MemoryKind.Progress, "召唤物施法速度", 28, 36, 44),
+            (MemoryKind.Progress, "攻击速度", 28, 36, 44),
+            (MemoryKind.Progress, "施法速度", 28, 36, 44),
+            (MemoryKind.Progress, "移动速度", 19, 25, 30),
+        };
+
+        Assert.Equal(15, expected.Length);
+        Assert.Equal(15, Db.Affixes.FindBySlot(MemoryAffixSlot.Base).Count());
+
+        foreach (var e in expected)
+        {
+            MemoryAffixDefinition affix = Affix(Db[e.Kind], MemoryAffixSlot.Base, e.Name);
+            Assert.Equal(e.Rare, affix.ValueForRarity(MemoryRarity.Rare));
+            Assert.Equal(e.Excellent, affix.ValueForRarity(MemoryRarity.Excellent));
+            Assert.Equal(e.Pinnacle, affix.ValueForRarity(MemoryRarity.Pinnacle));
+            Assert.Equal("稀有", affix.TierAt(affix.TierIndexForRarity(MemoryRarity.Rare)).Label);
+            Assert.Equal("卓越", affix.TierAt(affix.TierIndexForRarity(MemoryRarity.Excellent)).Label);
+            Assert.Equal("至臻", affix.TierAt(affix.TierIndexForRarity(MemoryRarity.Pinnacle)).Label);
+        }
+
+        // 展示文本随稀有度档位：力量 70 / 90 / 110；伤害 84% / 108% / 132%；移动速度 19% / 25% / 30%
         MemoryAffixDefinition strength = Affix(Origin, MemoryAffixSlot.Base, "力量");
-        Assert.Equal(10, strength.ValueForLevel(1));
-        Assert.Equal(58, strength.ValueForLevel(30));
-        Assert.Equal(90, strength.ValueForLevel(50));
-        Assert.Equal("17", strength.TierAt(strength.TierIndexForLevel(30)).Label);
+        Assert.Equal("+70 力量", strength.TierAt(2).Text);
+        Assert.Equal("+90 力量", strength.TierAt(1).Text);
+        Assert.Equal("+110 力量", strength.TierAt(0).Text);
+        MemoryAffixDefinition damage = Affix(Origin, MemoryAffixSlot.Base, "伤害");
+        Assert.Equal("+84% 伤害", damage.TierAt(2).Text);
+        Assert.Equal("+132% 伤害", damage.TierAt(0).Text);
+        MemoryAffixDefinition move = Affix(Progress, MemoryAffixSlot.Base, "移动速度");
+        Assert.Equal("+19% 移动速度", move.TierAt(2).Text);
+        Assert.Equal("+25% 移动速度", move.TierAt(1).Text);
+        Assert.Equal("+30% 移动速度", move.TierAt(0).Text);
 
-        Assert.Equal(330, Affix(Discipline, MemoryAffixSlot.Base, "最大生命").ValueForLevel(50));
-        Assert.Equal(37, Affix(Discipline, MemoryAffixSlot.Base, "最大生命").ValueForLevel(1));
-        Assert.Equal(213, Affix(Discipline, MemoryAffixSlot.Base, "最大生命").ValueForLevel(30));
-        Assert.Equal(23.2, Affix(Progress, MemoryAffixSlot.Base, "攻击速度").ValueForLevel(30), 6);
-        Assert.Equal(30, Affix(Progress, MemoryAffixSlot.Base, "移动速度").ValueForLevel(50), 6);
-        Assert.Equal(24.7, Affix(Progress, MemoryAffixSlot.Base, "移动速度").ValueForLevel(40), 6);
-
-        // 基础词条必须按等级取值，不能直接调用“档位固定值”接口
-        Assert.Throws<InvalidOperationException>(() => Affix(Origin, MemoryAffixSlot.Inherent, "暴击伤害").ValueForLevel(30));
+        // 基础词条必须按稀有度取值，不能对非基础词条调用
+        Assert.Throws<InvalidOperationException>(() => Affix(Origin, MemoryAffixSlot.Inherent, "暴击伤害").ValueForRarity(MemoryRarity.Rare));
     }
 
     [Fact]
-    public void BaseAffix_TierFollowsBoundRarityLevel()
+    public void BaseAffix_TierFollowsRarity()
     {
         MemoryAffixDefinition strength = Affix(Origin, MemoryAffixSlot.Base, "力量");
         var state = new MemoryState(MemoryKind.Origin);
         state.SetRarity(MemoryRarity.Pinnacle);
         state.SetBaseAffix(strength);
 
-        // 至臻 50 级：最好档（档 1，+90 力量）
+        // 至臻 50 级：至臻档（+110 力量）
         Assert.Equal(50, state.Level);
-        Assert.Equal(90, state.BaseAffixValue);
-        Assert.Equal("1", state.BaseAffixTierLabel);
+        Assert.Equal(110, state.BaseAffixValue);
+        Assert.Equal("至臻", state.BaseAffixTierLabel);
 
-        // 稀有 30 级：档 17（+58 力量）
+        // 稀有 30 级：稀有档（+70 力量）
         state.SetRarity(MemoryRarity.Rare);
         Assert.Equal(30, state.Level);
-        Assert.Equal(58, state.BaseAffixValue);
-        Assert.Equal("17", state.BaseAffixTierLabel);
+        Assert.Equal(70, state.BaseAffixValue);
+        Assert.Equal("稀有", state.BaseAffixTierLabel);
 
-        // 卓越 40 级：档位与数值按 40 级重新换算
+        // 卓越 40 级：卓越档（+90 力量）
         state.SetRarity(MemoryRarity.Excellent);
         Assert.Equal(40, state.Level);
-        Assert.Equal(strength.ValueForLevel(40), state.BaseAffixValue);
-        Assert.Equal(strength.TierAt(strength.TierIndexForLevel(40)).Label, state.BaseAffixTierLabel);
+        Assert.Equal(90, state.BaseAffixValue);
+        Assert.Equal("卓越", state.BaseAffixTierLabel);
+        Assert.Equal(strength.ValueForRarity(MemoryRarity.Excellent), state.BaseAffixValue);
 
         state.SetBaseAffix(null);
         Assert.Null(state.BaseAffix);
@@ -370,7 +406,7 @@ public class MemoryTests
     {
         var loadout = new MemoryLoadout();
 
-        // 本源的追忆：稀有 30 级 + 基础力量（58）+ 固有暴击伤害 T1（42）+ 固有英雄特性等级（+2）+ 随机攻击暴击值 T2（60）
+        // 本源的追忆：稀有 30 级 + 基础力量（稀有档 70）+ 固有暴击伤害 T1（42）+ 固有英雄特性等级（+2）+ 随机攻击暴击值 T2（60）
         MemoryState origin = loadout.Origin;
         origin.SetRarity(MemoryRarity.Rare);
         origin.SetBaseAffix(Affix(Origin, MemoryAffixSlot.Base, "力量"));
@@ -378,13 +414,13 @@ public class MemoryTests
         origin.SetInherent(1, Affix(Origin, MemoryAffixSlot.Inherent, "英雄特性等级"), 0);
         origin.SetRandom(0, Affix(Origin, MemoryAffixSlot.Random, "攻击暴击值"), 2);
 
-        // 守己的追忆：卓越 40 级 + 基础最大生命（271）+ 固有最大生命 T1（+14%）
+        // 守己的追忆：卓越 40 级 + 基础最大生命（卓越档 330）+ 固有最大生命 T1（+14%）
         MemoryState discipline = loadout.Discipline;
         discipline.SetRarity(MemoryRarity.Excellent);
         discipline.SetBaseAffix(Affix(Discipline, MemoryAffixSlot.Base, "最大生命"));
         discipline.SetInherent(0, Affix(Discipline, MemoryAffixSlot.Inherent, "最大生命"), 0);
 
-        // 奋进的追忆：至臻 50 级 + 基础攻击速度（36%）+ 随机攻击与施法速度 T0（+18%）
+        // 奋进的追忆：至臻 50 级 + 基础攻击速度（至臻档 44%）+ 随机攻击与施法速度 T0（+18%）
         MemoryState progress = loadout.Progress;
         progress.SetRarity(MemoryRarity.Pinnacle);
         progress.SetBaseAffix(Affix(Progress, MemoryAffixSlot.Base, "攻击速度"));
@@ -392,10 +428,10 @@ public class MemoryTests
 
         MemorySummary summary = MemoryCalculator.Summarize(loadout);
 
-        Assert.Equal(58, summary.Strength, 6);
-        Assert.Equal(271, summary.LifeFlat, 6);
+        Assert.Equal(70, summary.Strength, 6);
+        Assert.Equal(330, summary.LifeFlat, 6);
         Assert.Equal(14, summary.LifeIncreasedPercent, 6);
-        Assert.Equal(54, summary.AttackSpeedIncreasedPercent, 6); // 基础攻击速度 36% + 随机「攻击与施法速度」18%
+        Assert.Equal(62, summary.AttackSpeedIncreasedPercent, 6); // 基础攻击速度 44% + 随机「攻击与施法速度」18%
         Assert.Equal(18, summary.CastSpeedIncreasedPercent, 6);
         Assert.Equal(42, summary.CritDamageFlatPercent, 6);
         Assert.Equal(60, summary.AttackCritValueIncreasedPercent, 6);
@@ -459,9 +495,9 @@ public class MemoryTests
         }
 
         MemorySummary summary = MemoryCalculator.Summarize(loadout);
-        Assert.Equal(58, summary.Strength, 6);              // 本源·力量 30 级
-        Assert.Equal(213, summary.LifeFlat, 6);             // 守己·最大生命 30 级
-        Assert.Equal(23.2, summary.AttackSpeedIncreasedPercent, 6); // 奋进·攻击速度 30 级
+        Assert.Equal(70, summary.Strength, 6);              // 本源·力量 稀有档
+        Assert.Equal(257, summary.LifeFlat, 6);             // 守己·最大生命 稀有档
+        Assert.Equal(28, summary.AttackSpeedIncreasedPercent, 6); // 奋进·攻击速度 稀有档
         Assert.Equal(3, summary.TraitLevelFromMemoryLevel); // 三个 30 级追忆各 +1
         Assert.Equal(3, summary.TraitLevelBonus);
         Assert.Equal(3, summary.EquippedMemories);
@@ -490,13 +526,13 @@ public class MemoryTests
             CritDamagePercent = 150,
         };
 
-        // 追忆：本源 稀有 30 级（基础力量 +58）+ 固有暴击伤害 T1（+42%）+ 随机攻击暴击值 T2（+60%）
+        // 追忆：本源 稀有 30 级（基础力量 +70）+ 固有暴击伤害 T1（+42%）+ 随机攻击暴击值 T2（+60%）
         state.Memories.Origin.SetRarity(MemoryRarity.Rare);
         state.Memories.Origin.SetBaseAffix(Affix(Origin, MemoryAffixSlot.Base, "力量"));
         state.Memories.Origin.SetInherent(0, Affix(Origin, MemoryAffixSlot.Inherent, "暴击伤害"), 0);
         state.Memories.Origin.SetRandom(0, Affix(Origin, MemoryAffixSlot.Random, "攻击暴击值"), 2);
 
-        // 奋进 至臻 50 级：基础攻击速度 36% + 随机攻击与施法速度 T0 18% + 固有移动速度 T1 22%
+        // 奋进 至臻 50 级：基础攻击速度 44% + 随机攻击与施法速度 T0 18% + 固有移动速度 T1 22%
         state.Memories.Progress.SetRarity(MemoryRarity.Pinnacle);
         state.Memories.Progress.SetBaseAffix(Affix(Progress, MemoryAffixSlot.Base, "攻击速度"));
         state.Memories.Progress.SetRandom(0, Affix(Progress, MemoryAffixSlot.Random, "攻击与施法速度"), 0);
@@ -504,9 +540,9 @@ public class MemoryTests
 
         BuildResult result = BuildCalculator.Calculate(state);
 
-        // 属性点 = 300 + 58 = 358 → 属性乘区 = 1 + 0.005 × 358 = 2.79
-        Assert.Equal(358, result.Damage.AttributePoints, 6);
-        Assert.Equal(2.79, result.Damage.AttributeMultiplier, 6);
+        // 属性点 = 300 + 70 = 370 → 属性乘区 = 1 + 0.005 × 370 = 2.85
+        Assert.Equal(370, result.Damage.AttributePoints, 6);
+        Assert.Equal(2.85, result.Damage.AttributeMultiplier, 6);
 
         // 暴击值 = 500 × (1 + 60%) = 800 → 暴击率 8%；暴击伤害 = 150 + 42 = 192% → 1.92
         Assert.Equal(800, result.Damage.FinalCritValue, 6);
@@ -514,9 +550,9 @@ public class MemoryTests
         Assert.Equal(1.92, result.Damage.CritDamageMultiplier, 6);
         Assert.Equal(1.0 + 0.08 * 0.92, result.Damage.CritExpectedMultiplier, 6);
 
-        // 攻速 = 1.0 × (1 + 36% + 18%) = 1.54 → 间隔 1 / 1.54
-        Assert.Equal(1.54, result.Damage.Speed, 6);
-        Assert.Equal(1.0 / 1.54, result.Damage.IntervalSeconds, 6);
+        // 攻速 = 1.0 × (1 + 44% + 18%) = 1.62 → 间隔 1 / 1.62
+        Assert.Equal(1.62, result.Damage.Speed, 6);
+        Assert.Equal(1.0 / 1.62, result.Damage.IntervalSeconds, 6);
 
         // 移动速度 = 6.5 × (1 + 22%) = 7.93
         Assert.Equal(7.93, result.Character.MovementSpeed, 6);
@@ -545,7 +581,7 @@ public class MemoryTests
             CritDamagePercent = 150,
         };
 
-        // 奋进：基础攻击速度 36%（法术不吃）+ 随机攻击与施法速度 T0（+18% 同时作用于施法速度）
+        // 奋进：基础攻击速度 44%（法术不吃）+ 随机攻击与施法速度 T0（+18% 同时作用于施法速度）
         state.Memories.Progress.SetRarity(MemoryRarity.Pinnacle);
         state.Memories.Progress.SetBaseAffix(Affix(Progress, MemoryAffixSlot.Base, "攻击速度"));
         state.Memories.Progress.SetRandom(0, Affix(Progress, MemoryAffixSlot.Random, "攻击与施法速度"), 0);
@@ -582,24 +618,24 @@ public class MemoryTests
             ResistanceCapBonusPercent = 0,
         };
 
-        // 守己 卓越 40 级：基础最大生命 +271、基础护甲值、固有最大生命 T1（+14%）、固有护甲值 T1（+30%）
+        // 守己 卓越 40 级：基础最大生命 +330、基础护甲值、固有最大生命 T1（+14%）、固有护甲值 T1（+30%）
         state.Memories.Discipline.SetRarity(MemoryRarity.Excellent);
         state.Memories.Discipline.SetBaseAffix(Affix(Discipline, MemoryAffixSlot.Base, "最大生命"));
         state.Memories.Discipline.SetInherent(0, Affix(Discipline, MemoryAffixSlot.Inherent, "最大生命"), 0);
         state.Memories.Discipline.SetInherent(1, Affix(Discipline, MemoryAffixSlot.Inherent, "护甲值"), 0);
 
-        // 奋进 卓越 40 级：基础移动速度（40 级 → 第 9 档 24.7%）
+        // 奋进 卓越 40 级：基础移动速度（卓越档 25%）
         state.Memories.Progress.SetRarity(MemoryRarity.Excellent);
         state.Memories.Progress.SetBaseAffix(Affix(Progress, MemoryAffixSlot.Base, "移动速度"));
 
         SurvivalResult survival = SurvivalCalculator.Calculate(state);
 
-        // 最大生命 = (1207 + 271) × 1.14 = 1684.92
-        Assert.Equal(1684.92, survival.MaxLife, 6);
-        Assert.Equal(1684.92, survival.EffectivePool, 6);
+        // 最大生命 = (1207 + 330) × 1.14 = 1752.18
+        Assert.Equal(1752.18, survival.MaxLife, 6);
+        Assert.Equal(1752.18, survival.EffectivePool, 6);
 
-        // 基础移动速度 40 级 = 24.7% → 6.5 × 1.247 = 8.1055
-        Assert.Equal(8.1055, BuildCalculator.MovementSpeed(state), 6);
+        // 基础移动速度卓越档 = 25% → 6.5 × 1.25 = 8.125
+        Assert.Equal(8.125, BuildCalculator.MovementSpeed(state), 6);
 
         // 护甲仍是 0（基础档位里没有护甲）
         Assert.Equal(0, survival.Armor, 6);
@@ -631,7 +667,7 @@ public class MemoryTests
         state.Memories.Discipline.SetInherent(1, Affix(Discipline, MemoryAffixSlot.Inherent, "闪避值"), 0);   // +30%
 
         MemorySummary summary = MemoryCalculator.Summarize(state.Memories);
-        double baseArmor = Affix(Discipline, MemoryAffixSlot.Base, "护甲值").ValueForLevel(50);
+        double baseArmor = Affix(Discipline, MemoryAffixSlot.Base, "护甲值").ValueForRarity(MemoryRarity.Pinnacle);
 
         SurvivalResult survival = SurvivalCalculator.Calculate(state);
 

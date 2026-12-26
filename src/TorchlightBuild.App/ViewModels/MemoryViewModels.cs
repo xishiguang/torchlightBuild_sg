@@ -440,7 +440,7 @@ public sealed class MemoryEditorViewModel : ObservableObject
                 slot.Update(
                     affix?.Definition.Name,
                     affix is null ? null : memory.BaseAffixText,
-                    affix is null ? null : $"{memory.BaseAffixTierLabel} 档",
+                    affix is null ? null : memory.BaseAffixTierLabel,
                     affix?.Tier,
                     affix?.Value);
             }

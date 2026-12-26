@@ -36,7 +36,7 @@ public enum MemoryRarity
 /// <summary>追忆词条位：1 条基础词条 + 2 条固有词条 + 2 条随机词条（复苏词条暂不纳入）。</summary>
 public enum MemoryAffixSlot
 {
-    /// <summary>基础词条（来自「基础属性」词缀库，数值随追忆强化等级提升，共 40 档）。</summary>
+    /// <summary>基础词条（来自「基础属性」词缀库，共 3 档：稀有 / 卓越 / 至臻，数值随追忆稀有度取值）。</summary>
     Base,
 
     /// <summary>固有词条（来自「固有词缀」词缀库，档位 T1 ~ T3）。</summary>
@@ -88,20 +88,27 @@ public static class MemoryRules
     }
 
     /// <summary>
-    /// 基础属性档位：tlidb 给出 40 档（档 1 = 最好 = 追忆 50 级，档 40 = 最差 = 追忆 1 级）。
-    /// 这里按追忆等级 1..50 线性映射到 [0, tierCount - 1]（0 = 最好档）。
-    /// <para>tlidb 未公开逐级门槛，线性映射为占位假设，待游戏内实测校准。</para>
+    /// 基础属性档位：按追忆稀有度取（至臻 = 第 1 档 = 索引 0 最好，卓越 = 第 2 档，稀有 = 第 3 档最差）。
+    /// 基础属性数据固定为 3 档（档位标签：至臻 / 卓越 / 稀有）；若档位数不是 3，按 [0, tierCount - 1] 等比映射兜底。
     /// </summary>
-    public static int BaseTierIndexForLevel(int level, int tierCount)
+    public static int BaseTierIndexForRarity(MemoryRarity rarity, int tierCount)
     {
         if (tierCount <= 1)
         {
             return 0;
         }
 
-        int clamped = Math.Clamp(level, 1, AbsoluteMaxLevel);
-        double ratio = (AbsoluteMaxLevel - clamped) / (double)(AbsoluteMaxLevel - 1);
-        int index = (int)Math.Round(ratio * (tierCount - 1), MidpointRounding.AwayFromZero);
+        int rank = rarity switch
+        {
+            MemoryRarity.Pinnacle => 0,
+            MemoryRarity.Excellent => 1,
+            MemoryRarity.Rare => 2,
+            _ => 2,
+        };
+
+        int index = tierCount == 3
+            ? rank
+            : (int)Math.Round(rank * (tierCount - 1) / 2.0, MidpointRounding.AwayFromZero);
         return Math.Clamp(index, 0, tierCount - 1);
     }
 }

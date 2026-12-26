@@ -16,8 +16,9 @@
 规则摘要（与 AGENTS.md 第 8 节一致）：
   - 槽位 0 暂不可选；槽位 1/2/3 = 本源的追忆 / 守己的追忆 / 奋进的追忆。
   - 每个追忆：1 基础词条 + 2 固有词条 + 2 随机词条（复苏词条暂不纳入）。
-  - 基础属性各 40 档（档 1 最好、档 40 最差）；固有词缀 3 档（T1~T3）；随机词缀 4 档（T0~T3）。
-  - 稀有度 普通 / 魔法 / 稀有 / 卓越 / 至臻 → 最大追忆等级 10 / 20 / 30 / 40 / 50。
+  - 基础属性按追忆稀有度取三档数值（稀有 / 卓越 / 至臻），由 BASE_RARITY_VALUES 覆盖 tlidb 的 40 档数据；
+    固有词缀 3 档（T1~T3）；随机词缀 4 档（T0~T3）。
+  - 稀有度 稀有 / 卓越 / 至臻 → 绑定追忆等级 30 / 40 / 50。
 """
 import argparse
 import html as html_mod
@@ -37,6 +38,34 @@ DATA_JSON = os.path.join(ROOT, "src", "TorchlightBuild.Core", "Data", "memories.
 ASSET_DIR = os.path.join(ROOT, "src", "TorchlightBuild.App", "Assets", "Memories")
 
 BASE = "https://tlidb.com/cn/"
+
+# 基础属性三档数值（稀有 / 卓越 / 至臻，分别对应追忆 30 / 40 / 50 级）
+BASE_RARITY_VALUES = {
+    "力量": (70, 90, 110), "敏捷": (70, 90, 110), "智慧": (70, 90, 110),
+    "伤害": (84, 108, 132), "召唤物伤害": (84, 108, 132),
+    "最大生命": (257, 330, 403), "最大魔力": (140, 180, 220), "最大护盾": (408, 525, 642),
+    "护甲值": (3700, 4320, 5280), "闪避值": (3700, 4320, 5280),
+    "召唤物攻击速度": (28, 36, 44), "召唤物施法速度": (28, 36, 44),
+    "攻击速度": (28, 36, 44), "施法速度": (28, 36, 44), "移动速度": (19, 25, 30),
+}
+
+
+def override_base_tiers(defs):
+    """基础属性不再使用 tlidb 的 40 档：改写为三档（至臻 → 卓越 → 稀有，由好到差）。"""
+    for d in defs:
+        values = BASE_RARITY_VALUES.get(d["name"])
+        if values is None:
+            raise KeyError("基础属性缺少三档数值配置：%s" % d["name"])
+        rare, excellent, pinnacle = values
+        pct = d["valueType"] == "percent"
+        tiers = []
+        for label, value in (("至臻", pinnacle), ("卓越", excellent), ("稀有", rare)):
+            text = ("+%g%% %s" if pct else "+%g %s") % (value, d["name"])
+            tiers.append({
+                "tier": label, "text": text, "level": 1, "weight": 0,
+                "min": float(value), "max": float(value), "percent": pct,
+            })
+        d["tiers"] = tiers
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
 ICON_SIZE = 112
 
@@ -276,6 +305,7 @@ def main():
     random_rows = parse_table(overview, '<div id="随机词缀" class="tab-pane', '<div id="英雄追忆-成长之路" class="tab-pane')
 
     base_defs = parse_affix_rows(base_rows, "base")
+    override_base_tiers(base_defs)
     inherent_defs = parse_affix_rows(inherent_rows, "inherent")
     random_defs = parse_affix_rows(random_rows, "random")
 
@@ -328,8 +358,8 @@ def main():
         "itemSource": "https://tlidb.com/cn/Memory_of_Origin",
         "fetchedAt": time.strftime("%Y-%m-%d"),
         "note": (
-            "英雄追忆词缀取自 tlidb 英雄追忆页。基础属性 40 档（档 1 最好 = 追忆 50 级，档 40 最差 = 追忆 1 级，"
-            "按强化等级线性映射，属占位假设待校准）；固有词缀 T1~T3；随机词缀 T0~T3。复苏词条暂不纳入。"
+            "英雄追忆词缀取自 tlidb 英雄追忆页。基础属性为三档（稀有 / 卓越 / 至臻，分别对应追忆 30 / 40 / 50 级），"
+            "按追忆稀有度取值；固有词缀 T1~T3；随机词缀 T0~T3。复苏词条暂不纳入。"
         ),
         "memories": memories,
     }

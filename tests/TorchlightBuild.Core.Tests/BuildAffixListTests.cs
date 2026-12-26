@@ -70,9 +70,9 @@ public class BuildAffixListTests
         BuildAffixLine baseLine = group.Lines[0];
         Assert.False(baseLine.IsEmpty);
         Assert.Equal("基础", baseLine.SlotLabel);
-        Assert.Equal("17 档", baseLine.TierBadge);
+        Assert.Equal("稀有", baseLine.TierBadge);
         Assert.Equal("力量", baseLine.Name);
-        Assert.Equal("+58 力量", baseLine.Text);
+        Assert.Equal("+70 力量", baseLine.Text);
 
         BuildAffixLine critDamage = group.Lines[1];
         Assert.Equal("固有 1", critDamage.SlotLabel);
@@ -107,25 +107,26 @@ public class BuildAffixListTests
 
         MemoryAffixDefinition strength = Affix(MemoryKind.Origin, MemoryAffixSlot.Base, "力量");
 
-        // 默认稀有 30 级：档 17（+58 力量），特性等级 +1
+        // 默认稀有 30 级：档位「稀有」（+70 力量），特性等级 +1
         BuildAffixGroup group = BuildAffixListBuilder.Build(state).Groups[0];
-        Assert.Equal("17 档", group.Lines[0].TierBadge);
-        Assert.Equal("+58 力量", group.Lines[0].Text);
+        Assert.Equal("稀有", group.Lines[0].TierBadge);
+        Assert.Equal("+70 力量", group.Lines[0].Text);
         Assert.Equal("稀有（紫）· 30 级 · 特性等级 +1", group.ItemSubtitle);
 
-        // 卓越 40 级：等级随稀有度绑定为 40，特性等级仍 +1
+        // 卓越 40 级：稀有度改为卓越 → 档位「卓越」（+90 力量），特性等级仍 +1
         origin.SetRarity(MemoryRarity.Excellent);
         group = BuildAffixListBuilder.Build(state).Groups[0];
         Assert.Equal(40, origin.Level);
-        Assert.Equal($"{strength.TierIndexForLevel(40) + 1} 档", group.Lines[0].TierBadge);
-        Assert.Equal($"+{strength.ValueForLevel(40)} 力量", group.Lines[0].Text);
+        Assert.Equal("卓越", group.Lines[0].TierBadge);
+        Assert.Equal($"+{strength.ValueForRarity(MemoryRarity.Excellent)} 力量", group.Lines[0].Text);
+        Assert.Equal("+90 力量", group.Lines[0].Text);
         Assert.Equal("卓越（金）· 40 级 · 特性等级 +1", group.ItemSubtitle);
 
-        // 至臻 50 级：最好档（档 1，+90 力量），特性等级 +2
+        // 至臻 50 级：档位「至臻」（+110 力量），特性等级 +2
         origin.SetRarity(MemoryRarity.Pinnacle);
         group = BuildAffixListBuilder.Build(state).Groups[0];
-        Assert.Equal("1 档", group.Lines[0].TierBadge);
-        Assert.Equal("+90 力量", group.Lines[0].Text);
+        Assert.Equal("至臻", group.Lines[0].TierBadge);
+        Assert.Equal("+110 力量", group.Lines[0].Text);
         Assert.Equal("至臻（红）· 50 级 · 特性等级 +2", group.ItemSubtitle);
     }
 
@@ -184,8 +185,8 @@ public class BuildAffixListTests
         BuildAffixGroup discipline = list.Groups[1];
         Assert.Equal("追忆 2 · 守己的追忆", discipline.ItemTitle);
         Assert.Equal("卓越（金）· 40 级 · 特性等级 +1", discipline.ItemSubtitle);
-        Assert.Equal("+271 最大生命", discipline.Lines[0].Text);
-        Assert.Equal("9 档", discipline.Lines[0].TierBadge);
+        Assert.Equal("+330 最大生命", discipline.Lines[0].Text);
+        Assert.Equal("卓越", discipline.Lines[0].TierBadge);
         Assert.Equal(2, discipline.AffixCount);
         Assert.Equal(2, list.AffixCount);
         Assert.Equal(13, list.EmptySlotCount);

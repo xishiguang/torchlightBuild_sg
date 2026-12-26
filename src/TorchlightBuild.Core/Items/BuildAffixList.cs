@@ -175,13 +175,13 @@ public static class BuildAffixListBuilder
 
         var lines = new List<BuildAffixLine>(5);
 
-        // 基础词条（1 条）：档位随追忆等级变化，文本取当前等级对应档位
+        // 基础词条（1 条）：档位随追忆稀有度变化（稀有 / 卓越 / 至臻），文本取当前稀有度对应档位
         MemoryAffixRef? baseAffix = memory.BaseAffix;
         lines.Add(baseAffix is null
             ? EmptyLine(MemoryAffixSlot.Base, 0)
             : new BuildAffixLine(
                 SlotLabel: SlotLabel(MemoryAffixSlot.Base, 0),
-                TierBadge: $"{memory.BaseAffixTierLabel} 档",
+                TierBadge: memory.BaseAffixTierLabel ?? string.Empty,
                 Name: baseAffix.Definition.Name,
                 Text: memory.BaseAffixText,
                 IsEmpty: false));

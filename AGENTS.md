@@ -361,7 +361,10 @@ dotnet run --project src/TorchlightBuild.App
 ### 8.3 词条与数值
 
 - 词缀池来自 tlidb 原始数据：基础词条 5 条 / 固有词条 37 条 / 随机词条 36 条（每件追忆）；每条词缀带标签 `{ 追忆, 追忆名, 词条位 }`（词条位 = 基础词条 / 固有词条 / 随机词条），界面候选列表用 `MemoryDefinition.Eligible(slot)`（即按标签过滤，匹配规则同 5.4）。
-- 基础词条（基础属性）的数值随追忆等级变化：tlidb 共 40 档（1 档最好 = 50 级，40 档最差 = 1 级），当前按等级 1..50 线性映射到 40 档（**占位假设，待游戏内校准**）。
+- 基础词条（基础属性）为**三档，随追忆稀有度取值**（`MemoryAffixDefinition.ValueForRarity` / `TierIndexForRarity`，`MemoryRules.BaseTierIndexForRarity`；数据档位顺序由好到差 = 至臻 → 卓越 → 稀有）；界面档位徽标直接显示 `稀有 / 卓越 / 至臻`（`MemoryState.BaseAffixTierLabel`）。三档数值表（稀有 / 卓越 / 至臻）：
+  - 本源的追忆：力量 / 敏捷 / 智慧 `70 / 90 / 110`；伤害 `84% / 108% / 132%`；召唤物伤害 `84% / 108% / 132%`；
+  - 守己的追忆：最大生命 `257 / 330 / 403`；最大魔力 `140 / 180 / 220`；最大护盾 `408 / 525 / 642`；护甲值 `3700 / 4320 / 5280`；闪避值 `3700 / 4320 / 5280`；
+  - 奋进的追忆：召唤物攻击速度 `28% / 36% / 44%`；召唤物施法速度 `28% / 36% / 44%`；攻击速度 `28% / 36% / 44%`；施法速度 `28% / 36% / 44%`；移动速度 `19% / 25% / 30%`。
 - 固有词条档位 T1 ~ T3，随机词条档位 T0 ~ T3；界面选择时默认取最好档（下标 0）与满值品质（`ratio = 1`）。
 - **roll 值**：区间型档位（`tier.HasRange`，如 `+(2-4)% 火焰抗性上限`）可在 `tier.RollValues()` 中选择具体数值 —— 整数区间逐整数列举（2 / 3 / 4），非整数区间 10 等分；固定值（下限 = 上限）与纯文本词缀没有 roll 选择。`tier.RatioForValue(value)` 换算 `ratio`，`MemoryState.SetAffixRoll(slot, index, ratio)` 写回且只改数值 / 展示文本不改档位；`MemoryAffixRef.DisplayText = tier.TextForValue(Value)` 把区间替换为所选值（如 `+3% 火焰抗性上限`，负区间 `(-60--40)%` → `-50%`）；原始区间文本仍保留在 `MemoryAffixRef.Text`（词缀库页用）。界面：编辑弹窗每个词条位在 `HasRoll` 时显示 roll 下拉框（`MemoryAffixSlotViewModel.RollOptions` / `SelectedRoll`），默认上限。
 - `BuildState.Memories` 默认即「三个槽位各一件稀有 30 级追忆」（`MemoryState` 构造默认 `MemoryRarity.Rare`、30 级；因此默认汇总 `TraitLevelFromMemoryLevel = 3`）；应用启动时由 `CharacterViewModel` 调用 `MemoryDefaults.Apply` 再为没有基础词条的槽位装上各自第一条基础属性。修改追忆后调用 `BuildState.NotifyMemoriesChanged()`。
@@ -430,4 +433,4 @@ dotnet run --project src/TorchlightBuild.App
 - [ ] 词条库接入计算层：用 `AffixTotals.Apply` 替换 `BuildState` 的直接输入
 - [ ] 装备 / 天赋 / 神格 / 天命 / 宠物 / 追随者 页签从占位面板变为可用界面（选物品、按标签过滤选词条、选 t 阶、掷值）
 - [ ] 真实词条数据导入（统一经 `AffixLibrary.Import`）
-- [ ] 校准待确认项：追忆基础属性等级→档位映射（当前 1..50 线性映射到 40 档）、怪物护甲逐级表（当前线性占位）、各技能逐技能公式；补齐格挡/减伤/受伤缓冲/屏障等未纳入机制
+- [ ] 校准待确认项：怪物护甲逐级表（当前线性占位）、各技能逐技能公式；补齐格挡/减伤/受伤缓冲/屏障等未纳入机制

@@ -65,7 +65,7 @@ public sealed class MemoryDatabase
     /// <summary>抓取日期（yyyy-MM-dd）。</summary>
     public string FetchedAt { get; }
 
-    /// <summary>数据说明（基础属性档位映射等假设）。</summary>
+    /// <summary>数据说明（基础属性三档稀有度取值等）。</summary>
     public string Note { get; }
 
     /// <summary>按追忆种类查找。</summary>

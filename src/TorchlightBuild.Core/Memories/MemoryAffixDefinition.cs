@@ -5,7 +5,7 @@ namespace TorchlightBuild.Core.Memories;
 
 /// <summary>
 /// 追忆词缀定义（词缀库中的一条记录）：属于哪个追忆的哪个词条位、归属属性键、
-/// 数值类型（固定值 / 百分比）以及全部档位（基础属性 40 档、固有 T1~T3、随机 T0~T3）。
+/// 数值类型（固定值 / 百分比）以及全部档位（基础属性 3 档：至臻 / 卓越 / 稀有，固有 T1~T3、随机 T0~T3）。
 /// <para>
 /// 与 <see cref="AffixDefinition"/>（装备 / 天赋等 5 个 t 阶）不同，追忆词缀按 tlidb 原始档位保存，
 /// 标签与过滤规则完全一致（见 <see cref="IsEligibleFor"/> 与 <see cref="AffixTags"/>）。
@@ -104,7 +104,7 @@ public sealed class MemoryAffixDefinition
     /// <summary>所属标签：{ 追忆, 追忆种类, 词条位 }。</summary>
     public IReadOnlyList<string> Tags { get; }
 
-    /// <summary>全部档位，顺序与 tlidb 一致：由好到差（基础档 1→40、固有 T1→T3、随机 T0→T3）。</summary>
+    /// <summary>全部档位，顺序由好到差（基础档：至臻 → 卓越 → 稀有；固有 T1→T3；随机 T0→T3）。</summary>
     public IReadOnlyList<MemoryAffixTier> Tiers { get; }
 
     /// <summary>是否带数值；纯文本词缀（免疫、连携说明等）为 false，不参与数值计算。</summary>
@@ -127,20 +127,19 @@ public sealed class MemoryAffixDefinition
     public string TextAt(int tierIndex) => TierAt(tierIndex).Text;
 
     /// <summary>
-    /// 基础词条（基础属性）在指定追忆等级下的档位下标：等级 1 → 最差档，等级 50（至臻上限）→ 最好档。
-    /// 非 40 档的基础词缀会按档位数量等比映射。
+    /// 基础词条（基础属性）在指定追忆稀有度下的档位下标：至臻 → 索引 0（最好档）、卓越 → 索引 1、稀有 → 索引 2（最差档）。
     /// </summary>
-    public int TierIndexForLevel(int memoryLevel) => MemoryRules.BaseTierIndexForLevel(memoryLevel, Tiers.Count);
+    public int TierIndexForRarity(MemoryRarity rarity) => MemoryRules.BaseTierIndexForRarity(rarity, Tiers.Count);
 
-    /// <summary>基础词条在指定追忆等级下的数值。</summary>
-    public double ValueForLevel(int memoryLevel, double ratio = 1.0)
+    /// <summary>基础词条在指定追忆稀有度下的数值（稀有 / 卓越 / 至臻 三档之一）。</summary>
+    public double ValueForRarity(MemoryRarity rarity, double ratio = 1.0)
     {
         if (Slot != MemoryAffixSlot.Base)
         {
-            throw new InvalidOperationException($"词缀 {Id} 不是基础词条，数值不随追忆等级变化。");
+            throw new InvalidOperationException($"词缀 {Id} 不是基础词条，数值不随追忆稀有度变化。");
         }
 
-        return ValueAt(TierIndexForLevel(memoryLevel), ratio);
+        return ValueAt(TierIndexForRarity(rarity), ratio);
     }
 
     /// <summary>

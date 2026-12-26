@@ -48,7 +48,7 @@ public class AffixCatalogTests
     [Fact]
     public void Build_MapsMemoryAffixFields()
     {
-        // 基础词缀：40 档，1 档最好（追忆 50 级对应档位），效果取最好档文本
+        // 基础词缀：3 档（至臻 / 卓越 / 稀有），至臻最好，效果取最好档文本
         MemoryAffixDefinition strength = Db[MemoryKind.Origin].PoolOf(MemoryAffixSlot.Base).First(a => a.Name == "力量");
         AffixCatalogEntry baseEntry = ById("memory.origin.base.strength");
         Assert.Equal("力量", baseEntry.Name);
@@ -56,7 +56,7 @@ public class AffixCatalogTests
         Assert.Equal("本源的追忆 · 基础词条", baseEntry.Category);
         Assert.False(baseEntry.IsExtra);
         Assert.Equal(strength.TextAt(0), baseEntry.EffectText);
-        Assert.Equal("40 档（1 最好）", baseEntry.TierText);
+        Assert.Equal("3 档（至臻 最好）", baseEntry.TierText);
         Assert.Equal(new[] { "追忆", "本源的追忆", "基础词条" }, baseEntry.Tags);
 
         // 固有词缀：3 档（T1~T3）；随机词缀：4 档（T0~T3）
