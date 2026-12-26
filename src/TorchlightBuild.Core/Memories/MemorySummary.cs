@@ -78,7 +78,7 @@ public sealed class MemorySummary
     /// <summary>来自追忆强化等级的「特性等级 +1」（30 级 / 50 级各 +1，三个追忆累加）。</summary>
     public int TraitLevelFromMemoryLevel { get; init; }
 
-    /// <summary>本源的追忆为对应特性（1 号特性）提供的特性等级加成（强化等级 + 词条固定值）。</summary>
+    /// <summary>本源的追忆为对应特性（45 级特性）提供的特性等级加成（强化等级 + 词条固定值）。</summary>
     public int OriginTraitLevelBonus { get; init; }
 
     /// <summary>守己的追忆为对应特性（2 号特性）提供的特性等级加成（强化等级 + 词条固定值）。</summary>

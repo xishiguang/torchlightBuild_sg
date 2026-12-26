@@ -61,7 +61,7 @@ public sealed class MemoryState
 
     /// <summary>
     /// 该追忆为「对应特性」提供的特性等级总加成 = 强化等级加成（30 / 50 级各 +1）+ 词条固定值。
-    /// 特性与追忆一一对应：1 号特性 ↔ 本源的追忆、2 号 ↔ 守己的追忆、3 号 ↔ 奋进的追忆。
+    /// 特性与追忆一一对应（按需求等级）：45 级特性 ↔ 本源的追忆、60 级特性 ↔ 守己的追忆、75 级特性 ↔ 奋进的追忆。
     /// </summary>
     public int TraitLevelBonus => TraitLevelBonusFromLevel + TraitLevelFlat;
 

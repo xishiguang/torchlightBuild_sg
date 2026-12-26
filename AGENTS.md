@@ -274,55 +274,60 @@ dotnet run --project src/TorchlightBuild.App
 
 | 文件 | 职责 |
 | --- | --- |
-| `Hero.cs` | 一个英雄：角色名 + 特性流派 + 全部特性 + 树边 + `ChoiceGroups`（按需求等级分组，不含基础特性） |
+| `Hero.cs` | 一个英雄：角色名 + 特性流派 + 全部特性 + 树边 + `ChoiceGroups`（按需求等级分组，不含基础特性）+ 特性 ↔ 追忆映射（`MemoryKindForRequiredLevel` / `MemoryKindForTrait`：45 ↔ 本源、60 ↔ 守己、75 ↔ 奋进，基础特性为 null） |
 | `HeroTrait.cs` | 特性：`RequiredLevel`、`IsBase`（需求等级 ≤ 1）、`Tiers`、`MaxTier`、`TierAt(rank)` / `LinesAt(rank)`（取 ≤ rank 的最高档，低于最低档取最低档） |
 | `HeroTraitTier.cs` | 一个特性等级的文字行 |
 | `HeroTreeEdge.cs` | `HeroTreeEdge`（父→子）+ `HeroTraitGroup`（互斥组，`IsForced` = 唯一候选） |
 | `HeroDatabase.cs` | 内嵌 JSON 加载（`Default`）、`FromJson`、`Find(id)`、`TreeHeroes` |
-| `HeroTraitSelection.cs` | **规则核心**：`Select` / `Deselect` / `Toggle` / `SetCharacterLevel` / `Reset` / `GetState` / `ActiveTraits` / `PointsUsed` |
+| `HeroTraitSelection.cs` | **规则核心**：`Select` / `Deselect` / `Toggle` / `SetCharacterLevel` / `RefreshMemories` / `Reset` / `GetState` / `ActiveTraits` / `PointsUsed` / `PointsTotal`（= 携带追忆数）/ `CarriedMemoryCount` / `ActivatedCount` / `ChoiceCount`；构造时可传 `isMemoryCarried`（默认三个追忆都携带） |
 
-`HeroTraitState`：`Base` 常驻、`Selected` 已点亮、`Available` 可选、`LevelLocked` 等级不足、`PrerequisiteLocked` 前置未点亮、`PointsExhausted` 特性点用完。
+`HeroTraitState`：`Base` 默认激活（需求等级 1）、`Selected` 已点亮、`Available` 可选、`LevelLocked` 等级不足、`PrerequisiteLocked` 前置未点亮、`PointsExhausted` 特性点用完（树状）、`MemoryLocked` 未携带对应追忆、该需求等级组未激活（非树状）。
 
 ### 7.3 选择规则（必须遵守）
 
-- **特性点共 3 个**：`HeroTraitSelection.MaxPoints = 3`。**基础特性（需求等级 1）常驻生效，不占特性点**。
-- **普通英雄（`IsTree == false`，25 个）**：
-  - 非基础特性按需求等级分组（数据为 45 / 60 / 75，由数据决定，不硬编码等级数值），**同需求等级互斥**：`Select` 组内新特性会直接替换该组已选项（不额外扣点）；
-  - 组内只有 1 个候选时（`HeroTraitGroup.IsForced`）满足等级后**自动选中且不可取消**（`Reset` / `SetCharacterLevel` 会补选）；
-  - 角色等级 < 需求等级时不可选（`LevelLocked`）；未选组且点数已满时才判 `PointsExhausted`。
-- **树状英雄（`IsTree == true`，数据里共 3 个）**：
-  - 汐语 赛琳娜 · 与深海共舞（`Dance_of_the_Deep`）、时空见证者 尤加 · 最终之人（`The_Ultimate_One`）、神谕者 希雅 · 众神之伟智（`Wisdom_of_The_Gods`）。
-  - 注意赛琳娜另有普通机制英雄「与海潮同歌」（`Sing_with_the_Tide`）；**机制一律以 `IsTree` 判断**，不要按角色名硬编码。
-  - 根节点（需求等级 1）常驻；其余每个节点消耗 1 点；点亮前要求**所有父节点**（`TreeEdges` 的 parent）已生效；
+特性分两种（**机制一律以 `Hero.IsTree` 判断**，不要按角色名硬编码）：树状特性与非树状特性。基础特性（需求等级 1）在任何英雄上都是**默认激活**、不占特性点。
+
+- **树状特性（`IsTree == true`，数据里共 3 个）**：
+  - 汐语 赛琳娜 · 与深海共舞（`Dance_of_the_Deep`）、时空见证者 尤加 · 最终之人（`The_Ultimate_One`）、神谕者 希雅 · 众神之伟智（`Wisdom_of_The_Gods`）；注意赛琳娜另有普通机制英雄「与海潮同歌」（`Sing_with_the_Tide`）。
+  - **特性天赋点 = 携带的追忆数量**：每携带一个追忆（1 本源的追忆 / 2 守己的追忆 / 3 奋进的追忆）特性天赋点 +1（`HeroTraitSelection.PointsTotal = CarriedMemoryCount`，最多 3 点；`MemoryLoadout.IsCarried` / `CarriedCount` → `BuildState.IsMemoryCarried` / `CarriedMemoryCount`，三个开放槽位当前固定各携带 1 件 → 3 点）。
+  - 根节点（需求等级 1）默认激活；其余每个节点消耗 1 点；点亮前要求**所有父节点**（`TreeEdges` 的 parent）已生效；
   - 取消节点会**级联取消其所有已点亮后代**（`Deselect` / `Toggle`）；
-  - `GetState` 判定顺序：`Base → Selected → LevelLocked → PrerequisiteLocked → PointsExhausted → Available`。
+  - `GetState` 判定顺序：`Base → Selected → LevelLocked → PrerequisiteLocked → PointsExhausted → Available`；
+  - 携带追忆减少导致点数不足时，`RefreshMemories()` 从**最深的叶子节点**开始裁剪已选节点（前置链保持完整）；
+  - 节点能否点亮只看角色等级 / 前置 / 特性点；对应追忆**不限制选点**，只决定该节点的特性等级（见下）。
+- **非树状特性（`IsTree == false`，25 个）**：
+  - **分四个互斥选择**：需求等级 1 / 45 / 60 / 75，**每种只能选择一个**（同需求等级组内互斥：`Select` 组内新特性直接替换该组已选项，不额外扣点；`Deselect` 可取消多候选组的选择）；
+  - 需求等级 1 的基础特性**默认激活**（`HeroTraitState.Base`，不占点、不可取消）；
+  - 其余三组**由对应追忆激活**：45 级组 ↔ 本源的追忆、60 级组 ↔ 守己的追忆、75 级组 ↔ 奋进的追忆（`Hero.MemoryKindForTrait`）。未携带对应追忆时组内特性为 `MemoryLocked`、不可选（`IsGroupActivated`）；追忆携带状态变化后调用 `RefreshMemories()` 清理失效已选项并补选唯一候选组；
+  - 组内只有 1 个候选（`HeroTraitGroup.IsForced`）且该组已激活（追忆已携带）、角色等级足够时**自动选中且不可取消**（`Reset` / `SetCharacterLevel` / `RefreshMemories` 会补选）；
+  - 角色等级 < 需求等级时不可选（`LevelLocked`）；**不再有全局「3 点」限制**；`PointsTotal` 仍等于携带追忆数（= 最多可激活的组数），界面按「已激活（基础 + 各组已选）/ 4」计数（`ActivatedCount` / `ChoiceCount`）。
 - **角色等级**：`BuildState.Level` 是唯一等级来源；等级变化时界面调用 `selection.SetCharacterLevel(level)`，自动清理失效选择（树状连带后代）并补选唯一候选组。
-- **特性等级（由对应追忆决定，界面不再手动选择）**：特性与追忆一一对应 —— **1 号特性（第 1 个需求等级组，45 级组）↔ 本源的追忆、2 号（60 级组）↔ 守己的追忆、3 号（75 级组）↔ 奋进的追忆**；树状英雄按需求等级分组顺序对应（根 / 基础特性不对应追忆，固定 1 级）。每个特性的等级 = **基础 1 级 + 对应追忆提供的加成**：强化到 30 级 +1、50 级再 +1（`MemoryRules.TraitLevelBonusFromLevel`），再加上该追忆词条「英雄特性等级」固定值（`MemoryState.TraitLevelFlat`，如固有词条 +2）；单个追忆总加成 `MemoryState.TraitLevelBonus`，特性等级 `1 + MemorySummary.TraitLevelBonusFor(kind)`（`MemoryLoadout.TraitLevelFor` / `BuildState.TraitLevelForMemory`），界面按该特性 `MaxTier` 截断（`CharacterViewModel.TraitRankFor`）。词条固定值只作用于所在追忆对应的特性。特性等级只影响显示哪一档 `tiers` 文本，不影响选点。
+- **特性等级（由对应追忆决定，界面不再手动选择；树状与非树状同一套映射）**：按需求等级对应 —— **45 级特性 ↔ 本源的追忆、60 级特性 ↔ 守己的追忆、75 级特性 ↔ 奋进的追忆**（`Hero.MemoryKindForRequiredLevel` / `MemoryKindForTrait`）；**每个追忆只影响对应那一档特性**（本源的追忆只影响 45 级特性、守己的追忆只影响 60 级特性、奋进的追忆只影响 75 级特性；树状英雄即 45 / 60 / 75 级节点）。基础特性不对应追忆，固定 1 级。每个特性的等级 = **基础 1 级 + 对应追忆提供的加成**：强化到 30 级 +1、50 级再 +1（`MemoryRules.TraitLevelBonusFromLevel`），再加上该追忆词条「英雄特性等级」固定值（`MemoryState.TraitLevelFlat`，如固有词条 +2）；单个追忆总加成 `MemoryState.TraitLevelBonus`，特性等级 `1 + MemorySummary.TraitLevelBonusFor(kind)`（`MemoryLoadout.TraitLevelFor` / `BuildState.TraitLevelForMemory`；未携带对应追忆时加成为 0），界面按该特性 `MaxTier` 截断（`CharacterViewModel.TraitRankFor`）。特性等级只影响显示哪一档 `tiers` 文本，不影响选点。
 
 ### 7.4 与 BuildState / 计算页的衔接
 
-- `BuildState` 新增：`SelectedHeroId`、`HeroTraits`（`HeroTraitSelection?`），以及按追忆查询特性等级的 `MemoryTraitLevelBonusFor(kind)` / `TraitLevelForMemory(kind)`（已移除手动 `HeroTraitRank`）。界面在选点 / 取消 / 换英雄 / 改等级后调用 `State.NotifyHeroTraitsChanged()`。**当前英雄特性只记录选择与文字效果，尚未折算为词条数值**，不参与生存 / 伤害公式；「计算」页目前只展示词缀列表，不展示特性记录。下一步：把特性效果解析为词条或规则（普通/额外、`StatKeys`），经 `AffixAggregator` 进入 `AffixTotals` 后再接入计算。
+- `BuildState` 新增：`SelectedHeroId`、`HeroTraits`（`HeroTraitSelection?`），以及按追忆查询携带状态 / 特性等级的 `IsMemoryCarried(kind)` / `CarriedMemoryCount` / `MemoryTraitLevelBonusFor(kind)` / `TraitLevelForMemory(kind)`（已移除手动 `HeroTraitRank`）。`CharacterViewModel.LoadHero` 用 `new HeroTraitSelection(hero, level, state.IsMemoryCarried)` 创建选择器；界面在选点 / 取消 / 换英雄 / 改等级后调用 `State.NotifyHeroTraitsChanged()`，追忆编辑后调用 `selection.RefreshMemories()`。**当前英雄特性只记录选择与文字效果，尚未折算为词条数值**，不参与生存 / 伤害公式；「计算」页目前只展示词缀列表，不展示特性记录。下一步：把特性效果解析为词条或规则（普通/额外、`StatKeys`），经 `AffixAggregator` 进入 `AffixTotals` 后再接入计算。
 
 ### 7.5 角色页界面约定
 
 - 整体：角色页根 `Grid` 高度绑定外层 `ScrollViewer.ViewportHeight`（`MinHeight = 520`），页面铺满视口、不产生外层滚动；列宽 `1* / 16 / 2*`。
 - **左 1/3：角色选择 + 大图**（单张卡片，图片区 `*` 拉伸、信息区 `Auto`）：
   - 角色大图：整张图片即「更换角色」按钮（`HeroImageButtonStyle`，点击执行 `OpenHeroPickerCommand`；悬停时蒙一层暗色；左上角「更换角色 ▾」提示胶囊、右上机制角标、底部渐变上的角色名与特性名；头像 `Uniform`，`MaxWidth/MaxHeight = 340`）。**无左右切换按钮**；
-  - **选择角色弹窗**（`IsHeroPickerOpen` 控制显隐的居中遮罩，角色页 `Panel.ZIndex = 70`）：标题栏（`×` 关闭）、名称搜索框（`HeroQuery`，空格分隔多关键词需同时命中、不区分大小写，匹配角色 `DisplayName` 即「角色名 · 特性名」）、右上统计（`HeroPickerSummaryText`）、3 列卡片网格（`FilteredHeroes`；卡片 = 头像 + 名称 + 「树状特性 / 3 点特性」；当前角色高亮并带 ✓ 角标）、无匹配提示（`HasNoHeroMatch`）、底栏「关闭」。点卡片切换角色并关闭弹窗（`CloseHeroPickerCommand`）；
+  - **选择角色弹窗**（`IsHeroPickerOpen` 控制显隐的居中遮罩，角色页 `Panel.ZIndex = 70`）：标题栏（`×` 关闭）、名称搜索框（`HeroQuery`，空格分隔多关键词需同时命中、不区分大小写，匹配角色 `DisplayName` 即「角色名 · 特性名」）、右上统计（`HeroPickerSummaryText`）、3 列卡片网格（`FilteredHeroes`；卡片 = 头像 + 名称 + 「树状特性 / 四选一特性」；当前角色高亮并带 ✓ 角标）、无匹配提示（`HasNoHeroMatch`）、底栏「关闭」。点卡片切换角色并关闭弹窗（`CloseHeroPickerCommand`）；
   - 底部信息：英雄描述、角色等级输入框（绑定 `BuildState.Level`）、推荐核心技能。力量 / 敏捷 / 智慧不在界面编辑（`BuildState` 字段保留供计算层使用）。
 - **右 2/3**：`Grid` 行高 `1* / 14 / 2*`。
   - 上 1/3「追忆选择」卡片：标题 +「槽位 0 – 3」角标 + 右上「点击追忆图标编辑」；4 个槽位（`MemorySlotViewModel`，`CharacterViewModel.MemorySlots`）横向等分 —— 槽位 0 锁定置灰、不可点；槽位 1 / 2 / 3 分别显示 本源的追忆 / 守己的追忆 / 奋进的追忆 的图标、名称与两行状态「稀有度 · 等级/上限」「对应特性 +N」（N = 该追忆强化等级加成 + 词条「英雄特性等级」固定值）。**点击 1 / 2 / 3 图标弹出编辑弹窗**（`MemoryEditorViewModel`，`CharacterViewModel.MemoryEditor`；角色页最上层遮罩，`MemoryEditor.IsOpen` 控制显隐，标题栏 `×` 与底栏「完成」均调用 `CloseCommand` 关闭）：稀有度 5 档（普通白 / 魔法蓝 / 稀有紫 / 卓越金 / 至臻红）、强化等级输入（上限随稀有度）、特性等级加成提示、5 个词条位（基础 1 + 固有 2 + 随机 2；点击词条位在弹窗内展开按标签过滤的候选列表，`×` 清空；区间型词缀右侧出现 roll 下拉框）。规则见第 8 节。
-  - 下 2/3「英雄特性」卡片：头部 = 标题 + 特性点徽标（`PointsText`）+ 机制提示（**无手动特性等级按钮**）；特性文本按对应追忆算出的特性等级显示（基础 1 级 + 对应追忆 30 / 50 级加成 + 该追忆词条「英雄特性等级」固定值，不超过该特性 `MaxTier`）。内容区按机制二选一：
+  - 下 2/3「英雄特性」卡片：头部 = 标题 + 徽标（`PointsText`：树状英雄显示「特性点 已用 / 携带追忆数」，如 `特性点 1 / 3`；非树状英雄显示「已激活 X / 4」，如 `已激活 2 / 4`）+ 机制提示（`MechanicHint`，说明两种特性规则；**无手动特性等级按钮**）；特性文本按对应追忆算出的特性等级显示（基础 1 级 + 对应追忆 30 / 50 级加成 + 该追忆词条「英雄特性等级」固定值，不超过该特性 `MaxTier`）。内容区按机制二选一：
     - 普通英雄：**星座式特性面板**（`Border` + `Viewbox`，设计画布 `TraitCanvasWidth = 800` × `TraitCanvasHeight = 400`，按可用区域等比缩放、不滚动；参照用户提供的游戏截图重做，树状英雄不动）：
-      - 左：基础特性大光球（`BaseOrbLeft / BaseOrbTop`，直径 112，紫色发光 + 星轨环绕），**默认点亮**；下方显示名称与「基础特性 · 常驻点亮」角标，悬停 ToolTip 显示基础特性完整效果（`BaseTrait.ToolTipText`）；
-      - 右：三列（对应 45 / 60 / 75 三组互斥特性），每列 = 中央圆形图标徽章（`TraitColumnViewModel`，直径 62，列中心 X = 310 / 470 / 630）+ 候选特性六边形节点（`TraitOptionViewModel`，70 × 62，扁平六边形资源 `TraitHexGeometry`）+ 节点到徽章的弧线（`TraitLinkViewModel`，中点带光点）；
-      - 中央徽章**不再显示 + 号**：已选显示选中特性的图标并点亮（金色边框 + 光晕）；未选显示该组第一个特性图标作为预览（压暗、无光晕）；角色等级不足时显示锁标并压暗且不可点。点击徽章：未选时点亮预览特性，已选时切换取消（唯一候选不可取消，`OnTraitCenterClicked`）；
+      - 左：基础特性大光球（`BaseOrbLeft / BaseOrbTop`，直径 112，紫色发光 + 星轨环绕），**默认激活**；下方显示名称与「基础特性 · 默认激活」角标，悬停 ToolTip 显示基础特性完整效果（`BaseTrait.ToolTipText`）；
+      - 右：三列（对应 45 / 60 / 75 三组互斥特性，分别由 本源 / 守己 / 奋进 追忆激活），每列 = 中央圆形图标徽章（`TraitColumnViewModel`，直径 62，列中心 X = 310 / 470 / 630）+ 候选特性六边形节点（`TraitOptionViewModel`，70 × 62，扁平六边形资源 `TraitHexGeometry`）+ 节点到徽章的弧线（`TraitLinkViewModel`，中点带光点）+ 列底部激活说明胶囊（`ActivationText`，如「本源追忆 · 激活 45 级特性」；画布坐标 `CaptionLeft / CaptionTop`，悬停 `ActivationNote` 说明该追忆只影响这一档特性及其等级构成）；
+      - 中央徽章**不再显示 + 号**：已选显示选中特性的图标并点亮（金色边框 + 光晕）；未选显示该组第一个特性图标作为预览（压暗、无光晕）；角色等级不足或未携带对应追忆（`MemoryLocked`）时显示锁标并压暗且不可点。点击徽章：未选时点亮预览特性，已选时切换取消（唯一候选不可取消，`OnTraitCenterClicked`）；
       - 每列徽章右下角显示该特性的等级角标 `Lv.N`（`TraitColumnViewModel.Rank / LevelText / LevelNote`，画布坐标 `LevelLeft / LevelTop`；金色描边胶囊），悬停显示等级构成，如「特性等级 5（基础 1 + 追忆 50 级 +2 + 追忆词条 +2 · 来自「本源的追忆」）」；基础特性光球不对应追忆，固定 1 级；
       - 候选节点：未点亮时显示锁标 + 压暗图标（与参考截图一致），点亮后金色六边形边框 + 高亮图标 + 隐藏锁标 + 对应连线高亮；唯一候选组自动生效，不生成六边形节点，只在中央徽章显示图标（如狂人雷恩 60 级「顾此失彼」）；
       - 多候选排布（`ComputeTraitOffsets`）：2 个 → 上下各 1；3 个 → 上 2 下 1；4 个 → 上下各 2；5 个 → 上 3（2 + 1）下 2（创想鬼才 3 / 5 / 5）；所有节点绝对定位在 `Canvas` 上，坐标由 ViewModel 算好（`TraitOptions` 的 `Left / Top`、`TraitColumns` 的 `CenterLeft / CenterTop`）；
       - 悬停节点 / 徽章 / 基础光球均有 ToolTip：名称、需求等级、状态、特性等级构成与当前等级下的效果文本（`TraitOptionViewModel.ToolTipText` / `TraitColumnViewModel.CenterToolTipText` / `BaseTrait.ToolTipText`）；
       - 背景装饰（左侧紫色光雾、基础特性蓝光、三层星轨椭圆、贯穿右侧的大弧线、金色碎片星点、白色小光点）为静态 XAML，`IsHitTestVisible = False`。
-    - 树状英雄：左列 `*` = 节点画布，右列 `300` = 节点详情 + 操作提示（详情列自身可滚动）。点击已点亮节点=取消（级联），点击可选节点=点亮，点击灰色节点=只查看并说明原因；节点与详情按该节点所在需求等级组的对应追忆计算特性等级，详情显示 `TreeDetail.LevelText`（等级构成）。
+    - 树状英雄：左列 `*` = 节点画布，右列 `300` = 节点详情 + 操作提示（详情列自身可滚动）。点击已点亮节点=取消（级联），点击可选节点=点亮（消耗 1 点，特性点 = 每携带一个追忆 +1），点击灰色节点=只查看并说明原因；节点与详情按该节点需求等级对应追忆计算特性等级（45 ↔ 本源、60 ↔ 守己、75 ↔ 奋进），详情显示 `TreeDetail.LevelText`（等级构成）。
   - 画布缩放：ViewModel 以设计坐标系 `TreeCanvasDefaultWidth = 760` 计算（`scale = 760 / treeViewBox.width`，节点 `Size = 2 * r * scale`，位置按 viewBox 原点偏移）；界面用 `Viewbox`（`Stretch = Uniform`）把整块画布等比缩放到可用区域，因此整棵树始终完整可见、无需滚动。改设计宽度只需改 `CharacterViewModel.TreeCanvasDefaultWidth`。
 - 28 个英雄由 `HeroDatabase.Default.Heroes` 驱动，界面不硬编码英雄名单。
 
@@ -352,7 +357,7 @@ dotnet run --project src/TorchlightBuild.App
 - 稀有度五档与颜色：普通（白）/ 魔法（蓝）/ 稀有（紫）/ 卓越（金）/ 至臻（红）。
 - 最大追忆等级：普通 10 / 魔法 20 / 稀有 30 / 卓越 40 / 至臻 50；等级范围 1 ~ 上限，降低稀有度时等级被压到新上限。
 - **编辑弹窗里选择稀有度后，强化等级自动设为该稀有度的最大等级**（`MemoryEditorViewModel.OnRaritySelected`：`SetRarity` 后 `SetLevel(MaxLevel)`）。
-- **特性等级**：强化到 30 级、50 级时该追忆提供的特性等级各 +1（`MemoryRules.TraitLevelBonusFromLevel`，单件最多 +2）；追忆词条「英雄特性等级」为固定值（如固有 +2，`MemoryState.TraitLevelFlat`），计入同一追忆。单个追忆总加成 `MemoryState.TraitLevelBonus = TraitLevelBonusFromLevel + TraitLevelFlat`。**特性等级按对应追忆计算：基础 1 级 + 对应追忆加成**，对应关系 1/2/3 号特性 ↔ 本源/守己/奋进（`MemorySummary.TraitLevelBonusFor(kind)` / `TraitLevelFor(kind)`；`BuildState.MemoryTraitLevelBonusFor(kind)` / `TraitLevelForMemory(kind)`），词条固定值只作用于所在追忆对应的特性；界面按特性 `MaxTier` 截断。槽位卡状态显示「对应特性 +N」（总加成），编辑弹窗显示「对应特性等级 +N（强化 +a、词条 +b）」，词缀总览副标题显示该追忆的特性等级总加成。
+- **特性等级**：强化到 30 级、50 级时该追忆提供的特性等级各 +1（`MemoryRules.TraitLevelBonusFromLevel`，单件最多 +2）；追忆词条「英雄特性等级」为固定值（如固有 +2，`MemoryState.TraitLevelFlat`），计入同一追忆。单个追忆总加成 `MemoryState.TraitLevelBonus = TraitLevelBonusFromLevel + TraitLevelFlat`。**特性等级按对应追忆计算：基础 1 级 + 对应追忆加成**，对应关系（按需求等级，树状与非树状通用）45 级特性 ↔ 本源、60 级 ↔ 守己、75 级 ↔ 奋进（`Hero.MemoryKindForRequiredLevel`；`MemorySummary.TraitLevelBonusFor(kind)` / `TraitLevelFor(kind)`；`BuildState.MemoryTraitLevelBonusFor(kind)` / `TraitLevelForMemory(kind)`，未携带时加成为 0），词条固定值只作用于所在追忆对应的特性；界面按特性 `MaxTier` 截断。槽位卡状态显示「对应特性 +N」（总加成），编辑弹窗显示「对应特性等级 +N（强化 +a、词条 +b）」，词缀总览副标题显示该追忆的特性等级总加成。
 
 ### 8.3 词条与数值
 
@@ -408,7 +413,7 @@ dotnet run --project src/TorchlightBuild.App
 ## 10. 路线图
 
 - [x] 角色页布局：左 1/3 角色选择 + 大图；右 2/3 上下 1 : 2 = 追忆选择（0~3 槽位）/ 英雄特性
-- [x] 英雄特性数据接入（28 个英雄，tlidb 抓取；普通 3 点特性 + 3 个树状特性英雄的选点规则与界面）
+- [x] 英雄特性数据接入（28 个英雄，tlidb 抓取；特性分两种：非树状 = 四个互斥选择（需求等级 1 默认激活，45 / 60 / 75 由 本源 / 守己 / 奋进 追忆激活），树状 = 每携带一个追忆特性天赋点 +1；3 个树状特性英雄的选点规则与界面）
 - [x] 基础数值与公式：生命/护盾/护甲/抗性/闪避/充能/返还/EHP + 三类点伤/属性/暴击/速度/移动速度（含测试）
 - [x] 追忆：1 / 2 / 3 号槽位接入 tlidb 数据（1 基础 + 2 固有 + 2 随机；稀有度五档与等级上限；30 / 50 级特性 +1；按标签过滤选词条；槽位 0 锁定）
 - [x] 追忆编辑改为点击图标弹出 dialog；切换稀有度等级自动设为该稀有度上限；区间型词缀可选 roll 值（如 2~4）

@@ -716,7 +716,7 @@
 
                     <!-- 底部说明 -->
                     <TextBlock Grid.Row="2" Margin="0,8,0,0" FontSize="11" Foreground="{StaticResource Brush.TextMuted}"
-                               Text="0 号暂不可选 · 每件追忆：1 基础 + 2 固有 + 2 随机 · 追忆 1 / 2 / 3 分别对应特性 1 / 2 / 3 的等级（基础 1 级 + 追忆 30 / 50 级各 +1 + 词条「英雄特性等级」）· 点击追忆图标编辑"
+                               Text="0 号暂不可选 · 每件追忆：1 基础 + 2 固有 + 2 随机 · 本源 / 守己 / 奋进追忆分别对应 45 / 60 / 75 级特性：激活该组（树状特性每携带一个追忆，特性天赋点 +1）并决定其等级（基础 1 级 + 追忆 30 / 50 级各 +1 + 词条「英雄特性等级」）· 点击追忆图标编辑"
                                TextWrapping="Wrap" />
                 </Grid>
             </Border>
@@ -921,7 +921,7 @@
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
 
-                                    <!-- 三列特性等级角标（Lv.N = 基础 1 级 + 对应追忆加成；1 号特性 ↔ 本源、2 号 ↔ 守己、3 号 ↔ 奋进） -->
+                                    <!-- 三列特性等级角标（Lv.N = 基础 1 级 + 对应追忆加成；45 级 ↔ 本源、60 级 ↔ 守己、75 级 ↔ 奋进） -->
                                     <ItemsControl ItemsSource="{Binding TraitColumns}">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
@@ -940,6 +940,30 @@
                                                         CornerRadius="9" Padding="6,1" ToolTip="{Binding LevelNote}">
                                                     <TextBlock Text="{Binding LevelText}" FontSize="10.5" FontWeight="Bold"
                                                                Foreground="#F6D58E" />
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <!-- 三列底部激活说明：45 / 60 / 75 级特性组分别由 本源 / 守己 / 奋进 追忆激活 -->
+                                    <ItemsControl ItemsSource="{Binding TraitColumns}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <Canvas />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemContainerStyle>
+                                            <Style TargetType="ContentPresenter">
+                                                <Setter Property="Canvas.Left" Value="{Binding CaptionLeft}" />
+                                                <Setter Property="Canvas.Top" Value="{Binding CaptionTop}" />
+                                            </Style>
+                                        </ItemsControl.ItemContainerStyle>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Width="156" Background="#33141B2E" BorderBrush="#5593B4F0" BorderThickness="1"
+                                                        CornerRadius="9" Padding="6,2" ToolTip="{Binding ActivationNote}">
+                                                    <TextBlock Text="{Binding ActivationText}" FontSize="10.5" FontWeight="SemiBold"
+                                                               Foreground="#C8D6F5" HorizontalAlignment="Center" />
                                                 </Border>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
@@ -975,8 +999,9 @@
                                                        Foreground="{StaticResource Brush.TextPrimary}"
                                                        HorizontalAlignment="Center" TextAlignment="Center" />
                                             <Border Background="{StaticResource Brush.AccentSoft}" CornerRadius="5" Padding="7,2"
-                                                    HorizontalAlignment="Center" Margin="0,5,0,0">
-                                                <TextBlock Text="基础特性 · 常驻点亮" FontSize="10" FontWeight="SemiBold"
+                                                    HorizontalAlignment="Center" Margin="0,5,0,0"
+                                                    ToolTip="四个互斥选择之一（需求等级 1）：默认激活">
+                                                <TextBlock Text="基础特性 · 默认激活" FontSize="10" FontWeight="SemiBold"
                                                            Foreground="{StaticResource Brush.Accent}" />
                                             </Border>
                                         </StackPanel>
@@ -1083,7 +1108,7 @@
                                 </Grid>
                             </Border>
                             <TextBlock Margin="0,8,0,0" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap"
-                                       Text="点击节点：已点亮 → 取消（连同后续节点）；可点亮 → 点亮；灰色节点会在此说明未满足的条件。" />
+                                       Text="点击节点：已点亮 → 取消（连同后续节点）；可点亮 → 点亮（消耗 1 点特性点）；灰色节点会在此说明未满足的条件。每携带一个追忆（1 / 2 / 3）特性天赋点 +1。" />
                                 </StackPanel>
                             </ScrollViewer>
                         </Grid>

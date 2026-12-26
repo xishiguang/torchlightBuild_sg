@@ -64,7 +64,7 @@ public sealed class HeroTrait
     /// <summary>各等级档位，按等级升序。</summary>
     public IReadOnlyList<HeroTraitTier> Tiers { get; }
 
-    /// <summary>是否基础特性（需求等级 1，常驻生效，不占特性点）。</summary>
+    /// <summary>是否基础特性（需求等级 1，默认激活，不占特性点）。</summary>
     public bool IsBase => RequiredLevel <= 1;
 
     /// <summary>最高可选特性等级（无档位时为 0）。</summary>

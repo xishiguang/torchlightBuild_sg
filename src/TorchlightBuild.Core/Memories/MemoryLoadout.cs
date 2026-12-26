@@ -44,6 +44,16 @@ public sealed class MemoryLoadout
     /// <summary>指定追忆对应特性的最终等级 = 基础 1 级 + 该追忆提供的加成（未按英雄最高档截断）。</summary>
     public int TraitLevelFor(MemoryKind kind) => 1 + TraitLevelBonusFor(kind);
 
+    /// <summary>
+    /// 指定追忆是否被携带：槽位 1 / 2 / 3 各自固定携带一件追忆（本源的追忆 / 守己的追忆 / 奋进的追忆）。
+    /// 每携带一个追忆：树状特性天赋点 +1；非树状英雄对应需求等级（45 ↔ 本源、60 ↔ 守己、75 ↔ 奋进）的特性组被激活。
+    /// </summary>
+    public bool IsCarried(MemoryKind kind)
+        => kind is MemoryKind.Origin or MemoryKind.Discipline or MemoryKind.Progress;
+
+    /// <summary>携带的追忆数量（1 / 2 / 3 号槽位各携带 1 件，当前固定为 3）。</summary>
+    public int CarriedCount => All.Count(m => IsCarried(m.Kind));
+
     /// <summary>三个槽位是否都没有装配任何词条。</summary>
     public bool IsEmpty => All.All(m => !m.HasAnyAffix);
 

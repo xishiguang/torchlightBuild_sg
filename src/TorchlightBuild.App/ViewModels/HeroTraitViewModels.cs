@@ -3,6 +3,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using TorchlightBuild.App.Services;
 using TorchlightBuild.Core.Heroes;
+using TorchlightBuild.Core.Memories;
 
 namespace TorchlightBuild.App.ViewModels;
 
@@ -23,7 +24,7 @@ public sealed class HeroOptionViewModel : ObservableObject
 
     public string DisplayName => Hero.DisplayName;
 
-    public string MechanicLabel => Hero.IsTree ? "树状特性" : "3 点特性";
+    public string MechanicLabel => Hero.IsTree ? "树状特性" : "四选一特性";
 
     public bool IsTree => Hero.IsTree;
 
@@ -40,7 +41,7 @@ public sealed class HeroOptionViewModel : ObservableObject
     public bool Matches(string keyword) => DisplayName.Contains(keyword, StringComparison.OrdinalIgnoreCase);
 }
 
-/// <summary>普通英雄的基础特性（需求等级 1，常驻生效，不占特性点；界面上默认点亮）。</summary>
+/// <summary>普通英雄的基础特性（需求等级 1：四个互斥选择之一，默认激活；界面上默认点亮）。</summary>
 public sealed class BaseTraitViewModel : ObservableObject
 {
     private string _name = string.Empty;
@@ -89,8 +90,8 @@ public sealed class BaseTraitViewModel : ObservableObject
         Lines = trait.LinesAt(rank);
         string lines = string.Join("\n", Lines);
         ToolTipText = string.IsNullOrEmpty(lines)
-            ? $"{trait.Name} · 基础特性（常驻点亮）"
-            : $"{trait.Name} · 基础特性（常驻点亮）\n{lines}";
+            ? $"{trait.Name} · 基础特性（需求等级 1 · 默认激活）"
+            : $"{trait.Name} · 基础特性（需求等级 1 · 默认激活）\n{lines}";
     }
 }
 
@@ -144,7 +145,7 @@ public sealed class TraitOptionViewModel : ObservableObject
         private set => SetProperty(ref _isSelected, value);
     }
 
-    /// <summary>是否不可点选（等级不足或特性点已用完且本组未选）。</summary>
+    /// <summary>是否不可点选（等级不足、对应追忆未携带或特性点已用完且本组未选）。</summary>
     public bool IsLocked
     {
         get => _isLocked;
@@ -159,7 +160,7 @@ public sealed class TraitOptionViewModel : ObservableObject
 
     public bool CanClick => !_isLocked;
 
-    /// <summary>节点状态小字：「已点亮 / 可选 / 需 45 级 / 特性点已用完」。</summary>
+    /// <summary>节点状态小字：「已点亮 / 可选 / 需 45 级 / 需携带「本源的追忆」/ 特性点已用完」。</summary>
     public string StateHint
     {
         get => _stateHint;
@@ -176,11 +177,13 @@ public sealed class TraitOptionViewModel : ObservableObject
     {
         HeroTraitState state = selection.GetState(Trait);
         IsSelected = state == HeroTraitState.Selected;
-        IsLocked = state is HeroTraitState.LevelLocked or HeroTraitState.PointsExhausted;
+        IsLocked = state is HeroTraitState.LevelLocked or HeroTraitState.PointsExhausted or HeroTraitState.MemoryLocked;
+        string memoryName = selection.Hero.MemoryKindForTrait(Trait)?.DisplayName() ?? "对应追忆";
         StateHint = state switch
         {
             HeroTraitState.Selected => "已点亮",
             HeroTraitState.LevelLocked => $"需 {Trait.RequiredLevel} 级",
+            HeroTraitState.MemoryLocked => $"需携带「{memoryName}」",
             HeroTraitState.PointsExhausted => "特性点已用完",
             HeroTraitState.PrerequisiteLocked => "需先点亮前置",
             _ => "可选",
@@ -196,11 +199,20 @@ public sealed class TraitOptionViewModel : ObservableObject
     }
 }
 
-/// <summary>普通英雄某一组（需求等级 45 / 60 / 75）对应的星座列：中央图标徽章 + 该组候选节点。</summary>
+/// <summary>
+/// 普通英雄某一组（需求等级 45 / 60 / 75）对应的星座列：中央图标徽章 + 该组候选节点。
+/// 每组由其对应追忆激活（45 ↔ 本源、60 ↔ 守己、75 ↔ 奋进），特性等级也由同一追忆决定。
+/// </summary>
 public sealed class TraitColumnViewModel : ObservableObject
 {
     /// <summary>中央圆形徽章直径。</summary>
     public const double MedallionSize = 62;
+
+    /// <summary>底部激活说明胶囊宽度（画布坐标，居中于本列）。</summary>
+    public const double CaptionWidth = 156;
+
+    /// <summary>底部激活说明胶囊在设计画布上的顶部 Y 坐标。</summary>
+    public const double CaptionTopY = 356;
 
     private readonly Action<TraitColumnViewModel> _onCenterClick;
     private ImageBrush? _centerIconBrush;
@@ -215,6 +227,7 @@ public sealed class TraitColumnViewModel : ObservableObject
     public TraitColumnViewModel(
         int index,
         HeroTraitGroup group,
+        MemoryKind? memoryKind,
         double centerX,
         double centerY,
         IReadOnlyList<TraitOptionViewModel> options,
@@ -222,6 +235,7 @@ public sealed class TraitColumnViewModel : ObservableObject
     {
         Index = index;
         RequiredLevel = group.RequiredLevel;
+        MemoryKind = memoryKind;
         IsForced = group.IsForced;
         Hint = group.IsForced ? "唯一候选" : $"{group.Traits.Count} 选 1";
         CenterX = centerX;
@@ -235,6 +249,22 @@ public sealed class TraitColumnViewModel : ObservableObject
     public int Index { get; }
 
     public int RequiredLevel { get; }
+
+    /// <summary>激活该组的追忆（45 ↔ 本源、60 ↔ 守己、75 ↔ 奋进）；异常数据下可能为 null。</summary>
+    public MemoryKind? MemoryKind { get; }
+
+    /// <summary>激活该组的追忆全名，例如「本源的追忆」。</summary>
+    public string MemoryName => MemoryKind?.DisplayName() ?? string.Empty;
+
+    /// <summary>列底部激活说明，例如「本源追忆 · 激活 45 级特性」。</summary>
+    public string ActivationText => MemoryKind is null
+        ? string.Empty
+        : $"{MemoryKind.Value.ShortName()}追忆 · 激活 {RequiredLevel} 级特性";
+
+    /// <summary>激活说明 / 悬停提示：该组由对应追忆激活，等级也由该追忆决定。</summary>
+    public string ActivationNote => MemoryKind is null
+        ? string.Empty
+        : $"需求等级 {RequiredLevel} 的互斥特性组由「{MemoryName}」激活；该追忆只影响需求等级 {RequiredLevel} 的特性，其特性等级 = 基础 1 级 + 追忆强化等级加成（30 / 50 级各 +1）+ 该追忆词条「英雄特性等级」固定值。";
 
     public bool IsForced { get; }
 
@@ -252,6 +282,11 @@ public sealed class TraitColumnViewModel : ObservableObject
     public double CenterLeft => CenterX - MedallionSize / 2.0;
 
     public double CenterTop => CenterY - MedallionSize / 2.0;
+
+    /// <summary>底部激活说明胶囊在设计画布上的左上角坐标（水平居中于本列徽章）。</summary>
+    public double CaptionLeft => CenterX - CaptionWidth / 2.0;
+
+    public double CaptionTop => CaptionTopY;
 
     /// <summary>该列（对应追忆）的特性等级：基础 1 级 + 对应追忆提供的加成（不超过英雄最高档）。</summary>
     public int Rank
@@ -347,10 +382,16 @@ public sealed class TraitColumnViewModel : ObservableObject
         HasSelection = selected is not null;
         CenterIconBrush = preview?.IconBrush;
         CenterName = preview?.Name ?? string.Empty;
-        CenterIsLocked = preview is null || selection.GetState(preview.Trait) == HeroTraitState.LevelLocked;
+        HeroTraitState previewState = preview is null ? HeroTraitState.Available : selection.GetState(preview.Trait);
+        CenterIsLocked = preview is null || previewState is HeroTraitState.LevelLocked or HeroTraitState.MemoryLocked;
         CenterStateHint = selected is not null
             ? "已点亮"
-            : CenterIsLocked ? $"需 {RequiredLevel} 级" : "未选择";
+            : previewState switch
+            {
+                HeroTraitState.MemoryLocked => $"需携带{MemoryName}",
+                HeroTraitState.LevelLocked => $"需 {RequiredLevel} 级",
+                _ => "未选择",
+            };
 
         if (preview is null)
         {
@@ -364,6 +405,7 @@ public sealed class TraitColumnViewModel : ObservableObject
             HeroTraitState.Selected => IsForced
                 ? "已点亮（唯一候选，自动生效）"
                 : "已点亮：再次点击可取消",
+            HeroTraitState.MemoryLocked => $"未激活：需携带「{MemoryName}」（{MemoryKind?.ShortName()}追忆只影响 {RequiredLevel} 级特性）",
             HeroTraitState.LevelLocked => $"角色等级不足：需 {preview.Trait.RequiredLevel} 级",
             HeroTraitState.PointsExhausted => "特性点已用完",
             _ => $"未选择：点击点亮「{preview.Trait.Name}」",
@@ -535,9 +577,9 @@ public sealed class TraitNodeViewModel : ObservableObject
 
     public bool IsAvailable => _state == HeroTraitState.Available;
 
-    public bool IsLocked => _state is HeroTraitState.LevelLocked or HeroTraitState.PrerequisiteLocked or HeroTraitState.PointsExhausted;
+    public bool IsLocked => _state is HeroTraitState.LevelLocked or HeroTraitState.PrerequisiteLocked or HeroTraitState.PointsExhausted or HeroTraitState.MemoryLocked;
 
-    public string StateText => DescribeState(_state, Trait);
+    public string StateText => DescribeState(_state, Trait, _pointsTotal);
 
     public string ToolTipText
     {
@@ -556,23 +598,26 @@ public sealed class TraitNodeViewModel : ObservableObject
 
     private int _rank = 1;
     private string _levelNote = string.Empty;
+    private int _pointsTotal = HeroTraitSelection.MaxPoints;
 
     public void Refresh(HeroTraitSelection selection, int rank, string levelNote = "")
     {
         _rank = rank;
         _levelNote = levelNote;
+        _pointsTotal = selection.PointsTotal;
         State = selection.GetState(Trait);
         OnPropertyChanged(nameof(ToolTipText));
     }
 
-    internal static string DescribeState(HeroTraitState state, HeroTrait trait) => state switch
+    internal static string DescribeState(HeroTraitState state, HeroTrait trait, int pointsTotal = HeroTraitSelection.MaxPoints) => state switch
     {
-        HeroTraitState.Base => "基础特性 · 常驻生效",
+        HeroTraitState.Base => "基础特性 · 默认激活",
         HeroTraitState.Selected => "已点亮（再次点击取消并级联取消后续）",
         HeroTraitState.Available => "可点亮：点击消耗 1 点特性点",
         HeroTraitState.LevelLocked => $"角色等级不足：需 {trait.RequiredLevel} 级",
         HeroTraitState.PrerequisiteLocked => "需先点亮前置特性",
-        HeroTraitState.PointsExhausted => $"特性点已用完（{HeroTraitSelection.MaxPoints} / {HeroTraitSelection.MaxPoints}）",
+        HeroTraitState.PointsExhausted => $"特性点已用完（{pointsTotal} / {pointsTotal}）",
+        HeroTraitState.MemoryLocked => "未携带对应追忆，特性组未激活",
         _ => string.Empty,
     };
 }

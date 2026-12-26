@@ -1,9 +1,12 @@
+using TorchlightBuild.Core.Memories;
+
 namespace TorchlightBuild.Core.Heroes;
 
 /// <summary>
 /// 一个可选英雄（= 角色 + 一套英雄特性），数据来源于 tlidb.com/cn/Hero。
 /// <para>
-/// 普通英雄（<see cref="IsTree"/> = false）：基础特性常驻 + <see cref="ChoiceGroups"/> 三组互斥选择（45 / 60 / 75）。
+/// 普通英雄（<see cref="IsTree"/> = false）：四个互斥选择 —— 需求等级 1 的基础特性默认激活，
+/// 需求等级 45 / 60 / 75 三组特性分别由 本源的追忆 / 守己的追忆 / 奋进的追忆 激活（同组互斥）。
 /// 特殊英雄（<see cref="IsTree"/> = true）：特性呈树状，由 <see cref="TreeEdges"/> 定义前置关系，
 /// 节点坐标见各 <see cref="HeroTrait"/> 的 X / Y / Radius 与 <see cref="TreeViewBox"/>。
 /// </para>
@@ -121,7 +124,7 @@ public sealed class Hero
     /// <summary>全部特性（含基础特性），保持数据原顺序。</summary>
     public IReadOnlyList<HeroTrait> Traits { get; }
 
-    /// <summary>基础特性（需求等级 1，常驻生效）。</summary>
+    /// <summary>基础特性（需求等级 1，默认激活）。</summary>
     public HeroTrait? BaseTrait => Traits.FirstOrDefault(t => t.IsBase);
 
     /// <summary>该英雄所有特性的最高档位等级（通常 5；创想鬼才的分支特性为 6）。</summary>
@@ -131,6 +134,25 @@ public sealed class Hero
     public IReadOnlyList<HeroTraitGroup> ChoiceGroups { get; }
 
     public HeroTrait? FindTrait(string id) => _traitsById.GetValueOrDefault(id);
+
+    /// <summary>
+    /// 需求等级对应的追忆：45 ↔ 本源的追忆、60 ↔ 守己的追忆、75 ↔ 奋进的追忆（其余等级返回 <c>null</c>）。
+    /// 每个追忆只影响与之对应的那一档特性（来源的追忆只影响 45 级特性，守己的追忆只影响 60 级特性，奋进的追忆只影响 75 级特性）。
+    /// </summary>
+    public static MemoryKind? MemoryKindForRequiredLevel(int requiredLevel) => requiredLevel switch
+    {
+        45 => MemoryKind.Origin,
+        60 => MemoryKind.Discipline,
+        75 => MemoryKind.Progress,
+        _ => null,
+    };
+
+    /// <summary>
+    /// 该特性对应的追忆（树状与非树状通用）：需求等级 45 / 60 / 75 分别对应 本源 / 守己 / 奋进 追忆；
+    /// 基础特性（需求等级 1）不对应追忆，返回 <c>null</c>。对应追忆决定该特性的激活与特性等级。
+    /// </summary>
+    public MemoryKind? MemoryKindForTrait(HeroTrait trait)
+        => trait is null || trait.IsBase ? null : MemoryKindForRequiredLevel(trait.RequiredLevel);
 
     /// <summary>指定特性的前置特性（树状英雄）。</summary>
     public IReadOnlyList<HeroTrait> ParentsOf(string traitId)

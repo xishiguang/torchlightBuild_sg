@@ -333,13 +333,22 @@ public sealed class BuildState : INotifyPropertyChanged
     public MemoryLoadout Memories => _memories;
 
     /// <summary>
-    /// 指定追忆为「对应特性」提供的英雄特性等级加成（强化 30 / 50 级各 +1，加上该追忆词条「英雄特性等级」固定值）。
-    /// 对应关系：本源的追忆 ↔ 特性 1、守己的追忆 ↔ 特性 2、奋进的追忆 ↔ 特性 3。
+    /// 指定追忆是否被携带（槽位 1 / 2 / 3 各固定携带一件追忆）。
+    /// 每携带一个追忆：树状特性天赋点 +1（<see cref="HeroTraitSelection.PointsTotal"/>）；非树状英雄对应需求等级的特性组被激活（45 ↔ 本源、60 ↔ 守己、75 ↔ 奋进）。
     /// </summary>
-    public int MemoryTraitLevelBonusFor(MemoryKind kind) => _memories.TraitLevelBonusFor(kind);
+    public bool IsMemoryCarried(MemoryKind kind) => _memories.IsCarried(kind);
+
+    /// <summary>携带的追忆数量（1 / 2 / 3 号槽位各 1 件，当前固定为 3；树状特性每携带一个追忆天赋点 +1）。</summary>
+    public int CarriedMemoryCount => _memories.CarriedCount;
+
+    /// <summary>
+    /// 指定追忆为「对应特性」提供的英雄特性等级加成（强化 30 / 50 级各 +1，加上该追忆词条「英雄特性等级」固定值）。
+    /// 对应关系（树状与非树状通用，按需求等级）：本源的追忆 ↔ 45 级特性、守己的追忆 ↔ 60 级特性、奋进的追忆 ↔ 75 级特性。
+    /// </summary>
+    public int MemoryTraitLevelBonusFor(MemoryKind kind) => _memories.IsCarried(kind) ? _memories.TraitLevelBonusFor(kind) : 0;
 
     /// <summary>指定追忆对应特性的当前等级 = 基础 1 级 + 该追忆提供的加成。</summary>
-    public int TraitLevelForMemory(MemoryKind kind) => _memories.TraitLevelFor(kind);
+    public int TraitLevelForMemory(MemoryKind kind) => 1 + MemoryTraitLevelBonusFor(kind);
 
     /// <summary>追忆装配发生变化后，通知外部（计算页、特性展示等）刷新。</summary>
     public void NotifyMemoriesChanged()

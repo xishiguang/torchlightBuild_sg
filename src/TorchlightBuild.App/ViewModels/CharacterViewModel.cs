@@ -17,9 +17,14 @@ namespace TorchlightBuild.App.ViewModels;
 /// 或变更通知写入 <see cref="BuildState"/>，供「计算」页刷新词缀列表。
 /// </para>
 /// <para>
-/// 特性等级不再手动选择：每个特性（1 / 2 / 3 组）的等级 = 基础 1 级 + 对应追忆提供的加成
-/// （1 号特性 ↔ 本源的追忆、2 号 ↔ 守己的追忆、3 号 ↔ 奋进的追忆；追忆 30 / 50 级各 +1，
-/// 追忆词条「英雄特性等级」固定值直接相加）；基础特性不对应追忆，固定 1 级。
+/// 特性分两种（见 <see cref="HeroTraitSelection"/>）：
+/// 树状特性 —— 每携带一个追忆（1 / 2 / 3）特性天赋点 +1，节点消耗点数；
+/// 非树状特性 —— 四个互斥选择（需求等级 1 默认激活；45 / 60 / 75 分别由 本源 / 守己 / 奋进 追忆激活），每组只能选一个。
+/// </para>
+/// <para>
+/// 特性等级不再手动选择：特性的等级 = 基础 1 级 + 对应追忆提供的加成
+/// （需求等级 45 ↔ 本源的追忆、60 ↔ 守己的追忆、75 ↔ 奋进的追忆；追忆 30 / 50 级各 +1，
+/// 追忆词条「英雄特性等级」固定值直接相加，单个追忆只影响对应那一档特性）；基础特性不对应追忆，固定 1 级。
 /// </para>
 /// </summary>
 public sealed class CharacterViewModel : ObservableObject, IDisposable
@@ -111,11 +116,11 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
 
     public bool IsNormalHero => !_currentHero.IsTree;
 
-    public string MechanicBadge => IsTreeHero ? "特殊 · 树状特性" : "普通 · 3 点特性";
+    public string MechanicBadge => IsTreeHero ? "特殊 · 树状特性" : "普通 · 四选一特性";
 
     public string MechanicHint => IsTreeHero
-        ? "树状特性：先点亮前置节点，才能点亮后续节点；3 个特性点，根节点常驻。特性等级由对应需求等级组的追忆决定（基础 1 级 + 追忆加成）。"
-        : "3 个特性点：需求等级 1 的基础特性常驻；需求等级 45 / 60 / 75 每组只能选一个。特性 1 / 2 / 3 的等级分别由 本源 / 守己 / 奋进 追忆决定（基础 1 级，追忆 30 / 50 级各 +1，词条「英雄特性等级」再加）。";
+        ? $"树状特性：每携带一个追忆（1 / 2 / 3）特性天赋点 +1，当前 {_selection.PointsTotal} 点；根节点默认激活，其余节点各消耗 1 点并需先点亮前置。本源 / 守己 / 奋进追忆只影响对应 45 / 60 / 75 级节点的特性等级（基础 1 级 + 追忆加成）。"
+        : "非树状特性：四个互斥选择（需求等级 1 / 45 / 60 / 75，每组只能选一个）；需求等级 1 的基础特性默认激活，45 / 60 / 75 分别由 本源 / 守己 / 奋进追忆激活。45 / 60 / 75 特性等级由对应追忆的等级与词条决定（本源只影响 45 级特性）。";
 
     /// <summary>角色选择弹窗是否展开（点击角色大图打开）。</summary>
     public bool IsHeroPickerOpen
@@ -166,7 +171,10 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
 
     // ---------- 特性点与特性等级 ----------
 
-    public string PointsText => $"特性点 {_selection.PointsUsed} / {_selection.PointsTotal}";
+    /// <summary>头部徽标：树状特性显示「特性点 已用 / 携带追忆数」；非树状特性显示「已激活 X / 4」。</summary>
+    public string PointsText => IsTreeHero
+        ? $"特性点 {_selection.PointsUsed} / {_selection.PointsTotal}"
+        : $"已激活 {_selection.ActivatedCount} / {_selection.ChoiceCount}";
 
     public int PointsUsed => _selection.PointsUsed;
 
@@ -259,6 +267,7 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
     private void OnMemoryEdited()
     {
         _state.NotifyMemoriesChanged();
+        _selection.RefreshMemories(); // 追忆携带状态变化 → 树状点数 / 非树状分组激活与等级同步
         RefreshMemorySlots();
         RefreshTraitViews();
     }
@@ -276,42 +285,16 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// 特性对应的追忆：按需求等级分组顺序一一对应 —— 第 1 组 ↔ 本源的追忆、第 2 组 ↔ 守己的追忆、
-    /// 第 3 组 ↔ 奋进的追忆；基础特性不对应追忆（返回 null）。
+    /// 特性对应的追忆（树状与非树状通用）：需求等级 45 ↔ 本源的追忆、60 ↔ 守己的追忆、75 ↔ 奋进的追忆；
+    /// 基础特性（需求等级 1）不对应追忆（返回 null）。每个追忆只影响其对应需求等级的那一档特性。
     /// </summary>
-    private MemoryKind? MemoryKindForTrait(HeroTrait trait)
-    {
-        if (trait.IsBase)
-        {
-            return null;
-        }
+    private MemoryKind? MemoryKindForTrait(HeroTrait trait) => _currentHero.MemoryKindForTrait(trait);
 
-        IReadOnlyList<int> levels = _currentHero.IsTree
-            ? _currentHero.Traits.Where(t => !t.IsBase).Select(t => t.RequiredLevel).Distinct().OrderBy(l => l).ToList()
-            : _currentHero.ChoiceGroups.Select(g => g.RequiredLevel).ToList();
-
-        int index = 0;
-        for (; index < levels.Count; index++)
-        {
-            if (levels[index] == trait.RequiredLevel)
-            {
-                break;
-            }
-        }
-
-        if (index >= levels.Count)
-        {
-            index = levels.Count - 1;
-        }
-
-        return (MemoryKind)(Math.Clamp(index, 0, MemoryRules.OpenSlots.Count) + 1);
-    }
-
-    /// <summary>特性等级 = 基础 1 级 + 对应追忆提供的加成（不超过该特性最高档）；基础特性固定 1 级。</summary>
+    /// <summary>特性等级 = 基础 1 级 + 对应追忆提供的加成（不超过该特性最高档）；基础特性固定 1 级，未携带对应追忆时也为 1 级。</summary>
     private int TraitRankFor(HeroTrait trait)
     {
         MemoryKind? kind = MemoryKindForTrait(trait);
-        if (kind is null)
+        if (kind is null || !_state.IsMemoryCarried(kind.Value))
         {
             return 1;
         }
@@ -327,6 +310,11 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         if (kind is null)
         {
             return "特性等级 1（基础特性固定 1 级）";
+        }
+
+        if (!_state.IsMemoryCarried(kind.Value))
+        {
+            return $"特性等级 1（未携带「{kind.Value.DisplayName()}」，不生效）";
         }
 
         MemoryState memory = _state.Memories[kind.Value];
@@ -364,7 +352,7 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         _currentHero = hero;
         _state.SelectedHeroId = hero.Id;
 
-        _selection = new HeroTraitSelection(hero, _state.Level);
+        _selection = new HeroTraitSelection(hero, _state.Level, _state.IsMemoryCarried);
         _focusedTreeTrait = hero.BaseTrait;
 
         if (hero.IsTree)
@@ -434,7 +422,7 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
             }
 
             TraitColumns.Add(new TraitColumnViewModel(
-                columnIndex + 1, group, cx, cy, options, OnTraitCenterClicked));
+                columnIndex + 1, group, MemoryKindForTrait(group.Traits[0]), cx, cy, options, OnTraitCenterClicked));
             columnIndex++;
         }
     }
@@ -624,6 +612,8 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
     {
         OnPropertyChanged(nameof(PointsText));
         OnPropertyChanged(nameof(PointsUsed));
+        OnPropertyChanged(nameof(PointsTotal));
+        OnPropertyChanged(nameof(MechanicHint));
 
         if (_currentHero.IsTree)
         {
@@ -676,13 +666,13 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         HeroTraitState state = _selection.GetState(trait);
         string stateText = state switch
         {
-            HeroTraitState.Base => "基础特性 · 常驻生效",
+            HeroTraitState.Base => "基础特性 · 默认激活",
             HeroTraitState.Selected => "已点亮：再次点击可取消（会级联取消其后续节点）",
             HeroTraitState.Available => "可点亮：点击节点消耗 1 点特性点",
             HeroTraitState.LevelLocked => $"角色等级不足：需 {trait.RequiredLevel} 级",
             HeroTraitState.PrerequisiteLocked
                 => "需先点亮前置：" + string.Join("、", _currentHero.ParentsOf(trait.Id).Select(p => p.Name)),
-            HeroTraitState.PointsExhausted => "特性点已用完（3 / 3）",
+            HeroTraitState.PointsExhausted => $"特性点已用完（{_selection.PointsUsed} / {_selection.PointsTotal}）",
             _ => string.Empty,
         };
 

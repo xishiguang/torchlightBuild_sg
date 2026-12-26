@@ -1,5 +1,6 @@
 using TorchlightBuild.Core;
 using TorchlightBuild.Core.Heroes;
+using TorchlightBuild.Core.Memories;
 using Xunit;
 
 namespace TorchlightBuild.Core.Tests;
@@ -130,6 +131,30 @@ public class HeroDatabaseTests
     {
         Assert.Throws<InvalidDataException>(() => HeroDatabase.FromJson("{}"));
     }
+
+    [Fact]
+    public void Trait_Memory_Mapping_Follows_Required_Level_For_All_Heroes()
+    {
+        // 树状与非树状共用同一映射：45 ↔ 本源、60 ↔ 守己、75 ↔ 奋进；基础特性（需求等级 1）不对应追忆
+        foreach (Hero hero in HeroDatabase.Default.Heroes)
+        {
+            Assert.Null(hero.MemoryKindForTrait(hero.BaseTrait!));
+
+            foreach (HeroTrait trait in hero.Traits.Where(t => !t.IsBase))
+            {
+                MemoryKind? expected = trait.RequiredLevel switch
+                {
+                    45 => MemoryKind.Origin,
+                    60 => MemoryKind.Discipline,
+                    75 => MemoryKind.Progress,
+                    _ => null,
+                };
+
+                Assert.NotNull(expected);
+                Assert.Equal(expected, hero.MemoryKindForTrait(trait));
+            }
+        }
+    }
 }
 
 public class HeroTraitSelectionTests
@@ -147,6 +172,8 @@ public class HeroTraitSelectionTests
         Assert.True(selection.IsActive(baseTrait));
         Assert.Equal(0, selection.PointsUsed);
         Assert.Equal(3, selection.PointsTotal);
+        Assert.Equal(4, selection.ChoiceCount);     // 需求等级 1 / 45 / 60 / 75 四个互斥选择
+        Assert.Equal(1, selection.ActivatedCount);  // 需求等级 1 的基础特性默认激活
         Assert.Single(selection.ActiveTraits);
 
         // 基础特性不能被“选中/取消”（不占特性点）
@@ -241,6 +268,90 @@ public class HeroTraitSelectionTests
     }
 
     [Fact]
+    public void NormalHero_Groups_Map_To_Memories_By_Required_Level()
+    {
+        // 45 级组 ↔ 本源的追忆、60 级组 ↔ 守己的追忆、75 级组 ↔ 奋进的追忆
+        Hero anger = Hero("Anger");
+        var selection = new HeroTraitSelection(anger, 90);
+
+        HeroTraitGroup g45 = anger.ChoiceGroups.Single(g => g.RequiredLevel == 45);
+        HeroTraitGroup g60 = anger.ChoiceGroups.Single(g => g.RequiredLevel == 60);
+        HeroTraitGroup g75 = anger.ChoiceGroups.Single(g => g.RequiredLevel == 75);
+        Assert.Equal(MemoryKind.Origin, anger.MemoryKindForTrait(g45.Traits[0]));
+        Assert.Equal(MemoryKind.Discipline, anger.MemoryKindForTrait(g60.Traits[0]));
+        Assert.Equal(MemoryKind.Progress, anger.MemoryKindForTrait(g75.Traits[0]));
+
+        // 四个互斥选择：基础特性默认激活 + 60 级唯一候选自动激活 → 已激活 2 / 4
+        Assert.Equal(4, selection.ChoiceCount);
+        Assert.Equal(2, selection.ActivatedCount);
+    }
+
+    [Fact]
+    public void NormalHero_Groups_Are_Activated_By_Corresponding_Memory()
+    {
+        Hero ranger = Hero("Ranger_of_Glory"); // 45 组唯一候选（受本源追忆激活）；60 / 75 各 2 个
+        HeroTraitGroup g45 = ranger.ChoiceGroups.Single(g => g.RequiredLevel == 45);
+        HeroTraitGroup g60 = ranger.ChoiceGroups.Single(g => g.RequiredLevel == 60);
+        HeroTraitGroup g75 = ranger.ChoiceGroups.Single(g => g.RequiredLevel == 75);
+
+        var carried = new HashSet<MemoryKind> { MemoryKind.Origin };
+        var selection = new HeroTraitSelection(ranger, 90, carried.Contains);
+
+        // 仅携带本源追忆：45 组激活（唯一候选自动选中且不可取消）；60 / 75 组未激活
+        Assert.True(selection.IsSelected(g45.Traits[0].Id));
+        Assert.Equal(HeroTraitState.MemoryLocked, selection.GetState(g60.Traits[0]));
+        Assert.Equal(HeroTraitState.MemoryLocked, selection.GetState(g75.Traits[0]));
+        Assert.False(selection.Select(g60.Traits[0].Id));
+        Assert.False(selection.Select(g75.Traits[0].Id));
+        Assert.Equal(1, selection.PointsUsed);
+        Assert.Equal(1, selection.PointsTotal);
+        Assert.Equal(1, selection.CarriedMemoryCount);
+        Assert.Equal(2, selection.ActivatedCount);
+
+        // 携带全部追忆后刷新：45 组已选保留；60 / 75 组变为可选（2 选 1）
+        carried.Add(MemoryKind.Discipline);
+        carried.Add(MemoryKind.Progress);
+        selection.RefreshMemories();
+        Assert.Equal(3, selection.PointsTotal);
+        Assert.Equal(1, selection.PointsUsed);
+        Assert.True(selection.IsSelected(g45.Traits[0].Id));
+        Assert.Equal(HeroTraitState.Available, selection.GetState(g60.Traits[0]));
+        Assert.Equal(HeroTraitState.Available, selection.GetState(g75.Traits[0]));
+        Assert.True(selection.Select(g60.Traits[0].Id));
+        Assert.True(selection.Select(g75.Traits[0].Id));
+        Assert.Equal(3, selection.PointsUsed);
+        Assert.Equal(4, selection.ActivatedCount);
+        Assert.Equal(4, selection.ActiveTraits.Count); // 基础 + 45 + 60 + 75
+
+        // 卸下奋进追忆 → 75 组已选特性被清理，其余组保留
+        carried.Remove(MemoryKind.Progress);
+        selection.RefreshMemories();
+        Assert.Equal(2, selection.PointsUsed);
+        Assert.False(selection.IsSelected(g75.Traits[0].Id));
+        Assert.Equal(HeroTraitState.MemoryLocked, selection.GetState(g75.Traits[0]));
+        Assert.True(selection.IsSelected(g45.Traits[0].Id));
+        Assert.True(selection.IsSelected(g60.Traits[0].Id));
+    }
+
+    [Fact]
+    public void NormalHero_Single_Option_Group_Is_Not_AutoSelected_Without_Its_Memory()
+    {
+        Hero anger = Hero("Anger"); // 60 组唯一候选：顾此失彼（守己的追忆激活）
+        var carried = new HashSet<MemoryKind> { MemoryKind.Origin, MemoryKind.Progress };
+        var selection = new HeroTraitSelection(anger, 90, carried.Contains);
+
+        Assert.False(selection.IsSelected("310021"));
+        Assert.Equal(HeroTraitState.MemoryLocked, selection.GetState(anger.FindTrait("310021")!));
+        Assert.Equal(0, selection.PointsUsed);
+
+        carried.Add(MemoryKind.Discipline);
+        selection.RefreshMemories();
+        Assert.True(selection.IsSelected("310021"));
+        Assert.False(selection.Deselect("310021"));
+        Assert.Equal(1, selection.PointsUsed);
+    }
+
+    [Fact]
     public void TreeHero_Requires_Prerequisite_And_Three_Points()
     {
         Hero youga = Hero("The_Ultimate_One");
@@ -297,6 +408,81 @@ public class HeroTraitSelectionTests
         // 降级到 40：全部失效
         selection.SetCharacterLevel(40);
         Assert.Empty(selection.SelectedTraitIds);
+    }
+
+    [Fact]
+    public void TreeHero_TraitPoints_Come_From_Carried_Memories()
+    {
+        Hero youga = Hero("The_Ultimate_One");
+        var carried = new HashSet<MemoryKind> { MemoryKind.Origin };
+        var selection = new HeroTraitSelection(youga, 90, carried.Contains);
+
+        // 每携带一个追忆，特性天赋点 +1：只携带本源追忆 → 1 点
+        Assert.Equal(1, selection.PointsTotal);
+        Assert.Equal(0, selection.PointsUsed);
+        Assert.True(selection.Select("1320011")); // 45 级节点，前置为根（默认激活）
+        Assert.Equal(1, selection.PointsUsed);
+
+        // 点数用尽：同为根的子节点（等级足够）与后续节点都不可再点亮
+        Assert.Equal(HeroTraitState.PointsExhausted, selection.GetState(youga.FindTrait("1320012")!));
+        Assert.False(selection.Select("1320012"));
+        Assert.False(selection.Select("1320021"));
+
+        // 再携带守己追忆 → 2 点，已选节点保留，可继续点亮后续节点
+        carried.Add(MemoryKind.Discipline);
+        selection.RefreshMemories();
+        Assert.Equal(2, selection.PointsTotal);
+        Assert.Equal(1, selection.PointsUsed);
+        Assert.True(selection.Select("1320021"));
+        Assert.Equal(2, selection.PointsUsed);
+
+        // 携带奋进追忆 → 3 点，点亮 75 级节点
+        carried.Add(MemoryKind.Progress);
+        selection.RefreshMemories();
+        Assert.Equal(3, selection.PointsTotal);
+        Assert.True(selection.Select("1320031"));
+        Assert.Equal(3, selection.PointsUsed);
+        Assert.Equal(0, selection.PointsRemaining);
+
+        // 卸下守己追忆：点数降为 2 → 从最深的叶子开始裁剪（1320031 被移除，前置链 1320011 → 1320021 保留）
+        carried.Remove(MemoryKind.Discipline);
+        selection.RefreshMemories();
+        Assert.Equal(2, selection.PointsTotal);
+        Assert.Equal(2, selection.PointsUsed);
+        Assert.True(selection.IsSelected("1320011"));
+        Assert.True(selection.IsSelected("1320021"));
+        Assert.False(selection.IsSelected("1320031"));
+    }
+
+    [Fact]
+    public void TreeHero_Each_Required_Level_Maps_To_Its_Own_Memory()
+    {
+        Hero thea = Hero("Wisdom_of_The_Gods");
+
+        // 本源的追忆只影响 45 级节点、守己的追忆只影响 60 级节点、奋进的追忆只影响 75 级节点
+        Assert.Equal(MemoryKind.Origin, thea.MemoryKindForTrait(thea.FindTrait("1100011")!));     // 真知预言 45
+        Assert.Equal(MemoryKind.Discipline, thea.MemoryKindForTrait(thea.FindTrait("1100012")!)); // 启示预言 60
+        Assert.Equal(MemoryKind.Progress, thea.MemoryKindForTrait(thea.FindTrait("1100033")!));   // 无暇预言 75
+        Assert.Null(thea.MemoryKindForTrait(thea.FindTrait("1100001")!));                         // 根节点（基础特性）
+
+        // 同为 45 级的不同分支节点也同属本源追忆
+        Assert.Equal(MemoryKind.Origin, thea.MemoryKindForTrait(thea.FindTrait("1100021")!));
+        Assert.Equal(MemoryKind.Origin, thea.MemoryKindForTrait(thea.FindTrait("1100031")!));
+    }
+
+    [Fact]
+    public void MemoryLoadout_Always_Carries_One_Memory_Per_Open_Slot()
+    {
+        var loadout = new MemoryLoadout();
+        Assert.Equal(3, loadout.CarriedCount);
+        Assert.All(MemoryKinds.All, kind => Assert.True(loadout.IsCarried(kind)));
+
+        // BuildState 默认（纯计算场景）同样携带 1 / 2 / 3 三件追忆 → 3 点特性点
+        var state = new BuildState();
+        Assert.Equal(3, state.CarriedMemoryCount);
+        Assert.True(state.IsMemoryCarried(MemoryKind.Origin));
+        var selection = new HeroTraitSelection(Hero("The_Ultimate_One"), 90, state.IsMemoryCarried);
+        Assert.Equal(3, selection.PointsTotal);
     }
 
     [Fact]
