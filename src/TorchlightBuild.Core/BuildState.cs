@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using TorchlightBuild.Core.Heroes;
 
 namespace TorchlightBuild.Core;
 
@@ -37,6 +38,10 @@ public sealed class BuildState : INotifyPropertyChanged
     private double _critChancePercent = 35;
     private double _critMultiplierPercent = 180;
     private double _skillSpeed = 1.6;
+
+    private string _selectedHeroId = string.Empty;
+    private int _heroTraitRank = 1;
+    private HeroTraitSelection? _heroTraits;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -171,6 +176,56 @@ public sealed class BuildState : INotifyPropertyChanged
         get => _skillSpeed;
         set => Set(ref _skillSpeed, value);
     }
+
+    // ---------- 角色：英雄与英雄特性 ----------
+
+    /// <summary>当前选中的英雄 id（对应 <see cref="HeroDatabase"/> 中的 <see cref="Hero.Id"/>）；空串表示未选择。</summary>
+    public string SelectedHeroId
+    {
+        get => _selectedHeroId;
+        set => Set(ref _selectedHeroId, value ?? string.Empty);
+    }
+
+    /// <summary>特性等级（1 起，通常最高 5；创想鬼才的分支特性数据到 6）。决定显示各特性的哪一档数值。</summary>
+    public int HeroTraitRank
+    {
+        get => _heroTraitRank;
+        set
+        {
+            int clamped = Math.Max(1, value);
+            if (_heroTraitRank == clamped)
+            {
+                return;
+            }
+
+            _heroTraitRank = clamped;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HeroTraitRank)));
+            NotifyHeroTraitsChanged();
+        }
+    }
+
+    /// <summary>
+    /// 当前英雄的特性选择器（基础特性 + 已点亮的特性 + 剩余特性点）。
+    /// 选择变化后由界面调用 <see cref="NotifyHeroTraitsChanged"/> 通知订阅者（如「计算」页）。
+    /// </summary>
+    public HeroTraitSelection? HeroTraits
+    {
+        get => _heroTraits;
+        set
+        {
+            if (ReferenceEquals(_heroTraits, value))
+            {
+                return;
+            }
+
+            _heroTraits = value;
+            NotifyHeroTraitsChanged();
+        }
+    }
+
+    /// <summary>特性选择在 <see cref="HeroTraitSelection"/> 内发生变化后，通知外部（计算页等）刷新。</summary>
+    public void NotifyHeroTraitsChanged()
+        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HeroTraits)));
 
     private void Set<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)
     {

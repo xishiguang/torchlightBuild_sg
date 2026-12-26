@@ -18,4 +18,9 @@
     <ProjectReference Include="..\TorchlightBuild.Core\TorchlightBuild.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- 英雄头像与特性图标（由 tools/fetch_tlidb_heroes.py 生成的 PNG） -->
+    <Resource Include="Assets\**\*.png" />
+  </ItemGroup>
+
 </Project>

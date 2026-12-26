@@ -4,13 +4,13 @@
 
 C# / .NET 8 + WPF 桌面应用，纯 MVVM、零第三方 UI 依赖；计算逻辑独立在 `TorchlightBuild.Core`，配 xUnit 单元测试。
 
-> ⚠️ 当前为骨架版本：词条库与计算链路已实现并有测试覆盖，但**所有数值（系数、词条区间）均为占位示例，不是游戏真实数值**；装备 / 天赋 / 神格 / 宠物 / 追随者页签为占位面板。
+> ⚠️ 当前为骨架版本：词条库与计算链路已实现并有测试覆盖，但**所有数值（系数、词条区间）均为占位示例，不是游戏真实数值**；英雄特性为 tlidb 抓取的真实文字数据但尚未折算为词条数值；装备 / 天赋 / 神格 / 宠物 / 追随者页签为占位面板。
 
 ## 功能现状
 
 | 页签 | 状态 |
 | --- | --- |
-| 角色 | ✅ 可编辑基础属性（等级 / 力量 / 敏捷 / 智慧）与生存基础（基础生命 / 护盾 / 护甲 / 四系抗性） |
+| 角色 | ✅ 左侧 1/3：角色选择大图（28 个英雄，含 3 个树状特性英雄）+ 英雄特性选择；右侧 2/3：「追忆选择」占位面板。基础属性（等级 / 力量 / 敏捷 / 智慧）与生存基础（基础生命 / 护盾 / 护甲 / 四系抗性）输入暂时移出角色页（仍保留在 `BuildState` 中参与计算） |
 | 装备 | 🧩 占位面板（规划模块列表） |
 | 技能 | ✅ 可编辑主技能占位配置（基础伤害 / 增伤 / 更多伤害 / 暴击 / 攻速） |
 | 天赋 | 🧩 占位面板 |
@@ -43,9 +43,12 @@ dotnet test tests/TorchlightBuild.Core.Tests/TorchlightBuild.Core.Tests.csproj
 │  │  ├─ GameConstants.cs         # 占位系数表
 │  │  ├─ StatKeys.cs              # 属性键常量（“同名”判定依据）
 │  │  ├─ Calculation/             # 生存 / 伤害 / 汇总计算器
-│  │  └─ Affix/                   # 词条库：定义、t 阶、标签、实例、聚合器、库、种子数据
-│  └─ TorchlightBuild.App/        # WPF 界面（Themes / ViewModels / Views）
-└─ tests/TorchlightBuild.Core.Tests/  # 单元测试（计算 11 项 + 词条库 26 项）
+│  │  ├─ Affix/                   # 词条库：定义、t 阶、标签、实例、聚合器、库、种子数据
+│  │  ├─ Heroes/                  # 英雄与英雄特性：Hero / HeroTrait / HeroTraitSelection / HeroDatabase
+│  │  └─ Data/heroes.json         # 英雄特性数据（内嵌资源，由 tools/fetch_tlidb_heroes.py 抓取）
+│  └─ TorchlightBuild.App/        # WPF 界面（Themes / ViewModels / Views / Services / Assets/Heroes）
+├─ tools/fetch_tlidb_heroes.py    # 抓取 tlidb.com/cn/Hero → heroes.json + 头像 / 特性图标 PNG
+└─ tests/TorchlightBuild.Core.Tests/  # 单元测试（计算 11 + 词条库 26 + 英雄特性 16 = 53 项）
 ```
 
 ## 词条库设计摘要
@@ -72,6 +75,21 @@ var rolled = new[]
 };
 AffixTotals totals = AffixAggregator.Aggregate(rolled);
 double finalLife = totals.Apply(StatKeys.MaxLife, baseLife: 1000);
+```
+
+## 角色与英雄特性（角色页）
+
+- **布局**：左侧 1/3 为角色选择大图（头像 + 角色名 + 特性流派 + 切换箭头 + 「更换角色」弹层，弹层列出全部 28 个英雄）；右侧 2/3 为「追忆选择」（占位面板，尚无追忆数据）。
+- **数据来源**：[tlidb.com/cn/Hero](https://tlidb.com/cn/Hero) 与 28 个英雄特性详情页，由 `tools/fetch_tlidb_heroes.py` 抓取为 `src/TorchlightBuild.Core/Data/heroes.json`（含每个特性 1~5/6 档效果文本、树状节点坐标与连线），头像与特性图标转为 PNG 随应用打包。站方注明为测试期数据，可能随版本变动。
+- **普通英雄（25 个）**：3 个特性天赋点。需求等级 1 的基础特性常驻、不占点；需求等级 45 / 60 / 75 各为一组，**同组只能选一个**（选另一个即替换），组内唯一候选自动选中且不可取消；角色等级达到需求等级才能选择该组。
+- **特殊英雄（3 个，树状特性）**：赛琳娜 · 与深海共舞、尤加 · 最终之人、希雅 · 众神之伟智。特性为树：根节点常驻，其余节点每个消耗 1 点（共 3 点），**必须先点亮全部前置节点**才能点亮；取消节点会级联取消其所有已点亮后代；节点同样受角色等级限制。
+- **特性等级**：界面可选 1 ~ N（通常 5；创想鬼才的分支特性数据到 6），决定显示各特性的哪一档效果文本；选项与树节点都按当前特性等级显示效果。
+- 当前英雄特性的效果**仅作为文字记录**并同步到「计算」页的「英雄与特性记录」，尚未折算为词条数值（下一步接入词条库）。
+
+重新抓取英雄数据（需要联网，缓存位于 `tools/.cache/`，已忽略提交）：
+
+```bash
+python tools/fetch_tlidb_heroes.py
 ```
 
 ## 当前占位公式

@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Globalization;
 using TorchlightBuild.Core;
 using TorchlightBuild.Core.Calculation;
+using TorchlightBuild.Core.Heroes;
 
 namespace TorchlightBuild.App.ViewModels;
 
@@ -14,13 +15,16 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
     private readonly BuildState _state;
+    private readonly HeroDatabase _heroDb;
     private BuildResult _result;
     private IReadOnlyList<DetailRow> _survivalRows = Array.Empty<DetailRow>();
     private IReadOnlyList<DetailRow> _damageRows = Array.Empty<DetailRow>();
+    private IReadOnlyList<DetailRow> _heroRows = Array.Empty<DetailRow>();
 
-    public CalculatorViewModel(BuildState state)
+    public CalculatorViewModel(BuildState state, HeroDatabase heroDb)
     {
         _state = state;
+        _heroDb = heroDb;
         _result = null!;
         _state.PropertyChanged += OnStateChanged;
         Recalculate();
@@ -47,6 +51,13 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         private set => SetProperty(ref _damageRows, value);
     }
 
+    /// <summary>当前英雄与英雄特性选择记录（仅展示，尚未折算为词条数值）。</summary>
+    public IReadOnlyList<DetailRow> HeroRows
+    {
+        get => _heroRows;
+        private set => SetProperty(ref _heroRows, value);
+    }
+
     /// <summary>手动触发一次重算（输入时已自动重算，按钮只是兜底入口）。</summary>
     public void Recalculate()
     {
@@ -54,6 +65,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         Result = result;
         SurvivalRows = BuildSurvivalRows(result.Survival);
         DamageRows = BuildDamageRows(result.Damage);
+        HeroRows = BuildHeroRows();
     }
 
     public void Dispose()
@@ -91,6 +103,32 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         new("期望单次命中", Number(d.ExpectedHitWithCrit, "N1")),
         new("预期 DPS", Number(d.ExpectedDps, "N1")),
     };
+
+    private IReadOnlyList<DetailRow> BuildHeroRows()
+    {
+        Hero? hero = _heroDb.Find(_state.SelectedHeroId);
+        if (hero is null)
+        {
+            return new List<DetailRow> { new("英雄", "未选择") };
+        }
+
+        HeroTraitSelection? selection = _state.HeroTraits;
+        string active = selection is null
+            ? "—"
+            : string.Join("、", selection.ActiveTraits.Select(t => t.Name));
+        string points = selection is null
+            ? "—"
+            : $"{selection.PointsUsed} / {selection.PointsTotal}";
+
+        return new List<DetailRow>
+        {
+            new("英雄", hero.DisplayName),
+            new("特性机制", hero.IsTree ? "树状特性（需先点亮前置）" : "3 点特性（同需求等级互斥）"),
+            new("特性等级", _state.HeroTraitRank.ToString(Invariant)),
+            new("生效特性", active),
+            new("特性点", points),
+        };
+    }
 
     private static string Number(double value, string format) => value.ToString(format, Invariant);
 

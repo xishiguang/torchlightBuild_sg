@@ -1,0 +1,358 @@
+using TorchlightBuild.Core;
+using TorchlightBuild.Core.Heroes;
+using Xunit;
+
+namespace TorchlightBuild.Core.Tests;
+
+public class HeroDatabaseTests
+{
+    [Fact]
+    public void Default_Loads_28_Heroes_With_Unique_Ids()
+    {
+        HeroDatabase db = HeroDatabase.Default;
+
+        Assert.Equal(28, db.Count);
+        Assert.Equal(28, db.Heroes.Select(h => h.Id).Distinct(StringComparer.Ordinal).Count());
+        Assert.NotEmpty(db.Source);
+        Assert.Matches(@"^\d{4}-\d{2}-\d{2}$", db.FetchedAt);
+    }
+
+    [Fact]
+    public void Default_Marks_Exactly_The_Three_Special_Heroes_As_Trees()
+    {
+        HeroDatabase db = HeroDatabase.Default;
+
+        string[] treeIds = db.TreeHeroes.Select(h => h.Id).OrderBy(x => x, StringComparer.Ordinal).ToArray();
+        Assert.Equal(
+            new[] { "Dance_of_the_Deep", "The_Ultimate_One", "Wisdom_of_The_Gods" },
+            treeIds);
+
+        // 赛琳娜有两套特性：与海潮同歌为普通三组互斥，与深海共舞才是树状
+        Assert.False(db.Find("Sing_with_the_Tide")!.IsTree);
+        Assert.True(db.Find("Dance_of_the_Deep")!.IsTree);
+    }
+
+    [Fact]
+    public void Every_Hero_Has_Base_Trait_And_Complete_Tier_Data()
+    {
+        foreach (Hero hero in HeroDatabase.Default.Heroes)
+        {
+            HeroTrait? baseTrait = hero.BaseTrait;
+            Assert.NotNull(baseTrait);
+            Assert.Equal(1, baseTrait!.RequiredLevel);
+            Assert.NotEmpty(baseTrait.Tiers);
+
+            foreach (HeroTrait trait in hero.Traits)
+            {
+                Assert.NotEmpty(trait.Name);
+                Assert.NotEmpty(trait.Tiers);
+
+                // 档位等级连续（1..N），且每档都有文本
+                int[] levels = trait.Tiers.Select(t => t.Level).ToArray();
+                Assert.Equal(Enumerable.Range(1, levels.Length), levels);
+                Assert.All(trait.Tiers, tier => Assert.NotEmpty(tier.Lines));
+            }
+        }
+    }
+
+    [Fact]
+    public void Normal_Heroes_Have_Groups_At_45_60_75_Without_Duplicate_Choice()
+    {
+        foreach (Hero hero in HeroDatabase.Default.Heroes.Where(h => !h.IsTree))
+        {
+            int[] levels = hero.ChoiceGroups.Select(g => g.RequiredLevel).ToArray();
+            Assert.Equal(new[] { 45, 60, 75 }, levels);
+            Assert.All(hero.ChoiceGroups, g => Assert.InRange(g.Traits.Count, 1, 5));
+            Assert.Equal(hero.Traits.Count(t => !t.IsBase), hero.ChoiceGroups.Sum(g => g.Traits.Count));
+        }
+    }
+
+    [Fact]
+    public void Tree_Heroes_Have_Coordinates_And_Valid_Prerequisites()
+    {
+        foreach (Hero hero in HeroDatabase.Default.TreeHeroes)
+        {
+            Assert.NotNull(hero.TreeViewBox);
+            Assert.Equal(4, hero.TreeViewBox!.Count);
+            Assert.NotEmpty(hero.TreeEdges);
+
+            foreach (HeroTrait trait in hero.Traits)
+            {
+                Assert.NotNull(trait.X);
+                Assert.NotNull(trait.Y);
+                Assert.NotNull(trait.Radius);
+                Assert.True(trait.Radius > 0);
+            }
+
+            // 每个非基础节点至少有一条入边（有前置），且无环（从根做 BFS 可遍历全部节点）
+            HeroTrait root = hero.BaseTrait!;
+            foreach (HeroTrait trait in hero.Traits.Where(t => !t.IsBase))
+            {
+                Assert.NotEmpty(hero.ParentsOf(trait.Id));
+            }
+
+            var visited = new HashSet<string>(StringComparer.Ordinal) { root.Id };
+            var queue = new Queue<string>();
+            queue.Enqueue(root.Id);
+            while (queue.Count > 0)
+            {
+                foreach (HeroTrait child in hero.ChildrenOf(queue.Dequeue()))
+                {
+                    if (visited.Add(child.Id))
+                    {
+                        queue.Enqueue(child.Id);
+                    }
+                }
+            }
+
+            Assert.Equal(hero.Traits.Count, visited.Count);
+        }
+    }
+
+    [Fact]
+    public void Creative_Genius_Has_Three_Options_At_45_And_Six_Tier_Traits()
+    {
+        Hero hero = HeroDatabase.Default.Find("Creative_Genius")!;
+
+        Assert.Equal(14, hero.Traits.Count);
+        Assert.Equal(3, hero.ChoiceGroups.Single(g => g.RequiredLevel == 45).Traits.Count);
+        Assert.Equal(6, hero.MaxTier);
+        Assert.Equal(5, hero.BaseTrait!.MaxTier);
+
+        HeroTrait branch = hero.FindTrait("820011")!;
+        Assert.Equal(6, branch.MaxTier);
+        Assert.Contains("35", string.Join(" ", branch.LinesAt(6)));
+        Assert.Contains("30", string.Join(" ", branch.LinesAt(5)));
+    }
+
+    [Fact]
+    public void FromJson_Rejects_Payload_Without_Heroes()
+    {
+        Assert.Throws<InvalidDataException>(() => HeroDatabase.FromJson("{}"));
+    }
+}
+
+public class HeroTraitSelectionTests
+{
+    private static Hero Hero(string id) => HeroDatabase.Default.Find(id) ?? throw new InvalidOperationException(id);
+
+    [Fact]
+    public void NormalHero_Base_Trait_Is_Always_Active_And_Free()
+    {
+        Hero anger = Hero("Anger");
+        var selection = new HeroTraitSelection(anger, 1);
+
+        HeroTrait baseTrait = anger.BaseTrait!;
+        Assert.Equal(HeroTraitState.Base, selection.GetState(baseTrait));
+        Assert.True(selection.IsActive(baseTrait));
+        Assert.Equal(0, selection.PointsUsed);
+        Assert.Equal(3, selection.PointsTotal);
+        Assert.Single(selection.ActiveTraits);
+
+        // 基础特性不能被“选中/取消”（不占特性点）
+        Assert.False(selection.Select(baseTrait.Id));
+        Assert.False(selection.Deselect(baseTrait.Id));
+    }
+
+    [Fact]
+    public void NormalHero_Groups_Are_Mutually_Exclusive_And_Use_Three_Points()
+    {
+        Hero anger = Hero("Anger");
+        var selection = new HeroTraitSelection(anger, 90);
+
+        // 60 级组只有「顾此失彼」一个候选 → 自动选中（必选项，占 1 点）
+        Assert.Equal(new[] { "310021" }, selection.SelectedTraitIds.ToArray());
+        Assert.Equal(1, selection.PointsUsed);
+        Assert.False(selection.Deselect("310021"));
+
+        // 怒气：45 级二选一（义愤填膺 / 怒不可遏）
+        Assert.True(selection.Select("310011"));
+        Assert.Equal(2, selection.PointsUsed);
+        Assert.True(selection.IsSelected("310011"));
+
+        // 同组再选另一个 → 替换，不增加点数
+        Assert.True(selection.Select("310012"));
+        Assert.False(selection.IsSelected("310011"));
+        Assert.True(selection.IsSelected("310012"));
+        Assert.Equal(2, selection.PointsUsed);
+
+        // 75 级二选一：补齐后正好 3 点
+        Assert.True(selection.Select("310031"));
+        Assert.Equal(3, selection.PointsUsed);
+        Assert.Equal(0, selection.PointsRemaining);
+
+        // 75 组内仍可替换（不超点数）
+        Assert.True(selection.Select("310032"));
+        Assert.Equal(3, selection.PointsUsed);
+        Assert.Equal(new[] { "310001", "310012", "310021", "310032" }, selection.ActiveTraits.Select(t => t.Id).ToArray());
+
+        // 取消 75 级组的选择 → 回到 2 点，可重新选择
+        Assert.True(selection.Deselect("310032"));
+        Assert.Equal(2, selection.PointsUsed);
+        Assert.Equal(HeroTraitState.Available, selection.GetState(anger.FindTrait("310031")!));
+    }
+
+    [Fact]
+    public void NormalHero_Level_Gates_Groups_And_AutoSelects_Single_Option_Group()
+    {
+        Hero ranger = Hero("Ranger_of_Glory"); // 45 组只有 1 个候选，60 / 75 各 2 个
+        HeroTraitGroup forcedGroup = ranger.ChoiceGroups.Single(g => g.RequiredLevel == 45);
+        Assert.True(forcedGroup.IsForced);
+        string forcedId = forcedGroup.Traits[0].Id;
+
+        // 44 级：45 级组尚未解锁，也不应被自动选中
+        var low = new HeroTraitSelection(ranger, 44);
+        Assert.Equal(0, low.PointsUsed);
+        Assert.False(low.IsSelected(forcedId));
+        Assert.Equal(HeroTraitState.LevelLocked, low.GetState(forcedGroup.Traits[0]));
+        Assert.False(low.Select(forcedId));
+
+        // 45 级：唯一候选自动选中，且不可取消
+        low.SetCharacterLevel(45);
+        Assert.True(low.IsSelected(forcedId));
+        Assert.Equal(1, low.PointsUsed);
+        Assert.False(low.Deselect(forcedId));
+
+        // 降级到 44 → 自动清理失效选择
+        low.SetCharacterLevel(44);
+        Assert.False(low.IsSelected(forcedId));
+        Assert.Equal(0, low.PointsUsed);
+
+        // 升到 90 → 唯一候选重新自动选中，其余两组手动选
+        low.SetCharacterLevel(90);
+        Assert.True(low.IsSelected(forcedId));
+        Assert.Equal(1, low.PointsUsed);
+    }
+
+    [Fact]
+    public void NormalHero_Cannot_Select_Trait_Above_Character_Level()
+    {
+        Hero anger = Hero("Anger");
+        var selection = new HeroTraitSelection(anger, 50);
+
+        Assert.False(selection.Select("310021")); // 需求 60
+        Assert.Equal(HeroTraitState.LevelLocked, selection.GetState(anger.FindTrait("310021")!));
+        Assert.True(selection.Select("310011"));  // 需求 45
+
+        // 同组替换在 50 级依然可行
+        Assert.True(selection.Select("310012"));
+        Assert.Equal(1, selection.PointsUsed);
+        Assert.True(selection.IsSelected("310012"));
+    }
+
+    [Fact]
+    public void TreeHero_Requires_Prerequisite_And_Three_Points()
+    {
+        Hero youga = Hero("The_Ultimate_One");
+        var selection = new HeroTraitSelection(youga, 90);
+
+        // 根节点（基础特性）常驻
+        Assert.Equal(HeroTraitState.Base, selection.GetState(youga.FindTrait("1320001")!));
+
+        // 1320021 的前置是 1320011：前置未点亮时不可选
+        Assert.Equal(new[] { "1320011" }, youga.ParentsOf("1320021").Select(t => t.Id).ToArray());
+        Assert.Equal(HeroTraitState.PrerequisiteLocked, selection.GetState(youga.FindTrait("1320021")!));
+        Assert.False(selection.Select("1320021"));
+
+        // 先点亮前置，再点亮后续 → 2 点
+        Assert.True(selection.Select("1320011"));
+        Assert.Equal(HeroTraitState.Available, selection.GetState(youga.FindTrait("1320021")!));
+        Assert.True(selection.Select("1320021"));
+        Assert.Equal(2, selection.PointsUsed);
+
+        // 第 3 点：1320031 需要 1320021（已点亮）
+        Assert.True(selection.Select("1320031"));
+        Assert.Equal(3, selection.PointsUsed);
+        Assert.Equal(0, selection.PointsRemaining);
+
+        // 点数用尽：其他前置已满足的节点（1320032 依赖 1320021）变为 PointsExhausted
+        Assert.Equal(HeroTraitState.PointsExhausted, selection.GetState(youga.FindTrait("1320032")!));
+        Assert.False(selection.Select("1320032"));
+
+        // 取消 1320011 → 级联取消 1320021 与 1320031
+        Assert.True(selection.Deselect("1320011"));
+        Assert.Equal(0, selection.PointsUsed);
+        Assert.Equal(new[] { "1320001" }, selection.ActiveTraits.Select(t => t.Id).ToArray());
+    }
+
+    [Fact]
+    public void TreeHero_Node_Level_Still_Gates_Selection()
+    {
+        Hero selena = Hero("Dance_of_the_Deep");
+        var selection = new HeroTraitSelection(selena, 50);
+
+        // 1710011 需求 45 可选；1710012 需求 60，即使前置已点亮也受等级限制
+        Assert.True(selection.Select("1710011"));
+        Assert.Equal(HeroTraitState.LevelLocked, selection.GetState(selena.FindTrait("1710012")!));
+        Assert.False(selection.Select("1710012"));
+
+        selection.SetCharacterLevel(60);
+        Assert.True(selection.Select("1710012"));
+        Assert.Equal(2, selection.PointsUsed);
+
+        // 降级到 59：1710012（60 级）失效，1710011 保留
+        selection.SetCharacterLevel(59);
+        Assert.Equal(new[] { "1710011" }, selection.SelectedTraitIds.ToArray());
+
+        // 降级到 40：全部失效
+        selection.SetCharacterLevel(40);
+        Assert.Empty(selection.SelectedTraitIds);
+    }
+
+    [Fact]
+    public void Wisdom_Of_The_Gods_Tree_Selects_Chain_Of_Three()
+    {
+        Hero thea = Hero("Wisdom_of_The_Gods");
+        var selection = new HeroTraitSelection(thea, 90);
+
+        // 沿着一条链点亮 3 个节点：轮回预言(45) → 告别预言(60) → 无暇预言(75)
+        Assert.True(selection.Select("1100031"));
+        Assert.True(selection.Select("1100032"));
+        Assert.True(selection.Select("1100033"));
+        Assert.Equal(3, selection.PointsUsed);
+
+        // 另一分支的节点：前置未点亮，且点数已满 → 仍判为前置未满足（前置优先于点数）
+        Assert.Equal(HeroTraitState.PrerequisiteLocked, selection.GetState(thea.FindTrait("1100012")!));
+        Assert.False(selection.Select("1100012"));
+
+        // 取消链中间节点 1100032 → 1100033 被级联取消
+        Assert.True(selection.Deselect("1100032"));
+        Assert.Equal(new[] { "1100001", "1100031" }, selection.ActiveTraits.Select(t => t.Id).ToArray());
+        Assert.Equal(1, selection.PointsUsed);
+    }
+
+    [Fact]
+    public void Toggle_Switches_Selected_State_And_Reset_Clears()
+    {
+        Hero anger = Hero("Anger");
+        var selection = new HeroTraitSelection(anger, 90);
+
+        Assert.True(selection.Toggle("310011"));
+        Assert.True(selection.IsSelected("310011"));
+        Assert.False(selection.Toggle("310011"));
+        Assert.False(selection.IsSelected("310011"));
+
+        Assert.True(selection.Select("310021"));
+        selection.Reset();
+        // Reset 后只剩必选的 60 级组（顾此失彼）
+        Assert.Equal(new[] { "310021" }, selection.SelectedTraitIds.ToArray());
+        Assert.True(selection.IsActive(anger.BaseTrait!));
+    }
+
+    [Fact]
+    public void TierAt_Clamps_To_Available_Range()
+    {
+        Hero anger = Hero("Anger");
+        HeroTrait baseTrait = anger.BaseTrait!;
+
+        Assert.Equal(1, baseTrait.TierAt(0)!.Level);
+        Assert.Equal(1, baseTrait.TierAt(1)!.Level);
+        Assert.Equal(5, baseTrait.TierAt(5)!.Level);
+        Assert.Equal(5, baseTrait.TierAt(9)!.Level);
+
+        // 创想鬼才：分支特性最高 6 档，基础特性只有 5 档
+        Hero genius = Hero("Creative_Genius");
+        Assert.Equal(6, genius.FindTrait("820011")!.TierAt(6)!.Level);
+        Assert.Equal(5, genius.BaseTrait!.TierAt(6)!.Level);
+    }
+}

@@ -26,13 +26,18 @@ torchlightBuild_sg/
 │  │  ├─ StatKeys.cs                 # 属性键常量（“同名”判定依据）
 │  │  ├─ Results.cs                  # BuildResult / SurvivalResult / DamageResult
 │  │  ├─ Calculation/                # BuildCalculator / SurvivalCalculator / DamageCalculator
-│  │  └─ Affix/                      # ★ 词条库（见第 5 节）
+│  │  ├─ Affix/                      # ★ 词条库（见第 5 节）
+│  │  ├─ Heroes/                     # ★ 英雄与英雄特性（见第 7 节）
+│  │  └─ Data/heroes.json            # 英雄特性数据（内嵌资源，tlidb 抓取）
 │  └─ TorchlightBuild.App/           # WPF 界面
 │     ├─ MainWindow.xaml             # 顶栏（品牌 + Tab）+ 内容区 + 状态栏
 │     ├─ Themes/                     # Colors / Controls / Templates
+│     ├─ Services/AssetImages.cs     # 头像 / 特性图标（pack URI 资源，带缓存）
+│     ├─ Assets/Heroes/              # 英雄头像 PNG + Traits/ 特性图标 PNG（脚本生成）
 │     ├─ ViewModels/                 # MainViewModel、各页签 VM
 │     └─ Views/                      # CharacterView / SkillView / CalculatorView / PlaceholderView
-└─ tests/TorchlightBuild.Core.Tests/ # xUnit 测试（公式 + 词条库）
+├─ tools/fetch_tlidb_heroes.py       # 抓取 tlidb 英雄数据 → heroes.json + PNG 图标
+└─ tests/TorchlightBuild.Core.Tests/ # xUnit 测试（公式 + 词条库 + 英雄特性）
 ```
 
 ## 3. 构建 / 运行 / 测试
@@ -55,14 +60,14 @@ dotnet run --project src/TorchlightBuild.App
 
 | 页签 | 视图 | 状态 |
 | --- | --- | --- |
-| 角色 | `CharacterView` | 可编辑基础属性 / 生存基础，已接入计算 |
+| 角色 | `CharacterView` | 左侧 1/3 角色选择大图（28 英雄）+ 英雄特性选择，右侧 2/3「追忆选择」占位面板（见第 7 节） |
 | 装备 | `PlaceholderView` | 占位面板 |
 | 技能 | `SkillView` | 可编辑主技能占位配置，已接入计算 |
 | 天赋 | `PlaceholderView` | 占位面板 |
 | 神格 | `PlaceholderView` | 占位面板 |
 | 宠物 | `PlaceholderView` | 占位面板 |
 | 追随者 | `PlaceholderView` | 占位面板 |
-| 计算（置右） | `CalculatorView` | 实时汇总生存 + 伤害（订阅 `BuildState.PropertyChanged` 自动重算） |
+| 计算（置右） | `CalculatorView` | 实时汇总生存 + 伤害，并记录当前英雄与特性选择（订阅 `BuildState.PropertyChanged` 自动重算） |
 
 ## 5. 词条库设计（核心规则，必须遵守）
 
@@ -168,15 +173,81 @@ dotnet run --project src/TorchlightBuild.App
 > 下一步接入建议：物品实例保存一组 `RolledAffix` → `AffixAggregator.Aggregate` 得到 `AffixTotals` →
 > 计算层用 `totals.Apply(stat, 基础值)` 求各属性最终值，再代入上面的公式。
 
-## 7. 开发约定
+## 7. 英雄与英雄特性（角色页）
+
+> 界面规则：**角色页左侧 1/3 为角色选择大图，右侧 2/3 为「追忆选择」**；英雄特性在左侧大图下方。
+> 数据与规则若要调整，必须同步更新本节、Core 代码注释与 `HeroTraitSelectionTests` / `HeroDatabaseTests`。
+
+### 7.1 数据来源与刷新
+
+- 数据来自 [tlidb.com/cn/Hero](https://tlidb.com/cn/Hero) 及 28 个英雄特性详情页（站方注明为测试期数据，可能随版本变动）。
+- 抓取脚本：`tools/fetch_tlidb_heroes.py`（仅用标准库 + Pillow + curl；带磁盘缓存 `tools/.cache/`，已 gitignore）。
+  - 产出 `src/TorchlightBuild.Core/Data/heroes.json`（内嵌资源，逻辑名 `TorchlightBuild.Core.Data.heroes.json`）；
+  - 产出 `src/TorchlightBuild.App/Assets/Heroes/<slug>.png`（192×192 量化 PNG 头像；站方 CDN 拒绝的头像回退用基础特性图标）与 `Assets/Heroes/Traits/<traitId>.png`（112×112 特性图标）。
+  - 刷新：`python tools/fetch_tlidb_heroes.py` → `dotnet test` → 检查种子数据测试是否仍通过。
+- `heroes.json` 字段：`id`（页面 slug）、`name`（角色名）、`traitName`（流派名）、`description`、`recommendedSkill`、`portrait`、`isTree`、`treeViewBox`、`treeEdges`（`[父id, 子id]`）、`traits[]`（`id / name / requiredLevel / icon / x / y / r / tiers[{level, lines[]}]`）。
+- 数据细节：
+  - 每个特性带 1~N 档 `tiers` 文本（**不要写死 5 档**：创想鬼才的分支特性数据到 6 档，基础特性仍为 5 档）；
+  - 以 `〔仅服务端〕` 开头的行是 tlidb 标注的 `server_affix`，原样保留展示；
+  - 树状英雄的节点带坐标（与 `treeViewBox` 同一坐标系）与半径，连线来自页面 SVG。
+
+### 7.2 模型（`src/TorchlightBuild.Core/Heroes/`）
+
+| 文件 | 职责 |
+| --- | --- |
+| `Hero.cs` | 一个英雄：角色名 + 特性流派 + 全部特性 + 树边 + `ChoiceGroups`（按需求等级分组，不含基础特性） |
+| `HeroTrait.cs` | 特性：`RequiredLevel`、`IsBase`（需求等级 ≤ 1）、`Tiers`、`MaxTier`、`TierAt(rank)` / `LinesAt(rank)`（取 ≤ rank 的最高档，低于最低档取最低档） |
+| `HeroTraitTier.cs` | 一个特性等级的文字行 |
+| `HeroTreeEdge.cs` | `HeroTreeEdge`（父→子）+ `HeroTraitGroup`（互斥组，`IsForced` = 唯一候选） |
+| `HeroDatabase.cs` | 内嵌 JSON 加载（`Default`）、`FromJson`、`Find(id)`、`TreeHeroes` |
+| `HeroTraitSelection.cs` | **规则核心**：`Select` / `Deselect` / `Toggle` / `SetCharacterLevel` / `Reset` / `GetState` / `ActiveTraits` / `PointsUsed` |
+
+`HeroTraitState`：`Base` 常驻、`Selected` 已点亮、`Available` 可选、`LevelLocked` 等级不足、`PrerequisiteLocked` 前置未点亮、`PointsExhausted` 特性点用完。
+
+### 7.3 选择规则（必须遵守）
+
+- **特性点共 3 个**：`HeroTraitSelection.MaxPoints = 3`。**基础特性（需求等级 1）常驻生效，不占特性点**。
+- **普通英雄（`IsTree == false`，25 个）**：
+  - 非基础特性按需求等级分组（数据为 45 / 60 / 75，由数据决定，不硬编码等级数值），**同需求等级互斥**：`Select` 组内新特性会直接替换该组已选项（不额外扣点）；
+  - 组内只有 1 个候选时（`HeroTraitGroup.IsForced`）满足等级后**自动选中且不可取消**（`Reset` / `SetCharacterLevel` 会补选）；
+  - 角色等级 < 需求等级时不可选（`LevelLocked`）；未选组且点数已满时才判 `PointsExhausted`。
+- **树状英雄（`IsTree == true`，数据里共 3 个）**：
+  - 汐语 赛琳娜 · 与深海共舞（`Dance_of_the_Deep`）、时空见证者 尤加 · 最终之人（`The_Ultimate_One`）、神谕者 希雅 · 众神之伟智（`Wisdom_of_The_Gods`）。
+  - 注意赛琳娜另有普通机制英雄「与海潮同歌」（`Sing_with_the_Tide`）；**机制一律以 `IsTree` 判断**，不要按角色名硬编码。
+  - 根节点（需求等级 1）常驻；其余每个节点消耗 1 点；点亮前要求**所有父节点**（`TreeEdges` 的 parent）已生效；
+  - 取消节点会**级联取消其所有已点亮后代**（`Deselect` / `Toggle`）；
+  - `GetState` 判定顺序：`Base → Selected → LevelLocked → PrerequisiteLocked → PointsExhausted → Available`。
+- **角色等级**：`BuildState.Level` 是唯一等级来源；等级变化时界面调用 `selection.SetCharacterLevel(level)`，自动清理失效选择（树状连带后代）并补选唯一候选组。
+- **特性等级**：`BuildState.HeroTraitRank`（1 起，上限 = 英雄 `MaxTier`，通常 5）只影响显示哪一档 `tiers` 文本，不影响选点。
+
+### 7.4 与 BuildState / 计算页的衔接
+
+- `BuildState` 新增：`SelectedHeroId`、`HeroTraitRank`、`HeroTraits`（`HeroTraitSelection?`）。界面在选点 / 取消 / 换英雄 / 改等级后调用 `State.NotifyHeroTraitsChanged()`，`CalculatorViewModel` 订阅后刷新「英雄与特性记录」。
+- **当前英雄特性只记录选择与文字效果，尚未折算为词条数值**，不参与生存 / 伤害公式。下一步：把特性效果解析为词条或规则（普通/额外、`StatKeys`），经 `AffixAggregator` 进入 `AffixTotals` 后再接入计算。
+
+### 7.5 角色页界面约定
+
+- 左 1/3：
+  - 角色大图卡片：头像（`Uniform`，272 高区域）、左上「更换角色 ▾」弹层（列出 28 个英雄：小头像 + 角色名 + 机制角标）、右上机制角标（普通 · 3 点特性 / 特殊 · 树状特性）、左右切换箭头、底部渐变上的角色名与特性名、描述、角色等级输入框（绑定 `BuildState.Level`）、推荐核心技能、特性点计数。
+  - 英雄特性卡片：特性等级按钮（1~N）；普通英雄 = 基础特性块 + 三个互斥组（芯片选项 + 选中后的效果行）；树状英雄 = 392 宽的节点画布（父→子连线，子节点点亮即高亮）+ 当前查看节点详情。点击已点亮节点=取消（级联），点击可选节点=点亮，点击灰色节点=只查看并说明原因。
+  - 画布缩放：`scale = 392 / treeViewBox.width`，节点 `Size = 2 * r * scale`，位置按 viewBox 原点偏移。
+- 右 2/3：「追忆选择」占位面板（三个追忆槽位占位 + 数据待接入说明 + 词条库中「追忆」标签词条计数 + 接入约定）。
+- 28 个英雄由 `HeroDatabase.Default.Heroes` 驱动，界面不硬编码英雄名单。
+
+## 8. 开发约定
 
 - 不新增 NuGet 包（xUnit 测试包除外）；不引入 MVVM / DI 框架；`TorchlightBuild.Core` 不得引用 WPF。
 - 数值计算只写在 `Core`，界面只做绑定与展示；新增计算必须配单元测试。
 - 修改词条规则、公式、系数、种子数据 → 同步更新 `AGENTS.md` 与本文件提到的测试；`dotnet test` 通过后再提交。
 - 不得把示例 / 占位数值表述为游戏真实数值；不确定的数据要明确标注“占位 / 待校准”。
 
-## 8. 路线图
+## 9. 路线图
 
+- [x] 角色页布局：左 1/3 角色选择大图 + 右 2/3「追忆选择」占位
+- [x] 英雄特性数据接入（28 个英雄，tlidb 抓取；普通 3 点特性 + 3 个树状特性英雄的选点规则与界面）
+- [ ] 英雄特性效果折算为词条 / 规则，并接入 `AffixTotals` 与计算页
+- [ ] 追忆选择：接入追忆数据，按「追忆」标签过滤词条并挂入槽位
+- [ ] 基础属性 / 生存基础输入面板的新位置（当前已从角色页移出，数值仍保留在 `BuildState`）
 - [ ] 物品模型：装备、追忆、天赋、神格、天命、宠物均由 `RolledAffix` 列表构成，带容器标签
 - [ ] 词条库接入计算层：用 `AffixTotals.Apply` 替换 `BuildState` 的直接输入
 - [ ] 装备 / 追忆 / 天赋 / 神格 / 宠物 / 追随者 页签从占位面板变为可用界面（选物品、按标签过滤选词条、选 t 阶、掷值）

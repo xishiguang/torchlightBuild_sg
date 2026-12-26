@@ -39,3 +39,6 @@ ehthumbs.db
 Desktop.ini
 $RECYCLE.BIN/
 .DS_Store
+
+# ---------- 抓取脚本缓存 ----------
+tools/.cache/

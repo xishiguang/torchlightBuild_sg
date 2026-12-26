@@ -11,4 +11,9 @@
     <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- 英雄特性数据：由 tools/fetch_tlidb_heroes.py 抓取 tlidb.com 生成 -->
+    <EmbeddedResource Include="Data\heroes.json" LogicalName="TorchlightBuild.Core.Data.heroes.json" />
+  </ItemGroup>
+
 </Project>

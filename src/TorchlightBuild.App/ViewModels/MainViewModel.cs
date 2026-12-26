@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using TorchlightBuild.Core;
+using TorchlightBuild.Core.Heroes;
 
 namespace TorchlightBuild.App.ViewModels;
 
@@ -10,13 +11,14 @@ namespace TorchlightBuild.App.ViewModels;
 public sealed class MainViewModel : ObservableObject
 {
     private readonly BuildState _state = new();
+    private readonly HeroDatabase _heroDb = HeroDatabase.Default;
     private TabViewModel _selectedTab;
 
     public MainViewModel()
     {
         LeftTabs = new List<TabViewModel>
         {
-            CreateTab("character", "角色", new CharacterViewModel(_state)),
+            CreateTab("character", "角色", new CharacterViewModel(_state, _heroDb)),
             CreateTab("equipment", "装备", new EquipmentViewModel()),
             CreateTab("skill", "技能", new SkillViewModel(_state)),
             CreateTab("talent", "天赋", new TalentViewModel()),
@@ -25,7 +27,7 @@ public sealed class MainViewModel : ObservableObject
             CreateTab("follower", "追随者", new FollowerViewModel()),
         };
 
-        CalculatorTab = CreateTab("calculator", "计算", new CalculatorViewModel(_state));
+        CalculatorTab = CreateTab("calculator", "计算", new CalculatorViewModel(_state, _heroDb));
 
         _selectedTab = LeftTabs[0];
         SyncSelection();

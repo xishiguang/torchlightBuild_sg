@@ -146,6 +146,45 @@
             </Border>
         </Grid>
 
+        <!-- 英雄与特性记录 -->
+        <Border Style="{StaticResource CardStyle}" Margin="0,16,0,0">
+            <StackPanel>
+                <TextBlock Text="英雄与特性记录" Style="{StaticResource CardTitleStyle}" />
+                <TextBlock Text="来自「角色」页的选择。英雄特性目前以文字描述记录，尚未折算为词条数值（后续接入词条库后会计入生存与伤害）。"
+                           Style="{StaticResource CardHintStyle}" />
+                <ItemsControl ItemsSource="{Binding HeroRows}" Margin="0,10,0,0">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Columns="2" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,0,0,1" Padding="0,9,18,9">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="86" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Label}"
+                                               FontSize="13"
+                                               Foreground="{StaticResource Brush.TextSecondary}"
+                                               VerticalAlignment="Top" />
+                                    <TextBlock Grid.Column="1"
+                                               Text="{Binding Value}"
+                                               FontSize="13"
+                                               FontWeight="SemiBold"
+                                               Foreground="{StaticResource Brush.TextPrimary}"
+                                               TextWrapping="Wrap"
+                                               TextAlignment="Right" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+
         <!-- 公式说明 -->
         <Border Margin="0,16,0,0" Background="{StaticResource Brush.AccentSoft}" CornerRadius="10" Padding="16,12">
             <StackPanel>
