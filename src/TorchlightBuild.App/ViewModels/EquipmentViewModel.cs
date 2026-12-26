@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Windows.Media;
 using TorchlightBuild.Core.Equipment;
 
 namespace TorchlightBuild.App.ViewModels;
@@ -447,7 +448,7 @@ public sealed class EquipmentViewModel : ObservableObject
         {
             if (Loadout.Unequip(row.SlotIndex) is not null)
             {
-                AddStatusText = $"已卸下 {row.Label}，装备退回装备库";
+                AddStatusText = $"已卸下 {row.Label}，装备仍保留在装备库";
             }
         }
         else if (current is null || !string.Equals(current.InstanceId, option.InstanceId, StringComparison.Ordinal))
@@ -510,11 +511,14 @@ public sealed class EquipmentSlotOptionViewModel
         Instance = instance;
         InstanceId = instance?.InstanceId;
         ItemName = instance?.Base.Name ?? "无";
+        LabelPrefix = $"{label}: ";
         CategoryName = instance?.Definition.CategoryName ?? string.Empty;
         DisplayText = $"{label}: {ItemName}";
+        NameColorHex = instance?.Rarity.ColorHex() ?? "#AEB8CC";
+        NameBrush = EquipmentBrushHelper.FromHex(NameColorHex);
         ToolTipText = instance is null
             ? $"{label}：无（不装备物品）"
-            : $"{label}：{instance.Base.Name}（{instance.Definition.CategoryName} · {instance.Definition.Name}）\n{EquipmentFormatHelper.FullAffixText(instance)}";
+            : $"{label}：{instance.Base.Name}（{instance.Rarity.DisplayName()}装备 · {instance.Definition.CategoryName} · {instance.Definition.Name}）\n{EquipmentFormatHelper.FullAffixText(instance)}";
     }
 
     public EquipmentInstance? Instance { get; }
@@ -523,7 +527,18 @@ public sealed class EquipmentSlotOptionViewModel
 
     public string ItemName { get; }
 
+    /// <summary>槽位前缀（如 <c>武器1: </c>），以下拉项浅灰色显示，装备名另按品质着色。</summary>
+    public string LabelPrefix { get; }
+
     public string CategoryName { get; }
+
+    public bool HasItem => Instance is not null;
+
+    public string RarityText => Instance is null ? string.Empty : Instance.Rarity.DisplayName() + "装备";
+
+    public string NameColorHex { get; }
+
+    public SolidColorBrush NameBrush { get; }
 
     /// <summary>下拉框内与选中态显示文本，形如「武器1: 无」「武器1: 寂夜破空之爪」。</summary>
     public string DisplayText { get; }
@@ -579,17 +594,13 @@ public sealed class EquipmentSlotRowViewModel : ObservableObject
         try
         {
             var list = new List<EquipmentSlotOptionViewModel> { new(Label, null) };
-            EquipmentInstance? equipped = loadout.GetEquipped(SlotIndex);
-            if (equipped is not null)
-            {
-                list.Add(new EquipmentSlotOptionViewModel(Label, equipped));
-            }
-
+            // 装备穿戴后仍保留在装备库中，CandidatesForSlot 已包含当前槽位已装备实例，直接取候选即可且不重复
             foreach (EquipmentInstance instance in loadout.CandidatesForSlot(SlotIndex))
             {
                 list.Add(new EquipmentSlotOptionViewModel(Label, instance));
             }
 
+            EquipmentInstance? equipped = loadout.GetEquipped(SlotIndex);
             Options = list;
             SelectedOption = list.FirstOrDefault(o => o.InstanceId == equipped?.InstanceId) ?? list[0];
         }
@@ -618,6 +629,14 @@ public sealed class EquipmentLibraryItemViewModel
     public EquipmentInstance Instance { get; }
 
     public string Name => Instance.Base.Name;
+
+    public string NameColorHex => Instance.Rarity.ColorHex();
+
+    public SolidColorBrush NameBrush => EquipmentBrushHelper.FromHex(NameColorHex);
+
+    public string RarityBadgeText => Instance.Rarity.DisplayName();
+
+    public SolidColorBrush RarityBrush => NameBrush;
 
     public string TypeName => Instance.Base.TypeName;
 
@@ -719,6 +738,16 @@ public sealed class EquipmentCraftBaseOptionViewModel : ObservableObject
     }
 
     public RelayCommand SelectCommand { get; }
+}
+
+internal static class EquipmentBrushHelper
+{
+    public static SolidColorBrush FromHex(string hex)
+    {
+        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
+        brush.Freeze();
+        return brush;
+    }
 }
 
 internal static class EquipmentFormatHelper

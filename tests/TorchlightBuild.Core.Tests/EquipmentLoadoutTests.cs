@@ -77,7 +77,7 @@ public class EquipmentLoadoutTests
     }
 
     [Fact]
-    public void Equip_Moves_From_Library_To_Slot_And_Swaps_Back_Without_Duplication()
+    public void Equip_Keeps_Item_In_Library_And_Unequip_Does_Not_Duplicate()
     {
         var loadout = new EquipmentLoadout(Db);
         EquipmentInstance helmetA = loadout.Add("str-helmet");
@@ -86,15 +86,15 @@ public class EquipmentLoadoutTests
 
         Assert.True(loadout.Equip(helmetA.InstanceId, EquipmentLoadout.HelmetSlot));
         Assert.Same(helmetA, loadout.GetEquipped(EquipmentLoadout.HelmetSlot));
-        Assert.DoesNotContain(loadout.Library, i => i.InstanceId == helmetA.InstanceId);
-        Assert.Equal(2, loadout.Library.Count);
+        Assert.Contains(loadout.Library, i => i.InstanceId == helmetA.InstanceId);
+        Assert.Equal(3, loadout.Library.Count);
+        Assert.Single(loadout.CandidatesForSlot(EquipmentLoadout.HelmetSlot), i => i.InstanceId == helmetA.InstanceId);
 
-        // 换一件头盔：原头盔退回装备库
+        // 换一件头盔：原头盔本来就在装备库，不会重复加回
         Assert.True(loadout.Equip(helmetB.InstanceId, EquipmentLoadout.HelmetSlot));
         Assert.Same(helmetB, loadout.GetEquipped(EquipmentLoadout.HelmetSlot));
-        Assert.Contains(loadout.Library, i => i.InstanceId == helmetA.InstanceId);
-        Assert.DoesNotContain(loadout.Library, i => i.InstanceId == helmetB.InstanceId);
-        Assert.Equal(2, loadout.Library.Count);
+        Assert.Equal(3, loadout.Library.Count);
+        Assert.Single(loadout.Library, i => i.InstanceId == helmetA.InstanceId);
         Assert.Equal(1, loadout.EquippedCount);
 
         // 不相容部位不能装备：头盔放胸甲失败且不改变状态
@@ -102,13 +102,48 @@ public class EquipmentLoadoutTests
         Assert.False(loadout.Equip(claw.InstanceId, EquipmentLoadout.HelmetSlot));
         Assert.False(loadout.Equip(helmetB.InstanceId, EquipmentLoadout.ChestSlot));
 
-        // 卸下头盔回装备库
+        // 卸下头盔：只清空槽位，装备库仍只有原来的 3 件
         EquipmentInstance? unequipped = loadout.Unequip(EquipmentLoadout.HelmetSlot);
         Assert.Same(helmetB, unequipped);
         Assert.Null(loadout.GetEquipped(EquipmentLoadout.HelmetSlot));
         Assert.Equal(3, loadout.Library.Count);
         Assert.Equal(0, loadout.EquippedCount);
         Assert.Null(loadout.Unequip(EquipmentLoadout.HelmetSlot));
+    }
+
+    [Fact]
+    public void Same_Instance_Cannot_Occupy_Two_Slots_And_Remove_Unequips_It()
+    {
+        var loadout = new EquipmentLoadout(Db);
+        EquipmentInstance claw = loadout.Add("claw");
+        EquipmentInstance ring = loadout.Add("ring");
+
+        Assert.True(loadout.Equip(claw.InstanceId, EquipmentLoadout.Weapon1Slot));
+        Assert.True(loadout.Equip(claw.InstanceId, EquipmentLoadout.Weapon2Slot));
+        Assert.Null(loadout.GetEquipped(EquipmentLoadout.Weapon1Slot));
+        Assert.Same(claw, loadout.GetEquipped(EquipmentLoadout.Weapon2Slot));
+        Assert.Single(loadout.Library, i => i.InstanceId == claw.InstanceId);
+
+        Assert.True(loadout.Equip(ring.InstanceId, EquipmentLoadout.Ring1Slot));
+        Assert.True(loadout.Remove(claw.InstanceId));
+        Assert.Null(loadout.GetEquipped(EquipmentLoadout.Weapon2Slot));
+        Assert.DoesNotContain(loadout.Library, i => i.InstanceId == claw.InstanceId);
+        Assert.Same(ring, loadout.GetEquipped(EquipmentLoadout.Ring1Slot));
+    }
+
+    [Fact]
+    public void Rarity_Defaults_To_Crafted_Pink_And_Supports_Legendary_Dark_Gold()
+    {
+        var loadout = new EquipmentLoadout(Db);
+        EquipmentInstance crafted = loadout.Add("claw");
+        Assert.Equal(EquipmentRarity.Crafted, crafted.Rarity);
+        Assert.Equal("#F07AC8", crafted.Rarity.ColorHex());
+        Assert.Equal("打造", crafted.Rarity.DisplayName());
+
+        crafted.SetRarity(EquipmentRarity.Legendary);
+        Assert.Equal(EquipmentRarity.Legendary, crafted.Rarity);
+        Assert.Equal("#C89B3C", crafted.Rarity.ColorHex());
+        Assert.Equal("传奇", crafted.Rarity.DisplayName());
     }
 
     [Fact]

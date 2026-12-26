@@ -69,7 +69,8 @@ public sealed class EquipmentInstance
         EquipmentDefinition definition,
         EquipmentAffixSet? affixSet = null,
         int itemLevel = DefaultItemLevel,
-        EquipmentBaseDefinition? baseDefinition = null)
+        EquipmentBaseDefinition? baseDefinition = null,
+        EquipmentRarity rarity = EquipmentRarity.Crafted)
     {
         if (string.IsNullOrWhiteSpace(instanceId))
         {
@@ -90,6 +91,7 @@ public sealed class EquipmentInstance
         Definition = definition;
         Base = resolvedBase;
         ItemLevel = itemLevel;
+        Rarity = rarity;
         AffixSet = affixSet ?? EquipmentAffixDatabase.Default.Find(definition.Id);
     }
 
@@ -101,6 +103,12 @@ public sealed class EquipmentInstance
 
     /// <summary>具体装备基底（如 寂夜破空之爪、猎龙者利爪），决定固有词条。</summary>
     public EquipmentBaseDefinition Base { get; }
+
+    /// <summary>装备品质：打造装备默认 <see cref="EquipmentRarity.Crafted"/>（粉色），传奇装备为 <see cref="EquipmentRarity.Legendary"/>（暗金色）。</summary>
+    public EquipmentRarity Rarity { get; private set; }
+
+    /// <summary>设置装备品质（影响名称颜色展示）。</summary>
+    public void SetRarity(EquipmentRarity rarity) => Rarity = rarity;
 
     /// <summary>跟随基底的固有词条（只读，不可更换或清空）。</summary>
     public IReadOnlyList<EquipmentInherentAffix> InherentAffixes => Base.InherentAffixes;
@@ -260,6 +268,7 @@ public sealed class EquipmentInstance
 
         ValidateItemLevel(other.ItemLevel);
         ItemLevel = other.ItemLevel;
+        Rarity = other.Rarity;
         for (int i = 0; i < BaseAffixSlotCount; i++)
         {
             _baseAffixes[i] = other._baseAffixes[i];
@@ -347,8 +356,9 @@ public sealed class EquipmentInstance
 /// 装备页装配数据：左侧 10 个已装备槽位 + 中间装备库（由右侧「装备新增」加入）。
 /// <para>
 /// 已装备槽位：武器1 / 武器2 / 头盔 / 胸甲 / 手套 / 鞋子 / 项链 / 戒指1 / 戒指2 / 腰带。
-/// 装备在「装备库」与「已装备槽位」之间移动：把装备库中的物品装备到槽位时，若该槽位已有装备，
-/// 原装备会被换回装备库；卸下（选择「无」）也会把装备放回装备库。
+/// 装备库是全部已保存装备的主列表；已装备槽位只是引用装备库中的实例 —— 装备穿戴后仍保留在装备库中，
+/// 不会从装备库消失；卸下（选择「无」）只清空槽位引用，从装备库「移除」或清空装备库才会同时卸下对应槽位。
+/// 同一个实例最多同时占用一个已装备槽位（换槽穿戴会自动离开原槽位）。
 /// </para>
 /// </summary>
 public sealed class EquipmentLoadout
@@ -526,7 +536,7 @@ public sealed class EquipmentLoadout
         return resolved;
     }
 
-    /// <summary>从装备库移除一件物品（不影响已穿戴在其他槽位的物品）；不存在返回 <c>false</c>。</summary>
+    /// <summary>从装备库移除一件物品，并同步卸下引用了该实例的已装备槽位；不存在返回 <c>false</c>。</summary>
     public bool Remove(string instanceId)
     {
         int index = FindLibraryIndex(instanceId);
@@ -536,11 +546,24 @@ public sealed class EquipmentLoadout
         }
 
         _library.RemoveAt(index);
+        for (int slot = 0; slot < SlotCount; slot++)
+        {
+            if (_equipped[slot] is { } equipped
+                && string.Equals(equipped.InstanceId, instanceId, StringComparison.Ordinal))
+            {
+                _equipped[slot] = null;
+            }
+        }
+
         return true;
     }
 
-    /// <summary>清空装备库（已穿戴的装备不受影响）。</summary>
-    public void ClearLibrary() => _library.Clear();
+    /// <summary>清空装备库，并同步卸下全部已装备槽位（槽位引用均来自装备库）。</summary>
+    public void ClearLibrary()
+    {
+        _library.Clear();
+        Array.Clear(_equipped, 0, _equipped.Length);
+    }
 
     /// <summary>装备库中可放入指定槽位的候选物品。</summary>
     public IReadOnlyList<EquipmentInstance> CandidatesForSlot(int slot)
@@ -550,7 +573,7 @@ public sealed class EquipmentLoadout
     }
 
     /// <summary>
-    /// 把装备库中的指定实例装备到某槽位：原槽位物品（若有）换回装备库。
+    /// 把装备库中的指定实例装备到某槽位：实例仍保留在装备库中；若它已装备在其他槽位，则先从原槽位移除再装入新槽位。
     /// 实例不在装备库、或分类与该槽位不匹配时返回 <c>false</c>（不改变任何状态）。
     /// </summary>
     public bool Equip(string instanceId, int slot)
@@ -568,24 +591,34 @@ public sealed class EquipmentLoadout
             return false;
         }
 
-        _library.RemoveAt(index);
-        EquipmentInstance? previous = _equipped[slot];
-        if (previous is not null)
+        for (int other = 0; other < SlotCount; other++)
         {
-            _library.Insert(Math.Min(index, _library.Count), previous);
+            if (other != slot && ReferenceEquals(_equipped[other], item))
+            {
+                _equipped[other] = null;
+            }
         }
 
         _equipped[slot] = item;
         return true;
     }
 
-    /// <summary>自动装备：优先放入第一个可兼容的空槽位，若兼容槽位都已满则替换第一个兼容槽位。</summary>
+    /// <summary>自动装备：已穿戴则保持不变；否则优先放入第一个可兼容的空槽位，若兼容槽位都已满则替换第一个兼容槽位。</summary>
     public bool EquipAuto(string instanceId)
     {
         int libraryIndex = FindLibraryIndex(instanceId);
         if (libraryIndex < 0)
         {
             return false;
+        }
+
+        for (int slot = 0; slot < SlotCount; slot++)
+        {
+            if (_equipped[slot] is { } equipped
+                && string.Equals(equipped.InstanceId, instanceId, StringComparison.Ordinal))
+            {
+                return true;
+            }
         }
 
         EquipmentCategory category = _library[libraryIndex].Definition.Category;
@@ -611,7 +644,7 @@ public sealed class EquipmentLoadout
         return firstCompatible >= 0 && Equip(instanceId, firstCompatible);
     }
 
-    /// <summary>卸下某槽位的装备并放回装备库；槽位为空返回 <c>null</c>。</summary>
+    /// <summary>卸下某槽位的装备（装备本来就保留在装备库中，卸下不会产生重复项）；槽位为空返回 <c>null</c>。</summary>
     public EquipmentInstance? Unequip(int slot)
     {
         ValidateSlot(slot);
@@ -622,7 +655,6 @@ public sealed class EquipmentLoadout
         }
 
         _equipped[slot] = null;
-        _library.Add(item);
         return item;
     }
 
