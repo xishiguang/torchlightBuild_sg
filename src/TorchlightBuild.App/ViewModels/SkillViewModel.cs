@@ -15,11 +15,47 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
     public SkillViewModel(BuildState state)
     {
         _state = state;
+
+        // 技能页槽位（样式占位：主动 5 行 / 被动 4 行，列头与节点状态与游戏技能页一致）
+        ActiveColumnHeaders = new[] { "0", "10", "15", "50", "100" };
+        PassiveColumnHeaders = new[] { "10", "10", "15", "50", "100" };
+        ActiveSkillRows = new[]
+        {
+            Row(false, SkillNodeState.Unlocked, SkillNodeState.Unlocked, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame),
+            Row(false, SkillNodeState.Unlocked, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedPlain, SkillNodeState.LockedPlain),
+            Row(false, SkillNodeState.Unlocked, SkillNodeState.Highlighted, SkillNodeState.LockedFrame, SkillNodeState.LockedPlain, SkillNodeState.LockedPlain),
+            Row(false, SkillNodeState.Unlocked, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame),
+            Row(false, SkillNodeState.Unlocked, SkillNodeState.Unlocked, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame),
+        };
+        PassiveSkillRows = new[]
+        {
+            Row(true, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedPlain, SkillNodeState.LockedPlain),
+            Row(true, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedPlain, SkillNodeState.LockedPlain),
+            Row(true, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedPlain),
+            Row(true, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedFrame, SkillNodeState.LockedPlain, SkillNodeState.LockedPlain),
+        };
+
         _state.PropertyChanged += OnStateChanged;
     }
 
     /// <summary>共享的构建状态（各输入框直接绑定它）。</summary>
     public BuildState State => _state;
+
+    // ---------- 技能槽位（主动 5 行 / 被动 4 行，列头 0/10/15/50/100 等） ----------
+
+    /// <summary>主动技能每行右侧 5 个节点的等级阈值列头。</summary>
+    public IReadOnlyList<string> ActiveColumnHeaders { get; }
+
+    /// <summary>被动技能每行右侧 5 个节点的等级阈值列头。</summary>
+    public IReadOnlyList<string> PassiveColumnHeaders { get; }
+
+    /// <summary>主动技能槽位行（5 行）。</summary>
+    public IReadOnlyList<SkillSlotRowViewModel> ActiveSkillRows { get; }
+
+    /// <summary>被动技能槽位行（4 行）。</summary>
+    public IReadOnlyList<SkillSlotRowViewModel> PassiveSkillRows { get; }
+
+    private static SkillSlotRowViewModel Row(bool isPassive, params SkillNodeState[] nodes) => new(isPassive, nodes);
 
     // ---------- 点伤类型（三选一） ----------
 

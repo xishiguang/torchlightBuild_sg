@@ -4,36 +4,99 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d"
-             d:DesignHeight="760" d:DesignWidth="1180">
+             d:DesignHeight="700" d:DesignWidth="1200">
 
     <UserControl.Resources>
-        <!-- 胶囊单选（点伤类型） -->
-        <Style x:Key="ChipRadioStyle" TargetType="RadioButton">
-            <Setter Property="Foreground" Value="{StaticResource Brush.TextSecondary}" />
-            <Setter Property="FontSize" Value="13" />
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+
+        <!-- ============ 几何 ============ -->
+        <!-- 加号按钮的大六边形（52 × 58，尖角朝上/下） -->
+        <StreamGeometry x:Key="HexPlusGeometry">M25,0 L50,14 L50,42 L25,56 L0,42 L0,14 Z</StreamGeometry>
+        <!-- 十字加号（24 × 24） -->
+        <StreamGeometry x:Key="PlusCrossGeometry">M10,0 H14 V10 H24 V14 H14 V24 H10 V14 H0 V10 H10 Z</StreamGeometry>
+        <!-- 等级节点的小六边形（26 × 29） -->
+        <StreamGeometry x:Key="HexNodeGeometry">M14,0 L28,8 L28,24 L14,32 L0,24 L0,8 Z</StreamGeometry>
+        <!-- 高亮节点的外轮廓六边形（50 × 56） -->
+        <StreamGeometry x:Key="HexOuterGeometry">M25,0 L50,14 L50,42 L25,56 L0,42 L0,14 Z</StreamGeometry>
+        <!-- 高亮节点的内发光六边形（30 × 33） -->
+        <StreamGeometry x:Key="HexInnerGeometry">M15,0 L30,8.25 L30,24.75 L15,33 L0,24.75 L0,8.25 Z</StreamGeometry>
+        <!-- 四角星（10 × 10） -->
+        <StreamGeometry x:Key="StarGeometry">M5,0 L6.3,3.7 L10,5 L6.3,6.3 L5,10 L3.7,6.3 L0,5 L3.7,3.7 Z</StreamGeometry>
+        <!-- 菱形（6 × 6） -->
+        <StreamGeometry x:Key="DiamondGeometry">M3,0 L6,3 L3,6 L0,3 Z</StreamGeometry>
+        <!-- 锁（12 × 14，EvenOdd：锁体 + 半圆锁梁） -->
+        <StreamGeometry x:Key="LockGeometry">F0 M2,5 H3 V3.8 A3,3 0 0 1 9,3.8 V5 H10 A1.5,1.5 0 0 1 11.5,6.5 V12 A1.5,1.5 0 0 1 10,13.5 H2 A1.5,1.5 0 0 1 0.5,12 V6.5 A1.5,1.5 0 0 1 2,5 Z M4.5,5 V3.8 A1.5,1.5 0 0 1 7.5,3.8 V5 Z</StreamGeometry>
+
+        <!-- ============ 发光 ============ -->
+        <DropShadowEffect x:Key="GlowBluePlus" BlurRadius="16" ShadowDepth="0" Color="#2FA8FF" Opacity="0.85" />
+        <DropShadowEffect x:Key="GlowRedPlus" BlurRadius="16" ShadowDepth="0" Color="#FF3B3B" Opacity="0.85" />
+        <DropShadowEffect x:Key="GlowCross" BlurRadius="5" ShadowDepth="0" Color="#FFFFFF" Opacity="0.7" />
+        <DropShadowEffect x:Key="GlowCyanNode" BlurRadius="8" ShadowDepth="0" Color="#34C6FF" Opacity="0.95" />
+        <DropShadowEffect x:Key="GlowCyanStrong" BlurRadius="14" ShadowDepth="0" Color="#3FD0FF" Opacity="1" />
+        <DropShadowEffect x:Key="GlowCyanDim" BlurRadius="6" ShadowDepth="0" Color="#2A6580" Opacity="0.55" />
+
+        <!-- ============ 渐变 ============ -->
+        <LinearGradientBrush x:Key="ActivePlusFill" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#1E4C78" Offset="0" />
+            <GradientStop Color="#12304E" Offset="0.55" />
+            <GradientStop Color="#0A1D30" Offset="1" />
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="PassivePlusFill" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#551B26" Offset="0" />
+            <GradientStop Color="#330E16" Offset="0.55" />
+            <GradientStop Color="#1D080D" Offset="1" />
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="NodeHexFill" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#16374F" Offset="0" />
+            <GradientStop Color="#0B2133" Offset="1" />
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="NodeFrameFill" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#142838" Offset="0" />
+            <GradientStop Color="#0C1925" Offset="1" />
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="GlowInnerFill" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#8FEAFF" Offset="0" />
+            <GradientStop Color="#2A9FDB" Offset="1" />
+        </LinearGradientBrush>
+
+        <!-- ============ 技能槽加号按钮（主动蓝 / 被动红，由行数据切换） ============ -->
+        <Style x:Key="SkillPlusButtonStyle" TargetType="Button">
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Focusable" Value="False" />
-            <Setter Property="Margin" Value="0,0,8,0" />
             <Setter Property="Template">
                 <Setter.Value>
-                    <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="Bd"
-                                CornerRadius="8"
-                                Padding="15,7"
-                                Background="{StaticResource Brush.InputBackground}"
-                                BorderBrush="{StaticResource Brush.Border}"
-                                BorderThickness="1">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
+                    <ControlTemplate TargetType="Button">
+                        <Grid Width="50" Height="56" Background="Transparent">
+                            <!-- 主动技能：蓝色六边形加号 -->
+                            <Canvas x:Name="ActivePlus" Width="50" Height="56">
+                                <Path Data="{StaticResource HexPlusGeometry}"
+                                      Fill="{StaticResource ActivePlusFill}"
+                                      Stroke="#5AC9FF" StrokeThickness="1.5"
+                                      Effect="{StaticResource GlowBluePlus}" />
+                                <Path Data="{StaticResource PlusCrossGeometry}"
+                                      Width="18" Height="18" Stretch="Uniform"
+                                      Canvas.Left="16" Canvas.Top="19"
+                                      Fill="#E6F5FF" Effect="{StaticResource GlowCross}" />
+                            </Canvas>
+                            <!-- 被动技能：红色六边形加号 -->
+                            <Canvas x:Name="PassivePlus" Width="50" Height="56" Visibility="Collapsed">
+                                <Path Data="{StaticResource HexPlusGeometry}"
+                                      Fill="{StaticResource PassivePlusFill}"
+                                      Stroke="#FF5A5A" StrokeThickness="1.5"
+                                      Effect="{StaticResource GlowRedPlus}" />
+                                <Path Data="{StaticResource PlusCrossGeometry}"
+                                      Width="18" Height="18" Stretch="Uniform"
+                                      Canvas.Left="16" Canvas.Top="19"
+                                      Fill="#FFE6E6" Effect="{StaticResource GlowCross}" />
+                            </Canvas>
+                        </Grid>
                         <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsPassive}" Value="True">
+                                <Setter TargetName="ActivePlus" Property="Visibility" Value="Collapsed" />
+                                <Setter TargetName="PassivePlus" Property="Visibility" Value="Visible" />
+                            </DataTrigger>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="#3A4257" />
-                            </Trigger>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource Brush.AccentSoft}" />
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brush.Accent}" />
-                                <Setter Property="Foreground" Value="{StaticResource Brush.Accent}" />
-                                <Setter Property="FontWeight" Value="SemiBold" />
+                                <Setter Property="Opacity" Value="0.88" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -41,192 +104,270 @@
             </Setter>
         </Style>
 
-        <!-- 胶囊复选（关联属性，可多选） -->
-        <Style x:Key="ChipCheckStyle" TargetType="CheckBox">
-            <Setter Property="Foreground" Value="{StaticResource Brush.TextSecondary}" />
-            <Setter Property="FontSize" Value="13" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Focusable" Value="False" />
-            <Setter Property="Margin" Value="0,0,8,0" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="CheckBox">
-                        <Border x:Name="Bd"
-                                CornerRadius="8"
-                                Padding="15,7"
-                                Background="{StaticResource Brush.InputBackground}"
-                                BorderBrush="{StaticResource Brush.Border}"
-                                BorderThickness="1">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock x:Name="Tick" Text="✓" FontSize="12" FontWeight="Bold"
-                                           Foreground="{StaticResource Brush.Accent}"
-                                           VerticalAlignment="Center" Margin="0,0,6,0" Visibility="Collapsed" />
-                                <ContentPresenter VerticalAlignment="Center" />
-                            </StackPanel>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="#3A4257" />
-                            </Trigger>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource Brush.AccentSoft}" />
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brush.Accent}" />
-                                <Setter Property="Foreground" Value="{StaticResource Brush.Accent}" />
-                                <Setter Property="FontWeight" Value="SemiBold" />
-                                <Setter TargetName="Tick" Property="Visibility" Value="Visible" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
+        <!-- ============ 等级节点（四种状态：已解锁 / 六边形锁 / 纯锁 / 高亮） ============ -->
+        <DataTemplate x:Key="SkillNodeTemplate">
+            <Grid Width="86" Height="60" Background="Transparent">
+                <!-- 已解锁：亮青色六边形 + 星点 -->
+                <Canvas Width="48" Height="42" HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Visibility="{Binding IsUnlocked, Converter={StaticResource BoolToVisibility}}">
+                    <Path Canvas.Left="10" Canvas.Top="5" Data="{StaticResource HexNodeGeometry}"
+                          Fill="{StaticResource NodeHexFill}"
+                          Stroke="#62D8FF" StrokeThickness="1.5"
+                          Effect="{StaticResource GlowCyanNode}" />
+                    <Path Canvas.Left="31" Canvas.Top="3" Width="10" Height="10" Data="{StaticResource StarGeometry}"
+                          Fill="#C9F4FF" />
+                </Canvas>
+
+                <!-- 未解锁（带节点轮廓）：暗色六边形 + 锁 + 淡星点 -->
+                <Canvas Width="48" Height="42" HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Visibility="{Binding IsLockedFrame, Converter={StaticResource BoolToVisibility}}">
+                    <Path Canvas.Left="10" Canvas.Top="5" Data="{StaticResource HexNodeGeometry}"
+                          Fill="{StaticResource NodeFrameFill}"
+                          Stroke="#4C7992" StrokeThickness="1.3"
+                          Effect="{StaticResource GlowCyanDim}" />
+                    <Path Canvas.Left="18.5" Canvas.Top="14.5" Width="11" Height="13" Stretch="Uniform"
+                          Data="{StaticResource LockGeometry}" Fill="#C8D3DD" />
+                    <Path Canvas.Left="31" Canvas.Top="3" Width="10" Height="10" Data="{StaticResource StarGeometry}"
+                          Fill="#74C8E0" Opacity="0.8" />
+                </Canvas>
+
+                <!-- 未解锁（无轮廓）：仅锁图标 -->
+                <Canvas Width="48" Height="42" HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Visibility="{Binding IsLockedPlain, Converter={StaticResource BoolToVisibility}}">
+                    <Path Canvas.Left="17.5" Canvas.Top="13.5" Width="13" Height="15" Stretch="Uniform"
+                          Data="{StaticResource LockGeometry}" Fill="#A3B1BF" />
+                </Canvas>
+
+                <!-- 当前高亮：外轮廓大六边形 + 两侧装饰 + 发光内六边形 + 中心圆点 -->
+                <Canvas Width="92" Height="60" HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Visibility="{Binding IsHighlighted, Converter={StaticResource BoolToVisibility}}">
+                    <!-- 柔和光晕 -->
+                    <Ellipse Canvas.Left="15" Canvas.Top="-1" Width="62" Height="62">
+                        <Ellipse.Fill>
+                            <RadialGradientBrush>
+                                <GradientStop Color="#8038C6FF" Offset="0" />
+                                <GradientStop Color="#0038C6FF" Offset="1" />
+                            </RadialGradientBrush>
+                        </Ellipse.Fill>
+                    </Ellipse>
+                    <!-- 外六边形轮廓 -->
+                    <Path Canvas.Left="21" Canvas.Top="2" Data="{StaticResource HexOuterGeometry}"
+                          Fill="#0B1620" Stroke="#2F7196" StrokeThickness="1.5" Opacity="0.95" />
+                    <!-- 左侧装饰线 + 菱形 -->
+                    <Rectangle Canvas.Left="0" Canvas.Top="29.3" Width="21" Height="1.4">
+                        <Rectangle.Fill>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                <GradientStop Color="#003C8AB5" Offset="0" />
+                                <GradientStop Color="#E63C8AB5" Offset="1" />
+                            </LinearGradientBrush>
+                        </Rectangle.Fill>
+                    </Rectangle>
+                    <Path Canvas.Left="10" Canvas.Top="27" Width="6" Height="6" Data="{StaticResource DiamondGeometry}"
+                          Fill="#3C8AB5" />
+                    <!-- 右侧装饰线 + 菱形 -->
+                    <Rectangle Canvas.Left="71" Canvas.Top="29.3" Width="21" Height="1.4">
+                        <Rectangle.Fill>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                <GradientStop Color="#E63C8AB5" Offset="0" />
+                                <GradientStop Color="#003C8AB5" Offset="1" />
+                            </LinearGradientBrush>
+                        </Rectangle.Fill>
+                    </Rectangle>
+                    <Path Canvas.Left="76" Canvas.Top="27" Width="6" Height="6" Data="{StaticResource DiamondGeometry}"
+                          Fill="#3C8AB5" />
+                    <!-- 内发光六边形 -->
+                    <Path Canvas.Left="31" Canvas.Top="13.5" Data="{StaticResource HexInnerGeometry}"
+                          Fill="{StaticResource GlowInnerFill}"
+                          Stroke="#CFF6FF" StrokeThickness="1"
+                          Effect="{StaticResource GlowCyanStrong}" />
+                    <!-- 中心圆环 + 白点 -->
+                    <Ellipse Canvas.Left="39" Canvas.Top="22" Width="14" Height="14"
+                             Stroke="#D6F8FF" StrokeThickness="1.2" Fill="#20384A" Opacity="0.95" />
+                    <Ellipse Canvas.Left="43" Canvas.Top="26" Width="6" Height="6" Fill="#FFFFFF" />
+                </Canvas>
+            </Grid>
+        </DataTemplate>
+
+        <!-- ============ 一行技能槽（左侧加号按钮 + 横线 + 5 个节点） ============ -->
+        <DataTemplate x:Key="SkillRowTemplate">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="176" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- 横线：从加号中心向右贯穿 5 列 -->
+                <Rectangle Grid.ColumnSpan="6" Height="2" VerticalAlignment="Center" Margin="88,0,0,0"
+                           IsHitTestVisible="False">
+                    <Rectangle.Fill>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                            <GradientStop Color="#CC05090F" Offset="0" />
+                            <GradientStop Color="#99070C13" Offset="0.4" />
+                            <GradientStop Color="#66080D14" Offset="1" />
+                        </LinearGradientBrush>
+                    </Rectangle.Fill>
+                </Rectangle>
+
+                <!-- 技能槽加号按钮 -->
+                <Button Grid.Column="0" HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Style="{StaticResource SkillPlusButtonStyle}"
+                        ToolTip="技能槽（占位）" />
+
+                <!-- 5 个等级节点 -->
+                <ItemsControl Grid.Column="1" Grid.ColumnSpan="5" ItemsSource="{Binding Nodes}"
+                              ItemTemplate="{StaticResource SkillNodeTemplate}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Rows="1" Columns="5" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+            </Grid>
+        </DataTemplate>
+
+        <!-- ============ 列头数字胶囊 ============ -->
+        <Style x:Key="SkillColumnHeaderStyle" TargetType="Border">
+            <Setter Property="Background" Value="#9910141E" />
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="Padding" Value="16,3" />
+            <Setter Property="MinWidth" Value="52" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
     </UserControl.Resources>
 
-    <StackPanel>
-        <!-- 页头 -->
-        <StackPanel Margin="2,0,0,16">
-            <TextBlock Text="技能" Style="{StaticResource PageTitleStyle}" />
-            <TextBlock Text="配置主技能的点伤类型、关联属性与基础数值；攻击的基础值来自武器，法术的基础值来自技能，持续点伤不暴击、不乘速度。改动实时反映到「计算」页。"
-                       Style="{StaticResource PageSubtitleStyle}" />
-        </StackPanel>
+    <!-- 技能页样式：主动技能 5 行 + 被动技能 4 行（暂为样式占位，后续接入技能库） -->
+    <Grid Height="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType={x:Type ScrollViewer}}}"
+          MinHeight="560">
+        <Border CornerRadius="14" BorderBrush="#2A3A4E" BorderThickness="1">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#0B131E" Offset="0" />
+                    <GradientStop Color="#0F2033" Offset="0.3" />
+                    <GradientStop Color="#132940" Offset="0.52" />
+                    <GradientStop Color="#1B2130" Offset="0.56" />
+                    <GradientStop Color="#26192A" Offset="0.78" />
+                    <GradientStop Color="#34192A" Offset="1" />
+                </LinearGradientBrush>
+            </Border.Background>
+            <Grid>
+                <!-- 背景光晕：左上蓝（主动区）、左下红（被动区） -->
+                <Ellipse Width="620" Height="460" HorizontalAlignment="Left" VerticalAlignment="Top"
+                         IsHitTestVisible="False">
+                    <Ellipse.Fill>
+                        <RadialGradientBrush>
+                            <GradientStop Color="#4A2C7FC0" Offset="0" />
+                            <GradientStop Color="#1F2360A0" Offset="0.55" />
+                            <GradientStop Color="#002060A0" Offset="1" />
+                        </RadialGradientBrush>
+                    </Ellipse.Fill>
+                </Ellipse>
+                <Ellipse Width="620" Height="380" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                         IsHitTestVisible="False">
+                    <Ellipse.Fill>
+                        <RadialGradientBrush>
+                            <GradientStop Color="#55B02840" Offset="0" />
+                            <GradientStop Color="#228F1F33" Offset="0.55" />
+                            <GradientStop Color="#008F1F33" Offset="1" />
+                        </RadialGradientBrush>
+                    </Ellipse.Fill>
+                </Ellipse>
 
-        <!-- 主技能配置卡片 -->
-        <Border Style="{StaticResource CardStyle}">
-            <StackPanel>
-                <TextBlock Text="主技能（占位配置）" Style="{StaticResource CardTitleStyle}" />
-                <TextBlock Text="当前只保留单技能估算所需的最小输入集；技能库、辅助技能与独立乘区将在后续版本接入。"
-                           Style="{StaticResource CardHintStyle}" />
-
-                <!-- 技能名称 -->
-                <StackPanel Margin="0,16,0,0">
-                    <TextBlock Text="技能名称（仅展示，不参与计算）" Style="{StaticResource FieldLabelStyle}" />
-                    <TextBox Margin="0,6,0,0"
-                             Text="{Binding State.MainSkillName, UpdateSourceTrigger=PropertyChanged}"
-                             Style="{StaticResource InputBoxStyle}" />
-                </StackPanel>
-
-                <!-- 点伤类型 -->
-                <StackPanel Margin="0,16,0,0">
-                    <TextBlock Text="点伤类型（三选一）" Style="{StaticResource FieldLabelStyle}" />
-                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                        <RadioButton Content="攻击" GroupName="DamageKind"
-                                     Style="{StaticResource ChipRadioStyle}"
-                                     IsChecked="{Binding IsAttack, Mode=TwoWay}" />
-                        <RadioButton Content="法术" GroupName="DamageKind"
-                                     Style="{StaticResource ChipRadioStyle}"
-                                     IsChecked="{Binding IsSpell, Mode=TwoWay}" />
-                        <RadioButton Content="持续点伤" GroupName="DamageKind"
-                                     Style="{StaticResource ChipRadioStyle}"
-                                     IsChecked="{Binding IsDot, Mode=TwoWay}" />
-                    </StackPanel>
-                    <TextBlock Text="{Binding KindHint}" FontSize="12" Margin="0,8,0,0"
-                               Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap" />
-                </StackPanel>
-
-                <!-- 关联属性 -->
-                <StackPanel Margin="0,16,0,0">
-                    <TextBlock Text="技能关联属性（主属性，可多选；多主属性先叠加点数，再计算伤害加成）" Style="{StaticResource FieldLabelStyle}" />
-                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                        <CheckBox Content="力量" Style="{StaticResource ChipCheckStyle}"
-                                  IsChecked="{Binding UsesStrength, Mode=TwoWay}" />
-                        <CheckBox Content="敏捷" Style="{StaticResource ChipCheckStyle}"
-                                  IsChecked="{Binding UsesDexterity, Mode=TwoWay}" />
-                        <CheckBox Content="智慧" Style="{StaticResource ChipCheckStyle}"
-                                  IsChecked="{Binding UsesIntelligence, Mode=TwoWay}" />
-                    </StackPanel>
-                    <TextBlock Text="连锁属性每 1 点提供 +0.5% 额外伤害（独立乘区），例如 200 点力量 → ×2.0；属性值来自追忆等词条加成。"
-                               FontSize="12" Margin="0,8,0,0"
-                               Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap" />
-                </StackPanel>
-
-                <!-- 数值输入：两列 -->
-                <Grid Margin="0,18,0,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="18" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
+                <Grid Margin="0,12,0,14">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="5*" />
                         <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="4*" />
                     </Grid.RowDefinitions>
 
-                    <!-- 第一行：基础点伤 / 基础速度 -->
-                    <StackPanel Grid.Row="0" Grid.Column="0">
-                        <TextBlock Text="{Binding BaseDamageLabel}" Style="{StaticResource FieldLabelStyle}" />
-                        <TextBox Margin="0,6,0,0"
-                                 Text="{Binding State.SkillBaseDamage, UpdateSourceTrigger=PropertyChanged}"
-                                 Style="{StaticResource InputBoxStyle}" />
-                    </StackPanel>
-                    <StackPanel Grid.Row="0" Grid.Column="2" IsEnabled="{Binding IsHitDamage}">
-                        <TextBlock Text="{Binding SpeedLabel}" Style="{StaticResource FieldLabelStyle}" />
-                        <TextBox Margin="0,6,0,0"
-                                 Text="{Binding State.BaseSpeed, UpdateSourceTrigger=PropertyChanged}"
-                                 Style="{StaticResource InputBoxStyle}" />
-                    </StackPanel>
+                    <!-- ============ 主动技能标题 + 列头 0 / 10 / 15 / 50 / 100 ============ -->
+                    <Grid Grid.Row="0" Height="42">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="176" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="主动技能" FontSize="17" FontWeight="SemiBold"
+                                   Foreground="#4CC4E8" VerticalAlignment="Center" HorizontalAlignment="Left"
+                                   Margin="16,0,0,0" />
+                        <ItemsControl Grid.Column="1" Grid.ColumnSpan="5"
+                                      ItemsSource="{Binding ActiveColumnHeaders}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Rows="1" Columns="5" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource SkillColumnHeaderStyle}">
+                                        <TextBlock Text="{Binding}" FontSize="16" FontWeight="Bold"
+                                                   Foreground="#EEF3F8" HorizontalAlignment="Center" />
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Grid>
 
-                    <!-- 第二行：增伤 / 更多 -->
-                    <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,14,0,0">
-                        <TextBlock Text="增伤 (%)  — 加法区间" Style="{StaticResource FieldLabelStyle}" />
-                        <TextBox Margin="0,6,0,0"
-                                 Text="{Binding State.IncreasedDamagePercent, UpdateSourceTrigger=PropertyChanged}"
-                                 Style="{StaticResource InputBoxStyle}" />
-                    </StackPanel>
-                    <StackPanel Grid.Row="1" Grid.Column="2" Margin="0,14,0,0">
-                        <TextBlock Text="更多伤害 (%)  — 独立乘区" Style="{StaticResource FieldLabelStyle}" />
-                        <TextBox Margin="0,6,0,0"
-                                 Text="{Binding State.MoreDamagePercent, UpdateSourceTrigger=PropertyChanged}"
-                                 Style="{StaticResource InputBoxStyle}" />
-                    </StackPanel>
+                    <!-- ============ 主动技能 5 行槽位 ============ -->
+                    <ItemsControl Grid.Row="1" ItemsSource="{Binding ActiveSkillRows}"
+                                  ItemTemplate="{StaticResource SkillRowTemplate}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Rows="5" Columns="1" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
 
-                    <!-- 第三行：基础暴击值 / 暴击伤害 -->
-                    <StackPanel Grid.Row="2" Grid.Column="0" Margin="0,14,0,0" IsEnabled="{Binding IsHitDamage}">
-                        <TextBlock Text="基础暴击值（默认 500）" Style="{StaticResource FieldLabelStyle}" />
-                        <TextBox Margin="0,6,0,0"
-                                 Text="{Binding State.BaseCritValue, UpdateSourceTrigger=PropertyChanged}"
-                                 Style="{StaticResource InputBoxStyle}" />
-                    </StackPanel>
-                    <StackPanel Grid.Row="2" Grid.Column="2" Margin="0,14,0,0" IsEnabled="{Binding IsHitDamage}">
-                        <TextBlock Text="暴击伤害 (%)  — 默认 150，即 1.5 倍" Style="{StaticResource FieldLabelStyle}" />
-                        <TextBox Margin="0,6,0,0"
-                                 Text="{Binding State.CritDamagePercent, UpdateSourceTrigger=PropertyChanged}"
-                                 Style="{StaticResource InputBoxStyle}" />
-                    </StackPanel>
+                    <!-- ============ 被动技能标题 + 列头 10 / 10 / 15 / 50 / 100 ============ -->
+                    <Grid Grid.Row="2" Height="42">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="176" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="被动技能" FontSize="17" FontWeight="SemiBold"
+                                   Foreground="#FF5C5C" VerticalAlignment="Center" HorizontalAlignment="Left"
+                                   Margin="16,0,0,0" />
+                        <ItemsControl Grid.Column="1" Grid.ColumnSpan="5"
+                                      ItemsSource="{Binding PassiveColumnHeaders}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Rows="1" Columns="5" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource SkillColumnHeaderStyle}">
+                                        <TextBlock Text="{Binding}" FontSize="16" FontWeight="Bold"
+                                                   Foreground="#EEF3F8" HorizontalAlignment="Center" />
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Grid>
 
-                    <!-- 第四行：固定暴击值加成 / 暴击值提高% -->
-                    <StackPanel Grid.Row="3" Grid.Column="0" Margin="0,14,0,0" IsEnabled="{Binding IsHitDamage}">
-                        <TextBlock Text="固定暴击值加成（加到基础暴击值上）" Style="{StaticResource FieldLabelStyle}" />
-                        <TextBox Margin="0,6,0,0"
-                                 Text="{Binding State.AddedCritValue, UpdateSourceTrigger=PropertyChanged}"
-                                 Style="{StaticResource InputBoxStyle}" />
-                    </StackPanel>
-                    <StackPanel Grid.Row="3" Grid.Column="2" Margin="0,14,0,0" IsEnabled="{Binding IsHitDamage}">
-                        <TextBlock Text="暴击值提高 (%)  — 普通百分比" Style="{StaticResource FieldLabelStyle}" />
-                        <TextBox Margin="0,6,0,0"
-                                 Text="{Binding State.CritValueIncreasedPercent, UpdateSourceTrigger=PropertyChanged}"
-                                 Style="{StaticResource InputBoxStyle}" />
-                    </StackPanel>
-
-                    <!-- 第五行：速度提高 -->
-                    <StackPanel Grid.Row="4" Grid.Column="0" Margin="0,14,0,0" IsEnabled="{Binding IsHitDamage}">
-                        <TextBlock Text="攻击 / 施法速度提高 (%)" Style="{StaticResource FieldLabelStyle}" />
-                        <TextBox Margin="0,6,0,0"
-                                 Text="{Binding State.SpeedIncreasedPercent, UpdateSourceTrigger=PropertyChanged}"
-                                 Style="{StaticResource InputBoxStyle}" />
-                    </StackPanel>
+                    <!-- ============ 被动技能 4 行槽位 ============ -->
+                    <ItemsControl Grid.Row="3" ItemsSource="{Binding PassiveSkillRows}"
+                                  ItemTemplate="{StaticResource SkillRowTemplate}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Rows="4" Columns="1" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
                 </Grid>
-            </StackPanel>
+            </Grid>
         </Border>
-
-        <!-- 规则说明 -->
-        <Border Margin="0,16,0,0" Background="{StaticResource Brush.AccentSoft}" CornerRadius="10" Padding="16,12">
-            <TextBlock TextWrapping="Wrap" FontSize="12.5" LineHeight="20" Foreground="{StaticResource Brush.TextSecondary}">
-                <Run Text="计算方式：" FontWeight="SemiBold" Foreground="{StaticResource Brush.Accent}" />
-                <Run Text="属性乘区 = 1 + 0.5% × 关联属性点合计；实际暴击率 = 最终暴击值 ÷ 10000（100 暴击值 = 1%），最终暴击值 = (基础暴击值 + 固定加成) × (1 + 暴击值提高%)；暴击期望乘区 = 1 + 暴击率 × (暴击伤害 − 1)。攻击 / 法术：速度 = 基础速度 × (1 + 速度提高%)，输出间隔 = 1 ÷ 速度，DPS = 期望单次命中 × 速度。持续点伤：按每秒伤害直接结算，不暴击、不乘速度。" />
-            </TextBlock>
-        </Border>
-    </StackPanel>
+    </Grid>
 </UserControl>

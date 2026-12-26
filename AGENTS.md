@@ -67,7 +67,7 @@ dotnet run --project src/TorchlightBuild.App
 | --- | --- | --- |
 | 角色 | `CharacterView` | 左 1/3 角色选择 + 大图（28 英雄）；右 2/3 上下 1 : 2 —— 上 1/3 追忆选择（槽位 0 锁定；1/2/3 = 本源的追忆 / 守己的追忆 / 奋进的追忆，稀有度 / 等级 / 5 个词条位，见第 8 节）、下 2/3 英雄特性选择（见第 7 节） |
 | 装备 | `PlaceholderView` | 占位面板 |
-| 技能 | `SkillView` | 点伤类型（攻击/法术/持续点伤）、关联属性（多选）、基础点伤/速度/暴击/增伤/更多/速度提高 |
+| 技能 | `SkillView` | 技能槽位样式（参照游戏技能页）：主动技能 5 行（列头 0 / 10 / 15 / 50 / 100）+ 被动技能 4 行（列头 10 / 10 / 15 / 50 / 100），每行 = 六边形加号按钮 + 横线 + 5 个等级节点（已解锁 / 六边锁 / 纯锁 / 高亮）；暂为样式占位，点伤配置模型保留在 `SkillViewModel` / `BuildState` 暂不在界面编辑（见 7.6） |
 | 天赋 | `PlaceholderView` | 占位面板 |
 | 神格 | `PlaceholderView` | 占位面板 |
 | 宠物 | `PlaceholderView` | 占位面板 |
@@ -179,7 +179,7 @@ dotnet run --project src/TorchlightBuild.App
 
 **天赋点（写死，供后续天赋页使用）**：`TalentPoints = 等级 − 1 + 16`（1 级 16、90 级 105；等级下限 1），实现为 `GameConstants.TalentPointsForLevel(int)` 与 `BuildState.TalentPoints`，等级变化时同步发出 `PropertyChanged(nameof(TalentPoints))`。目前不参与生存 / 伤害计算，待天赋页接入。
 
-> 现阶段这些字段的界面输入：角色页（仅角色等级）、技能页（点伤配置）。力量 / 敏捷 / 智慧已不在角色页手动编辑，改由追忆等词条的属性加成经 `AffixTotals` 提供（`BuildState.Strength/Dexterity/Intelligence` 字段仍保留供计算）。
+> 界面输入现状：角色页仅「角色等级」可编辑；技能页当前为技能槽位样式占位（见 7.6），点伤类型 / 关联属性 / 基础数值等仍保留在 `BuildState` 与 `SkillViewModel` 中，暂不在界面编辑。力量 / 敏捷 / 智慧已不在角色页手动编辑，改由追忆等词条的属性加成经 `AffixTotals` 提供（`BuildState.Strength/Dexterity/Intelligence` 字段仍保留供计算）。
 > 物品 / 词条接入后由 `AffixTotals` 汇总填入同一批字段，计算层不变。
 
 ### 6.2 伤害（`DamageCalculator`）
@@ -317,6 +317,17 @@ dotnet run --project src/TorchlightBuild.App
     - 树状英雄：左列 `*` = 节点画布，右列 `300` = 节点详情 + 操作提示（详情列自身可滚动）。点击已点亮节点=取消（级联），点击可选节点=点亮，点击灰色节点=只查看并说明原因。
   - 画布缩放：ViewModel 以设计坐标系 `TreeCanvasDefaultWidth = 760` 计算（`scale = 760 / treeViewBox.width`，节点 `Size = 2 * r * scale`，位置按 viewBox 原点偏移）；界面用 `Viewbox`（`Stretch = Uniform`）把整块画布等比缩放到可用区域，因此整棵树始终完整可见、无需滚动。改设计宽度只需改 `CharacterViewModel.TreeCanvasDefaultWidth`。
 - 28 个英雄由 `HeroDatabase.Default.Heroes` 驱动，界面不硬编码英雄名单。
+
+### 7.6 技能页界面约定
+
+- 参照游戏技能页重做（用户提供截图），**其他页面与点伤计算逻辑不动**；技能页暂为**样式占位**（尚未接入技能库 / 技能选择 / 节点解锁逻辑）。
+- 根 `Grid` 高度绑定外层 `ScrollViewer.ViewportHeight`（`MinHeight = 560`），内部一张圆角卡片（`CornerRadius = 14`，边框 `#2A3A4E`）：背景自上而下由深蓝（主动区）渐变到紫红（被动区），左侧叠加蓝 / 红径向光晕（`IsHitTestVisible = False`）。
+- 结构（`Grid` 行）：主动技能标题行（高 42）→ 主动 5 行槽位（`5*`）→ 被动技能标题行（高 42）→ 被动 4 行槽位（`4*`）。
+  - 列宽：`176`（加号列）+ 5 × `*`（节点列）；标题「主动技能」（`#4CC4E8`）/「被动技能」（`#FF5C5C`）在加号列左对齐；列头数字为深色胶囊（`#9910141E`，白字 16 粗体），主动：`0 / 10 / 15 / 50 / 100`，被动：`10 / 10 / 15 / 50 / 100`。
+  - 行模板（`SkillRowTemplate`）：背景横线（`Height = 2`，从加号中心 x = 88 向右贯穿 5 列，深色渐变）+ 六边形加号按钮（`SkillPlusButtonStyle`：`Button` 模板内同时含蓝色 / 红色两套视觉，按行数据 `IsPassive` 用 `DataTrigger` 切换；六边形 50 × 56，Path 几何在资源里；悬停 `Opacity = 0.88`）+ 5 个节点（`UniformGrid` 等分列）。
+- 节点状态（`SkillNodeState`，`SkillSlotViewModels.cs`）：`Unlocked`（亮青六边形 + 右上四角星，青色发光）、`LockedFrame`（暗六边形 + 锁 + 淡星点）、`LockedPlain`（仅锁图标）、`Highlighted`（大外轮廓六边形 + 左右装饰线与菱形 + 发光内六边形 + 中心圆白点）。
+- 数据（`SkillViewModel`）：`ActiveSkillRows` / `PassiveSkillRows`（`SkillSlotRowViewModel`）+ `ActiveColumnHeaders` / `PassiveColumnHeaders`；节点状态行分布按参考截图写死 —— 主动 5 行：`U U F F F`、`U F F P P`、`U G F P P`、`U F F F F`、`U U F F F`；被动 4 行：`F F F P P`、`F F F P P`、`F F F F P`、`F F F P P`（U=Unlocked、F=LockedFrame、P=LockedPlain、G=Highlighted）。后续接入技能库后改为由技能数据驱动。
+- 原「主技能占位配置」表单（点伤类型、关联属性、基础数值、规则说明）已从界面移除，但 `SkillViewModel` 的原成员与 `BuildState` 字段保留未删。
 
 ## 8. 追忆（角色页）
 
