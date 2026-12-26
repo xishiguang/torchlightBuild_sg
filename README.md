@@ -4,7 +4,7 @@
 
 C# / .NET 8 + WPF 桌面应用，纯 MVVM、零第三方 UI 依赖；计算逻辑独立在 `TorchlightBuild.Core`，配 xUnit 单元测试。
 
-> ⚠️ 当前为骨架版本：基础规则（生命/护盾/护甲/抗性/闪避/暴击/三类点伤等）已按游戏帮助手册实现并有测试覆盖，但**词条区间仍为占位示例**、怪物护甲逐级表为线性占位、追忆基础属性等级→档位为线性占位；英雄特性为 tlidb 抓取的真实文字数据但尚未折算为词条数值；「计算」页当前只展示其他页签物品的词缀列表（不展示输出与生存）；装备 / 天赋 / 神格 / 宠物 / 追随者页签为占位面板。
+> ⚠️ 当前为骨架版本：基础规则（生命/护盾/护甲/抗性/闪避/暴击/三类点伤等）已按游戏帮助手册实现并有测试覆盖，但**词条区间仍为占位示例**、怪物护甲逐级表为线性占位、追忆基础属性等级→档位为线性占位；英雄特性为 tlidb 抓取的真实文字数据但尚未折算为词条数值；「计算」页当前只展示其他页签物品的词缀列表（不展示输出与生存），「词缀库」页只读展示全部已记录词缀并支持搜索；装备 / 天赋 / 神格 / 宠物 / 追随者页签为占位面板。
 
 ## 功能现状
 
@@ -17,9 +17,10 @@ C# / .NET 8 + WPF 桌面应用，纯 MVVM、零第三方 UI 依赖；计算逻�
 | 神格 | 🧩 占位面板 |
 | 宠物 | 🧩 占位面板 |
 | 追随者 | 🧩 占位面板 |
+| 词缀库（固定在顶栏右侧，计算左侧） | ✅ 只读展示词缀库中登记的全部词缀（追忆词缀 234 条 + 通用词条库 13 条 = 247 条；来源 / 名称 / 效果 / 档位），支持关键词搜索（名称 / 来源 / 效果 / 档位 / 标签 / ID，空格分隔多词需全部命中，不区分大小写）；不参与计算 |
 | 计算（固定在顶栏右侧） | ✅ 只读展示其他页签物品的全部词缀列表（当前为角色页追忆 1 / 2 / 3 的 5 个词条位：基础 / 固有 1 / 固有 2 / 随机 1 / 随机 2，含未选择空位与原文/档位）；**当前不计算、不展示实际输出与生存**（规则后续填充） |
 
-- 顶栏 Tab 顺序：角色、装备、技能、天赋、神格、宠物、追随者；「计算」固定在右侧。
+- 顶栏 Tab 顺序：角色、装备、技能、天赋、神格、宠物、追随者（靠左）；词缀库、计算（固定右侧，词缀库在计算左侧）。
 - **词条库（Core 层）**：已实现完整的词条模型与聚合引擎（普通词条同名相加 / 额外词条相乘、5 档 t 阶、数值波动区间、按标签过滤），详见下文与 [`AGENTS.md`](AGENTS.md)。
 
 ## 快速开始
@@ -44,11 +45,14 @@ dotnet test tests/TorchlightBuild.Core.Tests/TorchlightBuild.Core.Tests.csproj
 │  │  ├─ StatKeys.cs              # 属性键常量（“同名”判定依据）
 │  │  ├─ Calculation/             # 生存 / 伤害 / 机动（三类点伤、护甲 / 闪避公式、怪物表）
 │  │  ├─ Affix/                   # 词条库：定义、t 阶、标签、实例、聚合器、库、种子数据
+│  │  ├─ Memories/                # 追忆：模型、词缀库、三槽位状态、汇总（tlidb 数据）
+│  │  ├─ Items/                   # 计算页词缀总览（BuildAffixList）+ 词缀库页总览与搜索（AffixCatalog）
 │  │  ├─ Heroes/                  # 英雄与英雄特性：Hero / HeroTrait / HeroTraitSelection / HeroDatabase
-│  │  └─ Data/heroes.json         # 英雄特性数据（内嵌资源，由 tools/fetch_tlidb_heroes.py 抓取）
-│  └─ TorchlightBuild.App/        # WPF 界面（Themes / ViewModels / Views / Services / Assets/Heroes）
+│  │  └─ Data/heroes.json, memories.json  # 内嵌数据（tlidb 抓取）
+│  └─ TorchlightBuild.App/        # WPF 界面（Themes / ViewModels / Views / Services / Assets/Heroes / Assets/Memories）
 ├─ tools/fetch_tlidb_heroes.py    # 抓取 tlidb.com/cn/Hero → heroes.json + 头像 / 特性图标 PNG
-└─ tests/TorchlightBuild.Core.Tests/  # 单元测试（生存 / 伤害 / 机动 32 + 词条库 26 + 英雄特性 16 ≈ 76 项）
+├─ tools/fetch_tlidb_memories.py  # 抓取 tlidb 追忆 → memories.json + 追忆图标 PNG
+└─ tests/TorchlightBuild.Core.Tests/  # 单元测试（124 项：生存 / 伤害 / 机动、词条库、英雄特性、追忆、词缀总览与搜索）
 ```
 
 ## 词条库设计摘要

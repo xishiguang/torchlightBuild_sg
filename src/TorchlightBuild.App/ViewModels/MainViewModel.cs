@@ -5,7 +5,7 @@ using TorchlightBuild.Core.Heroes;
 namespace TorchlightBuild.App.ViewModels;
 
 /// <summary>
-/// 主窗口 ViewModel：持有共享的 <see cref="BuildState"/>，组装左侧 7 个页签与右侧固定的「计算」页签，
+/// 主窗口 ViewModel：持有共享的 <see cref="BuildState"/>，组装左侧 7 个页签与右侧固定的「词缀库」「计算」页签，
 /// 并维护唯一选中项。
 /// </summary>
 public sealed class MainViewModel : ObservableObject
@@ -27,6 +27,7 @@ public sealed class MainViewModel : ObservableObject
             CreateTab("follower", "追随者", new FollowerViewModel()),
         };
 
+        AffixLibraryTab = CreateTab("affix-library", "词缀库", new AffixLibraryViewModel());
         CalculatorTab = CreateTab("calculator", "计算", new CalculatorViewModel(_state));
 
         _selectedTab = LeftTabs[0];
@@ -36,10 +37,13 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>左侧按顺序排列的页签：角色、装备、技能、天赋、神格、宠物、追随者。</summary>
     public IReadOnlyList<TabViewModel> LeftTabs { get; }
 
+    /// <summary>固定在顶栏右侧、位于「计算」左侧的「词缀库」页签。</summary>
+    public TabViewModel AffixLibraryTab { get; }
+
     /// <summary>固定在顶栏右侧的「计算」页签。</summary>
     public TabViewModel CalculatorTab { get; }
 
-    /// <summary>当前选中的页签（只能是 LeftTabs 之一或 CalculatorTab）。</summary>
+    /// <summary>当前选中的页签（只能是 LeftTabs 之一、AffixLibraryTab 或 CalculatorTab）。</summary>
     public TabViewModel SelectedTab
     {
         get => _selectedTab;
@@ -83,6 +87,7 @@ public sealed class MainViewModel : ObservableObject
             tab.IsSelected = ReferenceEquals(tab, _selectedTab);
         }
 
+        AffixLibraryTab.IsSelected = ReferenceEquals(AffixLibraryTab, _selectedTab);
         CalculatorTab.IsSelected = ReferenceEquals(CalculatorTab, _selectedTab);
     }
 }

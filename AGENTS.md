@@ -29,6 +29,7 @@ torchlightBuild_sg/
 │  │  ├─ Affix/                      # ★ 词条库（见第 5 节）
 │  │  ├─ Memories/                   # ★ 追忆（见第 8 节）
 │  │  ├─ Items/BuildAffixList.cs     # 计算页词缀总览收集器
+│  │  ├─ Items/AffixCatalog.cs       # 词缀库页词缀总览 + 搜索（见 8.5）
 │  │  ├─ Heroes/                     # ★ 英雄与英雄特性（见第 7 节）
 │  │  └─ Data/heroes.json, memories.json  # 内嵌资源（tlidb 抓取）
 │  └─ TorchlightBuild.App/           # WPF 界面
@@ -38,7 +39,7 @@ torchlightBuild_sg/
 │     ├─ Assets/Heroes/              # 英雄头像 PNG + Traits/ 特性图标 PNG（脚本生成）
 │     ├─ Assets/Memories/            # 追忆图标 PNG（脚本生成）
 │     ├─ ViewModels/                 # MainViewModel、各页签 VM
-│     └─ Views/                      # CharacterView / SkillView / CalculatorView / PlaceholderView
+│     └─ Views/                      # CharacterView / SkillView / AffixLibraryView / CalculatorView / PlaceholderView
 ├─ tools/fetch_tlidb_heroes.py       # 抓取 tlidb 英雄数据 → heroes.json + PNG 图标
 ├─ tools/fetch_tlidb_memories.py     # 抓取 tlidb 追忆数据 → memories.json + PNG 图标
 └─ tests/TorchlightBuild.Core.Tests/ # xUnit 测试（公式 + 词条库 + 英雄特性 + 追忆 + 词缀总览）
@@ -57,8 +58,8 @@ dotnet run --project src/TorchlightBuild.App
 ## 4. 界面约定
 
 - 页面分为多个 Tab，在**顶部**切换，顺序固定为：
-  **角色、装备、技能、天赋、神格、宠物、追随者**，以及**固定在顶栏右侧的「计算」**。
-- Tab 列表在 `MainViewModel` 中组装；「计算」是 `CalculatorTab`，单独绑定到右侧的 RadioButton。
+  **角色、装备、技能、天赋、神格、宠物、追随者**（靠左），以及**固定在顶栏右侧的「词缀库」「计算」**（词缀库在计算左侧）。
+- Tab 列表在 `MainViewModel` 中组装；「词缀库」是 `AffixLibraryTab`、「计算」是 `CalculatorTab`，一起绑定到顶栏右侧的 RadioButton（顺序：词缀库、计算）。
 - 新增页签的步骤：写 ViewModel（占位页签继承 `PlaceholderTabViewModel`）→ 写/复用 View → 在 `Themes/Templates.xaml` 注册 `DataTemplate` → 在 `MainViewModel` 的 `LeftTabs` 里加一行。
 - 各页签当前状态：
 
@@ -71,6 +72,7 @@ dotnet run --project src/TorchlightBuild.App
 | 神格 | `PlaceholderView` | 占位面板 |
 | 宠物 | `PlaceholderView` | 占位面板 |
 | 追随者 | `PlaceholderView` | 占位面板 |
+| 词缀库（置右，计算左侧） | `AffixLibraryView` | **只读展示词缀库中登记的全部词缀**（追忆词缀 234 + 通用词条库 13 = 247 条，见 8.5），支持关键词搜索（名称 / 来源 / 效果 / 档位 / 标签 / ID，空格分隔多词）；不参与计算 |
 | 计算（置右） | `CalculatorView` | **只读展示其他页签物品的全部词缀列表**（`BuildAffixListBuilder`；当前列出追忆 1 / 2 / 3 的 5 个词条位，含未选择空位）；**不展示、不计算实际输出与生存**（规则后续填充） |
 
 ## 5. 词条库设计（核心规则，必须遵守）
@@ -343,7 +345,17 @@ dotnet run --project src/TorchlightBuild.App
 - 当前已接入物品：追忆 1 / 2 / 3（每件 5 行：基础 / 固有 1 / 固有 2 / 随机 1 / 随机 2；基础行显示当前等级对应档位与文本）。装备 / 天赋 / 神格 / 天命 / 宠物尚未接入物品模型，不列出。
 - 后续页签接入物品模型时，在 `BuildAffixListBuilder` 为每个物品追加一个 `BuildAffixGroup` 即可，UI 自动展示。
 
-### 8.5 代码位置
+### 8.5 词缀库页（全部已记录词缀 + 搜索）
+
+- 顶栏右侧「词缀库」页签（位于「计算」左侧）**只读展示** `AffixCatalogBuilder.Build()` 汇总的全部词缀，**不参与计算**：
+  - 追忆词缀库（`MemoryDatabase.Default.Affixes`，234 条）：按追忆 本源 → 守己 → 奋进、词条位 基础 → 固有 → 随机排列；
+  - 通用词条库（`AffixLibrary.CreateWithSeedData()`，13 条，**占位示例**）：按加入顺序排列。
+- 每条词缀的展示字段（`AffixCatalogEntry`）：来源类别（如「本源的追忆 · 固有词条」「装备 · 法杖」）、词缀名（额外词条带「额外」标记）、效果（追忆词缀取最好档文本 `TextAt(0)`；通用词条取 t0+ 区间，如「+30-34 力量」「额外 +12-14% 伤害」）、档位（如「40 档（1 最好）」「3 档（1 最好）」「5 阶（t0+ 最好）」）；悬停提示 ID / 词缀库 / 类型 / 标签 / 档位。
+- 搜索：`AffixCatalogBuilder.Filter(entries, query)`，不区分大小写；空格分隔多个关键词时要求**全部命中**；命中范围 = 名称 / ID / 词缀库 / 来源 / 类型 / 效果 / 档位 / 标签；关键词为空（或全空白）返回全部。
+- 后续词缀导入 `AffixLibrary`（`Add` / `Import`）或追忆词缀库 `MemoryAffixLibrary` 后，词缀库页**自动**显示；新增其他词缀库时在 `AffixCatalogBuilder` 追加来源即可，UI 不改。
+- 界面：`AffixLibraryViewModel`（`Query` 变化即过滤，`Entries` / `SummaryText` / `IsEmpty` / `EmptyHint`）+ `AffixLibraryView`（页头 + 统计 + 搜索框 + 词缀表）。
+
+### 8.6 代码位置
 
 | 文件 | 职责 |
 | --- | --- |
@@ -353,6 +365,8 @@ dotnet run --project src/TorchlightBuild.App
 | `Memories/MemoryState.cs`、`MemoryLoadout.cs`、`MemoryDefaults.cs` | 单件追忆的稀有度 / 等级 / 已选词条；三槽位集合；默认装配 |
 | `Memories/MemoryAffixRef.cs`、`MemoryCalculator.cs` | 已选词缀（档位 + 品质比例）与汇总 |
 | `Items/BuildAffixList.cs` | 计算页词缀总览收集器 `BuildAffixListBuilder` |
+| `Items/AffixCatalog.cs` | 词缀库页词缀总览 `AffixCatalogBuilder`（`Build` / `Filter`） |
+| `App/ViewModels/AffixLibraryViewModel.cs`、`App/Views/AffixLibraryView.xaml` | 词缀库页（搜索过滤 + 只读列表） |
 | `App/ViewModels/MemorySlotViewModel.cs`、`MemoryViewModels.cs` | 槽位卡、追忆编辑面板、词缀选择器 |
 
 ## 9. 开发约定
@@ -369,6 +383,7 @@ dotnet run --project src/TorchlightBuild.App
 - [x] 基础数值与公式：生命/护盾/护甲/抗性/闪避/充能/返还/EHP + 三类点伤/属性/暴击/速度/移动速度（含测试）
 - [x] 追忆：1 / 2 / 3 号槽位接入 tlidb 数据（1 基础 + 2 固有 + 2 随机；稀有度五档与等级上限；30 / 50 级特性 +1；按标签过滤选词条；槽位 0 锁定）
 - [x] 计算页：只读展示其他页签物品的词缀列表（当前为追忆 1 / 2 / 3 的 5 个词条位；已移除原临时输入 / 指标卡 / 生存伤害明细）
+- [x] 词缀库页签（顶栏右侧，计算左侧）：只读展示全部已记录词缀（追忆词缀 234 + 通用词条库 13）并支持关键词搜索
 - [ ] 计算页词缀列表接入装备 / 天赋 / 神格 / 天命 / 宠物物品模型
 - [ ] 输出与生存计算规则在计算页重新呈现（词缀参与计算、公式明细）
 - [ ] 英雄特性效果折算为词条 / 规则，并接入 `AffixTotals` 与计算页

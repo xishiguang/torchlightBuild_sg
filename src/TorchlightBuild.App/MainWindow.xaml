@@ -87,12 +87,17 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
 
-                    <!-- 置右的「计算」页签 -->
-                    <RadioButton Content="{Binding CalculatorTab.Title}"
-                                 GroupName="MainTabs"
-                                 Style="{StaticResource TabButtonStyle}"
-                                 HorizontalAlignment="Right"
-                                 IsChecked="{Binding CalculatorTab.IsSelected, Mode=TwoWay}" />
+                    <!-- 置右的两个页签：词缀库 + 计算（词缀库在计算左侧） -->
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <RadioButton Content="{Binding AffixLibraryTab.Title}"
+                                     GroupName="MainTabs"
+                                     Style="{StaticResource TabButtonStyle}"
+                                     IsChecked="{Binding AffixLibraryTab.IsSelected, Mode=TwoWay}" />
+                        <RadioButton Content="{Binding CalculatorTab.Title}"
+                                     GroupName="MainTabs"
+                                     Style="{StaticResource TabButtonStyle}"
+                                     IsChecked="{Binding CalculatorTab.IsSelected, Mode=TwoWay}" />
+                    </StackPanel>
                 </Grid>
             </StackPanel>
         </Border>
