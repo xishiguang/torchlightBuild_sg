@@ -15,17 +15,11 @@
         <!-- 十字加号（24 × 24） -->
         <StreamGeometry x:Key="PlusCrossGeometry">M10,0 H14 V10 H24 V14 H14 V24 H10 V14 H0 V10 H10 Z</StreamGeometry>
         <!-- 等级节点的小六边形（26 × 29） -->
-        <StreamGeometry x:Key="HexNodeGeometry">M14,0 L28,8 L28,24 L14,32 L0,24 L0,8 Z</StreamGeometry>
         <!-- 高亮节点的外轮廓六边形（50 × 56） -->
-        <StreamGeometry x:Key="HexOuterGeometry">M25,0 L50,14 L50,42 L25,56 L0,42 L0,14 Z</StreamGeometry>
         <!-- 高亮节点的内发光六边形（30 × 33） -->
-        <StreamGeometry x:Key="HexInnerGeometry">M15,0 L30,8.25 L30,24.75 L15,33 L0,24.75 L0,8.25 Z</StreamGeometry>
         <!-- 四角星（10 × 10） -->
-        <StreamGeometry x:Key="StarGeometry">M5,0 L6.3,3.7 L10,5 L6.3,6.3 L5,10 L3.7,6.3 L0,5 L3.7,3.7 Z</StreamGeometry>
         <!-- 菱形（6 × 6） -->
-        <StreamGeometry x:Key="DiamondGeometry">M3,0 L6,3 L3,6 L0,3 Z</StreamGeometry>
         <!-- 锁（12 × 14，EvenOdd：锁体 + 半圆锁梁） -->
-        <StreamGeometry x:Key="LockGeometry">F0 M2,5 H3 V3.8 A3,3 0 0 1 9,3.8 V5 H10 A1.5,1.5 0 0 1 11.5,6.5 V12 A1.5,1.5 0 0 1 10,13.5 H2 A1.5,1.5 0 0 1 0.5,12 V6.5 A1.5,1.5 0 0 1 2,5 Z M4.5,5 V3.8 A1.5,1.5 0 0 1 7.5,3.8 V5 Z</StreamGeometry>
         <!-- 闪电（能量图标，10 × 15） -->
         <StreamGeometry x:Key="BoltGeometry">M6,0 L0,8.4 H4.2 L3,15 L9.6,6 H5.4 Z</StreamGeometry>
 
@@ -33,9 +27,6 @@
         <DropShadowEffect x:Key="GlowBluePlus" BlurRadius="16" ShadowDepth="0" Color="#2FA8FF" Opacity="0.85" />
         <DropShadowEffect x:Key="GlowRedPlus" BlurRadius="16" ShadowDepth="0" Color="#FF3B3B" Opacity="0.85" />
         <DropShadowEffect x:Key="GlowCross" BlurRadius="5" ShadowDepth="0" Color="#FFFFFF" Opacity="0.7" />
-        <DropShadowEffect x:Key="GlowCyanNode" BlurRadius="8" ShadowDepth="0" Color="#34C6FF" Opacity="0.95" />
-        <DropShadowEffect x:Key="GlowCyanStrong" BlurRadius="14" ShadowDepth="0" Color="#3FD0FF" Opacity="1" />
-        <DropShadowEffect x:Key="GlowCyanDim" BlurRadius="6" ShadowDepth="0" Color="#2A6580" Opacity="0.55" />
         <DropShadowEffect x:Key="GlowGold" BlurRadius="9" ShadowDepth="0" Color="#FFC857" Opacity="0.9" />
 
         <!-- ============ 渐变 ============ -->
@@ -48,18 +39,6 @@
             <GradientStop Color="#551B26" Offset="0" />
             <GradientStop Color="#330E16" Offset="0.55" />
             <GradientStop Color="#1D080D" Offset="1" />
-        </LinearGradientBrush>
-        <LinearGradientBrush x:Key="NodeHexFill" StartPoint="0,0" EndPoint="0,1">
-            <GradientStop Color="#16374F" Offset="0" />
-            <GradientStop Color="#0B2133" Offset="1" />
-        </LinearGradientBrush>
-        <LinearGradientBrush x:Key="NodeFrameFill" StartPoint="0,0" EndPoint="0,1">
-            <GradientStop Color="#142838" Offset="0" />
-            <GradientStop Color="#0C1925" Offset="1" />
-        </LinearGradientBrush>
-        <LinearGradientBrush x:Key="GlowInnerFill" StartPoint="0,0" EndPoint="0,1">
-            <GradientStop Color="#8FEAFF" Offset="0" />
-            <GradientStop Color="#2A9FDB" Offset="1" />
         </LinearGradientBrush>
         <!-- 行内贯穿横线（主动蓝 / 被动红，向右渐隐） -->
         <LinearGradientBrush x:Key="ActiveRowLine" StartPoint="0,0" EndPoint="1,0">
@@ -174,19 +153,6 @@
             </Setter>
         </Style>
 
-        <!-- 辅助技能槽节点按钮：无边框透明按钮，整个节点区域可点 -->
-        <Style x:Key="SkillNodeButtonStyle" TargetType="Button">
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Focusable" Value="False" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <ContentPresenter />
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
         <!-- ============ 列头耗能胶囊（主动蓝 / 被动红） ============ -->
         <Style x:Key="ActiveHeaderPillStyle" TargetType="Border">
             <Setter Property="Background" Value="#CC102B40" />
@@ -211,136 +177,12 @@
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
 
-        <!-- ============ 等级节点（未选择时四态：已解锁 / 六边形锁 / 纯锁 / 高亮；放入辅助技能后显示图标） ============ -->
+        <!-- ============ 辅助技能槽：与对应主动 / 被动技能框样式完全一致（主动蓝 / 被动红六边形，空槽加号，已选显示图标，无锁定图标） ============ -->
         <DataTemplate x:Key="SkillNodeTemplate">
-            <Button Style="{StaticResource SkillNodeButtonStyle}" Command="{Binding PickCommand}"
-                    ToolTip="{Binding ToolTipText}">
-                <Grid Width="86" Height="60" Background="Transparent">
-                    <Grid.LayoutTransform>
-                        <ScaleTransform ScaleX="0.84" ScaleY="0.84" />
-                    </Grid.LayoutTransform>
-                    <!-- 已解锁（空槽）：亮青色六边形 + 星点 -->
-                    <Canvas Width="48" Height="42" HorizontalAlignment="Center" VerticalAlignment="Center"
-                            Visibility="{Binding ShowUnlocked, Converter={StaticResource BoolToVisibility}}">
-                        <Path Canvas.Left="10" Canvas.Top="5" Data="{StaticResource HexNodeGeometry}"
-                              Fill="{StaticResource NodeHexFill}"
-                              Stroke="#62D8FF" StrokeThickness="1.5"
-                              Effect="{StaticResource GlowCyanNode}" />
-                        <Path Canvas.Left="31" Canvas.Top="3" Width="10" Height="10" Data="{StaticResource StarGeometry}"
-                              Fill="#C9F4FF" />
-                    </Canvas>
-
-                    <!-- 已放辅助技能：与同一行主动（蓝）/ 被动（红）技能一致的六边形技能图标 -->
-                    <Canvas Width="48" Height="54" HorizontalAlignment="Center" VerticalAlignment="Center"
-                            Visibility="{Binding ShowSupportNode, Converter={StaticResource BoolToVisibility}}">
-                        <Path x:Name="SupportHex" Data="{StaticResource HexPlusGeometry}" Width="48" Height="54"
-                              Stretch="Uniform"
-                              Fill="{StaticResource ActivePlusFill}"
-                              Stroke="#5AC9FF" StrokeThickness="1.5"
-                              Effect="{StaticResource GlowBluePlus}" />
-                        <Border x:Name="SupportIconBox" Canvas.Left="8" Canvas.Top="11" Width="32" Height="32"
-                                CornerRadius="6" Background="{Binding SupportBrush}" BorderBrush="#D8F4FF" BorderThickness="1"
-                                Visibility="{Binding HasSupportIcon, Converter={StaticResource BoolToVisibility}}" />
-                        <Grid x:Name="SupportFallbackBox" Canvas.Left="8" Canvas.Top="11" Width="32" Height="32"
-                              Visibility="{Binding ShowSupportFallback, Converter={StaticResource BoolToVisibility}}">
-                            <TextBlock x:Name="SupportFallbackText" Text="{Binding SupportFallbackText}"
-                                       FontSize="17" FontWeight="Bold"
-                                       Foreground="#F0F9FF" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Grid>
-                    </Canvas>
-
-                    <!-- 未解锁（带节点轮廓）：暗色六边形 + 锁 + 淡星点 -->
-                    <Canvas Width="48" Height="42" HorizontalAlignment="Center" VerticalAlignment="Center"
-                            Visibility="{Binding IsLockedFrame, Converter={StaticResource BoolToVisibility}}">
-                        <Path Canvas.Left="10" Canvas.Top="5" Data="{StaticResource HexNodeGeometry}"
-                              Fill="{StaticResource NodeFrameFill}"
-                              Stroke="#4C7992" StrokeThickness="1.3"
-                              Effect="{StaticResource GlowCyanDim}" />
-                        <Path Canvas.Left="18.5" Canvas.Top="14.5" Width="11" Height="13" Stretch="Uniform"
-                              Data="{StaticResource LockGeometry}" Fill="#C8D3DD" />
-                        <Path Canvas.Left="31" Canvas.Top="3" Width="10" Height="10" Data="{StaticResource StarGeometry}"
-                              Fill="#74C8E0" Opacity="0.8" />
-                    </Canvas>
-
-                    <!-- 未解锁（无轮廓）：仅锁图标 -->
-                    <Canvas Width="48" Height="42" HorizontalAlignment="Center" VerticalAlignment="Center"
-                            Visibility="{Binding IsLockedPlain, Converter={StaticResource BoolToVisibility}}">
-                        <Path Canvas.Left="17.5" Canvas.Top="13.5" Width="13" Height="15" Stretch="Uniform"
-                              Data="{StaticResource LockGeometry}" Fill="#A3B1BF" />
-                    </Canvas>
-
-                    <!-- 当前高亮：外轮廓大六边形 + 两侧装饰 +（空槽显示发光内六边形与圆点 / 有辅助技能显示图标） -->
-                    <Canvas Width="92" Height="60" HorizontalAlignment="Center" VerticalAlignment="Center"
-                            Visibility="{Binding IsHighlighted, Converter={StaticResource BoolToVisibility}}">
-                        <!-- 柔和光晕 -->
-                        <Ellipse Canvas.Left="15" Canvas.Top="-1" Width="62" Height="62">
-                            <Ellipse.Fill>
-                                <RadialGradientBrush>
-                                    <GradientStop Color="#8038C6FF" Offset="0" />
-                                    <GradientStop Color="#0038C6FF" Offset="1" />
-                                </RadialGradientBrush>
-                            </Ellipse.Fill>
-                        </Ellipse>
-                        <!-- 外六边形轮廓 -->
-                        <Path Canvas.Left="21" Canvas.Top="2" Data="{StaticResource HexOuterGeometry}"
-                              Fill="#0B1620" Stroke="#2F7196" StrokeThickness="1.5" Opacity="0.95" />
-                        <!-- 左侧装饰线 + 菱形 -->
-                        <Rectangle Canvas.Left="0" Canvas.Top="29.3" Width="21" Height="1.4">
-                            <Rectangle.Fill>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                    <GradientStop Color="#003C8AB5" Offset="0" />
-                                    <GradientStop Color="#E63C8AB5" Offset="1" />
-                                </LinearGradientBrush>
-                            </Rectangle.Fill>
-                        </Rectangle>
-                        <Path Canvas.Left="10" Canvas.Top="27" Width="6" Height="6" Data="{StaticResource DiamondGeometry}"
-                              Fill="#3C8AB5" />
-                        <!-- 右侧装饰线 + 菱形 -->
-                        <Rectangle Canvas.Left="71" Canvas.Top="29.3" Width="21" Height="1.4">
-                            <Rectangle.Fill>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                    <GradientStop Color="#E63C8AB5" Offset="0" />
-                                    <GradientStop Color="#003C8AB5" Offset="1" />
-                                </LinearGradientBrush>
-                            </Rectangle.Fill>
-                        </Rectangle>
-                        <Path Canvas.Left="76" Canvas.Top="27" Width="6" Height="6" Data="{StaticResource DiamondGeometry}"
-                              Fill="#3C8AB5" />
-                        <!-- 空槽：内发光六边形 + 中心圆环 + 白点 -->
-                        <Path Canvas.Left="31" Canvas.Top="13.5" Data="{StaticResource HexInnerGeometry}"
-                              Fill="{StaticResource GlowInnerFill}"
-                              Stroke="#CFF6FF" StrokeThickness="1"
-                              Effect="{StaticResource GlowCyanStrong}"
-                              Visibility="{Binding ShowHighlightRing, Converter={StaticResource BoolToVisibility}}" />
-                        <Ellipse Canvas.Left="39" Canvas.Top="22" Width="14" Height="14"
-                                 Stroke="#D6F8FF" StrokeThickness="1.2" Fill="#20384A" Opacity="0.95"
-                                 Visibility="{Binding ShowHighlightRing, Converter={StaticResource BoolToVisibility}}" />
-                        <Ellipse Canvas.Left="43" Canvas.Top="26" Width="6" Height="6" Fill="#FFFFFF"
-                                 Visibility="{Binding ShowHighlightRing, Converter={StaticResource BoolToVisibility}}" />
-                        <!-- 已放辅助技能：高亮框中央显示与主技能一致的技能图标 -->
-                        <Border x:Name="HighlightIconBox" Canvas.Left="30" Canvas.Top="14" Width="32" Height="32"
-                                CornerRadius="6" Background="{Binding SupportBrush}" BorderBrush="#D8F4FF" BorderThickness="1"
-                                Visibility="{Binding HasSupportIcon, Converter={StaticResource BoolToVisibility}}" />
-                        <Grid Canvas.Left="30" Canvas.Top="14" Width="32" Height="32"
-                              Visibility="{Binding ShowSupportFallback, Converter={StaticResource BoolToVisibility}}">
-                            <TextBlock x:Name="HighlightFallbackText" Text="{Binding SupportFallbackText}"
-                                       FontSize="17" FontWeight="Bold"
-                                       Foreground="#F0F9FF" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Grid>
-                    </Canvas>
-                </Grid>
-            </Button>
-            <DataTemplate.Triggers>
-                <DataTrigger Binding="{Binding Row.IsPassive}" Value="True">
-                    <Setter TargetName="SupportHex" Property="Fill" Value="{StaticResource PassivePlusFill}" />
-                    <Setter TargetName="SupportHex" Property="Stroke" Value="#FF5A5A" />
-                    <Setter TargetName="SupportHex" Property="Effect" Value="{StaticResource GlowRedPlus}" />
-                    <Setter TargetName="SupportIconBox" Property="BorderBrush" Value="#FFD6D6" />
-                    <Setter TargetName="SupportFallbackText" Property="Foreground" Value="#FFE6E6" />
-                    <Setter TargetName="HighlightIconBox" Property="BorderBrush" Value="#FFD6D6" />
-                    <Setter TargetName="HighlightFallbackText" Property="Foreground" Value="#FFE6E6" />
-                </DataTrigger>
-            </DataTemplate.Triggers>
+            <Button Style="{StaticResource SkillPlusButtonStyle}"
+                    Command="{Binding PickCommand}"
+                    ToolTip="{Binding ToolTipText}"
+                    HorizontalAlignment="Center" VerticalAlignment="Center" />
         </DataTemplate>
 
         <!-- ============ 一组技能（一行 = 一组：左侧组号 + 主技能槽 + 技能名 + 横线 + 5 个辅助技能槽） ============ -->

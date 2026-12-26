@@ -69,40 +69,23 @@ public sealed class SkillNodeViewModel : ObservableObject
 
     public string SupportName => _support?.Name ?? string.Empty;
 
-    /// <summary>是否为当前高亮的辅助技能槽（发光大六边形外框）。</summary>
+    /// <summary>是否为当前高亮的辅助技能槽（仅记录状态，样式已与主技能框统一）。</summary>
     public bool IsHighlighted
     {
         get => _isHighlighted;
-        set
-        {
-            if (SetProperty(ref _isHighlighted, value))
-            {
-                OnPropertyChanged(nameof(ShowUnlocked));
-                OnPropertyChanged(nameof(ShowSupportNode));
-                OnPropertyChanged(nameof(IsLockedFrame));
-                OnPropertyChanged(nameof(IsLockedPlain));
-                OnPropertyChanged(nameof(ShowHighlightRing));
-            }
-        }
+        set => SetProperty(ref _isHighlighted, value);
     }
 
-    /// <summary>已解锁且没有辅助技能时的空槽样式（青色六边形 + 星点）。</summary>
-    public bool ShowUnlocked => !IsHighlighted && _support is null && BaseState == SkillNodeState.Unlocked;
+    // 以下属性供与主技能共用的 SkillPlusButtonStyle 模板绑定：辅助技能框与主技能框样式完全一致（无锁定图标）
+    public bool IsPassive => Row.IsPassive;
 
-    /// <summary>
-    /// 已放入辅助技能（非高亮）：显示为与同一行主动 / 被动技能一致的六边形图标
-    /// （主动行蓝色、被动行红色，中央同尺寸技能图标）。
-    /// </summary>
-    public bool ShowSupportNode => !IsHighlighted && _support is not null;
+    public bool HasSkill => _support is not null;
 
-    /// <summary>未解锁（带节点轮廓）。</summary>
-    public bool IsLockedFrame => !IsHighlighted && _support is null && BaseState == SkillNodeState.LockedFrame;
+    public ImageBrush? SkillBrush => _supportBrush;
 
-    /// <summary>未解锁（纯锁图标）。</summary>
-    public bool IsLockedPlain => !IsHighlighted && _support is null && BaseState == SkillNodeState.LockedPlain;
+    public bool ShowSkillFallback => ShowSupportFallback;
 
-    /// <summary>高亮且没有辅助技能时显示中心圆环 + 白点；有辅助技能时显示高亮外框 + 技能图标。</summary>
-    public bool ShowHighlightRing => IsHighlighted && _support is null;
+    public string SkillFallbackText => SupportFallbackText;
 
     public string ToolTipText => _support is null
         ? $"点击选择辅助技能（耗能 {EnergyCost}）"
@@ -122,11 +105,10 @@ public sealed class SkillNodeViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowSupportFallback));
         OnPropertyChanged(nameof(SupportFallbackText));
         OnPropertyChanged(nameof(SupportName));
-        OnPropertyChanged(nameof(ShowUnlocked));
-        OnPropertyChanged(nameof(ShowSupportNode));
-        OnPropertyChanged(nameof(IsLockedFrame));
-        OnPropertyChanged(nameof(IsLockedPlain));
-        OnPropertyChanged(nameof(ShowHighlightRing));
+        OnPropertyChanged(nameof(HasSkill));
+        OnPropertyChanged(nameof(SkillBrush));
+        OnPropertyChanged(nameof(ShowSkillFallback));
+        OnPropertyChanged(nameof(SkillFallbackText));
         OnPropertyChanged(nameof(ToolTipText));
     }
 }
