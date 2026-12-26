@@ -353,7 +353,7 @@
                                VerticalAlignment="Center" FontFamily="{StaticResource Font.Numeric}" />
                 </Grid>
 
-                <TextBlock Grid.Row="1" Text="打造装备名粉色、传奇装备名暗金色；穿戴后仍保留在装备库，选「无」卸下"
+                <TextBlock Grid.Row="1" Text="打造装备名粉色、传奇装备名暗金色；穿戴后仍保留在装备库，选「无」卸下；武器1为双手武器时武器2不能带武器"
                            FontSize="11.5" Foreground="#8C96AB" Margin="2,0,0,10" TextWrapping="Wrap" />
 
                 <Border Grid.Row="2" Background="#000000" BorderBrush="#2E3542" BorderThickness="1" CornerRadius="4" Padding="8,4">
@@ -365,10 +365,15 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <ComboBox Style="{StaticResource EquipGearSlotComboBoxStyle}"
-                                          ItemsSource="{Binding Options}"
-                                          SelectedItem="{Binding SelectedOption, Mode=TwoWay}"
-                                          ToolTip="{Binding SelectedOption.ToolTipText}" />
+                                <StackPanel VerticalAlignment="Center">
+                                    <ComboBox Style="{StaticResource EquipGearSlotComboBoxStyle}"
+                                              ItemsSource="{Binding Options}"
+                                              SelectedItem="{Binding SelectedOption, Mode=TwoWay}"
+                                              ToolTip="{Binding SelectedOption.ToolTipText}" />
+                                    <TextBlock Text="{Binding RestrictionHintText}" FontSize="10.5" Foreground="#E8A33D"
+                                               Margin="2,2,2,0" TextWrapping="Wrap"
+                                               Visibility="{Binding HasRestrictionHint, Converter={StaticResource BoolToVisibility}}" />
+                                </StackPanel>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>

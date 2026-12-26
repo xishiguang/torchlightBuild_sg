@@ -453,9 +453,17 @@ public sealed class EquipmentViewModel : ObservableObject
         }
         else if (current is null || !string.Equals(current.InstanceId, option.InstanceId, StringComparison.Ordinal))
         {
+            bool offHandHadWeapon = row.SlotIndex == EquipmentLoadout.Weapon1Slot
+                && Loadout.GetEquipped(EquipmentLoadout.Weapon2Slot) is { } off
+                && EquipmentLoadout.IsWeaponCategory(off.Definition.Category);
             if (Loadout.Equip(option.InstanceId, row.SlotIndex))
             {
-                AddStatusText = $"已装备 {row.Label}：{Loadout.GetEquipped(row.SlotIndex)?.Base.Name}";
+                AddStatusText = $"已装备 {row.Label}：{Loadout.GetEquipped(row.SlotIndex)?.Base.Name}"
+                    + (offHandHadWeapon ? "（双手武器已自动卸下武器2的武器，装备仍保留在装备库）" : string.Empty);
+            }
+            else if (option.Instance is { } inst && Loadout.IsBlockedByTwoHandRule(row.SlotIndex, inst.Definition.Category))
+            {
+                AddStatusText = "无法装备：" + EquipmentLoadout.TwoHandWeapon2RestrictionText;
             }
         }
 
@@ -477,9 +485,18 @@ public sealed class EquipmentViewModel : ObservableObject
                 onEditAffix: item => OpenAffixEditor(item.Instance),
                 onEquip: item =>
                 {
+                    bool offHandHadWeapon = Loadout.GetEquipped(EquipmentLoadout.Weapon2Slot) is { } off
+                        && EquipmentLoadout.IsWeaponCategory(off.Definition.Category);
                     if (Loadout.EquipAuto(item.Instance.InstanceId))
                     {
-                        AddStatusText = $"已装备：{item.Name}（{item.TypeName}）";
+                        bool isTwoHandInMain = ReferenceEquals(Loadout.GetEquipped(EquipmentLoadout.Weapon1Slot), item.Instance)
+                            && item.Instance.Definition.Category == EquipmentCategory.TwoHand;
+                        AddStatusText = $"已装备：{item.Name}（{item.TypeName}）"
+                            + (isTwoHandInMain && offHandHadWeapon ? "；双手武器已自动卸下武器2的武器（仍保留在装备库）" : string.Empty);
+                    }
+                    else if (item.Instance.Definition.Category == EquipmentCategory.OneHand && Loadout.HasTwoHandInWeapon1)
+                    {
+                        AddStatusText = $"无法装备 {item.Name}：{EquipmentLoadout.TwoHandWeapon2RestrictionText}";
                     }
                     else
                     {
@@ -552,6 +569,7 @@ public sealed class EquipmentSlotRowViewModel : ObservableObject
     private readonly Action<EquipmentSlotRowViewModel, EquipmentSlotOptionViewModel?> _onSelected;
     private IReadOnlyList<EquipmentSlotOptionViewModel> _options = Array.Empty<EquipmentSlotOptionViewModel>();
     private EquipmentSlotOptionViewModel? _selectedOption;
+    private string _restrictionHintText = string.Empty;
     private bool _isRefreshing;
 
     public EquipmentSlotRowViewModel(int slotIndex, Action<EquipmentSlotRowViewModel, EquipmentSlotOptionViewModel?> onSelected)
@@ -570,6 +588,21 @@ public sealed class EquipmentSlotRowViewModel : ObservableObject
         get => _options;
         private set => SetProperty(ref _options, value);
     }
+
+    /// <summary>因双手武器规则产生的副手武器限制提示（非空时显示在武器2下拉框下方）。</summary>
+    public string RestrictionHintText
+    {
+        get => _restrictionHintText;
+        private set
+        {
+            if (SetProperty(ref _restrictionHintText, value))
+            {
+                OnPropertyChanged(nameof(HasRestrictionHint));
+            }
+        }
+    }
+
+    public bool HasRestrictionHint => RestrictionHintText.Length > 0;
 
     public EquipmentSlotOptionViewModel? SelectedOption
     {
@@ -603,6 +636,9 @@ public sealed class EquipmentSlotRowViewModel : ObservableObject
             EquipmentInstance? equipped = loadout.GetEquipped(SlotIndex);
             Options = list;
             SelectedOption = list.FirstOrDefault(o => o.InstanceId == equipped?.InstanceId) ?? list[0];
+            RestrictionHintText = SlotIndex == EquipmentLoadout.Weapon2Slot && loadout.HasTwoHandInWeapon1
+                ? "双手武器占用：武器2不可带武器（可选盾牌）"
+                : string.Empty;
         }
         finally
         {

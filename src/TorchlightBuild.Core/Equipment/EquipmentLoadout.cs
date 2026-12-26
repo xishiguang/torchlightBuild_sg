@@ -447,6 +447,7 @@ public sealed class EquipmentInstance
 /// 装备库是全部已保存装备的主列表；已装备槽位只是引用装备库中的实例 —— 装备穿戴后仍保留在装备库中，
 /// 不会从装备库消失；卸下（选择「无」）只清空槽位引用，从装备库「移除」或清空装备库才会同时卸下对应槽位。
 /// 同一个实例最多同时占用一个已装备槽位（换槽穿戴会自动离开原槽位）。
+/// 双手武器规则：武器1装备双手武器时，武器2不能再装备单手 / 双手武器（盾牌不受限）；装上双手武器会自动卸下武器2已装备的武器（仍留在装备库）。
 /// </para>
 /// </summary>
 public sealed class EquipmentLoadout
@@ -653,16 +654,49 @@ public sealed class EquipmentLoadout
         Array.Clear(_equipped, 0, _equipped.Length);
     }
 
-    /// <summary>装备库中可放入指定槽位的候选物品。</summary>
+    /// <summary>武器分类（单手 / 双手）判定；盾牌不算武器。</summary>
+    public static bool IsWeaponCategory(EquipmentCategory category)
+        => category is EquipmentCategory.OneHand or EquipmentCategory.TwoHand;
+
+    /// <summary>武器1是否装备了双手武器（此时武器2不能再装备任何武器）。</summary>
+    public bool HasTwoHandInWeapon1 => _equipped[Weapon1Slot]?.Definition.Category == EquipmentCategory.TwoHand;
+
+    /// <summary>双手武器占用规则说明：武器1持双手武器时武器2不可再放单手或双手武器（仍可选「无」或盾牌）。</summary>
+    public const string TwoHandWeapon2RestrictionText = "武器1已装备双手武器，武器2不能再带武器（可卸下或换为单手武器后恢复）";
+
+    /// <summary>判断某分类当前是否因「武器1双手武器」规则被禁止放入指定槽位。</summary>
+    public bool IsBlockedByTwoHandRule(int slot, EquipmentCategory category)
+    {
+        ValidateSlot(slot);
+        return slot == Weapon2Slot && IsWeaponCategory(category) && HasTwoHandInWeapon1;
+    }
+
+    /// <summary>装备库中可放入指定槽位的候选物品（排除被双手武器规则限制的武器2武器候选）。</summary>
     public IReadOnlyList<EquipmentInstance> CandidatesForSlot(int slot)
     {
         ValidateSlot(slot);
-        return _library.Where(i => IsCategoryAllowed(slot, i.Definition.Category)).ToList();
+        return _library.Where(i => IsCategoryAllowed(slot, i.Definition.Category)
+            && !IsBlockedByTwoHandRule(slot, i.Definition.Category)).ToList();
+    }
+
+    /// <summary>判断指定装备库实例当前能否装备到指定槽位（部位分类匹配 + 不违反双手武器规则）。</summary>
+    public bool CanEquip(string instanceId, int slot)
+    {
+        ValidateSlot(slot);
+        int index = FindLibraryIndex(instanceId);
+        if (index < 0)
+        {
+            return false;
+        }
+
+        EquipmentCategory category = _library[index].Definition.Category;
+        return IsCategoryAllowed(slot, category) && !IsBlockedByTwoHandRule(slot, category);
     }
 
     /// <summary>
     /// 把装备库中的指定实例装备到某槽位：实例仍保留在装备库中；若它已装备在其他槽位，则先从原槽位移除再装入新槽位。
-    /// 实例不在装备库、或分类与该槽位不匹配时返回 <c>false</c>（不改变任何状态）。
+    /// 实例不在装备库、分类与该槽位不匹配，或违反「武器1持双手武器时武器2不能带武器」规则时返回 <c>false</c>（不改变任何状态）。
+    /// 当把双手武器装入武器1时，若武器2原本装备了武器（单手 / 双手），会自动卸下武器2的武器（仍保留在装备库）。
     /// </summary>
     public bool Equip(string instanceId, int slot)
     {
@@ -674,7 +708,8 @@ public sealed class EquipmentLoadout
         }
 
         EquipmentInstance item = _library[index];
-        if (!IsCategoryAllowed(slot, item.Definition.Category))
+        if (!IsCategoryAllowed(slot, item.Definition.Category)
+            || IsBlockedByTwoHandRule(slot, item.Definition.Category))
         {
             return false;
         }
@@ -688,10 +723,19 @@ public sealed class EquipmentLoadout
         }
 
         _equipped[slot] = item;
+
+        if (slot == Weapon1Slot
+            && item.Definition.Category == EquipmentCategory.TwoHand
+            && _equipped[Weapon2Slot] is { } offHand
+            && IsWeaponCategory(offHand.Definition.Category))
+        {
+            _equipped[Weapon2Slot] = null;
+        }
+
         return true;
     }
 
-    /// <summary>自动装备：已穿戴则保持不变；否则优先放入第一个可兼容的空槽位，若兼容槽位都已满则替换第一个兼容槽位。</summary>
+    /// <summary>自动装备：已穿戴则保持不变；否则优先放入第一个可兼容的空槽位，若兼容槽位都已满则替换第一个兼容槽位（跳过被双手武器规则限制的槽位）。</summary>
     public bool EquipAuto(string instanceId)
     {
         int libraryIndex = FindLibraryIndex(instanceId);
@@ -713,7 +757,7 @@ public sealed class EquipmentLoadout
         int firstCompatible = -1;
         for (int slot = 0; slot < SlotCount; slot++)
         {
-            if (!IsCategoryAllowed(slot, category))
+            if (!IsCategoryAllowed(slot, category) || IsBlockedByTwoHandRule(slot, category))
             {
                 continue;
             }
