@@ -61,7 +61,7 @@ dotnet test  tests/TorchlightBuild.Core.Tests/TorchlightBuild.Core.Tests.csproj
 dotnet run --project src/TorchlightBuild.App
 ```
 
-提交前必须 `dotnet build` 零错误、`dotnet test` 全部通过。
+提交前必须 `dotnet build` 零错误、`dotnet test` 全部通过。改动只需**本地 `git commit`**，不需要每次修改后都推送到 GitHub（除非用户明确要求）。
 
 ## 4. 界面约定
 
