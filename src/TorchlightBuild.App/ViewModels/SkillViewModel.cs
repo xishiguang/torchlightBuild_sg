@@ -30,6 +30,8 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
     private string _pickerQuery = string.Empty;
     private IReadOnlyList<SkillPickerItemViewModel> _pickerItems = Array.Empty<SkillPickerItemViewModel>();
     private IReadOnlyList<SkillPickerItemViewModel> _filteredPickerItems = Array.Empty<SkillPickerItemViewModel>();
+    private IReadOnlyList<SkillPickerTagViewModel> _pickerTags = Array.Empty<SkillPickerTagViewModel>();
+    private bool _suppressTagCallback;
     private SkillNodeViewModel? _highlightedNode;
 
     public SkillViewModel(BuildState state)
@@ -61,6 +63,7 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
 
         ClosePickerCommand = new RelayCommand(ClosePicker);
         ClearPickerSelectionCommand = new RelayCommand(ClearPickerSelection);
+        ClearPickerTagsCommand = new RelayCommand(ClearPickerTags);
 
         _state.PropertyChanged += OnStateChanged;
     }
@@ -144,7 +147,7 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
     /// <summary>是否显示弹窗提示文案。</summary>
     public bool HasPickerHint => PickerHintText.Length > 0;
 
-    /// <summary>弹窗搜索关键词（空格分隔多个关键词时需全部命中，不区分大小写；匹配技能名或标签）。</summary>
+    /// <summary>弹窗搜索关键词（空格分隔多个关键词时需全部命中，不区分大小写；匹配技能名或标签；与已选标签叠加）。</summary>
     public string PickerQuery
     {
         get => _pickerQuery;
@@ -179,10 +182,31 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
     /// <summary>搜索无结果时为 true（显示无匹配提示）。</summary>
     public bool HasNoPickerMatch => FilteredPickerItems.Count == 0;
 
+    /// <summary>搜索栏下方的原生标签胶囊（按当前技能大类生成，按技能数降序）。</summary>
+    public IReadOnlyList<SkillPickerTagViewModel> PickerTags
+    {
+        get => _pickerTags;
+        private set
+        {
+            if (SetProperty(ref _pickerTags, value))
+            {
+                OnPropertyChanged(nameof(HasSelectedPickerTags));
+            }
+        }
+    }
+
+    /// <summary>是否有已点选的标签（控制「清除标签」按钮显示）。</summary>
+    public bool HasSelectedPickerTags => _pickerTags.Any(tag => tag.IsSelected);
+
+    /// <summary>清除全部已点选标签。</summary>
+    public ICommand ClearPickerTagsCommand { get; }
+
+    private bool HasActivePickerFilter => !string.IsNullOrWhiteSpace(_pickerQuery) || HasSelectedPickerTags;
+
     /// <summary>弹窗右上角统计文案。</summary>
-    public string PickerSummaryText => string.IsNullOrWhiteSpace(_pickerQuery)
-        ? $"共 {_pickerItems.Count} 个技能"
-        : $"匹配 {FilteredPickerItems.Count} 个技能";
+    public string PickerSummaryText => HasActivePickerFilter
+        ? $"匹配 {FilteredPickerItems.Count} / {_pickerItems.Count} 个技能"
+        : $"共 {_pickerItems.Count} 个技能";
 
     /// <summary>当前选择目标是否已有技能（决定「清空该槽」按钮是否显示）。</summary>
     public bool HasPickerSelection => GetPickerCurrentSkillId() is not null;
@@ -316,6 +340,9 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
                 OnPickerItemSelected,
                 supportMode && Loadout.IsSupportInRow(row!.IsPassive, row.RowIndex, skill.Id, node!.Column)))
             .ToList();
+        PickerTags = SkillSearch.NativeTagCounts(Database.ByKind(_pickerKind))
+            .Select(tagCount => new SkillPickerTagViewModel(tagCount, OnPickerTagSelectionChanged))
+            .ToList();
         _pickerQuery = string.Empty;
         OnPropertyChanged(nameof(PickerQuery));
         OnPropertyChanged(nameof(PickerTitle));
@@ -328,10 +355,39 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
 
     private void RefreshPickerFilter()
     {
-        string[] terms = _pickerQuery.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        FilteredPickerItems = terms.Length == 0
+        string[] terms = SkillSearch.SplitTerms(_pickerQuery);
+        string[] selectedTags = _pickerTags.Where(tag => tag.IsSelected).Select(tag => tag.Tag).ToArray();
+        FilteredPickerItems = terms.Length == 0 && selectedTags.Length == 0
             ? _pickerItems
-            : _pickerItems.Where(item => terms.All(item.Matches)).ToList();
+            : _pickerItems.Where(item => SkillSearch.Matches(item.Skill, terms, selectedTags)).ToList();
+        OnPropertyChanged(nameof(HasSelectedPickerTags));
+        OnPropertyChanged(nameof(PickerSummaryText));
+    }
+
+    private void OnPickerTagSelectionChanged(SkillPickerTagViewModel tag)
+    {
+        if (!_suppressTagCallback)
+        {
+            RefreshPickerFilter();
+        }
+    }
+
+    private void ClearPickerTags()
+    {
+        _suppressTagCallback = true;
+        try
+        {
+            foreach (SkillPickerTagViewModel tag in _pickerTags)
+            {
+                tag.IsSelected = false;
+            }
+        }
+        finally
+        {
+            _suppressTagCallback = false;
+        }
+
+        RefreshPickerFilter();
     }
 
     private string? GetPickerCurrentSkillId()

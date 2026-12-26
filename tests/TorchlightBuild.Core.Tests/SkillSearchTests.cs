@@ -1,0 +1,72 @@
+using Xunit;
+using TorchlightBuild.Core.Skills;
+
+namespace TorchlightBuild.Core.Tests;
+
+public class SkillSearchTests
+{
+    private static readonly SkillDatabase Db = SkillDatabase.Default;
+
+    [Fact]
+    public void NativeTagCounts_ExcludeKindTags_AndSortByFrequency()
+    {
+        IReadOnlyList<SkillTagCount> tags = SkillSearch.NativeTagCounts(Db.ActiveSkills);
+
+        Assert.NotEmpty(tags);
+        Assert.DoesNotContain(tags, t => t.Tag is "主动" or "辅助" or "被动");
+        Assert.Equal(tags.Max(t => t.Count), tags[0].Count);
+        Assert.Equal("范围", tags[0].Tag); // 主动技能里「范围」最多（144）
+        Assert.All(tags, t =>
+        {
+            Assert.Equal(Db.ActiveSkills.Count(s => s.HasTag(t.Tag)), t.Count);
+        });
+
+        IReadOnlyList<SkillTagCount> supportTags = SkillSearch.NativeTagCounts(Db.SupportSkills);
+        Assert.All(supportTags, t => Assert.True(t.Count >= 1 && Db.SupportSkills.Any(s => s.HasTag(t.Tag))));
+    }
+
+    [Fact]
+    public void KeywordSearch_Matches_Tags_As_Well_As_Names()
+    {
+        string term = "投射物";
+        List<Skill> matched = Db.ActiveSkills
+            .Where(s => SkillSearch.Matches(s, term))
+            .ToList();
+
+        Assert.True(matched.Count >= Db.ActiveSkills.Count(s => s.HasTag("投射物")));
+        Assert.All(matched, s => Assert.True(
+            s.Name.Contains(term, StringComparison.OrdinalIgnoreCase)
+            || s.Tags.Any(t => t.Contains(term, StringComparison.OrdinalIgnoreCase))));
+    }
+
+    [Fact]
+    public void SelectedTags_And_Keywords_Are_Combined_With_And()
+    {
+        string[] tags = { "法术", "范围" };
+        List<Skill> byTagsOnly = Db.ActiveSkills.Where(s => SkillSearch.Matches(s, "", tags)).ToList();
+        Assert.NotEmpty(byTagsOnly);
+        Assert.All(byTagsOnly, s => Assert.True(s.HasTag("法术") && s.HasTag("范围")));
+
+        // 再叠加搜索词（中文全角空格分词）进一步收窄
+        string[] terms = SkillSearch.SplitTerms("火焰　范围");
+        Assert.Equal(new[] { "火焰", "范围" }, terms);
+        List<Skill> combined = Db.ActiveSkills.Where(s => SkillSearch.Matches(s, terms, tags)).ToList();
+        Assert.NotEmpty(combined);
+        Assert.True(combined.Count < byTagsOnly.Count);
+        Assert.All(combined, s => Assert.True(s.HasTag("法术") && s.HasTag("范围") && s.HasTag("火焰")));
+    }
+
+    [Fact]
+    public void Keyword_And_Tag_Matching_Are_Case_Insensitive_And_Tag_Chips_Are_Exact()
+    {
+        var skill = new Skill(
+            "test", "Fireball", SkillKind.Active,
+            new[] { "主动", "Fire" }, "发射火球", "详情");
+
+        Assert.True(SkillSearch.Matches(skill, "fire"));
+        Assert.True(SkillSearch.Matches(skill, "FIREBALL"));
+        Assert.True(SkillSearch.Matches(skill, "fire", new[] { "Fire" }));
+        Assert.False(SkillSearch.Matches(skill, "fire", new[] { "fir" })); // 标签胶囊精确匹配，不做子串
+        Assert.False(SkillSearch.Matches(skill, "ice"));
+    }
+}
