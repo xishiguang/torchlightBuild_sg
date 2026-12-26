@@ -1,4 +1,5 @@
 using TorchlightBuild.Core;
+using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Items;
 using TorchlightBuild.Core.Memories;
 using Xunit;
@@ -12,6 +13,8 @@ public class BuildAffixListTests
 
     private static MemoryAffixDefinition Affix(MemoryKind kind, MemoryAffixSlot slot, string name)
         => Db[kind].PoolOf(slot).First(a => a.Name == name);
+
+    private static Hero Hero(string id) => HeroDatabase.Default.Find(id) ?? throw new InvalidOperationException(id);
 
     [Fact]
     public void Build_EmptyMemories_ListsThreeMemoriesWithFiveEmptySlotsEach()
@@ -186,5 +189,96 @@ public class BuildAffixListTests
         Assert.Equal(2, discipline.AffixCount);
         Assert.Equal(2, list.AffixCount);
         Assert.Equal(13, list.EmptySlotCount);
+    }
+
+    [Fact]
+    public void Build_SelectedHeroTraits_AreListedAsAffixLinesUnderCharacterTab()
+    {
+        var state = new BuildState();
+        Hero anger = Hero("Anger");
+        var selection = new HeroTraitSelection(anger, 90, state.IsMemoryCarried);
+        state.HeroTraits = selection;
+
+        HeroTraitGroup group45 = anger.ChoiceGroups.Single(g => g.RequiredLevel == 45);
+        HeroTrait chosen45 = group45.Traits[0];
+        Assert.True(selection.Select(chosen45.Id));
+
+        BuildAffixList list = BuildAffixListBuilder.Build(state);
+        BuildAffixGroup traitGroup = list.Groups[0];
+
+        Assert.Equal("角色", traitGroup.SourceTab);
+        Assert.Equal("特性", traitGroup.SourceBadge);
+        Assert.Equal($"英雄特性 · {anger.DisplayName}", traitGroup.ItemTitle);
+        Assert.Contains("四选一特性", traitGroup.ItemSubtitle);
+        Assert.Contains("基础特性 + 已点亮 2 个", traitGroup.ItemSubtitle); // 基础 + 45 级所选 + 60 级唯一候选（自动）
+
+        IReadOnlyList<HeroTrait> active = selection.ActiveTraits;
+        Assert.Equal(active.Count, traitGroup.Lines.Count);
+        Assert.Equal(active.Count, traitGroup.AffixCount);
+        Assert.Equal(0, traitGroup.EmptySlotCount);
+        Assert.Equal(active.Select(t => t.Name), traitGroup.Lines.Select(l => l.Name));
+        Assert.All(traitGroup.Lines, l => Assert.False(l.IsEmpty));
+
+        // 基础特性固定 1 级
+        BuildAffixLine baseLine = traitGroup.Lines.Single(l => l.Name == anger.BaseTrait!.Name);
+        Assert.Equal("基础", baseLine.SlotLabel);
+        Assert.Equal("Lv.1", baseLine.TierBadge);
+        Assert.Equal(string.Join("\n", anger.BaseTrait!.LinesAt(1)), baseLine.Text);
+
+        // 45 级所选特性：等级 = 基础 1 + 本源追忆加成（默认稀有 30 级 +1 → Lv.2），文本取对应档位
+        BuildAffixLine line45 = traitGroup.Lines.Single(l => l.Name == chosen45.Name);
+        Assert.Equal("45 级", line45.SlotLabel);
+        Assert.Equal(2, state.TraitRankFor(chosen45));
+        Assert.Equal("Lv.2", line45.TierBadge);
+        Assert.Equal(string.Join("\n", chosen45.LinesAt(2)), line45.Text);
+
+        // 追忆升到至臻 50 级（+2）→ 特性等级 3
+        state.Memories.Origin.SetRarity(MemoryRarity.Pinnacle);
+        BuildAffixLine upgraded = BuildAffixListBuilder.Build(state).Groups[0]
+            .Lines.Single(l => l.Name == chosen45.Name);
+        Assert.Equal(3, state.TraitRankFor(chosen45));
+        Assert.Equal("Lv.3", upgraded.TierBadge);
+        Assert.Equal(string.Join("\n", chosen45.LinesAt(3)), upgraded.Text);
+
+        // 特性仍归在「角色」页签下，位于追忆之前
+        BuildAffixTab tab = Assert.Single(list.Tabs);
+        Assert.Equal("角色", tab.TabLabel);
+        Assert.Equal(4, tab.ItemCount);
+        Assert.StartsWith("英雄特性", tab.Groups[0].ItemTitle);
+    }
+
+    [Fact]
+    public void Build_TreeHeroTraits_ListBaseAndSelectedNodesOnly()
+    {
+        var state = new BuildState();
+        Hero thea = Hero("The_Ultimate_One");
+        var selection = new HeroTraitSelection(thea, 90, state.IsMemoryCarried);
+        state.HeroTraits = selection;
+
+        HeroTrait available = thea.Traits.First(t => !t.IsBase && selection.GetState(t) == HeroTraitState.Available);
+        Assert.True(selection.Select(available.Id));
+
+        BuildAffixGroup traitGroup = BuildAffixListBuilder.Build(state).Groups[0];
+
+        Assert.Contains("树状特性", traitGroup.ItemSubtitle);
+        Assert.Equal(2, traitGroup.Lines.Count); // 基础特性 + 1 个已点亮节点
+        BuildAffixLine nodeLine = traitGroup.Lines.Single(l => l.Name == available.Name);
+        Assert.Equal($"{available.RequiredLevel} 级", nodeLine.SlotLabel);
+        Assert.Equal($"Lv.{state.TraitRankFor(available)}", nodeLine.TierBadge);
+        Assert.Equal(string.Join("\n", available.LinesAt(state.TraitRankFor(available))), nodeLine.Text);
+
+        // 未点亮的节点不会列入
+        HeroTrait unselected = thea.Traits.First(t => !t.IsBase && !selection.IsActive(t));
+        Assert.DoesNotContain(traitGroup.Lines, l => l.Name == unselected.Name);
+    }
+
+    [Fact]
+    public void Build_WithoutHeroTraits_HasNoTraitGroup()
+    {
+        var state = new BuildState();
+        BuildAffixList list = BuildAffixListBuilder.Build(state);
+
+        Assert.DoesNotContain(list.Groups, g => g.SourceBadge == "特性");
+        Assert.Equal(3, list.ItemCount);
     }
 }

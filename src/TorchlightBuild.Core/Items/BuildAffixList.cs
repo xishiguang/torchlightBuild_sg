@@ -1,3 +1,4 @@
+using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Memories;
 
 namespace TorchlightBuild.Core.Items;
@@ -72,7 +73,9 @@ public sealed record BuildAffixList(
 /// <para>
 /// 规则：计算页当前<b>只展示词缀、不计算实际输出与生存</b>（规则后续填充）。
 /// 三级层次：来源页签（角色 / 装备 …）→ 实际物品 → 物品上的词条。
-/// 已接入物品：角色页的追忆 1 / 2 / 3（槽位 0 未开放，不列出；每个追忆 5 个词条位：基础 1 + 固有 2 + 随机 2）；
+/// 已接入物品：角色页的 英雄特性（当前生效的特性 = 基础特性 + 已点亮/已选中的特性，每个特性作为一条词条：
+/// 档位徽标 `Lv.特性等级`、名称 = 特性名、文本 = 该等级档位的效果文本）与追忆 1 / 2 / 3
+/// （槽位 0 未开放，不列出；每个追忆 5 个词条位：基础 1 + 固有 2 + 随机 2）；
 /// 装备 / 天赋 / 神格 / 天命 / 宠物页签尚未接入物品模型，接入后在 <see cref="Build"/> 为每个物品追加一个分组（<see cref="BuildAffixGroup.SourceTab"/> 填对应页签名），
 /// 一级页签由 <see cref="Build"/> 按 <see cref="BuildAffixGroup.SourceTab"/> 自动归并。
 /// </para>
@@ -80,12 +83,21 @@ public sealed record BuildAffixList(
 public static class BuildAffixListBuilder
 {
     private const string MemorySourceTab = "角色";
+    private const string TraitSourceTab = "角色";
+    private const string TraitAccentHex = "#F6D58E";
 
     public static BuildAffixList Build(BuildState state)
     {
         ArgumentNullException.ThrowIfNull(state);
 
         var groups = new List<BuildAffixGroup>();
+
+        // 角色页 · 英雄特性（基础特性 + 已选择特性，每个特性一条词条）
+        BuildAffixGroup? traitGroup = BuildTraitGroup(state);
+        if (traitGroup is not null)
+        {
+            groups.Add(traitGroup);
+        }
 
         // 角色页 · 追忆 1 / 2 / 3（槽位 0 未开放，不列出）
         foreach (MemoryState memory in state.Memories.All)
@@ -105,6 +117,51 @@ public static class BuildAffixListBuilder
 
         return new BuildAffixList(groups, tabs, itemCount, affixCount, emptyCount);
     }
+
+    /// <summary>
+    /// 角色页 · 英雄特性分组：把当前生效的特性（基础特性 + 已点亮 / 已选中的特性）逐个做成词条。
+    /// 尚未选择英雄（<see cref="BuildState.HeroTraits"/> 为 null）或没有任何生效特性时不生成分组。
+    /// </summary>
+    private static BuildAffixGroup? BuildTraitGroup(BuildState state)
+    {
+        HeroTraitSelection? selection = state.HeroTraits;
+        if (selection is null)
+        {
+            return null;
+        }
+
+        Hero hero = selection.Hero;
+        IReadOnlyList<HeroTrait> active = selection.ActiveTraits;
+        if (active.Count == 0)
+        {
+            return null;
+        }
+
+        var lines = new List<BuildAffixLine>(active.Count);
+        foreach (HeroTrait trait in active)
+        {
+            int rank = state.TraitRankFor(trait);
+            lines.Add(new BuildAffixLine(
+                SlotLabel: TraitSlotLabel(trait),
+                TierBadge: $"Lv.{rank}",
+                Name: trait.Name,
+                Text: string.Join("\n", trait.LinesAt(rank)),
+                IsEmpty: false));
+        }
+
+        int selectedCount = active.Count(t => !t.IsBase);
+        string subtitle = $"{(hero.IsTree ? "树状特性" : "四选一特性")} · 基础特性 + 已点亮 {selectedCount} 个 · 生效 {active.Count} 个";
+
+        return new BuildAffixGroup(
+            SourceTab: TraitSourceTab,
+            SourceBadge: "特性",
+            ItemTitle: $"英雄特性 · {hero.DisplayName}",
+            ItemSubtitle: subtitle,
+            AccentHex: TraitAccentHex,
+            Lines: lines);
+    }
+
+    private static string TraitSlotLabel(HeroTrait trait) => trait.IsBase ? "基础" : $"{trait.RequiredLevel} 级";
 
     private static BuildAffixGroup BuildMemoryGroup(MemoryState memory)
     {

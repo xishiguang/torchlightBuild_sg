@@ -73,7 +73,7 @@ dotnet run --project src/TorchlightBuild.App
 | 宠物 | `PlaceholderView` | 占位面板 |
 | 追随者 | `PlaceholderView` | 占位面板 |
 | 词缀库（置右，计算左侧） | `AffixLibraryView` | **只读展示词缀库中登记的全部词缀**（追忆词缀 234 + 通用词条库 13 = 247 条，见 8.5），支持关键词搜索（名称 / 来源 / 效果 / 档位 / 标签 / ID，空格分隔多词）；不参与计算 |
-| 计算（置右） | `CalculatorView` | **只读展示其他页签物品的全部词缀列表，按三级展开**：来源页签（角色 / 装备 …）→ 实际物品 → 物品上的词条（`BuildAffixListBuilder`；当前为「角色」页签下追忆 1 / 2 / 3 的 5 个词条位，含未选择空位）；**不展示、不计算实际输出与生存**（规则后续填充） |
+| 计算（置右） | `CalculatorView` | **只读展示其他页签物品的全部词缀列表，按三级展开**：来源页签（角色 / 装备 …）→ 实际物品 → 物品上的词条（`BuildAffixListBuilder`；当前为「角色」页签下 英雄特性（基础特性 + 已选特性各一条词条，`Lv.N` 档位）与 追忆 1 / 2 / 3 的 5 个词条位，含未选择空位）；**不展示、不计算实际输出与生存**（规则后续填充） |
 
 ## 5. 词条库设计（核心规则，必须遵守）
 
@@ -373,9 +373,12 @@ dotnet run --project src/TorchlightBuild.App
   1. **来源页签**（`BuildAffixList.Tabs` → `BuildAffixTab`，`TabLabel` 如「角色」「装备」；按物品出现顺序用 `GroupBy(SourceTab)` 归并）；
   2. **实际物品**（`BuildAffixTab.Groups` → `BuildAffixGroup`，如「追忆 1 · 本源的追忆」）；
   3. **物品上的词条**（`BuildAffixGroup.Lines` → `BuildAffixLine`，5 个词条位：基础 / 固有 1 / 固有 2 / 随机 1 / 随机 2，含未选择空位）。
-- `CalculatorViewModel` 订阅 `BuildState.Memories` 变化自动刷新，重建后**保留各页签与物品的展开 / 折叠状态**（按 `TabLabel` 与 `(TabLabel, ItemTitle)` 记忆）；所有节点默认展开。
+- `CalculatorViewModel` 订阅 `BuildState.Memories` 与 `BuildState.HeroTraits` 变化自动刷新，重建后**保留各页签与物品的展开 / 折叠状态**（按 `TabLabel` 与 `(TabLabel, ItemTitle)` 记忆）；所有节点默认展开。
 - 界面（`CalculatorView`）：两层嵌套的自定义 `Expander`（`AffixTabExpanderStyle` / `AffixItemExpanderStyle`，箭头折叠朝右、展开转向下）——第一级显示「页签 + 页签名 + 该页签统计」，第二级显示稀有度色条 + 物品名 + 副标题 + 词缀数，第三级为词条行。**不展示、不计算实际输出与生存**。
-- 当前已接入物品：角色页签下的追忆 1 / 2 / 3（每件 5 行；基础行显示当前等级对应档位与文本；文本为所选 roll 值渲染后的结果，如 `+3% 火焰抗性上限`）。装备 / 天赋 / 神格 / 天命 / 宠物尚未接入物品模型，不列出（因此目前只显示「角色」一个一级页签）。
+- 当前已接入物品（均在「角色」页签下）：
+  - **英雄特性**（`BuildAffixListBuilder.BuildTraitGroup`，排在追忆之前）：把当前生效的特性（`HeroTraitSelection.ActiveTraits` = 基础特性 + 已点亮 / 已选中的特性）逐个做成一条词条——`SourceBadge = "特性"`、`ItemTitle = "英雄特性 · {英雄名}"`、副标题「树状特性 / 四选一特性 · 基础特性 + 已点亮 N 个 · 生效 M 个」、`AccentHex = #F6D58E`；每条词条 `SlotLabel` = 「基础」或「45 级 / 60 级 / 75 级」，`TierBadge = "Lv.{特性等级}"`（等级由 `BuildState.TraitRankFor(trait)` 计算：基础 1 级 + 对应追忆加成，不超过最高档），`Name = 特性名`，`Text = Trait.LinesAt(rank)` 按行拼接。未选择英雄（`HeroTraits == null`）或没有生效特性时不生成该分组；
+  - **追忆 1 / 2 / 3**（每件 5 行；基础行显示当前等级对应档位与文本；文本为所选 roll 值渲染后的结果，如 `+3% 火焰抗性上限`）。
+  装备 / 天赋 / 神格 / 天命 / 宠物尚未接入物品模型，不列出（因此目前只显示「角色」一个一级页签）。
 - 后续页签接入物品模型时，在 `BuildAffixListBuilder` 为每个物品追加一个 `BuildAffixGroup`（`SourceTab` 填对应页签名）即可，一级页签分组与 UI 自动展开。
 
 ### 8.5 词缀库页（全部已记录词缀 + 搜索）
@@ -418,7 +421,7 @@ dotnet run --project src/TorchlightBuild.App
 - [x] 基础数值与公式：生命/护盾/护甲/抗性/闪避/充能/返还/EHP + 三类点伤/属性/暴击/速度/移动速度（含测试）
 - [x] 追忆：1 / 2 / 3 号槽位接入 tlidb 数据（1 基础 + 2 固有 + 2 随机；稀有度三档：稀有 30 / 卓越 40 / 至臻 50，等级与稀有度绑定且不可修改；30 / 50 级特性 +1；按标签过滤选词条；槽位 0 锁定）
 - [x] 追忆编辑改为点击图标弹出 dialog；删除普通 / 魔法稀有度，默认稀有 30 级，等级不可修改；区间型词缀可选 roll 值（如 2~4）
-- [x] 计算页：只读展示其他页签物品的词缀列表，三级展开（来源页签 → 实际物品 → 物品上的词条；当前为「角色」页签下追忆 1 / 2 / 3 的 5 个词条位；已移除原临时输入 / 指标卡 / 生存伤害明细）
+- [x] 计算页：只读展示其他页签物品的词缀列表，三级展开（来源页签 → 实际物品 → 物品上的词条；当前为「角色」页签下 英雄特性 + 追忆 1 / 2 / 3 的 5 个词条位；已移除原临时输入 / 指标卡 / 生存伤害明细）
 - [x] 词缀库页签（顶栏右侧，计算左侧）：只读展示全部已记录词缀（追忆词缀 234 + 通用词条库 13）并支持关键词搜索
 - [ ] 计算页词缀列表接入装备 / 天赋 / 神格 / 天命 / 宠物物品模型
 - [ ] 输出与生存计算规则在计算页重新呈现（词缀参与计算、公式明细）

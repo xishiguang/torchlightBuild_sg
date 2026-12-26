@@ -48,13 +48,13 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     /// <summary>当前是否有任何词缀被列出（用于空状态提示）。</summary>
     public bool IsEmpty => AffixList.AffixCount == 0;
 
-    public string EmptyHint => "当前没有列出任何词缀：请在「角色」页为追忆选择词条。";
+    public string EmptyHint => "当前没有列出任何词缀：请在「角色」页选择英雄特性并为追忆选择词条。";
 
     public void Dispose() => _state.PropertyChanged -= OnStateChanged;
 
     private void OnStateChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(BuildState.Memories))
+        if (e.PropertyName is nameof(BuildState.Memories) or nameof(BuildState.HeroTraits))
         {
             Rebuild();
         }

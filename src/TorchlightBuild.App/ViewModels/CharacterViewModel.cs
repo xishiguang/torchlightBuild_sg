@@ -319,17 +319,7 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
     private MemoryKind? MemoryKindForTrait(HeroTrait trait) => _currentHero.MemoryKindForTrait(trait);
 
     /// <summary>特性等级 = 基础 1 级 + 对应追忆提供的加成（不超过该特性最高档）；基础特性固定 1 级，未携带对应追忆时也为 1 级。</summary>
-    private int TraitRankFor(HeroTrait trait)
-    {
-        MemoryKind? kind = MemoryKindForTrait(trait);
-        if (kind is null || !_state.IsMemoryCarried(kind.Value))
-        {
-            return 1;
-        }
-
-        int max = Math.Max(1, trait.MaxTier);
-        return Math.Clamp(1 + _state.MemoryTraitLevelBonusFor(kind.Value), 1, max);
-    }
+    private int TraitRankFor(HeroTrait trait) => _state.TraitRankFor(trait);
 
     /// <summary>特性等级构成说明（用于 ToolTip 与树节点详情）。</summary>
     private string TraitLevelNote(HeroTrait trait, int rank)

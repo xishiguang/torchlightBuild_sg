@@ -360,6 +360,25 @@ public sealed class BuildState : INotifyPropertyChanged
     /// <summary>指定追忆对应特性的当前等级 = 基础 1 级 + 该追忆提供的加成。</summary>
     public int TraitLevelForMemory(MemoryKind kind) => 1 + MemoryTraitLevelBonusFor(kind);
 
+    /// <summary>
+    /// 指定特性当前的特性等级（供「计算」页把已选特性列为词条时使用）：
+    /// 基础特性（需求等级 1）固定 1 级；其余 = 基础 1 级 + 对应追忆提供的加成（45 ↔ 本源、60 ↔ 守己、75 ↔ 奋进），
+    /// 不超过该特性的最高档；未携带对应追忆时也为 1 级。
+    /// </summary>
+    public int TraitRankFor(HeroTrait trait)
+    {
+        ArgumentNullException.ThrowIfNull(trait);
+
+        MemoryKind? kind = _heroTraits?.Hero.MemoryKindForTrait(trait);
+        if (kind is null || !IsMemoryCarried(kind.Value))
+        {
+            return 1;
+        }
+
+        int max = Math.Max(1, trait.MaxTier);
+        return Math.Clamp(1 + MemoryTraitLevelBonusFor(kind.Value), 1, max);
+    }
+
     /// <summary>追忆装配发生变化后，通知外部（计算页、特性展示等）刷新。</summary>
     public void NotifyMemoriesChanged()
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Memories)));
