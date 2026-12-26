@@ -8,6 +8,45 @@
 
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+
+        <!-- 展开箭头（收起朝右，展开由 DataTrigger 转为朝下） -->
+        <Style x:Key="AffixRowChevronStyle" TargetType="Path">
+            <Setter Property="Data" Value="M0,0 L4.5,4.5 L0,9" />
+            <Setter Property="Stroke" Value="{StaticResource Brush.TextSecondary}" />
+            <Setter Property="StrokeThickness" Value="1.8" />
+            <Setter Property="StrokeStartLineCap" Value="Round" />
+            <Setter Property="StrokeEndLineCap" Value="Round" />
+            <Setter Property="StrokeLineJoin" Value="Round" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
+            <Setter Property="RenderTransform">
+                <Setter.Value>
+                    <RotateTransform Angle="0" />
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 词缀行：整行可点击，点击展开 / 收起档位数值 -->
+        <Style x:Key="AffixRowToggleStyle" TargetType="Button">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="RowBd" Background="Transparent">
+                            <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="RowBd" Property="Background" Value="{StaticResource Brush.Hover}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
 
     <StackPanel>
@@ -15,7 +54,7 @@
         <Grid Margin="2,0,0,14">
             <StackPanel>
                 <TextBlock Text="词缀库" Style="{StaticResource PageTitleStyle}" />
-                <TextBlock Text="词缀库中登记的全部词缀（追忆词缀 + 通用词条库），仅展示；可按名称、来源、效果、档位、标签或 ID 搜索。"
+                <TextBlock Text="词缀库中登记的全部词缀（追忆词缀 + 通用词条库），仅展示；可按名称、来源、效果、档位、标签或 ID 搜索，点击词条可展开查看每个档位的数值。"
                            Style="{StaticResource PageSubtitleStyle}" />
             </StackPanel>
             <Border HorizontalAlignment="Right" VerticalAlignment="Center"
@@ -36,8 +75,10 @@
                 </Grid.ColumnDefinitions>
 
                 <TextBlock Text="搜索" Style="{StaticResource FieldLabelStyle}" />
-                <TextBox Grid.Column="1" Style="{StaticResource InputBoxStyle}" Margin="10,0,0,0"
-                         Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}" />
+                <TextBox x:Name="QueryBox" Grid.Column="1" Style="{StaticResource InputBoxStyle}" Margin="10,0,0,0"
+                         TextChanged="OnQueryTextChanged"
+                         InputMethod.IsInputMethodEnabled="True"
+                         ToolTip="按名称、来源、效果、档位、标签或 ID 搜索：空格分隔多个关键词时需同时命中（不区分大小写）" />
                 <TextBlock Grid.Column="2" Text="多个关键词用空格分隔，需同时命中（不区分大小写）"
                            FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}"
                            VerticalAlignment="Center" Margin="14,0,0,0" TextTrimming="CharacterEllipsis" />
@@ -50,55 +91,109 @@
                 <!-- 表头 -->
                 <Grid Margin="18,11,18,9">
                     <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="22" />
                         <ColumnDefinition Width="185" />
                         <ColumnDefinition Width="210" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="120" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="来源" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" />
-                    <TextBlock Grid.Column="1" Text="词缀" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" />
-                    <TextBlock Grid.Column="2" Text="效果（最好档）" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" />
-                    <TextBlock Grid.Column="3" Text="档位" FontSize="11" Foreground="{StaticResource Brush.TextMuted}"
+                    <TextBlock Grid.Column="1" Text="来源" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" />
+                    <TextBlock Grid.Column="2" Text="词缀" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" />
+                    <TextBlock Grid.Column="3" Text="效果（最好档）" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" />
+                    <TextBlock Grid.Column="4" Text="档位" FontSize="11" Foreground="{StaticResource Brush.TextMuted}"
                                HorizontalAlignment="Right" />
                 </Grid>
 
-                <!-- 词缀行 -->
-                <ItemsControl ItemsSource="{Binding Entries}">
+                <!-- 词缀行（点击展开档位数值） -->
+                <ItemsControl ItemsSource="{Binding Rows}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,1,0,0"
-                                    Padding="18,7" ToolTip="{Binding ToolTipText}">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="185" />
-                                        <ColumnDefinition Width="210" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="120" />
-                                    </Grid.ColumnDefinitions>
+                            <Border BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,1,0,0">
+                                <StackPanel>
+                                    <Button Style="{StaticResource AffixRowToggleStyle}"
+                                            Command="{Binding ToggleCommand}"
+                                            ToolTip="{Binding Entry.ToolTipText}">
+                                        <Grid Margin="18,7">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="22" />
+                                                <ColumnDefinition Width="185" />
+                                                <ColumnDefinition Width="210" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="120" />
+                                            </Grid.ColumnDefinitions>
 
-                                    <TextBlock Grid.Column="0" Text="{Binding Category}" FontSize="11.5"
-                                               Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center"
-                                               TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+                                            <Path Grid.Column="0">
+                                                <Path.Style>
+                                                    <Style TargetType="Path" BasedOn="{StaticResource AffixRowChevronStyle}">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsExpanded}" Value="True">
+                                                                <Setter Property="RenderTransform">
+                                                                    <Setter.Value>
+                                                                        <RotateTransform Angle="90" />
+                                                                    </Setter.Value>
+                                                                </Setter>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Path.Style>
+                                            </Path>
 
-                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
-                                        <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold"
-                                                   Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
-                                        <Border Background="{StaticResource Brush.AccentSoft}" CornerRadius="4"
-                                                Padding="5,1" Margin="6,0,0,0" VerticalAlignment="Center"
-                                                Visibility="{Binding IsExtra, Converter={StaticResource BoolToVisibility}}">
-                                            <TextBlock Text="额外" FontSize="10" FontWeight="SemiBold"
-                                                       Foreground="{StaticResource Brush.Accent}" />
-                                        </Border>
-                                    </StackPanel>
+                                            <TextBlock Grid.Column="1" Text="{Binding Entry.Category}" FontSize="11.5"
+                                                       Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
 
-                                    <TextBlock Grid.Column="2" Text="{Binding EffectText}" FontSize="12.5"
-                                               Foreground="{StaticResource Brush.TextSecondary}" VerticalAlignment="Center"
-                                               TextWrapping="Wrap" Margin="0,0,10,0" />
+                                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+                                                <TextBlock Text="{Binding Entry.Name}" FontSize="12.5" FontWeight="SemiBold"
+                                                           Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
+                                                <Border Background="{StaticResource Brush.AccentSoft}" CornerRadius="4"
+                                                        Padding="5,1" Margin="6,0,0,0" VerticalAlignment="Center"
+                                                        Visibility="{Binding Entry.IsExtra, Converter={StaticResource BoolToVisibility}}">
+                                                    <TextBlock Text="额外" FontSize="10" FontWeight="SemiBold"
+                                                               Foreground="{StaticResource Brush.Accent}" />
+                                                </Border>
+                                            </StackPanel>
 
-                                    <TextBlock Grid.Column="3" Text="{Binding TierText}" FontSize="11.5"
-                                               Foreground="{StaticResource Brush.TextMuted}"
-                                               HorizontalAlignment="Right" VerticalAlignment="Center" />
-                                </Grid>
+                                            <TextBlock Grid.Column="3" Text="{Binding Entry.EffectText}" FontSize="12.5"
+                                                       Foreground="{StaticResource Brush.TextSecondary}" VerticalAlignment="Center"
+                                                       TextWrapping="Wrap" Margin="0,0,10,0" />
+
+                                            <TextBlock Grid.Column="4" Text="{Binding Entry.TierText}" FontSize="11.5"
+                                                       Foreground="{StaticResource Brush.TextMuted}"
+                                                       HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                        </Grid>
+                                    </Button>
+
+                                    <!-- 展开：各档位数值（由好到差） -->
+                                    <Border Background="#131722"
+                                            Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVisibility}}">
+                                        <StackPanel Margin="58,4,18,12">
+                                            <TextBlock Text="档位数值（由好到差）" FontSize="11"
+                                                       Foreground="{StaticResource Brush.TextMuted}" Margin="0,4,0,6" />
+                                            <ItemsControl ItemsSource="{Binding Tiers}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Grid Margin="0,2">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="64" />
+                                                                <ColumnDefinition Width="*" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <Border Background="{StaticResource Brush.SurfaceElevated}" CornerRadius="4"
+                                                                    Padding="6,1" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding Label}" FontSize="11" FontWeight="SemiBold"
+                                                                           FontFamily="{StaticResource Font.Numeric}"
+                                                                           Foreground="{StaticResource Brush.TextSecondary}" />
+                                                            </Border>
+                                                            <TextBlock Grid.Column="1" Text="{Binding Text}" FontSize="12.5"
+                                                                       Foreground="{StaticResource Brush.TextPrimary}"
+                                                                       VerticalAlignment="Center" TextWrapping="Wrap"
+                                                                       Margin="10,0,0,0" />
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
                             </Border>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>

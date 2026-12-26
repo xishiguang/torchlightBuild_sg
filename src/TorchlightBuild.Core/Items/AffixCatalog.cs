@@ -4,6 +4,9 @@ using TorchlightBuild.Core.Memories;
 
 namespace TorchlightBuild.Core.Items;
 
+/// <summary>词缀总览里一条词缀的单个档位：档位名（如 <c>至臻</c> / <c>T1</c> / <c>t0+</c>）与该档位的数值文本。</summary>
+public sealed record AffixCatalogTier(string Label, string Text);
+
 /// <summary>
 /// 「词缀库」页词缀总览里的一条词缀（只读展示，不参与任何数值计算）。
 /// 覆盖两个词缀库：追忆词缀库（<see cref="MemoryAffixLibrary"/>，真实数据）与通用词条库（<see cref="AffixLibrary"/>，占位示例）。
@@ -16,7 +19,8 @@ public sealed record AffixCatalogEntry(
     bool IsExtra,
     string EffectText,
     string TierText,
-    IReadOnlyList<string> Tags)
+    IReadOnlyList<string> Tags,
+    IReadOnlyList<AffixCatalogTier> Tiers)
 {
     /// <summary>普通词条 / 额外词条。</summary>
     public string KindLabel => IsExtra ? "额外" : "普通";
@@ -99,6 +103,10 @@ public static class AffixCatalogBuilder
             ? string.Join(" · ", definition.Tags.Skip(1))
             : string.Join(" · ", definition.Tags);
 
+        var tiers = definition.Tiers
+            .Select(t => new AffixCatalogTier(FormatMemoryTierLabel(definition.Slot, t.Label), t.Text))
+            .ToList();
+
         return new AffixCatalogEntry(
             Id: definition.Id,
             Name: definition.Name,
@@ -107,26 +115,43 @@ public static class AffixCatalogBuilder
             IsExtra: definition.Kind == AffixKind.Extra,
             EffectText: definition.TextAt(0),
             TierText: $"{definition.TierCount} 档（{definition.TierAt(0).Label} 最好）",
-            Tags: definition.Tags);
+            Tags: definition.Tags,
+            Tiers: tiers);
+    }
+
+    /// <summary>追忆档位显示名：基础词条保持「至臻 / 卓越 / 稀有」，固有（1~3）与随机（0~3）补上 T 前缀（T1~T3 / T0~T3）。</summary>
+    private static string FormatMemoryTierLabel(MemoryAffixSlot slot, string rawLabel)
+    {
+        if (slot == MemoryAffixSlot.Base)
+        {
+            return rawLabel;
+        }
+
+        return rawLabel.Length > 0 && char.IsDigit(rawLabel[0]) ? "T" + rawLabel : rawLabel;
     }
 
     private static AffixCatalogEntry FromGeneralAffix(AffixDefinition definition)
     {
+        var tiers = AffixTiers.All
+            .Select(t => new AffixCatalogTier(t.DisplayName(), FormatGeneralEffect(definition, t)))
+            .ToList();
+
         return new AffixCatalogEntry(
             Id: definition.Id,
             Name: definition.Name,
             Library: GeneralLibraryLabel,
             Category: string.Join(" · ", definition.Tags),
             IsExtra: definition.Kind == AffixKind.Extra,
-            EffectText: FormatGeneralEffect(definition),
+            EffectText: FormatGeneralEffect(definition, AffixTier.T0Plus),
             TierText: $"{AffixTiers.All.Count} 阶（{AffixTiers.All[0].DisplayName()} 最好）",
-            Tags: definition.Tags);
+            Tags: definition.Tags,
+            Tiers: tiers);
     }
 
-    /// <summary>通用词条按最高 t 阶（t0+）区间生成效果文本，例如「+30-34 力量」「额外 +12-14% 伤害」。</summary>
-    private static string FormatGeneralEffect(AffixDefinition definition)
+    /// <summary>通用词条按指定 t 阶的区间生成效果文本，例如「+30-34 力量」「额外 +12-14% 伤害」。</summary>
+    private static string FormatGeneralEffect(AffixDefinition definition, AffixTier tier)
     {
-        AffixRange range = definition.RangeOf(AffixTier.T0Plus);
+        AffixRange range = definition.RangeOf(tier);
         string value = FormatNumber(range.Min) == FormatNumber(range.Max)
             ? FormatNumber(range.Min)
             : $"{FormatNumber(range.Min)}-{FormatNumber(range.Max)}";

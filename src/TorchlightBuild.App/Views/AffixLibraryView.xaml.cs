@@ -1,4 +1,5 @@
 using System.Windows.Controls;
+using TorchlightBuild.App.ViewModels;
 
 namespace TorchlightBuild.App.Views;
 
@@ -8,5 +9,17 @@ public partial class AffixLibraryView : UserControl
     public AffixLibraryView()
     {
         InitializeComponent();
+    }
+
+    /// <summary>
+    /// 搜索框文本变化时把内容推给 <see cref="AffixLibraryViewModel.Query"/>。
+    /// 不使用 <c>Text</c> 双向绑定，避免中文输入法组合期间被绑定回写打断（见 AGENTS.md 第 9 节中文输入法硬性规则）。
+    /// </summary>
+    private void OnQueryTextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (DataContext is AffixLibraryViewModel viewModel && viewModel.Query != QueryBox.Text)
+        {
+            viewModel.Query = QueryBox.Text;
+        }
     }
 }

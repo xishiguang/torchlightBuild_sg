@@ -161,6 +161,63 @@ public class AffixCatalogTests
     }
 
     [Fact]
+    public void Build_IncludesEveryTierForEachAffix()
+    {
+        // 追忆：基础 3 档（至臻 / 卓越 / 稀有）、固有 3 档（T1~T3，单档为 T1）、随机 4 档（T0~T3）；通用：5 阶（t0+ ~ t3）
+        Assert.All(All, entry =>
+        {
+            Assert.NotEmpty(entry.Tiers);
+            Assert.All(entry.Tiers, tier =>
+            {
+                Assert.False(string.IsNullOrWhiteSpace(tier.Label));
+                Assert.False(string.IsNullOrWhiteSpace(tier.Text));
+            });
+        });
+
+        AffixCatalogEntry strength = ById("memory.origin.base.strength");
+        Assert.Equal(3, strength.Tiers.Count);
+        Assert.Equal(new[] { "至臻", "卓越", "稀有" }, strength.Tiers.Select(t => t.Label));
+        Assert.Equal(new[] { "+110 力量", "+90 力量", "+70 力量" }, strength.Tiers.Select(t => t.Text));
+
+        MemoryAffixDefinition multiInherent = Db.Affixes.All.First(a => a.Slot == MemoryAffixSlot.Inherent && a.TierCount == 3);
+        AffixCatalogEntry inherent = ById(multiInherent.Id);
+        Assert.Equal(3, inherent.Tiers.Count);
+        Assert.Equal(new[] { "T1", "T2", "T3" }, inherent.Tiers.Select(t => t.Label));
+        Assert.Equal(multiInherent.Tiers.Select(t => t.Text), inherent.Tiers.Select(t => t.Text));
+
+        MemoryAffixDefinition singleInherent = Db.Affixes.All.First(a => a.Slot == MemoryAffixSlot.Inherent && a.TierCount == 1);
+        Assert.Equal("T1", ById(singleInherent.Id).Tiers.Single().Label);
+
+        AffixCatalogEntry random = ById("memory.origin.random.skill-area");
+        Assert.Equal(4, random.Tiers.Count);
+        Assert.Equal(new[] { "T0", "T1", "T2", "T3" }, random.Tiers.Select(t => t.Label));
+        Assert.Equal("+(39-45)% 技能范围", random.Tiers[0].Text);
+    }
+
+    [Fact]
+    public void Build_GeneralAffixTiersUseEachTierRange()
+    {
+        AffixDefinition definition = General.All.Single(a => a.Id == "equip.strength");
+        AffixCatalogEntry entry = ById("equip.strength");
+
+        Assert.Equal(5, entry.Tiers.Count);
+        Assert.Equal(new[] { "t0+", "t0", "t1", "t2", "t3" }, entry.Tiers.Select(t => t.Label));
+        Assert.Equal(entry.EffectText, entry.Tiers[0].Text);
+        Assert.Equal("+30-34 力量", entry.Tiers[0].Text);
+
+        for (int i = 0; i < AffixTiers.All.Count; i++)
+        {
+            AffixRange range = definition.RangeOf(AffixTiers.All[i]);
+            Assert.Equal($"+{range.Min}-{range.Max} 力量", entry.Tiers[i].Text);
+        }
+
+        // 额外词条每档都带「额外」前缀与百分比单位
+        AffixCatalogEntry extra = ById("reminiscence.extra-damage.percent");
+        AffixRange extraRange = General.All.Single(a => a.Id == "reminiscence.extra-damage.percent").RangeOf(AffixTier.T3);
+        Assert.Equal($"额外 +{extraRange.Min}-{extraRange.Max}% 伤害", extra.Tiers[^1].Text);
+    }
+
+    [Fact]
     public void Filter_DoesNotModifySourceList()
     {
         var entries = All.ToList();

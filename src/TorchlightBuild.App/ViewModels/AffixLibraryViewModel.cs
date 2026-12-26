@@ -11,6 +11,7 @@ public sealed class AffixLibraryViewModel : ObservableObject
     private readonly IReadOnlyList<AffixCatalogEntry> _all;
     private string _query = string.Empty;
     private IReadOnlyList<AffixCatalogEntry> _entries;
+    private IReadOnlyList<AffixLibraryRowViewModel> _rows;
     private string _summaryText = string.Empty;
 
     public AffixLibraryViewModel()
@@ -23,6 +24,7 @@ public sealed class AffixLibraryViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(all);
         _all = all;
         _entries = all;
+        _rows = Array.Empty<AffixLibraryRowViewModel>();
         ApplyFilter();
     }
 
@@ -53,6 +55,13 @@ public sealed class AffixLibraryViewModel : ObservableObject
         }
     }
 
+    /// <summary>当前展示的行（每行带展开状态，展开后显示各档位数值）。</summary>
+    public IReadOnlyList<AffixLibraryRowViewModel> Rows
+    {
+        get => _rows;
+        private set => SetProperty(ref _rows, value);
+    }
+
     /// <summary>当前结果是否为空（用于「无匹配」提示）。</summary>
     public bool IsEmpty => Entries.Count == 0;
 
@@ -69,6 +78,7 @@ public sealed class AffixLibraryViewModel : ObservableObject
     private void ApplyFilter()
     {
         Entries = AffixCatalogBuilder.Filter(_all, _query);
+        Rows = Entries.Select(entry => new AffixLibraryRowViewModel(entry)).ToList();
 
         if (string.IsNullOrWhiteSpace(_query))
         {
