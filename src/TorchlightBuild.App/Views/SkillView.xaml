@@ -3,11 +3,119 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:TorchlightBuild.App.ViewModels"
              mc:Ignorable="d"
              d:DesignHeight="700" d:DesignWidth="1200">
 
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+
+        <!-- ============ 技能属性悬浮提示（深底白字，按当前等级展示数值与描述） ============ -->
+        <Style TargetType="ToolTip">
+            <Setter Property="Background" Value="#F20E1624" />
+            <Setter Property="Foreground" Value="#EEF4FF" />
+            <Setter Property="BorderBrush" Value="#4E729A" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="12,9" />
+            <Setter Property="MaxWidth" Value="440" />
+            <Setter Property="HasDropShadow" Value="True" />
+            <Setter Property="ToolTipService.InitialShowDelay" Value="250" />
+            <Setter Property="ToolTipService.ShowDuration" Value="60000" />
+        </Style>
+        <DataTemplate DataType="{x:Type vm:SkillTooltipViewModel}">
+            <StackPanel>
+                <TextBlock Text="{Binding HeaderText}" FontSize="13.5" FontWeight="Bold"
+                           Foreground="#8ADCF7" TextWrapping="Wrap" />
+                <ItemsControl ItemsSource="{Binding StatLines}" Margin="0,6,0,0"
+                              Visibility="{Binding HasStats, Converter={StaticResource BoolToVisibility}}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding}" FontSize="11.5" Foreground="#F5C46B" LineHeight="17" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{Binding BodyText}" FontSize="12" Foreground="#EEF4FF"
+                           LineHeight="18" TextWrapping="Wrap" Margin="0,7,0,0" />
+                <TextBlock Text="{Binding FootnoteText}" FontSize="11" Foreground="#9AB0CA"
+                           TextWrapping="Wrap" Margin="0,6,0,0"
+                           Visibility="{Binding HasFootnote, Converter={StaticResource BoolToVisibility}}" />
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- ============ 技能等级下拉框（紧凑 62 × 19，深底白字，选中项显示 Lv.N） ============ -->
+        <Style x:Key="SkillLevelComboBoxItemStyle" TargetType="ComboBoxItem">
+            <Setter Property="Foreground" Value="#EEF4FF" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="FontFamily" Value="{StaticResource Font.Numeric}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBoxItem">
+                        <Border x:Name="Bd" Background="Transparent" CornerRadius="4" Padding="8,3">
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#263B58" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#1E4C78" />
+                                <Setter Property="Foreground" Value="#FFFFFF" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="SkillLevelComboBoxStyle" TargetType="ComboBox">
+            <Setter Property="Height" Value="19" />
+            <Setter Property="Width" Value="62" />
+            <Setter Property="FontSize" Value="10.5" />
+            <Setter Property="FontFamily" Value="{StaticResource Font.Numeric}" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="MaxDropDownHeight" Value="220" />
+            <Setter Property="ItemContainerStyle" Value="{StaticResource SkillLevelComboBoxItemStyle}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid>
+                            <ToggleButton Focusable="False" ClickMode="Press"
+                                          IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource AncestorType={x:Type ComboBox}}}">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border x:Name="Bd" Background="#0D1624" BorderBrush="#3D5B80"
+                                                BorderThickness="1" CornerRadius="5">
+                                            <Grid>
+                                                <TextBlock Margin="7,0,17,0" VerticalAlignment="Center" HorizontalAlignment="Left"
+                                                           Text="{Binding SelectedItem.Label, RelativeSource={RelativeSource AncestorType={x:Type ComboBox}}}"
+                                                           Foreground="#8ADCF7" FontSize="10.5" />
+                                                <Path Data="M 0 0 L 3.5 3.5 L 7 0" Stroke="#9AB0CA" StrokeThickness="1.2"
+                                                      HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,5,0" />
+                                            </Grid>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Bd" Property="BorderBrush" Value="#8ADCF7" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <Popup IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom"
+                                   AllowsTransparency="True" Focusable="False" StaysOpen="False">
+                                <Border Background="#0E1522" BorderBrush="#3D5B80" BorderThickness="1"
+                                        CornerRadius="6" Margin="0,2,0,0" Padding="3"
+                                        MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType={x:Type ComboBox}}}">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                                        <ItemsPresenter />
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
 
         <!-- ============ 几何 ============ -->
         <!-- 加号按钮的大六边形（52 × 58，尖角朝上/下） -->
@@ -257,16 +365,30 @@
             </Setter>
         </Style>
 
-        <!-- ============ 辅助技能槽：比主技能小一号的同配色六边形（左键选择、右键清空） ============ -->
+        <!-- ============ 辅助技能槽：左侧六边形节点 + 右上方（连接线之上）的名称与等级下拉 ============ -->
         <DataTemplate x:Key="SkillNodeTemplate">
-            <Button Style="{StaticResource SkillSupportButtonStyle}"
-                    Command="{Binding PickCommand}"
-                    PreviewMouseRightButtonUp="OnSupportSlotRightClick"
-                    ToolTip="{Binding ToolTipText}"
-                    HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <Grid>
+                <Button Style="{StaticResource SkillSupportButtonStyle}"
+                        Command="{Binding PickCommand}"
+                        PreviewMouseRightButtonUp="OnSupportSlotRightClick"
+                        ToolTip="{Binding ToolTipContent}"
+                        Width="40" Height="45"
+                        HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12,0,0,2" />
+                <!-- 名称 + 等级选择：位于连接线（底边上方 24~26）之上，不压线也不压六边形 -->
+                <StackPanel HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="56,0,6,29"
+                            ToolTip="{Binding ToolTipContent}"
+                            Visibility="{Binding HasSkill, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="{Binding SupportName}" FontSize="11" FontWeight="SemiBold"
+                               Foreground="#EEF5FF" LineHeight="14" TextTrimming="CharacterEllipsis" />
+                    <ComboBox Style="{StaticResource SkillLevelComboBoxStyle}" Margin="0,1,0,0"
+                              ItemsSource="{Binding SkillLevelOptions}"
+                              SelectedItem="{Binding SelectedSkillLevelOption, Mode=TwoWay}"
+                              ToolTip="{Binding ToolTipContent}" />
+                </StackPanel>
+            </Grid>
         </DataTemplate>
 
-        <!-- ============ 一组技能（一行 = 一组：左侧组号 + 主技能槽 + 技能名 + 横线 + 5 个辅助技能槽） ============ -->
+        <!-- ============ 一组技能（一行 = 一组：左侧组号 + 主技能槽 + 线上方名称与等级 + 横线 + 5 个辅助技能槽） ============ -->
         <DataTemplate x:Key="SkillRowTemplate">
             <Border x:Name="RowCard" Margin="0,1" CornerRadius="9" BorderThickness="1"
                     Background="{StaticResource ActiveCardFill}" BorderBrush="#2E5E8FAA">
@@ -280,31 +402,31 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
 
-                    <!-- 横线：从主技能槽中心向右贯穿 5 列 -->
-                    <Rectangle x:Name="RowLine" Grid.ColumnSpan="6" Height="2" VerticalAlignment="Center"
-                               Margin="64,0,6,0" Fill="{StaticResource ActiveRowLine}" IsHitTestVisible="False" />
+                    <!-- 横线：靠近卡片底部，穿过主技能与辅助技能六边形下部中心 -->
+                    <Rectangle x:Name="RowLine" Grid.ColumnSpan="6" Height="2" VerticalAlignment="Bottom"
+                               Margin="51,0,6,24" Fill="{StaticResource ActiveRowLine}" IsHitTestVisible="False" />
 
-                    <!-- 组号 + 主技能槽（六边形加号 / 已选技能图标） + 已选技能名 -->
-                    <Grid Grid.Column="0" VerticalAlignment="Center">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="28" />
-                            <ColumnDefinition Width="72" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock x:Name="RowOrdinal" Grid.Column="0" Text="{Binding RowNumberText}"
+                    <!-- 组号 + 主技能六边形 + 线上方标签（名称 + 等级下拉，均在横线上方） -->
+                    <Grid Grid.Column="0" VerticalAlignment="Stretch">
+                        <TextBlock x:Name="RowOrdinal" Text="{Binding RowNumberText}"
                                    FontFamily="{StaticResource Font.Numeric}" FontSize="11" FontWeight="Bold"
-                                   Foreground="#7FD3F2" Opacity="0.8"
-                                   HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" />
-                        <Button Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Foreground="#7FD3F2" Opacity="0.85"
+                                   HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="2,0,0,17" />
+                        <Button HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="26,0,0,0"
                                 Style="{StaticResource SkillPlusButtonStyle}"
                                 Command="{Binding PickSkillCommand}"
                                 PreviewMouseRightButtonUp="OnMainSkillSlotRightClick"
-                                ToolTip="{Binding SkillToolTip}" />
-                        <TextBlock Grid.Column="2" Text="{Binding SelectedSkillName}" FontSize="12" FontWeight="SemiBold"
-                                   Foreground="#EEF5FF" VerticalAlignment="Center" Margin="4,0,6,0"
-                                   TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="34"
-                                   ToolTip="{Binding SkillToolTip}"
-                                   Visibility="{Binding HasSkill, Converter={StaticResource BoolToVisibility}}" />
+                                ToolTip="{Binding ToolTipContent}" />
+                        <StackPanel HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="82,0,6,29"
+                                    ToolTip="{Binding ToolTipContent}"
+                                    Visibility="{Binding HasSkill, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="{Binding SelectedSkillName}" FontSize="11" FontWeight="SemiBold"
+                                       Foreground="#EEF5FF" LineHeight="14" TextTrimming="CharacterEllipsis" />
+                            <ComboBox Style="{StaticResource SkillLevelComboBoxStyle}" Margin="0,1,0,0"
+                                      ItemsSource="{Binding SkillLevelOptions}"
+                                      SelectedItem="{Binding SelectedSkillLevelOption, Mode=TwoWay}"
+                                      ToolTip="{Binding ToolTipContent}" />
+                        </StackPanel>
                     </Grid>
 
                     <!-- 5 个辅助技能槽 -->
@@ -458,7 +580,7 @@
 
     <!-- 技能页：顶部标题 + 右上角能量；主动 5 组（蓝色）+ 被动 4 组（红色） -->
     <Grid Height="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType={x:Type ScrollViewer}}}"
-          MinHeight="630">
+          MinHeight="790">
         <Border CornerRadius="14" BorderBrush="#283A50" BorderThickness="1">
             <Border.Background>
                 <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
@@ -785,7 +907,7 @@
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <Button Style="{StaticResource SkillPickerItemStyle}" Command="{Binding SelectCommand}"
-                                                ToolTip="{Binding ToolTipText}">
+                                                ToolTip="{Binding TooltipContent}">
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="44" />

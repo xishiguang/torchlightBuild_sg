@@ -354,4 +354,95 @@ public class SkillLoadoutTests
         Assert.All(Enumerable.Range(0, SkillLoadout.SupportSlotCount), slot => Assert.Null(loadout.GetSupport(true, 2, slot)));
         Assert.Equal(10, loadout.EnergyUsed); // 不受被动行影响的第 2 主动行仍为 10
     }
+
+    [Fact]
+    public void SkillLevels_Default_To_20_And_Are_Stored_Per_Slot()
+    {
+        var loadout = new SkillLoadout(Db);
+        Assert.Equal(20, SkillLoadout.DefaultSkillLevel);
+
+        loadout.SetSkill(false, 1, ActiveId);
+        loadout.SetSkill(true, 2, PassiveId);
+        loadout.SetSupport(false, 1, 3, SupportId);
+        loadout.SetSupport(true, 0, 4, SupportId2);
+
+        Assert.Equal(20, loadout.GetSkillLevel(false, 1));
+        Assert.Equal(20, loadout.GetSkillLevel(true, 2));
+        Assert.Equal(20, loadout.GetSupportLevel(false, 1, 3));
+        Assert.Equal(20, loadout.GetSupportLevel(true, 0, 4));
+
+        loadout.SetSkillLevel(false, 1, 15);
+        loadout.SetSkillLevel(true, 2, 35);
+        loadout.SetSupportLevel(false, 1, 3, 28);
+        loadout.SetSupportLevel(true, 0, 4, 40);
+
+        Assert.Equal(15, loadout.GetSkillLevel(false, 1));
+        Assert.Equal(35, loadout.GetSkillLevel(true, 2));
+        Assert.Equal(28, loadout.GetSupportLevel(false, 1, 3));
+        Assert.Equal(40, loadout.GetSupportLevel(true, 0, 4));
+        // 其他槽位不受影响
+        Assert.Equal(20, loadout.GetSkillLevel(false, 0));
+        Assert.Equal(20, loadout.GetSupportLevel(false, 1, 2));
+    }
+
+    [Fact]
+    public void SkillLevels_Clamp_To_Skill_MaxLevel()
+    {
+        var loadout = new SkillLoadout(Db);
+        loadout.SetSkill(false, 0, ActiveId); // 主动上限 20
+        loadout.SetSkill(true, 0, PassiveId); // 被动上限 40
+        loadout.SetSupport(false, 0, 0, SupportId); // 辅助上限 40
+
+        loadout.SetSkillLevel(false, 0, 99);
+        Assert.Equal(20, loadout.GetSkillLevel(false, 0));
+        loadout.SetSkillLevel(false, 0, 0);
+        Assert.Equal(1, loadout.GetSkillLevel(false, 0));
+
+        loadout.SetSkillLevel(true, 0, 99);
+        Assert.Equal(40, loadout.GetSkillLevel(true, 0));
+        loadout.SetSupportLevel(false, 0, 0, 99);
+        Assert.Equal(40, loadout.GetSupportLevel(false, 0, 0));
+        loadout.SetSupportLevel(false, 0, 0, -5);
+        Assert.Equal(1, loadout.GetSupportLevel(false, 0, 0));
+    }
+
+    [Fact]
+    public void SkillLevels_Require_Selected_Skill_And_Reset_On_Select_Or_Clear()
+    {
+        var loadout = new SkillLoadout(Db);
+        Assert.Throws<InvalidOperationException>(() => loadout.SetSkillLevel(false, 0, 10));
+        Assert.Throws<InvalidOperationException>(() => loadout.SetSupportLevel(false, 0, 0, 10));
+
+        loadout.SetSkill(false, 0, ActiveId);
+        loadout.SetSkillLevel(false, 0, 12);
+        // 切换主技能重置为默认 20 级
+        loadout.SetSkill(false, 0, ActiveId2);
+        Assert.Equal(20, loadout.GetSkillLevel(false, 0));
+
+        loadout.SetSupport(false, 0, 1, SupportId);
+        loadout.SetSupportLevel(false, 0, 1, 33);
+        loadout.SetSupport(false, 0, 1, SupportId2);
+        Assert.Equal(20, loadout.GetSupportLevel(false, 0, 1));
+
+        loadout.SetSupportLevel(false, 0, 1, 30);
+        loadout.SetSupport(false, 0, 1, null);
+        Assert.Equal(20, loadout.GetSupportLevel(false, 0, 1));
+
+        loadout.SetSkillLevel(false, 0, 18);
+        loadout.SetSkill(false, 0, null);
+        Assert.Equal(20, loadout.GetSkillLevel(false, 0));
+        Assert.Equal(20, loadout.GetSupportLevel(false, 0, 1));
+    }
+
+    [Fact]
+    public void Selected_Level_Returns_Matching_Properties_Text()
+    {
+        Skill active = Db.Find(ActiveId)!;
+        Assert.True(active.HasLevels);
+        Assert.NotEqual(active.TextAt(20), active.TextAt(1));
+        Assert.Equal(active.Levels[19].Text, active.TextAt(20));
+
+        Skill fixedSkill = Db.AllSkills.First(s => !s.HasLevels);
+        Assert.Equal(fixedSkill.MaxLevel > 0 ? fixedSkill.TextAt(20) : string.Empty, fixedSkill.TextAt(20));
+    }
 }

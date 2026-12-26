@@ -121,7 +121,23 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
     public IReadOnlyList<SkillSlotRowViewModel> PassiveSkillRows { get; }
 
     private SkillSlotRowViewModel Row(bool isPassive, int rowIndex, params SkillNodeState[] nodes)
-        => new(isPassive, rowIndex, nodes, OnPickSkill, OnPickSupport);
+        => new(isPassive, rowIndex, nodes, OnPickSkill, OnPickSupport, OnMainSkillLevelChanged, OnSupportLevelChanged);
+
+    private void OnMainSkillLevelChanged(SkillSlotRowViewModel row, int level)
+    {
+        if (row.Skill is not null)
+        {
+            Loadout.SetSkillLevel(row.IsPassive, row.RowIndex, level);
+        }
+    }
+
+    private void OnSupportLevelChanged(SkillNodeViewModel node, int level)
+    {
+        if (node.SupportSkill is not null)
+        {
+            Loadout.SetSupportLevel(node.Row.IsPassive, node.Row.RowIndex, node.Column, level);
+        }
+    }
 
     // ---------- 技能选择弹窗（主动 / 被动 / 辅助共用） ----------
 

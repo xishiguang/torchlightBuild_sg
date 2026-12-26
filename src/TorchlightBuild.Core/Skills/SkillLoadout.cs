@@ -23,6 +23,9 @@ public sealed class SkillLoadout
     /// <summary>每行右侧的辅助技能槽数量（列头 0 / 10 / 15 / 50 / 100）。</summary>
     public const int SupportSlotCount = 5;
 
+    /// <summary>选择技能后默认带入的技能等级（20 级）。</summary>
+    public const int DefaultSkillLevel = 20;
+
     private static readonly int[] ActiveEnergyCosts = { 0, 10, 15, 50, 100 };
     private static readonly int[] PassiveEnergyCosts = { 10, 10, 15, 50, 100 };
 
@@ -31,10 +34,31 @@ public sealed class SkillLoadout
     private readonly string?[] _passiveSkills = new string?[PassiveRowCount];
     private readonly string?[,] _activeSupports = new string?[ActiveRowCount, SupportSlotCount];
     private readonly string?[,] _passiveSupports = new string?[PassiveRowCount, SupportSlotCount];
+    private readonly int[] _activeSkillLevels = new int[ActiveRowCount];
+    private readonly int[] _passiveSkillLevels = new int[PassiveRowCount];
+    private readonly int[,] _activeSupportLevels = new int[ActiveRowCount, SupportSlotCount];
+    private readonly int[,] _passiveSupportLevels = new int[PassiveRowCount, SupportSlotCount];
 
     public SkillLoadout(SkillDatabase? database = null)
     {
         _database = database ?? SkillDatabase.Default;
+        for (int row = 0; row < ActiveRowCount; row++)
+        {
+            _activeSkillLevels[row] = DefaultSkillLevel;
+            for (int slot = 0; slot < SupportSlotCount; slot++)
+            {
+                _activeSupportLevels[row, slot] = DefaultSkillLevel;
+            }
+        }
+
+        for (int row = 0; row < PassiveRowCount; row++)
+        {
+            _passiveSkillLevels[row] = DefaultSkillLevel;
+            for (int slot = 0; slot < SupportSlotCount; slot++)
+            {
+                _passiveSupportLevels[row, slot] = DefaultSkillLevel;
+            }
+        }
     }
 
     /// <summary>某一行当前的主技能 id（<paramref name="isPassive"/> 为 false 时是主动技能槽，true 时是被动技能槽）；未选择时为 null。</summary>
@@ -68,24 +92,52 @@ public sealed class SkillLoadout
         if (isPassive)
         {
             _passiveSkills[row] = skillId;
+            _passiveSkillLevels[row] = DefaultSkillLevel;
             if (skillId is null)
             {
                 for (int slot = 0; slot < SupportSlotCount; slot++)
                 {
                     _passiveSupports[row, slot] = null;
+                    _passiveSupportLevels[row, slot] = DefaultSkillLevel;
                 }
             }
         }
         else
         {
             _activeSkills[row] = skillId;
+            _activeSkillLevels[row] = DefaultSkillLevel;
             if (skillId is null)
             {
                 for (int slot = 0; slot < SupportSlotCount; slot++)
                 {
                     _activeSupports[row, slot] = null;
+                    _activeSupportLevels[row, slot] = DefaultSkillLevel;
                 }
             }
+        }
+    }
+
+    /// <summary>某一行主技能当前等级（未选择技能时返回默认 20 级；已选技能等级始终在 1 ~ MaxLevel 内）。</summary>
+    public int GetSkillLevel(bool isPassive, int row)
+    {
+        ValidateRow(isPassive, row);
+        return isPassive ? _passiveSkillLevels[row] : _activeSkillLevels[row];
+    }
+
+    /// <summary>设置某一行主技能等级：夹到 1 ~ 该技能 MaxLevel（主动 20、被动 40）；该槽位未选择技能时抛 <see cref="InvalidOperationException"/>。</summary>
+    public void SetSkillLevel(bool isPassive, int row, int level)
+    {
+        string skillId = GetSkill(isPassive, row)
+            ?? throw new InvalidOperationException($"该{(isPassive ? "被动" : "主动")}技能槽尚未选择技能，不能设置技能等级。");
+        Skill skill = _database.Find(skillId)!;
+        int clamped = Math.Clamp(level, 1, skill.MaxLevel);
+        if (isPassive)
+        {
+            _passiveSkillLevels[row] = clamped;
+        }
+        else
+        {
+            _activeSkillLevels[row] = clamped;
         }
     }
 
@@ -130,10 +182,37 @@ public sealed class SkillLoadout
         if (isPassive)
         {
             _passiveSupports[row, slot] = skillId;
+            _passiveSupportLevels[row, slot] = DefaultSkillLevel;
         }
         else
         {
             _activeSupports[row, slot] = skillId;
+            _activeSupportLevels[row, slot] = DefaultSkillLevel;
+        }
+    }
+
+    /// <summary>某一行第 <paramref name="slot"/> 个辅助槽当前技能等级（未选择时为默认 20 级）。</summary>
+    public int GetSupportLevel(bool isPassive, int row, int slot)
+    {
+        ValidateRow(isPassive, row);
+        ValidateSlot(slot);
+        return isPassive ? _passiveSupportLevels[row, slot] : _activeSupportLevels[row, slot];
+    }
+
+    /// <summary>设置辅助槽技能等级：夹到 1 ~ 该辅助技能 MaxLevel（40）；该槽位未选择技能时抛 <see cref="InvalidOperationException"/>。</summary>
+    public void SetSupportLevel(bool isPassive, int row, int slot, int level)
+    {
+        string skillId = GetSupport(isPassive, row, slot)
+            ?? throw new InvalidOperationException("该辅助技能槽尚未选择技能，不能设置技能等级。");
+        Skill skill = _database.Find(skillId)!;
+        int clamped = Math.Clamp(level, 1, skill.MaxLevel);
+        if (isPassive)
+        {
+            _passiveSupportLevels[row, slot] = clamped;
+        }
+        else
+        {
+            _activeSupportLevels[row, slot] = clamped;
         }
     }
 
