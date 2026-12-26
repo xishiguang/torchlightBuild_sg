@@ -177,6 +177,8 @@ dotnet run --project src/TorchlightBuild.App
 | 资源 | `LifeFlatBonus` / `LifeIncreasedPercent` / `EnergyShieldFlatBonus` / `EnergyShieldIncreasedPercent` | 额外生命 / 护盾、生命 / 护盾提高% |
 | 环境 | `EnemyLevel` | 护甲公式与怪物命中查表用（默认 90） |
 
+**天赋点（写死，供后续天赋页使用）**：`TalentPoints = 等级 − 1 + 16`（1 级 16、90 级 105；等级下限 1），实现为 `GameConstants.TalentPointsForLevel(int)` 与 `BuildState.TalentPoints`，等级变化时同步发出 `PropertyChanged(nameof(TalentPoints))`。目前不参与生存 / 伤害计算，待天赋页接入。
+
 > 现阶段这些字段由界面手动输入：角色页（等级 + 力量/敏捷/智慧）、技能页（点伤配置）、计算页「基础输入（临时）」卡片。
 > 物品 / 词条接入后由 `AffixTotals` 汇总填入同一批字段，计算层不变。
 

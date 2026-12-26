@@ -22,6 +22,14 @@ public static class GameConstants
     /// <summary>默认暴击伤害：150%。</summary>
     public const double DefaultCritDamagePercent = 150;
 
+    // ---------- 天赋点 ----------
+
+    /// <summary>1 级时的天赋点基数；天赋点 = (等级 − 1) + 16（写死，不随其他因素变化）。</summary>
+    public const int BaseTalentPoints = 16;
+
+    /// <summary>天赋点公式：等级 − 1 + 16（等级低于 1 按 1 处理）。</summary>
+    public static int TalentPointsForLevel(int level) => Math.Max(1, level) - 1 + BaseTalentPoints;
+
     // ---------- 移动 ----------
 
     /// <summary>基础移动速度：每秒 6.5 米。</summary>

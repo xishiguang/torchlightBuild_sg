@@ -69,8 +69,18 @@ public sealed class BuildState : INotifyPropertyChanged
     public int Level
     {
         get => _level;
-        set => Set(ref _level, Math.Max(1, value));
+        set
+        {
+            int previous = _level;
+            if (Set(ref _level, Math.Max(1, value)) && previous != _level)
+            {
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(TalentPoints)));
+            }
+        }
     }
+
+    /// <summary>可用天赋点 = 等级 − 1 + 16（写死，见 <see cref="GameConstants.TalentPointsForLevel"/>）；后续天赋页使用。</summary>
+    public int TalentPoints => GameConstants.TalentPointsForLevel(_level);
 
     /// <summary>力量：仅对主属性包含力量的技能提供每点 +0.5% 额外伤害。</summary>
     public double Strength
@@ -348,14 +358,15 @@ public sealed class BuildState : INotifyPropertyChanged
     public void NotifyMemoriesChanged()
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Memories)));
 
-    private void Set<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)
+    private bool Set<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)
     {
         if (EqualityComparer<T>.Default.Equals(field, value))
         {
-            return;
+            return false;
         }
 
         field = value;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+        return true;
     }
 }
