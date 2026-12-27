@@ -3,11 +3,29 @@ using Xunit;
 
 namespace TorchlightBuild.Core.Tests;
 
-/// <summary>校验命运数据库、安装资格、双生天命激活与契灵抵消规则。</summary>
+/// <summary>校验命运数据库、节点替换、安装资格、双生天命激活与未定宿命规则。</summary>
 public class DestinyTests
 {
     private static readonly DestinyDatabase Db = DestinyDatabase.Default;
     private static readonly PactSpiritDatabase PactDb = PactSpiritDatabase.Default;
+
+    private static readonly DestinyDefinition Small = Db.Find("Micro_Fate_Fire_Resistance")!;
+    private static readonly DestinyDefinition Medium = Db.Find("Medium_Fate_Strength")!;
+    private static readonly DestinyDefinition Kismet = Db.Find("Kismet_Double_Blade")!;
+    private static readonly DestinyDefinition Dual = Db.Find("Dual_Kismet_Solid_Rock")!;
+    private static readonly DestinyDefinition Undetermined = Db.Find("Undetermined_Fate")!;
+
+    private static (PactSpiritLoadout Loadout, (int Slot, int Node)[] InnerNodes) CreateThreeSlotLoadout()
+    {
+        var loadout = new PactSpiritLoadout();
+        loadout.SetBattle(0, PactDb.Find("Red_Umbrella")!);
+        loadout.SetBattle(1, PactDb.Find("Traveling_Lizard_-_Green_Leaf")!);
+        loadout.SetBattle(2, PactDb.Find("Witch_of_the_Night")!);
+        (int Slot, int Node)[] nodes = loadout.BattleSlots
+            .SelectMany(slot => slot.PactSpirit!.InnerNodes.Select(node => (slot.Index, node.Index)))
+            .ToArray();
+        return (loadout, nodes);
+    }
 
     [Fact]
     public void Database_Loads_193_Destinies_With_Expected_Category_Counts()
@@ -20,178 +38,238 @@ public class DestinyTests
         Assert.Equal(1, Db.UndeterminedCount);
         Assert.Equal(9, Db.MaxSmall);
         Assert.Equal(4, Db.MaxMedium);
-        Assert.Equal(5, Db.MaxKismet);
-        Assert.Equal(1, Db.MaxUndetermined);
+        Assert.Equal(3, Db.MaxUndetermined);
         Assert.NotEmpty(Db.Rules);
         Assert.NotEmpty(Db.HelpTexts);
         Assert.Contains(Db.Rules, rule => rule.Contains("安装资格上限 9"));
         Assert.Contains(Db.Rules, rule => rule.Contains("需要同时安装两个相同条目"));
-        Assert.Contains(Db.Rules, rule => rule.Contains("抵消"));
+        Assert.Contains(Db.Rules, rule => rule.Contains("只会替换"));
     }
 
     [Fact]
     public void Known_Destinies_Match_Tlidb_Data()
     {
-        DestinyDefinition fire = Db.Find("Micro_Fate_Fire_Resistance")!;
-        Assert.Equal("小型宿命：火焰抗性", fire.Name);
-        Assert.Equal(DestinyCategory.Small, fire.Category);
-        Assert.Contains("火焰抗性", fire.EffectText);
-        Assert.Contains("替换一个小型天赋点", fire.Footer);
-        Assert.True(fire.HasIcon);
+        Assert.Equal("小型宿命：火焰抗性", Small.Name);
+        Assert.Equal(DestinyCategory.Small, Small.Category);
+        Assert.Equal(DestinySlotGroup.Small, Small.SlotGroup);
+        Assert.Contains("火焰抗性", Small.EffectText);
+        Assert.True(Small.HasIcon);
 
-        DestinyDefinition strength = Db.Find("Medium_Fate_Strength")!;
-        Assert.Equal(DestinyCategory.Medium, strength.Category);
-        Assert.Contains("力量", strength.EffectText);
-        Assert.Contains("替换一个中型天赋点", strength.Footer);
+        Assert.Equal("中型宿命：力量", Medium.Name);
+        Assert.Equal(DestinyCategory.Medium, Medium.Category);
+        Assert.Equal(DestinySlotGroup.Medium, Medium.SlotGroup);
+        Assert.Contains("力量", Medium.EffectText);
 
-        DestinyDefinition dual = Db.Find("Dual_Kismet_Solid_Rock")!;
-        Assert.Equal("双生天命：坚岩", dual.Name);
-        Assert.Equal(DestinyCategory.DualKismet, dual.Category);
-        Assert.True(dual.IsDualKismet);
-        Assert.Equal(DestinySlotGroup.Kismet, dual.SlotGroup);
-        Assert.Contains(dual.EffectLines, line => line.Contains("两个该天命"));
+        Assert.Equal("双生天命：坚岩", Dual.Name);
+        Assert.Equal(DestinyCategory.DualKismet, Dual.Category);
+        Assert.True(Dual.IsDualKismet);
+        Assert.Equal(DestinySlotGroup.Medium, Dual.SlotGroup);
+        Assert.Equal(DestinySlotGroup.Medium, Kismet.SlotGroup);
+        Assert.Contains("两个该天命", string.Join(" ", Dual.EffectLines));
+        Assert.Equal(3, Db.MaxUndetermined);
 
-        DestinyDefinition undetermined = Db.Find("Undetermined_Fate")!;
-        Assert.Equal("未定宿命", undetermined.Name);
-        Assert.Equal(DestinyCategory.Undetermined, undetermined.Category);
-        Assert.True(undetermined.IsUndetermined);
-        Assert.Equal(DestinySlotGroup.Undetermined, undetermined.SlotGroup);
-        Assert.Contains("扩展若干个额外的命运槽位", undetermined.EffectText);
+        Assert.Equal("未定宿命", Undetermined.Name);
+        Assert.True(Undetermined.IsUndetermined);
+        Assert.Equal(DestinySlotGroup.Undetermined, Undetermined.SlotGroup);
+        Assert.Contains("扩展若干个额外的命运槽位", Undetermined.EffectText);
 
         Assert.Null(Db.Find("missing-destiny"));
     }
 
     [Fact]
-    public void Installing_A_Destiny_Cancels_Pactspirit_Stats_And_Contract_Points()
+    public void Installing_A_Fate_On_An_Inner_Node_Replaces_Only_That_Node()
     {
         var loadout = new PactSpiritLoadout();
-        PactSpiritDefinition redUmbrella = PactDb.Find("Red_Umbrella")!;
-        DestinyDefinition fire = Db.Find("Micro_Fate_Fire_Resistance")!;
+        PactSpiritDefinition spirit = PactDb.Find("Red_Umbrella")!;
+        loadout.SetBattle(0, spirit);
+        int inner = spirit.InnerNodes[0].Index;
 
-        Assert.True(loadout.SetBattle(0, redUmbrella));
-        Assert.Equal(2, loadout.ActiveContractPointBonus);
-        Assert.False(loadout.BattleSlots[0].IsOffset);
-        Assert.Equal(2, loadout.BattleSlots[0].ContractPointBonus);
-
-        Assert.True(loadout.InstallDestiny(0, fire));
-        Assert.True(loadout.BattleSlots[0].IsOffset);
-        Assert.Equal(1, loadout.BattleSlots[0].DestinyCount);
-        Assert.Equal(0, loadout.BattleSlots[0].ContractPointBonus);
-        Assert.Equal(0, loadout.ActiveContractPointBonus);
+        Assert.True(loadout.InstallNodeDestiny(0, inner, Small, out string? reason), reason);
         Assert.Equal(1, loadout.SmallDestinyCount);
-        Assert.Single(loadout.InstalledDestinies);
-        Assert.True(loadout.InstalledDestinies[0].IsActive);
+        Assert.Equal(0, loadout.MediumDestinyCount);
+        Assert.Equal(1, loadout.NodeDestinyCount);
+        Assert.Same(Small, loadout.BattleSlots[0].GetNodeDestiny(inner));
+        Assert.Equal(10, spirit.GainNodes.Count);
+        Assert.All(spirit.InnerNodes.Skip(1), node => Assert.Null(loadout.BattleSlots[0].GetNodeDestiny(node.Index)));
 
-        Assert.True(loadout.RemoveDestiny(0, 0));
-        Assert.False(loadout.BattleSlots[0].IsOffset);
-        Assert.Equal(2, loadout.ActiveContractPointBonus);
+        InstalledDestiny installed = Assert.Single(loadout.InstalledDestinies);
+        Assert.Equal(DestinyInstallLocationKind.InnerNode, installed.LocationKind);
+        Assert.Equal(inner, installed.NodeIndex);
+        Assert.True(installed.UsesInstallQualification);
+        Assert.Contains(spirit.InnerNodes[0].Name, installed.LocationText);
+        Assert.True(installed.IsActive);
+
+        Assert.True(loadout.RemoveNodeDestiny(0, inner));
+        Assert.Empty(loadout.InstalledDestinies);
         Assert.Equal(0, loadout.SmallDestinyCount);
-        Assert.Empty(loadout.BattleSlots[0].Destinies);
+        Assert.Null(loadout.BattleSlots[0].GetNodeDestiny(inner));
     }
 
     [Fact]
-    public void Destiny_Cannot_Be_Installed_On_Empty_Slot_Or_Drop_Pactspirit()
+    public void Only_Inner_Nodes_Can_Accept_Fates()
     {
         var loadout = new PactSpiritLoadout();
-        DestinyDefinition fire = Db.Find("Micro_Fate_Fire_Resistance")!;
-        Assert.False(loadout.CanInstallDestiny(0, fire, out string? reason));
+        PactSpiritDefinition spirit = PactDb.Find("Red_Umbrella")!;
+        loadout.SetBattle(0, spirit);
+
+        int middle = spirit.GainNodes.First(node => node.Kind == PactContractNodeKind.Middle).Index;
+        int outer = spirit.GainNodes.First(node => node.Kind == PactContractNodeKind.Outer).Index;
+
+        Assert.False(loadout.CanInstallNodeDestiny(0, middle, Small, out string? middleReason));
+        Assert.Contains("内环", middleReason);
+        Assert.False(loadout.InstallNodeDestiny(0, middle, Small, out _));
+        Assert.False(loadout.InstallNodeDestiny(0, outer, Medium, out _));
+        Assert.Empty(loadout.InstalledDestinies);
+    }
+
+    [Fact]
+    public void Empty_Slot_And_Drop_Pactspirit_Rules_Stay_Valid()
+    {
+        var loadout = new PactSpiritLoadout();
+        Assert.False(loadout.CanInstallNodeDestiny(0, 0, Small, out string? reason));
         Assert.Contains("战斗契灵", reason);
-        Assert.False(loadout.InstallDestiny(0, fire));
+        Assert.False(loadout.InstallNodeDestiny(0, 0, Small, out _));
 
         Assert.Throws<ArgumentException>(() => loadout.SetBattle(0, PactDb.Find("Mistville_Orphan")));
         Assert.Equal(0, loadout.Count);
     }
 
     [Fact]
-    public void Small_Medium_Kismet_And_Undetermined_Install_Limits_Are_Enforced()
+    public void Small_And_Medium_Qualification_Limits_Only_Apply_To_Inner_Nodes()
     {
-        DestinyDefinition small = Db.Find("Micro_Fate_Fire_Resistance")!;
-        DestinyDefinition medium = Db.Find("Medium_Fate_Strength")!;
-        DestinyDefinition kismet = Db.Find("Kismet_Double_Blade")!;
-        DestinyDefinition dual = Db.Find("Dual_Kismet_Solid_Rock")!;
-        DestinyDefinition undetermined = Db.Find("Undetermined_Fate")!;
-        PactSpiritDefinition redUmbrella = PactDb.Find("Red_Umbrella")!;
+        (PactSpiritLoadout loadout, (int Slot, int Node)[] nodes) = CreateThreeSlotLoadout();
+        Assert.True(nodes.Length >= 9);
 
-        var smallLoadout = new PactSpiritLoadout();
-        smallLoadout.SetBattle(0, redUmbrella);
-        for (int i = 0; i < DestinyRules.MaxSmall; i++)
+        foreach ((int slot, int node) in nodes.Take(9))
         {
-            Assert.True(smallLoadout.InstallDestiny(0, small));
+            Assert.True(loadout.InstallNodeDestiny(slot, node, Small, out string? reason), reason);
         }
 
-        Assert.False(smallLoadout.CanInstallDestiny(0, small, out string? smallReason));
-        Assert.Contains("小型宿命", smallReason);
-        Assert.Equal(9, smallLoadout.SmallDestinyCount);
+        Assert.Equal(9, loadout.SmallDestinyCount);
+        (int tenthSlot, int tenthNode) = nodes[9];
+        Assert.False(loadout.CanInstallNodeDestiny(tenthSlot, tenthNode, Small, out string? smallReason));
+        Assert.Contains("小型命运安装资格已满", smallReason);
 
+        // 中型资格为 4：天命与双生天命均计入中型。
         var mediumLoadout = new PactSpiritLoadout();
-        mediumLoadout.SetBattle(0, redUmbrella);
-        for (int i = 0; i < DestinyRules.MaxMedium; i++)
-        {
-            Assert.True(mediumLoadout.InstallDestiny(0, medium));
-        }
-
-        Assert.False(mediumLoadout.InstallDestiny(0, medium));
+        mediumLoadout.SetBattle(0, PactDb.Find("Red_Umbrella")!);
+        PactSpiritDefinition spirit = PactDb.Find("Red_Umbrella")!;
+        int[] inner = spirit.InnerNodes.Select(node => node.Index).ToArray();
+        Assert.True(mediumLoadout.InstallNodeDestiny(0, inner[0], Medium, out _));
+        Assert.True(mediumLoadout.InstallNodeDestiny(0, inner[1], Medium, out _));
+        Assert.True(mediumLoadout.InstallNodeDestiny(0, inner[2], Kismet, out _));
+        Assert.True(mediumLoadout.InstallNodeDestiny(0, inner[3], Dual, out _));
         Assert.Equal(4, mediumLoadout.MediumDestinyCount);
+        Assert.False(mediumLoadout.CanInstallNodeDestiny(0, inner[4], Medium, out string? mediumReason));
+        Assert.Contains("中型命运安装资格已满", mediumReason);
 
-        var kismetLoadout = new PactSpiritLoadout();
-        kismetLoadout.SetBattle(0, redUmbrella);
-        for (int i = 0; i < DestinyRules.MaxKismet - 1; i++)
-        {
-            Assert.True(kismetLoadout.InstallDestiny(0, kismet));
-        }
-
-        Assert.True(kismetLoadout.InstallDestiny(0, dual));
-        Assert.Equal(5, kismetLoadout.KismetDestinyCount);
-        Assert.False(kismetLoadout.InstallDestiny(0, kismet));
-
-        var undeterminedLoadout = new PactSpiritLoadout();
-        undeterminedLoadout.SetBattle(0, redUmbrella);
-        Assert.True(undeterminedLoadout.InstallDestiny(0, undetermined));
-        Assert.Equal(1, undeterminedLoadout.UndeterminedDestinyCount);
-        Assert.False(undeterminedLoadout.InstallDestiny(0, undetermined));
+        // 已满时用同资格命运替换已有节点仍然合法，净数量不增加。
+        Assert.True(mediumLoadout.CanInstallNodeDestiny(0, inner[0], Medium, out _));
+        Assert.True(mediumLoadout.InstallNodeDestiny(0, inner[0], Kismet, out _));
+        Assert.Equal(4, mediumLoadout.MediumDestinyCount);
     }
 
     [Fact]
     public void Dual_Kismet_Activates_Only_With_Two_Identical_Installed()
     {
         var loadout = new PactSpiritLoadout();
-        DestinyDefinition dual = Db.Find("Dual_Kismet_Solid_Rock")!;
         loadout.SetBattle(0, PactDb.Find("Red_Umbrella")!);
 
-        Assert.False(loadout.IsDestinyActive(dual));
-        Assert.True(loadout.InstallDestiny(0, dual));
-        Assert.Equal(1, loadout.CountDestiny(dual));
-        Assert.False(loadout.IsDestinyActive(dual));
+        PactSpiritDefinition spirit = PactDb.Find("Red_Umbrella")!;
+        int[] nodes = spirit.InnerNodes.Select(node => node.Index).ToArray();
+        Assert.True(loadout.InstallNodeDestiny(0, nodes[0], Dual, out _));
+        Assert.False(loadout.IsDestinyActive(Dual));
         Assert.False(loadout.InstalledDestinies[0].IsActive);
 
-        Assert.False(loadout.InstallDestiny(1, dual));
         Assert.True(loadout.SetBattle(1, PactDb.Find("Traveling_Lizard_-_Green_Leaf")!));
-        Assert.True(loadout.InstallDestiny(1, dual));
-        Assert.Equal(2, loadout.CountDestiny(dual));
-        Assert.True(loadout.IsDestinyActive(dual));
+        int node2 = loadout.BattleSlots[1].PactSpirit!.InnerNodes[0].Index;
+        Assert.True(loadout.InstallNodeDestiny(1, node2, Dual, out _));
+        Assert.Equal(2, loadout.CountDestiny(Dual));
+        Assert.True(loadout.IsDestinyActive(Dual));
         Assert.All(loadout.InstalledDestinies, item => Assert.True(item.IsActive));
+        Assert.Equal(2, loadout.MediumDestinyCount);
     }
 
     [Fact]
-    public void Replacing_Or_Clearing_Pactspirit_Removes_Its_Destinies()
+    public void Undetermined_Fate_Unlocks_Extra_Slots_That_Do_Not_Consume_Qualification()
     {
         var loadout = new PactSpiritLoadout();
-        DestinyDefinition fire = Db.Find("Micro_Fate_Fire_Resistance")!;
-        DestinyDefinition strength = Db.Find("Medium_Fate_Strength")!;
+        PactSpiritDefinition spirit = PactDb.Find("Red_Umbrella")!;
+        loadout.SetBattle(0, spirit);
+
+        Assert.False(loadout.CanInstallUndeterminedFate(0, Small, out string? wrongKind));
+        Assert.Contains("未定宿命", wrongKind);
+        Assert.True(loadout.CanInstallUndeterminedFate(0, Undetermined, out _));
+        Assert.False(loadout.InstallUndeterminedFate(0, Undetermined, 0, out string? countReason));
+        Assert.Contains("1 ~ 5", countReason);
+
+        Assert.True(loadout.InstallUndeterminedFate(0, Undetermined, 3, out _));
+        Assert.Equal(1, loadout.UndeterminedDestinyCount);
+        Assert.Equal(3, loadout.BattleSlots[0].ExtraFateSlotCount);
+        Assert.False(loadout.CanInstallUndeterminedFate(0, Undetermined, out _));
+        Assert.Equal(1, loadout.TotalDestinyCount);
+
+        Assert.True(loadout.InstallExtraDestiny(0, 0, Small, out string? extraReason), extraReason);
+        Assert.True(loadout.InstallExtraDestiny(0, 1, Medium, out _));
+        Assert.True(loadout.InstallExtraDestiny(0, 2, Kismet, out _));
+        Assert.Equal(0, loadout.SmallDestinyCount);
+        Assert.Equal(0, loadout.MediumDestinyCount);
+        Assert.Equal(3, loadout.ExtraFateDestinyCount);
+
+        InstalledDestiny extra = loadout.InstalledDestinies.First(item => item.LocationKind == DestinyInstallLocationKind.ExtraFateSlot);
+        Assert.Equal(1, extra.ExtraSlotIndex);
+        Assert.False(extra.UsesInstallQualification);
+        Assert.Contains("扩展槽位", extra.LocationText);
+        Assert.Equal(4, loadout.TotalDestinyCount);
+
+        Assert.False(loadout.CanInstallExtraDestiny(0, 3, Small, out string? noSlot));
+        Assert.Contains("扩展槽位不存在", noSlot);
+        Assert.False(loadout.InstallExtraDestiny(0, 0, Undetermined, out _));
+        Assert.False(loadout.InstallNodeDestiny(0, spirit.InnerNodes[0].Index, Undetermined, out _));
+
+        // 移除未定宿命会同时移除未定宿命提供的扩展槽位及其中的命运。
+        Assert.True(loadout.RemoveUndeterminedFate(0));
+        Assert.False(loadout.BattleSlots[0].HasUndeterminedFate);
+        Assert.Equal(0, loadout.BattleSlots[0].ExtraFateSlotCount);
+        Assert.Equal(0, loadout.TotalDestinyCount);
+        Assert.Equal(0, loadout.ExtraFateDestinyCount);
+    }
+
+    [Fact]
+    public void Undetermined_Fate_Extra_Slots_Can_Provide_Dual_Activation()
+    {
+        var loadout = new PactSpiritLoadout();
         loadout.SetBattle(0, PactDb.Find("Red_Umbrella")!);
-        loadout.InstallDestiny(0, fire);
-        loadout.InstallDestiny(0, strength);
-        Assert.Equal(2, loadout.BattleSlots[0].DestinyCount);
+        Assert.True(loadout.InstallUndeterminedFate(0, Undetermined, 2, out _));
+        Assert.True(loadout.InstallExtraDestiny(0, 0, Dual, out _));
+        Assert.False(loadout.IsDestinyActive(Dual));
+        Assert.True(loadout.InstallExtraDestiny(0, 1, Dual, out _));
+        Assert.True(loadout.IsDestinyActive(Dual));
+        Assert.All(loadout.InstalledDestinies.Where(item => item.Destiny.Id == Dual.Id), item => Assert.True(item.IsActive));
+    }
+
+    [Fact]
+    public void Replacing_Or_Clearing_Pactspirit_Removes_All_Its_Destinies()
+    {
+        var loadout = new PactSpiritLoadout();
+        PactSpiritDefinition spirit = PactDb.Find("Red_Umbrella")!;
+        loadout.SetBattle(0, spirit);
+        loadout.InstallNodeDestiny(0, spirit.InnerNodes[0].Index, Small, out _);
+        loadout.InstallUndeterminedFate(0, Undetermined, 2, out _);
+        loadout.InstallExtraDestiny(0, 0, Medium, out _);
+        Assert.Equal(3, loadout.TotalDestinyCount);
 
         Assert.True(loadout.SetBattle(0, PactDb.Find("Traveling_Lizard_-_Green_Leaf")!));
-        Assert.Empty(loadout.BattleSlots[0].Destinies);
-        Assert.False(loadout.BattleSlots[0].IsOffset);
-        Assert.Equal(1, loadout.ActiveContractPointBonus);
+        Assert.Empty(loadout.InstalledDestinies);
+        Assert.Equal(0, loadout.SmallDestinyCount);
+        Assert.Equal(0, loadout.MediumDestinyCount);
+        Assert.Equal(0, loadout.UndeterminedDestinyCount);
 
-        loadout.InstallDestiny(0, fire);
+        PactSpiritDefinition witch = PactDb.Find("Witch_of_the_Night")!;
+        loadout.SetBattle(0, witch);
+        loadout.InstallNodeDestiny(0, witch.InnerNodes[0].Index, Small, out _);
         Assert.True(loadout.ClearBattle(0));
-        Assert.Empty(loadout.BattleSlots[0].Destinies);
+        Assert.Empty(loadout.InstalledDestinies);
         Assert.Equal(0, loadout.Count);
-        Assert.Equal(0, loadout.ActiveContractPointBonus);
     }
 }

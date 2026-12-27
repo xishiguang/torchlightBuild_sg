@@ -10,22 +10,24 @@ public enum DestinyCategory
     Undetermined,
 }
 
-/// <summary>命运占用资格的槽位分组；双生天命计入天命资格。</summary>
+/// <summary>命运占用资格的槽位分组；天命 / 双生天命是传奇中型命运，计入中型资格。</summary>
 public enum DestinySlotGroup
 {
     Small,
     Medium,
-    Kismet,
     Undetermined,
 }
 
-/// <summary>安装资格上限（帮助手册：小型 9 / 中型 4 / 天命 5；未定宿命独立特殊槽位）。</summary>
+/// <summary>
+/// 安装资格上限（帮助手册：小型 9 / 中型 4，每个战斗契灵一个未定宿命槽位，共 3 个）。
+/// 未定宿命提供的额外命运槽位不占用小型 / 中型安装资格。
+/// </summary>
 public static class DestinyRules
 {
     public const int MaxSmall = 9;
     public const int MaxMedium = 4;
-    public const int MaxKismet = 5;
-    public const int MaxUndetermined = 1;
+    public const int MaxUndetermined = 3;
+    public const int MaxExtraFateSlots = 5;
 }
 
 /// <summary>命运类别的显示名、数据键、槽位分组与解析。</summary>
@@ -61,13 +63,13 @@ public static class DestinyCategories
         _ => throw new ArgumentOutOfRangeException(nameof(category), category, "未知的命运类别。"),
     };
 
-    /// <summary>该类别占用哪一种安装资格（双生天命占用天命资格）。</summary>
+    /// <summary>该类别占用哪一种安装资格（天命 / 双生天命均计入中型资格）。</summary>
     public static DestinySlotGroup SlotGroup(this DestinyCategory category) => category switch
     {
         DestinyCategory.Small => DestinySlotGroup.Small,
         DestinyCategory.Medium => DestinySlotGroup.Medium,
-        DestinyCategory.Kismet => DestinySlotGroup.Kismet,
-        DestinyCategory.DualKismet => DestinySlotGroup.Kismet,
+        DestinyCategory.Kismet => DestinySlotGroup.Medium,
+        DestinyCategory.DualKismet => DestinySlotGroup.Medium,
         DestinyCategory.Undetermined => DestinySlotGroup.Undetermined,
         _ => throw new ArgumentOutOfRangeException(nameof(category), category, "未知的命运类别。"),
     };
@@ -76,7 +78,6 @@ public static class DestinyCategories
     {
         DestinySlotGroup.Small => "小型宿命",
         DestinySlotGroup.Medium => "中型宿命",
-        DestinySlotGroup.Kismet => "天命",
         DestinySlotGroup.Undetermined => "未定宿命",
         _ => throw new ArgumentOutOfRangeException(nameof(group), group, "未知的命运槽位分组。"),
     };
@@ -85,7 +86,6 @@ public static class DestinyCategories
     {
         DestinySlotGroup.Small => DestinyRules.MaxSmall,
         DestinySlotGroup.Medium => DestinyRules.MaxMedium,
-        DestinySlotGroup.Kismet => DestinyRules.MaxKismet,
         DestinySlotGroup.Undetermined => DestinyRules.MaxUndetermined,
         _ => throw new ArgumentOutOfRangeException(nameof(group), group, "未知的命运槽位分组。"),
     };

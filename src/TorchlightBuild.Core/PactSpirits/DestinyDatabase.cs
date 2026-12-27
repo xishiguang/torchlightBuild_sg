@@ -8,7 +8,7 @@ namespace TorchlightBuild.Core.PactSpirits;
 /// （由 <c>tools/fetch_tlidb_destinies.py</c> 从 tlidb「命运」列表与帮助手册生成）。
 /// <para>
 /// 共 193 条：小型宿命 51 / 中型宿命 42 / 天命 46 / 双生天命 53 / 未定宿命 1。
-/// 安装资格上限：小型 9 / 中型 4 / 天命 5 / 未定宿命 1（独立特殊槽位）。
+/// 安装资格上限：小型 9 / 中型 4（天命 / 双生天命计入中型）；未定宿命每个战斗槽位 1 个。
 /// </para>
 /// </summary>
 public sealed class DestinyDatabase
@@ -88,8 +88,6 @@ public sealed class DestinyDatabase
     public int MaxSmall => DestinyRules.MaxSmall;
 
     public int MaxMedium => DestinyRules.MaxMedium;
-
-    public int MaxKismet => DestinyRules.MaxKismet;
 
     public int MaxUndetermined => DestinyRules.MaxUndetermined;
 

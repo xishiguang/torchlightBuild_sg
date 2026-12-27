@@ -1,12 +1,22 @@
 namespace TorchlightBuild.Core.PactSpirits;
 
+/// <summary>命运在契约盘上的安装位置类型。</summary>
+public enum DestinyInstallLocationKind
+{
+    InnerNode,
+    UndeterminedFateSlot,
+    ExtraFateSlot,
+}
+
 /// <summary>
-/// 一个战斗契灵槽位：战斗契灵 + 安装在其上的命运。
-/// 只要槽位上安装了任意命运，该契灵原本的属性与契约点加成就被抵消（IsOffset）。
+/// 一个战斗契灵槽位：战斗契灵 + 安装在其契约盘上的命运。
+/// 命运只替换其所安装的内环节点效果；未定宿命槽位与未定宿命扩展出的命运槽位是额外的安置位置。
 /// </summary>
 public sealed class PactSpiritSlot
 {
-    private readonly List<DestinyDefinition> _destinies = new();
+    private readonly Dictionary<int, DestinyDefinition> _nodeDestinies = new();
+    private readonly List<DestinyDefinition?> _extraFateSlots = new();
+    private DestinyDefinition? _undeterminedFate;
 
     internal PactSpiritSlot(int index)
     {
@@ -19,52 +29,102 @@ public sealed class PactSpiritSlot
     /// <summary>当前装备的战斗契灵；空槽位为 <c>null</c>。</summary>
     public PactSpiritDefinition? PactSpirit { get; internal set; }
 
-    /// <summary>是否为空槽位。</summary>
     public bool IsEmpty => PactSpirit is null;
 
-    /// <summary>槽位显示名（槽位 1 / 2 / 3）。</summary>
     public string DisplayName => "槽位 " + (Index + 1);
 
-    /// <summary>安装在该契灵上的命运（按安装顺序）。</summary>
-    public IReadOnlyList<DestinyDefinition> Destinies => _destinies;
+    /// <summary>安装在 10 个增益节点（仅内环节点可安装）上的命运，键为节点 Index。</summary>
+    public IReadOnlyDictionary<int, DestinyDefinition> NodeDestinies => _nodeDestinies;
 
-    /// <summary>已安装命运数量。</summary>
-    public int DestinyCount => _destinies.Count;
+    /// <summary>未定宿命槽位上安装的命运（只能为未定宿命）。</summary>
+    public DestinyDefinition? UndeterminedFate => _undeterminedFate;
 
-    /// <summary>是否安装了命运。</summary>
-    public bool HasDestinies => _destinies.Count > 0;
+    /// <summary>未定宿命提供的额外命运槽位（只保留实际启用的数量，空槽为 null）。</summary>
+    public IReadOnlyList<DestinyDefinition?> ExtraFateSlots => _extraFateSlots;
 
-    /// <summary>是否已抵消该契灵原本的属性与契约点加成（有战斗契灵且安装了命运）。</summary>
-    public bool IsOffset => PactSpirit is not null && _destinies.Count > 0;
+    public int ExtraFateSlotCount => _extraFateSlots.Count;
 
-    /// <summary>未被命运抵消时贡献的契约点；安装命运后归零。</summary>
-    public int ContractPointBonus => IsOffset ? 0 : PactSpirit?.AdvanceUnlockPoints ?? 0;
+    public bool HasUndeterminedFate => _undeterminedFate is not null;
 
-    internal void AddDestiny(DestinyDefinition destiny) => _destinies.Add(destiny);
+    public int NodeDestinyCount => _nodeDestinies.Count;
 
-    internal bool RemoveDestinyAt(int destinyIndex)
+    /// <summary>所有已安装命运数量（含未定宿命与扩展槽位）。</summary>
+    public int DestinyCount => _nodeDestinies.Count
+        + (_undeterminedFate is null ? 0 : 1)
+        + _extraFateSlots.Count(destiny => destiny is not null);
+
+    public bool HasDestinies => DestinyCount > 0;
+
+    public DestinyDefinition? GetNodeDestiny(int gainNodeIndex)
+        => _nodeDestinies.TryGetValue(gainNodeIndex, out DestinyDefinition? destiny) ? destiny : null;
+
+    public DestinyDefinition? GetExtraFate(int extraSlotIndex)
+        => extraSlotIndex >= 0 && extraSlotIndex < _extraFateSlots.Count ? _extraFateSlots[extraSlotIndex] : null;
+
+    internal void SetNodeDestiny(int gainNodeIndex, DestinyDefinition destiny) => _nodeDestinies[gainNodeIndex] = destiny;
+
+    internal bool RemoveNodeDestiny(int gainNodeIndex) => _nodeDestinies.Remove(gainNodeIndex);
+
+    internal void SetExtraFate(int extraSlotIndex, DestinyDefinition? destiny)
     {
-        if (destinyIndex < 0 || destinyIndex >= _destinies.Count)
+        if (extraSlotIndex < 0 || extraSlotIndex >= _extraFateSlots.Count)
         {
-            return false;
+            return;
         }
 
-        _destinies.RemoveAt(destinyIndex);
-        return true;
+        _extraFateSlots[extraSlotIndex] = destiny;
     }
 
-    internal void ClearDestinies() => _destinies.Clear();
+    internal void SetUndeterminedFate(DestinyDefinition? destiny, int extraSlotCount)
+    {
+        _undeterminedFate = destiny;
+        _extraFateSlots.Clear();
+        if (destiny is null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < extraSlotCount; i++)
+        {
+            _extraFateSlots.Add(null);
+        }
+    }
+
+    internal void ClearExtraFateSlots()
+    {
+        for (int i = 0; i < _extraFateSlots.Count; i++)
+        {
+            _extraFateSlots[i] = null;
+        }
+    }
+
+    internal void ClearDestinies()
+    {
+        _nodeDestinies.Clear();
+        _undeterminedFate = null;
+        _extraFateSlots.Clear();
+    }
 }
 
-/// <summary>一个槽位上已安装的命运（带槽位信息，便于界面汇总）。</summary>
+/// <summary>一个槽位上已安装的命运（带位置与激活状态，便于界面汇总）。</summary>
 public sealed class InstalledDestiny
 {
-    internal InstalledDestiny(PactSpiritSlot slot, DestinyDefinition destiny, int indexInSlot, bool isActive)
+    internal InstalledDestiny(
+        PactSpiritSlot slot,
+        DestinyDefinition destiny,
+        DestinyInstallLocationKind locationKind,
+        int? nodeIndex,
+        string nodeName,
+        int? extraSlotIndex,
+        bool isActive)
     {
         SlotIndex = slot.Index;
         SlotDisplayName = slot.DisplayName;
         Destiny = destiny;
-        IndexInSlot = indexInSlot;
+        LocationKind = locationKind;
+        NodeIndex = nodeIndex;
+        NodeName = nodeName;
+        ExtraSlotIndex = extraSlotIndex;
         IsActive = isActive;
     }
 
@@ -74,19 +134,43 @@ public sealed class InstalledDestiny
 
     public DestinyDefinition Destiny { get; }
 
-    public int IndexInSlot { get; }
+    public DestinyInstallLocationKind LocationKind { get; }
 
-    /// <summary>双生天命需全局安装 2 个相同条目才激活；普通命运视为激活。</summary>
+    /// <summary>所在增益节点的 tlidb Index（仅 InnerNode）。</summary>
+    public int? NodeIndex { get; }
+
+    public string NodeName { get; }
+
+    /// <summary>未定宿命扩展槽位的序号（从 1 开始，仅 ExtraFateSlot）。</summary>
+    public int? ExtraSlotIndex { get; }
+
     public bool IsActive { get; }
+
+    /// <summary>是否占用小型 / 中型安装资格（内环节点上的命运占用；未定宿命槽位与扩展槽位不占用）。</summary>
+    public bool UsesInstallQualification
+        => LocationKind == DestinyInstallLocationKind.InnerNode && !Destiny.IsUndetermined;
+
+    public string LocationText => LocationKind switch
+    {
+        DestinyInstallLocationKind.InnerNode => "内环节点 · " + NodeName,
+        DestinyInstallLocationKind.UndeterminedFateSlot => "未定宿命槽位",
+        DestinyInstallLocationKind.ExtraFateSlot => $"未定宿命扩展槽位 {ExtraSlotIndex ?? 0}",
+        _ => string.Empty,
+    };
 }
 
 /// <summary>
-/// 角色当前结契的战斗契灵（最多 3 个），以及安装在它们上面的命运。
-/// 命运占用资格：小型 9 / 中型 4 / 天命（含双生天命）5；未定宿命独立 1 个。
+/// 角色当前的战斗契灵（最多 3 个）及其契约盘命运。
+/// <para>
+/// 规则（帮助手册 + 当前游戏数据）：
+/// 1. 每个战斗契灵拥有 10 个自动点满的增益节点；只有 6 个内环（Micro）节点可被命运替换。
+/// 2. 安装命运只会替换那个内环节点的效果，不会使整只契灵的基础属性 / 其他节点失效。
+/// 3. 小型 / 中型（含天命、双生天命）安装资格分别为 9 / 4，只统计安装在内环节点上的命运。
+/// 4. 每个战斗契灵有一个未定宿命槽位；未定宿命提供 1~5 个未定扩展槽位，这些槽位上的命运不占小型 / 中型资格。
+/// </para>
 /// </summary>
 public sealed class PactSpiritLoadout
 {
-    /// <summary>最多可同时结契的战斗契灵数量（3）。</summary>
     public const int MaxBattleSlots = 3;
 
     private readonly PactSpiritSlot[] _battleSlots;
@@ -105,23 +189,16 @@ public sealed class PactSpiritLoadout
         }
     }
 
-    /// <summary>战斗契灵槽位（按顺序）。</summary>
     public IReadOnlyList<PactSpiritSlot> BattleSlots => _battleSlots;
 
-    /// <summary>槽位数（默认 3）。</summary>
     public int SlotCount => _battleSlots.Length;
 
-    /// <summary>已装入的战斗契灵数量。</summary>
     public int Count => _battleSlots.Count(slot => !slot.IsEmpty);
 
-    /// <summary>当前已经选择的战斗契灵（按槽位顺序）。</summary>
     public IReadOnlyList<PactSpiritDefinition> BattlePactspirits
         => _battleSlots.Where(slot => !slot.IsEmpty).Select(slot => slot.PactSpirit!).ToList();
 
-    /// <summary>当前生效的契约点加成（稀有 +1 / 传奇 +2；被命运抵消的槽位归零）。</summary>
-    public int ActiveContractPointBonus => _battleSlots.Sum(slot => slot.ContractPointBonus);
-
-    /// <summary>所有槽位上已安装的命运（按槽位、安装顺序）。</summary>
+    /// <summary>所有已安装命运（按槽位、内环节点、未定宿命、扩展槽位顺序）。</summary>
     public IReadOnlyList<InstalledDestiny> InstalledDestinies
     {
         get
@@ -129,30 +206,27 @@ public sealed class PactSpiritLoadout
             var result = new List<InstalledDestiny>();
             foreach (PactSpiritSlot slot in _battleSlots)
             {
-                for (int i = 0; i < slot.Destinies.Count; i++)
-                {
-                    DestinyDefinition destiny = slot.Destinies[i];
-                    result.Add(new InstalledDestiny(slot, destiny, i, IsDestinyActive(destiny)));
-                }
+                AddSlotInstalledDestinies(slot, result);
             }
 
             return result;
         }
     }
 
-    public int SmallDestinyCount => CountDestinies(DestinySlotGroup.Small);
+    public int SmallDestinyCount => CountQualification(DestinySlotGroup.Small);
 
-    public int MediumDestinyCount => CountDestinies(DestinySlotGroup.Medium);
+    /// <summary>中型资格占用数（含天命与双生天命，均计入中型）。</summary>
+    public int MediumDestinyCount => CountQualification(DestinySlotGroup.Medium);
 
-    /// <summary>天命资格占用数（包含双生天命）。</summary>
-    public int KismetDestinyCount => CountDestinies(DestinySlotGroup.Kismet);
+    public int UndeterminedDestinyCount => _battleSlots.Count(slot => slot.HasUndeterminedFate);
 
-    public int UndeterminedDestinyCount => CountDestinies(DestinySlotGroup.Undetermined);
+    public int NodeDestinyCount => _battleSlots.Sum(slot => slot.NodeDestinyCount);
 
-    /// <summary>
-    /// 设置指定槽位的战斗契灵；<paramref name="spirit"/> 为 <c>null</c> 时清空槽位。
-    /// 传入掉落契灵会抛出 <see cref="ArgumentException"/>；替换或清空战斗契灵会同时清空该槽位的命运。
-    /// </summary>
+    public int ExtraFateDestinyCount => _battleSlots.Sum(slot => slot.ExtraFateSlots.Count(destiny => destiny is not null));
+
+    /// <summary>所有已安装命运数量（含未定宿命与扩展槽位）。</summary>
+    public int TotalDestinyCount => InstalledDestinies.Count;
+
     public bool SetBattle(int slotIndex, PactSpiritDefinition? spirit)
     {
         if (slotIndex < 0 || slotIndex >= _battleSlots.Length)
@@ -176,10 +250,8 @@ public sealed class PactSpiritLoadout
         return true;
     }
 
-    /// <summary>清空指定战斗契灵槽位（同时清空该槽位的命运）；原本为空时返回 false。</summary>
     public bool ClearBattle(int slotIndex) => SetBattle(slotIndex, null);
 
-    /// <summary>清空全部战斗契灵槽位。</summary>
     public void Clear()
     {
         foreach (PactSpiritSlot slot in _battleSlots)
@@ -189,78 +261,280 @@ public sealed class PactSpiritLoadout
         }
     }
 
-    /// <summary>检查某槽位能否安装指定命运；不可安装时给出原因。</summary>
-    public bool CanInstallDestiny(int slotIndex, DestinyDefinition destiny, out string? reason)
+    // ==================== 内环节点 ====================
+
+    public bool CanInstallNodeDestiny(
+        int slotIndex,
+        int gainNodeIndex,
+        DestinyDefinition? destiny,
+        out string? reason)
     {
         reason = null;
-        if (destiny is null)
-        {
-            reason = "命运不能为空。";
-            return false;
-        }
-
-        if (slotIndex < 0 || slotIndex >= _battleSlots.Length)
+        if (!TryGetSlot(slotIndex, out PactSpiritSlot slot))
         {
             reason = "契灵槽位无效。";
             return false;
         }
 
-        PactSpiritSlot slot = _battleSlots[slotIndex];
         if (slot.PactSpirit is null)
         {
             reason = "请先为该槽位选择战斗契灵。";
             return false;
         }
 
-        DestinySlotGroup group = destiny.SlotGroup;
-        int count = CountDestinies(group);
-        int limit = group.Limit();
-        if (count >= limit)
+        PactContractNodeDefinition? node = slot.PactSpirit.GainNodes.FirstOrDefault(item => item.Index == gainNodeIndex);
+        if (node is null)
         {
-            reason = $"{group.DisplayName()}安装资格已满（{count}/{limit}）。";
+            reason = "契约盘节点不存在。";
+            return false;
+        }
+
+        if (!node.IsInnerNode)
+        {
+            reason = "只有内环（Micro）节点可以安装命运。";
+            return false;
+        }
+
+        if (destiny is null)
+        {
+            reason = "命运不能为空。";
+            return false;
+        }
+
+        if (destiny.IsUndetermined)
+        {
+            reason = "未定宿命只能安装到未定宿命槽位。";
+            return false;
+        }
+
+        // 替换现有命运时，先扣除旧命运占用的资格。
+        int small = SmallDestinyCount;
+        int medium = MediumDestinyCount;
+        DestinyDefinition? old = slot.GetNodeDestiny(gainNodeIndex);
+        if (old is not null)
+        {
+            switch (old.SlotGroup)
+            {
+                case DestinySlotGroup.Small:
+                    small--;
+                    break;
+                case DestinySlotGroup.Medium:
+                    medium--;
+                    break;
+            }
+        }
+
+        switch (destiny.SlotGroup)
+        {
+            case DestinySlotGroup.Small:
+                small++;
+                break;
+            case DestinySlotGroup.Medium:
+                medium++;
+                break;
+        }
+
+        if (small > DestinyRules.MaxSmall)
+        {
+            reason = $"小型命运安装资格已满（{DestinyRules.MaxSmall}/{DestinyRules.MaxSmall}）。";
+            return false;
+        }
+
+        if (medium > DestinyRules.MaxMedium)
+        {
+            reason = $"中型命运安装资格已满（{DestinyRules.MaxMedium}/{DestinyRules.MaxMedium}）。";
             return false;
         }
 
         return true;
     }
 
-    /// <summary>安装命运；成功返回 true。</summary>
-    public bool InstallDestiny(int slotIndex, DestinyDefinition destiny)
-        => InstallDestiny(slotIndex, destiny, out _);
-
-    /// <summary>安装命运；失败时通过 <paramref name="reason"/> 返回原因。</summary>
-    public bool InstallDestiny(int slotIndex, DestinyDefinition destiny, out string? reason)
+    public bool InstallNodeDestiny(
+        int slotIndex,
+        int gainNodeIndex,
+        DestinyDefinition destiny,
+        out string? reason)
     {
-        if (!CanInstallDestiny(slotIndex, destiny, out reason))
+        if (!CanInstallNodeDestiny(slotIndex, gainNodeIndex, destiny, out reason))
         {
             return false;
         }
 
-        _battleSlots[slotIndex].AddDestiny(destiny);
+        _battleSlots[slotIndex].SetNodeDestiny(gainNodeIndex, destiny);
         return true;
     }
 
-    /// <summary>移除指定槽位的第 <paramref name="destinyIndex"/> 个命运。</summary>
-    public bool RemoveDestiny(int slotIndex, int destinyIndex)
+    public bool RemoveNodeDestiny(int slotIndex, int gainNodeIndex)
     {
-        if (slotIndex < 0 || slotIndex >= _battleSlots.Length)
+        if (!TryGetSlot(slotIndex, out PactSpiritSlot slot))
         {
             return false;
         }
 
-        return _battleSlots[slotIndex].RemoveDestinyAt(destinyIndex);
+        return slot.RemoveNodeDestiny(gainNodeIndex);
     }
 
-    /// <summary>清空指定槽位的全部命运。</summary>
+    // ==================== 未定宿命槽位 ====================
+
+    public bool CanInstallUndeterminedFate(
+        int slotIndex,
+        DestinyDefinition? destiny,
+        out string? reason)
+    {
+        reason = null;
+        if (!TryGetSlot(slotIndex, out PactSpiritSlot slot))
+        {
+            reason = "契灵槽位无效。";
+            return false;
+        }
+
+        if (slot.PactSpirit is null)
+        {
+            reason = "请先为该槽位选择战斗契灵。";
+            return false;
+        }
+
+        if (slot.PactSpirit.UndeterminedFateSlot is null)
+        {
+            reason = "该契灵没有未定宿命槽位。";
+            return false;
+        }
+
+        if (destiny is null)
+        {
+            reason = "未定宿命不能为空。";
+            return false;
+        }
+
+        if (!destiny.IsUndetermined)
+        {
+            reason = "该位置只能安装未定宿命。";
+            return false;
+        }
+
+        if (slot.HasUndeterminedFate)
+        {
+            reason = "该战斗契灵已经安装了未定宿命。";
+            return false;
+        }
+
+        return true;
+    }
+
+    public bool InstallUndeterminedFate(
+        int slotIndex,
+        DestinyDefinition destiny,
+        int extraSlotCount,
+        out string? reason)
+    {
+        if (!CanInstallUndeterminedFate(slotIndex, destiny, out reason))
+        {
+            return false;
+        }
+
+        if (extraSlotCount < 1 || extraSlotCount > DestinyRules.MaxExtraFateSlots)
+        {
+            reason = $"未定宿命的扩展命运槽位数量必须为 1 ~ {DestinyRules.MaxExtraFateSlots}。";
+            return false;
+        }
+
+        _battleSlots[slotIndex].SetUndeterminedFate(destiny, extraSlotCount);
+        return true;
+    }
+
+    public bool RemoveUndeterminedFate(int slotIndex)
+    {
+        if (!TryGetSlot(slotIndex, out PactSpiritSlot slot) || !slot.HasUndeterminedFate)
+        {
+            return false;
+        }
+
+        slot.SetUndeterminedFate(null, 0);
+        return true;
+    }
+
+    // ==================== 未定宿命扩展槽位 ====================
+
+    public bool CanInstallExtraDestiny(
+        int slotIndex,
+        int extraSlotIndex,
+        DestinyDefinition? destiny,
+        out string? reason)
+    {
+        reason = null;
+        if (!TryGetSlot(slotIndex, out PactSpiritSlot slot))
+        {
+            reason = "契灵槽位无效。";
+            return false;
+        }
+
+        if (slot.PactSpirit is null)
+        {
+            reason = "请先为该槽位选择战斗契灵。";
+            return false;
+        }
+
+        if (!slot.HasUndeterminedFate)
+        {
+            reason = "请先安装未定宿命，解锁扩展命运槽位。";
+            return false;
+        }
+
+        if (extraSlotIndex < 0 || extraSlotIndex >= slot.ExtraFateSlotCount)
+        {
+            reason = "未定宿命扩展槽位不存在。";
+            return false;
+        }
+
+        if (destiny is null)
+        {
+            reason = "命运不能为空。";
+            return false;
+        }
+
+        if (destiny.IsUndetermined)
+        {
+            reason = "未定宿命只能安装到未定宿命槽位。";
+            return false;
+        }
+
+        return true;
+    }
+
+    public bool InstallExtraDestiny(
+        int slotIndex,
+        int extraSlotIndex,
+        DestinyDefinition destiny,
+        out string? reason)
+    {
+        if (!CanInstallExtraDestiny(slotIndex, extraSlotIndex, destiny, out reason))
+        {
+            return false;
+        }
+
+        _battleSlots[slotIndex].SetExtraFate(extraSlotIndex, destiny);
+        return true;
+    }
+
+    public bool RemoveExtraDestiny(int slotIndex, int extraSlotIndex)
+    {
+        if (!TryGetSlot(slotIndex, out PactSpiritSlot slot))
+        {
+            return false;
+        }
+
+        if (slot.GetExtraFate(extraSlotIndex) is null)
+        {
+            return false;
+        }
+
+        slot.SetExtraFate(extraSlotIndex, null);
+        return true;
+    }
+
     public bool ClearDestinies(int slotIndex)
     {
-        if (slotIndex < 0 || slotIndex >= _battleSlots.Length)
-        {
-            return false;
-        }
-
-        PactSpiritSlot slot = _battleSlots[slotIndex];
-        if (!slot.HasDestinies)
+        if (!TryGetSlot(slotIndex, out PactSpiritSlot slot) || !slot.HasDestinies)
         {
             return false;
         }
@@ -269,21 +543,105 @@ public sealed class PactSpiritLoadout
         return true;
     }
 
-    /// <summary>统计某类命运占用资格的数量（双生天命归入天命资格）。</summary>
-    public int CountDestinies(DestinySlotGroup group)
-        => _battleSlots.Sum(slot => slot.Destinies.Count(destiny => destiny.SlotGroup == group));
+    /// <summary>统计某类安装资格占用数；只统计安装在增益节点上的命运。</summary>
+    public int CountQualification(DestinySlotGroup group)
+    {
+        int count = 0;
+        foreach (PactSpiritSlot slot in _battleSlots)
+        {
+            foreach (DestinyDefinition destiny in slot.NodeDestinies.Values)
+            {
+                if (destiny.SlotGroup == group)
+                {
+                    count++;
+                }
+            }
+        }
 
-    /// <summary>统计某个命运在所有战斗契灵上的安装数量（用于双生天命激活判断）。</summary>
+        return count;
+    }
+
+    /// <summary>统计某个命运在所有契约盘位置的安装数量（用于双生天命激活判断，包括未定扩展槽位）。</summary>
     public int CountDestiny(DestinyDefinition destiny)
     {
         ArgumentNullException.ThrowIfNull(destiny);
-        return _battleSlots.Sum(slot => slot.Destinies.Count(item => item.Id == destiny.Id));
+        int count = 0;
+        foreach (PactSpiritSlot slot in _battleSlots)
+        {
+            count += slot.NodeDestinies.Values.Count(item => item.Id == destiny.Id);
+            count += slot.ExtraFateSlots.Count(item => item is not null && item.Id == destiny.Id);
+        }
+
+        return count;
     }
 
-    /// <summary>双生天命需要同时安装 2 个相同条目才激活；普通命运始终视为激活。</summary>
+    /// <summary>双生天命需要同时安装 2 个相同条目才激活；普通命运与未定宿命视为激活。</summary>
     public bool IsDestinyActive(DestinyDefinition destiny)
     {
         ArgumentNullException.ThrowIfNull(destiny);
         return !destiny.IsDualKismet || CountDestiny(destiny) >= 2;
+    }
+
+    private bool TryGetSlot(int slotIndex, out PactSpiritSlot slot)
+    {
+        if (slotIndex < 0 || slotIndex >= _battleSlots.Length)
+        {
+            slot = null!;
+            return false;
+        }
+
+        slot = _battleSlots[slotIndex];
+        return true;
+    }
+
+    private void AddSlotInstalledDestinies(PactSpiritSlot slot, List<InstalledDestiny> result)
+    {
+        PactSpiritDefinition? pactSpirit = slot.PactSpirit;
+        if (pactSpirit is null)
+        {
+            return;
+        }
+
+        foreach (PactContractNodeDefinition node in pactSpirit.InnerNodes)
+        {
+            if (slot.GetNodeDestiny(node.Index) is { } nodeDestiny)
+            {
+                result.Add(new InstalledDestiny(
+                    slot,
+                    nodeDestiny,
+                    DestinyInstallLocationKind.InnerNode,
+                    node.Index,
+                    node.Name,
+                    null,
+                    IsDestinyActive(nodeDestiny)));
+            }
+        }
+
+        if (slot.UndeterminedFate is { } undetermined)
+        {
+            result.Add(new InstalledDestiny(
+                slot,
+                undetermined,
+                DestinyInstallLocationKind.UndeterminedFateSlot,
+                null,
+                string.Empty,
+                null,
+                true));
+        }
+
+        for (int i = 0; i < slot.ExtraFateSlots.Count; i++)
+        {
+            if (slot.ExtraFateSlots[i] is { } extraDestiny)
+            {
+                result.Add(new InstalledDestiny(
+                    slot,
+                    extraDestiny,
+                    DestinyInstallLocationKind.ExtraFateSlot,
+                    null,
+                    string.Empty,
+                    i + 1,
+                    IsDestinyActive(extraDestiny)));
+            }
+        }
     }
 }
