@@ -3,7 +3,7 @@ using TorchlightBuild.App.ViewModels;
 
 namespace TorchlightBuild.App.Views;
 
-/// <summary>「装备」页：左侧已装备下拉框、中间装备库、右侧「新增打造装备」按钮。</summary>
+/// <summary>「装备」页：左侧已装备下拉框、中间装备库、右侧「新增打造装备」与「新增传奇装备」按钮。</summary>
 public partial class EquipmentView : UserControl
 {
     public EquipmentView()
@@ -24,6 +24,14 @@ public partial class EquipmentView : UserControl
         if (sender is TextBox box && DataContext is EquipmentViewModel vm)
         {
             vm.SetCraftBaseSearchInput(box.Text);
+        }
+    }
+
+    private void OnLegendarySearchTextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (sender is TextBox box && DataContext is EquipmentViewModel vm)
+        {
+            vm.SetLegendarySearchInput(box.Text);
         }
     }
 }

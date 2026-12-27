@@ -118,7 +118,8 @@ public sealed class EquipmentInstance
         EquipmentAffixSet? affixSet = null,
         int itemLevel = DefaultItemLevel,
         EquipmentBaseDefinition? baseDefinition = null,
-        EquipmentRarity rarity = EquipmentRarity.Crafted)
+        EquipmentRarity rarity = EquipmentRarity.Crafted,
+        LegendaryEquipmentDefinition? legendary = null)
     {
         if (string.IsNullOrWhiteSpace(instanceId))
         {
@@ -135,11 +136,17 @@ public sealed class EquipmentInstance
             throw new ArgumentException($"基底 {resolvedBase.Name} 属于类型 {resolvedBase.TypeId}，不能用于类型 {definition.Id}。", nameof(baseDefinition));
         }
 
+        if (legendary is not null && !string.Equals(legendary.TypeId, definition.Id, StringComparison.Ordinal))
+        {
+            throw new ArgumentException($"传奇装备 {legendary.Name} 属于类型 {legendary.TypeId}，不能用于类型 {definition.Id}。", nameof(legendary));
+        }
+
         InstanceId = instanceId;
         Definition = definition;
         Base = resolvedBase;
-        ItemLevel = itemLevel;
-        Rarity = rarity;
+        Legendary = legendary;
+        ItemLevel = legendary is not null ? Math.Clamp(legendary.RequiredLevel, MinItemLevel, MaxItemLevel) : itemLevel;
+        Rarity = legendary is not null ? EquipmentRarity.Legendary : rarity;
         AffixSet = affixSet ?? EquipmentAffixDatabase.Default.Find(definition.Id);
     }
 
@@ -152,23 +159,38 @@ public sealed class EquipmentInstance
     /// <summary>具体装备基底（如 寂夜破空之爪、猎龙者利爪），决定固有词条。</summary>
     public EquipmentBaseDefinition Base { get; }
 
+    /// <summary>来源传奇装备定义（非 <c>null</c> 时表示传奇装备，词缀固定、不可打造编辑）。</summary>
+    public LegendaryEquipmentDefinition? Legendary { get; }
+
+    /// <summary>是否传奇装备（固定词缀，暗金色）。</summary>
+    public bool IsLegendary => Legendary is not null;
+
+    /// <summary>传奇装备按页面顺序展示的词缀行（真实词缀取普通档 T1 文本，占位文本原样保留）；打造装备为空。</summary>
+    public IReadOnlyList<string> LegendaryAffixLines => Legendary is null
+        ? Array.Empty<string>()
+        : Legendary.Entries.Select(e => e.Affix is not null ? e.Affix.T1.Text : e.Placeholder!).ToList();
+
     /// <summary>装备品质：打造装备默认 <see cref="EquipmentRarity.Crafted"/>（粉色），传奇装备为 <see cref="EquipmentRarity.Legendary"/>（暗金色）。</summary>
     public EquipmentRarity Rarity { get; private set; }
 
     /// <summary>设置装备品质（影响名称颜色展示）。</summary>
     public void SetRarity(EquipmentRarity rarity) => Rarity = rarity;
 
-    /// <summary>跟随基底的固有词条（只读，不可更换或清空）。</summary>
-    public IReadOnlyList<EquipmentInherentAffix> InherentAffixes => Base.InherentAffixes;
+    /// <summary>跟随基底的固有词条（只读，不可更换或清空）；传奇装备不继承基底固有词条，词缀由 <see cref="LegendaryAffixLines"/> 固定提供。</summary>
+    public IReadOnlyList<EquipmentInherentAffix> InherentAffixes => Legendary is not null
+        ? Array.Empty<EquipmentInherentAffix>()
+        : Base.InherentAffixes;
 
-    /// <summary>武器 / 装备物品等级（默认 100，范围 1 ~ 100）；决定前后缀可选的 T 阶与珍品属性。</summary>
+    /// <summary>武器 / 装备物品等级（默认 100，范围 1 ~ 100）；传奇装备取该装备的需求等级（1 ~ 66），决定前后缀可选的 T 阶与珍品属性。</summary>
     public int ItemLevel { get; private set; }
 
     /// <summary>是否珍品装备（物品等级达到 100）：名称后带「（珍品）」，可选至臻词缀，并有 2 条基础词条槽位。</summary>
     public bool IsPriceless => ItemLevel == PricelessItemLevel;
 
-    /// <summary>装备显示名：物品等级 100（珍品）为「基底名（珍品）」，其余为「基底名」。</summary>
-    public string DisplayName => IsPriceless ? $"{Base.Name}（珍品）" : Base.Name;
+    /// <summary>装备显示名：传奇装备为传奇名；打造装备中物品等级 100（珍品）为「基底名（珍品）」，其余为「基底名」。</summary>
+    public string DisplayName => Legendary is not null
+        ? Legendary.Name
+        : IsPriceless ? $"{Base.Name}（珍品）" : Base.Name;
 
     /// <summary>当前物品等级允许的基础词条槽位数（珍品 2 条，非珍品 1 条）。</summary>
     public int MaxBaseAffixCount => MaxBaseAffixCountForItemLevel(ItemLevel);
@@ -432,7 +454,7 @@ public sealed class EquipmentInstance
     /// <summary>复制一份独立的草稿副本（基底、词缀库、物品等级与全部词缀槽一致，后续修改互不影响）。</summary>
     public EquipmentInstance CreateCopy(string instanceId)
     {
-        var copy = new EquipmentInstance(instanceId, Definition, AffixSet, ItemLevel, Base);
+        var copy = new EquipmentInstance(instanceId, Definition, AffixSet, ItemLevel, Base, Rarity, Legendary);
         copy.CopyCraftFrom(this);
         return copy;
     }
@@ -671,6 +693,27 @@ public sealed class EquipmentLoadout
         EquipmentBaseDefinition baseDefinition = EquipmentBaseDatabase.Default.Find(baseId)
             ?? throw new ArgumentException($"具体装备基底库中不存在基底：{baseId}", nameof(baseId));
         return Add(baseDefinition.TypeId, itemLevel, baseDefinition.Id);
+    }
+
+    /// <summary>
+    /// 把传奇装备库中的一件传奇装备加入装备库：名称用传奇装备名、品质暗金色、词缀固定（普通档 T1 与占位文本），
+    /// 物品等级取该装备需求等级；类型必须在装备物品库中，否则抛 <see cref="ArgumentException"/>。
+    /// </summary>
+    public EquipmentInstance AddLegendary(LegendaryEquipmentDefinition definition)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        EquipmentDefinition itemDefinition = _database.Find(definition.TypeId)
+            ?? throw new ArgumentException($"装备物品库中不存在传奇装备所属类型：{definition.TypeId}", nameof(definition));
+        EquipmentBaseDefinition resolvedBase = ResolveBaseForType(definition.TypeId, null);
+        var instance = new EquipmentInstance(
+            $"e{++_nextSequence}",
+            itemDefinition,
+            itemLevel: Math.Clamp(definition.RequiredLevel, EquipmentInstance.MinItemLevel, EquipmentInstance.MaxItemLevel),
+            baseDefinition: resolvedBase,
+            rarity: EquipmentRarity.Legendary,
+            legendary: definition);
+        _library.Add(instance);
+        return instance;
     }
 
     /// <summary>创建一份尚未入库的装备草稿（不写入装备库，供词缀编辑窗口修改并在点「保存装备」时提交）。</summary>

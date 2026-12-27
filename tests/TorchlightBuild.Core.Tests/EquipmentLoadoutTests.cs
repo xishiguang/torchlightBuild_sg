@@ -690,4 +690,31 @@ public class EquipmentLoadoutTests
         Assert.Equal(midOption, saved!.Prefixes[0]!.RollValues[rangeIndex]);
         Assert.Equal(draft.Prefixes[0]!.DisplayText, saved.Prefixes[0]!.DisplayText);
     }
+
+    [Fact]
+    public void AddLegendary_Adds_Fixed_Affix_Item_To_Library_And_Can_Equip()
+    {
+        LegendaryEquipmentDefinition legendary = LegendaryEquipmentDatabase.Default.Find("eternal-moon")!;
+        var loadout = new EquipmentLoadout(Db);
+
+        EquipmentInstance instance = loadout.AddLegendary(legendary);
+
+        Assert.Same(legendary, instance.Legendary);
+        Assert.True(instance.IsLegendary);
+        Assert.Equal(EquipmentRarity.Legendary, instance.Rarity);
+        Assert.Equal(legendary.Name, instance.DisplayName);
+        Assert.Equal(legendary.RequiredLevel, instance.ItemLevel);
+        Assert.Empty(instance.InherentAffixes);
+        Assert.Equal(legendary.Entries.Count, instance.LegendaryAffixLines.Count);
+        Assert.Equal(legendary.Entries[0].Affix!.T1.Text, instance.LegendaryAffixLines[0]);
+        Assert.True(instance.CanSave);
+        Assert.Single(loadout.Library);
+
+        Assert.True(loadout.EquipAuto(instance.InstanceId));
+        Assert.Same(instance, loadout.GetEquipped(EquipmentLoadout.Weapon1Slot));
+
+        loadout.Remove(instance.InstanceId);
+        Assert.Empty(loadout.Library);
+        Assert.Null(loadout.GetEquipped(EquipmentLoadout.Weapon1Slot));
+    }
 }

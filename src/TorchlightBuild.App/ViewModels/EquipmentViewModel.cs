@@ -5,10 +5,11 @@ using TorchlightBuild.Core.Equipment;
 namespace TorchlightBuild.App.ViewModels;
 
 /// <summary>
-/// 「装备」页：三栏布局 —— 左侧已装备槽位（下拉选择）、中间装备库（已保存的装备）、右侧「新增打造装备」入口。
+/// 「装备」页：三栏布局 —— 左侧已装备槽位（下拉选择）、中间装备库（已保存的装备）、右侧「新增打造装备」与「新增传奇装备」入口。
 /// 打造流程：新增打造装备 → 选择类型（11 大类）→ 选择具体装备基底（仅需求等级 ≥ 60，按需求等级倒序）
 /// → 确认基底开始打造（默认物品等级 100）→ 进入词缀编辑（草稿，可下拉切换物品等级 100 / 86 / 82）
 /// → 满足至臻 / 进阶各最多 2 条规则后点「保存装备」才入库。
+/// 传奇流程：新增传奇装备 → 从传奇装备库搜索 / 按大类筛选 → 点击卡片直接把固定词缀的传奇装备加入装备库。
 /// </summary>
 public sealed class EquipmentViewModel : ObservableObject
 {
@@ -20,28 +21,36 @@ public sealed class EquipmentViewModel : ObservableObject
 
     private readonly EquipmentDatabase _database;
     private readonly EquipmentBaseDatabase _baseDatabase;
+    private readonly LegendaryEquipmentDatabase _legendaryDatabase;
     private EquipmentCategory? _selectedCraftCategory;
     private EquipmentBaseDefinition? _selectedCraftBase;
     private string _craftBaseSearchText = string.Empty;
     private bool _isCraftDialogOpen;
+    private EquipmentCategory? _selectedLegendaryCategory;
+    private string _legendarySearchText = string.Empty;
+    private bool _isLegendaryDialogOpen;
     private string _addStatusText = "点击右侧「新增打造装备」，选择类型与具体基底后开始打造（默认物品等级 100，打造中可切换）";
     private bool _isAffixEditorOpen;
     private EquipmentAffixEditorViewModel? _affixEditor;
 
     public EquipmentViewModel()
-        : this(EquipmentDatabase.Default, EquipmentBaseDatabase.Default)
+        : this(EquipmentDatabase.Default, EquipmentBaseDatabase.Default, LegendaryEquipmentDatabase.Default)
     {
     }
 
     public EquipmentViewModel(EquipmentDatabase database)
-        : this(database, EquipmentBaseDatabase.Default)
+        : this(database, EquipmentBaseDatabase.Default, LegendaryEquipmentDatabase.Default)
     {
     }
 
-    public EquipmentViewModel(EquipmentDatabase database, EquipmentBaseDatabase baseDatabase)
+    public EquipmentViewModel(
+        EquipmentDatabase database,
+        EquipmentBaseDatabase baseDatabase,
+        LegendaryEquipmentDatabase? legendaryDatabase = null)
     {
         _database = database ?? throw new ArgumentNullException(nameof(database));
         _baseDatabase = baseDatabase ?? throw new ArgumentNullException(nameof(baseDatabase));
+        _legendaryDatabase = legendaryDatabase ?? LegendaryEquipmentDatabase.Default;
         Loadout = new EquipmentLoadout(_database);
 
         SlotRows = new ObservableCollection<EquipmentSlotRowViewModel>(
@@ -54,11 +63,22 @@ public sealed class EquipmentViewModel : ObservableObject
                 _baseDatabase.ByCategory(category).Count(b => b.RequiredLevel >= MinCraftBaseRequiredLevel),
                 SelectCraftCategory)));
         CraftBaseOptions = new ObservableCollection<EquipmentCraftBaseOptionViewModel>();
+        LegendaryCategoryOptions = new ObservableCollection<EquipmentLegendaryCategoryOptionViewModel>(
+            new[] { (EquipmentCategory?)null }.Concat(EquipmentCategories.All.Select(c => (EquipmentCategory?)c))
+                .Select(category => new EquipmentLegendaryCategoryOptionViewModel(
+                    category,
+                    category is null
+                        ? _legendaryDatabase.Count
+                        : _legendaryDatabase.ByCategory(category.Value).Count,
+                    SelectLegendaryCategory)));
+        LegendaryOptions = new ObservableCollection<EquipmentLegendaryOptionViewModel>();
         LibraryItems = new ObservableCollection<EquipmentLibraryItemViewModel>();
 
         OpenCraftDialogCommand = new RelayCommand(OpenCraftDialog);
         CloseCraftDialogCommand = new RelayCommand(CloseCraftDialog);
         ConfirmCraftCommand = new RelayCommand(_ => ConfirmCraft(), _ => CanConfirmCraft);
+        OpenLegendaryDialogCommand = new RelayCommand(OpenLegendaryDialog);
+        CloseLegendaryDialogCommand = new RelayCommand(CloseLegendaryDialog);
         CloseAffixEditorCommand = new RelayCommand(CloseAffixEditor);
         RefreshAll();
     }
@@ -75,6 +95,40 @@ public sealed class EquipmentViewModel : ObservableObject
     public RelayCommand CloseCraftDialogCommand { get; }
 
     public RelayCommand ConfirmCraftCommand { get; }
+
+    /// <summary>新增传奇装备弹窗是否打开。</summary>
+    public bool IsLegendaryDialogOpen
+    {
+        get => _isLegendaryDialogOpen;
+        private set => SetProperty(ref _isLegendaryDialogOpen, value);
+    }
+
+    public RelayCommand OpenLegendaryDialogCommand { get; }
+
+    public RelayCommand CloseLegendaryDialogCommand { get; }
+
+    /// <summary>传奇装备弹窗的大类筛选选项（第 1 项为「全部」，计数为传奇库中该大类数量）。</summary>
+    public ObservableCollection<EquipmentLegendaryCategoryOptionViewModel> LegendaryCategoryOptions { get; }
+
+    /// <summary>传奇装备弹窗当前筛选结果（按传奇装备库顺序）。</summary>
+    public ObservableCollection<EquipmentLegendaryOptionViewModel> LegendaryOptions { get; }
+
+    /// <summary>传奇装备搜索框文本（OneWay 显示，输入由 TextChanged 推送，避免打断中文输入法）。</summary>
+    public string LegendarySearchText
+    {
+        get => _legendarySearchText;
+        private set => SetProperty(ref _legendarySearchText, value);
+    }
+
+    public string LegendaryCountText => LegendaryOptions.Count == _legendaryDatabase.Count
+        ? $"共 {_legendaryDatabase.Count} 件传奇装备"
+        : $"显示 {LegendaryOptions.Count} / {_legendaryDatabase.Count} 件传奇装备";
+
+    public string LegendaryEmptyHint => LegendaryOptions.Count == 0
+        ? $"传奇装备库中没有匹配「{_legendarySearchText}」的结果，请换个关键词或切换分类。"
+        : string.Empty;
+
+    public bool HasLegendaryEmpty => LegendaryOptions.Count == 0;
 
     /// <summary>第 1 步：11 个装备大类（计数为该大类下具体装备基底数量）。</summary>
     public ObservableCollection<EquipmentCraftTypeOptionViewModel> CraftTypeOptions { get; }
@@ -348,6 +402,91 @@ public sealed class EquipmentViewModel : ObservableObject
         OpenAffixEditorCore(draft, sourceInstance: null);
     }
 
+    private void OpenLegendaryDialog()
+    {
+        _selectedLegendaryCategory = null;
+        LegendarySearchText = string.Empty;
+        foreach (EquipmentLegendaryCategoryOptionViewModel option in LegendaryCategoryOptions)
+        {
+            option.IsSelected = option.Category is null;
+        }
+
+        RebuildLegendaryOptions();
+        IsLegendaryDialogOpen = true;
+    }
+
+    private void CloseLegendaryDialog() => IsLegendaryDialogOpen = false;
+
+    private void SelectLegendaryCategory(EquipmentCategory? category)
+    {
+        _selectedLegendaryCategory = category;
+        foreach (EquipmentLegendaryCategoryOptionViewModel option in LegendaryCategoryOptions)
+        {
+            option.IsSelected = option.Category == category;
+        }
+
+        RebuildLegendaryOptions();
+    }
+
+    /// <summary>传奇装备搜索输入（TextChanged 调用）：仅刷新候选列表，不回写输入框。</summary>
+    public void SetLegendarySearchInput(string? text)
+    {
+        string raw = text ?? string.Empty;
+        if (string.Equals(_legendarySearchText, raw, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _legendarySearchText = raw;
+        RebuildLegendaryOptions();
+    }
+
+    private void RebuildLegendaryOptions()
+    {
+        LegendaryOptions.Clear();
+        IEnumerable<LegendaryEquipmentDefinition> source = _selectedLegendaryCategory is { } category
+            ? _legendaryDatabase.ByCategory(category)
+            : _legendaryDatabase.Items;
+        string query = _legendarySearchText.Trim();
+        if (query.Length > 0)
+        {
+            string[] terms = query.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            foreach (string term in terms)
+            {
+                source = source.Where(item =>
+                    item.Name.Contains(term, StringComparison.OrdinalIgnoreCase)
+                    || item.TypeName.Contains(term, StringComparison.OrdinalIgnoreCase)
+                    || item.CategoryName.Contains(term, StringComparison.OrdinalIgnoreCase)
+                    || item.Affixes.Any(a => a.T1.Text.Contains(term, StringComparison.OrdinalIgnoreCase)
+                                             || a.T0.Text.Contains(term, StringComparison.OrdinalIgnoreCase))
+                    || item.Placeholders.Any(p => p.Contains(term, StringComparison.OrdinalIgnoreCase)));
+            }
+        }
+
+        foreach (LegendaryEquipmentDefinition item in source)
+        {
+            LegendaryOptions.Add(new EquipmentLegendaryOptionViewModel(item, AddLegendaryToLibrary));
+        }
+
+        OnPropertyChanged(nameof(LegendaryCountText));
+        OnPropertyChanged(nameof(LegendaryEmptyHint));
+        OnPropertyChanged(nameof(HasLegendaryEmpty));
+    }
+
+    private void AddLegendaryToLibrary(EquipmentLegendaryOptionViewModel option)
+    {
+        try
+        {
+            EquipmentInstance saved = Loadout.AddLegendary(option.Definition);
+            AddStatusText = $"已从传奇装备库加入：{saved.DisplayName}（{saved.Definition.CategoryName} · {saved.Definition.Name} · 需求等级 {option.Definition.RequiredLevel} · 固定词缀 {option.Definition.AffixCount} 条）→ 装备库";
+            RefreshAll();
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            AddStatusText = $"无法加入传奇装备「{option.Name}」：{ex.Message}";
+        }
+    }
+
     private void OnSlotRowSelected(EquipmentSlotRowViewModel row, EquipmentSlotOptionViewModel? option)
     {
         if (option is null)
@@ -590,7 +729,17 @@ public sealed class EquipmentLibraryItemViewModel
 
     public string CategoryName => Instance.Base.CategoryName;
 
-    public string ItemLevelText => $"物品等级 {Instance.ItemLevel}";
+    public bool IsLegendary => Instance.IsLegendary;
+
+    public bool IsCrafted => !Instance.IsLegendary;
+
+    public string ItemLevelText => Instance.Legendary is { } legendary
+        ? $"需求等级 {legendary.RequiredLevel}"
+        : $"物品等级 {Instance.ItemLevel}";
+
+    public string LegendaryAffixCountText => Instance.Legendary is { } legendary
+        ? $"固定词缀 {legendary.AffixCount} 条"
+        : string.Empty;
 
     public string BaseAffixCountText => $"基础 {Instance.BaseAffixCount}/{Instance.MaxBaseAffixCount}";
 
@@ -701,6 +850,80 @@ public sealed class EquipmentCraftItemLevelOptionViewModel
     public string DisplayText => Level == EquipmentInstance.PricelessItemLevel ? $"{Level} 级（珍品）" : $"{Level} 级";
 }
 
+/// <summary>新增传奇装备弹窗的大类筛选选项（第 1 项为「全部」）。</summary>
+public sealed class EquipmentLegendaryCategoryOptionViewModel : ObservableObject
+{
+    private bool _isSelected;
+
+    public EquipmentLegendaryCategoryOptionViewModel(EquipmentCategory? category, int itemCount, Action<EquipmentCategory?> onSelect)
+    {
+        Category = category;
+        Name = category?.DisplayName() ?? "全部";
+        CountText = $"{itemCount} 件";
+        SelectCommand = new RelayCommand(() => onSelect(category));
+    }
+
+    public EquipmentCategory? Category { get; }
+
+    public string Name { get; }
+
+    public string CountText { get; }
+
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set => SetProperty(ref _isSelected, value);
+    }
+
+    public RelayCommand SelectCommand { get; }
+}
+
+/// <summary>新增传奇装备弹窗的一张传奇装备卡片（点击即加入装备库）。</summary>
+public sealed class EquipmentLegendaryOptionViewModel
+{
+    public EquipmentLegendaryOptionViewModel(LegendaryEquipmentDefinition definition, Action<EquipmentLegendaryOptionViewModel> onAdd)
+    {
+        Definition = definition ?? throw new ArgumentNullException(nameof(definition));
+        AddCommand = new RelayCommand(() => onAdd(this));
+    }
+
+    public LegendaryEquipmentDefinition Definition { get; }
+
+    public string Name => Definition.Name;
+
+    public string TypeName => Definition.TypeName;
+
+    public string CategoryName => Definition.CategoryName;
+
+    public string RequiredLevelText => Definition.RequiredLevelText;
+
+    public string AffixCountText => $"固定词缀 {Definition.AffixCount} 条";
+
+    public string AffixSummary => string.Join("\n", Definition.Entries.Select(e =>
+        e.Affix is not null ? e.Affix.T1.Text.Replace('\n', ' ').Trim() : e.Placeholder!.Trim()));
+
+    public string ToolTipText
+    {
+        get
+        {
+            var lines = new List<string>
+            {
+                $"{Name}（{CategoryName} · {TypeName} · {RequiredLevelText}）",
+                "—— 固定词缀（普通档 T1）——",
+            };
+            foreach (LegendaryEquipmentEntry entry in Definition.Entries)
+            {
+                lines.Add(entry.Affix is not null ? entry.Affix.T1.Text : entry.Placeholder!);
+            }
+
+            lines.Add("点击卡片加入装备库（词缀固定，不可打造编辑）");
+            return string.Join("\n", lines);
+        }
+    }
+
+    public RelayCommand AddCommand { get; }
+}
+
 internal static class EquipmentBrushHelper
 {
     public static SolidColorBrush FromHex(string hex)
@@ -715,6 +938,12 @@ internal static class EquipmentFormatHelper
 {
     public static string ShortAffixText(EquipmentInstance instance)
     {
+        if (instance.Legendary is { } legendary)
+        {
+            var legendaryLines = instance.LegendaryAffixLines.Select(SingleLine).ToList();
+            return legendaryLines.Count == 0 ? "（无词缀）" : string.Join("\n", legendaryLines);
+        }
+
         var lines = new List<string>();
         if (instance.InherentAffixes.Count > 0)
         {
@@ -729,6 +958,18 @@ internal static class EquipmentFormatHelper
 
     public static string FullAffixText(EquipmentInstance instance)
     {
+        if (instance.Legendary is { } legendary)
+        {
+            var legendaryLines = new List<string>
+            {
+                $"装备名称：{legendary.Name}（{legendary.CategoryName} · {legendary.TypeName} · {legendary.RequiredLevelText}）",
+                "品质：传奇（词缀固定，不可打造编辑）",
+                "—— 固定词缀（普通档 T1）——",
+            };
+            legendaryLines.AddRange(instance.LegendaryAffixLines);
+            return string.Join("\n", legendaryLines);
+        }
+
         var lines = new List<string>
         {
             $"装备名称：{instance.DisplayName}（{instance.Base.CategoryName} · {instance.Base.TypeName} · {instance.Base.RequiredLevelText}）",

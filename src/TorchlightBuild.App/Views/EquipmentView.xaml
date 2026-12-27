@@ -452,7 +452,7 @@
                     </StackPanel>
                 </Grid>
 
-                <TextBlock Grid.Row="1" Text="已保存的打造装备；点「词缀」在草稿中编辑并保存，点「装备」穿戴"
+                <TextBlock Grid.Row="1" Text="已保存的打造装备与传奇装备；打造装备点「词缀」可编辑，点「装备」穿戴"
                            FontSize="11.5" Foreground="#8C96AB" Margin="2,0,0,10" TextWrapping="Wrap" />
 
                 <Grid Grid.Row="2">
@@ -485,7 +485,8 @@
                                                            FontFamily="{StaticResource Font.Numeric}" VerticalAlignment="Center" Margin="8,0,0,0" />
                                             </Grid>
 
-                                            <WrapPanel Margin="0,7,0,1">
+                                            <WrapPanel Margin="0,7,0,1"
+                                                       Visibility="{Binding IsCrafted, Converter={StaticResource BoolToVisibility}}">
                                                 <Border Background="#192231" BorderBrush="#2E3C52" BorderThickness="1" CornerRadius="7" Padding="6,1" Margin="0,0,5,4">
                                                     <TextBlock Text="{Binding BaseAffixCountText}" FontSize="10.5" Foreground="#7FD3F2" />
                                                 </Border>
@@ -503,6 +504,13 @@
                                                 </Border>
                                             </WrapPanel>
 
+                                            <WrapPanel Margin="0,7,0,1"
+                                                       Visibility="{Binding IsLegendary, Converter={StaticResource BoolToVisibility}}">
+                                                <Border Background="#231D12" BorderBrush="#7D5E28" BorderThickness="1" CornerRadius="7" Padding="6,1" Margin="0,0,5,4">
+                                                    <TextBlock Text="{Binding LegendaryAffixCountText}" FontSize="10.5" Foreground="#E8C478" />
+                                                </Border>
+                                            </WrapPanel>
+
                                             <TextBlock Text="{Binding AffixSummary}" FontSize="11.5" Foreground="#B8C2D6"
                                                        TextWrapping="Wrap" LineHeight="16" Margin="0,4,0,8" />
 
@@ -510,7 +518,8 @@
                                                 <Button Content="移除" Style="{StaticResource EquipSmallButtonStyle}"
                                                         Command="{Binding RemoveCommand}" Padding="10,3" Margin="0,0,7,0" />
                                                 <Button Content="词缀" Style="{StaticResource EquipSmallButtonStyle}"
-                                                        Command="{Binding EditAffixCommand}" Padding="10,3" Margin="0,0,7,0" />
+                                                        Command="{Binding EditAffixCommand}" Padding="10,3" Margin="0,0,7,0"
+                                                        Visibility="{Binding IsCrafted, Converter={StaticResource BoolToVisibility}}" />
                                                 <Button Content="装备" Style="{StaticResource EquipAddButtonStyle}"
                                                         Command="{Binding EquipCommand}" Padding="12,3" />
                                             </StackPanel>
@@ -526,7 +535,7 @@
                                 IsHitTestVisible="False"
                                 Visibility="{Binding ShowLibraryEmpty, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock Text="装备库为空" FontSize="15" FontWeight="SemiBold" Foreground="#8C96AB" HorizontalAlignment="Center" />
-                        <TextBlock Text="点击右侧「新增打造装备」添加装备"
+                        <TextBlock Text="点击右侧「新增打造装备」或「新增传奇装备」添加装备"
                                    FontSize="12" Foreground="#6E778C" Margin="0,8,0,0" HorizontalAlignment="Center" />
                     </StackPanel>
                 </Grid>
@@ -558,9 +567,14 @@
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                         <Button Content="新增打造装备" Style="{StaticResource EquipAddButtonStyle}"
                                 Command="{Binding OpenCraftDialogCommand}"
-                                FontSize="18" Padding="30,14" MinWidth="220"
+                                FontSize="17" Padding="26,12" MinWidth="220"
                                 ToolTip="依次选择类型与装备基底后开始打造（默认物品等级 100，打造中可下拉切换 100 / 86 / 82），再添加词缀" />
-                        <TextBlock Text="基底自带固有词条（点伤 / 攻速 / 暴击等）&#x0a;基础词条最多 2 条 · 前缀 3 条 · 后缀 3 条&#x0a;至臻词缀与进阶词缀各最多 2 条，超限不可保存&#x0a;可选 T 阶随物品等级变化，默认 T1"
+                        <Button Content="新增传奇装备" Style="{StaticResource EquipAddButtonStyle}"
+                                Command="{Binding OpenLegendaryDialogCommand}"
+                                FontSize="17" Padding="26,12" MinWidth="220" Margin="0,12,0,0"
+                                Foreground="#C89B3C" Background="#231D12" BorderBrush="#C89B3C"
+                                ToolTip="从传奇装备库搜索并选择传奇装备，点击卡片即加入装备库（词缀固定，不可打造编辑）" />
+                        <TextBlock Text="打造装备：基底固有词条 + 基础词条最多 2 条 · 前缀 3 条 · 后缀 3 条&#x0a;至臻词缀与进阶词缀各最多 2 条，超限不可保存&#x0a;传奇装备：来自传奇装备库，词缀固定、不可编辑，可穿戴与移除"
                                    FontSize="12" Foreground="#8C96AB" TextAlignment="Center" LineHeight="20" Margin="0,16,0,0" />
                     </StackPanel>
                 </Grid>
@@ -716,6 +730,128 @@
                                         ToolTip="以默认物品等级 100 进入词缀编辑草稿（进入后可切换 100 / 86 / 82）；满足至臻/进阶各最多 2 条并点击「保存装备」后才会加入装备库" />
                             </StackPanel>
                         </Grid>
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- ==================== 新增传奇装备弹窗（传奇装备库搜索 / 分类 → 点击卡片加入装备库） ==================== -->
+        <Grid Panel.ZIndex="90" Background="#C8000000"
+              Visibility="{Binding IsLegendaryDialogOpen, Converter={StaticResource BoolToVisibility}}">
+            <Border Width="1000" MaxHeight="730" Margin="16"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Background="#141923" BorderBrush="#C89B3C" BorderThickness="1.2" CornerRadius="12" Padding="18,16">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Border Width="4" Height="18" CornerRadius="2" Background="#C89B3C" VerticalAlignment="Center" />
+                            <TextBlock Text="新增传奇装备" FontSize="17" FontWeight="Bold" Foreground="#F4F6FA" Margin="9,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="关闭" Style="{StaticResource EquipSmallButtonStyle}"
+                                Command="{Binding CloseLegendaryDialogCommand}" Padding="12,4" />
+                    </Grid>
+
+                    <TextBlock Grid.Row="1" Text="点击任意传奇装备卡片即加入装备库（词缀固定，普通档 T1，不可打造编辑；可穿戴与移除）"
+                               FontSize="12" Foreground="#E8C478" Margin="2,8,0,10" TextWrapping="Wrap" />
+
+                    <ItemsControl Grid.Row="2" ItemsSource="{Binding LegendaryCategoryOptions}" Margin="0,0,0,8">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource EquipFilterPillStyle}" Content="{Binding Name}"
+                                        Command="{Binding SelectCommand}" ToolTip="{Binding CountText}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <Grid Grid.Row="3">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding LegendaryCountText}" FontSize="12" Foreground="#7FD3F2" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding LegendaryEmptyHint}" FontSize="12" Foreground="#8C96AB" Margin="10,0,0,0" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                <TextBlock Text="搜索传奇装备" FontSize="11.5" Foreground="#8C96AB" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                <TextBox x:Name="LegendarySearchBox" Width="220" Height="28"
+                                         Background="#0B0E14" Foreground="#F4F6FA" CaretBrush="#FFFFFF"
+                                         BorderBrush="#3B4A63" BorderThickness="1" Padding="9,0" FontSize="12"
+                                         VerticalContentAlignment="Center"
+                                         Text="{Binding LegendarySearchText, Mode=OneWay}"
+                                         TextChanged="OnLegendarySearchTextChanged"
+                                         ToolTip="按传奇装备名、类型、分类或词缀文本搜索（空格分隔多个关键词）" />
+                            </StackPanel>
+                        </Grid>
+
+                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <ItemsControl ItemsSource="{Binding LegendaryOptions}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Style="{StaticResource CraftSelectCardStyle}" Width="302" Height="96"
+                                                Margin="0,0,8,8" Padding="10,7" Command="{Binding AddCommand}"
+                                                BorderBrush="#7D5E28" ToolTip="{Binding ToolTipText}">
+                                            <StackPanel>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="Bold"
+                                                                   Foreground="#C89B3C" TextTrimming="CharacterEllipsis" MaxWidth="140" />
+                                                        <TextBlock Text="{Binding TypeName}" FontSize="10.5" Foreground="#8CCBFF"
+                                                                   Margin="6,0,0,0" VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                    <TextBlock Grid.Column="1" Text="{Binding RequiredLevelText}" FontSize="10.5"
+                                                               Foreground="#E8C478" VerticalAlignment="Center" />
+                                                </Grid>
+                                                <TextBlock Text="{Binding AffixSummary}" FontSize="10.5" Foreground="#B8C2D6"
+                                                           TextWrapping="Wrap" MaxHeight="45" Margin="0,5,0,0" LineHeight="15" />
+                                            </StackPanel>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Grid>
+
+                    <Grid Grid.Row="4" Margin="0,10,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="加入后显示在中间「装备库」，名称暗金色，词缀固定不可编辑" FontSize="12"
+                                   Foreground="#8C96AB" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Content="完成" Style="{StaticResource EquipSmallButtonStyle}"
+                                Command="{Binding CloseLegendaryDialogCommand}" Padding="18,6" />
                     </Grid>
                 </Grid>
             </Border>
