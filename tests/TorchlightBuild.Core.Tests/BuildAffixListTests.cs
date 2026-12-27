@@ -427,6 +427,23 @@ public class BuildAffixListTests
     }
 
     [Fact]
+    public void Build_LoneWalkers_AuraChoice_Lists_Concrete_Aura_Line()
+    {
+        var state = new BuildState();
+        LegendaryEquipmentDefinition def = LegendaryEquipmentDatabase.Default.Find("lone-walkers-boots")!;
+        EquipmentInstance inst = state.Equipment.AddLegendary(def);
+        Assert.True(state.Equipment.EquipAuto(inst.InstanceId));
+        Assert.True(inst.SetLegendaryEntryChoice(0, 2));
+
+        BuildAffixGroup group = BuildAffixListBuilder.Build(state).Groups.Single(g => g.SourceTab == "装备");
+        Assert.Equal(4, group.Lines.Count);
+        Assert.Equal("你拥有 20 级精密 深层苦痛", group.Lines[0].Text);
+        Assert.Equal("T1", group.Lines[0].TierBadge);
+        Assert.Equal("传奇词缀", group.Lines[0].Name);
+        Assert.False(group.Lines[0].IsEmpty);
+    }
+
+    [Fact]
     public void Build_EquippedLegendary_ListsFixedTierAffixesWithAccent()
     {
         var state = new BuildState();

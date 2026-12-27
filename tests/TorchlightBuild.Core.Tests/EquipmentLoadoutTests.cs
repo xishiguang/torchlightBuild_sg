@@ -945,9 +945,11 @@ public class EquipmentLoadoutTests
     public void Legendary_Placeholder_Has_No_Roll_And_SetRollValues_Normalizes_Input()
     {
         var loadout = new EquipmentLoadout(Db);
-        LegendaryEquipmentDefinition def = LegendaryEquipmentDatabase.Default.Items.First(l => l.PlaceholderCount > 0);
+        LegendaryEquipmentDefinition def = LegendaryEquipmentDatabase.Default.Items
+            .First(l => l.Entries.Any(e => e.IsPlaceholder && !e.HasChoiceOptions)
+                && l.Entries.Any(e => e.Affix is { } a && a.T1.HasRange));
         EquipmentInstance inst = loadout.AddLegendary(def);
-        int placeholderIdx = def.Entries.ToList().FindIndex(e => e.IsPlaceholder);
+        int placeholderIdx = def.Entries.ToList().FindIndex(e => e.IsPlaceholder && !e.HasChoiceOptions);
         Assert.False(inst.SetLegendaryEntryRoll(placeholderIdx, 0, 1));
         Assert.False(inst.SetLegendaryEntryRollValues(placeholderIdx, new[] { 1.0 }));
         Assert.Empty(inst.LegendaryEntryRollValuesAt(placeholderIdx));
@@ -958,5 +960,71 @@ public class EquipmentLoadoutTests
         Assert.Equal(tier.Ranges.Select(r => r.Max).ToArray(), inst.LegendaryEntryRollValuesAt(affixIdx).ToArray());
         Assert.True(inst.SetLegendaryEntryRollValues(affixIdx, new[] { 1e9 }));
         Assert.Equal(tier.Ranges[0].Max, inst.LegendaryEntryRollValuesAt(affixIdx)[0], 6);
+    }
+
+    [Fact]
+    public void LoneWalkers_RandomPrecisionAura_Options_Are_Selectable_As_Roll()
+    {
+        var loadout = new EquipmentLoadout(Db);
+        LegendaryEquipmentDefinition def = LegendaryEquipmentDatabase.Default.Find("lone-walkers-boots")!;
+        LegendaryEquipmentEntry auraEntry = def.Entries[0];
+        Assert.True(auraEntry.IsPlaceholder);
+        Assert.True(auraEntry.HasChoiceOptions);
+        Assert.Equal(4, auraEntry.ChoiceOptions.Count);
+        Assert.Equal(3, def.AffixCount);
+        Assert.Equal(1, def.PlaceholderCount);
+
+        EquipmentInstance inst = loadout.AddLegendary(def);
+        Assert.Equal(0, inst.LegendaryEntryChoiceIndexAt(0));
+        Assert.Equal("1", inst.LegendaryEntryTierAt(0));
+        Assert.Equal("T1", inst.LegendaryEntryTierLabelAt(0));
+        Assert.Equal("你拥有 20 级精密 法术增幅", inst.LegendaryAffixLines[0]);
+
+        string[] expectedT1 =
+        {
+            "你拥有 20 级精密 法术增幅",
+            "你拥有 20 级精密 暴虐",
+            "你拥有 20 级精密 深层苦痛",
+            "你拥有 20 级精密 激进号令",
+        };
+        for (int i = 0; i < expectedT1.Length; i++)
+        {
+            Assert.True(inst.SetLegendaryEntryChoice(0, i));
+            Assert.Equal(i, inst.LegendaryEntryChoiceIndexAt(0));
+            Assert.Equal(expectedT1[i], inst.LegendaryAffixLines[0]);
+        }
+
+        Assert.False(inst.SetLegendaryEntryChoice(0, -1));
+        Assert.False(inst.SetLegendaryEntryChoice(0, 4));
+        Assert.False(inst.SetLegendaryEntryRoll(0, 0, 20)); // T1 等级固定 20，无数值 roll 区间
+
+        // T0 侵蚀档：候选不变，等级为 (25-30) 可 roll
+        Assert.True(inst.SetLegendaryEntryTier(0, LegendaryAffixTier.CorrodedTier));
+        Assert.Equal(3, inst.LegendaryEntryChoiceIndexAt(0));
+        Assert.Equal("T0", inst.LegendaryEntryTierLabelAt(0));
+        Assert.Equal("你拥有 30 级精密 激进号令", inst.LegendaryAffixLines[0]);
+        Assert.True(inst.SetLegendaryEntryRoll(0, 0, 25));
+        Assert.Equal("你拥有 25 级精密 激进号令", inst.LegendaryAffixLines[0]);
+
+        // 切换 T1 保留所选光环，等级回到 20
+        Assert.True(inst.SetLegendaryEntryTier(0, LegendaryAffixTier.NormalTier));
+        Assert.Equal("你拥有 20 级精密 激进号令", inst.LegendaryAffixLines[0]);
+
+        // 副本保留光环选择与 roll
+        Assert.True(inst.SetLegendaryEntryTier(0, LegendaryAffixTier.CorrodedTier));
+        Assert.True(inst.SetLegendaryEntryRoll(0, 0, 27));
+        EquipmentInstance copy = inst.CreateCopy("aura-copy");
+        Assert.Equal(3, copy.LegendaryEntryChoiceIndexAt(0));
+        Assert.Equal("你拥有 27 级精密 激进号令", copy.LegendaryAffixLines[0]);
+        Assert.True(copy.SetLegendaryEntryChoice(0, 1));
+        Assert.Equal("你拥有 30 级精密 暴虐", copy.LegendaryAffixLines[0]);
+        Assert.Equal("你拥有 27 级精密 激进号令", inst.LegendaryAffixLines[0]);
+
+        // 普通占位词条不支持候选选择
+        LegendaryEquipmentDefinition other = LegendaryEquipmentDatabase.Default.Find("bodhi-girdle")!;
+        EquipmentInstance otherInst = loadout.AddLegendary(other);
+        int pureIdx = other.Entries.ToList().FindIndex(e => e.IsPlaceholder && !e.HasChoiceOptions);
+        Assert.False(otherInst.SetLegendaryEntryChoice(pureIdx, 0));
+        Assert.Equal(-1, otherInst.LegendaryEntryChoiceIndexAt(pureIdx));
     }
 }

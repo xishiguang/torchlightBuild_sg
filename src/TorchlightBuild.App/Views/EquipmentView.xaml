@@ -987,7 +987,7 @@
                     </Grid>
 
                     <StackPanel Grid.Row="1" Margin="2,8,0,12">
-                        <TextBlock Text="每条词缀可独立选择 T1 普通档或 T0 侵蚀档，并在下方选择各数值区间的 roll 值（默认满值，切换档位后重置满值）；修改即时生效，占位文本不随档位变化。装备已穿戴时会同步更新计算页词缀与数值。"
+                        <TextBlock Text="每条词缀可独立选择 T1 普通档或 T0 侵蚀档，并在下方选择各数值区间的 roll 值（默认满值，切换档位后重置满值）；独行者之靴的随机精密光环可在 Roll 值中选择具体光环（T0 侵蚀档还可选光环等级）。修改即时生效，同步更新装备库与计算页。"
                                    FontSize="11.5" Foreground="#8C96AB" TextWrapping="Wrap" />
                         <TextBlock Text="{Binding LegendaryAffixTierSummaryText}" FontSize="12" FontWeight="Bold"
                                    Foreground="#E8C478" Margin="0,5,0,0" />
@@ -1021,7 +1021,7 @@
                                                           ItemsSource="{Binding Options}"
                                                           SelectedItem="{Binding SelectedOption, Mode=TwoWay}"
                                                           HorizontalAlignment="Left"
-                                                          Visibility="{Binding HasAffix, Converter={StaticResource BoolToVisibility}}"
+                                                          Visibility="{Binding HasTierSelection, Converter={StaticResource BoolToVisibility}}"
                                                           ToolTip="选择本条词缀的档位">
                                                     <ComboBox.ItemTemplate>
                                                         <DataTemplate>
@@ -1038,32 +1038,43 @@
                                                 <TextBlock Text="{Binding Text}" FontSize="12.5" FontWeight="SemiBold"
                                                            Foreground="#F4F6FA" TextWrapping="Wrap" LineHeight="18" />
                                                 <StackPanel Orientation="Horizontal" Margin="0,6,0,0" VerticalAlignment="Center"
-                                                            Visibility="{Binding HasRollFields, Converter={StaticResource BoolToVisibility}}">
+                                                            Visibility="{Binding HasAnyRollOptions, Converter={StaticResource BoolToVisibility}}">
                                                     <TextBlock Text="Roll 值" FontSize="11.5" FontWeight="SemiBold"
                                                                Foreground="#E8C478" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                                    <ItemsControl ItemsSource="{Binding RollFields}">
-                                                        <ItemsControl.ItemsPanel>
-                                                            <ItemsPanelTemplate>
-                                                                <WrapPanel Orientation="Horizontal" />
-                                                            </ItemsPanelTemplate>
-                                                        </ItemsControl.ItemsPanel>
-                                                        <ItemsControl.ItemTemplate>
-                                                            <DataTemplate>
-                                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,10,2"
-                                                                            ToolTip="{Binding ToolTipText}">
-                                                                    <TextBlock Text="{Binding LabelText}" FontSize="11" Foreground="#C9D4E6"
-                                                                               VerticalAlignment="Center" Margin="0,0,5,0"
-                                                                               FontFamily="{StaticResource Font.Numeric}" />
-                                                                    <ComboBox Style="{StaticResource EquipRollComboBoxStyle}" Width="86" Height="26"
-                                                                              ItemsSource="{Binding Options}"
-                                                                              SelectedItem="{Binding SelectedOption, Mode=TwoWay}"
-                                                                              AutomationProperties.Name="{Binding LabelText}" />
-                                                                </StackPanel>
-                                                            </DataTemplate>
-                                                        </ItemsControl.ItemTemplate>
-                                                    </ItemsControl>
+                                                    <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,10,2"
+                                                                    Visibility="{Binding HasChoices, Converter={StaticResource BoolToVisibility}}">
+                                                            <TextBlock Text="光环" FontSize="11" Foreground="#C9D4E6"
+                                                                       VerticalAlignment="Center" Margin="0,0,5,0" />
+                                                            <ComboBox Style="{StaticResource EquipRollComboBoxStyle}" Width="235" Height="26"
+                                                                      ItemsSource="{Binding ChoiceOptions}"
+                                                                      SelectedItem="{Binding SelectedChoice, Mode=TwoWay}"
+                                                                      AutomationProperties.Name="随机精密光环" />
+                                                        </StackPanel>
+                                                        <ItemsControl ItemsSource="{Binding RollFields}">
+                                                            <ItemsControl.ItemsPanel>
+                                                                <ItemsPanelTemplate>
+                                                                    <WrapPanel Orientation="Horizontal" />
+                                                                </ItemsPanelTemplate>
+                                                            </ItemsControl.ItemsPanel>
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,10,2"
+                                                                                ToolTip="{Binding ToolTipText}">
+                                                                        <TextBlock Text="{Binding LabelText}" FontSize="11" Foreground="#C9D4E6"
+                                                                                   VerticalAlignment="Center" Margin="0,0,5,0"
+                                                                                   FontFamily="{StaticResource Font.Numeric}" />
+                                                                        <ComboBox Style="{StaticResource EquipRollComboBoxStyle}" Width="86" Height="26"
+                                                                                  ItemsSource="{Binding Options}"
+                                                                                  SelectedItem="{Binding SelectedOption, Mode=TwoWay}"
+                                                                                  AutomationProperties.Name="{Binding LabelText}" />
+                                                                    </StackPanel>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                    </WrapPanel>
                                                 </StackPanel>
-                                                <StackPanel Margin="0,5,0,0" Visibility="{Binding HasAffix, Converter={StaticResource BoolToVisibility}}">
+                                                <StackPanel Margin="0,5,0,0" Visibility="{Binding HasTierSelection, Converter={StaticResource BoolToVisibility}}">
                                                     <TextBlock Text="{Binding T1Preview}" FontSize="10.5" Foreground="#AEB8CC"
                                                                TextWrapping="Wrap" LineHeight="15" />
                                                     <TextBlock Text="{Binding T0Preview}" FontSize="10.5" Foreground="#C9A0F0"

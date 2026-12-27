@@ -113,6 +113,7 @@ public sealed class EquipmentInstance
     private readonly EquipmentAffixChoice?[] _suffixes = new EquipmentAffixChoice?[CraftedSlotCount];
     private readonly List<string> _legendaryEntryTiers = new();
     private readonly List<double[]?> _legendaryEntryRollValues = new();
+    private readonly List<int> _legendaryEntryChoices = new();
 
     public EquipmentInstance(
         string instanceId,
@@ -174,10 +175,13 @@ public sealed class EquipmentInstance
         {
             foreach (LegendaryEquipmentEntry entry in legendary.Entries)
             {
-                _legendaryEntryTiers.Add(entry.Affix is not null ? normalizedTier : string.Empty);
-                _legendaryEntryRollValues.Add(entry.Affix is { } affix
+                bool selectableTier = entry.Affix is not null || entry.HasChoiceOptions;
+                _legendaryEntryTiers.Add(selectableTier ? normalizedTier : string.Empty);
+                LegendaryAffixDefinition? initialAffix = entry.Affix ?? (entry.HasChoiceOptions ? entry.ChoiceOptions[0] : null);
+                _legendaryEntryRollValues.Add(initialAffix is { } affix
                     ? DefaultRollValues(affix.FindTier(normalizedTier) ?? affix.T1)
                     : null);
+                _legendaryEntryChoices.Add(entry.HasChoiceOptions ? 0 : -1);
             }
         }
 
@@ -237,7 +241,7 @@ public sealed class EquipmentInstance
             int n1 = 0, n0 = 0;
             for (int i = 0; i < Legendary.Entries.Count; i++)
             {
-                if (Legendary.Entries[i].Affix is null)
+                if (Legendary.Entries[i].Affix is null && !Legendary.Entries[i].HasChoiceOptions)
                 {
                     continue;
                 }
@@ -271,14 +275,14 @@ public sealed class EquipmentInstance
     public string LegendaryEntryTierLabelAt(int entryIndex)
         => LegendaryEntryTierAt(entryIndex) is { Length: > 0 } tier ? "T" + tier : string.Empty;
 
-    /// <summary>单独设置第 <paramref name="entryIndex"/> 个词条位的词缀档位（<c>1</c> = T1 普通 / <c>0</c> = T0 侵蚀）；占位文本或非法参数返回 <c>false</c>。切换档位后该词条 roll 值重置为新档位满值。</summary>
+    /// <summary>单独设置第 <paramref name="entryIndex"/> 个词条位的词缀档位（<c>1</c> = T1 普通 / <c>0</c> = T0 侵蚀）；纯占位文本或非法参数返回 <c>false</c>。切换档位后该词条 roll 值重置为新档位满值。</summary>
     public bool SetLegendaryEntryTier(int entryIndex, string tier)
     {
         string normalized = (tier ?? string.Empty).Trim();
         if (Legendary is null
             || entryIndex < 0
             || entryIndex >= Legendary.Entries.Count
-            || Legendary.Entries[entryIndex].Affix is not { } affix
+            || ResolveLegendaryEntryAffix(entryIndex) is not { } affix
             || (normalized != LegendaryAffixTier.NormalTier && normalized != LegendaryAffixTier.CorrodedTier))
         {
             return false;
@@ -291,6 +295,70 @@ public sealed class EquipmentInstance
         }
 
         return true;
+    }
+
+    /// <summary>带候选池的占位词条当前选中的候选下标；非候选池词条返回 <c>-1</c>。</summary>
+    public int LegendaryEntryChoiceIndexAt(int entryIndex)
+        => Legendary is not null && entryIndex >= 0 && entryIndex < _legendaryEntryChoices.Count
+            ? _legendaryEntryChoices[entryIndex]
+            : -1;
+
+    /// <summary>带候选池的占位词条当前选中候选词缀的 T1 modifierId（供导出持久化）；非候选池词条返回 <c>null</c>。</summary>
+    public string? LegendaryEntryChoiceModifierIdAt(int entryIndex)
+    {
+        LegendaryAffixDefinition? affix = ResolveLegendaryEntryAffix(entryIndex);
+        return Legendary is not null
+            && entryIndex >= 0
+            && entryIndex < Legendary.Entries.Count
+            && Legendary.Entries[entryIndex].Affix is null
+            && Legendary.Entries[entryIndex].HasChoiceOptions
+            && affix is not null
+            ? affix.T1.ModifierId
+            : null;
+    }
+
+    /// <summary>设置带候选池的占位词条所选中的候选词缀（如独行者之靴 4 种精密光环之一）；切换后该词条数值 roll 重置为新候选当前档位的满值。</summary>
+    public bool SetLegendaryEntryChoice(int entryIndex, int choiceIndex)
+    {
+        if (Legendary is null
+            || entryIndex < 0
+            || entryIndex >= Legendary.Entries.Count
+            || !Legendary.Entries[entryIndex].HasChoiceOptions
+            || choiceIndex < 0
+            || choiceIndex >= Legendary.Entries[entryIndex].ChoiceOptions.Count)
+        {
+            return false;
+        }
+
+        _legendaryEntryChoices[entryIndex] = choiceIndex;
+        LegendaryAffixDefinition affix = Legendary.Entries[entryIndex].ChoiceOptions[choiceIndex];
+        _legendaryEntryRollValues[entryIndex] = DefaultRollValues(affix.FindTier(LegendaryEntryTierAt(entryIndex)) ?? affix.T1);
+        return true;
+    }
+
+    private LegendaryAffixDefinition? ResolveLegendaryEntryAffix(int entryIndex)
+    {
+        if (Legendary is null || entryIndex < 0 || entryIndex >= Legendary.Entries.Count)
+        {
+            return null;
+        }
+
+        LegendaryEquipmentEntry entry = Legendary.Entries[entryIndex];
+        if (entry.Affix is not null)
+        {
+            return entry.Affix;
+        }
+
+        if (entry.HasChoiceOptions && entryIndex < _legendaryEntryChoices.Count)
+        {
+            int idx = _legendaryEntryChoices[entryIndex];
+            if (idx >= 0 && idx < entry.ChoiceOptions.Count)
+            {
+                return entry.ChoiceOptions[idx];
+            }
+        }
+
+        return null;
     }
 
     /// <summary>获取第 <paramref name="entryIndex"/> 个词条位当前档位各数值项的 roll 值（与档位 <c>Ranges</c> 下标对齐；固定值项为其固定值）。占位文本或越界返回空列表。</summary>
@@ -313,7 +381,7 @@ public sealed class EquipmentInstance
         if (Legendary is null
             || entryIndex < 0
             || entryIndex >= Legendary.Entries.Count
-            || Legendary.Entries[entryIndex].Affix is not { } affix
+            || ResolveLegendaryEntryAffix(entryIndex) is not { } affix
             || _legendaryEntryRollValues[entryIndex] is not { } current
             || double.IsNaN(value)
             || double.IsInfinity(value))
@@ -337,7 +405,7 @@ public sealed class EquipmentInstance
         if (Legendary is null
             || entryIndex < 0
             || entryIndex >= Legendary.Entries.Count
-            || Legendary.Entries[entryIndex].Affix is not { } affix
+            || ResolveLegendaryEntryAffix(entryIndex) is not { } affix
             || _legendaryEntryRollValues[entryIndex] is not { } current)
         {
             return false;
@@ -396,7 +464,7 @@ public sealed class EquipmentInstance
         string? common = null;
         for (int i = 0; i < Legendary.Entries.Count; i++)
         {
-            if (Legendary.Entries[i].Affix is null)
+            if (Legendary.Entries[i].Affix is null && !Legendary.Entries[i].HasChoiceOptions)
             {
                 continue;
             }
@@ -415,7 +483,7 @@ public sealed class EquipmentInstance
         return common ?? LegendaryAffixTier.NormalTier;
     }
 
-    /// <summary>传奇装备按页面顺序展示的词缀行（各真实词缀取自身所选 T1 / T0 档并按所选 roll 值渲染的文本，占位文本原样保留）；打造装备为空。</summary>
+    /// <summary>传奇装备按页面顺序展示的词缀行（各真实词缀取自身所选 T1 / T0 档并按所选 roll 值渲染文本；带候选池的占位词条渲染所选候选词缀并按数值 roll 渲染，其余占位文本原样保留）；打造装备为空。</summary>
     public IReadOnlyList<string> LegendaryAffixLines
     {
         get
@@ -429,14 +497,14 @@ public sealed class EquipmentInstance
             for (int i = 0; i < Legendary.Entries.Count; i++)
             {
                 LegendaryEquipmentEntry e = Legendary.Entries[i];
-                if (e.Affix is null)
+                if (ResolveLegendaryEntryAffix(i) is { } affix)
                 {
-                    lines.Add(e.Placeholder!);
+                    LegendaryAffixTier tier = affix.FindTier(_legendaryEntryTiers[i]) ?? affix.T1;
+                    lines.Add(tier.TextForValues(_legendaryEntryRollValues[i]));
                 }
                 else
                 {
-                    LegendaryAffixTier tier = e.Affix.FindTier(_legendaryEntryTiers[i]) ?? e.Affix.T1;
-                    lines.Add(tier.TextForValues(_legendaryEntryRollValues[i]));
+                    lines.Add(e.Placeholder!);
                 }
             }
 
@@ -887,6 +955,11 @@ public sealed class EquipmentInstance
             for (int i = 0; i < _legendaryEntryRollValues.Count && i < other._legendaryEntryRollValues.Count; i++)
             {
                 _legendaryEntryRollValues[i] = other._legendaryEntryRollValues[i]?.ToArray();
+            }
+
+            for (int i = 0; i < _legendaryEntryChoices.Count && i < other._legendaryEntryChoices.Count; i++)
+            {
+                _legendaryEntryChoices[i] = other._legendaryEntryChoices[i];
             }
         }
     }
