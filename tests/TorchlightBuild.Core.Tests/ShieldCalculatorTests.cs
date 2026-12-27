@@ -1,0 +1,96 @@
+using TorchlightBuild.Core.Calculation;
+using TorchlightBuild.Core.Items;
+using Xunit;
+
+namespace TorchlightBuild.Core.Tests;
+
+public class ShieldCalculatorTests
+{
+    private static BuildAffixList ListOf(params (string Slot, string Badge, string Name, string Text)[] lines)
+    {
+        var group = new BuildAffixGroup(
+            SourceTab: "装备",
+            SourceBadge: "胸甲",
+            ItemTitle: "胸甲 · 测试胸甲",
+            ItemSubtitle: "",
+            AccentHex: "#FFFFFF",
+            Lines: lines
+                .Select(l => new BuildAffixLine(l.Slot, l.Badge, l.Name, l.Text, IsEmpty: false))
+                .ToList());
+        return new BuildAffixList(new[] { group }, Array.Empty<BuildAffixTab>(), 1, group.AffixCount, 0);
+    }
+
+    private static BuildAffixList Single(string text, string badge = "T1")
+        => ListOf(("前缀 1", badge, "前缀", text));
+
+    [Fact]
+    public void BaseShield_IsZero_And_NoAffixes_YieldsZero()
+    {
+        var result = ShieldCalculator.Calculate(90, BuildAffixList.Empty);
+
+        Assert.Equal(0, result.BaseShield);
+        Assert.Equal(0, result.FlatTotal);
+        Assert.Equal(0, result.PercentTotal);
+        Assert.Equal(0, result.MaxShield);
+        Assert.Empty(result.Contributions);
+    }
+
+    [Theory]
+    [InlineData("+180 最大护盾", ShieldAffixKind.Flat, 180)]
+    [InlineData("+(100-120) 最大护盾", ShieldAffixKind.Flat, 120)]
+    [InlineData("+8% 最大护盾", ShieldAffixKind.Percent, 8)]
+    [InlineData("(-25--10)% 最大护盾", ShieldAffixKind.Percent, -10)]
+    [InlineData("+50 该装备护盾", ShieldAffixKind.Flat, 50)]
+    [InlineData("+(100-112)% 该装备护盾", ShieldAffixKind.Percent, 112)]
+    [InlineData("+16% 最大生命和最大护盾", ShieldAffixKind.Percent, 16)]
+    [InlineData("+20% 最大生命、最大魔力和最大护盾", ShieldAffixKind.Percent, 20)]
+    [InlineData("+150 最大生命和最大护盾", ShieldAffixKind.Flat, 150)]
+    public void ParsesShieldAndCompoundAffixes(string text, ShieldAffixKind expectedKind, double expectedValue)
+    {
+        var result = ShieldCalculator.Calculate(90, Single(text));
+
+        var contribution = Assert.Single(result.Contributions);
+        Assert.Equal(expectedKind, contribution.Kind);
+        Assert.Equal(expectedValue, contribution.Value);
+    }
+
+    [Theory]
+    [InlineData("+(11-12)% 护盾返还")]
+    [InlineData("+(15-20)% 护盾充能速度")]
+    [InlineData("+(10-14)% 召唤物最大护盾")]
+    [InlineData("召唤物 +200 最大护盾")]
+    [InlineData("召唤物 +15% 最大护盾")]
+    [InlineData("每 100 最大护盾 +2% 伤害")]
+    [InlineData("最大护盾高于 1000 时，额外 +20% 伤害")]
+    [InlineData("护盾充能：每秒回复 20% 最大护盾")]
+    public void IgnoresNonShieldValueTexts(string text)
+    {
+        var result = ShieldCalculator.Calculate(90, Single(text));
+
+        Assert.Empty(result.Contributions);
+        Assert.Equal(0, result.MaxShield);
+    }
+
+    [Fact]
+    public void Formula_IsBasePlusFlat_TimesOnePlusPercent_AndScalesTalentPoints()
+    {
+        BuildAffixList list = ListOf(
+            ("基础", "", "固有词条", "+200 最大护盾"),
+            ("后缀 1", "T1", "后缀", "+20% 最大护盾"),
+            ("树节点", "2/3 点", "天赋", "+3% 最大护盾"));
+        var result = ShieldCalculator.Calculate(1, list);
+
+        Assert.Equal(200, result.FlatTotal);
+        Assert.Equal(26, result.PercentTotal); // 20% + 3% × 2 点
+        Assert.Equal(200 * 1.26, result.MaxShield, precision: 6);
+        Assert.Equal(252, result.RoundedMaxShield);
+    }
+
+    [Fact]
+    public void NegativePercent_CanReduceShield_AndClampsAtZero()
+    {
+        var result = ShieldCalculator.Calculate(90, Single("+100 最大护盾\n-120% 最大护盾"));
+        Assert.Equal(-120, result.PercentTotal);
+        Assert.Equal(0, result.MaxShield);
+    }
+}

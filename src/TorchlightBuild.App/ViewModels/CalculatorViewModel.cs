@@ -9,19 +9,23 @@ using TorchlightBuild.Core.Items;
 namespace TorchlightBuild.App.ViewModels;
 
 /// <summary>
-/// 「计算」页：左半边为计算值面板（生命 / 护盾 / 魔力 / 火焰抗性 / 闪电抗性 / 冰霜抗性 / 腐蚀抗性），
+/// 「计算」页：左半边为计算值面板（生命 / 护盾 / 魔力 / 护甲 / 闪避 / 火焰抗性 / 闪电抗性 / 冰霜抗性 / 腐蚀抗性），
 /// 右半边为汇总各来源页签物品词缀的三级可折叠列表（来源页签 → 实际物品 → 物品上的词条）。
-/// 生命（基础 = 37 + 等级 × 13）与魔力（基础 = 35 + 等级 × 5）已接入词缀列表计算，点击可查看来源明细；其余项暂为占位（<c>--</c>）。
+/// 生命（基础 = 37 + 等级 × 13）、护盾（基础 = 0）与魔力（基础 = 35 + 等级 × 5）已接入词缀列表计算，点击可查看来源明细；
+/// 护甲与闪避基础值为 0（词缀计算待接入）；四抗暂为占位（<c>--</c>）。
 /// </summary>
 public sealed class CalculatorViewModel : ObservableObject, IDisposable
 {
     private const string LifeAccentHex = "#E5484D";
+    private const string ShieldAccentHex = "#4CC2FF";
     private const string ManaAccentHex = "#7C8CFF";
 
     private readonly BuildState _state;
     private readonly CalculatorStatValueViewModel _lifeStat;
+    private readonly CalculatorStatValueViewModel _shieldStat;
     private readonly CalculatorStatValueViewModel _manaStat;
     private LifeCalculationResult? _lastLife;
+    private ShieldCalculationResult? _lastShield;
     private ManaCalculationResult? _lastMana;
     private bool _isDetailOpen;
     private string _detailTitle = string.Empty;
@@ -51,6 +55,13 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             isClickable: true,
             toolTipText: "生命 =（37 + 等级 × 13 + 基础值合计）×（1 + 百分比合计%）；点击查看影响生命的词缀明细",
             onClick: () => OpenDetail(DetailStatKind.Life));
+        _shieldStat = new CalculatorStatValueViewModel(
+            "护盾",
+            ShieldAccentHex,
+            valueText: "--",
+            isClickable: true,
+            toolTipText: "护盾 =（0 + 基础值合计）×（1 + 百分比合计%）；点击查看影响护盾的词缀明细",
+            onClick: () => OpenDetail(DetailStatKind.Shield));
         _manaStat = new CalculatorStatValueViewModel(
             "魔力",
             ManaAccentHex,
@@ -61,8 +72,12 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         SurvivalValues = new[]
         {
             _lifeStat,
-            new CalculatorStatValueViewModel("护盾", "#4CC2FF"),
+            _shieldStat,
             _manaStat,
+            new CalculatorStatValueViewModel("护甲", "#D6A85A", valueText: "0",
+                toolTipText: "护甲：基础值为 0，词缀计算逻辑待接入"),
+            new CalculatorStatValueViewModel("闪避", "#58D6A4", valueText: "0",
+                toolTipText: "闪避：基础值为 0，词缀计算逻辑待接入"),
             new CalculatorStatValueViewModel("火焰抗性", "#F27A4A"),
             new CalculatorStatValueViewModel("闪电抗性", "#E8C34A"),
             new CalculatorStatValueViewModel("冰霜抗性", "#58C6FF"),
@@ -72,7 +87,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         Rebuild();
     }
 
-    /// <summary>左半边计算值列表（顺序固定：生命、护盾、魔力、火焰 / 闪电 / 冰霜 / 腐蚀抗性）。</summary>
+    /// <summary>左半边计算值列表（顺序固定：生命、护盾、魔力、护甲、闪避、火焰 / 闪电 / 冰霜 / 腐蚀抗性）。</summary>
     public IReadOnlyList<CalculatorStatValueViewModel> SurvivalValues { get; }
 
     public ICommand CloseDetailCommand { get; }
@@ -203,6 +218,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private enum DetailStatKind
     {
         Life,
+        Shield,
         Mana,
     }
 
@@ -252,6 +268,9 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         _lastLife = LifeCalculator.Calculate(_state.Level, list);
         _lifeStat.ValueText = _lastLife.RoundedMaxLife.ToString(CultureInfo.InvariantCulture);
 
+        _lastShield = ShieldCalculator.Calculate(_state.Level, list);
+        _shieldStat.ValueText = _lastShield.RoundedMaxShield.ToString(CultureInfo.InvariantCulture);
+
         _lastMana = ManaCalculator.Calculate(_state.Level, list);
         _manaStat.ValueText = _lastMana.RoundedMaxMana.ToString(CultureInfo.InvariantCulture);
 
@@ -277,6 +296,21 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             DetailFormulaHint = "公式：最终生命 =（基础生命 + 基础值合计）×（1 + 百分比合计 ÷ 100）；天赋树节点按已投入点数放大。";
             DetailEmptyHint = "当前词缀列表中暂无影响最大生命的词缀（如「+257 最大生命」「+8% 最大生命」）。";
             DetailContributions = life.Contributions.Select(AffixContributionDetailViewModel.FromLife).ToList();
+        }
+        else if (_openDetailKind == DetailStatKind.Shield && _lastShield is { } shield)
+        {
+            DetailTitle = "护盾 · 词缀影响明细";
+            DetailAccentBrush = ToBrush(ShieldAccentHex);
+            DetailBaseLabel = "基础护盾";
+            DetailBaseValueText = FormatNumber(shield.BaseShield);
+            DetailBaseFormulaText = "玩家基础护盾为 0（不随等级变化）";
+            DetailFlatTotalText = FormatSigned(shield.FlatTotal);
+            DetailPercentTotalText = $"{FormatSigned(shield.PercentTotal)}%";
+            DetailResultLabel = "最终护盾";
+            DetailResultText = shield.RoundedMaxShield.ToString(CultureInfo.InvariantCulture);
+            DetailFormulaHint = "公式：最终护盾 =（基础护盾 0 + 基础值合计）×（1 + 百分比合计 ÷ 100）；计入最大护盾与该装备护盾，天赋树节点按已投入点数放大。";
+            DetailEmptyHint = "当前词缀列表中暂无影响护盾的词缀（如「+180 最大护盾」「+8% 最大护盾」「+50 该装备护盾」）。";
+            DetailContributions = shield.Contributions.Select(AffixContributionDetailViewModel.FromShield).ToList();
         }
         else if (_openDetailKind == DetailStatKind.Mana && _lastMana is { } mana)
         {
@@ -395,7 +429,7 @@ public sealed class AffixGroupViewModel : ObservableObject
 
 /// <summary>
 /// 计算页左半边「计算值」单项（名称 + 数值 + 左侧色条）。
-/// 生命与魔力已接入计算并可通过 <see cref="ClickCommand"/> 打开来源明细；其余项暂为占位文本 <c>--</c>。
+/// 生命、护盾与魔力已接入计算并可通过 <see cref="ClickCommand"/> 打开来源明细；护甲 / 闪避显示基础值 0，四抗暂为占位文本 <c>--</c>。
 /// </summary>
 public sealed class CalculatorStatValueViewModel : ObservableObject
 {
@@ -480,6 +514,10 @@ public sealed class AffixContributionDetailViewModel
             c.KindLabel, c.IsPercent, c.Value, c.TotalValue, c.Multiplier);
 
     public static AffixContributionDetailViewModel FromMana(ManaAffixContribution c)
+        => new(c.SourceTab, c.ItemTitle, c.SlotLabel, c.TierBadge, c.AffixName, c.Text,
+            c.KindLabel, c.IsPercent, c.Value, c.TotalValue, c.Multiplier);
+
+    public static AffixContributionDetailViewModel FromShield(ShieldAffixContribution c)
         => new(c.SourceTab, c.ItemTitle, c.SlotLabel, c.TierBadge, c.AffixName, c.Text,
             c.KindLabel, c.IsPercent, c.Value, c.TotalValue, c.Multiplier);
 

@@ -224,7 +224,7 @@
         <Grid Grid.Row="0" Margin="2,0,0,14">
             <StackPanel>
                 <TextBlock Text="计算" Style="{StaticResource PageTitleStyle}" />
-                <TextBlock Text="左半边为计算值面板（生命、魔力已按词缀列表计算，点击查看来源明细；其余项暂为占位）；右半边汇总展示其他页签物品的词缀列表。"
+                <TextBlock Text="左半边为计算值面板（生命、护盾、魔力已按词缀列表计算，点击查看来源明细；护甲与闪避基础值为 0；四抗暂为占位）；右半边汇总展示其他页签物品的词缀列表。"
                            Style="{StaticResource PageSubtitleStyle}" />
             </StackPanel>
         </Grid>
@@ -344,10 +344,10 @@
                         </StackPanel>
                         <Border HorizontalAlignment="Right" VerticalAlignment="Center"
                                 Background="{StaticResource Brush.AccentSoft}" CornerRadius="6" Padding="8,3">
-                            <TextBlock Text="生命/魔力已接入" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Brush.Accent}" />
+                            <TextBlock Text="生命/护盾/魔力已接入" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Brush.Accent}" />
                         </Border>
                     </Grid>
-                    <TextBlock Text="生命 =（37 + 等级 × 13 + 基础值合计）×（1 + 百分比合计%）；魔力 =（35 + 等级 × 5 + 基础值合计）×（1 + 百分比合计%）；点击行查看明细。"
+                    <TextBlock Text="生命 =（37 + 等级 × 13 + 基础值合计）×（1 + 百分比合计%）；护盾 =（0 + 基础值合计）×（1 + 百分比合计%）；魔力 =（35 + 等级 × 5 + 基础值合计）×（1 + 百分比合计%）；点击行查看明细。"
                                FontSize="12" Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap" Margin="0,0,0,12" />
 
                     <ItemsControl ItemsSource="{Binding SurvivalValues}">
@@ -401,7 +401,7 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
 
-                    <TextBlock Text="提示：生命、魔力会随右栏词缀列表与角色等级自动更新。"
+                    <TextBlock Text="提示：生命、护盾、魔力会随右栏词缀列表自动更新（生命、魔力另随等级变化）。"
                                FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap" Margin="2,4,0,0" />
                 </StackPanel>
             </Border>
