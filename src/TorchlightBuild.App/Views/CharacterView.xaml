@@ -794,10 +794,11 @@
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
-                                        <Border Width="48" Height="48" CornerRadius="9" Background="#1A1F2B"
+                                        <!-- 追忆原图为 112×160（7:10），位置框按同比例，等比适应不拉伸 -->
+                                        <Border Width="35" Height="50" CornerRadius="9" Background="#1A1F2B"
                                                 BorderBrush="{StaticResource Brush.Border}" BorderThickness="1">
                                             <Grid>
-                                                <Image Source="{Binding Icon}" Stretch="UniformToFill"
+                                                <Image Source="{Binding Icon}" Stretch="Uniform"
                                                        RenderOptions.BitmapScalingMode="HighQuality" />
                                                 <TextBlock Text="{Binding IndexText}"
                                                            FontSize="20" FontWeight="Bold"
@@ -1374,9 +1375,9 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <Border Width="42" Height="42" CornerRadius="8" Background="#1A1F2B"
+                            <Border Width="30" Height="43" CornerRadius="8" Background="#1A1F2B"
                                     BorderBrush="{StaticResource Brush.Border}" BorderThickness="1">
-                                <Image Source="{Binding MemoryEditor.Icon}" Stretch="UniformToFill"
+                                <Image Source="{Binding MemoryEditor.Icon}" Stretch="Uniform"
                                        RenderOptions.BitmapScalingMode="HighQuality" />
                             </Border>
                             <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">

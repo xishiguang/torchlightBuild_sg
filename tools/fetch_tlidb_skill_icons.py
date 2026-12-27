@@ -57,7 +57,9 @@ def download(url, cache_path):
 def save_png(data, out_path):
     im = Image.open(io.BytesIO(data)).convert("RGBA")
     if im.size != (SIZE, SIZE):
-        im = im.resize((SIZE, SIZE), Image.LANCZOS)
+        # 等比缩放适配最大边长，禁止把非正方形原图强制挤成正方形
+        scale = min(SIZE / im.width, SIZE / im.height)
+        im = im.resize((max(1, round(im.width * scale)), max(1, round(im.height * scale))), Image.LANCZOS)
     q = im.quantize(colors=256, method=Image.FASTOCTREE, dither=Image.NONE)
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     q.save(out_path, "PNG", optimize=True)
