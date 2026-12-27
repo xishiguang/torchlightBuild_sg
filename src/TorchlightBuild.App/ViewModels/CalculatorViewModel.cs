@@ -157,7 +157,6 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 "#58D6A4",
                 new[]
                 {
-                    LinkedStat(DetailStatKind.OneShotLine, "一击线", "#FF6B6D", "一击承受线估算 = 有效生命池 ÷ [（1 − 护甲物理减伤率）×（1 − 词缀减伤率）]"),
                     _lifeStat,
                     _shieldStat,
                     _manaStat,
@@ -627,7 +626,6 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         CoreOutput,
         MoveSpeed,
         SkillRange,
-        OneShotLine,
         SurvivalValue,
         Armor,
         Evasion,
@@ -758,12 +756,6 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         _linkedStatVms[DetailStatKind.SurvivalValue].ValueText =
             _lastSurvivalValue.SurvivalValuePercent.ToString("0.##", CultureInfo.InvariantCulture) + "%";
 
-        double armorValue = _statResults[CalcAffixStatRow.Armor].ResultValue;
-        double armorReduction = Math.Min(ArmorFormula.PlayerReduction(armorValue, _state.EnemyLevel), GameConstants.ArmorDamageReductionCap);
-        double wordReduction = Math.Clamp(_statResults[CalcAffixStatRow.DamageReduction].ResultValue / 100.0, 0, 0.95);
-        double oneShotLine = pool / Math.Max(0.05, (1 - armorReduction) * (1 - wordReduction));
-        _linkedStatVms[DetailStatKind.OneShotLine].ValueText = ((long)Math.Round(oneShotLine, MidpointRounding.AwayFromZero)).ToString(CultureInfo.InvariantCulture);
-
         if (IsDetailOpen)
         {
             RefreshDetailContent();
@@ -835,10 +827,6 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             DetailFormulaHint = "公式：最终魔力 = 基础值合计 ×（1 + 百分比合计 ÷ 100）×（1 + 额外合计 ÷ 100）。基础值合计 = 基础魔力 + 固定魔力词缀；普通最大魔力% 相加，「额外 +N% 最大魔力」独立相乘；天赋树节点按已投入点数放大。";
             DetailEmptyHint = "当前词缀列表中暂无影响最大魔力的词缀（如「+180 最大魔力」「+8% 最大魔力」）。";
             DetailContributions = mana.Contributions.Select(AffixContributionDetailViewModel.FromMana).ToList();
-        }
-        else if (_openDetailKind == DetailStatKind.OneShotLine && _lastLife is { } oneLife && _lastShield is { } oneShield)
-        {
-            ApplyOneShotDetail(oneLife, oneShield);
         }
         else if (_openDetailKind == DetailStatKind.SurvivalValue && _lastSurvivalValue is { } sv)
         {
@@ -958,51 +946,6 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         }
 
         DetailContributions = items;
-    }
-
-    private void ApplyOneShotDetail(LifeCalculationResult life, ShieldCalculationResult shield)
-    {
-        long pool = life.RoundedMaxLife + shield.RoundedMaxShield;
-        double armorValue = _statResults[CalcAffixStatRow.Armor].ResultValue;
-        double armorReduction = Math.Min(ArmorFormula.PlayerReduction(armorValue, _state.EnemyLevel), GameConstants.ArmorDamageReductionCap);
-        double wordReductionPercent = _statResults[CalcAffixStatRow.DamageReduction].ResultValue;
-        double wordReduction = Math.Clamp(wordReductionPercent / 100.0, 0, 0.95);
-        double oneShot = pool / Math.Max(0.05, (1 - armorReduction) * (1 - wordReduction));
-        long rounded = (long)Math.Round(oneShot, MidpointRounding.AwayFromZero);
-
-        DetailTitle = "一击线 · 词缀影响明细";
-        DetailAccentBrush = ToBrush("#FF6B6D");
-        DetailBaseLabel = "有效生命池";
-        DetailBaseValueText = pool.ToString(CultureInfo.InvariantCulture);
-        DetailBaseFormulaText = $"最终生命 {life.RoundedMaxLife} + 最终护盾 {shield.RoundedMaxShield}";
-        DetailFlatLabel = "护甲物理减伤率";
-        DetailFlatTotalText = $"{FormatNumber(armorReduction * 100)}%";
-        DetailFlatSubText = $"最终护甲 {FormatNumber(armorValue)}，敌人 Lv.{_state.EnemyLevel}，上限 80%";
-        DetailPercentLabel = "词缀减伤率";
-        DetailPercentTotalText = $"{FormatNumber(wordReductionPercent)}%";
-        DetailPercentSubText = "通用「受到的伤害」减伤词缀折算";
-        DetailResultLabel = "一击承受线（估算）";
-        DetailResultText = rounded.ToString(CultureInfo.InvariantCulture);
-        DetailResultSubText = "生命池 ÷ [(1−护甲减伤)×(1−减伤)]";
-        DetailFormulaHint = "公式：一击线 = 有效生命池 ÷ [（1 − 护甲物理减伤率）×（1 − 词缀减伤率）]，护甲减伤率按护甲公式对物理伤害计算（上限 80%）。下方合并列出生命、护盾、护甲与通用减伤的关联词缀。";
-
-        var combined = new List<AffixContributionDetailViewModel>();
-        foreach (StatAffixContribution c in AffixStatCalculator.CombinePoolContributions(life, shield))
-        {
-            combined.Add(AffixContributionDetailViewModel.FromStatAffix(c,
-                brushHexOverride: c.CustomLabel == "生命" ? LifeAccentHex : ShieldAccentHex));
-        }
-        foreach (StatAffixContribution c in _statResults[CalcAffixStatRow.Armor].Contributions)
-        {
-            combined.Add(AffixContributionDetailViewModel.FromStatAffix(c with { CustomLabel = "护甲" }, brushHexOverride: "#D6A85A"));
-        }
-        foreach (StatAffixContribution c in _statResults[CalcAffixStatRow.DamageReduction].Contributions)
-        {
-            combined.Add(AffixContributionDetailViewModel.FromStatAffix(c));
-        }
-
-        DetailEmptyHint = "当前词缀列表中暂无生命、护盾、护甲或减伤相关词缀。";
-        DetailContributions = combined;
     }
 
     private void ApplyStatAffixDetail(StatAffixResult res, string accentHex)
