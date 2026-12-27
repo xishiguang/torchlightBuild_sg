@@ -29,7 +29,8 @@ public sealed record SurvivalDamageTypeResult(
     string Name,
     double DamageTakenFactor,
     double ReductionPercent,
-    string CalculationDescription);
+    string CalculationDescription,
+    double EffectiveLifePool);
 
 /// <summary>一条归并缩放后的承伤转换关系（源元素 → 目标元素）。</summary>
 public sealed record SurvivalConversionInfo(
@@ -81,7 +82,7 @@ public static class SurvivalValueCalculator
     public const double ResistanceCapPercent = 90.0;
 
     public const string FormulaHint =
-        "生存值（平均减伤率）= 1 −（D1 + … + D10）÷ 10。D 为各类伤害经分流后的承伤系数：未转换部分按原类型减伤，转换部分按目标元素类型的护甲/抗性减伤（保留原击中/持续形式）。护甲减伤率 = 护甲 ÷ (0.9×护甲 + 30000)（敌人等级 90）：物理击中直接取值并封顶 80%，非物理伤害先乘 60% 再封顶 80%；抗性减伤 = Min(90%, 对应抗性合计)（持续伤害不吃护甲，物理伤害不吃抗性）。减少伤害 / 减少击中伤害 / 减少持续伤害各自按 Π(1 − 减伤词缀%÷100) 独立相乘。只计带「受到」的承伤转换，同类源转换比例相加（>100% 等比缩放），随机元素均分火/冰/电，转换一次不连锁。下方列表前 10 行为十类伤害逐类结算，其后为关联词缀来源。";
+        "生存值（平均减伤率）= 1 −（D1 + … + D10）÷ 10。D 为各类伤害经分流后的承伤系数：未转换部分按原类型减伤，转换部分按目标元素类型的护甲/抗性减伤（保留原击中/持续形式）。护甲减伤率 = 护甲 ÷ (0.9×护甲 + 30000)（敌人等级 90）：物理击中直接取值并封顶 80%，非物理伤害先乘 60% 再封顶 80%；抗性减伤 = Min(90%, 对应抗性合计)（持续伤害不吃护甲，物理伤害不吃抗性）。减少伤害 / 减少击中伤害 / 减少持续伤害各自按 Π(1 − 减伤词缀%÷100) 独立相乘。只计带「受到」的承伤转换，同类源转换比例相加（>100% 等比缩放），随机元素均分火/冰/电，转换一次不连锁。每类伤害的有效生命池 = 有效生命池（最终生命 + 最终护盾）÷ 该类承伤系数 D_T（含承伤转换分流，D_T ≤ 0 时记为 ∞）。明细上方以两行五列小方块列出十类伤害各自的有效生命池（方块内仅显示有效生命值），下方列表为关联词缀来源。";
 
     private const string NumAlternation =
         @"(?:\(\s*(?<lo>[+-]?\d+(?:\.\d+)?)\s*[-~]\s*(?<hi>[+-]?\d+(?:\.\d+)?)\s*\)|(?<num>[+-]?\d+(?:\.\d+)?))";
@@ -108,7 +109,8 @@ public static class SurvivalValueCalculator
     public static SurvivalValueResult Calculate(
         double armorValue,
         ResistanceCalculationResult resistances,
-        BuildAffixList affixList)
+        BuildAffixList affixList,
+        double effectiveLifePool = 0)
     {
         ArgumentNullException.ThrowIfNull(resistances);
         ArgumentNullException.ThrowIfNull(affixList);
@@ -210,7 +212,7 @@ public static class SurvivalValueCalculator
             foreach (SurvivalDamageElement source in Enum.GetValues<SurvivalDamageElement>())
             {
                 results.Add(EvaluateType(source, form, remainRatio[source], flows[source],
-                    armorPhysPct / 100.0, armorNonPhysPct / 100.0, resPct, mAll, mHit, mDot));
+                    armorPhysPct / 100.0, armorNonPhysPct / 100.0, resPct, mAll, mHit, mDot, effectiveLifePool));
             }
         }
 
@@ -235,7 +237,8 @@ public static class SurvivalValueCalculator
         Dictionary<SurvivalDamageElement, double> resPct,
         double mAll,
         double mHit,
-        double mDot)
+        double mDot,
+        double effectiveLifePool)
     {
         string srcName = FullTypeName(source, form);
         string formName = form == SurvivalDamageForm.Hit ? "击中" : "持续";
@@ -290,7 +293,8 @@ public static class SurvivalValueCalculator
             desc = sb.ToString();
         }
 
-        return new SurvivalDamageTypeResult(source, form, srcName, d, reductionPct, desc);
+        double ehp = d > 1e-9 ? effectiveLifePool / d : double.PositiveInfinity;
+        return new SurvivalDamageTypeResult(source, form, srcName, d, reductionPct, desc, ehp);
     }
 
     private static void CollectReduction(

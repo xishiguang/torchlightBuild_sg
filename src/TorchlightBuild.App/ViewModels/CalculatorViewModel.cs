@@ -148,7 +148,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 new[]
                 {
                     LinkedStat(DetailStatKind.CoreOutput, "输出", "#F27A4A", "综合输出倍率 =（1 + 通用增伤%）× 额外通用伤害乘区"),
-                    LinkedStat(DetailStatKind.CoreSurvival, "生存", "#58D6A4", "有效生命池 = 最终生命 + 最终护盾"),
+                    LinkedStat(DetailStatKind.SurvivalValue, "生存", "#58D6A4", "生存 = 生存值 = 十类伤害（物理/火焰/冰霜/闪电/腐蚀 × 击中/持续）的平均减伤率；计入护甲（非物理 60%、上限 80%）、抗性（上限 90%）、三类减伤乘区与承伤转换，点击查看明细"),
                     LinkedStat(DetailStatKind.MoveSpeed, "移动速度", "#58C6FF", "移动速度 = 6.5 ×（1 + 移动速度提高%）× 额外乘区（米/秒）"),
                     LinkedStat(DetailStatKind.SkillRange, "技能范围", "#E8C478", "技能范围 = 100% ×（1 + 技能范围提高%）× 额外乘区"),
                 }),
@@ -157,8 +157,6 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 "#58D6A4",
                 new[]
                 {
-                    LinkedStat(DetailStatKind.SurvivalValue, "生存值", "#58D6A4", "生存值 = 十类伤害（物理/火焰/冰霜/闪电/腐蚀 × 击中/持续）的平均减伤率；计入护甲（非物理 60%、上限 80%）、抗性（上限 90%）、三类减伤乘区与承伤转换，点击查看明细"),
-                    LinkedStat(DetailStatKind.OneShotLine, "一击线", "#FF6B6D", "一击承受线估算 = 有效生命池 ÷ [（1 − 护甲物理减伤率）×（1 − 词缀减伤率）]"),
                     _lifeStat,
                     _shieldStat,
                     _manaStat,
@@ -571,6 +569,23 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
 
     public bool HasNoDetailContributions => DetailContributions.Count == 0;
 
+    private IReadOnlyList<SurvivalEhpTileViewModel> _survivalEhpTiles = Array.Empty<SurvivalEhpTileViewModel>();
+
+    /// <summary>生存值明细专属：十类伤害的有效生命池小方块（两行五列，仅展示有效生命值）。</summary>
+    public IReadOnlyList<SurvivalEhpTileViewModel> SurvivalEhpTiles
+    {
+        get => _survivalEhpTiles;
+        private set
+        {
+            if (SetProperty(ref _survivalEhpTiles, value))
+            {
+                OnPropertyChanged(nameof(HasSurvivalEhpTiles));
+            }
+        }
+    }
+
+    public bool HasSurvivalEhpTiles => SurvivalEhpTiles.Count > 0;
+
     /// <summary>最近一次汇总结果（数据来自 <see cref="BuildAffixListBuilder"/>）。</summary>
     public BuildAffixList AffixList
     {
@@ -609,10 +624,8 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         ColdResistance,
         ErosionResistance,
         CoreOutput,
-        CoreSurvival,
         MoveSpeed,
         SkillRange,
-        OneShotLine,
         SurvivalValue,
         Armor,
         Evasion,
@@ -641,6 +654,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private void OpenDetail(DetailStatKind kind)
     {
         _openDetailKind = kind;
+        SurvivalEhpTiles = Array.Empty<SurvivalEhpTileViewModel>();
         IsDetailOpen = true;
         RefreshDetailContent();
     }
@@ -718,19 +732,29 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             _linkedStatVms[kind].ValueText = _statResults[calcRow].ValueText;
         }
 
+        // 护甲 / 闪避行：数值外附带减伤 / 闪避几率，格式 数值（左%/右%）
+        double armorRowValue = _statResults[CalcAffixStatRow.Armor].ResultValue;
+        double armorRawReduction = ArmorFormula.PlayerReduction(armorRowValue, _state.EnemyLevel);
+        double armorPhysPct = Math.Min(armorRawReduction, GameConstants.ArmorDamageReductionCap) * 100.0;
+        double armorNonPhysPct = Math.Min(armorRawReduction * GameConstants.ArmorNonPhysicalEffectiveness, GameConstants.ArmorDamageReductionCap) * 100.0;
+        var armorVm = _linkedStatVms[DetailStatKind.Armor];
+        armorVm.ValueText = $"{_statResults[CalcAffixStatRow.Armor].ValueText}（{FormatNumber(armorPhysPct)}%/{FormatNumber(armorNonPhysPct)}%）";
+        armorVm.ToolTipText = $"显示格式：护甲值（物理减伤% / 非物理减伤%）；非物理减伤 = 物理原始减伤 × 60%（物理与非物理均封顶 80%），敌人等级 Lv.{Math.Clamp(_state.EnemyLevel, 1, GameConstants.ArmorFormulaEnemyLevelCap)}；点击查看关联词缀明细";
+
+        double evasionRowValue = _statResults[CalcAffixStatRow.Evasion].ResultValue;
+        double rowEnemyHit = EnemyTable.HitRatingAt(_state.EnemyLevel);
+        double dodgeAttackPct = EvasionFormula.Chance(evasionRowValue, rowEnemyHit) * 100.0;
+        double dodgeSpellPct = EvasionFormula.Chance(evasionRowValue * (1.0 - GameConstants.EvasionSpellPenalty), rowEnemyHit) * 100.0;
+        var evasionVm = _linkedStatVms[DetailStatKind.Evasion];
+        evasionVm.ValueText = $"{_statResults[CalcAffixStatRow.Evasion].ValueText}（{FormatNumber(dodgeAttackPct)}%/{FormatNumber(dodgeSpellPct)}%）";
+        evasionVm.ToolTipText = $"显示格式：闪避值（攻击闪避率% / 对法术闪避率%）；对法术闪避值降低 40%，闪避率上限 75%，敌人等级 Lv.{Math.Clamp(_state.EnemyLevel, 1, EnemyTable.MaxEnemyLevel)}（命中 {FormatNumber(rowEnemyHit)}）；点击查看关联词缀明细";
+
         long pool = _lastLife.RoundedMaxLife + _lastShield.RoundedMaxShield;
-        _linkedStatVms[DetailStatKind.CoreSurvival].ValueText = pool.ToString(CultureInfo.InvariantCulture);
 
         double armorVal = _statResults[CalcAffixStatRow.Armor].ResultValue;
-        _lastSurvivalValue = SurvivalValueCalculator.Calculate(armorVal, _lastResistances, list);
+        _lastSurvivalValue = SurvivalValueCalculator.Calculate(armorVal, _lastResistances, list, pool);
         _linkedStatVms[DetailStatKind.SurvivalValue].ValueText =
             _lastSurvivalValue.SurvivalValuePercent.ToString("0.##", CultureInfo.InvariantCulture) + "%";
-
-        double armorValue = _statResults[CalcAffixStatRow.Armor].ResultValue;
-        double armorReduction = Math.Min(ArmorFormula.PlayerReduction(armorValue, _state.EnemyLevel), GameConstants.ArmorDamageReductionCap);
-        double wordReduction = Math.Clamp(_statResults[CalcAffixStatRow.DamageReduction].ResultValue / 100.0, 0, 0.95);
-        double oneShotLine = pool / Math.Max(0.05, (1 - armorReduction) * (1 - wordReduction));
-        _linkedStatVms[DetailStatKind.OneShotLine].ValueText = ((long)Math.Round(oneShotLine, MidpointRounding.AwayFromZero)).ToString(CultureInfo.InvariantCulture);
 
         if (IsDetailOpen)
         {
@@ -804,14 +828,6 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             DetailEmptyHint = "当前词缀列表中暂无影响最大魔力的词缀（如「+180 最大魔力」「+8% 最大魔力」）。";
             DetailContributions = mana.Contributions.Select(AffixContributionDetailViewModel.FromMana).ToList();
         }
-        else if (_openDetailKind == DetailStatKind.CoreSurvival && _lastLife is { } lifePool && _lastShield is { } shieldPool)
-        {
-            ApplyCoreSurvivalDetail(lifePool, shieldPool);
-        }
-        else if (_openDetailKind == DetailStatKind.OneShotLine && _lastLife is { } oneLife && _lastShield is { } oneShield)
-        {
-            ApplyOneShotDetail(oneLife, oneShield);
-        }
         else if (_openDetailKind == DetailStatKind.SurvivalValue && _lastSurvivalValue is { } sv)
         {
             ApplySurvivalValueDetail(sv);
@@ -860,34 +876,9 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     }
 
 
-    private void ApplyCoreSurvivalDetail(LifeCalculationResult life, ShieldCalculationResult shield)
-    {
-        long pool = life.RoundedMaxLife + shield.RoundedMaxShield;
-        DetailTitle = "生存 · 词缀影响明细";
-        DetailAccentBrush = ToBrush("#58D6A4");
-        DetailBaseLabel = "基础生命池";
-        DetailBaseValueText = FormatNumber(life.BaseLife);
-        DetailBaseFormulaText = $"基础生命 {life.BaseLife:0.#}（37 + 等级 {life.Level} × 13）+ 基础护盾 0";
-        DetailFlatLabel = "生命/护盾固定值";
-        DetailFlatSubText = "两者固定值词缀合计之和（各自乘区前）";
-        DetailFlatTotalText = FormatSigned(life.FlatTotal + shield.FlatTotal);
-        DetailPercentLabel = "生命 / 护盾提高";
-        DetailPercentTotalText = $"{FormatSigned(life.PercentTotal)}% / {FormatSigned(shield.PercentTotal)}%";
-        DetailPercentSubText = "分别放大后再相加得到生命池";
-        DetailResultLabel = "有效生命池";
-        DetailResultText = pool.ToString(CultureInfo.InvariantCulture);
-        DetailResultSubText = "最终生命 + 最终护盾";
-        DetailFormulaHint = "公式：生存（有效生命池）= 最终生命 + 最终护盾（各自按「（基础 + 固定值）×（1 + 百分比）」计算后取整相加）。徽标「生命 / 护盾」区分词缀影响的子项；护甲、闪避、抗性与减伤词缀请见对应子行明细。";
-        DetailEmptyHint = "当前词缀列表中暂无影响生命或护盾的词缀。";
-        DetailContributions = AffixStatCalculator.CombinePoolContributions(life, shield)
-            .Select(c => AffixContributionDetailViewModel.FromStatAffix(c,
-                brushHexOverride: c.CustomLabel == "生命" ? LifeAccentHex : ShieldAccentHex))
-            .ToList();
-    }
-
     private void ApplySurvivalValueDetail(SurvivalValueResult sv)
     {
-        DetailTitle = "生存值 · 十类伤害平均减伤明细";
+        DetailTitle = "生存值 · 十类伤害有效生命池明细";
         DetailAccentBrush = ToBrush("#58D6A4");
         DetailBaseLabel = "平均承伤系数";
         DetailBaseValueText = sv.AverageDamageTakenFactor.ToString("0.####", CultureInfo.InvariantCulture);
@@ -900,21 +891,26 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         DetailPercentTotalText = $"{FormatNumber(sv.AverageDotReductionPercent)}%";
         DetailResultLabel = "生存值（平均减伤率）";
         DetailResultText = $"{FormatNumber(sv.SurvivalValuePercent)}%";
-        DetailResultSubText = $"敌人等级按最大 {SurvivalValueCalculator.DefaultEnemyLevel} 计 · 护甲 {FormatNumber(sv.ArmorValue)}";
+        long pool = (_lastLife?.RoundedMaxLife ?? 0) + (_lastShield?.RoundedMaxShield ?? 0);
+        DetailResultSubText = $"有效生命池 {pool}（生命+护盾） · 敌人等级 {SurvivalValueCalculator.DefaultEnemyLevel} · 护甲 {FormatNumber(sv.ArmorValue)}";
         DetailFormulaHint = "公式：" + SurvivalValueCalculator.FormulaHint;
-        DetailEmptyHint = "暂无十类伤害结算数据。";
+        DetailEmptyHint = "暂无关联的护甲、抗性、减伤或承伤转换词缀。";
 
-        var items = new List<AffixContributionDetailViewModel>();
+        // 十类伤害有效生命池：两行五列小方块（sv.Types 顺序为 5 类击中 + 5 类持续），方块内仅显示有效生命值
+        var tiles = new List<SurvivalEhpTileViewModel>();
         foreach (SurvivalDamageTypeResult t in sv.Types)
         {
-            bool hasConv = sv.Conversions.Any(c => c.Source == t.Element);
-            items.Add(AffixContributionDetailViewModel.ForSurvivalRow(
-                "十类伤害", t.Name, t.Form == SurvivalDamageForm.Hit ? "击中" : "持续",
-                hasConv ? "含承伤转换" : "未转换",
+            string ehpText = FormatEffectiveLifePool(t.EffectiveLifePool);
+            tiles.Add(new SurvivalEhpTileViewModel(
+                t.Name,
+                ehpText,
                 t.Form == SurvivalDamageForm.Hit ? "#58C6FF" : "#C478F2",
-                t.CalculationDescription,
-                $"{FormatNumber(t.ReductionPercent)}%"));
+                $"{t.CalculationDescription}\n有效生命池 {pool} ÷ 承伤系数 {t.DamageTakenFactor.ToString("0.####", CultureInfo.InvariantCulture)} = {ehpText}"));
         }
+        SurvivalEhpTiles = tiles;
+
+        // 下方列表仅列关联词缀来源（护甲 / 四抗 / 三类减伤 / 承伤转换），十类伤害已用上方小方块展示
+        var items = new List<AffixContributionDetailViewModel>();
 
         // 追加去重后的关联词缀来源（护甲 / 四抗 / 三类减伤 / 承伤转换），方便核对词缀出处
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -952,51 +948,6 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         DetailContributions = items;
     }
 
-    private void ApplyOneShotDetail(LifeCalculationResult life, ShieldCalculationResult shield)
-    {
-        long pool = life.RoundedMaxLife + shield.RoundedMaxShield;
-        double armorValue = _statResults[CalcAffixStatRow.Armor].ResultValue;
-        double armorReduction = Math.Min(ArmorFormula.PlayerReduction(armorValue, _state.EnemyLevel), GameConstants.ArmorDamageReductionCap);
-        double wordReductionPercent = _statResults[CalcAffixStatRow.DamageReduction].ResultValue;
-        double wordReduction = Math.Clamp(wordReductionPercent / 100.0, 0, 0.95);
-        double oneShot = pool / Math.Max(0.05, (1 - armorReduction) * (1 - wordReduction));
-        long rounded = (long)Math.Round(oneShot, MidpointRounding.AwayFromZero);
-
-        DetailTitle = "一击线 · 词缀影响明细";
-        DetailAccentBrush = ToBrush("#FF6B6D");
-        DetailBaseLabel = "有效生命池";
-        DetailBaseValueText = pool.ToString(CultureInfo.InvariantCulture);
-        DetailBaseFormulaText = $"最终生命 {life.RoundedMaxLife} + 最终护盾 {shield.RoundedMaxShield}";
-        DetailFlatLabel = "护甲物理减伤率";
-        DetailFlatTotalText = $"{FormatNumber(armorReduction * 100)}%";
-        DetailFlatSubText = $"最终护甲 {FormatNumber(armorValue)}，敌人 Lv.{_state.EnemyLevel}，上限 80%";
-        DetailPercentLabel = "词缀减伤率";
-        DetailPercentTotalText = $"{FormatNumber(wordReductionPercent)}%";
-        DetailPercentSubText = "通用「受到的伤害」减伤词缀折算";
-        DetailResultLabel = "一击承受线（估算）";
-        DetailResultText = rounded.ToString(CultureInfo.InvariantCulture);
-        DetailResultSubText = "生命池 ÷ [(1−护甲减伤)×(1−减伤)]";
-        DetailFormulaHint = "公式：一击线 = 有效生命池 ÷ [（1 − 护甲物理减伤率）×（1 − 词缀减伤率）]，护甲减伤率按护甲公式对物理伤害计算（上限 80%）。下方合并列出生命、护盾、护甲与通用减伤的关联词缀。";
-
-        var combined = new List<AffixContributionDetailViewModel>();
-        foreach (StatAffixContribution c in AffixStatCalculator.CombinePoolContributions(life, shield))
-        {
-            combined.Add(AffixContributionDetailViewModel.FromStatAffix(c,
-                brushHexOverride: c.CustomLabel == "生命" ? LifeAccentHex : ShieldAccentHex));
-        }
-        foreach (StatAffixContribution c in _statResults[CalcAffixStatRow.Armor].Contributions)
-        {
-            combined.Add(AffixContributionDetailViewModel.FromStatAffix(c with { CustomLabel = "护甲" }, brushHexOverride: "#D6A85A"));
-        }
-        foreach (StatAffixContribution c in _statResults[CalcAffixStatRow.DamageReduction].Contributions)
-        {
-            combined.Add(AffixContributionDetailViewModel.FromStatAffix(c));
-        }
-
-        DetailEmptyHint = "当前词缀列表中暂无生命、护盾、护甲或减伤相关词缀。";
-        DetailContributions = combined;
-    }
-
     private void ApplyStatAffixDetail(StatAffixResult res, string accentHex)
     {
         DetailTitle = $"{res.Name} · 词缀影响明细";
@@ -1020,6 +971,11 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
 
     private static string FormatNumber(double value)
         => value.ToString("0.##", CultureInfo.InvariantCulture);
+
+    private static string FormatEffectiveLifePool(double value)
+        => double.IsInfinity(value) || double.IsNaN(value)
+            ? "∞"
+            : FormatNumber(Math.Round(value, MidpointRounding.AwayFromZero));
 
     private static string FormatExtraGain(double extraGainPercent)
         => $"{FormatSigned(Math.Round(extraGainPercent, 4, MidpointRounding.AwayFromZero))}%";
@@ -1249,6 +1205,32 @@ public sealed class CalculatorStatValueViewModel : ObservableObject
 }
 
 /// <summary>生命 / 魔力来源明细弹窗中的一条来源词缀行。</summary>
+public sealed class SurvivalEhpTileViewModel
+{
+    public SurvivalEhpTileViewModel(string title, string valueText, string accentHex, string toolTip)
+    {
+        Title = title;
+        ValueText = valueText;
+        AccentBrush = ToBrush(accentHex);
+        ToolTip = toolTip;
+    }
+
+    public string Title { get; }
+
+    public string ValueText { get; }
+
+    public Brush AccentBrush { get; }
+
+    public string ToolTip { get; }
+
+    private static Brush ToBrush(string hex)
+    {
+        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)!);
+        brush.Freeze();
+        return brush;
+    }
+}
+
 public sealed class AffixContributionDetailViewModel
 {
     private AffixContributionDetailViewModel(
@@ -1299,10 +1281,10 @@ public sealed class AffixContributionDetailViewModel
 
     public static AffixContributionDetailViewModel ForSurvivalRow(
         string sourceTab, string itemTitle, string slotText, string tagText,
-        string kindBrushHex, string description, string rightText)
+        string kindBrushHex, string description, string rightText, string kindLabel = "减伤率")
     {
         var vm = new AffixContributionDetailViewModel(sourceTab, itemTitle, slotText, tagText,
-            itemTitle, description, "减伤率", isPercent: true, value: 0, totalValue: 0, multiplier: 1, kindBrushHex);
+            itemTitle, description, kindLabel, isPercent: true, value: 0, totalValue: 0, multiplier: 1, kindBrushHex);
         vm.OverrideTexts(rightText);
         return vm;
     }
