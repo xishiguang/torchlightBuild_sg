@@ -786,6 +786,36 @@ public sealed class PactSpiritSlotViewModel : ObservableObject
     }
 }
 
+/// <summary>三大类增益下拉框中的一个选项：类别名称 + 当前摘要。</summary>
+public sealed class PactGainCategoryOptionViewModel : ObservableObject
+{
+    private string _summary = string.Empty;
+
+    public PactGainCategoryOptionViewModel(string key, string title)
+    {
+        Key = key;
+        Title = title;
+    }
+
+    public string Key { get; }
+
+    public string Title { get; }
+
+    public string Summary
+    {
+        get => _summary;
+        set
+        {
+            if (SetProperty(ref _summary, value ?? string.Empty))
+            {
+                OnPropertyChanged(nameof(DisplayText));
+            }
+        }
+    }
+
+    public string DisplayText => string.IsNullOrWhiteSpace(Summary) ? Title : $"{Title} · {Summary}";
+}
+
 /// <summary>增益分组：标题 + 效果行。用于分开统计契灵基础 / 外环、内环中环节点与命运。</summary>
 public sealed class PactGainGroupViewModel
 {
