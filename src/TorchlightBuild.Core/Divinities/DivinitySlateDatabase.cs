@@ -403,6 +403,7 @@ public sealed class DivinitySlateDatabase
             kind,
             dto.Text,
             dto.Cap,
+            dto.CoreLevel,
             dto.BoardId ?? string.Empty,
             boardName,
             dto.GodId ?? string.Empty,
@@ -546,6 +547,7 @@ public sealed class DivinitySlateDatabase
         public string? KindKey { get; set; }
         public string? Text { get; set; }
         public int? Cap { get; set; }
+        public int? CoreLevel { get; set; }
         public string? BoardId { get; set; }
         public string? BoardName { get; set; }
         public string? GodId { get; set; }

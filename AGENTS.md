@@ -52,7 +52,7 @@ torchlightBuild_sg/
 │     ├─ Assets/Destinies/           # 命运图标 PNG（128×128，脚本生成）
 │     ├─ Assets/DivinitySlates/      # 神格石板图标 PNG（36 张底材形状 + 7 张传奇石板，脚本生成）
 │     ├─ ViewModels/                 # MainViewModel、各页签 VM
-│     └─ Views/                      # CharacterView / EquipmentView / SkillView / TalentView / DivinityHubView / DivinitySlatesView / DivinityLibraryView / DivinityView / PactSpiritView / AffixLibraryView / CalculatorView / PlaceholderView
+│     └─ Views/                      # CharacterView / EquipmentView / SkillView / TalentView / DivinitySlatesView / PactSpiritView / AffixLibraryView / CalculatorView / PlaceholderView
 ├─ tools/fetch_tlidb_heroes.py       # 抓取 tlidb 英雄数据 → heroes.json + PNG 图标
 ├─ tools/fetch_tlidb_memories.py     # 抓取 tlidb 追忆数据 → memories.json + PNG 图标
 ├─ tools/fetch_tlidb_talents.py      # 抓取 tlidb 天赋板数据 → talents.json + 天赋板头像 PNG
@@ -95,7 +95,7 @@ dotnet run --project src/TorchlightBuild.App
 | 装备 | `EquipmentView` | 三栏布局（各占约 1/3）：**左侧「已装备」**（黑底白字下拉框 10 行：武器1 / 武器2 / 头盔 / 胸甲 / 手套 / 鞋子 / 项链 / 戒指1 / 戒指2 / 腰带，默认「无」，下拉只列适配该槽位的装备库物品，选中装备移入槽位、原槽位物品退回装备库，选「无」卸下）；**中间「装备库」**（右侧新增进来的物品卡片：名称、分类、基础词条摘要，卡片带「装备」自动穿戴到适配槽位与「移除」按钮，空库有提示）；**右侧「装备新增」**（分类筛选胶囊「全部 + 11 分类」+ 装备物品库 38 件物品列表，每件带「+ 新增」按钮把该物品加入中间装备库；底部操作反馈文案）。数据落在 `Core/Equipment/EquipmentLoadout.cs`（`EquipmentInstance` 实例 + 10 槽位 + Library），物品来源 `EquipmentDatabase`（装备物品库 38 件 / 785 条基础词条，见第 11 节）；装备词缀库（见第 12 节）尚未在页签接入，装备词条也未折算进计算页 |
 | 技能 | `SkillView` | 技能装配（游戏技能页样式）：**主动技能 5 组（列头耗能 0 / 10 / 15 / 50 / 100）+ 被动技能 4 组（列头耗能 10 / 10 / 15 / 50 / 100）**；**同一行技能为一组，组内不能重复使用相同的辅助技能**（选择弹窗里本组已用的辅助技能置灰 +「本组已用」角标、点击无效）；右上角能量徽章 = 已用 / 上限（上限 = 430 + 角色等级，已用 = 已装配辅助技能按所在槽位耗能累加）；左侧六边形（主动蓝 / 被动红）点击选主动 / 被动技能，右侧 5 × 9 个辅助技能槽点击选辅助技能（弹窗卡片 + 名称 / 标签搜索 +「清空该槽」）；装配写入 `SkillLoadout`（类型校验 + 同组去重 + 能量统计，**技能数值暂未参与计算**，技能等级 / 节点解锁逻辑未接入）（见 7.6） |
 | 天赋 | `TalentView` | 天赋板选择 + **真实天赋树与加点**（参照 tlidb 天赋板详情页）：左侧「总览 + 已用 / 总天赋点 + 4 个天赋板槽位」；右侧按槽位状态显示 —— **未选择**：按所属之神分 6 列的选择界面（**1 ~ 4 号槽位样式一致**：1 号槽位每列只有该「……之神」1 张卡、只能选 6 块「……之神」；2 ~ 4 号槽位每列 4 块进阶板、共 24 块，排除新神 / 冥王）；**已选定**：真实天赋树（7 列 × 5 行节点 + 连线 + 12 / 24 核心天赋，左键加点、右键减点、点击核心天赋选择 / 取消，共享总池 = 等级 − 1 + 16；未加点节点 / 未选中核心天赋置灰，节点角标始终显示 已投入/可点次数，未投入为 0/3、0/1）；「重选」回到选择界面并清空该槽位加点，「清空」仅重置该槽位加点。**异度棱镜 / 逆像**：左侧摘要 + 配置弹窗（从 24 件异度棱镜 / 1 件逆像选择、基础词缀与特殊核心效果、当前天赋板 7 × 5 安装位置、3 个随机词缀孔位校准 / 水平仪刷新 / 还原、词缀图鉴、规则）；宿主节点以「镜」标记、棱镜范围以矩形覆盖层显示、逆像映射目标以「映」标记；传奇词缀可增加范围内对应类型天赋加点上限 / 无视前置，逆像映射目标无前置需求。词条库与「计算」页尚未接入（见 7.7、7.8） |
-| 神格 | `DivinityHubView` | 三个子页：**神格摆放**（24 格【新神的造像】棋盘；右侧全部 / 非传奇 / 传奇筛选 36 种非传奇底材 + 7 种传奇神格石板，可旋转、放置、移除、清空；传奇按 `EffectCap` 限同名数量）；**神格分类**（基础规则、六类非传奇 / 6 形状 / 957 条非传奇天赋搜索与神格生效上限、7 种传奇效果 / 图标 / 上限 / 形状、163 条核心天赋、冥王 3 种）；**冥王神格**保留既有 116 条冥王天赋点 3 孔位配置（每名角色 1 枚）。非传奇 5 条天赋词缀选择暂未接入（见 7.11） |
+| 神格 | `DivinitySlatesView` | 单页 **神格摆放**：528 × 528 DIP 的 24 格【新神的造像】棋盘；右侧「大类（非传奇 / 传奇 / 冥王）→ 对应天赋 / 传奇种类 / 冥王类型 → 形状」联动下拉 + 当前选择详情；点击棋盘空格放置、点击已放置石板打开操作弹窗（移除 / 编辑词条；审判可切换缺格）；词条编辑按 5 / 4 / 2 / 4 / 3 槽位规则与「神格生效上限」校验；传奇按 `EffectCap` 限同名数量，冥王每名角色 1 枚。原神格分类 / 冥王神格独立页面已删除，底层数据 / 词缀来源保留（见 7.11） |
 | 契灵 | `PactSpiritView` | 三列对称契约盘卡片整合战斗契灵与命运：每槽位一张卡片，选择契灵后自动点亮专属契约盘 10 个真实节点（外环 1 / 中环 3 / 内环 6，tlidb 图标与效果）；小型命运只替换内环节点，中型命运（含天命 / 双生天命）只替换中环节点，外环永久生效；卡片内置未定宿命槽位 + 固定 5 个额外槽位（最多 3 个中型、不占资格）；顶部汇总区内置「已生效增益」下拉框（三类整合、默认收起明细），规则与数据来源页脚默认收起；掉落契灵页签只读 69 条数据（见 7.10） |
 | 追随者 | `PlaceholderView` | 占位面板 |
 | 词缀库（置右，计算左侧） | `AffixLibraryView` | **只读展示词缀库中登记的全部词缀**（追忆词缀 234 + 通用词条库 13 + 天赋词缀 1014 + 装备词缀 2534 = 3795 条，见 8.5），支持关键词搜索（名称 / 来源 / 效果 / 档位 / 标签 / ID，空格分隔多词）；**点击任意词条整行展开 / 收起，显示每个档位的数值 / 天赋点的效果词条**（由好到差）；不参与计算 |
@@ -108,7 +108,7 @@ dotnet run --project src/TorchlightBuild.App
 - `Themes/Art.xaml`：矢量 Tab 图标 `Icon.Character / Equipment / Skill / Talent / Divinity / PactSpirit / Follower / Library / Calculator`、`Icon.Diamond`、96×96 平铺魔纹 `Brush.LatticePattern`（低对比度菱形）、`Effect.GoldGlow` / `Effect.TitleGlow`、`OrnamentDiamondStyle` / `GoldRuleStyle`。所有图标为 16×16 视口 Geometry，随 Tab 前景色变色。
 - `Themes/Controls.xaml`：`TabButtonStyle` 改为带圆角细边、金色下划线、底部菱形指示与图标模板 `MainTabContentTemplate`；`CardStyle` 改为 5px 圆角 + `CardSurface` + `CardBorder`；`PageTitleStyle` 使用 `Brush.TitleGold` + 标题柔光；新增 `GameButtonStyle`、全局细窄深蓝滚动条（金色悬停滑块）与深蓝金边 ToolTip 隐式样式。`SkillView.xaml` 内保留一份本地 ToolTip 样式，用于技能等级/属性悬浮窗，配色与新主题一致。
 - `MainWindow.xaml`：TL 菱形徽章（旋转金框 + 深蓝内芯 + 金色 TL）、Georgia 品牌标题、带图标的左右 Tab、顶部背景环境光与魔纹、顶部 / 状态栏金色收边、右侧「词缀库 / 计算」分隔线；内容区以 `ContentBackdrop` + 三枚低透明度光团 + 魔纹为底，透明底页面（角色 / 装备 / 神格 / 词缀库 / 计算 / 占位）直接透出，自带背景的页面（技能 / 天赋）保留自身渐变并加金色收边。Tab 已设置 `AutomationProperties.Name`，保留原有可访问性。
-- 页面级改动：角色页角色图渐变与角标改为新配色；装备页 `EquipPanelStyle`、下拉框 / 弹出层改为深蓝金边、空库增加金色菱形；技能页外框、顶部金线与 ToolTip 配色；天赋页外框 / 顶部金线，异度棱镜弹窗整体替换为深蓝面板；神格页标题改用 `PageTitleStyle` + 页头装饰线、面板 / 空态改为金色铭文环；词缀库与计算页页头增加钻石 + 金线 + 青绿点装饰；追随者占位页改为符文圆徽、四角金线、菱形项目符号与深蓝面板；契灵页使用同一主题的契约板布局与弹窗。
+- 页面级改动：角色页角色图渐变与角标改为新配色；装备页 `EquipPanelStyle`、下拉框 / 弹出层改为深蓝金边、空库增加金色菱形；技能页外框、顶部金线与 ToolTip 配色；天赋页外框 / 顶部金线，异度棱镜弹窗整体替换为深蓝面板；神格页原有页头装饰线随单页棋盘改版移除，仅保留卡片标题；词缀库与计算页页头增加钻石 + 金线 + 青绿点装饰；追随者占位页改为符文圆徽、四角金线、菱形项目符号与深蓝面板；契灵页使用同一主题的契约板布局与弹窗。
 - **约束**：后续新增装饰优先复用 `Art.xaml` / `Controls.xaml` 的矢量与渐变资源；不要在仓库加入大尺寸背景图或重复的位图图标；文字必须保持浅色 + 足够对比度；页面标题 / 全局卡片优先使用共享样式，避免回到逐页硬编码的纯色面板。
 - **图片适配**：从编年史 / 游戏抓取的图片默认使用 `Stretch="Uniform"`（等比适应）；`Themes/Controls.xaml` 为 `Image` 增加隐式样式默认 `Uniform`。圆形头像、技能槽等需要裁切填满的场景显式使用 `UniformToFill`；`AssetImages.ToBrush` 与 `TalentViewModel` 的 `ImageBrush` 统一 `UniformToFill`（保持等比裁切，不拉伸）。已自查源图尺寸：Heroes 256（落地 192/384）、Traits 256、Skills 256、Talents 110×110、Nodes 120×120、Core 256×256、Prisms 256×256、Destiny 256×256（落地 128×128）均为正方形；**非正方形原图有三类：冥王神格 112×160、追忆图标 112×160（均为 7:10）、契灵图标 232×384（落地 116×192，约 29:48）**。神格位置框已按 7:10 改为 70×100（已安装）与 98×140（类型卡）；追忆槽位改为 35×50、追忆编辑弹窗标题图标改为 30×43；契灵槽位 / 中央槽位 / 选择弹窗大图分别约为 58×96 / 40×66 / 116×192，`Image` 全部 `Uniform`；命运图标为 128×128 方图。`tools/fetch_tlidb_*.py` 的图片保存函数不再强制 `resize((size, size))`，改为等比缩放到最大边 / 目标框；追忆脚本已按 112×160 重新导出 3 张图标，契灵脚本按 116×192 输出、命运脚本按 128×128 输出，避免再次出现拉伸。
 - **契灵页签**：`PactSpiritViewModel`（原 `PetViewModel`）、页签 Key `pact-spirit`、标题「契灵」、角标「契」，由 `MainViewModel` 组装、`Themes/Templates.xaml` 映射 `PactSpiritView`；导航图标资源 `Art.xaml` 的 `Icon.PactSpirit`（原 `Icon.Pet`）。Core 的 `StatKeys.PetDamage`、`AffixTags.Pet`、「宠物伤害」等旧数据标签暂保留「宠物」字样以兼容现有词条与测试，后续导入真实契灵数据时统一迁移。契灵页已接入 `Pactspirits` / `destinies` 数据、三列对称契约盘卡片、命运与未定宿命；完整规则见 7.10。
@@ -499,7 +499,7 @@ dotnet run --project src/TorchlightBuild.App
   - `TalentViewModel` 每次加点 / 减点 / 重建树取 `ContextForBoard(slot, tree)`；安装 / 移除 / 校准后回调 `OnPrismConfigurationChanged`：若某已加点天赋板在新规则下不合法则 `ResetSlot` 并提示；范围覆盖层 `PrismOverlays`、宿主节点「镜」、逆像映射目标「映」。
   - **逆像范围**：映射目标以 `IsMirrorTarget` 按几何镜像（列 6−列）与源位置是否存在节点判断；映射目标无视前置，并在 ToolTip 说明「无前置需求；映射后的基础效果 -100%」。本工具不计算天赋数值，逆像的「随机 1~3 个词缀栏被淬亮」与映射后效果未做数值模拟，仅按规则 / 说明展示。
 - **UI**：`Assets/Prisms` 图标由 `AssetImages.PrismIcon` 加载。`TalentView` 左侧 4 个槽位下方新增异度棱镜 / 逆像摘要卡（图标 / 名称 / 状态 +「配置」）；主树 `Canvas` 在连线与节点之间叠 `PrismOverlays` 矩形覆盖层；弹窗 `PrismConfigViewModel`（`Views/TalentView.xaml` 内 `Panel.ZIndex=100`）包含：24 件棱镜 / 1 件逆像选择列表、所选物品基础词缀 / 特殊核心 / 安装说明、当前天赋板 7×5 安装网格（宿主「镜」、范围色、逆像目标「映」、可访问名称）、卸下 / 移除、3 个词缀槽位（校准 / 移除）、校准 3 选 1 / 刷新 1 次 / 取消、还原全部词缀、6 类**词缀图鉴**（完整范围 / 稀有 / 传奇 / 基础 / 异化核心 / 特殊核心）与规则 / 来源。界面遵循深底浅字；节点 / 棱镜选项 / 校准候选 / 安装格均带 `AutomationProperties.Name`，节点额外带 `AutomationId`。
-- **测试**：`tests/TorchlightBuild.Core.Tests/EtherealPrismTests.cs`（数据库计数、形状锚点、物品 / 特殊核心映射、词缀池结构、校准、装载、范围上下文、额外加点、无视前置、逆像映射目标、状态通知）；契灵 / 命运测试见 `PactSpiritTests.cs` / `DestinyTests.cs`；合计 608 项测试。
+- **测试**：`tests/TorchlightBuild.Core.Tests/EtherealPrismTests.cs`（数据库计数、形状锚点、物品 / 特殊核心映射、词缀池结构、校准、装载、范围上下文、额外加点、无视前置、逆像映射目标、状态通知）；契灵 / 命运测试见 `PactSpiritTests.cs` / `DestinyTests.cs`；合计 612 项测试。
 - **仍未接入**：棱镜 / 逆像词缀与天赋节点效果尚未折算为可聚合词条，未进入「计算」页与顶部「词缀库」；逆像镜像只做到目标 / 前置规则，不模拟映射后的实际数值与淬亮孔位。
 
 ### 7.10 契灵 / 命运（契灵页）
@@ -539,31 +539,39 @@ dotnet run --project src/TorchlightBuild.App
   - 顶部汇总卡片的「已生效增益」区：一个 `ComboBox` 选择 **契灵增益 / 契约盘节点 / 命运增益**（选项显示当前摘要），右侧「展开明细 / 收起明细」按钮控制当前类的列表区域；列表使用 `PactGainGroupTemplate`，固定高度约 150 DIP 内滚动。默认收起明细以压缩页面高度。三类列表内容：**契灵增益**=基础 + 外环（「基础 + 外环永久生效」）、**契约盘节点**=内环 / 中环（被替换节点仍列原效果但标「已被「…」替换」并灰显）、**命运增益**=全部已安装命运（双生未激活标「未激活」；额外槽位 / 未定宿命标「生效（不占资格）」）。页面底部「规则与数据来源」按钮默认收起规则文本与来源。
   - 新增/调整样式：`PactGainComboBoxStyle` / `PactGainComboItemStyle` 为深蓝金边下拉框（显示 `SelectedItem.DisplayText`，下拉项带 Title + Summary）；`PactGainCategoryOptionViewModel` 保存三类选项及各自主摘要。
   - 图片：契灵原图 232×384 → 落地 116×192，命运原图 256×256 → 落地 128×128，节点图标 64×64；界面 `Image` 全部 `Uniform`；脚本不再强制正方形 resize。
-- **测试**：`PactSpiritTests.cs`（183 / 114 / 69、类型 / 稀有度计数、已知条目与节点、三条战斗槽、全部战斗契灵 16 个真实节点 / 166 图标、内环 6 / 中环 3 / 外环 1 分组、掉落契灵无契约盘）；`DestinyTests.cs`（193 / 51 / 42 / 46 / 53 / 1、已知条目、小型→内环 / 中型→中环 / 外环不可替换、空槽与掉落契灵校验、小型 9 / 中型 4（含天命、双生天命）上限与已满替换、双生天命全局激活、未定宿命固定 5 槽位 / 中环外环不可装 / 扩展槽位最多 3 个中型且不占资格 / 小型可占满 5 槽 / 移除连带清除、更换 / 清空契灵清除命运）；`DivinitySlateTests.cs`（6 类 × 6 形状、957 条非传奇天赋与 135 条神格生效上限、27 条新神额外、163 核心 / 141 条上限、7 传奇效果 / 图标 / 上限 / 形状、3 冥王、24 格棋盘与旋转 / 越界 / 重叠 / 移除）；合计 608 项。
+- **测试**：`PactSpiritTests.cs`（183 / 114 / 69、类型 / 稀有度计数、已知条目与节点、三条战斗槽、全部战斗契灵 16 个真实节点 / 166 图标、内环 6 / 中环 3 / 外环 1 分组、掉落契灵无契约盘）；`DestinyTests.cs`（193 / 51 / 42 / 46 / 53 / 1、已知条目、小型→内环 / 中型→中环 / 外环不可替换、空槽与掉落契灵校验、小型 9 / 中型 4（含天命、双生天命）上限与已满替换、双生天命全局激活、未定宿命固定 5 槽位 / 中环外环不可装 / 扩展槽位最多 3 个中型且不占资格 / 小型可占满 5 槽 / 移除连带清除、更换 / 清空契灵清除命运）；`DivinitySlateTests.cs`（6 类 × 6 形状、957 条非传奇天赋与 135 条神格生效上限、27 条新神额外、163 核心 / 141 条上限、7 传奇效果 / 图标 / 上限 / 形状、3 冥王、24 格棋盘与旋转 / 越界 / 重叠 / 移除）；合计 612 项。
 - **仍未接入**：契灵与命运的词条文本尚未折算为 `AffixLibrary` 可聚合词条，未进入「计算」页；徽章 / 技能升级等尚未实现。
 
 ### 7.11 神格石板与冥王神格（神格页）
 
-- **数据来源**：`tools/fetch_tlidb_divinity_slates.py` 从 tlidb `Divinity_Slate`（`ManualRule` / `烙印神格石板` / `Item#36` / `非传奇神格石板#1236` / `传奇神格石板#163` / `传奇装备#7`）、6 个非传奇类型详情页、7 个传奇石板详情页抓取，并读取现有 `talents.json` 的 board → godId 归属；产出 `Core/Data/divinity_slates.json` + `App/Assets/DivinitySlates/*.png`（36 张底材形状图标 + 7 张传奇石板图标）。
+- **数据来源**：`tools/fetch_tlidb_divinity_slates.py` 从 tlidb `Divinity_Slate`（`ManualRule` / `烙印神格石板` / `Item#36` / `非传奇神格石板#1236` / `传奇神格石板#163` / `传奇装备#7`）、6 个非传奇类型详情页、7 个传奇石板详情页抓取，并读取现有 `talents.json` 的 board → godId 归属与 `ethereal_prism.json` 的特殊核心名、`Talents` 的 requiredPoints；产出 `Core/Data/divinity_slates.json` + `App/Assets/DivinitySlates/*.png`（36 张底材形状图标 + 7 张传奇石板图标）。本轮给核心天赋补充 `coreLevel`：requiredPoints 12 → 一级（18 条）、24 → 二级（114 条）；22 条异度棱镜特殊核心替换进阶板核心，按二级记录（136 条二级）；9 条新神核心编年史未标层级（null，UI 允许一 / 二级核心槽位均可选取，待补）。
 - **规则（必须保持）**：
   - 基础：神格石板可以在【天赋-新神的造像】中装备；放入棋盘黑色格子生效，占格由形状决定，必须完整落在棋盘内且不重叠。非传奇全域掉落 / 魔方大量掉落；传奇（除蛾火燎原之刻）仅魔方掉落；冥王神格石板仅守夜掉落。
-  - 非传奇：6 类（狩猎 / 欺诈 / 知识 / 征战 / 机械 / 巨力之神），每类 6 种四格形状 `L1 / L2 / O1 / T1 / Z1 / Z2`（36 个底材），4 格相连，可旋转 / 可用养成道具调整；每块最高 5 条天赋词缀，理论最多可同时拥有 5 条传奇中型天赋。天赋池按所属神的整棵天赋（该神基础板 + 关联职业板）归档：六类合计小型 395 / 中型 285 / 传奇中型 250；另 27 条新神额外中型（`ExtraTalents` / `IsExtra`）。135 条传奇中型带「神格生效上限：1」，其余不带。
-  - 传奇：7 种（星星蛾火 / 群星辉陨 / 神性一角 / 寰空神隙 / 神之谱系 / 众星归所 / 蛾火燎原之刻）；效果、图标、形状与详情页的「该神格石板生效上限」逐条记录（3 / 3 / 3 / 未标注 / 1 / 未标注 / 1）。核心天赋只能出现在「神之谱系」上。
-  - 核心天赋：163 条，141 条带神格生效上限 1、22 条无标注；按来源职业 / 神分组（22 条无分组、9 条新神）。
-  - 冥王：保留既有审判 / 侵染 / 放逐 3 种完整神格与 116 条冥王天赋点；每名角色 1 枚、3 孔位。
+  - 非传奇：6 类（狩猎 / 欺诈 / 知识 / 征战 / 机械 / 巨力之神），每类 6 种四格形状 `L1 / L2 / O1 / T1 / Z1 / Z2`（36 个底材），4 格相连；UI 形状下拉按每种底材的旋转去重，保留朝向选择。每块最高 5 条天赋词缀，理论最多可同时拥有 5 条传奇中型天赋。天赋池按所属神的整棵天赋（该神基础板 + 关联职业板）归档：六类合计小型 395 / 中型 285 / 传奇中型 250；另 27 条新神额外中型（`ExtraTalents` / `IsExtra`）。135 条传奇中型带「神格生效上限：1」，其余不带。
+  - 传奇：7 种（星星蛾火 / 群星辉陨 / 神性一角 / 寰空神隙 / 神之谱系 / 众星归所 / 蛾火燎原之刻）；效果、图标、形状与详情页的「该神格石板生效上限」逐条记录（3 / 3 / 3 / 未标注 / 1 / 未标注 / 1）；棋盘放置时按 `EffectCap` 限制同名数量。核心天赋只能出现在「神之谱系」上。
+  - 槽位规则（`DivinitySlateAffixRules`）：非传奇 5 槽，绑定该石板所属六神天赋池（小型 / 中型 / 传奇中型）；群星辉陨 4 槽（小型 / 小型 / 小型或中型 / 中型）；神性一角 2 槽（传奇中型）；神之谱系 4 槽（小型或中型 / 小型或中型 / 中型或一级核心 / 二级核心）；冥王 3 槽（冥王天赋点）；星星蛾火 / 寰空神隙 / 众星归所 / 蛾火燎原之刻为复制类，0 个手动槽位。
+  - 核心天赋：163 条，141 条带神格生效上限 1、22 条无标注；按来源职业 / 神分组（22 条无分组、9 条新神）。`coreLevel` 用于一级 / 二级核心槽位限制。
+  - 冥王神格石板：审判 / 侵染 / 放逐 3 种直接放在棋盘上；每名角色最多 1 枚，每枚 3 个可编辑孔位（116 条冥王天赋点）。审判固定占四个标记位置 (1,1) / (1,4) / (4,1) / (4,4) 中的三个，默认缺左下（左上 / 右上 / 右下），点击已放置审判可切换缺格；侵染 3 格直线、放逐 3 格斜线（图标形状可旋转）。
+  - 神格生效上限：词条编辑时，跨所有已放置石板按词条 id 统计（含 LegendaryMedium / Core / 冥王带 Cap 的词条）；达到上限阻止继续选择并提示。无 Cap 的词条允许重复（按编年史未标注处理）。
   - 棋盘：`DivinityBoardLayout` 为 6 × 6 去掉四角，行格子数 2 / 4 / 6 / 6 / 4 / 2（共 24 格，列偏移 2 / 1 / 0 / 0 / 1 / 2）。
 - **Core 模型（`Core/Divinities/`）**：
-  - `DivinitySlateDatabase`（内嵌 `divinity_slates.json`）：`Rules` / `Shapes`（6）/ `NonLegendaryTypes`（6）/ `NonLegendaryTalents`（957，含 27 条 extra）/ `ExtraTalents`（27）/ `CoreTalents`（163）/ `LegendarySlates`（7）/ `NetherKingTypes`（3）/ `NetherKingAffixCount`（116）/ 计数。
-  - `DivinitySlateTypeDefinition` / `DivinitySlateBaseShape`：六神、属性、形状底材与道具 id、池计数；`DivinitySlateTalentDefinition`：id / kind（Small / Medium / LegendaryMedium / Core）/ `Text`（保留换行）/ `Cap` / board / god / category / `IsExtra` / 来源；`DivinityLegendarySlateDefinition`：效果行、图标、`Shape`、`EffectCap`、flavor、基础信息。
-  - `DivinitySlateShape`（归一化 + 顺时针旋转）、`DivinityBoardLayout`（24 格）、`DivinitySlateBoard`（`TryPlace` 越界 / 重叠校验、`Remove` / `RemoveAt` / `Clear`、格子占用查询）；`DivinitySlatePlacementRequest` / `DivinityPlacedSlate` 保存形状、效果与上限。
-  - `NetherKingDivinity*` 既有模型保持不变（装载 / 3 孔位 / 116 条词缀）。
+  - `DivinitySlateDatabase`（内嵌 `divinity_slates.json`）：`Rules` / `Shapes`（6）/ `NonLegendaryTypes`（6）/ `NonLegendaryTalents`（957，含 27 条 extra）/ `ExtraTalents`（27）/ `CoreTalents`（163，含 `CoreLevel`）/ `LegendarySlates`（7）/ `NetherKingTypes`（3）/ `NetherKingAffixCount`（116）/ 计数。
+  - `DivinitySlateTypeDefinition` / `DivinitySlateBaseShape`：六神、属性、形状底材与道具 id、池计数；`DivinitySlateTalentDefinition`：id / kind（Small / Medium / LegendaryMedium / Core）/ `Text`（保留换行）/ `Cap` / `CoreLevel` / board / god / category / `IsExtra` / 来源；`DivinityLegendarySlateDefinition`：效果行、图标、`Shape`、`EffectCap`、flavor、基础信息。
+  - `DivinitySlateShape`（归一化 + 顺时针旋转）、`DivinitySlateShapeRotations`（去重四向）、`DivinityBoardLayout`（24 格）、`DivinitySlateBoard`（`TryPlace` 越界 / 重叠校验、`TryReplaceShape` 原地换形状并保留实例 id、`Remove` / `RemoveAt` / `Clear`、格子占用查询）；`DivinitySlatePlacementRequest` / `DivinityPlacedSlate` 保存形状、效果与上限。
+  - `DivinityNetherSlateShapes`：审判四个标记位置、四个三选四形状、固定锚点 (1,1)、默认缺左下；侵染 / 放逐的图标形状旋转。
+  - `DivinitySlateAffixRules`：非传奇 / 传奇 / 冥王词缀槽位规则。
+  - `NetherKingDivinity*` 既有模型保持不变（装载 / 3 孔位 / 116 条词缀）；`NetherKingDivinityAffixDefinition` 由效果文本解析 `Cap`（7 条带「神格生效上限：1」）。
 - **UI**：
-  - `DivinityHubViewModel` + `DivinityHubView`：页头摘要 + 子页签「神格摆放 / 神格分类 / 冥王神格」；原 `DivinityView` 去掉了重复页头，保留 3 孔位冥王配置作为嵌套子页。
-  - `DivinitySlatesViewModel` + `DivinitySlatesView`：默认窗口下棋盘与列表同时可见（棋盘 360 × 360、24 个可放格，外侧 12 个网格位置隐藏）。右侧筛选 / 列表（36 非传奇底材 + 7 传奇）、旋转、详情（legendary 显示效果与上限；非传奇显示对应天赋池与「最高 5 条」）、清空、点击已放置石板移除；传奇放置时按 `EffectCap` 检查同名数量；状态在 VM 内存中维护（不写入 `BuildState`）。
-  - `DivinityLibraryViewModel` + `DivinityLibraryView`：分区「基础规则 / 非传奇神格石板 / 传奇神格石板 / 核心天赋 / 冥王神格石板」；非传奇有 6 类 + 新神额外、6 个形状与道具 id、小型 / 中型 / 传奇中型筛选 + 搜索；传奇 7 卡片；核心 163 搜索列表；冥王 3 种摘要；搜索直接绑定 VM。
-  - 当前未接入：非传奇 5 条天赋词缀选择、传奇复制 / 神之谱系核心天赋选择；本版本先完成数据、棋盘与分类，留给后续迭代。
-  - 样式：`DivBoardCellButtonStyle` / `DivSlateOptionItemStyle` / `DivLibraryPillStyle` 等深蓝金边主题；图标使用 `AssetImages.DivinitySlateIcon`；`DivinitySlateIconConverter` / `DivinityNetherIconConverter` 用于列表。
-- **测试**：`DivinitySlateTests.cs` 覆盖上述计数、六类池、形状连通 / 旋转、上限、传奇效果 / 上限 / 形状、核心天赋限制、规则文本、24 格布局、放置 / 越界 / 重叠 / 移除 / 大形状。
+  - `DivinitySlatesViewModel` + `DivinitySlatesView` 是神格页唯一入口；删除 `DivinityHubViewModel` / `DivinityHubView`、`DivinityLibraryViewModel` / `DivinityLibraryView`、`DivinityViewModel` / `DivinityView`。原神格分类的基础规则 / 分类数据与词缀来源、原冥王神格的 3 孔位模型均保留在 Core，不再列独立页面。
+  - 布局：左侧 528 × 528 DIP 棋盘（行 2 / 4 / 6 / 6 / 4 / 2；外侧 12 个网格位置隐藏）+ 顶部摘要 / 清空 + 状态行；右侧三级联动下拉（大类 / 对应天赋 / 传奇种类 / 冥王类型 / 形状）+ 当前选择详情。默认窗口下整块棋盘可见。
+  - 形状下拉：非传奇六种底材的旋转去重；传奇按 `slate.Shape` 旋转去重；审判四个三选四缺格；侵染 / 放逐按图标形状旋转。
+  - 点击棋盘空格放置：非传奇 / 传奇以点击格为左上角；审判固定在四个标记位置（`DivinityNetherSlateShapes.JudgmentAnchor`）并按当前缺格形状放置。棋盘显示已放置石板字形；选中审判时四个候选格有紫色描边；面板底部「按当前形状放置审判」按钮可直接放置。
+  - 点击已放置石板打开操作弹窗：移除 / 关闭；有手动槽位的石板显示「编辑词条」；审判显示四个缺格按钮（缺左上 / 缺右上 / 缺左下 / 缺右下），切换时调用 `TryReplaceShape` 并保留词缀状态。
+  - 词条编辑弹窗：左侧槽位列表（标签 / 允许范围 / 当前选择）、右侧按槽位规则过滤的候选列表（虚拟化 `ListBox` + 行内按钮）、搜索框（效果 / 来源 / 分类 / id）、清空当前槽位、计数与上限错误提示；所有选择即时写入 VM 的 `_affixSelections`；候选来自 957 条非传奇天赋、163 条核心天赋或 116 条冥王词缀。
+  - 复制类传奇石板无可编辑槽位，操作弹窗只有移除 / 关闭，并显示「复制类效果：词条由相邻石板决定」。
+  - 当前未接入：复制类传奇石板（星星蛾火 / 寰空神隙 / 众星归所 / 蛾火燎原之刻）的动态复制结算；棋盘词缀进入 `BuildState` / 计算页；原冥王 `NetherKingDivinityLoadout` 与新棋盘状态同步。
+  - 样式：`DivBoardCellButtonStyle` / `DivAffixPickButtonStyle` / `DivSlotListItemStyle` 等深蓝金边主题；图标使用 `AssetImages.DivinitySlateIcon` / `AssetImages.DivinityIcon`；`DivinityIconConverters.cs` 已删除。
+- **测试**：`DivinitySlateTests.cs` 覆盖计数、六类池、核心天赋层级（18 / 136 / 9）、形状连通 / 旋转、上限、传奇效果 / 上限 / 形状、核心天赋限制、规则文本、24 格布局、棋盘放置 / 越界 / 重叠 / 移除 / 大形状、冥王四个标记位置 / 默认缺左下 / 侵染与放逐形状、冥王词缀上限解析（7 条）、词缀槽位规则（非传奇 5 槽与类别限制、群星 / 神性 / 神谱 / 复制 0 槽、核心一 / 二级限制、冥王 3 槽）、`TryReplaceShape` 成功与冲突保留；合计 612 项测试。
 
 ## 8. 追忆（角色页）
 

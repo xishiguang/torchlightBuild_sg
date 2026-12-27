@@ -35,7 +35,7 @@ public sealed class MainViewModel : ObservableObject
             CreateTab("equipment", "装备", _equipmentViewModel),
             CreateTab("skill", "技能", _skillViewModel),
             CreateTab("talent", "天赋", _talentViewModel),
-            CreateTab("divinity", "神格", new DivinityHubViewModel(_state)),
+            CreateTab("divinity", "神格", new DivinitySlatesViewModel()),
             CreateTab("pact-spirit", "契灵", new PactSpiritViewModel()),
             CreateTab("follower", "追随者", new FollowerViewModel()),
         };

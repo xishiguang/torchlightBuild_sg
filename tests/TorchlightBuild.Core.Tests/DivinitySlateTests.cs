@@ -135,6 +135,9 @@ public class DivinitySlateTests
         Assert.Equal(22, Db.CoreTalents.Count(t => t.Cap is null));
         Assert.Equal(9, Db.CoreTalents.Count(t => t.GroupName == "新神"));
         Assert.Equal(22, Db.CoreTalents.Count(t => t.GroupName.Length == 0));
+        Assert.Equal(18, Db.CoreTalents.Count(t => t.CoreLevel == 1));
+        Assert.Equal(136, Db.CoreTalents.Count(t => t.CoreLevel == 2));
+        Assert.Equal(9, Db.CoreTalents.Count(t => t.CoreLevel is null));
         Assert.Contains(Db.CoreTalents, t => t.Name == "万界如常" && t.GroupName == "新神" && t.Cap == 1);
         Assert.Contains(Db.CoreTalents, t => t.Name == "一荣俱荣" && t.GroupName.Length == 0);
         Assert.Contains("神之谱系", Db.Rules.CoreTalentRule);
@@ -348,6 +351,135 @@ public class DivinitySlateTests
         Assert.True(board2.TryPlace(residenceRequest, 1, 1, out placed, out reason), reason);
         Assert.Equal(8, placed!.Cells.Count);
         Assert.All(placed.Cells, c => Assert.True(DivinityBoardLayout.Contains(c.Row, c.Column)));
+    }
+
+    [Fact]
+    public void NetherKing_Slates_Have_Judgment_Marked_Positions_And_Icon_Shapes()
+    {
+        Assert.Equal(new[]
+        {
+            new DivinityBoardCell(1, 1),
+            new DivinityBoardCell(1, 4),
+            new DivinityBoardCell(4, 1),
+            new DivinityBoardCell(4, 4),
+        }, DivinityNetherSlateShapes.JudgmentMarkedCells);
+        Assert.Equal(new DivinityBoardCell(1, 1), DivinityNetherSlateShapes.JudgmentAnchor);
+
+        Assert.Equal(4, DivinityNetherSlateShapes.JudgmentShapes.Count);
+        Assert.All(DivinityNetherSlateShapes.JudgmentShapes, shape =>
+        {
+            Assert.Equal(3, shape.CellCount);
+            Assert.True(DivinityNetherSlateShapes.IsJudgmentShape(shape.Id));
+        });
+        Assert.Equal("缺左下", DivinityNetherSlateShapes.JudgmentShapes[DivinityNetherSlateShapes.DefaultJudgmentShapeIndex].Name);
+
+        // 默认缺左下：占左上、右上、右下。
+        DivinitySlateShape defaultShape = DivinityNetherSlateShapes.JudgmentShapes[DivinityNetherSlateShapes.DefaultJudgmentShapeIndex];
+        Assert.Equal(new[]
+        {
+            new DivinityBoardCell(1, 1),
+            new DivinityBoardCell(1, 4),
+            new DivinityBoardCell(4, 4),
+        }, defaultShape.At(1, 1).OrderBy(c => c.Row).ThenBy(c => c.Column));
+
+        Assert.Equal(2, DivinityNetherSlateShapes.ShapesFor(NetherKingDivinityTypeIds.Contamination).Count);
+        Assert.Equal(2, DivinityNetherSlateShapes.ShapesFor(NetherKingDivinityTypeIds.Banishment).Count);
+        Assert.Empty(DivinityNetherSlateShapes.ShapesFor("unknown"));
+
+        DivinitySlateShape contamination = DivinityNetherSlateShapes.ShapesFor(NetherKingDivinityTypeIds.Contamination)[0];
+        Assert.Equal(new[]
+        {
+            new DivinityBoardCell(0, 0),
+            new DivinityBoardCell(1, 0),
+            new DivinityBoardCell(2, 0),
+        }, contamination.Cells.OrderBy(c => c.Row).ThenBy(c => c.Column));
+    }
+
+    [Fact]
+    public void NetherKing_Affix_Caps_Are_Parsed_From_Tl_Divinity_Text()
+    {
+        var db = NetherKingDivinityDatabase.Default;
+        Assert.Equal(7, db.Affixes.Count(a => a.Cap == 1));
+        Assert.All(db.Affixes.Where(a => a.Cap is not null), a => Assert.Contains("神格生效上限：1", a.Text));
+        Assert.All(db.Affixes.Where(a => a.Cap is null), a => Assert.DoesNotContain("神格生效上限", a.Text));
+    }
+
+    [Fact]
+    public void Affix_Slot_Rules_Follow_Tlidb_Slate_Patterns()
+    {
+        Assert.Equal(5, DivinitySlateAffixRules.ForNonLegendary("hunting").Count);
+        Assert.All(DivinitySlateAffixRules.ForNonLegendary("hunting"), rule =>
+        {
+            Assert.True(rule.AllowSmall);
+            Assert.True(rule.AllowMedium);
+            Assert.True(rule.AllowLegendaryMedium);
+            Assert.False(rule.AllowCore);
+            Assert.Equal("hunting", rule.CategoryId);
+        });
+        Assert.Empty(DivinitySlateAffixRules.ForLegendary("sparks_of_moth_fire"));
+        Assert.Empty(DivinitySlateAffixRules.ForLegendary("space_rift"));
+        Assert.Equal(4, DivinitySlateAffixRules.ForLegendary("fallen_starlight").Count);
+        Assert.Equal(2, DivinitySlateAffixRules.ForLegendary("a_corner_of_divinity").Count);
+        Assert.Equal(4, DivinitySlateAffixRules.ForLegendary("pedigree_of_gods").Count);
+        Assert.Equal(3, DivinitySlateAffixRules.ForNetherKing().Count);
+        Assert.All(DivinitySlateAffixRules.ForNetherKing(), rule => Assert.True(rule.AllowNetherKingAffix));
+
+        var fallen = DivinitySlateAffixRules.ForLegendary("fallen_starlight");
+        Assert.True(fallen[0].AllowSmall && !fallen[0].AllowMedium);
+        Assert.True(fallen[2].AllowSmall && fallen[2].AllowMedium);
+        Assert.True(fallen[3].AllowMedium && !fallen[3].AllowSmall);
+
+        var pedigree = DivinitySlateAffixRules.ForLegendary("pedigree_of_gods");
+        DivinitySlateTalentDefinition core1 = Db.CoreTalents.First(t => t.CoreLevel == 1);
+        DivinitySlateTalentDefinition core2 = Db.CoreTalents.First(t => t.CoreLevel == 2);
+        Assert.True(pedigree[2].AllowsTalent(core1));
+        Assert.False(pedigree[2].AllowsTalent(core2));
+        Assert.True(pedigree[3].AllowsTalent(core2));
+        Assert.False(pedigree[3].AllowsTalent(core1));
+
+        DivinitySlateTalentDefinition huntingSmall = Db.TalentsForCategory("hunting").First(t => t.Kind == DivinitySlateTalentKind.Small);
+        DivinitySlateTalentDefinition mightSmall = Db.TalentsForCategory("might").First(t => t.Kind == DivinitySlateTalentKind.Small);
+        Assert.True(DivinitySlateAffixRules.ForNonLegendary("hunting")[0].AllowsTalent(huntingSmall));
+        Assert.False(DivinitySlateAffixRules.ForNonLegendary("hunting")[0].AllowsTalent(mightSmall));
+    }
+
+    [Fact]
+    public void Board_Can_Replace_Judgment_Shape_On_Same_Instance()
+    {
+        var board = new DivinitySlateBoard();
+        DivinitySlateShape defaultShape = DivinityNetherSlateShapes.JudgmentShapes[DivinityNetherSlateShapes.DefaultJudgmentShapeIndex];
+        var request = new DivinitySlatePlacementRequest
+        {
+            Kind = DivinitySlateKind.NetherKing,
+            SlateId = "judgment",
+            DisplayName = "冥王的神格：审判",
+            Shape = defaultShape,
+            CategoryId = "judgment",
+        };
+        Assert.True(board.TryPlace(request, 1, 1, out DivinityPlacedSlate? placed, out string? reason), reason);
+        Assert.Equal(3, board.UsedCellCount);
+        Assert.All(placed!.Cells, c => Assert.Contains(c, DivinityNetherSlateShapes.JudgmentMarkedCells));
+
+        DivinitySlateShape rotatedOut = DivinityNetherSlateShapes.JudgmentShapes[0]; // 缺左上，换入左下
+        Assert.True(board.TryReplaceShape(placed.InstanceId, rotatedOut, 1, 1, out reason), reason);
+        Assert.Equal("slate1", placed.InstanceId);
+        Assert.Equal(3, board.UsedCellCount);
+        Assert.False(board.IsCellOccupied(1, 1));
+        Assert.True(board.IsCellOccupied(4, 1));
+
+        // 与其它石板冲突时拒绝替换，并保持原状。
+        var other = new DivinitySlatePlacementRequest
+        {
+            Kind = DivinitySlateKind.NonLegendary,
+            SlateId = "might:L1",
+            DisplayName = "巨力之神的神格 · L1",
+            Shape = Db.FindShape("L1")!,
+            CategoryId = "might",
+        };
+        Assert.True(board.TryPlace(other, 1, 1, out _, out reason), reason);
+        Assert.False(board.TryReplaceShape(placed.InstanceId, defaultShape, 1, 1, out reason));
+        Assert.Contains("重叠", reason);
+        Assert.True(board.IsCellOccupied(4, 1));
     }
 
 }

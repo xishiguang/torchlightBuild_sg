@@ -28,12 +28,8 @@
         <views:EquipmentView />
     </DataTemplate>
 
-    <DataTemplate DataType="{x:Type vm:DivinityHubViewModel}">
-        <views:DivinityHubView />
-    </DataTemplate>
-
-    <DataTemplate DataType="{x:Type vm:DivinityViewModel}">
-        <views:DivinityView />
+    <DataTemplate DataType="{x:Type vm:DivinitySlatesViewModel}">
+        <views:DivinitySlatesView />
     </DataTemplate>
 
     <DataTemplate DataType="{x:Type vm:PactSpiritViewModel}">
