@@ -473,7 +473,7 @@
                 </ItemsControl>
             </StackPanel>
 
-            <!-- 左半边：「计算」层级树（计算 → 核心 / 生存 / 输出 → 各计算项） -->
+            <!-- 左半边：「计算」层级树（计算 → 核心 / 生存 / 击中 / 持续 / 召唤物 / 其他 → 各计算项） -->
             <Border Grid.Column="0" Style="{StaticResource CardStyle}" Padding="20,18" VerticalAlignment="Top">
                 <StackPanel>
                     <Grid Margin="0,0,0,6">
@@ -490,8 +490,9 @@
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="190" />
-                                    <ColumnDefinition Width="150" />
+                                    <ColumnDefinition Width="170" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="172" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0" Margin="0,0,10,0">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,8">
@@ -505,7 +506,7 @@
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Margin="0,0,10,0">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,8">
-                                        <Border Width="4" Height="14" CornerRadius="2" Background="#E8A33D" VerticalAlignment="Center" />
+                                        <Border Width="4" Height="14" CornerRadius="2" Background="#F5BE55" VerticalAlignment="Center" />
                                         <TextBlock Text="特殊技能" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextPrimary}" Margin="7,0,0,0" VerticalAlignment="Center" />
                                     </StackPanel>
                                     <ComboBox ItemsSource="{Binding SpecialSkillOptions}" SelectedItem="{Binding SelectedSpecialSkill, Mode=TwoWay}"
@@ -513,7 +514,18 @@
                                               AutomationProperties.Name="特殊技能下拉框"
                                               ToolTip="爆裂：基础 Lv.20 · 340% 武器伤害（双持平均）· 标签：攻击/近战/物理/触发/范围/力量/敏捷；不占技能栏位，每 +1 技能等级额外 +10% 伤害" />
                                 </StackPanel>
-                                <StackPanel Grid.Column="2">
+                                <StackPanel Grid.Column="2" Width="172" Margin="0,0,10,0"
+                                            Visibility="{Binding IsProjectileSkill, Converter={StaticResource BoolToVisibility}}">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,8">
+                                        <Border Width="4" Height="14" CornerRadius="2" Background="#E8C478" VerticalAlignment="Center" />
+                                        <TextBlock Text="技能模式" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextPrimary}" Margin="7,0,0,0" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <ComboBox ItemsSource="{Binding SkillModeOptions}" SelectedItem="{Binding SelectedSkillMode, Mode=TwoWay}"
+                                              Style="{StaticResource CalcSkillComboBoxStyle}"
+                                              AutomationProperties.Name="技能模式下拉框"
+                                              ToolTip="仅投射物技能可选：1 个投射物（默认）或所有投射物（同一次释放全部命中同一目标，按霰弹衰减折算）" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="3">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,8">
                                         <Border Width="4" Height="14" CornerRadius="2" Background="#58D6A4" VerticalAlignment="Center" />
                                         <TextBlock Text="计算模式" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextPrimary}" Margin="7,0,0,0" VerticalAlignment="Center" />
@@ -621,7 +633,13 @@
                                                         </ToggleButton.Template>
                                                     </ToggleButton>
                                                     <Border Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVisibility}}" Margin="12,10,0,0">
-                                                        <ItemsControl ItemsSource="{Binding Items}" ItemTemplate="{StaticResource CalcStatLeafTemplate}" />
+                                                        <StackPanel>
+                                                            <ItemsControl ItemsSource="{Binding Items}" ItemTemplate="{StaticResource CalcStatLeafTemplate}" />
+                                                            <!-- 空分组（如「召唤物」）展开时的占位提示 -->
+                                                            <TextBlock Text="{Binding EmptyHint}" FontSize="12" Foreground="{StaticResource Brush.TextMuted}"
+                                                                       Margin="2,0,0,4" TextWrapping="Wrap"
+                                                                       Visibility="{Binding HasNoItems, Converter={StaticResource BoolToVisibility}}" />
+                                                        </StackPanel>
                                                     </Border>
                                                 </StackPanel>
                                             </Border>
@@ -746,7 +764,7 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- 生存值专属：十类伤害有效生命池（两行五列小方块，仅显示有效生命值） -->
+                    <!-- 承伤专属：十类伤害各自的一击致死线（两行五列小方块，仅显示该类型一次性致死伤害） -->
                     <Border Grid.Row="2" Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1"
                             CornerRadius="9" Padding="10,10" Margin="0,0,0,10"
                             Visibility="{Binding HasSurvivalEhpTiles, Converter={StaticResource BoolToVisibility}}">
@@ -772,6 +790,65 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                    </Border>
+
+                    <!-- 秒伤专属：逐元素秒伤（元素 / 基础点伤 / 元素增伤 / 额外乘区 / 承伤系数 / 秒伤；ToolTip 给出完整连乘式） -->
+                    <Border Grid.Row="2" Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1"
+                            CornerRadius="9" Padding="10,8" Margin="0,0,0,10"
+                            Visibility="{Binding HasDpsElementRows, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel>
+                            <Grid Margin="8,2,8,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="76" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="84" />
+                                    <ColumnDefinition Width="84" />
+                                    <ColumnDefinition Width="84" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="元素" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" />
+                                <TextBlock Grid.Column="1" Text="基础点伤" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" HorizontalAlignment="Right" />
+                                <TextBlock Grid.Column="2" Text="元素增伤" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" HorizontalAlignment="Right" />
+                                <TextBlock Grid.Column="3" Text="额外乘区" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" HorizontalAlignment="Right" />
+                                <TextBlock Grid.Column="4" Text="承伤系数" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" HorizontalAlignment="Right" />
+                                <TextBlock Grid.Column="5" Text="秒伤" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" HorizontalAlignment="Right" />
+                            </Grid>
+                            <ItemsControl ItemsSource="{Binding DpsElementRows}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="#131722" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1"
+                                                CornerRadius="6" Padding="8,6" Margin="0,2" ToolTip="{Binding ToolTip}"
+                                                AutomationProperties.Name="{Binding ElementTitle}">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="76" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="84" />
+                                                    <ColumnDefinition Width="84" />
+                                                    <ColumnDefinition Width="84" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Border Width="4" Height="14" CornerRadius="2" Background="{Binding AccentBrush}" VerticalAlignment="Center" />
+                                                    <TextBlock Text="{Binding ElementTitle}" FontSize="12.5" FontWeight="SemiBold"
+                                                               Foreground="{StaticResource Brush.TextPrimary}" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                                <TextBlock Grid.Column="1" Text="{Binding BaseFlatText}" FontSize="12.5" FontFamily="{StaticResource Font.Numeric}"
+                                                           Foreground="{StaticResource Brush.TextSecondary}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="2" Text="{Binding ElementBonusText}" FontSize="12.5" FontFamily="{StaticResource Font.Numeric}"
+                                                           Foreground="{StaticResource Brush.TextSecondary}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="3" Text="{Binding ExtraFactorText}" FontSize="12.5" FontFamily="{StaticResource Font.Numeric}"
+                                                           Foreground="#C478F2" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="4" Text="{Binding TakenFactorText}" FontSize="12.5" FontFamily="{StaticResource Font.Numeric}"
+                                                           Foreground="#58C6FF" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="5" Text="{Binding DpsText}" FontSize="13.5" FontWeight="Bold" FontFamily="{StaticResource Font.Numeric}"
+                                                           Foreground="#F27A4A" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
                     </Border>
 
                     <!-- 来源词缀列表（ListBox 自带虚拟化 + 独立滚动，避免外层 ScrollViewer 无限高度下一次性实例化全部明细行） -->
@@ -804,29 +881,31 @@
                             </ListBox.ItemContainerStyle>
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
+                                    <!-- 词缀来源压缩为一行：来源 · 槽位 | 词缀文本（超长省略，悬停看全文）| 类型徽标 | 数值 -->
                                     <Border Background="#131722" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1"
-                                            CornerRadius="4" Padding="12,9" Margin="0,0,4,8">
-                                        <StackPanel>
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                </Grid.ColumnDefinitions>
-                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding SourceText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
-                                                    <TextBlock Text="{Binding SlotText}" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" Margin="10,0,0,0" VerticalAlignment="Center" />
-                                                </StackPanel>
-                                                <Border Grid.Column="1" CornerRadius="4" Padding="6,2" Margin="10,0,8,0" VerticalAlignment="Center"
-                                                        Background="#1E2433" BorderBrush="{Binding KindBrush}" BorderThickness="1">
-                                                    <TextBlock Text="{Binding KindLabel}" FontSize="10.5" FontWeight="SemiBold" Foreground="{Binding KindBrush}" />
-                                                </Border>
-                                                <TextBlock Grid.Column="2" Text="{Binding ContributionText}" FontSize="14" FontWeight="Bold"
-                                                           FontFamily="{StaticResource Font.Numeric}" Foreground="{Binding KindBrush}" VerticalAlignment="Center" />
-                                            </Grid>
-                                            <TextBlock Text="{Binding Text}" FontSize="12" Foreground="{StaticResource Brush.TextSecondary}"
-                                                       TextWrapping="Wrap" Margin="0,5,0,0" />
-                                        </StackPanel>
+                                            CornerRadius="4" Padding="10,6" Margin="0,0,4,4"
+                                            ToolTip="{Binding Text}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding SourceText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding SlotText}" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="1" Text="{Binding Text}" FontSize="12" Foreground="{StaticResource Brush.TextSecondary}"
+                                                       VerticalAlignment="Center" Margin="12,0,0,0"
+                                                       TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                            <Border Grid.Column="2" CornerRadius="4" Padding="6,1" Margin="10,0,8,0" VerticalAlignment="Center"
+                                                    Background="#1E2433" BorderBrush="{Binding KindBrush}" BorderThickness="1">
+                                                <TextBlock Text="{Binding KindLabel}" FontSize="10.5" FontWeight="SemiBold" Foreground="{Binding KindBrush}" />
+                                            </Border>
+                                            <TextBlock Grid.Column="3" Text="{Binding ContributionText}" FontSize="13.5" FontWeight="Bold"
+                                                       FontFamily="{StaticResource Font.Numeric}" Foreground="{Binding KindBrush}" VerticalAlignment="Center" />
+                                        </Grid>
                                     </Border>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>

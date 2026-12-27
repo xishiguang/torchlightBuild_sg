@@ -29,7 +29,7 @@ public class AngerTraitTests
     private static HeroTraitSnapshot Snapshot(BuildState state) => state.CaptureHeroTraitSnapshot()!;
 
     private static IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> Stats(BuildState state, BuildAffixList list)
-        => AffixStatCalculator.Calculate(list, state.Strength, state.Intelligence, state.Dexterity, null, 0, null, Snapshot(state));
+        => AffixStatCalculator.Calculate(state, list);
 
     [Fact]
     public void BaseTrait_PerRageDamageAndMoveSpeed_AreDoubledInBerserk()
@@ -219,9 +219,10 @@ public class AngerTraitTests
         BuildAffixList list = BuildAffixListBuilder.Build(state);
         Skill main = SkillDatabase.Default.ActiveSkills.First(s => OutputRowVisibility.IsAttackSkill(s));
         HeroTraitSnapshot snapshot = Snapshot(state);
+        var weapon = new AttackWeaponSnapshot("主手", new[] { "100 - 100 物理伤害", "1.0 攻击速度", "500 暴击值" }, Array.Empty<WeaponAffixText>());
+        HeroTraitEffects effects = HeroTraitEffectBuilder.Build(snapshot, list);
         IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats =
-            AffixStatCalculator.Calculate(list, 0, 0, 0, main, 20, null, snapshot);
-        var weapon = new AttackWeaponSnapshot("主手", new[] { "100 - 100 物理伤害" }, Array.Empty<WeaponAffixText>());
+            AffixStatCalculator.Calculate(list, state.Strength, state.Intelligence, state.Dexterity, main, 20, null, weapon, effects);
 
         BurstSkillCalculationResult burst = BurstSkillCalculator.Calculate(
             list, SpecialSkillDatabase.Burst, snapshot, state.Level, main, weapon, null, stats);
@@ -239,9 +240,10 @@ public class AngerTraitTests
         BuildAffixList list = BuildAffixListBuilder.Build(state);
         Skill main = SkillDatabase.Default.ActiveSkills.First(s => OutputRowVisibility.IsAttackSkill(s));
         HeroTraitSnapshot snapshot = Snapshot(state);
-        IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats =
-            AffixStatCalculator.Calculate(list, 0, 0, 0, main, 20, null, snapshot);
         var weapon = new AttackWeaponSnapshot("主手", new[] { "100 - 100 物理伤害" }, Array.Empty<WeaponAffixText>());
+        HeroTraitEffects effects = HeroTraitEffectBuilder.Build(snapshot, list);
+        IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats =
+            AffixStatCalculator.Calculate(list, state.Strength, state.Intelligence, state.Dexterity, main, 20, null, weapon, effects);
 
         BurstSkillCalculationResult burst = BurstSkillCalculator.Calculate(
             list, SpecialSkillDatabase.Burst, snapshot, state.Level, main, weapon, null, stats);
@@ -275,6 +277,6 @@ public class AngerTraitTests
         });
         var list = new BuildAffixList(new[] { group }, Array.Empty<BuildAffixTab>(), 1, 5, 0);
 
-        Assert.Equal(20 + 5 + 1 + 2 + 7, SkillLevelBonusCalculator.LevelFor(burst, list));
+        Assert.Equal(20 + 5 + 1 + 2 + 7, SkillLevelResolver.Resolve(burst.ToSkillView(), burst.BaseLevel, list).EffectiveLevel);
     }
 }

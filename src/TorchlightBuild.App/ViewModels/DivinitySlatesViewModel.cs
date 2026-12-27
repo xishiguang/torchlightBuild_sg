@@ -1,5 +1,6 @@
 using System.Windows.Media;
 using TorchlightBuild.App.Services;
+using TorchlightBuild.Core;
 using TorchlightBuild.Core.Divinities;
 
 namespace TorchlightBuild.App.ViewModels;
@@ -32,9 +33,10 @@ public sealed class DivinitySlatesViewModel : ObservableObject
         public IReadOnlyList<DivinitySlateAffixSlotRule> AffixRules { get; init; } = Array.Empty<DivinitySlateAffixSlotRule>();
     }
 
+    private readonly BuildState _state;
     private readonly DivinitySlateDatabase _database;
     private readonly NetherKingDivinityDatabase _netherDatabase;
-    private readonly DivinitySlateBoard _board = new();
+    private DivinitySlateBoard Board => _state.DivinitySlates.Board;
     private readonly Dictionary<string, List<DivinityAffixChoiceViewModel?>> _affixSelections = new(StringComparer.Ordinal);
     private readonly List<DivinitySelectOptionViewModel> _categories;
     private readonly List<DivinitySelectOptionViewModel> _affixSummaryCategories;
@@ -78,12 +80,18 @@ public sealed class DivinitySlatesViewModel : ObservableObject
     private string _affixEditorMessage = string.Empty;
 
     public DivinitySlatesViewModel()
-        : this(DivinitySlateDatabase.Default, NetherKingDivinityDatabase.Default)
+        : this(new BuildState())
     {
     }
 
-    public DivinitySlatesViewModel(DivinitySlateDatabase database, NetherKingDivinityDatabase netherDatabase)
+    public DivinitySlatesViewModel(BuildState state)
+        : this(state, DivinitySlateDatabase.Default, NetherKingDivinityDatabase.Default)
     {
+    }
+
+    public DivinitySlatesViewModel(BuildState state, DivinitySlateDatabase database, NetherKingDivinityDatabase netherDatabase)
+    {
+        _state = state ?? throw new ArgumentNullException(nameof(state));
         _database = database ?? throw new ArgumentNullException(nameof(database));
         _netherDatabase = netherDatabase ?? throw new ArgumentNullException(nameof(netherDatabase));
 
@@ -199,7 +207,7 @@ public sealed class DivinitySlatesViewModel : ObservableObject
     /// <summary>拖动已放置石板时的 6×6 预览格（不改变实际棋盘，松手时才提交 / 退回）。</summary>
     public IReadOnlyList<DivinityBoardCellViewModel> DragPreviewCells => _dragPreviewCells;
 
-    public string BoardSummaryText => $"已放置 {_board.PlacementCount} 块 · 占用 {_board.UsedCellCount} / {_board.CellCount} 格";
+    public string BoardSummaryText => $"已放置 {Board.PlacementCount} 块 · 占用 {Board.UsedCellCount} / {Board.CellCount} 格";
 
     public string StatusText
     {
@@ -703,7 +711,7 @@ public sealed class DivinitySlatesViewModel : ObservableObject
             return false;
         }
 
-        DivinityPlacedSlate? placement = _board.GetPlacementAt(row, column);
+        DivinityPlacedSlate? placement = Board.GetPlacementAt(row, column);
         if (placement is null)
         {
             return false;
@@ -735,7 +743,7 @@ public sealed class DivinitySlatesViewModel : ObservableObject
 
         _dragTargetRow = _dragOriginalRow + deltaRow;
         _dragTargetColumn = _dragOriginalColumn + deltaColumn;
-        _dragTargetValid = _board.CanMove(
+        _dragTargetValid = Board.CanMove(
             _dragPlacement.InstanceId,
             _dragTargetRow,
             _dragTargetColumn,
@@ -769,11 +777,12 @@ public sealed class DivinitySlatesViewModel : ObservableObject
             return;
         }
 
-        if (_board.TryMove(placement.InstanceId, targetRow, targetColumn, out string? moveReason))
+        if (Board.TryMove(placement.InstanceId, targetRow, targetColumn, out string? moveReason))
         {
             ClearSlateDrag();
             StatusText = $"已将「{placement.DisplayName}」移动到新位置。";
             RefreshBoardCells();
+            NotifyBoardChanged();
         }
         else
         {
@@ -839,7 +848,7 @@ public sealed class DivinitySlatesViewModel : ObservableObject
             return;
         }
 
-        DivinityPlacedSlate? existing = _board.GetPlacementAt(row, column);
+        DivinityPlacedSlate? existing = Board.GetPlacementAt(row, column);
         if (existing is not null)
         {
             OpenActionModal(existing);
@@ -869,7 +878,7 @@ public sealed class DivinitySlatesViewModel : ObservableObject
         }
 
         if (info.Kind == DivinitySlateKind.NetherKing
-            && _board.Placements.Any(p => p.Kind == DivinitySlateKind.NetherKing))
+            && Board.Placements.Any(p => p.Kind == DivinitySlateKind.NetherKing))
         {
             StatusText = "每名角色最多安装 1 枚冥王神格；先移除棋盘上的冥王神格后再放置。";
             return;
@@ -877,7 +886,7 @@ public sealed class DivinitySlatesViewModel : ObservableObject
 
         if (info.Kind == DivinitySlateKind.Legendary
             && info.EffectCap is int effectCap
-            && _board.Placements.Count(p => p.Kind == DivinitySlateKind.Legendary && p.SlateId == info.SlateId) >= effectCap)
+            && Board.Placements.Count(p => p.Kind == DivinitySlateKind.Legendary && p.SlateId == info.SlateId) >= effectCap)
         {
             StatusText = $"「{info.DisplayName}」该神格石板生效上限为 {effectCap}，无法继续放置。";
             return;
@@ -898,15 +907,20 @@ public sealed class DivinitySlatesViewModel : ObservableObject
             CategoryId = info.CategoryId,
         };
 
-        if (!_board.TryPlace(request, anchorRow, anchorColumn, out DivinityPlacedSlate? placed, out string? reason) || placed is null)
+        if (!Board.TryPlace(request, anchorRow, anchorColumn, out DivinityPlacedSlate? placed, out string? reason) || placed is null)
         {
             StatusText = reason ?? "无法放置这块神格石板。";
             return;
         }
 
         _affixSelections[placed.InstanceId] = Enumerable.Repeat<DivinityAffixChoiceViewModel?>(null, info.AffixRules.Count).ToList();
+        for (int i = 0; i < info.AffixRules.Count; i++)
+        {
+            _state.DivinitySlates.SetSelection(placed.InstanceId, i, null);
+        }
         StatusText = $"已放置「{placed.DisplayName}」{placed.Shape.Name}，占用 {placed.Cells.Count} 格。点击棋盘石板可编辑词条或移除。";
         RefreshBoardCells();
+        NotifyBoardChanged();
     }
 
     private void OpenActionModal(DivinityPlacedSlate placement)
@@ -968,9 +982,10 @@ public sealed class DivinitySlatesViewModel : ObservableObject
 
         string id = _actionPlacement.InstanceId;
         string name = _actionPlacement.DisplayName;
-        if (_board.Remove(id))
+        if (Board.Remove(id))
         {
             _affixSelections.Remove(id);
+            _state.DivinitySlates.RemoveSelections(id);
             _isActionModalOpen = false;
             _actionPlacement = null;
             StatusText = $"已移除「{name}」。";
@@ -986,6 +1001,7 @@ public sealed class DivinitySlatesViewModel : ObservableObject
             OnPropertyChanged(nameof(ActionShapeText));
             OpenAffixEditorCommand.RaiseCanExecuteChanged();
             RefreshBoardCells();
+            NotifyBoardChanged();
         }
     }
 
@@ -1025,7 +1041,7 @@ public sealed class DivinitySlatesViewModel : ObservableObject
         }
 
         DivinitySlateShape shape = DivinityNetherSlateShapes.JudgmentShapes[index];
-        if (!_board.TryReplaceShape(
+        if (!Board.TryReplaceShape(
                 placement.InstanceId,
                 shape,
                 DivinityNetherSlateShapes.JudgmentAnchor.Row,
@@ -1044,17 +1060,18 @@ public sealed class DivinitySlatesViewModel : ObservableObject
         OnPropertyChanged(nameof(ActionMessage));
         OnPropertyChanged(nameof(JudgmentPositionOptions));
         RefreshBoardCells();
+        NotifyBoardChanged();
     }
 
     private void ClearBoard()
     {
-        if (_board.PlacementCount == 0)
+        if (Board.PlacementCount == 0)
         {
             StatusText = "棋盘已经是空的。";
             return;
         }
 
-        _board.Clear();
+        _state.DivinitySlates.Clear();
         _affixSelections.Clear();
         _isActionModalOpen = false;
         _actionPlacement = null;
@@ -1074,6 +1091,7 @@ public sealed class DivinitySlatesViewModel : ObservableObject
         OnPropertyChanged(nameof(ActionShapeText));
         OpenAffixEditorCommand.RaiseCanExecuteChanged();
         RefreshBoardCells();
+        NotifyBoardChanged();
     }
 
     // ==================== 词条编辑 ====================
@@ -1104,16 +1122,20 @@ public sealed class DivinitySlatesViewModel : ObservableObject
 
     private DivinityBoardAffixResolution BuildAffixResolution()
     {
-        var references = new Dictionary<string, IReadOnlyList<DivinityAffixReference?>>(StringComparer.Ordinal);
-        foreach (DivinityPlacedSlate placement in _board.Placements)
+        // 把页面词条选择镜像到共享的 BuildState，供「计算」页汇总神格词缀
+        foreach (DivinityPlacedSlate placement in Board.Placements)
         {
-            references[placement.InstanceId] = GetSelections(placement.InstanceId)
-                .Select(choice => choice?.ToReference())
-                .ToList();
+            List<DivinityAffixChoiceViewModel?> choices = GetSelections(placement.InstanceId);
+            for (int i = 0; i < choices.Count; i++)
+            {
+                _state.DivinitySlates.SetSelection(placement.InstanceId, i, choices[i]?.ToReference());
+            }
         }
 
-        return DivinityCopyResolver.Resolve(_board, references);
+        return _state.DivinitySlates.Resolve();
     }
+
+    private void NotifyBoardChanged() => _state.NotifyDivinitySlatesChanged();
 
     private IReadOnlyList<DivinityAffixLineViewModel> BuildAffixLines(
         DivinityPlacedSlate placement,
@@ -1179,7 +1201,7 @@ public sealed class DivinitySlatesViewModel : ObservableObject
         DivinityBoardAffixResolution resolution = BuildAffixResolution();
         string filter = _selectedAffixSummaryCategory.Key;
         var groups = new List<DivinityEquippedSlateGroupViewModel>();
-        foreach (DivinityPlacedSlate placement in _board.Placements)
+        foreach (DivinityPlacedSlate placement in Board.Placements)
         {
             DivinitySlateAffixResolution? slateResolution = resolution.Slates
                 .FirstOrDefault(s => string.Equals(s.Placement.InstanceId, placement.InstanceId, StringComparison.Ordinal));
@@ -1227,7 +1249,7 @@ public sealed class DivinitySlatesViewModel : ObservableObject
 
         _affixSummaryGroups = groups;
         _affixSummaryEmptyText = groups.Count == 0
-            ? (_board.PlacementCount == 0 ? "尚未装备神格石板。" : "当前分类下没有词条。")
+            ? (Board.PlacementCount == 0 ? "尚未装备神格石板。" : "当前分类下没有词条。")
             : string.Empty;
         OnPropertyChanged(nameof(AffixSummaryGroups));
         OnPropertyChanged(nameof(HasAffixSummaryGroups));
@@ -1411,6 +1433,7 @@ public sealed class DivinitySlatesViewModel : ObservableObject
         OnPropertyChanged(nameof(ActionAffixSummary));
         OnPropertyChanged(nameof(ActionShapeText));
         RefreshAffixSummary();
+        NotifyBoardChanged();
     }
 
     private static string choiceCapText(DivinityAffixChoiceViewModel candidate)
@@ -1457,6 +1480,7 @@ public sealed class DivinitySlatesViewModel : ObservableObject
         AffixEditorMessage = string.Empty;
         OnPropertyChanged(nameof(ActionAffixSummary));
         RefreshAffixSummary();
+        NotifyBoardChanged();
     }
 
     // ==================== 棋盘渲染 ====================
@@ -1488,7 +1512,7 @@ public sealed class DivinitySlatesViewModel : ObservableObject
                     continue;
                 }
 
-                DivinityPlacedSlate? placement = _board.GetPlacementAt(row, column);
+                DivinityPlacedSlate? placement = Board.GetPlacementAt(row, column);
                 if (placement is null)
                 {
                     bool isJudgmentMark = markJudgmentCells && DivinityNetherSlateShapes.JudgmentMarkedCells.Contains(new DivinityBoardCell(row, column));

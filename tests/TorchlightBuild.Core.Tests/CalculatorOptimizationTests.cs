@@ -272,10 +272,11 @@ public class CalculatorOptimizationTests
         foreach (Skill skill in new[] { spell, attack })
         {
             const int skillLevel = 10;
+            AttackWeaponSnapshot? weaponSnapshot = AttackWeaponSnapshot.Capture(BasicFlatDamageCalculator.SelectAttackWeapon(state));
             IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> expectedStats =
                 AffixStatCalculator.Calculate(state, list, skill, skillLevel);
             IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> pureStats =
-                AffixStatCalculator.Calculate(list, state.Strength, state.Intelligence, state.Dexterity, skill, skillLevel);
+                AffixStatCalculator.Calculate(list, state.Strength, state.Intelligence, state.Dexterity, skill, skillLevel, weapon: weaponSnapshot);
             Assert.Equal(expectedStats.Count, pureStats.Count);
             foreach (CalcAffixStatRow row in Enum.GetValues<CalcAffixStatRow>().Where(r => !AffixStatCalculator.IsBurstStatRow(r)))
             {

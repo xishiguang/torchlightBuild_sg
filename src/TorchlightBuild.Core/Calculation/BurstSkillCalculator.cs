@@ -46,19 +46,22 @@ public static class BurstSkillCalculator
         Skill? mainSkill,
         AttackWeaponSnapshot? mainWeapon,
         AttackWeaponSnapshot? offhandWeapon,
-        IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats)
+        IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats,
+        DamageLuckState? damageLuck = null)
     {
         ArgumentNullException.ThrowIfNull(affixList);
         ArgumentNullException.ThrowIfNull(definition);
         ArgumentNullException.ThrowIfNull(stats);
 
         AngerTraitValues anger = AngerTraitCalculator.Evaluate(heroTraits);
-        int skillLevel = SkillLevelBonusCalculator.LevelFor(definition, affixList);
-        double skillLevelMultiplier = Math.Pow(1.0 + definition.SkillLevelExtraDamagePercent / 100.0, skillLevel - definition.BaseLevel);
-
         Skill skillView = definition.ToSkillView();
+        IReadOnlyList<SkillLevelBonusSource> levelSources = SkillLevelResolver.CollectSources(affixList);
+        SkillLevelSnapshot levelSnapshot = SkillLevelResolver.Resolve(skillView, definition.BaseLevel, allSources: levelSources);
+        int skillLevel = levelSnapshot.EffectiveLevel;
+        double skillLevelMultiplier = levelSnapshot.ExtraDamageFactor;
+
         BasicFlatDamageResult flat = BasicFlatDamageCalculator.Calculate(
-            affixList, skillView, definition.BaseLevel, mainWeapon, offhandWeapon);
+            affixList, skillView, definition.BaseLevel, mainWeapon, damageLuck, offhandWeapon);
         double baseFlat = flat.Elements.Sum(e => e.BonusAppliedReferenceValue);
 
         double attributePoints = Math.Max(0, stats[CalcAffixStatRow.Strength].ResultValue)
@@ -100,8 +103,9 @@ public static class BurstSkillCalculator
         double cooldownRecoveryPercent = 0.0;
         if (anger.IsActive && anger.HasRampaging)
         {
-            double attackSpeedNormal = Math.Max(0, stats[CalcAffixStatRow.AttackSpeedBonus].ResultValue);
-            double attackSpeedExtra = Math.Max(0, stats[CalcAffixStatRow.ExtraAttackSpeedBonus].ResultValue);
+            StatAffixResult attackSpeedRow = stats[CalcAffixStatRow.AttackSpeed];
+            double attackSpeedNormal = Math.Max(0, attackSpeedRow.PercentTotal);
+            double attackSpeedExtra = Math.Max(0, (attackSpeedRow.ExtraFactor - 1.0) * 100.0);
             cooldownRecoveryPercent += anger.BurstCooldownRatioPercent / 100.0 * (attackSpeedNormal + attackSpeedExtra);
         }
 
@@ -114,7 +118,7 @@ public static class BurstSkillCalculator
         cooldownSeconds = Math.Max(0.0, cooldownSeconds);
 
         bool isAttackMain = mainSkill is not null && OutputRowVisibility.IsAttackSkill(mainSkill);
-        double attackSpeed = isAttackMain ? Math.Max(0.0, stats[CalcAffixStatRow.AttacksPerSecond].ResultValue) : 0.0;
+        double attackSpeed = isAttackMain ? Math.Max(0.0, stats[CalcAffixStatRow.AttackSpeed].ResultValue) : 0.0;
         double triggerRate = anger.IsActive && anger.IsBerserk && cooldownSeconds > 0
             ? Math.Min(attackSpeed, 1.0 / cooldownSeconds)
             : 0.0;
@@ -125,11 +129,11 @@ public static class BurstSkillCalculator
             new("技能", $"特殊技能 · {definition.Name}", "特殊技能", "基础等级", string.Empty, definition.Name,
                 $"基础等级 {definition.BaseLevel}", StatAffixContributionKind.Flat, definition.BaseLevel, 1, CustomLabel: "基础"),
         };
-        foreach (SkillLevelBonusContribution bonus in SkillLevelBonusCalculator.Contributions(definition, affixList))
+        foreach (SkillLevelBonusSource bonus in levelSnapshot.Sources)
         {
             levelContributions.Add(new StatAffixContribution(
                 bonus.SourceTab, bonus.ItemTitle, bonus.SourceBadge, bonus.SlotLabel, bonus.TierBadge, bonus.AffixName,
-                bonus.Text, StatAffixContributionKind.Flat, bonus.Value, 1, CustomLabel: "技能等级"));
+                bonus.Text, StatAffixContributionKind.Flat, bonus.TotalValue, 1, CustomLabel: "技能等级"));
         }
 
         var rows = new Dictionary<CalcAffixStatRow, StatAffixResult>
@@ -138,7 +142,7 @@ public static class BurstSkillCalculator
                 CalcAffixStatRow.BurstSkillLevel, "爆裂技能等级", $"Lv.{skillLevel}", skillLevel,
                 definition.Name, $"{skillLevel} = 基础 {definition.BaseLevel} + 技能等级加成 {skillLevel - definition.BaseLevel}",
                 levelContributions,
-                "公式：爆裂基础等级 20，加上词缀列表中「全部技能等级 / 攻击 / 近战 / 物理 / 触发 / 范围 / 力量 / 敏捷技能等级」中适用于爆裂的加成。"),
+                "公式：爆裂基础等级 20，加上词缀列表中适用于爆裂的「全部技能等级 / 主动 / 攻击 / 近战 / 物理 / 触发 / 范围 / 力量 / 敏捷技能等级」加成；技能等级超过 20 级后按 21~30 级每级 ×1.10、31 级起每级 ×1.08 提供额外增伤。"),
             [CalcAffixStatRow.BurstDamage] = CreateRow(
                 CalcAffixStatRow.BurstDamage, "爆裂单次期望伤害", Num(expectedHit), expectedHit,
                 "340% 武器伤害（双持取平均）", $"基础 {Num(baseFlat)} × 属性 {attributeMultiplier:0.###} × 通用 {genericMultiplier:0.###} × 攻击 {attackMultiplier:0.###} × 特性 {traitDamageMultiplier:0.###} × 技能等级 {skillLevelMultiplier:0.###} × 暴击期望 {critExpectedMultiplier:0.###}",
@@ -255,8 +259,9 @@ public static class BurstSkillCalculator
         string title = $"英雄特性 · {s.HeroName} · {s.TraitName}";
         if (anger.HasRampaging)
         {
-            double attackSpeedNormal = Math.Max(0, stats[CalcAffixStatRow.AttackSpeedBonus].ResultValue);
-            double attackSpeedExtra = Math.Max(0, stats[CalcAffixStatRow.ExtraAttackSpeedBonus].ResultValue);
+            StatAffixResult attackSpeedRow = stats[CalcAffixStatRow.AttackSpeed];
+            double attackSpeedNormal = Math.Max(0, attackSpeedRow.PercentTotal);
+            double attackSpeedExtra = Math.Max(0, (attackSpeedRow.ExtraFactor - 1.0) * 100.0);
             list.Add(new StatAffixContribution(
                 "角色", title, "怒火", "75 级", "Lv.5", "尽情挥发",
                 $"攻击速度加成 {Num(attackSpeedNormal)}% + 额外加成 {Num(attackSpeedExtra)}% 的 {anger.BurstCooldownRatioPercent:0.##}% 作用于爆裂冷却回复",

@@ -29,11 +29,14 @@ public class HeroTraitParsingTests
         IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats =
             AffixStatCalculator.Calculate(state, list);
 
-        // 修复前：怒火/顾此失彼文本被误解析为额外伤害 -63.49%、移动速度 +0.1%
-        Assert.Empty(stats[CalcAffixStatRow.ExtraDamageBonus].Contributions);
-        Assert.Equal(0, stats[CalcAffixStatRow.ExtraDamageBonus].ResultValue);
-        Assert.Empty(stats[CalcAffixStatRow.MoveSpeed].Contributions);
-        Assert.Equal(0, stats[CalcAffixStatRow.MoveSpeed].PercentTotal);
+        // 修复前：怒火/顾此失彼文本被误解析为额外伤害 -63.49%、移动速度 +0.1%。
+        // 现在只应出现 AngerTraitCalculator 的意图贡献（每点怒气 +44% 额外伤害、顾此失彼 -80%、每点怒气 +20% 移速），
+        // 不再出现 -63.49% 等旧误解析值；特性和范围行不应有文本误解析贡献。
+        Assert.Contains(stats[CalcAffixStatRow.ExtraDamageBonus].Contributions, c => c.CustomLabel == "怒气增伤" && c.Value == 44);
+        Assert.Contains(stats[CalcAffixStatRow.ExtraDamageBonus].Contributions, c => c.AffixName == "顾此失彼" && c.Value == -80);
+        Assert.DoesNotContain(stats[CalcAffixStatRow.ExtraDamageBonus].Contributions, c => Math.Abs(c.Value + 63.49) < 0.01);
+        Assert.Single(stats[CalcAffixStatRow.MoveSpeed].Contributions);
+        Assert.Equal(20, stats[CalcAffixStatRow.MoveSpeed].PercentTotal, 6);
         Assert.Empty(stats[CalcAffixStatRow.SkillRange].Contributions);
         Assert.Empty(stats[CalcAffixStatRow.DamageBonus].Contributions);
     }

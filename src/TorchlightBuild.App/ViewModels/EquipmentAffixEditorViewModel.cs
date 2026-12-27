@@ -179,7 +179,7 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
 
     public ObservableCollection<EquipmentAffixPickOptionViewModel> FilteredAffixes { get; }
 
-    public string TitleText => $"{Instance.DisplayName} · {Instance.Rarity.DisplayName()}装备";
+    public string TitleText => $"{(Instance.HasRemarkName ? $"{Instance.DisplayName}（原名：{Instance.DefaultDisplayName}）" : Instance.DisplayName)} · {Instance.Rarity.DisplayName()}装备";
 
     public string CategoryText => $"{Instance.Base.CategoryName} · {Instance.Base.TypeName}";
 

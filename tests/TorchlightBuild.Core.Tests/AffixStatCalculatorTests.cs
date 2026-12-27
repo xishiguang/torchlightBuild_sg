@@ -29,13 +29,17 @@ public class AffixStatCalculatorTests
     }
 
     [Fact]
-    public void ReturnsAllBaseRows_WithEmptyContributionsWhenListEmpty()
+    public void ReturnsAll36Rows_WithEmptyContributionsWhenListEmpty()
     {
         var results = AffixStatCalculator.Calculate(new BuildState(), BuildAffixList.Empty);
-        int baseRowCount = Enum.GetValues<CalcAffixStatRow>().Count(r => !AffixStatCalculator.IsBurstStatRow(r));
-        Assert.Equal(baseRowCount, results.Count);
-        foreach (CalcAffixStatRow row in Enum.GetValues<CalcAffixStatRow>().Where(r => !AffixStatCalculator.IsBurstStatRow(r)))
+        Assert.Equal(36, results.Count);
+        foreach (CalcAffixStatRow row in Enum.GetValues<CalcAffixStatRow>())
         {
+            if (AffixStatCalculator.IsBurstStatRow(row))
+            {
+                continue;
+            }
+
             StatAffixResult r = results[row];
             Assert.Equal(row, r.Row);
             Assert.False(string.IsNullOrWhiteSpace(r.ValueText));

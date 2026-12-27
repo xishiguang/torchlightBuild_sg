@@ -71,6 +71,29 @@
             <Setter Property="Padding" Value="13,4" />
         </Style>
 
+        <!-- 装备库卡片展开 / 收起箭头按钮：无边框透明按钮（悬停微亮） -->
+        <Style x:Key="LibraryExpandToggleStyle" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="4" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="Transparent" CornerRadius="4" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#1E2636" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- 分类筛选胶囊 -->
         <Style x:Key="EquipFilterPillStyle" TargetType="Button">
             <Setter Property="Foreground" Value="#C9D1E0" />
@@ -490,6 +513,10 @@
                             <TextBlock Text="{Binding LibraryCountText}" FontSize="11.5" FontWeight="SemiBold" Foreground="#7FD3F2" />
                         </Border>
                     </StackPanel>
+                    <Button Grid.Column="1" Content="{Binding LibraryExpandAllText}" Style="{StaticResource EquipSmallButtonStyle}"
+                            Command="{Binding ToggleExpandAllLibraryCommand}" Padding="10,3" VerticalAlignment="Center"
+                            AutomationProperties.Name="装备库全部展开收起按钮"
+                            ToolTip="全部展开 / 全部收起装备库卡片（收起后每件装备只显示名称与三个功能按钮）" />
                 </Grid>
 
                 <Grid Grid.Row="2">
@@ -501,74 +528,157 @@
                                             CornerRadius="9" Padding="12,10" Margin="0,0,0,9"
                                             ToolTip="{Binding ToolTipText}">
                                         <StackPanel>
+                                            <!-- 第一行：展开 / 收起箭头 + 名称（展开时带品质 / 类型 / 物品等级胶囊与实例序号；收起时右侧直接显示三个功能按钮） -->
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="Auto" />
                                                     <ColumnDefinition Width="*" />
                                                     <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="Auto" />
                                                 </Grid.ColumnDefinitions>
-                                                <Border Width="40" Height="57" CornerRadius="6" Background="#08131F"
+
+                                                <Button Grid.Column="0" Style="{StaticResource LibraryExpandToggleStyle}"
+                                                        Command="{Binding ToggleExpandCommand}" VerticalAlignment="Center" Margin="0,0,5,0"
+                                                        AutomationProperties.Name="装备库卡片展开收起按钮"
+                                                        ToolTip="展开 / 收起装备详情（收起后只显示名称与三个功能按钮）">
+                                                    <Path Data="M0,0 L4.5,4.5 L0,9" Stroke="#8C96AB" StrokeThickness="1.8"
+                                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                                          RenderTransformOrigin="0.5,0.5" VerticalAlignment="Center" HorizontalAlignment="Center">
+                                                        <Path.Style>
+                                                            <Style TargetType="Path">
+                                                                <Setter Property="RenderTransform">
+                                                                    <Setter.Value>
+                                                                        <RotateTransform Angle="0" />
+                                                                    </Setter.Value>
+                                                                </Setter>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsExpanded}" Value="True">
+                                                                        <Setter Property="RenderTransform">
+                                                                            <Setter.Value>
+                                                                                <RotateTransform Angle="90" />
+                                                                            </Setter.Value>
+                                                                        </Setter>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Path.Style>
+                                                    </Path>
+                                                </Button>
+
+                                                <Border Grid.Column="1" Width="40" Height="57" CornerRadius="6" Background="#08131F"
                                                         BorderBrush="#2A3D53" BorderThickness="1" Margin="0,0,10,0" VerticalAlignment="Top">
                                                     <Image Source="{Binding IconSource}" Stretch="Uniform"
                                                            RenderOptions.BitmapScalingMode="HighQuality" />
                                                 </Border>
-                                                <WrapPanel Grid.Column="1" Orientation="Horizontal">
+
+                                                <WrapPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                                                     <TextBlock Text="{Binding Name}" FontSize="14.5" FontWeight="Bold" Foreground="{Binding NameBrush}" VerticalAlignment="Center" />
-                                                    <Border Background="#231A26" BorderThickness="1" BorderBrush="{Binding RarityBrush}" CornerRadius="8" Padding="7,1" Margin="8,0,0,0">
+                                                    <TextBlock Text="{Binding OriginalNameText}" FontSize="11" Foreground="#6E778C" VerticalAlignment="Center" Margin="7,1,0,0"
+                                                               ToolTip="已设置备注名，此处显示装备原名"
+                                                               Visibility="{Binding ShowOriginalName, Converter={StaticResource BoolToVisibility}}" />
+                                                    <Border Background="#231A26" BorderThickness="1" BorderBrush="{Binding RarityBrush}" CornerRadius="8" Padding="7,1" Margin="8,0,0,0"
+                                                            Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVisibility}}">
                                                         <TextBlock Text="{Binding RarityBadgeText}" FontSize="11" Foreground="{Binding RarityBrush}" />
                                                     </Border>
-                                                    <Border Background="#1B2940" BorderBrush="#2F4A6E" BorderThickness="1" CornerRadius="8" Padding="7,1" Margin="5,0,0,0">
+                                                    <Border Background="#1B2940" BorderBrush="#2F4A6E" BorderThickness="1" CornerRadius="8" Padding="7,1" Margin="5,0,0,0"
+                                                            Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVisibility}}">
                                                         <TextBlock Text="{Binding TypeName}" FontSize="11" Foreground="#8CCBFF" />
                                                     </Border>
-                                                    <Border Background="#1D261B" BorderBrush="#3B5C3E" BorderThickness="1" CornerRadius="8" Padding="7,1" Margin="5,0,0,0">
+                                                    <Border Background="#1D261B" BorderBrush="#3B5C3E" BorderThickness="1" CornerRadius="8" Padding="7,1" Margin="5,0,0,0"
+                                                            Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVisibility}}">
                                                         <TextBlock Text="{Binding ItemLevelText}" FontSize="11" Foreground="#9CE8A8" />
                                                     </Border>
                                                 </WrapPanel>
-                                                <TextBlock Grid.Column="2" Text="{Binding InstanceTag}" FontSize="11" Foreground="#6E778C"
-                                                           FontFamily="{StaticResource Font.Numeric}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                                <TextBlock Grid.Column="3" Text="{Binding InstanceTag}" FontSize="11" Foreground="#6E778C"
+                                                           FontFamily="{StaticResource Font.Numeric}" VerticalAlignment="Center" Margin="8,0,0,0"
+                                                           Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVisibility}}" />
+
+                                                <!-- 收起状态：只剩名称与三个功能按钮（同一行右侧） -->
+                                                <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0"
+                                                            Visibility="{Binding IsCollapsed, Converter={StaticResource BoolToVisibility}}">
+                                                    <Button Content="移除" Style="{StaticResource EquipSmallButtonStyle}"
+                                                            Command="{Binding RemoveCommand}" Padding="10,3" Margin="0,0,7,0" />
+                                                    <Button Content="词缀" Style="{StaticResource EquipSmallButtonStyle}"
+                                                            Command="{Binding EditAffixCommand}" Padding="10,3" Margin="0,0,7,0"
+                                                            Visibility="{Binding IsCrafted, Converter={StaticResource BoolToVisibility}}" />
+                                                    <Button Content="词缀阶级" Style="{StaticResource EquipSmallButtonStyle}"
+                                                            Command="{Binding EditLegendaryTiersCommand}" Padding="10,3" Margin="0,0,7,0"
+                                                            ToolTip="逐条修改这件传奇装备各条词缀的 T1 普通档 / T0 侵蚀档与数值 roll 值"
+                                                            Visibility="{Binding IsLegendary, Converter={StaticResource BoolToVisibility}}" />
+                                                    <Button Content="装备" Style="{StaticResource EquipAddButtonStyle}"
+                                                            Command="{Binding EquipCommand}" Padding="12,3" />
+                                                </StackPanel>
                                             </Grid>
 
-                                            <WrapPanel Margin="0,7,0,1"
-                                                       Visibility="{Binding IsCrafted, Converter={StaticResource BoolToVisibility}}">
-                                                <Border Background="#192231" BorderBrush="#2E3C52" BorderThickness="1" CornerRadius="7" Padding="6,1" Margin="0,0,5,4">
-                                                    <TextBlock Text="{Binding BaseAffixCountText}" FontSize="10.5" Foreground="#7FD3F2" />
-                                                </Border>
-                                                <Border Background="#192231" BorderBrush="#2E3C52" BorderThickness="1" CornerRadius="7" Padding="6,1" Margin="0,0,5,4">
-                                                    <TextBlock Text="{Binding PrefixCountText}" FontSize="10.5" Foreground="#7FD3F2" />
-                                                </Border>
-                                                <Border Background="#192231" BorderBrush="#2E3C52" BorderThickness="1" CornerRadius="7" Padding="6,1" Margin="0,0,5,4">
-                                                    <TextBlock Text="{Binding SuffixCountText}" FontSize="10.5" Foreground="#F5BE55" />
-                                                </Border>
-                                                <Border Background="#231D12" BorderBrush="#7D5E28" BorderThickness="1" CornerRadius="7" Padding="6,1" Margin="0,0,5,4">
-                                                    <TextBlock Text="{Binding PinnacleCountText}" FontSize="10.5" Foreground="#F5BE55" />
-                                                </Border>
-                                                <Border Background="#1B2433" BorderBrush="#3B536E" BorderThickness="1" CornerRadius="7" Padding="6,1" Margin="0,0,5,4">
-                                                    <TextBlock Text="{Binding AdvancedCountText}" FontSize="10.5" Foreground="#8CCBFF" />
-                                                </Border>
-                                            </WrapPanel>
+                                            <!-- 展开状态：词缀计数 + 词缀摘要 + 底部按钮行 -->
+                                            <StackPanel Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVisibility}}">
+                                                <WrapPanel Margin="0,7,0,1"
+                                                           Visibility="{Binding IsCrafted, Converter={StaticResource BoolToVisibility}}">
+                                                    <Border Background="#192231" BorderBrush="#2E3C52" BorderThickness="1" CornerRadius="7" Padding="6,1" Margin="0,0,5,4">
+                                                        <TextBlock Text="{Binding BaseAffixCountText}" FontSize="10.5" Foreground="#7FD3F2" />
+                                                    </Border>
+                                                    <Border Background="#192231" BorderBrush="#2E3C52" BorderThickness="1" CornerRadius="7" Padding="6,1" Margin="0,0,5,4">
+                                                        <TextBlock Text="{Binding PrefixCountText}" FontSize="10.5" Foreground="#7FD3F2" />
+                                                    </Border>
+                                                    <Border Background="#192231" BorderBrush="#2E3C52" BorderThickness="1" CornerRadius="7" Padding="6,1" Margin="0,0,5,4">
+                                                        <TextBlock Text="{Binding SuffixCountText}" FontSize="10.5" Foreground="#F5BE55" />
+                                                    </Border>
+                                                    <Border Background="#231D12" BorderBrush="#7D5E28" BorderThickness="1" CornerRadius="7" Padding="6,1" Margin="0,0,5,4">
+                                                        <TextBlock Text="{Binding PinnacleCountText}" FontSize="10.5" Foreground="#F5BE55" />
+                                                    </Border>
+                                                    <Border Background="#1B2433" BorderBrush="#3B536E" BorderThickness="1" CornerRadius="7" Padding="6,1" Margin="0,0,5,4">
+                                                        <TextBlock Text="{Binding AdvancedCountText}" FontSize="10.5" Foreground="#8CCBFF" />
+                                                    </Border>
+                                                </WrapPanel>
 
-                                            <WrapPanel Margin="0,7,0,1"
-                                                       Visibility="{Binding IsLegendary, Converter={StaticResource BoolToVisibility}}">
-                                                <Border Background="#231D12" BorderBrush="#7D5E28" BorderThickness="1" CornerRadius="7" Padding="6,1" Margin="0,0,5,4">
-                                                    <TextBlock Text="{Binding LegendaryAffixCountText}" FontSize="10.5" Foreground="#E8C478" />
-                                                </Border>
-                                            </WrapPanel>
+                                                <WrapPanel Margin="0,7,0,1"
+                                                           Visibility="{Binding IsLegendary, Converter={StaticResource BoolToVisibility}}">
+                                                    <Border Background="#231D12" BorderBrush="#7D5E28" BorderThickness="1" CornerRadius="7" Padding="6,1" Margin="0,0,5,4">
+                                                        <TextBlock Text="{Binding LegendaryAffixCountText}" FontSize="10.5" Foreground="#E8C478" />
+                                                    </Border>
+                                                </WrapPanel>
 
-                                            <TextBlock Text="{Binding AffixSummary}" FontSize="11.5" Foreground="#B8C2D6"
-                                                       TextWrapping="Wrap" LineHeight="16" Margin="0,4,0,8" />
+                                                <TextBlock Text="{Binding AffixSummary}" FontSize="11.5" Foreground="#B8C2D6"
+                                                           TextWrapping="Wrap" LineHeight="16" Margin="0,4,0,8" />
 
-                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                                <Button Content="移除" Style="{StaticResource EquipSmallButtonStyle}"
-                                                        Command="{Binding RemoveCommand}" Padding="10,3" Margin="0,0,7,0" />
-                                                <Button Content="词缀" Style="{StaticResource EquipSmallButtonStyle}"
-                                                        Command="{Binding EditAffixCommand}" Padding="10,3" Margin="0,0,7,0"
-                                                        Visibility="{Binding IsCrafted, Converter={StaticResource BoolToVisibility}}" />
-                                                <Button Content="词缀阶级" Style="{StaticResource EquipSmallButtonStyle}"
-                                                        Command="{Binding EditLegendaryTiersCommand}" Padding="10,3" Margin="0,0,7,0"
-                                                        ToolTip="逐条修改这件传奇装备各条词缀的 T1 普通档 / T0 侵蚀档与数值 roll 值"
-                                                        Visibility="{Binding IsLegendary, Converter={StaticResource BoolToVisibility}}" />
-                                                <Button Content="装备" Style="{StaticResource EquipAddButtonStyle}"
-                                                        Command="{Binding EquipCommand}" Padding="12,3" />
+                                                <!-- 备注名：保存后卡片、已装备槽位、词缀列表与计算明细优先显示备注名 -->
+                                                <Grid Margin="0,0,0,8">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Grid.Column="0" Text="备注" FontSize="11.5" Foreground="#8C96AB" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                    <TextBox Grid.Column="1" Style="{StaticResource InputBoxStyle}" Padding="7,3" FontSize="12" VerticalAlignment="Center"
+                                                             Text="{Binding RemarkInput, UpdateSourceTrigger=PropertyChanged}" MaxLength="{Binding MaxRemarkLength}"
+                                                             AutomationProperties.Name="装备备注名输入框"
+                                                             ToolTip="备注名（最多 20 字）：保存后卡片、已装备槽位、词缀列表与计算明细优先显示备注名；清空并保存即恢复显示原名">
+                                                        <TextBox.InputBindings>
+                                                            <KeyBinding Key="Return" Command="{Binding SaveRemarkCommand}" />
+                                                        </TextBox.InputBindings>
+                                                    </TextBox>
+                                                    <Button Grid.Column="2" Content="保存" Style="{StaticResource EquipSmallButtonStyle}" Command="{Binding SaveRemarkCommand}"
+                                                            Padding="9,3" Margin="6,0,0,0" ToolTip="保存备注名（也可在输入框按回车）" />
+                                                    <Button Grid.Column="3" Content="清除" Style="{StaticResource EquipSmallButtonStyle}" Command="{Binding ClearRemarkCommand}"
+                                                            Padding="9,3" Margin="5,0,0,0" ToolTip="清除备注名，恢复显示原名"
+                                                            Visibility="{Binding ShowClearRemark, Converter={StaticResource BoolToVisibility}}" />
+                                                </Grid>
+
+                                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                                    <Button Content="移除" Style="{StaticResource EquipSmallButtonStyle}"
+                                                            Command="{Binding RemoveCommand}" Padding="10,3" Margin="0,0,7,0" />
+                                                    <Button Content="词缀" Style="{StaticResource EquipSmallButtonStyle}"
+                                                            Command="{Binding EditAffixCommand}" Padding="10,3" Margin="0,0,7,0"
+                                                            Visibility="{Binding IsCrafted, Converter={StaticResource BoolToVisibility}}" />
+                                                    <Button Content="词缀阶级" Style="{StaticResource EquipSmallButtonStyle}"
+                                                            Command="{Binding EditLegendaryTiersCommand}" Padding="10,3" Margin="0,0,7,0"
+                                                            ToolTip="逐条修改这件传奇装备各条词缀的 T1 普通档 / T0 侵蚀档与数值 roll 值"
+                                                            Visibility="{Binding IsLegendary, Converter={StaticResource BoolToVisibility}}" />
+                                                    <Button Content="装备" Style="{StaticResource EquipAddButtonStyle}"
+                                                            Command="{Binding EquipCommand}" Padding="12,3" />
+                                                </StackPanel>
                                             </StackPanel>
                                         </StackPanel>
                                     </Border>

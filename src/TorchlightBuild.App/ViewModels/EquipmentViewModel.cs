@@ -111,6 +111,7 @@ public sealed class EquipmentViewModel : ObservableObject
         CloseVoraxDialogCommand = new RelayCommand(() => IsVoraxDialogOpen = false);
         ConfirmVoraxCommand = new RelayCommand(ConfirmVorax, () => _selectedVoraxLimb is not null);
         CloseAffixEditorCommand = new RelayCommand(CloseAffixEditor);
+        ToggleExpandAllLibraryCommand = new RelayCommand(ToggleExpandAllLibrary);
         RefreshAll();
     }
 
@@ -151,7 +152,7 @@ public sealed class EquipmentViewModel : ObservableObject
     public EquipmentInstance? EditingLegendaryInstance => _editingLegendaryInstance;
 
     public string LegendaryAffixTierDialogTitle => _editingLegendaryInstance is { } inst
-        ? $"{inst.DisplayName} · 词缀阶级与 roll 值"
+        ? $"{(inst.HasRemarkName ? $"{inst.DisplayName}（原名：{inst.DefaultDisplayName}）" : inst.DisplayName)} · 词缀阶级与 roll 值"
         : "传奇装备词缀阶级与 roll 值";
 
     public string LegendaryAffixTierSummaryText => _editingLegendaryInstance is { Legendary: { } leg } inst
@@ -358,6 +359,26 @@ public sealed class EquipmentViewModel : ObservableObject
     public ObservableCollection<EquipmentSlotRowViewModel> SlotRows { get; }
 
     public ObservableCollection<EquipmentLibraryItemViewModel> LibraryItems { get; }
+
+    /// <summary>装备库卡片的收起状态（InstanceId → 是否收起；缺省为展开）。刷新装备库（穿戴 / 移除 / 保存词缀）时保留各卡片的展开 / 收起状态。</summary>
+    private readonly Dictionary<string, bool> _libraryCollapsed = new(StringComparer.Ordinal);
+
+    /// <summary>装备库「全部收起 / 全部展开」按钮文案：有任一卡片展开时显示「全部收起」，全部收起时显示「全部展开」。</summary>
+    public string LibraryExpandAllText => LibraryItems.Any(i => i.IsExpanded) ? "全部收起" : "全部展开";
+
+    /// <summary>全部展开 / 全部收起装备库卡片（收起后卡片只显示名称与三个功能按钮）。</summary>
+    public RelayCommand ToggleExpandAllLibraryCommand { get; }
+
+    private void ToggleExpandAllLibrary()
+    {
+        bool collapse = LibraryItems.Any(i => i.IsExpanded);
+        foreach (EquipmentLibraryItemViewModel item in LibraryItems)
+        {
+            item.IsExpanded = !collapse;
+        }
+
+        OnPropertyChanged(nameof(LibraryExpandAllText));
+    }
 
     public string LibraryCountText => $"{Loadout.Library.Count} 件";
 
@@ -875,8 +896,47 @@ public sealed class EquipmentViewModel : ObservableObject
                 onRemove: item =>
                 {
                     Loadout.Remove(item.Instance.InstanceId);
+                    _libraryCollapsed.Remove(item.Instance.InstanceId);
                     AddStatusText = $"已从装备库移除：{item.Name}";
                     RefreshAll();
+                },
+                onRemarkChanged: (item, remark) =>
+                {
+                    try
+                    {
+                        item.Instance.SetRemarkName(remark);
+                    }
+                    catch (ArgumentException ex)
+                    {
+                        string message = ex.Message;
+                        int suffix = message.IndexOf(" (Parameter", StringComparison.Ordinal);
+                        if (suffix > 0)
+                        {
+                            message = message[..suffix];
+                        }
+
+                        AddStatusText = $"备注名未保存：{message}";
+                        return;
+                    }
+
+                    AddStatusText = item.Instance.HasRemarkName
+                        ? $"已设置备注名：{item.Instance.DisplayName}（原名：{item.Instance.DefaultDisplayName}）"
+                        : $"已清除备注名：{item.Instance.DefaultDisplayName}";
+                    RefreshAll();
+                },
+                isExpanded: !_libraryCollapsed.TryGetValue(instance.InstanceId, out bool collapsed) || !collapsed,
+                onExpandedChanged: (item, expanded) =>
+                {
+                    if (expanded)
+                    {
+                        _libraryCollapsed.Remove(item.Instance.InstanceId);
+                    }
+                    else
+                    {
+                        _libraryCollapsed[item.Instance.InstanceId] = true;
+                    }
+
+                    OnPropertyChanged(nameof(LibraryExpandAllText));
                 }));
         }
 
@@ -884,6 +944,7 @@ public sealed class EquipmentViewModel : ObservableObject
         OnPropertyChanged(nameof(EquippedCountText));
         OnPropertyChanged(nameof(HasLibraryItems));
         OnPropertyChanged(nameof(ShowLibraryEmpty));
+        OnPropertyChanged(nameof(LibraryExpandAllText));
         _equipmentChanged?.Invoke();
     }
 }
@@ -903,7 +964,7 @@ public sealed class EquipmentSlotOptionViewModel
         NameBrush = EquipmentBrushHelper.FromHex(NameColorHex);
         ToolTipText = instance is null
             ? $"{label}：无（不装备物品）"
-            : $"{label}：{instance.DisplayName}（{instance.Rarity.DisplayName()}装备 · {instance.Definition.CategoryName} · {instance.Definition.Name}）\n{EquipmentFormatHelper.FullAffixText(instance)}";
+            : $"{label}：{instance.DisplayName}{(instance.HasRemarkName ? $"（原名：{instance.DefaultDisplayName}）" : string.Empty)}（{instance.Rarity.DisplayName()}装备 · {instance.Definition.CategoryName} · {instance.Definition.Name}）\n{EquipmentFormatHelper.FullAffixText(instance)}";
     }
 
     public EquipmentInstance? Instance { get; }
@@ -1031,28 +1092,99 @@ public sealed class EquipmentSlotRowViewModel : ObservableObject
     }
 }
 
-/// <summary>中间「装备库」的一张物品卡片。</summary>
-public sealed class EquipmentLibraryItemViewModel
+/// <summary>中间「装备库」的一张物品卡片：可展开（显示品质 / 类型 / 物品等级胶囊、词缀计数与词缀摘要）或收起（只显示名称与三个功能按钮）。</summary>
+public sealed class EquipmentLibraryItemViewModel : ObservableObject
 {
+    private readonly Action<EquipmentLibraryItemViewModel, bool>? _onExpandedChanged;
+    private readonly Action<EquipmentLibraryItemViewModel, string?> _onRemarkChanged;
+    private bool _isExpanded;
+    private string _remarkInput;
+
     public EquipmentLibraryItemViewModel(
         EquipmentInstance instance,
         Action<EquipmentLibraryItemViewModel> onEditAffix,
         Action<EquipmentLibraryItemViewModel> onEditLegendaryTiers,
         Action<EquipmentLibraryItemViewModel> onEquip,
-        Action<EquipmentLibraryItemViewModel> onRemove)
+        Action<EquipmentLibraryItemViewModel> onRemove,
+        bool isExpanded = true,
+        Action<EquipmentLibraryItemViewModel, bool>? onExpandedChanged = null,
+        Action<EquipmentLibraryItemViewModel, string?>? onRemarkChanged = null)
     {
         Instance = instance;
+        _isExpanded = isExpanded;
+        _onExpandedChanged = onExpandedChanged;
+        _onRemarkChanged = onRemarkChanged ?? ((_, _) => { });
+        _remarkInput = instance.RemarkName ?? string.Empty;
         EditAffixCommand = new RelayCommand(() => onEditAffix(this));
         EditLegendaryTiersCommand = new RelayCommand(() => onEditLegendaryTiers(this));
         EquipCommand = new RelayCommand(() => onEquip(this));
         RemoveCommand = new RelayCommand(() => onRemove(this));
+        ToggleExpandCommand = new RelayCommand(() => IsExpanded = !IsExpanded);
+        SaveRemarkCommand = new RelayCommand(() => _onRemarkChanged(this, RemarkInput));
+        ClearRemarkCommand = new RelayCommand(() =>
+        {
+            RemarkInput = string.Empty;
+            _onRemarkChanged(this, null);
+        });
     }
 
     public EquipmentInstance Instance { get; }
 
+    /// <summary>卡片是否展开：true = 显示完整详情（胶囊、词缀计数、词缀摘要、备注名输入与底部按钮行）；false = 收起，只显示名称与三个功能按钮。</summary>
+    public bool IsExpanded
+    {
+        get => _isExpanded;
+        set
+        {
+            if (SetProperty(ref _isExpanded, value))
+            {
+                OnPropertyChanged(nameof(IsCollapsed));
+                OnPropertyChanged(nameof(ShowOriginalName));
+                _onExpandedChanged?.Invoke(this, value);
+            }
+        }
+    }
+
+    /// <summary>卡片是否收起（<see cref="IsExpanded"/> 取反）。</summary>
+    public bool IsCollapsed => !_isExpanded;
+
+    /// <summary>点击卡片左侧箭头 / 卡片按钮切换展开与收起。</summary>
+    public RelayCommand ToggleExpandCommand { get; }
+
     public ImageSource? IconSource => AssetImages.EquipmentIcon(Instance);
 
     public string Name => Instance.DisplayName;
+
+    /// <summary>备注名输入框文本（保存后写入 <see cref="EquipmentInstance.SetRemarkName"/>，清空保存即恢复原名）。</summary>
+    public string RemarkInput
+    {
+        get => _remarkInput;
+        set
+        {
+            if (SetProperty(ref _remarkInput, value ?? string.Empty))
+            {
+                OnPropertyChanged(nameof(ShowClearRemark));
+            }
+        }
+    }
+
+    /// <summary>备注名最大长度（绑定输入框 MaxLength）。</summary>
+    public int MaxRemarkLength => EquipmentInstance.MaxRemarkNameLength;
+
+    /// <summary>是否已设置备注名（名称旁显示原名提示）。</summary>
+    public bool HasRemarkName => Instance.HasRemarkName;
+
+    /// <summary>名称旁的原名提示文本（仅设置了备注名且卡片展开时显示）。</summary>
+    public string OriginalNameText => $"原：{Instance.DefaultDisplayName}";
+
+    public bool ShowOriginalName => IsExpanded && Instance.HasRemarkName;
+
+    /// <summary>「清除」按钮可见性：已有备注名或输入框有内容时显示。</summary>
+    public bool ShowClearRemark => Instance.HasRemarkName || !string.IsNullOrWhiteSpace(_remarkInput);
+
+    public RelayCommand SaveRemarkCommand { get; }
+
+    public RelayCommand ClearRemarkCommand { get; }
 
     public string NameColorHex => Instance.Rarity.ColorHex();
 
@@ -1090,7 +1222,7 @@ public sealed class EquipmentLibraryItemViewModel
 
     public string AffixSummary => EquipmentFormatHelper.ShortAffixText(Instance);
 
-    public string ToolTipText => $"{Name}（{CategoryName} · {TypeName}）\n{EquipmentFormatHelper.FullAffixText(Instance)}";
+    public string ToolTipText => $"{Name}{(HasRemarkName ? $"（原名：{Instance.DefaultDisplayName}）" : string.Empty)}（{CategoryName} · {TypeName}）\n{EquipmentFormatHelper.FullAffixText(Instance)}";
 
     public string InstanceTag => $"#{Instance.InstanceId.TrimStart('e')}";
 
@@ -1691,7 +1823,7 @@ internal static class EquipmentFormatHelper
         {
             var legendaryLines = new List<string>
             {
-                $"装备名称：{legendary.Name}（{legendary.CategoryName} · {legendary.TypeName} · {legendary.RequiredLevelText}）",
+                $"装备名称：{instance.DisplayName}{(instance.HasRemarkName ? $"（原名：{legendary.Name}）" : string.Empty)}（{legendary.CategoryName} · {legendary.TypeName} · {legendary.RequiredLevelText}）",
                 "品质：传奇（词缀档位可逐条调整）",
                 $"—— 传奇词缀（档位分布：{instance.LegendaryTierSummary}）——",
             };
@@ -1706,7 +1838,7 @@ internal static class EquipmentFormatHelper
 
         var lines = new List<string>
         {
-            $"装备名称：{instance.DisplayName}（{instance.Base.CategoryName} · {instance.Base.TypeName} · {instance.Base.RequiredLevelText}）",
+            $"装备名称：{instance.DisplayName}{(instance.HasRemarkName ? $"（原名：{instance.DefaultDisplayName}）" : string.Empty)}（{instance.Base.CategoryName} · {instance.Base.TypeName} · {instance.Base.RequiredLevelText}）",
             instance.IsVorax
                 ? $"品质：渴瘾（红色 · 渴瘾专属词缀库 · 最多同时穿戴 1 件）· 缝合传奇：{(instance.StitchedLegendary is { } stitched ? $"{stitched.Name}（{instance.StitchedLegendaryTierLabel}）" : "未选择")}"
                 : $"品质：{instance.Rarity.DisplayName()}",

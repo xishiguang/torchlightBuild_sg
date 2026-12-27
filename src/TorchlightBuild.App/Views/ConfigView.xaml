@@ -43,117 +43,162 @@
 
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="1.18*" />
+                <ColumnDefinition Width="1.25*" />
                 <ColumnDefinition Width="20" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <!-- 左：自身祝福 -->
+            <!-- 左：状态（三种祝福压缩为一行） -->
             <Border Grid.Column="0" Style="{StaticResource CardStyle}" Padding="20,18">
                 <StackPanel>
                     <Grid Margin="0,0,0,14">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Border Width="4" Height="15" CornerRadius="2" Background="{StaticResource Brush.Accent}" Margin="0,0,9,0" />
-                            <TextBlock Text="自身祝福" FontSize="16" FontWeight="Bold" Foreground="{StaticResource Brush.TitleGold}" VerticalAlignment="Center" />
+                            <TextBlock Text="状态" FontSize="16" FontWeight="Bold" Foreground="{StaticResource Brush.TitleGold}" VerticalAlignment="Center" />
                         </StackPanel>
-                        <TextBlock Text="基础上限均为 4 层（词缀可提高）" HorizontalAlignment="Right"
+                        <TextBlock Text="层数上限 = 基础 4 层 + 词缀「X 祝福层数上限」合计（读取词缀列表）" HorizontalAlignment="Right"
                                    FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" />
                     </Grid>
 
-                    <!-- 聚能祝福 -->
-                    <Border Style="{StaticResource BlessingBlockStyle}">
-                        <StackPanel>
-                            <Grid>
+                    <!-- 聚能祝福 / 坚韧祝福 / 灵动祝福：一行三个状态选项（勾选 + 名称 + 层数输入 + 上限） -->
+                    <Border Style="{StaticResource BlessingBlockStyle}" Margin="0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <!-- 聚能祝福 -->
+                            <StackPanel Grid.Column="0">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <CheckBox IsChecked="{Binding EnableFocusBlessing, Mode=TwoWay}"
                                               Cursor="Hand" VerticalAlignment="Center"
                                               AutomationProperties.Name="聚能祝福读取勾选"
-                                              ToolTip="勾选后读取下方聚能祝福层数并参与计算" />
-                                    <TextBlock Text="聚能祝福" FontSize="15" FontWeight="SemiBold"
-                                               Foreground="{StaticResource Brush.TextPrimary}" Margin="9,0,0,0" VerticalAlignment="Center" />
-                                    <TextBlock Text="{Binding FocusStatusText}" FontSize="11.5" Margin="10,0,0,0" VerticalAlignment="Center"
-                                               Foreground="{StaticResource Brush.Teal}" />
+                                              ToolTip="勾选后读取词缀列表中的聚能祝福层数上限，并把层数默认设为最大值" />
+                                    <TextBlock Text="聚能祝福" FontSize="14" FontWeight="SemiBold"
+                                               Foreground="{StaticResource Brush.TextPrimary}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                    <TextBox Style="{StaticResource ConfigNumberBoxStyle}" Width="46" Padding="2,4" Margin="10,0,0,0"
+                                             Text="{Binding FocusStacksText, UpdateSourceTrigger=PropertyChanged}"
+                                             LostFocus="OnConfigInputLostFocus"
+                                             AutomationProperties.Name="聚能祝福层数输入框"
+                                             ToolTip="{Binding FocusStacksToolTip}" />
+                                    <TextBlock Text="层" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}" Margin="4,0,0,0" VerticalAlignment="Center" />
                                 </StackPanel>
-                                <TextBlock Text="每层额外 +5% 伤害" HorizontalAlignment="Right"
-                                           FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" />
-                            </Grid>
-                            <StackPanel Orientation="Horizontal" Margin="0,10,0,0" VerticalAlignment="Center">
-                                <TextBlock Text="自身层数" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}" VerticalAlignment="Center" />
-                                <TextBox Style="{StaticResource ConfigNumberBoxStyle}" Margin="10,0,0,0"
-                                         Text="{Binding FocusStacksText, UpdateSourceTrigger=PropertyChanged}"
-                                         LostFocus="OnConfigInputLostFocus"
-                                         AutomationProperties.Name="聚能祝福层数输入框"
-                                         ToolTip="聚能祝福当前层数（≥ 0）" />
-                                <TextBlock Text="层" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding FocusCapText}" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" Margin="0,6,0,0" />
                             </StackPanel>
-                            <TextBlock Text="{Binding FocusEffectSummary}" FontSize="12" Foreground="{StaticResource Brush.TextSecondary}" Margin="0,9,0,0" TextWrapping="Wrap" />
-                        </StackPanel>
-                    </Border>
 
-                    <!-- 坚韧祝福 -->
-                    <Border Style="{StaticResource BlessingBlockStyle}">
-                        <StackPanel>
-                            <Grid>
+                            <!-- 坚韧祝福 -->
+                            <StackPanel Grid.Column="1">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <CheckBox IsChecked="{Binding EnableTenacityBlessing, Mode=TwoWay}"
                                               Cursor="Hand" VerticalAlignment="Center"
                                               AutomationProperties.Name="坚韧祝福读取勾选"
-                                              ToolTip="勾选后读取下方坚韧祝福层数并参与计算" />
-                                    <TextBlock Text="坚韧祝福" FontSize="15" FontWeight="SemiBold"
-                                               Foreground="{StaticResource Brush.TextPrimary}" Margin="9,0,0,0" VerticalAlignment="Center" />
-                                    <TextBlock Text="{Binding TenacityStatusText}" FontSize="11.5" Margin="10,0,0,0" VerticalAlignment="Center"
-                                               Foreground="{StaticResource Brush.Teal}" />
+                                              ToolTip="勾选后读取词缀列表中的坚韧祝福层数上限，并把层数默认设为最大值" />
+                                    <TextBlock Text="坚韧祝福" FontSize="14" FontWeight="SemiBold"
+                                               Foreground="{StaticResource Brush.TextPrimary}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                    <TextBox Style="{StaticResource ConfigNumberBoxStyle}" Width="46" Padding="2,4" Margin="10,0,0,0"
+                                             Text="{Binding TenacityStacksText, UpdateSourceTrigger=PropertyChanged}"
+                                             LostFocus="OnConfigInputLostFocus"
+                                             AutomationProperties.Name="坚韧祝福层数输入框"
+                                             ToolTip="{Binding TenacityStacksToolTip}" />
+                                    <TextBlock Text="层" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}" Margin="4,0,0,0" VerticalAlignment="Center" />
                                 </StackPanel>
-                                <TextBlock Text="每层额外 -4% 受到的伤害（叠乘）" HorizontalAlignment="Right"
-                                           FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" />
-                            </Grid>
-                            <StackPanel Orientation="Horizontal" Margin="0,10,0,0" VerticalAlignment="Center">
-                                <TextBlock Text="自身层数" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}" VerticalAlignment="Center" />
-                                <TextBox Style="{StaticResource ConfigNumberBoxStyle}" Margin="10,0,0,0"
-                                         Text="{Binding TenacityStacksText, UpdateSourceTrigger=PropertyChanged}"
-                                         LostFocus="OnConfigInputLostFocus"
-                                         AutomationProperties.Name="坚韧祝福层数输入框"
-                                         ToolTip="坚韧祝福当前层数（≥ 0）" />
-                                <TextBlock Text="层" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding TenacityCapText}" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" Margin="0,6,0,0" />
                             </StackPanel>
-                            <TextBlock Text="{Binding TenacityEffectSummary}" FontSize="12" Foreground="{StaticResource Brush.TextSecondary}" Margin="0,9,0,0" TextWrapping="Wrap" />
-                        </StackPanel>
-                    </Border>
 
-                    <!-- 灵动祝福 -->
-                    <Border Style="{StaticResource BlessingBlockStyle}" Margin="0">
-                        <StackPanel>
-                            <Grid>
+                            <!-- 灵动祝福 -->
+                            <StackPanel Grid.Column="2">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <CheckBox IsChecked="{Binding EnableAgilityBlessing, Mode=TwoWay}"
                                               Cursor="Hand" VerticalAlignment="Center"
                                               AutomationProperties.Name="灵动祝福读取勾选"
-                                              ToolTip="勾选后读取下方灵动祝福层数并参与计算" />
-                                    <TextBlock Text="灵动祝福" FontSize="15" FontWeight="SemiBold"
-                                               Foreground="{StaticResource Brush.TextPrimary}" Margin="9,0,0,0" VerticalAlignment="Center" />
-                                    <TextBlock Text="{Binding AgilityStatusText}" FontSize="11.5" Margin="10,0,0,0" VerticalAlignment="Center"
-                                               Foreground="{StaticResource Brush.Teal}" />
+                                              ToolTip="勾选后读取词缀列表中的灵动祝福层数上限，并把层数默认设为最大值" />
+                                    <TextBlock Text="灵动祝福" FontSize="14" FontWeight="SemiBold"
+                                               Foreground="{StaticResource Brush.TextPrimary}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                    <TextBox Style="{StaticResource ConfigNumberBoxStyle}" Width="46" Padding="2,4" Margin="10,0,0,0"
+                                             Text="{Binding AgilityStacksText, UpdateSourceTrigger=PropertyChanged}"
+                                             LostFocus="OnConfigInputLostFocus"
+                                             AutomationProperties.Name="灵动祝福层数输入框"
+                                             ToolTip="{Binding AgilityStacksToolTip}" />
+                                    <TextBlock Text="层" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}" Margin="4,0,0,0" VerticalAlignment="Center" />
                                 </StackPanel>
-                                <TextBlock Text="每层 +4% 攻击和施法速度，额外 +2% 伤害" HorizontalAlignment="Right"
-                                           FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" />
-                            </Grid>
-                            <StackPanel Orientation="Horizontal" Margin="0,10,0,0" VerticalAlignment="Center">
-                                <TextBlock Text="自身层数" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}" VerticalAlignment="Center" />
-                                <TextBox Style="{StaticResource ConfigNumberBoxStyle}" Margin="10,0,0,0"
-                                         Text="{Binding AgilityStacksText, UpdateSourceTrigger=PropertyChanged}"
-                                         LostFocus="OnConfigInputLostFocus"
-                                         AutomationProperties.Name="灵动祝福层数输入框"
-                                         ToolTip="灵动祝福当前层数（≥ 0）" />
-                                <TextBlock Text="层" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding AgilityCapText}" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" Margin="0,6,0,0" />
                             </StackPanel>
-                            <TextBlock Text="{Binding AgilityEffectSummary}" FontSize="12" Foreground="{StaticResource Brush.TextSecondary}" Margin="0,9,0,0" TextWrapping="Wrap" />
+                        </Grid>
+                    </Border>
+
+                    <!-- 神赐：默认常驻（特性「众神之伟智」：神赐消耗聚能祝福层数驱动满层额外伤害 / 轮回·告别叠层 / 人造月亮） -->
+                    <Border Style="{StaticResource BlessingBlockStyle}" Margin="0,0,0,12">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <CheckBox IsChecked="{Binding EnableDivineGift, Mode=TwoWay}"
+                                          Cursor="Hand" VerticalAlignment="Center"
+                                          AutomationProperties.Name="神赐生效勾选"
+                                          ToolTip="默认常驻：勾选后按本次神赐消耗的聚能祝福层数计算神赐相关特性增益" />
+                                <TextBlock Text="神赐" FontSize="14" FontWeight="SemiBold"
+                                           Foreground="{StaticResource Brush.TextPrimary}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                <TextBlock Text="本次消耗聚能祝福" FontSize="13" Foreground="{StaticResource Brush.TextSecondary}" Margin="16,0,0,0" VerticalAlignment="Center" />
+                                <TextBox Style="{StaticResource ConfigNumberBoxStyle}" Width="46" Padding="2,4" Margin="10,0,0,0"
+                                         Text="{Binding DivineGiftStacksText, UpdateSourceTrigger=PropertyChanged}"
+                                         LostFocus="OnConfigInputLostFocus"
+                                         AutomationProperties.Name="神赐消耗聚能祝福层数输入框"
+                                         ToolTip="神赐会消耗所有聚能祝福：默认取聚能祝福上限层数（自动跟随上限）；可手动调低，输入超过上限时按上限计。实际消耗层数 = min(输入值, 当前聚能祝福层数)，未勾选聚能祝福时按 0 层计" />
+                                <TextBlock Text="层" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}" Margin="4,0,0,0" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding DivineGiftCapText}" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" Margin="12,0,0,0" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding DivineGiftSummaryText}" FontSize="12" Foreground="{StaticResource Brush.TextSecondary}"
+                                       TextWrapping="Wrap" Margin="0,8,0,0" />
                         </StackPanel>
                     </Border>
 
+                    <!-- 伤害幸运 / 伤害特别幸运：roll 2 次 / 3 次取高期望；外部来源（特性 / 词缀 / 当前技能）授予时锁定勾选 -->
+                    <Border Style="{StaticResource BlessingBlockStyle}" Margin="0,0,0,12">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <CheckBox IsChecked="{Binding EnableDamageLuck, Mode=TwoWay}"
+                                              IsEnabled="{Binding CanEditDamageLuck}"
+                                              Cursor="Hand" VerticalAlignment="Center"
+                                              AutomationProperties.Name="伤害幸运勾选"
+                                              ToolTip="{Binding DamageLuckToolTip}" />
+                                    <TextBlock Text="伤害幸运" FontSize="14" FontWeight="SemiBold"
+                                               Foreground="{StaticResource Brush.TextPrimary}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                    <TextBlock Text="roll 2 次取高" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <TextBlock Text="{Binding DamageLuckSummaryText}" FontSize="11.5" Foreground="{StaticResource Brush.TextSecondary}"
+                                           TextWrapping="Wrap" Margin="0,6,0,0" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <CheckBox IsChecked="{Binding EnableDamageSuperLucky, Mode=TwoWay}"
+                                              IsEnabled="{Binding CanEditDamageSuperLucky}"
+                                              Cursor="Hand" VerticalAlignment="Center"
+                                              AutomationProperties.Name="伤害特别幸运勾选"
+                                              ToolTip="{Binding DamageSuperLuckyToolTip}" />
+                                    <TextBlock Text="伤害特别幸运" FontSize="14" FontWeight="SemiBold"
+                                               Foreground="{StaticResource Brush.TextPrimary}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                    <TextBlock Text="roll 3 次取高" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <TextBlock Text="{Binding DamageSuperLuckySummaryText}" FontSize="11.5" Foreground="{StaticResource Brush.TextSecondary}"
+                                           TextWrapping="Wrap" Margin="0,6,0,0" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <TextBlock Text="{Binding EffectSummaryText}" FontSize="12" Foreground="{StaticResource Brush.TextSecondary}"
+                               TextWrapping="Wrap" Margin="2,12,2,0" />
                 </StackPanel>
             </Border>
 
-            <!-- 右：怪物属性 -->
+            <!-- 右：怪物属性（压缩为一行） -->
             <Border Grid.Column="2" Style="{StaticResource CardStyle}" Padding="20,18">
                 <StackPanel>
                     <Grid Margin="0,0,0,14">
@@ -165,39 +210,93 @@
                                    FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" />
                     </Grid>
 
+                    <!-- 怪物护甲 + 怪物抗性：同一行 -->
                     <Border Background="{StaticResource Brush.PanelInset}" BorderBrush="{StaticResource Brush.Border}"
-                            BorderThickness="1" CornerRadius="5" Padding="16,14" Margin="0,0,0,12">
+                            BorderThickness="1" CornerRadius="5" Padding="14,12">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <TextBlock Grid.Column="0" Text="怪物护甲" FontSize="13.5" FontWeight="SemiBold"
+                                       Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
+                            <TextBox Grid.Column="1" Style="{StaticResource ConfigNumberBoxStyle}" Width="84" Padding="4,5" Margin="8,0,0,0"
+                                     Text="{Binding MonsterArmorText, UpdateSourceTrigger=PropertyChanged}"
+                                     LostFocus="OnConfigInputLostFocus"
+                                     AutomationProperties.Name="怪物护甲输入框"
+                                     ToolTip="怪物护甲值，默认 27273" />
+                            <TextBlock Grid.Column="2" Text="{Binding MonsterArmorShortText}" FontSize="11.5"
+                                       Foreground="{StaticResource Brush.TextSecondary}" Margin="8,0,0,0" VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" ToolTip="{Binding MonsterArmorSummaryText}" />
+
+                            <TextBlock Grid.Column="3" Text="怪物抗性" FontSize="13.5" FontWeight="SemiBold"
+                                       Foreground="{StaticResource Brush.TextPrimary}" Margin="14,0,0,0" VerticalAlignment="Center" />
+                            <TextBox Grid.Column="4" Style="{StaticResource ConfigNumberBoxStyle}" Width="54" Padding="4,5" Margin="8,0,0,0"
+                                     Text="{Binding MonsterResistanceText, UpdateSourceTrigger=PropertyChanged}"
+                                     LostFocus="OnConfigInputLostFocus"
+                                     AutomationProperties.Name="怪物抗性输入框"
+                                     ToolTip="怪物抗性百分点，默认 30（即 30%）" />
+                            <TextBlock Grid.Column="5" Text="%" FontSize="13" Foreground="{StaticResource Brush.TextSecondary}"
+                                       Margin="4,0,0,0" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="6" Text="{Binding MonsterResistanceShortText}" FontSize="11.5"
+                                       Foreground="{StaticResource Brush.TextSecondary}" Margin="8,0,0,0" VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" ToolTip="{Binding MonsterResistanceSummaryText}" />
+                        </Grid>
+                    </Border>
+
+                    <!-- 怪物是否被冰结：勾选后按冰结值计算冰结增伤（仅冰霜元素） -->
+                    <Border Background="{StaticResource Brush.PanelInset}" BorderBrush="{StaticResource Brush.Border}"
+                            BorderThickness="1" CornerRadius="5" Padding="14,12" Margin="0,10,0,0">
                         <StackPanel>
-                            <TextBlock Text="怪物护甲" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextPrimary}" />
-                            <StackPanel Orientation="Horizontal" Margin="0,10,0,0" VerticalAlignment="Center">
-                                <TextBox Style="{StaticResource ConfigNumberBoxStyle}" Width="140"
-                                         Text="{Binding MonsterArmorText, UpdateSourceTrigger=PropertyChanged}"
-                                         LostFocus="OnConfigInputLostFocus"
-                                         AutomationProperties.Name="怪物护甲输入框"
-                                         ToolTip="怪物护甲值，默认 27273" />
-                                <TextBlock Text="{Binding MonsterArmorSummaryText}" FontSize="12" Foreground="{StaticResource Brush.TextSecondary}"
-                                           Margin="14,0,0,0" VerticalAlignment="Center" />
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <CheckBox IsChecked="{Binding IsMonsterFrostbitten, Mode=TwoWay}"
+                                          Cursor="Hand" VerticalAlignment="Center"
+                                          AutomationProperties.Name="怪物是否被冰结勾选"
+                                          ToolTip="勾选后按「怪物处于冰结状态」计算：每 1 点冰结值额外 +1% 受到冰冷伤害，冰结增伤 = 冰结值 ÷ 100 × 实际冰结效果（独立额外乘区，仅冰霜元素）" />
+                                <TextBlock Text="怪物被冰结" FontSize="13.5" FontWeight="SemiBold"
+                                           Foreground="{StaticResource Brush.TextPrimary}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                <TextBlock Text="冰结增伤（仅冰霜）" FontSize="12" Foreground="{StaticResource Brush.TextSecondary}"
+                                           Margin="10,0,0,0" VerticalAlignment="Center" />
                             </StackPanel>
+                            <TextBlock Text="{Binding MonsterFrostbittenSummaryText}" FontSize="11.5"
+                                       Foreground="{StaticResource Brush.TextSecondary}" Margin="0,8,0,0"
+                                       TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
 
+                    <!-- 怪物是否被麻痹：勾选后按麻痹层数与麻痹效果计算受到的闪电伤害额外增加（仅闪电元素） -->
                     <Border Background="{StaticResource Brush.PanelInset}" BorderBrush="{StaticResource Brush.Border}"
-                            BorderThickness="1" CornerRadius="5" Padding="16,14">
+                            BorderThickness="1" CornerRadius="5" Padding="14,12" Margin="0,10,0,0">
                         <StackPanel>
-                            <TextBlock Text="怪物抗性" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextPrimary}" />
-                            <StackPanel Orientation="Horizontal" Margin="0,10,0,0" VerticalAlignment="Center">
-                                <TextBox Style="{StaticResource ConfigNumberBoxStyle}" Width="140"
-                                         Text="{Binding MonsterResistanceText, UpdateSourceTrigger=PropertyChanged}"
-                                         LostFocus="OnConfigInputLostFocus"
-                                         AutomationProperties.Name="怪物抗性输入框"
-                                         ToolTip="怪物抗性百分点，默认 30（即 30%）" />
-                                <TextBlock Text="%" FontSize="13" Foreground="{StaticResource Brush.TextSecondary}" Margin="6,0,0,0" VerticalAlignment="Center" />
-                                <TextBlock Text="{Binding MonsterResistanceSummaryText}" FontSize="12" Foreground="{StaticResource Brush.TextSecondary}"
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <CheckBox IsChecked="{Binding IsMonsterParalyzed, Mode=TwoWay}"
+                                          Cursor="Hand" VerticalAlignment="Center"
+                                          AutomationProperties.Name="怪物是否被麻痹勾选"
+                                          ToolTip="勾选后按「怪物处于麻痹状态」计算：每层使敌人受到的闪电伤害额外 +5% × 实际麻痹效果，独立额外乘区，仅作用于闪电元素" />
+                                <TextBlock Text="怪物被麻痹" FontSize="13.5" FontWeight="SemiBold"
+                                           Foreground="{StaticResource Brush.TextPrimary}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                <TextBlock Text="层数" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}"
                                            Margin="14,0,0,0" VerticalAlignment="Center" />
+                                <TextBox Style="{StaticResource ConfigNumberBoxStyle}" Width="46" Padding="2,4" Margin="8,0,0,0"
+                                         Text="{Binding MonsterParalysisStacksText, UpdateSourceTrigger=PropertyChanged}"
+                                         IsEnabled="{Binding IsMonsterParalyzed}"
+                                         LostFocus="OnConfigInputLostFocus"
+                                         AutomationProperties.Name="麻痹层数输入框"
+                                         ToolTip="{Binding MonsterParalysisStacksToolTip}" />
+                                <TextBlock Text="层" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}" Margin="4,0,0,0" VerticalAlignment="Center" />
+                                <TextBlock Text="/ 10 层（上限）" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" Margin="8,0,0,0" VerticalAlignment="Center" />
                             </StackPanel>
+                            <TextBlock Text="{Binding MonsterParalysisSummaryText}" FontSize="11.5"
+                                       Foreground="{StaticResource Brush.TextSecondary}" Margin="0,8,0,0"
+                                       TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
-
 
                 </StackPanel>
             </Border>

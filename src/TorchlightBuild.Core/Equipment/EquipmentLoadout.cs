@@ -83,7 +83,8 @@ public sealed class EquipmentAffixChoice
 /// 所属装备类型 <see cref="Definition"/>（如 爪）与词缀库 <see cref="AffixSet"/> 构成。
 /// <para>
 /// 装备构成：固有词条（跟随基底，只读）+ 基础词条（仅珍品最多 2 条，非珍品不可选，见 <see cref="MaxBaseAffixCount"/>，可空可换可清）
-/// + 3 个前缀槽 + 3 个后缀槽。物品等级 100 为珍品装备：<see cref="DisplayName"/> 带「（珍品）」，仅珍品可选至臻词缀并拥有 2 个基础词条槽位。
+/// + 3 个前缀槽 + 3 个后缀槽。物品等级 100 为珍品装备：<see cref="DefaultDisplayName"/> 带「（珍品）」，仅珍品可选至臻词缀并拥有 2 个基础词条槽位。
+/// 每件装备可设置自定义备注名（<see cref="SetRemarkName"/>）：设置后 <see cref="DisplayName"/> 优先显示备注名，否则显示 <see cref="DefaultDisplayName"/>。
 /// 保存限制：至臻词缀最多 <see cref="MaxPinnacleCount"/> 条、进阶词缀最多 <see cref="MaxAdvancedCount"/> 条，
 /// 且同一词缀（同词缀族或同文本模板，跨基础词条 / 前缀 / 后缀池同样算重复）最多选择 1 次（固有词条由基底固定，不参与去重）。
 /// 违反规则时 <see cref="CanSave"/> 为 <c>false</c>，不允许保存装备。
@@ -110,12 +111,16 @@ public sealed class EquipmentInstance
     /// <summary>非珍品装备允许的最大基础词条条数（只有珍品装备才能选择基础词条，共 2 条）。</summary>
     public const int NonPricelessMaxBaseAffixCount = 0;
 
+    /// <summary>备注名最大长度（字符）。</summary>
+    public const int MaxRemarkNameLength = 20;
+
     private readonly EquipmentAffixChoice?[] _baseAffixes = new EquipmentAffixChoice?[BaseAffixSlotCount];
     private readonly EquipmentAffixChoice?[] _prefixes = new EquipmentAffixChoice?[CraftedSlotCount];
     private readonly EquipmentAffixChoice?[] _suffixes = new EquipmentAffixChoice?[CraftedSlotCount];
     private readonly List<string> _legendaryEntryTiers = new();
     private readonly List<double[]?> _legendaryEntryRollValues = new();
     private readonly List<int> _legendaryEntryChoices = new();
+    private string? _remarkName;
 
     public EquipmentInstance(
         string instanceId,
@@ -562,10 +567,48 @@ public sealed class EquipmentInstance
     /// <summary>是否珍品装备（物品等级达到 100）：名称后带「（珍品）」，可选至臻词缀，并有 2 条基础词条槽位。</summary>
     public bool IsPriceless => ItemLevel == PricelessItemLevel;
 
-    /// <summary>装备显示名：传奇装备为传奇名；打造装备中物品等级 100（珍品）为「基底名（珍品）」，其余为「基底名」。</summary>
-    public string DisplayName => Legendary is not null
+    /// <summary>原始显示名（不含备注名）：传奇装备为传奇名；打造装备中物品等级 100（珍品）为「基底名（珍品）」，其余为「基底名」。</summary>
+    public string DefaultDisplayName => Legendary is not null
         ? Legendary.Name
         : IsPriceless ? $"{Base.Name}（珍品）" : Base.Name;
+
+    /// <summary>用户自定义的备注名（已去除首尾空白；未设置为 <c>null</c>）。</summary>
+    public string? RemarkName => _remarkName;
+
+    /// <summary>是否设置了备注名。</summary>
+    public bool HasRemarkName => !string.IsNullOrEmpty(_remarkName);
+
+    /// <summary>装备显示名：优先显示备注名（若已设置），否则显示 <see cref="DefaultDisplayName"/>。</summary>
+    public string DisplayName => HasRemarkName ? _remarkName! : DefaultDisplayName;
+
+    /// <summary>
+    /// 设置备注名：去除首尾空白，空字符串 / <c>null</c> 表示清除备注（恢复显示原名）；
+    /// 超过 <see cref="MaxRemarkNameLength"/> 个字符或包含换行 / 控制字符时抛 <see cref="ArgumentException"/>。
+    /// </summary>
+    public void SetRemarkName(string? remarkName)
+    {
+        string trimmed = (remarkName ?? string.Empty).Trim();
+        if (trimmed.Length == 0)
+        {
+            _remarkName = null;
+            return;
+        }
+
+        if (trimmed.Length > MaxRemarkNameLength)
+        {
+            throw new ArgumentException($"备注名最多 {MaxRemarkNameLength} 个字符，实际 {trimmed.Length} 个。", nameof(remarkName));
+        }
+
+        foreach (char ch in trimmed)
+        {
+            if (char.IsControl(ch))
+            {
+                throw new ArgumentException("备注名不能包含换行或其他控制字符。", nameof(remarkName));
+            }
+        }
+
+        _remarkName = trimmed;
+    }
 
     /// <summary>当前物品等级允许的基础词条槽位数（珍品 2 条，非珍品 1 条）。</summary>
     public int MaxBaseAffixCount => MaxBaseAffixCountForItemLevel(ItemLevel);
@@ -941,6 +984,7 @@ public sealed class EquipmentInstance
         ValidateItemLevel(other.ItemLevel);
         ItemLevel = other.ItemLevel;
         Rarity = other.Rarity;
+        _remarkName = other._remarkName;
         if (IsVorax)
         {
             ValidateStitchedLegendary(VoraxLimb, other.StitchedLegendary, other.StitchedLegendaryTier);

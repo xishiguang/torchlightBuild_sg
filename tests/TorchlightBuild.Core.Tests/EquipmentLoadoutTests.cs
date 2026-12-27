@@ -1027,4 +1027,59 @@ public class EquipmentLoadoutTests
         Assert.False(otherInst.SetLegendaryEntryChoice(pureIdx, 0));
         Assert.Equal(-1, otherInst.LegendaryEntryChoiceIndexAt(pureIdx));
     }
+
+    [Fact]
+    public void RemarkName_Overrides_DisplayName_And_Can_Be_Cleared()
+    {
+        var loadout = new EquipmentLoadout(Db);
+        EquipmentInstance claw = loadout.Add("claw", 100);
+        string original = $"{claw.Base.Name}（珍品）";
+        Assert.Equal(original, claw.DisplayName);
+        Assert.Equal(original, claw.DefaultDisplayName);
+        Assert.False(claw.HasRemarkName);
+        Assert.Null(claw.RemarkName);
+
+        // 设置备注名（去首尾空白）后优先显示备注名，原名保留在 DefaultDisplayName
+        claw.SetRemarkName("  毕业主手  ");
+        Assert.True(claw.HasRemarkName);
+        Assert.Equal("毕业主手", claw.RemarkName);
+        Assert.Equal("毕业主手", claw.DisplayName);
+        Assert.Equal(original, claw.DefaultDisplayName);
+
+        // 草稿副本保留备注名；保存草稿写回原实例时同步备注名
+        EquipmentInstance copy = claw.CreateCopy("copy-1");
+        Assert.Equal("毕业主手", copy.RemarkName);
+        Assert.Equal("毕业主手", copy.DisplayName);
+        EquipmentInstance draft = claw.CreateCopy("draft-edit");
+        draft.SetRemarkName("毕业主手·改");
+        Assert.True(loadout.TrySaveDraftTo(claw.InstanceId, draft));
+        Assert.Equal("毕业主手·改", claw.RemarkName);
+        Assert.Equal("毕业主手·改", claw.DisplayName);
+
+        // 空白 / null 清空备注名，恢复显示原名
+        claw.SetRemarkName("   ");
+        Assert.False(claw.HasRemarkName);
+        Assert.Null(claw.RemarkName);
+        Assert.Equal(original, claw.DisplayName);
+        claw.SetRemarkName("临时");
+        claw.SetRemarkName(null);
+        Assert.False(claw.HasRemarkName);
+        Assert.Equal(original, claw.DisplayName);
+
+        // 传奇装备同样适用
+        LegendaryEquipmentDefinition legDef = LegendaryEquipmentDatabase.Default.Items[0];
+        EquipmentInstance legendary = loadout.AddLegendary(legDef);
+        legendary.SetRemarkName("光环鞋");
+        Assert.Equal("光环鞋", legendary.DisplayName);
+        Assert.Equal(legDef.Name, legendary.DefaultDisplayName);
+
+        // 超长或包含换行 / 控制字符拒绝，原备注名保持不变
+        legendary.SetRemarkName("光环鞋");
+        Assert.Throws<ArgumentException>(() => legendary.SetRemarkName(new string('长', EquipmentInstance.MaxRemarkNameLength + 1)));
+        Assert.Throws<ArgumentException>(() => legendary.SetRemarkName("第一行\n第二行"));
+        Assert.Throws<ArgumentException>(() => legendary.SetRemarkName("带\t制表符"));
+        Assert.Equal("光环鞋", legendary.RemarkName);
+        legendary.SetRemarkName(new string('长', EquipmentInstance.MaxRemarkNameLength));
+        Assert.Equal(EquipmentInstance.MaxRemarkNameLength, legendary.RemarkName!.Length);
+    }
 }

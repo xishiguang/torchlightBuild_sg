@@ -111,6 +111,23 @@ public static class GameConstants
     /// <summary>配置项怪物默认抗性：30%（百分点，火焰/冰霜/闪电/腐蚀四系共用基准）。</summary>
     public const double DefaultMonsterResistancePercent = 30;
 
+    // ---------- 配置项：冰结（2026-12-27 帮助手册口径） ----------
+
+    /// <summary>被冰结的敌人基础拥有的冰结值。</summary>
+    public const double BaseFrostbiteValue = 10;
+
+    /// <summary>冰结值默认上限（未持有突破上限词缀时）；超过 100 点触发冰封。</summary>
+    public const double DefaultFrostbiteValueCap = 120;
+
+    /// <summary>「冰结值可以突破最大上限，最高 200 点」词缀提供的突破上限。</summary>
+    public const double BreakthroughFrostbiteValueCap = 200;
+
+    /// <summary>冰封触发阈值：冰结值超过该值时敌人被冰封。</summary>
+    public const double FreezeThresholdFrostbiteValue = 100;
+
+    /// <summary>每 1 点冰结值使敌人受到的冰冷伤害额外增加的百分点。</summary>
+    public const double FrostbiteExtraColdDamagePercentPerPoint = 1;
+
     /// <summary>
     /// 怪物护甲达到上限的等级。tlidb 未公开逐级怪物护甲表，当前按 1 级 0 到 90 级 27273 线性插值（占位，待校准）。
     /// </summary>
@@ -149,4 +166,46 @@ public static class GameConstants
 
     /// <summary>返还间隔基础值：0.5 秒（生命返还与护盾返还的间隔独立）。</summary>
     public const double RegainIntervalSeconds = 0.5;
+
+    // ---------- 配置项：伤害幸运 / 伤害特别幸运（2026-12-27 用户口径） ----------
+
+    /// <summary>伤害幸运：伤害随机值 roll 两次取较高值 → 均匀分布区间 [下限, 上限] 期望 = 下限 + 2/3 × (上限 − 下限)。</summary>
+    public const int DamageLuckyRollCount = 2;
+
+    /// <summary>伤害特别幸运：伤害随机值 roll 三次取最高值 → 均匀分布区间期望 = 下限 + 3/4 × (上限 − 下限)。</summary>
+    public const int DamageSuperLuckyRollCount = 3;
+
+    /// <summary>暴击幸运：暴击判定 roll 两次取高 → 暴击率 p 折算为 1 − (1 − p)^2。</summary>
+    public const int CritLuckyRollCount = 2;
+
+    // ---------- 配置项：麻痹（2026-12-27 用户口径） ----------
+
+    /// <summary>麻痹：每层使敌人受到的闪电伤害额外 +5%（受「麻痹效果」缩放，独立额外乘区，仅闪电元素）。</summary>
+    public const double ParalysisExtraLightningDamagePercentPerStack = 5;
+
+    /// <summary>麻痹层数上限：10 层。</summary>
+    public const int MaxParalysisStacks = 10;
+
+    /// <summary>麻痹层数默认值（勾选「怪物被麻痹」时默认按上限 10 层计，可手动调低）。</summary>
+    public const int DefaultParalysisStacks = 10;
+
+    /// <summary>麻痹默认持续时间（秒）；静态计算不模拟逐层独立计时，仅作口径记录。</summary>
+    public const double ParalysisDurationSeconds = 2;
+
+    // ---------- 技能等级额外增伤（2026-12-27 用户口径） ----------
+
+    /// <summary>击败敌人获取经验最多可将技能提升到 20 级；超过 20 级的等级来自词缀等特殊效果。</summary>
+    public const int SkillLevelBaseCap = 20;
+
+    /// <summary>技能等级 21 ~ 30 级区间上限：该区间每超过 1 级额外 +10% 伤害（叠乘）。</summary>
+    public const int SkillLevelTier1Max = 30;
+
+    /// <summary>21 ~ 30 级每级额外伤害倍率：×1.10（逐级叠乘）。</summary>
+    public const double SkillLevelTier1ExtraPerLevel = 0.10;
+
+    /// <summary>31 级及以上每级额外伤害倍率：×1.08（逐级叠乘）。</summary>
+    public const double SkillLevelTier2ExtraPerLevel = 0.08;
+
+    /// <summary>实际技能等级（含词缀加成）的保护上限：避免异常词缀叠加导致指数溢出。</summary>
+    public const int MaxEffectiveSkillLevel = 100;
 }

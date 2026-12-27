@@ -74,6 +74,7 @@
             <Setter Property="Focusable" Value="False" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="MaxDropDownHeight" Value="220" />
+            <Setter Property="DisplayMemberPath" Value="Label" />
             <Setter Property="ItemContainerStyle" Value="{StaticResource SkillLevelComboBoxItemStyle}" />
             <Setter Property="Template">
                 <Setter.Value>

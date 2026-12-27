@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Items;
 
 namespace TorchlightBuild.Core.Calculation;
@@ -72,8 +73,8 @@ public sealed record ShieldCalculationResult(
 /// <list type="bullet">
 ///   <item>玩家基础护盾 = 0（不随等级变化）。</item>
 ///   <item>从「计算」页词缀列表（<see cref="BuildAffixList"/>）的已选词条文本中解析护盾词缀：
-///   全局「最大护盾」「最大生命和最大护盾」等固定值与百分比、「防御值%」（视为护盾/护甲/闪避的普通百分比提高）；
-///   天赋树节点（徽标形如 <c>3/3 点</c>）按已投入点数放大。</item>
+///   全局「最大护盾」「最大生命和最大护盾」等固定值与百分比、「防御值%」（视为护盾/护甲/闪避的普通百分比提高；带「额外」时为额外乘区）；
+///   天赋树节点（徽标形如 <c>3/3 点</c>）按已投入点数放大；「角色 · 英雄特性」分组由特性专属解析器处理（跳过通用解析）。</item>
 ///   <item><b>「该装备护盾」按装备分组局部结算</b>：同一装备分组内的「+N 该装备护盾」固定值相加为该装备基础值，
 ///   乘以该装备自身「+% 该装备护盾」百分比得到这件装备的护盾并累加进基础值合计；
 ///   「该装备护盾%」<b>只作用于当前装备的基础值，不进入全局百分比合计</b>。</item>
@@ -101,10 +102,13 @@ public static class ShieldCalculator
     public static ShieldCalculationResult Calculate(BuildState state)
     {
         ArgumentNullException.ThrowIfNull(state);
-        return Calculate(state.Level, BuildAffixListBuilder.Build(state));
+        BuildAffixList list = BuildAffixListBuilder.Build(state);
+        BlessingSnapshot blessings = BlessingSnapshot.Capture(state);
+        HeroTraitEffects traits = HeroTraitEffectBuilder.Build(HeroTraitSnapshot.Capture(state), list, blessings);
+        return Calculate(state.Level, list, traits);
     }
 
-    public static ShieldCalculationResult Calculate(int level, BuildAffixList affixList)
+    public static ShieldCalculationResult Calculate(int level, BuildAffixList affixList, HeroTraitEffects? traitEffects = null)
     {
         ArgumentNullException.ThrowIfNull(affixList);
 
@@ -113,6 +117,11 @@ public static class ShieldCalculator
 
         foreach (BuildAffixGroup group in affixList.Groups)
         {
+            if (BuildAffixListBuilder.IsHeroTraitGroup(group))
+            {
+                continue;
+            }
+
             double localFlat = 0;
             double localPercent = 0;
 
@@ -146,8 +155,8 @@ public static class ShieldCalculator
                         }
 
                         bool isLocalEquipment = label == "该装备护盾";
-                        // 「防御值%」按既定口径固定进普通百分比；「该装备护盾%」只在当前装备局部结算
-                        bool isExtra = isPercent && !isLocalEquipment && label != "防御值"
+                        // 「该装备护盾%」只在当前装备局部结算；「额外 +N% 防御值」按额外乘区计入（等价拆分为额外护甲 / 护盾 / 闪避）
+                        bool isExtra = isPercent && !isLocalEquipment
                             && ExtraKeywordMatcher.IsExtra(segment, match);
                         if (isLocalEquipment)
                         {
@@ -182,6 +191,17 @@ public static class ShieldCalculator
             if (!double.IsNaN(localEffective) && !double.IsInfinity(localEffective) && localEffective > 0)
             {
                 equipmentShieldTotal += localEffective;
+            }
+        }
+
+        // 英雄特性提供的额外防御值（庇护预言）：等价拆分为额外护甲 / 额外护盾 / 额外闪避，此处计入护盾额外乘区
+        if (traitEffects is not null)
+        {
+            foreach (StatAffixContribution c in traitEffects.DefenseValueExtra)
+            {
+                contributions.Add(new ShieldAffixContribution(
+                    c.SourceTab, c.ItemTitle, c.SourceBadge, c.SlotLabel, c.TierBadge,
+                    c.AffixName, c.Text, ShieldAffixKind.Extra, c.Value, c.Multiplier, c.CustomLabel));
             }
         }
 
