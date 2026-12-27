@@ -130,7 +130,9 @@ def asset_name(slug):
 def save_png(webp_bytes, out_path, size):
     im = Image.open(io.BytesIO(webp_bytes)).convert("RGBA")
     if im.size != (size, size):
-        im = im.resize((size, size), Image.LANCZOS)
+        # 等比缩放适配最大边长，避免非正方形原图被拉伸
+        scale = min(size / im.width, size / im.height)
+        im = im.resize((max(1, round(im.width * scale)), max(1, round(im.height * scale))), Image.LANCZOS)
     q = im.quantize(colors=256, method=Image.FASTOCTREE, dither=Image.NONE)
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     q.save(out_path, "PNG", optimize=True)

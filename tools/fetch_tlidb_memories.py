@@ -67,7 +67,7 @@ def override_base_tiers(defs):
             })
         d["tiers"] = tiers
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
-ICON_SIZE = 112
+ICON_SIZE = (112, 160)  # 追忆原图为 112×160（7:10），保持原始比例，禁止压成正方形
 
 # 追忆：槽位 / 中文名 / 图标 / 文件名 / tlidb 页面 slug
 MEMORIES = [
@@ -148,7 +148,11 @@ def fetch(url, cache_name):
 
 
 def save_png(webp_bytes, out_path, size):
-    im = Image.open(io.BytesIO(webp_bytes)).convert("RGBA").resize((size, size), Image.LANCZOS)
+    im = Image.open(io.BytesIO(webp_bytes)).convert("RGBA")
+    if im.size != size:
+        # 等比缩放到最大不超过 size；追忆原图为 112×160，保留 7:10 比例
+        scale = min(size[0] / im.width, size[1] / im.height)
+        im = im.resize((max(1, round(im.width * scale)), max(1, round(im.height * scale))), Image.LANCZOS)
     q = im.quantize(colors=256, method=Image.FASTOCTREE, dither=Image.NONE)
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     q.save(out_path, "PNG", optimize=True)
