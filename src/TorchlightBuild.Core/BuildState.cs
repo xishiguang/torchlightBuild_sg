@@ -4,6 +4,7 @@ using TorchlightBuild.Core.Calculation;
 using TorchlightBuild.Core.Equipment;
 using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Memories;
+using TorchlightBuild.Core.Skills;
 using TorchlightBuild.Core.Talents;
 
 namespace TorchlightBuild.Core;
@@ -412,6 +413,17 @@ public sealed class BuildState : INotifyPropertyChanged
     /// <summary>天赋加点状态发生变化后通知外部刷新。</summary>
     public void NotifyTalentsChanged()
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Talents)));
+
+    // ==================== 技能（技能页） ====================
+
+    private readonly SkillLoadout _skills = new();
+
+    /// <summary>技能页技能栏装配（主动 5 行 + 被动 4 行），与「计算」页选择技能共享同一实例。</summary>
+    public SkillLoadout Skills => _skills;
+
+    /// <summary>技能栏主技能选择 / 清空后通知外部（计算页等）刷新可选技能列表。</summary>
+    public void NotifySkillsChanged()
+        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Skills)));
 
     private bool Set<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)
     {

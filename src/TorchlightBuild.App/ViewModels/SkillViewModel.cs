@@ -20,7 +20,6 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
     private readonly BuildState _state;
 
     private SkillDatabase? _database;
-    private SkillLoadout? _loadout;
 
     // ---------- 选择弹窗状态 ----------
     private bool _isPickerOpen;
@@ -76,7 +75,7 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
     public SkillDatabase Database => _database ??= SkillDatabase.Default;
 
     /// <summary>当前技能装配（主动 5 行 / 被动 4 行，每行 1 主技能 + 5 辅助槽）。</summary>
-    public SkillLoadout Loadout => _loadout ??= new SkillLoadout(Database);
+    public SkillLoadout Loadout => _state.Skills;
 
     // ---------- 技能能量（右上角显示 已用 / 上限；上限 = 430 + 角色等级） ----------
 
@@ -457,6 +456,7 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
             // 直接切换主技能：保留该行已装配的辅助技能
             Loadout.SetSkill(_pickerRow.IsPassive, _pickerRow.RowIndex, item.Skill.Id);
             _pickerRow.SetSkill(item.Skill);
+            _state.NotifySkillsChanged();
         }
 
         IsPickerOpen = false;
@@ -468,6 +468,7 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
         ArgumentNullException.ThrowIfNull(row);
         Loadout.SetSkill(row.IsPassive, row.RowIndex, null);
         row.SetSkill(null);
+        _state.NotifySkillsChanged();
         foreach (SkillNodeViewModel node in row.Nodes)
         {
             node.SetSupport(null);

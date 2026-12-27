@@ -5,6 +5,7 @@ using System.Windows.Media;
 using TorchlightBuild.Core;
 using TorchlightBuild.Core.Calculation;
 using TorchlightBuild.Core.Items;
+using TorchlightBuild.Core.Skills;
 
 namespace TorchlightBuild.App.ViewModels;
 
@@ -49,6 +50,18 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private IReadOnlyList<AffixTabViewModel> _tabs = Array.Empty<AffixTabViewModel>();
     private string _summaryText = string.Empty;
     private bool _isCalcRootExpanded = true;
+    private readonly CalculatorStatValueViewModel _attackDamageStat;
+    private readonly CalculatorStatValueViewModel _spellDamageStat;
+    private readonly CalculatorStatValueViewModel _witherDamageStat;
+    private readonly CalculatorStatValueViewModel _igniteDamageStat;
+    private readonly CalculatorStatValueViewModel _traumaDamageStat;
+    private readonly IReadOnlyList<CalculatorStatValueViewModel> _otherOutputStats;
+    private IReadOnlyList<CalculatorSkillOptionViewModel> _skillOptions = Array.Empty<CalculatorSkillOptionViewModel>();
+    private CalculatorSkillOptionViewModel? _selectedSkill;
+    private bool _isShowingIrrelevantStats;
+    private string _skillSelectionHint = string.Empty;
+    private SpecialDamagePresence _specialDamage = SpecialDamagePresence.None;
+    private IReadOnlyList<CalculatorStatGroupViewModel> _calculationGroups = Array.Empty<CalculatorStatGroupViewModel>();
 
     public CalculatorViewModel(BuildState state)
     {
@@ -130,29 +143,29 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                     _resistanceStats[2],
                     _resistanceStats[3],
                 }),
-            new CalculatorStatGroupViewModel(
-                "输出",
-                "#F27A4A",
-                new[]
-                {
-                    Placeholder("每秒法术伤害", "#7C8CFF"),
-                    Placeholder("每秒攻击伤害", "#F27A4A"),
-                    Placeholder("每秒凋零伤害", "#C478F2"),
-                    Placeholder("每秒点燃伤害", "#FF7A45"),
-                    Placeholder("每秒创伤伤害", "#D64545"),
-                    Placeholder("力量", "#E5484D"),
-                    Placeholder("智慧", "#58C6FF"),
-                    Placeholder("敏捷", "#58D6A4"),
-                    Placeholder("伤害加成", "#E8C478"),
-                    Placeholder("额外伤害加成", "#E8C478"),
-                    Placeholder("每秒施法速度", "#7C8CFF"),
-                    Placeholder("施法速度加成", "#7C8CFF"),
-                    Placeholder("额外施法速度加成", "#7C8CFF"),
-                    Placeholder("法术暴击率", "#F2C94C"),
-                    Placeholder("法术暴击伤害", "#F2994A"),
-                }),
         };
-        _calcRootSummary = $"{CalculationGroups.Count} 个分类 · {CalculationGroups.Sum(g => g.Items.Count)} 项指标";
+
+        _attackDamageStat = new CalculatorStatValueViewModel("攻击伤害", "#F27A4A", toolTipText: "攻击伤害：计算逻辑待接入（由所选技能类型决定是否显示）");
+        _spellDamageStat = new CalculatorStatValueViewModel("法术伤害", "#7C8CFF", toolTipText: "法术伤害：计算逻辑待接入（由所选技能类型决定是否显示）");
+        _witherDamageStat = new CalculatorStatValueViewModel("凋零伤害", "#C478F2", toolTipText: "凋零伤害：身上具备基础凋零伤害词缀时显示（或勾选「是否显示无关属性」）");
+        _igniteDamageStat = new CalculatorStatValueViewModel("点燃伤害", "#FF7A45", toolTipText: "点燃伤害：身上具备基础点燃伤害词缀时显示（或勾选「是否显示无关属性」）");
+        _traumaDamageStat = new CalculatorStatValueViewModel("创伤伤害", "#D64545", toolTipText: "创伤伤害：身上具备基础创伤伤害词缀时显示（或勾选「是否显示无关属性」）");
+        _otherOutputStats = new[]
+        {
+            Placeholder("力量", "#E5484D"),
+            Placeholder("智慧", "#58C6FF"),
+            Placeholder("敏捷", "#58D6A4"),
+            Placeholder("伤害加成", "#E8C478"),
+            Placeholder("额外伤害加成", "#E8C478"),
+            Placeholder("每秒施法速度", "#7C8CFF"),
+            Placeholder("施法速度加成", "#7C8CFF"),
+            Placeholder("额外施法速度加成", "#7C8CFF"),
+            Placeholder("法术暴击率", "#F2C94C"),
+            Placeholder("法术暴击伤害", "#F2994A"),
+        };
+
+        RebuildSkillOptions();
+        RebuildOutputGroup();
         _state.PropertyChanged += OnStateChanged;
         Rebuild();
     }
@@ -163,7 +176,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     /// <summary>「计算」根节点标题。</summary>
     public string CalcRootTitle => "计算";
 
-    private string _calcRootSummary;
+    private string _calcRootSummary = string.Empty;
 
     /// <summary>「计算」根节点汇总文案（分类数与指标总数）。</summary>
     public string CalcRootSummary
@@ -179,8 +192,122 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         set => SetProperty(ref _isCalcRootExpanded, value);
     }
 
-    /// <summary>「计算」下的三大分类：核心 / 生存 / 输出。</summary>
-    public IReadOnlyList<CalculatorStatGroupViewModel> CalculationGroups { get; }
+    /// <summary>「计算」下的三大分类：核心 / 生存 / 输出（输出分类内容随技能选择与无关属性开关变化）。</summary>
+    public IReadOnlyList<CalculatorStatGroupViewModel> CalculationGroups
+    {
+        get => _calculationGroups;
+        private set => SetProperty(ref _calculationGroups, value);
+    }
+
+    /// <summary>技能栏中已配置的主动技能选项（来自 <see cref="BuildState.Skills"/>）。</summary>
+    public IReadOnlyList<CalculatorSkillOptionViewModel> SkillOptions
+    {
+        get => _skillOptions;
+        private set => SetProperty(ref _skillOptions, value);
+    }
+
+    /// <summary>当前选择的技能（用于决定显示攻击伤害还是法术伤害）。</summary>
+    public CalculatorSkillOptionViewModel? SelectedSkill
+    {
+        get => _selectedSkill;
+        set
+        {
+            if (SetProperty(ref _selectedSkill, value))
+            {
+                OnPropertyChanged(nameof(HasSelectedSkill));
+                RebuildOutputGroup();
+            }
+        }
+    }
+
+    public bool HasSelectedSkill => SelectedSkill is not null;
+
+    /// <summary>是否显示无关属性（勾选后显示另一类型的攻击/法术伤害行，以及无基础词缀的凋零/点燃/创伤伤害行）。</summary>
+    public bool IsShowingIrrelevantStats
+    {
+        get => _isShowingIrrelevantStats;
+        set
+        {
+            if (SetProperty(ref _isShowingIrrelevantStats, value))
+            {
+                RebuildOutputGroup();
+            }
+        }
+    }
+
+    public string SkillSelectionHint
+    {
+        get => _skillSelectionHint;
+        private set => SetProperty(ref _skillSelectionHint, value);
+    }
+
+    private void RebuildSkillOptions()
+    {
+        string? prevId = SelectedSkill?.SkillId;
+        int? prevRow = SelectedSkill?.RowIndex;
+
+        var db = SkillDatabase.Default;
+        var list = new List<CalculatorSkillOptionViewModel>();
+        for (int row = 0; row < SkillLoadout.ActiveRowCount; row++)
+        {
+            string? id = _state.Skills.GetSkill(isPassive: false, row);
+            if (id is null) continue;
+            Skill? skill = db.Find(id);
+            if (skill is null) continue;
+            bool isAttack = OutputRowVisibility.IsAttackSkill(skill);
+            string kindText = isAttack ? "攻击" : skill.HasTag("法术") ? "法术" : "其他";
+            int level = _state.Skills.GetSkillLevel(isPassive: false, row);
+            list.Add(new CalculatorSkillOptionViewModel(id, row, skill.Name, level, isAttack, kindText));
+        }
+
+        SkillOptions = list;
+        CalculatorSkillOptionViewModel? next =
+            (prevId is not null ? list.FirstOrDefault(o => o.SkillId == prevId && o.RowIndex == prevRow) ?? list.FirstOrDefault(o => o.SkillId == prevId) : null)
+            ?? list.FirstOrDefault();
+        // 不触发额外重复刷新，直接赋值并在末尾统一重建输出组
+        _selectedSkill = next;
+        OnPropertyChanged(nameof(SelectedSkill));
+        OnPropertyChanged(nameof(HasSelectedSkill));
+    }
+
+    private void RebuildOutputGroup()
+    {
+        bool showIrrelevant = IsShowingIrrelevantStats;
+        bool? isAttack = SelectedSkill?.IsAttack;
+        bool showAttack = OutputRowVisibility.ShouldShowAttackDamage(isAttack, showIrrelevant);
+        bool showSpell = OutputRowVisibility.ShouldShowSpellDamage(isAttack, showIrrelevant);
+        bool showWither = OutputRowVisibility.ShouldShowSpecialDamage(_specialDamage.Wither, showIrrelevant);
+        bool showIgnite = OutputRowVisibility.ShouldShowSpecialDamage(_specialDamage.Ignite, showIrrelevant);
+        bool showTrauma = OutputRowVisibility.ShouldShowSpecialDamage(_specialDamage.Trauma, showIrrelevant);
+
+        var items = new List<CalculatorStatValueViewModel>(15);
+        if (showSpell) items.Add(_spellDamageStat);
+        if (showAttack) items.Add(_attackDamageStat);
+        if (showWither) items.Add(_witherDamageStat);
+        if (showIgnite) items.Add(_igniteDamageStat);
+        if (showTrauma) items.Add(_traumaDamageStat);
+        items.AddRange(_otherOutputStats);
+
+        SkillSelectionHint = SelectedSkill is { } sel
+            ? $"当前技能：{sel.Name}（{sel.KindText}）→ {(sel.IsAttack ? "显示攻击伤害行" : "显示法术伤害行")}{(showIrrelevant ? "；已显示全部无关属性" : string.Empty)}"
+            : SkillOptions.Count == 0
+                ? "技能栏暂无主动技能（可先在「技能」页配置）；未选择技能时显示攻击与法术伤害行"
+                : "未选择技能，显示攻击与法术伤害行";
+
+        bool expanded = CalculationGroups.FirstOrDefault(g => g.Name == "输出")?.IsExpanded ?? true;
+        var groups = new List<CalculatorStatGroupViewModel>();
+        foreach (string fixedName in new[] { "核心", "生存" })
+        {
+            var oldGroup = CalculationGroups.FirstOrDefault(g => g.Name == fixedName);
+            if (oldGroup is not null)
+            {
+                groups.Add(new CalculatorStatGroupViewModel(oldGroup.Name, oldGroup.AccentHexValue, oldGroup.Items) { IsExpanded = oldGroup.IsExpanded });
+            }
+        }
+        groups.Add(new CalculatorStatGroupViewModel("输出", "#F27A4A", items) { IsExpanded = expanded });
+        CalculationGroups = groups;
+        CalcRootSummary = $"{CalculationGroups.Count} 个分类 · {CalculationGroups.Sum(g => g.Items.Count)} 项指标";
+    }
 
     public ICommand CloseDetailCommand { get; }
 
@@ -363,7 +490,8 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             or nameof(BuildState.HeroTraits)
             or nameof(BuildState.Equipment)
             or nameof(BuildState.Talents)
-            or nameof(BuildState.Level))
+            or nameof(BuildState.Level)
+            or nameof(BuildState.Skills))
         {
             Rebuild();
         }
@@ -384,6 +512,9 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         }
 
         BuildAffixList list = BuildAffixListBuilder.Build(_state);
+        _specialDamage = OutputRowVisibility.DetectSpecialDamage(list);
+        RebuildSkillOptions();
+        RebuildOutputGroup();
         AffixList = list;
         Tabs = list.Tabs
             .Select(tab => new AffixTabViewModel(tab, tabExpanded, itemExpanded))
@@ -606,6 +737,37 @@ public sealed class AffixGroupViewModel : ObservableObject
 /// 计算页左半边「计算值」单项（名称 + 数值 + 左侧色条）。
 /// 生命、护盾与魔力已接入计算并可通过 <see cref="ClickCommand"/> 打开来源明细；护甲 / 闪避显示基础值 0，四抗暂为占位文本 <c>--</c>。
 /// </summary>
+/// <summary>「计算」页「选择技能」下拉框的一项：技能栏中已配置的一个主动技能。</summary>
+public sealed class CalculatorSkillOptionViewModel
+{
+    public CalculatorSkillOptionViewModel(string skillId, int rowIndex, string name, int level, bool isAttack, string kindText)
+    {
+        SkillId = skillId;
+        RowIndex = rowIndex;
+        Name = name;
+        Level = level;
+        IsAttack = isAttack;
+        KindText = kindText;
+        DisplayName = $"{name}（{kindText} · Lv.{level} · {rowIndex + 1}号位）";
+    }
+
+    public string SkillId { get; }
+
+    public int RowIndex { get; }
+
+    public string Name { get; }
+
+    public int Level { get; }
+
+    public bool IsAttack { get; }
+
+    public string KindText { get; }
+
+    public string DisplayName { get; }
+
+    public override string ToString() => DisplayName;
+}
+
 /// <summary>「计算」树的一级分类节点（核心 / 生存 / 输出），默认展开。</summary>
 public sealed class CalculatorStatGroupViewModel : ObservableObject
 {
