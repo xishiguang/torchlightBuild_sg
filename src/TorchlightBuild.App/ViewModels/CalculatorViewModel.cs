@@ -736,6 +736,23 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             _linkedStatVms[kind].ValueText = _statResults[calcRow].ValueText;
         }
 
+        // 护甲 / 闪避行：数值外附带减伤 / 闪避几率，格式 数值（左%/右%）
+        double armorRowValue = _statResults[CalcAffixStatRow.Armor].ResultValue;
+        double armorRawReduction = ArmorFormula.PlayerReduction(armorRowValue, _state.EnemyLevel);
+        double armorPhysPct = Math.Min(armorRawReduction, GameConstants.ArmorDamageReductionCap) * 100.0;
+        double armorNonPhysPct = Math.Min(armorRawReduction * GameConstants.ArmorNonPhysicalEffectiveness, GameConstants.ArmorDamageReductionCap) * 100.0;
+        var armorVm = _linkedStatVms[DetailStatKind.Armor];
+        armorVm.ValueText = $"{_statResults[CalcAffixStatRow.Armor].ValueText}（{FormatNumber(armorPhysPct)}%/{FormatNumber(armorNonPhysPct)}%）";
+        armorVm.ToolTipText = $"显示格式：护甲值（物理减伤% / 非物理减伤%）；非物理减伤 = 物理原始减伤 × 60%（物理与非物理均封顶 80%），敌人等级 Lv.{Math.Clamp(_state.EnemyLevel, 1, GameConstants.ArmorFormulaEnemyLevelCap)}；点击查看关联词缀明细";
+
+        double evasionRowValue = _statResults[CalcAffixStatRow.Evasion].ResultValue;
+        double rowEnemyHit = EnemyTable.HitRatingAt(_state.EnemyLevel);
+        double dodgeAttackPct = EvasionFormula.Chance(evasionRowValue, rowEnemyHit) * 100.0;
+        double dodgeSpellPct = EvasionFormula.Chance(evasionRowValue * (1.0 - GameConstants.EvasionSpellPenalty), rowEnemyHit) * 100.0;
+        var evasionVm = _linkedStatVms[DetailStatKind.Evasion];
+        evasionVm.ValueText = $"{_statResults[CalcAffixStatRow.Evasion].ValueText}（{FormatNumber(dodgeAttackPct)}%/{FormatNumber(dodgeSpellPct)}%）";
+        evasionVm.ToolTipText = $"显示格式：闪避值（攻击闪避率% / 对法术闪避率%）；对法术闪避值降低 40%，闪避率上限 75%，敌人等级 Lv.{Math.Clamp(_state.EnemyLevel, 1, EnemyTable.MaxEnemyLevel)}（命中 {FormatNumber(rowEnemyHit)}）；点击查看关联词缀明细";
+
         long pool = _lastLife.RoundedMaxLife + _lastShield.RoundedMaxShield;
         _linkedStatVms[DetailStatKind.CoreSurvival].ValueText = pool.ToString(CultureInfo.InvariantCulture);
 

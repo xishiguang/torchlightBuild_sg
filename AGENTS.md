@@ -254,6 +254,7 @@ dotnet run --project src/TorchlightBuild.App
 - 护甲减伤上限 **80%**（物理与非物理分别封顶）。
 - 怪物护甲减伤率 = `怪物护甲 / (0.9 × 怪物护甲 + 30000)`，怪物护甲 0 ~ 27273。
 - **占位假设**：tlidb 未公开逐级怪物护甲表，`EnemyTable.ArmorAt(level)` 按 1 级 0 → 90 级 27273 线性插值，待真实数据校准。
+- **计算页「护甲」行显示**：`护甲值（物理减伤%/非物理减伤%）`（如 `80000（80%/65%）`），减伤按 `ArmorFormula.PlayerReduction(最终护甲, _state.EnemyLevel)` 计算，非物理先乘 `ArmorNonPhysicalEffectiveness`（60%）后物理与非物理均封顶 `ArmorDamageReductionCap`（80%）；仅覆盖行 `ValueText`（不改 `ResultValue` 与明细四卡），Tooltip 说明括号含义与敌人等级。
 
 **抗性**
 - 四系：火焰、冰冷、闪电、腐蚀；玩家基础 0。
@@ -265,6 +266,7 @@ dotnet run --project src/TorchlightBuild.App
 - 闪避率 = `1 − (敌人命中 × 1.15) / (敌人命中 + 0.5 × 闪避值^0.75)`，上限 **75%**。
 - 对法术伤害，闪避值额外降低 **40%**（用 `闪避值 × 0.6` 代入同一公式）。
 - 敌人命中值：按 tlidb Monster 表的等级查表（1 级 130、6 级 180、…、90 级 680；分段常数，见 `EnemyTable.HitBreakpoints`），上限 680。
+- **计算页「闪避」行显示**：`闪避值（攻击闪避率%/对法术闪避率%）`（如 `5000（45.2%/32.1%）`），以该行最终闪避值 `ResultValue` 代入 `EvasionFormula.Chance`（法术侧用 `闪避值 × (1 − EvasionSpellPenalty)`），敌人命中取 `EnemyTable.HitRatingAt(_state.EnemyLevel)`；仅覆盖行 `ValueText` 与 Tooltip，明细四卡与 `ResultValue` 不变。
 
 **等效生命（EHP）**
 - 物理击中 = `生命池 / ((1 − 攻击闪避率) × (1 − 护甲物理减伤))`。
