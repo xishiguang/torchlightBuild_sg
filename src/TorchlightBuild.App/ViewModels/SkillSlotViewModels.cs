@@ -323,7 +323,9 @@ public sealed class SkillSlotRowViewModel : ObservableObject
 
     public string SkillToolTip => _skill is null
         ? $"左键选择{(IsPassive ? "被动" : "主动")}技能\n右键清空该槽（连带辅助技能）"
-        : $"{_skill.Name}\n左键切换技能（保留辅助技能） · 右键清空主技能及辅助技能";
+        : !IsPassive && RowIndex == 0
+            ? $"{_skill.Name}\n左键切换技能（保留辅助技能） · 右键恢复当前角色默认技能（保留辅助技能）"
+            : $"{_skill.Name}\n左键切换技能（保留辅助技能） · 右键清空主技能及辅助技能";
 
     /// <summary>悬浮提示内容：已选主技能时显示该等级属性，未选时显示操作提示。</summary>
     public SkillTooltipViewModel ToolTipContent => _skill is null

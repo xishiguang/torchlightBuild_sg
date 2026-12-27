@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Windows.Input;
 using TorchlightBuild.Core;
 using TorchlightBuild.Core.Calculation;
+using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Skills;
 
 namespace TorchlightBuild.App.ViewModels;
@@ -64,6 +65,8 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
         ClosePickerCommand = new RelayCommand(ClosePicker);
         ClearPickerSelectionCommand = new RelayCommand(ClearPickerSelection);
         ClearPickerTagsCommand = new RelayCommand(ClearPickerTags);
+
+        ApplyHeroDefaultFirstSkill(_state.SelectedHeroId);
 
         _state.PropertyChanged += OnStateChanged;
     }
@@ -464,17 +467,44 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>清空主技能槽，并连带清空该行全部辅助技能槽（右键快捷清空与弹窗「清空该槽」共用）。</summary>
+    /// <remarks>
+    /// 第 1 主动栏设有当前角色默认技能时不会留空：<see cref="SkillLoadout.SetSkill"/> 会回填默认技能并保留辅助技能，
+    /// 这里按 Loadout 实际结果回写界面（未清掉的辅助槽保持原显示与等级）。
+    /// </remarks>
     public void ClearMainSkillSlot(SkillSlotRowViewModel row)
     {
         ArgumentNullException.ThrowIfNull(row);
         Loadout.SetSkill(row.IsPassive, row.RowIndex, null);
-        row.SetSkill(null);
-        _state.NotifySkillsChanged();
+        Skill? currentSkill = Loadout.GetSkill(row.IsPassive, row.RowIndex) is { } currentId
+            ? Database.Find(currentId)
+            : null;
+        row.SetSkill(currentSkill);
         foreach (SkillNodeViewModel node in row.Nodes)
         {
-            node.SetSupport(null);
+            if (Loadout.GetSupport(row.IsPassive, row.RowIndex, node.Column) is null)
+            {
+                node.SetSupport(null);
+            }
         }
 
+        _state.NotifySkillsChanged();
+        OnPropertyChanged(nameof(HasPickerSelection));
+        RefreshEnergy();
+    }
+
+    /// <summary>按英雄切换 / 初始化第 1 主动技能栏默认技能：更新回填目标并把默认技能写入第 1 主动栏。</summary>
+    private void ApplyHeroDefaultFirstSkill(string? heroId)
+    {
+        Skill? skill = HeroDefaultSkills.ResolveForHeroId(heroId, Database);
+        if (skill is null)
+        {
+            return;
+        }
+
+        Loadout.SetFirstActiveDefaultSkill(skill.Id, applyNow: true);
+        ActiveSkillRows[0].SetSkill(skill);
+        _state.NotifySkillsChanged();
+        OnPropertyChanged(nameof(HasPickerSelection));
         RefreshEnergy();
     }
 
@@ -568,6 +598,10 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(UsesStrength));
             OnPropertyChanged(nameof(UsesDexterity));
             OnPropertyChanged(nameof(UsesIntelligence));
+        }
+        else if (e.PropertyName == nameof(BuildState.SelectedHeroId))
+        {
+            ApplyHeroDefaultFirstSkill(_state.SelectedHeroId);
         }
     }
 

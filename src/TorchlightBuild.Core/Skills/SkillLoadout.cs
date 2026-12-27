@@ -38,6 +38,7 @@ public sealed class SkillLoadout
     private readonly int[] _passiveSkillLevels = new int[PassiveRowCount];
     private readonly int[,] _activeSupportLevels = new int[ActiveRowCount, SupportSlotCount];
     private readonly int[,] _passiveSupportLevels = new int[PassiveRowCount, SupportSlotCount];
+    private string? _firstActiveDefaultSkillId;
 
     public SkillLoadout(SkillDatabase? database = null)
     {
@@ -70,12 +71,19 @@ public sealed class SkillLoadout
 
     /// <summary>
     /// 设置某一行的主技能。传非 null id 为选择 / 切换主技能（保留该行已装配的辅助技能）；
-    /// 传 <c>null</c> 为清空主技能（<b>连带清空该行全部 5 个辅助技能槽</b>）。
+    /// 传 <c>null</c> 为清空主技能（<b>连带清空该行全部 5 个辅助技能槽</b>）；
+    /// 例外：第 1 主动技能栏（<paramref name="isPassive"/> = false 且 <paramref name="row"/> = 0）设置了
+    /// <see cref="FirstActiveDefaultSkillId"/> 时，清空不会留空，而是立即回填该默认技能并保留辅助技能。
     /// 主动行只接受 <see cref="SkillKind.Active"/>，被动行只接受 <see cref="SkillKind.Passive"/>，类型不符或 id 不存在时抛 <see cref="ArgumentException"/>。
     /// </summary>
     public void SetSkill(bool isPassive, int row, string? skillId)
     {
         ValidateRow(isPassive, row);
+        if (skillId is null && !isPassive && row == 0 && _firstActiveDefaultSkillId is not null)
+        {
+            skillId = _firstActiveDefaultSkillId;
+        }
+
         if (skillId is not null)
         {
             Skill? skill = _database.Find(skillId)
@@ -114,6 +122,31 @@ public sealed class SkillLoadout
                     _activeSupportLevels[row, slot] = DefaultSkillLevel;
                 }
             }
+        }
+    }
+
+    /// <summary>第 1 主动技能栏的固定默认技能 id（未设置时为 null，清空行为回退为空槽）。</summary>
+    public string? FirstActiveDefaultSkillId => _firstActiveDefaultSkillId;
+
+    /// <summary>
+    /// 设置第 1 主动技能栏的固定默认技能 id（必须为已存在的主动技能，否则抛 <see cref="ArgumentException"/>）。
+    /// <paramref name="applyNow"/> 为 true 时立即把该默认技能写入第 1 主动栏（等级重置为 20，保留该行辅助技能）；
+    /// 之后通过 <see cref="SetSkill"/> 传 null 清空第 1 主动栏时会自动回填此默认技能而不留空。
+    /// </summary>
+    public void SetFirstActiveDefaultSkill(string skillId, bool applyNow = true)
+    {
+        ArgumentNullException.ThrowIfNull(skillId);
+        Skill skill = _database.Find(skillId)
+            ?? throw new ArgumentException($"技能库中不存在技能：{skillId}", nameof(skillId));
+        if (skill.Kind != SkillKind.Active)
+        {
+            throw new ArgumentException($"第 1 主动栏默认技能只能是主动技能，「{skill.Name}」是{skill.KindTag}技能。", nameof(skillId));
+        }
+
+        _firstActiveDefaultSkillId = skillId;
+        if (applyNow)
+        {
+            SetSkill(false, 0, skillId);
         }
     }
 

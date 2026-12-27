@@ -637,7 +637,7 @@
                             <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
                                 <TextBlock Text="技能装配" FontSize="18" FontWeight="Bold"
                                            Foreground="{StaticResource Brush.TextPrimary}" />
-                                <TextBlock Text="同一行技能为一组，组内不能重复使用相同的辅助技能"
+                                <TextBlock Text="同一行技能为一组，组内不能重复使用相同的辅助技能 · 第 1 主动栏按角色默认填入，清空后自动回填"
                                            FontSize="11" Foreground="{StaticResource Brush.TextMuted}" Margin="0,2,0,0" />
                             </StackPanel>
                         </StackPanel>
