@@ -717,4 +717,33 @@ public class EquipmentLoadoutTests
         Assert.Empty(loadout.Library);
         Assert.Null(loadout.GetEquipped(EquipmentLoadout.Weapon1Slot));
     }
+
+    [Fact]
+    public void AddLegendary_Can_Choose_T0_Corroded_Tier_Or_T1_Normal_Tier()
+    {
+        LegendaryEquipmentDefinition legendary = LegendaryEquipmentDatabase.Default.Find("eternal-moon")!;
+        LegendaryAffixDefinition affix = legendary.Affixes.First(a => !string.Equals(a.T1.Text, a.T0.Text, StringComparison.Ordinal));
+        int affixIndex = legendary.Entries.ToList().FindIndex(e => ReferenceEquals(e.Affix, affix));
+        var loadout = new EquipmentLoadout(Db);
+
+        EquipmentInstance t1 = loadout.AddLegendary(legendary, LegendaryAffixTier.NormalTier);
+        EquipmentInstance t0 = loadout.AddLegendary(legendary, LegendaryAffixTier.CorrodedTier);
+
+        Assert.Equal("T1", t1.LegendaryTierLabel);
+        Assert.Equal("T0", t0.LegendaryTierLabel);
+        Assert.Equal(affix.T1.Text, t1.LegendaryAffixLines[affixIndex]);
+        Assert.Equal(affix.T0.Text, t0.LegendaryAffixLines[affixIndex]);
+        Assert.Equal(t1.LegendaryAffixLines.Count, t0.LegendaryAffixLines.Count);
+        for (int i = 0; i < legendary.Entries.Count; i++)
+        {
+            if (legendary.Entries[i].IsPlaceholder)
+            {
+                Assert.Equal(legendary.Entries[i].Placeholder, t1.LegendaryAffixLines[i]);
+                Assert.Equal(legendary.Entries[i].Placeholder, t0.LegendaryAffixLines[i]);
+            }
+        }
+
+        Assert.Equal(affix.T0.Text, t0.CreateCopy("copy").LegendaryAffixLines[affixIndex]);
+        Assert.Throws<ArgumentException>(() => loadout.AddLegendary(legendary, "2"));
+    }
 }

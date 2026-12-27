@@ -9,7 +9,7 @@ namespace TorchlightBuild.App.ViewModels;
 /// 打造流程：新增打造装备 → 选择类型（11 大类）→ 选择具体装备基底（仅需求等级 ≥ 60，按需求等级倒序）
 /// → 确认基底开始打造（默认物品等级 100）→ 进入词缀编辑（草稿，可下拉切换物品等级 100 / 86 / 82）
 /// → 满足至臻 / 进阶各最多 2 条规则后点「保存装备」才入库。
-/// 传奇流程：新增传奇装备 → 从传奇装备库搜索 / 按大类筛选 → 点击卡片直接把固定词缀的传奇装备加入装备库。
+/// 传奇流程：新增传奇装备 → 从传奇装备库搜索 / 按大类筛选 → 点击卡片后选择词缀等级（T1 普通档 / T0 侵蚀档）→ 确认加入装备库。
 /// </summary>
 public sealed class EquipmentViewModel : ObservableObject
 {
@@ -29,6 +29,9 @@ public sealed class EquipmentViewModel : ObservableObject
     private EquipmentCategory? _selectedLegendaryCategory;
     private string _legendarySearchText = string.Empty;
     private bool _isLegendaryDialogOpen;
+    private bool _isLegendaryTierDialogOpen;
+    private EquipmentLegendaryOptionViewModel? _selectedLegendaryOption;
+    private EquipmentLegendaryTierOptionViewModel? _selectedLegendaryTierOption;
     private string _addStatusText = "点击右侧「新增打造装备」，选择类型与具体基底后开始打造（默认物品等级 100，打造中可切换）";
     private bool _isAffixEditorOpen;
     private EquipmentAffixEditorViewModel? _affixEditor;
@@ -72,6 +75,7 @@ public sealed class EquipmentViewModel : ObservableObject
                         : _legendaryDatabase.ByCategory(category.Value).Count,
                     SelectLegendaryCategory)));
         LegendaryOptions = new ObservableCollection<EquipmentLegendaryOptionViewModel>();
+        LegendaryTierOptions = new ObservableCollection<EquipmentLegendaryTierOptionViewModel>();
         LibraryItems = new ObservableCollection<EquipmentLibraryItemViewModel>();
 
         OpenCraftDialogCommand = new RelayCommand(OpenCraftDialog);
@@ -79,6 +83,10 @@ public sealed class EquipmentViewModel : ObservableObject
         ConfirmCraftCommand = new RelayCommand(_ => ConfirmCraft(), _ => CanConfirmCraft);
         OpenLegendaryDialogCommand = new RelayCommand(OpenLegendaryDialog);
         CloseLegendaryDialogCommand = new RelayCommand(CloseLegendaryDialog);
+        BackToLegendaryListCommand = new RelayCommand(() => IsLegendaryTierDialogOpen = false);
+        ConfirmLegendaryTierCommand = new RelayCommand(
+            _ => AddLegendaryToLibrary(),
+            _ => _selectedLegendaryOption is not null && _selectedLegendaryTierOption is not null);
         CloseAffixEditorCommand = new RelayCommand(CloseAffixEditor);
         RefreshAll();
     }
@@ -103,9 +111,56 @@ public sealed class EquipmentViewModel : ObservableObject
         private set => SetProperty(ref _isLegendaryDialogOpen, value);
     }
 
+    /// <summary>传奇装备词缀等级选择弹窗是否打开（选择具体传奇装备后弹出）。</summary>
+    public bool IsLegendaryTierDialogOpen
+    {
+        get => _isLegendaryTierDialogOpen;
+        private set => SetProperty(ref _isLegendaryTierDialogOpen, value);
+    }
+
     public RelayCommand OpenLegendaryDialogCommand { get; }
 
     public RelayCommand CloseLegendaryDialogCommand { get; }
+
+    public RelayCommand BackToLegendaryListCommand { get; }
+
+    public RelayCommand ConfirmLegendaryTierCommand { get; }
+
+    /// <summary>当前待选词缀等级的传奇装备（点击卡片后选定）。</summary>
+    public EquipmentLegendaryOptionViewModel? SelectedLegendaryOption => _selectedLegendaryOption;
+
+    /// <summary>档位选择弹窗的已选装备标题。</summary>
+    public string SelectedLegendaryTitleText => _selectedLegendaryOption is null
+        ? string.Empty
+        : $"已选：{_selectedLegendaryOption.Name}（{_selectedLegendaryOption.TypeName} · {_selectedLegendaryOption.RequiredLevelText}）";
+
+    /// <summary>档位选择弹窗底部当前档位摘要。</summary>
+    public string SelectedLegendaryTierSummaryText => _selectedLegendaryTierOption is null
+        ? string.Empty
+        : $"当前档位：{_selectedLegendaryTierOption.TierLabel} · {_selectedLegendaryTierOption.Title}";
+
+    /// <summary>当前待加入传奇装备的词缀等级选项（T1 普通档 / T0 侵蚀档，默认 T1）。</summary>
+    public EquipmentLegendaryTierOptionViewModel? SelectedLegendaryTierOption
+    {
+        get => _selectedLegendaryTierOption;
+        set
+        {
+            if (value is null || !SetProperty(ref _selectedLegendaryTierOption, value))
+            {
+                return;
+            }
+
+            foreach (EquipmentLegendaryTierOptionViewModel option in LegendaryTierOptions)
+            {
+                option.IsSelected = ReferenceEquals(option, value);
+            }
+
+            OnPropertyChanged(nameof(SelectedLegendaryTierSummaryText));
+        }
+    }
+
+    /// <summary>词缀等级选择弹窗中的可选档位（T1 普通档 / T0 侵蚀档）。</summary>
+    public ObservableCollection<EquipmentLegendaryTierOptionViewModel> LegendaryTierOptions { get; }
 
     /// <summary>传奇装备弹窗的大类筛选选项（第 1 项为「全部」，计数为传奇库中该大类数量）。</summary>
     public ObservableCollection<EquipmentLegendaryCategoryOptionViewModel> LegendaryCategoryOptions { get; }
@@ -406,16 +461,28 @@ public sealed class EquipmentViewModel : ObservableObject
     {
         _selectedLegendaryCategory = null;
         LegendarySearchText = string.Empty;
+        _selectedLegendaryOption = null;
+        _selectedLegendaryTierOption = null;
+        LegendaryTierOptions.Clear();
+        IsLegendaryTierDialogOpen = false;
         foreach (EquipmentLegendaryCategoryOptionViewModel option in LegendaryCategoryOptions)
         {
             option.IsSelected = option.Category is null;
         }
 
         RebuildLegendaryOptions();
+        OnPropertyChanged(nameof(SelectedLegendaryOption));
+        OnPropertyChanged(nameof(SelectedLegendaryTitleText));
+        OnPropertyChanged(nameof(SelectedLegendaryTierOption));
+        OnPropertyChanged(nameof(SelectedLegendaryTierSummaryText));
         IsLegendaryDialogOpen = true;
     }
 
-    private void CloseLegendaryDialog() => IsLegendaryDialogOpen = false;
+    private void CloseLegendaryDialog()
+    {
+        IsLegendaryTierDialogOpen = false;
+        IsLegendaryDialogOpen = false;
+    }
 
     private void SelectLegendaryCategory(EquipmentCategory? category)
     {
@@ -465,7 +532,7 @@ public sealed class EquipmentViewModel : ObservableObject
 
         foreach (LegendaryEquipmentDefinition item in source)
         {
-            LegendaryOptions.Add(new EquipmentLegendaryOptionViewModel(item, AddLegendaryToLibrary));
+            LegendaryOptions.Add(new EquipmentLegendaryOptionViewModel(item, SelectLegendaryOption));
         }
 
         OnPropertyChanged(nameof(LegendaryCountText));
@@ -473,17 +540,54 @@ public sealed class EquipmentViewModel : ObservableObject
         OnPropertyChanged(nameof(HasLegendaryEmpty));
     }
 
-    private void AddLegendaryToLibrary(EquipmentLegendaryOptionViewModel option)
+    /// <summary>点击传奇装备卡片：进入词缀等级（T1 / T0）选择步骤，不直接入库。</summary>
+    private void SelectLegendaryOption(EquipmentLegendaryOptionViewModel option)
     {
+        _selectedLegendaryOption = option;
+        LegendaryTierOptions.Clear();
+        LegendaryTierOptions.Add(new EquipmentLegendaryTierOptionViewModel(
+            option.Definition,
+            LegendaryAffixTier.NormalTier,
+            "普通档",
+            "未侵蚀：按传奇装备库「传奇装备」页签的固定词缀",
+            SelectLegendaryTier));
+        LegendaryTierOptions.Add(new EquipmentLegendaryTierOptionViewModel(
+            option.Definition,
+            LegendaryAffixTier.CorrodedTier,
+            "侵蚀档",
+            "侵蚀：同位置词缀替换为「传奇装备已侵蚀」页签的 T0 文本",
+            SelectLegendaryTier));
+        _selectedLegendaryTierOption = LegendaryTierOptions[0];
+        LegendaryTierOptions[0].IsSelected = true;
+        OnPropertyChanged(nameof(SelectedLegendaryOption));
+        OnPropertyChanged(nameof(SelectedLegendaryTitleText));
+        OnPropertyChanged(nameof(SelectedLegendaryTierOption));
+        OnPropertyChanged(nameof(SelectedLegendaryTierSummaryText));
+        IsLegendaryTierDialogOpen = true;
+    }
+
+    private void SelectLegendaryTier(EquipmentLegendaryTierOptionViewModel option)
+    {
+        SelectedLegendaryTierOption = option;
+    }
+
+    private void AddLegendaryToLibrary()
+    {
+        if (_selectedLegendaryOption is null || _selectedLegendaryTierOption is null)
+        {
+            return;
+        }
+
         try
         {
-            EquipmentInstance saved = Loadout.AddLegendary(option.Definition);
-            AddStatusText = $"已从传奇装备库加入：{saved.DisplayName}（{saved.Definition.CategoryName} · {saved.Definition.Name} · 需求等级 {option.Definition.RequiredLevel} · 固定词缀 {option.Definition.AffixCount} 条）→ 装备库";
+            EquipmentInstance saved = Loadout.AddLegendary(_selectedLegendaryOption.Definition, _selectedLegendaryTierOption.Tier);
+            AddStatusText = $"已从传奇装备库加入：{saved.DisplayName}（{saved.Definition.CategoryName} · {saved.Definition.Name} · 需求等级 {_selectedLegendaryOption.Definition.RequiredLevel} · {saved.LegendaryTierLabel} 词缀 · 固定词缀 {_selectedLegendaryOption.Definition.AffixCount} 条）→ 装备库";
+            IsLegendaryTierDialogOpen = false;
             RefreshAll();
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
-            AddStatusText = $"无法加入传奇装备「{option.Name}」：{ex.Message}";
+            AddStatusText = $"无法加入传奇装备「{_selectedLegendaryOption.Name}」：{ex.Message}";
         }
     }
 
@@ -738,7 +842,7 @@ public sealed class EquipmentLibraryItemViewModel
         : $"物品等级 {Instance.ItemLevel}";
 
     public string LegendaryAffixCountText => Instance.Legendary is { } legendary
-        ? $"固定词缀 {legendary.AffixCount} 条"
+        ? $"固定词缀 {legendary.AffixCount} 条 · {Instance.LegendaryTierLabel}"
         : string.Empty;
 
     public string BaseAffixCountText => $"基础 {Instance.BaseAffixCount}/{Instance.MaxBaseAffixCount}";
@@ -878,13 +982,13 @@ public sealed class EquipmentLegendaryCategoryOptionViewModel : ObservableObject
     public RelayCommand SelectCommand { get; }
 }
 
-/// <summary>新增传奇装备弹窗的一张传奇装备卡片（点击即加入装备库）。</summary>
+/// <summary>新增传奇装备弹窗的一张传奇装备卡片（点击后进入词缀等级 T1 / T0 选择）。</summary>
 public sealed class EquipmentLegendaryOptionViewModel
 {
-    public EquipmentLegendaryOptionViewModel(LegendaryEquipmentDefinition definition, Action<EquipmentLegendaryOptionViewModel> onAdd)
+    public EquipmentLegendaryOptionViewModel(LegendaryEquipmentDefinition definition, Action<EquipmentLegendaryOptionViewModel> onSelect)
     {
         Definition = definition ?? throw new ArgumentNullException(nameof(definition));
-        AddCommand = new RelayCommand(() => onAdd(this));
+        SelectCommand = new RelayCommand(() => onSelect(this));
     }
 
     public LegendaryEquipmentDefinition Definition { get; }
@@ -897,7 +1001,7 @@ public sealed class EquipmentLegendaryOptionViewModel
 
     public string RequiredLevelText => Definition.RequiredLevelText;
 
-    public string AffixCountText => $"固定词缀 {Definition.AffixCount} 条";
+    public string AffixCountText => $"固定词缀 {Definition.AffixCount} 条 · T1 / T0 可选";
 
     public string AffixSummary => string.Join("\n", Definition.Entries.Select(e =>
         e.Affix is not null ? e.Affix.T1.Text.Replace('\n', ' ').Trim() : e.Placeholder!.Trim()));
@@ -909,19 +1013,65 @@ public sealed class EquipmentLegendaryOptionViewModel
             var lines = new List<string>
             {
                 $"{Name}（{CategoryName} · {TypeName} · {RequiredLevelText}）",
-                "—— 固定词缀（普通档 T1）——",
+                "—— 普通档 T1 词缀预览 ——",
             };
             foreach (LegendaryEquipmentEntry entry in Definition.Entries)
             {
                 lines.Add(entry.Affix is not null ? entry.Affix.T1.Text : entry.Placeholder!);
             }
 
-            lines.Add("点击卡片加入装备库（词缀固定，不可打造编辑）");
+            lines.Add("点击卡片后可选择词缀等级（T1 普通档 / T0 侵蚀档）再加入装备库");
             return string.Join("\n", lines);
         }
     }
 
-    public RelayCommand AddCommand { get; }
+    public RelayCommand SelectCommand { get; }
+}
+
+/// <summary>传奇装备词缀等级选项（T1 普通档 / T0 侵蚀档），展示该档位下的完整固定词缀文本。</summary>
+public sealed class EquipmentLegendaryTierOptionViewModel : ObservableObject
+{
+    private bool _isSelected;
+
+    public EquipmentLegendaryTierOptionViewModel(
+        LegendaryEquipmentDefinition definition,
+        string tier,
+        string title,
+        string description,
+        Action<EquipmentLegendaryTierOptionViewModel> onSelect)
+    {
+        Definition = definition ?? throw new ArgumentNullException(nameof(definition));
+        Tier = tier;
+        Title = title;
+        Description = description;
+        AffixLines = definition.Entries.Select(e =>
+            e.Affix is not null ? (e.Affix.FindTier(tier) ?? e.Affix.T1).Text : e.Placeholder!).ToList();
+        SelectCommand = new RelayCommand(() => onSelect(this));
+    }
+
+    public LegendaryEquipmentDefinition Definition { get; }
+
+    public string Tier { get; }
+
+    public string TierLabel => "T" + Tier;
+
+    public string Title { get; }
+
+    public string Description { get; }
+
+    public bool IsCorroded => string.Equals(Tier, LegendaryAffixTier.CorrodedTier, StringComparison.Ordinal);
+
+    public IReadOnlyList<string> AffixLines { get; }
+
+    public string AffixSummary => string.Join("\n", AffixLines.Select(line => line.Replace('\n', ' ').Trim()));
+
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set => SetProperty(ref _isSelected, value);
+    }
+
+    public RelayCommand SelectCommand { get; }
 }
 
 internal static class EquipmentBrushHelper
@@ -964,7 +1114,7 @@ internal static class EquipmentFormatHelper
             {
                 $"装备名称：{legendary.Name}（{legendary.CategoryName} · {legendary.TypeName} · {legendary.RequiredLevelText}）",
                 "品质：传奇（词缀固定，不可打造编辑）",
-                "—— 固定词缀（普通档 T1）——",
+                $"—— 固定词缀（{instance.LegendaryTierLabel} {(instance.LegendaryTier == LegendaryAffixTier.CorrodedTier ? "侵蚀档" : "普通档")}）——",
             };
             legendaryLines.AddRange(instance.LegendaryAffixLines);
             return string.Join("\n", legendaryLines);

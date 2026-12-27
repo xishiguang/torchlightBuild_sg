@@ -119,7 +119,8 @@ public sealed class EquipmentInstance
         int itemLevel = DefaultItemLevel,
         EquipmentBaseDefinition? baseDefinition = null,
         EquipmentRarity rarity = EquipmentRarity.Crafted,
-        LegendaryEquipmentDefinition? legendary = null)
+        LegendaryEquipmentDefinition? legendary = null,
+        string legendaryTier = LegendaryAffixTier.NormalTier)
     {
         if (string.IsNullOrWhiteSpace(instanceId))
         {
@@ -141,10 +142,19 @@ public sealed class EquipmentInstance
             throw new ArgumentException($"传奇装备 {legendary.Name} 属于类型 {legendary.TypeId}，不能用于类型 {definition.Id}。", nameof(legendary));
         }
 
+        string normalizedTier = (legendaryTier ?? string.Empty).Trim();
+        if (legendary is not null
+            && !string.Equals(normalizedTier, LegendaryAffixTier.NormalTier, StringComparison.Ordinal)
+            && !string.Equals(normalizedTier, LegendaryAffixTier.CorrodedTier, StringComparison.Ordinal))
+        {
+            throw new ArgumentException($"传奇装备词缀等级只能是 {LegendaryAffixTier.NormalTier}（T1）或 {LegendaryAffixTier.CorrodedTier}（T0），实际「{legendaryTier}」。", nameof(legendaryTier));
+        }
+
         InstanceId = instanceId;
         Definition = definition;
         Base = resolvedBase;
         Legendary = legendary;
+        LegendaryTier = legendary is not null ? normalizedTier : LegendaryAffixTier.NormalTier;
         ItemLevel = legendary is not null ? Math.Clamp(legendary.RequiredLevel, MinItemLevel, MaxItemLevel) : itemLevel;
         Rarity = legendary is not null ? EquipmentRarity.Legendary : rarity;
         AffixSet = affixSet ?? EquipmentAffixDatabase.Default.Find(definition.Id);
@@ -165,10 +175,24 @@ public sealed class EquipmentInstance
     /// <summary>是否传奇装备（固定词缀，暗金色）。</summary>
     public bool IsLegendary => Legendary is not null;
 
-    /// <summary>传奇装备按页面顺序展示的词缀行（真实词缀取普通档 T1 文本，占位文本原样保留）；打造装备为空。</summary>
+    /// <summary>传奇装备所选词缀等级：<c>1</c>（T1 普通档）/ <c>0</c>（T0 侵蚀档）。</summary>
+    public string LegendaryTier { get; }
+
+    /// <summary>传奇装备词缀等级徽标（<c>T1</c> / <c>T0</c>）；打造装备为空。</summary>
+    public string LegendaryTierLabel => Legendary is null ? string.Empty : "T" + LegendaryTier;
+
+    /// <summary>传奇装备按页面顺序展示的词缀行（真实词缀取所选 T1 / T0 档文本，占位文本原样保留）；打造装备为空。</summary>
     public IReadOnlyList<string> LegendaryAffixLines => Legendary is null
         ? Array.Empty<string>()
-        : Legendary.Entries.Select(e => e.Affix is not null ? e.Affix.T1.Text : e.Placeholder!).ToList();
+        : Legendary.Entries.Select(e =>
+        {
+            if (e.Affix is null)
+            {
+                return e.Placeholder!;
+            }
+
+            return (e.Affix.FindTier(LegendaryTier) ?? e.Affix.T1).Text;
+        }).ToList();
 
     /// <summary>装备品质：打造装备默认 <see cref="EquipmentRarity.Crafted"/>（粉色），传奇装备为 <see cref="EquipmentRarity.Legendary"/>（暗金色）。</summary>
     public EquipmentRarity Rarity { get; private set; }
@@ -454,7 +478,7 @@ public sealed class EquipmentInstance
     /// <summary>复制一份独立的草稿副本（基底、词缀库、物品等级与全部词缀槽一致，后续修改互不影响）。</summary>
     public EquipmentInstance CreateCopy(string instanceId)
     {
-        var copy = new EquipmentInstance(instanceId, Definition, AffixSet, ItemLevel, Base, Rarity, Legendary);
+        var copy = new EquipmentInstance(instanceId, Definition, AffixSet, ItemLevel, Base, Rarity, Legendary, LegendaryTier);
         copy.CopyCraftFrom(this);
         return copy;
     }
@@ -696,12 +720,21 @@ public sealed class EquipmentLoadout
     }
 
     /// <summary>
-    /// 把传奇装备库中的一件传奇装备加入装备库：名称用传奇装备名、品质暗金色、词缀固定（普通档 T1 与占位文本），
+    /// 把传奇装备库中的一件传奇装备加入装备库：名称用传奇装备名、品质暗金色、词缀固定（所选 T1 普通档或 T0 侵蚀档与占位文本），
     /// 物品等级取该装备需求等级；类型必须在装备物品库中，否则抛 <see cref="ArgumentException"/>。
     /// </summary>
-    public EquipmentInstance AddLegendary(LegendaryEquipmentDefinition definition)
+    public EquipmentInstance AddLegendary(
+        LegendaryEquipmentDefinition definition,
+        string legendaryTier = LegendaryAffixTier.NormalTier)
     {
         ArgumentNullException.ThrowIfNull(definition);
+        string normalizedTier = (legendaryTier ?? string.Empty).Trim();
+        if (!string.Equals(normalizedTier, LegendaryAffixTier.NormalTier, StringComparison.Ordinal)
+            && !string.Equals(normalizedTier, LegendaryAffixTier.CorrodedTier, StringComparison.Ordinal))
+        {
+            throw new ArgumentException($"传奇装备词缀等级只能是 {LegendaryAffixTier.NormalTier}（T1）或 {LegendaryAffixTier.CorrodedTier}（T0），实际「{legendaryTier}」。", nameof(legendaryTier));
+        }
+
         EquipmentDefinition itemDefinition = _database.Find(definition.TypeId)
             ?? throw new ArgumentException($"装备物品库中不存在传奇装备所属类型：{definition.TypeId}", nameof(definition));
         EquipmentBaseDefinition resolvedBase = ResolveBaseForType(definition.TypeId, null);
@@ -711,7 +744,8 @@ public sealed class EquipmentLoadout
             itemLevel: Math.Clamp(definition.RequiredLevel, EquipmentInstance.MinItemLevel, EquipmentInstance.MaxItemLevel),
             baseDefinition: resolvedBase,
             rarity: EquipmentRarity.Legendary,
-            legendary: definition);
+            legendary: definition,
+            legendaryTier: normalizedTier);
         _library.Add(instance);
         return instance;
     }
