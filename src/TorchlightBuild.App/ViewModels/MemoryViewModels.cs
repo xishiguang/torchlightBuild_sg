@@ -60,19 +60,40 @@ public sealed class MemoryRollOptionViewModel
     public string Label { get; }
 }
 
+/// <summary>固有词缀 T 阶下拉选项（如 T1 / T2 / T3）。</summary>
+public sealed class MemoryTierOptionViewModel
+{
+    public MemoryTierOptionViewModel(int tierIndex, string label, string toolTip)
+    {
+        TierIndex = tierIndex;
+        Label = label;
+        ToolTip = toolTip;
+    }
+
+    public int TierIndex { get; }
+
+    public string Label { get; }
+
+    public string ToolTip { get; }
+}
+
 /// <summary>
 /// 追忆上的一个词条位（基础 / 固有 1 / 固有 2 / 随机 1 / 随机 2）：
 /// 显示已选词缀的名称、效果文本与档位徽标；点击打开候选列表，可清除；
-/// 区间型词缀可在可选 roll 值中选择具体数值。
+/// 多档固有词缀可在 T 阶下拉框选择档位（T1 ~ T3），区间型词缀可在可选 roll 值中选择具体数值。
 /// </summary>
 public sealed class MemoryAffixSlotViewModel : ObservableObject
 {
     private readonly Action<MemoryAffixSlotViewModel, double> _onRollSelected;
+    private readonly Action<MemoryAffixSlotViewModel, int> _onTierSelected;
 
     private bool _hasSelection;
     private string _name = "未选择";
     private string _detail = string.Empty;
     private string _badge = string.Empty;
+    private IReadOnlyList<MemoryTierOptionViewModel> _tierOptions = Array.Empty<MemoryTierOptionViewModel>();
+    private MemoryTierOptionViewModel? _selectedTier;
+    private bool _suppressTierCallback;
     private MemoryAffixTier? _rollTier;
     private IReadOnlyList<MemoryRollOptionViewModel> _rollOptions = Array.Empty<MemoryRollOptionViewModel>();
     private MemoryRollOptionViewModel? _selectedRoll;
@@ -84,9 +105,11 @@ public sealed class MemoryAffixSlotViewModel : ObservableObject
         int index,
         Action<MemoryAffixSlotViewModel> onOpen,
         Action<MemoryAffixSlotViewModel> onClear,
-        Action<MemoryAffixSlotViewModel, double> onRollSelected)
+        Action<MemoryAffixSlotViewModel, double> onRollSelected,
+        Action<MemoryAffixSlotViewModel, int> onTierSelected)
     {
         _onRollSelected = onRollSelected;
+        _onTierSelected = onTierSelected;
         Slot = slot;
         Index = index;
         SlotLabel = slot switch
@@ -119,6 +142,8 @@ public sealed class MemoryAffixSlotViewModel : ObservableObject
             if (SetProperty(ref _hasSelection, value))
             {
                 OnPropertyChanged(nameof(IsEmpty));
+                OnPropertyChanged(nameof(HasTierSelection));
+                OnPropertyChanged(nameof(ShowBadge));
             }
         }
     }
@@ -148,11 +173,50 @@ public sealed class MemoryAffixSlotViewModel : ObservableObject
             if (SetProperty(ref _badge, value))
             {
                 OnPropertyChanged(nameof(HasBadge));
+                OnPropertyChanged(nameof(ShowBadge));
             }
         }
     }
 
     public bool HasBadge => !string.IsNullOrEmpty(_badge);
+
+    /// <summary>是否在右侧 T 阶下拉框中展示档位（有多档可切换的固有词缀显示下拉框时隐藏静态徽标，避免重复）。</summary>
+    public bool ShowBadge => HasBadge && !HasTierSelection;
+
+    /// <summary>是否显示 T 阶选择下拉框：仅有多于 1 个档位的固有词缀显示（基础词条随稀有度、单档固有固定徽标）。</summary>
+    public bool HasTierSelection => Slot == MemoryAffixSlot.Inherent && HasSelection && _tierOptions.Count > 1;
+
+    /// <summary>可选 T 阶列表（如 T1 / T2 / T3）。</summary>
+    public IReadOnlyList<MemoryTierOptionViewModel> TierOptions
+    {
+        get => _tierOptions;
+        private set
+        {
+            if (SetProperty(ref _tierOptions, value))
+            {
+                OnPropertyChanged(nameof(HasTierSelection));
+                OnPropertyChanged(nameof(ShowBadge));
+            }
+        }
+    }
+
+    /// <summary>当前选中的 T 阶（双向绑定到下拉框）。</summary>
+    public MemoryTierOptionViewModel? SelectedTier
+    {
+        get => _selectedTier;
+        set
+        {
+            if (!SetProperty(ref _selectedTier, value))
+            {
+                return;
+            }
+
+            if (!_suppressTierCallback && value is not null)
+            {
+                _onTierSelected(this, value.TierIndex);
+            }
+        }
+    }
 
     /// <summary>当前词缀是否为区间型（可选 roll 值）。</summary>
     public bool HasRoll
@@ -203,12 +267,38 @@ public sealed class MemoryAffixSlotViewModel : ObservableObject
         string? detail,
         string? badge,
         MemoryAffixTier? tier = null,
-        double? rollValue = null)
+        double? rollValue = null,
+        IReadOnlyList<MemoryAffixTier>? tierChoices = null,
+        int selectedTierIndex = 0)
     {
         HasSelection = name is not null;
         Name = name ?? "未选择";
         Detail = detail ?? string.Empty;
         Badge = badge ?? string.Empty;
+
+        _suppressTierCallback = true;
+        try
+        {
+            if (Slot != MemoryAffixSlot.Inherent || name is null || tierChoices is null || tierChoices.Count == 0)
+            {
+                TierOptions = Array.Empty<MemoryTierOptionViewModel>();
+                SelectedTier = null;
+            }
+            else
+            {
+                TierOptions = tierChoices
+                    .Select((t, i) => new MemoryTierOptionViewModel(i, "T" + t.Label, $"档位 T{t.Label}：{t.Text}"))
+                    .ToList();
+                SelectedTier = _tierOptions.FirstOrDefault(o => o.TierIndex == selectedTierIndex) ?? _tierOptions[0];
+            }
+        }
+        finally
+        {
+            _suppressTierCallback = false;
+        }
+
+        OnPropertyChanged(nameof(HasTierSelection));
+        OnPropertyChanged(nameof(ShowBadge));
 
         _suppressRollCallback = true;
         try
@@ -298,7 +388,7 @@ public sealed class MemoryEditorViewModel : ObservableObject
         {
             for (int i = 0; i < slot.SlotCount(); i++)
             {
-                affixSlots.Add(new MemoryAffixSlotViewModel(slot, i, OpenPicker, OnClearAffix, OnRollSelected));
+                affixSlots.Add(new MemoryAffixSlotViewModel(slot, i, OpenPicker, OnClearAffix, OnRollSelected, OnTierSelected));
             }
         }
 
@@ -447,7 +537,15 @@ public sealed class MemoryEditorViewModel : ObservableObject
             else
             {
                 MemoryAffixRef? affix = memory.GetAffix(slot.Slot, slot.Index);
-                slot.Update(affix?.Definition.Name, affix?.DisplayText, affix?.TierBadge, affix?.Tier, affix?.Value);
+                bool canPickTier = slot.Slot == MemoryAffixSlot.Inherent;
+                slot.Update(
+                    affix?.Definition.Name,
+                    affix?.DisplayText,
+                    affix?.TierBadge,
+                    affix?.Tier,
+                    affix?.Value,
+                    canPickTier ? affix?.Definition.Tiers : null,
+                    affix?.TierIndex ?? 0);
             }
         }
     }
@@ -479,6 +577,18 @@ public sealed class MemoryEditorViewModel : ObservableObject
         }
 
         _memory.SetAffixRoll(slot.Slot, slot.Index, affix.Tier.RatioForValue(value));
+        Refresh();
+        _onChanged();
+    }
+
+    private void OnTierSelected(MemoryAffixSlotViewModel slot, int tierIndex)
+    {
+        if (_memory is null)
+        {
+            return;
+        }
+
+        _memory.SetAffixTier(slot.Slot, slot.Index, tierIndex);
         Refresh();
         _onChanged();
     }

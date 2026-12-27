@@ -1493,28 +1493,41 @@
                                                                    TextTrimming="CharacterEllipsis" />
                                                         <Border Grid.Column="2" Background="{StaticResource Brush.AccentSoft}" CornerRadius="4"
                                                                 Padding="5,1" VerticalAlignment="Center"
-                                                                Visibility="{Binding HasBadge, Converter={StaticResource BoolToVisibility}}">
+                                                                Visibility="{Binding ShowBadge, Converter={StaticResource BoolToVisibility}}">
                                                             <TextBlock Text="{Binding Badge}" FontSize="10" FontWeight="SemiBold"
                                                                        Foreground="{StaticResource Brush.Accent}" />
                                                         </Border>
                                                     </Grid>
                                                 </Button>
 
-                                                <!-- 区间型词缀的 roll 值选择 -->
-                                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0"
-                                                            Visibility="{Binding HasRoll, Converter={StaticResource BoolToVisibility}}"
-                                                            ToolTip="{Binding RollRangeText}">
-                                                    <TextBlock Text="roll" FontSize="10" Foreground="{StaticResource Brush.TextMuted}"
-                                                               VerticalAlignment="Center" Margin="0,0,4,0" />
-                                                    <ComboBox Style="{StaticResource RollComboBoxStyle}"
-                                                              ItemsSource="{Binding RollOptions}"
-                                                              SelectedItem="{Binding SelectedRoll, Mode=TwoWay}">
+                                                <!-- 固有词缀 T 阶选择 + 区间型词缀 roll 值选择 -->
+                                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
+                                                    <ComboBox Style="{StaticResource RollComboBoxStyle}" Width="54"
+                                                              ItemsSource="{Binding TierOptions}"
+                                                              SelectedItem="{Binding SelectedTier, Mode=TwoWay}"
+                                                              Visibility="{Binding HasTierSelection, Converter={StaticResource BoolToVisibility}}"
+                                                              ToolTip="选择固有词缀 T 阶档位（T1 ~ T3）">
                                                         <ComboBox.ItemTemplate>
                                                             <DataTemplate>
-                                                                <TextBlock Text="{Binding Label}" Foreground="#FFFFFF" />
+                                                                <TextBlock Text="{Binding Label}" Foreground="#FFFFFF" ToolTip="{Binding ToolTip}" />
                                                             </DataTemplate>
                                                         </ComboBox.ItemTemplate>
                                                     </ComboBox>
+                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0"
+                                                                Visibility="{Binding HasRoll, Converter={StaticResource BoolToVisibility}}"
+                                                                ToolTip="{Binding RollRangeText}">
+                                                        <TextBlock Text="roll" FontSize="10" Foreground="{StaticResource Brush.TextMuted}"
+                                                                   VerticalAlignment="Center" Margin="0,0,4,0" />
+                                                        <ComboBox Style="{StaticResource RollComboBoxStyle}"
+                                                                  ItemsSource="{Binding RollOptions}"
+                                                                  SelectedItem="{Binding SelectedRoll, Mode=TwoWay}">
+                                                            <ComboBox.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <TextBlock Text="{Binding Label}" Foreground="#FFFFFF" />
+                                                                </DataTemplate>
+                                                            </ComboBox.ItemTemplate>
+                                                        </ComboBox>
+                                                    </StackPanel>
                                                 </StackPanel>
 
                                                 <!-- 清空词条位 -->
@@ -1529,7 +1542,7 @@
                                 </ItemsControl>
 
                                 <TextBlock Margin="0,4,0,0" FontSize="10.5" Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap"
-                                           Text="点击词条位选择词缀（按标签过滤）；区间型词缀可在右侧选择 roll 值（如 +(2-4)% → 2 / 3 / 4），默认取上限。" />
+                                           Text="点击词条位选择词缀（按标签过滤）；多档固有词缀可在右侧下拉选择 T1 ~ T3 档位；区间型词缀可在右侧选择 roll 值（如 +(2-4)% → 2 / 3 / 4），默认取上限。" />
                             </StackPanel>
                         </ScrollViewer>
 

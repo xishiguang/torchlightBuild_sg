@@ -172,6 +172,37 @@ public sealed class MemoryState
     }
 
     /// <summary>
+    /// 按词条位与序号设置已装配固有（或随机）词缀的 T 档位下标（0 = 最好档，如 T1；越界自动钳制），
+    /// 保持当前 roll 品质比例不变并更新数值与文本；未装配词缀或基础词条（档位随稀有度）时忽略。
+    /// </summary>
+    public void SetAffixTier(MemoryAffixSlot slot, int index, int tierIndex)
+    {
+        switch (slot)
+        {
+            case MemoryAffixSlot.Base:
+                return;
+            case MemoryAffixSlot.Inherent:
+                int inherentIndex = ValidateIndex(index, MemoryRules.InherentAffixCount);
+                if (_inherent[inherentIndex] is { } inherent)
+                {
+                    _inherent[inherentIndex] = inherent.With(tierIndex);
+                }
+
+                break;
+            case MemoryAffixSlot.Random:
+                int randomIndex = ValidateIndex(index, MemoryRules.RandomAffixCount);
+                if (_random[randomIndex] is { } random)
+                {
+                    _random[randomIndex] = random.With(tierIndex);
+                }
+
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(slot), slot, "未知的追忆词条位。");
+        }
+    }
+
+    /// <summary>
     /// 按词条位与序号设置已选词缀的 roll 值（品质比例 [0, 1]）；未装配词缀时忽略。
     /// 只改变数值与展示文本，不改变词缀定义与档位。
     /// </summary>
