@@ -192,8 +192,12 @@ public class AffixStatCalculatorTests
         StatAffixResult dex = One(CalcAffixStatRow.Dexterity, list);
         Assert.Equal("12", dex.ValueText); // 不含「每 24 点敏捷」中的 24
 
-        // BuildState 力量默认 300 作为基础值计入（16 固定 + 基础 300 = 316，无百分比词缀时）
-        Assert.Equal("316", AffixStatCalculator.Calculate(new BuildState(), ListOf(("词缀 1", "", "召唤物伤害 +5%，+16 力量")))[CalcAffixStatRow.Strength].ValueText);
+        // BuildState 基础力量/敏捷/智慧默认均为 0，仅计入词缀数值（无基础 300 力量）
+        var defaultState = new BuildState();
+        Assert.Equal(0, defaultState.Strength);
+        Assert.Equal(0, defaultState.Dexterity);
+        Assert.Equal(0, defaultState.Intelligence);
+        Assert.Equal("16", AffixStatCalculator.Calculate(defaultState, ListOf(("词缀 1", "", "召唤物伤害 +5%，+16 力量")))[CalcAffixStatRow.Strength].ValueText);
     }
 
     [Fact]

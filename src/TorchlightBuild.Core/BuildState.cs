@@ -24,7 +24,7 @@ public sealed class BuildState : INotifyPropertyChanged
 {
     private int _level = 90;
 
-    private double _strength = 300;
+    private double _strength;
     private double _dexterity;
     private double _intelligence;
 
