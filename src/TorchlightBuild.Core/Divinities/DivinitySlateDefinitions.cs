@@ -584,6 +584,59 @@ public sealed class DivinitySlateBoard
         return true;
     }
 
+    /// <summary>
+    /// 检查已有石板能否移动到新的锚点（保持当前形状、实例 id 与词缀）。
+    /// 与 <see cref="TryMove"/> 共用同一套越界 / 重叠校验，供拖动预览使用。
+    /// </summary>
+    public bool CanMove(string instanceId, int anchorRow, int anchorColumn, out string? reason)
+    {
+        reason = null;
+        if (string.IsNullOrWhiteSpace(instanceId))
+        {
+            reason = "缺少石板。";
+            return false;
+        }
+
+        DivinityPlacedSlate? target = _placements.FirstOrDefault(p => string.Equals(p.InstanceId, instanceId, StringComparison.Ordinal));
+        if (target is null)
+        {
+            reason = "找不到已放置的石板。";
+            return false;
+        }
+
+        var newCells = target.Shape.At(anchorRow, anchorColumn);
+        if (newCells.Any(c => !DivinityBoardLayout.Contains(c.Row, c.Column)))
+        {
+            reason = "石板超出棋盘范围。";
+            return false;
+        }
+
+        DivinityPlacedSlate? conflict = newCells
+            .Select(c => GetPlacementAt(c.Row, c.Column))
+            .FirstOrDefault(p => p is not null && !ReferenceEquals(p, target));
+        if (conflict is not null)
+        {
+            reason = $"目标位置与已放置的「{conflict.DisplayName}」重叠。";
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// 把已有石板移动到新的锚点，保留实例 id 与词缀状态；失败时保持原位置不变。
+    /// </summary>
+    public bool TryMove(string instanceId, int anchorRow, int anchorColumn, out string? reason)
+    {
+        if (!CanMove(instanceId, anchorRow, anchorColumn, out reason))
+        {
+            return false;
+        }
+
+        DivinityPlacedSlate target = _placements.First(p => string.Equals(p.InstanceId, instanceId, StringComparison.Ordinal));
+        return TryReplaceShape(instanceId, target.Shape, anchorRow, anchorColumn, out reason);
+    }
+
     /// <summary>原地更换已放置石板的形状 / 锚点（如调整审判占用的三格），保留实例 id 与词缀状态。</summary>
     public bool TryReplaceShape(
         string instanceId,

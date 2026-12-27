@@ -340,8 +340,12 @@
                         </StackPanel>
                     </Grid>
 
-                    <ItemsControl Grid.Row="1" ItemsSource="{Binding BoardCells}" Width="528" Height="528"
-                                  Margin="0,8,0,0" HorizontalAlignment="Center">
+                    <ItemsControl x:Name="BoardCellGrid" AutomationProperties.AutomationId="DivinityBoardGrid" Grid.Row="1" ItemsSource="{Binding BoardCells}" Width="528" Height="528"
+                                  Margin="0,8,0,0" HorizontalAlignment="Center"
+                                  PreviewMouseLeftButtonDown="OnBoardPreviewMouseDown"
+                                  PreviewMouseMove="OnBoardPreviewMouseMove"
+                                  PreviewMouseLeftButtonUp="OnBoardPreviewMouseUp"
+                                  LostMouseCapture="OnBoardLostMouseCapture">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <UniformGrid Rows="6" Columns="6" />
@@ -362,8 +366,29 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
 
+                    <!-- 拖动预览：叠在棋盘上，不接收鼠标；目标格有效为金边、重叠 / 越界为红边 -->
+                    <ItemsControl Grid.Row="1" Panel.ZIndex="5" ItemsSource="{Binding DragPreviewCells}" Width="528" Height="528"
+                                  Margin="0,8,0,0" HorizontalAlignment="Center" IsHitTestVisible="False" Opacity="0.92">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Rows="6" Columns="6" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{Binding Background}"
+                                        BorderBrush="{Binding BorderBrush}"
+                                        BorderThickness="2" CornerRadius="4"
+                                        Visibility="{Binding Visibility}">
+                                    <TextBlock Text="{Binding DisplayGlyph}" FontSize="27" FontWeight="SemiBold"
+                                               Foreground="{Binding GlyphBrush}" />
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
                     <StackPanel Grid.Row="2" Margin="3,6,3,0">
-                        <TextBlock Text="选择后点击棋盘黑色空格放置；形状以点击格为左上角。点击已放置的石板可编辑词条或移除。"
+                        <TextBlock Text="选择后点击棋盘黑色空格放置；放置后可按住石板拖动调整位置，遇重叠会退回原位。点按（不拖动）已放置石板可编辑词条或移除。"
                                    FontSize="10.5" Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap" />
                         <TextBlock Text="{Binding StatusText}" FontSize="11" Foreground="{StaticResource Brush.AccentBright}"
                                    TextWrapping="Wrap" Margin="0,4,0,0" />

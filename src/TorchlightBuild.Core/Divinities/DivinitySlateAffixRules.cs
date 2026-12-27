@@ -24,8 +24,11 @@ public sealed class DivinitySlateAffixSlotRule
 
     public bool AllowNetherKingAffix { get; init; }
 
-    /// <summary>是否为复制方向槽位（星星蛾火的四个方向选择）。</summary>
+    /// <summary>是否为复制方向槽位（星星蛾火四向 / 寰空神隙左右）。</summary>
     public bool AllowCopyDirection { get; init; }
+
+    /// <summary>复制方向槽允许的方向；未设置时默认四向可选。</summary>
+    public IReadOnlyList<DivinityCopyDirection> CopyDirectionOptions { get; init; } = DivinityCopyDirections.All;
 
     /// <summary>非传奇石板绑定的天赋页类别；null 表示不限神祇。</summary>
     public string? CategoryId { get; init; }
@@ -60,7 +63,8 @@ public sealed class DivinitySlateAffixSlotRule
 /// <summary>
 /// 神格石板词缀槽位规则（依据编年史 Divinity_Slate 的传奇石板占位与统计数据）：
 /// 非传奇 5 槽、群星辉陨 4 槽、神性一角 2 槽、神之谱系 4 槽、冥王神格 3 槽；
-/// 星星蛾火 1 个复制方向槽（四选一），蛾火燎原之刻 / 寰空神隙 / 众星归所无手动槽位。
+/// 星星蛾火 1 个复制方向槽（四选一），寰空神隙 1 个复制方向槽（左 / 右二选一）；
+/// 蛾火燎原之刻 / 众星归所无手动槽位。
 /// </summary>
 public static class DivinitySlateAffixRules
 {
@@ -104,6 +108,17 @@ public static class DivinitySlateAffixRules
                     Label = "复制方向",
                     Hint = "上 / 下 / 左 / 右",
                     AllowCopyDirection = true,
+                },
+            },
+            "space_rift" => new List<DivinitySlateAffixSlotRule>
+            {
+                new()
+                {
+                    Index = 0,
+                    Label = "复制方向",
+                    Hint = "左 / 右",
+                    AllowCopyDirection = true,
+                    CopyDirectionOptions = new[] { DivinityCopyDirection.Left, DivinityCopyDirection.Right },
                 },
             },
             "fallen_starlight" => new List<DivinitySlateAffixSlotRule>
