@@ -180,9 +180,9 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
 
     public string PickerSummaryText => $"匹配 {FilteredAffixes.Count} 条（{LabelOf(_pickCategory)}池当前等级可出词缀）"
         + (_pickCategory.IsCraftable()
-            ? $" · 物品等级 {Instance.ItemLevel} · 卡片选 T 阶与 roll 值（默认满值）· 当前 {LimitSummaryText} · 已被其他槽位选用的词缀不可重复选"
+            ? $" · 物品等级 {Instance.ItemLevel} · 卡片下拉选 T 阶（含各档数值），右侧可调 roll 值（默认满值）· 当前 {LimitSummaryText} · 已被其他槽位选用的词缀不可重复选"
             + (Instance.IsPriceless ? "" : " · 非珍品不可选至臻词缀（仅物品等级 100 可选）")
-            : $" · 基础词条最多 {Instance.MaxBaseAffixCount} 条（已放 {Instance.BaseAffixCount}/{Instance.MaxBaseAffixCount}）· roll 值默认满值可在卡片调整"
+            : $" · 基础词条最多 {Instance.MaxBaseAffixCount} 条（已放 {Instance.BaseAffixCount}/{Instance.MaxBaseAffixCount}）· 右侧可调 roll 值（默认满值）"
             + (Instance.IsPriceless ? "（珍品装备）" : "（物品等级 100 珍品装备解锁第 2 条基础词条）"));
 
     public bool HasNoAffixMatch => FilteredAffixes.Count == 0;
@@ -591,29 +591,37 @@ public sealed class EquipmentAffixSlotEditorRowViewModel : ObservableObject
     }
 }
 
-/// <summary>T 阶下拉框选项。</summary>
+/// <summary>T 阶下拉框选项：下拉中直接展示该 T 阶的数值文本（含 T 阶标签、需求等级与效果文本）。</summary>
 public sealed class EquipmentAffixTierOptionViewModel
 {
     public EquipmentAffixTierOptionViewModel(EquipmentAffixTier tier)
     {
         Tier = tier;
-        DisplayText = tier.Level > 0 ? $"{tier.TierLabel} · Lv.{tier.Level}" : tier.TierLabel;
+        string levelPart = tier.Level > 0 ? $" · Lv.{tier.Level}" : string.Empty;
+        string text = tier.Text.Replace('\n', ' ').Trim();
+        DisplayText = $"{tier.TierLabel}{levelPart} · {text}";
+        string rangeSummary = tier.Ranges.Count > 0
+            ? string.Join(" / ", tier.Ranges.Select(r => r.ToString()))
+            : "纯文本词条（无数值区间）";
+        ToolTipText = $"{DisplayText}\n数值区间：{rangeSummary}（权重 Wt: {tier.Weight}）";
     }
 
     public EquipmentAffixTier Tier { get; }
 
     public string DisplayText { get; }
+
+    public string ToolTipText { get; }
 }
 
 /// <summary>
-/// 词缀选择列表中的一条可选词缀：只列当前物品等级可选 T 阶；T 阶数值行列表默认收起，可点展开按钮后点选，
-/// 也可直接用卡片右侧下拉框选定 T 阶，点「选择」按所选 T 阶入槽（默认优先 T1，未达 T1 时取当前最高可用档）。
+/// 词缀选择列表中的一条可选词缀（收敛成一行）：只列当前物品等级可选 T 阶，下拉中展示各 T 阶数值；
+/// 选定 T 阶后右侧可选该档各波动区间的 roll 值（默认满值），点「选择」按所选 T 阶与 roll 值入槽。
+/// 默认优先 T1，未达 T1 时取当前最高可用档。
 /// </summary>
 public sealed class EquipmentAffixPickOptionViewModel : ObservableObject
 {
     private readonly Action<EquipmentAffixDefinition, EquipmentAffixTier, IReadOnlyList<double>> _onSelect;
     private EquipmentAffixTierOptionViewModel? _selectedTierOption;
-    private bool _isTierListExpanded;
     private IReadOnlyList<EquipmentAffixRollFieldViewModel> _rollFields = Array.Empty<EquipmentAffixRollFieldViewModel>();
 
     public EquipmentAffixPickOptionViewModel(
@@ -633,17 +641,10 @@ public sealed class EquipmentAffixPickOptionViewModel : ObservableObject
         _selectedTierOption = TierOptions.FirstOrDefault(o => string.Equals(o.Tier.Tier, DefaultTier.Tier, StringComparison.Ordinal))
             ?? TierOptions.FirstOrDefault();
 
-        TierLines = TierOptions
-            .Select(o => new EquipmentAffixTierLineViewModel(
-                o.Tier,
-                string.Equals(o.Tier.Tier, SelectedTier.Tier, StringComparison.Ordinal),
-                SelectTier))
-            .ToList();
         RollFields = BuildRollFields(SelectedTier);
         SelectCommand = new RelayCommand(
             _ => { if (!IsDuplicateBlocked) _onSelect(affix, SelectedTier, CurrentRollValues()); },
             _ => !IsDuplicateBlocked);
-        ToggleTierListCommand = new RelayCommand(() => IsTierListExpanded = !IsTierListExpanded);
     }
 
     /// <summary>当前选定 T 阶下各波动数值区间的 roll 值下拉项（默认满值）。</summary>
@@ -683,7 +684,7 @@ public sealed class EquipmentAffixPickOptionViewModel : ObservableObject
 
     public bool ShowTierSelector => Affix.Category.IsCraftable();
 
-    /// <summary>当前在选词缀卡上选定的 T 阶档位选项（下拉框双向绑定）。</summary>
+    /// <summary>当前在选词缀卡上选定的 T 阶档位选项（单行下拉框双向绑定）。</summary>
     public EquipmentAffixTierOptionViewModel? SelectedTierOption
     {
         get => _selectedTierOption;
@@ -692,11 +693,6 @@ public sealed class EquipmentAffixPickOptionViewModel : ObservableObject
             if (!SetProperty(ref _selectedTierOption, value) || value is null)
             {
                 return;
-            }
-
-            foreach (EquipmentAffixTierLineViewModel line in TierLines)
-            {
-                line.IsSelected = string.Equals(line.Tier.Tier, value.Tier.Tier, StringComparison.Ordinal);
             }
 
             RollFields = BuildRollFields(SelectedTier);
@@ -725,39 +721,19 @@ public sealed class EquipmentAffixPickOptionViewModel : ObservableObject
         }
     }
 
-    public string SelectButtonText => Affix.Category.IsCraftable() ? $"选择 {SelectedTier.TierLabel}" : "选择";
-
-    public string DefaultCaptionText => IsDuplicateBlocked ? $"已在 {OccupiedSlotLabel} 选用" : $"已选 {SelectedTier.TierLabel}";
+    public string SelectButtonText => "选择";
 
     public string TemplateLineText => $"模板：{Affix.Template.Replace(" / ", "；")}";
 
-    public IReadOnlyList<EquipmentAffixTierLineViewModel> TierLines { get; }
-
-    /// <summary>T 阶数值行列表是否展开（默认 <c>false</c> 收起，点「展开 T 阶数值列表」后显示）。</summary>
-    public bool IsTierListExpanded
-    {
-        get => _isTierListExpanded;
-        set
-        {
-            if (SetProperty(ref _isTierListExpanded, value))
-            {
-                OnPropertyChanged(nameof(TierListToggleText));
-            }
-        }
-    }
-
-    public string TierListToggleText => IsTierListExpanded
-        ? "收起 T 阶数值列表 ▴"
-        : $"展开 T 阶数值列表（{TierLines.Count} 档）▾";
-
-    public ICommand ToggleTierListCommand { get; }
+    /// <summary>基础词条池不显示 T 阶下拉，直接显示固定档位数值文本。</summary>
+    public bool ShowFixedTierText => !ShowTierSelector;
 
     public string LibraryName => Affix.Library?.DisplayName() ?? (Affix.Category == EquipmentAffixCategory.Base ? "基础词条" : Affix.CategoryName);
 
     public bool HasLibrary => Affix.HasLibrary;
 
     public string MetaText => Affix.Category.IsCraftable()
-        ? $"{TierLines.Count}/{Affix.TierCount} 个 T 阶当前可选 · 右侧下拉选档或展开数值行点选"
+        ? $"{TierOptions.Count}/{Affix.TierCount} 个 T 阶当前可选 · 下拉选 T 阶后右侧调 roll 值"
         : $"基础词条 · {Affix.BestTier.TierLabel}";
 
     public string SelectButtonToolTip => IsDuplicateBlocked
@@ -768,26 +744,6 @@ public sealed class EquipmentAffixPickOptionViewModel : ObservableObject
 
     public ICommand SelectCommand { get; }
 
-    private void SelectTier(EquipmentAffixTier tier)
-    {
-        if (IsDuplicateBlocked)
-        {
-            return;
-        }
-
-        EquipmentAffixTierOptionViewModel? option = TierOptions.FirstOrDefault(o => ReferenceEquals(o.Tier, tier))
-            ?? TierOptions.FirstOrDefault(o => string.Equals(o.Tier.Tier, tier.Tier, StringComparison.Ordinal));
-        if (option is not null)
-        {
-            if (ReferenceEquals(_selectedTierOption, option))
-            {
-                return;
-            }
-
-            SelectedTierOption = option;
-        }
-    }
-
     private void NotifySelectedTierChanged()
     {
         OnPropertyChanged(nameof(SelectedTier));
@@ -795,7 +751,6 @@ public sealed class EquipmentAffixPickOptionViewModel : ObservableObject
         OnPropertyChanged(nameof(SelectedTierText));
         OnPropertyChanged(nameof(SelectedTierMetaText));
         OnPropertyChanged(nameof(SelectButtonText));
-        OnPropertyChanged(nameof(DefaultCaptionText));
         OnPropertyChanged(nameof(SelectButtonToolTip));
     }
 
@@ -899,47 +854,6 @@ public sealed class EquipmentAffixRollFieldViewModel : ObservableObject
             }
         }
     }
-}
-
-/// <summary>词缀选择卡片中某一 T 阶的可点击数值行：点击即把该 T 阶设为当前待选档位。</summary>
-public sealed class EquipmentAffixTierLineViewModel : ObservableObject
-{
-    private bool _isSelected;
-
-    public EquipmentAffixTierLineViewModel(EquipmentAffixTier tier, bool isSelected, Action<EquipmentAffixTier> onSelectTier)
-    {
-        Tier = tier;
-        _isSelected = isSelected;
-        TierLabel = tier.TierLabel;
-        LevelText = tier.Level > 0 ? $"Lv.{tier.Level}" : string.Empty;
-        Text = tier.Text;
-        RangeSummary = tier.Ranges.Count > 0
-            ? string.Join(" / ", tier.Ranges.Select(r => r.ToString()))
-            : "纯文本词条（无数值区间）";
-        SelectCommand = new RelayCommand(() => onSelectTier(tier));
-    }
-
-    public EquipmentAffixTier Tier { get; }
-
-    public bool IsSelected
-    {
-        get => _isSelected;
-        set => SetProperty(ref _isSelected, value);
-    }
-
-    public string TierLabel { get; }
-
-    public string LevelText { get; }
-
-    public bool HasLevel => LevelText.Length > 0;
-
-    public string Text { get; }
-
-    public string RangeSummary { get; }
-
-    public string ToolTipText => $"点击选择此档位加入 · 数值区间：{RangeSummary}（权重 Wt: {Tier.Weight}）";
-
-    public ICommand SelectCommand { get; }
 }
 
 /// <summary>词缀库筛选胶囊（全部 / 初阶 / 进阶 / 至臻）。</summary>
