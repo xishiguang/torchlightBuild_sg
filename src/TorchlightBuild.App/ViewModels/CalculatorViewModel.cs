@@ -197,16 +197,44 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
 
     private bool _isTabActive;
     private bool _isDirty = true;
+    private bool _isLoading;
+    private int _refreshVersion;
 
     /// <summary>「计算」页签当前是否处于选中可见状态（非选中时不做后台词缀计算）。</summary>
     public bool IsTabActive => _isTabActive;
+
+    /// <summary>切回「计算」页且存在其他页签变更时，Loading 遮罩是否显示中。</summary>
+    public bool IsLoading
+    {
+        get => _isLoading;
+        private set
+        {
+            if (SetProperty(ref _isLoading, value))
+            {
+                OnPropertyChanged(nameof(IsNotLoading));
+            }
+        }
+    }
+
+    /// <summary>供界面绑定「非 Loading」状态使用。</summary>
+    public bool IsNotLoading => !IsLoading;
+
+    /// <summary>Loading 遮罩主提示文案。</summary>
+    public string LoadingText => "正在计算其他页面的变更，请稍候…";
+
+    /// <summary>Loading 遮罩副提示文案。</summary>
+    public string LoadingSubText => "正在汇总角色、装备、技能与天赋的最新词缀并刷新计算数据";
+
+    /// <summary>是否有尚未反映到计算页的变更（供状态检查与测试使用）。</summary>
+    public bool HasPendingChanges => _isDirty;
 
     /// <summary>已完成的全量词缀计算次数（性能诊断用）。</summary>
     public int CalculationCount { get; private set; }
 
     /// <summary>
-    /// 由主窗口页签选中状态驱动：切换到「计算」页时若有未计算变更则统一重算一次；
-    /// 切离「计算」页后只记录脏标记、关闭明细弹窗，不在后台实时重算。
+    /// 由主窗口页签选中状态驱动：切换到「计算」页时先检查其他页签是否有未计算的变更（<see cref="HasPendingChanges"/>）；
+    /// 有变更则先弹出 Loading 遮罩，待 UI 渲染遮罩后统一重算并刷新数据，完成后自动取消 Loading；
+    /// 无变更则直接切换、不重算也不弹 Loading。切离「计算」页后只记录脏标记、取消未完成 Loading 并关闭明细弹窗。
     /// </summary>
     public void SetTabActive(bool isActive)
     {
@@ -218,23 +246,54 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         _isTabActive = isActive;
         if (isActive)
         {
-            RefreshIfDirty();
+            StartDirtyRefresh();
         }
-        else if (IsDetailOpen)
+        else
         {
-            IsDetailOpen = false;
+            // 切离时作废尚未开始计算的后台任务并立即收起 Loading
+            _refreshVersion++;
+            IsLoading = false;
+            if (IsDetailOpen)
+            {
+                IsDetailOpen = false;
+            }
         }
     }
 
-    private void RefreshIfDirty()
+    private void StartDirtyRefresh()
     {
-        if (!_isDirty)
+        if (!_isTabActive || !_isDirty || IsLoading)
         {
             return;
         }
 
-        Rebuild();
-        _isDirty = false;
+        IsLoading = true;
+        int version = ++_refreshVersion;
+        _ = CompleteDirtyRefreshAsync(version);
+    }
+
+    private async Task CompleteDirtyRefreshAsync(int version)
+    {
+        try
+        {
+            // 先让出 UI 线程让 Loading 遮罩完成一次渲染，再执行同步词缀汇总计算，避免遮罩一闪而过或来不及显示
+            await Task.Delay(80).ConfigureAwait(true);
+            if (version != _refreshVersion || !_isTabActive || !_isDirty)
+            {
+                return;
+            }
+
+            Rebuild();
+            _isDirty = false;
+            OnPropertyChanged(nameof(HasPendingChanges));
+        }
+        finally
+        {
+            if (version == _refreshVersion)
+            {
+                IsLoading = false;
+            }
+        }
     }
 
     private CalculatorStatValueViewModel LinkedStat(DetailStatKind kind, string name, string accentHex, string toolTip)
@@ -592,15 +651,16 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             or nameof(BuildState.Level)
             or nameof(BuildState.Skills))
         {
-            if (_isTabActive)
+            if (_isTabActive && !IsLoading)
             {
                 Rebuild();
                 _isDirty = false;
             }
             else
             {
-                // 不在「计算」页时只标记脏数据，零词缀计算开销；切回计算页时统一重算
+                // 不在「计算」页或正在 Loading 等待重算时只标记脏数据，避免 Loading 期间重复全量计算
                 _isDirty = true;
+                OnPropertyChanged(nameof(HasPendingChanges));
             }
         }
     }
