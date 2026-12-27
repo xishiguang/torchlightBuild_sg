@@ -606,6 +606,7 @@ dotnet run --project src/TorchlightBuild.App
 - **roll 值**：区间型档位（`tier.HasRange`，如 `+(2-4)% 火焰抗性上限`）可在 `tier.RollValues()` 中选择具体数值 —— 整数区间逐整数列举（2 / 3 / 4），非整数区间 10 等分；固定值（下限 = 上限）与纯文本词缀没有 roll 选择。`tier.RatioForValue(value)` 换算 `ratio`，`MemoryState.SetAffixRoll(slot, index, ratio)` 写回且只改数值 / 展示文本不改档位；`MemoryAffixRef.DisplayText = tier.TextForValue(Value)` 把区间替换为所选值（如 `+3% 火焰抗性上限`，负区间 `(-60--40)%` → `-50%`）；原始区间文本仍保留在 `MemoryAffixRef.Text`（词缀库页用）。界面：编辑弹窗每个词条位在 `HasRoll` 时显示 roll 下拉框（`MemoryAffixSlotViewModel.RollOptions` / `SelectedRoll`），默认上限。
 - `BuildState.Memories` 默认即「三个槽位各一件稀有 30 级追忆」（`MemoryState` 构造默认 `MemoryRarity.Rare`、30 级；因此默认汇总 `TraitLevelFromMemoryLevel = 3`）；应用启动时由 `CharacterViewModel` 调用 `MemoryDefaults.Apply` 把三个开放槽位设为默认 **至臻 50 级**并为没有基础词条的槽位装上各自第一条基础属性（基础词条取至臻档）。修改追忆后调用 `BuildState.NotifyMemoriesChanged()`。
 - 追忆汇总 `MemoryCalculator.Summarize` 已被 `DamageCalculator` / `SurvivalCalculator` 读取，但「计算」页当前**只展示词缀列表，不展示也不计算实际输出与生存**。
+- **两个独立可选栏（不占用原本 5 个词条位，见 8.7）**：每件追忆在角色页编辑弹窗的词条位下方额外显示两条可选栏：①「追忆复苏词缀」（最多 1 条，来自 `MemoryRevivalDatabase`，仅作用于英雄追忆、最多生效一条；带「英雄特性限定」的候选按当前英雄与基础特性过滤，仅对应英雄可用）；②「稀有 / 至臻 +20% 基础属性加成」（`MemoryRules.BaseAttributeBonusPercent = 20` / `CanHaveBaseAttributeBonus`，仅稀有、至臻有概率获得，卓越不可选且切换稀有度时自动清除）。两者写入 `MemoryState.RevivalAffix` / `HasBaseAttributeBonus20`，**不计入 `AllAffixes` / `HasAnyAffix` / `MemoryCalculator.Summarize`**，也不被 `ClearAffixes()` 清除；单元测试见 `MemoryOptionalSlotsTests`。
 
 ### 8.4 计算页词缀列表（三级展开）
 
@@ -645,7 +646,7 @@ dotnet run --project src/TorchlightBuild.App
 | `Memories/MemoryEnums.cs` | `MemoryKind` / `MemoryRarity`（仅 Rare / Excellent / Pinnacle）/ `MemoryAffixSlot`、`MemoryRules`（数量、上限、特性加成、等级→档位映射）、显示名与颜色、`MemoryRarities.MaxLevel`（稀有 30 / 卓越 40 / 至臻 50） |
 | `Memories/MemoryAffixDefinition.cs`、`MemoryAffixTier.cs` | 追忆词缀定义（档位、`Eligible` 标签过滤、`TextAt` / `ValueAt` / `ValueForLevel`、roll：`RollValues` / `RatioForValue` / `TextForValue`） |
 | `Memories/MemoryDefinition.cs`、`MemoryDatabase.cs` | 一件追忆（图标 + 三个词缀池）；内嵌 `Data/memories.json` 加载 |
-| `Memories/MemoryState.cs`、`MemoryLoadout.cs`、`MemoryDefaults.cs` | 单件追忆的稀有度 / 只读等级（`Level => Rarity.MaxLevel()`，不可修改）/ 已选词条 / roll（`SetAffixRoll`）；三槽位集合；默认装配（至臻 50 级） |
+| `Memories/MemoryState.cs`、`MemoryLoadout.cs`、`MemoryDefaults.cs` | 单件追忆的稀有度 / 只读等级（`Level => Rarity.MaxLevel()`，不可修改）/ 已选词条 / roll（`SetAffixRoll`）/ 两个独立可选栏（`RevivalAffix`、`HasBaseAttributeBonus20`，不占原本词条）；三槽位集合；默认装配（至臻 50 级） |
 | `Memories/MemoryAffixRef.cs`、`MemoryCalculator.cs` | 已选词缀（档位 + 品质比例）与汇总 |
 | `Memories/MemoryRevivalAffixDefinition.cs`、`MemoryRevivalDatabase.cs` | 追忆复苏词缀定义与数据库（`MemoryRevivalRules`：只作用于英雄追忆、最多生效 1 条、角色最多安装 1 枚已复苏英雄追忆；`HeroLimitation` / `IsHeroSpecific` / `RuleNoteFor` / `IsUsableBy`：英雄限定词条仅限对应英雄及基础特性生效并使用） |
 | `Items/BuildAffixList.cs` | 计算页词缀总览收集器 `BuildAffixListBuilder` |
@@ -660,6 +661,7 @@ dotnet run --project src/TorchlightBuild.App
 > 数据来源：[tlidb.com/cn/Memory_Revival](https://tlidb.com/cn/Memory_Revival)（追忆复苏 Affix /83 + 追忆复苏 + 追忆复苏 - 帮助手册）。刷新：`python tools/fetch_tlidb_memory_revival.py`（缓存 `tools/.cache/equip/memory_revival.html`）→ 产出 `Core/Data/memory_revival.json`（内嵌资源）。**规则调整必须同步本节与脚本 `NOTE`。**
 
 - **作用范围与上限（必须遵守）**：83 条追忆复苏词条**只会作用于英雄追忆，最多只生效一条**（`MemoryRevivalRules.TargetScope` / `MaxActiveAffixes = 1`；与帮助手册「角色最多安装一枚已复苏的英雄追忆」一致）；其中 **37 条带「英雄特性限定：{英雄}|{基础特性}」的词条，仅限对应英雄及基础特性生效并使用**（`MemoryRevivalRules.IsUsableBy` / `RuleNoteFor`，其余 46 条无英雄限定）；同一英雄/基础特性下除这 2 条药香师专属词条外，其余 35 条不可用。已全部加入词缀库页（第 7 个来源「追忆复苏」，见 8.5），每条的标签与展开面板均注明对应规则，只读展示、不参与数值计算。
+- **角色页独立可选栏（不占用原本词条，见 8.3）**：每件追忆的编辑弹窗新增「复苏」与「基础+」两个独立可选栏 —— 复苏栏从 83 条中按当前英雄/基础特性过滤候选、单条选择（最多生效一条）；基础+栏用于稀有 / 至臻追忆有概率获得的 `+20% 基础属性加成`（卓越不可选，切换为卓越时自动清除）。两者均不计入原本 5 个词条位与 `MemoryCalculator.Summarize` 汇总，当前只做状态与展示记录，不参与数值计算。
 - **归属规则（必须遵守）**：追忆复苏词条虽然在 tlidb 上属于英雄特性相关内容，但实际绑定**已装备的英雄追忆**，因此**不属于可直接获得的属性**；属性来源判定、可直接获得属性汇总与词缀入库时，不得将其计为英雄特性直接提供的属性。
 - **数量与分类**：共 **83 条** = **复苏词缀 36 条**（10 组 T1~T3 三档 + 3 组基础特性槽位 T1/T2 两档）+ **特殊随机词缀 47 条**（37 条带「英雄特性限定」的英雄专属词缀 + 10 条无英雄限定）。每条含 `id`（modifier-id）、`tier`、`type`、`source`、`lines`（逐行原文）。
 - **复苏词缀 36 条**（组 → 三档数值）：全属性（`-20/-15/-10%` + `+(98–100)/(72–75)/(47–50)`）、召唤物伤害（每秒失去 `50/30/15` 生命与 `80/50/30` 护盾，生命或护盾 ≥50% 时额外 `+(24–25)/(18–20)/(13–15)%`）、核心攻击技能攻速与满层双倍伤害（+2%/+2%/+1% 攻速，第 4/6/6 次）、折磨收割回复与已损回复、每智慧法术暴击值（上限 `+(205–210)/(148–160)/(96–110)%`）、闪电伤害麻痹层数与麻痹效果、对冰结敌人暴击值、周围每敌人加剧效果（上限 +120%/+90%/+60%）、创伤状态护甲减伤穿透、腐蚀伤害加成转恶化伤害；以及 6 条「基础特性新增基础特性槽位」（本源 / 奋进 / 守己 × 卓越及以下 `-60–-55%`、稀有及以下 `-35–-30%`）。

@@ -54,8 +54,17 @@ public sealed class MemoryLoadout
     /// <summary>携带的追忆数量（1 / 2 / 3 号槽位各携带 1 件，当前固定为 3）。</summary>
     public int CarriedCount => All.Count(m => IsCarried(m.Kind));
 
-    /// <summary>三个槽位是否都没有装配任何词条。</summary>
+    /// <summary>三个槽位是否都没有装配任何原本词条。</summary>
     public bool IsEmpty => All.All(m => !m.HasAnyAffix);
+
+    /// <summary>三个追忆上已选的追忆复苏词缀（独立可选栏，不占原本词条；角色最多只生效一条）。</summary>
+    public IReadOnlyList<MemoryRevivalAffixDefinition> SelectedRevivalAffixes => All
+        .Where(m => m.RevivalAffix is not null)
+        .Select(m => m.RevivalAffix!)
+        .ToList();
+
+    /// <summary>已开启「+20% 基础属性加成」独立可选栏的追忆数量（仅稀有 / 至臻可选）。</summary>
+    public int BaseAttributeBonusCount => All.Count(m => m.HasBaseAttributeBonus20);
 
     /// <summary>清空全部词条（保留稀有度与等级）。</summary>
     public void ClearAffixes()

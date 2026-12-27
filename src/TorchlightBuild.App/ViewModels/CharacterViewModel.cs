@@ -428,6 +428,7 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
 
         RefreshMemorySlots();
         MemoryKind kind = _selectedMemorySlot is >= 1 and <= 3 ? (MemoryKind)_selectedMemorySlot : MemoryKind.Origin;
+        MemoryEditor.SetHeroContext(_currentHero.Name, _currentHero.TraitName);
         MemoryEditor.Load(_state.Memories[kind], _memoryDb[kind]);
     }
 

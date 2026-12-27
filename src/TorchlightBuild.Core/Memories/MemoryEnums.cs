@@ -67,6 +67,19 @@ public static class MemoryRules
     /// <summary>每个追忆的随机词条数量（2 条）。</summary>
     public const int RandomAffixCount = 2;
 
+    /// <summary>稀有及至臻英雄追忆有概率获得的额外「基础属性加成」比例（20%）。</summary>
+    public const int BaseAttributeBonusPercent = 20;
+
+    /// <summary>可获得「20% 基础属性加成」的追忆稀有度：稀有、至臻（卓越不可获得）。</summary>
+    public static IReadOnlyList<MemoryRarity> BaseAttributeBonusRarities { get; } = new[]
+    {
+        MemoryRarity.Rare, MemoryRarity.Pinnacle,
+    };
+
+    /// <summary>该稀有度的追忆是否有概率获得「20% 基础属性加成」。</summary>
+    public static bool CanHaveBaseAttributeBonus(MemoryRarity rarity)
+        => rarity is MemoryRarity.Rare or MemoryRarity.Pinnacle;
+
     /// <summary>已开放的追忆槽位编号（1 / 2 / 3；0 号槽位暂不可选）。</summary>
     public static IReadOnlyList<int> OpenSlots { get; } = new[] { 1, 2, 3 };
 
