@@ -27,6 +27,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private const string MoveSpeedToolTip = "移动速度 = 基础 6.5 米/秒 ×（1 + 移动速度提高%）× 额外乘区；行值显示为「移动速度百分比（米/秒）」：百分比 = 最终速度 ÷ 6.5 × 100%（100% 即基础速度 6.5 米/秒）";
 
     private readonly BuildState _state;
+    public SageTraitPanelViewModel SagePanel { get; }
     private readonly CalculatorStatValueViewModel _lifeStat;
     private readonly CalculatorStatValueViewModel _shieldStat;
     private readonly CalculatorStatValueViewModel _manaStat;
@@ -340,6 +341,10 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 }),
         };
         CalcRootSummary = $"{CalculationGroups.Count} 个分类 · {CalculationGroups.Sum(g => g.Items.Count)} 项指标";
+
+        // 药香师特性数值与计算规则面板（仅在当期英雄为药香师时显示）
+        SagePanel = new SageTraitPanelViewModel(_state);
+        _state.SageTraits.PropertyChanged += OnSageTraitsChanged;
 
         // 性能优化：不在构造时全量计算词缀，等首次切换到「计算」页签时再按需计算
         _state.PropertyChanged += OnStateChanged;
@@ -1025,6 +1030,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         _state.PropertyChanged -= OnStateChanged;
+        _state.SageTraits.PropertyChanged -= OnSageTraitsChanged;
         _isTabActive = false;
         CancelPendingRefresh();
     }
@@ -1121,6 +1127,11 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         }
     }
 
+    private void OnSageTraitsChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        SagePanel.Refresh();
+    }
+
     private void OnStateChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(BuildState.Memories)
@@ -1131,11 +1142,13 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             or nameof(BuildState.Talents)
             or nameof(BuildState.Level)
             or nameof(BuildState.Skills)
+            or nameof(BuildState.SageTraits)
             or nameof(BuildState.DivinitySlates)
             or nameof(BuildState.PactSpiritLoadout)
             or nameof(BuildState.Prisms)
             or BuildState.ConfigurationPropertyName)
         {
+            SagePanel.Refresh();
             // 始终先记脏；在计算页时按去抖合并调度后台重算，不在计算页则等切回时统一算一次
             _isDirty = true;
             OnPropertyChanged(nameof(HasPendingChanges));

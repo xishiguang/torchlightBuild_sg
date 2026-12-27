@@ -87,8 +87,56 @@ public sealed class MemoryLoadout
     /// <summary>携带的追忆数量（1 / 2 / 3 号槽位各携带 1 件，当前固定为 3）。</summary>
     public int CarriedCount => All.Count(m => IsCarried(m.Kind));
 
-    /// <summary>三个槽位是否都没有装配任何词条。</summary>
+    /// <summary>三个槽位是否都没有装配任何原本词条。</summary>
     public bool IsEmpty => All.All(m => !m.HasAnyAffix);
+
+    /// <summary>
+    /// 三个英雄追忆中唯一装配了追忆复苏词缀的那一件；均未装配时为 <c>null</c>。
+    /// 追忆复苏词缀只作用于英雄追忆，三个槽位中仅一件可以装上带复苏词缀的英雄追忆。
+    /// </summary>
+    public MemoryState? RevivedMemory => All.FirstOrDefault(m => m.RevivalAffix is not null);
+
+    /// <summary>三个追忆上已选的追忆复苏词缀（独立可选栏，不占原本词条；角色最多只生效一条）。</summary>
+    public IReadOnlyList<MemoryRevivalAffixDefinition> SelectedRevivalAffixes => All
+        .Where(m => m.RevivalAffix is not null)
+        .Select(m => m.RevivalAffix!)
+        .ToList();
+
+    /// <summary>
+    /// 指定英雄追忆是否可以装配复苏词缀：传 <c>null</c>（清空）恒可；
+    /// 装配非空词缀时，仅当当前没有其他槽位已装复苏词缀（或已装的就是该槽位）才可。
+    /// </summary>
+    public bool CanSetRevivalAffix(MemoryKind kind, MemoryRevivalAffixDefinition? definition)
+    {
+        if (definition is null)
+        {
+            return true;
+        }
+
+        MemoryState? revived = RevivedMemory;
+        return revived is null || revived.Kind == kind;
+    }
+
+    /// <summary>
+    /// 为三个英雄追忆之一设置 / 清空复苏词缀（独立可选栏，不占原本词条）。
+    /// 设置时自动清空另外两个槽位的复苏词缀，确保三个英雄追忆中最多只有一件装配复苏词缀。
+    /// </summary>
+    public void SetRevivalAffix(MemoryKind kind, MemoryRevivalAffixDefinition? definition)
+    {
+        MemoryState target = this[kind];
+        foreach (MemoryState memory in All)
+        {
+            if (!ReferenceEquals(memory, target) && memory.RevivalAffix is not null)
+            {
+                memory.SetRevivalAffix(null);
+            }
+        }
+
+        target.SetRevivalAffix(definition);
+    }
+
+    /// <summary>已开启「+20% 基础属性加成」独立可选栏的追忆数量（仅稀有 / 至臻可选）。</summary>
+    public int BaseAttributeBonusCount => All.Count(m => m.HasBaseAttributeBonus20);
 
     /// <summary>清空全部词条（保留稀有度与等级）。</summary>
     public void ClearAffixes()

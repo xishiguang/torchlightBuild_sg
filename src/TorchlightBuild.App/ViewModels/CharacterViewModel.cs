@@ -127,7 +127,7 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         MemoryEditor = new MemoryEditorViewModel(OnMemoryEdited);
         _selectedMemorySlot = (int)MemoryKind.Origin;
         RefreshMemorySlots();
-        MemoryEditor.Load(_state.Memories.Origin, _memoryDb[MemoryKind.Origin]);
+        MemoryEditor.Load(_state.Memories.Origin, _memoryDb[MemoryKind.Origin], _state.Memories, MemoryKind.Origin);
 
         OpenHeroPickerCommand = new RelayCommand(OpenHeroPicker);
         CloseHeroPickerCommand = new RelayCommand(CloseHeroPicker);
@@ -421,12 +421,12 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            MemoryEditor.Load(baseMemory, _memoryDb[MemoryKind.Origin]);
+            MemoryEditor.Load(baseMemory, _memoryDb[MemoryKind.Origin], _state.Memories, null);
         }
         else
         {
             MemoryKind kind = (MemoryKind)slot.Index;
-            MemoryEditor.Load(_state.Memories[kind], _memoryDb[kind]);
+            MemoryEditor.Load(_state.Memories[kind], _memoryDb[kind], _state.Memories, kind);
         }
 
         MemoryEditor.Open();
@@ -439,6 +439,7 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         _state.NotifyMemoriesChanged();
         _selection.RefreshMemories(); // 追忆携带状态变化 → 树状点数 / 非树状分组激活与等级同步
         RefreshMemorySlots();
+        MemoryEditor.Refresh();
         RefreshTraitViews();
     }
 
@@ -475,7 +476,7 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         RefreshSideSummary();
         RefreshTraitViews();
         MemoryKind kind = _selectedMemorySlot is >= 1 and <= 3 ? (MemoryKind)_selectedMemorySlot : MemoryKind.Origin;
-        MemoryEditor.Load(_state.Memories[kind], _memoryDb[kind]);
+        MemoryEditor.Load(_state.Memories[kind], _memoryDb[kind], _state.Memories, kind);
     }
 
     /// <summary>
@@ -618,17 +619,18 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(MemoryRevivalButtonText));
 
         RefreshMemorySlots();
+        MemoryEditor.SetHeroContext(_currentHero.Name, _currentHero.TraitName);
         if (_selectedMemorySlot == 0)
         {
             if (_state.Memories.BaseTraitMemory is { } baseMemory)
             {
-                MemoryEditor.Load(baseMemory, _memoryDb[MemoryKind.Origin]);
+                MemoryEditor.Load(baseMemory, _memoryDb[MemoryKind.Origin], _state.Memories, null);
             }
         }
         else
         {
             MemoryKind kind = _selectedMemorySlot is >= 1 and <= 3 ? (MemoryKind)_selectedMemorySlot : MemoryKind.Origin;
-            MemoryEditor.Load(_state.Memories[kind], _memoryDb[kind]);
+            MemoryEditor.Load(_state.Memories[kind], _memoryDb[kind], _state.Memories, kind);
         }
     }
 
