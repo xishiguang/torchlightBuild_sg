@@ -338,7 +338,7 @@
                             <Border CornerRadius="5" Padding="7,0" Margin="6,0,0,0" VerticalAlignment="Center"
                                     Background="#142A22" BorderBrush="#2E6B4E" BorderThickness="1"
                                     Visibility="{Binding ShowCurrentTierBadge, Converter={StaticResource BoolToVisibility}}"
-                                    ToolTip="当前档位（T 阶在选择词缀时指定）">
+                                    ToolTip="当前档位（T 阶与 roll 值在添加 / 更换词缀时指定）">
                                 <TextBlock Text="{Binding CurrentTierBadgeText}" FontSize="10.5" FontWeight="Bold" Foreground="#8CE6A8" FontFamily="{StaticResource Font.Numeric}" />
                             </Border>
                         </StackPanel>
@@ -356,30 +356,6 @@
                                 </Style>
                             </TextBlock.Style>
                         </TextBlock>
-                        <WrapPanel Orientation="Horizontal" Margin="0,4,0,0"
-                                   Visibility="{Binding HasRollFields, Converter={StaticResource BoolToVisibility}}">
-                            <TextBlock Text="roll" FontSize="10.5" FontWeight="SemiBold" Foreground="#8CE6A8"
-                                       VerticalAlignment="Center" Margin="0,0,6,0" ToolTip="调整当前词缀的 roll 数值（可选区间内任意档位）" />
-                            <ItemsControl ItemsSource="{Binding RollFields}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <WrapPanel Orientation="Horizontal" />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,1,12,1"
-                                                    ToolTip="{Binding ToolTipText}">
-                                            <TextBlock Text="{Binding LabelText}" FontSize="10.5" Foreground="#A8B4C8"
-                                                       VerticalAlignment="Center" Margin="0,0,4,0" />
-                                            <ComboBox Style="{StaticResource EquipRollComboBoxStyle}" Width="76" Height="25"
-                                                      ItemsSource="{Binding Options}"
-                                                      SelectedItem="{Binding SelectedOption, Mode=TwoWay}" />
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </WrapPanel>
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
                         <Button Content="{Binding PickButtonText}" Style="{StaticResource EquipSmallButtonStyle}"

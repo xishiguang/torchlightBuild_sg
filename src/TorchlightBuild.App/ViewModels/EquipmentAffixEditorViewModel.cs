@@ -731,7 +731,7 @@ public sealed class EquipmentAffixSlotEditorRowViewModel : ObservableObject
 
     public string LockedHintText => $"未解锁：物品等级达到 {EquipmentInstance.PricelessItemLevel}（珍品）才可放置 {EquipmentInstance.BaseAffixSlotCount} 条基础词条";
 
-    /// <summary>当前已选档位徽标（只读展示，T 阶在选择词缀时指定，槽位页不再切换 T 阶）。</summary>
+    /// <summary>当前已选档位徽标（只读展示，T 阶与 roll 值只在添加 / 更换词缀时指定，槽位卡不再调整）。</summary>
     public string CurrentTierBadgeText => IsCrafted && Choice is { } c ? c.TierLabel : string.Empty;
 
     public bool ShowCurrentTierBadge => CurrentTierBadgeText.Length > 0;
@@ -743,23 +743,6 @@ public sealed class EquipmentAffixSlotEditorRowViewModel : ObservableObject
     public string AffixToolTip => Choice is { } choice
         ? $"{CategoryLabel} · {(choice.Affix.IsStitchedLegendary ? $"缝合传奇 {choice.TierLabel}" : choice.Affix.Library?.DisplayName() ?? "基础词条池")}\n{choice.DisplayText}\n原始区间：{choice.Tier.Text}\n词缀模板：{choice.Affix.Template}"
         : $"{SlotLabel}：尚未添加";
-
-    private IReadOnlyList<EquipmentAffixRollFieldViewModel> _rollFields = Array.Empty<EquipmentAffixRollFieldViewModel>();
-
-    /// <summary>已选词缀各波动数值区间的 roll 下拉项（可在槽位卡直接微调 roll）。</summary>
-    public IReadOnlyList<EquipmentAffixRollFieldViewModel> RollFields
-    {
-        get => _rollFields;
-        private set
-        {
-            if (SetProperty(ref _rollFields, value))
-            {
-                OnPropertyChanged(nameof(HasRollFields));
-            }
-        }
-    }
-
-    public bool HasRollFields => !IsSlotLocked && RollFields.Count > 0;
 
     public string PickButtonText => IsSlotLocked ? "未解锁" : HasAffix ? "更换" : $"+ 添加{CategoryLabel}";
 
@@ -788,46 +771,6 @@ public sealed class EquipmentAffixSlotEditorRowViewModel : ObservableObject
         OnPropertyChanged(nameof(PickButtonText));
         OnPropertyChanged(nameof(LibraryTagText));
         OnPropertyChanged(nameof(HasLibraryTag));
-        OnPropertyChanged(nameof(HasRollFields));
-        RefreshRollFields();
-    }
-
-    private void RefreshRollFields()
-    {
-        if (IsSlotLocked || Choice is not { HasRollRange: true } choice)
-        {
-            RollFields = Array.Empty<EquipmentAffixRollFieldViewModel>();
-            return;
-        }
-
-        var fields = new List<EquipmentAffixRollFieldViewModel>();
-        for (int i = 0; i < choice.Tier.Ranges.Count; i++)
-        {
-            EquipmentAffixRange range = choice.Tier.Ranges[i];
-            if (!range.HasRange)
-            {
-                continue;
-            }
-
-            int rangeIndex = i;
-            fields.Add(new EquipmentAffixRollFieldViewModel(range, i, choice.RollValues[i], (_, value) =>
-            {
-                if (Choice is not { } current)
-                {
-                    return;
-                }
-
-                var values = current.RollValues.ToArray();
-                values[rangeIndex] = value;
-                if (_owner.Instance.SetRollValues(Category, SlotIndex, values))
-                {
-                    OnPropertyChanged(nameof(AffixText));
-                    OnPropertyChanged(nameof(AffixToolTip));
-                }
-            }));
-        }
-
-        RollFields = fields;
     }
 }
 
