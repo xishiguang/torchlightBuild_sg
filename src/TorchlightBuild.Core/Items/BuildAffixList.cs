@@ -1,6 +1,7 @@
 using TorchlightBuild.Core.Equipment;
 using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Memories;
+using TorchlightBuild.Core.Skills;
 using TorchlightBuild.Core.Talents;
 
 namespace TorchlightBuild.Core.Items;
@@ -80,6 +81,7 @@ public sealed record BuildAffixList(
 /// （槽位 0 未开放，不列出；每个追忆 5 个词条位：基础 1 + 固有 2 + 随机 2）；
 /// 装备页当前携带的全部装备（仅已装备槽位，未装备的装备库物品不列出；打造 / 渴瘾装备列固有 + 基础 + 前缀 + 后缀，
 /// 传奇装备列固定传奇词缀）；天赋页已选出的天赋词缀（已投入点数的树节点按点数列示，外加已选中的核心天赋，空天赋板不列出）；
+/// 技能页当前主技能栏携带的激发（主动，含「激发」标签）与光环（被动，含「光环」标签）技能，按当前等级列出效果文本；
 /// 神格 / 天命 / 宠物页签尚未接入物品模型，接入后在 <see cref="Build"/> 为每个物品追加一个分组（<see cref="BuildAffixGroup.SourceTab"/> 填对应页签名），
 /// 一级页签由 <see cref="Build"/> 按 <see cref="BuildAffixGroup.SourceTab"/> 自动归并。
 /// </para>
@@ -90,7 +92,10 @@ public static class BuildAffixListBuilder
     private const string TraitSourceTab = "角色";
     private const string EquipmentSourceTab = "装备";
     private const string TalentSourceTab = "天赋";
+    private const string SkillSourceTab = "技能";
     private const string TraitAccentHex = "#F6D58E";
+    private const string InspirationAccentHex = "#E8C478";
+    private const string AuraAccentHex = "#58C6FF";
     private const string TalentAccentHex = "#B38CFF";
 
     public static BuildAffixList Build(BuildState state)
@@ -133,6 +138,9 @@ public static class BuildAffixListBuilder
                 }
             }
         }
+
+        // 技能页 · 当前携带的激发（主动，带「激发」标签）与光环（被动，带「光环」标签）技能效果
+        groups.AddRange(BuildSkillGroups(state));
 
         int itemCount = groups.Count;
         int affixCount = groups.Sum(g => g.AffixCount);
@@ -351,6 +359,59 @@ public static class BuildAffixListBuilder
             Name: name,
             Text: choice.DisplayText,
             IsEmpty: false);
+    }
+
+    /// <summary>
+    /// 技能页 · 当前主技能栏携带的激发技能（主动技能中含「激发」标签）与光环技能（被动技能中含「光环」标签）分组：
+    /// 每个技能一个分组（徽标为「激发」/「光环」，名称为技能名），按该槽位当前技能等级取 <see cref="Skill.TextAt"/> 的效果行
+    /// （跳过末尾为「：」的纯引导标题行），每条效果带 <c>Lv.等级</c> 徽标；普通主动/被动技能与辅助槽技能不列入。
+    /// </summary>
+    private static IEnumerable<BuildAffixGroup> BuildSkillGroups(BuildState state)
+    {
+        SkillLoadout loadout = state.Skills;
+        for (int pass = 0; pass < 2; pass++)
+        {
+            bool isPassive = pass == 1;
+            int rowCount = isPassive ? SkillLoadout.PassiveRowCount : SkillLoadout.ActiveRowCount;
+            string tag = isPassive ? "光环" : "激发";
+            string kindLabel = isPassive ? "被动" : "主动";
+            string accent = isPassive ? AuraAccentHex : InspirationAccentHex;
+
+            for (int row = 0; row < rowCount; row++)
+            {
+                string? skillId = loadout.GetSkill(isPassive, row);
+                if (string.IsNullOrEmpty(skillId) || SkillDatabase.Default.Find(skillId) is not { } skill || !skill.HasTag(tag))
+                {
+                    continue;
+                }
+
+                int level = loadout.GetSkillLevel(isPassive, row);
+                List<string> effectLines = skill.TextAt(level)
+                    .Split('\n')
+                    .Select(l => l.Trim())
+                    .Where(l => l.Length > 0 && !l.EndsWith('：') && !l.EndsWith(':'))
+                    .ToList();
+
+                var lines = new List<BuildAffixLine>(effectLines.Count);
+                for (int i = 0; i < effectLines.Count; i++)
+                {
+                    lines.Add(new BuildAffixLine(
+                        SlotLabel: $"效果 {i + 1}",
+                        TierBadge: $"Lv.{level}",
+                        Name: skill.Name,
+                        Text: effectLines[i],
+                        IsEmpty: false));
+                }
+
+                yield return new BuildAffixGroup(
+                    SourceTab: SkillSourceTab,
+                    SourceBadge: tag,
+                    ItemTitle: skill.Name,
+                    ItemSubtitle: $"{kindLabel}栏第 {row + 1} 槽 · Lv.{level}",
+                    AccentHex: accent,
+                    Lines: lines);
+            }
+        }
     }
 
     /// <summary>

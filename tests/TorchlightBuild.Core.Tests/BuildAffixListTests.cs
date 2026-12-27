@@ -2,7 +2,9 @@ using TorchlightBuild.Core;
 using TorchlightBuild.Core.Equipment;
 using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Items;
+using TorchlightBuild.Core.Calculation;
 using TorchlightBuild.Core.Memories;
+using TorchlightBuild.Core.Skills;
 using TorchlightBuild.Core.Talents;
 using Xunit;
 
@@ -478,6 +480,76 @@ public class BuildAffixListTests
         state.NotifyEquipmentChanged();
         Assert.Contains(nameof(BuildState.Equipment), changed);
         Assert.Same(state.Equipment, state.Equipment);
+    }
+
+    [Fact]
+    public void Build_Skills_ListsOnlyEquippedInspirationAndAuraSkills_AtCurrentLevel()
+    {
+        var state = new BuildState();
+        Skill nonInspiration = SkillDatabase.Default.ActiveSkills.First(s => !s.HasTag("激发"));
+        Skill nonAuraPassive = SkillDatabase.Default.PassiveSkills.First(s => !s.HasTag("光环"));
+        Skill auraSupport = SkillDatabase.Default.SupportSkills.First(s => s.HasTag("光环"));
+
+        state.Skills.SetSkill(false, 0, "Bulls_Rage"); // 公牛之怒：激发
+        state.Skills.SetSkillLevel(false, 0, 15);
+        state.Skills.SetSupport(false, 0, 0, auraSupport.Id); // 辅助槽的光环辅助技能不应单独列出
+        state.Skills.SetSkill(false, 1, nonInspiration.Id); // 非激发主动技能不列出
+
+        state.Skills.SetSkill(true, 0, "Weapon_Amplification"); // 武器增幅：光环
+        state.Skills.SetSkill(true, 1, nonAuraPassive.Id); // 非光环被动技能不列出
+
+        BuildAffixList list = BuildAffixListBuilder.Build(state);
+        BuildAffixGroup[] skillGroups = list.Groups.Where(g => g.SourceTab == "技能").ToArray();
+
+        Assert.Equal(2, skillGroups.Length);
+        Assert.Equal(new[] { "公牛之怒", "武器增幅" }, skillGroups.Select(g => g.ItemTitle));
+        Assert.Equal(new[] { "激发", "光环" }, skillGroups.Select(g => g.SourceBadge));
+
+        BuildAffixGroup inspiration = skillGroups[0];
+        string[] expectedBullsLines = SkillDatabase.Default.Find("Bulls_Rage")!.TextAt(15)
+            .Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0 && !l.EndsWith('：')).ToArray();
+        Assert.Equal(expectedBullsLines, inspiration.Lines.Select(l => l.Text));
+        Assert.All(inspiration.Lines, l =>
+        {
+            Assert.False(l.IsEmpty);
+            Assert.Equal("公牛之怒", l.Name);
+            Assert.Equal("Lv.15", l.TierBadge);
+        });
+        Assert.Contains("主动栏第 1 槽", inspiration.ItemSubtitle);
+
+        BuildAffixGroup aura = skillGroups[1];
+        Assert.Equal("Lv.20", aura.Lines[0].TierBadge);
+        Assert.Contains("被动栏第 1 槽", aura.ItemSubtitle);
+        Assert.Contains(aura.Lines, l => l.Text.Contains("额外 +35% 物理伤害"));
+
+        BuildAffixTab skillTab = Assert.Single(list.Tabs, t => t.TabLabel == "技能");
+        Assert.Equal(2, skillTab.ItemCount);
+        Assert.Equal(skillGroups.Sum(g => g.Lines.Count), skillTab.AffixCount);
+    }
+
+    [Fact]
+    public void Build_SkillAffixLines_FeedMoveSpeedCalculation_And_UpdateOnLevelChange()
+    {
+        var state = new BuildState();
+        state.Skills.SetSkill(true, 0, "Swiftness"); // 疾速光环
+
+        BuildAffixList list = BuildAffixListBuilder.Build(state);
+        StatAffixResult speed = AffixStatCalculator.Calculate(state, list, null, 20)[CalcAffixStatRow.MoveSpeed];
+        double expected = 6.5 * (1 + 14.5 / 100.0);
+        Assert.Equal(expected, speed.ResultValue, 4);
+        Assert.Contains(speed.Contributions, c => c.SourceTab == "技能" && c.SlotLabel.Contains("效果"));
+
+        // 调整技能等级后文本与结果同步刷新
+        state.Skills.SetSkillLevel(true, 0, 1);
+        BuildAffixList listLv1 = BuildAffixListBuilder.Build(state);
+        BuildAffixGroup groupLv1 = Assert.Single(listLv1.Groups, g => g.SourceTab == "技能");
+        Assert.All(groupLv1.Lines, l => Assert.Equal("Lv.1", l.TierBadge));
+        StatAffixResult speedLv1 = AffixStatCalculator.Calculate(state, listLv1, null, 20)[CalcAffixStatRow.MoveSpeed];
+        Assert.NotEqual(speed.ResultValue, speedLv1.ResultValue, 4);
+
+        // 卸下后分组消失
+        state.Skills.SetSkill(true, 0, null);
+        Assert.DoesNotContain(BuildAffixListBuilder.Build(state).Groups, g => g.SourceTab == "技能");
     }
 
     private static int EquipmentViewModelMinLevel() => 60;
