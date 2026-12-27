@@ -48,7 +48,7 @@
                                 <ToggleButton.Template>
                                     <ControlTemplate TargetType="ToggleButton">
                                         <Border x:Name="Bd" Background="{StaticResource Brush.InputBackground}"
-                                                BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" CornerRadius="8" Padding="12,9">
+                                                BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" CornerRadius="4" Padding="12,9">
                                             <Grid>
                                                 <TextBlock VerticalAlignment="Center" HorizontalAlignment="Left"
                                                            Text="{Binding SelectedItem.DisplayName, RelativeSource={RelativeSource AncestorType={x:Type ComboBox}}, TargetNullValue='选择技能（技能栏已配置的主动技能）'}"
@@ -79,7 +79,7 @@
                             <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom"
                                    AllowsTransparency="True" Focusable="False" PopupAnimation="Fade" StaysOpen="False">
                                 <Border Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}"
-                                        BorderThickness="1" CornerRadius="8" Margin="0,4,0,0" Padding="4"
+                                        BorderThickness="1" CornerRadius="4" Margin="0,4,0,0" Padding="4"
                                         MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType={x:Type ComboBox}}}">
                                     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                                         <ItemsPresenter />
@@ -102,7 +102,7 @@
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="RowBorder"
                                 Background="{StaticResource Brush.InputBackground}" BorderBrush="{StaticResource Brush.Border}"
-                                BorderThickness="1" CornerRadius="8" Padding="12,9">
+                                BorderThickness="1" CornerRadius="4" Padding="12,9">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="4" />
@@ -159,10 +159,10 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Expander">
-                        <Border Background="{StaticResource Brush.Surface}"
+                        <Border Background="{StaticResource Brush.CardSurface}"
                                 BorderBrush="{StaticResource Brush.Border}"
                                 BorderThickness="1"
-                                CornerRadius="12">
+                                CornerRadius="5">
                             <StackPanel>
                                 <ToggleButton x:Name="HeaderToggle"
                                               Focusable="False"
@@ -359,6 +359,14 @@
                 <TextBlock Text="计算" Style="{StaticResource PageTitleStyle}" />
                 <TextBlock Text="左半边为「计算」面板（所有行均已关联右栏词缀计算数值，点击任意行可查看关联词缀明细）；右半边汇总展示其他页签物品的词缀列表。"
                            Style="{StaticResource PageSubtitleStyle}" />
+                <StackPanel Orientation="Horizontal" Margin="0,9,0,0">
+                    <Path Data="{StaticResource Icon.Diamond}" Width="8" Height="8" Stretch="Uniform"
+                          Fill="{StaticResource Brush.Accent}" VerticalAlignment="Center" />
+                    <Border Width="160" Height="1" Background="{StaticResource Brush.AccentLine}"
+                            Margin="8,0" VerticalAlignment="Center" />
+                    <Border Width="5" Height="5" CornerRadius="2.5"
+                            Background="{StaticResource Brush.Teal}" VerticalAlignment="Center" />
+                </StackPanel>
             </StackPanel>
         </Grid>
 
@@ -379,7 +387,7 @@
                     </StackPanel>
                     <Border HorizontalAlignment="Right" VerticalAlignment="Center"
                             Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1"
-                            CornerRadius="8" Padding="10,4">
+                            CornerRadius="4" Padding="10,4">
                         <TextBlock Text="{Binding SummaryText}" FontSize="11.5" FontWeight="SemiBold"
                                    Foreground="{StaticResource Brush.TextSecondary}" />
                     </Border>
@@ -508,7 +516,7 @@
                     </Border>
 
                     <!-- 根节点：计算 -->
-                    <Border Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" CornerRadius="12" Padding="12,10">
+                    <Border Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" CornerRadius="5" Padding="12,10">
                         <StackPanel>
                             <ToggleButton IsChecked="{Binding IsCalcRootExpanded, Mode=TwoWay}" Focusable="False" Cursor="Hand"
                                           HorizontalContentAlignment="Stretch">
@@ -631,7 +639,7 @@
 
             <Border Width="820" MaxHeight="680" Margin="20"
                     HorizontalAlignment="Center" VerticalAlignment="Center"
-                    Background="#141923" BorderBrush="{Binding DetailAccentBrush}" BorderThickness="1.2" CornerRadius="12" Padding="20,16">
+                    Background="#0E1A2A" BorderBrush="{Binding DetailAccentBrush}" BorderThickness="1.2" CornerRadius="5" Padding="20,16">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -726,7 +734,7 @@
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <Border Background="#131722" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1"
-                                                CornerRadius="8" Padding="12,9" Margin="0,0,0,8">
+                                                CornerRadius="4" Padding="12,9" Margin="0,0,0,8">
                                             <StackPanel>
                                                 <Grid>
                                                     <Grid.ColumnDefinitions>

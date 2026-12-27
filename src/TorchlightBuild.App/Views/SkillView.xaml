@@ -12,9 +12,9 @@
 
         <!-- ============ 技能属性悬浮提示（深底白字，按当前等级展示数值与描述） ============ -->
         <Style TargetType="ToolTip">
-            <Setter Property="Background" Value="#F20E1624" />
-            <Setter Property="Foreground" Value="#EEF4FF" />
-            <Setter Property="BorderBrush" Value="#4E729A" />
+            <Setter Property="Background" Value="#F20B1624" />
+            <Setter Property="Foreground" Value="#F3EFE6" />
+            <Setter Property="BorderBrush" Value="#9B7438" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Padding" Value="12,9" />
             <Setter Property="MaxWidth" Value="440" />
@@ -581,7 +581,7 @@
     <!-- 技能页：顶部标题 + 右上角能量；主动 5 组（蓝色）+ 被动 4 组（红色） -->
     <Grid Height="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType={x:Type ScrollViewer}}}"
           MinHeight="790">
-        <Border CornerRadius="14" BorderBrush="#283A50" BorderThickness="1">
+        <Border CornerRadius="6" BorderBrush="{StaticResource Brush.CardBorder}" BorderThickness="1">
             <Border.Background>
                 <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
                     <GradientStop Color="#08111D" Offset="0" />
@@ -592,6 +592,11 @@
                 </LinearGradientBrush>
             </Border.Background>
             <Grid>
+                <!-- 顶部金色收边 -->
+                <Border Height="2" VerticalAlignment="Top"
+                        Background="{StaticResource Brush.AccentLine}"
+                        Opacity="0.7" IsHitTestVisible="False" />
+
                 <!-- 背景光晕：左上蓝（主动区）、左下红（被动区）、右上淡金（能量区） -->
                 <Ellipse Width="640" Height="420" HorizontalAlignment="Left" VerticalAlignment="Top"
                          IsHitTestVisible="False">

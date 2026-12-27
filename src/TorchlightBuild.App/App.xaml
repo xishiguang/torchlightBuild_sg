@@ -6,6 +6,7 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="pack://application:,,,/TorchlightBuild.App;component/Themes/Colors.xaml" />
+                <ResourceDictionary Source="pack://application:,,,/TorchlightBuild.App;component/Themes/Art.xaml" />
                 <ResourceDictionary Source="pack://application:,,,/TorchlightBuild.App;component/Themes/Controls.xaml" />
                 <ResourceDictionary Source="pack://application:,,,/TorchlightBuild.App;component/Themes/Templates.xaml" />
             </ResourceDictionary.MergedDictionaries>

@@ -19,7 +19,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" Background="#10131B" BorderBrush="{StaticResource Brush.Border}"
+                        <Border x:Name="Bd" Background="#08111C" BorderBrush="{StaticResource Brush.Border}"
                                 BorderThickness="1" CornerRadius="8" Padding="8,7">
                             <ContentPresenter />
                         </Border>
@@ -71,7 +71,7 @@
             <Setter Property="Focusable" Value="False" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="VerticalContentAlignment" Value="Stretch" />
-            <Setter Property="Background" Value="#10131B" />
+            <Setter Property="Background" Value="#08111C" />
             <Setter Property="BorderBrush" Value="{StaticResource Brush.Border}" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -113,7 +113,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="Bd"
-                                Background="#10131B"
+                                Background="#08111C"
                                 BorderBrush="{TemplateBinding Foreground}"
                                 BorderThickness="1"
                                 CornerRadius="6"
@@ -145,7 +145,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="Bd"
-                                Background="#10131B"
+                                Background="#08111C"
                                 BorderBrush="{StaticResource Brush.Border}"
                                 BorderThickness="1"
                                 CornerRadius="7"
@@ -204,7 +204,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="Bd"
-                                Background="#10131B"
+                                Background="#08111C"
                                 BorderBrush="{StaticResource Brush.Border}"
                                 BorderThickness="1"
                                 CornerRadius="7"
@@ -288,7 +288,7 @@
                                           IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource AncestorType={x:Type ComboBox}}}">
                                 <ToggleButton.Template>
                                     <ControlTemplate TargetType="ToggleButton">
-                                        <Border x:Name="Bd" Background="#10131B"
+                                        <Border x:Name="Bd" Background="#08111C"
                                                 BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" CornerRadius="6">
                                             <Grid>
                                                 <TextBlock Margin="8,0,18,0" VerticalAlignment="Center" HorizontalAlignment="Left"
@@ -309,7 +309,7 @@
                             <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom"
                                    AllowsTransparency="True" Focusable="False" PopupAnimation="Fade" StaysOpen="False">
                                 <Border Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}"
-                                        BorderThickness="1" CornerRadius="8" Margin="0,3,0,0" Padding="3"
+                                        BorderThickness="1" CornerRadius="4" Margin="0,3,0,0" Padding="3"
                                         MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType={x:Type ComboBox}}}">
                                     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                                         <ItemsPresenter />
@@ -570,12 +570,12 @@
                             ToolTip="点击更换角色">
                         <Grid>
                             <!-- 头像与底色 -->
-                            <Border CornerRadius="12,12,0,0">
+                            <Border CornerRadius="5,5,0,0">
                                 <Border.Background>
                                     <RadialGradientBrush GradientOrigin="0.5,0.42" Center="0.5,0.42" RadiusX="0.75" RadiusY="0.75">
-                                        <GradientStop Color="#2B3145" Offset="0" />
-                                        <GradientStop Color="#161A24" Offset="0.6" />
-                                        <GradientStop Color="#0F1116" Offset="1" />
+                                        <GradientStop Color="#263D55" Offset="0" />
+                                        <GradientStop Color="#132232" Offset="0.58" />
+                                        <GradientStop Color="#081019" Offset="1" />
                                     </RadialGradientBrush>
                                 </Border.Background>
                                 <Image Source="{Binding Portrait}"
@@ -588,13 +588,13 @@
 
                             <!-- 左上：更换角色提示（整张图都可点击） -->
                             <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12"
-                                    Background="#CC0F1116" CornerRadius="8" Padding="11,6" BorderBrush="#33FFFFFF" BorderThickness="1">
+                                    Background="#D908111B" CornerRadius="3" Padding="11,6" BorderBrush="#6A5A3A" BorderThickness="1">
                                 <TextBlock Text="更换角色 ▾" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextPrimary}" />
                             </Border>
 
                             <!-- 右上：机制角标 -->
                             <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12"
-                                    Background="#CC0F1116" CornerRadius="7" Padding="9,4" BorderBrush="#33FFFFFF" BorderThickness="1">
+                                    Background="#D908111B" CornerRadius="3" Padding="9,4" BorderBrush="#7A5A2B" BorderThickness="1">
                                 <TextBlock Text="{Binding MechanicBadge}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Brush.Accent}" />
                             </Border>
 
@@ -602,9 +602,9 @@
                             <Border VerticalAlignment="Bottom" Height="62">
                                 <Border.Background>
                                     <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                        <GradientStop Color="#000F1116" Offset="0" />
-                                        <GradientStop Color="#E60F1116" Offset="0.5" />
-                                        <GradientStop Color="#FA0F1116" Offset="1" />
+                                        <GradientStop Color="#0008111B" Offset="0" />
+                                        <GradientStop Color="#E608111B" Offset="0.5" />
+                                        <GradientStop Color="#FA08111B" Offset="1" />
                                     </LinearGradientBrush>
                                 </Border.Background>
                                 <StackPanel VerticalAlignment="Bottom" Margin="14,0,14,8">
@@ -662,7 +662,7 @@
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border Background="#151821" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1"
+                                        <Border Background="#101B2B" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1"
                                                 CornerRadius="8" Padding="9,5" Margin="0,0,6,6"
                                                 ToolTip="{Binding ToolTipText}">
                                             <StackPanel Orientation="Horizontal">
@@ -698,7 +698,7 @@
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border Background="#151821" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1"
+                                        <Border Background="#101B2B" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1"
                                                 CornerRadius="8" Padding="8,4" Margin="0,0,6,6">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="{Binding Name}" FontSize="11.5" Foreground="{StaticResource Brush.TextSecondary}"
@@ -1289,7 +1289,7 @@
                             <ItemsControl ItemsSource="{Binding FilteredHeroRows}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border Background="#151821" CornerRadius="10" Padding="12,9" Margin="0,0,0,6">
+                                        <Border Background="#101B2B" CornerRadius="10" Padding="12,9" Margin="0,0,0,6">
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="108" />
