@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
 using TorchlightBuild.App.Services;
@@ -58,6 +59,35 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
     private const double ChoiceTraitSize = 76;
     private static readonly double[] ChoiceGroupXs = { 180, 510, 840 };
 
+    // 统一特性星系底图：以基础特性为恒星，沿用原普通英雄星图的三层椭圆星轨 + 两条大弧线 + 紫 / 蓝光晕。
+    private static readonly Brush BackdropPurpleGlow = CreateRadialBrush(0xB8, 0x6D, 0x3F, 0xEA);
+    private static readonly Brush BackdropBlueGlow = CreateRadialBrush(0x99, 0x46, 0x6F, 0xE8);
+    private static readonly Brush BackdropGoldGlow = CreateRadialBrush(0x66, 0xF2, 0xB2, 0x4C);
+    private static readonly Brush BackdropOrbitPale = CreateFrozenBrush(0xFF, 0xC4, 0xB8, 0xFF);
+    private static readonly Brush BackdropOrbitBlue = CreateFrozenBrush(0xFF, 0x9D, 0xB8, 0xF0);
+    private static readonly Brush BackdropOrbitDeep = CreateFrozenBrush(0xFF, 0x86, 0xA8, 0xEC);
+    private static readonly Brush BackdropDotBrush = CreateFrozenBrush(0xFF, 0xD7, 0xE4, 0xFF);
+    private static readonly Brush BackdropStarBrush = CreateFrozenBrush(0xFF, 0xE8, 0xB8, 0x4A);
+
+    // 星点坐标使用画布归一化位置，保证不同英雄画布尺寸下都能铺满；低透明度、位于节点与连线之后。
+    private static readonly (double X, double Y, double Size, double Opacity)[] BackdropDots =
+    {
+        (0.06, 0.20, 4.0, 0.55), (0.12, 0.78, 5.5, 0.55), (0.18, 0.44, 3.5, 0.48),
+        (0.27, 0.12, 5.0, 0.60), (0.33, 0.86, 5.5, 0.50), (0.41, 0.30, 4.5, 0.56),
+        (0.47, 0.68, 3.5, 0.50), (0.54, 0.16, 5.0, 0.66), (0.60, 0.52, 4.0, 0.48),
+        (0.66, 0.88, 5.5, 0.50), (0.73, 0.20, 4.5, 0.58), (0.79, 0.62, 3.5, 0.46),
+        (0.86, 0.36, 5.5, 0.56), (0.92, 0.82, 5.0, 0.58), (0.96, 0.14, 4.0, 0.60),
+        (0.38, 0.58, 3.5, 0.46), (0.70, 0.40, 5.0, 0.54), (0.22, 0.92, 3.5, 0.45),
+    };
+
+    private static readonly (double X, double Y, double Size, double Angle, double Opacity)[] BackdropStars =
+    {
+        (0.24, 0.24, 10.0, 15, 0.72), (0.36, 0.10, 9.0, -20, 0.62), (0.44, 0.72, 11.0, 35, 0.68),
+        (0.56, 0.40, 8.0, 50, 0.58), (0.62, 0.80, 10.0, -10, 0.64), (0.72, 0.16, 9.0, 25, 0.66),
+        (0.80, 0.52, 11.0, -30, 0.66), (0.90, 0.66, 9.0, 10, 0.62), (0.14, 0.60, 10.0, -15, 0.62),
+        (0.50, 0.92, 9.0, 20, 0.52), (0.32, 0.56, 8.0, -5, 0.48), (0.68, 0.30, 8.0, 40, 0.54),
+    };
+
     private readonly BuildState _state;
     private readonly HeroDatabase _database;
     private readonly MemoryDatabase _memoryDb = MemoryDatabase.Default;
@@ -85,6 +115,9 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         TraitLinks = new ObservableCollection<TraitLinkViewModel>();
         TreeNodes = new ObservableCollection<TraitNodeViewModel>();
         TreeEdges = new ObservableCollection<TraitEdgeViewModel>();
+        TraitBackdropEllipses = new ObservableCollection<TraitBackdropEllipseViewModel>();
+        TraitBackdropDots = new ObservableCollection<TraitBackdropDotViewModel>();
+        TraitBackdropStars = new ObservableCollection<TraitBackdropStarViewModel>();
         TreeDetail = new TraitDetailViewModel();
         BaseTrait = new BaseTraitViewModel();
 
@@ -268,6 +301,13 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
     public ObservableCollection<TraitNodeViewModel> TreeNodes { get; }
 
     public ObservableCollection<TraitEdgeViewModel> TreeEdges { get; }
+
+    /// <summary>统一特性图的星系底图：光晕 / 星轨 / 大弧线。</summary>
+    public ObservableCollection<TraitBackdropEllipseViewModel> TraitBackdropEllipses { get; }
+
+    public ObservableCollection<TraitBackdropDotViewModel> TraitBackdropDots { get; }
+
+    public ObservableCollection<TraitBackdropStarViewModel> TraitBackdropStars { get; }
 
     public TraitDetailViewModel TreeDetail { get; }
 
@@ -554,6 +594,7 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
 
         TreeCanvasWidth = ChoiceCanvasWidth;
         TreeCanvasHeight = ChoiceCanvasHeight;
+        BuildTraitBackdrop(TreeNodes.FirstOrDefault(n => n.Trait.IsBase));
     }
 
     /// <summary>同一需求等级组的候选节点在以组标签为圆心的扇形上排布；人数越多扇面越宽，避免互相重叠。</summary>
@@ -683,6 +724,116 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
                 child.CenterX,
                 child.CenterY));
         }
+
+        BuildTraitBackdrop(TreeNodes.FirstOrDefault(n => n.Trait.IsBase));
+    }
+
+    private void BuildTraitBackdrop(TraitNodeViewModel? baseNode)
+    {
+        TraitBackdropEllipses.Clear();
+        TraitBackdropDots.Clear();
+        TraitBackdropStars.Clear();
+        if (baseNode is null)
+        {
+            return;
+        }
+
+        double cx = baseNode.CenterX;
+        double cy = baseNode.CenterY;
+        double s = Math.Clamp(baseNode.Size / 112.0, 0.82, 1.25);
+
+        // 基础特性恒星周围的空间光晕：紫雾 + 蓝光 + 暖金核心光。
+        AddBackdropEllipse(cx - 262 * s, cy - 186 * s, 440 * s, 380 * s, 0, 1,
+            BackdropPurpleGlow, null, 0);
+        AddBackdropEllipse(cx - 152 * s, cy - 160 * s, 310 * s, 310 * s, 0, 1,
+            BackdropBlueGlow, null, 0);
+        AddBackdropEllipse(cx - 70 * s, cy - 70 * s, 140 * s, 140 * s, 0, 0.9,
+            BackdropGoldGlow, null, 0);
+
+        // 原版星图轴线：三层椭圆星轨 + 两条贯穿的大弧线，全部以基础特性为圆心。
+        AddBackdropEllipse(cx - 85 * s, cy - 75 * s, 170 * s, 150 * s, -26, 0.50,
+            null, BackdropOrbitPale, 1.0);
+        AddBackdropEllipse(cx - 125 * s, cy - 88 * s, 250 * s, 176 * s, -24, 0.34,
+            null, BackdropOrbitBlue, 1.0);
+        AddBackdropEllipse(cx - 175 * s, cy - 125 * s, 350 * s, 250 * s, -18, 0.24,
+            null, BackdropOrbitDeep, 1.0);
+        AddBackdropEllipse(cx - 440 * s, cy - 260 * s, 880 * s, 520 * s, -10, 0.18,
+            null, BackdropOrbitDeep, 1.2);
+        AddBackdropEllipse(cx - 520 * s, cy - 310 * s, 1040 * s, 620 * s, -6, 0.12,
+            null, BackdropOrbitDeep, 1.0);
+
+        double width = TreeCanvasWidth;
+        double height = TreeCanvasHeight;
+        foreach ((double x, double y, double size, double opacity) in BackdropDots)
+        {
+            TraitBackdropDots.Add(new TraitBackdropDotViewModel
+            {
+                Left = x * width - size / 2.0,
+                Top = y * height - size / 2.0,
+                Size = size,
+                Opacity = opacity,
+            });
+        }
+
+        foreach ((double x, double y, double size, double angle, double opacity) in BackdropStars)
+        {
+            TraitBackdropStars.Add(new TraitBackdropStarViewModel
+            {
+                Left = x * width - size / 2.0,
+                Top = y * height - size / 2.0,
+                Size = size,
+                Angle = angle,
+                Opacity = opacity,
+            });
+        }
+    }
+
+    private void AddBackdropEllipse(
+        double left,
+        double top,
+        double width,
+        double height,
+        double angle,
+        double opacity,
+        Brush? fill,
+        Brush? stroke,
+        double strokeThickness)
+    {
+        TraitBackdropEllipses.Add(new TraitBackdropEllipseViewModel
+        {
+            Left = left,
+            Top = top,
+            Width = width,
+            Height = height,
+            Angle = angle,
+            Opacity = opacity,
+            Fill = fill,
+            Stroke = stroke,
+            StrokeThickness = strokeThickness,
+        });
+    }
+
+    private static SolidColorBrush CreateFrozenBrush(byte a, byte r, byte g, byte b)
+    {
+        var brush = new SolidColorBrush(Color.FromArgb(a, r, g, b));
+        brush.Freeze();
+        return brush;
+    }
+
+    private static RadialGradientBrush CreateRadialBrush(byte a, byte r, byte g, byte b)
+    {
+        var brush = new RadialGradientBrush
+        {
+            MappingMode = BrushMappingMode.RelativeToBoundingBox,
+            GradientOrigin = new Point(0.5, 0.5),
+            Center = new Point(0.5, 0.5),
+            RadiusX = 0.5,
+            RadiusY = 0.5,
+        };
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(a, r, g, b), 0));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0, r, g, b), 1));
+        brush.Freeze();
+        return brush;
     }
 
     private void OpenHeroPicker()

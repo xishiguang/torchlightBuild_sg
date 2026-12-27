@@ -831,6 +831,81 @@
                             </Border.Background>
                             <Viewbox Stretch="Uniform" StretchDirection="Both" Margin="4">
                                 <Grid Width="{Binding TreeCanvasWidth}" Height="{Binding TreeCanvasHeight}">
+                                    <!-- 星系底图：以基础特性为核心恒星的三层星轨、大弧线、光晕与星点 -->
+                                    <Canvas IsHitTestVisible="False">
+                                        <ItemsControl ItemsSource="{Binding TraitBackdropEllipses}" IsHitTestVisible="False">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <Canvas />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemContainerStyle>
+                                                <Style TargetType="ContentPresenter">
+                                                    <Setter Property="Canvas.Left" Value="{Binding Left}" />
+                                                    <Setter Property="Canvas.Top" Value="{Binding Top}" />
+                                                </Style>
+                                            </ItemsControl.ItemContainerStyle>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Ellipse Width="{Binding Width}" Height="{Binding Height}"
+                                                             Fill="{Binding Fill}" Stroke="{Binding Stroke}"
+                                                             StrokeThickness="{Binding StrokeThickness}"
+                                                             Opacity="{Binding Opacity}"
+                                                             RenderTransformOrigin="0.5,0.5">
+                                                        <Ellipse.RenderTransform>
+                                                            <RotateTransform Angle="{Binding Angle}" />
+                                                        </Ellipse.RenderTransform>
+                                                    </Ellipse>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+
+                                        <ItemsControl ItemsSource="{Binding TraitBackdropDots}" IsHitTestVisible="False">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <Canvas />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemContainerStyle>
+                                                <Style TargetType="ContentPresenter">
+                                                    <Setter Property="Canvas.Left" Value="{Binding Left}" />
+                                                    <Setter Property="Canvas.Top" Value="{Binding Top}" />
+                                                </Style>
+                                            </ItemsControl.ItemContainerStyle>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Ellipse Width="{Binding Size}" Height="{Binding Size}"
+                                                             Fill="#D7E4FF" Opacity="{Binding Opacity}" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+
+                                        <ItemsControl ItemsSource="{Binding TraitBackdropStars}" IsHitTestVisible="False">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <Canvas />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemContainerStyle>
+                                                <Style TargetType="ContentPresenter">
+                                                    <Setter Property="Canvas.Left" Value="{Binding Left}" />
+                                                    <Setter Property="Canvas.Top" Value="{Binding Top}" />
+                                                </Style>
+                                            </ItemsControl.ItemContainerStyle>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Path Data="M6,0 L8,4 L12,6 L8,8 L6,12 L4,8 L0,6 L4,4 Z"
+                                                          Fill="#E8B84A" Stretch="Uniform" Width="{Binding Size}" Height="{Binding Size}"
+                                                          Opacity="{Binding Opacity}" RenderTransformOrigin="0.5,0.5">
+                                                        <Path.RenderTransform>
+                                                            <RotateTransform Angle="{Binding Angle}" />
+                                                        </Path.RenderTransform>
+                                                    </Path>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </Canvas>
+
                                     <!-- 连线 -->
                                     <ItemsControl ItemsSource="{Binding TreeEdges}">
                                         <ItemsControl.ItemsPanel>
