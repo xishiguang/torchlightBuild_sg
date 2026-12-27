@@ -160,8 +160,8 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                     _lifeStat,
                     _shieldStat,
                     _manaStat,
-                    LinkedStat(DetailStatKind.Armor, "护甲", "#D6A85A", "护甲：基础值 0，计入护甲值、该装备护甲值与护甲和闪避值词缀"),
-                    LinkedStat(DetailStatKind.Evasion, "闪避", "#58D6A4", "闪避：基础值 0，计入闪避值、该装备闪避值与护甲和闪避值词缀"),
+                    LinkedStat(DetailStatKind.Armor, "护甲", "#D6A85A", "护甲：基础值 0，计入护甲值、该装备护甲值、护甲和闪避值与防御值词缀"),
+                    LinkedStat(DetailStatKind.Evasion, "闪避", "#58D6A4", "闪避：基础值 0，计入闪避值、该装备闪避值、护甲和闪避值与防御值词缀"),
                     LinkedStat(DetailStatKind.DamageReduction, "减伤", "#58D6A4", "减伤：通用「受到的伤害」负向词缀按乘区折算"),
                     LinkedStat(DetailStatKind.HitDamageReduction, "击中减伤", "#58C6FF", "击中减伤：受到的元素/物理/攻击/法术等类型伤害负向词缀按乘区折算"),
                     LinkedStat(DetailStatKind.DotDamageReduction, "持续减伤", "#58C6FF", "持续减伤：「受到的持续伤害」负向词缀按乘区折算"),
@@ -757,15 +757,20 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         {
             DetailTitle = "护盾 · 词缀影响明细";
             DetailAccentBrush = ToBrush(ShieldAccentHex);
-            DetailBaseLabel = "基础护盾";
-            DetailBaseValueText = FormatNumber(shield.BaseShield);
-            DetailBaseFormulaText = "玩家基础护盾为 0（不随等级变化）";
-            DetailFlatTotalText = FormatSigned(shield.FlatTotal);
-            DetailPercentTotalText = $"{FormatSigned(shield.PercentTotal)}%";
+            DetailBaseLabel = "基础值合计";
+            DetailBaseValueText = FormatNumber(shield.BaseSum);
+            DetailBaseFormulaText = $"固定 {FormatNumber(shield.FlatTotal)} + 装备 {FormatNumber(shield.EquipmentShieldTotal)}";
+            DetailFlatLabel = "百分比合计";
+            DetailFlatSubText = "最大护盾%与防御值%相加（不含该装备护盾%）";
+            DetailFlatTotalText = $"{FormatSigned(shield.PercentTotal)}%";
+            DetailPercentLabel = "额外合计";
+            DetailPercentTotalText = "0%";
+            DetailPercentSubText = "暂无额外护盾词缀，乘区为 ×1";
             DetailResultLabel = "最终护盾";
             DetailResultText = shield.RoundedMaxShield.ToString(CultureInfo.InvariantCulture);
-            DetailFormulaHint = "公式：最终护盾 =（基础护盾 0 + 基础值合计）×（1 + 百分比合计 ÷ 100）；计入最大护盾与该装备护盾，天赋树节点按已投入点数放大。";
-            DetailEmptyHint = "当前词缀列表中暂无影响护盾的词缀（如「+180 最大护盾」「+8% 最大护盾」「+50 该装备护盾」）。";
+            DetailResultSubText = "四舍五入取整";
+            DetailFormulaHint = "公式：最终护盾 = 基础值合计 ×（1 + 百分比合计 ÷ 100）×（1 + 额外合计 ÷ 100）。基础值合计 = 基础护盾 0 + 全局固定护盾 + 各装备自身护盾（每件装备先按自身「该装备护盾」固定值与百分比结算）；百分比合计计入最大护盾% 与防御值%，「该装备护盾%」只作用于当前装备基础值、不进入百分比合计。";
+            DetailEmptyHint = "当前词缀列表中暂无影响护盾的词缀（如「+180 最大护盾」「+8% 最大护盾」「+50 该装备护盾」「+10% 防御值」）。";
             DetailContributions = shield.Contributions.Select(AffixContributionDetailViewModel.FromShield).ToList();
         }
         else if (_openDetailKind == DetailStatKind.Mana && _lastMana is { } mana)

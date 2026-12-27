@@ -253,12 +253,14 @@ public static class AffixStatCalculator
                 row, "护甲", string.Empty, affixList, MatchArmor,
                 baseValue: 0, baseLabel: "基础护甲", baseFormula: "玩家基础护甲为 0（按当前口径不随等级自动增加）",
                 resultUnit: string.Empty, roundResult: true,
-                formulaHint: "公式：最终护甲 =（基础护甲 0 + 固定护甲合计）×（1 + 护甲提高% ÷ 100）× Π（1 + 额外护甲% ÷ 100）。计入护甲值、该装备护甲值与「护甲和闪避值」复合词缀；不含护甲减伤穿透与护甲有效率。"),
+                formulaHint: "公式：最终护甲值 = 基础值合计 ×（1 + 百分比合计 ÷ 100）×（1 + 额外合计 ÷ 100）。基础值合计 = 基础护甲 0 + 固定护甲词缀合计；百分比合计计入护甲值%、「防御值%」（与其他护甲百分比加算）等普通百分比；额外词缀独立相乘。不含护甲减伤穿透与护甲有效率。",
+                unifiedSummaryCards: true, resultLabelOverride: "最终护甲值"),
             CalcAffixStatRow.Evasion => CalcFlatPercentRow(
                 row, "闪避", string.Empty, affixList, MatchEvasion,
                 baseValue: 0, baseLabel: "基础闪避", baseFormula: "闪避基础值为 0（沿用当前面板设定）",
                 resultUnit: string.Empty, roundResult: true,
-                formulaHint: "公式：最终闪避 =（基础闪避 0 + 固定闪避合计）×（1 + 闪避值提高% ÷ 100）× Π（1 + 额外闪避% ÷ 100）。计入闪避值、该装备闪避值与「护甲和闪避值」复合词缀；不含闪避上限。"),
+                formulaHint: "公式：最终闪避值 = 基础值合计 ×（1 + 百分比合计 ÷ 100）×（1 + 额外合计 ÷ 100）。基础值合计 = 基础闪避 0 + 固定闪避词缀合计；百分比合计计入闪避值%、「防御值%」（与其他闪避百分比加算）等普通百分比；额外词缀独立相乘。不含闪避上限。",
+                unifiedSummaryCards: true, resultLabelOverride: "最终闪避值"),
             CalcAffixStatRow.DamageReduction => CalcReductionRow(
                 row, "减伤", affixList, MatchGeneralDamageReduction,
                 "受到的伤害（无类型限定）",
@@ -362,7 +364,7 @@ public static class AffixStatCalculator
     private static StatAffixResult CalcFlatPercentRow(
         CalcAffixStatRow row, string name, string flatUnit, BuildAffixList list, SegmentMatcher matcher,
         double baseValue, string baseLabel, string baseFormula, string resultUnit, bool roundResult, string formulaHint,
-        string? baseValueText = null)
+        string? baseValueText = null, bool unifiedSummaryCards = false, string? resultLabelOverride = null)
     {
         var contributions = new List<StatAffixContribution>();
         foreach ((string Segment, BuildAffixGroup Group, BuildAffixLine Line, int Mult) item in EnumerateSegments(list))
@@ -372,6 +374,12 @@ public static class AffixStatCalculator
                 if (!matcher(item.Segment, m, out double value, out bool isExtra) || value == 0)
                 {
                     continue;
+                }
+
+                // 「防御值%」统一作为普通百分比加算（不当作额外乘区）
+                if (m.Groups["label"].Success && m.Groups["label"].Value == "防御值")
+                {
+                    isExtra = false;
                 }
 
                 StatAffixContributionKind kind = isExtra
@@ -389,13 +397,30 @@ public static class AffixStatCalculator
         double shownResult = roundResult ? Math.Round(result + 1e-7, MidpointRounding.AwayFromZero) : result;
         string resultText = Num(shownResult) + resultUnit;
 
+        if (unifiedSummaryCards)
+        {
+            // 四块统一为：基础值合计 / 百分比合计 / 额外合计 / 最终属性值（ResultValue 公式不变）
+            double extraGain = (extraFactor - 1) * 100;
+            int extraCount = contributions.Count(c => c.Kind == StatAffixContributionKind.Extra);
+            return new StatAffixResult(
+                row, name, resultText, result, flat, pct, extraFactor,
+                "基础值合计", Num(baseValue + flat), $"基础 {Num(baseValue)} + 固定值合计 {Signed(flat)}",
+                "百分比合计", "普通百分比提高相加（含防御值%）", Signed(pct) + "%",
+                "额外合计", extraCount == 0 ? "无额外词缀时乘区为 ×1" : $"各额外词缀独立相乘的净增益（共 {extraCount} 条，乘区 ×{extraFactor.ToString("0.###", CultureInfo.InvariantCulture)}）",
+                Signed(extraGain) + "%",
+                resultLabelOverride ?? ("最终" + name), roundResult ? "四舍五入取整" : "按词缀加成折算",
+                formulaHint,
+                $"当前词缀列表中暂无影响{name}的词缀。",
+                contributions);
+        }
+
         return new StatAffixResult(
             row, name, resultText, result, flat, pct, extraFactor,
             baseLabel, baseValueText ?? Num(baseValue), baseFormula,
             "基础值合计", "固定值词缀相加（含复合词缀对应部分）", Signed(flat) + flatUnit,
             "百分比合计", contributions.Any(c => c.Kind == StatAffixContributionKind.Extra) ? "普通提高相加（额外词缀另按乘区折算）" : "所有百分比提高相加",
             Signed(pct) + "%",
-            name, roundResult ? "四舍五入取整" : "按词缀加成折算",
+            resultLabelOverride ?? name, roundResult ? "四舍五入取整" : "按词缀加成折算",
             formulaHint,
             $"当前词缀列表中暂无影响{name}的词缀。",
             contributions);
@@ -752,11 +777,11 @@ public static class AffixStatCalculator
             RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     private static Regex BuildArmorRegex()
-        => new(@"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*(?<pct>%?)\s*(?<label>(?:该装备)?护甲值|(?:点)?(?:护甲和闪避值|护甲与闪避值))(?![\u4e00-\u9fff])",
+        => new(@"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*(?<pct>%?)\s*(?<label>(?:该装备)?护甲值|(?:点)?(?:护甲和闪避值|护甲与闪避值)|防御值)(?![\u4e00-\u9fff])",
             RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     private static Regex BuildEvasionRegex()
-        => new(@"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*(?<pct>%?)\s*(?<label>(?:该装备)?闪避值|(?:点)?(?:护甲和闪避值|护甲与闪避值))(?![\u4e00-\u9fff])",
+        => new(@"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*(?<pct>%?)\s*(?<label>(?:该装备)?闪避值|(?:点)?(?:护甲和闪避值|护甲与闪避值)|防御值)(?![\u4e00-\u9fff])",
             RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     private static readonly Regex AttributePattern = new(

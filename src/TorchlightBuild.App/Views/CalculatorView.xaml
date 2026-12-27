@@ -694,7 +694,7 @@
                                         <TextBlock Text="{Binding DetailBaseLabel}" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" />
                                         <TextBlock Text="{Binding DetailBaseValueText}" FontSize="20" FontWeight="Bold" FontFamily="{StaticResource Font.Numeric}"
                                                    Foreground="{StaticResource Brush.TextPrimary}" Margin="0,2,0,1" />
-                                        <TextBlock Text="{Binding DetailBaseFormulaText}" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" />
+                                        <TextBlock Text="{Binding DetailBaseFormulaText}" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap" />
                                     </StackPanel>
                                 </Border>
                                 <Border Grid.Column="2" Background="{StaticResource Brush.InputBackground}" CornerRadius="7" Padding="10,8">
@@ -702,7 +702,7 @@
                                         <TextBlock Text="{Binding DetailFlatLabel}" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" />
                                         <TextBlock Text="{Binding DetailFlatTotalText}" FontSize="20" FontWeight="Bold" FontFamily="{StaticResource Font.Numeric}"
                                                    Foreground="#58C6FF" Margin="0,2,0,1" />
-                                        <TextBlock Text="{Binding DetailFlatSubText}" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" />
+                                        <TextBlock Text="{Binding DetailFlatSubText}" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap" />
                                     </StackPanel>
                                 </Border>
                                 <Border Grid.Column="4" Background="{StaticResource Brush.InputBackground}" CornerRadius="7" Padding="10,8">
@@ -710,7 +710,7 @@
                                         <TextBlock Text="{Binding DetailPercentLabel}" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" />
                                         <TextBlock Text="{Binding DetailPercentTotalText}" FontSize="20" FontWeight="Bold" FontFamily="{StaticResource Font.Numeric}"
                                                    Foreground="#E8C478" Margin="0,2,0,1" />
-                                        <TextBlock Text="{Binding DetailPercentSubText}" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" />
+                                        <TextBlock Text="{Binding DetailPercentSubText}" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap" />
                                     </StackPanel>
                                 </Border>
                                 <Border Grid.Column="6" Background="{StaticResource Brush.InputBackground}" BorderBrush="{Binding DetailAccentBrush}" BorderThickness="1" CornerRadius="7" Padding="10,8">
@@ -718,7 +718,7 @@
                                         <TextBlock Text="{Binding DetailResultLabel}" FontSize="11.5" Foreground="{Binding DetailAccentBrush}" />
                                         <TextBlock Text="{Binding DetailResultText}" FontSize="22" FontWeight="Bold" FontFamily="{StaticResource Font.Numeric}"
                                                    Foreground="{Binding DetailAccentBrush}" Margin="0,2,0,1" />
-                                        <TextBlock Text="{Binding DetailResultSubText}" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" />
+                                        <TextBlock Text="{Binding DetailResultSubText}" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap" />
                                     </StackPanel>
                                 </Border>
                             </Grid>
