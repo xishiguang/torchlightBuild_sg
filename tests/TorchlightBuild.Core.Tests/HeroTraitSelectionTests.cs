@@ -571,6 +571,18 @@ public class HeroTraitSelectionTests
     }
 
     [Fact]
+    public void BuildState_DefaultHero_Is_WisdomOfTheGods()
+    {
+        var state = new BuildState();
+        Hero hero = HeroDatabase.Default.Find(state.SelectedHeroId)!;
+
+        Assert.Equal("Wisdom_of_The_Gods", BuildState.DefaultHeroId);
+        Assert.Equal(BuildState.DefaultHeroId, state.SelectedHeroId);
+        Assert.NotNull(hero);
+        Assert.Equal("众神之伟智", hero.TraitName);
+    }
+
+    [Fact]
     public void TierAt_Clamps_To_Available_Range()
     {
         Hero anger = Hero("Anger");

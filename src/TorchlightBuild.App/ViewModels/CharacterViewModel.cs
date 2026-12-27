@@ -87,7 +87,7 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         OpenHeroPickerCommand = new RelayCommand(OpenHeroPicker);
         CloseHeroPickerCommand = new RelayCommand(CloseHeroPicker);
 
-        Hero initial = _database.Find(state.SelectedHeroId) ?? _database.Heroes[0];
+        Hero initial = _database.Find(state.SelectedHeroId) ?? _database.Find(BuildState.DefaultHeroId) ?? _database.Heroes[0];
         LoadHero(initial);
 
         _state.PropertyChanged += OnStatePropertyChanged;

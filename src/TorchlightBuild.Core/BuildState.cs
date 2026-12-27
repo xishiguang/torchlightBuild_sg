@@ -59,7 +59,7 @@ public sealed class BuildState : INotifyPropertyChanged
     private int _enemyLevel = 90;
 
     // ---------- 英雄与特性 ----------
-    private string _selectedHeroId = string.Empty;
+    private string _selectedHeroId = DefaultHeroId;
     private HeroTraitSelection? _heroTraits;
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -303,7 +303,10 @@ public sealed class BuildState : INotifyPropertyChanged
 
     // ==================== 英雄与英雄特性 ====================
 
-    /// <summary>当前选中的英雄 id（对应 <see cref="HeroDatabase"/> 中的 <see cref="Hero.Id"/>）；空串表示未选择。</summary>
+    /// <summary>默认英雄 id：神谕者 希雅 · 众神之伟智（用户口语常称“众生之伟智”）。</summary>
+    public const string DefaultHeroId = "Wisdom_of_The_Gods";
+
+    /// <summary>当前选中的英雄 id（对应 <see cref="HeroDatabase"/> 中的 <see cref="Hero.Id"/>）；默认为 <see cref="DefaultHeroId"/>。</summary>
     public string SelectedHeroId
     {
         get => _selectedHeroId;
