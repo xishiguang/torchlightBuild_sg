@@ -98,7 +98,7 @@ public class AngerTraitTests
     [Fact]
     public void Burst_BaseLevel20_Uses340PercentAndDualWieldAverage()
     {
-        var state = new BuildState { SelectedHeroId = BuildState.DefaultHeroId, SelectedSpecialSkillId = "Burst" };
+        var state = new BuildState { SelectedHeroId = BuildState.DefaultHeroId };
         BuildAffixList list = BuildAffixListBuilder.Build(state);
         IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats =
             AffixStatCalculator.Calculate(list, 0, 0, 0);
@@ -172,10 +172,9 @@ public class AngerTraitTests
     }
 
     [Fact]
-    public void BuildDataTransfer_RoundTrips_AngerRageBurst_AndFourthMemory()
+    public void BuildDataTransfer_RoundTrips_AngerRage_AndFourthMemory()
     {
         BuildState source = NewAngerState(75, berserk: false);
-        source.SelectedSpecialSkillId = SpecialSkillDatabase.BurstId;
         source.Memories.SetBaseTraitMemoryEnabled(true);
         source.Memories.BaseTraitMemory!.SetRarity(MemoryRarity.Pinnacle);
         MemoryAffixDefinition traitLevel = MemoryDatabase.Default.Affixes.Find("memory.origin.inherent.trait-level")!;
@@ -187,7 +186,6 @@ public class AngerTraitTests
 
         Assert.Equal(75, target.Rage);
         Assert.False(target.IsBerserk);
-        Assert.Equal(SpecialSkillDatabase.BurstId, target.SelectedSpecialSkillId);
         Assert.NotNull(target.Memories.BaseTraitMemory);
         Assert.Equal(4, target.Memories.BaseTraitMemory!.TraitLevelBonus);
         Hero anger = HeroDatabase.Default.Find("Anger")!;
@@ -251,6 +249,52 @@ public class AngerTraitTests
         Assert.Equal(0, burst.TriggerRate);
         Assert.Equal(0, burst.ExpectedDps);
         Assert.True(burst.ExpectedHit > 0);
+    }
+
+    [Fact]
+    public void Burst_AvailableInSkillSelection_OnlyForAngerHero()
+    {
+        SpecialSkillDefinition burst = Assert.Single(SpecialSkillDatabase.ForHero(SpecialSkillDatabase.BurstHeroId));
+        Assert.Same(SpecialSkillDatabase.Burst, burst);
+        Assert.Empty(SpecialSkillDatabase.ForHero(BuildState.DefaultHeroId));
+        Assert.Empty(SpecialSkillDatabase.ForHero(null));
+    }
+
+    [Fact]
+    public void CalculatorComputation_BurstSelectedAsSkill_ComputesBurstWithSkillLevelBonus()
+    {
+        BuildState state = NewAngerState(100, berserk: true);
+        var group = new BuildAffixGroup("装备", "测试", "测试装备", "", "#FFFFFF", new[]
+        {
+            new BuildAffixLine("前缀 1", "+5", "测试", "+5 攻击技能等级", false),
+        });
+        var list = new BuildAffixList(new[] { group }, Array.Empty<BuildAffixTab>(), 1, 1, 0);
+        Skill burstView = SpecialSkillDatabase.Burst.ToSkillView();
+        var weapon = new AttackWeaponSnapshot("主手", new[] { "100 - 100 物理伤害", "1.0 攻击速度", "500 暴击值" }, Array.Empty<WeaponAffixText>());
+        var input = new CalculatorComputationInput(
+            AffixList: list,
+            Level: state.Level,
+            EnemyLevel: state.EnemyLevel,
+            Strength: state.Strength,
+            Intelligence: state.Intelligence,
+            Dexterity: state.Dexterity,
+            SelectedSkillId: SpecialSkillDatabase.BurstId,
+            SelectedSkillRowIndex: -1,
+            SelectedSkill: burstView,
+            SelectedSkillLevel: SpecialSkillDatabase.Burst.BaseLevel,
+            Weapon: weapon,
+            HeroTraits: Snapshot(state),
+            SpecialSkill: SpecialSkillDatabase.Burst);
+
+        CalculatorComputationResult result = CalculatorComputation.Compute(input);
+
+        Assert.NotNull(result.Burst);
+        Assert.Equal(25, result.Burst!.SkillLevel);
+        Assert.Equal(Math.Pow(1.1, 5), result.Burst.SkillLevelMultiplier, 6);
+        Assert.True(result.Burst.ExpectedHit > 0);
+        Assert.True(result.Burst.TriggerRate > 0);
+        Assert.True(result.Burst.ExpectedDps > 0);
+        Assert.Equal(25, result.StatResults[CalcAffixStatRow.BurstSkillLevel].ResultValue);
     }
 
     [Fact]
