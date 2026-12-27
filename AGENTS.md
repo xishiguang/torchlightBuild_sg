@@ -993,7 +993,7 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
 
 | 节点 | 条件与折算 |
 | --- | --- |
-| `1100001` 众神之伟智（根，基础特性） | 神赐启用 且 `caps.Focus > 0` 且 **实际消耗层数 ≥ 有效聚能上限**（满层）→ 文本「额外 +N% 伤害」进 `GenericExtraDamage`（Lv.1 = +20%）。实际消耗层数 = `min(snapshot.DivineGiftConsumedFocusStacks, 当前聚能祝福层数)`：聚能祝福未勾选按 0 层计（`BlessingSnapshot` 为 `null` 的调用沿用配置消耗层数）；因此聚能祝福未勾选或层数低于上限时不满层，不触发。文本含「技能范围」（人造月亮 Lv.5）→ 神赐启用且实际消耗 > 0 时每层 +10% 技能范围 × `min(实际消耗, 5 + 额外叠层)` 进 `SkillRangePercent`（普通百分比；行值 = 100% × (1 + 合计%)）。 |
+| `1100001` 众神之伟智（根，基础特性） | 神赐启用 且 `caps.Focus > 0` 且 **实际消耗层数 ≥ 有效聚能上限**（满层）→ 文本「额外 +N% 伤害」进 `GenericExtraDamage`（Lv.1 = +20%，最高 Lv.5 = +52%）；**无暇预言**生效时该神赐增益可额外多叠 1 层（每层数值与根节点当前档位一致，`N × (1 + extraStack)`，同源叠层相加后作为单一额外乘区，如 Lv.1 + 无暇 = 额外 +40%、×1.4；Lv.5 + 无暇 = 额外 +104%、×2.04）。实际消耗层数 = `min(snapshot.DivineGiftConsumedFocusStacks, 当前聚能祝福层数)`：聚能祝福未勾选按 0 层计（`BlessingSnapshot` 为 `null` 的调用沿用配置消耗层数）；因此聚能祝福未勾选或层数低于上限时不满层，不触发。文本含「技能范围」（人造月亮 Lv.5）→ 神赐启用且实际消耗 > 0 时每层 +10% 技能范围 × `min(实际消耗, 5 + 额外叠层)` 进 `SkillRangePercent`（普通百分比；行值 = 100% × (1 + 合计%)）。 |
 | `1100011` 真知预言 | 每分配 1 个传奇中型天赋额外 +3% 伤害，上限 8 / 11 / 14 / 17 / 20 个（按档位文本解析 `上限 N 个`）；`min(LegendaryTalentCount, 上限) × 每层%` 进 `GenericExtraDamage`。 |
 | `1100012` 启示预言 | 仅当聚能 / 坚韧 / 灵动三祝福**均勾选且层数 ≥ 1** 时取「同时拥有」行「额外 +N% 伤害」进 `GenericExtraDamage`；`〔仅服务端〕` 行（Lv.1）不产生数值。 |
 | `1100021` 公正预言 | ① 祝福上限转移：`AdjustBlessingCaps` 令聚能上限 = 基础 4 + `max(三种祝福的上限加成)`（坚韧 / 灵动上限加成的最大值同步给聚能；`ConfigViewModel.RefreshCaps` 与 `MaterializeSegments` 的 `caps` 均使用修正后的 `EffectiveCaps`，满层判定也用它）；② 「额外 -N% 神赐冷却回复速度」（Lv.1 -25% ~ Lv.5 -5%）进 `DivineGiftCooldownRecoveryExtra`（额外乘区）。 |
@@ -1001,7 +1001,7 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
 | `1100023` 惩戒预言 | 灵动与聚能**均勾选**且 `AgilityStacks == FocusStacks ≥ 1` → ① 伤害幸运：授予幸运状态（`HeroTraitEffects.GrantsDamageLucky = true` + `DamageLuckySource`，由 `DamageLuckResolver` 按 roll 2 次取高期望统一作用于基础点伤，不再直接折算额外伤害乘区）；② 每层灵动额外 +N% 最大伤害（Lv.1 1% / 1.8% / 2.7% / 3.8% / 5%）× 层数，进 `ExtraDamageOnly`（仅额外伤害乘区与秒伤全元素额外乘区，不进通用 `CoreOutput` / `DamageBonus`）。配置页「伤害幸运」因该来源锁定勾选（见第 15 节）。 |
 | `1100031` 轮回预言 | 额外 +50% 神赐冷却回复速度 → `DivineGiftCooldownRecoveryExtra`（与公正预言叠乘）；神赐启用且实际消耗 > 0 时，每消耗一层聚能额外 +N% 伤害（Lv.1 5% / Lv.2 6.5% / Lv.3 8% / Lv.4 9.5% / Lv.5 11%，最多叠加 5 层 + 额外叠层）× `min(实际消耗, 上限)` → `GenericExtraDamage`（实际消耗 = `min(神赐配置消耗, 当前聚能祝福层数)`，未勾选聚能祝福按 0 层）。 |
 | `1100032` 告别预言 | 神赐启用且实际消耗 > 0 时，每消耗一层聚能 +N% 双倍伤害几率（Lv.1 4% ~ Lv.5 8%，最多叠加 8 次 + 额外叠层）× `min(实际消耗, 上限)` → `DoubleChance`。含「溢出 / 四倍」文本时启用四倍溢出：`doubleRawSum`（装备等双倍合计 + 特性双倍合计）> 100% 时溢出 `o = raw − 100` → 生成额外乘区贡献 `+o%`（相对双倍上限 ×2 的期望：溢出部分由 ×2 变 ×4，期望乘区 `1 + o/100`），`CustomLabel="四倍伤害"`；未溢出或未持有则不生成。`CalcDoubleDamageChance` 的溢出说明同步。 |
-| `1100033` 无暇预言 | 「额外叠加一次」→ `extraStack = 1`（给轮回 / 告别 / 人造月亮的叠层上限各 +1）；「±N% 技能效果持续时间」→ `SkillEffectDurationPercent`（普通百分比，「其他」行）。 |
+| `1100033` 无暇预言 | 「额外叠加一次」→ `extraStack = 1`：① 给轮回 / 告别 / 人造月亮的叠层上限各 +1；② 根节点「满层神赐额外 +N% 伤害」多叠 1 层（每层数值与众神之伟智基础特性当前档位一致，`N × (1 + extraStack)` 作为单一额外乘区，见根节点行）；「±N% 技能效果持续时间」→ `SkillEffectDurationPercent`（普通百分比，「其他」行）。 |
 
 ### 14.3 配置项 · 神赐
 
@@ -1011,8 +1011,8 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
 
 ### 14.4 测试
 
-- `tests/TorchlightBuild.Core.Tests/HeroTraitEffectsTests.cs`（11 项）：神赐默认值与配置通知；默认特性不再泄漏进通用正则；根节点满层条件；真知预言传奇天赋计数与档位封顶；启示预言三祝福条件与服务端行忽略；公正预言上限转移与冷却惩罚；庇护预言层数相等条件与防御值三分拆（护甲 / 闪避 / 护盾）；惩戒预言层数相等条件、授予伤害幸运（`GrantsDamageLucky`、锁定勾选、roll 2 次）与最大伤害额外（额外乘区不再含伤害幸运折算）；轮回 / 告别按消耗叠层、无暇叠层 +1 与持续时间、神赐关闭行为；告别双倍溢出四倍期望（含无告别 / 未溢出对照）；根节点 Lv.5 人造月亮技能范围与无暇 +1。
-- `AffixStatCalculatorTests.ReturnsAll36Rows_WithEmptyContributionsWhenListEmpty`（36 行）；`ShieldCalculatorTests.ExtraShieldPercent_MultipliesIndependently_NotInPercentTotal` 已按「额外 +15% 防御值进额外乘区」更新。全量测试 **746 项**（Debug 全部通过，`dotnet build` 0 警告 0 错误）。
+- `tests/TorchlightBuild.Core.Tests/HeroTraitEffectsTests.cs`（12 项）：神赐默认值与配置通知；默认特性不再泄漏进通用正则；根节点满层条件；真知预言传奇天赋计数与档位封顶；启示预言三祝福条件与服务端行忽略；公正预言上限转移与冷却惩罚；庇护预言层数相等条件与防御值三分拆（护甲 / 闪避 / 护盾）；惩戒预言层数相等条件、授予伤害幸运（`GrantsDamageLucky`、锁定勾选、roll 2 次）与最大伤害额外（额外乘区不再含伤害幸运折算）；轮回 / 告别按消耗叠层、无暇叠层 +1 与持续时间、神赐关闭行为；告别双倍溢出四倍期望（含无告别 / 未溢出对照）；根节点 Lv.5 人造月亮技能范围与无暇 +1；根节点满层额外增伤在无暇预言下多叠 1 层（Lv.1 40% / ×1.4、Lv.5 104% / ×2.04，未满层或关闭神赐不触发）。
+- `AffixStatCalculatorTests.ReturnsAll36Rows_WithEmptyContributionsWhenListEmpty`（36 行）；`ShieldCalculatorTests.ExtraShieldPercent_MultipliesIndependently_NotInPercentTotal` 已按「额外 +15% 防御值进额外乘区」更新。全量测试 **747 项**（Debug 全部通过，`dotnet build` 0 警告 0 错误）。
 
 ## 15. 伤害幸运 / 伤害特别幸运 / 暴击幸运（2026-12-27）
 

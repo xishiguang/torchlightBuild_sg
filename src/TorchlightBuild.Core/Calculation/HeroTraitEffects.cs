@@ -143,7 +143,8 @@ public sealed class HeroTraitEffects
 /// 1100023 惩戒预言：灵动层数 = 聚能层数时，授予伤害幸运（roll 2 次取高，见 <see cref="DamageLuckResolver"/>）+ 每层额外 +N% 最大伤害。
 /// 1100031 轮回预言：额外 +50% 神赐冷却回复速度；神赐每消耗一层聚能额外 +N% 伤害（最多叠加 5 层）。
 /// 1100032 告别预言：神赐每消耗一层聚能 +N% 双倍伤害几率（最多 8 次）；溢出双倍几率按 1% → 1% 几率转四倍伤害。
-/// 1100033 无暇预言：神赐增益额外叠加一次（+1 叠层上限）；技能效果持续时间 ±N%。
+/// 1100033 无暇预言：神赐增益额外叠加一次（+1 叠层上限：轮回 / 告别 / 人造月亮叠层上限各 +1，且满层神赐的额外增伤
+/// 可多叠 1 层、每层数值与根节点当前档位一致）；技能效果持续时间 ±N%。
 /// </para>
 /// </summary>
 public static class HeroTraitEffectBuilder
@@ -299,10 +300,18 @@ public static class HeroTraitEffectBuilder
                     double? per = ExtractNumber(line, @"额外\s*([+-]?\d+(?:\.\d+)?)\s*%\s*伤害");
                     if (per is { } p && divineEnabled && caps.Focus > 0 && consumed >= caps.Focus)
                     {
+                        // 无暇预言「神赐获得的增益可以额外叠加一次」：满层神赐的额外增伤属于神赐增益，
+                        // 可额外多叠 extraStack 层，每层数值与众神之伟智基础特性当前档位一致（Lv.1 20% ~ Lv.5 52%）。
+                        // 同源叠层先相加再作为单一额外乘区（与轮回预言叠层口径一致），而非两个独立乘区。
+                        int stacks = 1 + extraStack;
+                        double total = p * stacks;
+                        string explanation = extraStack > 0
+                            ? $"神赐消耗满层聚能祝福（{consumed} / {caps.Focus} 层）→ 每层额外 +{Num(p)}% 伤害 × {stacks} 层（1 层基础 + {extraStack} 层来自无暇预言「神赐增益额外叠加一次」，每层数值与众神之伟智基础特性一致）= 额外 +{Num(total)}%"
+                            : $"神赐消耗满层聚能祝福（{consumed} / {caps.Focus} 层）→ 额外 +{Num(p)}% 伤害";
                         genericExtra.Add(Make(
                             snapshot, root,
-                            $"神赐消耗满层聚能祝福（{consumed} / {caps.Focus} 层）→ 额外 +{Num(p)}% 伤害",
-                            p, StatAffixContributionKind.Extra, "神赐"));
+                            explanation,
+                            total, StatAffixContributionKind.Extra, "神赐"));
                     }
                 }
 
