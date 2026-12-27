@@ -271,7 +271,7 @@ public static class BuildAffixListBuilder
         string subtitle = $"{item.Definition.CategoryName} · {item.Base.TypeName} · {item.Rarity.DisplayName()} · 物品等级 {item.ItemLevel}";
         if (item.IsLegendary)
         {
-            subtitle += $" · {item.LegendaryTierLabel} 词缀";
+            subtitle += $" · 词缀档位 {item.LegendaryTierSummary}";
         }
         else if (item.IsVorax)
         {
@@ -286,10 +286,11 @@ public static class BuildAffixListBuilder
             IReadOnlyList<string> legendaryLines = item.LegendaryAffixLines;
             for (int i = 0; i < legendaryLines.Count; i++)
             {
+                bool isPlaceholder = item.Legendary!.Entries[i].Affix is null;
                 lines.Add(new BuildAffixLine(
                     SlotLabel: $"词缀 {i + 1}",
-                    TierBadge: item.LegendaryTierLabel,
-                    Name: "传奇词缀",
+                    TierBadge: item.LegendaryEntryTierLabelAt(i),
+                    Name: isPlaceholder ? "占位文本" : "传奇词缀",
                     Text: legendaryLines[i],
                     IsEmpty: false));
             }

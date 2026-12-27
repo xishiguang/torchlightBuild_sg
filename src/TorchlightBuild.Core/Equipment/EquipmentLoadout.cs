@@ -111,6 +111,7 @@ public sealed class EquipmentInstance
     private readonly EquipmentAffixChoice?[] _baseAffixes = new EquipmentAffixChoice?[BaseAffixSlotCount];
     private readonly EquipmentAffixChoice?[] _prefixes = new EquipmentAffixChoice?[CraftedSlotCount];
     private readonly EquipmentAffixChoice?[] _suffixes = new EquipmentAffixChoice?[CraftedSlotCount];
+    private readonly List<string> _legendaryEntryTiers = new();
 
     public EquipmentInstance(
         string instanceId,
@@ -168,7 +169,14 @@ public sealed class EquipmentInstance
         Definition = definition;
         Base = resolvedBase;
         Legendary = legendary;
-        LegendaryTier = legendary is not null ? normalizedTier : LegendaryAffixTier.NormalTier;
+        if (legendary is not null)
+        {
+            foreach (LegendaryEquipmentEntry entry in legendary.Entries)
+            {
+                _legendaryEntryTiers.Add(entry.Affix is not null ? normalizedTier : string.Empty);
+            }
+        }
+
         VoraxLimb = voraxLimb;
         StitchedLegendary = stitchedLegendary;
         StitchedLegendaryTier = stitchedLegendary is not null ? normalizedStitchTier : string.Empty;
@@ -191,30 +199,147 @@ public sealed class EquipmentInstance
     /// <summary>具体装备基底（如 寂夜破空之爪、猎龙者利爪），决定固有词条。</summary>
     public EquipmentBaseDefinition Base { get; }
 
-    /// <summary>来源传奇装备定义（非 <c>null</c> 时表示传奇装备，词缀固定、不可打造编辑）。</summary>
+    /// <summary>来源传奇装备定义（非 <c>null</c> 时表示传奇装备，词缀数量固定、每条词缀阶级可独立在 T1 / T0 间切换）。</summary>
     public LegendaryEquipmentDefinition? Legendary { get; }
 
-    /// <summary>是否传奇装备（固定词缀，暗金色）。</summary>
+    /// <summary>是否传奇装备（固定词缀数量，暗金色）。</summary>
     public bool IsLegendary => Legendary is not null;
 
-    /// <summary>传奇装备所选词缀等级：<c>1</c>（T1 普通档）/ <c>0</c>（T0 侵蚀档）。</summary>
-    public string LegendaryTier { get; }
+    /// <summary>
+    /// 传奇装备词缀等级统一值：全部真实词缀同为 T1 或同为 T0 时返回 <c>1</c> / <c>0</c>；混合档位时返回空串（非传奇装备为 <c>1</c>）。
+    /// </summary>
+    public string LegendaryTier => Legendary is null ? LegendaryAffixTier.NormalTier : UniformLegendaryTier() ?? string.Empty;
 
-    /// <summary>传奇装备词缀等级徽标（<c>T1</c> / <c>T0</c>）；打造装备为空。</summary>
-    public string LegendaryTierLabel => Legendary is null ? string.Empty : "T" + LegendaryTier;
+    /// <summary>传奇装备词缀等级徽标：统一档位时为 <c>T1</c> / <c>T0</c>，混合档位时为 <c>混合档位</c>；打造装备为空。</summary>
+    public string LegendaryTierLabel => Legendary is null
+        ? string.Empty
+        : UniformLegendaryTier() is { } uniform ? "T" + uniform : "混合档位";
 
-    /// <summary>传奇装备按页面顺序展示的词缀行（真实词缀取所选 T1 / T0 档文本，占位文本原样保留）；打造装备为空。</summary>
-    public IReadOnlyList<string> LegendaryAffixLines => Legendary is null
-        ? Array.Empty<string>()
-        : Legendary.Entries.Select(e =>
+    /// <summary>传奇装备档位分布摘要：统一档位为 <c>T1</c> / <c>T0</c>，混合档位为 <c>T1×n / T0×m</c>（只统计真实词缀）。</summary>
+    public string LegendaryTierSummary
+    {
+        get
         {
-            if (e.Affix is null)
+            if (Legendary is null)
             {
-                return e.Placeholder!;
+                return string.Empty;
             }
 
-            return (e.Affix.FindTier(LegendaryTier) ?? e.Affix.T1).Text;
-        }).ToList();
+            if (UniformLegendaryTier() is { } uniform)
+            {
+                return "T" + uniform;
+            }
+
+            int n1 = 0, n0 = 0;
+            for (int i = 0; i < Legendary.Entries.Count; i++)
+            {
+                if (Legendary.Entries[i].Affix is null)
+                {
+                    continue;
+                }
+
+                if (_legendaryEntryTiers[i] == LegendaryAffixTier.NormalTier)
+                {
+                    n1++;
+                }
+                else
+                {
+                    n0++;
+                }
+            }
+
+            return $"T1×{n1} / T0×{n0}";
+        }
+    }
+
+    /// <summary>获取第 <paramref name="entryIndex"/> 个词条位的档位（真实词缀为 <c>1</c> 或 <c>0</c>，占位文本或非传奇返回空串）。</summary>
+    public string LegendaryEntryTierAt(int entryIndex)
+    {
+        if (Legendary is null || entryIndex < 0 || entryIndex >= _legendaryEntryTiers.Count)
+        {
+            return string.Empty;
+        }
+
+        return _legendaryEntryTiers[entryIndex];
+    }
+
+    /// <summary>获取第 <paramref name="entryIndex"/> 个词条位的档位徽标（<c>T1</c> / <c>T0</c>；占位文本或打造装备为空串）。</summary>
+    public string LegendaryEntryTierLabelAt(int entryIndex)
+        => LegendaryEntryTierAt(entryIndex) is { Length: > 0 } tier ? "T" + tier : string.Empty;
+
+    /// <summary>单独设置第 <paramref name="entryIndex"/> 个词条位的词缀档位（<c>1</c> = T1 普通 / <c>0</c> = T0 侵蚀）；占位文本或非法参数返回 <c>false</c>。</summary>
+    public bool SetLegendaryEntryTier(int entryIndex, string tier)
+    {
+        string normalized = (tier ?? string.Empty).Trim();
+        if (Legendary is null
+            || entryIndex < 0
+            || entryIndex >= Legendary.Entries.Count
+            || Legendary.Entries[entryIndex].Affix is null
+            || (normalized != LegendaryAffixTier.NormalTier && normalized != LegendaryAffixTier.CorrodedTier))
+        {
+            return false;
+        }
+
+        _legendaryEntryTiers[entryIndex] = normalized;
+        return true;
+    }
+
+    private string? UniformLegendaryTier()
+    {
+        if (Legendary is null)
+        {
+            return null;
+        }
+
+        string? common = null;
+        for (int i = 0; i < Legendary.Entries.Count; i++)
+        {
+            if (Legendary.Entries[i].Affix is null)
+            {
+                continue;
+            }
+
+            string tier = _legendaryEntryTiers[i];
+            if (common is null)
+            {
+                common = tier;
+            }
+            else if (!string.Equals(common, tier, StringComparison.Ordinal))
+            {
+                return null;
+            }
+        }
+
+        return common ?? LegendaryAffixTier.NormalTier;
+    }
+
+    /// <summary>传奇装备按页面顺序展示的词缀行（各真实词缀取自身所选 T1 / T0 档文本，占位文本原样保留）；打造装备为空。</summary>
+    public IReadOnlyList<string> LegendaryAffixLines
+    {
+        get
+        {
+            if (Legendary is null)
+            {
+                return Array.Empty<string>();
+            }
+
+            var lines = new List<string>(Legendary.Entries.Count);
+            for (int i = 0; i < Legendary.Entries.Count; i++)
+            {
+                LegendaryEquipmentEntry e = Legendary.Entries[i];
+                if (e.Affix is null)
+                {
+                    lines.Add(e.Placeholder!);
+                }
+                else
+                {
+                    lines.Add((e.Affix.FindTier(_legendaryEntryTiers[i]) ?? e.Affix.T1).Text);
+                }
+            }
+
+            return lines;
+        }
+    }
 
     /// <summary>渴瘾肢体定义（非 <c>null</c> 时表示渴瘾装备，使用独立词缀库，名称红色，最多同时穿戴 1 件）。</summary>
     public VoraxLimbDefinition? VoraxLimb { get; }
@@ -613,9 +738,14 @@ public sealed class EquipmentInstance
     public EquipmentInstance CreateCopy(string instanceId)
     {
         var copy = new EquipmentInstance(
-            instanceId, Definition, AffixSet, ItemLevel, Base, Rarity, Legendary, LegendaryTier,
+            instanceId, Definition, AffixSet, ItemLevel, Base, Rarity, Legendary, UniformLegendaryTier() ?? LegendaryAffixTier.NormalTier,
             VoraxLimb, StitchedLegendary, StitchedLegendaryTier);
         copy.CopyCraftFrom(this);
+        for (int i = 0; i < _legendaryEntryTiers.Count && i < copy._legendaryEntryTiers.Count; i++)
+        {
+            copy._legendaryEntryTiers[i] = _legendaryEntryTiers[i];
+        }
+
         return copy;
     }
 
@@ -647,6 +777,14 @@ public sealed class EquipmentInstance
         {
             _prefixes[i] = other._prefixes[i];
             _suffixes[i] = other._suffixes[i];
+        }
+
+        if (IsLegendary && other.IsLegendary)
+        {
+            for (int i = 0; i < _legendaryEntryTiers.Count && i < other._legendaryEntryTiers.Count; i++)
+            {
+                _legendaryEntryTiers[i] = other._legendaryEntryTiers[i];
+            }
         }
     }
 
@@ -863,8 +1001,9 @@ public sealed class EquipmentLoadout
     }
 
     /// <summary>
-    /// 把传奇装备库中的一件传奇装备加入装备库：名称用传奇装备名、品质暗金色、词缀固定（所选 T1 普通档或 T0 侵蚀档与占位文本），
-    /// 物品等级取该装备需求等级；类型必须在装备物品库中，否则抛 <see cref="ArgumentException"/>。
+    /// 把传奇装备库中的一件传奇装备加入装备库：名称用传奇装备名、品质暗金色、词缀数量固定（默认全部真实词缀为 T1 普通档，可用
+    /// <see cref="EquipmentInstance.SetLegendaryEntryTier"/> 逐条改为 T0 侵蚀档；占位文本原样保留），物品等级取需求等级；
+    /// 类型必须在装备物品库中，否则抛 <see cref="ArgumentException"/>。
     /// </summary>
     public EquipmentInstance AddLegendary(
         LegendaryEquipmentDefinition definition,

@@ -453,7 +453,7 @@
                     </StackPanel>
                 </Grid>
 
-                <TextBlock Grid.Row="1" Text="已保存的打造装备与传奇装备；打造装备点「词缀」可编辑，点「装备」穿戴"
+                <TextBlock Grid.Row="1" Text="打造装备点「词缀」编辑打造词缀；传奇装备点「词缀阶级」逐条选 T1 / T0；点「装备」穿戴"
                            FontSize="11.5" Foreground="#8C96AB" Margin="2,0,0,10" TextWrapping="Wrap" />
 
                 <Grid Grid.Row="2">
@@ -521,6 +521,10 @@
                                                 <Button Content="词缀" Style="{StaticResource EquipSmallButtonStyle}"
                                                         Command="{Binding EditAffixCommand}" Padding="10,3" Margin="0,0,7,0"
                                                         Visibility="{Binding IsCrafted, Converter={StaticResource BoolToVisibility}}" />
+                                                <Button Content="词缀阶级" Style="{StaticResource EquipSmallButtonStyle}"
+                                                        Command="{Binding EditLegendaryTiersCommand}" Padding="10,3" Margin="0,0,7,0"
+                                                        ToolTip="逐条修改这件传奇装备各条词缀的 T1 普通档 / T0 侵蚀档"
+                                                        Visibility="{Binding IsLegendary, Converter={StaticResource BoolToVisibility}}" />
                                                 <Button Content="装备" Style="{StaticResource EquipAddButtonStyle}"
                                                         Command="{Binding EquipCommand}" Padding="12,3" />
                                             </StackPanel>
@@ -580,7 +584,7 @@
                                 FontSize="17" Padding="26,12" MinWidth="220" Margin="0,12,0,0"
                                 Foreground="#FF6B6D" Background="#2B1216" BorderBrush="#FF4D4F"
                                 ToolTip="选择一件渴瘾肢体，使用渴瘾专属基础 / 打造词缀库，可选 1 件缝合传奇装备并将其词缀加入前 / 后缀；名称红色，最多同时穿戴 1 件" />
-                        <TextBlock Text="打造装备：基底固有词条 + 仅珍品可选基础词条最多 2 条 · 前缀 3 条 · 后缀 3 条&#x0a;至臻词缀与进阶词缀各最多 2 条，超限不可保存&#x0a;传奇装备：来自传奇装备库，选 T1 / T0 档词缀，词缀固定、不可编辑，可穿戴与移除&#x0a;渴瘾装备：专属词缀库 + 可选 1 件缝合传奇装备，名称红色，最多同时穿戴 1 件"
+                        <TextBlock Text="打造装备：基底固有词条 + 仅珍品可选基础词条最多 2 条 · 前缀 3 条 · 后缀 3 条&#x0a;至臻词缀与进阶词缀各最多 2 条，超限不可保存&#x0a;传奇装备：来自传奇装备库，默认按 T1 普通档加入，点卡片「词缀阶级」可逐条改 T1 / T0&#x0a;渴瘾装备：专属词缀库 + 可选 1 件缝合传奇装备，名称红色，最多同时穿戴 1 件"
                                    FontSize="12" Foreground="#8C96AB" TextAlignment="Center" LineHeight="20" Margin="0,16,0,0" />
                     </StackPanel>
                 </Grid>
@@ -942,7 +946,7 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="点击卡片选择词缀等级后加入装备库；加入后名称暗金色，词缀固定不可编辑" FontSize="12"
+                        <TextBlock Text="点击卡片直接按默认 T1 普通档加入装备库，随后即可逐条选择每条词缀的 T1 / T0 阶级" FontSize="12"
                                    Foreground="#8C96AB" VerticalAlignment="Center" />
                         <Button Grid.Column="1" Content="完成" Style="{StaticResource EquipSmallButtonStyle}"
                                 Command="{Binding CloseLegendaryDialogCommand}" Padding="18,6" />
@@ -951,10 +955,10 @@
             </Border>
         </Grid>
 
-        <!-- ==================== 传奇装备词缀等级选择弹窗（T1 普通档 / T0 侵蚀档） ==================== -->
+        <!-- ==================== 传奇装备逐条词缀阶级弹窗（加入装备库后 / 卡片「词缀阶级」按钮打开，逐条选 T1 / T0） ==================== -->
         <Grid Panel.ZIndex="95" Background="#C8000000"
-              Visibility="{Binding IsLegendaryTierDialogOpen, Converter={StaticResource BoolToVisibility}}">
-            <Border Width="880" MaxHeight="620" Margin="16"
+              Visibility="{Binding IsLegendaryAffixTierDialogOpen, Converter={StaticResource BoolToVisibility}}">
+            <Border Width="980" MaxHeight="700" Margin="16"
                     HorizontalAlignment="Center" VerticalAlignment="Center"
                     Background="#141923" BorderBrush="#C89B3C" BorderThickness="1.2" CornerRadius="12" Padding="18,16">
                 <Grid>
@@ -972,66 +976,80 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Border Width="4" Height="18" CornerRadius="2" Background="#C89B3C" VerticalAlignment="Center" />
-                            <TextBlock Text="选择传奇装备词缀等级" FontSize="17" FontWeight="Bold" Foreground="#F4F6FA" Margin="9,0,0,0" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding LegendaryAffixTierDialogTitle}" FontSize="17" FontWeight="Bold"
+                                       Foreground="#F4F6FA" Margin="9,0,0,0" VerticalAlignment="Center" />
                         </StackPanel>
-                        <Button Grid.Column="1" Content="返回" Style="{StaticResource EquipSmallButtonStyle}"
-                                Command="{Binding BackToLegendaryListCommand}" Padding="12,4" />
+                        <Button Grid.Column="1" Content="完成" Style="{StaticResource EquipSmallButtonStyle}"
+                                Command="{Binding CloseLegendaryAffixTierDialogCommand}" Padding="18,5" FontSize="13" />
                     </Grid>
 
                     <StackPanel Grid.Row="1" Margin="2,8,0,12">
-                        <TextBlock Text="{Binding SelectedLegendaryTitleText}" FontSize="13" FontWeight="Bold"
-                                   Foreground="#E8C478" TextWrapping="Wrap" />
-                        <TextBlock Text="传奇装备的词缀分 T1 普通档与 T0 侵蚀档：选择档位后按该档固定词缀加入装备库（不可打造编辑）"
-                                   FontSize="11.5" Foreground="#8C96AB" Margin="0,4,0,0" TextWrapping="Wrap" />
+                        <TextBlock Text="每条词缀可独立选择 T1 普通档或 T0 侵蚀档，修改即时生效；占位文本不随档位变化。装备已穿戴时会同步更新计算页词缀与数值。"
+                                   FontSize="11.5" Foreground="#8C96AB" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding LegendaryAffixTierSummaryText}" FontSize="12" FontWeight="Bold"
+                                   Foreground="#E8C478" Margin="0,5,0,0" />
                     </StackPanel>
 
                     <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <ItemsControl ItemsSource="{Binding LegendaryTierOptions}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <UniformGrid Rows="1" Columns="2" />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
+                        <ItemsControl ItemsSource="{Binding LegendaryEntryTierRows}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Button Style="{StaticResource CraftSelectCardStyle}" Margin="0,0,10,0" Padding="12,10"
-                                            VerticalAlignment="Stretch" HorizontalAlignment="Stretch"
-                                            Command="{Binding SelectCommand}">
-                                        <StackPanel>
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="{Binding TierLabel}" FontSize="13" FontWeight="Bold"
-                                                           Foreground="#C89B3C" FontFamily="{StaticResource Font.Numeric}" />
-                                                <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="Bold"
-                                                           Foreground="#F4F6FA" Margin="8,0,0,0" />
+                                    <Border Background="#0E121B" BorderBrush="#2A3446" BorderThickness="1"
+                                            CornerRadius="8" Padding="12,10" Margin="0,0,0,8">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="150" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <StackPanel Grid.Column="0" Margin="0,0,12,0" VerticalAlignment="Center">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="{Binding SlotLabel}" FontSize="12.5" FontWeight="SemiBold"
+                                                               Foreground="#C89B3C" VerticalAlignment="Center" />
+                                                    <Border Background="#231D12" BorderBrush="{Binding TierBadgeBrush}" BorderThickness="1"
+                                                            CornerRadius="7" Padding="6,0" Margin="8,0,0,0"
+                                                            Visibility="{Binding HasTierBadge, Converter={StaticResource BoolToVisibility}}">
+                                                        <TextBlock Text="{Binding TierBadge}" FontSize="11" FontWeight="Bold"
+                                                                   Foreground="{Binding TierBadgeBrush}" FontFamily="{StaticResource Font.Numeric}" />
+                                                    </Border>
+                                                </StackPanel>
+
+                                                <ComboBox Style="{StaticResource EquipRollComboBoxStyle}" Width="126" Height="28" Margin="0,8,0,0"
+                                                          ItemsSource="{Binding Options}"
+                                                          SelectedItem="{Binding SelectedOption, Mode=TwoWay}"
+                                                          HorizontalAlignment="Left"
+                                                          Visibility="{Binding HasAffix, Converter={StaticResource BoolToVisibility}}"
+                                                          ToolTip="选择本条词缀的档位">
+                                                    <ComboBox.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <TextBlock Text="{Binding Label}" Foreground="#F4F6FA" FontSize="12.5"
+                                                                       ToolTip="{Binding ToolTip}" />
+                                                        </DataTemplate>
+                                                    </ComboBox.ItemTemplate>
+                                                </ComboBox>
+                                                <TextBlock Text="固定占位文本" FontSize="11" Foreground="#6E778C" Margin="0,8,0,0"
+                                                           Visibility="{Binding IsPlaceholder, Converter={StaticResource BoolToVisibility}}" />
                                             </StackPanel>
-                                            <TextBlock Text="{Binding Description}" FontSize="11" Foreground="#8C96AB"
-                                                       TextWrapping="Wrap" Margin="0,4,0,0" />
-                                            <Border Background="#0A0E15" BorderBrush="#2A3446" BorderThickness="1" CornerRadius="6"
-                                                    Padding="8,6" Margin="0,8,0,0">
-                                                <TextBlock Text="{Binding AffixSummary}" FontSize="11.5" Foreground="#DCE6F5"
-                                                           TextWrapping="Wrap" LineHeight="17" />
-                                            </Border>
-                                        </StackPanel>
-                                    </Button>
+
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Text}" FontSize="12.5" FontWeight="SemiBold"
+                                                           Foreground="#F4F6FA" TextWrapping="Wrap" LineHeight="18" />
+                                                <StackPanel Margin="0,5,0,0" Visibility="{Binding HasAffix, Converter={StaticResource BoolToVisibility}}">
+                                                    <TextBlock Text="{Binding T1Preview}" FontSize="10.5" Foreground="#AEB8CC"
+                                                               TextWrapping="Wrap" LineHeight="15" />
+                                                    <TextBlock Text="{Binding T0Preview}" FontSize="10.5" Foreground="#C9A0F0"
+                                                               TextWrapping="Wrap" LineHeight="15" Margin="0,2,0,0" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </ScrollViewer>
 
-                    <Grid Grid.Row="3" Margin="0,12,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="{Binding SelectedLegendaryTierSummaryText}" FontSize="12" FontWeight="Bold"
-                                   Foreground="#9CE8A8" VerticalAlignment="Center" />
-                        <StackPanel Grid.Column="1" Orientation="Horizontal">
-                            <Button Content="返回列表" Style="{StaticResource EquipSmallButtonStyle}"
-                                    Command="{Binding BackToLegendaryListCommand}" Padding="16,6" Margin="0,0,10,0" />
-                            <Button Content="加入装备库" Style="{StaticResource EquipAddButtonStyle}"
-                                    Command="{Binding ConfirmLegendaryTierCommand}" Padding="18,6" FontSize="13.5" />
-                        </StackPanel>
-                    </Grid>
+                    <TextBlock Grid.Row="3" Text="提示：所有修改即时写入这件传奇装备并保留在装备库中；点击右上角「完成」关闭本窗口。"
+                               FontSize="11.5" Foreground="#8C96AB" Margin="2,12,0,0" />
                 </Grid>
             </Border>
         </Grid>

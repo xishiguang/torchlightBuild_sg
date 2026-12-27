@@ -370,6 +370,39 @@ public class BuildAffixListTests
     }
 
     [Fact]
+    public void Legendary_PerAffix_Tier_Changes_UpdateBadges_And_LifeCalculation_When_Equipped()
+    {
+        var state = new BuildState();
+        LegendaryEquipmentDefinition def = LegendaryEquipmentDatabase.Default.Find("boors-iron-crown")!;
+        EquipmentInstance inst = state.Equipment.AddLegendary(def);
+        Assert.True(state.Equipment.Equip(inst.InstanceId, EquipmentLoadout.HelmetSlot));
+
+        int lifeIdx = def.Entries.ToList().FindIndex(e => e.Affix is not null && e.Affix.T1.Text.Contains("最大生命") && !e.Affix.T1.Text.Contains("%"));
+        int otherIdx = Enumerable.Range(0, def.Entries.Count).First(i => i != lifeIdx && def.Entries[i].Affix is not null && def.Entries[i].Affix!.T1.Text != def.Entries[i].Affix!.T0.Text);
+        Assert.True(lifeIdx >= 0 && otherIdx >= 0);
+
+        BuildAffixGroup group = BuildAffixListBuilder.Build(state).Groups.Single(g => g.SourceTab == "装备");
+        Assert.All(group.Lines, l => Assert.Equal("T1", l.TierBadge));
+        double t1LifeFlat = TorchlightBuild.Core.Calculation.LifeCalculator.Calculate(state).FlatTotal;
+
+        // 先只把非生命那条词缀切到 T0：生命不受影响，只有对应词条徽标变 T0
+        Assert.True(inst.SetLegendaryEntryTier(otherIdx, LegendaryAffixTier.CorrodedTier));
+        group = BuildAffixListBuilder.Build(state).Groups.Single(g => g.SourceTab == "装备");
+        Assert.Equal("T0", group.Lines[otherIdx].TierBadge);
+        Assert.Equal(def.Entries[otherIdx].Affix!.T0.Text, group.Lines[otherIdx].Text);
+        Assert.Equal("T1", group.Lines[lifeIdx].TierBadge);
+        Assert.Equal(t1LifeFlat, TorchlightBuild.Core.Calculation.LifeCalculator.Calculate(state).FlatTotal, 6);
+        Assert.NotEqual("混合档位", group.ItemSubtitle); // 占位副标题不会使用内部枚举串
+
+        // 再把生命词缀切到 T0：词缀文本与生命计算同步更新（T1 区间上限 170 -> T0 固定 250）
+        Assert.True(inst.SetLegendaryEntryTier(lifeIdx, LegendaryAffixTier.CorrodedTier));
+        group = BuildAffixListBuilder.Build(state).Groups.Single(g => g.SourceTab == "装备");
+        Assert.Equal("T0", group.Lines[lifeIdx].TierBadge);
+        Assert.Equal(def.Entries[lifeIdx].Affix!.T0.Text, group.Lines[lifeIdx].Text);
+        Assert.Equal(250, TorchlightBuild.Core.Calculation.LifeCalculator.Calculate(state).FlatTotal - (t1LifeFlat - 170), 6);
+    }
+
+    [Fact]
     public void Build_EquippedLegendary_ListsFixedTierAffixesWithAccent()
     {
         var state = new BuildState();

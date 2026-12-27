@@ -823,4 +823,51 @@ public class EquipmentLoadoutTests
         Assert.Equal(affix.T0.Text, t0.CreateCopy("copy").LegendaryAffixLines[affixIndex]);
         Assert.Throws<ArgumentException>(() => loadout.AddLegendary(legendary, "2"));
     }
+
+    [Fact]
+    public void Legendary_PerAffix_Tier_Override_Is_Independent_And_Preserved_On_Copy()
+    {
+        var loadout = new EquipmentLoadout(Db);
+        LegendaryEquipmentDefinition def = LegendaryEquipmentDatabase.Default.Items
+            .First(l => l.Entries.Count(e => e.Affix is not null && e.Affix.T1.Text != e.Affix.T0.Text) >= 2);
+        int firstAffix = def.Entries.ToList().FindIndex(e => e.Affix is not null && e.Affix.T1.Text != e.Affix.T0.Text);
+        int secondAffix = Enumerable.Range(firstAffix + 1, def.Entries.Count - firstAffix - 1).FirstOrDefault(i => def.Entries[i].Affix is not null && def.Entries[i].Affix!.T1.Text != def.Entries[i].Affix!.T0.Text, -1);
+        Assert.True(firstAffix >= 0 && secondAffix > firstAffix);
+
+        // 默认加入即全部 T1
+        EquipmentInstance inst = loadout.AddLegendary(def);
+        Assert.Equal("1", inst.LegendaryTier);
+        Assert.Equal("T1", inst.LegendaryTierLabel);
+        Assert.Equal("T1", inst.LegendaryTierSummary);
+
+        // 只改第二条真实词缀到 T0，第一条仍保持 T1
+        Assert.True(inst.SetLegendaryEntryTier(secondAffix, LegendaryAffixTier.CorrodedTier));
+        Assert.Equal(def.Entries[firstAffix].Affix!.T1.Text, inst.LegendaryAffixLines[firstAffix]);
+        Assert.Equal(def.Entries[secondAffix].Affix!.T0.Text, inst.LegendaryAffixLines[secondAffix]);
+        Assert.Equal("T1", inst.LegendaryEntryTierLabelAt(firstAffix));
+        Assert.Equal("T0", inst.LegendaryEntryTierLabelAt(secondAffix));
+        Assert.Equal(string.Empty, inst.LegendaryTier);
+        Assert.Equal("混合档位", inst.LegendaryTierLabel);
+        Assert.Equal("T1×" + (def.AffixCount - 1) + " / T0×1", inst.LegendaryTierSummary);
+
+        // 非法档位与占位文本拒绝修改
+        Assert.False(inst.SetLegendaryEntryTier(secondAffix, "2"));
+        Assert.False(inst.SetLegendaryEntryTier(-1, "0"));
+        Assert.False(loadout.Add("claw").SetLegendaryEntryTier(0, "0"));
+        for (int i = 0; i < def.Entries.Count; i++)
+        {
+            if (def.Entries[i].Affix is null)
+            {
+                Assert.False(inst.SetLegendaryEntryTier(i, "0"));
+                Assert.Equal(string.Empty, inst.LegendaryEntryTierLabelAt(i));
+            }
+        }
+
+        // 复制保留逐条档位
+        EquipmentInstance copy = inst.CreateCopy("copy");
+        Assert.Equal(inst.LegendaryAffixLines, copy.LegendaryAffixLines);
+        Assert.Equal("T1×" + (def.AffixCount - 1) + " / T0×1", copy.LegendaryTierSummary);
+        copy.SetLegendaryEntryTier(firstAffix, LegendaryAffixTier.CorrodedTier);
+        Assert.Equal(def.Entries[firstAffix].Affix!.T1.Text, inst.LegendaryAffixLines[firstAffix]); // 互不影响
+    }
 }
