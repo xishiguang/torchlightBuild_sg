@@ -820,13 +820,24 @@ public class AffixCatalogTests
         const int start = 247 + 1014 + 2534 + 111 + 1437;
         Assert.Equal(3906 + 1437, start);
         Assert.Equal(Revival.All.Select(a => $"memory_revival.{a.Id}"), All.Skip(start).Select(e => e.Id));
-        Assert.All(All.Skip(start), e =>
+        Assert.All(Revival.All.Select((definition, index) => (definition, entry: All[start + index])), pair =>
         {
-            Assert.Equal(AffixCatalogBuilder.MemoryRevivalLibraryLabel, e.Library);
-            Assert.Equal(AffixCatalogBuilder.TalentTierPanelTitle, e.TierPanelTitle);
-            Assert.Contains(MemoryRevivalRules.TargetScope, e.Tags);
-            Assert.Contains(MemoryRevivalRules.ScopeAndLimitNote, e.Tags);
-            Assert.Equal(MemoryRevivalRules.ScopeAndLimitNote, e.Tiers[^1].Text);
+            Assert.Equal($"memory_revival.{pair.definition.Id}", pair.entry.Id);
+            Assert.Equal(AffixCatalogBuilder.MemoryRevivalLibraryLabel, pair.entry.Library);
+            Assert.Equal(AffixCatalogBuilder.TalentTierPanelTitle, pair.entry.TierPanelTitle);
+            Assert.Contains(MemoryRevivalRules.TargetScope, pair.entry.Tags);
+            Assert.Contains(MemoryRevivalRules.ScopeAndLimitNote, pair.entry.Tags);
+            Assert.Equal(MemoryRevivalRules.RuleNoteFor(pair.definition), pair.entry.Tiers[^1].Text);
+            if (pair.definition.IsHeroSpecific)
+            {
+                Assert.Contains(MemoryRevivalRules.HeroLimitedNote, pair.entry.Tags);
+                Assert.Contains(pair.definition.HeroLimitation, pair.entry.Tags);
+                Assert.Contains("生效并使用", pair.entry.Tiers[^1].Text);
+            }
+            else
+            {
+                Assert.DoesNotContain(MemoryRevivalRules.HeroLimitedNote, pair.entry.Tags);
+            }
         });
         Assert.Equal(1, MemoryRevivalRules.MaxActiveAffixes);
         Assert.Equal(1, MemoryRevivalRules.MaxInstalledRevivedMemories);
@@ -852,5 +863,25 @@ public class AffixCatalogTests
         Assert.Equal(83, AffixCatalogBuilder.Filter(All, "最多只生效一条").Count);
         Assert.Equal(83, AffixCatalogBuilder.Filter(All, MemoryRevivalRules.TargetScope)
             .Count(e => e.Library == AffixCatalogBuilder.MemoryRevivalLibraryLabel));
+    }
+
+    [Fact]
+    public void MemoryRevival_HeroLimitedAffixesOnlyUsableByMatchingHeroAndTrait()
+    {
+        MemoryRevivalAffixDefinition sideEffect = Assert.Single(
+            Revival.All, a => a.Name == "万灵药的副作用");
+        Assert.True(MemoryRevivalRules.IsUsableBy(sideEffect, "药香师·赛琪", "甘草前调"));
+        Assert.False(MemoryRevivalRules.IsUsableBy(sideEffect, "药香师·赛琪", "辛味通窍盐"));
+        Assert.False(MemoryRevivalRules.IsUsableBy(sideEffect, "狂人·雷恩", "怒火"));
+        Assert.Contains("仅限药香师·赛琪|甘草前调生效并使用", MemoryRevivalRules.RuleNoteFor(sideEffect));
+
+        MemoryRevivalAffixDefinition unrestricted = Assert.Single(
+            Revival.All, a => a.Name == "人造月亮：本源");
+        Assert.True(MemoryRevivalRules.IsUsableBy(unrestricted, "药香师·赛琪", "甘草前调"));
+        Assert.Equal(MemoryRevivalRules.ScopeAndLimitNote, MemoryRevivalRules.RuleNoteFor(unrestricted));
+
+        Assert.Equal(37, AffixCatalogBuilder.Filter(All, MemoryRevivalRules.HeroLimitedNote).Count);
+        Assert.Equal(35, Revival.All.Count(a =>
+            !MemoryRevivalRules.IsUsableBy(a, "药香师·赛琪", "甘草前调")));
     }
 }

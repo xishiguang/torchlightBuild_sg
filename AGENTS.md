@@ -631,12 +631,12 @@ dotnet run --project src/TorchlightBuild.App
   - 装备词缀库（`EquipmentAffixDatabase.Default`，2534 条）：按 38 种装备类型 → 前缀 → 后缀 → 基础词缀 → 侵蚀基底；
   - 武器高塔序列词缀库（`TowerSequenceAffixDatabase.Default`，111 条）：按中阶序列 → 高阶序列与页面顺序；
   - 传奇装备词缀（`LegendaryEquipmentDatabase.Default`，1437 条）：按 38 种装备类型 → 传奇装备卡片 → 卡片词缀；
-  - 追忆复苏词缀库（`MemoryRevivalDatabase.Default`，83 条，见 8.7）：按 tlidb 页面顺序追加在最后，**只作用于英雄追忆，最多只生效一条**（`MemoryRevivalRules`）。
+  - 追忆复苏词缀库（`MemoryRevivalDatabase.Default`，83 条，见 8.7）：按 tlidb 页面顺序追加在最后，**只作用于英雄追忆，最多只生效一条**（`MemoryRevivalRules`）；其中带「英雄特性限定」的词条**仅限对应英雄及基础特性生效并使用**。
 - 每条词缀的展示字段（`AffixCatalogEntry`）：来源类别（如「本源的追忆 · 固有词条」「装备 · 法杖」「巨力之神 · 小型天赋」「特殊随机词缀 · 药香师·赛琪|甘草前调」）、词缀名（额外词条带「额外」标记）、效果（追忆词缀取最好档文本 `TextAt(0)`；通用词条取 t0+ 区间，如「+30-34 力量」「额外 +12-14% 伤害」；天赋词缀取完整效果文本，多行用 `\n`；追忆复苏词缀取去掉 `[名称]` 后的完整原文）、档位（如「40 档（1 最好）」「3 档（1 最好）」「5 阶（t0+ 最好）」；天赋词缀：天赋树节点「上限 3 点 / 上限 1 点」，核心天赋「12 点核心 / 24 点核心」；追忆复苏词缀：`T0 ~ T3`）；悬停提示 ID / 词缀库 / 类型 / 标签 / 档位。
-- **档位数值展开**：每条 `AffixCatalogEntry.Tiers`（`AffixCatalogTier(Label, Text)`，由好到差）—— 追忆词缀：基础 3 档 `至臻 / 卓越 / 稀有`（如 `+110 力量`）、固有 `T1~T3`（单档为 `T1`）、随机 `T0~T3`；通用词条：`t0+ / t0 / t1 / t2 / t3` 五阶各自区间（如 `+30-34 力量`）；天赋词缀：该天赋点的效果词条（去掉备注行「（神格生效上限：1）」后的 `EffectLines`，单条标「效果」、多条标「词条 1 / 词条 2 …」，如 `+10% 攻击暴击值` / `+3% 暴击伤害`）；追忆复苏词缀：`EffectLines` 逐行 + 末尾一条「生效规则：仅作用于英雄追忆，最多只生效一条」。界面每行包装为 `AffixLibraryRowViewModel`（`Rows`、`IsExpanded`、`ToggleCommand`、`Tiers`、`PanelTitle`），点击整行（无边框 `Button`，悬停高亮，左侧 `▸` 箭头展开时转为 `▾`）在行下方展开 `#131722` 面板，逐档显示标签胶囊 + 文本；面板标题 `AffixCatalogEntry.TierPanelTitle` 默认「档位数值（由好到差）」（追忆 / 通用 / 装备 / 传奇），天赋词缀与追忆复苏词缀为「效果词条」（`AffixCatalogBuilder.TalentTierPanelTitle`）；搜索条件变化时行重新生成（展开状态重置）。
-- 搜索：`AffixCatalogBuilder.Filter(entries, query)`，不区分大小写；空格分隔多个关键词时要求**全部命中**；命中范围 = 名称 / ID / 词缀库 / 来源 / 类型 / 效果 / 档位 / 标签；关键词为空（或全空白）返回全部。天赋词缀可按词缀库名「天赋词缀」、天赋板名（如「巨力之神」32 条）、类型名（「核心天赋」132 条 / 「小型天赋」395 条）、核心天赋名（如「淘汰」）或效果文本命中；追忆复苏词缀可按「追忆复苏」「英雄追忆」「最多只生效一条」「药香师·赛琪」或 modifier-id 命中。
+- **档位数值展开**：每条 `AffixCatalogEntry.Tiers`（`AffixCatalogTier(Label, Text)`，由好到差）—— 追忆词缀：基础 3 档 `至臻 / 卓越 / 稀有`（如 `+110 力量`）、固有 `T1~T3`（单档为 `T1`）、随机 `T0~T3`；通用词条：`t0+ / t0 / t1 / t2 / t3` 五阶各自区间（如 `+30-34 力量`）；天赋词缀：该天赋点的效果词条（去掉备注行「（神格生效上限：1）」后的 `EffectLines`，单条标「效果」、多条标「词条 1 / 词条 2 …」，如 `+10% 攻击暴击值` / `+3% 暴击伤害`）；追忆复苏词缀：`EffectLines` 逐行 + 末尾一条「生效规则」（`MemoryRevivalRules.RuleNoteFor`：通用为「仅作用于英雄追忆，最多只生效一条」，英雄限定词条追加「仅限{英雄|基础特性}生效并使用」，标签含「仅限对应英雄及基础特性生效并使用」）。界面每行包装为 `AffixLibraryRowViewModel`（`Rows`、`IsExpanded`、`ToggleCommand`、`Tiers`、`PanelTitle`），点击整行（无边框 `Button`，悬停高亮，左侧 `▸` 箭头展开时转为 `▾`）在行下方展开 `#131722` 面板，逐档显示标签胶囊 + 文本；面板标题 `AffixCatalogEntry.TierPanelTitle` 默认「档位数值（由好到差）」（追忆 / 通用 / 装备 / 传奇），天赋词缀与追忆复苏词缀为「效果词条」（`AffixCatalogBuilder.TalentTierPanelTitle`）；搜索条件变化时行重新生成（展开状态重置）。
+- 搜索：`AffixCatalogBuilder.Filter(entries, query)`，不区分大小写；空格分隔多个关键词时要求**全部命中**；命中范围 = 名称 / ID / 词缀库 / 来源 / 类型 / 效果 / 档位 / 标签；关键词为空（或全空白）返回全部。天赋词缀可按词缀库名「天赋词缀」、天赋板名（如「巨力之神」32 条）、类型名（「核心天赋」132 条 / 「小型天赋」395 条）、核心天赋名（如「淘汰」）或效果文本命中；追忆复苏词缀可按「追忆复苏」「英雄追忆」「最多只生效一条」「仅限对应英雄及基础特性生效并使用」「药香师·赛琪」或 modifier-id 命中。
 - 后续词缀导入 `AffixLibrary`（`Add` / `Import`）或追忆词缀库 `MemoryAffixLibrary` 后，词缀库页**自动**显示；新增其他词缀库时在 `AffixCatalogBuilder` 追加来源即可，UI 不改（天赋词缀库为第 3 个来源，追忆复苏词缀库为第 7 个来源）。
-- 界面：`AffixLibraryViewModel`（`Query` 变化即过滤，`Entries` / `SummaryText`（`共 N 条词缀（追忆 234 · 通用 13 · 天赋 1014 · 装备 2534 · 高塔序列 111 · 传奇装备 1437 · 追忆复苏 83）`）/ `IsEmpty` / `EmptyHint`）+ `AffixLibraryView`（页头 + 统计 + 搜索框 + 词缀表，列：来源 / 词缀 / 效果 / 档位）；页头注明追忆复苏词条只作用于英雄追忆、最多只生效一条。
+- 界面：`AffixLibraryViewModel`（`Query` 变化即过滤，`Entries` / `SummaryText`（`共 N 条词缀（追忆 234 · 通用 13 · 天赋 1014 · 装备 2534 · 高塔序列 111 · 传奇装备 1437 · 追忆复苏 83）`）/ `IsEmpty` / `EmptyHint`）+ `AffixLibraryView`（页头 + 统计 + 搜索框 + 词缀表，列：来源 / 词缀 / 效果 / 档位）；页头注明追忆复苏词条只作用于英雄追忆、最多只生效一条，英雄限定词条仅限对应英雄及基础特性生效并使用。
 
 ### 8.6 代码位置
 
@@ -647,7 +647,7 @@ dotnet run --project src/TorchlightBuild.App
 | `Memories/MemoryDefinition.cs`、`MemoryDatabase.cs` | 一件追忆（图标 + 三个词缀池）；内嵌 `Data/memories.json` 加载 |
 | `Memories/MemoryState.cs`、`MemoryLoadout.cs`、`MemoryDefaults.cs` | 单件追忆的稀有度 / 只读等级（`Level => Rarity.MaxLevel()`，不可修改）/ 已选词条 / roll（`SetAffixRoll`）；三槽位集合；默认装配（至臻 50 级） |
 | `Memories/MemoryAffixRef.cs`、`MemoryCalculator.cs` | 已选词缀（档位 + 品质比例）与汇总 |
-| `Memories/MemoryRevivalAffixDefinition.cs`、`MemoryRevivalDatabase.cs` | 追忆复苏词缀定义与数据库（`MemoryRevivalRules`：只作用于英雄追忆、最多生效 1 条，角色最多安装 1 枚已复苏英雄追忆） |
+| `Memories/MemoryRevivalAffixDefinition.cs`、`MemoryRevivalDatabase.cs` | 追忆复苏词缀定义与数据库（`MemoryRevivalRules`：只作用于英雄追忆、最多生效 1 条、角色最多安装 1 枚已复苏英雄追忆；`HeroLimitation` / `IsHeroSpecific` / `RuleNoteFor` / `IsUsableBy`：英雄限定词条仅限对应英雄及基础特性生效并使用） |
 | `Items/BuildAffixList.cs` | 计算页词缀总览收集器 `BuildAffixListBuilder` |
 | `Items/AffixCatalog.cs` | 词缀库页词缀总览 `AffixCatalogBuilder`（`Build` / `Filter`；来源：追忆词缀 + 通用词条 + 天赋词缀） |
 | `Talents/TalentAffixDefinition.cs`、`TalentAffixLibrary.cs` | 天赋词缀库：`TalentAffixKind` / `TalentAffixKinds`、`TalentAffixDefinition`（一个天赋点一条词缀）、`TalentAffixLibrary`（`Default` / `FromBoards` / `Find` / `ByBoard` / `ByKind`） |
@@ -659,7 +659,7 @@ dotnet run --project src/TorchlightBuild.App
 
 > 数据来源：[tlidb.com/cn/Memory_Revival](https://tlidb.com/cn/Memory_Revival)（追忆复苏 Affix /83 + 追忆复苏 + 追忆复苏 - 帮助手册）。刷新：`python tools/fetch_tlidb_memory_revival.py`（缓存 `tools/.cache/equip/memory_revival.html`）→ 产出 `Core/Data/memory_revival.json`（内嵌资源）。**规则调整必须同步本节与脚本 `NOTE`。**
 
-- **作用范围与上限（必须遵守）**：83 条追忆复苏词条**只会作用于英雄追忆，最多只生效一条**（`MemoryRevivalRules.TargetScope` / `MaxActiveAffixes = 1`；与帮助手册「角色最多安装一枚已复苏的英雄追忆」一致）；已全部加入词缀库页（第 7 个来源「追忆复苏」，见 8.5），每条的标签与展开面板均注明该规则，只读展示、不参与数值计算。
+- **作用范围与上限（必须遵守）**：83 条追忆复苏词条**只会作用于英雄追忆，最多只生效一条**（`MemoryRevivalRules.TargetScope` / `MaxActiveAffixes = 1`；与帮助手册「角色最多安装一枚已复苏的英雄追忆」一致）；其中 **37 条带「英雄特性限定：{英雄}|{基础特性}」的词条，仅限对应英雄及基础特性生效并使用**（`MemoryRevivalRules.IsUsableBy` / `RuleNoteFor`，其余 46 条无英雄限定）；同一英雄/基础特性下除这 2 条药香师专属词条外，其余 35 条不可用。已全部加入词缀库页（第 7 个来源「追忆复苏」，见 8.5），每条的标签与展开面板均注明对应规则，只读展示、不参与数值计算。
 - **归属规则（必须遵守）**：追忆复苏词条虽然在 tlidb 上属于英雄特性相关内容，但实际绑定**已装备的英雄追忆**，因此**不属于可直接获得的属性**；属性来源判定、可直接获得属性汇总与词缀入库时，不得将其计为英雄特性直接提供的属性。
 - **数量与分类**：共 **83 条** = **复苏词缀 36 条**（10 组 T1~T3 三档 + 3 组基础特性槽位 T1/T2 两档）+ **特殊随机词缀 47 条**（37 条带「英雄特性限定」的英雄专属词缀 + 10 条无英雄限定）。每条含 `id`（modifier-id）、`tier`、`type`、`source`、`lines`（逐行原文）。
 - **复苏词缀 36 条**（组 → 三档数值）：全属性（`-20/-15/-10%` + `+(98–100)/(72–75)/(47–50)`）、召唤物伤害（每秒失去 `50/30/15` 生命与 `80/50/30` 护盾，生命或护盾 ≥50% 时额外 `+(24–25)/(18–20)/(13–15)%`）、核心攻击技能攻速与满层双倍伤害（+2%/+2%/+1% 攻速，第 4/6/6 次）、折磨收割回复与已损回复、每智慧法术暴击值（上限 `+(205–210)/(148–160)/(96–110)%`）、闪电伤害麻痹层数与麻痹效果、对冰结敌人暴击值、周围每敌人加剧效果（上限 +120%/+90%/+60%）、创伤状态护甲减伤穿透、腐蚀伤害加成转恶化伤害；以及 6 条「基础特性新增基础特性槽位」（本源 / 奋进 / 守己 × 卓越及以下 `-60–-55%`、稀有及以下 `-35–-30%`）。

@@ -19,6 +19,41 @@ public static class MemoryRevivalRules
 
     /// <summary>界面与提示统一使用的规则说明。</summary>
     public const string ScopeAndLimitNote = "仅作用于英雄追忆，最多只生效一条";
+
+    /// <summary>英雄专属词缀的限定说明：仅限对应英雄能够生效并使用。</summary>
+    public const string HeroLimitedNote = "仅限对应英雄及基础特性生效并使用";
+
+    /// <summary>
+    /// 生成该词缀的完整生效规则说明；带「英雄特性限定」的词缀须附加限定条件。
+    /// </summary>
+    public static string RuleNoteFor(MemoryRevivalAffixDefinition definition)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        return definition.IsHeroSpecific
+            ? $"{ScopeAndLimitNote}；仅限{definition.HeroLimitation}生效并使用"
+            : ScopeAndLimitNote;
+    }
+
+    /// <summary>
+    /// 判定该追忆复苏词缀在指定英雄与基础特性下是否可生效并使用。
+    /// 无「英雄特性限定」时所有英雄均可使用；有限定时须英雄与基础特性同时匹配。
+    /// </summary>
+    public static bool IsUsableBy(MemoryRevivalAffixDefinition definition, string? hero, string? baseTrait)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        if (!definition.IsHeroSpecific)
+        {
+            return true;
+        }
+
+        string limitation = definition.HeroLimitation;
+        int separator = limitation.IndexOf('|');
+        string requiredHero = separator >= 0 ? limitation[..separator] : limitation;
+        string requiredTrait = separator >= 0 ? limitation[(separator + 1)..] : string.Empty;
+
+        return string.Equals(requiredHero, hero, StringComparison.Ordinal)
+            && (requiredTrait.Length == 0 || string.Equals(requiredTrait, baseTrait, StringComparison.Ordinal));
+    }
 }
 
 /// <summary>

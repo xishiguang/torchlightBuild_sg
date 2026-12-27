@@ -394,7 +394,8 @@ public static class AffixCatalogBuilder
     /// 追忆复苏词缀：tlidb「追忆复苏 Affix /83」里的一条词缀（只读展示，不参与计算）。
     /// 来源列 = 类型（+ 英雄特性限定，如「特殊随机词缀 · 药香师·赛琪|甘草前调」）；
     /// 词缀名取 <c>[...]</c> 内的名称或首行文本；效果为完整效果原文；档位为 T0 ~ T3；
-    /// 展开面板（标题「效果词条」）逐条列效果并在末尾附「生效规则：仅作用于英雄追忆，最多只生效一条」。
+    /// 展开面板（标题「效果词条」）逐条列效果并在末尾附「生效规则」：
+    /// 通用规则为「仅作用于英雄追忆，最多只生效一条」，带「英雄特性限定」的词缀追加「仅限{英雄|基础特性}生效并使用」。
     /// </summary>
     private static AffixCatalogEntry FromMemoryRevivalAffix(MemoryRevivalAffixDefinition definition)
     {
@@ -403,7 +404,7 @@ public static class AffixCatalogBuilder
         var tiers = effectLines.Count == 1
             ? new List<AffixCatalogTier> { new("效果", effectLines[0]) }
             : effectLines.Select((line, index) => new AffixCatalogTier($"词条 {index + 1}", line)).ToList();
-        tiers.Add(new AffixCatalogTier("生效规则", MemoryRevivalRules.ScopeAndLimitNote));
+        tiers.Add(new AffixCatalogTier("生效规则", MemoryRevivalRules.RuleNoteFor(definition)));
 
         var tags = new List<string>
         {
@@ -414,6 +415,7 @@ public static class AffixCatalogBuilder
         };
         if (definition.HeroLimitation.Length > 0)
         {
+            tags.Add(MemoryRevivalRules.HeroLimitedNote);
             tags.Add(definition.HeroLimitation);
         }
 
