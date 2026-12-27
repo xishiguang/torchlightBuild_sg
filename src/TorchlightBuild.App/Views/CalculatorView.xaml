@@ -224,12 +224,12 @@
         <Grid Grid.Row="0" Margin="2,0,0,14">
             <StackPanel>
                 <TextBlock Text="计算" Style="{StaticResource PageTitleStyle}" />
-                <TextBlock Text="左半边汇总展示其他页签物品的词缀列表；右半边为计算值面板（当前仅展示界面占位，实际计算逻辑后续接入）。"
+                <TextBlock Text="左半边为计算值面板（当前仅展示界面占位，实际计算逻辑后续接入）；右半边汇总展示其他页签物品的词缀列表。"
                            Style="{StaticResource PageSubtitleStyle}" />
             </StackPanel>
         </Grid>
 
-        <!-- 主体左右各半：左词缀列表 / 右计算值 -->
+        <!-- 主体左右各半：左计算值 / 右词缀列表 -->
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
@@ -237,8 +237,8 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <!-- 左半边：词缀列表 -->
-            <StackPanel Grid.Column="0">
+            <!-- 右半边：词缀列表 -->
+            <StackPanel Grid.Column="2">
                 <Grid Margin="2,0,2,10">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Border Width="4" Height="16" CornerRadius="2" Background="{StaticResource Brush.Accent}" VerticalAlignment="Center" />
@@ -334,8 +334,8 @@
                 </ItemsControl>
             </StackPanel>
 
-            <!-- 右半边：计算值（当前仅界面展示，数值为占位，未接入实际计算逻辑） -->
-            <Border Grid.Column="2" Style="{StaticResource CardStyle}" Padding="20,18" VerticalAlignment="Top">
+            <!-- 左半边：计算值（当前仅界面展示，数值为占位，未接入实际计算逻辑） -->
+            <Border Grid.Column="0" Style="{StaticResource CardStyle}" Padding="20,18" VerticalAlignment="Top">
                 <StackPanel>
                     <Grid Margin="0,0,0,6">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -375,7 +375,7 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
 
-                    <TextBlock Text="提示：后续接入计算公式后，此处将随左栏词缀自动更新。"
+                    <TextBlock Text="提示：后续接入计算公式后，此处将随右栏词缀自动更新。"
                                FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap" Margin="2,4,0,0" />
                 </StackPanel>
             </Border>
