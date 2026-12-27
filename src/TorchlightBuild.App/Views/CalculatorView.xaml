@@ -611,9 +611,15 @@
         </Grid>
         </Grid>
 
-        <!-- ==================== 词缀影响明细弹窗：查看影响属性来源词缀 ==================== -->
-        <Grid Panel.ZIndex="50"
+        <!-- ==================== 词缀影响明细弹窗：查看影响属性来源词缀 ====================
+             外层页面在 MainWindow 的 ScrollViewer 内滚动，本页总高度常大于视口；
+             遮罩层高度锁定为视口高度、并通过 VerticalOffset 平移贴合可见视口，保证弹窗始终在当前可视区域正中。 -->
+        <Grid x:Name="DetailOverlay" Panel.ZIndex="50" VerticalAlignment="Top"
+              Height="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType={x:Type ScrollViewer}}}"
               Visibility="{Binding IsDetailOpen, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed, TargetNullValue=Collapsed}">
+            <Grid.RenderTransform>
+                <TranslateTransform Y="{Binding VerticalOffset, RelativeSource={RelativeSource AncestorType={x:Type ScrollViewer}}}" />
+            </Grid.RenderTransform>
             <Button Background="Transparent" BorderThickness="0" Command="{Binding CloseDetailCommand}"
                     Cursor="Arrow" ToolTip="点击空白处关闭">
                 <Button.Template>
