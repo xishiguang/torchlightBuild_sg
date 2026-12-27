@@ -79,6 +79,10 @@ public static class CalculatorComputation
             }
         }
 
+        // 影袭 · 幻影：初始幻影数量 0；从词缀列表、已挂载辅助技能与所选技能自身文本解析幻影数量 / 额外幻影伤害，
+        // 并按同目标第 1 个 100%、其余每个 -70%（×0.30）折算单目标总倍率（概率来源按期望值计）。
+        PhantomSnapshot phantoms = PhantomResolver.Resolve(input.SelectedSkill, selectedSkillLevel, list, resolvedSupports);
+
         // 伤害幸运 / 特别幸运：配置项 + 特性 + 词缀列表 + 当前所选主动技能及其挂载辅助技能文本
         var luckTexts = new List<string>();
         if (input.SelectedSkill is { } selectedSkill)
@@ -126,7 +130,8 @@ public static class CalculatorComputation
                 input.IsMonsterParalyzed,
                 input.MonsterParalysisStacks,
                 100 + stats[CalcAffixStatRow.ParalysisEffect].ResultValue),
-            skillLevels);
+            skillLevels,
+            phantoms);
 
         return new CalculatorComputationResult(
             list,

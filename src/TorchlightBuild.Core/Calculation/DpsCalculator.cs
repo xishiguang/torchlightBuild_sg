@@ -40,7 +40,9 @@ public sealed record DpsElementResult(
     IReadOnlyList<StatAffixContribution> ExtraContributions,
     double DpsBeforeShot = 0,
     double FrostbiteFactor = 1,
-    double ParalysisFactor = 1)
+    double ParalysisFactor = 1,
+    double PhantomFactor = 1,
+    double SelfBuffFactor = 1)
 {
     /// <summary>该元素基础点伤非 0（为 0 的元素不参与秒伤求和）。</summary>
     public bool HasValue => BaseFlat > 1e-9;
@@ -88,7 +90,8 @@ public sealed record DpsResult(
     SkillShotProfile? Shot = null,
     FrostbiteSnapshot? Frostbite = null,
     ParalysisSnapshot? Paralysis = null,
-    SkillLevelSnapshot? SkillLevel = null)
+    SkillLevelSnapshot? SkillLevel = null,
+    PhantomSnapshot? Phantom = null)
 {
     /// <summary>是否已选择技能（未选择技能时秒伤行显示 "--"）。</summary>
     public bool HasValue => HasSkill;
@@ -121,7 +124,8 @@ public static class DpsCalculator
         FrostbiteSnapshot? frostbite = null,
         HeroTraitEffects? traitEffects = null,
         ParalysisSnapshot? paralysis = null,
-        SkillLevelSnapshot? skillLevels = null)
+        SkillLevelSnapshot? skillLevels = null,
+        PhantomSnapshot? phantoms = null)
     {
         ArgumentNullException.ThrowIfNull(list);
         ArgumentNullException.ThrowIfNull(basicFlat);
@@ -191,6 +195,9 @@ public static class DpsCalculator
 
         // 技能等级额外增伤：实际等级超过 20 级时按 21~30 级每级 ×1.10、31 级及以上每级 ×1.08 叠乘（该技能与其召唤物同享）
         double skillLevelFactor = skillLevels?.ExtraDamageFactor ?? 1.0;
+        // 影袭 · 幻影：本体 1 次 + 幻影部分（同目标第 1 个 100%、其余 ×0.30，幻影伤害额外乘区）；对全部元素生效。
+        // 凋零刺击满层增益仅作用于该技能的腐蚀元素。
+        double phantomFactor = phantoms?.SingleTargetFactor ?? 1.0;
         var elements = new List<DpsElementResult>(BasicFlatElements.Count);
         for (int i = 0; i < basicFlat.Elements.Count; i++)
         {
@@ -211,7 +218,10 @@ public static class DpsCalculator
             double paralysisFactor = el.Index == BasicFlatElements.Lightning && paralysis is { IsActive: true }
                 ? paralysis.Factor
                 : 1.0;
-            double dpsSingle = baseWithElementBonus * speed * (1 + genericPct / 100.0) * extraFactor * takenFactor * frostbiteFactor * paralysisFactor * critExpectation * skillLevelFactor;
+            double selfBuffFactor = el.Index == BasicFlatElements.Erosion && phantoms is { HasSelfBuff: true }
+                ? phantoms.SelfBuffCorrosionFactor
+                : 1.0;
+            double dpsSingle = baseWithElementBonus * speed * (1 + genericPct / 100.0) * extraFactor * takenFactor * frostbiteFactor * paralysisFactor * critExpectation * skillLevelFactor * phantomFactor * selfBuffFactor;
             if (double.IsNaN(dpsSingle) || double.IsInfinity(dpsSingle) || dpsSingle < 0)
             {
                 dpsSingle = 0;
@@ -234,7 +244,9 @@ public static class DpsCalculator
                 elementExtras,
                 dpsSingle,
                 frostbiteFactor,
-                paralysisFactor));
+                paralysisFactor,
+                phantomFactor,
+                selfBuffFactor));
         }
 
         double totalDps = elements.Sum(e => e.Dps);
@@ -290,6 +302,9 @@ public static class DpsCalculator
             + (skillLevels is { } sl && (sl.HasBonus || sl.HasExtraDamage)
                 ? $"，技能等级：{sl.Describe()}"
                 : string.Empty)
+            + (phantoms is { IsPhantomSkill: true, HasAnyEffect: true } ph
+                ? $"，影袭幻影：{ph.Describe()}"
+                : string.Empty)
             + $"，秒伤 = {FormatDps(totalDps)}。";
 
         return new DpsResult(
@@ -319,7 +334,8 @@ public static class DpsCalculator
             Shot: shot,
             Frostbite: frostbite,
             Paralysis: paralysis,
-            SkillLevel: skillLevels);
+            SkillLevel: skillLevels,
+            Phantom: phantoms);
     }
 
     /// <summary>

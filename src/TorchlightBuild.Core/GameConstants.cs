@@ -208,4 +208,15 @@ public static class GameConstants
 
     /// <summary>实际技能等级（含词缀加成）的保护上限：避免异常词缀叠加导致指数溢出。</summary>
     public const int MaxEffectiveSkillLevel = 100;
+
+    // ---------- 影袭 · 幻影（2026-12-27 用户口径） ----------
+
+    /// <summary>影袭技能初始幻影数量：没有词缀 / 辅助等来源时不生成幻影（只有本体伤害）。</summary>
+    public const int PhantomInitialCount = 0;
+
+    /// <summary>多个幻影同时击中同一敌人时，除第一个幻影外其余幻影的额外 -70% 伤害（独立乘区）。</summary>
+    public const double PhantomSameTargetPenaltyPercent = 70;
+
+    /// <summary>同目标后续幻影的伤害系数：1 − 70% = 0.30（固定比例，不逐次累乘）。</summary>
+    public const double PhantomSubsequentDamageFactor = 0.30;
 }
