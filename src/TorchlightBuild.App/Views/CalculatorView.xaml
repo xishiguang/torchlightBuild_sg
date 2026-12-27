@@ -495,13 +495,32 @@
                     <Border Background="{StaticResource Brush.InputBackground}" BorderBrush="{StaticResource Brush.Border}"
                             BorderThickness="1" CornerRadius="10" Padding="12,11" Margin="0,0,0,12">
                         <StackPanel>
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,8">
-                                <Border Width="4" Height="14" CornerRadius="2" Background="#7C8CFF" VerticalAlignment="Center" />
-                                <TextBlock Text="选择技能" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextPrimary}" Margin="7,0,0,0" VerticalAlignment="Center" />
-                            </StackPanel>
-                            <ComboBox ItemsSource="{Binding SkillOptions}" SelectedItem="{Binding SelectedSkill, Mode=TwoWay}"
-                                      Style="{StaticResource CalcSkillComboBoxStyle}"
-                                      ToolTip="可选技能来自「技能」页技能栏已配置的主动技能；根据技能类型显示攻击伤害或法术伤害行" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="172" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,8">
+                                        <Border Width="4" Height="14" CornerRadius="2" Background="#7C8CFF" VerticalAlignment="Center" />
+                                        <TextBlock Text="选择技能" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextPrimary}" Margin="7,0,0,0" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <ComboBox ItemsSource="{Binding SkillOptions}" SelectedItem="{Binding SelectedSkill, Mode=TwoWay}"
+                                              Style="{StaticResource CalcSkillComboBoxStyle}"
+                                              AutomationProperties.Name="选择技能下拉框"
+                                              ToolTip="可选技能来自「技能」页技能栏已配置的主动技能；根据技能类型显示攻击伤害或法术伤害行" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,8">
+                                        <Border Width="4" Height="14" CornerRadius="2" Background="#58D6A4" VerticalAlignment="Center" />
+                                        <TextBlock Text="计算模式" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextPrimary}" Margin="7,0,0,0" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <ComboBox ItemsSource="{Binding CalcModeOptions}" SelectedItem="{Binding SelectedCalcMode, Mode=TwoWay}"
+                                              Style="{StaticResource CalcSkillComboBoxStyle}"
+                                              AutomationProperties.Name="计算模式下拉框"
+                                              ToolTip="计算模式可选直击 / 持续 / 召唤物（目前仅样式调整，暂不影响计算）" />
+                                </StackPanel>
+                            </Grid>
                             <CheckBox IsChecked="{Binding IsShowingIrrelevantStats, Mode=TwoWay}"
                                       VerticalAlignment="Center" Margin="0,10,0,0" Cursor="Hand"
                                       ToolTip="勾选后显示所有伤害行（包括与当前技能类型不符的攻击/法术行，以及身上暂无基础凋零/点燃/创伤伤害词缀的行）">
