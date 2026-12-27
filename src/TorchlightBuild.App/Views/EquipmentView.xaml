@@ -1434,7 +1434,7 @@
 
         <!-- ==================== 渴瘾装备：选择缝合传奇装备弹窗（DataContext = AffixEditor） ==================== -->
         <Grid Panel.ZIndex="100" Background="#D8000000" DataContext="{Binding AffixEditor}"
-              Visibility="{Binding IsStitchDialogOpen, Converter={StaticResource BoolToVisibility}}">
+              Visibility="{Binding IsStitchDialogOpen, FallbackValue=Collapsed, TargetNullValue=Collapsed, Converter={StaticResource BoolToVisibility}}">
             <Border Width="1000" MaxHeight="700" Margin="16"
                     HorizontalAlignment="Center" VerticalAlignment="Center"
                     Background="#141923" BorderBrush="#FF4D4F" BorderThickness="1.2" CornerRadius="12" Padding="18,16">
@@ -1500,7 +1500,7 @@
 
         <!-- ==================== 渴瘾装备：缝合传奇词缀等级选择弹窗（T1 / T0） ==================== -->
         <Grid Panel.ZIndex="105" Background="#D8000000" DataContext="{Binding AffixEditor}"
-              Visibility="{Binding IsStitchTierDialogOpen, Converter={StaticResource BoolToVisibility}}">
+              Visibility="{Binding IsStitchTierDialogOpen, FallbackValue=Collapsed, TargetNullValue=Collapsed, Converter={StaticResource BoolToVisibility}}">
             <Border Width="960" MaxHeight="680" Margin="16"
                     HorizontalAlignment="Center" VerticalAlignment="Center"
                     Background="#141923" BorderBrush="#FF4D4F" BorderThickness="1.2" CornerRadius="12" Padding="18,16">
