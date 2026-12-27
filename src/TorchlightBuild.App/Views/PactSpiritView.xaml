@@ -120,7 +120,9 @@
 
         <!-- ============ 列表容器 ============ -->
         <Style x:Key="PactCatalogRowStyle" TargetType="ListBoxItem">
-            <Setter Property="Focusable" Value="False" />
+            <!-- 列表项必须可获得键盘焦点，否则 WPF 的鼠标按下逻辑不会把点击转换为选择。 -->
+            <Setter Property="Focusable" Value="True" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
             <Setter Property="Padding" Value="0" />
             <Setter Property="Margin" Value="0" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
