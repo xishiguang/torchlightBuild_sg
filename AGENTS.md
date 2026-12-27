@@ -76,7 +76,7 @@ dotnet run --project src/TorchlightBuild.App
 ## 4. 界面约定
 
 - 页面分为多个 Tab，在**顶部**切换，顺序固定为：
-  **角色、装备、技能、天赋、神格、宠物、追随者**（靠左），以及**固定在顶栏右侧的「词缀库」「计算」**（词缀库在计算左侧）。
+  **角色、装备、技能、天赋、神格、契灵、追随者**（靠左），以及**固定在顶栏右侧的「词缀库」「计算」**（词缀库在计算左侧）。
 - Tab 列表在 `MainViewModel` 中组装；「词缀库」是 `AffixLibraryTab`、「计算」是 `CalculatorTab`，一起绑定到顶栏右侧的 RadioButton（顺序：词缀库、计算）。
 - 新增页签的步骤：写 ViewModel（仍为占位状态的页签继承 `PlaceholderTabViewModel`）→ 写/复用 View → 在 `Themes/Templates.xaml` 注册 `DataTemplate` → 在 `MainViewModel` 的 `LeftTabs` 里加一行。
 - 各页签当前状态：
@@ -88,7 +88,7 @@ dotnet run --project src/TorchlightBuild.App
 | 技能 | `SkillView` | 技能装配（游戏技能页样式）：**主动技能 5 组（列头耗能 0 / 10 / 15 / 50 / 100）+ 被动技能 4 组（列头耗能 10 / 10 / 15 / 50 / 100）**；**同一行技能为一组，组内不能重复使用相同的辅助技能**（选择弹窗里本组已用的辅助技能置灰 +「本组已用」角标、点击无效）；右上角能量徽章 = 已用 / 上限（上限 = 430 + 角色等级，已用 = 已装配辅助技能按所在槽位耗能累加）；左侧六边形（主动蓝 / 被动红）点击选主动 / 被动技能，右侧 5 × 9 个辅助技能槽点击选辅助技能（弹窗卡片 + 名称 / 标签搜索 +「清空该槽」）；装配写入 `SkillLoadout`（类型校验 + 同组去重 + 能量统计，**技能数值暂未参与计算**，技能等级 / 节点解锁逻辑未接入）（见 7.6） |
 | 天赋 | `TalentView` | 天赋板选择 + **真实天赋树与加点**（参照 tlidb 天赋板详情页）：左侧「总览 + 已用 / 总天赋点 + 4 个天赋板槽位」；右侧按槽位状态显示 —— **未选择**：按所属之神分 6 列的选择界面（**1 ~ 4 号槽位样式一致**：1 号槽位每列只有该「……之神」1 张卡、只能选 6 块「……之神」；2 ~ 4 号槽位每列 4 块进阶板、共 24 块，排除新神 / 冥王）；**已选定**：真实天赋树（7 列 × 5 行节点 + 连线 + 12 / 24 核心天赋，左键加点、右键减点、点击核心天赋选择 / 取消，共享总池 = 等级 − 1 + 16；未加点节点 / 未选中核心天赋置灰，节点角标始终显示 已投入/可点次数，未投入为 0/3、0/1）；「重选」回到选择界面并清空该槽位加点，「清空」仅重置该槽位加点。**异度棱镜 / 逆像**：左侧摘要 + 配置弹窗（从 24 件异度棱镜 / 1 件逆像选择、基础词缀与特殊核心效果、当前天赋板 7 × 5 安装位置、3 个随机词缀孔位校准 / 水平仪刷新 / 还原、词缀图鉴、规则）；宿主节点以「镜」标记、棱镜范围以矩形覆盖层显示、逆像映射目标以「映」标记；传奇词缀可增加范围内对应类型天赋加点上限 / 无视前置，逆像映射目标无前置需求。词条库与「计算」页尚未接入（见 7.7、7.8） |
 | 神格 | `DivinityView` | 冥王的神格：左侧展示已安装神格（类型图标 / 主效果 / 关键词 / 3 个孔位）与移除；右侧「新增冥王神格」从审判 / 侵染 / 放逐三种完整神格中选择一种，确认后安装并打开孔位 1 的词缀选择；词缀选择弹窗使用 116 条冥王天赋点词缀库（小型 20 / 中型 20 / 传奇中型 21 / 至臻 55），支持分类筛选与多词搜索；每名角色最多安装 1 枚，词缀不参与计算 |
-| 宠物 | `PlaceholderView` | 占位面板 |
+| 契灵 | `PlaceholderView` | 占位面板（契灵 / Pactspirit，后续导入契灵图鉴、技能与加成） |
 | 追随者 | `PlaceholderView` | 占位面板 |
 | 词缀库（置右，计算左侧） | `AffixLibraryView` | **只读展示词缀库中登记的全部词缀**（追忆词缀 234 + 通用词条库 13 + 天赋词缀 1014 + 装备词缀 2534 = 3795 条，见 8.5），支持关键词搜索（名称 / 来源 / 效果 / 档位 / 标签 / ID，空格分隔多词）；**点击任意词条整行展开 / 收起，显示每个档位的数值 / 天赋点的效果词条**（由好到差）；不参与计算 |
 | 计算（置右） | `CalculatorView` | **只读展示其他页签物品的全部词缀列表，按三级展开**：来源页签（角色 / 装备 …）→ 实际物品 → 物品上的词条（`BuildAffixListBuilder`；当前为「角色」页签下 英雄特性（基础特性 + 已选特性各一条词条，`Lv.N` 档位）与 追忆 1 / 2 / 3 的 5 个词条位，含未选择空位）；**不展示、不计算实际输出与生存**（规则后续填充） |
@@ -97,11 +97,13 @@ dotnet run --project src/TorchlightBuild.App
 
 - 设计参考：《火炬之光：无限》的深海军蓝场景、青绿魔法光、暖金金属与石刻/符文装饰。整体不新增位图资源，全部由 WPF 矢量、渐变、DrawingBrush 与少量 DropShadowEffect 构成；现有英雄 / 追忆 / 天赋 / 技能 / 装备 / 神格 / 棱镜图标保持不变。
 - 调色板集中在 `Themes/Colors.xaml`：`Color.Background #070B12`、`Surface #0D1724`、`SurfaceElevated #142236`、`Border #26384D`、`BorderStrong #3B526B`、`Accent #F3B457`、`AccentBright #FFD58A`、`AccentDeep #B77A28`、`Teal #37C6C8`、`TextPrimary #F3EFE6`、`TextSecondary #B9C3D6`、`TextMuted #79879E`。新增 `Brush.CardSurface`（深蓝纵向渐变）、`Brush.CardBorder`（顶部暖金 → 两侧冷蓝的纵向渐变描边）、`Brush.ContentBackdrop`、`Brush.GlowGold/GlowTeal/GlowBlue`、`Brush.TitleGold`、`Brush.BrandGradient`、`Brush.AccentLine`、`Brush.TabSelected`、`Font.Display`（Georgia → Bahnschrift → Microsoft YaHei UI，用于品牌 / 页标题）。
-- `Themes/Art.xaml`：矢量 Tab 图标 `Icon.Character / Equipment / Skill / Talent / Divinity / Pet / Follower / Library / Calculator`、`Icon.Diamond`、96×96 平铺魔纹 `Brush.LatticePattern`（低对比度菱形）、`Effect.GoldGlow` / `Effect.TitleGlow`、`OrnamentDiamondStyle` / `GoldRuleStyle`。所有图标为 16×16 视口 Geometry，随 Tab 前景色变色。
+- `Themes/Art.xaml`：矢量 Tab 图标 `Icon.Character / Equipment / Skill / Talent / Divinity / PactSpirit / Follower / Library / Calculator`、`Icon.Diamond`、96×96 平铺魔纹 `Brush.LatticePattern`（低对比度菱形）、`Effect.GoldGlow` / `Effect.TitleGlow`、`OrnamentDiamondStyle` / `GoldRuleStyle`。所有图标为 16×16 视口 Geometry，随 Tab 前景色变色。
 - `Themes/Controls.xaml`：`TabButtonStyle` 改为带圆角细边、金色下划线、底部菱形指示与图标模板 `MainTabContentTemplate`；`CardStyle` 改为 5px 圆角 + `CardSurface` + `CardBorder`；`PageTitleStyle` 使用 `Brush.TitleGold` + 标题柔光；新增 `GameButtonStyle`、全局细窄深蓝滚动条（金色悬停滑块）与深蓝金边 ToolTip 隐式样式。`SkillView.xaml` 内保留一份本地 ToolTip 样式，用于技能等级/属性悬浮窗，配色与新主题一致。
 - `MainWindow.xaml`：TL 菱形徽章（旋转金框 + 深蓝内芯 + 金色 TL）、Georgia 品牌标题、带图标的左右 Tab、顶部背景环境光与魔纹、顶部 / 状态栏金色收边、右侧「词缀库 / 计算」分隔线；内容区以 `ContentBackdrop` + 三枚低透明度光团 + 魔纹为底，透明底页面（角色 / 装备 / 神格 / 词缀库 / 计算 / 占位）直接透出，自带背景的页面（技能 / 天赋）保留自身渐变并加金色收边。Tab 已设置 `AutomationProperties.Name`，保留原有可访问性。
-- 页面级改动：角色页角色图渐变与角标改为新配色；装备页 `EquipPanelStyle`、下拉框 / 弹出层改为深蓝金边、空库增加金色菱形；技能页外框、顶部金线与 ToolTip 配色；天赋页外框 / 顶部金线，异度棱镜弹窗整体替换为深蓝面板；神格页标题改用 `PageTitleStyle` + 页头装饰线、面板 / 空态改为金色铭文环；词缀库与计算页页头增加钻石 + 金线 + 青绿点装饰；宠物 / 追随者占位页改为符文圆徽、四角金线、菱形项目符号与深蓝面板。
+- 页面级改动：角色页角色图渐变与角标改为新配色；装备页 `EquipPanelStyle`、下拉框 / 弹出层改为深蓝金边、空库增加金色菱形；技能页外框、顶部金线与 ToolTip 配色；天赋页外框 / 顶部金线，异度棱镜弹窗整体替换为深蓝面板；神格页标题改用 `PageTitleStyle` + 页头装饰线、面板 / 空态改为金色铭文环；词缀库与计算页页头增加钻石 + 金线 + 青绿点装饰；契灵 / 追随者占位页改为符文圆徽、四角金线、菱形项目符号与深蓝面板。
 - **约束**：后续新增装饰优先复用 `Art.xaml` / `Controls.xaml` 的矢量与渐变资源；不要在仓库加入大尺寸背景图或重复的位图图标；文字必须保持浅色 + 足够对比度；页面标题 / 全局卡片优先使用共享样式，避免回到逐页硬编码的纯色面板。
+- **图片适配**：从编年史 / 游戏抓取的图片默认使用 `Stretch="Uniform"`（等比适应）；`Themes/Controls.xaml` 为 `Image` 增加隐式样式默认 `Uniform`。圆形头像、技能槽等需要裁切填满的场景显式使用 `UniformToFill`；`AssetImages.ToBrush` 与 `TalentViewModel` 的 `ImageBrush` 统一 `UniformToFill`（保持等比裁切，不拉伸）。当前资源绝大部分为正方形（Heroes 192/384、Traits 112、Memories 112、Talents 110、Nodes 64、Core 96、Skills 64、Prisms 256）；唯一非正方形是冥王神格 112×160（7:10），对应位置框改为 70×100（已安装）与 98×140（类型卡），与新比例一致。
+- **契灵页签**：`PactSpiritViewModel`（原 `PetViewModel`）、页签 Key `pact-spirit`、标题「契灵」、角标「契」，由 `MainViewModel` 组装、`Themes/Templates.xaml` 映射 `PlaceholderView`；导航图标资源 `Art.xaml` 的 `Icon.PactSpirit`（原 `Icon.Pet`）。Core 的 `StatKeys.PetDamage`、`AffixTags.Pet`、「宠物伤害」等旧数据标签暂保留「宠物」字样以兼容现有词条与测试，后续导入真实契灵数据时统一迁移。
 
 ## 5. 词条库设计（核心规则，必须遵守）
 
@@ -445,7 +447,7 @@ dotnet run --project src/TorchlightBuild.App
   - `TalentViewModel` 每次加点 / 减点 / 重建树取 `ContextForBoard(slot, tree)`；安装 / 移除 / 校准后回调 `OnPrismConfigurationChanged`：若某已加点天赋板在新规则下不合法则 `ResetSlot` 并提示；范围覆盖层 `PrismOverlays`、宿主节点「镜」、逆像映射目标「映」。
   - **逆像范围**：映射目标以 `IsMirrorTarget` 按几何镜像（列 6−列）与源位置是否存在节点判断；映射目标无视前置，并在 ToolTip 说明「无前置需求；映射后的基础效果 -100%」。本工具不计算天赋数值，逆像的「随机 1~3 个词缀栏被淬亮」与映射后效果未做数值模拟，仅按规则 / 说明展示。
 - **UI**：`Assets/Prisms` 图标由 `AssetImages.PrismIcon` 加载。`TalentView` 左侧 4 个槽位下方新增异度棱镜 / 逆像摘要卡（图标 / 名称 / 状态 +「配置」）；主树 `Canvas` 在连线与节点之间叠 `PrismOverlays` 矩形覆盖层；弹窗 `PrismConfigViewModel`（`Views/TalentView.xaml` 内 `Panel.ZIndex=100`）包含：24 件棱镜 / 1 件逆像选择列表、所选物品基础词缀 / 特殊核心 / 安装说明、当前天赋板 7×5 安装网格（宿主「镜」、范围色、逆像目标「映」、可访问名称）、卸下 / 移除、3 个词缀槽位（校准 / 移除）、校准 3 选 1 / 刷新 1 次 / 取消、还原全部词缀、6 类**词缀图鉴**（完整范围 / 稀有 / 传奇 / 基础 / 异化核心 / 特殊核心）与规则 / 来源。界面遵循深底浅字；节点 / 棱镜选项 / 校准候选 / 安装格均带 `AutomationProperties.Name`，节点额外带 `AutomationId`。
-- **测试**：`tests/TorchlightBuild.Core.Tests/EtherealPrismTests.cs`（数据库计数、形状锚点、物品 / 特殊核心映射、词缀池结构、校准、装载、范围上下文、额外加点、无视前置、逆像映射目标、状态通知）；合计 474 项测试。
+- **测试**：`tests/TorchlightBuild.Core.Tests/EtherealPrismTests.cs`（数据库计数、形状锚点、物品 / 特殊核心映射、词缀池结构、校准、装载、范围上下文、额外加点、无视前置、逆像映射目标、状态通知）；合计 547 项测试。
 - **仍未接入**：棱镜 / 逆像词缀与天赋节点效果尚未折算为可聚合词条，未进入「计算」页与顶部「词缀库」；逆像镜像只做到目标 / 前置规则，不模拟映射后的实际数值与淬亮孔位。
 
 ## 8. 追忆（角色页）
@@ -487,7 +489,7 @@ dotnet run --project src/TorchlightBuild.App
 - 当前已接入物品（均在「角色」页签下）：
   - **英雄特性**（`BuildAffixListBuilder.BuildTraitGroup`，排在追忆之前）：把当前生效的特性（`HeroTraitSelection.ActiveTraits` = 基础特性 + 已点亮 / 已选中的特性）逐个做成一条词条——`SourceBadge = "特性"`、`ItemTitle = "英雄特性 · {英雄名}"`、副标题「树状特性 / 四选一特性 · 基础特性 + 已点亮 N 个 · 生效 M 个」、`AccentHex = #F6D58E`；每条词条 `SlotLabel` = 「基础」或「45 级 / 60 级 / 75 级」，`TierBadge = "Lv.{特性等级}"`（等级由 `BuildState.TraitRankFor(trait)` 计算：基础 1 级 + 对应追忆加成，不超过最高档），`Name = 特性名`，`Text = Trait.LinesAt(rank)` 按行拼接。未选择英雄（`HeroTraits == null`）或没有生效特性时不生成该分组；
   - **追忆 1 / 2 / 3**（每件 5 行；基础行显示当前等级对应档位与文本；文本为所选 roll 值渲染后的结果，如 `+3% 火焰抗性上限`）。
-  装备 / 天赋 / 神格 / 天命 / 宠物尚未接入物品模型，不列出（因此目前只显示「角色」一个一级页签）。
+  装备 / 天赋 / 神格 / 天命 / 契灵尚未接入物品模型，不列出（因此目前只显示「角色」一个一级页签）。
 - 后续页签接入物品模型时，在 `BuildAffixListBuilder` 为每个物品追加一个 `BuildAffixGroup`（`SourceTab` 填对应页签名）即可，一级页签分组与 UI 自动展开。
 
 ### 8.5 词缀库页（全部已记录词缀 + 搜索）
@@ -520,6 +522,7 @@ dotnet run --project src/TorchlightBuild.App
 
 ## 9. 开发约定
 
+- **整合开发分支**：`0.1.0相关改动`（已合并 `origin/main` 与线上 `feature/ethereal-prism`、`feature/nether-kings-divinity`、`feature/ui-art-refresh`）；后续开发统一在此分支进行，不再直接在 `main` / 旧 feature 分支上提交；开始新任务前先 `git fetch` 并确认是否同步 `origin/main`，合并前运行完整构建与测试。
 - 不新增 NuGet 包（xUnit 测试包除外）；不引入 MVVM / DI 框架；`TorchlightBuild.Core` 不得引用 WPF。
 - 数值计算只写在 `Core`，界面只做绑定与展示；新增计算必须配单元测试。
 - 修改词条规则、公式、系数、种子数据 → 同步更新 `AGENTS.md` 与本文件提到的测试；`dotnet test` 通过后再提交。
@@ -672,11 +675,11 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
 - [x] 天赋树数据与加点逻辑：30 块板真实天赋树（tlidb 详情页 SVG 解析：节点 / 连线 / 核心天赋 + 121 张节点图标 + 132 张核心图标）；天赋点 = 等级 − 1 + 16，4 槽位共享总池；列门槛 / 前置 / 核心天赋（12 / 24 达门槛任选 1 个、组内互斥、跌破自动清空）/ 减点合法性 / LIFO 裁剪；界面左键加点、右键减点、核心天赋点选与取消（词条折算未接入）
 - [x] 天赋页调整：1 号槽位选择界面与 2 ~ 4 号槽位样式统一（仅 6 块「……之神」）；未投点节点与未选中核心天赋置灰；节点角标始终显示「已投入 / 可点次数」（未投入 0/3、0/1）
 - [x] 角色页默认：英雄特性默认选择第一个（普通英雄每组第一个 / 树状按定义顺序补满）；追忆默认至臻 50 级（三条基础词条取至臻档）
-- [ ] 计算页词缀列表接入装备 / 天赋 / 神格 / 天命 / 宠物物品模型
+- [ ] 计算页词缀列表接入装备 / 天赋 / 神格 / 天命 / 契灵物品模型
 - [ ] 输出与生存计算规则在计算页重新呈现（词缀参与计算、公式明细）
 - [ ] 英雄特性效果折算为词条 / 规则，并接入 `AffixTotals` 与计算页
-- [ ] 物品模型：装备、追忆、天赋、神格、天命、宠物由 `RolledAffix` 列表构成，带容器标签
+- [ ] 物品模型：装备、追忆、天赋、神格、天命、契灵由 `RolledAffix` 列表构成，带容器标签
 - [ ] 词条库接入计算层：用 `AffixTotals.Apply` 替换 `BuildState` 的直接输入
-- [ ] 装备 / 天赋 / 神格 / 天命 / 宠物 / 追随者 页签从占位面板变为可用界面（选物品、按标签过滤选词条、选 t 阶、掷值）
+- [ ] 装备 / 天赋 / 神格 / 天命 / 契灵 / 追随者 页签从占位面板变为可用界面（选物品、按标签过滤选词条、选 t 阶、掷值）
 - [ ] 真实词条数据导入（统一经 `AffixLibrary.Import`）
 - [ ] 校准待确认项：怪物护甲逐级表（当前线性占位）、各技能逐技能公式；补齐格挡/减伤/受伤缓冲/屏障等未纳入机制

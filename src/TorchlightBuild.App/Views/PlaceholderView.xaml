@@ -6,7 +6,7 @@
              mc:Ignorable="d"
              d:DesignHeight="640" d:DesignWidth="1180">
 
-    <!-- 宠物 / 追随者共用的占位面板：用统一的暗蓝金边甲板与符文徽章替代空白区域 -->
+    <!-- 契灵 / 追随者共用的占位面板：用统一的暗蓝金边甲板与符文徽章替代空白区域 -->
     <Border Style="{StaticResource CardStyle}"
             MaxWidth="880"
             HorizontalAlignment="Center"

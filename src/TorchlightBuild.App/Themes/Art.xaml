@@ -29,7 +29,7 @@
         <EllipseGeometry Center="8,8" RadiusX="1.1" RadiusY="1.1" />
     </GeometryGroup>
 
-    <GeometryGroup x:Key="Icon.Pet">
+    <GeometryGroup x:Key="Icon.PactSpirit">
         <EllipseGeometry Center="3.3,4.5" RadiusX="1.5" RadiusY="1.9" />
         <EllipseGeometry Center="6.4,2.5" RadiusX="1.5" RadiusY="1.9" />
         <EllipseGeometry Center="9.6,2.5" RadiusX="1.5" RadiusY="1.9" />

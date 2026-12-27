@@ -23,7 +23,7 @@ public sealed class MainViewModel : ObservableObject
             CreateTab("skill", "技能", new SkillViewModel(_state)),
             CreateTab("talent", "天赋", new TalentViewModel(_state)),
             CreateTab("divinity", "神格", new DivinityViewModel(_state)),
-            CreateTab("pet", "宠物", new PetViewModel()),
+            CreateTab("pact-spirit", "契灵", new PactSpiritViewModel()),
             CreateTab("follower", "追随者", new FollowerViewModel()),
         };
 
@@ -42,7 +42,7 @@ public sealed class MainViewModel : ObservableObject
         SyncSelection();
     }
 
-    /// <summary>左侧按顺序排列的页签：角色、装备、技能、天赋、神格、宠物、追随者。</summary>
+    /// <summary>左侧按顺序排列的页签：角色、装备、技能、天赋、神格、契灵、追随者。</summary>
     public IReadOnlyList<TabViewModel> LeftTabs { get; }
 
     /// <summary>固定在顶栏右侧、位于「计算」左侧的「词缀库」页签。</summary>
