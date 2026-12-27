@@ -105,6 +105,44 @@ public class MemoryOptionalSlotsTests
     }
 
     [Fact]
+    public void BaseTraitMemorySlot_RequiresBaseTraitSlotRevivalAffix()
+    {
+        var loadout = new MemoryLoadout();
+        MemoryRevivalAffixDefinition baseSlotAffix = Revival.All.First(a => a.Id == "500101600");
+        MemoryRevivalAffixDefinition artificialMoon = Revival.All.First(a => a.Id == "500201200");
+        MemoryRevivalAffixDefinition sideEffect = Revival.All.First(a => a.Name == "万灵药的副作用");
+
+        Assert.False(loadout.HasBaseTraitSlotRevivalAffix);
+        Assert.False(loadout.CanEnableBaseTraitMemory);
+        loadout.SyncBaseTraitMemory(true);
+        Assert.False(loadout.HasBaseTraitMemory);
+
+        // 普通复苏词缀与人造月亮「基础特性新增特殊追忆槽位」都不解锁「基础特性新增基础特性槽位」
+        loadout.SetRevivalAffix(MemoryKind.Origin, sideEffect);
+        Assert.False(loadout.HasBaseTraitSlotRevivalAffix);
+        loadout.SetRevivalAffix(MemoryKind.Origin, artificialMoon);
+        Assert.False(loadout.HasBaseTraitSlotRevivalAffix);
+        loadout.SyncBaseTraitMemory(true);
+        Assert.False(loadout.HasBaseTraitMemory);
+
+        // 三个英雄追忆之一带有「基础特性新增基础特性槽位」→ 解锁 0 号基础特性槽位
+        loadout.SetRevivalAffix(MemoryKind.Discipline, baseSlotAffix);
+        Assert.True(loadout.HasBaseTraitSlotRevivalAffix);
+        Assert.True(loadout.CanEnableBaseTraitMemory);
+        Assert.Same(loadout.Discipline, loadout.BaseTraitSlotRevivalSource);
+        loadout.SyncBaseTraitMemory(true);
+        Assert.True(loadout.HasBaseTraitMemory);
+        Assert.Equal(MemoryRules.ArtificialMoonValueScale, loadout.BaseTraitMemory!.BaseAndRandomValueScale);
+
+        // 清除该词缀后自动关闭 0 号槽，基础特性回到默认 1 级
+        loadout.SetRevivalAffix(MemoryKind.Discipline, null);
+        Assert.False(loadout.HasBaseTraitSlotRevivalAffix);
+        loadout.SyncBaseTraitMemory(true);
+        Assert.False(loadout.HasBaseTraitMemory);
+        Assert.Equal(0, loadout.BaseTraitLevelBonus);
+    }
+
+    [Fact]
     public void BaseAttributeBonus20_OnlyAvailableForRareAndPinnacle()
     {
         Assert.True(MemoryRules.CanHaveBaseAttributeBonus(MemoryRarity.Rare));

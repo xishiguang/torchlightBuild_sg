@@ -55,6 +55,31 @@ public sealed class MemoryLoadout
         }
     }
 
+    /// <summary>「基础特性新增基础特性槽位」复苏词缀的标记文本（区别于「基础特性新增特殊追忆槽位」的人造月亮词缀）。</summary>
+    public const string BaseTraitSlotAffixMarker = "基础特性新增基础特性槽位";
+
+    /// <summary>
+    /// 三个英雄追忆中提供「基础特性新增基础特性槽位」复苏词缀的那一件；无则 <c>null</c>。
+    /// 仅此类词缀可解锁 0 号基础特性槽位（适用于所有英雄）。
+    /// </summary>
+    public MemoryState? BaseTraitSlotRevivalSource => All.FirstOrDefault(m =>
+        m.RevivalAffix is not null
+        && m.RevivalAffix.EffectText.Contains(BaseTraitSlotAffixMarker, StringComparison.Ordinal));
+
+    /// <summary>三个英雄追忆中是否存在「基础特性新增基础特性槽位」复苏词缀（决定 0 号槽位是否显示）。</summary>
+    public bool HasBaseTraitSlotRevivalAffix => BaseTraitSlotRevivalSource is not null;
+
+    /// <summary>是否允许启用 0 号基础特性槽位：必须有「基础特性新增基础特性槽位」复苏词缀。</summary>
+    public bool CanEnableBaseTraitMemory => HasBaseTraitSlotRevivalAffix;
+
+    /// <summary>
+    /// 依据当前三个英雄追忆的复苏词缀同步 0 号基础特性槽位：
+    /// 无「基础特性新增基础特性槽位」词缀时强制关闭并清空 0 号槽（基础特性回到默认 1 级）；
+    /// 有该词缀时按 <paramref name="enabled"/> 启用 / 关闭。
+    /// </summary>
+    public void SyncBaseTraitMemory(bool enabled)
+        => SetBaseTraitMemoryEnabled(enabled && CanEnableBaseTraitMemory);
+
     /// <summary>包含 0 号基础特性追忆槽的全部已启用槽位（先 1/2/3，再 0 号追忆复苏槽）。</summary>
     public IReadOnlyList<MemoryState> AllWithBaseTrait
         => BaseTraitMemory is null ? All : new[] { Origin, Discipline, Progress, BaseTraitMemory };

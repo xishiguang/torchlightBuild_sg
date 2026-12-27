@@ -27,6 +27,7 @@ public sealed class MemorySlotViewModel : ObservableObject
     private readonly bool _isBaseTraitSlot;
     private readonly string? _titleOverride;
     private bool _isBaseSlotEnabled;
+    private bool _isVisible = true;
 
     public MemorySlotViewModel(
         int index,
@@ -57,7 +58,14 @@ public sealed class MemorySlotViewModel : ObservableObject
     /// <summary>是否为 0 号基础特性追忆槽。</summary>
     public bool IsBaseTraitSlot => _isBaseTraitSlot;
 
-    /// <summary>0 号基础特性追忆槽是否已由追忆复苏解锁。</summary>
+    /// <summary>该槽位卡是否显示：0 号槽仅在三个英雄追忆带有「基础特性新增基础特性槽位」复苏词缀时显示。</summary>
+    public bool IsVisible
+    {
+        get => _isVisible;
+        set => SetProperty(ref _isVisible, value);
+    }
+
+    /// <summary>0 号基础特性追忆槽是否已由「基础特性新增基础特性槽位」词缀解锁并安装。</summary>
     public bool IsBaseSlotEnabled
     {
         get => _isBaseSlotEnabled;
