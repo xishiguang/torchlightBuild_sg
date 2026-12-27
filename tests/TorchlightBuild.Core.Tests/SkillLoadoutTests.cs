@@ -16,6 +16,7 @@ public class SkillLoadoutTests
     private const string PassiveId = "Fearless";
     private const string SupportId = "Multiple_Projectiles";
     private const string SupportId2 = "Cost_Conversion";
+    private const string CompatibleSupportId2 = "Increased_Area";
 
     [Fact]
     public void New_Loadout_IsEmpty_And_SlotCounts_Match_Skill_Page()
@@ -302,18 +303,20 @@ public class SkillLoadoutTests
     }
 
     [Fact]
-    public void SetSkill_Null_Clears_Row_Supports_But_Switching_Skill_Keeps_Them()
+    public void SetSkill_Null_Clears_Row_Supports_But_Switching_Skill_Keeps_Compatible_Ones()
     {
         var loadout = new SkillLoadout(Db);
-        string activeA = Db.ActiveSkills[0].Id;
-        string activeB = Db.ActiveSkills[1].Id;
-        string passiveA = Db.PassiveSkills[0].Id;
-        string passiveB = Db.PassiveSkills[1].Id;
-        string supA = Db.SupportSkills[0].Id;
-        string supB = Db.SupportSkills[1].Id;
-        string supC = Db.SupportSkills[2].Id;
+        string activeA = "Leap_Attack";
+        string activeB = "Berserking_Blade";
+        string passiveA = "Weapon_Amplification";
+        string passiveB = "Fearless";
+        string supA = "Increased_Area";
+        string supB = "Cost_Conversion";
+        string supC = "Elemental_Fusion";
+        string passiveSupA = "Aura_Amplification";
+        string passiveSupB = "Precise_Seal_Conversion";
 
-        // 主动行：切换主技能保留辅助；清空主技能连带清空本行辅助，其他行不受影响
+        // 主动行：切换主技能保留仍兼容的辅助；清空主技能连带清空本行辅助，其他行不受影响
         loadout.SetSkill(false, 0, activeA);
         loadout.SetSupport(false, 0, 0, supA); // 0
         loadout.SetSupport(false, 0, 2, supB); // 15
@@ -323,7 +326,7 @@ public class SkillLoadoutTests
 
         int energyBeforeSwitch = loadout.EnergyUsed;
         Assert.Equal(125, energyBeforeSwitch);
-        loadout.SetSkill(false, 0, activeB); // 直接切换主动技能
+        loadout.SetSkill(false, 0, activeB); // 直接切换主动技能（supA/supB/supC 仍都兼容）
         Assert.Equal(activeB, loadout.GetSkill(false, 0));
         Assert.Equal(supA, loadout.GetSupport(false, 0, 0));
         Assert.Equal(supB, loadout.GetSupport(false, 0, 2));
@@ -341,13 +344,14 @@ public class SkillLoadoutTests
         Assert.Equal(activeB, loadout.GetSkill(false, 1));
         Assert.Equal(supA, loadout.GetSupport(false, 1, 1));
 
-        // 被动行同理
+        // 被动行同理（使用与两个被动主技能都兼容的辅助）
         loadout.SetSkill(true, 2, passiveA);
-        loadout.SetSupport(true, 2, 0, supA); // 10
-        loadout.SetSupport(true, 2, 3, supB); // 50
+        loadout.SetSupport(true, 2, 0, passiveSupA); // 10
+        loadout.SetSupport(true, 2, 3, passiveSupB); // 50
         loadout.SetSkill(true, 2, passiveB);  // 切换被动保留辅助
         Assert.Equal(passiveB, loadout.GetSkill(true, 2));
-        Assert.Equal(supB, loadout.GetSupport(true, 2, 3));
+        Assert.Equal(passiveSupA, loadout.GetSupport(true, 2, 0));
+        Assert.Equal(passiveSupB, loadout.GetSupport(true, 2, 3));
 
         loadout.SetSkill(true, 2, null);
         Assert.Null(loadout.GetSkill(true, 2));
@@ -363,7 +367,7 @@ public class SkillLoadoutTests
 
         loadout.SetSkill(false, 1, ActiveId);
         loadout.SetSkill(true, 2, PassiveId);
-        loadout.SetSupport(false, 1, 3, SupportId);
+        loadout.SetSupport(false, 1, 3, SupportId2);
         loadout.SetSupport(true, 0, 4, SupportId2);
 
         Assert.Equal(20, loadout.GetSkillLevel(false, 1));
@@ -391,7 +395,7 @@ public class SkillLoadoutTests
         var loadout = new SkillLoadout(Db);
         loadout.SetSkill(false, 0, ActiveId); // 主动上限 21
         loadout.SetSkill(true, 0, PassiveId); // 被动上限 40
-        loadout.SetSupport(false, 0, 0, SupportId); // 辅助上限 40
+        loadout.SetSupport(false, 0, 0, SupportId2); // 辅助上限 40（耗能转化对跃击兼容）
 
         loadout.SetSkillLevel(false, 0, 21);
         Assert.Equal(21, loadout.GetSkillLevel(false, 0));
@@ -421,9 +425,9 @@ public class SkillLoadoutTests
         loadout.SetSkill(false, 0, ActiveId2);
         Assert.Equal(20, loadout.GetSkillLevel(false, 0));
 
-        loadout.SetSupport(false, 0, 1, SupportId);
-        loadout.SetSupportLevel(false, 0, 1, 33);
         loadout.SetSupport(false, 0, 1, SupportId2);
+        loadout.SetSupportLevel(false, 0, 1, 33);
+        loadout.SetSupport(false, 0, 1, CompatibleSupportId2);
         Assert.Equal(20, loadout.GetSupportLevel(false, 0, 1));
 
         loadout.SetSupportLevel(false, 0, 1, 30);

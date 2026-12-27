@@ -1,0 +1,966 @@
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using TorchlightBuild.Core.Equipment;
+using TorchlightBuild.Core.Heroes;
+using TorchlightBuild.Core.Memories;
+using TorchlightBuild.Core.Skills;
+using TorchlightBuild.Core.Talents;
+
+namespace TorchlightBuild.Core;
+
+/// <summary>
+/// BD 配置导出 / 导入（角色、装备、技能、天赋四类数据）的快照模型与序列化 / 反序列化应用逻辑。
+/// <para>
+/// 导入时先清空当前 <see cref="BuildState"/> 中这四类的原有数据（追忆词条、装备库与已穿戴槽位、技能栏主/辅技能、4 个天赋板槽位），
+/// 再把文件中的配置原地写回既有的 Loadout 实例（保持各页签 ViewModel 持有的引用不变）并触发通知。
+/// 非法 JSON 或格式版本不受支持时抛出异常且不修改任何现有数据；单个失效 id 自动跳过并记入警告列表。
+/// </para>
+/// </summary>
+public static class BuildDataTransfer
+{
+    /// <summary>当前支持的配置文件格式版本。</summary>
+    public const int CurrentFormatVersion = 1;
+
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        PropertyNameCaseInsensitive = true,
+        WriteIndented = true,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        DefaultIgnoreCondition = JsonIgnoreCondition.Never,
+    };
+
+    /// <summary>把 <see cref="BuildState"/> 中的角色、装备、技能、天赋数据导出为快照对象。</summary>
+    public static BuildDataSnapshot Capture(BuildState state, string appVersion = "0.1.0")
+    {
+        ArgumentNullException.ThrowIfNull(state);
+
+        var snapshot = new BuildDataSnapshot
+        {
+            FormatVersion = CurrentFormatVersion,
+            AppVersion = appVersion ?? string.Empty,
+            ExportedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
+        };
+
+        // ---------- 角色（英雄、等级、已选特性、3 槽追忆） ----------
+        snapshot.Character.HeroId = state.SelectedHeroId;
+        snapshot.Character.Level = state.Level;
+        snapshot.Character.SelectedTraitIds = state.HeroTraits?.SelectedTraitIds.ToList() ?? new List<string>();
+        foreach (MemoryState memory in state.Memories.All)
+        {
+            snapshot.Character.Memories.Add(new MemorySlotSnapshot
+            {
+                Kind = (int)memory.Kind,
+                Rarity = memory.Rarity.ToString(),
+                BaseAffixId = memory.BaseAffix?.Definition.Id,
+                BaseRatio = memory.BaseAffix?.Ratio,
+                Inherent = ExportAffixArray(memory.InherentAffixes, MemoryRules.InherentAffixCount),
+                Random = ExportAffixArray(memory.RandomAffixes, MemoryRules.RandomAffixCount),
+            });
+        }
+
+        // ---------- 装备（装备库全部实例 + 10 个已穿戴槽位引用） ----------
+        foreach (EquipmentInstance item in state.Equipment.Library)
+        {
+            var itemDto = new EquipmentItemSnapshot
+            {
+                Key = item.InstanceId,
+                Kind = item.IsLegendary ? "legendary" : item.IsVorax ? "vorax" : "normal",
+                TypeId = item.IsLegendary ? item.Legendary!.Id : item.IsVorax ? item.VoraxLimb!.Id : item.Definition.Id,
+                BaseId = item.Base.Id,
+                ItemLevel = item.ItemLevel,
+                StitchedLegendaryId = item.StitchedLegendary?.Id,
+                StitchedLegendaryTier = item.StitchedLegendary is not null ? item.StitchedLegendaryTier : null,
+                RemarkName = item.RemarkName,
+            };
+
+            if (item.IsLegendary && item.Legendary is not null)
+            {
+                for (int i = 0; i < item.Legendary.Entries.Count; i++)
+                {
+                    itemDto.LegendaryEntryTiers.Add(item.LegendaryEntryTierAt(i));
+                    IReadOnlyList<double> rolls = item.LegendaryEntryRollValuesAt(i);
+                    itemDto.LegendaryEntryRolls.Add(rolls.Count > 0 ? rolls.ToList() : null);
+                    itemDto.LegendaryEntryChoiceIds.Add(item.LegendaryEntryChoiceModifierIdAt(i));
+                }
+            }
+
+            AppendChoices(itemDto.Affixes, item.BaseAffixes, EquipmentAffixCategory.Base);
+            AppendChoices(itemDto.Affixes, item.Prefixes, EquipmentAffixCategory.Prefix);
+            AppendChoices(itemDto.Affixes, item.Suffixes, EquipmentAffixCategory.Suffix);
+            snapshot.Equipment.Library.Add(itemDto);
+        }
+
+        for (int slot = 0; slot < EquipmentLoadout.SlotCount; slot++)
+        {
+            snapshot.Equipment.Equipped.Add(state.Equipment.GetEquipped(slot)?.InstanceId);
+        }
+
+        // ---------- 技能（主动 5 行 + 被动 4 行，主技能 / 等级 / 5 辅助及等级） ----------
+        for (int pass = 0; pass < 2; pass++)
+        {
+            bool isPassive = pass == 1;
+            int rowCount = isPassive ? SkillLoadout.PassiveRowCount : SkillLoadout.ActiveRowCount;
+            for (int row = 0; row < rowCount; row++)
+            {
+                var rowDto = new SkillRowSnapshot
+                {
+                    IsPassive = isPassive,
+                    Row = row,
+                    SkillId = state.Skills.GetSkill(isPassive, row),
+                    Level = state.Skills.GetSkillLevel(isPassive, row),
+                };
+                for (int s = 0; s < SkillLoadout.SupportSlotCount; s++)
+                {
+                    string? supportId = state.Skills.GetSupport(isPassive, row, s);
+                    rowDto.Supports.Add(supportId is null
+                        ? null
+                        : new SkillSupportSnapshot
+                        {
+                            SkillId = supportId,
+                            Level = state.Skills.GetSupportLevel(isPassive, row, s),
+                        });
+                }
+
+                snapshot.Skills.Rows.Add(rowDto);
+            }
+        }
+
+        // ---------- 天赋（4 槽天赋板 + 节点加点 + 核心天赋） ----------
+        for (int slot = 1; slot <= TalentRules.SlotCount; slot++)
+        {
+            if (state.Talents.GetSlot(slot) is not { } allocation)
+            {
+                continue;
+            }
+
+            var slotDto = new TalentSlotSnapshot
+            {
+                SlotNumber = slot,
+                BoardId = allocation.Board.Id,
+            };
+            foreach (TalentTreeNode node in allocation.Board.Tree.Nodes)
+            {
+                int points = allocation.PointsOf(node.Id);
+                if (points > 0)
+                {
+                    slotDto.Nodes.Add(new TalentNodePointSnapshot { NodeId = node.Id, Points = points });
+                }
+            }
+
+            foreach (TalentCoreNode core in allocation.Board.Tree.CoreNodes)
+            {
+                if (allocation.IsCoreSelected(core.Id))
+                {
+                    slotDto.CoreIds.Add(core.Id);
+                }
+            }
+
+            snapshot.Talents.Slots.Add(slotDto);
+        }
+
+        return snapshot;
+    }
+
+    /// <summary>导出为带缩进、中文不转义的 JSON 文本。</summary>
+    public static string Serialize(BuildState state, string appVersion = "0.1.0")
+        => JsonSerializer.Serialize(Capture(state, appVersion), JsonOptions);
+
+    /// <summary>解析并校验 JSON 文件内容；格式非法或版本不支持时抛异常（不修改任何 BuildState 数据）。</summary>
+    public static BuildDataSnapshot Parse(string json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            throw new ArgumentException("配置文件内容为空，无法导入。", nameof(json));
+        }
+
+        BuildDataSnapshot? snapshot;
+        try
+        {
+            snapshot = JsonSerializer.Deserialize<BuildDataSnapshot>(json, JsonOptions);
+        }
+        catch (JsonException ex)
+        {
+            throw new ArgumentException($"配置文件不是有效的 JSON：{ex.Message}", nameof(json), ex);
+        }
+
+        if (snapshot is null)
+        {
+            throw new ArgumentException("配置文件内容为空或不是有效的 BD 配置对象。", nameof(json));
+        }
+
+        if (snapshot.FormatVersion < 1 || snapshot.FormatVersion > CurrentFormatVersion)
+        {
+            throw new ArgumentException($"不支持的配置格式版本 {snapshot.FormatVersion}（当前支持 1 ~ {CurrentFormatVersion}）。", nameof(json));
+        }
+
+        // 基本结构校验：四个主节点至少存在且集合非 null（JSON 里显式写 null 时兜底）
+        snapshot.Character ??= new CharacterSnapshot();
+        snapshot.Equipment ??= new EquipmentSnapshot();
+        snapshot.Skills ??= new SkillSnapshot();
+        snapshot.Talents ??= new TalentSnapshot();
+        snapshot.Character.SelectedTraitIds ??= new List<string>();
+        snapshot.Character.Memories ??= new List<MemorySlotSnapshot>();
+        snapshot.Equipment.Library ??= new List<EquipmentItemSnapshot>();
+        snapshot.Equipment.Equipped ??= new List<string?>();
+        snapshot.Skills.Rows ??= new List<SkillRowSnapshot>();
+        snapshot.Talents.Slots ??= new List<TalentSlotSnapshot>();
+
+        return snapshot;
+    }
+
+    /// <summary>解析 JSON 后执行导入（先清空原有四类数据再写入）。</summary>
+    public static BuildImportSummary ImportJson(BuildState state, string json, SkillDatabase? skillDb = null)
+        => Import(state, Parse(json), skillDb);
+
+    /// <summary>
+    /// 导入快照：先清空当前角色（追忆/特性选择/等级）、装备、技能、天赋原有数据，再写入快照数据并发出变更通知。
+    /// 所有 Loadout 实例原地修改，保证各页面 ViewModel 引用不失效。
+    /// </summary>
+    public static BuildImportSummary Import(BuildState state, BuildDataSnapshot snapshot, SkillDatabase? skillDb = null)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(snapshot);
+
+        var warnings = new List<string>();
+        HeroDatabase heroDb = HeroDatabase.Default;
+        SkillDatabase skillsDb = skillDb ?? SkillDatabase.Default;
+        TalentDatabase talentDb = TalentDatabase.Default;
+        MemoryAffixLibrary memoryAffixes = MemoryDatabase.Default.Affixes;
+
+        // ==================== 1. 清空原有四类数据 ====================
+        state.Equipment.ClearLibrary();
+
+        for (int pass = 0; pass < 2; pass++)
+        {
+            bool isPassive = pass == 1;
+            int rowCount = isPassive ? SkillLoadout.PassiveRowCount : SkillLoadout.ActiveRowCount;
+            for (int row = 0; row < rowCount; row++)
+            {
+                for (int s = 0; s < SkillLoadout.SupportSlotCount; s++)
+                {
+                    state.Skills.SetSupport(isPassive, row, s, null);
+                }
+
+                // 第 1 主动栏若已设默认技能会自动回填默认技能，下面应用快照时会覆盖
+                state.Skills.SetSkill(isPassive, row, null);
+            }
+        }
+
+        state.Talents.ResetAll();
+        bool prismChanged = state.Prisms.Uninstall(false);
+        prismChanged |= state.Prisms.Uninstall(true);
+
+        foreach (MemoryState memory in state.Memories.All)
+        {
+            memory.ClearAffixes();
+            memory.SetRarity(MemoryRarity.Rare);
+        }
+
+        // ==================== 2. 角色：英雄、等级、追忆、特性 ====================
+        Hero hero = heroDb.Find(snapshot.Character.HeroId ?? string.Empty)
+            ?? heroDb.Find(BuildState.DefaultHeroId)
+            ?? heroDb.Heroes[0];
+        if (snapshot.Character.HeroId is { Length: > 0 } requestedHeroId && hero.Id != requestedHeroId)
+        {
+            warnings.Add($"未找到英雄 id「{requestedHeroId}」，已使用默认英雄「{hero.Name}」。");
+        }
+
+        int level = snapshot.Character.Level;
+        state.Level = level;
+        if (level is < BuildState.MinCharacterLevel or > BuildState.MaxCharacterLevel)
+        {
+            warnings.Add($"角色等级 {level} 超出 1 ~ 100 范围，已重置为 {BuildState.DefaultCharacterLevel}。");
+        }
+
+        state.SelectedHeroId = hero.Id;
+
+        // 追忆
+        foreach (MemorySlotSnapshot memoryDto in snapshot.Character.Memories)
+        {
+            if (memoryDto.Kind is < 1 or > 3)
+            {
+                warnings.Add($"追忆槽位编号 {memoryDto.Kind} 无效，已跳过。");
+                continue;
+            }
+
+            MemoryKind kind = (MemoryKind)memoryDto.Kind;
+            MemoryState memory = state.Memories[kind];
+            MemoryRarity rarity = Enum.TryParse<MemoryRarity>(memoryDto.Rarity, ignoreCase: true, out MemoryRarity parsedRarity)
+                && Enum.IsDefined(parsedRarity)
+                ? parsedRarity
+                : MemoryRarity.Rare;
+            memory.SetRarity(rarity);
+
+            if (!string.IsNullOrEmpty(memoryDto.BaseAffixId))
+            {
+                MemoryAffixDefinition? baseDef = memoryAffixes.Find(memoryDto.BaseAffixId);
+                if (baseDef is { Slot: MemoryAffixSlot.Base })
+                {
+                    memory.SetBaseAffix(baseDef);
+                    if (memoryDto.BaseRatio.HasValue)
+                    {
+                        memory.SetAffixRoll(MemoryAffixSlot.Base, 0, memoryDto.BaseRatio.Value);
+                    }
+                }
+                else
+                {
+                    warnings.Add($"追忆「{kind.DisplayName()}」未找到基础词条 {memoryDto.BaseAffixId}，已跳过。");
+                }
+            }
+
+            ApplyMemoryArray(memory, MemoryAffixSlot.Inherent, memoryDto.Inherent, memoryAffixes, warnings, kind);
+            ApplyMemoryArray(memory, MemoryAffixSlot.Random, memoryDto.Random, memoryAffixes, warnings, kind);
+        }
+
+        // 特性选择（新实例不含默认点亮，按快照顺序补齐前置后点亮）
+        var traitSelection = new HeroTraitSelection(hero, state.Level, state.IsMemoryCarried);
+        var desiredTraitIds = new HashSet<string>(snapshot.Character.SelectedTraitIds.Where(id => !string.IsNullOrWhiteSpace(id)), StringComparer.Ordinal);
+        for (int pass = 0; pass < 5 && desiredTraitIds.Count > 0; pass++)
+        {
+            int usedBefore = traitSelection.PointsUsed;
+            foreach (HeroTrait trait in hero.Traits)
+            {
+                if (!trait.IsBase && desiredTraitIds.Contains(trait.Id))
+                {
+                    traitSelection.Select(trait.Id);
+                }
+            }
+
+            if (traitSelection.PointsUsed == usedBefore)
+            {
+                break;
+            }
+        }
+
+        state.HeroTraits = traitSelection;
+        if (HeroDefaultSkills.ResolveSkillId(hero, skillsDb) is { } defaultFirstId)
+        {
+            state.Skills.SetFirstActiveDefaultSkill(defaultFirstId, applyNow: false);
+        }
+
+        // ==================== 3. 技能 ====================
+        for (int pass = 0; pass < 2; pass++)
+        {
+            bool isPassive = pass == 1;
+            int rowCount = isPassive ? SkillLoadout.PassiveRowCount : SkillLoadout.ActiveRowCount;
+            for (int row = 0; row < rowCount; row++)
+            {
+                SkillRowSnapshot? rowDto = snapshot.Skills.Rows.FirstOrDefault(r => r.IsPassive == isPassive && r.Row == row);
+                string? mainSkillId = null;
+
+                if (rowDto?.SkillId is { Length: > 0 } sid)
+                {
+                    Skill? skill = skillsDb.Find(sid);
+                    SkillKind expectedKind = isPassive ? SkillKind.Passive : SkillKind.Active;
+                    if (skill is not null && skill.Kind == expectedKind)
+                    {
+                        state.Skills.SetSkill(isPassive, row, skill.Id);
+                        state.Skills.SetSkillLevel(isPassive, row, Math.Clamp(rowDto.Level, 1, skill.MaxLevel));
+                        mainSkillId = skill.Id;
+                    }
+                    else
+                    {
+                        warnings.Add($"技能栏第 {row + 1} 行未找到有效{(isPassive ? "被动" : "主动")}技能「{sid}」，已留空/默认。");
+                        state.Skills.SetSkill(isPassive, row, null);
+                    }
+                }
+
+                if (mainSkillId is null && rowDto?.SkillId is null)
+                {
+                    state.Skills.SetSkill(isPassive, row, null);
+                }
+
+                // 该行当前无有效主技能（仅第 1 主动栏可能按规则回填了默认技能，此时继续应用辅助槽）
+                if (state.Skills.GetSkill(isPassive, row) is null)
+                {
+                    for (int s = 0; s < SkillLoadout.SupportSlotCount; s++)
+                    {
+                        state.Skills.SetSupport(isPassive, row, s, null);
+                    }
+
+                    continue;
+                }
+
+                for (int s = 0; s < SkillLoadout.SupportSlotCount; s++)
+                {
+                    SkillSupportSnapshot? supportDto = rowDto?.Supports is { Count: > 0 } list && s < list.Count ? list[s] : null;
+                    if (supportDto?.SkillId is not { Length: > 0 } supportId)
+                    {
+                        state.Skills.SetSupport(isPassive, row, s, null);
+                        continue;
+                    }
+
+                    Skill? supportSkill = skillsDb.Find(supportId);
+                    if (supportSkill is null || supportSkill.Kind != SkillKind.Support)
+                    {
+                        warnings.Add($"第 {row + 1} 行第 {s + 1} 辅助槽未找到辅助技能「{supportId}」，已跳过。");
+                        state.Skills.SetSupport(isPassive, row, s, null);
+                        continue;
+                    }
+
+                    Skill? mainSkill = state.Skills.GetSkill(isPassive, row) is { Length: > 0 } currentMainId
+                        ? skillsDb.Find(currentMainId)
+                        : null;
+                    if (mainSkill is not null && !SkillSupportRules.CanSupport(mainSkill, supportSkill))
+                    {
+                        warnings.Add($"第 {row + 1} 行辅助技能「{supportSkill.Name}」不能辅助「{mainSkill.Name}」，已跳过。");
+                        state.Skills.SetSupport(isPassive, row, s, null);
+                        continue;
+                    }
+
+                    if (state.Skills.IsSupportInRow(isPassive, row, supportSkill.Id, s))
+                    {
+                        warnings.Add($"第 {row + 1} 行重复辅助技能「{supportSkill.Name}」已跳过重复项。");
+                        state.Skills.SetSupport(isPassive, row, s, null);
+                        continue;
+                    }
+
+                    state.Skills.SetSupport(isPassive, row, s, supportSkill.Id);
+                    state.Skills.SetSupportLevel(isPassive, row, s, Math.Clamp(supportDto.Level, 1, supportSkill.MaxLevel));
+                }
+            }
+        }
+
+        // ==================== 4. 天赋 ====================
+        foreach (TalentSlotSnapshot slotDto in snapshot.Talents.Slots)
+        {
+            int slot = slotDto.SlotNumber;
+            if (!TalentRules.IsValidSlot(slot))
+            {
+                warnings.Add($"天赋槽位 {slot} 无效，已跳过。");
+                continue;
+            }
+
+            TalentBoard? board = talentDb.Find(slotDto.BoardId ?? string.Empty);
+            if (board is null || !talentDb.BoardsForSlot(slot).Any(b => string.Equals(b.Id, board.Id, StringComparison.Ordinal)))
+            {
+                warnings.Add($"天赋板「{slotDto.BoardId}」不能放入 {slot} 号槽位（或不存在），已留空。");
+                continue;
+            }
+
+            TalentBoardAllocation allocation = state.Talents.SetBoard(slot, board);
+            var desiredPoints = new Dictionary<string, int>(StringComparer.Ordinal);
+            if (slotDto.Nodes is not null)
+            {
+                foreach (TalentNodePointSnapshot nodeDto in slotDto.Nodes)
+                {
+                    if (!string.IsNullOrEmpty(nodeDto.NodeId) && nodeDto.Points > 0)
+                    {
+                        desiredPoints[nodeDto.NodeId] = nodeDto.Points;
+                    }
+                }
+            }
+
+            int totalBudget = Math.Max(state.TalentPoints, desiredPoints.Values.Sum());
+            for (int pass = 0; pass < 4; pass++)
+            {
+                bool progressed = false;
+                foreach (TalentTreeNode node in board.Tree.Nodes)
+                {
+                    int want = desiredPoints.TryGetValue(node.Id, out int w) ? w : 0;
+                    while (allocation.PointsOf(node.Id) < want)
+                    {
+                        if (!state.Talents.TryAllocate(slot, node.Id, totalBudget, null))
+                        {
+                            break;
+                        }
+
+                        progressed = true;
+                    }
+                }
+
+                if (!progressed)
+                {
+                    break;
+                }
+            }
+
+            foreach (TalentTreeNode node in board.Tree.Nodes)
+            {
+                int want = desiredPoints.TryGetValue(node.Id, out int w) ? w : 0;
+                if (allocation.PointsOf(node.Id) != want)
+                {
+                    warnings.Add($"天赋板「{board.Name}」节点 {node.Name} 加点受前置/点数限制未完全还原（{allocation.PointsOf(node.Id)}/{want}）。");
+                }
+            }
+
+            if (slotDto.CoreIds is not null)
+            {
+                foreach (string coreId in slotDto.CoreIds.Where(c => !string.IsNullOrEmpty(c)))
+                {
+                    if (!state.Talents.TrySelectCore(slot, coreId))
+                    {
+                        warnings.Add($"天赋板「{board.Name}」核心天赋 {coreId} 未达到选择门槛，已跳过。");
+                    }
+                }
+            }
+        }
+
+        // ==================== 5. 装备 ====================
+        var instanceIdMap = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (EquipmentItemSnapshot itemDto in snapshot.Equipment.Library)
+        {
+            EquipmentInstance? instance = CreateEquipmentInstance(state.Equipment, itemDto, warnings);
+            if (instance is null)
+            {
+                continue;
+            }
+
+            if (!string.IsNullOrWhiteSpace(itemDto.RemarkName))
+            {
+                try
+                {
+                    instance.SetRemarkName(itemDto.RemarkName);
+                }
+                catch (ArgumentException ex)
+                {
+                    warnings.Add($"{instance.DefaultDisplayName} 的备注名「{itemDto.RemarkName}」无效，已忽略：{ex.Message}");
+                }
+            }
+
+            if (instance.IsLegendary && itemDto.LegendaryEntryTiers is not null)
+            {
+                for (int i = 0; i < itemDto.LegendaryEntryTiers.Count; i++)
+                {
+                    string tier = itemDto.LegendaryEntryTiers[i];
+                    if (tier is "1" or "0")
+                    {
+                        instance.SetLegendaryEntryTier(i, tier);
+                    }
+                }
+            }
+
+            // 先恢复占位候选池所选词缀（如独行者之靴光环），再恢复 roll 值
+            if (instance.IsLegendary && itemDto.LegendaryEntryChoiceIds is not null)
+            {
+                for (int i = 0; i < itemDto.LegendaryEntryChoiceIds.Count && i < instance.Legendary!.Entries.Count; i++)
+                {
+                    string? choiceId = itemDto.LegendaryEntryChoiceIds[i];
+                    if (string.IsNullOrEmpty(choiceId))
+                    {
+                        continue;
+                    }
+
+                    IReadOnlyList<LegendaryAffixDefinition> options = instance.Legendary.Entries[i].ChoiceOptions;
+                    for (int c = 0; c < options.Count; c++)
+                    {
+                        if (string.Equals(options[c].T1.ModifierId, choiceId, StringComparison.Ordinal))
+                        {
+                            instance.SetLegendaryEntryChoice(i, c);
+                            break;
+                        }
+                    }
+                }
+            }
+
+            // roll 值必须在档位恢复之后写入，才能按正确档位的区间上下限钳制
+            if (instance.IsLegendary && itemDto.LegendaryEntryRolls is not null)
+            {
+                for (int i = 0; i < itemDto.LegendaryEntryRolls.Count; i++)
+                {
+                    if (itemDto.LegendaryEntryRolls[i] is { } rolls)
+                    {
+                        instance.SetLegendaryEntryRollValues(i, rolls);
+                    }
+                }
+            }
+
+            if (itemDto.Affixes is not null)
+            {
+                foreach (EquipmentChoiceSnapshot choice in itemDto.Affixes)
+                {
+                    ApplyEquipmentChoice(instance, choice, warnings);
+                }
+            }
+
+            if (!string.IsNullOrEmpty(itemDto.Key))
+            {
+                instanceIdMap[itemDto.Key] = instance.InstanceId;
+            }
+        }
+
+        int equippedCount = 0;
+        for (int slot = 0; slot < EquipmentLoadout.SlotCount; slot++)
+        {
+            string? oldInstanceId = slot < snapshot.Equipment.Equipped.Count ? snapshot.Equipment.Equipped[slot] : null;
+            if (oldInstanceId is not null && instanceIdMap.TryGetValue(oldInstanceId, out string? newInstanceId))
+            {
+                if (state.Equipment.Equip(newInstanceId, slot))
+                {
+                    equippedCount++;
+                }
+                else
+                {
+                    warnings.Add($"{EquipmentLoadout.SlotName(slot)} 的装备穿戴失败（可能受双手武器/部位/渴瘾唯一规则限制）。");
+                }
+            }
+        }
+
+        // ==================== 6. 通知全部订阅者 ====================
+        state.NotifyMemoriesChanged();
+        state.NotifyHeroTraitsChanged();
+        state.NotifyEquipmentChanged();
+        state.NotifySkillsChanged();
+        state.NotifyTalentsChanged();
+        if (prismChanged || snapshot.Talents.Slots.Count > 0)
+        {
+            state.NotifyPrismsChanged();
+        }
+
+        int skillRowsWithMain = Enumerable.Range(0, SkillLoadout.ActiveRowCount).Count(r => state.Skills.GetSkill(false, r) is not null)
+            + Enumerable.Range(0, SkillLoadout.PassiveRowCount).Count(r => state.Skills.GetSkill(true, r) is not null);
+
+        int talentBoardCount = Enumerable.Range(1, TalentRules.SlotCount).Count(s => state.Talents.GetSlot(s) is not null);
+        return new BuildImportSummary(
+            state.Equipment.Library.Count,
+            equippedCount,
+            skillRowsWithMain,
+            talentBoardCount,
+            hero,
+            state.Level,
+            warnings);
+    }
+
+    private static EquipmentInstance? CreateEquipmentInstance(
+        EquipmentLoadout loadout,
+        EquipmentItemSnapshot itemDto,
+        List<string> warnings)
+    {
+        try
+        {
+            switch (itemDto.Kind)
+            {
+                case "legendary":
+                    LegendaryEquipmentDefinition? legendary = LegendaryEquipmentDatabase.Default.Find(itemDto.TypeId ?? string.Empty);
+                    if (legendary is null)
+                    {
+                        warnings.Add($"未找到传奇装备「{itemDto.TypeId}」，已跳过该装备。");
+                        return null;
+                    }
+
+                    return loadout.AddLegendary(legendary, LegendaryAffixTier.NormalTier);
+
+                case "vorax":
+                    VoraxLimbDefinition? limb = VoraxDatabase.Default.FindLimb(itemDto.TypeId);
+                    if (limb is null)
+                    {
+                        warnings.Add($"未找到渴瘾肢体「{itemDto.TypeId}」，已跳过该装备。");
+                        return null;
+                    }
+
+                    EquipmentInstance vorax = loadout.AddVorax(limb, Math.Clamp(itemDto.ItemLevel, EquipmentInstance.MinItemLevel, EquipmentInstance.MaxItemLevel));
+                    if (!string.IsNullOrEmpty(itemDto.StitchedLegendaryId))
+                    {
+                        LegendaryEquipmentDefinition? stitched = LegendaryEquipmentDatabase.Default.Find(itemDto.StitchedLegendaryId);
+                        string tier = itemDto.StitchedLegendaryTier is "0" or "1" ? itemDto.StitchedLegendaryTier : LegendaryAffixTier.NormalTier;
+                        if (stitched is null || !vorax.SetStitchedLegendary(stitched, tier))
+                        {
+                            warnings.Add($"渴瘾装备「{limb.Name}」缝合传奇「{itemDto.StitchedLegendaryId}」不在可缝合清单中，已跳过缝合。");
+                        }
+                    }
+
+                    return vorax;
+
+                default:
+                    if (EquipmentDatabase.Default.Find(itemDto.TypeId ?? string.Empty) is not { } definition)
+                    {
+                        warnings.Add($"未找到装备类型「{itemDto.TypeId}」，已跳过该装备。");
+                        return null;
+                    }
+
+                    string? baseId = itemDto.BaseId;
+                    if (EquipmentBaseDatabase.Default.Find(baseId ?? string.Empty) is not { } baseDef
+                        || !string.Equals(baseDef.TypeId, definition.Id, StringComparison.Ordinal))
+                    {
+                        baseId = null;
+                    }
+
+                    int level = Math.Clamp(itemDto.ItemLevel, EquipmentInstance.MinItemLevel, EquipmentInstance.MaxItemLevel);
+                    EquipmentInstance instance = loadout.Add(definition.Id, level, baseId);
+                    instance.SetRarity(EquipmentRarity.Crafted);
+                    return instance;
+            }
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            warnings.Add($"装备「{itemDto.TypeId}」创建失败：{ex.Message}");
+            return null;
+        }
+    }
+
+    private static void ApplyEquipmentChoice(EquipmentInstance instance, EquipmentChoiceSnapshot choice, List<string> warnings)
+    {
+        if (!Enum.TryParse<EquipmentAffixCategory>(choice.Category, ignoreCase: true, out EquipmentAffixCategory category)
+            || category is not (EquipmentAffixCategory.Base or EquipmentAffixCategory.Prefix or EquipmentAffixCategory.Suffix))
+        {
+            return;
+        }
+
+        int slot = choice.Slot;
+        int maxSlots = category == EquipmentAffixCategory.Base ? EquipmentInstance.BaseAffixSlotCount : EquipmentInstance.CraftedSlotCount;
+        if (slot < 0 || slot >= maxSlots)
+        {
+            return;
+        }
+
+        IReadOnlyList<double>? rolls = choice.RollValues is { Count: > 0 } r ? r.ToList() : null;
+
+        if (choice.AffixId is not { Length: > 0 } affixId)
+        {
+            return;
+        }
+
+        // 渴瘾缝合传奇词缀：通过 StitchedLegendary 放入对应槽位
+        if (category is EquipmentAffixCategory.Prefix or EquipmentAffixCategory.Suffix
+            && instance.IsVorax
+            && instance.StitchedLegendary is { } stitchedLegendary)
+        {
+            LegendaryAffixDefinition? legendaryAffix = stitchedLegendary.Affixes.FirstOrDefault(la =>
+                string.Equals(EquipmentAffixDefinition.ForStitchedLegendary(la, la.T1, category).Id, affixId, StringComparison.Ordinal)
+                || string.Equals(EquipmentAffixDefinition.ForStitchedLegendary(la, la.T0, category).Id, affixId, StringComparison.Ordinal));
+            if (legendaryAffix is not null)
+            {
+                string tier = choice.Tier is "0" or "1" ? choice.Tier : instance.StitchedLegendaryTier;
+                bool ok = category == EquipmentAffixCategory.Prefix
+                    ? instance.SetStitchedPrefix(slot, legendaryAffix, tier, rolls)
+                    : instance.SetStitchedSuffix(slot, legendaryAffix, tier, rolls);
+                if (!ok)
+                {
+                    warnings.Add($"{instance.DisplayName} 缝合传奇词缀「{affixId}」放入第 {slot + 1} 槽失败。");
+                }
+
+                return;
+            }
+        }
+
+        EquipmentAffixDefinition? definition = instance.AffixSet?.AllAffixes
+            .FirstOrDefault(a => string.Equals(a.Id, affixId, StringComparison.Ordinal) && a.Category == category);
+        if (definition is null)
+        {
+            warnings.Add($"{instance.DisplayName} 未找到词缀「{affixId}」，该槽位已跳过。");
+            return;
+        }
+
+        switch (category)
+        {
+            case EquipmentAffixCategory.Base:
+                if (instance.SetBaseAffix(slot, definition, rolls) && rolls is not null)
+                {
+                    instance.SetRollValues(EquipmentAffixCategory.Base, slot, rolls);
+                }
+
+                break;
+            case EquipmentAffixCategory.Prefix:
+                if (!instance.SetPrefix(slot, definition, choice.Tier, rolls)
+                    && !instance.SetPrefix(slot, definition, null, rolls))
+                {
+                    warnings.Add($"{instance.DisplayName} 前缀第 {slot + 1} 槽词缀「{affixId}」放入失败。");
+                }
+
+                break;
+            case EquipmentAffixCategory.Suffix:
+                if (!instance.SetSuffix(slot, definition, choice.Tier, rolls)
+                    && !instance.SetSuffix(slot, definition, null, rolls))
+                {
+                    warnings.Add($"{instance.DisplayName} 后缀第 {slot + 1} 槽词缀「{affixId}」放入失败。");
+                }
+
+                break;
+        }
+    }
+
+    private static void ApplyMemoryArray(
+        MemoryState memory,
+        MemoryAffixSlot slotType,
+        List<MemoryAffixEntrySnapshot?>? entries,
+        MemoryAffixLibrary library,
+        List<string> warnings,
+        MemoryKind kind)
+    {
+        if (entries is null)
+        {
+            return;
+        }
+
+        int count = slotType == MemoryAffixSlot.Inherent ? MemoryRules.InherentAffixCount : MemoryRules.RandomAffixCount;
+        for (int i = 0; i < count && i < entries.Count; i++)
+        {
+            MemoryAffixEntrySnapshot? entry = entries[i];
+            if (entry?.AffixId is not { Length: > 0 } id)
+            {
+                continue;
+            }
+
+            MemoryAffixDefinition? def = library.Find(id);
+            if (def is null || def.Slot != slotType)
+            {
+                warnings.Add($"追忆「{kind.DisplayName()}」{slotType.ShortLabel()}第 {i + 1} 槽词缀 {id} 不存在或类型不符，已跳过。");
+                continue;
+            }
+
+            if (slotType == MemoryAffixSlot.Inherent)
+            {
+                memory.SetInherent(i, def, entry.TierIndex, entry.Ratio);
+            }
+            else
+            {
+                memory.SetRandom(i, def, entry.TierIndex, entry.Ratio);
+            }
+        }
+    }
+
+    private static List<MemoryAffixEntrySnapshot?> ExportAffixArray(IReadOnlyList<MemoryAffixRef?> source, int count)
+    {
+        var result = new List<MemoryAffixEntrySnapshot?>(count);
+        for (int i = 0; i < count; i++)
+        {
+            MemoryAffixRef? affix = i < source.Count ? source[i] : null;
+            result.Add(affix is null
+                ? null
+                : new MemoryAffixEntrySnapshot { AffixId = affix.Definition.Id, TierIndex = affix.TierIndex, Ratio = affix.Ratio });
+        }
+
+        return result;
+    }
+
+    private static void AppendChoices(
+        List<EquipmentChoiceSnapshot> target,
+        IReadOnlyList<EquipmentAffixChoice?> choices,
+        EquipmentAffixCategory category)
+    {
+        for (int i = 0; i < choices.Count; i++)
+        {
+            if (choices[i] is { } choice)
+            {
+                target.Add(new EquipmentChoiceSnapshot
+                {
+                    Category = category.ToString(),
+                    Slot = i,
+                    AffixId = choice.Affix.Id,
+                    Tier = choice.Tier.Tier,
+                    RollValues = choice.RollValues.Count > 0 ? choice.RollValues.ToList() : null,
+                });
+            }
+        }
+    }
+}
+
+/// <summary>导入完成后的摘要与警告列表（供界面弹窗展示）。</summary>
+public sealed record BuildImportSummary(
+    int LibraryEquipmentCount,
+    int EquippedCount,
+    int SkillRowsWithMain,
+    int TalentBoardCount,
+    Hero Hero,
+    int Level,
+    IReadOnlyList<string> Warnings);
+
+// ==================== 快照 DTO（public 属性供 System.Text.Json 读写） ====================
+
+public sealed class BuildDataSnapshot
+{
+    public int FormatVersion { get; set; } = BuildDataTransfer.CurrentFormatVersion;
+    public string? AppVersion { get; set; }
+    public string? ExportedAt { get; set; }
+    public CharacterSnapshot Character { get; set; } = new();
+    public EquipmentSnapshot Equipment { get; set; } = new();
+    public SkillSnapshot Skills { get; set; } = new();
+    public TalentSnapshot Talents { get; set; } = new();
+}
+
+public sealed class CharacterSnapshot
+{
+    public string? HeroId { get; set; }
+    public int Level { get; set; } = BuildState.DefaultCharacterLevel;
+    public List<string> SelectedTraitIds { get; set; } = new();
+    public List<MemorySlotSnapshot> Memories { get; set; } = new();
+}
+
+public sealed class MemorySlotSnapshot
+{
+    public int Kind { get; set; }
+    public string? Rarity { get; set; }
+    public string? BaseAffixId { get; set; }
+    public double? BaseRatio { get; set; }
+    public List<MemoryAffixEntrySnapshot?>? Inherent { get; set; }
+    public List<MemoryAffixEntrySnapshot?>? Random { get; set; }
+}
+
+public sealed class MemoryAffixEntrySnapshot
+{
+    public string? AffixId { get; set; }
+    public int TierIndex { get; set; }
+    public double Ratio { get; set; } = MemoryAffixRef.DefaultRatio;
+}
+
+public sealed class EquipmentSnapshot
+{
+    public List<EquipmentItemSnapshot> Library { get; set; } = new();
+    public List<string?> Equipped { get; set; } = new();
+}
+
+public sealed class EquipmentItemSnapshot
+{
+    public string? Key { get; set; }
+    public string? Kind { get; set; }
+    public string? TypeId { get; set; }
+    public string? BaseId { get; set; }
+    public int ItemLevel { get; set; } = EquipmentInstance.DefaultItemLevel;
+    public List<string> LegendaryEntryTiers { get; set; } = new();
+    public List<List<double>?> LegendaryEntryRolls { get; set; } = new();
+    public List<string?> LegendaryEntryChoiceIds { get; set; } = new();
+    public string? StitchedLegendaryId { get; set; }
+    public string? StitchedLegendaryTier { get; set; }
+    public string? RemarkName { get; set; }
+    public List<EquipmentChoiceSnapshot> Affixes { get; set; } = new();
+}
+
+public sealed class EquipmentChoiceSnapshot
+{
+    public string? Category { get; set; }
+    public int Slot { get; set; }
+    public string? AffixId { get; set; }
+    public string? Tier { get; set; }
+    public List<double>? RollValues { get; set; }
+}
+
+public sealed class SkillSnapshot
+{
+    public List<SkillRowSnapshot> Rows { get; set; } = new();
+}
+
+public sealed class SkillRowSnapshot
+{
+    public bool IsPassive { get; set; }
+    public int Row { get; set; }
+    public string? SkillId { get; set; }
+    public int Level { get; set; } = SkillLoadout.DefaultSkillLevel;
+    public List<SkillSupportSnapshot?> Supports { get; set; } = new();
+}
+
+public sealed class SkillSupportSnapshot
+{
+    public string? SkillId { get; set; }
+    public int Level { get; set; } = SkillLoadout.DefaultSkillLevel;
+}
+
+public sealed class TalentSnapshot
+{
+    public List<TalentSlotSnapshot> Slots { get; set; } = new();
+}
+
+public sealed class TalentSlotSnapshot
+{
+    public int SlotNumber { get; set; }
+    public string? BoardId { get; set; }
+    public List<TalentNodePointSnapshot> Nodes { get; set; } = new();
+    public List<string> CoreIds { get; set; } = new();
+}
+
+public sealed class TalentNodePointSnapshot
+{
+    public string? NodeId { get; set; }
+    public int Points { get; set; }
+}

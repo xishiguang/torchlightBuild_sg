@@ -336,10 +336,11 @@ def parse_tree(slug, page, is_god):
 
 
 def save_node_icon(raw, out_path, size=64):
-    """节点图标：白色字形 → 黑色字形（保留透明度），缩到 size×size 量化 PNG。"""
+    """节点图标：白色字形 → 黑色字形（保留透明度），等比缩放到最长边 size，禁止正方形拉伸。"""
     im = Image.open(io.BytesIO(raw)).convert("RGBA")
     if im.size != (size, size):
-        im = im.resize((size, size), Image.LANCZOS)
+        scale = min(size / im.width, size / im.height)
+        im = im.resize((max(1, round(im.width * scale)), max(1, round(im.height * scale))), Image.LANCZOS)
     _, _, _, a = im.split()
     black = Image.new("L", im.size, 0)
     out = Image.merge("RGBA", (black, black, black, a))
@@ -349,10 +350,11 @@ def save_node_icon(raw, out_path, size=64):
 
 
 def save_core_icon(raw, out_path, size=96):
-    """核心天赋图标：圆形彩色原图，缩到 size×size 量化 PNG。"""
+    """核心天赋图标：圆形彩色原图，等比缩放到最长边 size，禁止正方形拉伸。"""
     im = Image.open(io.BytesIO(raw)).convert("RGBA")
     if im.size != (size, size):
-        im = im.resize((size, size), Image.LANCZOS)
+        scale = min(size / im.width, size / im.height)
+        im = im.resize((max(1, round(im.width * scale)), max(1, round(im.height * scale))), Image.LANCZOS)
     q = im.quantize(colors=256, method=Image.FASTOCTREE, dither=Image.NONE)
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     q.save(out_path, "PNG", optimize=True)

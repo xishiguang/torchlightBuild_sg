@@ -28586,7 +28586,117 @@
    "sourceUrl": "https://tlidb.com/cn/DEX_Boots#传奇装备",
    "entries": [
     {
-     "placeholder": "<你拥有随机 20 级精密增伤光环>"
+      "placeholder": "<你拥有随机 20 级精密增伤光环>",
+      "choices": [
+         {
+           "id": "legendary.lone-walkers-boots.56440311",
+           "t1": {
+             "modifierId": "56440311",
+             "template": "你拥有 # 级精密 法术增幅",
+             "text": "你拥有 20 级精密 法术增幅",
+             "ranges": [
+               {
+                 "min": 20,
+                 "max": 20,
+                 "percent": false
+               }
+             ]
+           },
+           "t0": {
+             "modifierId": "56440310",
+             "template": "你拥有 # 级精密 法术增幅",
+             "text": "你拥有 (25-30) 级精密 法术增幅",
+             "ranges": [
+               {
+                 "min": 25,
+                 "max": 30,
+                 "percent": false
+               }
+             ]
+           }
+         },
+         {
+           "id": "legendary.lone-walkers-boots.56440321",
+           "t1": {
+             "modifierId": "56440321",
+             "template": "你拥有 # 级精密 暴虐",
+             "text": "你拥有 20 级精密 暴虐",
+             "ranges": [
+               {
+                 "min": 20,
+                 "max": 20,
+                 "percent": false
+               }
+             ]
+           },
+           "t0": {
+             "modifierId": "56440320",
+             "template": "你拥有 # 级精密 暴虐",
+             "text": "你拥有 (25-30) 级精密 暴虐",
+             "ranges": [
+               {
+                 "min": 25,
+                 "max": 30,
+                 "percent": false
+               }
+             ]
+           }
+         },
+         {
+           "id": "legendary.lone-walkers-boots.56440331",
+           "t1": {
+             "modifierId": "56440331",
+             "template": "你拥有 # 级精密 深层苦痛",
+             "text": "你拥有 20 级精密 深层苦痛",
+             "ranges": [
+               {
+                 "min": 20,
+                 "max": 20,
+                 "percent": false
+               }
+             ]
+           },
+           "t0": {
+             "modifierId": "56440330",
+             "template": "你拥有 # 级精密 深层苦痛",
+             "text": "你拥有 (25-30) 级精密 深层苦痛",
+             "ranges": [
+               {
+                 "min": 25,
+                 "max": 30,
+                 "percent": false
+               }
+             ]
+           }
+         },
+         {
+           "id": "legendary.lone-walkers-boots.56440341",
+           "t1": {
+             "modifierId": "56440341",
+             "template": "你拥有 # 级精密 激进号令",
+             "text": "你拥有 20 级精密 激进号令",
+             "ranges": [
+               {
+                 "min": 20,
+                 "max": 20,
+                 "percent": false
+               }
+             ]
+           },
+           "t0": {
+             "modifierId": "56440340",
+             "template": "你拥有 # 级精密 激进号令",
+             "text": "你拥有 (25-30) 级精密 激进号令",
+             "ranges": [
+               {
+                 "min": 25,
+                 "max": 30,
+                 "percent": false
+               }
+             ]
+           }
+         }
+       ]
     },
     {
      "id": "legendary.lone-walkers-boots.51440331",

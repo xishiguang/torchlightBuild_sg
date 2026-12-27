@@ -794,10 +794,11 @@
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
-                                        <Border Width="48" Height="48" CornerRadius="9" Background="#1A1F2B"
+                                        <!-- 追忆原图为 112×160（7:10），位置框按同比例，等比适应不拉伸 -->
+                                        <Border Width="35" Height="50" CornerRadius="9" Background="#1A1F2B"
                                                 BorderBrush="{StaticResource Brush.Border}" BorderThickness="1">
                                             <Grid>
-                                                <Image Source="{Binding Icon}" Stretch="UniformToFill"
+                                                <Image Source="{Binding Icon}" Stretch="Uniform"
                                                        RenderOptions.BitmapScalingMode="HighQuality" />
                                                 <TextBlock Text="{Binding IndexText}"
                                                            FontSize="20" FontWeight="Bold"
@@ -830,11 +831,6 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-
-                    <!-- 底部说明 -->
-                    <TextBlock Grid.Row="2" Margin="0,8,0,0" FontSize="11" Foreground="{StaticResource Brush.TextMuted}"
-                               Text="0 号暂不可选 · 每件追忆：1 基础 + 2 固有 + 2 随机 · 稀有度仅 稀有 30 / 卓越 40 / 至臻 50 三档（等级随稀有度绑定，不可修改） · 本源 / 守己 / 奋进追忆分别对应 45 / 60 / 75 级特性：激活该组（树状特性每携带一个追忆，特性天赋点 +1）并决定其等级（基础 1 级 + 追忆 30 / 50 级各 +1 + 词条「英雄特性等级」）· 点击追忆图标编辑"
-                               TextWrapping="Wrap" />
                 </Grid>
             </Border>
 
@@ -860,7 +856,6 @@
                                     <TextBlock Text="{Binding PointsText}" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource Brush.Accent}" />
                                 </Border>
                             </StackPanel>
-                            <TextBlock Text="{Binding MechanicHint}" Style="{StaticResource CardHintStyle}" />
                         </StackPanel>
 
                     </Grid>
@@ -1235,8 +1230,6 @@
                                     </StackPanel>
                                 </Grid>
                             </Border>
-                            <TextBlock Margin="0,8,0,0" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap"
-                                       Text="点击节点：已点亮 → 取消（连同后续节点）；可点亮 → 点亮（消耗 1 点特性点）；灰色节点会在此说明未满足的条件。每携带一个追忆（1 / 2 / 3）特性天赋点 +1。" />
                                 </StackPanel>
                             </ScrollViewer>
                         </Grid>
@@ -1374,9 +1367,9 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <Border Width="42" Height="42" CornerRadius="8" Background="#1A1F2B"
+                            <Border Width="30" Height="43" CornerRadius="8" Background="#1A1F2B"
                                     BorderBrush="{StaticResource Brush.Border}" BorderThickness="1">
-                                <Image Source="{Binding MemoryEditor.Icon}" Stretch="UniformToFill"
+                                <Image Source="{Binding MemoryEditor.Icon}" Stretch="Uniform"
                                        RenderOptions.BitmapScalingMode="HighQuality" />
                             </Border>
                             <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">

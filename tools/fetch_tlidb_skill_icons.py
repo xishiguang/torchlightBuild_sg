@@ -5,7 +5,7 @@
   src/TorchlightBuild.App/Assets/Skills/*.png —— 64×64 量化 PNG（WPF 可直接加载）
 
 图标文件名 = iconUrl 最后一段的文件名（扩展名改为 .png），与 App 端
-`Skill.IconFileName` 一一对应。385 个去重后的图标，缓存位于 tools/.cache/skill_icons/。
+`Skill.IconFileName` 一一对应。当前 695 个去重后的图标，缓存位于 tools/.cache/skill_icons/。
 
 用法：
   python tools/fetch_tlidb_skill_icons.py
@@ -57,7 +57,9 @@ def download(url, cache_path):
 def save_png(data, out_path):
     im = Image.open(io.BytesIO(data)).convert("RGBA")
     if im.size != (SIZE, SIZE):
-        im = im.resize((SIZE, SIZE), Image.LANCZOS)
+        # 等比缩放适配最大边长，禁止把非正方形原图强制挤成正方形
+        scale = min(SIZE / im.width, SIZE / im.height)
+        im = im.resize((max(1, round(im.width * scale)), max(1, round(im.height * scale))), Image.LANCZOS)
     q = im.quantize(colors=256, method=Image.FASTOCTREE, dither=Image.NONE)
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     q.save(out_path, "PNG", optimize=True)

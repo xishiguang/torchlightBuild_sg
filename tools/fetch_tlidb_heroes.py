@@ -88,7 +88,11 @@ def first_tab(body):
 
 
 def save_png(webp_bytes, out_path, size):
-    im = Image.open(io.BytesIO(webp_bytes)).convert("RGBA").resize((size, size), Image.LANCZOS)
+    im = Image.open(io.BytesIO(webp_bytes)).convert("RGBA")
+    if im.size != (size, size):
+        # 保留原图比例，缩放到不超过 size×size 的最大尺寸；禁止强行正方形拉伸
+        scale = min(size / im.width, size / im.height)
+        im = im.resize((max(1, round(im.width * scale)), max(1, round(im.height * scale))), Image.LANCZOS)
     q = im.quantize(colors=256, method=Image.FASTOCTREE, dither=Image.NONE)
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     q.save(out_path, "PNG", optimize=True)

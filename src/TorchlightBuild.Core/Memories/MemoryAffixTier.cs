@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 using TorchlightBuild.Core.Affix;
 
@@ -41,7 +42,41 @@ public sealed class MemoryAffixTier
         Max = max;
         Level = level;
         Weight = weight;
+
+        if (HasRange)
+        {
+            string minText = FormatNumber(Min!.Value);
+            string maxText = FormatNumber(Max!.Value);
+            var spans = new List<(int Start, int Length)>();
+            foreach (Match m in RangeIntervalPattern.Matches(Text))
+            {
+                if (string.Equals(m.Groups[1].Value, minText, StringComparison.Ordinal)
+                    && string.Equals(m.Groups[2].Value, maxText, StringComparison.Ordinal))
+                {
+                    spans.Add((m.Index, m.Length));
+                }
+            }
+
+            _rangeSpans = spans.ToArray();
+            _minTextLength = minText.Length;
+            _fallbackMinIndex = _rangeSpans.Length == 0 ? Text.IndexOf(minText, StringComparison.Ordinal) : -1;
+        }
+        else
+        {
+            _rangeSpans = Array.Empty<(int Start, int Length)>();
+            _minTextLength = 0;
+            _fallbackMinIndex = -1;
+        }
     }
+
+    private static readonly Regex RangeIntervalPattern = new(
+        @"\(\s*([-+]?\d+(?:\.\d+)?)\s*[-~]\s*([-+]?\d+(?:\.\d+)?)\s*\)",
+        RegexOptions.CultureInvariant,
+        TimeSpan.FromSeconds(1));
+
+    private readonly (int Start, int Length)[] _rangeSpans;
+    private readonly int _minTextLength;
+    private readonly int _fallbackMinIndex;
 
     /// <summary>tlidb 原始档位标签：基础属性为 1~40（1 最好），固有词缀为 1~3（1 最好），随机词缀为 0~3（0 最好）。</summary>
     public string Label { get; }
@@ -135,28 +170,31 @@ public sealed class MemoryAffixTier
     /// </summary>
     public string TextForValue(double value)
     {
-        if (!HasNumeric)
-        {
-            return Text;
-        }
-
-        string rolled = FormatNumber(value);
         if (!HasRange)
         {
             return Text;
         }
 
-        string rangePattern = @"\(\s*" + Regex.Escape(FormatNumber(Min!.Value)) + @"\s*[-~]\s*"
-            + Regex.Escape(FormatNumber(Max!.Value)) + @"\s*\)";
-        if (Regex.IsMatch(Text, rangePattern))
+        string rolled = FormatNumber(value);
+        if (_rangeSpans.Length > 0)
         {
-            return Regex.Replace(Text, rangePattern, rolled, RegexOptions.None, TimeSpan.FromSeconds(1));
+            var sb = new StringBuilder(Text.Length + 8);
+            int pos = 0;
+            foreach ((int start, int length) in _rangeSpans)
+            {
+                sb.Append(Text, pos, start - pos);
+                sb.Append(rolled);
+                pos = start + length;
+            }
+
+            sb.Append(Text, pos, Text.Length - pos);
+            return sb.ToString();
         }
 
-        // 兜底：文本里直接替换第一个出现的下限数字
-        string raw = FormatNumber(Min!.Value);
-        int index = Text.IndexOf(raw, StringComparison.Ordinal);
-        return index < 0 ? Text : string.Concat(Text.AsSpan(0, index), rolled, Text.AsSpan(index + raw.Length));
+        // 兜底：文本里直接替换第一个出现的下限数字（构造时已定位）
+        return _fallbackMinIndex < 0
+            ? Text
+            : string.Concat(Text.AsSpan(0, _fallbackMinIndex), rolled, Text.AsSpan(_fallbackMinIndex + _minTextLength));
     }
 
     /// <summary>数值的展示格式：整数不带小数点，其余去掉多余尾零（最多 3 位小数）。</summary>

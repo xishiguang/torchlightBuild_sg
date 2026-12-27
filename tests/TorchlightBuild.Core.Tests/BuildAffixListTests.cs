@@ -391,7 +391,7 @@ public class BuildAffixListTests
         Assert.True(inst.SetLegendaryEntryTier(otherIdx, LegendaryAffixTier.CorrodedTier));
         group = BuildAffixListBuilder.Build(state).Groups.Single(g => g.SourceTab == "装备");
         Assert.Equal("T0", group.Lines[otherIdx].TierBadge);
-        Assert.Equal(def.Entries[otherIdx].Affix!.T0.Text, group.Lines[otherIdx].Text);
+        Assert.Equal(def.Entries[otherIdx].Affix!.T0.TextForValues(null), group.Lines[otherIdx].Text);
         Assert.Equal("T1", group.Lines[lifeIdx].TierBadge);
         Assert.Equal(t1LifeFlat, TorchlightBuild.Core.Calculation.LifeCalculator.Calculate(state).FlatTotal, 6);
         Assert.NotEqual("混合档位", group.ItemSubtitle); // 占位副标题不会使用内部枚举串
@@ -400,8 +400,47 @@ public class BuildAffixListTests
         Assert.True(inst.SetLegendaryEntryTier(lifeIdx, LegendaryAffixTier.CorrodedTier));
         group = BuildAffixListBuilder.Build(state).Groups.Single(g => g.SourceTab == "装备");
         Assert.Equal("T0", group.Lines[lifeIdx].TierBadge);
-        Assert.Equal(def.Entries[lifeIdx].Affix!.T0.Text, group.Lines[lifeIdx].Text);
+        Assert.Equal(def.Entries[lifeIdx].Affix!.T0.TextForValues(null), group.Lines[lifeIdx].Text);
         Assert.Equal(250, TorchlightBuild.Core.Calculation.LifeCalculator.Calculate(state).FlatTotal - (t1LifeFlat - 170), 6);
+    }
+
+    [Fact]
+    public void Legendary_Roll_Selection_Updates_BuildAffixList_And_LifeCalculation()
+    {
+        var state = new BuildState();
+        LegendaryEquipmentDefinition def = LegendaryEquipmentDatabase.Default.Find("boors-iron-crown")!;
+        EquipmentInstance inst = state.Equipment.AddLegendary(def);
+        Assert.True(state.Equipment.Equip(inst.InstanceId, EquipmentLoadout.HelmetSlot));
+
+        int lifeIdx = def.Entries.ToList().FindIndex(e => e.Affix is not null && e.Affix.T1.Text.Contains("最大生命") && !e.Affix.T1.Text.Contains("%"));
+        LegendaryAffixTier t1 = def.Entries[lifeIdx].Affix!.T1;
+        int rangeIdx = Enumerable.Range(0, t1.Ranges.Count).First(i => t1.Ranges[i].HasRange);
+        double maxLife = t1.Ranges[rangeIdx].Max;
+        double minLife = t1.Ranges[rangeIdx].RollValues().First();
+        Assert.Equal(maxLife, LifeCalculator.Calculate(state).FlatTotal, 6);
+
+        Assert.True(inst.SetLegendaryEntryRoll(lifeIdx, rangeIdx, minLife));
+
+        BuildAffixGroup group = BuildAffixListBuilder.Build(state).Groups.Single(g => g.SourceTab == "装备");
+        Assert.Equal(t1.TextForValues(inst.LegendaryEntryRollValuesAt(lifeIdx)), group.Lines[lifeIdx].Text);
+        Assert.Equal(minLife, LifeCalculator.Calculate(state).FlatTotal, 6);
+    }
+
+    [Fact]
+    public void Build_LoneWalkers_AuraChoice_Lists_Concrete_Aura_Line()
+    {
+        var state = new BuildState();
+        LegendaryEquipmentDefinition def = LegendaryEquipmentDatabase.Default.Find("lone-walkers-boots")!;
+        EquipmentInstance inst = state.Equipment.AddLegendary(def);
+        Assert.True(state.Equipment.EquipAuto(inst.InstanceId));
+        Assert.True(inst.SetLegendaryEntryChoice(0, 2));
+
+        BuildAffixGroup group = BuildAffixListBuilder.Build(state).Groups.Single(g => g.SourceTab == "装备");
+        Assert.Equal(4, group.Lines.Count);
+        Assert.Equal("你拥有 20 级精密 深层苦痛", group.Lines[0].Text);
+        Assert.Equal("T1", group.Lines[0].TierBadge);
+        Assert.Equal("传奇词缀", group.Lines[0].Name);
+        Assert.False(group.Lines[0].IsEmpty);
     }
 
     [Fact]
@@ -419,7 +458,7 @@ public class BuildAffixListTests
         Assert.Equal(group.Lines.Count, group.AffixCount);
         Assert.Equal(0, group.EmptySlotCount);
         Assert.All(group.Lines, l => Assert.Equal("T0", l.TierBadge));
-        Assert.Equal(legendary.Entries.Select(e => e.Affix is null ? e.Placeholder! : (e.Affix.FindTier("0") ?? e.Affix.T1).Text),
+        Assert.Equal(legendary.Entries.Select(e => e.Affix is null ? e.Placeholder! : (e.Affix.FindTier("0") ?? e.Affix.T1).TextForValues(null)),
             group.Lines.Select(l => l.Text));
     }
 
@@ -492,10 +531,10 @@ public class BuildAffixListTests
 
         state.Skills.SetSkill(false, 0, "Bulls_Rage"); // 公牛之怒：激发
         state.Skills.SetSkillLevel(false, 0, 15);
-        state.Skills.SetSupport(false, 0, 0, auraSupport.Id); // 辅助槽的光环辅助技能不应单独列出
         state.Skills.SetSkill(false, 1, nonInspiration.Id); // 非激发主动技能不列出
 
         state.Skills.SetSkill(true, 0, "Weapon_Amplification"); // 武器增幅：光环
+        state.Skills.SetSupport(true, 0, 0, auraSupport.Id); // 辅助槽的光环辅助技能不应单独列出
         state.Skills.SetSkill(true, 1, nonAuraPassive.Id); // 非光环被动技能不列出
 
         BuildAffixList list = BuildAffixListBuilder.Build(state);
@@ -571,5 +610,41 @@ public class BuildAffixListTests
                 return;
             }
         }
+    }
+
+    [Fact]
+    public void ManaBoil_ExciteSkillGroup_ListsSingleNonDuplicatedEffectLine()
+    {
+        var state = new BuildState();
+        state.Skills.SetSkill(isPassive: false, row: 1, skillId: "Mana_Boil");
+        state.Skills.SetSkillLevel(isPassive: false, row: 1, level: 20);
+
+        BuildAffixList list = BuildAffixListBuilder.Build(state);
+        BuildAffixGroup group = Assert.Single(list.Groups, g => g.SourceTab == "技能" && g.ItemTitle == "魔力沸腾");
+
+        Assert.Equal("激发", group.SourceBadge);
+        BuildAffixLine line = Assert.Single(group.Lines);
+        Assert.Equal("效果 1", line.SlotLabel);
+        Assert.Equal("Lv.20", line.TierBadge);
+        Assert.Contains("额外", line.Text);
+        Assert.EndsWith("法术伤害", line.Text);
+        Assert.DoesNotContain("每秒消耗", line.Text);
+    }
+
+    [Fact]
+    public void ExciteSkillFromAffixList_ContributesToExtraDamageBonus()
+    {
+        var state = new BuildState();
+        state.Skills.SetSkill(isPassive: false, row: 1, skillId: "Mana_Boil");
+        state.Skills.SetSkillLevel(isPassive: false, row: 1, level: 1); // Lv.1 文本为「技能持续时，额外 +10% 法术伤害」
+
+        BuildAffixList list = BuildAffixListBuilder.Build(state);
+        var results = AffixStatCalculator.Calculate(state, list);
+        StatAffixResult extra = results[CalcAffixStatRow.ExtraDamageBonus];
+
+        StatAffixContribution contribution = Assert.Single(extra.Contributions);
+        Assert.Equal("魔力沸腾", contribution.ItemTitle);
+        Assert.Equal(10, extra.ResultValue, precision: 4);
+        Assert.Equal("+10%", extra.ValueText);
     }
 }

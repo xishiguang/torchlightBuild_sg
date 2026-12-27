@@ -381,6 +381,56 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         RefreshTraitViews();
     }
 
+    /// <summary>从共享 <see cref="BuildState"/> 重新载入英雄、等级、特性选择与追忆显示（导入配置后调用，保留已导入数据而不套用默认选择）。</summary>
+    public void ReloadFromState()
+    {
+        IsHeroPickerOpen = false;
+        Hero hero = _database.Find(_state.SelectedHeroId)
+            ?? _database.Find(BuildState.DefaultHeroId)
+            ?? _database.Heroes[0];
+        _currentHero = hero;
+        _state.SelectedHeroId = hero.Id;
+
+        _selection = _state.HeroTraits is { } selection && ReferenceEquals(selection.Hero, hero)
+            ? selection
+            : new HeroTraitSelection(hero, _state.Level, _state.IsMemoryCarried);
+        _selection.SetCharacterLevel(_state.Level);
+        _selection.RefreshMemories();
+        _state.HeroTraits = _selection;
+        _state.NotifyHeroTraitsChanged();
+
+        _focusedTreeTrait = hero.BaseTrait;
+        if (hero.IsTree)
+        {
+            BuildTree();
+        }
+        else
+        {
+            BuildGroups();
+        }
+
+        RefreshTraitViews();
+        foreach (HeroOptionViewModel option in Heroes)
+        {
+            option.IsCurrent = ReferenceEquals(option.Hero, hero);
+        }
+
+        OnPropertyChanged(nameof(LevelText));
+        OnPropertyChanged(nameof(CurrentHero));
+        OnPropertyChanged(nameof(Portrait));
+        OnPropertyChanged(nameof(HeroName));
+        OnPropertyChanged(nameof(TraitName));
+        OnPropertyChanged(nameof(HeroDescription));
+        OnPropertyChanged(nameof(IsTreeHero));
+        OnPropertyChanged(nameof(IsNormalHero));
+        OnPropertyChanged(nameof(MechanicBadge));
+        OnPropertyChanged(nameof(MechanicHint));
+
+        RefreshMemorySlots();
+        MemoryKind kind = _selectedMemorySlot is >= 1 and <= 3 ? (MemoryKind)_selectedMemorySlot : MemoryKind.Origin;
+        MemoryEditor.Load(_state.Memories[kind], _memoryDb[kind]);
+    }
+
     private void LoadHero(Hero hero)
     {
         _currentHero = hero;

@@ -28,18 +28,21 @@
         <views:EquipmentView />
     </DataTemplate>
 
-    <DataTemplate DataType="{x:Type vm:DivinityViewModel}">
-        <views:DivinityView />
+    <DataTemplate DataType="{x:Type vm:DivinitySlatesViewModel}">
+        <views:DivinitySlatesView />
     </DataTemplate>
-
-    <!-- 以下 2 个占位页签共用 PlaceholderView -->
 
     <DataTemplate DataType="{x:Type vm:PactSpiritViewModel}">
+        <views:PactSpiritView />
+    </DataTemplate>
+
+    <!-- 追随者仍共用占位页 -->
+    <DataTemplate DataType="{x:Type vm:FollowerViewModel}">
         <views:PlaceholderView />
     </DataTemplate>
 
-    <DataTemplate DataType="{x:Type vm:FollowerViewModel}">
-        <views:PlaceholderView />
+    <DataTemplate DataType="{x:Type vm:ConfigViewModel}">
+        <views:ConfigView />
     </DataTemplate>
 
 </ResourceDictionary>

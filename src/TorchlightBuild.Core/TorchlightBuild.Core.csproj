@@ -36,8 +36,14 @@
     <EmbeddedResource Include="Data\vorax_stitch_legendaries.json" LogicalName="TorchlightBuild.Core.Data.vorax_stitch_legendaries.json" />
     <!-- 冥王神格词缀库（116 条冥王天赋点）与三种完整神格：由 tools/fetch_tlidb_nether_kings_divinity.py 抓取 tlidb 生成 -->
     <EmbeddedResource Include="Data\nether_kings_divinity.json" LogicalName="TorchlightBuild.Core.Data.nether_kings_divinity.json" />
+    <!-- 神格石板分类与摆放数据（6 类非传奇 / 6 形状 / 930 非传奇天赋 / 190 核心（含新神 36）/ 7 传奇 / 冥王摘要）：由 tools/fetch_tlidb_divinity_slates.py 抓取 tlidb 生成 -->
+    <EmbeddedResource Include="Data\divinity_slates.json" LogicalName="TorchlightBuild.Core.Data.divinity_slates.json" />
     <!-- 异度棱镜 / 逆像词缀、范围与规则：由 tools/fetch_tlidb_ethereal_prism.py 抓取 tlidb 生成 -->
     <EmbeddedResource Include="Data\ethereal_prism.json" LogicalName="TorchlightBuild.Core.Data.ethereal_prism.json" />
+    <!-- 契灵（Pactspirit）列表与战斗契灵详情：由 tools/fetch_tlidb_pactspirits.py 抓取 tlidb 生成 -->
+    <EmbeddedResource Include="Data\pactspirits.json" LogicalName="TorchlightBuild.Core.Data.pactspirits.json" />
+    <!-- 命运（Destiny）列表与帮助手册规则：由 tools/fetch_tlidb_destinies.py 抓取 tlidb 生成 -->
+    <EmbeddedResource Include="Data\destinies.json" LogicalName="TorchlightBuild.Core.Data.destinies.json" />
   </ItemGroup>
 
 </Project>

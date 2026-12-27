@@ -783,7 +783,7 @@ public class EquipmentLoadoutTests
         Assert.Equal(legendary.RequiredLevel, instance.ItemLevel);
         Assert.Empty(instance.InherentAffixes);
         Assert.Equal(legendary.Entries.Count, instance.LegendaryAffixLines.Count);
-        Assert.Equal(legendary.Entries[0].Affix!.T1.Text, instance.LegendaryAffixLines[0]);
+        Assert.Equal(legendary.Entries[0].Affix!.T1.TextForValues(null), instance.LegendaryAffixLines[0]);
         Assert.True(instance.CanSave);
         Assert.Single(loadout.Library);
 
@@ -808,8 +808,8 @@ public class EquipmentLoadoutTests
 
         Assert.Equal("T1", t1.LegendaryTierLabel);
         Assert.Equal("T0", t0.LegendaryTierLabel);
-        Assert.Equal(affix.T1.Text, t1.LegendaryAffixLines[affixIndex]);
-        Assert.Equal(affix.T0.Text, t0.LegendaryAffixLines[affixIndex]);
+        Assert.Equal(affix.T1.TextForValues(null), t1.LegendaryAffixLines[affixIndex]);
+        Assert.Equal(affix.T0.TextForValues(null), t0.LegendaryAffixLines[affixIndex]);
         Assert.Equal(t1.LegendaryAffixLines.Count, t0.LegendaryAffixLines.Count);
         for (int i = 0; i < legendary.Entries.Count; i++)
         {
@@ -820,7 +820,7 @@ public class EquipmentLoadoutTests
             }
         }
 
-        Assert.Equal(affix.T0.Text, t0.CreateCopy("copy").LegendaryAffixLines[affixIndex]);
+        Assert.Equal(affix.T0.TextForValues(null), t0.CreateCopy("copy").LegendaryAffixLines[affixIndex]);
         Assert.Throws<ArgumentException>(() => loadout.AddLegendary(legendary, "2"));
     }
 
@@ -842,8 +842,8 @@ public class EquipmentLoadoutTests
 
         // 只改第二条真实词缀到 T0，第一条仍保持 T1
         Assert.True(inst.SetLegendaryEntryTier(secondAffix, LegendaryAffixTier.CorrodedTier));
-        Assert.Equal(def.Entries[firstAffix].Affix!.T1.Text, inst.LegendaryAffixLines[firstAffix]);
-        Assert.Equal(def.Entries[secondAffix].Affix!.T0.Text, inst.LegendaryAffixLines[secondAffix]);
+        Assert.Equal(def.Entries[firstAffix].Affix!.T1.TextForValues(null), inst.LegendaryAffixLines[firstAffix]);
+        Assert.Equal(def.Entries[secondAffix].Affix!.T0.TextForValues(null), inst.LegendaryAffixLines[secondAffix]);
         Assert.Equal("T1", inst.LegendaryEntryTierLabelAt(firstAffix));
         Assert.Equal("T0", inst.LegendaryEntryTierLabelAt(secondAffix));
         Assert.Equal(string.Empty, inst.LegendaryTier);
@@ -868,6 +868,218 @@ public class EquipmentLoadoutTests
         Assert.Equal(inst.LegendaryAffixLines, copy.LegendaryAffixLines);
         Assert.Equal("T1×" + (def.AffixCount - 1) + " / T0×1", copy.LegendaryTierSummary);
         copy.SetLegendaryEntryTier(firstAffix, LegendaryAffixTier.CorrodedTier);
-        Assert.Equal(def.Entries[firstAffix].Affix!.T1.Text, inst.LegendaryAffixLines[firstAffix]); // 互不影响
+        Assert.Equal(def.Entries[firstAffix].Affix!.T1.TextForValues(null), inst.LegendaryAffixLines[firstAffix]); // 互不影响
+    }
+
+    [Fact]
+    public void Legendary_EntryRoll_Can_Be_Selected_Clamped_And_Preserved_On_Copy()
+    {
+        var loadout = new EquipmentLoadout(Db);
+        LegendaryEquipmentDefinition def = LegendaryEquipmentDatabase.Default.Items
+            .First(l => l.Entries.Any(e => e.Affix is not null
+                && e.Affix.T1.Ranges.Count(r => r.HasRange) >= 2));
+        int entryIndex = Enumerable.Range(0, def.Entries.Count)
+            .First(i => def.Entries[i].Affix is { } a && a.T1.Ranges.Count(r => r.HasRange) >= 2);
+        LegendaryAffixDefinition affix = def.Entries[entryIndex].Affix!;
+        EquipmentInstance inst = loadout.AddLegendary(def);
+
+        LegendaryAffixTier tier = affix.T1;
+        var defaults = tier.Ranges.Select(r => r.Max).ToArray();
+        Assert.Equal(defaults, inst.LegendaryEntryRollValuesAt(entryIndex).ToArray());
+        Assert.Equal(tier.TextForValues(null), inst.LegendaryAffixLines[entryIndex]);
+
+        List<int> varIndices = tier.Ranges.Select((r, i) => (r, i)).Where(x => x.r.HasRange).Select(x => x.i).ToList();
+        int r0 = varIndices[0];
+        int r1 = varIndices[1];
+        double low0 = tier.Ranges[r0].RollValues().First();
+        double low1 = tier.Ranges[r1].RollValues().First();
+        Assert.True(inst.SetLegendaryEntryRoll(entryIndex, r0, low0));
+        Assert.True(inst.SetLegendaryEntryRoll(entryIndex, r1, low1));
+
+        Assert.Equal(low0, inst.LegendaryEntryRollValuesAt(entryIndex)[r0], 6);
+        Assert.Equal(low1, inst.LegendaryEntryRollValuesAt(entryIndex)[r1], 6);
+        Assert.Equal(tier.TextForValues(new[] { low0, low1 }), inst.LegendaryAffixLines[entryIndex]);
+        Assert.DoesNotContain("(", inst.LegendaryAffixLines[entryIndex]);
+
+        // 越界钳制并吸附到可选 roll 值；非波动区间与非法下标拒绝
+        Assert.True(inst.SetLegendaryEntryRoll(entryIndex, r0, double.MaxValue));
+        Assert.Equal(tier.Ranges[r0].Max, inst.LegendaryEntryRollValuesAt(entryIndex)[r0], 6);
+        Assert.False(inst.SetLegendaryEntryRoll(entryIndex, r0, double.NaN));
+        int fixedIdx = Array.FindIndex(tier.Ranges.ToArray(), r => !r.HasRange);
+        if (fixedIdx >= 0)
+        {
+            Assert.False(inst.SetLegendaryEntryRoll(entryIndex, fixedIdx, 123));
+        }
+        Assert.False(inst.SetLegendaryEntryRoll(-1, r0, low0));
+        Assert.False(inst.SetLegendaryEntryRoll(entryIndex, 999, low0));
+
+        // 副本独立保留 roll 值，修改副本不影响原实例
+        inst.SetLegendaryEntryRoll(entryIndex, r0, low0);
+        EquipmentInstance copy = inst.CreateCopy("roll-copy");
+        Assert.Equal(inst.LegendaryEntryRollValuesAt(entryIndex), copy.LegendaryEntryRollValuesAt(entryIndex));
+        Assert.Equal(inst.LegendaryAffixLines[entryIndex], copy.LegendaryAffixLines[entryIndex]);
+        Assert.True(copy.SetLegendaryEntryRoll(entryIndex, r0, tier.Ranges[r0].Max));
+        Assert.Equal(low0, inst.LegendaryEntryRollValuesAt(entryIndex)[r0], 6);
+
+        // 切换 T1 / T0 后 roll 重置为新档位满值
+        Assert.True(inst.SetLegendaryEntryTier(entryIndex, LegendaryAffixTier.CorrodedTier));
+        LegendaryAffixTier t0 = affix.T0;
+        Assert.Equal(t0.Ranges.Select(r => r.Max).ToArray(), inst.LegendaryEntryRollValuesAt(entryIndex).ToArray());
+        Assert.Equal(t0.TextForValues(null), inst.LegendaryAffixLines[entryIndex]);
+    }
+
+    [Fact]
+    public void Legendary_TextForValues_Formats_Decimal_And_Negative_Ranges()
+    {
+        var decimalTier = new LegendaryAffixTier("1", "m1", "连携额外 +#% 伤害", "连携额外 +(3.0-4.0)% 伤害",
+            new[] { new EquipmentAffixRange(3, 4, true) });
+        Assert.Equal("连携额外 +3.37% 伤害", decimalTier.TextForValues(new[] { 3.37 }));
+        Assert.Equal("连携额外 +4% 伤害", decimalTier.TextForValues(null));
+
+        var negativeTier = new LegendaryAffixTier("1", "m2", "#% 技能效果持续时间", "(-20--10)% 技能效果持续时间",
+            new[] { new EquipmentAffixRange(-20, -10, true) });
+        Assert.Equal("-15% 技能效果持续时间", negativeTier.TextForValues(new double[] { -15 }));
+    }
+
+    [Fact]
+    public void Legendary_Placeholder_Has_No_Roll_And_SetRollValues_Normalizes_Input()
+    {
+        var loadout = new EquipmentLoadout(Db);
+        LegendaryEquipmentDefinition def = LegendaryEquipmentDatabase.Default.Items
+            .First(l => l.Entries.Any(e => e.IsPlaceholder && !e.HasChoiceOptions)
+                && l.Entries.Any(e => e.Affix is { } a && a.T1.HasRange));
+        EquipmentInstance inst = loadout.AddLegendary(def);
+        int placeholderIdx = def.Entries.ToList().FindIndex(e => e.IsPlaceholder && !e.HasChoiceOptions);
+        Assert.False(inst.SetLegendaryEntryRoll(placeholderIdx, 0, 1));
+        Assert.False(inst.SetLegendaryEntryRollValues(placeholderIdx, new[] { 1.0 }));
+        Assert.Empty(inst.LegendaryEntryRollValuesAt(placeholderIdx));
+
+        int affixIdx = Enumerable.Range(0, def.Entries.Count).First(i => def.Entries[i].Affix is { } a && a.T1.HasRange);
+        LegendaryAffixTier tier = def.Entries[affixIdx].Affix!.T1;
+        Assert.True(inst.SetLegendaryEntryRollValues(affixIdx, new[] { double.PositiveInfinity }));
+        Assert.Equal(tier.Ranges.Select(r => r.Max).ToArray(), inst.LegendaryEntryRollValuesAt(affixIdx).ToArray());
+        Assert.True(inst.SetLegendaryEntryRollValues(affixIdx, new[] { 1e9 }));
+        Assert.Equal(tier.Ranges[0].Max, inst.LegendaryEntryRollValuesAt(affixIdx)[0], 6);
+    }
+
+    [Fact]
+    public void LoneWalkers_RandomPrecisionAura_Options_Are_Selectable_As_Roll()
+    {
+        var loadout = new EquipmentLoadout(Db);
+        LegendaryEquipmentDefinition def = LegendaryEquipmentDatabase.Default.Find("lone-walkers-boots")!;
+        LegendaryEquipmentEntry auraEntry = def.Entries[0];
+        Assert.True(auraEntry.IsPlaceholder);
+        Assert.True(auraEntry.HasChoiceOptions);
+        Assert.Equal(4, auraEntry.ChoiceOptions.Count);
+        Assert.Equal(3, def.AffixCount);
+        Assert.Equal(1, def.PlaceholderCount);
+
+        EquipmentInstance inst = loadout.AddLegendary(def);
+        Assert.Equal(0, inst.LegendaryEntryChoiceIndexAt(0));
+        Assert.Equal("1", inst.LegendaryEntryTierAt(0));
+        Assert.Equal("T1", inst.LegendaryEntryTierLabelAt(0));
+        Assert.Equal("你拥有 20 级精密 法术增幅", inst.LegendaryAffixLines[0]);
+
+        string[] expectedT1 =
+        {
+            "你拥有 20 级精密 法术增幅",
+            "你拥有 20 级精密 暴虐",
+            "你拥有 20 级精密 深层苦痛",
+            "你拥有 20 级精密 激进号令",
+        };
+        for (int i = 0; i < expectedT1.Length; i++)
+        {
+            Assert.True(inst.SetLegendaryEntryChoice(0, i));
+            Assert.Equal(i, inst.LegendaryEntryChoiceIndexAt(0));
+            Assert.Equal(expectedT1[i], inst.LegendaryAffixLines[0]);
+        }
+
+        Assert.False(inst.SetLegendaryEntryChoice(0, -1));
+        Assert.False(inst.SetLegendaryEntryChoice(0, 4));
+        Assert.False(inst.SetLegendaryEntryRoll(0, 0, 20)); // T1 等级固定 20，无数值 roll 区间
+
+        // T0 侵蚀档：候选不变，等级为 (25-30) 可 roll
+        Assert.True(inst.SetLegendaryEntryTier(0, LegendaryAffixTier.CorrodedTier));
+        Assert.Equal(3, inst.LegendaryEntryChoiceIndexAt(0));
+        Assert.Equal("T0", inst.LegendaryEntryTierLabelAt(0));
+        Assert.Equal("你拥有 30 级精密 激进号令", inst.LegendaryAffixLines[0]);
+        Assert.True(inst.SetLegendaryEntryRoll(0, 0, 25));
+        Assert.Equal("你拥有 25 级精密 激进号令", inst.LegendaryAffixLines[0]);
+
+        // 切换 T1 保留所选光环，等级回到 20
+        Assert.True(inst.SetLegendaryEntryTier(0, LegendaryAffixTier.NormalTier));
+        Assert.Equal("你拥有 20 级精密 激进号令", inst.LegendaryAffixLines[0]);
+
+        // 副本保留光环选择与 roll
+        Assert.True(inst.SetLegendaryEntryTier(0, LegendaryAffixTier.CorrodedTier));
+        Assert.True(inst.SetLegendaryEntryRoll(0, 0, 27));
+        EquipmentInstance copy = inst.CreateCopy("aura-copy");
+        Assert.Equal(3, copy.LegendaryEntryChoiceIndexAt(0));
+        Assert.Equal("你拥有 27 级精密 激进号令", copy.LegendaryAffixLines[0]);
+        Assert.True(copy.SetLegendaryEntryChoice(0, 1));
+        Assert.Equal("你拥有 30 级精密 暴虐", copy.LegendaryAffixLines[0]);
+        Assert.Equal("你拥有 27 级精密 激进号令", inst.LegendaryAffixLines[0]);
+
+        // 普通占位词条不支持候选选择
+        LegendaryEquipmentDefinition other = LegendaryEquipmentDatabase.Default.Find("bodhi-girdle")!;
+        EquipmentInstance otherInst = loadout.AddLegendary(other);
+        int pureIdx = other.Entries.ToList().FindIndex(e => e.IsPlaceholder && !e.HasChoiceOptions);
+        Assert.False(otherInst.SetLegendaryEntryChoice(pureIdx, 0));
+        Assert.Equal(-1, otherInst.LegendaryEntryChoiceIndexAt(pureIdx));
+    }
+
+    [Fact]
+    public void RemarkName_Overrides_DisplayName_And_Can_Be_Cleared()
+    {
+        var loadout = new EquipmentLoadout(Db);
+        EquipmentInstance claw = loadout.Add("claw", 100);
+        string original = $"{claw.Base.Name}（珍品）";
+        Assert.Equal(original, claw.DisplayName);
+        Assert.Equal(original, claw.DefaultDisplayName);
+        Assert.False(claw.HasRemarkName);
+        Assert.Null(claw.RemarkName);
+
+        // 设置备注名（去首尾空白）后优先显示备注名，原名保留在 DefaultDisplayName
+        claw.SetRemarkName("  毕业主手  ");
+        Assert.True(claw.HasRemarkName);
+        Assert.Equal("毕业主手", claw.RemarkName);
+        Assert.Equal("毕业主手", claw.DisplayName);
+        Assert.Equal(original, claw.DefaultDisplayName);
+
+        // 草稿副本保留备注名；保存草稿写回原实例时同步备注名
+        EquipmentInstance copy = claw.CreateCopy("copy-1");
+        Assert.Equal("毕业主手", copy.RemarkName);
+        Assert.Equal("毕业主手", copy.DisplayName);
+        EquipmentInstance draft = claw.CreateCopy("draft-edit");
+        draft.SetRemarkName("毕业主手·改");
+        Assert.True(loadout.TrySaveDraftTo(claw.InstanceId, draft));
+        Assert.Equal("毕业主手·改", claw.RemarkName);
+        Assert.Equal("毕业主手·改", claw.DisplayName);
+
+        // 空白 / null 清空备注名，恢复显示原名
+        claw.SetRemarkName("   ");
+        Assert.False(claw.HasRemarkName);
+        Assert.Null(claw.RemarkName);
+        Assert.Equal(original, claw.DisplayName);
+        claw.SetRemarkName("临时");
+        claw.SetRemarkName(null);
+        Assert.False(claw.HasRemarkName);
+        Assert.Equal(original, claw.DisplayName);
+
+        // 传奇装备同样适用
+        LegendaryEquipmentDefinition legDef = LegendaryEquipmentDatabase.Default.Items[0];
+        EquipmentInstance legendary = loadout.AddLegendary(legDef);
+        legendary.SetRemarkName("光环鞋");
+        Assert.Equal("光环鞋", legendary.DisplayName);
+        Assert.Equal(legDef.Name, legendary.DefaultDisplayName);
+
+        // 超长或包含换行 / 控制字符拒绝，原备注名保持不变
+        legendary.SetRemarkName("光环鞋");
+        Assert.Throws<ArgumentException>(() => legendary.SetRemarkName(new string('长', EquipmentInstance.MaxRemarkNameLength + 1)));
+        Assert.Throws<ArgumentException>(() => legendary.SetRemarkName("第一行\n第二行"));
+        Assert.Throws<ArgumentException>(() => legendary.SetRemarkName("带\t制表符"));
+        Assert.Equal("光环鞋", legendary.RemarkName);
+        legendary.SetRemarkName(new string('长', EquipmentInstance.MaxRemarkNameLength));
+        Assert.Equal(EquipmentInstance.MaxRemarkNameLength, legendary.RemarkName!.Length);
     }
 }

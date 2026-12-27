@@ -71,7 +71,12 @@ public class ManaCalculatorTests
         ManaCalculationResult result = ManaCalculator.Calculate(1, list);
 
         Assert.Equal(120, result.FlatTotal);
-        Assert.Equal(25, result.PercentTotal);
+        Assert.Equal(0, result.PercentTotal); // 「额外 +25% 最大魔力」计入额外乘区而非普通百分比
+        Assert.Equal(1.25, result.ExtraFactor, precision: 6);
+        Assert.Equal(25, result.ExtraGainPercent, precision: 6);
         Assert.Equal((40 + 120) * 1.25, result.MaxMana);
+        Assert.Equal(160, result.BaseSum, precision: 6);
+        Assert.Equal(ManaAffixKind.Extra, result.Contributions[1].Kind);
+        Assert.Equal("额外", result.Contributions[1].KindLabel);
     }
 }

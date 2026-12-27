@@ -12,6 +12,9 @@ public enum LifeAffixKind
 
     /// <summary>百分比提高（如 <c>+8% 最大生命</c>）。</summary>
     Percent,
+
+    /// <summary>额外百分比提高（如 <c>额外 +10% 最大生命</c>），独立乘区相乘。</summary>
+    Extra,
 }
 
 /// <summary>
@@ -32,22 +35,29 @@ public sealed record LifeAffixContribution(
     /// <summary>乘入点数倍数后的实际贡献值（普通词缀 <see cref="Multiplier"/> 为 1）。</summary>
     public double TotalValue => Value * Multiplier;
 
-    public bool IsPercent => Kind == LifeAffixKind.Percent;
+    public bool IsPercent => Kind is LifeAffixKind.Percent or LifeAffixKind.Extra;
 
-    public string KindLabel => IsPercent ? "百分比" : "基础值";
+    public string KindLabel => Kind == LifeAffixKind.Extra ? "额外" : IsPercent ? "百分比" : "基础值";
 }
 
-/// <summary>生命计算结果：基础生命 + 词缀基础值，再乘以词缀生命百分比之和。</summary>
+/// <summary>生命计算结果：基础生命 + 词缀基础值，乘以词缀生命百分比之和，再乘额外生命乘区。</summary>
 public sealed record LifeCalculationResult(
     int Level,
     double BaseLife,
     double FlatTotal,
     double PercentTotal,
     double MaxLife,
-    IReadOnlyList<LifeAffixContribution> Contributions)
+    IReadOnlyList<LifeAffixContribution> Contributions,
+    double ExtraFactor = 1.0)
 {
     /// <summary>四舍五入后的整数最大生命（界面展示用）。</summary>
     public long RoundedMaxLife => (long)Math.Round(MaxLife, MidpointRounding.AwayFromZero);
+
+    /// <summary>基础值合计 = 基础生命 + 固定生命合计。</summary>
+    public double BaseSum => BaseLife + FlatTotal;
+
+    /// <summary>额外合计净增益（百分点）=（额外乘区 − 1）× 100。</summary>
+    public double ExtraGainPercent => (ExtraFactor - 1.0) * 100.0;
 }
 
 /// <summary>
@@ -92,6 +102,11 @@ public static class LifeCalculator
 
         foreach (BuildAffixGroup group in affixList.Groups)
         {
+            if (BuildAffixListBuilder.IsHeroTraitGroup(group))
+            {
+                continue;
+            }
+
             foreach (BuildAffixLine line in group.Lines)
             {
                 if (line.IsEmpty || string.IsNullOrWhiteSpace(line.Text))
@@ -124,7 +139,7 @@ public static class LifeCalculator
                             TierBadge: line.TierBadge,
                             AffixName: line.Name,
                             Text: line.Text,
-                            Kind: isPercent ? LifeAffixKind.Percent : LifeAffixKind.Flat,
+                            Kind: !isPercent ? LifeAffixKind.Flat : IsExtraMatch(segment, match) ? LifeAffixKind.Extra : LifeAffixKind.Percent,
                             Value: value,
                             Multiplier: multiplier));
                     }
@@ -134,14 +149,22 @@ public static class LifeCalculator
 
         double flatTotal = contributions.Where(c => c.Kind == LifeAffixKind.Flat).Sum(c => c.TotalValue);
         double percentTotal = contributions.Where(c => c.Kind == LifeAffixKind.Percent).Sum(c => c.TotalValue);
-        double maxLife = (baseLife + flatTotal) * (1.0 + percentTotal / 100.0);
+        double extraFactor = 1.0;
+        foreach (LifeAffixContribution extra in contributions.Where(c => c.Kind == LifeAffixKind.Extra))
+        {
+            extraFactor *= 1.0 + extra.TotalValue / 100.0;
+        }
+        double maxLife = (baseLife + flatTotal) * (1.0 + percentTotal / 100.0) * extraFactor;
         if (double.IsNaN(maxLife) || maxLife < 0)
         {
             maxLife = 0;
         }
 
-        return new LifeCalculationResult(level, baseLife, flatTotal, percentTotal, maxLife, contributions);
+        return new LifeCalculationResult(level, baseLife, flatTotal, percentTotal, maxLife, contributions, extraFactor);
     }
+
+    private static bool IsExtraMatch(string segment, Match match)
+        => ExtraKeywordMatcher.IsExtra(segment, match);
 
     private static int PointsMultiplier(string tierBadge)
     {

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Text.RegularExpressions;
 using TorchlightBuild.Core.Affix;
 
 namespace TorchlightBuild.Core.Equipment;
@@ -91,6 +92,44 @@ public sealed class LegendaryAffixTier
 
     /// <summary>是否含波动区间（任一数值项下限 ≠ 上限）。</summary>
     public bool HasRange => Ranges.Any(r => r.HasRange);
+
+    private static readonly Regex ParenthesizedIntervalRegex = new(
+        @"\(\s*([-+]?\d+(?:\.\d+)?)\s*[-~]\s*([-+]?\d+(?:\.\d+)?)\s*\)",
+        RegexOptions.CultureInvariant,
+        TimeSpan.FromSeconds(1));
+
+    /// <summary>
+    /// 按各波动数值项的 roll 值渲染展示文本：把括号区间 <c>(min-max)</c>（含小数如 <c>(3.0-4.0)</c>、负区间如 <c>(-20--10)</c>）
+    /// 依次替换为对应 roll 值并去掉括号，固定值与纯文本原样保留。未提供或缺位的 roll 值默认取上限（满值 <c>Max</c>）。
+    /// </summary>
+    public string TextForValues(IReadOnlyList<double>? rollValues)
+    {
+        if (!HasRange)
+        {
+            return Text;
+        }
+
+        var variableRanges = Ranges.Where(r => r.HasRange).ToList();
+        int index = 0;
+        return ParenthesizedIntervalRegex.Replace(Text, match =>
+        {
+            int i = index++;
+            if (i >= variableRanges.Count)
+            {
+                return match.Value;
+            }
+
+            EquipmentAffixRange range = variableRanges[i];
+            double value = rollValues is not null && i < rollValues.Count ? rollValues[i] : range.Max;
+            if (double.IsNaN(value) || double.IsInfinity(value))
+            {
+                value = range.Max;
+            }
+
+            value = Math.Clamp(value, range.Min, range.Max);
+            return EquipmentAffixRange.FormatNumber(value);
+        });
+    }
 
     public override string ToString() => $"{TierLabel} {Text.Replace('\n', ' ')}";
 }
@@ -220,15 +259,22 @@ public sealed class LegendaryEquipmentEntry
         Affix = affix;
     }
 
-    /// <summary>创建一行占位文本（如「&lt;随机一条属性词缀&gt;」）。</summary>
-    public LegendaryEquipmentEntry(string placeholder)
+    /// <summary>创建一行占位文本（如「&lt;随机一条属性词缀&gt;」）；可附带可选候选词缀池（如独行者之靴随机精密光环）。</summary>
+    public LegendaryEquipmentEntry(string placeholder, IReadOnlyList<LegendaryAffixDefinition>? choiceOptions = null)
     {
         if (string.IsNullOrWhiteSpace(placeholder))
         {
             throw new ArgumentException("传奇装备的占位文本不能为空。", nameof(placeholder));
         }
 
+        if (choiceOptions is { Count: > 0 } && choiceOptions.Any(c => c is null))
+        {
+            throw new ArgumentException("占位文本的候选词缀池不能包含 null。", nameof(choiceOptions));
+        }
+
         Placeholder = placeholder;
+        ChoiceOptions = new ReadOnlyCollection<LegendaryAffixDefinition>(
+            choiceOptions is null ? new List<LegendaryAffixDefinition>() : choiceOptions.ToList());
     }
 
     /// <summary>真实词缀；占位文本行为 <c>null</c>。</summary>
@@ -237,7 +283,16 @@ public sealed class LegendaryEquipmentEntry
     /// <summary>占位文本（如「&lt;随机一条属性词缀&gt;」）；真实词缀行为 <c>null</c>。</summary>
     public string? Placeholder { get; }
 
-    /// <summary>是否是占位文本行（没有 modifierId，不进入词缀库页）。</summary>
+    /// <summary>
+    /// 占位文本可选择的候选词缀池（来自 tlidb 词条说明卡，如独行者之靴 4 种 20 级精密光环）；
+    /// 不进入装备固定词缀 <see cref="LegendaryEquipmentDefinition.Affixes"/> 与词缀库页。普通占位文本为空列表。
+    /// </summary>
+    public IReadOnlyList<LegendaryAffixDefinition> ChoiceOptions { get; } = Array.Empty<LegendaryAffixDefinition>();
+
+    /// <summary>是否带可选候选词缀池。</summary>
+    public bool HasChoiceOptions => ChoiceOptions.Count > 0;
+
+    /// <summary>是否是占位文本行（没有固定 modifierId，不进入词缀库页）。</summary>
     public bool IsPlaceholder => Affix is null;
 
     public override string ToString() => Affix is not null ? Affix.ToString() : Placeholder!;

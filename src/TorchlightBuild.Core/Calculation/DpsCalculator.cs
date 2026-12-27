@@ -1,0 +1,371 @@
+using System.Globalization;
+using TorchlightBuild.Core.Items;
+using TorchlightBuild.Core.Skills;
+
+namespace TorchlightBuild.Core.Calculation;
+
+/// <summary>
+/// 配置项「怪物是否被冰结」驱动的冰结值增伤快照。
+/// 口径（帮助手册）：被冰结的敌人基础拥有 10 点冰结值，每 1 点冰结值额外 +1% 受到冰冷伤害，冰结值上限默认 120（突破词缀 200）。
+/// 冰结增伤 = 冰结值 ÷ 100 × 实际冰结效果（基础 100% + 普通% × 额外乘区），为独立额外乘区（仅作用于冰霜元素）。
+/// </summary>
+public sealed record FrostbiteSnapshot(
+    bool IsActive,
+    double Value,
+    double EffectPercent,
+    double ExtraDamagePercent,
+    double Factor)
+{
+    public static FrostbiteSnapshot Build(bool isActive, double value, double effectPercent)
+    {
+        double v = isActive ? Math.Max(0, value) : 0;
+        double effect = Math.Max(0, effectPercent);
+        double extraPercent = v * GameConstants.FrostbiteExtraColdDamagePercentPerPoint * (effect / 100.0);
+        double factor = 1 + extraPercent / 100.0;
+        return new FrostbiteSnapshot(isActive, v, effect, extraPercent, factor);
+    }
+}
+
+/// <summary>秒伤的单个元素结果（物理 / 火焰 / 冰霜 / 闪电 / 腐蚀）。</summary>
+public sealed record DpsElementResult(
+    int Index,
+    string Name,
+    string AccentHex,
+    double BaseFlat,
+    double BaseFlatWithElementBonus,
+    double ElementBonusPercent,
+    double ExtraFactor,
+    double TakenFactor,
+    double Dps,
+    IReadOnlyList<StatAffixContribution> ExtraContributions,
+    double DpsBeforeShot = 0,
+    double FrostbiteFactor = 1,
+    double ParalysisFactor = 1)
+{
+    /// <summary>该元素基础点伤非 0（为 0 的元素不参与秒伤求和）。</summary>
+    public bool HasValue => BaseFlat > 1e-9;
+
+    /// <summary>未应用霰弹有效命中倍率前的单投射物元素秒伤（未提供时回退到 <see cref="Dps"/>）。</summary>
+    public double SingleProjectileDps => DpsBeforeShot > 0 ? DpsBeforeShot : Dps;
+}
+
+/// <summary>
+/// 「核心 · 秒伤」行结果：按元素逐项求和的每秒伤害。
+/// <para>
+/// 公式：秒伤 = Σ 各元素 [ 基础点伤 × 速度 ×（1 + 普通增伤% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 ]。
+/// </para>
+/// <list type="bullet">
+///   <item>基础点伤：各元素基础点伤（<see cref="BasicFlatDamageResult"/>，已含技能面板伤害倍率、武器 / 面板基础点伤 + 附加点伤与一次输出伤害转化）；元素专项普通增伤（如「+30% 火焰伤害」）已乘入对应元素（<see cref="DpsElementResult.BaseFlatWithElementBonus"/>）。</item>
+///   <item>速度：攻击技能 = 每秒攻击速度（武器基础攻击速度 × 攻击速度提高% × 额外乘区）；法术技能 = 每秒施法速度（技能面板施法速度 × 施法速度提高% × 额外乘区）。</item>
+///   <item>普通增伤%：通用「伤害」普通% + 对应技能类型（攻击伤害 / 法术伤害）普通增伤合计；不含额外词缀（额外在额外乘区）。</item>
+///   <item>额外乘区：按技能类型与元素筛选后的「额外 …伤害」词缀（通用 + 对应技能类型 + 对应元素 + 标签类）× 双倍几率独立乘区（上限 100%）。</item>
+///   <item>承伤系数：物理 = max(0, 1 − 穿透后物理护甲减伤% ÷ 100)；火 / 冰 / 电 / 腐 = max(0, (1 − 穿透后非物理护甲减伤% ÷ 100) × (1 − 穿透后该系抗性% ÷ 100))。</item>
+///   <item>暴击期望 = 1 + 暴击率 ×（暴击伤害% ÷ 100 − 1）；攻击技能取攻击暴击率 / 攻击暴击伤害，法术技能取法术暴击率 / 法术暴击伤害。</item>
+/// </list>
+/// </summary>
+public sealed record DpsResult(
+    bool HasSkill,
+    bool? IsAttackSkill,
+    string? SkillName,
+    double Speed,
+    string SpeedKind,
+    double SpeedBase,
+    double SpeedIncreasePercent,
+    double SpeedExtraFactor,
+    double GenericIncreasePercent,
+    double CritChancePercent,
+    double CritDamagePercent,
+    double CritExpectation,
+    double TotalDps,
+    IReadOnlyList<DpsElementResult> Elements,
+    IReadOnlyList<StatAffixContribution> SpeedContributions,
+    IReadOnlyList<StatAffixContribution> GenericContributions,
+    IReadOnlyList<StatAffixContribution> CritContributions,
+    IReadOnlyList<StatAffixContribution> ExtraContributions,
+    IReadOnlyList<StatAffixContribution> PenetrationContributions,
+    string FormulaHint,
+    string EmptyHint,
+    SkillShotProfile? Shot = null,
+    FrostbiteSnapshot? Frostbite = null,
+    ParalysisSnapshot? Paralysis = null)
+{
+    /// <summary>是否已选择技能（未选择技能时秒伤行显示 "--"）。</summary>
+    public bool HasValue => HasSkill;
+
+    /// <summary>各元素基础点伤合计（未乘元素专项增伤）。</summary>
+    public double BaseFlatTotal => Elements.Sum(e => e.BaseFlat);
+
+    /// <summary>各元素含元素专项增伤的等效基础点伤合计。</summary>
+    public double BaseFlatWithElementBonusTotal => Elements.Sum(e => e.BaseFlatWithElementBonus);
+}
+
+/// <summary>
+/// 「核心 · 秒伤」计算器（纯函数，可在后台线程执行）：
+/// 秒伤 = Σ 各元素 [ 基础点伤（含元素专项普通增伤）× 速度 ×（1 + 普通增伤% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 ]。
+/// 输入全部来自同一次计算的其他结果（基础点伤、词缀关联行、对怪减伤）与不可变词缀列表，不访问 BuildState。
+/// </summary>
+public static class DpsCalculator
+{
+    /// <summary>计算秒伤；未选择技能时返回 <see cref="DpsResult.HasSkill"/> = false、秒伤 0。</summary>
+    public static DpsResult Calculate(
+        BuildAffixList list,
+        Skill? selectedSkill,
+        int skillLevel,
+        AttackWeaponSnapshot? weapon,
+        BasicFlatDamageResult basicFlat,
+        IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats,
+        MonsterMitigationResult? monster,
+        BlessingSnapshot? blessings = null,
+        SkillShotProfile? shot = null,
+        FrostbiteSnapshot? frostbite = null,
+        HeroTraitEffects? traitEffects = null,
+        ParalysisSnapshot? paralysis = null)
+    {
+        ArgumentNullException.ThrowIfNull(list);
+        ArgumentNullException.ThrowIfNull(basicFlat);
+        ArgumentNullException.ThrowIfNull(stats);
+
+        const string formulaBase =
+            "公式：秒伤 = Σ 各元素 [ 基础点伤 × 速度 ×（1 + 普通增伤% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 ]。"
+            + "基础点伤 = 各元素基础点伤（已含技能面板伤害倍率、武器 / 面板基础点伤 + 附加点伤与一次输出伤害转化；元素专项普通增伤如「+30% 火焰伤害」已乘入对应元素）。"
+            + "速度：攻击技能 = 每秒攻击速度（武器基础攻击速度 × 攻击速度提高% × 额外乘区）；法术技能 = 每秒施法速度（技能面板施法速度 × 施法速度提高% × 额外乘区）。"
+            + "普通增伤% = 通用「伤害」普通% + 对应技能类型（攻击伤害 / 法术伤害）普通增伤合计；额外乘区 = 按技能类型与元素筛选后的「额外 …伤害」词缀（通用 + 对应技能类型 + 对应元素 + 标签类）× 双倍几率独立乘区（上限 100%）。"
+            + "承伤系数：物理 = max(0, 1 − 穿透后物理护甲减伤% ÷ 100)；火 / 冰 / 电 / 腐 = max(0, (1 − 穿透后非物理护甲减伤% ÷ 100) × (1 − 穿透后该系抗性% ÷ 100))。"
+            + "暴击期望 = 1 + 暴击率 ×（暴击伤害% ÷ 100 − 1）；攻击技能取攻击暴击率 / 攻击暴击伤害，法术技能取法术暴击率 / 法术暴击伤害。";
+
+        if (selectedSkill is null)
+        {
+            return new DpsResult(
+                HasSkill: false,
+                IsAttackSkill: null,
+                SkillName: null,
+                Speed: 0,
+                SpeedKind: string.Empty,
+                SpeedBase: 0,
+                SpeedIncreasePercent: 0,
+                SpeedExtraFactor: 1,
+                GenericIncreasePercent: 0,
+                CritChancePercent: 0,
+                CritDamagePercent: GameConstants.DefaultCritDamagePercent,
+                CritExpectation: 1,
+                TotalDps: 0,
+                Elements: Array.Empty<DpsElementResult>(),
+                SpeedContributions: Array.Empty<StatAffixContribution>(),
+                GenericContributions: Array.Empty<StatAffixContribution>(),
+                CritContributions: Array.Empty<StatAffixContribution>(),
+                ExtraContributions: Array.Empty<StatAffixContribution>(),
+                PenetrationContributions: Array.Empty<StatAffixContribution>(),
+                FormulaHint: formulaBase + " 当前未选择技能：请在上方「选择技能」中选择技能栏已配置的主动技能（基础点伤、速度与暴击均取决于所选技能）。",
+                EmptyHint: "未选择技能：秒伤需要所选主动技能提供基础点伤（技能面板 / 武器）、速度与暴击数据。");
+        }
+
+        double effectiveHit = shot?.EffectiveHitFactor ?? 1;
+        bool isAttack = basicFlat.IsAttackSkill ?? OutputRowVisibility.IsAttackSkill(selectedSkill);
+
+        // 速度：攻击技能取「每秒攻击速度」行（武器基础攻速），法术技能取「每秒施法速度」行（技能面板施法速度）
+        StatAffixResult speedRow = stats[isAttack ? CalcAffixStatRow.AttackSpeed : CalcAffixStatRow.CastsPerSecond];
+        double speed = Math.Max(0, speedRow.ResultValue);
+        double speedBase = double.TryParse(speedRow.BaseValueText, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsedBase) ? parsedBase : 0;
+        double speedPct = speedRow.PercentTotal;
+        double speedExtra = speedRow.ExtraFactor;
+
+        // 普通增伤% = 通用「伤害」普通%（伤害加成行）+ 技能类型普通增伤合计（攻击伤害 / 法术伤害行的普通增伤合计）
+        StatAffixResult genericRow = stats[CalcAffixStatRow.DamageBonus];
+        StatAffixResult typeRow = stats[isAttack ? CalcAffixStatRow.AttackDamage : CalcAffixStatRow.SpellDamage];
+        double genericPct = genericRow.ResultValue + typeRow.FlatTotal;
+        var genericContribs = new List<StatAffixContribution>();
+        genericContribs.AddRange(genericRow.Contributions.Where(c => c.Kind == StatAffixContributionKind.Percent));
+        genericContribs.AddRange(typeRow.Contributions.Where(c => c.Kind == StatAffixContributionKind.Percent));
+
+        // 暴击：攻击技能取攻击暴击率 / 攻击暴击伤害；法术技能取法术暴击率 / 法术暴击伤害
+        StatAffixResult critChanceRow = stats[isAttack ? CalcAffixStatRow.AttackCritChance : CalcAffixStatRow.SpellCritChance];
+        StatAffixResult critDamageRow = stats[isAttack ? CalcAffixStatRow.AttackCritDamage : CalcAffixStatRow.SpellCritDamage];
+        double critChance = Math.Clamp(critChanceRow.ResultValue, 0, 100);
+        double critDamage = critDamageRow.ResultValue;
+        double critExpectation = 1 + (critChance / 100.0) * Math.Max(0, critDamage / 100.0 - 1);
+
+        // 额外乘区：按技能类型与元素筛选（含双倍几率、祝福通用额外伤害与英雄特性贡献）
+        AffixStatCalculator.ExtraDamageFilterResult extra = AffixStatCalculator.ComputeExtraDamageByElement(list, selectedSkill, blessings, traitEffects);
+
+        var elements = new List<DpsElementResult>(BasicFlatElements.Count);
+        for (int i = 0; i < basicFlat.Elements.Count; i++)
+        {
+            BasicFlatElementResult el = basicFlat.Elements[i];
+            if (!el.HasValue)
+            {
+                continue;
+            }
+
+            double extraFactor = i < extra.Factors.Count ? extra.Factors[i] : 1.0;
+            double takenFactor = monster is not null && i < monster.DamageTakenFactors.Count
+                ? Math.Max(0, monster.DamageTakenFactors[i])
+                : 1.0;
+            double baseWithElementBonus = Math.Max(0, el.BonusAppliedReferenceValue);
+            double frostbiteFactor = el.Index == BasicFlatElements.Cold && frostbite is { IsActive: true }
+                ? frostbite.Factor
+                : 1.0;
+            double paralysisFactor = el.Index == BasicFlatElements.Lightning && paralysis is { IsActive: true }
+                ? paralysis.Factor
+                : 1.0;
+            double dpsSingle = baseWithElementBonus * speed * (1 + genericPct / 100.0) * extraFactor * takenFactor * frostbiteFactor * paralysisFactor * critExpectation;
+            if (double.IsNaN(dpsSingle) || double.IsInfinity(dpsSingle) || dpsSingle < 0)
+            {
+                dpsSingle = 0;
+            }
+
+            double dps = dpsSingle * effectiveHit;
+            IReadOnlyList<StatAffixContribution> elementExtras = i < extra.ElementContributions.Count
+                ? extra.ElementContributions[i]
+                : Array.Empty<StatAffixContribution>();
+            elements.Add(new DpsElementResult(
+                el.Index,
+                el.Name,
+                el.AccentHex,
+                el.FinalValue,
+                baseWithElementBonus,
+                el.ElementIncreasePercent,
+                extraFactor,
+                takenFactor,
+                dps,
+                elementExtras,
+                dpsSingle,
+                frostbiteFactor,
+                paralysisFactor));
+        }
+
+        double totalDps = elements.Sum(e => e.Dps);
+
+        // 额外乘区来源：只列适用于当前有基础点伤元素的「额外 …伤害」词缀（同一词缀作用于多个元素时只列一次）
+        var presentExtras = new List<StatAffixContribution>();
+        var seenExtras = new HashSet<StatAffixContribution>(ReferenceEqualityComparer.Instance);
+        foreach (DpsElementResult e in elements)
+        {
+            foreach (StatAffixContribution c in e.ExtraContributions)
+            {
+                if (seenExtras.Add(c))
+                {
+                    presentExtras.Add(c);
+                }
+            }
+        }
+
+        // 穿透来源（护甲减伤穿透 + 四系抗性穿透）
+        var penetration = new List<StatAffixContribution>();
+        if (monster is not null)
+        {
+            penetration.AddRange(monster.ArmorPenetrationContributions);
+            foreach (IReadOnlyList<StatAffixContribution> listPen in monster.ResistancePenetrationContributions)
+            {
+                penetration.AddRange(listPen);
+            }
+        }
+
+        string kindText = isAttack ? "攻击技能" : "法术技能";
+        string speedText = FormatNum(speed);
+        string critText = critChance <= 0
+            ? "暴击率 0%（暴击期望 ×1）"
+            : $"暴击率 {FormatNum(critChance)}% ×（暴击伤害 {FormatNum(critDamage)}% − 1）→ 暴击期望 ×{critExpectation.ToString("0.###", CultureInfo.InvariantCulture)}";
+        string formulaHint = formulaBase
+            + $" 当前：{selectedSkill.Name}（{kindText} · Lv.{Math.Max(1, skillLevel)}），{speedRow.Name} = {speedText} 次/秒，普通增伤 {FormatSigned(genericPct)}%，{critText}"
+            + (shot is { UsesAllProjectiles: true }
+                ? $"，技能模式「所有投射物」：有效命中倍率 ×{FormatNum(effectiveHit)}（{FormatNum(shot.ProjectileCount)} 个投射物、衰减 {FormatNum(shot.DecayPercent)}%、后续每发 {FormatNum(shot.SubsequentDamageFactor * 100)}% 伤害）"
+                : string.Empty)
+            + (frostbite is { IsActive: true }
+                ? $"，冰结增伤：冰结值 {FormatNum(frostbite.Value)} 点 ÷ 100 × 实际冰结效果 {FormatNum(frostbite.EffectPercent)}% = 额外 +{FormatNum(frostbite.ExtraDamagePercent)}% 受到冰冷伤害（仅冰霜元素 ×{FormatNum(frostbite.Factor)}）"
+                : string.Empty)
+            + (paralysis is { IsActive: true }
+                ? $"，麻痹增伤：{paralysis.Stacks} 层 × 每层 {FormatNum(paralysis.PerStackPercent)}%（基础 {FormatNum(GameConstants.ParalysisExtraLightningDamagePercentPerStack)}% × 实际麻痹效果 {FormatNum(paralysis.EffectPercent)}%）= 额外 +{FormatNum(paralysis.ExtraDamagePercent)}% 受到闪电伤害（仅闪电元素 ×{FormatNum(paralysis.Factor)}）"
+                : string.Empty)
+            + (basicFlat.Luck is { HasAnyLucky: true } luck && basicFlat.Luck.CritLucky
+                ? $"，伤害幸运：基础点伤按 roll 次数取高期望（{luck.DescribeRolls()}）；暴击幸运：暴击率 {FormatNum(critChance)}% 已按 1 − (1 − p)² 折算"
+                : basicFlat.Luck is { HasAnyLucky: true } luckOnly
+                    ? $"，伤害幸运：基础点伤按 roll 次数取高期望（{luckOnly.DescribeRolls()}）"
+                    : basicFlat.Luck is { CritLucky: true }
+                        ? $"，暴击幸运：暴击率 {FormatNum(critChance)}% 已按 1 − (1 − p)² 折算"
+                        : string.Empty)
+            + $"，秒伤 = {FormatDps(totalDps)}。";
+
+        return new DpsResult(
+            HasSkill: true,
+            IsAttackSkill: isAttack,
+            SkillName: selectedSkill.Name,
+            Speed: speed,
+            SpeedKind: isAttack ? "攻击速度" : "施法速度",
+            SpeedBase: speedBase,
+            SpeedIncreasePercent: speedPct,
+            SpeedExtraFactor: speedExtra,
+            GenericIncreasePercent: genericPct,
+            CritChancePercent: critChance,
+            CritDamagePercent: critDamage,
+            CritExpectation: critExpectation,
+            TotalDps: totalDps,
+            Elements: elements,
+            SpeedContributions: speedRow.Contributions,
+            GenericContributions: genericContribs,
+            CritContributions: critChanceRow.Contributions.Concat(critDamageRow.Contributions).ToList(),
+            ExtraContributions: presentExtras,
+            PenetrationContributions: penetration,
+            FormulaHint: formulaHint,
+            EmptyHint: isAttack && speed <= 0
+                ? "当前攻击技能没有速度：请先在「装备」页为武器1（或武器2）装备一把武器（每秒攻击速度取武器固有「攻击速度」），或所选技能没有基础点伤。"
+                : "当前所选技能没有基础点伤（如未装备武器且无附加点伤词缀），秒伤为 0。",
+            Shot: shot,
+            Frostbite: frostbite,
+            Paralysis: paralysis);
+    }
+
+    /// <summary>
+    /// 秒伤数值的展示格式（计算页「秒伤」行、秒伤明细与逐元素 DPS 共用）：
+    /// 小于 10 万（100,000）显示带千分位的整数（如 <c>12,345</c>）；
+    /// 10 万及以上显示 <c>X.XX万</c>（如 <c>12.35万</c>）；1 亿及以上显示 <c>X.XX亿</c>（如 <c>1.23亿</c>）；
+    /// 1 万亿（10<sup>12</sup>）及以上显示 <c>X.XX万亿</c>（如 <c>1.23万亿</c>）。万 / 亿 / 万亿均四舍五入保留两位小数，
+    /// 且进位到 10000.00 时自动改用更大的单位（如 99,999,999 → <c>1.00亿</c>，999,999,999,999 → <c>1.00万亿</c>）。
+    /// </summary>
+    public static string FormatDps(double value)
+    {
+        if (double.IsNaN(value) || value <= 0)
+        {
+            return "0";
+        }
+
+        if (double.IsPositiveInfinity(value))
+        {
+            return "∞";
+        }
+
+        if (value >= 1e12)
+        {
+            return FormatUnit(value / 1e12, "万亿");
+        }
+
+        if (value >= 1e8)
+        {
+            double yi = value / 1e8;
+            return Math.Round(yi, 2, MidpointRounding.AwayFromZero) >= 10000
+                ? FormatUnit(value / 1e12, "万亿")
+                : FormatUnit(yi, "亿");
+        }
+
+        if (value >= 1e5)
+        {
+            double wan = value / 1e4;
+            return Math.Round(wan, 2, MidpointRounding.AwayFromZero) >= 10000
+                ? FormatUnit(value / 1e8, "亿")
+                : FormatUnit(wan, "万");
+        }
+
+        return value.ToString("N0", CultureInfo.InvariantCulture);
+    }
+
+    private static string FormatUnit(double value, string unit)
+        => value.ToString("0.00", CultureInfo.InvariantCulture) + unit;
+
+    private static string FormatNum(double value)
+    {
+        if (Math.Abs(value) < 1e-9) value = 0;
+        return value.ToString("0.##", CultureInfo.InvariantCulture);
+    }
+
+    private static string FormatSigned(double value)
+        => (value > 1e-9 ? "+" : string.Empty) + FormatNum(value);
+}

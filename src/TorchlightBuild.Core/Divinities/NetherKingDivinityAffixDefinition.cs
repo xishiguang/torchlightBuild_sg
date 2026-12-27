@@ -12,6 +12,7 @@ public sealed class NetherKingDivinityAffixDefinition
 {
     // 「额外」词条写法：额外 +30% / 额外 -90% / 额外 8% 等（排除「额外造成 1 层」「额外诅咒」等普通用法）
     private static readonly Regex ExtraPattern = new(@"额外\s*[+-]?\s*\d", RegexOptions.Compiled);
+    private static readonly Regex CapPattern = new(@"（神格生效上限：(\d+)）", RegexOptions.Compiled);
 
     public NetherKingDivinityAffixDefinition(
         string id,
@@ -38,6 +39,8 @@ public sealed class NetherKingDivinityAffixDefinition
         SourceId = sourceId;
         Kind = kind;
         Text = text;
+        Match capMatch = CapPattern.Match(text);
+        Cap = capMatch.Success && int.TryParse(capMatch.Groups[1].Value, out int cap) && cap > 0 ? cap : null;
         Lines = new ReadOnlyCollection<string>(
             text.Split('\n').Select(line => line.Trim()).Where(line => line.Length > 0).ToList());
         Tags = new ReadOnlyCollection<string>(new[] { AffixTags.Divinity, "冥王的神格", kind.DisplayName() });
@@ -63,6 +66,13 @@ public sealed class NetherKingDivinityAffixDefinition
 
     /// <summary>效果文本（多行用 <c>\n</c> 连接）。</summary>
     public string Text { get; }
+
+    /// <summary>从效果文本解析的神格生效上限（无标注为 null）。</summary>
+    public int? Cap { get; }
+
+    public bool HasCap => Cap is not null;
+
+    public string CapText => Cap is null ? string.Empty : $"神格生效上限：{Cap}";
 
     /// <summary>按行拆分的效果文本。</summary>
     public IReadOnlyList<string> Lines { get; }

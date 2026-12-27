@@ -1,0 +1,132 @@
+using System.Globalization;
+using TorchlightBuild.Core.Heroes;
+using TorchlightBuild.Core.Items;
+using TorchlightBuild.Core.Skills;
+
+namespace TorchlightBuild.Core.Calculation;
+
+/// <summary>
+/// 「计算」页一轮全量计算的不可变输入快照。全部字段在 UI 线程采集（其中词缀列表已是不可变文本快照，
+/// 武器局部文本与技能引用也已固化为快照/只读库对象），后台线程执行计算时不再访问任何可变 Loadout / BuildState 集合。
+/// </summary>
+public sealed record CalculatorComputationInput(
+    BuildAffixList AffixList,
+    int Level,
+    int EnemyLevel,
+    double Strength,
+    double Intelligence,
+    double Dexterity,
+    string? SelectedSkillId,
+    int SelectedSkillRowIndex,
+    Skill? SelectedSkill,
+    int SelectedSkillLevel,
+    AttackWeaponSnapshot? Weapon,
+    BlessingSnapshot? Blessings = null,
+    double MonsterArmor = GameConstants.DefaultMonsterArmor,
+    double MonsterResistancePercent = GameConstants.DefaultMonsterResistancePercent,
+    SkillHitMode SkillHitMode = SkillHitMode.OneProjectile,
+    IReadOnlyList<(Skill Support, int Level)>? SelectedSkillSupports = null,
+    bool IsMonsterFrostbitten = false,
+    HeroTraitSnapshot? HeroTraits = null,
+    bool IsDamageLuckyEnabled = false,
+    bool IsDamageSuperLuckyEnabled = false,
+    bool IsMonsterParalyzed = false,
+    int MonsterParalysisStacks = GameConstants.DefaultParalysisStacks);
+
+/// <summary>「计算」页一轮全量计算的纯结果包（不含任何 WPF 对象，可安全跨线程传递）。</summary>
+public sealed record CalculatorComputationResult(
+    BuildAffixList AffixList,
+    SpecialDamagePresence SpecialDamage,
+    string? SelectedSkillId,
+    int SelectedSkillRowIndex,
+    BasicFlatDamageResult BasicFlatDamage,
+    LifeCalculationResult Life,
+    ShieldCalculationResult Shield,
+    ManaCalculationResult Mana,
+    ResistanceCalculationResult Resistances,
+    IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> StatResults,
+    SurvivalValueResult SurvivalValue,
+    int EnemyLevel,
+    MonsterMitigationResult? MonsterMitigation = null,
+    DpsResult? Dps = null,
+    SkillShotProfile? Shot = null);
+
+/// <summary>组合各专项计算器的一次性纯函数入口（供「计算」页后台任务调用）。</summary>
+public static class CalculatorComputation
+{
+    public static CalculatorComputationResult Compute(CalculatorComputationInput input)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+
+        BuildAffixList list = input.AffixList;
+        HeroTraitEffects traitEffects = HeroTraitEffectBuilder.Build(input.HeroTraits, list, input.Blessings);
+
+        // 伤害幸运 / 特别幸运：配置项 + 特性 + 词缀列表 + 当前所选主动技能及其挂载辅助技能文本
+        var luckTexts = new List<string>();
+        if (input.SelectedSkill is { } selectedSkill)
+        {
+            luckTexts.Add(selectedSkill.TextAt(input.SelectedSkillLevel));
+        }
+
+        if (input.SelectedSkillSupports is { } supports)
+        {
+            foreach ((Skill support, int supportLevel) in supports)
+            {
+                luckTexts.Add(support.TextAt(supportLevel));
+            }
+        }
+
+        DamageLuckState luck = DamageLuckResolver.Resolve(
+            list, traitEffects, input.IsDamageLuckyEnabled, input.IsDamageSuperLuckyEnabled, luckTexts);
+        BasicFlatDamageResult basicFlat = BasicFlatDamageCalculator.Calculate(
+            list, input.SelectedSkill, input.SelectedSkillLevel, input.Weapon, luck);
+        LifeCalculationResult life = LifeCalculator.Calculate(input.Level, list);
+        ShieldCalculationResult shield = ShieldCalculator.Calculate(input.Level, list, traitEffects);
+        ManaCalculationResult mana = ManaCalculator.Calculate(input.Level, list);
+        ResistanceCalculationResult resistances = ResistanceCalculator.Calculate(input.Level, list);
+        IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats = AffixStatCalculator.Calculate(
+            list, input.Strength, input.Intelligence, input.Dexterity, input.SelectedSkill, input.SelectedSkillLevel,
+            input.Blessings, input.Weapon, traitEffects, luck);
+        SurvivalValueResult survival = SurvivalValueCalculator.Calculate(
+            stats[CalcAffixStatRow.Armor].ResultValue, resistances, list, life.RoundedMaxLife + shield.RoundedMaxShield, input.Blessings);
+        MonsterMitigationResult monster = MonsterMitigationCalculator.Calculate(list, input.MonsterArmor, input.MonsterResistancePercent);
+
+        // 投射物数量直接取「其他 · 投射物数量」行的实际数量（技能基础 + 词缀增量，已按上限封顶）
+        StatAffixResult projectileRow = stats[CalcAffixStatRow.ProjectileCount];
+        double baseProjectiles = double.TryParse(projectileRow.BaseValueText, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed)
+            ? parsed
+            : 1;
+        double actualProjectiles = Math.Max(1, baseProjectiles + projectileRow.ResultValue);
+        SkillShotProfile shot = SkillShotProfileResolver.Resolve(
+            input.SelectedSkill, input.SelectedSkillLevel, input.SkillHitMode, actualProjectiles, input.SelectedSkillSupports);
+
+        DpsResult dps = DpsCalculator.Calculate(
+            list, input.SelectedSkill, input.SelectedSkillLevel, input.Weapon, basicFlat, stats, monster, input.Blessings, shot,
+            FrostbiteSnapshot.Build(
+                input.IsMonsterFrostbitten,
+                stats[CalcAffixStatRow.FrostbiteValue].ResultValue,
+                100 + stats[CalcAffixStatRow.FrostbiteEffect].ResultValue),
+            traitEffects,
+            ParalysisSnapshot.Build(
+                input.IsMonsterParalyzed,
+                input.MonsterParalysisStacks,
+                100 + stats[CalcAffixStatRow.ParalysisEffect].ResultValue));
+
+        return new CalculatorComputationResult(
+            list,
+            OutputRowVisibility.DetectSpecialDamage(list),
+            input.SelectedSkillId,
+            input.SelectedSkillRowIndex,
+            basicFlat,
+            life,
+            shield,
+            mana,
+            resistances,
+            stats,
+            survival,
+            input.EnemyLevel,
+            monster,
+            dps,
+            shot);
+    }
+}

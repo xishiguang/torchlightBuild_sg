@@ -211,7 +211,20 @@ public sealed class LegendaryEquipmentDatabase
         {
             if (!string.IsNullOrWhiteSpace(entryDto.Placeholder))
             {
-                entries.Add(new LegendaryEquipmentEntry(entryDto.Placeholder));
+                var choices = new List<LegendaryAffixDefinition>();
+                foreach (ChoiceOptionDto choiceDto in entryDto.Choices ?? new List<ChoiceOptionDto>())
+                {
+                    if (string.IsNullOrWhiteSpace(choiceDto.Id))
+                    {
+                        throw new InvalidDataException($"传奇装备 {dto.Id} 占位文本「{entryDto.Placeholder}」的候选词缀缺少 id。");
+                    }
+
+                    LegendaryAffixTier cT1 = BuildTier(choiceDto.Id, choiceDto.T1, LegendaryAffixTier.NormalTier, "choices.t1（普通档）");
+                    LegendaryAffixTier cT0 = BuildTier(choiceDto.Id, choiceDto.T0, LegendaryAffixTier.CorrodedTier, "choices.t0（侵蚀档）");
+                    choices.Add(new LegendaryAffixDefinition(choiceDto.Id, dto.Id, cT1, cT0));
+                }
+
+                entries.Add(new LegendaryEquipmentEntry(entryDto.Placeholder, choices));
                 continue;
             }
 
@@ -315,6 +328,17 @@ public sealed class LegendaryEquipmentDatabase
         public string? Id { get; set; }
 
         public string? Placeholder { get; set; }
+
+        public TierDto? T1 { get; set; }
+
+        public TierDto? T0 { get; set; }
+
+        public List<ChoiceOptionDto>? Choices { get; set; }
+    }
+
+    private sealed class ChoiceOptionDto
+    {
+        public string? Id { get; set; }
 
         public TierDto? T1 { get; set; }
 

@@ -29,10 +29,10 @@ public class AffixStatCalculatorTests
     }
 
     [Fact]
-    public void ReturnsAll23Rows_WithEmptyContributionsWhenListEmpty()
+    public void ReturnsAll36Rows_WithEmptyContributionsWhenListEmpty()
     {
         var results = AffixStatCalculator.Calculate(new BuildState(), BuildAffixList.Empty);
-        Assert.Equal(23, results.Count);
+        Assert.Equal(36, results.Count);
         foreach (CalcAffixStatRow row in Enum.GetValues<CalcAffixStatRow>())
         {
             StatAffixResult r = results[row];
@@ -56,8 +56,14 @@ public class AffixStatCalculatorTests
         Assert.Equal(1.2, r.ExtraFactor, 6);
         Assert.Equal(6.5 * 1.1 * 1.2, r.ResultValue, 6);
         Assert.Equal(2, r.Contributions.Count);
-        Assert.Equal("基础移动速度", r.BaseLabel);
-        Assert.Equal("0%（6.5米）", r.BaseValueText);
+        Assert.Equal("基础值合计", r.BaseLabel);
+        Assert.Equal("6.5", r.BaseValueText);
+        Assert.Equal("百分比合计", r.FlatLabel);
+        Assert.Equal("+10%", r.FlatTotalText);
+        Assert.Equal("额外合计", r.PercentLabel);
+        Assert.Equal("+20%", r.PercentTotalText);
+        Assert.Equal("最终移动速度", r.ResultLabel);
+        Assert.Equal(r.ResultValue.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + " 米/秒", r.ValueText);
     }
 
     [Fact]
@@ -97,6 +103,42 @@ public class AffixStatCalculatorTests
         Assert.Equal(500, evasion.FlatTotal, 6);
         Assert.Equal(20, evasion.PercentTotal, 6);
         Assert.Equal("600", evasion.ValueText);
+    }
+
+    [Fact]
+    public void ArmorAndEvasion_IncludeDefenseValueInAdditivePercent_WithUnifiedFourCards()
+    {
+        BuildAffixList list = ListOf(
+            ("固有 1", "", "+1000 护甲值"),
+            ("前缀 1", "T1", "+20% 护甲值"),
+            ("前缀 2", "T1", "+15% 防御值"),
+            ("后缀 1", "T1", "+500 闪避值"),
+            ("后缀 2", "T1", "+10% 闪避值"),
+            ("词缀 3", "T1", "+40% 从胸甲获得的防御值"),
+            ("词缀 4", "T1", "额外 +25% 护甲值"));
+
+        StatAffixResult armor = One(CalcAffixStatRow.Armor, list);
+        Assert.Equal(1000, armor.FlatTotal, 6);
+        Assert.Equal(35, armor.PercentTotal, 6); // 20% 护甲值 + 15% 防御值（不含「从胸甲获得的防御值」）
+        Assert.Equal(1.25, armor.ExtraFactor, 6);
+        Assert.Equal(1000 * 1.35 * 1.25, armor.ResultValue, 6);
+        Assert.Equal("1688", armor.ValueText); // 1687.5 四舍五入
+        Assert.Equal("基础值合计", armor.BaseLabel);
+        Assert.Equal("1000", armor.BaseValueText);
+        Assert.Equal("百分比合计", armor.FlatLabel);
+        Assert.Equal("+35%", armor.FlatTotalText);
+        Assert.Equal("额外合计", armor.PercentLabel);
+        Assert.Equal("+25%", armor.PercentTotalText);
+        Assert.Equal("最终护甲值", armor.ResultLabel);
+
+        StatAffixResult evasion = One(CalcAffixStatRow.Evasion, list);
+        Assert.Equal(500, evasion.FlatTotal, 6);
+        Assert.Equal(25, evasion.PercentTotal, 6); // 10% 闪避值 + 15% 防御值
+        Assert.Equal("625", evasion.ValueText);
+        Assert.Equal("基础值合计", evasion.BaseLabel);
+        Assert.Equal("百分比合计", evasion.FlatLabel);
+        Assert.Equal("额外合计", evasion.PercentLabel);
+        Assert.Equal("最终闪避值", evasion.ResultLabel);
     }
 
     [Fact]
@@ -223,6 +265,24 @@ public class AffixStatCalculatorTests
     }
 
     [Fact]
+    public void ExtraDamageBonus_IncludesTypedExtraDamage_AndExcludesCritMinionAndNonExtra()
+    {
+        BuildAffixList list = ListOf(
+            ("效果 1", "Lv.20", "技能持续时，额外 16.65% 法术伤害"),
+            ("效果 2", "T1", "额外 +20% 腐蚀伤害"),
+            ("效果 3", "T1", "近战技能额外 +27% 伤害"),
+            ("后缀 1", "T1", "+10% 法术伤害"),
+            ("后缀 2", "T1", "额外 +12% 法术暴击伤害"),
+            ("后缀 3", "T1", "额外 +20% 召唤物伤害"));
+
+        StatAffixResult extra = One(CalcAffixStatRow.ExtraDamageBonus, list);
+        Assert.Equal(3, extra.Contributions.Count);
+        double expectedFactor = 1.1665 * 1.2 * 1.27;
+        Assert.Equal(expectedFactor, extra.ExtraFactor, 6);
+        Assert.Equal((expectedFactor - 1) * 100, extra.ResultValue, 6);
+    }
+
+    [Fact]
     public void CastSpeed_Rows_UseSelectedSkillBaseSpeed()
     {
         var skill = new Skill("TestCast", "测试法术", SkillKind.Active, new[] { "法术", "主动" }, "说明", "",
@@ -314,5 +374,90 @@ public class AffixStatCalculatorTests
         Assert.Equal(life.Contributions.Count + shield.Contributions.Count, merged.Count);
         Assert.Contains(merged, c => c.CustomLabel == "生命");
         Assert.Contains(merged, c => c.CustomLabel == "护盾");
+    }
+
+    [Fact]
+    public void CombinePoolContributions_PreservesExtraKind()
+    {
+        BuildAffixList list = ListOf(
+            ("后缀 1", "T1", "+8% 最大生命"),
+            ("后缀 2", "T1", "额外 +10% 最大生命"),
+            ("后缀 3", "T1", "额外 +20% 最大护盾"));
+        LifeCalculationResult life = LifeCalculator.Calculate(10, list);
+        ShieldCalculationResult shield = ShieldCalculator.Calculate(10, list);
+        var merged = AffixStatCalculator.CombinePoolContributions(life, shield);
+
+        Assert.Equal(2, merged.Count(c => c.Kind == StatAffixContributionKind.Extra));
+        Assert.Single(merged, c => c.Kind == StatAffixContributionKind.Percent && c.TotalValue == 8);
+    }
+
+    [Fact]
+    public void SharedExtraPrefixAndSuffixLabelExtra_AreClassifiedAsExtra()
+    {
+        BuildAffixList list = ListOf(
+            ("传奇", "T0", "释放核心斩击技能时，并使该次触发的技能额外 +40% 伤害、+40% 技能范围"),
+            ("光环", "Lv.20", "周围有劲敌时，每秒 +8% 额外施法速度，最多 +24%"),
+            ("天赋", "T1", "对攻击速度的加成与额外加成的 70% 同样作用于爆裂冷却回复速度"),
+            ("天命", "T1", "精密 狂猛获得额外基础效果：+5% 施法速度"));
+
+        StatAffixResult range = One(CalcAffixStatRow.SkillRange, list);
+        Assert.Equal(0, range.PercentTotal, 6);
+        Assert.Equal(1.4, range.ExtraFactor, 6);
+
+        StatAffixResult extraCast = One(CalcAffixStatRow.ExtraCastSpeedBonus, list);
+        Assert.Equal(1.08, extraCast.ExtraFactor, 6);
+
+        StatAffixResult castBonus = One(CalcAffixStatRow.CastSpeedBonus, list);
+        // 额外基础效果：+5% 施法速度 是普通施法速度（不共享额外）；对攻击速度的加成… 不被算入
+        Assert.Equal(5, castBonus.ResultValue, 6);
+    }
+
+    [Fact]
+    public void DoubleDamageChance_SumsChanceAndCountsIndependentMultiplierIntoExtraBonus()
+    {
+        BuildAffixList list = ListOf(
+            ("前缀 1", "T1", "+30% 几率造成双倍伤害"),
+            ("前缀 2", "T2", "+(20-25)% 几率造成双倍伤害"),
+            ("后缀 1", "T1", "+10% 双倍伤害几率"),
+            ("小天赋", "3/3 点", "+5% 几率造成双倍伤害"),
+            ("后缀 2", "T1", "召唤物 +50% 几率造成双倍伤害"),
+            ("传奇", "T0", "每 10 点力量，+5% 几率造成双倍伤害，上限 +50%"),
+            ("传奇 2", "T0", "每 10% 溢出的双倍伤害几率，有 20% 几率转而造成四倍伤害"));
+
+        StatAffixResult chance = One(CalcAffixStatRow.DoubleDamageChance, list);
+        Assert.Equal(80, chance.ResultValue, 6); // 30 + 25 + 10 + 5*3 = 80
+        Assert.Equal("80%", chance.ValueText);
+        Assert.Equal(1.8, chance.ExtraFactor, 6); // 独立乘区 1 + 80/100
+
+        StatAffixResult extra = One(CalcAffixStatRow.ExtraDamageBonus, list);
+        Assert.Equal(1.8, extra.ExtraFactor, 6);
+        Assert.Equal(80, extra.ResultValue, 6); // 无其它额外词缀时双倍几率 80% 折算为 +80%
+        Assert.Equal("+80%", extra.ValueText);
+        StatAffixContribution summary = Assert.Single(extra.Contributions);
+        Assert.Equal("双倍几率", summary.CustomLabel);
+    }
+
+    [Fact]
+    public void DoubleDamageChance_CapsAt100_InExtraDamageBonus_AndCombinesWithExtraDamageWords()
+    {
+        BuildAffixList list = ListOf(
+            ("前缀 1", "T1", "+60% 几率造成双倍伤害"),
+            ("后缀 1", "T1", "+55% 双倍伤害几率"),
+            ("后缀 2", "T1", "额外 +30% 伤害"),
+            ("后缀 3", "T1", "额外 +20% 法术伤害"),
+            ("后缀 4", "T1", "额外 +20% 几率造成双倍伤害"));
+
+        StatAffixResult chance = One(CalcAffixStatRow.DoubleDamageChance, list);
+        Assert.Equal(100, chance.ResultValue, 6); // 60+55+20=135 封顶 100
+        Assert.Equal("100%", chance.ValueText);
+
+        StatAffixResult extra = One(CalcAffixStatRow.ExtraDamageBonus, list);
+        // 额外词缀 1.3*1.2 = 1.56；双倍几率乘区上限 ×2 → 3.12 倍（+212%）
+        Assert.Equal(3.12, extra.ExtraFactor, 6);
+        Assert.Equal(212, extra.ResultValue, 6);
+        Assert.Equal("+212%", extra.ValueText);
+        Assert.Equal(2, extra.Contributions.Count(c => c.CustomLabel != "双倍几率")); // 双倍几率词缀未被额外词缀重复计入
+        StatAffixContribution doubleItem = Assert.Single(extra.Contributions, c => c.CustomLabel == "双倍几率");
+        Assert.Equal(100, doubleItem.TotalValue, 6); // 计入额外伤害加成的双倍几率本身也不超过 100%
     }
 }

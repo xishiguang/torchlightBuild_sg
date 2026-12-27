@@ -5,6 +5,7 @@ using TorchlightBuild.Core.Divinities;
 using TorchlightBuild.Core.Equipment;
 using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Memories;
+using TorchlightBuild.Core.PactSpirits;
 using TorchlightBuild.Core.Prisms;
 using TorchlightBuild.Core.Skills;
 using TorchlightBuild.Core.Talents;
@@ -304,6 +305,182 @@ public sealed class BuildState : INotifyPropertyChanged
         set => Set(ref _enemyLevel, Math.Max(1, value));
     }
 
+    // ==================== 配置项：自身祝福与怪物属性 ====================
+
+    private bool _isFocusBlessingEnabled;
+    private int _focusBlessingStacks;
+    private bool _isTenacityBlessingEnabled;
+    private int _tenacityBlessingStacks;
+    private bool _isAgilityBlessingEnabled;
+    private int _agilityBlessingStacks;
+    private bool _isDivineGiftEnabled = true;
+    private int _divineGiftConsumedFocusStacks;
+    private bool _isDamageLuckyEnabled;
+    private bool _isDamageSuperLuckyEnabled;
+    private string? _selectedCalculatorSkillId;
+    private int _selectedCalculatorSkillRow = -1;
+    private double _monsterArmor = GameConstants.DefaultMonsterArmor;
+    private double _monsterResistancePercent = GameConstants.DefaultMonsterResistancePercent;
+    private bool _isMonsterFrostbitten;
+    private bool _isMonsterParalyzed;
+    private int _monsterParalysisStacks = GameConstants.DefaultParalysisStacks;
+
+    /// <summary>配置项（自身祝福 / 怪物属性）任一变更时额外发出的聚合 PropertyChanged 属性名，供计算页统一标脏。</summary>
+    public const string ConfigurationPropertyName = "Configuration";
+
+    private void OnConfigurationChanged()
+        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(ConfigurationPropertyName));
+
+    /// <summary>勾选后读取自身聚能祝福层数配置并参与计算；未勾选不注入聚能基础效果、不覆盖其条件词缀。</summary>
+    public bool IsFocusBlessingEnabled
+    {
+        get => _isFocusBlessingEnabled;
+        set { if (Set(ref _isFocusBlessingEnabled, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>聚能祝福层数（下限 0，仅勾选读取时生效）。</summary>
+    public int FocusBlessingStacks
+    {
+        get => _focusBlessingStacks;
+        set { if (Set(ref _focusBlessingStacks, Math.Max(0, value))) OnConfigurationChanged(); }
+    }
+
+    /// <summary>勾选后读取自身坚韧祝福层数配置并参与计算。</summary>
+    public bool IsTenacityBlessingEnabled
+    {
+        get => _isTenacityBlessingEnabled;
+        set { if (Set(ref _isTenacityBlessingEnabled, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>坚韧祝福层数（下限 0，仅勾选读取时生效）。</summary>
+    public int TenacityBlessingStacks
+    {
+        get => _tenacityBlessingStacks;
+        set { if (Set(ref _tenacityBlessingStacks, Math.Max(0, value))) OnConfigurationChanged(); }
+    }
+
+    /// <summary>勾选后读取自身灵动祝福层数配置并参与计算。</summary>
+    public bool IsAgilityBlessingEnabled
+    {
+        get => _isAgilityBlessingEnabled;
+        set { if (Set(ref _isAgilityBlessingEnabled, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>灵动祝福层数（下限 0，仅勾选读取时生效）。</summary>
+    public int AgilityBlessingStacks
+    {
+        get => _agilityBlessingStacks;
+        set { if (Set(ref _agilityBlessingStacks, Math.Max(0, value))) OnConfigurationChanged(); }
+    }
+
+    /// <summary>
+    /// 神赐是否生效（默认 true，常驻口径）：勾选时读取「本次神赐消耗的聚能祝福层数」，
+    /// 特技树（众神之伟智）按神赐消耗聚能祝福的层数计算神赐相关增益（满层聚能额外伤害、轮回 / 告别的每层叠层、人造月亮等）。
+    /// </summary>
+    public bool IsDivineGiftEnabled
+    {
+        get => _isDivineGiftEnabled;
+        set { if (Set(ref _isDivineGiftEnabled, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>
+    /// 本次神赐消耗的聚能祝福层数（下限 0；默认由配置页初始化为聚能祝福上限并跟随上限变化，可手动调低）。
+    /// </summary>
+    public int DivineGiftConsumedFocusStacks
+    {
+        get => _divineGiftConsumedFocusStacks;
+        set { if (Set(ref _divineGiftConsumedFocusStacks, Math.Max(0, value))) OnConfigurationChanged(); }
+    }
+
+    /// <summary>
+    /// 伤害幸运（配置项输入，默认不勾选）：伤害随机值 roll 两次取较高值，
+    /// 基础点伤（技能面板 / 武器基础 / 附加点伤）区间不再取均值，改按 E[max(2 次)] = 下限 + 2/3 × (上限 − 下限) 计算。
+    /// 若特性 / 词缀等外部来源授予伤害幸运，配置页复选框锁定勾选（见 <see cref="Calculation.DamageLuckResolver"/>）。
+    /// </summary>
+    public bool IsDamageLuckyEnabled
+    {
+        get => _isDamageLuckyEnabled;
+        set { if (Set(ref _isDamageLuckyEnabled, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>
+    /// 伤害特别幸运（配置项输入，默认不勾选）：伤害随机值 roll 三次取最高值，
+    /// 基础点伤区间按 E[max(3 次)] = 下限 + 3/4 × (上限 − 下限) 计算（覆盖伤害幸运）。
+    /// </summary>
+    public bool IsDamageSuperLuckyEnabled
+    {
+        get => _isDamageSuperLuckyEnabled;
+        set { if (Set(ref _isDamageSuperLuckyEnabled, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>计算页当前所选主动技能 / 挂载辅助技能变化时的通知属性名（供配置页刷新幸运来源锁定状态）。</summary>
+    public const string SelectedCalculatorSkillPropertyName = "SelectedCalculatorSkill";
+
+    /// <summary>计算页当前所选主动技能 id（未选择为 null；仅用于幸运来源识别与配置页锁定提示）。</summary>
+    public string? SelectedCalculatorSkillId => _selectedCalculatorSkillId;
+
+    /// <summary>计算页当前所选主动技能所在的行（未选择为 -1）。</summary>
+    public int SelectedCalculatorSkillRow => _selectedCalculatorSkillRow;
+
+    /// <summary>记录计算页当前所选技能行（id 或行变化时发出 <see cref="SelectedCalculatorSkillPropertyName"/> 通知）。</summary>
+    public void SetSelectedCalculatorSkill(string? skillId, int row)
+    {
+        string? nextId = string.IsNullOrWhiteSpace(skillId) ? null : skillId;
+        int nextRow = nextId is null ? -1 : row;
+        if (string.Equals(_selectedCalculatorSkillId, nextId, StringComparison.Ordinal) && _selectedCalculatorSkillRow == nextRow)
+        {
+            return;
+        }
+
+        _selectedCalculatorSkillId = nextId;
+        _selectedCalculatorSkillRow = nextRow;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(SelectedCalculatorSkillPropertyName));
+    }
+
+    // ==================== 配置项：怪物属性 ====================
+
+    /// <summary>怪物护甲（配置项输入，默认 27273，下限 0，非有限值回退默认）。</summary>
+    public double MonsterArmor
+    {
+        get => _monsterArmor;
+        set { if (Set(ref _monsterArmor, double.IsNaN(value) || double.IsInfinity(value) ? GameConstants.DefaultMonsterArmor : Math.Max(0, value))) OnConfigurationChanged(); }
+    }
+
+    /// <summary>怪物抗性（百分点，火焰/冰霜/闪电/腐蚀共用基准，默认 30；允许负值，非有限值回退默认）。</summary>
+    public double MonsterResistancePercent
+    {
+        get => _monsterResistancePercent;
+        set { if (Set(ref _monsterResistancePercent, double.IsNaN(value) || double.IsInfinity(value) ? GameConstants.DefaultMonsterResistancePercent : value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>
+    /// 怪物是否被冰结（配置项输入，默认不勾选）。勾选后按「冰结值 = 基础 10 + 词缀合计，封顶 120 / 突破 200」计算
+    /// 每 1 点冰结值额外 +1% 受到冰冷伤害的冰结增伤（独立额外乘区，仅作用于冰霜元素）。
+    /// </summary>
+    public bool IsMonsterFrostbitten
+    {
+        get => _isMonsterFrostbitten;
+        set { if (Set(ref _isMonsterFrostbitten, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>
+    /// 怪物是否被麻痹（配置项输入，默认不勾选）。勾选后按当前麻痹层数计算：
+    /// 每层使敌人受到的闪电伤害额外 +5% × 实际麻痹效果（独立额外乘区，仅作用于闪电元素）；层数上限 10。
+    /// 静态计算直接取填写的层数快照，不模拟命中施加概率、10% 生命护盾阈值补层与 2 秒逐层衰减。
+    /// </summary>
+    public bool IsMonsterParalyzed
+    {
+        get => _isMonsterParalyzed;
+        set { if (Set(ref _isMonsterParalyzed, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>怪物当前麻痹层数（1–10 层，默认 10 层；仅勾选 <see cref="IsMonsterParalyzed"/> 时生效）。</summary>
+    public int MonsterParalysisStacks
+    {
+        get => _monsterParalysisStacks;
+        set { if (Set(ref _monsterParalysisStacks, Math.Clamp(value, 1, GameConstants.MaxParalysisStacks))) OnConfigurationChanged(); }
+    }
+
     // ==================== 英雄与英雄特性 ====================
 
     /// <summary>默认英雄 id：神谕者 希雅 · 众神之伟智（用户口语常称“众生之伟智”）。</summary>
@@ -440,6 +617,28 @@ public sealed class BuildState : INotifyPropertyChanged
     /// <summary>冥王神格安装状态或孔位词缀变化后通知外部（如「计算」页）刷新。</summary>
     public void NotifyDivinitiesChanged()
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Divinities)));
+
+    // ==================== 神格棋盘（神格页） ====================
+
+    private readonly DivinitySlateLoadout _divinitySlates = new();
+
+    /// <summary>神格页 24 格棋盘与石板词条选择状态（含复制结算）；摆放 / 编辑 / 移除后调用 <see cref="NotifyDivinitySlatesChanged"/>。</summary>
+    public DivinitySlateLoadout DivinitySlates => _divinitySlates;
+
+    /// <summary>神格棋盘或石板词条变化后通知外部（如「计算」页）刷新。</summary>
+    public void NotifyDivinitySlatesChanged()
+        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DivinitySlates)));
+
+    // ==================== 契灵与宿命（契灵页） ====================
+
+    private readonly PactSpiritLoadout _pactSpiritLoadout = new(PactSpiritLoadout.MaxBattleSlots);
+
+    /// <summary>契灵页 3 个战斗契灵槽位及其契约盘节点 / 已安装命运（宿命）状态；变化后调用 <see cref="NotifyPactSpiritLoadoutChanged"/>。</summary>
+    public PactSpiritLoadout PactSpiritLoadout => _pactSpiritLoadout;
+
+    /// <summary>契灵 / 契约盘节点 / 宿命变化后通知外部（如「计算」页）刷新。</summary>
+    public void NotifyPactSpiritLoadoutChanged()
+        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PactSpiritLoadout)));
 
     // ==================== 异度棱镜（天赋页） ====================
 

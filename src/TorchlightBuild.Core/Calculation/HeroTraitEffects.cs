@@ -1,0 +1,558 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using TorchlightBuild.Core.Heroes;
+using TorchlightBuild.Core.Items;
+
+namespace TorchlightBuild.Core.Calculation;
+
+/// <summary>
+/// 英雄特性专属解析后的贡献快照（纯值，可跨线程传递）。
+/// 当前实现「神谕者 希雅 · 众神之伟智」特性树（1100001 ~ 1100033）；
+/// 特性文本不再进入通用词缀正则（由 <see cref="AffixStatCalculator.MaterializeSegments"/> 跳过「角色 · 特性」分组），
+/// 而由 <see cref="HeroTraitEffectBuilder"/> 按节点与当前特性等级精确折算。
+/// </summary>
+public sealed class HeroTraitEffects
+{
+    private readonly Func<double, StatAffixContribution?>? _quadFactory;
+
+    public HeroTraitEffects(
+        BlessingCaps effectiveCaps,
+        IReadOnlyList<StatAffixContribution> genericExtraDamage,
+        IReadOnlyList<StatAffixContribution> extraDamageOnly,
+        IReadOnlyList<StatAffixContribution> doubleChance,
+        IReadOnlyList<StatAffixContribution> defenseValueExtra,
+        IReadOnlyList<StatAffixContribution> skillRangePercent,
+        IReadOnlyList<StatAffixContribution> skillEffectDurationPercent,
+        IReadOnlyList<StatAffixContribution> divineGiftCooldownRecoveryExtra,
+        Func<double, StatAffixContribution?>? quadFactory = null,
+        bool grantsDamageLucky = false,
+        string? damageLuckySource = null,
+        bool grantsDamageSuperLucky = false,
+        string? damageSuperLuckySource = null)
+    {
+        EffectiveCaps = effectiveCaps;
+        GenericExtraDamage = genericExtraDamage;
+        ExtraDamageOnly = extraDamageOnly;
+        DoubleChance = doubleChance;
+        DefenseValueExtra = defenseValueExtra;
+        SkillRangePercent = skillRangePercent;
+        SkillEffectDurationPercent = skillEffectDurationPercent;
+        DivineGiftCooldownRecoveryExtra = divineGiftCooldownRecoveryExtra;
+        _quadFactory = quadFactory;
+        GrantsDamageLucky = grantsDamageLucky;
+        DamageLuckySource = damageLuckySource;
+        GrantsDamageSuperLucky = grantsDamageSuperLucky;
+        DamageSuperLuckySource = damageSuperLuckySource;
+    }
+
+    /// <summary>考虑「公正预言」后的三种祝福有效层数上限（聚能上限取三种上限加成的最大值）。</summary>
+    public BlessingCaps EffectiveCaps { get; }
+
+    /// <summary>通用「额外 +X% 伤害」贡献：进入额外伤害加成、核心输出与秒伤全元素乘区。</summary>
+    public IReadOnlyList<StatAffixContribution> GenericExtraDamage { get; }
+
+    /// <summary>仅进入额外伤害乘区的贡献（最大伤害、四倍溢出期望）：进入额外伤害加成与秒伤全元素乘区，不进通用伤害行。</summary>
+    public IReadOnlyList<StatAffixContribution> ExtraDamageOnly { get; }
+
+    /// <summary>特性是否授予「伤害幸运」（如惩戒预言满足条件）：由 <see cref="DamageLuckResolver"/> 折算为随机值 roll 2 次取高的期望。</summary>
+    public bool GrantsDamageLucky { get; }
+
+    /// <summary>授予伤害幸运时的来源说明（写入配置页锁定提示与基础点伤公式说明）。</summary>
+    public string? DamageLuckySource { get; }
+
+    /// <summary>特性是否授予「伤害特别幸运」（roll 3 次取高）。</summary>
+    public bool GrantsDamageSuperLucky { get; }
+
+    /// <summary>授予伤害特别幸运时的来源说明。</summary>
+    public string? DamageSuperLuckySource { get; }
+
+    /// <summary>双倍伤害几率贡献（告别预言：神赐每消耗一层聚能祝福 +X%，最多叠加 N 次）。</summary>
+    public IReadOnlyList<StatAffixContribution> DoubleChance { get; }
+
+    /// <summary>额外防御值贡献（庇护预言）：等价拆分为额外护甲 / 额外护盾 / 额外闪避三个乘区。</summary>
+    public IReadOnlyList<StatAffixContribution> DefenseValueExtra { get; }
+
+    /// <summary>技能范围（普通百分比）贡献：人造月亮。</summary>
+    public IReadOnlyList<StatAffixContribution> SkillRangePercent { get; }
+
+    /// <summary>技能效果持续时间（普通百分比）贡献：无暇预言。</summary>
+    public IReadOnlyList<StatAffixContribution> SkillEffectDurationPercent { get; }
+
+    /// <summary>神赐冷却回复速度（额外乘区）贡献：轮回预言 +50%、公正预言 -N%。</summary>
+    public IReadOnlyList<StatAffixContribution> DivineGiftCooldownRecoveryExtra { get; }
+
+    /// <summary>是否持有「每 1% 溢出的双倍伤害几率，有 1% 几率转而造成四倍伤害」（告别预言）。</summary>
+    public bool HasQuadConversion => _quadFactory is not null;
+
+    /// <summary>特性提供的双倍几率合计（百分点）。</summary>
+    public double DoubleChanceSum
+    {
+        get
+        {
+            double sum = 0;
+            for (int i = 0; i < DoubleChance.Count; i++)
+            {
+                sum += DoubleChance[i].TotalValue;
+            }
+
+            return sum;
+        }
+    }
+
+    /// <summary>
+    /// 双倍几率原始合计超过 100% 时，按告别预言的溢出规则生成额外乘区贡献：
+    /// 溢出 o% → o% 几率把双倍（×2）转为四倍（×4），相对双倍上限的期望额外乘区为 (1 + o/100)。
+    /// 未持有该词条或未溢出时返回 <c>null</c>。
+    /// </summary>
+    public StatAffixContribution? CreateQuadConversionContribution(double rawDoubleChanceSum)
+    {
+        if (_quadFactory is null || rawDoubleChanceSum <= 100.0 + 1e-9)
+        {
+            return null;
+        }
+
+        return _quadFactory(rawDoubleChanceSum - 100.0);
+    }
+}
+
+/// <summary>
+/// 英雄特性效果构建器：把 <see cref="HeroTraitSnapshot"/>（当前生效特性 + 等级 + 神赐配置）解析为
+/// <see cref="HeroTraitEffects"/>。数值一律从各档位文本解析，不在此处硬编码档位数值。
+/// <para>
+/// 已实现节点（神谕者 希雅 · 众神之伟智）：
+/// 1100001 众神之伟智：神赐消耗满层聚能祝福 → 额外 +N% 伤害；人造月亮（Lv.5）每消耗一层聚能 +10% 技能范围（最多 5 次）。
+/// 1100011 真知预言：每分配一个传奇中型天赋额外 +3% 伤害，上限 8/11/14/17/20 个。
+/// 1100012 启示预言：同时拥有聚能 / 坚韧 / 灵动祝福时额外 +N% 伤害（〔仅服务端〕行忽略）。
+/// 1100021 公正预言：灵动 / 坚韧上限加成的最大值同步作用于聚能上限（<see cref="AdjustBlessingCaps"/>）；额外 -N% 神赐冷却回复速度。
+/// 1100022 庇护预言：坚韧层数 = 聚能层数时，每层坚韧额外 +N% 防御值（拆分为额外护甲 / 护盾 / 闪避）。
+/// 1100023 惩戒预言：灵动层数 = 聚能层数时，授予伤害幸运（roll 2 次取高，见 <see cref="DamageLuckResolver"/>）+ 每层额外 +N% 最大伤害。
+/// 1100031 轮回预言：额外 +50% 神赐冷却回复速度；神赐每消耗一层聚能额外 +N% 伤害（最多叠加 5 层）。
+/// 1100032 告别预言：神赐每消耗一层聚能 +N% 双倍伤害几率（最多 8 次）；溢出双倍几率按 1% → 1% 几率转四倍伤害。
+/// 1100033 无暇预言：神赐增益额外叠加一次（+1 叠层上限）；技能效果持续时间 ±N%。
+/// </para>
+/// </summary>
+public static class HeroTraitEffectBuilder
+{
+    public const string WisdomOfTheGodsHeroId = "Wisdom_of_The_Gods";
+
+    /// <summary>神谕者 希雅 · 众神之伟智 特性树节点 id（数据见 Data/heroes.json）。</summary>
+    public const string TraitRoot = "1100001";
+    public const string TraitTruth = "1100011";
+    public const string TraitRevelation = "1100012";
+    public const string TraitJustice = "1100021";
+    public const string TraitShelter = "1100022";
+    public const string TraitPunishment = "1100023";
+    public const string TraitCycle = "1100031";
+    public const string TraitFarewell = "1100032";
+    public const string TraitFlawless = "1100033";
+
+    private const string TraitSourceTab = "角色";
+    private const string TraitSourceBadge = "特性";
+
+    private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(1);
+    private static readonly IReadOnlyList<StatAffixContribution> None = Array.Empty<StatAffixContribution>();
+
+    /// <summary>
+    /// 计算祝福有效层数上限：「公正预言」生效时，聚能祝福的上限加成取 聚能 / 坚韧 / 灵动 三者上限加成的最大值
+    /// （即 有效聚能上限 = 基础 4 层 + max(三种加成)）。其余情况返回原上限。
+    /// </summary>
+    public static BlessingCaps AdjustBlessingCaps(BlessingCaps raw, HeroTraitSnapshot? snapshot)
+    {
+        if (snapshot is null || !HasActiveTrait(snapshot, TraitJustice))
+        {
+            return raw;
+        }
+
+        int baseStacks = GameConstants.BaseBlessingMaxStacks;
+        int focusBonus = raw.Focus - baseStacks;
+        int tenacityBonus = raw.Tenacity - baseStacks;
+        int agilityBonus = raw.Agility - baseStacks;
+        int bestBonus = Math.Max(focusBonus, Math.Max(tenacityBonus, agilityBonus));
+        int focus = Math.Max(0, baseStacks + bestBonus);
+        return focus == raw.Focus ? raw : raw with { Focus = focus };
+    }
+
+    /// <summary>从词缀列表读取祝福层数上限并按英雄特性（公正预言）修正后构建特性效果。</summary>
+    public static HeroTraitEffects Build(HeroTraitSnapshot? snapshot, BuildAffixList affixList, BlessingSnapshot? blessings = null)
+    {
+        ArgumentNullException.ThrowIfNull(affixList);
+        return Build(snapshot, BlessingSegmentEvaluator.ComputeCaps(affixList), blessings);
+    }
+
+    /// <summary>
+    /// 按给定的原始祝福上限构建特性效果（先经 <see cref="AdjustBlessingCaps"/> 修正）。
+    /// 神赐实际消耗层数 = min(<see cref="HeroTraitSnapshot.DivineGiftConsumedFocusStacks"/>, 当前聚能祝福层数)：
+    /// <paramref name="blessings"/> 为 <c>null</c> 时沿用配置的消耗层数；非 <c>null</c> 且未勾选聚能祝福时按 0 层计，
+    /// 根节点「满层」与轮回 / 告别 / 人造月亮的叠层均按该实际消耗层数读取。
+    /// </summary>
+    public static HeroTraitEffects Build(HeroTraitSnapshot? snapshot, BlessingCaps rawCaps, BlessingSnapshot? blessings)
+    {
+        BlessingCaps caps = AdjustBlessingCaps(rawCaps, snapshot);
+        if (snapshot is null || snapshot.ActiveTraits.Count == 0)
+        {
+            return new HeroTraitEffects(caps, None, None, None, None, None, None, None);
+        }
+
+        var byId = new Dictionary<string, ActiveHeroTrait>(StringComparer.Ordinal);
+        foreach (ActiveHeroTrait active in snapshot.ActiveTraits)
+        {
+            byId[active.Trait.Id] = active;
+        }
+
+        var genericExtra = new List<StatAffixContribution>();
+        var extraOnly = new List<StatAffixContribution>();
+        var doubleChance = new List<StatAffixContribution>();
+        var defenseExtra = new List<StatAffixContribution>();
+        var skillRange = new List<StatAffixContribution>();
+        var duration = new List<StatAffixContribution>();
+        var cooldown = new List<StatAffixContribution>();
+
+        // 无暇预言：神赐获得的增益可以额外叠加一次（叠层上限 +1）；技能效果持续时间 ±N%
+        int extraStack = 0;
+        if (byId.TryGetValue(TraitFlawless, out ActiveHeroTrait? flawless))
+        {
+            foreach (string line in LinesOf(flawless))
+            {
+                if (line.Contains("额外叠加一次", StringComparison.Ordinal))
+                {
+                    extraStack = 1;
+                }
+
+                if (line.Contains("技能效果持续时间", StringComparison.Ordinal))
+                {
+                    double? value = ExtractNumber(line, @"([+-]?\d+(?:\.\d+)?)\s*%\s*技能效果持续时间");
+                    if (value is { } v)
+                    {
+                        duration.Add(Make(
+                            snapshot, flawless,
+                            $"特性「无暇预言」：技能效果持续时间 {Signed(v)}%",
+                            v, StatAffixContributionKind.Percent));
+                    }
+                }
+            }
+        }
+
+        bool divineEnabled = snapshot.IsDivineGiftEnabled;
+        int configuredConsumed = Math.Max(0, snapshot.DivineGiftConsumedFocusStacks);
+
+        // 神赐会消耗所有聚能祝福：实际消耗层数 = min(配置的神赐消耗层数, 当前聚能祝福层数)。
+        // 聚能祝福未勾选视为 0 层（与启示 / 庇护 / 惩戒预言的「拥有祝福」口径一致）；
+        // 未传入祝福快照（blessings == null）时沿用配置的消耗层数（调用方未提供自身祝福配置的场景）。
+        int availableFocusStacks = blessings is null
+            ? int.MaxValue
+            : blessings.IsFocusEnabled ? Math.Max(0, blessings.FocusStacks) : 0;
+        int consumed = Math.Min(configuredConsumed, availableFocusStacks);
+        string consumedClampNote = consumed == configuredConsumed
+            ? string.Empty
+            : $"（配置消耗 {configuredConsumed} 层，按当前聚能祝福 {availableFocusStacks} 层计）";
+
+        // 1100001 众神之伟智（根节点，基础特性常驻）
+        if (byId.TryGetValue(TraitRoot, out ActiveHeroTrait? root))
+        {
+            foreach (string line in LinesOf(root))
+            {
+                if (line.Contains("满层", StringComparison.Ordinal) && line.Contains("伤害", StringComparison.Ordinal))
+                {
+                    double? per = ExtractNumber(line, @"额外\s*([+-]?\d+(?:\.\d+)?)\s*%\s*伤害");
+                    if (per is { } p && divineEnabled && caps.Focus > 0 && consumed >= caps.Focus)
+                    {
+                        genericExtra.Add(Make(
+                            snapshot, root,
+                            $"神赐消耗满层聚能祝福（{consumed} / {caps.Focus} 层）→ 额外 +{Num(p)}% 伤害",
+                            p, StatAffixContributionKind.Extra, "神赐"));
+                    }
+                }
+
+                if (line.Contains("技能范围", StringComparison.Ordinal))
+                {
+                    // 人造月亮（Lv.5）：神赐每消耗一层聚能祝福，+10% 技能范围，最多叠加 5 次
+                    double? per = ExtractNumber(line, @"\+?(\d+(?:\.\d+)?)\s*%\s*技能范围");
+                    int cap = ExtractInt(line, @"最多叠加\s*(\d+)\s*次") ?? 5;
+                    int maxStacks = cap + extraStack;
+                    if (per is { } p && divineEnabled && consumed > 0)
+                    {
+                        int stacks = Math.Min(consumed, maxStacks);
+                        skillRange.Add(Make(
+                            snapshot, root,
+                            $"人造月亮：神赐消耗 {consumed} 层聚能祝福{consumedClampNote} → 每层 +{Num(p)}% 技能范围 × {stacks} 层（最多 {maxStacks} 次）",
+                            p * stacks, StatAffixContributionKind.Percent, "神赐"));
+                    }
+                }
+            }
+        }
+
+        // 1100011 真知预言：每分配一个传奇中型天赋，额外 +3% 伤害，上限 8/11/14/17/20 个
+        if (byId.TryGetValue(TraitTruth, out ActiveHeroTrait? truth))
+        {
+            string? line = FindLine(truth, "传奇中型天赋");
+            if (line is not null && snapshot.LegendaryTalentCount > 0)
+            {
+                double per = ExtractNumber(line, @"额外\s*([+-]?\d+(?:\.\d+)?)\s*%\s*伤害") ?? 3;
+                int cap = ExtractInt(line, @"上限\s*(\d+)\s*个") ?? int.MaxValue;
+                int count = Math.Min(snapshot.LegendaryTalentCount, cap);
+                if (count > 0)
+                {
+                    double value = per * count;
+                    genericExtra.Add(Make(
+                        snapshot, truth,
+                        $"已分配 {snapshot.LegendaryTalentCount} 个传奇中型天赋（上限 {cap} 个）→ 每个额外 +{Num(per)}% 伤害 × {count} 个 = 额外 +{Num(value)}%",
+                        value, StatAffixContributionKind.Extra, "传奇中型天赋"));
+                }
+            }
+        }
+
+        // 1100012 启示预言：同时拥有坚韧 / 灵动 / 聚能祝福时，额外 +N% 伤害（〔仅服务端〕行忽略）
+        if (byId.TryGetValue(TraitRevelation, out ActiveHeroTrait? revelation))
+        {
+            string? line = FindLine(revelation, "同时拥有");
+            bool hasAllThree = blessings is not null
+                && blessings.IsFocusEnabled && blessings.IsTenacityEnabled && blessings.IsAgilityEnabled
+                && blessings.FocusStacks >= 1 && blessings.TenacityStacks >= 1 && blessings.AgilityStacks >= 1;
+            if (line is not null && hasAllThree && blessings is { } b)
+            {
+                double? value = ExtractNumber(line, @"额外\s*([+-]?\d+(?:\.\d+)?)\s*%\s*伤害");
+                if (value is { } v)
+                {
+                    genericExtra.Add(Make(
+                        snapshot, revelation,
+                        $"同时拥有聚能 / 坚韧 / 灵动祝福（{b.FocusStacks} / {b.TenacityStacks} / {b.AgilityStacks} 层）→ 额外 +{Num(v)}% 伤害",
+                        v, StatAffixContributionKind.Extra, "祝福"));
+                }
+            }
+        }
+
+        // 1100021 公正预言：上限转移已在 AdjustBlessingCaps 处理；此处只取额外 -N% 神赐冷却回复速度
+        if (byId.TryGetValue(TraitJustice, out ActiveHeroTrait? justice))
+        {
+            string? line = FindLine(justice, "神赐冷却回复速度");
+            if (line is not null)
+            {
+                double? value = ExtractNumber(line, @"额外\s*([+-]?\d+(?:\.\d+)?)\s*%\s*神赐冷却回复速度");
+                if (value is { } v)
+                {
+                    cooldown.Add(Make(
+                        snapshot, justice,
+                        $"特性「公正预言」：额外 {Signed(v)}% 神赐冷却回复速度",
+                        v, StatAffixContributionKind.Extra, "神赐"));
+                }
+            }
+        }
+
+        // 1100022 庇护预言：坚韧祝福层数 = 聚能祝福层数时，每有 1 层坚韧祝福，额外 +N% 防御值（额外护甲 / 护盾 / 闪避）
+        if (byId.TryGetValue(TraitShelter, out ActiveHeroTrait? shelter))
+        {
+            string? line = FindLine(shelter, "防御值");
+            bool stacksEqual = blessings is not null
+                && blessings.IsFocusEnabled && blessings.IsTenacityEnabled
+                && blessings.TenacityStacks >= 1 && blessings.TenacityStacks == blessings.FocusStacks;
+            if (line is not null && stacksEqual && blessings is { } shelterBlessings)
+            {
+                double? per = ExtractNumber(line, @"额外\s*\+?(\d+(?:\.\d+)?)\s*%\s*防御值");
+                if (per is { } p)
+                {
+                    int stacks = shelterBlessings.TenacityStacks;
+                    double value = p * stacks;
+                    defenseExtra.Add(Make(
+                        snapshot, shelter,
+                        $"坚韧祝福层数 = 聚能祝福层数（{stacks} 层）→ 每层额外 +{Num(p)}% 防御值 × {stacks} 层 = 额外 +{Num(value)}%（等价拆分为额外护甲 / 额外护盾 / 额外闪避）",
+                        value, StatAffixContributionKind.Extra, "防御值"));
+                }
+            }
+        }
+
+        // 1100023 惩戒预言：灵动祝福层数 = 聚能祝福层数时，授予伤害幸运 + 每有 1 层灵动祝福额外 +N% 最大伤害
+        bool grantsDamageLucky = false;
+        string? damageLuckySource = null;
+        if (byId.TryGetValue(TraitPunishment, out ActiveHeroTrait? punishment))
+        {
+            string? line = FindLine(punishment, "伤害幸运");
+            bool stacksEqual = blessings is not null
+                && blessings.IsFocusEnabled && blessings.IsAgilityEnabled
+                && blessings.AgilityStacks >= 1 && blessings.AgilityStacks == blessings.FocusStacks;
+            if (line is not null && stacksEqual && blessings is { } punishBlessings)
+            {
+                int stacks = punishBlessings.AgilityStacks;
+                grantsDamageLucky = true;
+                damageLuckySource = $"英雄特性「惩戒预言」：灵动祝福层数 = 聚能祝福层数（{stacks} 层）→ 伤害幸运";
+
+                double? per = ExtractNumber(line, @"额外\s*\+?(\d+(?:\.\d+)?)\s*%\s*最大伤害");
+                if (per is { } p)
+                {
+                    double value = p * stacks;
+                    extraOnly.Add(Make(
+                        snapshot, punishment,
+                        $"每有 1 层灵动祝福额外 +{Num(p)}% 最大伤害 × {stacks} 层 = 额外 +{Num(value)}%（按额外伤害计入）",
+                        value, StatAffixContributionKind.Extra, "最大伤害"));
+                }
+            }
+        }
+
+        // 1100031 轮回预言：额外 +50% 神赐冷却回复速度；神赐每消耗一层聚能祝福，额外 +N% 伤害，最多叠加 5 层
+        if (byId.TryGetValue(TraitCycle, out ActiveHeroTrait? cycle))
+        {
+            foreach (string line in LinesOf(cycle))
+            {
+                if (line.Contains("神赐冷却回复速度", StringComparison.Ordinal))
+                {
+                    double? value = ExtractNumber(line, @"额外\s*([+-]?\d+(?:\.\d+)?)\s*%\s*神赐冷却回复速度");
+                    if (value is { } v)
+                    {
+                        cooldown.Add(Make(
+                            snapshot, cycle,
+                            $"特性「轮回预言」：额外 {Signed(v)}% 神赐冷却回复速度",
+                            v, StatAffixContributionKind.Extra, "神赐"));
+                    }
+                }
+                else if (line.Contains("神赐每消耗一层", StringComparison.Ordinal))
+                {
+                    double? per = ExtractNumber(line, @"额外\s*([+-]?\d+(?:\.\d+)?)\s*%\s*伤害");
+                    int cap = ExtractInt(line, @"最多叠加\s*(\d+)\s*层") ?? 5;
+                    int maxStacks = cap + extraStack;
+                    if (per is { } p && divineEnabled && consumed > 0)
+                    {
+                        int stacks = Math.Min(consumed, maxStacks);
+                        double value = p * stacks;
+                        genericExtra.Add(Make(
+                            snapshot, cycle,
+                            $"神赐消耗 {consumed} 层聚能祝福{consumedClampNote} → 每层额外 +{Num(p)}% 伤害 × {stacks} 层（最多 {maxStacks} 层）= 额外 +{Num(value)}%",
+                            value, StatAffixContributionKind.Extra, "神赐"));
+                    }
+                }
+            }
+        }
+
+        // 1100032 告别预言：神赐每消耗一层聚能祝福，+N% 双倍伤害几率（最多叠加 8 次）；溢出双倍几率 1% → 1% 几率转四倍伤害
+        bool quadActive = false;
+        ActiveHeroTrait? farewellTrait = null;
+        if (byId.TryGetValue(TraitFarewell, out ActiveHeroTrait? farewell))
+        {
+            farewellTrait = farewell;
+            foreach (string line in LinesOf(farewell))
+            {
+                if (line.Contains("双倍伤害几率", StringComparison.Ordinal) && line.Contains("每消耗", StringComparison.Ordinal))
+                {
+                    double? per = ExtractNumber(line, @"([+-]?\d+(?:\.\d+)?)\s*%\s*双倍伤害几率");
+                    int cap = ExtractInt(line, @"最多叠加\s*(\d+)\s*次") ?? 8;
+                    int maxStacks = cap + extraStack;
+                    if (per is { } p && divineEnabled && consumed > 0)
+                    {
+                        int stacks = Math.Min(consumed, maxStacks);
+                        double value = p * stacks;
+                        doubleChance.Add(Make(
+                            snapshot, farewell,
+                            $"神赐消耗 {consumed} 层聚能祝福{consumedClampNote} → 每层 +{Num(p)}% 双倍伤害几率 × {stacks} 层（最多 {maxStacks} 次）= +{Num(value)}%",
+                            value, StatAffixContributionKind.Percent, "神赐"));
+                    }
+                }
+
+                if (line.Contains("溢出", StringComparison.Ordinal) || line.Contains("四倍", StringComparison.Ordinal))
+                {
+                    quadActive = true;
+                }
+            }
+        }
+
+        Func<double, StatAffixContribution?>? quadFactory = null;
+        if (quadActive && farewellTrait is not null)
+        {
+            ActiveHeroTrait captured = farewellTrait;
+            quadFactory = overflow => Make(
+                snapshot, captured,
+                $"双倍几率溢出 {Num(overflow)}%（双倍几率已达 100% 上限）→ {Num(overflow)}% 几率将双倍（×2）转为四倍（×4），相对双倍上限期望额外 ×(1 + {Num(overflow)} / 100) = 额外 +{Num(overflow)}%",
+                overflow, StatAffixContributionKind.Extra, "四倍伤害");
+        }
+
+        return new HeroTraitEffects(
+            caps,
+            genericExtra,
+            extraOnly,
+            doubleChance,
+            defenseExtra,
+            skillRange,
+            duration,
+            cooldown,
+            quadFactory,
+            grantsDamageLucky,
+            damageLuckySource);
+    }
+
+    private static bool HasActiveTrait(HeroTraitSnapshot snapshot, string traitId)
+    {
+        foreach (ActiveHeroTrait active in snapshot.ActiveTraits)
+        {
+            if (active.Trait.Id == traitId)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static IReadOnlyList<string> LinesOf(ActiveHeroTrait active) => active.Trait.LinesAt(active.Rank);
+
+    private static string? FindLine(ActiveHeroTrait active, string keyword)
+    {
+        foreach (string line in LinesOf(active))
+        {
+            if (line.Contains(keyword, StringComparison.Ordinal))
+            {
+                return line;
+            }
+        }
+
+        return null;
+    }
+
+    private static StatAffixContribution Make(
+        HeroTraitSnapshot snapshot,
+        ActiveHeroTrait active,
+        string explanation,
+        double value,
+        StatAffixContributionKind kind,
+        string customLabel = "特性")
+        => new(
+            TraitSourceTab,
+            snapshot.HeroTitle,
+            TraitSourceBadge,
+            active.Trait.IsBase ? "基础" : $"{active.Trait.RequiredLevel} 级",
+            $"Lv.{active.Rank}",
+            active.Trait.Name,
+            explanation,
+            kind,
+            value,
+            1,
+            customLabel);
+
+    private static double? ExtractNumber(string text, string pattern)
+    {
+        Match match = Regex.Match(text, pattern, RegexOptions.CultureInvariant, RegexTimeout);
+        if (!match.Success || !match.Groups[1].Success)
+        {
+            return null;
+        }
+
+        return double.TryParse(match.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
+            ? value
+            : null;
+    }
+
+    private static int? ExtractInt(string text, string pattern)
+    {
+        Match match = Regex.Match(text, pattern, RegexOptions.CultureInvariant, RegexTimeout);
+        if (!match.Success || !match.Groups[1].Success)
+        {
+            return null;
+        }
+
+        return int.TryParse(match.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int value)
+            ? value
+            : null;
+    }
+
+    private static string Num(double value)
+        => (Math.Abs(value) < 1e-9 ? 0 : value).ToString("0.##", CultureInfo.InvariantCulture);
+
+    private static string Signed(double value)
+        => (value > 1e-9 ? "+" : string.Empty) + Num(value);
+}
