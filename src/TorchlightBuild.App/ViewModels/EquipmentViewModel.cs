@@ -725,7 +725,9 @@ public sealed class EquipmentViewModel : ObservableObject
                 inst.LegendaryEntryTierAt(i),
                 OnLegendaryEntryTierSelected,
                 inst.LegendaryEntryRollValuesAt(i),
-                OnLegendaryEntryRollChanged);
+                OnLegendaryEntryRollChanged,
+                inst.LegendaryEntryChoiceIndexAt(i),
+                OnLegendaryEntryChoiceChanged);
             LegendaryEntryTierRows.Add(row);
         }
     }
@@ -738,7 +740,7 @@ public sealed class EquipmentViewModel : ObservableObject
             return;
         }
 
-        row.Refresh(option.Tier, inst.LegendaryEntryRollValuesAt(row.EntryIndex));
+        row.Refresh(option.Tier, inst.LegendaryEntryRollValuesAt(row.EntryIndex), inst.LegendaryEntryChoiceIndexAt(row.EntryIndex));
         OnPropertyChanged(nameof(LegendaryAffixTierSummaryText));
         AddStatusText = $"已调整 {inst.DisplayName} 词缀 {row.EntryIndex + 1} 阶级为 {option.Label}（roll 重置为该档位满值，可继续调整）";
         RefreshAll();
@@ -752,9 +754,23 @@ public sealed class EquipmentViewModel : ObservableObject
             return;
         }
 
-        row.Refresh(inst.LegendaryEntryTierAt(row.EntryIndex), inst.LegendaryEntryRollValuesAt(row.EntryIndex));
+        row.Refresh(inst.LegendaryEntryTierAt(row.EntryIndex), inst.LegendaryEntryRollValuesAt(row.EntryIndex), inst.LegendaryEntryChoiceIndexAt(row.EntryIndex));
         OnPropertyChanged(nameof(LegendaryAffixTierSummaryText));
         AddStatusText = $"已调整 {inst.DisplayName} 词条 {row.EntryIndex + 1} roll 值（{field.LabelText}）为 {EquipmentAffixRange.FormatNumber(field.SelectedValue)}";
+        RefreshAll();
+    }
+
+    private void OnLegendaryEntryChoiceChanged(EquipmentLegendaryEntryTierRowViewModel row, LegendaryEntryChoiceOptionViewModel choice)
+    {
+        EquipmentInstance? inst = _editingLegendaryInstance;
+        if (inst is null || !inst.SetLegendaryEntryChoice(row.EntryIndex, choice.Index))
+        {
+            return;
+        }
+
+        row.Refresh(inst.LegendaryEntryTierAt(row.EntryIndex), inst.LegendaryEntryRollValuesAt(row.EntryIndex), inst.LegendaryEntryChoiceIndexAt(row.EntryIndex));
+        OnPropertyChanged(nameof(LegendaryAffixTierSummaryText));
+        AddStatusText = $"已调整 {inst.DisplayName} 词条 {row.EntryIndex + 1} 随机光环 roll 为 {inst.LegendaryAffixLines[row.EntryIndex]}";
         RefreshAll();
     }
 
@@ -1345,16 +1361,36 @@ public sealed class LegendaryEntryTierOptionViewModel
     public string ToolTip { get; }
 }
 
-/// <summary>传奇装备逐条词缀阶级弹窗中的一行：显示按 roll 渲染的词缀文本、T1/T0 下拉框、各波动区间的 roll 下拉框与两档区间预览；占位文本只读展示。</summary>
+/// <summary>传奇装备随机池词条的候选光环选项（如独行者之靴 4 种精密光环）。</summary>
+public sealed class LegendaryEntryChoiceOptionViewModel
+{
+    public LegendaryEntryChoiceOptionViewModel(int index, string label, string toolTip)
+    {
+        Index = index;
+        Label = label;
+        ToolTip = toolTip;
+    }
+
+    public int Index { get; }
+
+    public string Label { get; }
+
+    public string ToolTip { get; }
+}
+
+/// <summary>传奇装备逐条词缀阶级弹窗中的一行：显示按 roll 渲染的词缀文本、T1/T0 下拉框、候选光环与数值区间 roll 下拉框及预览；纯占位文本只读展示。</summary>
 public sealed class EquipmentLegendaryEntryTierRowViewModel : ObservableObject
 {
     private readonly Action<EquipmentLegendaryEntryTierRowViewModel, LegendaryEntryTierOptionViewModel> _onSelected;
     private readonly Action<EquipmentLegendaryEntryTierRowViewModel, EquipmentAffixRollFieldViewModel>? _onRollChanged;
+    private readonly Action<EquipmentLegendaryEntryTierRowViewModel, LegendaryEntryChoiceOptionViewModel>? _onChoiceChanged;
     private string _text = string.Empty;
     private string _tierBadge = string.Empty;
     private SolidColorBrush _tierBadgeBrush = EquipmentBrushHelper.FromHex("#E8C478");
     private LegendaryEntryTierOptionViewModel? _selectedOption;
     private IReadOnlyList<EquipmentAffixRollFieldViewModel> _rollFields = Array.Empty<EquipmentAffixRollFieldViewModel>();
+    private IReadOnlyList<LegendaryEntryChoiceOptionViewModel> _choiceOptions = Array.Empty<LegendaryEntryChoiceOptionViewModel>();
+    private LegendaryEntryChoiceOptionViewModel? _selectedChoice;
     private bool _suppressCallback;
 
     public EquipmentLegendaryEntryTierRowViewModel(
@@ -1363,13 +1399,16 @@ public sealed class EquipmentLegendaryEntryTierRowViewModel : ObservableObject
         string initialTier,
         Action<EquipmentLegendaryEntryTierRowViewModel, LegendaryEntryTierOptionViewModel> onSelected,
         IReadOnlyList<double>? initialRollValues = null,
-        Action<EquipmentLegendaryEntryTierRowViewModel, EquipmentAffixRollFieldViewModel>? onRollChanged = null)
+        Action<EquipmentLegendaryEntryTierRowViewModel, EquipmentAffixRollFieldViewModel>? onRollChanged = null,
+        int initialChoiceIndex = 0,
+        Action<EquipmentLegendaryEntryTierRowViewModel, LegendaryEntryChoiceOptionViewModel>? onChoiceChanged = null)
     {
         EntryIndex = entryIndex;
         Entry = entry;
         HasAffix = entry.Affix is not null;
         _onSelected = onSelected;
         _onRollChanged = onRollChanged;
+        _onChoiceChanged = onChoiceChanged;
         string t0ToolTip = entry.Affix is { } a ? a.T0.Text : string.Empty;
         string t1ToolTip = entry.Affix is { } a2 ? a2.T1.Text : string.Empty;
         Options = new[]
@@ -1377,9 +1416,23 @@ public sealed class EquipmentLegendaryEntryTierRowViewModel : ObservableObject
             new LegendaryEntryTierOptionViewModel(LegendaryAffixTier.NormalTier, "T1 普通", t1ToolTip),
             new LegendaryEntryTierOptionViewModel(LegendaryAffixTier.CorrodedTier, "T0 侵蚀", t0ToolTip),
         };
-        T1Preview = entry.Affix is { } affix ? "T1 普通：" + SingleLine(affix.T1.Text) : string.Empty;
-        T0Preview = entry.Affix is { } affix0 ? "T0 侵蚀：" + SingleLine(affix0.T0.Text) : string.Empty;
-        Refresh(initialTier, initialRollValues);
+        if (entry.Affix is { } affix)
+        {
+            T1Preview = "T1 普通：" + SingleLine(affix.T1.Text);
+            T0Preview = "T0 侵蚀：" + SingleLine(affix.T0.Text);
+        }
+        else if (entry.HasChoiceOptions)
+        {
+            T1Preview = "T1 普通池：" + SingleLine(string.Join(" / ", entry.ChoiceOptions.Select(c => c.T1.Text)));
+            T0Preview = "T0 侵蚀池：" + SingleLine(string.Join(" / ", entry.ChoiceOptions.Select(c => c.T0.Text)));
+        }
+        else
+        {
+            T1Preview = string.Empty;
+            T0Preview = string.Empty;
+        }
+
+        Refresh(initialTier, initialRollValues, initialChoiceIndex);
     }
 
     public int EntryIndex { get; }
@@ -1390,7 +1443,9 @@ public sealed class EquipmentLegendaryEntryTierRowViewModel : ObservableObject
 
     public bool HasAffix { get; }
 
-    public bool IsPlaceholder => !HasAffix;
+    public bool HasTierSelection => HasAffix || Entry.HasChoiceOptions;
+
+    public bool IsPlaceholder => !HasTierSelection;
 
     public IReadOnlyList<LegendaryEntryTierOptionViewModel> Options { get; }
 
@@ -1403,11 +1458,47 @@ public sealed class EquipmentLegendaryEntryTierRowViewModel : ObservableObject
             if (SetProperty(ref _rollFields, value))
             {
                 OnPropertyChanged(nameof(HasRollFields));
+                OnPropertyChanged(nameof(HasAnyRollOptions));
             }
         }
     }
 
     public bool HasRollFields => RollFields.Count > 0;
+
+    /// <summary>随机池候选词缀下拉项（独行者之靴随机精密光环等）；非随机池词条为空。</summary>
+    public IReadOnlyList<LegendaryEntryChoiceOptionViewModel> ChoiceOptions
+    {
+        get => _choiceOptions;
+        private set
+        {
+            if (SetProperty(ref _choiceOptions, value))
+            {
+                OnPropertyChanged(nameof(HasChoices));
+                OnPropertyChanged(nameof(HasAnyRollOptions));
+            }
+        }
+    }
+
+    public bool HasChoices => ChoiceOptions.Count > 0;
+
+    public bool HasAnyRollOptions => HasRollFields || HasChoices;
+
+    public LegendaryEntryChoiceOptionViewModel? SelectedChoice
+    {
+        get => _selectedChoice;
+        set
+        {
+            if (!SetProperty(ref _selectedChoice, value))
+            {
+                return;
+            }
+
+            if (!_suppressCallback && value is not null)
+            {
+                _onChoiceChanged?.Invoke(this, value);
+            }
+        }
+    }
 
     public string T1Preview { get; }
 
@@ -1456,20 +1547,46 @@ public sealed class EquipmentLegendaryEntryTierRowViewModel : ObservableObject
         }
     }
 
-    /// <summary>根据实例当前档位与 roll 值刷新本行显示文本、roll 下拉框与选中项（不触发回写回调）。</summary>
-    public void Refresh(string tier, IReadOnlyList<double>? rollValues = null)
+    /// <summary>根据实例当前档位、roll 值与随机池选中项刷新本行显示文本、下拉框与选中状态（不触发回写回调）。</summary>
+    public void Refresh(string tier, IReadOnlyList<double>? rollValues = null, int choiceIndex = 0)
     {
         _suppressCallback = true;
         try
         {
-            LegendaryAffixTier? currentTier = Entry.Affix is { } affix
-                ? affix.FindTier(tier) ?? affix.T1
-                : null;
+            string effectiveTier = string.IsNullOrEmpty(tier) ? LegendaryAffixTier.NormalTier : tier;
+            LegendaryAffixTier? currentTier = null;
+            if (Entry.Affix is { } affix)
+            {
+                currentTier = affix.FindTier(effectiveTier) ?? affix.T1;
+                ChoiceOptions = Array.Empty<LegendaryEntryChoiceOptionViewModel>();
+                SelectedChoice = null;
+            }
+            else if (Entry.HasChoiceOptions)
+            {
+                int idx = Math.Clamp(choiceIndex, 0, Entry.ChoiceOptions.Count - 1);
+                currentTier = Entry.ChoiceOptions[idx].FindTier(effectiveTier) ?? Entry.ChoiceOptions[idx].T1;
+                var choices = new List<LegendaryEntryChoiceOptionViewModel>(Entry.ChoiceOptions.Count);
+                for (int i = 0; i < Entry.ChoiceOptions.Count; i++)
+                {
+                    LegendaryAffixTier itemTier = Entry.ChoiceOptions[i].FindTier(effectiveTier) ?? Entry.ChoiceOptions[i].T1;
+                    string label = i == idx ? itemTier.TextForValues(rollValues) : itemTier.TextForValues(null);
+                    choices.Add(new LegendaryEntryChoiceOptionViewModel(i, label, label));
+                }
+
+                ChoiceOptions = choices;
+                SelectedChoice = choices[idx];
+            }
+            else
+            {
+                ChoiceOptions = Array.Empty<LegendaryEntryChoiceOptionViewModel>();
+                SelectedChoice = null;
+            }
+
             Text = currentTier is not null ? currentTier.TextForValues(rollValues) : Entry.Placeholder!;
-            TierBadge = HasAffix ? "T" + (string.IsNullOrEmpty(tier) ? LegendaryAffixTier.NormalTier : tier) : string.Empty;
+            TierBadge = HasTierSelection ? "T" + effectiveTier : string.Empty;
             TierBadgeBrush = EquipmentBrushHelper.FromHex(
-                string.Equals(tier, LegendaryAffixTier.CorrodedTier, StringComparison.Ordinal) ? "#C478F2" : "#E8C478");
-            SelectedOption = Options[string.Equals(tier, LegendaryAffixTier.CorrodedTier, StringComparison.Ordinal) ? 1 : 0];
+                string.Equals(effectiveTier, LegendaryAffixTier.CorrodedTier, StringComparison.Ordinal) ? "#C478F2" : "#E8C478");
+            SelectedOption = Options[string.Equals(effectiveTier, LegendaryAffixTier.CorrodedTier, StringComparison.Ordinal) ? 1 : 0];
             RollFields = BuildRollFields(currentTier, rollValues);
         }
         finally

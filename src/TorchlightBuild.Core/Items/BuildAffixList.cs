@@ -295,7 +295,7 @@ public static class BuildAffixListBuilder
             IReadOnlyList<string> legendaryLines = item.LegendaryAffixLines;
             for (int i = 0; i < legendaryLines.Count; i++)
             {
-                bool isPlaceholder = item.Legendary!.Entries[i].Affix is null;
+                bool isPlaceholder = item.Legendary!.Entries[i].Affix is null && !item.Legendary.Entries[i].HasChoiceOptions;
                 lines.Add(new BuildAffixLine(
                     SlotLabel: $"词缀 {i + 1}",
                     TierBadge: item.LegendaryEntryTierLabelAt(i),

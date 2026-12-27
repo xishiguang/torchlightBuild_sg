@@ -81,6 +81,7 @@ public static class BuildDataTransfer
                     itemDto.LegendaryEntryTiers.Add(item.LegendaryEntryTierAt(i));
                     IReadOnlyList<double> rolls = item.LegendaryEntryRollValuesAt(i);
                     itemDto.LegendaryEntryRolls.Add(rolls.Count > 0 ? rolls.ToList() : null);
+                    itemDto.LegendaryEntryChoiceIds.Add(item.LegendaryEntryChoiceModifierIdAt(i));
                 }
             }
 
@@ -508,6 +509,29 @@ public static class BuildDataTransfer
                 }
             }
 
+            // 先恢复占位候选池所选词缀（如独行者之靴光环），再恢复 roll 值
+            if (instance.IsLegendary && itemDto.LegendaryEntryChoiceIds is not null)
+            {
+                for (int i = 0; i < itemDto.LegendaryEntryChoiceIds.Count && i < instance.Legendary!.Entries.Count; i++)
+                {
+                    string? choiceId = itemDto.LegendaryEntryChoiceIds[i];
+                    if (string.IsNullOrEmpty(choiceId))
+                    {
+                        continue;
+                    }
+
+                    IReadOnlyList<LegendaryAffixDefinition> options = instance.Legendary.Entries[i].ChoiceOptions;
+                    for (int c = 0; c < options.Count; c++)
+                    {
+                        if (string.Equals(options[c].T1.ModifierId, choiceId, StringComparison.Ordinal))
+                        {
+                            instance.SetLegendaryEntryChoice(i, c);
+                            break;
+                        }
+                    }
+                }
+            }
+
             // roll 值必须在档位恢复之后写入，才能按正确档位的区间上下限钳制
             if (instance.IsLegendary && itemDto.LegendaryEntryRolls is not null)
             {
@@ -863,6 +887,7 @@ public sealed class EquipmentItemSnapshot
     public int ItemLevel { get; set; } = EquipmentInstance.DefaultItemLevel;
     public List<string> LegendaryEntryTiers { get; set; } = new();
     public List<List<double>?> LegendaryEntryRolls { get; set; } = new();
+    public List<string?> LegendaryEntryChoiceIds { get; set; } = new();
     public string? StitchedLegendaryId { get; set; }
     public string? StitchedLegendaryTier { get; set; }
     public List<EquipmentChoiceSnapshot> Affixes { get; set; } = new();
