@@ -13,6 +13,14 @@ public enum SkillKind
     Passive,
 }
 
+/// <summary>辅助技能来源类型：普通 / 华贵（Magnificent）/ 崇高（Noble）；后两者是专属辅助。</summary>
+public enum SkillSupportType
+{
+    Normal,
+    Magnificent,
+    Noble,
+}
+
 /// <summary>技能库规则（与 AGENTS.md 第 11 节一致）。</summary>
 public static class SkillRules
 {

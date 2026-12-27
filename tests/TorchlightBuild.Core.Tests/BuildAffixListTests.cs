@@ -531,10 +531,10 @@ public class BuildAffixListTests
 
         state.Skills.SetSkill(false, 0, "Bulls_Rage"); // 公牛之怒：激发
         state.Skills.SetSkillLevel(false, 0, 15);
-        state.Skills.SetSupport(false, 0, 0, auraSupport.Id); // 辅助槽的光环辅助技能不应单独列出
         state.Skills.SetSkill(false, 1, nonInspiration.Id); // 非激发主动技能不列出
 
         state.Skills.SetSkill(true, 0, "Weapon_Amplification"); // 武器增幅：光环
+        state.Skills.SetSupport(true, 0, 0, auraSupport.Id); // 辅助槽的光环辅助技能不应单独列出
         state.Skills.SetSkill(true, 1, nonAuraPassive.Id); // 非光环被动技能不列出
 
         BuildAffixList list = BuildAffixListBuilder.Build(state);

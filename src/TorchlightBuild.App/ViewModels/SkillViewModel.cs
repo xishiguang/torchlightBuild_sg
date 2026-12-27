@@ -159,10 +159,22 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
         _ => "选择辅助技能",
     };
 
-    /// <summary>弹窗提示文案：选择辅助技能时提示同组不可重复。</summary>
-    public string PickerHintText => _pickerKind == SkillKind.Support
-        ? "同一行不能重复辅助技能；左侧有空的低耗能槽位时自动优先填入最左侧空槽"
-        : string.Empty;
+    /// <summary>弹窗提示文案：选择辅助技能时提示同组不可重复，并说明当前主技能的标签筛选。</summary>
+    public string PickerHintText
+    {
+        get
+        {
+            if (_pickerKind != SkillKind.Support)
+            {
+                return string.Empty;
+            }
+
+            string scope = _pickerRow?.Skill is { } skill
+                ? $"已按当前{(_pickerRow.IsPassive ? "被动" : "主动")}技能「{skill.Name}」筛选可用辅助技能；"
+                : "选择主动 / 被动技能后将只显示可用辅助技能；";
+            return scope + "同一行不能重复辅助技能；左侧有空的低耗能槽位时自动优先填入最左侧空槽";
+        }
+    }
 
     /// <summary>是否显示弹窗提示文案。</summary>
     public bool HasPickerHint => PickerHintText.Length > 0;
@@ -363,14 +375,22 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
 
         string? currentId = GetPickerCurrentSkillId();
         bool supportMode = _pickerKind == SkillKind.Support && row is not null && targetNode is not null;
-        _pickerItems = Database.ByKind(_pickerKind)
+        IReadOnlyList<Skill> candidates = Database.ByKind(_pickerKind);
+        if (supportMode && row!.Skill is { } mainSkill)
+        {
+            candidates = candidates
+                .Where(skill => SkillSupportRules.CanSupport(mainSkill, skill))
+                .ToList();
+        }
+
+        _pickerItems = candidates
             .Select(skill => new SkillPickerItemViewModel(
                 skill,
                 skill.Id == currentId,
                 OnPickerItemSelected,
                 supportMode && Loadout.IsSupportInRow(row!.IsPassive, row.RowIndex, skill.Id, targetNode!.Column)))
             .ToList();
-        PickerTags = SkillSearch.NativeTagCounts(Database.ByKind(_pickerKind))
+        PickerTags = SkillSearch.NativeTagCounts(candidates)
             .Select(tagCount => new SkillPickerTagViewModel(tagCount, OnPickerTagSelectionChanged))
             .ToList();
         _pickerQuery = string.Empty;
@@ -457,13 +477,35 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
         }
         else
         {
-            // 直接切换主技能：保留该行已装配的辅助技能
+            // 直接切换主技能：保留仍兼容的辅助技能；不兼容的辅助由 SkillLoadout 清理并同步回界面。
             Loadout.SetSkill(_pickerRow.IsPassive, _pickerRow.RowIndex, item.Skill.Id);
             _pickerRow.SetSkill(item.Skill);
+            SyncRowSupportsFromLoadout(_pickerRow);
+            RefreshEnergy();
             _state.NotifySkillsChanged();
         }
 
         IsPickerOpen = false;
+    }
+
+    /// <summary>把指定行辅助槽的界面状态同步为 Loadout 当前值（主技能切换后清理不兼容辅助）。</summary>
+    private void SyncRowSupportsFromLoadout(SkillSlotRowViewModel row)
+    {
+        foreach (SkillNodeViewModel node in row.Nodes)
+        {
+            string? supportId = Loadout.GetSupport(row.IsPassive, row.RowIndex, node.Column);
+            Skill? support = supportId is { Length: > 0 } ? Database.Find(supportId) : null;
+            if (string.Equals(node.SupportSkill?.Id, support?.Id, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            node.SetSupport(support);
+            if (support is not null)
+            {
+                node.SetSkillLevelSilent(Loadout.GetSupportLevel(row.IsPassive, row.RowIndex, node.Column));
+            }
+        }
     }
 
     /// <summary>清空主技能槽，并连带清空该行全部辅助技能槽（右键快捷清空与弹窗「清空该槽」共用）。</summary>

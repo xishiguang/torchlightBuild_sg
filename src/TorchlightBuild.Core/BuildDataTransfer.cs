@@ -399,6 +399,16 @@ public static class BuildDataTransfer
                         continue;
                     }
 
+                    Skill? mainSkill = state.Skills.GetSkill(isPassive, row) is { Length: > 0 } currentMainId
+                        ? skillsDb.Find(currentMainId)
+                        : null;
+                    if (mainSkill is not null && !SkillSupportRules.CanSupport(mainSkill, supportSkill))
+                    {
+                        warnings.Add($"第 {row + 1} 行辅助技能「{supportSkill.Name}」不能辅助「{mainSkill.Name}」，已跳过。");
+                        state.Skills.SetSupport(isPassive, row, s, null);
+                        continue;
+                    }
+
                     if (state.Skills.IsSupportInRow(isPassive, row, supportSkill.Id, s))
                     {
                         warnings.Add($"第 {row + 1} 行重复辅助技能「{supportSkill.Name}」已跳过重复项。");

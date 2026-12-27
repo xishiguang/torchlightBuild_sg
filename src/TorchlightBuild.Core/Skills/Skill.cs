@@ -66,8 +66,10 @@ public sealed class SkillLevel
 /// </para>
 /// <para>
 /// 等级数据（<see cref="Levels"/>）：主动技能 1 ~ 21 级，辅助 / 被动技能 1 ~ 40 级，连续无缺级；
-/// 页面上没有「成长」表的固定描述技能（主动 11 个、辅助 3 个）的 <see cref="Levels"/> 为空，
-/// 说明保存在 <see cref="SimpleText"/> / <see cref="DetailsText"/> 中。
+/// 页面上没有「成长」表的固定描述技能（主动 11 个、普通辅助 3 个以及全部 313 个华贵 / 崇高专属辅助）的
+/// <see cref="Levels"/> 为空，说明保存在 <see cref="SimpleText"/> / <see cref="DetailsText"/> 中。
+/// 辅助技能还可带 TLI 实测的兼容规则（<see cref="GameTags"/> / <see cref="SupportNeeds"/> /
+/// <see cref="SupportExcludes"/>），由 <see cref="SkillSupportRules"/> 判断可辅助的主动 / 被动技能。
 /// </para>
 /// </summary>
 public sealed class Skill
@@ -85,7 +87,12 @@ public sealed class Skill
         IReadOnlyList<SkillStat>? stats = null,
         IReadOnlyList<SkillLevel>? levels = null,
         string weaponRestriction = "",
-        IReadOnlyList<string>? minionSkills = null)
+        IReadOnlyList<string>? minionSkills = null,
+        SkillSupportType supportType = SkillSupportType.Normal,
+        IReadOnlyList<int>? gameTags = null,
+        IReadOnlyList<IReadOnlyList<int>>? supportNeeds = null,
+        IReadOnlyList<IReadOnlyList<int>>? supportExcludes = null,
+        string boundSkillId = "")
     {
         if (string.IsNullOrWhiteSpace(id))
         {
@@ -162,6 +169,16 @@ public sealed class Skill
         Levels = levelList;
         WeaponRestriction = weaponRestriction ?? string.Empty;
         MinionSkills = minionSkills ?? Array.Empty<string>();
+        if (supportType != SkillSupportType.Normal && kind != SkillKind.Support)
+        {
+            throw new ArgumentException($"只有辅助技能可以设置专属辅助类型（华贵 / 崇高），{id} 为{kindTag}技能。", nameof(supportType));
+        }
+
+        SupportType = supportType;
+        GameTags = gameTags is null ? Array.Empty<int>() : gameTags.Distinct().ToList();
+        SupportNeeds = CopyTagGroups(supportNeeds);
+        SupportExcludes = CopyTagGroups(supportExcludes);
+        BoundSkillId = boundSkillId ?? string.Empty;
         PrimaryAttributes = ParsePrimaryAttributes(Stats);
     }
 
@@ -243,11 +260,52 @@ public sealed class Skill
     /// <summary>武器限定说明（如「限定空手、剑、斧、锤、武杖、锡杖」）；没有时为空字符串。</summary>
     public string WeaponRestriction { get; }
 
+    /// <summary>辅助技能类型：普通 / 华贵 / 崇高（非辅助技能固定为 Normal）。</summary>
+    public SkillSupportType SupportType { get; }
+
+    public bool IsMagnificentSupport => Kind == SkillKind.Support && SupportType == SkillSupportType.Magnificent;
+
+    public bool IsNobleSupport => Kind == SkillKind.Support && SupportType == SkillSupportType.Noble;
+
+    public bool IsSpecialSupport => IsMagnificentSupport || IsNobleSupport;
+
+    /// <summary>TLI 游戏数值标签；用于辅助兼容规则。主动 / 被动技能有值，辅助可为空。</summary>
+    public IReadOnlyList<int> GameTags { get; }
+
+    /// <summary>
+    /// 辅助可连接的需求标签组（OR 组，组内 AND；来自 TLI 实测数据）。
+    /// 至少有一组全部标签被目标技能包含。</summary>
+    public IReadOnlyList<IReadOnlyList<int>> SupportNeeds { get; }
+
+    /// <summary>辅助连接的排除标签组（OR 组，组内 AND）：任一组全部命中则不可辅助。</summary>
+    public IReadOnlyList<IReadOnlyList<int>> SupportExcludes { get; }
+
+    /// <summary>
+    /// 专属辅助（华贵 / 崇高）按名称前缀绑定的唯一目标技能 id；为空时使用标签需求组判断。
+    /// 目标可能是主动技能，也可能是被动召唤技能（如「召唤雷霆之灵：辟雷（华贵）」绑定被动「召唤雷霆之灵」）。
+    /// </summary>
+    public string BoundSkillId { get; }
+
+    public bool HasBoundSkill => BoundSkillId.Length > 0;
+
     /// <summary>召唤物技能名称（主动 / 被动召唤技能卡片上的「召唤物技能: A, B」）；没有时为空。</summary>
     public IReadOnlyList<string> MinionSkills { get; }
 
     /// <summary>是否带有某个标签（精确匹配，区分大小写）。</summary>
     public bool HasTag(string tag) => tag is not null && Tags.Contains(tag, StringComparer.Ordinal);
+
+    private static IReadOnlyList<IReadOnlyList<int>> CopyTagGroups(IReadOnlyList<IReadOnlyList<int>>? groups)
+    {
+        if (groups is null || groups.Count == 0)
+        {
+            return Array.Empty<IReadOnlyList<int>>();
+        }
+
+        return groups
+            .Where(g => g is not null && g.Count > 0)
+            .Select(g => (IReadOnlyList<int>)g.Distinct().ToList())
+            .ToList();
+    }
 
     /// <summary>按名称取卡片数值（如 <c>Stat("伤害倍率")</c> → <c>228%</c>）；不存在时返回 null。</summary>
     public string? Stat(string label)
