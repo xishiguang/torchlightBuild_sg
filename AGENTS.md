@@ -412,8 +412,8 @@ dotnet run --project src/TorchlightBuild.App
   - `BuildState` 新增 `Rage`（0 ~ 100，默认 100）、`IsBerserk`（默认 true）、`SelectedSpecialSkillId`、`CaptureHeroTraitSnapshot()`；`BuildState.TraitRankFor` 的基础特性等级改为 `1 + Memories.BaseTraitLevelBonus`（上限为该特性 `MaxTier`）。`CharacterViewModel.LoadHero` 继续用 `HeroTraitSelection` 选择器；界面在选点 / 取消 / 换英雄 / 改等级 / 追忆编辑后调用 `State.NotifyHeroTraitsChanged()`。
   - `AngerTraitCalculator` 计算怒火：每点怒气额外 +0.22% 伤害 / +0.1% 移速（暴气 2 倍）、怒不可遏每点怒气 +0.3–1.1% 暴击值、顾此失彼非爆裂 -80% / 爆裂 +66–110%、尽情挥发攻速加成 70–110% 作用于爆裂冷却、暴怒原罪爆裂范围 +200% 与每 +2% 技能范围 +1% 爆裂伤害（上限 40–90%）、义愤填膺怒气回充与爆裂消耗、基础特性按角色等级每级 +2.9–3.7% 爆裂伤害、人造月亮每 10 怒 +1.5% 爆裂冷却回复。怒火特性文本不再参与通用解析，数值通过 `AngerTraitCalculator.BuildContributions` 并入对应计算行。
   - `SpecialSkillDefinition` / `SpecialSkillDatabase` / `BurstSkillCalculator`：爆裂作为特殊技能（不占技能栏位），基础等级 20；340% 武器伤害、3 米范围、双持取两把武器平均；标签 攻击 / 近战 / 物理 / 触发 / 范围 / 力量 / 敏捷；每 +1 技能等级额外 +10% 伤害（叠乘）；`SkillLevelResolver` 汇总「全部技能等级」、主动 / 被动 / 辅助类型与匹配标签的「XX技能等级」；超过 20 级部分按 21~30 级每级 ×1.10、31 级起每级 ×1.08 叠乘（沿用同一技能等级体系）。计算页增加独立「特殊技能」下拉（无 / 爆裂），输出区增加爆裂技能等级 / 单次期望伤害 / 冷却 / 触发频率 / 范围加成 / DPS / 怒气收支行，数值可点击查看特性 / 技能来源。
-  - `MemoryLoadout.BaseTraitMemory`：追忆复苏后的 0 号基础特性追忆槽（当前界面使用「人造月亮：本源」）。该槽可为 Origin 追忆，基础词条与随机词条数值按 `MemoryRules.ArtificialMoonValueScale = 0.4` 缩放，固有词条不缩放；其 `TraitLevelBonus` 计入基础特性等级（至臻 50 级 +2 + 固有「英雄特性等级 +2」= +4 → 基础特性 Lv.5，触发人造月亮）。追忆属性汇总 / BD 导出导入均包含该槽。
-  - **尚未接入**：爆裂术变体（英雄的多谋）、追忆复苏其余 82 条复苏词缀与守己 / 奋进的人造月亮槽、完整怒气时间轴 / 暴气持续时间模拟、爆裂档位硬编码、怪物护甲与抗性减伤后的爆裂最终伤害（当前爆裂 DPS 为快照期望值）。
+  - `MemoryLoadout.BaseTraitMemory`：追忆复苏后的 0 号基础特性追忆槽（**仅当三个英雄追忆之一带有「基础特性新增基础特性槽位」复苏词缀时显示并启用**，`MemoryLoadout.HasBaseTraitSlotRevivalAffix` / `SyncBaseTraitMemory`；无该词缀时自动关闭，基础特性 1 级）。该槽可为 Origin 追忆，基础词条与随机词条数值按 `MemoryRules.ArtificialMoonValueScale = 0.4` 缩放，固有词条不缩放；其 `TraitLevelBonus` 计入基础特性等级（至臻 50 级 +2 + 固有「英雄特性等级 +2」= +4 → 基础特性 Lv.5，触发人造月亮）。追忆属性汇总 / BD 导出导入均包含该槽。
+  - **尚未接入**：爆裂术变体（英雄的多谋）、守己 / 奋进的人造月亮「特殊追忆槽位」、完整怒气时间轴 / 暴气持续时间模拟、爆裂档位硬编码、怪物护甲与抗性减伤后的爆裂最终伤害（当前爆裂 DPS 为快照期望值）。
   - 测试：`HeroTraitParsingTests`（特性文本不落入通用解析）、`AngerTraitTests`（怒火 6 节点数值、暴气 2 倍、怒气收支、第四追忆基础特性 Lv5、人造月亮、爆裂 340% / 双持平均 / 技能等级叠乘 / BD 导出导入）、`BuildDataTransferTests` 等；当前全量 746 项。
 - `BuildState` 新增：`SelectedHeroId`、`HeroTraits`（`HeroTraitSelection?`），以及按追忆查询携带状态 / 特性等级的 `IsMemoryCarried(kind)` / `CarriedMemoryCount` / `MemoryTraitLevelBonusFor(kind)` / `TraitLevelForMemory(kind)`（已移除手动 `HeroTraitRank`）；配置相关新增 `IsDivineGiftEnabled`（默认 `true`，神赐默认常驻）与 `DivineGiftConsumedFocusStacks`（本次神赐消耗聚能祝福层数，下限 0），均变更时发出 `ConfigurationPropertyName`。`CharacterViewModel.LoadHero` 用 `new HeroTraitSelection(hero, level, state.IsMemoryCarried)` 创建选择器后立即调用 `_selection.SelectDefaults()`；界面在选点 / 取消 / 换英雄 / 改等级后调用 `State.NotifyHeroTraitsChanged()`，追忆编辑后调用 `selection.RefreshMemories()`。
 - **英雄特性已开始接入计算**（2026-12-27，详见第 14 节）：新增 `HeroTraitSnapshot`（捕获当前生效特性 / 等级 / 传奇中型天赋数 / 神赐配置）与 `HeroTraitEffectBuilder` / `HeroTraitEffects` 专属解析，`BuildAffixListBuilder` 的「角色 · 特性」分组（`IsHeroTraitGroup`）在所有通用词缀解析中跳过（不再被通用正则误算），特性贡献经 `AffixStatCalculator.MergeTraitContributions` 与 `CalculatorComputation.Compute` 注入护甲 / 闪避 / 护盾 / 额外伤害 / 伤害加成 / 技能范围 / 技能效果持续时间 / 神赐冷却回复速度 / 双倍几率等行。当前已实现流派：**神谕者 希雅 · 众神之伟智**（1100001 ~ 1100033）；狂人 雷恩 · 怒火（310001 ~ 310032）也已接入，其余 26 个英雄的特性仍未折算。
@@ -616,7 +616,7 @@ dotnet run --project src/TorchlightBuild.App
 
 ### 8.1 槽位与追忆种类
 
-- 追忆槽位 0 ~ 3：槽位 0 为追忆复苏后的基础特性追忆槽（默认锁定，可启用「人造月亮：本源」开启，基础 / 随机词缀数值 -60%）；槽位 1 / 2 / 3 分别固定为 **本源的追忆**（Origin）/ **守己的追忆**（Discipline）/ **奋进的追忆**（Progress），一个槽位只能装对应的那一件追忆。
+- 追忆槽位 0 ~ 3：槽位 0 为「基础特性新增基础特性槽位」复苏词缀解锁的基础特性追忆槽（**无该词缀时不显示，基础特性默认 1 级**；有该词缀时显示并可放入对应英雄追忆，基础 / 随机词缀数值按 `ArtificialMoonValueScale = 0.4` 缩放，基础特性等级随该槽追忆变化）；槽位 1 / 2 / 3 分别固定为 **本源的追忆**（Origin）/ **守己的追忆**（Discipline）/ **奋进的追忆**（Progress），一个槽位只能装对应的那一件追忆。
 - 每个追忆固定 5 个词条位：**基础 1 + 固有 2 + 随机 2**。
 
 ### 8.2 稀有度与等级
@@ -675,7 +675,7 @@ dotnet run --project src/TorchlightBuild.App
 | `Memories/MemoryEnums.cs` | `MemoryKind` / `MemoryRarity`（仅 Rare / Excellent / Pinnacle）/ `MemoryAffixSlot`、`MemoryRules`（数量、上限、特性加成、等级→档位映射）、显示名与颜色、`MemoryRarities.MaxLevel`（稀有 30 / 卓越 40 / 至臻 50） |
 | `Memories/MemoryAffixDefinition.cs`、`MemoryAffixTier.cs` | 追忆词缀定义（档位、`Eligible` 标签过滤、`TextAt` / `ValueAt` / `ValueForLevel`、roll：`RollValues` / `RatioForValue` / `TextForValue`） |
 | `Memories/MemoryDefinition.cs`、`MemoryDatabase.cs` | 一件追忆（图标 + 三个词缀池）；内嵌 `Data/memories.json` 加载 |
-| `Memories/MemoryState.cs`、`MemoryLoadout.cs`、`MemoryDefaults.cs` | 单件追忆的稀有度 / 只读等级（`Level => Rarity.MaxLevel()`，不可修改）/ 已选词条 / roll（`SetAffixRoll`）/ 两个独立可选栏（`RevivalAffix`、`HasBaseAttributeBonus20`，不占原本词条）；三槽位集合；默认装配（至臻 50 级） |
+| `Memories/MemoryState.cs`、`MemoryLoadout.cs`、`MemoryDefaults.cs` | 单件追忆的稀有度 / 只读等级（`Level => Rarity.MaxLevel()`，不可修改）/ 已选词条 / roll（`SetAffixRoll`）/ 两个独立可选栏（`RevivalAffix`、`HasBaseAttributeBonus20`，不占原本词条）；三槽位集合与「仅一件可装配复苏词缀」（`RevivedMemory` / `CanSetRevivalAffix` / `SetRevivalAffix`）、基础特性槽位解锁条件（`BaseTraitSlotRevivalSource` / `HasBaseTraitSlotRevivalAffix` / `SyncBaseTraitMemory`）；默认装配（至臻 50 级） |
 | `Memories/MemoryAffixRef.cs`、`MemoryCalculator.cs` | 已选词缀（档位 + 品质比例）与汇总 |
 | `Memories/MemoryRevivalAffixDefinition.cs`、`MemoryRevivalDatabase.cs` | 追忆复苏词缀定义与数据库（`MemoryRevivalRules`：只作用于英雄追忆、最多生效 1 条、角色最多安装 1 枚已复苏英雄追忆；`HeroLimitation` / `IsHeroSpecific` / `RuleNoteFor` / `IsUsableBy`：英雄限定词条仅限对应英雄及基础特性生效并使用） |
 | `Items/BuildAffixList.cs` | 计算页词缀总览收集器 `BuildAffixListBuilder` |
@@ -695,7 +695,7 @@ dotnet run --project src/TorchlightBuild.App
 - **数量与分类**：共 **83 条** = **复苏词缀 36 条**（10 组 T1~T3 三档 + 3 组基础特性槽位 T1/T2 两档）+ **特殊随机词缀 47 条**（37 条带「英雄特性限定」的英雄专属词缀 + 10 条无英雄限定）。每条含 `id`（modifier-id）、`tier`、`type`、`source`、`lines`（逐行原文）。
 - **复苏词缀 36 条**（组 → 三档数值）：全属性（`-20/-15/-10%` + `+(98–100)/(72–75)/(47–50)`）、召唤物伤害（每秒失去 `50/30/15` 生命与 `80/50/30` 护盾，生命或护盾 ≥50% 时额外 `+(24–25)/(18–20)/(13–15)%`）、核心攻击技能攻速与满层双倍伤害（+2%/+2%/+1% 攻速，第 4/6/6 次）、折磨收割回复与已损回复、每智慧法术暴击值（上限 `+(205–210)/(148–160)/(96–110)%`）、闪电伤害麻痹层数与麻痹效果、对冰结敌人暴击值、周围每敌人加剧效果（上限 +120%/+90%/+60%）、创伤状态护甲减伤穿透、腐蚀伤害加成转恶化伤害；以及 6 条「基础特性新增基础特性槽位」（本源 / 奋进 / 守己 × 卓越及以下 `-60–-55%`、稀有及以下 `-35–-30%`）。
 - **特殊随机词缀 47 条**：10 条无英雄限定（3 条「人造月亮：本源/守己/奋进」基础特性新增特殊追忆槽位、至臻及以下、属性减少 60%、基础特性最高级获额外词缀；「第二意志的乱絮」；4 条「过激进化论」；「反作用力之虹」；「夜幕将至」）+ 37 条英雄专属（按「英雄特性限定：{英雄}|{基础特性}」标注）。**药香师｜赛琪｜甘草前调专属 2 条**：`[万灵药的副作用]`（药香瓶附加未选择的药材效果、已选药材及其效果不再生效、-50% 灵药技能效果）与 `[基础药理学抄本]`（额外 +80% 基础药香瓶附加的药材效果）。
-- **基础特性槽位显示条件（适用于所有英雄）**：仅当常规三个英雄追忆（本源 / 守己 / 奋进）中带有「基础特性新增基础特性槽位」复苏词缀时，才显示基础特性槽位并新增可放入词条对应英雄追忆的位置，基础特性等级随该追忆的特性等级变化；三个追忆都没有该词缀时**不显示**，基础特性默认 1 级。
+- **基础特性槽位显示条件（适用于所有英雄）**：仅当常规三个英雄追忆（本源 / 守己 / 奋进）中带有「基础特性新增基础特性槽位」复苏词缀（6 条：`500101600` / `500101601` 本源、`500101700` / `500101701` 奋进、`500101800` / `500101801` 守己；不含「人造月亮」的「基础特性新增特殊追忆槽位」）时，才显示 0 号基础特性槽位与「追忆复苏」按钮并新增可放入词条对应英雄追忆的位置，基础特性等级随该追忆的特性等级变化；三个追忆都没有该词缀时**不显示**，基础特性默认 1 级。实现：`MemoryLoadout.BaseTraitSlotRevivalSource` / `HasBaseTraitSlotRevivalAffix` / `CanEnableBaseTraitMemory` / `SyncBaseTraitMemory`；角色页在编辑追忆（`CharacterViewModel.OnMemoryEdited`）、切换槽位与导入配置（`ReloadFromState`）时同步，失去该词缀即自动关闭并清空 0 号槽；槽位卡可见性由 `MemorySlotViewModel.IsVisible` 与 `MemorySlotColumns` 控制。
 - **帮助手册规则**：追忆复苏随主线解锁，在主城【皎洁月弦·辛西娅】处复苏；分新月（初生）、弦月（盈亏、初生）、满月（盈亏、曜升、初生及初生：月相）；盈亏提升基础属性数值、曜升提升固有词缀等阶、初生额外添加一条复苏词缀（定向材料「月相」有概率定向添加）；各模块成功概率互不影响；可再次复苏并从初始状态重新随机，可选择保留复苏前或复苏后结果；有复苏次数上限，消耗随次数增加且达上限后不再增加；选择保留原结果同样消耗材料与次数；**角色最多安装一枚已复苏的英雄追忆**；满月复苏使用定向材料且未获得复苏词缀（月相）时，追忆变为绑定状态。
 
 ## 9. 开发约定
