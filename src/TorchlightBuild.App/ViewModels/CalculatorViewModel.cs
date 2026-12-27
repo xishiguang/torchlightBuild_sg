@@ -1365,16 +1365,16 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             DetailTitle = "秒伤 · 计算明细";
             DetailBaseLabel = "基础点伤合计";
             DetailBaseValueText = "0";
-            DetailBaseFormulaText = "未选择技能";
+            DetailBaseFormulaText = string.Empty;
             DetailFlatLabel = "速度";
             DetailFlatTotalText = "0 次/秒";
-            DetailFlatSubText = "未选择技能";
+            DetailFlatSubText = string.Empty;
             DetailPercentLabel = "普通增伤乘区";
             DetailPercentTotalText = "×1";
-            DetailPercentSubText = "未选择技能";
+            DetailPercentSubText = string.Empty;
             DetailResultLabel = "秒伤";
             DetailResultText = "--";
-            DetailResultSubText = "未选择技能";
+            DetailResultSubText = string.Empty;
             DetailFormulaHint = dps?.FormulaHint ?? "公式：秒伤 = Σ 各元素 [ 基础点伤 × 速度 ×（1 + 普通增伤% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 ]。";
             DetailEmptyHint = dps?.EmptyHint ?? "未选择技能：请在上方「选择技能」中选择技能栏已配置的主动技能。";
             DpsElementRows = Array.Empty<DpsElementRowViewModel>();
@@ -1391,36 +1391,20 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         DetailTitle = $"秒伤 · 计算明细（{dps.SkillName} · {(isAttack ? "攻击技能" : "法术技能")}{modeSuffix}）";
         DetailBaseLabel = "基础点伤合计";
         DetailBaseValueText = FormatNumber(dps.BaseFlatTotal);
-        DetailBaseFormulaText = $"各元素基础点伤合计（含技能面板倍率与转化）；含元素专项增伤后 {FormatNumber(dps.BaseFlatWithElementBonusTotal)}";
 
         DetailFlatLabel = "速度";
         DetailFlatTotalText = $"{FormatNumber(dps.Speed)} 次/秒";
-        DetailFlatSubText = isAttack
-            ? $"每秒攻击速度 = 武器基础攻击速度 {FormatNumber(dps.SpeedBase)} ×（1 + 提高 {FormatSigned(dps.SpeedIncreasePercent)}%）× 额外 ×{dps.SpeedExtraFactor.ToString("0.###", CultureInfo.InvariantCulture)}"
-            : $"每秒施法速度 = 技能面板施法速度 {FormatNumber(dps.SpeedBase)} ×（1 + 提高 {FormatSigned(dps.SpeedIncreasePercent)}%）× 额外 ×{dps.SpeedExtraFactor.ToString("0.###", CultureInfo.InvariantCulture)}";
 
         DetailPercentLabel = "普通增伤乘区";
         DetailPercentTotalText = genericMultText;
-        DetailPercentSubText = $"通用「伤害」+ {(isAttack ? "攻击伤害" : "法术伤害")}普通增伤合计 {FormatSigned(dps.GenericIncreasePercent)}%；元素专项增伤与额外乘区见下表；暴击期望 {critMultText}（暴击率 {FormatNumber(dps.CritChancePercent)}%，暴击伤害 {FormatNumber(dps.CritDamagePercent)}%）";
+        // 秒伤明细：四卡只显示指标名与数值，不再显示下方说明文案（2026-12-27 用户要求删除）
+        DetailBaseFormulaText = string.Empty;
+        DetailFlatSubText = string.Empty;
+        DetailPercentSubText = string.Empty;
+        DetailResultSubText = string.Empty;
 
-        string shotSummary = dps.Shot is { UsesAllProjectiles: true } shot
-            ? $"；技能模式「所有投射物」：实际投射物 {FormatNumber(shot.ProjectileCount)} 个、霰弹衰减 {FormatNumber(shot.DecayPercent)}%（后续每发 {FormatNumber(shot.SubsequentDamageFactor * 100)}% 伤害）、有效命中倍率 ×{shot.EffectiveHitFactor.ToString("0.###", CultureInfo.InvariantCulture)}"
-            : string.Empty;
         DetailResultLabel = "秒伤";
         DetailResultText = DpsCalculator.FormatDps(dps.TotalDps);
-        string frostbiteSummary = dps.Frostbite is { IsActive: true } frost
-            ? $"；冰结增伤（仅冰霜元素）：冰结值 {FormatNumber(frost.Value)} 点 ÷ 100 × 实际冰结效果 {FormatNumber(frost.EffectPercent)}% = 额外 +{FormatNumber(frost.ExtraDamagePercent)}% 受到冰冷伤害（乘区 ×{FormatNumber(frost.Factor)}）"
-            : string.Empty;
-        string paralysisSummary = dps.Paralysis is { IsActive: true } para
-            ? $"；麻痹增伤（仅闪电元素）：{para.Stacks} 层 × 每层 {FormatNumber(para.PerStackPercent)}%（基础 5% × 实际麻痹效果 {FormatNumber(para.EffectPercent)}%）= 额外 +{FormatNumber(para.ExtraDamagePercent)}% 受到闪电伤害（乘区 ×{FormatNumber(para.Factor)}）"
-            : string.Empty;
-        string skillLevelSummary = dps.SkillLevel is { } levelInfo && (levelInfo.HasBonus || levelInfo.HasExtraDamage)
-            ? $"；技能等级额外增伤（该技能及其召唤的召唤物同享）：{levelInfo.Describe()}"
-            : string.Empty;
-        string phantomSummary = dps.Phantom is { IsPhantomSkill: true } phantomInfo && phantomInfo.HasAnyEffect
-            ? $"；影袭幻影：{phantomInfo.Describe()}"
-            : string.Empty;
-        DetailResultSubText = "Σ 各元素 DPS（小于 10 万显示整数；10 万及以上显示 X.XX万，1 亿及以上 X.XX亿，1 万亿及以上 X.XX万亿，保留两位小数）" + shotSummary + frostbiteSummary + paralysisSummary + skillLevelSummary + phantomSummary;
         DetailFormulaHint = dps.FormulaHint
             + (dps.Shot is { UsesAllProjectiles: true } ? " " + dps.Shot.FormulaHint : string.Empty);
         DetailEmptyHint = dps.EmptyHint;

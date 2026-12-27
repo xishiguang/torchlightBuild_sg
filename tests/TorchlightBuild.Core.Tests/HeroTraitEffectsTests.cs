@@ -366,6 +366,38 @@ public class HeroTraitEffectsTests
     }
 
     [Fact]
+    public void Root_FullStackExtraDamage_StacksOneMoreTimeWithFlawless()
+    {
+        // 无暇预言「神赐获得的增益可以额外叠加一次」：满层神赐的额外增伤多叠 1 层，每层数值与众神之伟智基础特性当前档位一致
+        var withoutFlawless = Snap(new[] { ("1100001", 1) }, divine: true, consumed: 4);
+        Assert.Equal(20.0, Calc(withoutFlawless)[CalcAffixStatRow.ExtraDamageBonus].ResultValue, 6);
+
+        var withFlawless = Snap(new[] { ("1100001", 1), ("1100033", 1) }, divine: true, consumed: 4);
+        var stats = Calc(withFlawless);
+        // Lv.1：20% × 2 层 = 额外 +40%（同源叠层相加后作为单一额外乘区 → ×1.4，而非 ×1.2×1.2）
+        Assert.Equal(40.0, stats[CalcAffixStatRow.ExtraDamageBonus].ResultValue, 6);
+        Assert.Equal(1.4, stats[CalcAffixStatRow.ExtraDamageBonus].ExtraFactor, 6);
+        Assert.Equal(1.4, stats[CalcAffixStatRow.CoreOutput].ResultValue, 6);
+        StatAffixContribution root = Assert.Single(stats[CalcAffixStatRow.ExtraDamageBonus].Contributions);
+        Assert.Equal("众神之伟智", root.AffixName);
+        Assert.Equal("神赐", root.CustomLabel);
+        Assert.Equal(40.0, root.Value, 6);
+        Assert.Contains("无暇预言", root.Text);
+
+        // Lv.5：52% × 2 层 = 额外 +104%
+        var root5 = Snap(new[] { ("1100001", 5), ("1100033", 1) }, divine: true, consumed: 7);
+        var stats5 = Calc(root5);
+        Assert.Equal(104.0, stats5[CalcAffixStatRow.ExtraDamageBonus].ResultValue, 6);
+        Assert.Equal(2.04, stats5[CalcAffixStatRow.ExtraDamageBonus].ExtraFactor, 6);
+
+        // 未满层或关闭神赐：不触发满层增益，无暇预言也不额外提供增伤
+        var notFull = Snap(new[] { ("1100001", 1), ("1100033", 1) }, divine: true, consumed: 3);
+        Assert.Equal(0, Calc(notFull)[CalcAffixStatRow.ExtraDamageBonus].ResultValue, 6);
+        var divineOff = Snap(new[] { ("1100001", 1), ("1100033", 1) }, divine: false, consumed: 4);
+        Assert.Equal(0, Calc(divineOff)[CalcAffixStatRow.ExtraDamageBonus].ResultValue, 6);
+    }
+
+    [Fact]
     public void Root_Level5_CreatesSkillRangeStackBonus()
     {
         // 人造月亮（Lv.5）：神赐每消耗一层聚能祝福 +10% 技能范围，最多 5 次
