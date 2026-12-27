@@ -82,7 +82,13 @@ public class LifeCalculatorTests
         LifeCalculationResult result = LifeCalculator.Calculate(1, list);
 
         Assert.Equal(80, result.FlatTotal);
-        Assert.Equal(11, result.PercentTotal); // 2%*3 + 5% = 11%
+        Assert.Equal(6, result.PercentTotal); // 普通百分比：2%*3 = 6%，额外 +5% 独立成 Extra
+        Assert.Equal(0.05, result.ExtraFactor - 1, precision: 6);
+        Assert.Equal(5, result.ExtraGainPercent, precision: 6);
+        Assert.Equal((50 + 80) * 1.06 * 1.05, result.MaxLife, precision: 6);
+        Assert.Equal(130, result.BaseSum, precision: 6); // 基础 50 + 固定 80
+        Assert.Equal(LifeAffixKind.Extra, result.Contributions[2].Kind);
+        Assert.Equal("额外", result.Contributions[2].KindLabel);
         Assert.Equal(3, result.Contributions.Count);
         Assert.Equal(2, result.Contributions[1].Multiplier);
         Assert.Equal(80, result.Contributions[1].TotalValue);
@@ -100,8 +106,11 @@ public class LifeCalculatorTests
 
         // 区间文本取上限满值（与装备默认 roll 上限一致）
         Assert.Equal(120, result.FlatTotal);
-        Assert.Equal(5, result.PercentTotal); // 15% - 10% = 5%
-        Assert.Equal((50 + 120) * 1.05, result.MaxLife, precision: 6);
+        Assert.Equal(15, result.PercentTotal); // 普通百分比 15%，「额外 -10%」归入额外乘区
+        Assert.Equal(0.90, result.ExtraFactor, precision: 6);
+        Assert.Equal(-10, result.ExtraGainPercent, precision: 6);
+        Assert.Equal((50 + 120) * 1.15 * 0.90, result.MaxLife, precision: 6);
+        Assert.Equal(170, result.BaseSum, precision: 6);
     }
 
     [Fact]
@@ -112,5 +121,31 @@ public class LifeCalculatorTests
         LifeCalculationResult empty = LifeCalculator.Calculate(state);
         Assert.Equal(37 + 13 * 10, empty.BaseLife);
         Assert.Equal(empty.BaseLife, empty.MaxLife);
+    }
+
+    [Fact]
+    public void ExtraLifeAndManaPercent_MultiplyIndependentlyFromAdditivePercent()
+    {
+        BuildAffixList list = ListOf(
+            ("前缀 1", "T1", "词缀", "+100 最大生命"),
+            ("后缀 1", "T1", "词缀", "+20% 最大生命"),
+            ("后缀 2", "T1", "词缀", "额外 +10% 最大生命"),
+            ("后缀 3", "T1", "词缀", "额外 +20% 最大生命"));
+
+        LifeCalculationResult life = LifeCalculator.Calculate(1, list);
+        Assert.Equal(100, life.FlatTotal, precision: 6);
+        Assert.Equal(20, life.PercentTotal, precision: 6);
+        Assert.Equal(1.1 * 1.2, life.ExtraFactor, precision: 6);
+        Assert.Equal(32, life.ExtraGainPercent, precision: 6);
+        Assert.Equal(150, life.BaseSum, precision: 6);
+        Assert.Equal(150 * 1.2 * 1.32, life.MaxLife, precision: 6);
+
+        BuildAffixList manaList = ListOf(
+            ("后缀 1", "T1", "词缀", "+10% 最大魔力"),
+            ("后缀 2", "T1", "词缀", "额外 +25% 最大生命、最大魔力和最大护盾"));
+        ManaCalculationResult mana = ManaCalculator.Calculate(1, manaList);
+        Assert.Equal(10, mana.PercentTotal, precision: 6);
+        Assert.Equal(1.25, mana.ExtraFactor, precision: 6);
+        Assert.Equal(mana.BaseSum * 1.10 * 1.25, mana.MaxMana, precision: 6);
     }
 }

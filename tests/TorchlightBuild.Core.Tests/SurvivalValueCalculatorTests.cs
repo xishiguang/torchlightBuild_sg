@@ -1,0 +1,169 @@
+using TorchlightBuild.Core.Calculation;
+using TorchlightBuild.Core.Items;
+using Xunit;
+
+namespace TorchlightBuild.Core.Tests;
+
+public class SurvivalValueCalculatorTests
+{
+    private static BuildAffixList ListOf(params string[] texts)
+    {
+        var group = new BuildAffixGroup(
+            SourceTab: "装备",
+            SourceBadge: "测试",
+            ItemTitle: "测试装备",
+            ItemSubtitle: "",
+            AccentHex: "#FFFFFF",
+            Lines: texts
+                .Select((t, i) => new BuildAffixLine($"后缀 {i + 1}", "T1", "词缀", t, IsEmpty: false))
+                .ToList());
+        return new BuildAffixList(new[] { group }, Array.Empty<BuildAffixTab>(), 1, group.AffixCount, 0);
+    }
+
+    private static SurvivalValueResult Calc(double armor = 0, params string[] texts)
+    {
+        BuildAffixList list = ListOf(texts);
+        ResistanceCalculationResult res = ResistanceCalculator.Calculate(90, list);
+        return SurvivalValueCalculator.Calculate(armor, res, list);
+    }
+
+    [Fact]
+    public void EmptyAffixes_ReturnZeroSurvivalValue_AndUnitFactors()
+    {
+        SurvivalValueResult r = Calc();
+        Assert.Equal(0, r.SurvivalValuePercent, 6);
+        Assert.Equal(1, r.AverageDamageTakenFactor, 6);
+        Assert.Equal(10, r.Types.Count);
+        Assert.All(r.Types, t => Assert.Equal(1.0, t.DamageTakenFactor, 6));
+    }
+
+    [Fact]
+    public void Armor_UsesEnemy90_NonPhysical60Percent_Before80Cap_AndOnlyHit()
+    {
+        // 护甲 30000：R = 30000 / (0.9*30000 + 3000 + 300*90) = 30000/57000
+        double raw = 30000.0 / 57000.0;
+        SurvivalValueResult r = Calc(30000);
+        Assert.Equal(raw * 100, r.ArmorPhysReductionPercent, 6);
+        Assert.Equal(raw * 0.6 * 100, r.ArmorNonPhysReductionPercent, 6);
+
+        double dPhysHit = 1 - raw;
+        double dNonPhysHit = 1 - raw * 0.6;
+        Assert.Equal(dPhysHit, r.TypeOf(SurvivalDamageElement.Physical, SurvivalDamageForm.Hit).DamageTakenFactor, 6);
+        Assert.Equal(dNonPhysHit, r.TypeOf(SurvivalDamageElement.Fire, SurvivalDamageForm.Hit).DamageTakenFactor, 6);
+        // 持续伤害完全不吃护甲
+        Assert.Equal(1.0, r.TypeOf(SurvivalDamageElement.Physical, SurvivalDamageForm.Dot).DamageTakenFactor, 6);
+        Assert.Equal(1.0, r.TypeOf(SurvivalDamageElement.Cold, SurvivalDamageForm.Dot).DamageTakenFactor, 6);
+
+        double expectedAvgTaken = (dPhysHit + 4 * dNonPhysHit + 5) / 10.0;
+        Assert.Equal(expectedAvgTaken, r.AverageDamageTakenFactor, 6);
+        Assert.Equal((1 - expectedAvgTaken) * 100, r.SurvivalValuePercent, 6);
+
+        // 极限高护甲：非物理先乘 60%（约 0.6*(1/0.9)=0.6667），若误先封顶 80% 再乘 60% 会得到 0.48
+        SurvivalValueResult high = Calc(1_000_000_000);
+        double highRaw = high.ArmorValue / (0.9 * high.ArmorValue + 30000);
+        Assert.Equal(highRaw * 0.6 * 100, high.ArmorNonPhysReductionPercent, 4);
+        Assert.True(high.ArmorPhysReductionPercent <= 80.0 + 1e-9);
+    }
+
+    [Fact]
+    public void Resistances_ApplyToNonPhysicalOnly_AndCapAt90_IgnoreDefault60Cap()
+    {
+        SurvivalValueResult r = Calc(0, "+120% 火焰抗性", "+50% 冰霜抗性", "-20% 闪电抗性");
+        // 用户规则：抗性最高上限 90%，多少就是减伤多少（不受四抗行默认 60 基础 cap 影响，但受 90 硬上限）
+        Assert.Equal(90, r.EffectiveResistanceReductionPercent[SurvivalDamageElement.Fire], 6);
+        Assert.Equal(50, r.EffectiveResistanceReductionPercent[SurvivalDamageElement.Cold], 6);
+        Assert.Equal(-20, r.EffectiveResistanceReductionPercent[SurvivalDamageElement.Lightning], 6);
+
+        Assert.Equal(1.0, r.TypeOf(SurvivalDamageElement.Physical, SurvivalDamageForm.Hit).DamageTakenFactor, 6);
+        Assert.Equal(0.10, r.TypeOf(SurvivalDamageElement.Fire, SurvivalDamageForm.Hit).DamageTakenFactor, 6);
+        Assert.Equal(0.50, r.TypeOf(SurvivalDamageElement.Cold, SurvivalDamageForm.Dot).DamageTakenFactor, 6);
+        Assert.Equal(1.20, r.TypeOf(SurvivalDamageElement.Lightning, SurvivalDamageForm.Hit).DamageTakenFactor, 6);
+    }
+
+    [Fact]
+    public void ThreeReductionKinds_MultiplyIndependently_AndSameKindMultiplies()
+    {
+        SurvivalValueResult r = Calc(0,
+            "-20% 受到的伤害", "额外 -10% 受到的伤害",
+            "-10% 受到的击中伤害", "额外 -10% 受到击中伤害",
+            "-25% 受到的持续伤害",
+            "被诅咒的敌人额外 -50% 受到的击中伤害"); // 含「敌人」排除
+
+        Assert.Equal(0.8 * 0.9, r.GeneralReductionFactor, 6);
+        Assert.Equal(0.9 * 0.9, r.HitReductionFactor, 6);
+        Assert.Equal(0.75, r.DotReductionFactor, 6);
+
+        // 物理持续 = M_all * M_dot（无护甲无抗性）
+        Assert.Equal(0.72 * 0.75, r.TypeOf(SurvivalDamageElement.Physical, SurvivalDamageForm.Dot).DamageTakenFactor, 6);
+        // 物理击中 = M_all * M_hit
+        Assert.Equal(0.72 * 0.81, r.TypeOf(SurvivalDamageElement.Physical, SurvivalDamageForm.Hit).DamageTakenFactor, 6);
+    }
+
+    [Fact]
+    public void Conversion_UsesTargetMitigation_KeepsForm_AndIgnoresNonShouDaoOrSkillText()
+    {
+        SurvivalValueResult r = Calc(30000, "40% 受到的物理伤害转化为火焰伤害", "+50% 火焰抗性");
+        double raw = 30000.0 / 57000.0;
+        double armorPhys = Math.Min(0.8, raw);
+        double armorNonPhys = Math.Min(0.8, raw * 0.6);
+
+        // 物理击中：0.6 按物理，0.4 按火焰击中（非物理护甲 60% + 火抗 50%）
+        double expectedHit = 0.6 * (1 - armorPhys) + 0.4 * (1 - armorNonPhys) * 0.5;
+        Assert.Equal(expectedHit, r.TypeOf(SurvivalDamageElement.Physical, SurvivalDamageForm.Hit).DamageTakenFactor, 6);
+
+        // 物理持续转 40% 火：保留持续形式，持续不吃护甲，只 0.4 部分吃 50% 火抗
+        Assert.Equal(0.6 + 0.4 * 0.5, r.TypeOf(SurvivalDamageElement.Physical, SurvivalDamageForm.Dot).DamageTakenFactor, 6);
+
+        // 不带「受到」或「该技能」的输出转换不计入生存
+        SurvivalValueResult outConv = Calc(0, "100% 物理伤害转化为火焰伤害", "+50% 火焰抗性", "该技能 100% 物理伤害转化为闪电伤害");
+        Assert.Equal(1.0, outConv.TypeOf(SurvivalDamageElement.Physical, SurvivalDamageForm.Hit).DamageTakenFactor, 6);
+        Assert.Empty(outConv.Conversions);
+    }
+
+    [Fact]
+    public void Conversion_Over100_ScalesProportionally_AndDoesNotChain()
+    {
+        // 物理→火 80% + 物理→冰 40%：总和 120% 等比缩放为 火 2/3、冰 1/3，未转换 0
+        SurvivalValueResult scaled = Calc(0, "80% 受到的物理伤害转化为火焰伤害", "40% 受到的物理伤害转化为冰冷伤害",
+            "+40% 火焰抗性", "+20% 冰冷抗性");
+        // 火承伤 0.6、冰承伤 0.8：D = (2/3)*0.6 + (1/3)*0.8 = 0.666666...
+        Assert.Equal((2.0 / 3) * 0.6 + (1.0 / 3) * 0.8, scaled.TypeOf(SurvivalDamageElement.Physical, SurvivalDamageForm.Hit).DamageTakenFactor, 6);
+
+        // 物理→腐蚀 100%，同时腐蚀→火 100%：不连锁，物理全变腐蚀（腐蚀抗性 80% → 0.2），而非变火
+        SurvivalValueResult noChain = Calc(0, "100% 受到的物理伤害转化为腐蚀伤害", "100% 受到的腐蚀伤害转化为火焰伤害",
+            "+80% 腐蚀抗性", "+50% 火焰抗性");
+        Assert.Equal(0.2, noChain.TypeOf(SurvivalDamageElement.Physical, SurvivalDamageForm.Hit).DamageTakenFactor, 6);
+        Assert.Equal(0.5, noChain.TypeOf(SurvivalDamageElement.Erosion, SurvivalDamageForm.Hit).DamageTakenFactor, 6);
+    }
+
+    [Fact]
+    public void Conversion_CompoundSourcesExpand_AndRandomElementSplitsEvenly()
+    {
+        // 随机元素：30% 物理伤害均分转火/冰/电
+        SurvivalValueResult rnd = Calc(0, "30% 受到的物理伤害转化为随机元素伤害",
+            "+60% 火焰抗性", "+30% 冰霜抗性"); // 火 K=0.4，冰 K=0.7，电 K=1.0，均值 = 2.1/3 = 0.7
+        Assert.Equal(0.7 * 1.0 + 0.3 * 0.7, rnd.TypeOf(SurvivalDamageElement.Physical, SurvivalDamageForm.Hit).DamageTakenFactor, 6);
+
+        // 复合源「物理和元素」= 物理+火+冰+电 四类各转 20% 给腐蚀（腐蚀抗性 40% → K=0.6），不含腐蚀自身
+        SurvivalValueResult comp = Calc(0, "20% 受到的物理和元素伤害转化为腐蚀伤害", "+40% 腐蚀抗性", "+20% 火焰抗性");
+        Assert.Equal(0.8 * 1.0 + 0.2 * 0.6, comp.TypeOf(SurvivalDamageElement.Physical, SurvivalDamageForm.Hit).DamageTakenFactor, 6);
+        Assert.Equal(0.8 * 0.8 + 0.2 * 0.6, comp.TypeOf(SurvivalDamageElement.Fire, SurvivalDamageForm.Hit).DamageTakenFactor, 6);
+        // 腐蚀自身未被列为源，保持只吃自身抗性（腐蚀抗 40% → K=0.6，无转走）
+        Assert.Equal(0.6, comp.TypeOf(SurvivalDamageElement.Erosion, SurvivalDamageForm.Hit).DamageTakenFactor, 6);
+    }
+
+    [Fact]
+    public void TalentNodeMultiplier_ScalesReductionPercent()
+    {
+        BuildAffixList list = new(
+            new[]
+            {
+                new BuildAffixGroup("天赋", "天赋", "天赋树", "", "#FFF",
+                    new[] { new BuildAffixLine("小型天赋", "3/3 点", "天赋点", "额外 -5% 受到的伤害", IsEmpty: false) })
+            },
+            Array.Empty<BuildAffixTab>(), 1, 1, 0);
+        SurvivalValueResult r = SurvivalValueCalculator.Calculate(0, ResistanceCalculator.Calculate(90, list), list);
+        // 3 点放大：5% * 3 = 15% 减伤 → M_all = 0.85
+        Assert.Equal(0.85, r.GeneralReductionFactor, 6);
+    }
+}

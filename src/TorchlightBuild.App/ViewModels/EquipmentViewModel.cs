@@ -776,6 +776,18 @@ public sealed class EquipmentViewModel : ObservableObject
         RefreshAll();
     }
 
+    /// <summary>关闭全部装备弹窗并从共享 <see cref="Loadout"/> 刷新槽位与装备库列表（导入配置后调用）。</summary>
+    public void ReloadFromState()
+    {
+        IsCraftDialogOpen = false;
+        IsLegendaryDialogOpen = false;
+        IsLegendaryAffixTierDialogOpen = false;
+        IsVoraxDialogOpen = false;
+        IsAffixEditorOpen = false;
+        RefreshAll();
+        AddStatusText = $"已载入装备库 {Loadout.Library.Count} 件，已穿戴 {Loadout.EquippedCount} 件。";
+    }
+
     private void RefreshAll()
     {
         foreach (EquipmentSlotRowViewModel row in SlotRows)

@@ -56,8 +56,14 @@ public class AffixStatCalculatorTests
         Assert.Equal(1.2, r.ExtraFactor, 6);
         Assert.Equal(6.5 * 1.1 * 1.2, r.ResultValue, 6);
         Assert.Equal(2, r.Contributions.Count);
-        Assert.Equal("基础移动速度", r.BaseLabel);
-        Assert.Equal("0%（6.5米）", r.BaseValueText);
+        Assert.Equal("基础值合计", r.BaseLabel);
+        Assert.Equal("6.5", r.BaseValueText);
+        Assert.Equal("百分比合计", r.FlatLabel);
+        Assert.Equal("+10%", r.FlatTotalText);
+        Assert.Equal("额外合计", r.PercentLabel);
+        Assert.Equal("+20%", r.PercentTotalText);
+        Assert.Equal("最终移动速度", r.ResultLabel);
+        Assert.Equal(r.ResultValue.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + " 米/秒", r.ValueText);
     }
 
     [Fact]
@@ -97,6 +103,42 @@ public class AffixStatCalculatorTests
         Assert.Equal(500, evasion.FlatTotal, 6);
         Assert.Equal(20, evasion.PercentTotal, 6);
         Assert.Equal("600", evasion.ValueText);
+    }
+
+    [Fact]
+    public void ArmorAndEvasion_IncludeDefenseValueInAdditivePercent_WithUnifiedFourCards()
+    {
+        BuildAffixList list = ListOf(
+            ("固有 1", "", "+1000 护甲值"),
+            ("前缀 1", "T1", "+20% 护甲值"),
+            ("前缀 2", "T1", "+15% 防御值"),
+            ("后缀 1", "T1", "+500 闪避值"),
+            ("后缀 2", "T1", "+10% 闪避值"),
+            ("词缀 3", "T1", "+40% 从胸甲获得的防御值"),
+            ("词缀 4", "T1", "额外 +25% 护甲值"));
+
+        StatAffixResult armor = One(CalcAffixStatRow.Armor, list);
+        Assert.Equal(1000, armor.FlatTotal, 6);
+        Assert.Equal(35, armor.PercentTotal, 6); // 20% 护甲值 + 15% 防御值（不含「从胸甲获得的防御值」）
+        Assert.Equal(1.25, armor.ExtraFactor, 6);
+        Assert.Equal(1000 * 1.35 * 1.25, armor.ResultValue, 6);
+        Assert.Equal("1688", armor.ValueText); // 1687.5 四舍五入
+        Assert.Equal("基础值合计", armor.BaseLabel);
+        Assert.Equal("1000", armor.BaseValueText);
+        Assert.Equal("百分比合计", armor.FlatLabel);
+        Assert.Equal("+35%", armor.FlatTotalText);
+        Assert.Equal("额外合计", armor.PercentLabel);
+        Assert.Equal("+25%", armor.PercentTotalText);
+        Assert.Equal("最终护甲值", armor.ResultLabel);
+
+        StatAffixResult evasion = One(CalcAffixStatRow.Evasion, list);
+        Assert.Equal(500, evasion.FlatTotal, 6);
+        Assert.Equal(25, evasion.PercentTotal, 6); // 10% 闪避值 + 15% 防御值
+        Assert.Equal("625", evasion.ValueText);
+        Assert.Equal("基础值合计", evasion.BaseLabel);
+        Assert.Equal("百分比合计", evasion.FlatLabel);
+        Assert.Equal("额外合计", evasion.PercentLabel);
+        Assert.Equal("最终闪避值", evasion.ResultLabel);
     }
 
     [Fact]
@@ -220,6 +262,24 @@ public class AffixStatCalculatorTests
         Assert.Equal(2, extra.Contributions.Count);
         Assert.Equal(56, extra.ResultValue, 4); // 1.3*1.2 - 1 = 56%
         Assert.Equal("+56%", extra.ValueText);
+    }
+
+    [Fact]
+    public void ExtraDamageBonus_IncludesTypedExtraDamage_AndExcludesCritMinionAndNonExtra()
+    {
+        BuildAffixList list = ListOf(
+            ("效果 1", "Lv.20", "技能持续时，额外 16.65% 法术伤害"),
+            ("效果 2", "T1", "额外 +20% 腐蚀伤害"),
+            ("效果 3", "T1", "近战技能额外 +27% 伤害"),
+            ("后缀 1", "T1", "+10% 法术伤害"),
+            ("后缀 2", "T1", "额外 +12% 法术暴击伤害"),
+            ("后缀 3", "T1", "额外 +20% 召唤物伤害"));
+
+        StatAffixResult extra = One(CalcAffixStatRow.ExtraDamageBonus, list);
+        Assert.Equal(3, extra.Contributions.Count);
+        double expectedFactor = 1.1665 * 1.2 * 1.27;
+        Assert.Equal(expectedFactor, extra.ExtraFactor, 6);
+        Assert.Equal((expectedFactor - 1) * 100, extra.ResultValue, 6);
     }
 
     [Fact]

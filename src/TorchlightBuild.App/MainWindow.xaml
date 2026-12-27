@@ -99,27 +99,45 @@
                             </StackPanel>
                         </StackPanel>
 
-                        <Border HorizontalAlignment="Right"
-                                VerticalAlignment="Center"
-                                Background="#121D2B"
-                                BorderBrush="#7A5A2B"
-                                BorderThickness="1"
-                                CornerRadius="3"
-                                Padding="10,5">
-                            <StackPanel Orientation="Horizontal">
-                                <Path Data="{StaticResource Icon.Diamond}"
-                                      Width="7" Height="7"
-                                      Stretch="Uniform"
-                                      Fill="{StaticResource Brush.Accent}"
-                                      VerticalAlignment="Center" />
-                                <TextBlock Text="骨架版 v0.1.0"
-                                           FontSize="11.5"
-                                           FontWeight="SemiBold"
-                                           Foreground="{StaticResource Brush.AccentBright}"
-                                           Margin="6,0,0,0"
-                                           VerticalAlignment="Center" />
-                            </StackPanel>
-                        </Border>
+                        <StackPanel Orientation="Horizontal"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Center">
+                            <Button Content="导出"
+                                    Command="{Binding ExportCommand}"
+                                    AutomationProperties.Name="导出配置"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    Padding="16,6"
+                                    FontSize="12.5"
+                                    ToolTip="导出当前角色、装备、技能、天赋配置为 JSON 文件" />
+                            <Button Content="导入"
+                                    Command="{Binding ImportCommand}"
+                                    AutomationProperties.Name="导入配置"
+                                    Style="{StaticResource GameButtonStyle}"
+                                    Padding="16,6"
+                                    Margin="8,0,10,0"
+                                    FontSize="12.5"
+                                    ToolTip="从 JSON 文件导入角色、装备、技能、天赋配置（导入前会清空原有这四类数据）" />
+                            <Border Background="#121D2B"
+                                    BorderBrush="#7A5A2B"
+                                    BorderThickness="1"
+                                    CornerRadius="3"
+                                    Padding="10,5"
+                                    VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="{StaticResource Icon.Diamond}"
+                                          Width="7" Height="7"
+                                          Stretch="Uniform"
+                                          Fill="{StaticResource Brush.Accent}"
+                                          VerticalAlignment="Center" />
+                                    <TextBlock Text="骨架版 v0.1.0"
+                                               FontSize="11.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{StaticResource Brush.AccentBright}"
+                                               Margin="6,0,0,0"
+                                               VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
                     </Grid>
 
                     <!-- Tab 行 -->

@@ -572,4 +572,40 @@ public class BuildAffixListTests
             }
         }
     }
+
+    [Fact]
+    public void ManaBoil_ExciteSkillGroup_ListsSingleNonDuplicatedEffectLine()
+    {
+        var state = new BuildState();
+        state.Skills.SetSkill(isPassive: false, row: 1, skillId: "Mana_Boil");
+        state.Skills.SetSkillLevel(isPassive: false, row: 1, level: 20);
+
+        BuildAffixList list = BuildAffixListBuilder.Build(state);
+        BuildAffixGroup group = Assert.Single(list.Groups, g => g.SourceTab == "技能" && g.ItemTitle == "魔力沸腾");
+
+        Assert.Equal("激发", group.SourceBadge);
+        BuildAffixLine line = Assert.Single(group.Lines);
+        Assert.Equal("效果 1", line.SlotLabel);
+        Assert.Equal("Lv.20", line.TierBadge);
+        Assert.Contains("额外", line.Text);
+        Assert.EndsWith("法术伤害", line.Text);
+        Assert.DoesNotContain("每秒消耗", line.Text);
+    }
+
+    [Fact]
+    public void ExciteSkillFromAffixList_ContributesToExtraDamageBonus()
+    {
+        var state = new BuildState();
+        state.Skills.SetSkill(isPassive: false, row: 1, skillId: "Mana_Boil");
+        state.Skills.SetSkillLevel(isPassive: false, row: 1, level: 1); // Lv.1 文本为「技能持续时，额外 +10% 法术伤害」
+
+        BuildAffixList list = BuildAffixListBuilder.Build(state);
+        var results = AffixStatCalculator.Calculate(state, list);
+        StatAffixResult extra = results[CalcAffixStatRow.ExtraDamageBonus];
+
+        StatAffixContribution contribution = Assert.Single(extra.Contributions);
+        Assert.Equal("魔力沸腾", contribution.ItemTitle);
+        Assert.Equal(10, extra.ResultValue, precision: 4);
+        Assert.Equal("+10%", extra.ValueText);
+    }
 }

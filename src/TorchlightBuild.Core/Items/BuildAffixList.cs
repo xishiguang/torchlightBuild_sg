@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using TorchlightBuild.Core.Equipment;
 using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Memories;
@@ -361,10 +362,34 @@ public static class BuildAffixListBuilder
             IsEmpty: false);
     }
 
+    // 抓取数据把占位变量错误替换成了整段效果文本（如魔力沸腾的「每秒消耗 技能持续时，额外 +10% 法术伤害 魔力」）：
+    // 「消耗」后紧跟非数字内容且分句内含逗号即判定为脏行，正常消耗文本（每秒消耗 12 魔力 / 消耗 2% 生命）不会命中。
+    private static readonly Regex CorruptedSkillCostPattern = new(
+        @"(?:每秒)?消耗\s+(?![\d(+.-])[^，\n]*，",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant,
+        TimeSpan.FromSeconds(1));
+
+    private static bool IsSkillAffixEffectLine(string line)
+    {
+        if (line.Length == 0 || line.EndsWith('：') || line.EndsWith(':'))
+        {
+            return false;
+        }
+
+        // 纯引导 / 失去效果的条件说明（如「魔力降至0时，失去该亢奋效果」）不算增益词缀行
+        if (line.Contains("失去该", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        return !CorruptedSkillCostPattern.IsMatch(line);
+    }
+
     /// <summary>
     /// 技能页 · 当前主技能栏携带的激发技能（主动技能中含「激发」标签）与光环技能（被动技能中含「光环」标签）分组：
     /// 每个技能一个分组（徽标为「激发」/「光环」，名称为技能名），按该槽位当前技能等级取 <see cref="Skill.TextAt"/> 的效果行
-    /// （跳过末尾为「：」的纯引导标题行），每条效果带 <c>Lv.等级</c> 徽标；普通主动/被动技能与辅助槽技能不列入。
+    /// （跳过末尾为「：」的引导标题行、抓取错位的重复消耗文本行及「失去该…效果」条件说明），每条效果带 <c>Lv.等级</c> 徽标；
+    /// 普通主动/被动技能与辅助槽技能不列入。
     /// </summary>
     private static IEnumerable<BuildAffixGroup> BuildSkillGroups(BuildState state)
     {
@@ -389,7 +414,7 @@ public static class BuildAffixListBuilder
                 List<string> effectLines = skill.TextAt(level)
                     .Split('\n')
                     .Select(l => l.Trim())
-                    .Where(l => l.Length > 0 && !l.EndsWith('：') && !l.EndsWith(':'))
+                    .Where(IsSkillAffixEffectLine)
                     .ToList();
 
                 var lines = new List<BuildAffixLine>(effectLines.Count);

@@ -153,6 +153,15 @@ public sealed class SkillNodeViewModel : ObservableObject
         OnPropertyChanged(nameof(ToolTipText));
     }
 
+    internal void SetSkillLevelSilent(int level)
+    {
+        int clamped = Math.Clamp(level, 1, SkillRules.MaxLevel(SkillKind.Support));
+        _skillLevel = clamped;
+        _selectedSkillLevelOption = SkillLevelOptions.First(o => o.Level == clamped);
+        OnPropertyChanged(nameof(SelectedSkillLevelOption));
+        NotifyLevelChanged();
+    }
+
     private void NotifyLevelChanged()
     {
         OnPropertyChanged(nameof(SkillLevel));
@@ -348,6 +357,15 @@ public sealed class SkillSlotRowViewModel : ObservableObject
         OnPropertyChanged(nameof(SkillFallbackText));
         OnPropertyChanged(nameof(SelectedSkillName));
         OnPropertyChanged(nameof(SkillToolTip));
+    }
+
+    internal void SetSkillLevelSilent(int level)
+    {
+        int clamped = Math.Clamp(level, 1, SkillRules.MaxLevel(IsPassive ? SkillKind.Passive : SkillKind.Active));
+        _skillLevel = clamped;
+        _selectedSkillLevelOption = SkillLevelOptions.First(o => o.Level == clamped);
+        OnPropertyChanged(nameof(SelectedSkillLevelOption));
+        NotifyLevelChanged();
     }
 
     private void NotifyLevelChanged()
