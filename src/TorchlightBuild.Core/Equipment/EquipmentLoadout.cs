@@ -44,8 +44,10 @@ public sealed class EquipmentAffixChoice
     /// <summary>原始区间模板文本（如 <c>+(23-25)% 生命返还</c>）；按 roll 渲染后的文本请用 <see cref="DisplayText"/>。</summary>
     public string Text => Tier.Text;
 
-    /// <summary>按当前所选 roll 值渲染后的展示文本（如 roll=24 → <c>+24% 生命返还</c>）。</summary>
-    public string DisplayText => Tier.TextForValues(_rollValues);
+    private string? _displayText;
+
+    /// <summary>按当前所选 roll 值渲染后的展示文本（如 roll=24 → <c>+24% 生命返还</c>）。实例不可变，渲染结果缓存复用。</summary>
+    public string DisplayText => _displayText ??= Tier.TextForValues(_rollValues);
 
     /// <summary>各数值区间当前选定的 roll 值（长度等于 <c>Tier.Ranges.Count</c>，固定值区间为其固定值）。</summary>
     public IReadOnlyList<double> RollValues => Array.AsReadOnly(_rollValues);
@@ -81,7 +83,8 @@ public sealed class EquipmentAffixChoice
 /// 所属装备类型 <see cref="Definition"/>（如 爪）与词缀库 <see cref="AffixSet"/> 构成。
 /// <para>
 /// 装备构成：固有词条（跟随基底，只读）+ 基础词条（仅珍品最多 2 条，非珍品不可选，见 <see cref="MaxBaseAffixCount"/>，可空可换可清）
-/// + 3 个前缀槽 + 3 个后缀槽。物品等级 100 为珍品装备：<see cref="DisplayName"/> 带「（珍品）」，仅珍品可选至臻词缀并拥有 2 个基础词条槽位。
+/// + 3 个前缀槽 + 3 个后缀槽。物品等级 100 为珍品装备：<see cref="DefaultDisplayName"/> 带「（珍品）」，仅珍品可选至臻词缀并拥有 2 个基础词条槽位。
+/// 每件装备可设置自定义备注名（<see cref="SetRemarkName"/>）：设置后 <see cref="DisplayName"/> 优先显示备注名，否则显示 <see cref="DefaultDisplayName"/>。
 /// 保存限制：至臻词缀最多 <see cref="MaxPinnacleCount"/> 条、进阶词缀最多 <see cref="MaxAdvancedCount"/> 条，
 /// 且同一词缀（同词缀族或同文本模板，跨基础词条 / 前缀 / 后缀池同样算重复）最多选择 1 次（固有词条由基底固定，不参与去重）。
 /// 违反规则时 <see cref="CanSave"/> 为 <c>false</c>，不允许保存装备。
@@ -108,11 +111,16 @@ public sealed class EquipmentInstance
     /// <summary>非珍品装备允许的最大基础词条条数（只有珍品装备才能选择基础词条，共 2 条）。</summary>
     public const int NonPricelessMaxBaseAffixCount = 0;
 
+    /// <summary>备注名最大长度（字符）。</summary>
+    public const int MaxRemarkNameLength = 20;
+
     private readonly EquipmentAffixChoice?[] _baseAffixes = new EquipmentAffixChoice?[BaseAffixSlotCount];
     private readonly EquipmentAffixChoice?[] _prefixes = new EquipmentAffixChoice?[CraftedSlotCount];
     private readonly EquipmentAffixChoice?[] _suffixes = new EquipmentAffixChoice?[CraftedSlotCount];
     private readonly List<string> _legendaryEntryTiers = new();
     private readonly List<double[]?> _legendaryEntryRollValues = new();
+    private readonly List<int> _legendaryEntryChoices = new();
+    private string? _remarkName;
 
     public EquipmentInstance(
         string instanceId,
@@ -174,10 +182,13 @@ public sealed class EquipmentInstance
         {
             foreach (LegendaryEquipmentEntry entry in legendary.Entries)
             {
-                _legendaryEntryTiers.Add(entry.Affix is not null ? normalizedTier : string.Empty);
-                _legendaryEntryRollValues.Add(entry.Affix is { } affix
+                bool selectableTier = entry.Affix is not null || entry.HasChoiceOptions;
+                _legendaryEntryTiers.Add(selectableTier ? normalizedTier : string.Empty);
+                LegendaryAffixDefinition? initialAffix = entry.Affix ?? (entry.HasChoiceOptions ? entry.ChoiceOptions[0] : null);
+                _legendaryEntryRollValues.Add(initialAffix is { } affix
                     ? DefaultRollValues(affix.FindTier(normalizedTier) ?? affix.T1)
                     : null);
+                _legendaryEntryChoices.Add(entry.HasChoiceOptions ? 0 : -1);
             }
         }
 
@@ -237,7 +248,7 @@ public sealed class EquipmentInstance
             int n1 = 0, n0 = 0;
             for (int i = 0; i < Legendary.Entries.Count; i++)
             {
-                if (Legendary.Entries[i].Affix is null)
+                if (Legendary.Entries[i].Affix is null && !Legendary.Entries[i].HasChoiceOptions)
                 {
                     continue;
                 }
@@ -271,14 +282,14 @@ public sealed class EquipmentInstance
     public string LegendaryEntryTierLabelAt(int entryIndex)
         => LegendaryEntryTierAt(entryIndex) is { Length: > 0 } tier ? "T" + tier : string.Empty;
 
-    /// <summary>单独设置第 <paramref name="entryIndex"/> 个词条位的词缀档位（<c>1</c> = T1 普通 / <c>0</c> = T0 侵蚀）；占位文本或非法参数返回 <c>false</c>。切换档位后该词条 roll 值重置为新档位满值。</summary>
+    /// <summary>单独设置第 <paramref name="entryIndex"/> 个词条位的词缀档位（<c>1</c> = T1 普通 / <c>0</c> = T0 侵蚀）；纯占位文本或非法参数返回 <c>false</c>。切换档位后该词条 roll 值重置为新档位满值。</summary>
     public bool SetLegendaryEntryTier(int entryIndex, string tier)
     {
         string normalized = (tier ?? string.Empty).Trim();
         if (Legendary is null
             || entryIndex < 0
             || entryIndex >= Legendary.Entries.Count
-            || Legendary.Entries[entryIndex].Affix is not { } affix
+            || ResolveLegendaryEntryAffix(entryIndex) is not { } affix
             || (normalized != LegendaryAffixTier.NormalTier && normalized != LegendaryAffixTier.CorrodedTier))
         {
             return false;
@@ -288,9 +299,75 @@ public sealed class EquipmentInstance
         {
             _legendaryEntryTiers[entryIndex] = normalized;
             _legendaryEntryRollValues[entryIndex] = DefaultRollValues(affix.FindTier(normalized) ?? affix.T1);
+            _legendaryAffixLinesCache = null;
         }
 
         return true;
+    }
+
+    /// <summary>带候选池的占位词条当前选中的候选下标；非候选池词条返回 <c>-1</c>。</summary>
+    public int LegendaryEntryChoiceIndexAt(int entryIndex)
+        => Legendary is not null && entryIndex >= 0 && entryIndex < _legendaryEntryChoices.Count
+            ? _legendaryEntryChoices[entryIndex]
+            : -1;
+
+    /// <summary>带候选池的占位词条当前选中候选词缀的 T1 modifierId（供导出持久化）；非候选池词条返回 <c>null</c>。</summary>
+    public string? LegendaryEntryChoiceModifierIdAt(int entryIndex)
+    {
+        LegendaryAffixDefinition? affix = ResolveLegendaryEntryAffix(entryIndex);
+        return Legendary is not null
+            && entryIndex >= 0
+            && entryIndex < Legendary.Entries.Count
+            && Legendary.Entries[entryIndex].Affix is null
+            && Legendary.Entries[entryIndex].HasChoiceOptions
+            && affix is not null
+            ? affix.T1.ModifierId
+            : null;
+    }
+
+    /// <summary>设置带候选池的占位词条所选中的候选词缀（如独行者之靴 4 种精密光环之一）；切换后该词条数值 roll 重置为新候选当前档位的满值。</summary>
+    public bool SetLegendaryEntryChoice(int entryIndex, int choiceIndex)
+    {
+        if (Legendary is null
+            || entryIndex < 0
+            || entryIndex >= Legendary.Entries.Count
+            || !Legendary.Entries[entryIndex].HasChoiceOptions
+            || choiceIndex < 0
+            || choiceIndex >= Legendary.Entries[entryIndex].ChoiceOptions.Count)
+        {
+            return false;
+        }
+
+        _legendaryEntryChoices[entryIndex] = choiceIndex;
+        LegendaryAffixDefinition affix = Legendary.Entries[entryIndex].ChoiceOptions[choiceIndex];
+        _legendaryEntryRollValues[entryIndex] = DefaultRollValues(affix.FindTier(LegendaryEntryTierAt(entryIndex)) ?? affix.T1);
+        _legendaryAffixLinesCache = null;
+        return true;
+    }
+
+    private LegendaryAffixDefinition? ResolveLegendaryEntryAffix(int entryIndex)
+    {
+        if (Legendary is null || entryIndex < 0 || entryIndex >= Legendary.Entries.Count)
+        {
+            return null;
+        }
+
+        LegendaryEquipmentEntry entry = Legendary.Entries[entryIndex];
+        if (entry.Affix is not null)
+        {
+            return entry.Affix;
+        }
+
+        if (entry.HasChoiceOptions && entryIndex < _legendaryEntryChoices.Count)
+        {
+            int idx = _legendaryEntryChoices[entryIndex];
+            if (idx >= 0 && idx < entry.ChoiceOptions.Count)
+            {
+                return entry.ChoiceOptions[idx];
+            }
+        }
+
+        return null;
     }
 
     /// <summary>获取第 <paramref name="entryIndex"/> 个词条位当前档位各数值项的 roll 值（与档位 <c>Ranges</c> 下标对齐；固定值项为其固定值）。占位文本或越界返回空列表。</summary>
@@ -313,7 +390,7 @@ public sealed class EquipmentInstance
         if (Legendary is null
             || entryIndex < 0
             || entryIndex >= Legendary.Entries.Count
-            || Legendary.Entries[entryIndex].Affix is not { } affix
+            || ResolveLegendaryEntryAffix(entryIndex) is not { } affix
             || _legendaryEntryRollValues[entryIndex] is not { } current
             || double.IsNaN(value)
             || double.IsInfinity(value))
@@ -328,6 +405,7 @@ public sealed class EquipmentInstance
         }
 
         current[rangeIndex] = SnapRollValue(tier.Ranges[rangeIndex], value);
+        _legendaryAffixLinesCache = null;
         return true;
     }
 
@@ -337,7 +415,7 @@ public sealed class EquipmentInstance
         if (Legendary is null
             || entryIndex < 0
             || entryIndex >= Legendary.Entries.Count
-            || Legendary.Entries[entryIndex].Affix is not { } affix
+            || ResolveLegendaryEntryAffix(entryIndex) is not { } affix
             || _legendaryEntryRollValues[entryIndex] is not { } current)
         {
             return false;
@@ -351,6 +429,7 @@ public sealed class EquipmentInstance
             current[i] = SnapRollValue(range, raw);
         }
 
+        _legendaryAffixLinesCache = null;
         return true;
     }
 
@@ -396,7 +475,7 @@ public sealed class EquipmentInstance
         string? common = null;
         for (int i = 0; i < Legendary.Entries.Count; i++)
         {
-            if (Legendary.Entries[i].Affix is null)
+            if (Legendary.Entries[i].Affix is null && !Legendary.Entries[i].HasChoiceOptions)
             {
                 continue;
             }
@@ -415,7 +494,9 @@ public sealed class EquipmentInstance
         return common ?? LegendaryAffixTier.NormalTier;
     }
 
-    /// <summary>传奇装备按页面顺序展示的词缀行（各真实词缀取自身所选 T1 / T0 档并按所选 roll 值渲染的文本，占位文本原样保留）；打造装备为空。</summary>
+    private string[]? _legendaryAffixLinesCache;
+
+    /// <summary>传奇装备按页面顺序展示的词缀行（各真实词缀取自身所选 T1 / T0 档并按所选 roll 值渲染文本；带候选池的占位词条渲染所选候选词缀并按数值 roll 渲染，其余占位文本原样保留）；打造装备为空。结果按实例缓存，修改档位/roll/光环候选时失效。</summary>
     public IReadOnlyList<string> LegendaryAffixLines
     {
         get
@@ -425,21 +506,27 @@ public sealed class EquipmentInstance
                 return Array.Empty<string>();
             }
 
-            var lines = new List<string>(Legendary.Entries.Count);
+            if (_legendaryAffixLinesCache is { } cached)
+            {
+                return cached;
+            }
+
+            var lines = new string[Legendary.Entries.Count];
             for (int i = 0; i < Legendary.Entries.Count; i++)
             {
                 LegendaryEquipmentEntry e = Legendary.Entries[i];
-                if (e.Affix is null)
+                if (ResolveLegendaryEntryAffix(i) is { } affix)
                 {
-                    lines.Add(e.Placeholder!);
+                    LegendaryAffixTier tier = affix.FindTier(_legendaryEntryTiers[i]) ?? affix.T1;
+                    lines[i] = tier.TextForValues(_legendaryEntryRollValues[i]);
                 }
                 else
                 {
-                    LegendaryAffixTier tier = e.Affix.FindTier(_legendaryEntryTiers[i]) ?? e.Affix.T1;
-                    lines.Add(tier.TextForValues(_legendaryEntryRollValues[i]));
+                    lines[i] = e.Placeholder!;
                 }
             }
 
+            _legendaryAffixLinesCache = lines;
             return lines;
         }
     }
@@ -480,10 +567,48 @@ public sealed class EquipmentInstance
     /// <summary>是否珍品装备（物品等级达到 100）：名称后带「（珍品）」，可选至臻词缀，并有 2 条基础词条槽位。</summary>
     public bool IsPriceless => ItemLevel == PricelessItemLevel;
 
-    /// <summary>装备显示名：传奇装备为传奇名；打造装备中物品等级 100（珍品）为「基底名（珍品）」，其余为「基底名」。</summary>
-    public string DisplayName => Legendary is not null
+    /// <summary>原始显示名（不含备注名）：传奇装备为传奇名；打造装备中物品等级 100（珍品）为「基底名（珍品）」，其余为「基底名」。</summary>
+    public string DefaultDisplayName => Legendary is not null
         ? Legendary.Name
         : IsPriceless ? $"{Base.Name}（珍品）" : Base.Name;
+
+    /// <summary>用户自定义的备注名（已去除首尾空白；未设置为 <c>null</c>）。</summary>
+    public string? RemarkName => _remarkName;
+
+    /// <summary>是否设置了备注名。</summary>
+    public bool HasRemarkName => !string.IsNullOrEmpty(_remarkName);
+
+    /// <summary>装备显示名：优先显示备注名（若已设置），否则显示 <see cref="DefaultDisplayName"/>。</summary>
+    public string DisplayName => HasRemarkName ? _remarkName! : DefaultDisplayName;
+
+    /// <summary>
+    /// 设置备注名：去除首尾空白，空字符串 / <c>null</c> 表示清除备注（恢复显示原名）；
+    /// 超过 <see cref="MaxRemarkNameLength"/> 个字符或包含换行 / 控制字符时抛 <see cref="ArgumentException"/>。
+    /// </summary>
+    public void SetRemarkName(string? remarkName)
+    {
+        string trimmed = (remarkName ?? string.Empty).Trim();
+        if (trimmed.Length == 0)
+        {
+            _remarkName = null;
+            return;
+        }
+
+        if (trimmed.Length > MaxRemarkNameLength)
+        {
+            throw new ArgumentException($"备注名最多 {MaxRemarkNameLength} 个字符，实际 {trimmed.Length} 个。", nameof(remarkName));
+        }
+
+        foreach (char ch in trimmed)
+        {
+            if (char.IsControl(ch))
+            {
+                throw new ArgumentException("备注名不能包含换行或其他控制字符。", nameof(remarkName));
+            }
+        }
+
+        _remarkName = trimmed;
+    }
 
     /// <summary>当前物品等级允许的基础词条槽位数（珍品 2 条，非珍品 1 条）。</summary>
     public int MaxBaseAffixCount => MaxBaseAffixCountForItemLevel(ItemLevel);
@@ -859,6 +984,7 @@ public sealed class EquipmentInstance
         ValidateItemLevel(other.ItemLevel);
         ItemLevel = other.ItemLevel;
         Rarity = other.Rarity;
+        _remarkName = other._remarkName;
         if (IsVorax)
         {
             ValidateStitchedLegendary(VoraxLimb, other.StitchedLegendary, other.StitchedLegendaryTier);
@@ -888,6 +1014,13 @@ public sealed class EquipmentInstance
             {
                 _legendaryEntryRollValues[i] = other._legendaryEntryRollValues[i]?.ToArray();
             }
+
+            for (int i = 0; i < _legendaryEntryChoices.Count && i < other._legendaryEntryChoices.Count; i++)
+            {
+                _legendaryEntryChoices[i] = other._legendaryEntryChoices[i];
+            }
+
+            _legendaryAffixLinesCache = null;
         }
     }
 

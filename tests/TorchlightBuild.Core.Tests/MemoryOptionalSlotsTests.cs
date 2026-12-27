@@ -73,6 +73,38 @@ public class MemoryOptionalSlotsTests
     }
 
     [Fact]
+    public void OnlyOneOfThreeHeroMemories_CanInstallRevivalAffix()
+    {
+        var loadout = new MemoryLoadout();
+        MemoryRevivalAffixDefinition sideEffect = Revival.All.First(a => a.Name == "万灵药的副作用");
+        MemoryRevivalAffixDefinition copybook = Revival.All.First(a => a.Name == "基础药理学抄本");
+
+        Assert.Null(loadout.RevivedMemory);
+        Assert.True(loadout.CanSetRevivalAffix(MemoryKind.Origin, sideEffect));
+        Assert.True(loadout.CanSetRevivalAffix(MemoryKind.Discipline, sideEffect));
+
+        loadout.SetRevivalAffix(MemoryKind.Origin, sideEffect);
+        Assert.Same(loadout.Origin, loadout.RevivedMemory);
+        Assert.Single(loadout.SelectedRevivalAffixes);
+        Assert.True(loadout.CanSetRevivalAffix(MemoryKind.Origin, copybook));
+        Assert.False(loadout.CanSetRevivalAffix(MemoryKind.Discipline, sideEffect));
+        Assert.False(loadout.CanSetRevivalAffix(MemoryKind.Progress, copybook));
+
+        // 换到守己的追忆时，本源的复苏词缀自动清空，保证三个英雄追忆中仅一件装配
+        loadout.SetRevivalAffix(MemoryKind.Discipline, copybook);
+        Assert.Null(loadout.Origin.RevivalAffix);
+        Assert.Equal(copybook, loadout.Discipline.RevivalAffix);
+        Assert.Null(loadout.Progress.RevivalAffix);
+        Assert.Same(loadout.Discipline, loadout.RevivedMemory);
+        Assert.Single(loadout.SelectedRevivalAffixes);
+
+        loadout.SetRevivalAffix(MemoryKind.Discipline, null);
+        Assert.Null(loadout.RevivedMemory);
+        Assert.Empty(loadout.SelectedRevivalAffixes);
+        Assert.True(loadout.CanSetRevivalAffix(MemoryKind.Progress, sideEffect));
+    }
+
+    [Fact]
     public void BaseAttributeBonus20_OnlyAvailableForRareAndPinnacle()
     {
         Assert.True(MemoryRules.CanHaveBaseAttributeBonus(MemoryRarity.Rare));

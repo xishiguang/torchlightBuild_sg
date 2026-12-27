@@ -26,6 +26,39 @@ public sealed class MemoryLoadout
     /// <summary>三个槽位，按槽位顺序（1 → 2 → 3）。</summary>
     public IReadOnlyList<MemoryState> All { get; }
 
+    /// <summary>
+    /// 追忆复苏后的基础特性追忆槽（0 号槽；安装「人造月亮：本源」复苏词条后开放）。
+    /// 为空表示未启用追忆复苏 / 未安装基础特性追忆。
+    /// </summary>
+    public MemoryState? BaseTraitMemory { get; private set; }
+
+    public bool HasBaseTraitMemory => BaseTraitMemory is not null;
+
+    /// <summary>基础特性追忆（0 号槽）对基础特性的等级加成；未启用时为 0。</summary>
+    public int BaseTraitLevelBonus => BaseTraitMemory?.TraitLevelBonus ?? 0;
+
+    /// <summary>启用 / 关闭追忆复苏基础特性追忆槽（本源追忆，基础与随机词缀数值 -60%）。关闭时清空该槽。</summary>
+    public void SetBaseTraitMemoryEnabled(bool enabled)
+    {
+        if (!enabled)
+        {
+            BaseTraitMemory = null;
+            return;
+        }
+
+        if (BaseTraitMemory is null)
+        {
+            BaseTraitMemory = new MemoryState(MemoryKind.Origin)
+            {
+                BaseAndRandomValueScale = MemoryRules.ArtificialMoonValueScale,
+            };
+        }
+    }
+
+    /// <summary>包含 0 号基础特性追忆槽的全部已启用槽位（先 1/2/3，再 0 号追忆复苏槽）。</summary>
+    public IReadOnlyList<MemoryState> AllWithBaseTrait
+        => BaseTraitMemory is null ? All : new[] { Origin, Discipline, Progress, BaseTraitMemory };
+
     /// <summary>按槽位编号（1 / 2 / 3）取追忆状态；槽位 0 不可选会抛 <see cref="ArgumentOutOfRangeException"/>。</summary>
     public MemoryState this[int slot] => slot switch
     {
@@ -57,11 +90,50 @@ public sealed class MemoryLoadout
     /// <summary>三个槽位是否都没有装配任何原本词条。</summary>
     public bool IsEmpty => All.All(m => !m.HasAnyAffix);
 
+    /// <summary>
+    /// 三个英雄追忆中唯一装配了追忆复苏词缀的那一件；均未装配时为 <c>null</c>。
+    /// 追忆复苏词缀只作用于英雄追忆，三个槽位中仅一件可以装上带复苏词缀的英雄追忆。
+    /// </summary>
+    public MemoryState? RevivedMemory => All.FirstOrDefault(m => m.RevivalAffix is not null);
+
     /// <summary>三个追忆上已选的追忆复苏词缀（独立可选栏，不占原本词条；角色最多只生效一条）。</summary>
     public IReadOnlyList<MemoryRevivalAffixDefinition> SelectedRevivalAffixes => All
         .Where(m => m.RevivalAffix is not null)
         .Select(m => m.RevivalAffix!)
         .ToList();
+
+    /// <summary>
+    /// 指定英雄追忆是否可以装配复苏词缀：传 <c>null</c>（清空）恒可；
+    /// 装配非空词缀时，仅当当前没有其他槽位已装复苏词缀（或已装的就是该槽位）才可。
+    /// </summary>
+    public bool CanSetRevivalAffix(MemoryKind kind, MemoryRevivalAffixDefinition? definition)
+    {
+        if (definition is null)
+        {
+            return true;
+        }
+
+        MemoryState? revived = RevivedMemory;
+        return revived is null || revived.Kind == kind;
+    }
+
+    /// <summary>
+    /// 为三个英雄追忆之一设置 / 清空复苏词缀（独立可选栏，不占原本词条）。
+    /// 设置时自动清空另外两个槽位的复苏词缀，确保三个英雄追忆中最多只有一件装配复苏词缀。
+    /// </summary>
+    public void SetRevivalAffix(MemoryKind kind, MemoryRevivalAffixDefinition? definition)
+    {
+        MemoryState target = this[kind];
+        foreach (MemoryState memory in All)
+        {
+            if (!ReferenceEquals(memory, target) && memory.RevivalAffix is not null)
+            {
+                memory.SetRevivalAffix(null);
+            }
+        }
+
+        target.SetRevivalAffix(definition);
+    }
 
     /// <summary>已开启「+20% 基础属性加成」独立可选栏的追忆数量（仅稀有 / 至臻可选）。</summary>
     public int BaseAttributeBonusCount => All.Count(m => m.HasBaseAttributeBonus20);
@@ -73,5 +145,7 @@ public sealed class MemoryLoadout
         {
             state.ClearAffixes();
         }
+
+        BaseTraitMemory?.ClearAffixes();
     }
 }

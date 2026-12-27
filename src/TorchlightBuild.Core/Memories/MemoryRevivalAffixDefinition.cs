@@ -3,8 +3,8 @@ using TorchlightBuild.Core.Affix;
 namespace TorchlightBuild.Core.Memories;
 
 /// <summary>
-/// 追忆复苏词缀的生效规则：这类词条只会作用于英雄追忆，且角色最多只生效一条。
-/// 与帮助手册「角色最多安装一枚已复苏的英雄追忆」一致。
+/// 追忆复苏词缀的生效规则：这类词条只会作用于英雄追忆；三个英雄追忆中仅一件可装配带复苏词缀的英雄追忆，
+/// 且最多只生效一条。与帮助手册「角色最多安装一枚已复苏的英雄追忆」一致。
 /// </summary>
 public static class MemoryRevivalRules
 {
@@ -18,7 +18,7 @@ public static class MemoryRevivalRules
     public const int MaxInstalledRevivedMemories = 1;
 
     /// <summary>界面与提示统一使用的规则说明。</summary>
-    public const string ScopeAndLimitNote = "仅作用于英雄追忆，最多只生效一条";
+    public const string ScopeAndLimitNote = "仅作用于英雄追忆，三个英雄追忆中仅一件可装配且最多只生效一条";
 
     /// <summary>英雄专属词缀的限定说明：仅限对应英雄能够生效并使用。</summary>
     public const string HeroLimitedNote = "仅限对应英雄及基础特性生效并使用";

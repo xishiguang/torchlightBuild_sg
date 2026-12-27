@@ -259,15 +259,22 @@ public sealed class LegendaryEquipmentEntry
         Affix = affix;
     }
 
-    /// <summary>创建一行占位文本（如「&lt;随机一条属性词缀&gt;」）。</summary>
-    public LegendaryEquipmentEntry(string placeholder)
+    /// <summary>创建一行占位文本（如「&lt;随机一条属性词缀&gt;」）；可附带可选候选词缀池（如独行者之靴随机精密光环）。</summary>
+    public LegendaryEquipmentEntry(string placeholder, IReadOnlyList<LegendaryAffixDefinition>? choiceOptions = null)
     {
         if (string.IsNullOrWhiteSpace(placeholder))
         {
             throw new ArgumentException("传奇装备的占位文本不能为空。", nameof(placeholder));
         }
 
+        if (choiceOptions is { Count: > 0 } && choiceOptions.Any(c => c is null))
+        {
+            throw new ArgumentException("占位文本的候选词缀池不能包含 null。", nameof(choiceOptions));
+        }
+
         Placeholder = placeholder;
+        ChoiceOptions = new ReadOnlyCollection<LegendaryAffixDefinition>(
+            choiceOptions is null ? new List<LegendaryAffixDefinition>() : choiceOptions.ToList());
     }
 
     /// <summary>真实词缀；占位文本行为 <c>null</c>。</summary>
@@ -276,7 +283,16 @@ public sealed class LegendaryEquipmentEntry
     /// <summary>占位文本（如「&lt;随机一条属性词缀&gt;」）；真实词缀行为 <c>null</c>。</summary>
     public string? Placeholder { get; }
 
-    /// <summary>是否是占位文本行（没有 modifierId，不进入词缀库页）。</summary>
+    /// <summary>
+    /// 占位文本可选择的候选词缀池（来自 tlidb 词条说明卡，如独行者之靴 4 种 20 级精密光环）；
+    /// 不进入装备固定词缀 <see cref="LegendaryEquipmentDefinition.Affixes"/> 与词缀库页。普通占位文本为空列表。
+    /// </summary>
+    public IReadOnlyList<LegendaryAffixDefinition> ChoiceOptions { get; } = Array.Empty<LegendaryAffixDefinition>();
+
+    /// <summary>是否带可选候选词缀池。</summary>
+    public bool HasChoiceOptions => ChoiceOptions.Count > 0;
+
+    /// <summary>是否是占位文本行（没有固定 modifierId，不进入词缀库页）。</summary>
     public bool IsPlaceholder => Affix is null;
 
     public override string ToString() => Affix is not null ? Affix.ToString() : Placeholder!;
@@ -384,6 +400,9 @@ public sealed class LegendaryEquipmentDefinition
 
     /// <summary>tlidb CDN 图标地址。</summary>
     public string IconUrl { get; }
+
+    /// <summary>本地图标文件名（Assets/Equipment/Legendary 下的 PNG，保持源图比例）。</summary>
+    public string IconFileName => IconFileNaming.ToPngFileName(IconUrl);
 
     /// <summary>数据来源地址（装备类型详情页 + <c>#传奇装备</c>）。</summary>
     public string SourceUrl { get; }

@@ -5,6 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
         Title="TorchlightBuild_sg · 火炬之光：无限 BD 模拟器"
+        Icon="pack://application:,,,/Assets/AppIcon.ico"
         Width="1340" Height="840"
         MinWidth="1140" MinHeight="700"
         WindowStartupLocation="CenterScreen"

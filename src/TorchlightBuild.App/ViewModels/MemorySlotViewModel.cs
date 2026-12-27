@@ -24,11 +24,23 @@ public sealed class MemorySlotViewModel : ObservableObject
     private Brush _titleBrush = DefaultTitleBrush;
     private Brush _stateBrush = DefaultStateBrush;
 
-    public MemorySlotViewModel(int index, MemoryDefinition? definition, ImageSource? icon, Action<MemorySlotViewModel> onSelect)
+    private readonly bool _isBaseTraitSlot;
+    private readonly string? _titleOverride;
+    private bool _isBaseSlotEnabled;
+
+    public MemorySlotViewModel(
+        int index,
+        MemoryDefinition? definition,
+        ImageSource? icon,
+        Action<MemorySlotViewModel> onSelect,
+        bool isBaseTraitSlot = false,
+        string? titleOverride = null)
     {
         Index = index;
         Definition = definition;
         Icon = icon;
+        _isBaseTraitSlot = isBaseTraitSlot;
+        _titleOverride = titleOverride;
         _stateText = IsSelectable ? "未装配" : "暂不可选";
         SelectCommand = new RelayCommand(() => onSelect(this));
     }
@@ -36,11 +48,28 @@ public sealed class MemorySlotViewModel : ObservableObject
     /// <summary>槽位编号：0 / 1 / 2 / 3。</summary>
     public int Index { get; }
 
-    /// <summary>槽位 0 不可选；1 / 2 / 3 有对应的追忆定义。</summary>
-    public bool IsSelectable => Index != 0 && Definition is not null;
+    /// <summary>槽位 0 为追忆复苏基础特性追忆（启用后可点选）；1 / 2 / 3 有对应的追忆定义。</summary>
+    public bool IsSelectable => Definition is not null && (Index != 0 || (_isBaseTraitSlot && _isBaseSlotEnabled));
 
-    /// <summary>槽位 0（或缺失数据）为锁定态，界面置灰且不可点选。</summary>
+    /// <summary>槽位 0 未启用追忆复苏（或缺失数据）为锁定态，界面置灰且不可点选。</summary>
     public bool IsLocked => !IsSelectable;
+
+    /// <summary>是否为 0 号基础特性追忆槽。</summary>
+    public bool IsBaseTraitSlot => _isBaseTraitSlot;
+
+    /// <summary>0 号基础特性追忆槽是否已由追忆复苏解锁。</summary>
+    public bool IsBaseSlotEnabled
+    {
+        get => _isBaseSlotEnabled;
+        set
+        {
+            if (SetProperty(ref _isBaseSlotEnabled, value))
+            {
+                OnPropertyChanged(nameof(IsSelectable));
+                OnPropertyChanged(nameof(IsLocked));
+            }
+        }
+    }
 
     /// <summary>该槽位的追忆定义（槽位 0 为 null）。</summary>
     public MemoryDefinition? Definition { get; }
@@ -52,8 +81,8 @@ public sealed class MemorySlotViewModel : ObservableObject
 
     public string IndexText => Index.ToString();
 
-    /// <summary>槽位标题：槽位 0 显示「追忆 0」，其余显示追忆全名（本源的追忆等）。</summary>
-    public string Title => Definition?.Name ?? "追忆 0";
+    /// <summary>槽位标题：追忆复苏槽显示「基础特性追忆」，其余显示追忆全名或「追忆 0」。</summary>
+    public string Title => _titleOverride ?? Definition?.Name ?? "追忆 0";
 
     /// <summary>槽位状态文案：稀有度 · 追忆等级（等级由稀有度绑定，如「稀有 · 30 级」；+ 对应特性等级加成）；槽位 0 为「暂不可选」。</summary>
     public string StateText
@@ -113,8 +142,9 @@ public sealed class MemorySlotViewModel : ObservableObject
         }
 
         string main = $"{memory.Rarity.DisplayName()} · {memory.Level} 级";
+        string traitLabel = _isBaseTraitSlot ? "基础特性" : "对应特性";
         StateText = memory.TraitLevelBonus > 0
-            ? $"{main}\n对应特性 +{memory.TraitLevelBonus}"
+            ? $"{main}\n{traitLabel} +{memory.TraitLevelBonus}"
             : main;
 
         // 底色 / 边框 / 文字颜色随稀有度变化：紫（稀有）/ 金（卓越）/ 红（至臻）

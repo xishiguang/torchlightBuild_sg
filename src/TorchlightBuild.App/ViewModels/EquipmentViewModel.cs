@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Windows.Media;
+using TorchlightBuild.App.Services;
 using TorchlightBuild.Core;
 using TorchlightBuild.Core.Equipment;
 
@@ -38,7 +39,7 @@ public sealed class EquipmentViewModel : ObservableObject
     private EquipmentInstance? _editingLegendaryInstance;
     private bool _isVoraxDialogOpen;
     private VoraxLimbDefinition? _selectedVoraxLimb;
-    private string _addStatusText = "点击右侧「新增打造装备」，选择类型与具体基底后开始打造（默认物品等级 100，打造中可切换）";
+    private string _addStatusText = string.Empty;
     private bool _isAffixEditorOpen;
     private EquipmentAffixEditorViewModel? _affixEditor;
 
@@ -110,6 +111,7 @@ public sealed class EquipmentViewModel : ObservableObject
         CloseVoraxDialogCommand = new RelayCommand(() => IsVoraxDialogOpen = false);
         ConfirmVoraxCommand = new RelayCommand(ConfirmVorax, () => _selectedVoraxLimb is not null);
         CloseAffixEditorCommand = new RelayCommand(CloseAffixEditor);
+        ToggleExpandAllLibraryCommand = new RelayCommand(ToggleExpandAllLibrary);
         RefreshAll();
     }
 
@@ -150,7 +152,7 @@ public sealed class EquipmentViewModel : ObservableObject
     public EquipmentInstance? EditingLegendaryInstance => _editingLegendaryInstance;
 
     public string LegendaryAffixTierDialogTitle => _editingLegendaryInstance is { } inst
-        ? $"{inst.DisplayName} · 词缀阶级与 roll 值"
+        ? $"{(inst.HasRemarkName ? $"{inst.DisplayName}（原名：{inst.DefaultDisplayName}）" : inst.DisplayName)} · 词缀阶级与 roll 值"
         : "传奇装备词缀阶级与 roll 值";
 
     public string LegendaryAffixTierSummaryText => _editingLegendaryInstance is { Legendary: { } leg } inst
@@ -265,9 +267,9 @@ public sealed class EquipmentViewModel : ObservableObject
         ? (_selectedCraftCategory is null
             ? "尚未选择类型与具体基底"
             : _selectedCraftWeaponTypeId is { Length: > 0 } typeId
-                ? $"已选类型：{_selectedCraftCategory.Value.DisplayName()} / {WeaponTypeName(typeId)}，请选择具体装备基底"
-                : $"已选类型：{_selectedCraftCategory.Value.DisplayName()}，请选择具体装备基底")
-        : $"已选：{_selectedCraftBase.CategoryName} / {_selectedCraftBase.TypeName} · {_selectedCraftBase.Name}（珍品） · 默认物品等级 {EquipmentInstance.DefaultItemLevel}（进入打造后可切换）";
+                ? $"已选类型：{_selectedCraftCategory.Value.DisplayName()} / {WeaponTypeName(typeId)}"
+                : $"已选类型：{_selectedCraftCategory.Value.DisplayName()}")
+        : $"已选：{_selectedCraftBase.CategoryName} / {_selectedCraftBase.TypeName} · {_selectedCraftBase.Name}（珍品）";
 
     /// <summary>词缀编辑弹窗是否展开。</summary>
     public bool IsAffixEditorOpen
@@ -358,6 +360,26 @@ public sealed class EquipmentViewModel : ObservableObject
 
     public ObservableCollection<EquipmentLibraryItemViewModel> LibraryItems { get; }
 
+    /// <summary>装备库卡片的收起状态（InstanceId → 是否收起；缺省为展开）。刷新装备库（穿戴 / 移除 / 保存词缀）时保留各卡片的展开 / 收起状态。</summary>
+    private readonly Dictionary<string, bool> _libraryCollapsed = new(StringComparer.Ordinal);
+
+    /// <summary>装备库「全部收起 / 全部展开」按钮文案：有任一卡片展开时显示「全部收起」，全部收起时显示「全部展开」。</summary>
+    public string LibraryExpandAllText => LibraryItems.Any(i => i.IsExpanded) ? "全部收起" : "全部展开";
+
+    /// <summary>全部展开 / 全部收起装备库卡片（收起后卡片只显示名称与三个功能按钮）。</summary>
+    public RelayCommand ToggleExpandAllLibraryCommand { get; }
+
+    private void ToggleExpandAllLibrary()
+    {
+        bool collapse = LibraryItems.Any(i => i.IsExpanded);
+        foreach (EquipmentLibraryItemViewModel item in LibraryItems)
+        {
+            item.IsExpanded = !collapse;
+        }
+
+        OnPropertyChanged(nameof(LibraryExpandAllText));
+    }
+
     public string LibraryCountText => $"{Loadout.Library.Count} 件";
 
     public string EquippedCountText => $"已装备 {Loadout.EquippedCount} / {EquipmentLoadout.SlotCount}";
@@ -369,8 +391,16 @@ public sealed class EquipmentViewModel : ObservableObject
     public string AddStatusText
     {
         get => _addStatusText;
-        private set => SetProperty(ref _addStatusText, value);
+        private set
+        {
+            if (SetProperty(ref _addStatusText, value))
+            {
+                OnPropertyChanged(nameof(HasAddStatusText));
+            }
+        }
     }
+
+    public bool HasAddStatusText => AddStatusText.Length > 0;
 
     private void OpenCraftDialog()
     {
@@ -725,7 +755,9 @@ public sealed class EquipmentViewModel : ObservableObject
                 inst.LegendaryEntryTierAt(i),
                 OnLegendaryEntryTierSelected,
                 inst.LegendaryEntryRollValuesAt(i),
-                OnLegendaryEntryRollChanged);
+                OnLegendaryEntryRollChanged,
+                inst.LegendaryEntryChoiceIndexAt(i),
+                OnLegendaryEntryChoiceChanged);
             LegendaryEntryTierRows.Add(row);
         }
     }
@@ -738,7 +770,7 @@ public sealed class EquipmentViewModel : ObservableObject
             return;
         }
 
-        row.Refresh(option.Tier, inst.LegendaryEntryRollValuesAt(row.EntryIndex));
+        row.Refresh(option.Tier, inst.LegendaryEntryRollValuesAt(row.EntryIndex), inst.LegendaryEntryChoiceIndexAt(row.EntryIndex));
         OnPropertyChanged(nameof(LegendaryAffixTierSummaryText));
         AddStatusText = $"已调整 {inst.DisplayName} 词缀 {row.EntryIndex + 1} 阶级为 {option.Label}（roll 重置为该档位满值，可继续调整）";
         RefreshAll();
@@ -752,9 +784,23 @@ public sealed class EquipmentViewModel : ObservableObject
             return;
         }
 
-        row.Refresh(inst.LegendaryEntryTierAt(row.EntryIndex), inst.LegendaryEntryRollValuesAt(row.EntryIndex));
+        row.Refresh(inst.LegendaryEntryTierAt(row.EntryIndex), inst.LegendaryEntryRollValuesAt(row.EntryIndex), inst.LegendaryEntryChoiceIndexAt(row.EntryIndex));
         OnPropertyChanged(nameof(LegendaryAffixTierSummaryText));
         AddStatusText = $"已调整 {inst.DisplayName} 词条 {row.EntryIndex + 1} roll 值（{field.LabelText}）为 {EquipmentAffixRange.FormatNumber(field.SelectedValue)}";
+        RefreshAll();
+    }
+
+    private void OnLegendaryEntryChoiceChanged(EquipmentLegendaryEntryTierRowViewModel row, LegendaryEntryChoiceOptionViewModel choice)
+    {
+        EquipmentInstance? inst = _editingLegendaryInstance;
+        if (inst is null || !inst.SetLegendaryEntryChoice(row.EntryIndex, choice.Index))
+        {
+            return;
+        }
+
+        row.Refresh(inst.LegendaryEntryTierAt(row.EntryIndex), inst.LegendaryEntryRollValuesAt(row.EntryIndex), inst.LegendaryEntryChoiceIndexAt(row.EntryIndex));
+        OnPropertyChanged(nameof(LegendaryAffixTierSummaryText));
+        AddStatusText = $"已调整 {inst.DisplayName} 词条 {row.EntryIndex + 1} 随机光环 roll 为 {inst.LegendaryAffixLines[row.EntryIndex]}";
         RefreshAll();
     }
 
@@ -850,8 +896,47 @@ public sealed class EquipmentViewModel : ObservableObject
                 onRemove: item =>
                 {
                     Loadout.Remove(item.Instance.InstanceId);
+                    _libraryCollapsed.Remove(item.Instance.InstanceId);
                     AddStatusText = $"已从装备库移除：{item.Name}";
                     RefreshAll();
+                },
+                onRemarkChanged: (item, remark) =>
+                {
+                    try
+                    {
+                        item.Instance.SetRemarkName(remark);
+                    }
+                    catch (ArgumentException ex)
+                    {
+                        string message = ex.Message;
+                        int suffix = message.IndexOf(" (Parameter", StringComparison.Ordinal);
+                        if (suffix > 0)
+                        {
+                            message = message[..suffix];
+                        }
+
+                        AddStatusText = $"备注名未保存：{message}";
+                        return;
+                    }
+
+                    AddStatusText = item.Instance.HasRemarkName
+                        ? $"已设置备注名：{item.Instance.DisplayName}（原名：{item.Instance.DefaultDisplayName}）"
+                        : $"已清除备注名：{item.Instance.DefaultDisplayName}";
+                    RefreshAll();
+                },
+                isExpanded: !_libraryCollapsed.TryGetValue(instance.InstanceId, out bool collapsed) || !collapsed,
+                onExpandedChanged: (item, expanded) =>
+                {
+                    if (expanded)
+                    {
+                        _libraryCollapsed.Remove(item.Instance.InstanceId);
+                    }
+                    else
+                    {
+                        _libraryCollapsed[item.Instance.InstanceId] = true;
+                    }
+
+                    OnPropertyChanged(nameof(LibraryExpandAllText));
                 }));
         }
 
@@ -859,6 +944,7 @@ public sealed class EquipmentViewModel : ObservableObject
         OnPropertyChanged(nameof(EquippedCountText));
         OnPropertyChanged(nameof(HasLibraryItems));
         OnPropertyChanged(nameof(ShowLibraryEmpty));
+        OnPropertyChanged(nameof(LibraryExpandAllText));
         _equipmentChanged?.Invoke();
     }
 }
@@ -878,7 +964,7 @@ public sealed class EquipmentSlotOptionViewModel
         NameBrush = EquipmentBrushHelper.FromHex(NameColorHex);
         ToolTipText = instance is null
             ? $"{label}：无（不装备物品）"
-            : $"{label}：{instance.DisplayName}（{instance.Rarity.DisplayName()}装备 · {instance.Definition.CategoryName} · {instance.Definition.Name}）\n{EquipmentFormatHelper.FullAffixText(instance)}";
+            : $"{label}：{instance.DisplayName}{(instance.HasRemarkName ? $"（原名：{instance.DefaultDisplayName}）" : string.Empty)}（{instance.Rarity.DisplayName()}装备 · {instance.Definition.CategoryName} · {instance.Definition.Name}）\n{EquipmentFormatHelper.FullAffixText(instance)}";
     }
 
     public EquipmentInstance? Instance { get; }
@@ -895,6 +981,13 @@ public sealed class EquipmentSlotOptionViewModel
     public bool HasItem => Instance is not null;
 
     public string RarityText => Instance is null ? string.Empty : Instance.Rarity.DisplayName() + "装备";
+
+    /// <summary>槽位下拉项图标（按传奇 / 渴瘾 / 基底顺序取图；保持源图比例）。</summary>
+    public ImageSource? IconSource => AssetImages.EquipmentIcon(Instance);
+
+    public bool HasIcon => IconSource is not null;
+
+    public string OptionSubtitle => Instance is null ? "未装备" : $"{RarityText} · {CategoryName}";
 
     public string NameColorHex { get; }
 
@@ -999,26 +1092,99 @@ public sealed class EquipmentSlotRowViewModel : ObservableObject
     }
 }
 
-/// <summary>中间「装备库」的一张物品卡片。</summary>
-public sealed class EquipmentLibraryItemViewModel
+/// <summary>中间「装备库」的一张物品卡片：可展开（显示品质 / 类型 / 物品等级胶囊、词缀计数与词缀摘要）或收起（只显示名称与三个功能按钮）。</summary>
+public sealed class EquipmentLibraryItemViewModel : ObservableObject
 {
+    private readonly Action<EquipmentLibraryItemViewModel, bool>? _onExpandedChanged;
+    private readonly Action<EquipmentLibraryItemViewModel, string?> _onRemarkChanged;
+    private bool _isExpanded;
+    private string _remarkInput;
+
     public EquipmentLibraryItemViewModel(
         EquipmentInstance instance,
         Action<EquipmentLibraryItemViewModel> onEditAffix,
         Action<EquipmentLibraryItemViewModel> onEditLegendaryTiers,
         Action<EquipmentLibraryItemViewModel> onEquip,
-        Action<EquipmentLibraryItemViewModel> onRemove)
+        Action<EquipmentLibraryItemViewModel> onRemove,
+        bool isExpanded = true,
+        Action<EquipmentLibraryItemViewModel, bool>? onExpandedChanged = null,
+        Action<EquipmentLibraryItemViewModel, string?>? onRemarkChanged = null)
     {
         Instance = instance;
+        _isExpanded = isExpanded;
+        _onExpandedChanged = onExpandedChanged;
+        _onRemarkChanged = onRemarkChanged ?? ((_, _) => { });
+        _remarkInput = instance.RemarkName ?? string.Empty;
         EditAffixCommand = new RelayCommand(() => onEditAffix(this));
         EditLegendaryTiersCommand = new RelayCommand(() => onEditLegendaryTiers(this));
         EquipCommand = new RelayCommand(() => onEquip(this));
         RemoveCommand = new RelayCommand(() => onRemove(this));
+        ToggleExpandCommand = new RelayCommand(() => IsExpanded = !IsExpanded);
+        SaveRemarkCommand = new RelayCommand(() => _onRemarkChanged(this, RemarkInput));
+        ClearRemarkCommand = new RelayCommand(() =>
+        {
+            RemarkInput = string.Empty;
+            _onRemarkChanged(this, null);
+        });
     }
 
     public EquipmentInstance Instance { get; }
 
+    /// <summary>卡片是否展开：true = 显示完整详情（胶囊、词缀计数、词缀摘要、备注名输入与底部按钮行）；false = 收起，只显示名称与三个功能按钮。</summary>
+    public bool IsExpanded
+    {
+        get => _isExpanded;
+        set
+        {
+            if (SetProperty(ref _isExpanded, value))
+            {
+                OnPropertyChanged(nameof(IsCollapsed));
+                OnPropertyChanged(nameof(ShowOriginalName));
+                _onExpandedChanged?.Invoke(this, value);
+            }
+        }
+    }
+
+    /// <summary>卡片是否收起（<see cref="IsExpanded"/> 取反）。</summary>
+    public bool IsCollapsed => !_isExpanded;
+
+    /// <summary>点击卡片左侧箭头 / 卡片按钮切换展开与收起。</summary>
+    public RelayCommand ToggleExpandCommand { get; }
+
+    public ImageSource? IconSource => AssetImages.EquipmentIcon(Instance);
+
     public string Name => Instance.DisplayName;
+
+    /// <summary>备注名输入框文本（保存后写入 <see cref="EquipmentInstance.SetRemarkName"/>，清空保存即恢复原名）。</summary>
+    public string RemarkInput
+    {
+        get => _remarkInput;
+        set
+        {
+            if (SetProperty(ref _remarkInput, value ?? string.Empty))
+            {
+                OnPropertyChanged(nameof(ShowClearRemark));
+            }
+        }
+    }
+
+    /// <summary>备注名最大长度（绑定输入框 MaxLength）。</summary>
+    public int MaxRemarkLength => EquipmentInstance.MaxRemarkNameLength;
+
+    /// <summary>是否已设置备注名（名称旁显示原名提示）。</summary>
+    public bool HasRemarkName => Instance.HasRemarkName;
+
+    /// <summary>名称旁的原名提示文本（仅设置了备注名且卡片展开时显示）。</summary>
+    public string OriginalNameText => $"原：{Instance.DefaultDisplayName}";
+
+    public bool ShowOriginalName => IsExpanded && Instance.HasRemarkName;
+
+    /// <summary>「清除」按钮可见性：已有备注名或输入框有内容时显示。</summary>
+    public bool ShowClearRemark => Instance.HasRemarkName || !string.IsNullOrWhiteSpace(_remarkInput);
+
+    public RelayCommand SaveRemarkCommand { get; }
+
+    public RelayCommand ClearRemarkCommand { get; }
 
     public string NameColorHex => Instance.Rarity.ColorHex();
 
@@ -1056,7 +1222,7 @@ public sealed class EquipmentLibraryItemViewModel
 
     public string AffixSummary => EquipmentFormatHelper.ShortAffixText(Instance);
 
-    public string ToolTipText => $"{Name}（{CategoryName} · {TypeName}）\n{EquipmentFormatHelper.FullAffixText(Instance)}";
+    public string ToolTipText => $"{Name}{(HasRemarkName ? $"（原名：{Instance.DefaultDisplayName}）" : string.Empty)}（{CategoryName} · {TypeName}）\n{EquipmentFormatHelper.FullAffixText(Instance)}";
 
     public string InstanceTag => $"#{Instance.InstanceId.TrimStart('e')}";
 
@@ -1132,6 +1298,8 @@ public sealed class EquipmentVoraxLimbOptionViewModel : ObservableObject
 
     public VoraxLimbDefinition Limb { get; }
 
+    public ImageSource? IconSource => AssetImages.VoraxLimbIcon(Limb.IconFileName);
+
     public string Name => Limb.Name;
 
     public string CategoryName => Limb.CategoryName;
@@ -1161,6 +1329,8 @@ public sealed class EquipmentCraftBaseOptionViewModel : ObservableObject
     }
 
     public EquipmentBaseDefinition Base { get; }
+
+    public ImageSource? IconSource => AssetImages.EquipmentBaseIcon(Base.IconFileName);
 
     public string Name => Base.Name;
 
@@ -1245,6 +1415,8 @@ public sealed class EquipmentLegendaryOptionViewModel
     }
 
     public LegendaryEquipmentDefinition Definition { get; }
+
+    public ImageSource? IconSource => AssetImages.LegendaryEquipmentIcon(Definition.IconFileName);
 
     public string Name => Definition.Name;
 
@@ -1345,16 +1517,36 @@ public sealed class LegendaryEntryTierOptionViewModel
     public string ToolTip { get; }
 }
 
-/// <summary>传奇装备逐条词缀阶级弹窗中的一行：显示按 roll 渲染的词缀文本、T1/T0 下拉框、各波动区间的 roll 下拉框与两档区间预览；占位文本只读展示。</summary>
+/// <summary>传奇装备随机池词条的候选光环选项（如独行者之靴 4 种精密光环）。</summary>
+public sealed class LegendaryEntryChoiceOptionViewModel
+{
+    public LegendaryEntryChoiceOptionViewModel(int index, string label, string toolTip)
+    {
+        Index = index;
+        Label = label;
+        ToolTip = toolTip;
+    }
+
+    public int Index { get; }
+
+    public string Label { get; }
+
+    public string ToolTip { get; }
+}
+
+/// <summary>传奇装备逐条词缀阶级弹窗中的一行：显示按 roll 渲染的词缀文本、T1/T0 下拉框、候选光环与数值区间 roll 下拉框及预览；纯占位文本只读展示。</summary>
 public sealed class EquipmentLegendaryEntryTierRowViewModel : ObservableObject
 {
     private readonly Action<EquipmentLegendaryEntryTierRowViewModel, LegendaryEntryTierOptionViewModel> _onSelected;
     private readonly Action<EquipmentLegendaryEntryTierRowViewModel, EquipmentAffixRollFieldViewModel>? _onRollChanged;
+    private readonly Action<EquipmentLegendaryEntryTierRowViewModel, LegendaryEntryChoiceOptionViewModel>? _onChoiceChanged;
     private string _text = string.Empty;
     private string _tierBadge = string.Empty;
     private SolidColorBrush _tierBadgeBrush = EquipmentBrushHelper.FromHex("#E8C478");
     private LegendaryEntryTierOptionViewModel? _selectedOption;
     private IReadOnlyList<EquipmentAffixRollFieldViewModel> _rollFields = Array.Empty<EquipmentAffixRollFieldViewModel>();
+    private IReadOnlyList<LegendaryEntryChoiceOptionViewModel> _choiceOptions = Array.Empty<LegendaryEntryChoiceOptionViewModel>();
+    private LegendaryEntryChoiceOptionViewModel? _selectedChoice;
     private bool _suppressCallback;
 
     public EquipmentLegendaryEntryTierRowViewModel(
@@ -1363,13 +1555,16 @@ public sealed class EquipmentLegendaryEntryTierRowViewModel : ObservableObject
         string initialTier,
         Action<EquipmentLegendaryEntryTierRowViewModel, LegendaryEntryTierOptionViewModel> onSelected,
         IReadOnlyList<double>? initialRollValues = null,
-        Action<EquipmentLegendaryEntryTierRowViewModel, EquipmentAffixRollFieldViewModel>? onRollChanged = null)
+        Action<EquipmentLegendaryEntryTierRowViewModel, EquipmentAffixRollFieldViewModel>? onRollChanged = null,
+        int initialChoiceIndex = 0,
+        Action<EquipmentLegendaryEntryTierRowViewModel, LegendaryEntryChoiceOptionViewModel>? onChoiceChanged = null)
     {
         EntryIndex = entryIndex;
         Entry = entry;
         HasAffix = entry.Affix is not null;
         _onSelected = onSelected;
         _onRollChanged = onRollChanged;
+        _onChoiceChanged = onChoiceChanged;
         string t0ToolTip = entry.Affix is { } a ? a.T0.Text : string.Empty;
         string t1ToolTip = entry.Affix is { } a2 ? a2.T1.Text : string.Empty;
         Options = new[]
@@ -1377,9 +1572,23 @@ public sealed class EquipmentLegendaryEntryTierRowViewModel : ObservableObject
             new LegendaryEntryTierOptionViewModel(LegendaryAffixTier.NormalTier, "T1 普通", t1ToolTip),
             new LegendaryEntryTierOptionViewModel(LegendaryAffixTier.CorrodedTier, "T0 侵蚀", t0ToolTip),
         };
-        T1Preview = entry.Affix is { } affix ? "T1 普通：" + SingleLine(affix.T1.Text) : string.Empty;
-        T0Preview = entry.Affix is { } affix0 ? "T0 侵蚀：" + SingleLine(affix0.T0.Text) : string.Empty;
-        Refresh(initialTier, initialRollValues);
+        if (entry.Affix is { } affix)
+        {
+            T1Preview = "T1 普通：" + SingleLine(affix.T1.Text);
+            T0Preview = "T0 侵蚀：" + SingleLine(affix.T0.Text);
+        }
+        else if (entry.HasChoiceOptions)
+        {
+            T1Preview = "T1 普通池：" + SingleLine(string.Join(" / ", entry.ChoiceOptions.Select(c => c.T1.Text)));
+            T0Preview = "T0 侵蚀池：" + SingleLine(string.Join(" / ", entry.ChoiceOptions.Select(c => c.T0.Text)));
+        }
+        else
+        {
+            T1Preview = string.Empty;
+            T0Preview = string.Empty;
+        }
+
+        Refresh(initialTier, initialRollValues, initialChoiceIndex);
     }
 
     public int EntryIndex { get; }
@@ -1390,7 +1599,9 @@ public sealed class EquipmentLegendaryEntryTierRowViewModel : ObservableObject
 
     public bool HasAffix { get; }
 
-    public bool IsPlaceholder => !HasAffix;
+    public bool HasTierSelection => HasAffix || Entry.HasChoiceOptions;
+
+    public bool IsPlaceholder => !HasTierSelection;
 
     public IReadOnlyList<LegendaryEntryTierOptionViewModel> Options { get; }
 
@@ -1403,11 +1614,47 @@ public sealed class EquipmentLegendaryEntryTierRowViewModel : ObservableObject
             if (SetProperty(ref _rollFields, value))
             {
                 OnPropertyChanged(nameof(HasRollFields));
+                OnPropertyChanged(nameof(HasAnyRollOptions));
             }
         }
     }
 
     public bool HasRollFields => RollFields.Count > 0;
+
+    /// <summary>随机池候选词缀下拉项（独行者之靴随机精密光环等）；非随机池词条为空。</summary>
+    public IReadOnlyList<LegendaryEntryChoiceOptionViewModel> ChoiceOptions
+    {
+        get => _choiceOptions;
+        private set
+        {
+            if (SetProperty(ref _choiceOptions, value))
+            {
+                OnPropertyChanged(nameof(HasChoices));
+                OnPropertyChanged(nameof(HasAnyRollOptions));
+            }
+        }
+    }
+
+    public bool HasChoices => ChoiceOptions.Count > 0;
+
+    public bool HasAnyRollOptions => HasRollFields || HasChoices;
+
+    public LegendaryEntryChoiceOptionViewModel? SelectedChoice
+    {
+        get => _selectedChoice;
+        set
+        {
+            if (!SetProperty(ref _selectedChoice, value))
+            {
+                return;
+            }
+
+            if (!_suppressCallback && value is not null)
+            {
+                _onChoiceChanged?.Invoke(this, value);
+            }
+        }
+    }
 
     public string T1Preview { get; }
 
@@ -1456,20 +1703,46 @@ public sealed class EquipmentLegendaryEntryTierRowViewModel : ObservableObject
         }
     }
 
-    /// <summary>根据实例当前档位与 roll 值刷新本行显示文本、roll 下拉框与选中项（不触发回写回调）。</summary>
-    public void Refresh(string tier, IReadOnlyList<double>? rollValues = null)
+    /// <summary>根据实例当前档位、roll 值与随机池选中项刷新本行显示文本、下拉框与选中状态（不触发回写回调）。</summary>
+    public void Refresh(string tier, IReadOnlyList<double>? rollValues = null, int choiceIndex = 0)
     {
         _suppressCallback = true;
         try
         {
-            LegendaryAffixTier? currentTier = Entry.Affix is { } affix
-                ? affix.FindTier(tier) ?? affix.T1
-                : null;
+            string effectiveTier = string.IsNullOrEmpty(tier) ? LegendaryAffixTier.NormalTier : tier;
+            LegendaryAffixTier? currentTier = null;
+            if (Entry.Affix is { } affix)
+            {
+                currentTier = affix.FindTier(effectiveTier) ?? affix.T1;
+                ChoiceOptions = Array.Empty<LegendaryEntryChoiceOptionViewModel>();
+                SelectedChoice = null;
+            }
+            else if (Entry.HasChoiceOptions)
+            {
+                int idx = Math.Clamp(choiceIndex, 0, Entry.ChoiceOptions.Count - 1);
+                currentTier = Entry.ChoiceOptions[idx].FindTier(effectiveTier) ?? Entry.ChoiceOptions[idx].T1;
+                var choices = new List<LegendaryEntryChoiceOptionViewModel>(Entry.ChoiceOptions.Count);
+                for (int i = 0; i < Entry.ChoiceOptions.Count; i++)
+                {
+                    LegendaryAffixTier itemTier = Entry.ChoiceOptions[i].FindTier(effectiveTier) ?? Entry.ChoiceOptions[i].T1;
+                    string label = i == idx ? itemTier.TextForValues(rollValues) : itemTier.TextForValues(null);
+                    choices.Add(new LegendaryEntryChoiceOptionViewModel(i, label, label));
+                }
+
+                ChoiceOptions = choices;
+                SelectedChoice = choices[idx];
+            }
+            else
+            {
+                ChoiceOptions = Array.Empty<LegendaryEntryChoiceOptionViewModel>();
+                SelectedChoice = null;
+            }
+
             Text = currentTier is not null ? currentTier.TextForValues(rollValues) : Entry.Placeholder!;
-            TierBadge = HasAffix ? "T" + (string.IsNullOrEmpty(tier) ? LegendaryAffixTier.NormalTier : tier) : string.Empty;
+            TierBadge = HasTierSelection ? "T" + effectiveTier : string.Empty;
             TierBadgeBrush = EquipmentBrushHelper.FromHex(
-                string.Equals(tier, LegendaryAffixTier.CorrodedTier, StringComparison.Ordinal) ? "#C478F2" : "#E8C478");
-            SelectedOption = Options[string.Equals(tier, LegendaryAffixTier.CorrodedTier, StringComparison.Ordinal) ? 1 : 0];
+                string.Equals(effectiveTier, LegendaryAffixTier.CorrodedTier, StringComparison.Ordinal) ? "#C478F2" : "#E8C478");
+            SelectedOption = Options[string.Equals(effectiveTier, LegendaryAffixTier.CorrodedTier, StringComparison.Ordinal) ? 1 : 0];
             RollFields = BuildRollFields(currentTier, rollValues);
         }
         finally
@@ -1550,7 +1823,7 @@ internal static class EquipmentFormatHelper
         {
             var legendaryLines = new List<string>
             {
-                $"装备名称：{legendary.Name}（{legendary.CategoryName} · {legendary.TypeName} · {legendary.RequiredLevelText}）",
+                $"装备名称：{instance.DisplayName}{(instance.HasRemarkName ? $"（原名：{legendary.Name}）" : string.Empty)}（{legendary.CategoryName} · {legendary.TypeName} · {legendary.RequiredLevelText}）",
                 "品质：传奇（词缀档位可逐条调整）",
                 $"—— 传奇词缀（档位分布：{instance.LegendaryTierSummary}）——",
             };
@@ -1565,7 +1838,7 @@ internal static class EquipmentFormatHelper
 
         var lines = new List<string>
         {
-            $"装备名称：{instance.DisplayName}（{instance.Base.CategoryName} · {instance.Base.TypeName} · {instance.Base.RequiredLevelText}）",
+            $"装备名称：{instance.DisplayName}{(instance.HasRemarkName ? $"（原名：{instance.DefaultDisplayName}）" : string.Empty)}（{instance.Base.CategoryName} · {instance.Base.TypeName} · {instance.Base.RequiredLevelText}）",
             instance.IsVorax
                 ? $"品质：渴瘾（红色 · 渴瘾专属词缀库 · 最多同时穿戴 1 件）· 缝合传奇：{(instance.StitchedLegendary is { } stitched ? $"{stitched.Name}（{instance.StitchedLegendaryTierLabel}）" : "未选择")}"
                 : $"品质：{instance.Rarity.DisplayName()}",

@@ -526,6 +526,32 @@
             <Setter Property="TextAlignment" Value="Center" />
         </Style>
 
+        <!-- 怒火：暴气状态切换按钮 -->
+        <Style x:Key="BerserkToggleStyle" TargetType="ToggleButton">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="#ECEFF6" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Bd" Background="#1B2940" BorderBrush="#3B4A63" BorderThickness="1"
+                                CornerRadius="7" Padding="10,4">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#3A2B12" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#E8A33D" />
+                                <Setter Property="Foreground" Value="#FFE27A" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- 效果行文本 -->
         <Style x:Key="EffectLineStyle" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11.5" />
@@ -537,7 +563,7 @@
     </UserControl.Resources>
 
     <!--
-        页面按可用视口高度铺满：左 1/3 上下 2 : 3 = 角色选择 + 大图 + 等级 / 已选择的特性 + 追忆属性；右 2/3 上下 1 : 2 = 追忆选择 / 英雄特性。
+        页面按可用视口高度铺满：上排 2 : 3 = 左侧角色大图 + 右侧追忆选择（含追忆属性）；下排整行 = 统一英雄特性（左节点图 + 右详情）。
         高度取自外层 ScrollViewer 的视口（角色页自身不滚动，由内部面板各自滚动）。
     -->
     <Grid Height="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType={x:Type ScrollViewer}}}"
@@ -547,300 +573,250 @@
             <ColumnDefinition Width="16" />
             <ColumnDefinition Width="2*" />
         </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="2*" />
+            <RowDefinition Height="14" />
+            <RowDefinition Height="3*" />
+        </Grid.RowDefinitions>
 
-        <!-- ==================== 左 1/3：上 2/5 角色选择 + 大图 + 等级；下 3/5 已选择的特性 + 追忆属性 ==================== -->
-        <Grid Grid.Column="0">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="2*" />
-                <RowDefinition Height="14" />
-                <RowDefinition Height="3*" />
-            </Grid.RowDefinitions>
+<!-- 上 2/5：角色大图（整张图片即「更换角色」按钮）+ 角色等级 -->
+<Border Grid.Row="0" Grid.Column="0" Style="{StaticResource CardStyle}" Padding="0">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
 
-            <!-- 上 2/5：角色大图（整张图片即「更换角色」按钮）+ 角色等级 -->
-            <Border Grid.Row="0" Style="{StaticResource CardStyle}" Padding="0">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="*" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
+        <!-- 角色大图：整张图片即「更换角色」按钮，点击后弹出选择角色弹窗 -->
+        <Button Grid.Row="0" Style="{StaticResource HeroImageButtonStyle}"
+                Command="{Binding OpenHeroPickerCommand}"
+                ToolTip="点击更换角色">
+            <Grid>
+                <!-- 头像与底色 -->
+                <Border CornerRadius="5,5,0,0">
+                    <Border.Background>
+                        <RadialGradientBrush GradientOrigin="0.5,0.42" Center="0.5,0.42" RadiusX="0.75" RadiusY="0.75">
+                            <GradientStop Color="#263D55" Offset="0" />
+                            <GradientStop Color="#132232" Offset="0.58" />
+                            <GradientStop Color="#081019" Offset="1" />
+                        </RadialGradientBrush>
+                    </Border.Background>
+                    <Image Source="{Binding Portrait}"
+                           Stretch="Uniform"
+                           MaxWidth="280"
+                           VerticalAlignment="Center"
+                           Margin="0,8,0,42"
+                           RenderOptions.BitmapScalingMode="HighQuality" />
+                </Border>
 
-                    <!-- 角色大图：整张图片即「更换角色」按钮，点击后弹出选择角色弹窗 -->
-                    <Button Grid.Row="0" Style="{StaticResource HeroImageButtonStyle}"
-                            Command="{Binding OpenHeroPickerCommand}"
-                            ToolTip="点击更换角色">
-                        <Grid>
-                            <!-- 头像与底色 -->
-                            <Border CornerRadius="5,5,0,0">
-                                <Border.Background>
-                                    <RadialGradientBrush GradientOrigin="0.5,0.42" Center="0.5,0.42" RadiusX="0.75" RadiusY="0.75">
-                                        <GradientStop Color="#263D55" Offset="0" />
-                                        <GradientStop Color="#132232" Offset="0.58" />
-                                        <GradientStop Color="#081019" Offset="1" />
-                                    </RadialGradientBrush>
-                                </Border.Background>
-                                <Image Source="{Binding Portrait}"
-                                       Stretch="Uniform"
-                                       MaxWidth="280"
-                                       VerticalAlignment="Center"
-                                       Margin="0,8,0,42"
-                                       RenderOptions.BitmapScalingMode="HighQuality" />
-                            </Border>
+                <!-- 左上：更换角色提示（整张图都可点击） -->
+                <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12"
+                        Background="#D908111B" CornerRadius="3" Padding="11,6" BorderBrush="#6A5A3A" BorderThickness="1">
+                    <TextBlock Text="更换角色 ▾" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextPrimary}" />
+                </Border>
 
-                            <!-- 左上：更换角色提示（整张图都可点击） -->
-                            <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12"
-                                    Background="#D908111B" CornerRadius="3" Padding="11,6" BorderBrush="#6A5A3A" BorderThickness="1">
-                                <TextBlock Text="更换角色 ▾" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextPrimary}" />
-                            </Border>
+                <!-- 右上：机制角标 -->
+                <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12"
+                        Background="#D908111B" CornerRadius="3" Padding="9,4" BorderBrush="#7A5A2B" BorderThickness="1">
+                    <TextBlock Text="{Binding MechanicBadge}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Brush.Accent}" />
+                </Border>
 
-                            <!-- 右上：机制角标 -->
-                            <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12"
-                                    Background="#D908111B" CornerRadius="3" Padding="9,4" BorderBrush="#7A5A2B" BorderThickness="1">
-                                <TextBlock Text="{Binding MechanicBadge}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Brush.Accent}" />
-                            </Border>
-
-                            <!-- 底部渐变 + 名称 -->
-                            <Border VerticalAlignment="Bottom" Height="62">
-                                <Border.Background>
-                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                        <GradientStop Color="#0008111B" Offset="0" />
-                                        <GradientStop Color="#E608111B" Offset="0.5" />
-                                        <GradientStop Color="#FA08111B" Offset="1" />
-                                    </LinearGradientBrush>
-                                </Border.Background>
-                                <StackPanel VerticalAlignment="Bottom" Margin="14,0,14,8">
-                                    <TextBlock Text="{Binding HeroName}" FontSize="16.5" FontWeight="Bold" Foreground="{StaticResource Brush.TextPrimary}"
-                                               TextTrimming="CharacterEllipsis" />
-                                    <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
-                                        <TextBlock Text="英雄特性" FontSize="10.5" Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" />
-                                        <TextBlock Text="{Binding TraitName}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Brush.Accent}" Margin="6,0,0,0"
-                                                   TextTrimming="CharacterEllipsis" MaxWidth="180" />
-                                    </StackPanel>
-                                </StackPanel>
-                            </Border>
-                        </Grid>
-                    </Button>
-
-                    <!-- 角色信息：简介（单行截断，悬停看全文）+ 等级 -->
-                    <StackPanel Grid.Row="1" Margin="14,8,14,10">
-                        <TextBlock Text="{Binding HeroDescription}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
-                                   FontSize="11.5" Foreground="{StaticResource Brush.TextSecondary}"
-                                   ToolTip="{Binding HeroDescription}" />
-                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="角色等级" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" />
-                            <TextBox Margin="6,0,0,0"
-                                     Style="{StaticResource LevelBoxStyle}"
-                                     ToolTip="角色等级：1 ~ 100，超出重置为 90；影响特性解锁（45 / 60 / 75 级）"
-                                     Text="{Binding LevelText, UpdateSourceTrigger=PropertyChanged}" />
+                <!-- 底部渐变 + 名称 -->
+                <Border VerticalAlignment="Bottom" Height="62">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="#0008111B" Offset="0" />
+                            <GradientStop Color="#E608111B" Offset="0.5" />
+                            <GradientStop Color="#FA08111B" Offset="1" />
+                        </LinearGradientBrush>
+                    </Border.Background>
+                    <StackPanel VerticalAlignment="Bottom" Margin="14,0,14,8">
+                        <TextBlock Text="{Binding HeroName}" FontSize="16.5" FontWeight="Bold" Foreground="{StaticResource Brush.TextPrimary}"
+                                   TextTrimming="CharacterEllipsis" />
+                        <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                            <TextBlock Text="英雄特性" FontSize="10.5" Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding TraitName}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Brush.Accent}" Margin="6,0,0,0"
+                                       TextTrimming="CharacterEllipsis" MaxWidth="180" />
                         </StackPanel>
                     </StackPanel>
-                </Grid>
-            </Border>
+                </Border>
+            </Grid>
+        </Button>
 
-            <!-- 下 3/5：已选择的特性 + 追忆属性 -->
-            <Border Grid.Row="2" Style="{StaticResource CardStyle}" Padding="16,12">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
+        <!-- 角色信息：简介（单行截断，悬停看全文）+ 等级 -->
+        <StackPanel Grid.Row="1" Margin="14,8,14,10">
+            <TextBlock Text="{Binding HeroDescription}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                       FontSize="11.5" Foreground="{StaticResource Brush.TextSecondary}"
+                       ToolTip="{Binding HeroDescription}" />
+            <StackPanel Orientation="Horizontal" Margin="0,6,0,0" VerticalAlignment="Center">
+                <TextBlock Text="角色等级" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" />
+                <TextBox Margin="6,0,0,0"
+                         Style="{StaticResource LevelBoxStyle}"
+                         ToolTip="角色等级：1 ~ 100，超出重置为 90；影响特性解锁（45 / 60 / 75 级）"
+                         Text="{Binding LevelText, UpdateSourceTrigger=PropertyChanged}" />
+            </StackPanel>
+        </StackPanel>
+    </Grid>
+</Border>
 
-                    <StackPanel Grid.Row="0" Orientation="Horizontal">
-                        <TextBlock Text="已选择的特性" Style="{StaticResource CardTitleStyle}" VerticalAlignment="Center" />
-                        <Border Background="{StaticResource Brush.AccentSoft}" CornerRadius="5" Padding="7,2" Margin="8,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding SelectedTraitCountText}" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource Brush.Accent}" />
-                        </Border>
-                    </StackPanel>
 
-                    <ScrollViewer Grid.Row="1" Margin="0,8,0,0" VerticalScrollBarVisibility="Auto">
-                        <StackPanel>
-                            <!-- 当前生效的特性（基础特性 + 已点亮 / 已选中的特性）：名称 + 需求等级 + 特性等级 -->
-                            <ItemsControl ItemsSource="{Binding SelectedTraits}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <WrapPanel />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Border Background="#101B2B" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1"
-                                                CornerRadius="8" Padding="9,5" Margin="0,0,6,6"
-                                                ToolTip="{Binding ToolTipText}">
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold"
-                                                           Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
-                                                <TextBlock Text="{Binding TierLabel}" FontSize="10" Foreground="{StaticResource Brush.TextMuted}"
-                                                           Margin="5,0,0,0" VerticalAlignment="Center" />
-                                                <Border Background="{StaticResource Brush.AccentSoft}" CornerRadius="4" Padding="5,1" Margin="6,0,0,0"
-                                                        VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding RankText}" FontSize="10.5" FontWeight="Bold"
-                                                               FontFamily="{StaticResource Font.Numeric}"
-                                                               Foreground="{StaticResource Brush.Accent}" />
-                                                </Border>
-                                            </StackPanel>
-                                        </Border>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
+<!-- 上 1/3：追忆选择（0 ~ 3 四个槽位；点击 1 / 2 / 3 图标打开编辑弹窗） -->
+<Border Grid.Row="0" Grid.Column="2" Style="{StaticResource CardStyle}" Padding="20,12">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
 
-                            <!-- 追忆属性：三个追忆已选词条按同名相加汇总 -->
-                            <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                                <TextBlock Text="追忆属性" Style="{StaticResource CardTitleStyle}" VerticalAlignment="Center" />
-                                <Border Background="{StaticResource Brush.AccentSoft}" CornerRadius="5" Padding="7,2" Margin="8,0,0,0" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding MemoryAttributeCountText}" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource Brush.Accent}" />
-                                </Border>
-                            </StackPanel>
-
-                            <ItemsControl ItemsSource="{Binding MemoryAttributes}" Margin="0,8,0,0">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <WrapPanel />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Border Background="#101B2B" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1"
-                                                CornerRadius="8" Padding="8,4" Margin="0,0,6,6">
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="{Binding Name}" FontSize="11.5" Foreground="{StaticResource Brush.TextSecondary}"
-                                                           VerticalAlignment="Center" />
-                                                <TextBlock Text="{Binding ValueText}" FontSize="12" FontWeight="SemiBold"
-                                                           FontFamily="{StaticResource Font.Numeric}"
-                                                           Foreground="{StaticResource Brush.TextPrimary}"
-                                                           Margin="6,0,0,0" VerticalAlignment="Center">
-                                                    <TextBlock.Style>
-                                                        <Style TargetType="TextBlock">
-                                                            <Setter Property="Visibility" Value="Visible" />
-                                                            <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding HasValue}" Value="False">
-                                                                    <Setter Property="Visibility" Value="Collapsed" />
-                                                                </DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </TextBlock.Style>
-                                                </TextBlock>
-                                            </StackPanel>
-                                        </Border>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-
-                            <TextBlock Text="尚未装配任何追忆词条" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" Margin="0,4,0,0">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="Visibility" Value="Collapsed" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding HasMemoryAttributes}" Value="False">
-                                                <Setter Property="Visibility" Value="Visible" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                        </StackPanel>
-                    </ScrollViewer>
-                </Grid>
-            </Border>
+        <!-- 标题行 -->
+        <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="追忆选择" Style="{StaticResource CardTitleStyle}" VerticalAlignment="Center" />
+                <Border Background="{StaticResource Brush.AccentSoft}" CornerRadius="5" Padding="7,2" Margin="10,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="槽位 0 – 3" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource Brush.Accent}" />
+                </Border>
+            </StackPanel>
+            <Button Grid.Column="1" Content="{Binding MemoryRevivalButtonText}"
+                    Style="{StaticResource MemoryDoneButtonStyle}"
+                    Command="{Binding ToggleMemoryRevivalCommand}"
+                    FontSize="10.5" Padding="10,3" Margin="8,0,0,0"
+                    ToolTip="追忆复苏：启用后 0 号槽可安装第四个追忆（人造月亮：本源，基础/随机词缀数值 -60%）" />
         </Grid>
 
-        <!-- ==================== 右 2/3：上 1/3 追忆选择 + 下 2/3 英雄特性 ==================== -->
-        <Grid Grid.Column="2">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="1*" />
-                <RowDefinition Height="14" />
-                <RowDefinition Height="2*" />
-            </Grid.RowDefinitions>
-
-            <!-- 上 1/3：追忆选择（0 ~ 3 四个槽位；点击 1 / 2 / 3 图标打开编辑弹窗） -->
-            <Border Grid.Row="0" Style="{StaticResource CardStyle}" Padding="20,12">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-
-                    <!-- 标题行 -->
-                    <Grid Grid.Row="0">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="追忆选择" Style="{StaticResource CardTitleStyle}" VerticalAlignment="Center" />
-                            <Border Background="{StaticResource Brush.AccentSoft}" CornerRadius="5" Padding="7,2" Margin="10,0,0,0" VerticalAlignment="Center">
-                                <TextBlock Text="槽位 0 – 3" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource Brush.Accent}" />
+        <!-- 四个追忆槽位：0 锁定；1 / 2 / 3 为 本源的追忆 / 守己的追忆 / 奋进的追忆 -->
+        <ItemsControl Grid.Row="1" ItemsSource="{Binding MemorySlots}" Margin="0,8,0,0"
+                      VerticalAlignment="Center">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <UniformGrid Rows="1" Columns="4" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Button Style="{StaticResource MemorySlotButtonStyle}"
+                            Background="{Binding CardBackground}"
+                            BorderBrush="{Binding CardBorderBrush}"
+                            Command="{Binding SelectCommand}"
+                            IsEnabled="{Binding IsSelectable}"
+                            Margin="0,0,8,0"
+                            ToolTip="{Binding StateText}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <!-- 追忆原图为 112×160（7:10），位置框按同比例，等比适应不拉伸 -->
+                            <Border Width="35" Height="50" CornerRadius="9" Background="#1A1F2B"
+                                    BorderBrush="{StaticResource Brush.Border}" BorderThickness="1">
+                                <Grid>
+                                    <Image Source="{Binding Icon}" Stretch="Uniform"
+                                           RenderOptions.BitmapScalingMode="HighQuality" />
+                                    <TextBlock Text="{Binding IndexText}"
+                                               FontSize="20" FontWeight="Bold"
+                                               FontFamily="{StaticResource Font.Numeric}"
+                                               Foreground="{StaticResource Brush.TextMuted}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasIcon}" Value="True">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </Grid>
                             </Border>
-                        </StackPanel>
-                        <TextBlock Text="点击追忆图标编辑"
-                                   FontSize="11" Foreground="{StaticResource Brush.TextMuted}"
-                                   HorizontalAlignment="Right" VerticalAlignment="Center" />
-                    </Grid>
+                            <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold"
+                                           Foreground="{Binding TitleBrush}"
+                                           TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding StateText}" FontSize="10.5" Margin="0,3,0,0"
+                                           Foreground="{Binding StateBrush}"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Grid>
+                    </Button>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
 
-                    <!-- 四个追忆槽位：0 锁定；1 / 2 / 3 为 本源的追忆 / 守己的追忆 / 奋进的追忆 -->
-                    <ItemsControl Grid.Row="1" ItemsSource="{Binding MemorySlots}" Margin="0,8,0,0"
-                                  VerticalAlignment="Center">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <UniformGrid Rows="1" Columns="4" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Button Style="{StaticResource MemorySlotButtonStyle}"
-                                        Background="{Binding CardBackground}"
-                                        BorderBrush="{Binding CardBorderBrush}"
-                                        Command="{Binding SelectCommand}"
-                                        IsEnabled="{Binding IsSelectable}"
-                                        Margin="0,0,8,0"
-                                        ToolTip="{Binding StateText}">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <!-- 追忆原图为 112×160（7:10），位置框按同比例，等比适应不拉伸 -->
-                                        <Border Width="35" Height="50" CornerRadius="9" Background="#1A1F2B"
-                                                BorderBrush="{StaticResource Brush.Border}" BorderThickness="1">
-                                            <Grid>
-                                                <Image Source="{Binding Icon}" Stretch="Uniform"
-                                                       RenderOptions.BitmapScalingMode="HighQuality" />
-                                                <TextBlock Text="{Binding IndexText}"
-                                                           FontSize="20" FontWeight="Bold"
-                                                           FontFamily="{StaticResource Font.Numeric}"
-                                                           Foreground="{StaticResource Brush.TextMuted}"
-                                                           HorizontalAlignment="Center" VerticalAlignment="Center">
-                                                    <TextBlock.Style>
-                                                        <Style TargetType="TextBlock">
-                                                            <Setter Property="Visibility" Value="Visible" />
-                                                            <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding HasIcon}" Value="True">
-                                                                    <Setter Property="Visibility" Value="Collapsed" />
-                                                                </DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </TextBlock.Style>
-                                                </TextBlock>
-                                            </Grid>
-                                        </Border>
-                                        <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold"
-                                                       Foreground="{Binding TitleBrush}"
-                                                       TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Text="{Binding StateText}" FontSize="10.5" Margin="0,3,0,0"
-                                                       Foreground="{Binding StateBrush}"
-                                                       TextWrapping="Wrap" />
-                                        </StackPanel>
-                                    </Grid>
-                                </Button>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+        <!-- 追忆属性：整合自左栏，按同名相加汇总 -->
+        <Grid Grid.Row="2" Margin="0,7,0,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="追忆属性" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
+                <Border Background="{StaticResource Brush.AccentSoft}" CornerRadius="5" Padding="7,2" Margin="8,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding MemoryAttributeCountText}" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource Brush.Accent}" />
+                </Border>
+            </StackPanel>
+            <ScrollViewer Grid.Row="1" Margin="0,5,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl ItemsSource="{Binding MemoryAttributes}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="#101B2B" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1"
+                                    CornerRadius="8" Padding="8,4" Margin="0,0,6,6">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding Name}" FontSize="11.5" Foreground="{StaticResource Brush.TextSecondary}"
+                                               VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding ValueText}" FontSize="12" FontWeight="SemiBold"
+                                               FontFamily="{StaticResource Font.Numeric}"
+                                               Foreground="{StaticResource Brush.TextPrimary}"
+                                               Margin="6,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasValue}" Value="False">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+            <TextBlock Grid.Row="1" Text="尚未装配任何追忆词条" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" Margin="0,4,0,0">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding HasMemoryAttributes}" Value="False">
+                                <Setter Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+        </Grid>
 
-                    <!-- 底部说明 -->
-                    <TextBlock Grid.Row="2" Margin="0,8,0,0" FontSize="11" Foreground="{StaticResource Brush.TextMuted}"
-                               Text="0 号暂不可选 · 每件追忆：1 基础 + 2 固有 + 2 随机 · 稀有度仅 稀有 30 / 卓越 40 / 至臻 50 三档（等级随稀有度绑定，不可修改） · 本源 / 守己 / 奋进追忆分别对应 45 / 60 / 75 级特性：激活该组（树状特性每携带一个追忆，特性天赋点 +1）并决定其等级（基础 1 级 + 追忆 30 / 50 级各 +1 + 词条「英雄特性等级」）· 点击追忆图标编辑"
-                               TextWrapping="Wrap" />
-                </Grid>
-            </Border>
 
-            <!-- 下 2/3：英雄特性 -->
-            <Border Grid.Row="2" Style="{StaticResource CardStyle}" Padding="20,16">
+    </Grid>
+</Border>
+
+
+            <!-- 英雄特性：所有英雄统一为节点图 + 右侧当前特性详情；底色统一为蓝色渐变 -->
+            <Border Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3" Style="{StaticResource CardStyle}" Padding="20,14">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -861,17 +837,31 @@
                                     <TextBlock Text="{Binding PointsText}" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource Brush.Accent}" />
                                 </Border>
                             </StackPanel>
-                            <TextBlock Text="{Binding MechanicHint}" Style="{StaticResource CardHintStyle}" />
                         </StackPanel>
 
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"
+                                    Visibility="{Binding IsAngerHero, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="怒气" FontSize="11.5" Foreground="{StaticResource Brush.TextSecondary}" VerticalAlignment="Center" Margin="0,0,7,0" />
+                            <TextBox Style="{StaticResource LevelBoxStyle}" Width="52" Height="26"
+                                     Text="{Binding Rage, UpdateSourceTrigger=PropertyChanged}"
+                                     AutomationProperties.Name="怒气值输入框" VerticalAlignment="Center" />
+                            <ToggleButton Style="{StaticResource BerserkToggleStyle}" Margin="8,0,0,0"
+                                          Content="{Binding BerserkStateText}"
+                                          IsChecked="{Binding IsBerserk, Mode=TwoWay}"
+                                          AutomationProperties.Name="暴气状态开关" VerticalAlignment="Center" />
+                        </StackPanel>
                     </Grid>
 
                     <!-- 特性内容 -->
-                    <Grid Grid.Row="1" Margin="0,12,0,0">
+                    <Grid Grid.Row="1" Margin="0,10,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="14" />
+                            <ColumnDefinition Width="380" />
+                        </Grid.ColumnDefinitions>
 
-                        <!-- 普通英雄：星座式特性面板（基础特性默认点亮；三列对应 45 / 60 / 75 三组互斥特性） -->
-                        <Border Visibility="{Binding IsNormalHero, Converter={StaticResource BoolToVisibility}}"
-                                CornerRadius="12" ClipToBounds="True">
+                        <!-- 左：节点图（所有英雄通用；蓝渐变底，无环线 / 星图配饰） -->
+                        <Border Grid.Column="0" CornerRadius="10" ClipToBounds="True">
                             <Border.Background>
                                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
                                     <GradientStop Color="#1F2F5A" Offset="0" />
@@ -879,281 +869,83 @@
                                     <GradientStop Color="#111931" Offset="1" />
                                 </LinearGradientBrush>
                             </Border.Background>
-
-                            <Viewbox Stretch="Uniform" StretchDirection="Both" Margin="2">
-                                <Grid Width="{Binding TraitCanvasWidth}" Height="{Binding TraitCanvasHeight}" ClipToBounds="True">
-
-                                    <!-- 背景装饰：左侧紫色光雾 + 基础特性周围蓝光 + 星轨椭圆 + 大弧线 + 星点 -->
-                                    <Canvas>
-                                        <Ellipse Canvas.Left="-150" Canvas.Top="10" Width="440" Height="380" IsHitTestVisible="False">
-                                            <Ellipse.Fill>
-                                                <RadialGradientBrush GradientOrigin="0.42,0.5" Center="0.42,0.5" RadiusX="0.5" RadiusY="0.5">
-                                                    <GradientStop Color="#997D45F2" Offset="0" />
-                                                    <GradientStop Color="#007D45F2" Offset="1" />
-                                                </RadialGradientBrush>
-                                            </Ellipse.Fill>
-                                        </Ellipse>
-                                        <Ellipse Canvas.Left="-40" Canvas.Top="36" Width="310" Height="310" IsHitTestVisible="False">
-                                            <Ellipse.Fill>
-                                                <RadialGradientBrush GradientOrigin="0.5,0.5" Center="0.5,0.5" RadiusX="0.5" RadiusY="0.5">
-                                                    <GradientStop Color="#80466FE8" Offset="0" />
-                                                    <GradientStop Color="#00466FE8" Offset="1" />
-                                                </RadialGradientBrush>
-                                            </Ellipse.Fill>
-                                        </Ellipse>
-
-                                        <!-- 基础特性周围的三层星轨 -->
-                                        <Ellipse Canvas.Left="27" Canvas.Top="121" Width="170" Height="150"
-                                                 Stroke="#C4B8FF" StrokeThickness="1" Opacity="0.5" RenderTransformOrigin="0.5,0.5">
-                                            <Ellipse.RenderTransform>
-                                                <RotateTransform Angle="-26" />
-                                            </Ellipse.RenderTransform>
-                                        </Ellipse>
-                                        <Ellipse Canvas.Left="-13" Canvas.Top="108" Width="250" Height="176"
-                                                 Stroke="#9DB8F0" StrokeThickness="1" Opacity="0.34" RenderTransformOrigin="0.5,0.5">
-                                            <Ellipse.RenderTransform>
-                                                <RotateTransform Angle="-24" />
-                                            </Ellipse.RenderTransform>
-                                        </Ellipse>
-                                        <Ellipse Canvas.Left="-63" Canvas.Top="71" Width="350" Height="250"
-                                                 Stroke="#86A8EC" StrokeThickness="1" Opacity="0.24" RenderTransformOrigin="0.5,0.5">
-                                            <Ellipse.RenderTransform>
-                                                <RotateTransform Angle="-18" />
-                                            </Ellipse.RenderTransform>
-                                        </Ellipse>
-
-                                        <!-- 贯穿右侧的大弧线 -->
-                                        <Ellipse Canvas.Left="-328" Canvas.Top="-64" Width="880" Height="520"
-                                                 Stroke="#86A8EC" StrokeThickness="1.2" Opacity="0.2" RenderTransformOrigin="0.5,0.5" IsHitTestVisible="False">
-                                            <Ellipse.RenderTransform>
-                                                <RotateTransform Angle="-10" />
-                                            </Ellipse.RenderTransform>
-                                        </Ellipse>
-                                        <Ellipse Canvas.Left="-408" Canvas.Top="-114" Width="1040" Height="620"
-                                                 Stroke="#86A8EC" StrokeThickness="1" Opacity="0.14" RenderTransformOrigin="0.5,0.5" IsHitTestVisible="False">
-                                            <Ellipse.RenderTransform>
-                                                <RotateTransform Angle="-6" />
-                                            </Ellipse.RenderTransform>
-                                        </Ellipse>
-
-                                        <!-- 星点（金色碎片 + 白色小光点） -->
-                                        <Path Canvas.Left="246" Canvas.Top="136" Data="M0,0 L10,4.5 L2,11 Z" Fill="#E8B84A" Opacity="0.85" />
-                                        <Path Canvas.Left="294" Canvas.Top="330" Data="M0,0 L9,4 L1,10 Z" Fill="#E8B84A" Opacity="0.65" />
-                                        <Path Canvas.Left="430" Canvas.Top="64" Data="M0,0 L8,4 L1,9 Z" Fill="#E8B84A" Opacity="0.6" />
-                                        <Path Canvas.Left="560" Canvas.Top="336" Data="M0,0 L10,4.5 L2,11 Z" Fill="#E8B84A" Opacity="0.7" />
-                                        <Path Canvas.Left="738" Canvas.Top="118" Data="M0,0 L9,4 L1,10 Z" Fill="#E8B84A" Opacity="0.85" />
-                                        <Path Canvas.Left="762" Canvas.Top="282" Data="M0,0 L8,4 L1,9 Z" Fill="#E8B84A" Opacity="0.55" />
-                                        <Path Canvas.Left="198" Canvas.Top="342" Data="M0,0 L9,4 L1,10 Z" Fill="#E8B84A" Opacity="0.6" />
-                                        <Path Canvas.Left="646" Canvas.Top="52" Data="M0,0 L8,4 L1,9 Z" Fill="#E8B84A" Opacity="0.55" />
-
-                                        <Ellipse Canvas.Left="240" Canvas.Top="300" Width="4" Height="4" Fill="#D7E4FF" Opacity="0.65" />
-                                        <Ellipse Canvas.Left="384" Canvas.Top="110" Width="4" Height="4" Fill="#D7E4FF" Opacity="0.6" />
-                                        <Ellipse Canvas.Left="520" Canvas.Top="352" Width="4" Height="4" Fill="#D7E4FF" Opacity="0.6" />
-                                        <Ellipse Canvas.Left="700" Canvas.Top="58" Width="4" Height="4" Fill="#D7E4FF" Opacity="0.65" />
-                                        <Ellipse Canvas.Left="770" Canvas.Top="220" Width="4" Height="4" Fill="#D7E4FF" Opacity="0.55" />
-                                        <Ellipse Canvas.Left="152" Canvas.Top="352" Width="4" Height="4" Fill="#D7E4FF" Opacity="0.55" />
-                                    </Canvas>
-
-                                    <!-- 候选节点 → 中央徽章的弧线（选中该特性时高亮） -->
-                                    <ItemsControl ItemsSource="{Binding TraitLinks}">
-                                        <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate>
-                                                <Canvas />
-                                            </ItemsPanelTemplate>
-                                        </ItemsControl.ItemsPanel>
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Canvas>
-                                                    <Path Data="{Binding Geometry}" StrokeThickness="1.4"
-                                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round">
-                                                        <Path.Style>
-                                                            <Style TargetType="Path">
-                                                                <Setter Property="Stroke" Value="#86A6E0" />
-                                                                <Setter Property="Opacity" Value="0.42" />
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                                                        <Setter Property="Stroke" Value="{StaticResource Brush.Accent}" />
-                                                                        <Setter Property="Opacity" Value="0.95" />
-                                                                        <Setter Property="StrokeThickness" Value="2" />
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </Path.Style>
-                                                    </Path>
-                                                    <Ellipse Canvas.Left="{Binding DotLeft}" Canvas.Top="{Binding DotTop}"
-                                                             Width="8" Height="8" Fill="#C8E4FF" Opacity="0.85">
-                                                        <Ellipse.Effect>
-                                                            <DropShadowEffect Color="#7FB6FF" BlurRadius="10" ShadowDepth="0" Opacity="0.9" />
-                                                        </Ellipse.Effect>
+                            <Viewbox Stretch="Uniform" StretchDirection="Both" Margin="4">
+                                <Grid Width="{Binding TreeCanvasWidth}" Height="{Binding TreeCanvasHeight}">
+                                    <!-- 星系底图：以基础特性为核心恒星的三层星轨、大弧线、光晕与星点 -->
+                                    <Canvas IsHitTestVisible="False">
+                                        <ItemsControl ItemsSource="{Binding TraitBackdropEllipses}" IsHitTestVisible="False">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <Canvas />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemContainerStyle>
+                                                <Style TargetType="ContentPresenter">
+                                                    <Setter Property="Canvas.Left" Value="{Binding Left}" />
+                                                    <Setter Property="Canvas.Top" Value="{Binding Top}" />
+                                                </Style>
+                                            </ItemsControl.ItemContainerStyle>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Ellipse Width="{Binding Width}" Height="{Binding Height}"
+                                                             Fill="{Binding Fill}" Stroke="{Binding Stroke}"
+                                                             StrokeThickness="{Binding StrokeThickness}"
+                                                             Opacity="{Binding Opacity}"
+                                                             RenderTransformOrigin="0.5,0.5">
+                                                        <Ellipse.RenderTransform>
+                                                            <RotateTransform Angle="{Binding Angle}" />
+                                                        </Ellipse.RenderTransform>
                                                     </Ellipse>
-                                                </Canvas>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
 
-                                    <!-- 候选特性六边形节点 -->
-                                    <ItemsControl ItemsSource="{Binding TraitOptions}">
-                                        <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate>
-                                                <Canvas />
-                                            </ItemsPanelTemplate>
-                                        </ItemsControl.ItemsPanel>
-                                        <ItemsControl.ItemContainerStyle>
-                                            <Style TargetType="ContentPresenter">
-                                                <Setter Property="Canvas.Left" Value="{Binding Left}" />
-                                                <Setter Property="Canvas.Top" Value="{Binding Top}" />
-                                            </Style>
-                                        </ItemsControl.ItemContainerStyle>
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Button Style="{StaticResource TraitHexNodeStyle}"
-                                                        Command="{Binding ClickCommand}"
-                                                        IsEnabled="{Binding CanClick}"
-                                                        ToolTip="{Binding ToolTipText}"
-                                                        ToolTipService.ShowOnDisabled="True" />
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
+                                        <ItemsControl ItemsSource="{Binding TraitBackdropDots}" IsHitTestVisible="False">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <Canvas />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemContainerStyle>
+                                                <Style TargetType="ContentPresenter">
+                                                    <Setter Property="Canvas.Left" Value="{Binding Left}" />
+                                                    <Setter Property="Canvas.Top" Value="{Binding Top}" />
+                                                </Style>
+                                            </ItemsControl.ItemContainerStyle>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Ellipse Width="{Binding Size}" Height="{Binding Size}"
+                                                             Fill="#D7E4FF" Opacity="{Binding Opacity}" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
 
-                                    <!-- 三列中央图标徽章（对应第 1 / 2 / 3 特性；已选显示选中图标，未选显示该列预览图标） -->
-                                    <ItemsControl ItemsSource="{Binding TraitColumns}">
-                                        <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate>
-                                                <Canvas />
-                                            </ItemsPanelTemplate>
-                                        </ItemsControl.ItemsPanel>
-                                        <ItemsControl.ItemContainerStyle>
-                                            <Style TargetType="ContentPresenter">
-                                                <Setter Property="Canvas.Left" Value="{Binding CenterLeft}" />
-                                                <Setter Property="Canvas.Top" Value="{Binding CenterTop}" />
-                                            </Style>
-                                        </ItemsControl.ItemContainerStyle>
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Button Style="{StaticResource TraitMedallionStyle}"
-                                                        Command="{Binding CenterClickCommand}"
-                                                        IsEnabled="{Binding CenterCanClick}"
-                                                        ToolTip="{Binding CenterToolTipText}"
-                                                        ToolTipService.ShowOnDisabled="True" />
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-
-                                    <!-- 三列特性等级角标（Lv.N = 基础 1 级 + 对应追忆加成；45 级 ↔ 本源、60 级 ↔ 守己、75 级 ↔ 奋进） -->
-                                    <ItemsControl ItemsSource="{Binding TraitColumns}">
-                                        <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate>
-                                                <Canvas />
-                                            </ItemsPanelTemplate>
-                                        </ItemsControl.ItemsPanel>
-                                        <ItemsControl.ItemContainerStyle>
-                                            <Style TargetType="ContentPresenter">
-                                                <Setter Property="Canvas.Left" Value="{Binding LevelLeft}" />
-                                                <Setter Property="Canvas.Top" Value="{Binding LevelTop}" />
-                                            </Style>
-                                        </ItemsControl.ItemContainerStyle>
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Border Background="#F2141B2E" BorderBrush="{StaticResource Brush.Accent}" BorderThickness="1"
-                                                        CornerRadius="9" Padding="6,1" ToolTip="{Binding LevelNote}">
-                                                    <TextBlock Text="{Binding LevelText}" FontSize="10.5" FontWeight="Bold"
-                                                               Foreground="#F6D58E" />
-                                                </Border>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-
-                                    <!-- 三列底部说明：当前选择的特性名称；未选择时红字提示「未选择特性」 -->
-                                    <ItemsControl ItemsSource="{Binding TraitColumns}">
-                                        <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate>
-                                                <Canvas />
-                                            </ItemsPanelTemplate>
-                                        </ItemsControl.ItemsPanel>
-                                        <ItemsControl.ItemContainerStyle>
-                                            <Style TargetType="ContentPresenter">
-                                                <Setter Property="Canvas.Left" Value="{Binding CaptionLeft}" />
-                                                <Setter Property="Canvas.Top" Value="{Binding CaptionTop}" />
-                                            </Style>
-                                        </ItemsControl.ItemContainerStyle>
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Border Width="156" Background="#33141B2E" BorderBrush="#5593B4F0" BorderThickness="1"
-                                                        CornerRadius="9" Padding="6,2" ToolTip="{Binding ActivationNote}">
-                                                    <TextBlock Text="{Binding ActivationText}" FontSize="10.5" FontWeight="SemiBold"
-                                                               HorizontalAlignment="Center">
-                                                        <TextBlock.Style>
-                                                            <Style TargetType="TextBlock">
-                                                                <Setter Property="Foreground" Value="#C8D6F5" />
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding HasSelection}" Value="False">
-                                                                        <Setter Property="Foreground" Value="#F87171" />
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </TextBlock.Style>
-                                                    </TextBlock>
-                                                </Border>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-
-                                    <!-- 基础特性：左侧大光球（默认点亮） -->
-                                    <Canvas>
-                                        <Grid Canvas.Left="{Binding BaseOrbLeft}" Canvas.Top="{Binding BaseOrbTop}"
-                                              Width="{Binding BaseOrbSize}" Height="{Binding BaseOrbSize}"
-                                              Background="Transparent" ToolTip="{Binding BaseTrait.ToolTipText}">
-                                            <Ellipse Width="164" Height="164" Stroke="#9DB8F0" StrokeThickness="1" Opacity="0.28"
-                                                     HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                            <Ellipse Width="138" Height="138" Stroke="#E6DBFF" StrokeThickness="1" Opacity="0.5"
-                                                     HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                            <Ellipse Width="112" Height="112" Fill="{Binding BaseTrait.IconBrush}"
-                                                     Stroke="#F4ECFF" StrokeThickness="2.2">
-                                                <Ellipse.Effect>
-                                                    <DropShadowEffect Color="#9C6BFF" BlurRadius="42" ShadowDepth="0" Opacity="0.95" />
-                                                </Ellipse.Effect>
-                                            </Ellipse>
-                                            <Ellipse Width="112" Height="112" Stroke="#55FFFFFF" StrokeThickness="1" />
-                                        </Grid>
-                                        <Ellipse Canvas.Left="186" Canvas.Top="146" Width="9" Height="9" Fill="#E9E2FF" Opacity="0.9">
-                                            <Ellipse.Effect>
-                                                <DropShadowEffect Color="#B79BFF" BlurRadius="10" ShadowDepth="0" Opacity="0.9" />
-                                            </Ellipse.Effect>
-                                        </Ellipse>
-                                        <Ellipse Canvas.Left="48" Canvas.Top="232" Width="8" Height="8" Fill="#DCEBFF" Opacity="0.8" />
-                                        <Ellipse Canvas.Left="174" Canvas.Top="254" Width="6" Height="6" Fill="#DCEBFF" Opacity="0.7" />
-
-                                        <StackPanel Canvas.Left="12" Canvas.Top="270" Width="200" IsHitTestVisible="False">
-                                            <TextBlock Text="{Binding BaseTrait.Name}" FontSize="14.5" FontWeight="SemiBold"
-                                                       Foreground="{StaticResource Brush.TextPrimary}"
-                                                       HorizontalAlignment="Center" TextAlignment="Center" />
-                                            <Border Background="{StaticResource Brush.AccentSoft}" CornerRadius="5" Padding="7,2"
-                                                    HorizontalAlignment="Center" Margin="0,5,0,0"
-                                                    ToolTip="四个互斥选择之一（需求等级 1）：默认激活">
-                                                <TextBlock Text="基础特性 · 默认激活" FontSize="10" FontWeight="SemiBold"
-                                                           Foreground="{StaticResource Brush.Accent}" />
-                                            </Border>
-                                        </StackPanel>
+                                        <ItemsControl ItemsSource="{Binding TraitBackdropStars}" IsHitTestVisible="False">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <Canvas />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemContainerStyle>
+                                                <Style TargetType="ContentPresenter">
+                                                    <Setter Property="Canvas.Left" Value="{Binding Left}" />
+                                                    <Setter Property="Canvas.Top" Value="{Binding Top}" />
+                                                </Style>
+                                            </ItemsControl.ItemContainerStyle>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Path Data="M6,0 L8,4 L12,6 L8,8 L6,12 L4,8 L0,6 L4,4 Z"
+                                                          Fill="#E8B84A" Stretch="Uniform" Width="{Binding Size}" Height="{Binding Size}"
+                                                          Opacity="{Binding Opacity}" RenderTransformOrigin="0.5,0.5">
+                                                        <Path.RenderTransform>
+                                                            <RotateTransform Angle="{Binding Angle}" />
+                                                        </Path.RenderTransform>
+                                                    </Path>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
                                     </Canvas>
-                                </Grid>
-                            </Viewbox>
-                        </Border>
 
-                        <!-- 特殊英雄：左侧树状画布按可用区域等比缩放（Viewbox），右侧为节点详情 -->
-                        <Grid Visibility="{Binding IsTreeHero, Converter={StaticResource BoolToVisibility}}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="300" />
-                            </Grid.ColumnDefinitions>
-                            <Border Grid.Column="0" CornerRadius="10" ClipToBounds="True">
-                                <Border.Background>
-                                    <RadialGradientBrush GradientOrigin="0.5,0.5" Center="0.5,0.5" RadiusX="0.75" RadiusY="0.75">
-                                        <GradientStop Color="#171C29" Offset="0" />
-                                        <GradientStop Color="#0B0D13" Offset="1" />
-                                    </RadialGradientBrush>
-                                </Border.Background>
-                                <Viewbox Stretch="Uniform" StretchDirection="Both">
-                                    <Grid Width="{Binding TreeCanvasWidth}" Height="{Binding TreeCanvasHeight}">
                                     <!-- 连线 -->
                                     <ItemsControl ItemsSource="{Binding TreeEdges}">
                                         <ItemsControl.ItemsPanel>
@@ -1180,7 +972,47 @@
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
 
-                                    <!-- 节点 -->
+                                    <!-- 非树状英雄的互斥组标签：45 / 60 / 75 与对应追忆 -->
+                                    <ItemsControl ItemsSource="{Binding TraitColumns}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <Canvas />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemContainerStyle>
+                                            <Style TargetType="ContentPresenter">
+                                                <Setter Property="Canvas.Left" Value="{Binding GroupLabelLeft}" />
+                                                <Setter Property="Canvas.Top" Value="{Binding GroupLabelTop}" />
+                                            </Style>
+                                        </ItemsControl.ItemContainerStyle>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Width="90" Height="44" CornerRadius="10" BorderThickness="1.2"
+                                                        ToolTip="{Binding ActivationNote}">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Background" Value="#6614203A" />
+                                                            <Setter Property="BorderBrush" Value="#6C86B4" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding HasSelection}" Value="True">
+                                                                    <Setter Property="Background" Value="#662A3557" />
+                                                                    <Setter Property="BorderBrush" Value="{StaticResource Brush.Accent}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding RequiredLevelText}" HorizontalAlignment="Center"
+                                                                   FontSize="11.5" FontWeight="Bold" Foreground="#F6D58E" />
+                                                        <TextBlock Text="{Binding MemoryShortName}" HorizontalAlignment="Center"
+                                                                   FontSize="10" Foreground="#B8C8E8" Margin="0,1,0,0" />
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <!-- 节点（基础特性 / 候选特性均使用与树状英雄相同的圆形节点样式与尺寸） -->
                                     <ItemsControl ItemsSource="{Binding TreeNodes}">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
@@ -1201,55 +1033,51 @@
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
-                                    </Grid>
-                                </Viewbox>
-                            </Border>
-
-                            <ScrollViewer Grid.Column="1" Margin="12,0,0,0" Focusable="False"
-                                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                                <StackPanel Margin="0,0,6,0">
-                            <!-- 当前查看节点详情 -->
-                            <Border Margin="0,10,0,0" Background="{StaticResource Brush.SurfaceElevated}" CornerRadius="10" Padding="10,9" DataContext="{Binding TreeDetail}">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="42" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <Border Width="38" Height="38" CornerRadius="19" VerticalAlignment="Top"
-                                            Background="{Binding IconBrush}"
-                                            BorderBrush="{StaticResource Brush.Accent}" BorderThickness="2" />
-                                    <StackPanel Grid.Column="1" Margin="10,0,0,0">
-                                        <Grid>
-                                            <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextPrimary}" />
-                                            <TextBlock Text="{Binding RequiredText}" FontSize="11" Foreground="{StaticResource Brush.TextMuted}"
-                                                       HorizontalAlignment="Right" VerticalAlignment="Center" />
-                                        </Grid>
-                                        <TextBlock Text="{Binding LevelText}" FontSize="11" Foreground="{StaticResource Brush.TextSecondary}" TextWrapping="Wrap" Margin="0,2,0,0" />
-                                        <TextBlock Text="{Binding StateText}" FontSize="11" Foreground="{StaticResource Brush.Accent}" TextWrapping="Wrap" Margin="0,2,0,0" />
-                                        <ItemsControl ItemsSource="{Binding Lines}" Margin="0,3,0,0">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <TextBlock Text="{Binding}" Style="{StaticResource EffectLineStyle}" />
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </StackPanel>
                                 </Grid>
-                            </Border>
-                            <TextBlock Margin="0,8,0,0" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap"
-                                       Text="点击节点：已点亮 → 取消（连同后续节点）；可点亮 → 点亮（消耗 1 点特性点）；灰色节点会在此说明未满足的条件。每携带一个追忆（1 / 2 / 3）特性天赋点 +1。" />
-                                </StackPanel>
-                            </ScrollViewer>
-                        </Grid>
+                            </Viewbox>
+                        </Border>
+
+                        <!-- 右：当前查看节点详情 -->
+                        <ScrollViewer Grid.Column="2" Focusable="False"
+                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel Margin="0,0,6,0">
+                                <Border Background="{StaticResource Brush.SurfaceElevated}" CornerRadius="10" Padding="12,11" DataContext="{Binding TreeDetail}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="44" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border Width="40" Height="40" CornerRadius="20" VerticalAlignment="Top"
+                                                Background="{Binding IconBrush}"
+                                                BorderBrush="{StaticResource Brush.Accent}" BorderThickness="2" />
+                                        <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                                            <Grid>
+                                                <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextPrimary}" />
+                                                <TextBlock Text="{Binding RequiredText}" FontSize="11" Foreground="{StaticResource Brush.TextMuted}"
+                                                           HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                            </Grid>
+                                            <TextBlock Text="{Binding LevelText}" FontSize="11" Foreground="{StaticResource Brush.TextSecondary}" TextWrapping="Wrap" Margin="0,3,0,0" />
+                                            <TextBlock Text="{Binding StateText}" FontSize="11" Foreground="{StaticResource Brush.Accent}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                            <ItemsControl ItemsSource="{Binding Lines}" Margin="0,4,0,0">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock Text="{Binding}" Style="{StaticResource EffectLineStyle}" />
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </StackPanel>
+                        </ScrollViewer>
                     </Grid>
                 </Grid>
             </Border>
-        </Grid>
         <!-- ==================== 选择英雄特性弹窗（点击角色大图打开：按角色行分组，卡片 = 简称序号 I/II/III + 特性流派名） ==================== -->
-        <Grid Grid.ColumnSpan="3" Panel.ZIndex="70"
+        <Grid Grid.RowSpan="3" Grid.ColumnSpan="3" Panel.ZIndex="70"
               Visibility="{Binding IsHeroPickerOpen, Converter={StaticResource BoolToVisibility}}"
               Background="#B80B0D12">
-            <Border Width="800" MaxHeight="620" VerticalAlignment="Center" HorizontalAlignment="Center"
+            <Border Width="800" Margin="0,16" VerticalAlignment="Stretch" HorizontalAlignment="Center"
                     Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1"
                     CornerRadius="14">
                 <Grid>
@@ -1284,7 +1112,7 @@
                     </Grid>
 
                     <!-- 角色行：左侧角色名，右侧该角色的特性卡片 -->
-                    <ScrollViewer Grid.Row="2" MaxHeight="500" Margin="14,0,14,12"
+                    <ScrollViewer Grid.Row="2" Margin="14,0,14,12"
                                   VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                         <Grid>
                             <ItemsControl ItemsSource="{Binding FilteredHeroRows}">
@@ -1318,8 +1146,35 @@
                                                                             Background="{Binding PortraitBrush}"
                                                                             BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" />
                                                                     <StackPanel Grid.Column="1" Margin="9,0,0,0" VerticalAlignment="Center">
-                                                                        <TextBlock Text="{Binding CardTitle}" FontSize="13.5" FontWeight="Bold"
-                                                                                   Foreground="{StaticResource Brush.TextPrimary}" />
+                                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                                            <TextBlock Text="{Binding CardTitle}" FontSize="13.5" FontWeight="Bold"
+                                                                                       Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
+                                                                            <!-- 实现状态徽标：已实现 = 绿色「已完成」，未实现 = 灰色「未实现」 -->
+                                                                            <Border CornerRadius="3" Padding="4,1" Margin="5,0,0,0" VerticalAlignment="Center">
+                                                                                <Border.Style>
+                                                                                    <Style TargetType="Border">
+                                                                                        <Setter Property="Background" Value="#1C2635" />
+                                                                                        <Style.Triggers>
+                                                                                            <DataTrigger Binding="{Binding IsImplemented}" Value="True">
+                                                                                                <Setter Property="Background" Value="#153326" />
+                                                                                            </DataTrigger>
+                                                                                        </Style.Triggers>
+                                                                                    </Style>
+                                                                                </Border.Style>
+                                                                                <TextBlock Text="{Binding ImplementationLabel}" FontSize="9" FontWeight="SemiBold">
+                                                                                    <TextBlock.Style>
+                                                                                        <Style TargetType="TextBlock">
+                                                                                            <Setter Property="Foreground" Value="{StaticResource Brush.TextMuted}" />
+                                                                                            <Style.Triggers>
+                                                                                                <DataTrigger Binding="{Binding IsImplemented}" Value="True">
+                                                                                                    <Setter Property="Foreground" Value="{StaticResource Brush.Success}" />
+                                                                                                </DataTrigger>
+                                                                                            </Style.Triggers>
+                                                                                        </Style>
+                                                                                    </TextBlock.Style>
+                                                                                </TextBlock>
+                                                                            </Border>
+                                                                        </StackPanel>
                                                                         <TextBlock Text="{Binding TraitName}" FontSize="11" Margin="0,2,0,0"
                                                                                    Foreground="{StaticResource Brush.Accent}"
                                                                                    TextTrimming="CharacterEllipsis" />
@@ -1354,7 +1209,7 @@
         </Grid>
 
         <!-- ==================== 追忆编辑弹窗（模态遮罩，点击追忆图标打开） ==================== -->
-        <Grid Grid.ColumnSpan="3" Panel.ZIndex="80"
+        <Grid Grid.RowSpan="3" Grid.ColumnSpan="3" Panel.ZIndex="80"
               Visibility="{Binding MemoryEditor.IsOpen, Converter={StaticResource BoolToVisibility}}"
               Background="#B80B0D12">
             <Border Width="700" MaxHeight="560" VerticalAlignment="Center" HorizontalAlignment="Center"
@@ -1383,8 +1238,6 @@
                             <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
                                 <TextBlock Text="{Binding MemoryEditor.Title}" FontSize="15" FontWeight="SemiBold"
                                            Foreground="{StaticResource Brush.TextPrimary}" />
-                                <TextBlock Text="编辑追忆 · 稀有度（决定追忆等级）/ 词缀与 roll 值" FontSize="11" Margin="0,2,0,0"
-                                           Foreground="{StaticResource Brush.TextMuted}" />
                             </StackPanel>
                             <Button Grid.Column="2" Content="×" Style="{StaticResource MemoryClearButtonStyle}"
                                     Command="{Binding MemoryEditor.CloseCommand}" ToolTip="关闭" VerticalAlignment="Center" />
@@ -1414,8 +1267,7 @@
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
-                                    <TextBlock Text="追忆等级与稀有度绑定：稀有 30 / 卓越 40 / 至臻 50，不可修改" FontSize="10.5" Margin="8,0,0,0"
-                                               Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" />
+                                    
                                 </StackPanel>
 
                                 <!-- 追忆等级（只读，由稀有度绑定）+ 特性加成 -->
@@ -1561,7 +1413,8 @@
                                             </Border>
                                             <Button Grid.Column="1" Margin="6,0,0,0" Style="{StaticResource MemoryAffixRowStyle}"
                                                     Command="{Binding MemoryEditor.OpenRevivalPickerCommand}"
-                                                    ToolTip="追忆复苏词缀不占用原本词条，最多生效一条；英雄限定词条仅限对应英雄及基础特性生效并使用">
+                                                    IsEnabled="{Binding MemoryEditor.CanSelectRevivalAffix}"
+                                                    ToolTip="{Binding MemoryEditor.RevivalAffixHint}">
                                                 <Grid>
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="Auto" />
@@ -1641,7 +1494,7 @@
                                 </Border>
 
                                 <TextBlock Margin="0,4,0,0" FontSize="10.5" Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap"
-                                           Text="点击词条位选择词缀（按标签过滤）；多档固有词缀可在右侧下拉选择 T1 ~ T3 档位；区间型词缀可在右侧选择 roll 值（如 +(2-4)% → 2 / 3 / 4），默认取上限。下方两个额外可选栏均不占用原本词条：复苏词缀最多生效一条且英雄限定词条仅对应英雄可用；+20% 基础属性加成仅稀有 / 至臻追忆可选。" />
+                                           Text="点击词条位选择词缀（按标签过滤）；多档固有词缀可在右侧下拉选择 T1 ~ T3 档位；区间型词缀可在右侧选择 roll 值（如 +(2-4)% → 2 / 3 / 4），默认取上限。下方两个额外可选栏均不占用原本词条：三个英雄追忆中仅一件可装配追忆复苏词缀（最多生效一条，英雄限定词条仅对应英雄可用）；+20% 基础属性加成仅稀有 / 至臻追忆可选。" />
                             </StackPanel>
                         </ScrollViewer>
 
@@ -1697,7 +1550,7 @@
                     <!-- 弹窗底栏 -->
                     <Border Grid.Row="2" BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,1,0,0" Padding="18,10">
                         <Grid>
-                            <TextBlock Text="修改会立即生效并同步到「计算」页词缀列表" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" />
+                            
                             <Button Content="完成" Command="{Binding MemoryEditor.CloseCommand}" HorizontalAlignment="Right"
                                     Style="{StaticResource MemoryDoneButtonStyle}" />
                         </Grid>

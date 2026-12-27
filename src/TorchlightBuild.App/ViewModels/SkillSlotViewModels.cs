@@ -181,6 +181,8 @@ public sealed class SkillLevelOptionViewModel
     public int Level { get; }
 
     public string Label => $"Lv.{Level}";
+
+    public override string ToString() => Label;
 }
 
 /// <summary>

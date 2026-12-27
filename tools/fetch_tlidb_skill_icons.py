@@ -5,7 +5,7 @@
   src/TorchlightBuild.App/Assets/Skills/*.png —— 64×64 量化 PNG（WPF 可直接加载）
 
 图标文件名 = iconUrl 最后一段的文件名（扩展名改为 .png），与 App 端
-`Skill.IconFileName` 一一对应。385 个去重后的图标，缓存位于 tools/.cache/skill_icons/。
+`Skill.IconFileName` 一一对应。当前 695 个去重后的图标，缓存位于 tools/.cache/skill_icons/。
 
 用法：
   python tools/fetch_tlidb_skill_icons.py

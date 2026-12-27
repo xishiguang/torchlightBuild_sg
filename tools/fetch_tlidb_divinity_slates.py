@@ -142,8 +142,8 @@ LEGENDARY_SLATES = [
         "id": "space_rift",
         "slug": "Space_Rift",
         "name": "寰空神隙",
-        "shapeCells": [[0, 0], [1, 0], [2, 0], [3, 0]],
-        "shapeName": "4 格直线",
+        "shapeCells": [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0]],
+        "shapeName": "6 格直线",
     },
     {
         "id": "pedigree_of_gods",
@@ -328,10 +328,11 @@ def parse_type_items(doc, slug):
     return result
 
 def parse_talents(doc, board_by_name):
-    """非传奇神格石板 /1236 中的 957 条小/中/传奇中型天赋，另返回非冥王核心天赋。"""
+    """非传奇神格石板：六类 930 条小/中/传奇中型天赋；新神 27 条改归核心专属，单独返回。"""
     pane = doc.get_element_by_id("非传奇神格石板")
     cards = pane.xpath('.//div[contains(@class,"d-flex border-top")]')
     talents = []
+    new_god_core_talents = []
     core_from_regular_pane = []
     skipped_nether = 0
     for card in cards:
@@ -353,6 +354,33 @@ def parse_talents(doc, board_by_name):
         if group_name == "冥王":
             skipped_nether += 1
             continue
+        if group_name == "新神":
+            # 用户确认：新神相关天赋不属于中型/非传奇天赋池，只能在「神之谱系」的一级/二级核心槽使用。
+            # 非传奇面板里另有 9 条新神核心（与传奇面板重复），非普通词条，按核心天赋跳过。
+            if label not in REGULAR_KIND_KEYS:
+                core_from_regular_pane.append(source_id)
+                continue
+            new_god_core_talents.append({
+                "id": "divinity.core.%s" % source_id,
+                "sourceId": source_id,
+                "name": "新神核心天赋",
+                "text": effect_text,
+                "cap": cap,
+                "coreLevel": None,
+                "boardId": "New_God",
+                "boardName": "新神",
+                "groupName": "新神",
+                "groupSlug": "New_God",
+                "godId": "New_God",
+                "godName": "新神",
+                "categoryId": "new-god",
+                "categoryName": "新神",
+                "isExtra": True,
+                "sourceUrl": BASE + group_slug if group_slug else BASE + "New_God",
+                "iconUrl": card.xpath(".//img")[0].get("src") if card.xpath(".//img") else "",
+            })
+            continue
+
         if label in REGULAR_KIND_KEYS:
             kind = REGULAR_KIND_KEYS[label]
             board = board_by_name.get(group_name)
@@ -393,14 +421,16 @@ def parse_talents(doc, board_by_name):
             # 非传奇面板里也混有 163 条核心天赋；核心天赋从传奇面板单独解析。
             core_from_regular_pane.append(source_id)
     regular_count = len(talents)
-    if regular_count != 957:
-        raise ValueError("非传奇常规天赋应为 957 条，实际 %d" % regular_count)
+    if regular_count != 930:
+        raise ValueError("非传奇常规天赋（不含新神）应为 930 条，实际 %d" % regular_count)
+    if len(new_god_core_talents) != 27:
+        raise ValueError("新神核心天赋应为 27 条，实际 %d" % len(new_god_core_talents))
     if skipped_nether != 116:
         raise ValueError("非传奇面板中的冥王天赋点应为 116 条，实际 %d" % skipped_nether)
-    return talents
+    return talents, new_god_core_talents
 
 
-def parse_core_talents(doc, board_by_name):
+def parse_core_talents(doc, board_by_name, core_required_points, prism_core_names):
     pane = doc.get_element_by_id("传奇神格石板")
     cards = pane.xpath('.//div[contains(@class,"d-flex border-top")]')
     talents = []
@@ -421,6 +451,13 @@ def parse_core_talents(doc, board_by_name):
         cap = int(cap_match.group(1)) if cap_match else None
         effect_text = normalize_effect(CAP_RE.sub("", effect_text))
         board = board_by_name.get(group_name)
+        required = core_required_points.get(name)
+        if required is not None:
+            core_level = 1 if required <= 12 else 2
+        elif name in prism_core_names:
+            core_level = 2
+        else:
+            core_level = None
         god_id = board.get("godId") if board is not None else group_slug
         god_name = board.get("godName") if board is not None else group_name
         talents.append({
@@ -429,6 +466,7 @@ def parse_core_talents(doc, board_by_name):
             "name": name,
             "text": effect_text,
             "cap": cap,
+            "coreLevel": core_level,
             "boardId": board.get("id") if board is not None else group_slug,
             "boardName": board.get("name") if board is not None else group_name,
             "groupName": group_name,
@@ -557,6 +595,27 @@ def load_talent_boards():
     return {b["name"]: b for b in data.get("boards", [])}
 
 
+def load_core_required_points():
+    """现有 30 块天赋板核心天赋的 requiredPoints（12 → 一级核心天赋，24 → 二级核心天赋）。"""
+    with open(TALENTS_JSON, encoding="utf-8") as f:
+        data = json.load(f)
+    result = {}
+    for board in data.get("boards", []):
+        for core in board.get("tree", {}).get("coreTalents", []):
+            result[core.get("name")] = core.get("requiredPoints")
+    return result
+
+
+def load_prism_core_names():
+    """22 个异度棱镜特殊核心：替换进阶天赋板核心天赋，按二级核心天赋记录。"""
+    path = os.path.join(ROOT, "src", "TorchlightBuild.Core", "Data", "ethereal_prism.json")
+    if not os.path.exists(path):
+        return set()
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    return {p.get("shortName") for p in data.get("prisms", []) if p.get("kind") == "special"}
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--offline", action="store_true", help="仅使用 tools/.cache/equip 已下载的 html")
@@ -566,12 +625,15 @@ def main():
     doc = html.fromstring(page)
 
     boards = load_talent_boards()
+    core_required_points = load_core_required_points()
+    prism_core_names = load_prism_core_names()
     item_bases = parse_item_bases(doc)
     manual_rules = parse_manual_rules(doc)
     overview = parse_overview(doc)
     imprint_rules = parse_imprint_rules(doc)
-    talents = parse_talents(doc, boards)
-    core_talents = parse_core_talents(doc, boards)
+    talents, new_god_core_talents = parse_talents(doc, boards)
+    core_talents = parse_core_talents(doc, boards, core_required_points, prism_core_names)
+    core_talents.extend(new_god_core_talents)
 
     pages = {}
     for meta in LEGENDARY_SLATES:
@@ -626,7 +688,7 @@ def main():
             "icon": "slate_%s_O1.png" % t["id"],
         })
 
-    extra_talents = [x for x in talents if x["categoryId"] == "new-god"]
+    extra_talents = new_god_core_talents
     legendary_count = len(legendary_slates)
     core_count = len(core_talents)
     nether = find_nether_summary()
@@ -638,7 +700,7 @@ def main():
             "神格石板分类与摆放数据：读取 tlidb「神格石板」页的 ManualRule / 烙印规则 / Item(36) / "
             "非传奇神格石板(1236) / 传奇神格石板(163) / 传奇装备(7)，以及 6 个类型详情页与 7 个传奇石板详情页。"
             "非传奇按六神分成 6 类（狩猎 / 欺诈 / 知识 / 征战 / 机械 / 巨力）；" 
-            "另记录 27 条新神中型天赋为额外分组。核心天赋 163 条只能出现在传奇神格石板「神之谱系」上。"
+            "新神 27 条（tlidb 标为中型）按用户确认改归核心专属，与 9 条新神核心共 36 条新神核心；核心天赋 190 条只能出现在传奇神格石板「神之谱系」上。"
         ),
         "rules": {
             "overview": overview,
@@ -706,7 +768,7 @@ def main():
 
     print("写入 %s（%.1f KB）" % (DATA_JSON, os.path.getsize(DATA_JSON) / 1024.0))
     print("  非传奇类型 %d × 形状 %d → 底材 %d 个" % (len(non_legendary_types), len(SHAPES), len(item_bases)))
-    print("  非传奇天赋 %d（小型 %d / 中型 %d / 传奇中型 %d），额外新神 %d" % (
+    print("  非传奇天赋 %d（小型 %d / 中型 %d / 传奇中型 %d），额外新神核心 %d" % (
         len(talents),
         sum(1 for x in talents if x["kind"] == "small"),
         sum(1 for x in talents if x["kind"] == "medium"),

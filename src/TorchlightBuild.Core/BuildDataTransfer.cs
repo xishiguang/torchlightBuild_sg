@@ -47,17 +47,17 @@ public static class BuildDataTransfer
         snapshot.Character.HeroId = state.SelectedHeroId;
         snapshot.Character.Level = state.Level;
         snapshot.Character.SelectedTraitIds = state.HeroTraits?.SelectedTraitIds.ToList() ?? new List<string>();
+        snapshot.Character.Rage = state.Rage;
+        snapshot.Character.IsBerserk = state.IsBerserk;
+        snapshot.Character.SelectedSpecialSkillId = state.SelectedSpecialSkillId;
         foreach (MemoryState memory in state.Memories.All)
         {
-            snapshot.Character.Memories.Add(new MemorySlotSnapshot
-            {
-                Kind = (int)memory.Kind,
-                Rarity = memory.Rarity.ToString(),
-                BaseAffixId = memory.BaseAffix?.Definition.Id,
-                BaseRatio = memory.BaseAffix?.Ratio,
-                Inherent = ExportAffixArray(memory.InherentAffixes, MemoryRules.InherentAffixCount),
-                Random = ExportAffixArray(memory.RandomAffixes, MemoryRules.RandomAffixCount),
-            });
+            snapshot.Character.Memories.Add(ToMemorySlotSnapshot(memory));
+        }
+
+        if (state.Memories.BaseTraitMemory is { } baseTraitMemory)
+        {
+            snapshot.Character.BaseTraitMemory = ToMemorySlotSnapshot(baseTraitMemory);
         }
 
         // ---------- 装备（装备库全部实例 + 10 个已穿戴槽位引用） ----------
@@ -72,6 +72,7 @@ public static class BuildDataTransfer
                 ItemLevel = item.ItemLevel,
                 StitchedLegendaryId = item.StitchedLegendary?.Id,
                 StitchedLegendaryTier = item.StitchedLegendary is not null ? item.StitchedLegendaryTier : null,
+                RemarkName = item.RemarkName,
             };
 
             if (item.IsLegendary && item.Legendary is not null)
@@ -81,6 +82,7 @@ public static class BuildDataTransfer
                     itemDto.LegendaryEntryTiers.Add(item.LegendaryEntryTierAt(i));
                     IReadOnlyList<double> rolls = item.LegendaryEntryRollValuesAt(i);
                     itemDto.LegendaryEntryRolls.Add(rolls.Count > 0 ? rolls.ToList() : null);
+                    itemDto.LegendaryEntryChoiceIds.Add(item.LegendaryEntryChoiceModifierIdAt(i));
                 }
             }
 
@@ -256,6 +258,8 @@ public static class BuildDataTransfer
             memory.SetRarity(MemoryRarity.Rare);
         }
 
+        state.Memories.SetBaseTraitMemoryEnabled(false);
+
         // ==================== 2. 角色：英雄、等级、追忆、特性 ====================
         Hero hero = heroDb.Find(snapshot.Character.HeroId ?? string.Empty)
             ?? heroDb.Find(BuildState.DefaultHeroId)
@@ -273,8 +277,11 @@ public static class BuildDataTransfer
         }
 
         state.SelectedHeroId = hero.Id;
+        state.Rage = snapshot.Character.Rage;
+        state.IsBerserk = snapshot.Character.IsBerserk;
+        state.SelectedSpecialSkillId = SpecialSkillDatabase.Find(snapshot.Character.SelectedSpecialSkillId)?.Id ?? string.Empty;
 
-        // 追忆
+        // 追忆（1 / 2 / 3 号槽 + 追忆复苏基础特性追忆 0 号槽）
         foreach (MemorySlotSnapshot memoryDto in snapshot.Character.Memories)
         {
             if (memoryDto.Kind is < 1 or > 3)
@@ -284,32 +291,13 @@ public static class BuildDataTransfer
             }
 
             MemoryKind kind = (MemoryKind)memoryDto.Kind;
-            MemoryState memory = state.Memories[kind];
-            MemoryRarity rarity = Enum.TryParse<MemoryRarity>(memoryDto.Rarity, ignoreCase: true, out MemoryRarity parsedRarity)
-                && Enum.IsDefined(parsedRarity)
-                ? parsedRarity
-                : MemoryRarity.Rare;
-            memory.SetRarity(rarity);
+            ApplyMemorySlot(state.Memories[kind], memoryDto, memoryAffixes, warnings, kind.DisplayName());
+        }
 
-            if (!string.IsNullOrEmpty(memoryDto.BaseAffixId))
-            {
-                MemoryAffixDefinition? baseDef = memoryAffixes.Find(memoryDto.BaseAffixId);
-                if (baseDef is { Slot: MemoryAffixSlot.Base })
-                {
-                    memory.SetBaseAffix(baseDef);
-                    if (memoryDto.BaseRatio.HasValue)
-                    {
-                        memory.SetAffixRoll(MemoryAffixSlot.Base, 0, memoryDto.BaseRatio.Value);
-                    }
-                }
-                else
-                {
-                    warnings.Add($"追忆「{kind.DisplayName()}」未找到基础词条 {memoryDto.BaseAffixId}，已跳过。");
-                }
-            }
-
-            ApplyMemoryArray(memory, MemoryAffixSlot.Inherent, memoryDto.Inherent, memoryAffixes, warnings, kind);
-            ApplyMemoryArray(memory, MemoryAffixSlot.Random, memoryDto.Random, memoryAffixes, warnings, kind);
+        if (snapshot.Character.BaseTraitMemory is { } baseTraitDto)
+        {
+            state.Memories.SetBaseTraitMemoryEnabled(true);
+            ApplyMemorySlot(state.Memories.BaseTraitMemory!, baseTraitDto, memoryAffixes, warnings, "基础特性追忆");
         }
 
         // 特性选择（新实例不含默认点亮，按快照顺序补齐前置后点亮）
@@ -394,6 +382,16 @@ public static class BuildDataTransfer
                     if (supportSkill is null || supportSkill.Kind != SkillKind.Support)
                     {
                         warnings.Add($"第 {row + 1} 行第 {s + 1} 辅助槽未找到辅助技能「{supportId}」，已跳过。");
+                        state.Skills.SetSupport(isPassive, row, s, null);
+                        continue;
+                    }
+
+                    Skill? mainSkill = state.Skills.GetSkill(isPassive, row) is { Length: > 0 } currentMainId
+                        ? skillsDb.Find(currentMainId)
+                        : null;
+                    if (mainSkill is not null && !SkillSupportRules.CanSupport(mainSkill, supportSkill))
+                    {
+                        warnings.Add($"第 {row + 1} 行辅助技能「{supportSkill.Name}」不能辅助「{mainSkill.Name}」，已跳过。");
                         state.Skills.SetSupport(isPassive, row, s, null);
                         continue;
                     }
@@ -496,6 +494,18 @@ public static class BuildDataTransfer
                 continue;
             }
 
+            if (!string.IsNullOrWhiteSpace(itemDto.RemarkName))
+            {
+                try
+                {
+                    instance.SetRemarkName(itemDto.RemarkName);
+                }
+                catch (ArgumentException ex)
+                {
+                    warnings.Add($"{instance.DefaultDisplayName} 的备注名「{itemDto.RemarkName}」无效，已忽略：{ex.Message}");
+                }
+            }
+
             if (instance.IsLegendary && itemDto.LegendaryEntryTiers is not null)
             {
                 for (int i = 0; i < itemDto.LegendaryEntryTiers.Count; i++)
@@ -504,6 +514,29 @@ public static class BuildDataTransfer
                     if (tier is "1" or "0")
                     {
                         instance.SetLegendaryEntryTier(i, tier);
+                    }
+                }
+            }
+
+            // 先恢复占位候选池所选词缀（如独行者之靴光环），再恢复 roll 值
+            if (instance.IsLegendary && itemDto.LegendaryEntryChoiceIds is not null)
+            {
+                for (int i = 0; i < itemDto.LegendaryEntryChoiceIds.Count && i < instance.Legendary!.Entries.Count; i++)
+                {
+                    string? choiceId = itemDto.LegendaryEntryChoiceIds[i];
+                    if (string.IsNullOrEmpty(choiceId))
+                    {
+                        continue;
+                    }
+
+                    IReadOnlyList<LegendaryAffixDefinition> options = instance.Legendary.Entries[i].ChoiceOptions;
+                    for (int c = 0; c < options.Count; c++)
+                    {
+                        if (string.Equals(options[c].T1.ModifierId, choiceId, StringComparison.Ordinal))
+                        {
+                            instance.SetLegendaryEntryChoice(i, c);
+                            break;
+                        }
                     }
                 }
             }
@@ -724,6 +757,51 @@ public static class BuildDataTransfer
         }
     }
 
+    private static MemorySlotSnapshot ToMemorySlotSnapshot(MemoryState memory)
+        => new()
+        {
+            Kind = (int)memory.Kind,
+            Rarity = memory.Rarity.ToString(),
+            BaseAffixId = memory.BaseAffix?.Definition.Id,
+            BaseRatio = memory.BaseAffix?.Ratio,
+            Inherent = ExportAffixArray(memory.InherentAffixes, MemoryRules.InherentAffixCount),
+            Random = ExportAffixArray(memory.RandomAffixes, MemoryRules.RandomAffixCount),
+        };
+
+    private static void ApplyMemorySlot(
+        MemoryState memory,
+        MemorySlotSnapshot memoryDto,
+        MemoryAffixLibrary memoryAffixes,
+        List<string> warnings,
+        string label)
+    {
+        MemoryRarity rarity = Enum.TryParse<MemoryRarity>(memoryDto.Rarity, ignoreCase: true, out MemoryRarity parsedRarity)
+            && Enum.IsDefined(parsedRarity)
+            ? parsedRarity
+            : MemoryRarity.Rare;
+        memory.SetRarity(rarity);
+
+        if (!string.IsNullOrEmpty(memoryDto.BaseAffixId))
+        {
+            MemoryAffixDefinition? baseDef = memoryAffixes.Find(memoryDto.BaseAffixId);
+            if (baseDef is { Slot: MemoryAffixSlot.Base })
+            {
+                memory.SetBaseAffix(baseDef);
+                if (memoryDto.BaseRatio.HasValue)
+                {
+                    memory.SetAffixRoll(MemoryAffixSlot.Base, 0, memoryDto.BaseRatio.Value);
+                }
+            }
+            else
+            {
+                warnings.Add($"追忆「{label}」未找到基础词条 {memoryDto.BaseAffixId}，已跳过。");
+            }
+        }
+
+        ApplyMemoryArray(memory, MemoryAffixSlot.Inherent, memoryDto.Inherent, memoryAffixes, warnings, memory.Kind);
+        ApplyMemoryArray(memory, MemoryAffixSlot.Random, memoryDto.Random, memoryAffixes, warnings, memory.Kind);
+    }
+
     private static void ApplyMemoryArray(
         MemoryState memory,
         MemoryAffixSlot slotType,
@@ -829,6 +907,18 @@ public sealed class CharacterSnapshot
     public int Level { get; set; } = BuildState.DefaultCharacterLevel;
     public List<string> SelectedTraitIds { get; set; } = new();
     public List<MemorySlotSnapshot> Memories { get; set; } = new();
+
+    /// <summary>追忆复苏基础特性追忆（0 号槽；[人造月亮] 词条，缺失表示未启用追忆复苏）。</summary>
+    public MemorySlotSnapshot? BaseTraitMemory { get; set; }
+
+    /// <summary>狂人·怒火怒气值（0 ~ 100，默认 100）。</summary>
+    public double Rage { get; set; } = BuildState.BaseMaxRage;
+
+    /// <summary>是否处于暴气状态（默认 true）。</summary>
+    public bool IsBerserk { get; set; } = true;
+
+    /// <summary>计算页当前选择的特殊技能 id（空字符串表示未选择）。</summary>
+    public string SelectedSpecialSkillId { get; set; } = string.Empty;
 }
 
 public sealed class MemorySlotSnapshot
@@ -863,8 +953,10 @@ public sealed class EquipmentItemSnapshot
     public int ItemLevel { get; set; } = EquipmentInstance.DefaultItemLevel;
     public List<string> LegendaryEntryTiers { get; set; } = new();
     public List<List<double>?> LegendaryEntryRolls { get; set; } = new();
+    public List<string?> LegendaryEntryChoiceIds { get; set; } = new();
     public string? StitchedLegendaryId { get; set; }
     public string? StitchedLegendaryTier { get; set; }
+    public string? RemarkName { get; set; }
     public List<EquipmentChoiceSnapshot> Affixes { get; set; } = new();
 }
 

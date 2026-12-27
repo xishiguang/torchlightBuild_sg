@@ -25,6 +25,28 @@ public sealed class MemoryState
     /// <summary>追忆种类（Origin / Discipline / Progress），对应槽位 1 / 2 / 3。</summary>
     public MemoryKind Kind { get; }
 
+    /// <summary>
+    /// 追忆复苏 / 基础特性槽的基础词条与随机词条数值倍率（默认 1；[人造月亮] 槽位为 0.4，即 -60%）。
+    /// 固有词条不受该倍率影响（保留「英雄特性等级 +2」等固有词缀的完整数值）。
+    /// </summary>
+    public double BaseAndRandomValueScale { get; set; } = 1.0;
+
+    public double ValueScaleFor(MemoryAffixSlot slot) => slot == MemoryAffixSlot.Inherent ? 1.0 : BaseAndRandomValueScale;
+
+    /// <summary>词条在追忆复苏倍率下的实际有效数值。</summary>
+    public double EffectiveAffixValue(MemoryAffixRef affix)
+    {
+        ArgumentNullException.ThrowIfNull(affix);
+        double raw = affix.Definition.Slot == MemoryAffixSlot.Base
+            ? affix.Definition.ValueAt(affix.Definition.TierIndexForRarity(Rarity), affix.Ratio)
+            : affix.Value;
+        return raw * ValueScaleFor(affix.Definition.Slot);
+    }
+
+    /// <summary>词条在追忆复苏倍率下的展示文本。</summary>
+    public string EffectiveAffixDisplayText(MemoryAffixRef affix)
+        => affix.DisplayTextScaled(ValueScaleFor(affix.Definition.Slot));
+
     /// <summary>槽位编号：1 / 2 / 3。</summary>
     public int Slot => (int)Kind;
 
@@ -54,9 +76,10 @@ public sealed class MemoryState
                     continue;
                 }
 
-                total += definition.Slot == MemoryAffixSlot.Base
+                double raw = definition.Slot == MemoryAffixSlot.Base
                     ? definition.ValueAt(definition.TierIndexForRarity(Rarity), affix.Ratio)
                     : affix.Value;
+                total += raw * ValueScaleFor(definition.Slot);
             }
 
             return (int)Math.Round(total, MidpointRounding.AwayFromZero);
@@ -296,10 +319,10 @@ public sealed class MemoryState
     /// </summary>
     public double BaseAffixValue => BaseAffix is null
         ? 0
-        : BaseAffix.Definition.ValueAt(BaseAffix.Definition.TierIndexForRarity(Rarity), BaseAffix.Ratio);
+        : BaseAffix.Definition.ValueAt(BaseAffix.Definition.TierIndexForRarity(Rarity), BaseAffix.Ratio) * BaseAndRandomValueScale;
 
-    /// <summary>基础词条在当前稀有度与所选 roll 值下的展示文本；未装配时返回空串。</summary>
-    public string BaseAffixText => BaseAffix?.DisplayText ?? string.Empty;
+    /// <summary>基础词条在当前稀有度与所选 roll 值下的展示文本（按复苏倍率缩放）；未装配时返回空串。</summary>
+    public string BaseAffixText => BaseAffix is null ? string.Empty : BaseAffix.DisplayTextScaled(BaseAndRandomValueScale);
 
     /// <summary>基础词条在当前稀有度下对应的档位标签（稀有 / 卓越 / 至臻）；未装配时为 null。</summary>
     public string? BaseAffixTierLabel => BaseAffix is null

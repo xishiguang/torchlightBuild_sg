@@ -103,9 +103,14 @@ public static class ManaCalculator
 
         foreach (BuildAffixGroup group in affixList.Groups)
         {
+            if (BuildAffixListBuilder.IsHeroTraitGroup(group))
+            {
+                continue;
+            }
+
             foreach (BuildAffixLine line in group.Lines)
             {
-                if (line.IsEmpty || string.IsNullOrWhiteSpace(line.Text))
+                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.Text))
                 {
                     continue;
                 }

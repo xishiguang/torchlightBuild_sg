@@ -123,6 +123,35 @@ public sealed class SkillLoadout
                 }
             }
         }
+
+        // 切换主技能时保留仍然兼容的辅助技能，并移除不再兼容的辅助（华贵 / 崇高与页面标签规则同理）。
+        if (skillId is not null)
+        {
+            PruneIncompatibleSupports(isPassive, row, _database.Find(skillId)!);
+        }
+    }
+
+    private void PruneIncompatibleSupports(bool isPassive, int row, Skill mainSkill)
+    {
+        string?[,] supports = isPassive ? _passiveSupports : _activeSupports;
+        int[,] levels = isPassive ? _passiveSupportLevels : _activeSupportLevels;
+        for (int slot = 0; slot < SupportSlotCount; slot++)
+        {
+            string? supportId = supports[row, slot];
+            if (supportId is null)
+            {
+                continue;
+            }
+
+            Skill? support = _database.Find(supportId);
+            if (support is not null && SkillSupportRules.CanSupport(mainSkill, support))
+            {
+                continue;
+            }
+
+            supports[row, slot] = null;
+            levels[row, slot] = DefaultSkillLevel;
+        }
     }
 
     /// <summary>第 1 主动技能栏的固定默认技能 id（未设置时为 null，清空行为回退为空槽）。</summary>
@@ -199,6 +228,19 @@ public sealed class SkillLoadout
                 throw new ArgumentException(
                     $"辅助技能槽只能放辅助技能，不能放「{skill.Name}」（{skill.KindTag}）。",
                     nameof(skillId));
+            }
+
+            string? mainSkillIdForCompatibility = GetSkill(isPassive, row);
+            if (mainSkillIdForCompatibility is not null)
+            {
+                Skill mainSkill = _database.Find(mainSkillIdForCompatibility)
+                    ?? throw new InvalidOperationException($"技能库中不存在当前主技能：{mainSkillIdForCompatibility}");
+                if (!SkillSupportRules.CanSupport(mainSkill, skill))
+                {
+                    throw new ArgumentException(
+                        $"辅助技能「{skill.Name}」不能辅助当前{(isPassive ? "被动" : "主动")}技能「{mainSkill.Name}」。",
+                        nameof(skillId));
+                }
             }
 
             for (int other = 0; other < SupportSlotCount; other++)

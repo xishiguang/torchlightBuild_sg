@@ -74,6 +74,7 @@
             <Setter Property="Focusable" Value="False" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="MaxDropDownHeight" Value="220" />
+            <Setter Property="DisplayMemberPath" Value="Label" />
             <Setter Property="ItemContainerStyle" Value="{StaticResource SkillLevelComboBoxItemStyle}" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -642,8 +643,6 @@
                             <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
                                 <TextBlock Text="技能装配" FontSize="18" FontWeight="Bold"
                                            Foreground="{StaticResource Brush.TextPrimary}" />
-                                <TextBlock Text="同一行技能为一组，组内不能重复使用相同的辅助技能 · 第 1 主动栏按角色默认填入，清空后自动回填"
-                                           FontSize="11" Foreground="{StaticResource Brush.TextMuted}" Margin="0,2,0,0" />
                             </StackPanel>
                         </StackPanel>
 
@@ -872,8 +871,6 @@
                         <StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,0,6,6">
                                 <TextBlock Text="标签" FontSize="11.5" FontWeight="SemiBold" Foreground="#8CCBFF" VerticalAlignment="Center" />
-                                <TextBlock Text="点击按标签筛选，可多选叠加" FontSize="11" Foreground="#8C96AB"
-                                           Margin="8,0,0,0" VerticalAlignment="Center" />
                                 <Button Content="清除标签" Style="{StaticResource ClearTagButtonStyle}"
                                         Command="{Binding ClearPickerTagsCommand}" VerticalAlignment="Center"
                                         Visibility="{Binding HasSelectedPickerTags, Converter={StaticResource BoolToVisibility}}" />

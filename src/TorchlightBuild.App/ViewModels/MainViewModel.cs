@@ -8,7 +8,7 @@ using TorchlightBuild.Core.Heroes;
 namespace TorchlightBuild.App.ViewModels;
 
 /// <summary>
-/// 主窗口 ViewModel：持有共享的 <see cref="BuildState"/>，组装左侧 7 个页签与右侧固定的「词缀库」「计算」页签，
+/// 主窗口 ViewModel：持有共享的 <see cref="BuildState"/>，组装左侧 8 个页签与右侧固定的「词缀库」「计算」页签，
 /// 并维护唯一选中项，以及右上角「导出 / 导入」BD 配置功能。
 /// </summary>
 public sealed class MainViewModel : ObservableObject
@@ -35,9 +35,10 @@ public sealed class MainViewModel : ObservableObject
             CreateTab("equipment", "装备", _equipmentViewModel),
             CreateTab("skill", "技能", _skillViewModel),
             CreateTab("talent", "天赋", _talentViewModel),
-            CreateTab("divinity", "神格", new DivinityHubViewModel(_state)),
-            CreateTab("pact-spirit", "契灵", new PactSpiritViewModel()),
+            CreateTab("divinity", "神格", new DivinitySlatesViewModel(_state)),
+            CreateTab("pact-spirit", "契灵", new PactSpiritViewModel(_state)),
             CreateTab("follower", "追随者", new FollowerViewModel()),
+            CreateTab("config", "配置项", new ConfigViewModel(_state)),
         };
 
         AffixLibraryTab = CreateTab("affix-library", "词缀库", new AffixLibraryViewModel());
@@ -198,7 +199,7 @@ public sealed class MainViewModel : ObservableObject
         return summary;
     }
 
-    /// <summary>左侧按顺序排列的页签：角色、装备、技能、天赋、神格、契灵、追随者。</summary>
+    /// <summary>左侧按顺序排列的页签：角色、装备、技能、天赋、神格、契灵、追随者、配置项。</summary>
     public IReadOnlyList<TabViewModel> LeftTabs { get; }
 
     /// <summary>固定在顶栏右侧、位于「计算」左侧的「词缀库」页签。</summary>

@@ -288,4 +288,76 @@ public class BuildDataTransferTests
         EquipmentInstance legacyImported = Assert.Single(legacyTarget.Equipment.Library);
         Assert.Equal(t0.Ranges.Select(r => r.Max).ToArray(), legacyImported.LegendaryEntryRollValuesAt(entryIdx).ToArray());
     }
+
+    [Fact]
+    public void RoundTrip_Preserves_LoneWalkers_Aura_Choice_And_Level_Roll()
+    {
+        var source = new BuildState();
+        LegendaryEquipmentDefinition def = LegendaryEquipmentDatabase.Default.Find("lone-walkers-boots")!;
+        EquipmentInstance leg = source.Equipment.AddLegendary(def);
+        Assert.True(leg.SetLegendaryEntryTier(0, "0"));
+        Assert.True(leg.SetLegendaryEntryChoice(0, 2)); // 深层苦痛
+        Assert.True(leg.SetLegendaryEntryRoll(0, 0, 28));
+
+        string json = BuildDataTransfer.Serialize(source, "0.1.0");
+        var target = new BuildState();
+        BuildDataTransfer.ImportJson(target, json);
+
+        EquipmentInstance imported = Assert.Single(target.Equipment.Library);
+        Assert.Equal(2, imported.LegendaryEntryChoiceIndexAt(0));
+        Assert.Equal("0", imported.LegendaryEntryTierAt(0));
+        Assert.Equal(28, imported.LegendaryEntryRollValuesAt(0)[0], 6);
+        Assert.Equal("你拥有 28 级精密 深层苦痛", imported.LegendaryAffixLines[0]);
+        Assert.Equal(leg.LegendaryAffixLines, imported.LegendaryAffixLines);
+
+        // 旧版导出文件无 legendaryEntryChoiceIds 字段时默认第一个候选，不报错
+        var node = System.Text.Json.Nodes.JsonNode.Parse(json)!;
+        foreach (var item in node["equipment"]!["library"]!.AsArray())
+        {
+            item!.AsObject().Remove("legendaryEntryChoiceIds");
+        }
+
+        var legacyTarget = new BuildState();
+        BuildDataTransfer.ImportJson(legacyTarget, node.ToJsonString());
+        EquipmentInstance legacyImported = Assert.Single(legacyTarget.Equipment.Library);
+        Assert.Equal(0, legacyImported.LegendaryEntryChoiceIndexAt(0));
+        Assert.Equal(28, legacyImported.LegendaryEntryRollValuesAt(0)[0], 6);
+        Assert.Equal("你拥有 28 级精密 法术增幅", legacyImported.LegendaryAffixLines[0]);
+    }
+
+    [Fact]
+    public void RoundTrip_PreservesEquipmentRemarkName_AndInvalidRemarkIsIgnoredWithWarning()
+    {
+        BuildState source = BuildRichState();
+        EquipmentInstance claw = source.Equipment.Library.First(i => !i.IsLegendary && i.Definition.Category == EquipmentCategory.OneHand);
+        claw.SetRemarkName("毕业主手");
+        EquipmentInstance legendary = source.Equipment.Library.First(i => i.IsLegendary);
+        legendary.SetRemarkName("光环鞋");
+        string json = BuildDataTransfer.Serialize(source, "0.1.0");
+        Assert.Contains("毕业主手", json);
+
+        var target = new BuildState();
+        BuildDataTransfer.ImportJson(target, json);
+
+        EquipmentInstance importedClaw = target.Equipment.Library.First(i => !i.IsLegendary && i.Definition.Category == EquipmentCategory.OneHand);
+        Assert.Equal("毕业主手", importedClaw.RemarkName);
+        Assert.Equal("毕业主手", importedClaw.DisplayName);
+        EquipmentInstance importedLegendary = target.Equipment.Library.First(i => i.IsLegendary);
+        Assert.Equal("光环鞋", importedLegendary.RemarkName);
+        Assert.Equal("光环鞋", importedLegendary.DisplayName);
+
+        // 非法备注名（超过长度上限）：忽略该备注名并给出警告，其余数据照常导入
+        var node = System.Text.Json.Nodes.JsonNode.Parse(json)!;
+        string tooLong = new string('长', EquipmentInstance.MaxRemarkNameLength + 1);
+        foreach (var item in node["equipment"]!["library"]!.AsArray())
+        {
+            item!["remarkName"] = tooLong;
+        }
+
+        var invalidTarget = new BuildState();
+        BuildImportSummary summary = BuildDataTransfer.ImportJson(invalidTarget, node.ToJsonString());
+        Assert.All(invalidTarget.Equipment.Library, i => Assert.False(i.HasRemarkName));
+        Assert.All(invalidTarget.Equipment.Library, i => Assert.Equal(i.DefaultDisplayName, i.DisplayName));
+        Assert.Contains(summary.Warnings, w => w.Contains("备注名", StringComparison.Ordinal) && w.Contains("已忽略", StringComparison.Ordinal));
+    }
 }

@@ -1,5 +1,6 @@
 using System.Windows.Media;
 using TorchlightBuild.App.Services;
+using TorchlightBuild.Core;
 using TorchlightBuild.Core.PactSpirits;
 
 namespace TorchlightBuild.App.ViewModels;
@@ -19,9 +20,10 @@ public sealed class PactSpiritViewModel : ObservableObject
         Medium,
     }
 
+    private readonly BuildState _state;
     private readonly PactSpiritDatabase _database;
     private readonly DestinyDatabase _destinyDatabase;
-    private readonly PactSpiritLoadout _loadout;
+    private PactSpiritLoadout _loadout => _state.PactSpiritLoadout;
     private readonly List<PactSpiritCatalogItemViewModel> _battleAllItems;
     private readonly List<PactSpiritCatalogItemViewModel> _dropAllItems;
     private readonly List<DestinyCatalogItemViewModel> _destinyAllItems;
@@ -63,10 +65,15 @@ public sealed class PactSpiritViewModel : ObservableObject
     private int _destinyScopeCount = 192;
 
     public PactSpiritViewModel()
+        : this(new BuildState())
     {
+    }
+
+    public PactSpiritViewModel(BuildState state)
+    {
+        _state = state ?? throw new ArgumentNullException(nameof(state));
         _database = PactSpiritDatabase.Default;
         _destinyDatabase = DestinyDatabase.Default;
-        _loadout = new PactSpiritLoadout(_database.MaxBattleSlots);
         _undeterminedFate = _destinyDatabase.Undetermined.FirstOrDefault();
         _destinyInstallableCount = _destinyDatabase.Count - _destinyDatabase.UndeterminedCount;
         _destinyScopeCount = _destinyInstallableCount;
@@ -170,6 +177,7 @@ public sealed class PactSpiritViewModel : ObservableObject
         ApplyDestinyFilter();
         RefreshGainsSummary();
         RaiseNodeCommandStates();
+        _state.NotifyPactSpiritLoadoutChanged();
     }
 
     // ==================== 页面 / 子页签 ====================
@@ -1171,6 +1179,7 @@ public sealed class PactSpiritViewModel : ObservableObject
 
         RefreshGainsSummary();
         RaiseNodeCommandStates();
+        _state.NotifyPactSpiritLoadoutChanged();
     }
 
     private void RaiseNodeCommandStates()

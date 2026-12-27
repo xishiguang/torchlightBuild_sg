@@ -28,12 +28,8 @@
         <views:EquipmentView />
     </DataTemplate>
 
-    <DataTemplate DataType="{x:Type vm:DivinityHubViewModel}">
-        <views:DivinityHubView />
-    </DataTemplate>
-
-    <DataTemplate DataType="{x:Type vm:DivinityViewModel}">
-        <views:DivinityView />
+    <DataTemplate DataType="{x:Type vm:DivinitySlatesViewModel}">
+        <views:DivinitySlatesView />
     </DataTemplate>
 
     <DataTemplate DataType="{x:Type vm:PactSpiritViewModel}">
@@ -43,6 +39,10 @@
     <!-- 追随者仍共用占位页 -->
     <DataTemplate DataType="{x:Type vm:FollowerViewModel}">
         <views:PlaceholderView />
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type vm:ConfigViewModel}">
+        <views:ConfigView />
     </DataTemplate>
 
 </ResourceDictionary>

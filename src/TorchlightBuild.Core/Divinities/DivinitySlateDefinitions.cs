@@ -14,6 +14,7 @@ public sealed class DivinitySlateTalentDefinition
         DivinitySlateTalentKind kind,
         string text,
         int? cap,
+        int? coreLevel,
         string boardId,
         string boardName,
         string godId,
@@ -46,6 +47,11 @@ public sealed class DivinitySlateTalentDefinition
             throw new ArgumentOutOfRangeException(nameof(cap), cap, "神格生效上限必须为正整数或 null。");
         }
 
+        if (coreLevel is not null and not (1 or 2))
+        {
+            throw new ArgumentOutOfRangeException(nameof(coreLevel), coreLevel, "核心天赋层级只能是 1、2 或 null。");
+        }
+
         Id = id;
         SourceId = sourceId ?? string.Empty;
         Name = name;
@@ -54,6 +60,7 @@ public sealed class DivinitySlateTalentDefinition
         Lines = new ReadOnlyCollection<string>(
             text.Split('\n').Select(line => line.Trim()).Where(line => line.Length > 0).ToList());
         Cap = cap;
+        CoreLevel = coreLevel;
         BoardId = boardId ?? string.Empty;
         BoardName = boardName ?? string.Empty;
         GodId = godId ?? string.Empty;
@@ -87,6 +94,9 @@ public sealed class DivinitySlateTalentDefinition
 
     /// <summary>神格生效上限（null 表示编年史未标注上限）。</summary>
     public int? Cap { get; }
+
+    /// <summary>核心天赋层级：1 = 一级核心天赋，2 = 二级核心天赋，null = 编年史未标注。</summary>
+    public int? CoreLevel { get; }
 
     public bool HasCap => Cap is not null;
 
@@ -475,13 +485,13 @@ public sealed class DivinityPlacedSlate
 
     public string Icon { get; }
 
-    public DivinitySlateShape Shape { get; }
+    public DivinitySlateShape Shape { get; private set; }
 
-    public int AnchorRow { get; }
+    public int AnchorRow { get; private set; }
 
-    public int AnchorColumn { get; }
+    public int AnchorColumn { get; private set; }
 
-    public IReadOnlyList<DivinityBoardCell> Cells { get; }
+    public IReadOnlyList<DivinityBoardCell> Cells { get; private set; }
 
     public IReadOnlyList<string> EffectLines { get; }
 
@@ -492,6 +502,14 @@ public sealed class DivinityPlacedSlate
     public string ShapeName => Shape.Name;
 
     public bool Contains(int row, int column) => Cells.Contains(new DivinityBoardCell(row, column));
+
+    internal void ReplaceShape(DivinitySlateShape shape, int anchorRow, int anchorColumn, IReadOnlyList<DivinityBoardCell> cells)
+    {
+        Shape = shape;
+        AnchorRow = anchorRow;
+        AnchorColumn = anchorColumn;
+        Cells = new ReadOnlyCollection<DivinityBoardCell>(cells.ToList());
+    }
 }
 
 /// <summary>
@@ -563,6 +581,111 @@ public sealed class DivinitySlateBoard
         }
 
         placement = created;
+        return true;
+    }
+
+    /// <summary>
+    /// 检查已有石板能否移动到新的锚点（保持当前形状、实例 id 与词缀）。
+    /// 与 <see cref="TryMove"/> 共用同一套越界 / 重叠校验，供拖动预览使用。
+    /// </summary>
+    public bool CanMove(string instanceId, int anchorRow, int anchorColumn, out string? reason)
+    {
+        reason = null;
+        if (string.IsNullOrWhiteSpace(instanceId))
+        {
+            reason = "缺少石板。";
+            return false;
+        }
+
+        DivinityPlacedSlate? target = _placements.FirstOrDefault(p => string.Equals(p.InstanceId, instanceId, StringComparison.Ordinal));
+        if (target is null)
+        {
+            reason = "找不到已放置的石板。";
+            return false;
+        }
+
+        var newCells = target.Shape.At(anchorRow, anchorColumn);
+        if (newCells.Any(c => !DivinityBoardLayout.Contains(c.Row, c.Column)))
+        {
+            reason = "石板超出棋盘范围。";
+            return false;
+        }
+
+        DivinityPlacedSlate? conflict = newCells
+            .Select(c => GetPlacementAt(c.Row, c.Column))
+            .FirstOrDefault(p => p is not null && !ReferenceEquals(p, target));
+        if (conflict is not null)
+        {
+            reason = $"目标位置与已放置的「{conflict.DisplayName}」重叠。";
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// 把已有石板移动到新的锚点，保留实例 id 与词缀状态；失败时保持原位置不变。
+    /// </summary>
+    public bool TryMove(string instanceId, int anchorRow, int anchorColumn, out string? reason)
+    {
+        if (!CanMove(instanceId, anchorRow, anchorColumn, out reason))
+        {
+            return false;
+        }
+
+        DivinityPlacedSlate target = _placements.First(p => string.Equals(p.InstanceId, instanceId, StringComparison.Ordinal));
+        return TryReplaceShape(instanceId, target.Shape, anchorRow, anchorColumn, out reason);
+    }
+
+    /// <summary>原地更换已放置石板的形状 / 锚点（如调整审判占用的三格），保留实例 id 与词缀状态。</summary>
+    public bool TryReplaceShape(
+        string instanceId,
+        DivinitySlateShape newShape,
+        int anchorRow,
+        int anchorColumn,
+        out string? reason)
+    {
+        reason = null;
+        if (string.IsNullOrWhiteSpace(instanceId) || newShape is null)
+        {
+            reason = "缺少石板或形状。";
+            return false;
+        }
+
+        DivinityPlacedSlate? target = _placements.FirstOrDefault(p => string.Equals(p.InstanceId, instanceId, StringComparison.Ordinal));
+        if (target is null)
+        {
+            reason = "找不到已放置的石板。";
+            return false;
+        }
+
+        var newCells = newShape.At(anchorRow, anchorColumn);
+        if (newCells.Any(c => !DivinityBoardLayout.Contains(c.Row, c.Column)))
+        {
+            reason = "石板超出棋盘范围。";
+            return false;
+        }
+
+        DivinityPlacedSlate? conflict = newCells
+            .Select(c => GetPlacementAt(c.Row, c.Column))
+            .FirstOrDefault(p => p is not null && !ReferenceEquals(p, target));
+        if (conflict is not null)
+        {
+            reason = $"目标位置与已放置的「{conflict.DisplayName}」重叠。";
+            return false;
+        }
+
+        foreach (DivinityBoardCell cell in target.Cells)
+        {
+            _occupied.Remove(cell);
+        }
+
+        target.ReplaceShape(newShape, anchorRow, anchorColumn, newCells);
+        foreach (DivinityBoardCell cell in newCells)
+        {
+            _occupied[cell] = target;
+        }
+
         return true;
     }
 

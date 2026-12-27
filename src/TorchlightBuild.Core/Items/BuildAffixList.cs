@@ -1,7 +1,12 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
+using TorchlightBuild.Core.Calculation;
+using TorchlightBuild.Core.Divinities;
 using TorchlightBuild.Core.Equipment;
 using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Memories;
+using TorchlightBuild.Core.PactSpirits;
+using TorchlightBuild.Core.Prisms;
 using TorchlightBuild.Core.Skills;
 using TorchlightBuild.Core.Talents;
 
@@ -16,7 +21,8 @@ public sealed record BuildAffixLine(
     string TierBadge,
     string Name,
     string Text,
-    bool IsEmpty)
+    bool IsEmpty,
+    bool IncludeInCalculation = true)
 {
     /// <summary>是否显示档位徽标（空位没有徽标）。</summary>
     public bool HasTierBadge => !string.IsNullOrEmpty(TierBadge);
@@ -83,7 +89,9 @@ public sealed record BuildAffixList(
 /// 装备页当前携带的全部装备（仅已装备槽位，未装备的装备库物品不列出；打造 / 渴瘾装备列固有 + 基础 + 前缀 + 后缀，
 /// 传奇装备列固定传奇词缀）；天赋页已选出的天赋词缀（已投入点数的树节点按点数列示，外加已选中的核心天赋，空天赋板不列出）；
 /// 技能页当前主技能栏携带的激发（主动，含「激发」标签）与光环（被动，含「光环」标签）技能，按当前等级列出效果文本；
-/// 神格 / 天命 / 宠物页签尚未接入物品模型，接入后在 <see cref="Build"/> 为每个物品追加一个分组（<see cref="BuildAffixGroup.SourceTab"/> 填对应页签名），
+/// 神格棋盘已放置石板（含复制结算与生效上限）、契灵（基础 / 外环 / 未被命运替换的契约盘节点）、宿命（已安装命运）、
+/// 异度棱镜与逆像（已安装的基础效果与校准词缀）。
+/// 追随者页签尚未接入物品模型，接入后在 <see cref="Build"/> 为每个物品追加一个分组（<see cref="BuildAffixGroup.SourceTab"/> 填对应页签名），
 /// 一级页签由 <see cref="Build"/> 按 <see cref="BuildAffixGroup.SourceTab"/> 自动归并。
 /// </para>
 /// </summary>
@@ -91,13 +99,29 @@ public static class BuildAffixListBuilder
 {
     private const string MemorySourceTab = "角色";
     private const string TraitSourceTab = "角色";
+    private const string TraitSourceBadge = "特性";
     private const string EquipmentSourceTab = "装备";
     private const string TalentSourceTab = "天赋";
     private const string SkillSourceTab = "技能";
+    private const string DivinitySourceTab = "神格";
+    private const string PactSpiritSourceTab = "契灵";
+    private const string DestinySourceTab = "宿命";
+    private const string PrismSourceTab = "异度棱镜";
     private const string TraitAccentHex = "#F6D58E";
     private const string InspirationAccentHex = "#E8C478";
     private const string AuraAccentHex = "#58C6FF";
     private const string TalentAccentHex = "#B38CFF";
+    private const string DivinityAccentHex = "#C478F2";
+    private const string PactSpiritAccentHex = "#58C6FF";
+    private const string DestinyAccentHex = "#E8C478";
+    private const string PrismAccentHex = "#7C8CFF";
+
+    /// <summary>
+    /// 是否为「角色 · 英雄特性」分组：该分组文本由 <see cref="Calculation.HeroTraitEffectBuilder"/> 按特性节点精确解析，
+    /// 通用词缀正则 / 专项计算器需跳过它，避免特性条件文本被当作常驻词缀误算。
+    /// </summary>
+    public static bool IsHeroTraitGroup(BuildAffixGroup group)
+        => group is not null && group.SourceTab == TraitSourceTab && group.SourceBadge == TraitSourceBadge;
 
     public static BuildAffixList Build(BuildState state)
     {
@@ -112,7 +136,12 @@ public static class BuildAffixListBuilder
             groups.Add(traitGroup);
         }
 
-        // 角色页 · 追忆 1 / 2 / 3（槽位 0 未开放，不列出）
+        // 角色页 · 追忆 0（追忆复苏后的基础特性槽）与追忆 1 / 2 / 3
+        if (state.Memories.BaseTraitMemory is { } baseTraitMemory)
+        {
+            groups.Add(BuildMemoryGroup(baseTraitMemory, isBaseTraitSlot: true));
+        }
+
         foreach (MemoryState memory in state.Memories.All)
         {
             groups.Add(BuildMemoryGroup(memory));
@@ -140,8 +169,24 @@ public static class BuildAffixListBuilder
             }
         }
 
-        // 技能页 · 当前携带的激发（主动，带「激发」标签）与光环（被动，带「光环」标签）技能效果
-        groups.AddRange(BuildSkillGroups(state));
+        // 技能页 · 当前携带的激发（主动，带「激发」标签）与光环（被动，带「光环」标签）技能效果：
+        // 文本按技能实际等级（面板等级 + 词缀「+N XX技能等级」加成）读取，需在其余分组构建完成后插入（位置保持在天赋之后、神格之前）
+        int skillGroupInsertIndex = groups.Count;
+
+        // 神格页 · 24 格棋盘已放置石板的生效词条与石板自带效果
+        groups.AddRange(BuildDivinityGroups(state));
+
+        // 契灵页 · 契灵基础 / 外环 / 未被命运替换的契约盘节点
+        groups.AddRange(BuildPactSpiritGroups(state));
+
+        // 契灵页 · 已安装并生效的命运（宿命）
+        groups.AddRange(BuildDestinyGroups(state));
+
+        // 天赋页 · 已安装的异度棱镜 / 逆像基础效果与校准词缀
+        groups.AddRange(BuildPrismGroups(state));
+
+        var skillLevelBasis = new BuildAffixList(groups.ToList(), Array.Empty<BuildAffixTab>(), 0, 0, 0);
+        groups.InsertRange(skillGroupInsertIndex, BuildSkillGroups(state, skillLevelBasis));
 
         int itemCount = groups.Count;
         int affixCount = groups.Sum(g => g.AffixCount);
@@ -161,8 +206,7 @@ public static class BuildAffixListBuilder
     /// 尚未选择英雄（<see cref="BuildState.HeroTraits"/> 为 null）或没有任何生效特性时不生成分组。
     /// </summary>
     private static BuildAffixGroup? BuildTraitGroup(BuildState state)
-    {
-        HeroTraitSelection? selection = state.HeroTraits;
+    {        HeroTraitSelection? selection = state.HeroTraits;
         if (selection is null)
         {
             return null;
@@ -184,7 +228,8 @@ public static class BuildAffixListBuilder
                 TierBadge: $"Lv.{rank}",
                 Name: trait.Name,
                 Text: string.Join("\n", trait.LinesAt(rank)),
-                IsEmpty: false));
+                IsEmpty: false,
+                IncludeInCalculation: false));
         }
 
         int selectedCount = active.Count(t => !t.IsBase);
@@ -192,7 +237,7 @@ public static class BuildAffixListBuilder
 
         return new BuildAffixGroup(
             SourceTab: TraitSourceTab,
-            SourceBadge: "特性",
+            SourceBadge: TraitSourceBadge,
             ItemTitle: $"英雄特性 · {hero.DisplayName}",
             ItemSubtitle: subtitle,
             AccentHex: TraitAccentHex,
@@ -201,14 +246,21 @@ public static class BuildAffixListBuilder
 
     private static string TraitSlotLabel(HeroTrait trait) => trait.IsBase ? "基础" : $"{trait.RequiredLevel} 级";
 
-    private static BuildAffixGroup BuildMemoryGroup(MemoryState memory)
+    private static BuildAffixGroup BuildMemoryGroup(MemoryState memory, bool isBaseTraitSlot = false)
     {
         string rarityName = memory.Rarity.DisplayName();
         string colorName = memory.Rarity.ColorName();
         string subtitle = $"{rarityName}（{colorName}）· {memory.Level} 级";
         if (memory.TraitLevelBonus > 0)
         {
-            subtitle += $" · 特性等级 +{memory.TraitLevelBonus}";
+            subtitle += isBaseTraitSlot
+                ? $" · 基础特性等级 +{memory.TraitLevelBonus}"
+                : $" · 特性等级 +{memory.TraitLevelBonus}";
+        }
+
+        if (isBaseTraitSlot)
+        {
+            subtitle += " · 复苏 -60%";
         }
 
         var lines = new List<BuildAffixLine>(5);
@@ -227,24 +279,24 @@ public static class BuildAffixListBuilder
         // 固有词条（2 条）+ 随机词条（2 条）
         for (int i = 0; i < MemoryRules.InherentAffixCount; i++)
         {
-            lines.Add(LineOf(MemoryAffixSlot.Inherent, i, memory.InherentAffixes[i]));
+            lines.Add(LineOf(MemoryAffixSlot.Inherent, i, memory.InherentAffixes[i], memory));
         }
 
         for (int i = 0; i < MemoryRules.RandomAffixCount; i++)
         {
-            lines.Add(LineOf(MemoryAffixSlot.Random, i, memory.RandomAffixes[i]));
+            lines.Add(LineOf(MemoryAffixSlot.Random, i, memory.RandomAffixes[i], memory));
         }
 
         return new BuildAffixGroup(
             SourceTab: MemorySourceTab,
             SourceBadge: "追忆",
-            ItemTitle: $"追忆 {memory.Slot} · {memory.Kind.DisplayName()}",
+            ItemTitle: isBaseTraitSlot ? "追忆 0 · 基础特性追忆（人造月亮：本源）" : $"追忆 {memory.Slot} · {memory.Kind.DisplayName()}",
             ItemSubtitle: subtitle,
             AccentHex: memory.Rarity.ColorHex(),
             Lines: lines);
     }
 
-    private static BuildAffixLine LineOf(MemoryAffixSlot slot, int index, MemoryAffixRef? affix)
+    private static BuildAffixLine LineOf(MemoryAffixSlot slot, int index, MemoryAffixRef? affix, MemoryState? memory = null)
     {
         if (affix is null)
         {
@@ -255,7 +307,7 @@ public static class BuildAffixListBuilder
             SlotLabel: SlotLabel(slot, index),
             TierBadge: affix.TierBadge,
             Name: affix.Definition.Name,
-            Text: affix.DisplayText,
+            Text: memory is null ? affix.DisplayText : memory.EffectiveAffixDisplayText(affix),
             IsEmpty: false);
     }
 
@@ -295,7 +347,7 @@ public static class BuildAffixListBuilder
             IReadOnlyList<string> legendaryLines = item.LegendaryAffixLines;
             for (int i = 0; i < legendaryLines.Count; i++)
             {
-                bool isPlaceholder = item.Legendary!.Entries[i].Affix is null;
+                bool isPlaceholder = item.Legendary!.Entries[i].Affix is null && !item.Legendary.Entries[i].HasChoiceOptions;
                 lines.Add(new BuildAffixLine(
                     SlotLabel: $"词缀 {i + 1}",
                     TierBadge: item.LegendaryEntryTierLabelAt(i),
@@ -387,13 +439,17 @@ public static class BuildAffixListBuilder
 
     /// <summary>
     /// 技能页 · 当前主技能栏携带的激发技能（主动技能中含「激发」标签）与光环技能（被动技能中含「光环」标签）分组：
-    /// 每个技能一个分组（徽标为「激发」/「光环」，名称为技能名），按该槽位当前技能等级取 <see cref="Skill.TextAt"/> 的效果行
+    /// 每个技能一个分组（徽标为「激发」/「光环」，名称为技能名），按该槽位当前**实际技能等级**（面板等级 + 词缀列表中的「+N XX技能等级」加成）取 <see cref="Skill.TextAt"/> 的效果行
     /// （跳过末尾为「：」的引导标题行、抓取错位的重复消耗文本行及「失去该…效果」条件说明），每条效果带 <c>Lv.等级</c> 徽标；
-    /// 普通主动/被动技能与辅助槽技能不列入。
+    /// 光环技能的效果数值再按**实际光环效果**（通用光环效果 + 仅作用于该技能的专属光环效果，见 <see cref="AuraEffectBonus"/>）放大后写入文本（后续全部计算自动生效），
+    /// 含「光环效果 / 不受光环效果影响」的行原样保留；激发技能不享受光环效果；普通主动/被动技能与辅助槽技能不列入。
     /// </summary>
-    private static IEnumerable<BuildAffixGroup> BuildSkillGroups(BuildState state)
+    private static IEnumerable<BuildAffixGroup> BuildSkillGroups(BuildState state, BuildAffixList skillLevelBasis)
     {
         SkillLoadout loadout = state.Skills;
+        IReadOnlyList<SkillLevelBonusSource> levelSources = SkillLevelResolver.CollectSources(skillLevelBasis);
+        StatAffixResult genericAuraEffect = AffixStatCalculator.CalculateAuraEffect(skillLevelBasis);
+        IReadOnlyList<AuraEffectModifier> specificAuraEffects = AuraEffectBonus.CollectSpecific(skillLevelBasis);
         for (int pass = 0; pass < 2; pass++)
         {
             bool isPassive = pass == 1;
@@ -410,34 +466,54 @@ public static class BuildAffixListBuilder
                     continue;
                 }
 
-                int level = loadout.GetSkillLevel(isPassive, row);
+                int baseLevel = loadout.GetSkillLevel(isPassive, row);
+                int level = SkillLevelResolver.Resolve(skill, baseLevel, allSources: levelSources).EffectiveLevel;
                 List<string> effectLines = skill.TextAt(level)
                     .Split('\n')
                     .Select(l => l.Trim())
                     .Where(IsSkillAffixEffectLine)
                     .ToList();
 
+                // 光环技能：实际光环效果 = (100 + 通用普通 + 专属普通) × 通用额外乘区；激发技能不享受光环效果
+                double auraActualPercent = 100;
+                if (isPassive)
+                {
+                    double specificPercent = AuraEffectBonus.SumForSkill(specificAuraEffects, skill.Name);
+                    auraActualPercent = AuraEffectBonus.ResolveActualPercent(genericAuraEffect, specificPercent);
+                }
+
+                double auraFactor = auraActualPercent / 100.0;
                 var lines = new List<BuildAffixLine>(effectLines.Count);
                 for (int i = 0; i < effectLines.Count; i++)
                 {
+                    string effectText = isPassive ? AuraEffectBonus.ScaleText(effectLines[i], auraFactor) : effectLines[i];
                     lines.Add(new BuildAffixLine(
                         SlotLabel: $"效果 {i + 1}",
                         TierBadge: $"Lv.{level}",
                         Name: skill.Name,
-                        Text: effectLines[i],
+                        Text: effectText,
                         IsEmpty: false));
+                }
+
+                string subtitle = $"{kindLabel}栏第 {row + 1} 槽 · Lv.{level}";
+                if (isPassive && Math.Abs(auraActualPercent - 100.0) > 1e-9)
+                {
+                    subtitle += $" · 实际光环效果 {FormatAuraNumber(auraActualPercent)}%（效果数值 ×{FormatAuraNumber(auraFactor)}）";
                 }
 
                 yield return new BuildAffixGroup(
                     SourceTab: SkillSourceTab,
                     SourceBadge: tag,
                     ItemTitle: skill.Name,
-                    ItemSubtitle: $"{kindLabel}栏第 {row + 1} 槽 · Lv.{level}",
+                    ItemSubtitle: subtitle,
                     AccentHex: accent,
                     Lines: lines);
             }
         }
     }
+
+    private static string FormatAuraNumber(double value)
+        => Math.Round(value, 2, MidpointRounding.AwayFromZero).ToString("0.##", CultureInfo.InvariantCulture);
 
     /// <summary>
     /// 天赋页 · 单块天赋板分组：只列已投入点数的树节点（徽标 `点数/上限`，文本取该节点描述）与已选中的核心天赋；
@@ -494,5 +570,228 @@ public static class BuildAffixListBuilder
             ItemSubtitle: subtitle,
             AccentHex: TalentAccentHex,
             Lines: lines);
+    }
+
+    // ==================== 神格棋盘 ====================
+
+    /// <summary>神格棋盘每块已放置石板的生效词条（含复制结算、排除已复制但无效）与传奇石板自带效果。</summary>
+    private static IEnumerable<BuildAffixGroup> BuildDivinityGroups(BuildState state)
+    {
+        DivinitySlateLoadout loadout = state.DivinitySlates;
+        DivinityBoardAffixResolution resolution = loadout.Resolve();
+        foreach (DivinityPlacedSlate placement in loadout.Board.Placements)
+        {
+            var lines = new List<BuildAffixLine>();
+            DivinitySlateAffixResolution? slateResolution = resolution.Slates
+                .FirstOrDefault(s => string.Equals(s.Placement.InstanceId, placement.InstanceId, StringComparison.Ordinal));
+            if (slateResolution is not null)
+            {
+                foreach (DivinityAffixEffect effect in slateResolution.Manual)
+                {
+                    AddDivinityEffectLines(lines, effect, placement.DisplayName, isCopied: false);
+                }
+
+                foreach (DivinityAffixEffect effect in slateResolution.Copied)
+                {
+                    AddDivinityEffectLines(lines, effect, placement.DisplayName, isCopied: true);
+                }
+            }
+
+            // 传奇石板自带效果（如核心「风卷残云」的「投射物数量上限为 5」），非传奇 / 冥王石板的 EffectLines 为说明文案，不列入
+            if (placement.Kind == DivinitySlateKind.Legendary)
+            {
+                foreach (string effectText in placement.EffectLines)
+                {
+                    foreach (string line in effectText.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                    {
+                        lines.Add(new BuildAffixLine(
+                            SlotLabel: "石板效果", TierBadge: string.Empty, Name: placement.DisplayName,
+                            Text: line, IsEmpty: false));
+                    }
+                }
+            }
+
+            if (lines.Count == 0)
+            {
+                continue;
+            }
+
+            yield return new BuildAffixGroup(
+                SourceTab: DivinitySourceTab,
+                SourceBadge: "神格石板",
+                ItemTitle: placement.DisplayName,
+                ItemSubtitle: $"{placement.Kind.ShortName()} · {placement.Shape.Name}",
+                AccentHex: DivinityAccentHex,
+                Lines: lines);
+        }
+    }
+
+    private static void AddDivinityEffectLines(
+        List<BuildAffixLine> lines, DivinityAffixEffect effect, string placementName, bool isCopied)
+    {
+        if (!effect.IsEffective || effect.Reference.IsCopyDirection || string.IsNullOrWhiteSpace(effect.Reference.Text))
+        {
+            return;
+        }
+
+        foreach (string line in effect.Reference.Text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            lines.Add(new BuildAffixLine(
+                SlotLabel: isCopied ? "复制" : "词缀",
+                TierBadge: effect.Reference.KindLabel,
+                Name: placementName,
+                Text: line,
+                IsEmpty: false));
+        }
+    }
+
+    // ==================== 契灵 / 宿命 ====================
+
+    /// <summary>契灵基础效果、外环永久节点与尚未被命运替换的内环/中环节点。</summary>
+    private static IEnumerable<BuildAffixGroup> BuildPactSpiritGroups(BuildState state)
+    {
+        foreach (PactSpiritSlot slot in state.PactSpiritLoadout.BattleSlots)
+        {
+            PactSpiritDefinition? definition = slot.PactSpirit;
+            if (definition is null)
+            {
+                continue;
+            }
+
+            var lines = new List<BuildAffixLine>();
+            AddPactLines(lines, "基础", definition.Name, definition.Overview);
+            foreach (string modifier in definition.EnhancementModifiers)
+            {
+                AddPactLines(lines, "强化", definition.Name, modifier);
+            }
+
+            foreach (string reward in definition.AscensionRewards)
+            {
+                AddPactLines(lines, "升华", definition.Name, reward);
+            }
+
+            if (definition.OuterNode is { } outerNode)
+            {
+                AddPactLines(lines, "外环 · " + outerNode.Name, outerNode.Name, outerNode.EffectLines);
+            }
+
+            foreach (PactContractNodeDefinition node in definition.GainNodes.Where(n => n.IsInnerNode || n.IsMiddleNode))
+            {
+                if (slot.GetNodeDestiny(node.Index) is not null)
+                {
+                    continue; // 已被命运替换，原节点效果不生效
+                }
+
+                AddPactLines(lines, $"{node.RingDisplayName} · {node.Name}", definition.Name, node.EffectLines);
+            }
+
+            if (lines.Count == 0)
+            {
+                continue;
+            }
+
+            yield return new BuildAffixGroup(
+                SourceTab: PactSpiritSourceTab,
+                SourceBadge: slot.DisplayName,
+                ItemTitle: $"{slot.DisplayName} · {definition.Name}",
+                ItemSubtitle: "契灵基础 + 外环 + 契约盘节点",
+                AccentHex: PactSpiritAccentHex,
+                Lines: lines);
+        }
+    }
+
+    /// <summary>契灵契约盘上已安装并生效的命运（宿命）。</summary>
+    private static IEnumerable<BuildAffixGroup> BuildDestinyGroups(BuildState state)
+    {
+        foreach (InstalledDestiny installed in state.PactSpiritLoadout.InstalledDestinies)
+        {
+            if (!installed.IsActive)
+            {
+                continue;
+            }
+
+            var lines = new List<BuildAffixLine>();
+            AddPactLines(lines, installed.LocationText, installed.Destiny.Name, installed.Destiny.EffectLines);
+            if (lines.Count == 0)
+            {
+                continue;
+            }
+
+            yield return new BuildAffixGroup(
+                SourceTab: DestinySourceTab,
+                SourceBadge: installed.SlotDisplayName,
+                ItemTitle: $"{installed.SlotDisplayName} · {installed.Destiny.Name}",
+                ItemSubtitle: installed.LocationText,
+                AccentHex: DestinyAccentHex,
+                Lines: lines);
+        }
+    }
+
+    private static void AddPactLines(List<BuildAffixLine> lines, string slotLabel, string name, string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return;
+        }
+
+        foreach (string line in text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            lines.Add(new BuildAffixLine(slotLabel, string.Empty, name, line, IsEmpty: false));
+        }
+    }
+
+    private static void AddPactLines(List<BuildAffixLine> lines, string slotLabel, string name, IEnumerable<string> texts)
+    {
+        foreach (string text in texts)
+        {
+            AddPactLines(lines, slotLabel, name, text);
+        }
+    }
+
+    // ==================== 异度棱镜 / 逆像 ====================
+
+    /// <summary>已安装的异度棱镜与逆像：基础效果与 3 个已校准词缀。</summary>
+    private static IEnumerable<BuildAffixGroup> BuildPrismGroups(BuildState state)
+    {
+        foreach (bool inverse in new[] { false, true })
+        {
+            if (state.Prisms.GetInstalled(inverse) is not { } instance)
+            {
+                continue;
+            }
+
+            var lines = new List<BuildAffixLine>();
+            foreach (string line in instance.Definition.FullBaseEffectText.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                lines.Add(new BuildAffixLine("基础效果", string.Empty, instance.Definition.Name, line, IsEmpty: false));
+            }
+
+            for (int slot = 0; slot < instance.AffixSlots.Count; slot++)
+            {
+                if (instance.AffixSlots[slot] is not { } affix)
+                {
+                    continue;
+                }
+
+                foreach (string line in affix.Text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    lines.Add(new BuildAffixLine(
+                        $"校准 {slot + 1}", affix.Kind.DisplayName(), instance.Definition.Name, line, IsEmpty: false));
+                }
+            }
+
+            if (lines.Count == 0)
+            {
+                continue;
+            }
+
+            yield return new BuildAffixGroup(
+                SourceTab: PrismSourceTab,
+                SourceBadge: instance.IsInverse ? "逆像" : "异度棱镜",
+                ItemTitle: instance.Definition.Name,
+                ItemSubtitle: $"天赋板 {instance.BoardSlotNumber} · 第 {instance.PrismColumn + 1} 列第 {instance.PrismRow + 1} 行",
+                AccentHex: PrismAccentHex,
+                Lines: lines);
+        }
     }
 }

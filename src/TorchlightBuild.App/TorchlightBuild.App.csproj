@@ -12,6 +12,7 @@
     <Version>0.1.0</Version>
     <Product>TorchlightBuild_sg</Product>
     <AssemblyTitle>火炬之光：无限 BD 模拟器（骨架版）</AssemblyTitle>
+    <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
@@ -21,6 +22,8 @@
   <ItemGroup>
     <!-- 英雄头像与特性图标（由 tools/fetch_tlidb_heroes.py 生成的 PNG） -->
     <Resource Include="Assets\**\*.png" />
+    <!-- 程序图标：金框黑底 TL 菱形（去外底色、透明边） -->
+    <Resource Include="Assets\AppIcon.ico" />
   </ItemGroup>
 
 </Project>

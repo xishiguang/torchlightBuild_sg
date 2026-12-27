@@ -4,8 +4,8 @@ using Xunit;
 namespace TorchlightBuild.Core.Tests;
 
 /// <summary>
-/// 技能库：主动 214（1 ~ 21 级）/ 辅助 155（1 ~ 40 级）/ 被动 55（1 ~ 40 级），
-/// 每个技能带页面原生标签 + 类型标签（主动 / 辅助 / 被动）。
+/// 技能库：主动 214（1 ~ 21 级）/ 辅助 468（普通 155 + 华贵 148 + 崇高 165，1 ~ 40 级）/ 被动 55（1 ~ 40 级），
+/// 每个技能带页面原生标签 + 类型标签（主动 / 辅助 / 被动）；辅助另有 TLI 兼容规则。
 /// </summary>
 public class SkillDatabaseTests
 {
@@ -14,13 +14,16 @@ public class SkillDatabaseTests
     [Fact]
     public void Embedded_Counts_AreExpected()
     {
-        Assert.Equal(424, Db.Count);
+        Assert.Equal(737, Db.Count);
         Assert.Equal(214, Db.ActiveCount);
-        Assert.Equal(155, Db.SupportCount);
+        Assert.Equal(468, Db.SupportCount);
         Assert.Equal(55, Db.PassiveCount);
         Assert.Equal(214, Db.ActiveSkills.Count);
-        Assert.Equal(155, Db.SupportSkills.Count);
+        Assert.Equal(468, Db.SupportSkills.Count);
         Assert.Equal(55, Db.PassiveSkills.Count);
+        Assert.Equal(155, Db.SupportSkills.Count(s => s.SupportType == SkillSupportType.Normal));
+        Assert.Equal(148, Db.SupportSkills.Count(s => s.SupportType == SkillSupportType.Magnificent));
+        Assert.Equal(165, Db.SupportSkills.Count(s => s.SupportType == SkillSupportType.Noble));
         Assert.Equal(
             Db.Count,
             Db.ActiveSkills.Count + Db.SupportSkills.Count + Db.PassiveSkills.Count);
@@ -33,6 +36,8 @@ public class SkillDatabaseTests
         Assert.Equal("https://tlidb.com/cn/Active_Skill", Db.ActiveSource);
         Assert.Equal("https://tlidb.com/cn/Support_Skill", Db.SupportSource);
         Assert.Equal("https://tlidb.com/cn/Passive_Skill", Db.PassiveSource);
+        Assert.Equal("https://tlidb.com/cn/Magnificent_Support_Skill", Db.MagnificentSupportSource);
+        Assert.Equal("https://tlidb.com/cn/Noble_Support_Skill", Db.NobleSupportSource);
         Assert.NotEmpty(Db.FetchedAt);
         Assert.NotEmpty(Db.Note);
     }
@@ -136,9 +141,9 @@ public class SkillDatabaseTests
             Assert.Equal(SkillRules.SupportMaxLevel, skill.MaxLevel);
         }
 
-        // 页面没有「成长」表的固定描述技能
+        // 页面没有「成长」表的固定描述技能（华贵 / 崇高辅助的 Tier/name 成长表不映射为等级）
         Assert.Equal(11, Db.ActiveSkills.Count(s => !s.HasLevels));
-        Assert.Equal(3, Db.SupportSkills.Count(s => !s.HasLevels));
+        Assert.Equal(316, Db.SupportSkills.Count(s => !s.HasLevels));
         Assert.Equal(0, Db.PassiveSkills.Count(s => !s.HasLevels));
     }
 
@@ -321,7 +326,7 @@ public class SkillDatabaseTests
     public void FindByTag_ReturnsAllMatchingSkillsInLibraryOrder()
     {
         Assert.Equal(214, Db.FindByTag("主动").Count);
-        Assert.Equal(155, Db.FindByTag("辅助").Count);
+        Assert.Equal(468, Db.FindByTag("辅助").Count);
         Assert.Equal(55, Db.FindByTag("被动").Count);
         Assert.Equal(147, Db.FindByTag("法术").Count);
         Assert.Equal(31, Db.FindByTag("召唤").Count);
