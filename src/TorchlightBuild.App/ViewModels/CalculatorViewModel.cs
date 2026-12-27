@@ -64,6 +64,9 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         DetailStatKind.BaseLightningDamage, DetailStatKind.BaseErosionDamage,
     };
     private BasicFlatDamageResult? _lastBasicFlatDamage;
+    private MonsterMitigationResult? _lastMonsterMitigation;
+    private readonly CalculatorStatValueViewModel _monsterArmorReductionStat;
+    private readonly CalculatorStatValueViewModel _monsterResistanceStat;
     private BuildAffixList _lastAffixList = BuildAffixList.Empty;
     private readonly IReadOnlyList<CalculatorStatValueViewModel> _otherOutputStats;
     private readonly Dictionary<DetailStatKind, CalculatorStatValueViewModel> _linkedStatVms = new();
@@ -199,6 +202,21 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 toolTipText: $"{BasicFlatElements.RowNames[i]}：为 0 时不显示；点击查看基础点伤来源与伤害转化明细",
                 onClick: () => OpenDetail(kind));
         }
+
+        _monsterArmorReductionStat = new CalculatorStatValueViewModel(
+            "怪物护甲减伤",
+            "#D6A85A",
+            valueText: "--",
+            isClickable: true,
+            toolTipText: "穿透后的怪物物理 / 非物理护甲减伤（配置项怪物护甲 + 词缀护甲减伤穿透）；点击查看明细",
+            onClick: () => OpenDetail(DetailStatKind.MonsterArmorReduction));
+        _monsterResistanceStat = new CalculatorStatValueViewModel(
+            "怪物抗性（穿透后）",
+            "#C478F2",
+            valueText: "--",
+            isClickable: true,
+            toolTipText: "扣除抗性穿透后的怪物抗性（四系共用配置项基准抗性；不同时按 火/冰/电/腐 顺序列出）；点击查看明细",
+            onClick: () => OpenDetail(DetailStatKind.MonsterResistance));
         _otherOutputStats = new[]
         {
             LinkedStat(DetailStatKind.Strength, "力量", "#E5484D", "力量：基础力量 + 固定力量词缀后乘百分比提高"),
@@ -346,7 +364,10 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 selected?.RowIndex ?? -1,
                 skill,
                 skillLevel,
-                weapon);
+                weapon,
+                BlessingSnapshot.Capture(_state),
+                _state.MonsterArmor,
+                _state.MonsterResistancePercent);
 
             // 3. 后台线程执行纯函数计算（不触碰 BuildState / Loadout 等可变对象），UI 线程保持响应
             CalculatorComputationResult result = await Task.Run(() => CalculatorComputation.Compute(input), cts.Token).ConfigureAwait(true);
@@ -551,6 +572,8 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         if (showWither) items.Add(_witherDamageStat);
         if (showIgnite) items.Add(_igniteDamageStat);
         if (showTrauma) items.Add(_traumaDamageStat);
+        items.Add(_monsterArmorReductionStat);
+        items.Add(_monsterResistanceStat);
         items.AddRange(_otherOutputStats);
 
         SkillSelectionHint = SelectedSkill is { } sel
@@ -791,6 +814,8 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         BaseColdDamage,
         BaseLightningDamage,
         BaseErosionDamage,
+        MonsterArmorReduction,
+        MonsterResistance,
     }
 
     private static bool TryGetBaseFlatIndex(DetailStatKind kind, out int index)
@@ -830,7 +855,8 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             or nameof(BuildState.Equipment)
             or nameof(BuildState.Talents)
             or nameof(BuildState.Level)
-            or nameof(BuildState.Skills))
+            or nameof(BuildState.Skills)
+            or BuildState.ConfigurationPropertyName)
         {
             // 始终先记脏；在计算页时按去抖合并调度后台重算，不在计算页则等切回时统一算一次
             _isDirty = true;
@@ -902,6 +928,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         _lastMana = result.Mana;
         _lastResistances = result.Resistances;
         _lastSurvivalValue = result.SurvivalValue;
+        _lastMonsterMitigation = result.MonsterMitigation;
         _statResults = result.StatResults;
         _specialDamage = result.SpecialDamage;
 
@@ -949,6 +976,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         _linkedStatVms[DetailStatKind.SurvivalValue].ValueText =
             result.SurvivalValue.SurvivalValuePercent.ToString("0.##", CultureInfo.InvariantCulture) + "%";
 
+        ApplyMonsterMitigationRows(result.MonsterMitigation);
         UpdateOutputGroupVisibility();
 
         if (IsDetailOpen)
@@ -1035,6 +1063,11 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         else if (TryGetBaseFlatIndex(_openDetailKind, out int flatIdx) && _lastBasicFlatDamage is { } bfd)
         {
             ApplyBasicFlatDamageDetail(bfd, bfd.Elements[flatIdx]);
+        }
+        else if ((_openDetailKind == DetailStatKind.MonsterArmorReduction || _openDetailKind == DetailStatKind.MonsterResistance)
+                 && _lastMonsterMitigation is { } mm)
+        {
+            ApplyMonsterMitigationDetail(mm, armorRow: _openDetailKind == DetailStatKind.MonsterArmorReduction);
         }
         else if (LinkedCalcRowMap.TryGetValue(_openDetailKind, out CalcAffixStatRow calcRow)
             && _statResults.TryGetValue(calcRow, out StatAffixResult? statResult))
@@ -1176,6 +1209,11 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             ? string.Join("；", el.IncomingBonusNotes) + $"；加成后参考伤害 {FormatNumber(el.BonusAppliedReferenceValue)}"
             : $"本元素普通增伤 {FormatNumber(el.ElementIncreasePercent)}%，加成后参考点伤 {FormatNumber(el.BonusAppliedReferenceValue)}（行值为基础点伤未乘增伤）";
         DetailFormulaHint = BasicFlatDamageCalculator.BuildFormulaHint(res);
+        if (_lastMonsterMitigation is { } mm)
+        {
+            double takenFactor = mm.DamageTakenFactors[el.Index];
+            DetailFormulaHint += $" 对怪承伤参考（基础点伤 × 怪物承伤倍率 ×{takenFactor.ToString("0.###", CultureInfo.InvariantCulture)}，含配置项怪物护甲/抗性与穿透，未乘角色增伤）≈ {FormatNumber(el.FinalValue * takenFactor)}。";
+        }
         DetailEmptyHint = "暂无关联的附加点伤、输出伤害转化或元素伤害加成词缀（点伤来源也可来自上方技能描述或武器局部词缀）。";
 
         var items = new List<AffixContributionDetailViewModel>();
@@ -1186,6 +1224,128 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         }
         items.AddRange(el.Contributions.Select(c => AffixContributionDetailViewModel.FromStatAffix(c)));
         DetailContributions = items;
+    }
+
+    private void ApplyMonsterMitigationRows(MonsterMitigationResult? mm)
+    {
+        if (mm is null)
+        {
+            return;
+        }
+
+        _monsterArmorReductionStat.ValueText =
+            $"{FormatNumber(mm.PhysicalArmorReductionPercent)}% / {FormatNumber(mm.NonPhysicalArmorReductionPercent)}%";
+        _monsterArmorReductionStat.ToolTipText =
+            $"怪物护甲 {FormatNumber(mm.MonsterArmor)} → 原始护甲减伤 {FormatNumber(mm.RawArmorReductionPercent)}%，扣除护甲减伤穿透 {FormatNumber(mm.ArmorPenetrationPercent)}% 后：物理 / 非物理减伤（非物理按原始 60% 扣穿透；穿透可降到负减伤）；点击查看明细";
+
+        _monsterResistanceStat.ValueText = FormatFourPercent(mm.EffectiveResistancePercents);
+        _monsterResistanceStat.ToolTipText =
+            $"配置项怪物抗性 {FormatNumber(mm.MonsterResistancePercent)}% 扣除抗性穿透后（四系顺序：火 / 冰 / 电 / 腐）；点击查看抗性穿透词缀明细";
+    }
+
+    private void ApplyMonsterMitigationDetail(MonsterMitigationResult mm, bool armorRow)
+    {
+        var items = new List<AffixContributionDetailViewModel>();
+        if (armorRow)
+        {
+            DetailTitle = "怪物护甲减伤 · 对怪承伤明细";
+            DetailAccentBrush = ToBrush("#D6A85A");
+            DetailBaseLabel = "原始护甲减伤";
+            DetailBaseValueText = $"{FormatNumber(mm.RawArmorReductionPercent)}%";
+            DetailBaseFormulaText = $"怪物护甲 {FormatNumber(mm.MonsterArmor)} ÷（0.9×护甲 + 30000），上限 80%";
+            DetailFlatLabel = "护甲减伤穿透";
+            DetailFlatSubText = "关联词缀穿透百分点合计（从减伤比例中扣除）";
+            DetailFlatTotalText = FormatSigned(mm.ArmorPenetrationPercent) + "%";
+            DetailPercentLabel = "穿透后护甲减伤（物理/非物理）";
+            DetailPercentSubText = "非物理 = 原始护甲减伤 × 60% − 护甲减伤穿透";
+            DetailPercentTotalText = $"{FormatNumber(mm.PhysicalArmorReductionPercent)}% / {FormatNumber(mm.NonPhysicalArmorReductionPercent)}%";
+            DetailResultLabel = "对怪承伤倍率（物理/非物理）";
+            DetailResultText = $"×{mm.PhysicalTakenFactor.ToString("0.###", CultureInfo.InvariantCulture)} / ×{NonPhysArmorOnlyFactor(mm).ToString("0.###", CultureInfo.InvariantCulture)}";
+            DetailResultSubText = "物理 / 非物理（不含抗性）护甲减伤后的承伤倍率";
+            DetailFormulaHint = "公式：怪物原始护甲减伤 = min(80%, 护甲 ÷ (0.9×护甲 + 30000))；穿透后物理减伤 = 原始减伤 − 护甲减伤穿透（可扣到负值），非物理减伤 = 原始减伤 × 60% − 护甲减伤穿透。非物理承伤还需再乘（1 − 穿透后抗性% ÷ 100）。护甲减伤穿透与抗性穿透均来自词缀列表，区间取上限并乘天赋点数、排除召唤物/魔灵等归属。";
+            DetailEmptyHint = "当前词缀列表中暂无护甲减伤穿透词缀（仍按配置项怪物护甲计算原始减伤）。";
+
+            items.Add(AffixContributionDetailViewModel.ForSurvivalRow(
+                "配置项", "怪物护甲", $"护甲 {FormatNumber(mm.MonsterArmor)}", "配置", "#D6A85A",
+                "配置项怪物护甲产生的原始护甲减伤（上限 80%）", $"{FormatNumber(mm.RawArmorReductionPercent)}%", "基础减伤"));
+            items.AddRange(mm.ArmorPenetrationContributions.Select(c => AffixContributionDetailViewModel.FromStatAffix(c)));
+        }
+        else
+        {
+            DetailTitle = "怪物抗性（穿透后） · 对怪承伤明细";
+            DetailAccentBrush = ToBrush("#C478F2");
+            DetailBaseLabel = "怪物配置抗性";
+            DetailBaseValueText = $"{FormatNumber(mm.MonsterResistancePercent)}%";
+            DetailBaseFormulaText = "配置项怪物抗性（火焰/冰霜/闪电/腐蚀四系共用基准）";
+            DetailFlatLabel = "抗性穿透（火/冰/电/腐）";
+            DetailFlatSubText = "四系穿透合计（顺序：火 / 冰 / 电 / 腐）";
+            DetailFlatTotalText = FormatFourSignedPercent(mm.ResistancePenetrationPercents);
+            DetailPercentLabel = "穿透后抗性（火/冰/电/腐）";
+            DetailPercentSubText = "配置抗性 − 对应穿透（负抗性放大承伤）";
+            DetailPercentTotalText = FormatFourPercent(mm.EffectiveResistancePercents);
+            DetailResultLabel = "非物理承伤倍率（火/冰/电/腐）";
+            DetailResultText = FormatFourFactors(mm, out string factorSub);
+            DetailResultSubText = string.IsNullOrEmpty(factorSub) ? "含非物理护甲减伤与穿透后抗性" : factorSub;
+            DetailFormulaHint = "公式：穿透后某系抗性 = 配置项怪物抗性 − 该系抗性穿透（区间取上限、乘天赋点数）；非物理承伤倍率 = max(0, (1 − 穿透后非物理护甲减伤% ÷ 100) × (1 − 穿透后抗性% ÷ 100))。元素和腐蚀抗性穿透作用于四系，元素穿透作用于火/冰/电，「伤害穿透 N% 元素抗性」作用于火/冰/电。下方列表合并展示各系关联的穿透词缀。";
+            DetailEmptyHint = "当前词缀列表中暂无抗性穿透词缀（四系均按配置项怪物抗性计算）。";
+
+            items.Add(AffixContributionDetailViewModel.ForSurvivalRow(
+                "配置项", "怪物抗性", $"抗性 {FormatNumber(mm.MonsterResistancePercent)}%", "配置", "#C478F2",
+                "配置项怪物抗性（四系基准值，扣除穿透前）", $"{FormatNumber(mm.MonsterResistancePercent)}%", "基础抗性"));
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (IReadOnlyList<StatAffixContribution> list in mm.ResistancePenetrationContributions)
+            {
+                foreach (StatAffixContribution c in list)
+                {
+                    string key = c.SourceTab + "|" + c.ItemTitle + "|" + c.Text + "|" + c.TotalValue.ToString("0.###", CultureInfo.InvariantCulture);
+                    if (seen.Add(key))
+                    {
+                        items.Add(AffixContributionDetailViewModel.FromStatAffix(c));
+                    }
+                }
+            }
+        }
+
+        DetailContributions = items;
+    }
+
+    private static double NonPhysArmorOnlyFactor(MonsterMitigationResult mm)
+        => Math.Max(0, 1.0 - mm.NonPhysicalArmorReductionPercent / 100.0);
+
+    private static string FormatFourPercent(IReadOnlyList<double> values)
+    {
+        bool allEqual = values.Skip(1).All(v => Math.Abs(v - values[1]) < 1e-9);
+        return allEqual
+            ? $"{FormatNumber(values[1])}%"
+            : string.Join("/", values.Skip(1).Select(FormatNumber)) + "%";
+    }
+
+    private static string FormatFourSignedPercent(IReadOnlyList<double> values)
+    {
+        bool allEqual = values.Skip(1).All(v => Math.Abs(v - values[1]) < 1e-9);
+        return allEqual
+            ? FormatSigned(values[1]) + "%"
+            : string.Join("/", values.Skip(1).Select(FormatSigned)) + "%";
+    }
+
+    private static string FormatFourFactors(MonsterMitigationResult mm, out string subText)
+    {
+        double[] four =
+        {
+            mm.DamageTakenFactors[BasicFlatElements.Fire],
+            mm.DamageTakenFactors[BasicFlatElements.Cold],
+            mm.DamageTakenFactors[BasicFlatElements.Lightning],
+            mm.DamageTakenFactors[BasicFlatElements.Erosion],
+        };
+        bool allEqual = four.All(v => Math.Abs(v - four[0]) < 1e-9);
+        if (allEqual)
+        {
+            subText = $"火/冰/电/腐均为 ×{four[0].ToString("0.###", CultureInfo.InvariantCulture)}（含非物理护甲与抗性）";
+            return $"×{four[0].ToString("0.###", CultureInfo.InvariantCulture)}";
+        }
+
+        subText = "火 / 冰 / 电 / 腐 各自的非物理承伤倍率（含非物理护甲减伤与抗性）";
+        return string.Join("/", four.Select(v => v.ToString("0.##", CultureInfo.InvariantCulture)));
     }
 
     private void ApplyStatAffixDetail(StatAffixResult res, string accentHex)

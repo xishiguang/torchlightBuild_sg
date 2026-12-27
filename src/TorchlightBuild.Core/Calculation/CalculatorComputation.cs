@@ -18,7 +18,10 @@ public sealed record CalculatorComputationInput(
     int SelectedSkillRowIndex,
     Skill? SelectedSkill,
     int SelectedSkillLevel,
-    AttackWeaponSnapshot? Weapon);
+    AttackWeaponSnapshot? Weapon,
+    BlessingSnapshot? Blessings = null,
+    double MonsterArmor = GameConstants.DefaultMonsterArmor,
+    double MonsterResistancePercent = GameConstants.DefaultMonsterResistancePercent);
 
 /// <summary>「计算」页一轮全量计算的纯结果包（不含任何 WPF 对象，可安全跨线程传递）。</summary>
 public sealed record CalculatorComputationResult(
@@ -33,7 +36,8 @@ public sealed record CalculatorComputationResult(
     ResistanceCalculationResult Resistances,
     IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> StatResults,
     SurvivalValueResult SurvivalValue,
-    int EnemyLevel);
+    int EnemyLevel,
+    MonsterMitigationResult? MonsterMitigation = null);
 
 /// <summary>组合各专项计算器的一次性纯函数入口（供「计算」页后台任务调用）。</summary>
 public static class CalculatorComputation
@@ -50,9 +54,10 @@ public static class CalculatorComputation
         ManaCalculationResult mana = ManaCalculator.Calculate(input.Level, list);
         ResistanceCalculationResult resistances = ResistanceCalculator.Calculate(input.Level, list);
         IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats = AffixStatCalculator.Calculate(
-            list, input.Strength, input.Intelligence, input.Dexterity, input.SelectedSkill, input.SelectedSkillLevel);
+            list, input.Strength, input.Intelligence, input.Dexterity, input.SelectedSkill, input.SelectedSkillLevel, input.Blessings);
         SurvivalValueResult survival = SurvivalValueCalculator.Calculate(
-            stats[CalcAffixStatRow.Armor].ResultValue, resistances, list, life.RoundedMaxLife + shield.RoundedMaxShield);
+            stats[CalcAffixStatRow.Armor].ResultValue, resistances, list, life.RoundedMaxLife + shield.RoundedMaxShield, input.Blessings);
+        MonsterMitigationResult monster = MonsterMitigationCalculator.Calculate(list, input.MonsterArmor, input.MonsterResistancePercent);
 
         return new CalculatorComputationResult(
             list,
@@ -66,6 +71,7 @@ public static class CalculatorComputation
             resistances,
             stats,
             survival,
-            input.EnemyLevel);
+            input.EnemyLevel,
+            monster);
     }
 }

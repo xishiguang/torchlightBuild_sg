@@ -110,7 +110,8 @@ public static class SurvivalValueCalculator
         double armorValue,
         ResistanceCalculationResult resistances,
         BuildAffixList affixList,
-        double effectiveLifePool = 0)
+        double effectiveLifePool = 0,
+        BlessingSnapshot? blessings = null)
     {
         ArgumentNullException.ThrowIfNull(resistances);
         ArgumentNullException.ThrowIfNull(affixList);
@@ -204,6 +205,16 @@ public static class SurvivalValueCalculator
                 remainRatio[source] = 1.0;
             }
             flows[source] = list;
+        }
+
+        // 坚韧祝福基础效果：每层额外 -4% 受到的伤害（叠乘），作为通用减伤乘区独立因子并入 mAll
+        if (blessings is { IsTenacityEnabled: true, TenacityStacks: > 0 })
+        {
+            mAll *= blessings.TenacityDamageTakenFactor;
+            reductionContributions.Add(new StatAffixContribution(
+                "配置项", "自身祝福", "祝福", "坚韧祝福", $"{blessings.TenacityStacks} 层", "坚韧祝福",
+                $"每层额外 -{GameConstants.TenacityBlessingDamageReductionPerStackPercent}% 受到的伤害（叠乘）× {blessings.TenacityStacks} 层，承伤系数 0.96^{blessings.TenacityStacks}",
+                StatAffixContributionKind.Reduction, blessings.TenacityDamageReductionPercent, 1, CustomLabel: "祝福"));
         }
 
         var results = new List<SurvivalDamageTypeResult>();

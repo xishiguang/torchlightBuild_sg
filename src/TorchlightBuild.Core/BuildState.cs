@@ -304,6 +304,79 @@ public sealed class BuildState : INotifyPropertyChanged
         set => Set(ref _enemyLevel, Math.Max(1, value));
     }
 
+    // ==================== 配置项：自身祝福与怪物属性 ====================
+
+    private bool _isFocusBlessingEnabled;
+    private int _focusBlessingStacks;
+    private bool _isTenacityBlessingEnabled;
+    private int _tenacityBlessingStacks;
+    private bool _isAgilityBlessingEnabled;
+    private int _agilityBlessingStacks;
+    private double _monsterArmor = GameConstants.DefaultMonsterArmor;
+    private double _monsterResistancePercent = GameConstants.DefaultMonsterResistancePercent;
+
+    /// <summary>配置项（自身祝福 / 怪物属性）任一变更时额外发出的聚合 PropertyChanged 属性名，供计算页统一标脏。</summary>
+    public const string ConfigurationPropertyName = "Configuration";
+
+    private void OnConfigurationChanged()
+        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(ConfigurationPropertyName));
+
+    /// <summary>勾选后读取自身聚能祝福层数配置并参与计算；未勾选不注入聚能基础效果、不覆盖其条件词缀。</summary>
+    public bool IsFocusBlessingEnabled
+    {
+        get => _isFocusBlessingEnabled;
+        set { if (Set(ref _isFocusBlessingEnabled, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>聚能祝福层数（下限 0，仅勾选读取时生效）。</summary>
+    public int FocusBlessingStacks
+    {
+        get => _focusBlessingStacks;
+        set { if (Set(ref _focusBlessingStacks, Math.Max(0, value))) OnConfigurationChanged(); }
+    }
+
+    /// <summary>勾选后读取自身坚韧祝福层数配置并参与计算。</summary>
+    public bool IsTenacityBlessingEnabled
+    {
+        get => _isTenacityBlessingEnabled;
+        set { if (Set(ref _isTenacityBlessingEnabled, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>坚韧祝福层数（下限 0，仅勾选读取时生效）。</summary>
+    public int TenacityBlessingStacks
+    {
+        get => _tenacityBlessingStacks;
+        set { if (Set(ref _tenacityBlessingStacks, Math.Max(0, value))) OnConfigurationChanged(); }
+    }
+
+    /// <summary>勾选后读取自身灵动祝福层数配置并参与计算。</summary>
+    public bool IsAgilityBlessingEnabled
+    {
+        get => _isAgilityBlessingEnabled;
+        set { if (Set(ref _isAgilityBlessingEnabled, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>灵动祝福层数（下限 0，仅勾选读取时生效）。</summary>
+    public int AgilityBlessingStacks
+    {
+        get => _agilityBlessingStacks;
+        set { if (Set(ref _agilityBlessingStacks, Math.Max(0, value))) OnConfigurationChanged(); }
+    }
+
+    /// <summary>怪物护甲（配置项输入，默认 27273，下限 0，非有限值回退默认）。</summary>
+    public double MonsterArmor
+    {
+        get => _monsterArmor;
+        set { if (Set(ref _monsterArmor, double.IsNaN(value) || double.IsInfinity(value) ? GameConstants.DefaultMonsterArmor : Math.Max(0, value))) OnConfigurationChanged(); }
+    }
+
+    /// <summary>怪物抗性（百分点，火焰/冰霜/闪电/腐蚀共用基准，默认 30；允许负值，非有限值回退默认）。</summary>
+    public double MonsterResistancePercent
+    {
+        get => _monsterResistancePercent;
+        set { if (Set(ref _monsterResistancePercent, double.IsNaN(value) || double.IsInfinity(value) ? GameConstants.DefaultMonsterResistancePercent : value)) OnConfigurationChanged(); }
+    }
+
     // ==================== 英雄与英雄特性 ====================
 
     /// <summary>默认英雄 id：神谕者 希雅 · 众神之伟智（用户口语常称“众生之伟智”）。</summary>

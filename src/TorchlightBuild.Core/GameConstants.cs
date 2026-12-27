@@ -88,6 +88,29 @@ public static class GameConstants
     /// <summary>怪物护甲上限（随等级提升，最高 27273）。</summary>
     public const double MaxMonsterArmor = 27273;
 
+    // ---------- 配置项：祝福与怪物默认属性（2026-12-27 编年史口径） ----------
+
+    /// <summary>三种祝福的基础层数上限（编年史：初始上限为 4 层）。</summary>
+    public const int BaseBlessingMaxStacks = 4;
+
+    /// <summary>聚能祝福：每层额外 +5% 伤害（百分点，同来源层数相加后作为一条额外乘区）。</summary>
+    public const double FocusBlessingExtraDamagePerStackPercent = 5;
+
+    /// <summary>坚韧祝福：每层额外 -4% 受到的伤害（叠乘，N 层承伤系数 = 0.96^N）。</summary>
+    public const double TenacityBlessingDamageReductionPerStackPercent = 4;
+
+    /// <summary>灵动祝福：每层 +4% 攻击和施法速度（普通百分比提高，百分点）。</summary>
+    public const double AgilityBlessingSpeedPerStackPercent = 4;
+
+    /// <summary>灵动祝福：每层额外 +2% 伤害（百分点）。</summary>
+    public const double AgilityBlessingExtraDamagePerStackPercent = 2;
+
+    /// <summary>配置项怪物默认护甲：27273（对应原始护甲减伤率 50%）。</summary>
+    public const double DefaultMonsterArmor = MaxMonsterArmor;
+
+    /// <summary>配置项怪物默认抗性：30%（百分点，火焰/冰霜/闪电/腐蚀四系共用基准）。</summary>
+    public const double DefaultMonsterResistancePercent = 30;
+
     /// <summary>
     /// 怪物护甲达到上限的等级。tlidb 未公开逐级怪物护甲表，当前按 1 级 0 到 90 级 27273 线性插值（占位，待校准）。
     /// </summary>

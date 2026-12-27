@@ -193,7 +193,7 @@ public static class AffixStatCalculator
         int selectedSkillLevel = 0)
     {
         ArgumentNullException.ThrowIfNull(state);
-        return Calculate(affixList, state.Strength, state.Intelligence, state.Dexterity, selectedSkill, selectedSkillLevel);
+        return Calculate(affixList, state.Strength, state.Intelligence, state.Dexterity, selectedSkill, selectedSkillLevel, BlessingSnapshot.Capture(state));
     }
 
     /// <summary>不依赖可变 <see cref="BuildState"/> 的重载：全部输入为纯值与不可变对象，可在后台线程并行/异步执行。</summary>
@@ -203,22 +203,93 @@ public static class AffixStatCalculator
         double intelligence,
         double dexterity,
         Skill? selectedSkill = null,
-        int selectedSkillLevel = 0)
+        int selectedSkillLevel = 0,
+        BlessingSnapshot? blessings = null)
     {
         ArgumentNullException.ThrowIfNull(affixList);
 
-        SegmentItem[] segments = MaterializeSegments(affixList);
+        SegmentItem[] segments = MaterializeSegments(affixList, blessings);
         List<StatAffixContribution> doubleChanceContribs = CollectDoubleDamageChance(segments, out double doubleRawSum);
+        Dictionary<CalcAffixStatRow, List<StatAffixContribution>> synthetic = BuildBlessingBaseContributions(blessings);
 
         var result = new Dictionary<CalcAffixStatRow, StatAffixResult>();
         foreach (CalcAffixStatRow row in Enum.GetValues<CalcAffixStatRow>())
         {
-            result[row] = CalculateRow(
+            synthetic.TryGetValue(row, out List<StatAffixContribution>? additional);
+            StatAffixResult computed = CalculateRow(
                 row, segments, strength, intelligence, dexterity,
-                selectedSkill, selectedSkillLevel, doubleChanceContribs, doubleRawSum);
+                selectedSkill, selectedSkillLevel, doubleChanceContribs, doubleRawSum, additional);
+            if (additional is { Count: > 0 })
+            {
+                computed = computed with
+                {
+                    FormulaHint = computed.FormulaHint + " 已叠加配置项勾选祝福的基础效果（聚能每层额外 +5% 伤害；灵动每层 +4% 攻击和施法速度、额外 +2% 伤害；坚韧每层额外 -4% 受到的伤害按 0.96^层数 叠乘）。",
+                };
+            }
+
+            result[row] = computed;
         }
 
         return result;
+    }
+
+    /// <summary>构造已勾选祝福的基础效果合成贡献（供对应计算行并入普通百分比 / 额外乘区 / 减伤乘区）。</summary>
+    private static Dictionary<CalcAffixStatRow, List<StatAffixContribution>> BuildBlessingBaseContributions(BlessingSnapshot? blessings)
+    {
+        var map = new Dictionary<CalcAffixStatRow, List<StatAffixContribution>>();
+        if (blessings is null)
+        {
+            return map;
+        }
+
+        var extraDamage = new List<StatAffixContribution>();
+        if (blessings.IsFocusEnabled && blessings.FocusStacks > 0)
+        {
+            double val = GameConstants.FocusBlessingExtraDamagePerStackPercent * blessings.FocusStacks;
+            extraDamage.Add(new StatAffixContribution(
+                "配置项", "自身祝福", "祝福", "聚能祝福", $"{blessings.FocusStacks} 层", "聚能祝福",
+                $"每层额外 +{Num(GameConstants.FocusBlessingExtraDamagePerStackPercent)}% 伤害 × {blessings.FocusStacks} 层",
+                StatAffixContributionKind.Extra, val, 1, CustomLabel: "祝福"));
+        }
+
+        if (blessings.IsAgilityEnabled && blessings.AgilityStacks > 0)
+        {
+            double val = GameConstants.AgilityBlessingExtraDamagePerStackPercent * blessings.AgilityStacks;
+            extraDamage.Add(new StatAffixContribution(
+                "配置项", "自身祝福", "祝福", "灵动祝福", $"{blessings.AgilityStacks} 层", "灵动祝福",
+                $"每层额外 +{Num(GameConstants.AgilityBlessingExtraDamagePerStackPercent)}% 伤害 × {blessings.AgilityStacks} 层",
+                StatAffixContributionKind.Extra, val, 1, CustomLabel: "祝福"));
+        }
+
+        if (extraDamage.Count > 0)
+        {
+            map[CalcAffixStatRow.ExtraDamageBonus] = new List<StatAffixContribution>(extraDamage);
+            map[CalcAffixStatRow.CoreOutput] = new List<StatAffixContribution>(extraDamage);
+        }
+
+        if (blessings.IsAgilityEnabled && blessings.AgilityStacks > 0)
+        {
+            double speed = GameConstants.AgilityBlessingSpeedPerStackPercent * blessings.AgilityStacks;
+            var speedContribution = new StatAffixContribution(
+                "配置项", "自身祝福", "祝福", "灵动祝福", $"{blessings.AgilityStacks} 层", "灵动祝福",
+                $"每层 +{Num(GameConstants.AgilityBlessingSpeedPerStackPercent)}% 攻击和施法速度 × {blessings.AgilityStacks} 层",
+                StatAffixContributionKind.Percent, speed, 1, CustomLabel: "祝福");
+            map[CalcAffixStatRow.CastSpeedBonus] = new List<StatAffixContribution> { speedContribution };
+            map[CalcAffixStatRow.CastsPerSecond] = new List<StatAffixContribution>(map[CalcAffixStatRow.CastSpeedBonus]);
+        }
+
+        if (blessings.IsTenacityEnabled && blessings.TenacityStacks > 0)
+        {
+            map[CalcAffixStatRow.DamageReduction] = new List<StatAffixContribution>
+            {
+                new StatAffixContribution(
+                    "配置项", "自身祝福", "祝福", "坚韧祝福", $"{blessings.TenacityStacks} 层", "坚韧祝福",
+                    $"每层额外 -{Num(GameConstants.TenacityBlessingDamageReductionPerStackPercent)}% 受到的伤害（叠乘）× {blessings.TenacityStacks} 层，承伤系数 0.96^{blessings.TenacityStacks} = {blessings.TenacityDamageTakenFactor.ToString("0.####", CultureInfo.InvariantCulture)}",
+                    StatAffixContributionKind.Reduction, blessings.TenacityDamageReductionPercent, 1, CustomLabel: "祝福"),
+            };
+        }
+
+        return map;
     }
 
     /// <summary>计算树「核心 - 生存」行使用的有效生命池词缀明细（把生命与护盾专项计算器的明细合并并标注归属）。</summary>
@@ -262,11 +333,12 @@ public static class AffixStatCalculator
         Skill? selectedSkill,
         int selectedSkillLevel,
         List<StatAffixContribution> doubleChanceContribs,
-        double doubleRawSum)
+        double doubleRawSum,
+        IReadOnlyList<StatAffixContribution>? additional)
     {
         return row switch
         {
-            CalcAffixStatRow.CoreOutput => CalcCoreOutput(segments),
+            CalcAffixStatRow.CoreOutput => CalcCoreOutput(segments, additional),
             CalcAffixStatRow.MoveSpeed => CalcFlatPercentRow(
                 row, "移动速度", "%", segments, MatchMoveSpeed, HasMoveSpeedText,
                 baseValue: GameConstants.BaseMovementSpeed, baseLabel: "基础移动速度", baseFormula: "角色基础移动速度 6.5 米/秒",
@@ -295,7 +367,8 @@ public static class AffixStatCalculator
             CalcAffixStatRow.DamageReduction => CalcReductionRow(
                 row, "减伤", segments, MatchGeneralDamageReduction, s => s.Contains("受到的伤害", StringComparison.Ordinal),
                 "受到的伤害（无类型限定）",
-                "公式：有效减伤率 = [1 − Π（1 − 减伤词缀百分点 ÷ 100）] × 100%。统计通用「受到的伤害」为负值的词缀（转为正向减伤百分点），各减伤词缀独立乘区折算。"),
+                "公式：有效减伤率 = [1 − Π（1 − 减伤词缀百分点 ÷ 100）] × 100%。统计通用「受到的伤害」为负值的词缀（转为正向减伤百分点），各减伤词缀独立乘区折算。",
+                additional),
             CalcAffixStatRow.HitDamageReduction => CalcReductionRow(
                 row, "击中减伤", segments, MatchHitDamageReduction, s => s.Contains("受到", StringComparison.Ordinal),
                 "受到的物理 / 元素 / 攻击 / 法术等类型伤害",
@@ -334,14 +407,15 @@ public static class AffixStatCalculator
                 row, "伤害加成", segments, MatchCommonPercent, HasPercentDamageText,
                 includeExtra: false, resultName: "总伤害加成",
                 formulaHint: "公式：伤害加成 = 所有通用「伤害」非额外百分比词缀的百分点之和（如「+9% 伤害」「+18% 伤害」，不含特定伤害类型或带「额外」前缀的词缀）。"),
-            CalcAffixStatRow.ExtraDamageBonus => CalcExtraDamageBonusRow(segments, doubleChanceContribs, doubleRawSum),
+            CalcAffixStatRow.ExtraDamageBonus => CalcExtraDamageBonusRow(segments, doubleChanceContribs, doubleRawSum, additional),
             CalcAffixStatRow.DoubleDamageChance => CalcDoubleDamageChance(doubleChanceContribs, doubleRawSum),
 
-            CalcAffixStatRow.CastsPerSecond => CalcCastsPerSecond(segments, selectedSkill, selectedSkillLevel),
+            CalcAffixStatRow.CastsPerSecond => CalcCastsPerSecond(segments, selectedSkill, selectedSkillLevel, additional),
             CalcAffixStatRow.CastSpeedBonus => CalcAdditivePercentRow(
                 row, "施法速度加成", segments, MatchCastSpeed, HasCastSpeedText,
                 includeExtra: false, resultName: "施法速度加成合计",
-                formulaHint: "公式：施法速度加成 = 非「额外」的「施法速度」「攻击与施法速度」百分比词缀百分点之和（不含额外乘区与固定次数）。"),
+                formulaHint: "公式：施法速度加成 = 非「额外」的「施法速度」「攻击与施法速度」百分比词缀百分点之和（不含额外乘区与固定次数）。",
+                additional),
             CalcAffixStatRow.ExtraCastSpeedBonus => CalcExtraOnlyRow(
                 row, "额外施法速度加成", segments, MatchCastSpeed, HasCastSpeedText,
                 formulaHint: "公式：额外施法速度总加成 = [Π（1 + 各额外词缀% ÷ 100） − 1] × 100%。统计带「额外」的施法速度 / 攻击与施法速度词缀（含「额外 +N% 施法速度」与「+N% 额外施法速度」写法），各自独立相乘。"),
@@ -355,7 +429,7 @@ public static class AffixStatCalculator
 
     // ==================== 各口径实现 ====================
 
-    private static StatAffixResult CalcCoreOutput(SegmentItem[] segments)
+    private static StatAffixResult CalcCoreOutput(SegmentItem[] segments, IReadOnlyList<StatAffixContribution>? additional)
     {
         var contributions = new List<StatAffixContribution>();
         foreach (SegmentItem item in segments)
@@ -372,6 +446,8 @@ public static class AffixStatCalculator
                 contributions.Add(CreateContribution(item, isExtra ? StatAffixContributionKind.Extra : StatAffixContributionKind.Percent, value));
             }
         }
+
+        if (additional is { Count: > 0 }) contributions.AddRange(additional);
 
         AccumulateKinds(contributions, out _, out double incSum, out double extraFactor, out _);
         double mult = (1 + incSum / 100.0) * extraFactor;
@@ -395,7 +471,8 @@ public static class AffixStatCalculator
         CalcAffixStatRow row, string name, string flatUnit, SegmentItem[] segments, SegmentMatcher matcher, Func<string, bool> prefilter,
         double baseValue, string baseLabel, string baseFormula, string resultUnit, bool roundResult, string formulaHint,
         string? baseValueText = null, bool unifiedSummaryCards = false, string? resultLabelOverride = null,
-        string? summaryBaseFormula = null, string? summaryPercentSubText = null)
+        string? summaryBaseFormula = null, string? summaryPercentSubText = null,
+        IReadOnlyList<StatAffixContribution>? additional = null)
     {
         var contributions = new List<StatAffixContribution>();
         Regex regex = MatcherRegexFor(row);
@@ -422,6 +499,7 @@ public static class AffixStatCalculator
             }
         }
 
+        if (additional is { Count: > 0 }) contributions.AddRange(additional);
         AccumulateKinds(contributions, out double flat, out double pct, out double extraFactor, out int extraCount);
         double result = (baseValue + flat) * (1 + pct / 100.0) * extraFactor;
         if (double.IsNaN(result) || result < 0) result = 0;
@@ -458,7 +536,7 @@ public static class AffixStatCalculator
 
     private static StatAffixResult CalcReductionRow(
         CalcAffixStatRow row, string name, SegmentItem[] segments, Func<string, Match, double?> matcher, Func<string, bool> prefilter,
-        string scopeDescription, string formulaHint)
+        string scopeDescription, string formulaHint, IReadOnlyList<StatAffixContribution>? additional = null)
     {
         var contributions = new List<StatAffixContribution>();
         Regex regex = MatcherRegexFor(row);
@@ -475,6 +553,8 @@ public static class AffixStatCalculator
                 contributions.Add(CreateContribution(item, StatAffixContributionKind.Reduction, value));
             }
         }
+
+        if (additional is { Count: > 0 }) contributions.AddRange(additional);
 
         double rawSum = 0;
         double remainFactor = 1.0;
@@ -522,7 +602,7 @@ public static class AffixStatCalculator
                     double lo = ParseDouble(m.Groups["baseLo"].Value);
                     double hi = ParseDouble(m.Groups["baseHi"].Value);
                     double mean = (lo + hi) / 2.0;
-                    baseMeanSum += mean * item.Mult;
+                    baseMeanSum += mean * item.Mult * item.StackScale;
                     contributions.Add(CreateContribution(item, StatAffixContributionKind.BaseDamage, mean));
                     continue;
                 }
@@ -617,7 +697,8 @@ public static class AffixStatCalculator
 
     private static StatAffixResult CalcAdditivePercentRow(
         CalcAffixStatRow row, string name, SegmentItem[] segments, SegmentMatcher matcher, Func<string, bool> prefilter,
-        bool includeExtra, string resultName, string formulaHint)
+        bool includeExtra, string resultName, string formulaHint,
+        IReadOnlyList<StatAffixContribution>? additional = null)
     {
         var contributions = new List<StatAffixContribution>();
         Regex regex = MatcherRegexFor(row);
@@ -639,6 +720,8 @@ public static class AffixStatCalculator
                 contributions.Add(CreateContribution(item, StatAffixContributionKind.Percent, value));
             }
         }
+
+        if (additional is { Count: > 0 }) contributions.AddRange(additional);
 
         double pct = contributions.Sum(c => c.TotalValue);
         string text = Signed(pct) + "%";
@@ -718,7 +801,7 @@ public static class AffixStatCalculator
                 }
 
                 contributions.Add(CreateContribution(item, StatAffixContributionKind.Percent, value));
-                rawSum += value * item.Mult;
+                rawSum += value * item.StackScale * item.Mult;
             }
         }
 
@@ -743,7 +826,8 @@ public static class AffixStatCalculator
     }
 
     private static StatAffixResult CalcExtraDamageBonusRow(
-        SegmentItem[] segments, List<StatAffixContribution> doubleChanceContribs, double doubleRawSum)
+        SegmentItem[] segments, List<StatAffixContribution> doubleChanceContribs, double doubleRawSum,
+        IReadOnlyList<StatAffixContribution>? additional = null)
     {
         var contributions = new List<StatAffixContribution>();
         Regex regex = ExtraDamageBonusRegex;
@@ -766,6 +850,7 @@ public static class AffixStatCalculator
             }
         }
 
+        if (additional is { Count: > 0 }) contributions.AddRange(additional);
         int extraCount = contributions.Count;
         double extraFactor = ProductFactor(contributions);
         double doubleChance = Math.Clamp(doubleRawSum, 0, 100);
@@ -797,7 +882,7 @@ public static class AffixStatCalculator
     }
 
     private static StatAffixResult CalcCastsPerSecond(
-        SegmentItem[] segments, Skill? selectedSkill, int selectedSkillLevel)
+        SegmentItem[] segments, Skill? selectedSkill, int selectedSkillLevel, IReadOnlyList<StatAffixContribution>? additional = null)
     {
         double baseSpeed = 0;
         if (selectedSkill is not null && double.TryParse(selectedSkill.Stat("施法速度"), NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed))
@@ -812,7 +897,8 @@ public static class AffixStatCalculator
                 ? "未选择主动技能时基础施法速度按 0 计（可在上方选择技能栏中的主动技能）"
                 : $"{selectedSkill.Name}（Lv.{Math.Max(1, selectedSkillLevel)}）面板施法速度 {Num(baseSpeed)} 次/秒",
             resultUnit: " 次/秒", roundResult: false,
-            formulaHint: "公式：每秒施法速度 = 技能基础施法速度 ×（1 + 施法速度提高% ÷ 100）× Π（1 + 额外施法速度% ÷ 100）。计入「施法速度」「攻击与施法速度 / 攻击和施法速度」词缀（含条件触发词缀，未选技能时基础速度为 0）。");
+            formulaHint: "公式：每秒施法速度 = 技能基础施法速度 ×（1 + 施法速度提高% ÷ 100）× Π（1 + 额外施法速度% ÷ 100）。计入「施法速度」「攻击与施法速度 / 攻击和施法速度」词缀（含条件触发词缀，未选技能时基础速度为 0）。",
+            additional: additional);
 
         return core;
     }
@@ -1262,11 +1348,13 @@ public static class AffixStatCalculator
         public required BuildAffixGroup Group { get; init; }
         public required BuildAffixLine Line { get; init; }
         public required int Mult { get; init; }
+        public int StackScale { get; init; } = 1;
     }
 
-    /// <summary>一次把词缀列表拆成扁平分段数组并预计算天赋点数放大倍数，供全部计算行复用。</summary>
-    private static SegmentItem[] MaterializeSegments(BuildAffixList list)
+    /// <summary>一次把词缀列表拆成扁平分段数组并预计算天赋点数放大倍数，供全部计算行复用；勾选祝福时按层数判定条件并放大每层词缀。</summary>
+    private static SegmentItem[] MaterializeSegments(BuildAffixList list, BlessingSnapshot? blessings = null)
     {
+        BlessingCaps? caps = blessings is { HasAnyEnabled: true } ? BlessingSegmentEvaluator.ComputeCaps(list) : null;
         var result = new List<SegmentItem>();
         foreach (BuildAffixGroup group in list.Groups)
         {
@@ -1283,7 +1371,13 @@ public static class AffixStatCalculator
                     string segment = rawSegment.Trim();
                     if (segment.Length > 0)
                     {
-                        result.Add(new SegmentItem { Segment = segment, Group = group, Line = line, Mult = mult });
+                        int stackScale = 1;
+                        if (caps is not null && !BlessingSegmentEvaluator.TryEvaluate(segment, blessings!, caps, out stackScale))
+                        {
+                            continue;
+                        }
+
+                        result.Add(new SegmentItem { Segment = segment, Group = group, Line = line, Mult = mult, StackScale = stackScale });
                     }
                 }
             }
@@ -1297,7 +1391,7 @@ public static class AffixStatCalculator
         StatAffixContributionKind kind, double value)
         => new(
             item.Group.SourceTab, item.Group.ItemTitle, item.Group.SourceBadge, item.Line.SlotLabel, item.Line.TierBadge,
-            item.Line.Name, item.Line.Text, kind, value, item.Mult);
+            item.Line.Name, item.Line.Text, kind, value * item.StackScale, item.Mult);
 
     private static int PointsMultiplier(string tierBadge)
     {
