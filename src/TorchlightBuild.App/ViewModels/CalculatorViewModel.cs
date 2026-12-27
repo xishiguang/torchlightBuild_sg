@@ -29,6 +29,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private ShieldCalculationResult? _lastShield;
     private ManaCalculationResult? _lastMana;
     private ResistanceCalculationResult? _lastResistances;
+    private SurvivalValueResult? _lastSurvivalValue;
     private bool _isDetailOpen;
     private string _detailTitle = string.Empty;
     private Brush _detailAccentBrush = new SolidColorBrush(Colors.Transparent);
@@ -156,6 +157,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 "#58D6A4",
                 new[]
                 {
+                    LinkedStat(DetailStatKind.SurvivalValue, "生存值", "#58D6A4", "生存值 = 十类伤害（物理/火焰/冰霜/闪电/腐蚀 × 击中/持续）的平均减伤率；计入护甲（非物理 60%、上限 80%）、抗性（上限 90%）、三类减伤乘区与承伤转换，点击查看明细"),
                     LinkedStat(DetailStatKind.OneShotLine, "一击线", "#FF6B6D", "一击承受线估算 = 有效生命池 ÷ [（1 − 护甲物理减伤率）×（1 − 词缀减伤率）]"),
                     _lifeStat,
                     _shieldStat,
@@ -611,6 +613,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         MoveSpeed,
         SkillRange,
         OneShotLine,
+        SurvivalValue,
         Armor,
         Evasion,
         DamageReduction,
@@ -718,6 +721,11 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         long pool = _lastLife.RoundedMaxLife + _lastShield.RoundedMaxShield;
         _linkedStatVms[DetailStatKind.CoreSurvival].ValueText = pool.ToString(CultureInfo.InvariantCulture);
 
+        double armorVal = _statResults[CalcAffixStatRow.Armor].ResultValue;
+        _lastSurvivalValue = SurvivalValueCalculator.Calculate(armorVal, _lastResistances, list);
+        _linkedStatVms[DetailStatKind.SurvivalValue].ValueText =
+            _lastSurvivalValue.SurvivalValuePercent.ToString("0.##", CultureInfo.InvariantCulture) + "%";
+
         double armorValue = _statResults[CalcAffixStatRow.Armor].ResultValue;
         double armorReduction = Math.Min(ArmorFormula.PlayerReduction(armorValue, _state.EnemyLevel), GameConstants.ArmorDamageReductionCap);
         double wordReduction = Math.Clamp(_statResults[CalcAffixStatRow.DamageReduction].ResultValue / 100.0, 0, 0.95);
@@ -804,6 +812,10 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         {
             ApplyOneShotDetail(oneLife, oneShield);
         }
+        else if (_openDetailKind == DetailStatKind.SurvivalValue && _lastSurvivalValue is { } sv)
+        {
+            ApplySurvivalValueDetail(sv);
+        }
         else if (LinkedCalcRowMap.TryGetValue(_openDetailKind, out CalcAffixStatRow calcRow)
             && _statResults.TryGetValue(calcRow, out StatAffixResult? statResult))
         {
@@ -871,6 +883,73 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             .Select(c => AffixContributionDetailViewModel.FromStatAffix(c,
                 brushHexOverride: c.CustomLabel == "生命" ? LifeAccentHex : ShieldAccentHex))
             .ToList();
+    }
+
+    private void ApplySurvivalValueDetail(SurvivalValueResult sv)
+    {
+        DetailTitle = "生存值 · 十类伤害平均减伤明细";
+        DetailAccentBrush = ToBrush("#58D6A4");
+        DetailBaseLabel = "平均承伤系数";
+        DetailBaseValueText = sv.AverageDamageTakenFactor.ToString("0.####", CultureInfo.InvariantCulture);
+        DetailBaseFormulaText = "十类承伤系数 D1…D10 之和 ÷ 10";
+        DetailFlatLabel = "击中平均减伤";
+        DetailFlatSubText = "物理/火/冰/电/腐蚀五类击中减伤率均值";
+        DetailFlatTotalText = $"{FormatNumber(sv.AverageHitReductionPercent)}%";
+        DetailPercentLabel = "持续平均减伤";
+        DetailPercentSubText = "物理/火/冰/电/腐蚀五类持续减伤率均值";
+        DetailPercentTotalText = $"{FormatNumber(sv.AverageDotReductionPercent)}%";
+        DetailResultLabel = "生存值（平均减伤率）";
+        DetailResultText = $"{FormatNumber(sv.SurvivalValuePercent)}%";
+        DetailResultSubText = $"敌人等级按最大 {SurvivalValueCalculator.DefaultEnemyLevel} 计 · 护甲 {FormatNumber(sv.ArmorValue)}";
+        DetailFormulaHint = "公式：" + SurvivalValueCalculator.FormulaHint;
+        DetailEmptyHint = "暂无十类伤害结算数据。";
+
+        var items = new List<AffixContributionDetailViewModel>();
+        foreach (SurvivalDamageTypeResult t in sv.Types)
+        {
+            bool hasConv = sv.Conversions.Any(c => c.Source == t.Element);
+            items.Add(AffixContributionDetailViewModel.ForSurvivalRow(
+                "十类伤害", t.Name, t.Form == SurvivalDamageForm.Hit ? "击中" : "持续",
+                hasConv ? "含承伤转换" : "未转换",
+                t.Form == SurvivalDamageForm.Hit ? "#58C6FF" : "#C478F2",
+                t.CalculationDescription,
+                $"{FormatNumber(t.ReductionPercent)}%"));
+        }
+
+        // 追加去重后的关联词缀来源（护甲 / 四抗 / 三类减伤 / 承伤转换），方便核对词缀出处
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        void AddOnce(AffixContributionDetailViewModel vm)
+        {
+            string key = vm.SourceText + "|" + vm.SlotText + "|" + vm.AffixName + "|" + vm.Text;
+            if (seen.Add(key))
+            {
+                items.Add(vm);
+            }
+        }
+        foreach (StatAffixContribution c in _statResults[CalcAffixStatRow.Armor].Contributions)
+        {
+            AddOnce(AffixContributionDetailViewModel.FromStatAffix(c with { CustomLabel = "护甲" }, brushHexOverride: "#D6A85A"));
+        }
+        if (_lastResistances is { } res)
+        {
+            foreach (ResistanceItemResult item in res.Items)
+            {
+                foreach (ResistanceContribution c in item.Contributions.Where(c => !c.IsCap))
+                {
+                    AddOnce(AffixContributionDetailViewModel.FromResistance(c));
+                }
+            }
+        }
+        foreach (StatAffixContribution c in sv.ReductionContributions)
+        {
+            AddOnce(AffixContributionDetailViewModel.FromStatAffix(c));
+        }
+        foreach (StatAffixContribution c in sv.ConversionContributions)
+        {
+            AddOnce(AffixContributionDetailViewModel.FromStatAffix(c, brushHexOverride: "#E8C478"));
+        }
+
+        DetailContributions = items;
     }
 
     private void ApplyOneShotDetail(LifeCalculationResult life, ShieldCalculationResult shield)
@@ -1218,6 +1297,16 @@ public sealed class AffixContributionDetailViewModel
             c.KindLabel, c.IsPercent, c.Value, c.TotalValue, c.Multiplier,
             brushHexOverride ?? c.KindBrushHex);
 
+    public static AffixContributionDetailViewModel ForSurvivalRow(
+        string sourceTab, string itemTitle, string slotText, string tagText,
+        string kindBrushHex, string description, string rightText)
+    {
+        var vm = new AffixContributionDetailViewModel(sourceTab, itemTitle, slotText, tagText,
+            itemTitle, description, "减伤率", isPercent: true, value: 0, totalValue: 0, multiplier: 1, kindBrushHex);
+        vm.OverrideTexts(rightText);
+        return vm;
+    }
+
     public static AffixContributionDetailViewModel FromResistance(ResistanceContribution c)
         => new(c.SourceTab, c.ItemTitle, c.SlotLabel, c.TierBadge, c.AffixName, c.Text,
             c.KindLabel, isPercent: true, c.Value, c.TotalValue, c.Multiplier,
@@ -1235,7 +1324,9 @@ public sealed class AffixContributionDetailViewModel
 
     public Brush KindBrush { get; }
 
-    public string ContributionText { get; }
+    public string ContributionText { get; private set; }
+
+    private void OverrideTexts(string contributionText) => ContributionText = contributionText;
 
     private static string FormatSigned(double value)
         => (value > 0 ? "+" : string.Empty) + value.ToString("0.##", CultureInfo.InvariantCulture);
