@@ -145,15 +145,16 @@ public class ShieldCalculatorTests
             ("天赋 1", "T1", "天赋", "额外 +15% 防御值"),
             ("后缀 4", "T1", "复合", "额外 +10% 最大生命、最大魔力和最大护盾")));
 
-        // 普通百分比只有 +20% 最大护盾 与 +15% 防御值（防御值强制普通百分比）
-        Assert.Equal(35, result.PercentTotal, 6);
-        double expectedExtra = 1.2 * 1.3 * 1.1 * 1.1;
+        // 普通百分比只有 +20% 最大护盾；「额外 +15% 防御值」按额外乘区计入（额外防御值等价拆分为额外护甲 / 额外护盾 / 额外闪避）
+        Assert.Equal(20, result.PercentTotal, 6);
+        double expectedExtra = 1.2 * 1.3 * 1.1 * 1.1 * 1.15;
         Assert.Equal(expectedExtra, result.ExtraFactor, 6);
         Assert.Equal((expectedExtra - 1) * 100, result.ExtraGainPercent, 6);
-        Assert.Equal(result.BaseSum * 1.35 * expectedExtra, result.MaxShield, 6);
+        Assert.Equal(result.BaseSum * 1.20 * expectedExtra, result.MaxShield, 6);
 
         Assert.DoesNotContain(result.Contributions, c => c.Kind == ShieldAffixKind.Percent && c.KindLabel == "百分比" && c.Text.Contains("最大护盾") && c.Text.Contains("额外 +20%"));
-        Assert.Equal(4, result.Contributions.Count(c => c.Kind == ShieldAffixKind.Extra));
+        Assert.Equal(5, result.Contributions.Count(c => c.Kind == ShieldAffixKind.Extra));
+        Assert.Contains(result.Contributions, c => c.Kind == ShieldAffixKind.Extra && c.KindLabel == "额外" && c.Text.Contains("额外 +15% 防御值"));
         Assert.All(result.Contributions.Where(c => c.Kind == ShieldAffixKind.Extra), c => Assert.Equal("额外", c.KindLabel));
     }
 

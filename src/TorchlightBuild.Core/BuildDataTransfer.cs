@@ -72,6 +72,7 @@ public static class BuildDataTransfer
                 ItemLevel = item.ItemLevel,
                 StitchedLegendaryId = item.StitchedLegendary?.Id,
                 StitchedLegendaryTier = item.StitchedLegendary is not null ? item.StitchedLegendaryTier : null,
+                RemarkName = item.RemarkName,
             };
 
             if (item.IsLegendary && item.Legendary is not null)
@@ -507,6 +508,18 @@ public static class BuildDataTransfer
                 continue;
             }
 
+            if (!string.IsNullOrWhiteSpace(itemDto.RemarkName))
+            {
+                try
+                {
+                    instance.SetRemarkName(itemDto.RemarkName);
+                }
+                catch (ArgumentException ex)
+                {
+                    warnings.Add($"{instance.DefaultDisplayName} 的备注名「{itemDto.RemarkName}」无效，已忽略：{ex.Message}");
+                }
+            }
+
             if (instance.IsLegendary && itemDto.LegendaryEntryTiers is not null)
             {
                 for (int i = 0; i < itemDto.LegendaryEntryTiers.Count; i++)
@@ -900,6 +913,7 @@ public sealed class EquipmentItemSnapshot
     public List<string?> LegendaryEntryChoiceIds { get; set; } = new();
     public string? StitchedLegendaryId { get; set; }
     public string? StitchedLegendaryTier { get; set; }
+    public string? RemarkName { get; set; }
     public List<EquipmentChoiceSnapshot> Affixes { get; set; } = new();
 }
 

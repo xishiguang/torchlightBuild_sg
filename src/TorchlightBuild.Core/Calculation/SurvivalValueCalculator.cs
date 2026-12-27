@@ -58,12 +58,47 @@ public sealed record SurvivalValueResult(
     IReadOnlyList<StatAffixContribution> ConversionContributions,
     IReadOnlyList<SurvivalConversionInfo> Conversions)
 {
+    /// <summary>
+    /// 受到怪物十类伤害的平均值（%）：以怪物对每类伤害各造成 100% 伤害为基准，十类（物理 / 火焰 / 冰霜 / 闪电 / 腐蚀 × 击中 / 持续）
+    /// 承伤系数 D1…D10 的均值 × 100%。没有任何减伤时每类都全额承受 = 100%，减伤越多数值越低；等效平均减伤率 = 100% − 该值（<see cref="SurvivalValuePercent"/>）。
+    /// </summary>
+    public double AverageDamageTakenPercent => AverageDamageTakenFactor * 100.0;
+
+    /// <summary>
+    /// 「承伤」行：一次性受到多少伤害时角色会死亡 = 十类伤害（物理 / 火焰 / 冰霜 / 闪电 / 腐蚀 × 击中 / 持续）一击致死线的平均值。
+    /// 每类伤害的一击致死线 X_T = 有效生命池（最终生命 + 最终护盾）÷ 该类承伤系数 D_T（即 <see cref="SurvivalDamageTypeResult.EffectiveLifePool"/>）；
+    /// 承伤 =（X1 + … + X10）÷ 10。任一类完全免疫（D_T ≤ 0，X_T = +∞）时平均值记为 +∞（界面显示 ∞）。
+    /// </summary>
+    public double AverageLethalDamage
+    {
+        get
+        {
+            if (Types.Count == 0)
+            {
+                return 0;
+            }
+
+            double sum = 0;
+            foreach (SurvivalDamageTypeResult t in Types)
+            {
+                if (double.IsPositiveInfinity(t.EffectiveLifePool))
+                {
+                    return double.PositiveInfinity;
+                }
+
+                sum += t.EffectiveLifePool;
+            }
+
+            return sum / Types.Count;
+        }
+    }
+
     public SurvivalDamageTypeResult TypeOf(SurvivalDamageElement element, SurvivalDamageForm form)
         => Types.First(t => t.Element == element && t.Form == form);
 }
 
 /// <summary>
-/// 生存值计算（选项 A：生存值 = 十类伤害等效平均减伤率%）：
+/// 生存值计算（生存 = 受到怪物十类伤害的平均值% =（D1 + … + D10）÷ 10 × 100%；等效平均减伤率 = 100% − 该值）：
 /// <list type="bullet">
 ///   <item>敌人等级固定取最大 = 90；护甲原始减伤率 = A ÷ (0.9A + 3000 + 300×90) = A ÷ (0.9A + 30000)。</item>
 ///   <item>物理护甲减伤 = Min(80%, R护甲)；非物理护甲减伤 = Min(80%, 0.6×R护甲)（先乘 60% 再封顶 80%）；击中伤害才计护甲，持续伤害完全不吃护甲。</item>
@@ -82,7 +117,7 @@ public static class SurvivalValueCalculator
     public const double ResistanceCapPercent = 90.0;
 
     public const string FormulaHint =
-        "生存值（平均减伤率）= 1 −（D1 + … + D10）÷ 10。D 为各类伤害经分流后的承伤系数：未转换部分按原类型减伤，转换部分按目标元素类型的护甲/抗性减伤（保留原击中/持续形式）。护甲减伤率 = 护甲 ÷ (0.9×护甲 + 30000)（敌人等级 90）：物理击中直接取值并封顶 80%，非物理伤害先乘 60% 再封顶 80%；抗性减伤 = Min(90%, 对应抗性合计)（持续伤害不吃护甲，物理伤害不吃抗性）。减少伤害 / 减少击中伤害 / 减少持续伤害各自按 Π(1 − 减伤词缀%÷100) 独立相乘。只计带「受到」的承伤转换，同类源转换比例相加（>100% 等比缩放），随机元素均分火/冰/电，转换一次不连锁。每类伤害的有效生命池 = 有效生命池（最终生命 + 最终护盾）÷ 该类承伤系数 D_T（含承伤转换分流，D_T ≤ 0 时记为 ∞）。明细上方以两行五列小方块列出十类伤害各自的有效生命池（方块内仅显示有效生命值），下方列表为关联词缀来源。";
+        "承伤（一次性受到多少伤害时角色会死亡）= 十类一击致死线的平均值 =（X1 + … + X10）÷ 10。每类伤害的一击致死线 X_T = 有效生命池（最终生命 + 最终护盾）÷ 该类承伤系数 D_T：怪物一次性造成 X_T 点该类型（减伤前）伤害时，承受 X_T × D_T = 有效生命池，角色死亡；D_T ≤ 0（完全免疫）时 X_T = ∞。十类 = 物理 / 火焰 / 冰霜 / 闪电 / 腐蚀 × 击中 / 持续，D 为经承伤转换分流后的承伤系数：未转换部分按原类型减伤，转换部分按目标元素类型的护甲/抗性减伤（保留原击中/持续形式）。护甲减伤率 = 护甲 ÷ (0.9×护甲 + 30000)（敌人等级 90）：物理击中直接取值并封顶 80%，非物理伤害先乘 60% 再封顶 80%；抗性减伤 = Min(90%, 对应抗性合计)（持续伤害不吃护甲，物理伤害不吃抗性）。减少伤害 / 减少击中伤害 / 减少持续伤害各自按 Π(1 − 减伤词缀%÷100) 独立相乘。只计带「受到」的承伤转换，同类源转换比例相加（>100% 等比缩放），随机元素均分火/冰/电，转换一次不连锁。等效平均减伤率 = 1 −（D1 + … + D10）÷ 10，受到怪物十类伤害的平均值 =（D1 + … + D10）÷ 10 × 100%。明细上方以两行五列小方块列出十类伤害各自的一击致死线 X_T，下方列表为关联词缀来源。";
 
     private const string NumAlternation =
         @"(?:\(\s*(?<lo>[+-]?\d+(?:\.\d+)?)\s*[-~]\s*(?<hi>[+-]?\d+(?:\.\d+)?)\s*\)|(?<num>[+-]?\d+(?:\.\d+)?))";

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using TorchlightBuild.Core.Equipment;
+using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Items;
 using TorchlightBuild.Core.Skills;
 
@@ -75,7 +76,8 @@ public sealed record BasicFlatDamageResult(
     double Multiplier,
     string PanelSourceLine,
     string WeaponName,
-    IReadOnlyList<BasicFlatElementResult> Elements)
+    IReadOnlyList<BasicFlatElementResult> Elements,
+    DamageLuckState? Luck = null)
 {
     public IReadOnlyList<BasicFlatElementResult> VisibleElements => Elements.Where(e => e.HasValue).ToList();
 }
@@ -147,14 +149,21 @@ public static class BasicFlatDamageCalculator
         ArgumentNullException.ThrowIfNull(list);
 
         AttackWeaponSnapshot? snapshot = AttackWeaponSnapshot.Capture(SelectAttackWeapon(state));
-        return Calculate(list, selectedSkill, skillLevel, snapshot);
+        HeroTraitEffects traits = HeroTraitEffectBuilder.Build(HeroTraitSnapshot.Capture(state), list, BlessingSnapshot.Capture(state));
+        DamageLuckState luck = DamageLuckResolver.ResolveForState(state, list, traits);
+        return Calculate(list, selectedSkill, skillLevel, snapshot, luck);
     }
 
-    /// <summary>不依赖可变 <see cref="BuildState"/> / <see cref="EquipmentInstance"/> 的纯函数重载，可在后台线程安全执行。</summary>
+    /// <summary>
+    /// 不依赖可变 <see cref="BuildState"/> / <see cref="EquipmentInstance"/> 的纯函数重载，可在后台线程安全执行。
+    /// <paramref name="luck"/> 为伤害幸运状态：为 <c>null</c> 或元素 roll 次数为 1 时区间取均值；roll 2 / 3 次时按取高期望计算。
+    /// </summary>
     public static BasicFlatDamageResult Calculate(
-        BuildAffixList list, Skill? selectedSkill, int skillLevel, AttackWeaponSnapshot? weaponSnapshot)
+        BuildAffixList list, Skill? selectedSkill, int skillLevel, AttackWeaponSnapshot? weaponSnapshot, DamageLuckState? luck = null)
     {
         ArgumentNullException.ThrowIfNull(list);
+
+        int RollsFor(int element) => luck?.RollsFor(element) ?? 1;
 
         bool? isAttack = selectedSkill is not null ? OutputRowVisibility.IsAttackSkill(selectedSkill) : null;
         int level = selectedSkill is null ? Math.Max(1, skillLevel) : Math.Clamp(skillLevel, 1, selectedSkill.MaxLevel);
@@ -180,6 +189,11 @@ public static class BasicFlatDamageCalculator
 
         foreach (BuildAffixGroup group in list.Groups)
         {
+            if (BuildAffixListBuilder.IsHeroTraitGroup(group))
+            {
+                continue;
+            }
+
             foreach (BuildAffixLine line in group.Lines)
             {
                 if (line.IsEmpty || string.IsNullOrWhiteSpace(line.Text))
@@ -211,7 +225,8 @@ public static class BasicFlatDamageCalculator
                             continue;
                         }
 
-                        double mean = (ParseEndpointMean(m.Groups["r1"].Value) + ParseEndpointMean(m.Groups["r2"].Value)) / 2.0;
+                        double mean = DamageLuckResolver.ExpectedMax(
+                            ParseEndpointMean(m.Groups["r1"].Value), ParseEndpointMean(m.Groups["r2"].Value), RollsFor(elem));
                         bool isSpellScope = scope == "法术附加";
                         bool isBothScope = scope is "攻击和法术附加" or "攻击与法术附加";
                         bool appliesSpell = isSpellScope || isBothScope;
@@ -265,6 +280,7 @@ public static class BasicFlatDamageCalculator
         string panelSourceLine = string.Empty;
         int panelSourceElem = -1;
         double panelRangeLo = 0, panelRangeHi = 0;
+        int panelRolls = 1;
 
         if (selectedSkill is not null)
         {
@@ -287,11 +303,13 @@ public static class BasicFlatDamageCalculator
                         int elem = BasicFlatElements.FromLabel(pm.Groups["elem"].Value);
                         if (elem >= 0)
                         {
-                            panelBase[elem] = (lo + hi) / 2.0;
+                            int rolls = RollsFor(elem);
+                            panelBase[elem] = DamageLuckResolver.ExpectedMax(lo, hi, rolls);
                             panelSourceElem = elem;
                             panelSourceLine = lineText;
                             panelRangeLo = lo;
                             panelRangeHi = hi;
+                            panelRolls = rolls;
                         }
                     }
                 }
@@ -310,7 +328,7 @@ public static class BasicFlatDamageCalculator
 
         if (isAttack == true && weaponSnapshot is not null)
         {
-            ComputeWeaponBase(weaponSnapshot, weaponBase, weaponBaseRows, out weaponName);
+            ComputeWeaponBase(weaponSnapshot, weaponBase, weaponBaseRows, luck, out weaponName);
         }
 
         var preConversion = new double[BasicFlatElements.Count];
@@ -411,9 +429,12 @@ public static class BasicFlatDamageCalculator
             var sourceRows = new List<BasicFlatSourceRow>(weaponBaseRows[d]);
             if (isAttack != true && panelSourceElem == d && panelSourceLine.Length > 0)
             {
+                string rightText = panelRolls > 1
+                    ? $"{FormatNum(panelRangeLo)}-{FormatNum(panelRangeHi)} {panelRolls} 次幸运期望 = {FormatNum(panelBase[d])}"
+                    : $"{FormatNum(panelRangeLo)}-{FormatNum(panelRangeHi)} 均值 = {FormatNum(panelBase[d])}";
                 sourceRows.Insert(0, new BasicFlatSourceRow(
                     "技能", $"{selectedSkill!.Name} Lv.{level}", "技能描述", "面板点伤", panelSourceLine,
-                    $"{FormatNum(panelRangeLo)}-{FormatNum(panelRangeHi)} 均值 = {FormatNum(panelBase[d])}"));
+                    rightText));
             }
 
             elements.Add(new BasicFlatElementResult(
@@ -436,7 +457,7 @@ public static class BasicFlatDamageCalculator
         }
 
         return new BasicFlatDamageResult(
-            isAttack, selectedSkill?.Name, level, multiplier, panelSourceLine, weaponName, elements);
+            isAttack, selectedSkill?.Name, level, multiplier, panelSourceLine, weaponName, elements, luck);
     }
 
     public static string BuildFormulaHint(BasicFlatDamageResult result)
@@ -446,7 +467,12 @@ public static class BasicFlatDamageCalculator
             ? "公式：各元素攻击基础点伤 =（武器基础伤害 + 攻击附加点伤）× 技能面板伤害倍率（武器优先取武器1，为空取武器2；武器基础伤害 =（基底固有物理伤害 + 该武器「该装备附加」局部物理均值）× max(0, 1 + 局部「该装备物理伤害」%合计) + 局部非物理附加均值；攻击附加点伤 =「攻击附加」+「攻击和法术附加」均值合计，不含该装备局部、召唤物与基础点燃异常点伤）。"
             : "公式：各元素法术基础点伤 = 技能面板基础点伤 + 法术附加点伤 × 技能面板伤害倍率（技能面板基础点伤取所选技能当前等级描述首条固定数值击中伤害，如「造成 min-max 法术X伤害」的均值并归入对应元素；法术附加点伤 =「法术附加」+「攻击和法术附加」词缀均值合计，天赋按投入点数放大）。";
 
+        string luckNote = result.Luck is { HasAnyLucky: true } luck
+            ? $" 伤害幸运生效中（各元素 roll 次数：{luck.DescribeRolls()}）：随机伤害区间不再取均值，改为按 roll k 次取最高值的期望 E = 下限 + k ÷ (k + 1) × (上限 − 下限) 计算（k = 2 伤害幸运：下限 + 2/3 × 区间；k = 3 伤害特别幸运：下限 + 3/4 × 区间；仅作用于对应元素）。"
+            : string.Empty;
+
         return main
+            + luckNote
             + $" 当前所选技能：{result.SkillName ?? "未选择"}（Lv.{result.SkillLevel}），面板伤害倍率 = {multText}。"
             + " 伤害转化：只统计词缀中不含「受到」的「X% A伤害转化为 B伤害」（带「受到」的是怪物对你的承伤转换，不参与输出转化）以及当前技能描述自身的「该技能/全部…转化」；同一源元素比例相加、超过 100% 等比缩放，只转换一次不连锁。"
             + " 转换后的点伤同时享受来源元素与目标元素的伤害加成（下方给出按普通元素增伤折算的加成后参考伤害；普通增伤排除「额外」与「转化」）。"
@@ -471,6 +497,7 @@ public static class BasicFlatDamageCalculator
         AttackWeaponSnapshot weapon,
         double[] weaponBase,
         List<BasicFlatSourceRow>[] rows,
+        DamageLuckState? luck,
         out string weaponName)
     {
         weaponName = weapon.WeaponName;
@@ -489,10 +516,12 @@ public static class BasicFlatDamageCalculator
                 {
                     double lo = double.Parse(m.Groups["lo"].Value, CultureInfo.InvariantCulture);
                     double hi = double.Parse(m.Groups["hi"].Value, CultureInfo.InvariantCulture);
-                    double mean = (lo + hi) / 2.0;
+                    int rolls = luck?.RollsFor(BasicFlatElements.Physical) ?? 1;
+                    double mean = DamageLuckResolver.ExpectedMax(lo, hi, rolls);
                     inherentPhysMean += mean;
                     rows[BasicFlatElements.Physical].Add(new BasicFlatSourceRow(
-                        "装备", weaponName, "固有词条", "武器基础伤害", line, $"均值 {FormatNum(mean)}"));
+                        "装备", weaponName, "固有词条", "武器基础伤害", line,
+                        rolls > 1 ? $"{rolls} 次幸运期望 {FormatNum(mean)}" : $"均值 {FormatNum(mean)}"));
                 }
             }
         }
@@ -508,12 +537,15 @@ public static class BasicFlatDamageCalculator
                 {
                     int elem = BasicFlatElements.FromLabel(m.Groups["elem"].Value);
                     if (elem < 0) continue;
-                    double mean = (ParseEndpointMean(m.Groups["r1"].Value) + ParseEndpointMean(m.Groups["r2"].Value)) / 2.0;
+                    int rolls = luck?.RollsFor(elem) ?? 1;
+                    double mean = DamageLuckResolver.ExpectedMax(
+                        ParseEndpointMean(m.Groups["r1"].Value), ParseEndpointMean(m.Groups["r2"].Value), rolls);
                     if (elem == BasicFlatElements.Physical) localPhysFlat += mean;
                     else localNonPhysFlat[elem] += mean;
 
                     rows[elem].Add(new BasicFlatSourceRow(
-                        "装备", weaponName, slot, "武器局部附加", line, $"均值 {FormatNum(mean)}"));
+                        "装备", weaponName, slot, "武器局部附加", line,
+                        rolls > 1 ? $"{rolls} 次幸运期望 {FormatNum(mean)}" : $"均值 {FormatNum(mean)}"));
                 }
 
                 foreach (Match pm in LocalWeaponPhysPercentPattern.Matches(line))

@@ -33,6 +33,8 @@ public class SurvivalValueCalculatorTests
         SurvivalValueResult r = Calc();
         Assert.Equal(0, r.SurvivalValuePercent, 6);
         Assert.Equal(1, r.AverageDamageTakenFactor, 6);
+        // 没有任何减伤：受到怪物十类伤害的平均值 = 100%（每类都全额承受）
+        Assert.Equal(100, r.AverageDamageTakenPercent, 6);
         Assert.Equal(10, r.Types.Count);
         Assert.All(r.Types, t => Assert.Equal(1.0, t.DamageTakenFactor, 6));
     }
@@ -57,6 +59,10 @@ public class SurvivalValueCalculatorTests
         double expectedAvgTaken = (dPhysHit + 4 * dNonPhysHit + 5) / 10.0;
         Assert.Equal(expectedAvgTaken, r.AverageDamageTakenFactor, 6);
         Assert.Equal((1 - expectedAvgTaken) * 100, r.SurvivalValuePercent, 6);
+        // 生存 = 受到怪物十类伤害的平均值 = 平均承伤系数 × 100%（以怪物每类伤害各为 100% 计）；等效平均减伤率 = 100% − 该值
+        Assert.Equal(expectedAvgTaken * 100, r.AverageDamageTakenPercent, 6);
+        Assert.Equal(100 - r.AverageDamageTakenPercent, r.SurvivalValuePercent, 6);
+        Assert.Equal(r.Types.Average(t => t.DamageTakenFactor) * 100, r.AverageDamageTakenPercent, 6);
 
         // 极限高护甲：非物理先乘 60%（约 0.6*(1/0.9)=0.6667），若误先封顶 80% 再乘 60% 会得到 0.48
         SurvivalValueResult high = Calc(1_000_000_000);
@@ -183,6 +189,9 @@ public class SurvivalValueCalculatorTests
             Assert.Equal(20000 / t.DamageTakenFactor, t.EffectiveLifePool, 6);
         }
 
+        // 承伤 = 十类一击致死线（有效生命池 ÷ 承伤系数）的平均值
+        Assert.Equal(r.Types.Average(t => 20000 / t.DamageTakenFactor), r.AverageLethalDamage, 6);
+
         SurvivalDamageTypeResult fireDot = r.TypeOf(SurvivalDamageElement.Fire, SurvivalDamageForm.Dot);
         Assert.Equal(0.5 * mAll, fireDot.DamageTakenFactor, 6);
         Assert.Equal(50000, fireDot.EffectiveLifePool, 6);
@@ -212,5 +221,43 @@ public class SurvivalValueCalculatorTests
             Assert.Equal(0, t.DamageTakenFactor, 9);
             Assert.True(double.IsPositiveInfinity(t.EffectiveLifePool));
         });
+        // 任一类完全免疫（致死线 +∞）时，十类平均承伤同样记为 +∞
+        Assert.True(double.IsPositiveInfinity(immune.AverageLethalDamage));
+    }
+
+    [Fact]
+    public void AverageLethalDamage_IsMeanOfTenOneShotThresholds_IncludingDot()
+    {
+        // 无任何减伤、有效生命池 1000：十类承伤系数均为 1 → 每类一击致死线 1000 → 承伤 = 1000
+        SurvivalValueResult plain = SurvivalValueCalculator.Calculate(
+            0, ResistanceCalculator.Calculate(90, BuildAffixList.Empty), BuildAffixList.Empty, effectiveLifePool: 1000);
+        Assert.Equal(1000, plain.AverageLethalDamage, 6);
+
+        // 护甲 30000 + 50% 火焰抗性、有效生命池 20000：十类一击致死线 X = 20000 ÷ D（含 5 类持续伤害）
+        double armor = 30000;
+        double raw = armor / (0.9 * armor + 30000);
+        BuildAffixList list = ListOf("+50% 火焰抗性");
+        SurvivalValueResult r = SurvivalValueCalculator.Calculate(
+            armor, ResistanceCalculator.Calculate(90, list), list, effectiveLifePool: 20000);
+
+        double[] expected =
+        {
+            20000 / (1 - raw),                   // 物理击中：只吃物理护甲减伤
+            20000 / ((1 - raw * 0.6) * 0.5),     // 火焰击中：非物理护甲 60% + 50% 火抗
+            20000 / (1 - raw * 0.6),             // 冰霜击中
+            20000 / (1 - raw * 0.6),             // 闪电击中
+            20000 / (1 - raw * 0.6),             // 腐蚀击中
+            20000 / 1.0,                         // 物理持续：不吃护甲与抗性
+            20000 / 0.5,                         // 火焰持续：只吃 50% 火抗
+            20000 / 1.0,                         // 冰霜持续
+            20000 / 1.0,                         // 闪电持续
+            20000 / 1.0,                         // 腐蚀持续
+        };
+        Assert.Equal(expected.Average(), r.AverageLethalDamage, 6);
+        Assert.Equal(r.Types.Average(t => t.EffectiveLifePool), r.AverageLethalDamage, 6);
+
+        // 持续伤害计入：只按五类击中平均会明显高于十类平均（物理 / 冰霜 / 闪电 / 腐蚀持续不吃护甲，致死线更低）
+        double hitOnly = r.Types.Where(t => t.Form == SurvivalDamageForm.Hit).Average(t => t.EffectiveLifePool);
+        Assert.True(hitOnly > r.AverageLethalDamage + 1);
     }
 }

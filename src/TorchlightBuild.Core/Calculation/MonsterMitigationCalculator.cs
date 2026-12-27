@@ -73,6 +73,11 @@ public static class MonsterMitigationCalculator
 
         foreach (BuildAffixGroup group in list.Groups)
         {
+            if (BuildAffixListBuilder.IsHeroTraitGroup(group))
+            {
+                continue;
+            }
+
             foreach (BuildAffixLine line in group.Lines)
             {
                 if (line.IsEmpty || string.IsNullOrWhiteSpace(line.Text) || !line.Text.Contains("穿透", StringComparison.Ordinal))

@@ -111,6 +111,23 @@ public static class GameConstants
     /// <summary>配置项怪物默认抗性：30%（百分点，火焰/冰霜/闪电/腐蚀四系共用基准）。</summary>
     public const double DefaultMonsterResistancePercent = 30;
 
+    // ---------- 配置项：冰结（2026-12-27 帮助手册口径） ----------
+
+    /// <summary>被冰结的敌人基础拥有的冰结值。</summary>
+    public const double BaseFrostbiteValue = 10;
+
+    /// <summary>冰结值默认上限（未持有突破上限词缀时）；超过 100 点触发冰封。</summary>
+    public const double DefaultFrostbiteValueCap = 120;
+
+    /// <summary>「冰结值可以突破最大上限，最高 200 点」词缀提供的突破上限。</summary>
+    public const double BreakthroughFrostbiteValueCap = 200;
+
+    /// <summary>冰封触发阈值：冰结值超过该值时敌人被冰封。</summary>
+    public const double FreezeThresholdFrostbiteValue = 100;
+
+    /// <summary>每 1 点冰结值使敌人受到的冰冷伤害额外增加的百分点。</summary>
+    public const double FrostbiteExtraColdDamagePercentPerPoint = 1;
+
     /// <summary>
     /// 怪物护甲达到上限的等级。tlidb 未公开逐级怪物护甲表，当前按 1 级 0 到 90 级 27273 线性插值（占位，待校准）。
     /// </summary>
@@ -149,4 +166,15 @@ public static class GameConstants
 
     /// <summary>返还间隔基础值：0.5 秒（生命返还与护盾返还的间隔独立）。</summary>
     public const double RegainIntervalSeconds = 0.5;
+
+    // ---------- 配置项：伤害幸运 / 伤害特别幸运（2026-12-27 用户口径） ----------
+
+    /// <summary>伤害幸运：伤害随机值 roll 两次取较高值 → 均匀分布区间 [下限, 上限] 期望 = 下限 + 2/3 × (上限 − 下限)。</summary>
+    public const int DamageLuckyRollCount = 2;
+
+    /// <summary>伤害特别幸运：伤害随机值 roll 三次取最高值 → 均匀分布区间期望 = 下限 + 3/4 × (上限 − 下限)。</summary>
+    public const int DamageSuperLuckyRollCount = 3;
+
+    /// <summary>暴击幸运：暴击判定 roll 两次取高 → 暴击率 p 折算为 1 − (1 − p)^2。</summary>
+    public const int CritLuckyRollCount = 2;
 }
