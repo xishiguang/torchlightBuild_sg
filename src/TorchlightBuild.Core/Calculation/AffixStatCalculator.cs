@@ -217,7 +217,9 @@ public static class AffixStatCalculator
         {
             list.Add(new StatAffixContribution(
                 c.SourceTab, c.ItemTitle, c.SourceBadge, c.SlotLabel, c.TierBadge, c.AffixName, c.Text,
-                c.IsPercent ? StatAffixContributionKind.Percent : StatAffixContributionKind.Flat,
+                c.Kind == LifeAffixKind.Extra ? StatAffixContributionKind.Extra
+                    : c.Kind == LifeAffixKind.Percent ? StatAffixContributionKind.Percent
+                    : StatAffixContributionKind.Flat,
                 c.Value, c.Multiplier, CustomLabel: "生命"));
         }
 
@@ -225,7 +227,9 @@ public static class AffixStatCalculator
         {
             list.Add(new StatAffixContribution(
                 c.SourceTab, c.ItemTitle, c.SourceBadge, c.SlotLabel, c.TierBadge, c.AffixName, c.Text,
-                c.IsPercent ? StatAffixContributionKind.Percent : StatAffixContributionKind.Flat,
+                c.Kind == ShieldAffixKind.Extra ? StatAffixContributionKind.Extra
+                    : c.Kind == ShieldAffixKind.Percent ? StatAffixContributionKind.Percent
+                    : StatAffixContributionKind.Flat,
                 c.Value, c.Multiplier, CustomLabel: "护盾"));
         }
 
@@ -319,7 +323,7 @@ public static class AffixStatCalculator
                 formulaHint: "公式：施法速度加成 = 非「额外」的「施法速度」「攻击与施法速度」百分比词缀百分点之和（不含额外乘区与固定次数）。"),
             CalcAffixStatRow.ExtraCastSpeedBonus => CalcExtraOnlyRow(
                 row, "额外施法速度加成", affixList, MatchCastSpeed,
-                formulaHint: "公式：额外施法速度总加成 = [Π（1 + 各额外词缀% ÷ 100） − 1] × 100%。统计带「额外」的施法速度 / 攻击与施法速度词缀，各自独立相乘。"),
+                formulaHint: "公式：额外施法速度总加成 = [Π（1 + 各额外词缀% ÷ 100） − 1] × 100%。统计带「额外」的施法速度 / 攻击与施法速度词缀（含「额外 +N% 施法速度」与「+N% 额外施法速度」写法），各自独立相乘。"),
 
             CalcAffixStatRow.SpellCritChance => CalcSpellCritChance(affixList),
             CalcAffixStatRow.SpellCritDamage => CalcSpellCritDamage(affixList),
@@ -871,7 +875,8 @@ public static class AffixStatCalculator
             CalcAffixStatRow.DamageBonus => BuildPercentRegex("伤害"),
             CalcAffixStatRow.ExtraDamageBonus => BuildExtraDamageBonusRegex(),
             CalcAffixStatRow.DoubleDamageChance => DoubleChancePattern,
-            CalcAffixStatRow.CastSpeedBonus or CalcAffixStatRow.ExtraCastSpeedBonus or CalcAffixStatRow.CastsPerSecond => BuildPercentRegex(CastSpeedLabel),
+            CalcAffixStatRow.CastSpeedBonus or CalcAffixStatRow.ExtraCastSpeedBonus or CalcAffixStatRow.CastsPerSecond
+                => BuildPercentRegex("(?:额外)?" + CastSpeedLabel),
             _ => throw new ArgumentOutOfRangeException(nameof(row), row, "该行不使用通用匹配正则。"),
         };
     }
@@ -1082,10 +1087,7 @@ public static class AffixStatCalculator
     }
 
     private static bool IsExtraMatch(string segment, Match match)
-    {
-        string before = segment[..match.Index].TrimEnd();
-        return before.EndsWith("额外", StringComparison.Ordinal);
-    }
+        => ExtraKeywordMatcher.IsExtra(segment, match);
 
     /// <summary>只检查当前分句（逗号 / 分号 / 斜杠之前的片段）中的排除关键字，避免同一行其他分句误伤。</summary>
     private static bool IsExcludedClause(string segment, Match match, params string[] keywords)

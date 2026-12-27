@@ -377,6 +377,42 @@ public class AffixStatCalculatorTests
     }
 
     [Fact]
+    public void CombinePoolContributions_PreservesExtraKind()
+    {
+        BuildAffixList list = ListOf(
+            ("后缀 1", "T1", "+8% 最大生命"),
+            ("后缀 2", "T1", "额外 +10% 最大生命"),
+            ("后缀 3", "T1", "额外 +20% 最大护盾"));
+        LifeCalculationResult life = LifeCalculator.Calculate(10, list);
+        ShieldCalculationResult shield = ShieldCalculator.Calculate(10, list);
+        var merged = AffixStatCalculator.CombinePoolContributions(life, shield);
+
+        Assert.Equal(2, merged.Count(c => c.Kind == StatAffixContributionKind.Extra));
+        Assert.Single(merged, c => c.Kind == StatAffixContributionKind.Percent && c.TotalValue == 8);
+    }
+
+    [Fact]
+    public void SharedExtraPrefixAndSuffixLabelExtra_AreClassifiedAsExtra()
+    {
+        BuildAffixList list = ListOf(
+            ("传奇", "T0", "释放核心斩击技能时，并使该次触发的技能额外 +40% 伤害、+40% 技能范围"),
+            ("光环", "Lv.20", "周围有劲敌时，每秒 +8% 额外施法速度，最多 +24%"),
+            ("天赋", "T1", "对攻击速度的加成与额外加成的 70% 同样作用于爆裂冷却回复速度"),
+            ("天命", "T1", "精密 狂猛获得额外基础效果：+5% 施法速度"));
+
+        StatAffixResult range = One(CalcAffixStatRow.SkillRange, list);
+        Assert.Equal(0, range.PercentTotal, 6);
+        Assert.Equal(1.4, range.ExtraFactor, 6);
+
+        StatAffixResult extraCast = One(CalcAffixStatRow.ExtraCastSpeedBonus, list);
+        Assert.Equal(1.08, extraCast.ExtraFactor, 6);
+
+        StatAffixResult castBonus = One(CalcAffixStatRow.CastSpeedBonus, list);
+        // 额外基础效果：+5% 施法速度 是普通施法速度（不共享额外）；对攻击速度的加成… 不被算入
+        Assert.Equal(5, castBonus.ResultValue, 6);
+    }
+
+    [Fact]
     public void DoubleDamageChance_SumsChanceAndCountsIndependentMultiplierIntoExtraBonus()
     {
         BuildAffixList list = ListOf(

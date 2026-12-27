@@ -132,4 +132,42 @@ public class ShieldCalculatorTests
         Assert.Empty(result.Contributions);
         Assert.Equal(0, result.MaxShield);
     }
+
+    [Fact]
+    public void ExtraShieldPercent_MultipliesIndependently_NotInPercentTotal()
+    {
+        var result = ShieldCalculator.Calculate(90, ListOf(
+            ("固有 1", "", "固有", "+200 最大护盾"),
+            ("后缀 1", "T1", "后缀", "+20% 最大护盾"),
+            ("后缀 2", "T1", "后缀", "额外 +20% 最大护盾"),
+            ("后缀 3", "T1", "后缀", "移动时，额外 +(25-30)% 最大护盾"),
+            ("效果 1", "Lv.20", "光环", "额外 10% 最大护盾"),
+            ("天赋 1", "T1", "天赋", "额外 +15% 防御值"),
+            ("后缀 4", "T1", "复合", "额外 +10% 最大生命、最大魔力和最大护盾")));
+
+        // 普通百分比只有 +20% 最大护盾 与 +15% 防御值（防御值强制普通百分比）
+        Assert.Equal(35, result.PercentTotal, 6);
+        double expectedExtra = 1.2 * 1.3 * 1.1 * 1.1;
+        Assert.Equal(expectedExtra, result.ExtraFactor, 6);
+        Assert.Equal((expectedExtra - 1) * 100, result.ExtraGainPercent, 6);
+        Assert.Equal(result.BaseSum * 1.35 * expectedExtra, result.MaxShield, 6);
+
+        Assert.DoesNotContain(result.Contributions, c => c.Kind == ShieldAffixKind.Percent && c.KindLabel == "百分比" && c.Text.Contains("最大护盾") && c.Text.Contains("额外 +20%"));
+        Assert.Equal(4, result.Contributions.Count(c => c.Kind == ShieldAffixKind.Extra));
+        Assert.All(result.Contributions.Where(c => c.Kind == ShieldAffixKind.Extra), c => Assert.Equal("额外", c.KindLabel));
+    }
+
+    [Fact]
+    public void LocalEquipmentShieldExtraPercent_StaysInLocalEquipmentPercent()
+    {
+        var list = ListOf(
+            ("固有 1", "", "固有", "+100 该装备护盾"),
+            ("前缀 1", "T1", "前缀", "额外 +50% 该装备护盾"));
+        var result = ShieldCalculator.Calculate(90, list);
+
+        Assert.Equal(0, result.PercentTotal, 6);
+        Assert.Equal(1.0, result.ExtraFactor, 6);
+        Assert.Equal(150, result.EquipmentShieldTotal, 6);
+        Assert.Equal(150, result.MaxShield, 6);
+    }
 }

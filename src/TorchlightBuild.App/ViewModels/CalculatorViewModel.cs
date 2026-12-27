@@ -111,7 +111,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             ShieldAccentHex,
             valueText: "--",
             isClickable: true,
-            toolTipText: "护盾 =（0 + 基础值合计）×（1 + 百分比合计%）；点击查看影响护盾的词缀明细",
+            toolTipText: "护盾 =（基础值合计）×（1 + 百分比合计%）×（1 + 额外合计%）；点击查看影响护盾的词缀明细",
             onClick: () => OpenDetail(DetailStatKind.Shield));
         _manaStat = new CalculatorStatValueViewModel(
             "魔力",
@@ -803,12 +803,12 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             DetailFlatSubText = "最大护盾%与防御值%相加（不含该装备护盾%）";
             DetailFlatTotalText = $"{FormatSigned(shield.PercentTotal)}%";
             DetailPercentLabel = "额外合计";
-            DetailPercentTotalText = "0%";
-            DetailPercentSubText = "暂无额外护盾词缀，乘区为 ×1";
+            DetailPercentTotalText = FormatExtraGain(shield.ExtraGainPercent);
+            DetailPercentSubText = ExtraSummarySubText(shield.Contributions.Count(c => c.Kind == ShieldAffixKind.Extra), shield.ExtraFactor);
             DetailResultLabel = "最终护盾";
             DetailResultText = shield.RoundedMaxShield.ToString(CultureInfo.InvariantCulture);
             DetailResultSubText = "四舍五入取整";
-            DetailFormulaHint = "公式：最终护盾 = 基础值合计 ×（1 + 百分比合计 ÷ 100）×（1 + 额外合计 ÷ 100）。基础值合计 = 基础护盾 0 + 全局固定护盾 + 各装备自身护盾（每件装备先按自身「该装备护盾」固定值与百分比结算）；百分比合计计入最大护盾% 与防御值%，「该装备护盾%」只作用于当前装备基础值、不进入百分比合计。";
+            DetailFormulaHint = "公式：最终护盾 = 基础值合计 ×（1 + 百分比合计 ÷ 100）×（1 + 额外合计 ÷ 100）。基础值合计 = 基础护盾 0 + 全局固定护盾 + 各装备自身护盾（每件装备先按自身「该装备护盾」固定值与百分比结算）；百分比合计计入普通最大护盾% 与防御值%，「该装备护盾%」只作用于当前装备基础值、不进入百分比合计；「额外 +N% 最大护盾」计入额外合计独立相乘。";
             DetailEmptyHint = "当前词缀列表中暂无影响护盾的词缀（如「+180 最大护盾」「+8% 最大护盾」「+50 该装备护盾」「+10% 防御值」）。";
             DetailContributions = shield.Contributions.Select(AffixContributionDetailViewModel.FromShield).ToList();
         }
@@ -1275,7 +1275,8 @@ public sealed class AffixContributionDetailViewModel
 
     public static AffixContributionDetailViewModel FromShield(ShieldAffixContribution c)
         => new(c.SourceTab, c.ItemTitle, c.SlotLabel, c.TierBadge, c.AffixName, c.Text,
-            c.KindLabel, c.IsPercent, c.Value, c.TotalValue, c.Multiplier);
+            c.KindLabel, c.IsPercent, c.Value, c.TotalValue, c.Multiplier,
+            c.Kind == ShieldAffixKind.Extra ? "#C478F2" : null);
 
     public static AffixContributionDetailViewModel FromStatAffix(StatAffixContribution c, string? brushHexOverride = null)
         => new(c.SourceTab, c.ItemTitle, c.SlotLabel, c.TierBadge, c.AffixName, c.Text,

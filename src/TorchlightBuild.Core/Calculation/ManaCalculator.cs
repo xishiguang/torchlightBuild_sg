@@ -159,7 +159,7 @@ public static class ManaCalculator
     }
 
     private static bool IsExtraMatch(string segment, Match match)
-        => segment[..match.Index].TrimEnd().EndsWith("额外", StringComparison.Ordinal);
+        => ExtraKeywordMatcher.IsExtra(segment, match);
 
     private static int PointsMultiplier(string tierBadge)
     {

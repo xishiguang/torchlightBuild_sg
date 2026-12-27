@@ -12,6 +12,9 @@ public enum ShieldAffixKind
 
     /// <summary>百分比提高（如 <c>+8% 最大护盾</c>、<c>+100% 该装备护盾</c>）。</summary>
     Percent,
+
+    /// <summary>额外百分比提高（如 <c>额外 +20% 最大护盾</c>），独立乘区相乘，不进全局百分比合计。</summary>
+    Extra,
 }
 
 /// <summary>
@@ -33,12 +36,17 @@ public sealed record ShieldAffixContribution(
     /// <summary>乘入点数倍数后的实际贡献值（普通词缀 <see cref="Multiplier"/> 为 1）。</summary>
     public double TotalValue => Value * Multiplier;
 
-    public bool IsPercent => Kind == ShieldAffixKind.Percent;
+    public bool IsPercent => Kind is ShieldAffixKind.Percent or ShieldAffixKind.Extra;
 
-    public string KindLabel => CustomLabel ?? (IsPercent ? "百分比" : "基础值");
+    public string KindLabel => CustomLabel ?? (Kind switch
+    {
+        ShieldAffixKind.Extra => "额外",
+        ShieldAffixKind.Percent => "百分比",
+        _ => "基础值",
+    });
 }
 
-/// <summary>护盾计算结果：基础护盾 0 + 全局固定护盾 + 各装备自身护盾（已含该装备护盾%）之和，再乘以全局护盾百分比合计。</summary>
+/// <summary>护盾计算结果：基础值合计（基础护盾 0 + 全局固定护盾 + 各装备自身护盾合计）×（1 + 全局普通百分比合计/100）× 额外乘区。</summary>
 public sealed record ShieldCalculationResult(
     int Level,
     double BaseShield,
@@ -46,10 +54,14 @@ public sealed record ShieldCalculationResult(
     double PercentTotal,
     double MaxShield,
     IReadOnlyList<ShieldAffixContribution> Contributions,
-    double EquipmentShieldTotal = 0)
+    double EquipmentShieldTotal = 0,
+    double ExtraFactor = 1.0)
 {
     /// <summary>进入全局百分比乘区前的基础值合计（基础护盾 + 全局固定护盾 + 各装备自身护盾合计）。</summary>
     public double BaseSum => BaseShield + FlatTotal + EquipmentShieldTotal;
+
+    /// <summary>额外合计净增益（百分点）=（额外乘区 − 1）× 100。</summary>
+    public double ExtraGainPercent => (ExtraFactor - 1.0) * 100.0;
 
     /// <summary>四舍五入后的整数最大护盾（界面展示用）。</summary>
     public long RoundedMaxShield => (long)Math.Round(MaxShield, MidpointRounding.AwayFromZero);
@@ -65,7 +77,8 @@ public sealed record ShieldCalculationResult(
 ///   <item><b>「该装备护盾」按装备分组局部结算</b>：同一装备分组内的「+N 该装备护盾」固定值相加为该装备基础值，
 ///   乘以该装备自身「+% 该装备护盾」百分比得到这件装备的护盾并累加进基础值合计；
 ///   「该装备护盾%」<b>只作用于当前装备的基础值，不进入全局百分比合计</b>。</item>
-///   <item>最终护盾 = 基础值合计（基础 0 + 全局固定护盾 + 各装备自身护盾合计）×（1 + 全局百分比合计 / 100）。</item>
+///   <item>带「额外」前缀的全局百分比（如 <c>额外 +20% 最大护盾</c>）归入独立额外乘区，不进全局普通百分比合计。</item>
+///   <item>最终护盾 = 基础值合计（基础 0 + 全局固定护盾 + 各装备自身护盾合计）×（1 + 全局普通百分比合计 / 100）× 额外乘区（Π(1 + 额外%/100)）。</item>
 ///   <item>不计入：召唤物最大护盾、护盾充能速度 / 充能间隔、护盾返还 / 回复、以及条件描述（如「最大护盾高于…时」）等机制文本。</item>
 /// </list>
 /// </summary>
@@ -133,6 +146,9 @@ public static class ShieldCalculator
                         }
 
                         bool isLocalEquipment = label == "该装备护盾";
+                        // 「防御值%」按既定口径固定进普通百分比；「该装备护盾%」只在当前装备局部结算
+                        bool isExtra = isPercent && !isLocalEquipment && label != "防御值"
+                            && ExtraKeywordMatcher.IsExtra(segment, match);
                         if (isLocalEquipment)
                         {
                             if (isPercent)
@@ -153,7 +169,7 @@ public static class ShieldCalculator
                             TierBadge: line.TierBadge,
                             AffixName: line.Name,
                             Text: line.Text,
-                            Kind: isPercent ? ShieldAffixKind.Percent : ShieldAffixKind.Flat,
+                            Kind: !isPercent ? ShieldAffixKind.Flat : isExtra ? ShieldAffixKind.Extra : ShieldAffixKind.Percent,
                             Value: value,
                             Multiplier: multiplier,
                             CustomLabel: isLocalEquipment ? (isPercent ? "该装备%" : "装备基础值") : null));
@@ -176,14 +192,20 @@ public static class ShieldCalculator
         double percentTotal = contributions
             .Where(c => c.Kind == ShieldAffixKind.Percent && c.CustomLabel is null)
             .Sum(c => c.TotalValue);
+        double extraFactor = 1.0;
+        foreach (ShieldAffixContribution extra in contributions.Where(c => c.Kind == ShieldAffixKind.Extra))
+        {
+            extraFactor *= Math.Max(0.0, 1.0 + extra.TotalValue / 100.0);
+        }
+
         double baseSum = BaseShieldValue + flatTotal + equipmentShieldTotal;
-        double maxShield = baseSum * (1.0 + percentTotal / 100.0);
+        double maxShield = baseSum * (1.0 + percentTotal / 100.0) * extraFactor;
         if (double.IsNaN(maxShield) || maxShield < 0)
         {
             maxShield = 0;
         }
 
-        return new ShieldCalculationResult(level, BaseShieldValue, flatTotal, percentTotal, maxShield, contributions, equipmentShieldTotal);
+        return new ShieldCalculationResult(level, BaseShieldValue, flatTotal, percentTotal, maxShield, contributions, equipmentShieldTotal, extraFactor);
     }
 
     private static int PointsMultiplier(string tierBadge)
