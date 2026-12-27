@@ -227,11 +227,14 @@ public static class DamageLuckResolver
             traits,
             state.IsDamageLuckyEnabled,
             state.IsDamageSuperLuckyEnabled,
-            CollectExtraTextLines(state));
+            CollectExtraTextLines(state, list));
     }
 
-    /// <summary>收集当前计算所选主动技能与挂载辅助技能在当前等级下的效果文本（供幸运来源识别）。</summary>
-    public static IReadOnlyList<string> CollectExtraTextLines(BuildState state)
+    /// <summary>
+    /// 收集当前计算所选主动技能与挂载辅助技能在当前实际等级（面板等级 + 词缀「+N XX技能等级」加成）下的效果文本（供幸运来源识别）。
+    /// 未传入词缀列表时按面板等级取文本。
+    /// </summary>
+    public static IReadOnlyList<string> CollectExtraTextLines(BuildState state, BuildAffixList? list = null)
     {
         ArgumentNullException.ThrowIfNull(state);
         if (state.SelectedCalculatorSkillId is not { } skillId || state.SelectedCalculatorSkillRow < 0)
@@ -244,16 +247,19 @@ public static class DamageLuckResolver
             return Array.Empty<string>();
         }
 
+        IReadOnlyList<SkillLevelBonusSource> sources = SkillLevelResolver.CollectSources(list);
         var texts = new List<string>();
         int row = state.SelectedCalculatorSkillRow;
-        int level = state.Skills.GetSkillLevel(isPassive: false, row);
+        int level = SkillLevelResolver.Resolve(skill, state.Skills.GetSkillLevel(isPassive: false, row), allSources: sources).EffectiveLevel;
         texts.Add(skill.TextAt(level));
         for (int slot = 0; slot < SkillLoadout.SupportSlotCount; slot++)
         {
             string? supportId = state.Skills.GetSupport(isPassive: false, row, slot);
             if (supportId is not null && SkillDatabase.Default.Find(supportId) is { } support)
             {
-                texts.Add(support.TextAt(state.Skills.GetSupportLevel(isPassive: false, row, slot)));
+                int supportLevel = SkillLevelResolver.Resolve(
+                    support, state.Skills.GetSupportLevel(isPassive: false, row, slot), allSources: sources).EffectiveLevel;
+                texts.Add(support.TextAt(supportLevel));
             }
         }
 

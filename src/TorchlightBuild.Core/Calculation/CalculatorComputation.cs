@@ -61,31 +61,46 @@ public static class CalculatorComputation
         BuildAffixList list = input.AffixList;
         HeroTraitEffects traitEffects = HeroTraitEffectBuilder.Build(input.HeroTraits, list, input.Blessings);
 
+        // 技能等级：面板等级 + 词缀列表中的「+N XX技能等级」加成；超过 20 级的部分提供额外增伤乘区。
+        // 辅助技能同样读取词缀等级加成（辅助技能效果数值随等级提升）。
+        IReadOnlyList<SkillLevelBonusSource> levelSources = SkillLevelResolver.CollectSources(list);
+        SkillLevelSnapshot? skillLevels = input.SelectedSkill is { } levelSkill
+            ? SkillLevelResolver.Resolve(levelSkill, input.SelectedSkillLevel, allSources: levelSources)
+            : null;
+        int selectedSkillLevel = skillLevels?.EffectiveLevel ?? input.SelectedSkillLevel;
+
+        var resolvedSupports = new List<(Skill Support, int Level)>();
+        if (input.SelectedSkillSupports is { } inputSupports)
+        {
+            foreach ((Skill support, int supportLevel) in inputSupports)
+            {
+                int effective = SkillLevelResolver.Resolve(support, supportLevel, allSources: levelSources).EffectiveLevel;
+                resolvedSupports.Add((support, effective));
+            }
+        }
+
         // 伤害幸运 / 特别幸运：配置项 + 特性 + 词缀列表 + 当前所选主动技能及其挂载辅助技能文本
         var luckTexts = new List<string>();
         if (input.SelectedSkill is { } selectedSkill)
         {
-            luckTexts.Add(selectedSkill.TextAt(input.SelectedSkillLevel));
+            luckTexts.Add(selectedSkill.TextAt(selectedSkillLevel));
         }
 
-        if (input.SelectedSkillSupports is { } supports)
+        foreach ((Skill support, int supportLevel) in resolvedSupports)
         {
-            foreach ((Skill support, int supportLevel) in supports)
-            {
-                luckTexts.Add(support.TextAt(supportLevel));
-            }
+            luckTexts.Add(support.TextAt(supportLevel));
         }
 
         DamageLuckState luck = DamageLuckResolver.Resolve(
             list, traitEffects, input.IsDamageLuckyEnabled, input.IsDamageSuperLuckyEnabled, luckTexts);
         BasicFlatDamageResult basicFlat = BasicFlatDamageCalculator.Calculate(
-            list, input.SelectedSkill, input.SelectedSkillLevel, input.Weapon, luck);
+            list, input.SelectedSkill, selectedSkillLevel, input.Weapon, luck);
         LifeCalculationResult life = LifeCalculator.Calculate(input.Level, list);
         ShieldCalculationResult shield = ShieldCalculator.Calculate(input.Level, list, traitEffects);
         ManaCalculationResult mana = ManaCalculator.Calculate(input.Level, list);
         ResistanceCalculationResult resistances = ResistanceCalculator.Calculate(input.Level, list);
         IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats = AffixStatCalculator.Calculate(
-            list, input.Strength, input.Intelligence, input.Dexterity, input.SelectedSkill, input.SelectedSkillLevel,
+            list, input.Strength, input.Intelligence, input.Dexterity, input.SelectedSkill, selectedSkillLevel,
             input.Blessings, input.Weapon, traitEffects, luck);
         SurvivalValueResult survival = SurvivalValueCalculator.Calculate(
             stats[CalcAffixStatRow.Armor].ResultValue, resistances, list, life.RoundedMaxLife + shield.RoundedMaxShield, input.Blessings);
@@ -98,10 +113,10 @@ public static class CalculatorComputation
             : 1;
         double actualProjectiles = Math.Max(1, baseProjectiles + projectileRow.ResultValue);
         SkillShotProfile shot = SkillShotProfileResolver.Resolve(
-            input.SelectedSkill, input.SelectedSkillLevel, input.SkillHitMode, actualProjectiles, input.SelectedSkillSupports);
+            input.SelectedSkill, selectedSkillLevel, input.SkillHitMode, actualProjectiles, resolvedSupports);
 
         DpsResult dps = DpsCalculator.Calculate(
-            list, input.SelectedSkill, input.SelectedSkillLevel, input.Weapon, basicFlat, stats, monster, input.Blessings, shot,
+            list, input.SelectedSkill, selectedSkillLevel, input.Weapon, basicFlat, stats, monster, input.Blessings, shot,
             FrostbiteSnapshot.Build(
                 input.IsMonsterFrostbitten,
                 stats[CalcAffixStatRow.FrostbiteValue].ResultValue,
@@ -110,7 +125,8 @@ public static class CalculatorComputation
             ParalysisSnapshot.Build(
                 input.IsMonsterParalyzed,
                 input.MonsterParalysisStacks,
-                100 + stats[CalcAffixStatRow.ParalysisEffect].ResultValue));
+                100 + stats[CalcAffixStatRow.ParalysisEffect].ResultValue),
+            skillLevels);
 
         return new CalculatorComputationResult(
             list,

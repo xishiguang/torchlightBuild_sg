@@ -757,7 +757,7 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
                 traits,
                 configLucky: false,
                 configSuperLucky: false,
-                DamageLuckResolver.CollectExtraTextLines(_state));
+                DamageLuckResolver.CollectExtraTextLines(_state, list));
         }
         catch
         {

@@ -191,4 +191,21 @@ public static class GameConstants
 
     /// <summary>麻痹默认持续时间（秒）；静态计算不模拟逐层独立计时，仅作口径记录。</summary>
     public const double ParalysisDurationSeconds = 2;
+
+    // ---------- 技能等级额外增伤（2026-12-27 用户口径） ----------
+
+    /// <summary>击败敌人获取经验最多可将技能提升到 20 级；超过 20 级的等级来自词缀等特殊效果。</summary>
+    public const int SkillLevelBaseCap = 20;
+
+    /// <summary>技能等级 21 ~ 30 级区间上限：该区间每超过 1 级额外 +10% 伤害（叠乘）。</summary>
+    public const int SkillLevelTier1Max = 30;
+
+    /// <summary>21 ~ 30 级每级额外伤害倍率：×1.10（逐级叠乘）。</summary>
+    public const double SkillLevelTier1ExtraPerLevel = 0.10;
+
+    /// <summary>31 级及以上每级额外伤害倍率：×1.08（逐级叠乘）。</summary>
+    public const double SkillLevelTier2ExtraPerLevel = 0.08;
+
+    /// <summary>实际技能等级（含词缀加成）的保护上限：避免异常词缀叠加导致指数溢出。</summary>
+    public const int MaxEffectiveSkillLevel = 100;
 }

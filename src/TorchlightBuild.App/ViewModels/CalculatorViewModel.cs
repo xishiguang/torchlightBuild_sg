@@ -444,12 +444,12 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             }
 
             // 2. 在 UI 线程采集不可变快照（只读文本/数值，不跑正则扫描；BuildAffixListBuilder 为纯字符串汇总）
-            (IReadOnlyList<CalculatorSkillOptionViewModel> options, CalculatorSkillOptionViewModel? selected) = ResolveSkillSelection();
+            BuildAffixList list = BuildAffixListBuilder.Build(_state);
+            (IReadOnlyList<CalculatorSkillOptionViewModel> options, CalculatorSkillOptionViewModel? selected) = ResolveSkillSelection(list);
             // 记录当前所选技能，供幸运来源识别（当前主动技能及其挂载辅助技能文本）与配置页锁定刷新
             _state.SetSelectedCalculatorSkill(selected?.SkillId, selected?.RowIndex ?? -1);
             Skill? skill = selected is not null ? SkillDatabase.Default.Find(selected.SkillId) : null;
             int skillLevel = skill is not null ? _state.Skills.GetSkillLevel(false, selected!.RowIndex) : 0;
-            BuildAffixList list = BuildAffixListBuilder.Build(_state);
             AttackWeaponSnapshot? weapon = AttackWeaponSnapshot.Capture(BasicFlatDamageCalculator.SelectAttackWeapon(_state));
 
             var supports = new List<(Skill Support, int Level)>();
@@ -682,12 +682,13 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         private set => SetProperty(ref _skillSelectionHint, value);
     }
 
-    private (IReadOnlyList<CalculatorSkillOptionViewModel> Options, CalculatorSkillOptionViewModel? Selected) ResolveSkillSelection()
+    private (IReadOnlyList<CalculatorSkillOptionViewModel> Options, CalculatorSkillOptionViewModel? Selected) ResolveSkillSelection(BuildAffixList affixList)
     {
         string? prevId = SelectedSkill?.SkillId;
         int? prevRow = SelectedSkill?.RowIndex;
 
         var db = SkillDatabase.Default;
+        IReadOnlyList<SkillLevelBonusSource> levelSources = SkillLevelResolver.CollectSources(affixList);
         var list = new List<CalculatorSkillOptionViewModel>();
         for (int row = 0; row < SkillLoadout.ActiveRowCount; row++)
         {
@@ -697,8 +698,10 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             if (skill is null) continue;
             bool isAttack = OutputRowVisibility.IsAttackSkill(skill);
             string kindText = isAttack ? "攻击" : skill.HasTag("法术") ? "法术" : "其他";
-            int level = _state.Skills.GetSkillLevel(isPassive: false, row);
-            list.Add(new CalculatorSkillOptionViewModel(id, row, skill.Name, level, isAttack, kindText));
+            int baseLevel = _state.Skills.GetSkillLevel(isPassive: false, row);
+            SkillLevelSnapshot levelInfo = SkillLevelResolver.Resolve(skill, baseLevel, allSources: levelSources);
+            list.Add(new CalculatorSkillOptionViewModel(
+                id, row, skill.Name, levelInfo.EffectiveLevel, isAttack, kindText, levelInfo.BaseLevel, levelInfo.BonusLevel));
         }
 
         CalculatorSkillOptionViewModel? next =
@@ -1249,7 +1252,10 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         string paralysisNote = dps.Paralysis is { IsActive: true } para
             ? $" × 麻痹增伤（闪电元素 ×{FormatNumber(para.Factor)}：{para.Stacks} 层 × 每层 {FormatNumber(para.PerStackPercent)}%（5% × 实际麻痹效果 {FormatNumber(para.EffectPercent)}%）= 额外 +{FormatNumber(para.ExtraDamagePercent)}% 受到闪电伤害）"
             : string.Empty;
-        _dpsStat.ToolTipText = $"秒伤 = Σ 各元素 [ 基础点伤 × {dps.SpeedKind} {FormatNumber(dps.Speed)} 次/秒 ×（1 + 普通增伤 {FormatSigned(dps.GenericIncreasePercent)}% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 ×{dps.CritExpectation.ToString("0.###", CultureInfo.InvariantCulture)} ]{shotNote}{frostbiteNote}{paralysisNote}（{dps.SkillName} · {kind}）；点击查看明细";
+        string skillLevelNote = dps.SkillLevel is { } sl && (sl.HasBonus || sl.HasExtraDamage)
+            ? $" × 技能等级额外增伤（{sl.Describe()}）"
+            : string.Empty;
+        _dpsStat.ToolTipText = $"秒伤 = Σ 各元素 [ 基础点伤 × {dps.SpeedKind} {FormatNumber(dps.Speed)} 次/秒 ×（1 + 普通增伤 {FormatSigned(dps.GenericIncreasePercent)}% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 ×{dps.CritExpectation.ToString("0.###", CultureInfo.InvariantCulture)} ]{shotNote}{frostbiteNote}{paralysisNote}{skillLevelNote}（{dps.SkillName} · {kind}）；点击查看明细";
     }
 
     /// <summary>
@@ -1314,7 +1320,10 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         string paralysisSummary = dps.Paralysis is { IsActive: true } para
             ? $"；麻痹增伤（仅闪电元素）：{para.Stacks} 层 × 每层 {FormatNumber(para.PerStackPercent)}%（基础 5% × 实际麻痹效果 {FormatNumber(para.EffectPercent)}%）= 额外 +{FormatNumber(para.ExtraDamagePercent)}% 受到闪电伤害（乘区 ×{FormatNumber(para.Factor)}）"
             : string.Empty;
-        DetailResultSubText = "Σ 各元素 DPS（小于 10 万显示整数；10 万及以上显示 X.XX万，1 亿及以上 X.XX亿，1 万亿及以上 X.XX万亿，保留两位小数）" + shotSummary + frostbiteSummary + paralysisSummary;
+        string skillLevelSummary = dps.SkillLevel is { } levelInfo && (levelInfo.HasBonus || levelInfo.HasExtraDamage)
+            ? $"；技能等级额外增伤（该技能及其召唤的召唤物同享）：{levelInfo.Describe()}"
+            : string.Empty;
+        DetailResultSubText = "Σ 各元素 DPS（小于 10 万显示整数；10 万及以上显示 X.XX万，1 亿及以上 X.XX亿，1 万亿及以上 X.XX万亿，保留两位小数）" + shotSummary + frostbiteSummary + paralysisSummary + skillLevelSummary;
         DetailFormulaHint = dps.FormulaHint
             + (dps.Shot is { UsesAllProjectiles: true } ? " " + dps.Shot.FormulaHint : string.Empty);
         DetailEmptyHint = dps.EmptyHint;
@@ -1333,7 +1342,10 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             string paralysisText = el.ParalysisFactor != 1
                 ? $" × 麻痹增伤 {el.ParalysisFactor.ToString("0.###", CultureInfo.InvariantCulture)}"
                 : string.Empty;
-            string tip = $"{el.Name}：基础点伤 {FormatNumber(el.BaseFlat)} ×（1 + 元素专项增伤 {FormatSigned(el.ElementBonusPercent)}%）= {FormatNumber(el.BaseFlatWithElementBonus)}；× 速度 {FormatNumber(dps.Speed)} 次/秒 × 普通增伤 {genericMultText} × 额外乘区 {extraText} × 承伤系数 {takenText}{frostbiteText}{paralysisText} × 暴击期望 {critMultText}{shotFactorText} = {DpsCalculator.FormatDps(el.Dps)}"
+            string skillLevelFactorText = dps.SkillLevel is { HasExtraDamage: true } levelSnap
+                ? $" × 技能等级额外增伤 {levelSnap.ExtraDamageFactor.ToString("0.####", CultureInfo.InvariantCulture)}"
+                : string.Empty;
+            string tip = $"{el.Name}：基础点伤 {FormatNumber(el.BaseFlat)} ×（1 + 元素专项增伤 {FormatSigned(el.ElementBonusPercent)}%）= {FormatNumber(el.BaseFlatWithElementBonus)}；× 速度 {FormatNumber(dps.Speed)} 次/秒 × 普通增伤 {genericMultText} × 额外乘区 {extraText} × 承伤系数 {takenText}{frostbiteText}{paralysisText} × 暴击期望 {critMultText}{shotFactorText}{skillLevelFactorText} = {DpsCalculator.FormatDps(el.Dps)}"
                 + (dps.Shot is { UsesAllProjectiles: true } ? $"（单投射物 {DpsCalculator.FormatDps(el.SingleProjectileDps)}）" : string.Empty);
             rows.Add(new DpsElementRowViewModel(
                 el.Name,
@@ -1467,6 +1479,39 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 {
                     Add(AffixContributionDetailViewModel.FromStatAffix(c with { CustomLabel = "麻痹效果" }, brushHexOverride: "#E8C34A"));
                 }
+            }
+        }
+
+        if (dps.SkillLevel is { } skillLevel)
+        {
+            foreach (SkillLevelBonusSource src in skillLevel.Sources)
+            {
+                string sourceDesc = src.Multiplier > 1
+                    ? $"{src.Category}技能等级 {FormatSigned(src.Value)} 级 × {src.Multiplier} 点 = {FormatSigned(src.TotalValue)} 级"
+                    : $"{src.Category}技能等级 {FormatSigned(src.Value)} 级";
+                items.Add(AffixContributionDetailViewModel.ForSurvivalRow(
+                    src.SourceTab,
+                    "技能等级加成",
+                    $"{src.SlotLabel} · {src.Text}",
+                    src.TierBadge,
+                    "#7C8CFF",
+                    sourceDesc,
+                    $"{FormatSigned(src.TotalValue)} 级",
+                    "技能等级"));
+            }
+
+            if (skillLevel.HasBonus || skillLevel.HasExtraDamage)
+            {
+                string factorText = "×" + skillLevel.ExtraDamageFactor.ToString("0.####", CultureInfo.InvariantCulture);
+                items.Add(AffixContributionDetailViewModel.ForSurvivalRow(
+                    "技能等级",
+                    "实际等级与额外增伤",
+                    $"实际 Lv.{skillLevel.EffectiveLevel}",
+                    $"面板 Lv.{skillLevel.BaseLevel}（数据按 Lv.{skillLevel.DataLevel} 取）",
+                    "#7C8CFF",
+                    skillLevel.Describe() + "；技能等级超过 20 级后基础伤害与召唤物基础伤害不再变化，额外增伤作用于该技能及其召唤的召唤物（独立叠乘乘区）",
+                    factorText,
+                    "技能等级"));
             }
         }
 
@@ -2001,15 +2046,21 @@ public sealed record SkillModeOption(string DisplayName, SkillHitMode Mode)
 
 public sealed class CalculatorSkillOptionViewModel
 {
-    public CalculatorSkillOptionViewModel(string skillId, int rowIndex, string name, int level, bool isAttack, string kindText)
+    public CalculatorSkillOptionViewModel(
+        string skillId, int rowIndex, string name, int level, bool isAttack, string kindText,
+        int baseLevel = 0, int bonusLevel = 0)
     {
         SkillId = skillId;
         RowIndex = rowIndex;
         Name = name;
         Level = level;
+        BaseLevel = baseLevel > 0 ? baseLevel : level;
+        BonusLevel = bonusLevel;
         IsAttack = isAttack;
         KindText = kindText;
-        DisplayName = $"{name}（{kindText} · Lv.{level} · {rowIndex + 1}号位）";
+        DisplayName = bonusLevel != 0
+            ? $"{name}（{kindText} · 实际 Lv.{level} = 面板 Lv.{BaseLevel} {(bonusLevel > 0 ? "+" : "-")} {Math.Abs(bonusLevel)} · {rowIndex + 1}号位）"
+            : $"{name}（{kindText} · Lv.{level} · {rowIndex + 1}号位）";
     }
 
     public string SkillId { get; }
@@ -2018,7 +2069,14 @@ public sealed class CalculatorSkillOptionViewModel
 
     public string Name { get; }
 
+    /// <summary>技能实际等级（面板等级 + 词缀「+N XX技能等级」加成）。</summary>
     public int Level { get; }
+
+    /// <summary>技能面板等级（技能页所选等级）。</summary>
+    public int BaseLevel { get; }
+
+    /// <summary>词缀提供的技能等级加成合计（可正可负）。</summary>
+    public int BonusLevel { get; }
 
     public bool IsAttack { get; }
 

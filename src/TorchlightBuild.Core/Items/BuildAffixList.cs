@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using TorchlightBuild.Core.Calculation;
 using TorchlightBuild.Core.Divinities;
 using TorchlightBuild.Core.Equipment;
 using TorchlightBuild.Core.Heroes;
@@ -161,8 +162,9 @@ public static class BuildAffixListBuilder
             }
         }
 
-        // 技能页 · 当前携带的激发（主动，带「激发」标签）与光环（被动，带「光环」标签）技能效果
-        groups.AddRange(BuildSkillGroups(state));
+        // 技能页 · 当前携带的激发（主动，带「激发」标签）与光环（被动，带「光环」标签）技能效果：
+        // 文本按技能实际等级（面板等级 + 词缀「+N XX技能等级」加成）读取，需在其余分组构建完成后插入（位置保持在天赋之后、神格之前）
+        int skillGroupInsertIndex = groups.Count;
 
         // 神格页 · 24 格棋盘已放置石板的生效词条与石板自带效果
         groups.AddRange(BuildDivinityGroups(state));
@@ -175,6 +177,9 @@ public static class BuildAffixListBuilder
 
         // 天赋页 · 已安装的异度棱镜 / 逆像基础效果与校准词缀
         groups.AddRange(BuildPrismGroups(state));
+
+        var skillLevelBasis = new BuildAffixList(groups.ToList(), Array.Empty<BuildAffixTab>(), 0, 0, 0);
+        groups.InsertRange(skillGroupInsertIndex, BuildSkillGroups(state, skillLevelBasis));
 
         int itemCount = groups.Count;
         int affixCount = groups.Sum(g => g.AffixCount);
@@ -419,13 +424,14 @@ public static class BuildAffixListBuilder
 
     /// <summary>
     /// 技能页 · 当前主技能栏携带的激发技能（主动技能中含「激发」标签）与光环技能（被动技能中含「光环」标签）分组：
-    /// 每个技能一个分组（徽标为「激发」/「光环」，名称为技能名），按该槽位当前技能等级取 <see cref="Skill.TextAt"/> 的效果行
+    /// 每个技能一个分组（徽标为「激发」/「光环」，名称为技能名），按该槽位当前**实际技能等级**（面板等级 + 词缀列表中的「+N XX技能等级」加成）取 <see cref="Skill.TextAt"/> 的效果行
     /// （跳过末尾为「：」的引导标题行、抓取错位的重复消耗文本行及「失去该…效果」条件说明），每条效果带 <c>Lv.等级</c> 徽标；
     /// 普通主动/被动技能与辅助槽技能不列入。
     /// </summary>
-    private static IEnumerable<BuildAffixGroup> BuildSkillGroups(BuildState state)
+    private static IEnumerable<BuildAffixGroup> BuildSkillGroups(BuildState state, BuildAffixList skillLevelBasis)
     {
         SkillLoadout loadout = state.Skills;
+        IReadOnlyList<SkillLevelBonusSource> levelSources = SkillLevelResolver.CollectSources(skillLevelBasis);
         for (int pass = 0; pass < 2; pass++)
         {
             bool isPassive = pass == 1;
@@ -442,7 +448,8 @@ public static class BuildAffixListBuilder
                     continue;
                 }
 
-                int level = loadout.GetSkillLevel(isPassive, row);
+                int baseLevel = loadout.GetSkillLevel(isPassive, row);
+                int level = SkillLevelResolver.Resolve(skill, baseLevel, allSources: levelSources).EffectiveLevel;
                 List<string> effectLines = skill.TextAt(level)
                     .Split('\n')
                     .Select(l => l.Trim())

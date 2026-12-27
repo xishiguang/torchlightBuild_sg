@@ -87,7 +87,8 @@ public sealed record DpsResult(
     string EmptyHint,
     SkillShotProfile? Shot = null,
     FrostbiteSnapshot? Frostbite = null,
-    ParalysisSnapshot? Paralysis = null)
+    ParalysisSnapshot? Paralysis = null,
+    SkillLevelSnapshot? SkillLevel = null)
 {
     /// <summary>是否已选择技能（未选择技能时秒伤行显示 "--"）。</summary>
     public bool HasValue => HasSkill;
@@ -119,7 +120,8 @@ public static class DpsCalculator
         SkillShotProfile? shot = null,
         FrostbiteSnapshot? frostbite = null,
         HeroTraitEffects? traitEffects = null,
-        ParalysisSnapshot? paralysis = null)
+        ParalysisSnapshot? paralysis = null,
+        SkillLevelSnapshot? skillLevels = null)
     {
         ArgumentNullException.ThrowIfNull(list);
         ArgumentNullException.ThrowIfNull(basicFlat);
@@ -187,6 +189,8 @@ public static class DpsCalculator
         // 额外乘区：按技能类型与元素筛选（含双倍几率、祝福通用额外伤害与英雄特性贡献）
         AffixStatCalculator.ExtraDamageFilterResult extra = AffixStatCalculator.ComputeExtraDamageByElement(list, selectedSkill, blessings, traitEffects);
 
+        // 技能等级额外增伤：实际等级超过 20 级时按 21~30 级每级 ×1.10、31 级及以上每级 ×1.08 叠乘（该技能与其召唤物同享）
+        double skillLevelFactor = skillLevels?.ExtraDamageFactor ?? 1.0;
         var elements = new List<DpsElementResult>(BasicFlatElements.Count);
         for (int i = 0; i < basicFlat.Elements.Count; i++)
         {
@@ -207,7 +211,7 @@ public static class DpsCalculator
             double paralysisFactor = el.Index == BasicFlatElements.Lightning && paralysis is { IsActive: true }
                 ? paralysis.Factor
                 : 1.0;
-            double dpsSingle = baseWithElementBonus * speed * (1 + genericPct / 100.0) * extraFactor * takenFactor * frostbiteFactor * paralysisFactor * critExpectation;
+            double dpsSingle = baseWithElementBonus * speed * (1 + genericPct / 100.0) * extraFactor * takenFactor * frostbiteFactor * paralysisFactor * critExpectation * skillLevelFactor;
             if (double.IsNaN(dpsSingle) || double.IsInfinity(dpsSingle) || dpsSingle < 0)
             {
                 dpsSingle = 0;
@@ -283,6 +287,9 @@ public static class DpsCalculator
                     : basicFlat.Luck is { CritLucky: true }
                         ? $"，暴击幸运：暴击率 {FormatNum(critChance)}% 已按 1 − (1 − p)² 折算"
                         : string.Empty)
+            + (skillLevels is { } sl && (sl.HasBonus || sl.HasExtraDamage)
+                ? $"，技能等级：{sl.Describe()}"
+                : string.Empty)
             + $"，秒伤 = {FormatDps(totalDps)}。";
 
         return new DpsResult(
@@ -311,7 +318,8 @@ public static class DpsCalculator
                 : "当前所选技能没有基础点伤（如未装备武器且无附加点伤词缀），秒伤为 0。",
             Shot: shot,
             Frostbite: frostbite,
-            Paralysis: paralysis);
+            Paralysis: paralysis,
+            SkillLevel: skillLevels);
     }
 
     /// <summary>
