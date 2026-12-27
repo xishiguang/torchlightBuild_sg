@@ -169,6 +169,10 @@
         <!-- 第一级页签的标题内容 -->
         <DataTemplate x:Key="AffixTabHeaderTemplate">
             <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Border Background="{StaticResource Brush.AccentSoft}" CornerRadius="5" Padding="7,2" VerticalAlignment="Center">
                         <TextBlock Text="页签" FontSize="10.5" FontWeight="SemiBold"
@@ -177,8 +181,8 @@
                     <TextBlock Text="{Binding TabLabel}" FontSize="15.5" FontWeight="SemiBold"
                                Foreground="{StaticResource Brush.TextPrimary}" Margin="9,0,0,0" VerticalAlignment="Center" />
                 </StackPanel>
-                <TextBlock Text="{Binding SummaryText}" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}"
-                           HorizontalAlignment="Right" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="{Binding SummaryText}" FontSize="11" Foreground="{StaticResource Brush.TextMuted}"
+                           HorizontalAlignment="Right" VerticalAlignment="Center" Margin="8,0,0,0" />
             </Grid>
         </DataTemplate>
 
@@ -187,47 +191,75 @@
             <Grid>
                 <StackPanel>
                     <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Border Background="#1E2433" CornerRadius="5" Padding="6,2" VerticalAlignment="Center">
                                 <TextBlock Text="{Binding SourceBadge}" FontSize="10.5" FontWeight="SemiBold"
                                            Foreground="{StaticResource Brush.TextSecondary}" />
                             </Border>
                             <TextBlock Text="{Binding ItemTitle}" FontSize="14" FontWeight="SemiBold"
-                                       Foreground="{StaticResource Brush.TextPrimary}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                       Foreground="{StaticResource Brush.TextPrimary}" Margin="8,0,0,0" VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" />
                         </StackPanel>
-                        <TextBlock Text="{Binding AffixCountText}" FontSize="11" Foreground="{StaticResource Brush.TextMuted}"
-                                   HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="{Binding AffixCountText}" FontSize="11" Foreground="{StaticResource Brush.TextMuted}"
+                                   HorizontalAlignment="Right" VerticalAlignment="Center" Margin="8,0,0,0" />
                     </Grid>
-                    <TextBlock Text="{Binding ItemSubtitle}" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" Margin="0,3,0,0" />
+                    <TextBlock Text="{Binding ItemSubtitle}" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" Margin="0,3,0,0"
+                               TextWrapping="Wrap" />
                 </StackPanel>
             </Grid>
         </DataTemplate>
     </UserControl.Resources>
 
-    <StackPanel>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
         <!-- 页头 -->
-        <Grid Margin="2,0,0,14">
+        <Grid Grid.Row="0" Margin="2,0,0,14">
             <StackPanel>
                 <TextBlock Text="计算" Style="{StaticResource PageTitleStyle}" />
-                <TextBlock Text="汇总其他页签物品上的全部词缀，仅展示；当前不计算实际输出与生存（计算规则后续填充）。"
+                <TextBlock Text="左半边汇总展示其他页签物品的词缀列表；右半边为计算值面板（当前仅展示界面占位，实际计算逻辑后续接入）。"
                            Style="{StaticResource PageSubtitleStyle}" />
             </StackPanel>
-            <Border HorizontalAlignment="Right" VerticalAlignment="Center"
-                    Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1"
-                    CornerRadius="8" Padding="12,6">
-                <TextBlock Text="{Binding SummaryText}" FontSize="12" FontWeight="SemiBold"
-                           Foreground="{StaticResource Brush.TextSecondary}" />
-            </Border>
         </Grid>
 
-        <!-- 空状态提示（没有任何已选词缀时） -->
-        <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14"
-                Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}">
-            <TextBlock Text="{Binding EmptyHint}" FontSize="13" Foreground="{StaticResource Brush.TextMuted}" />
-        </Border>
+        <!-- 主体左右各半：左词缀列表 / 右计算值 -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
 
-        <!-- 三级展开：来源页签（角色 / 装备 …）→ 实际物品 → 物品上的词条 -->
-        <ItemsControl ItemsSource="{Binding Tabs}">
+            <!-- 左半边：词缀列表 -->
+            <StackPanel Grid.Column="0">
+                <Grid Margin="2,0,2,10">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Width="4" Height="16" CornerRadius="2" Background="{StaticResource Brush.Accent}" VerticalAlignment="Center" />
+                        <TextBlock Text="词缀列表" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextPrimary}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <Border HorizontalAlignment="Right" VerticalAlignment="Center"
+                            Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1"
+                            CornerRadius="8" Padding="10,4">
+                        <TextBlock Text="{Binding SummaryText}" FontSize="11.5" FontWeight="SemiBold"
+                                   Foreground="{StaticResource Brush.TextSecondary}" />
+                    </Border>
+                </Grid>
+
+                <!-- 空状态提示（没有任何已选词缀时） -->
+                <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14"
+                        Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="{Binding EmptyHint}" FontSize="13" Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap" />
+                </Border>
+
+                <!-- 三级展开：来源页签（角色 / 装备 …）→ 实际物品 → 物品上的词条 -->
+                <ItemsControl ItemsSource="{Binding Tabs}">
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
                     <!-- 第一级：页签 -->
@@ -268,7 +300,7 @@
                                                             </Border>
 
                                                             <TextBlock Grid.Column="2" Text="{Binding Name}" FontSize="12.5" VerticalAlignment="Center"
-                                                                       TextTrimming="CharacterEllipsis" MaxWidth="200">
+                                                                       TextTrimming="CharacterEllipsis" MaxWidth="150" Margin="0,0,8,0">
                                                                 <TextBlock.Style>
                                                                     <Style TargetType="TextBlock">
                                                                         <Setter Property="FontWeight" Value="SemiBold" />
@@ -299,6 +331,54 @@
                     </Expander>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
-        </ItemsControl>
-    </StackPanel>
+                </ItemsControl>
+            </StackPanel>
+
+            <!-- 右半边：计算值（当前仅界面展示，数值为占位，未接入实际计算逻辑） -->
+            <Border Grid.Column="2" Style="{StaticResource CardStyle}" Padding="20,18" VerticalAlignment="Top">
+                <StackPanel>
+                    <Grid Margin="0,0,0,6">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Border Width="4" Height="16" CornerRadius="2" Background="{StaticResource Brush.Shield}" VerticalAlignment="Center" />
+                            <TextBlock Text="计算值" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextPrimary}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Border HorizontalAlignment="Right" VerticalAlignment="Center"
+                                Background="{StaticResource Brush.AccentSoft}" CornerRadius="6" Padding="8,3">
+                            <TextBlock Text="计算逻辑待接入" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Brush.Accent}" />
+                        </Border>
+                    </Grid>
+                    <TextBlock Text="当前包含生命、护盾、魔力与四种抗性；数值为占位展示，尚未按词缀进行实际计算。"
+                               FontSize="12" Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap" Margin="0,0,0,12" />
+
+                    <ItemsControl ItemsSource="{Binding SurvivalValues}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{StaticResource Brush.InputBackground}" BorderBrush="{StaticResource Brush.Border}"
+                                        BorderThickness="1" CornerRadius="8" Padding="14,11" Margin="0,0,0,8"
+                                        ToolTip="{Binding ToolTipText}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="4" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border Grid.Column="0" Width="4" Height="20" CornerRadius="2" Background="{Binding AccentBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="14" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource Brush.TextPrimary}" Margin="12,0,0,0" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="3" Text="{Binding ValueText}" FontSize="18" FontWeight="Bold"
+                                                   FontFamily="{StaticResource Font.Numeric}" Foreground="{StaticResource Brush.TextSecondary}"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <TextBlock Text="提示：后续接入计算公式后，此处将随左栏词缀自动更新。"
+                               FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap" Margin="2,4,0,0" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
 </UserControl>

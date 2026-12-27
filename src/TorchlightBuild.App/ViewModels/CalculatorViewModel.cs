@@ -6,9 +6,9 @@ using TorchlightBuild.Core.Items;
 namespace TorchlightBuild.App.ViewModels;
 
 /// <summary>
-/// 「计算」页：汇总其他页签物品上的全部词缀并只读展示。
-/// 三级可折叠层次：来源页签（角色 / 装备 / 天赋 …）→ 实际物品 → 物品上的词条。
-/// 当前只列出词缀列表，不展示也不计算实际输出与生存（规则后续填充）。
+/// 「计算」页：左半边为汇总各来源页签物品词缀的三级可折叠列表（来源页签 → 实际物品 → 物品上的词条）；
+/// 右半边为计算值面板（生命 / 护盾 / 魔力 / 火焰抗性 / 闪电抗性 / 冰霜抗性 / 腐蚀抗性）。
+/// 当前计算值仅做界面占位展示，尚未接入实际计算逻辑。
 /// </summary>
 public sealed class CalculatorViewModel : ObservableObject, IDisposable
 {
@@ -20,9 +20,22 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     public CalculatorViewModel(BuildState state)
     {
         _state = state;
+        SurvivalValues = new[]
+        {
+            new CalculatorStatValueViewModel("生命", "#E5484D"),
+            new CalculatorStatValueViewModel("护盾", "#4CC2FF"),
+            new CalculatorStatValueViewModel("魔力", "#7C8CFF"),
+            new CalculatorStatValueViewModel("火焰抗性", "#F27A4A"),
+            new CalculatorStatValueViewModel("闪电抗性", "#E8C34A"),
+            new CalculatorStatValueViewModel("冰霜抗性", "#58C6FF"),
+            new CalculatorStatValueViewModel("腐蚀抗性", "#C478F2"),
+        };
         _state.PropertyChanged += OnStateChanged;
         Rebuild();
     }
+
+    /// <summary>右半边计算值列表（顺序固定：生命、护盾、魔力、火焰 / 闪电 / 冰霜 / 腐蚀抗性；当前为占位值）。</summary>
+    public IReadOnlyList<CalculatorStatValueViewModel> SurvivalValues { get; }
 
     /// <summary>最近一次汇总结果（数据来自 <see cref="BuildAffixListBuilder"/>）。</summary>
     public BuildAffixList AffixList
@@ -169,4 +182,28 @@ public sealed class AffixGroupViewModel : ObservableObject
         brush.Freeze();
         return brush;
     }
+}
+
+/// <summary>
+/// 计算页右半边「计算值」单项（名称 + 数值 + 左侧色条）。
+/// 当前数值固定为占位文本 <c>--</c>，不接入实际计算逻辑，后续接入公式后替换 <see cref="ValueText"/>。
+/// </summary>
+public sealed class CalculatorStatValueViewModel
+{
+    public CalculatorStatValueViewModel(string name, string accentHex, string valueText = "--")
+    {
+        Name = name;
+        ValueText = valueText;
+        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(accentHex)!);
+        brush.Freeze();
+        AccentBrush = brush;
+    }
+
+    public string Name { get; }
+
+    public string ValueText { get; }
+
+    public Brush AccentBrush { get; }
+
+    public string ToolTipText => $"{Name}：当前仅展示界面占位，尚未接入实际计算逻辑";
 }

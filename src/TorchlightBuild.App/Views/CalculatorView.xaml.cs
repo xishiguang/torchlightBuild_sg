@@ -2,7 +2,7 @@ using System.Windows.Controls;
 
 namespace TorchlightBuild.App.Views;
 
-/// <summary>「计算」页：只读展示其他页签物品的词缀列表，数据来自 <see cref="ViewModels.CalculatorViewModel"/>。</summary>
+/// <summary>「计算」页：左半边词缀列表、右半边计算值占位面板，数据来自 <see cref="ViewModels.CalculatorViewModel"/>。</summary>
 public partial class CalculatorView : UserControl
 {
     public CalculatorView()
