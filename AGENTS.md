@@ -38,7 +38,7 @@ torchlightBuild_sg/
 │  │  ├─ Divinities/                 # ★ 神格：DivinitySlateDatabase / 24 格棋盘 / 6 类非传奇 / 7 传奇 / 163 核心；NetherKingDivinity* 词缀库与 3 孔位装载（见 7.11）
 │  │  ├─ Prisms/                     # ★ 异度棱镜 / 逆像：范围形状、词缀 / 特殊核心、3 孔位实例、装载与校准、天赋板规则上下文（见 7.8）
 │  │  ├─ PactSpirits/                # ★ 契灵与命运：PactSpiritDefinition / Database / Loadout / PactContractNodeDefinition；DestinyDefinition / Database / DestinyRules（见 7.10）
-│  │  └─ Data/heroes.json, memories.json, talents.json, skills.json, equipments.json, equipment_affixes.json, nether_kings_divinity.json, divinity_slates.json, ethereal_prism.json, pactspirits.json, destinies.json  # 内嵌资源（tlidb 抓取）
+│  │  └─ Data/heroes.json, memories.json, talents.json, skills.json, equipments.json, equipment_affixes.json, nether_kings_divinity.json, divinity_slates.json, ethereal_prism.json, pactspirits.json, destinies.json, memory_revival.json  # 内嵌资源（tlidb 抓取）
 │  └─ TorchlightBuild.App/           # WPF 界面
 │     ├─ MainWindow.xaml             # 顶栏（品牌 + Tab）+ 内容区 + 状态栏
 │     ├─ Themes/                     # Colors / Art（矢量图标 / 魔纹底 / 光效）/ Controls / Templates
@@ -649,6 +649,17 @@ dotnet run --project src/TorchlightBuild.App
 | `App/ViewModels/AffixLibraryViewModel.cs`、`AffixLibraryRowViewModel.cs`、`App/Views/AffixLibraryView.xaml` | 词缀库页（搜索过滤 + 只读列表 + 点击行展开各档位数值） |
 | `App/ViewModels/MemorySlotViewModel.cs`、`MemoryViewModels.cs` | 槽位卡、追忆编辑弹窗 VM、词缀选择器、roll 下拉选项 |
 | `App/ViewModels/HeroPickViewModels.cs` | 选择英雄特性弹窗的行分组 `HeroPickRowViewModel` 与角色简称 / 特性官方顺序表 `HeroPickCatalog` |
+
+### 8.7 追忆复苏词缀库（Memory_Revival，只记录不参与计算）
+
+> 数据来源：[tlidb.com/cn/Memory_Revival](https://tlidb.com/cn/Memory_Revival)（追忆复苏 Affix /83 + 追忆复苏 + 追忆复苏 - 帮助手册）。刷新：`python tools/fetch_tlidb_memory_revival.py`（缓存 `tools/.cache/equip/memory_revival.html`）→ 产出 `Core/Data/memory_revival.json`（内嵌资源）。**规则调整必须同步本节与脚本 `NOTE`。**
+
+- **归属规则（必须遵守）**：追忆复苏词条虽然在 tlidb 上属于英雄特性相关内容，但实际绑定**已装备的英雄追忆**，因此**不属于可直接获得的属性**；属性来源判定、可直接获得属性汇总与词缀入库时，不得将其计为英雄特性直接提供的属性。
+- **数量与分类**：共 **83 条** = **复苏词缀 36 条**（10 组 T1~T3 三档 + 3 组基础特性槽位 T1/T2 两档）+ **特殊随机词缀 47 条**（37 条带「英雄特性限定」的英雄专属词缀 + 10 条无英雄限定）。每条含 `id`（modifier-id）、`tier`、`type`、`source`、`lines`（逐行原文）。
+- **复苏词缀 36 条**（组 → 三档数值）：全属性（`-20/-15/-10%` + `+(98–100)/(72–75)/(47–50)`）、召唤物伤害（每秒失去 `50/30/15` 生命与 `80/50/30` 护盾，生命或护盾 ≥50% 时额外 `+(24–25)/(18–20)/(13–15)%`）、核心攻击技能攻速与满层双倍伤害（+2%/+2%/+1% 攻速，第 4/6/6 次）、折磨收割回复与已损回复、每智慧法术暴击值（上限 `+(205–210)/(148–160)/(96–110)%`）、闪电伤害麻痹层数与麻痹效果、对冰结敌人暴击值、周围每敌人加剧效果（上限 +120%/+90%/+60%）、创伤状态护甲减伤穿透、腐蚀伤害加成转恶化伤害；以及 6 条「基础特性新增基础特性槽位」（本源 / 奋进 / 守己 × 卓越及以下 `-60–-55%`、稀有及以下 `-35–-30%`）。
+- **特殊随机词缀 47 条**：10 条无英雄限定（3 条「人造月亮：本源/守己/奋进」基础特性新增特殊追忆槽位、至臻及以下、属性减少 60%、基础特性最高级获额外词缀；「第二意志的乱絮」；4 条「过激进化论」；「反作用力之虹」；「夜幕将至」）+ 37 条英雄专属（按「英雄特性限定：{英雄}|{基础特性}」标注）。**药香师｜赛琪｜甘草前调专属 2 条**：`[万灵药的副作用]`（药香瓶附加未选择的药材效果、已选药材及其效果不再生效、-50% 灵药技能效果）与 `[基础药理学抄本]`（额外 +80% 基础药香瓶附加的药材效果）。
+- **基础特性槽位显示条件（适用于所有英雄）**：仅当常规三个英雄追忆（本源 / 守己 / 奋进）中带有「基础特性新增基础特性槽位」复苏词缀时，才显示基础特性槽位并新增可放入词条对应英雄追忆的位置，基础特性等级随该追忆的特性等级变化；三个追忆都没有该词缀时**不显示**，基础特性默认 1 级。
+- **帮助手册规则**：追忆复苏随主线解锁，在主城【皎洁月弦·辛西娅】处复苏；分新月（初生）、弦月（盈亏、初生）、满月（盈亏、曜升、初生及初生：月相）；盈亏提升基础属性数值、曜升提升固有词缀等阶、初生额外添加一条复苏词缀（定向材料「月相」有概率定向添加）；各模块成功概率互不影响；可再次复苏并从初始状态重新随机，可选择保留复苏前或复苏后结果；有复苏次数上限，消耗随次数增加且达上限后不再增加；选择保留原结果同样消耗材料与次数；**角色最多安装一枚已复苏的英雄追忆**；满月复苏使用定向材料且未获得复苏词缀（月相）时，追忆变为绑定状态。
 
 ## 9. 开发约定
 
