@@ -400,7 +400,7 @@ def parse_talents(doc, board_by_name):
     return talents
 
 
-def parse_core_talents(doc, board_by_name):
+def parse_core_talents(doc, board_by_name, core_required_points, prism_core_names):
     pane = doc.get_element_by_id("传奇神格石板")
     cards = pane.xpath('.//div[contains(@class,"d-flex border-top")]')
     talents = []
@@ -421,6 +421,13 @@ def parse_core_talents(doc, board_by_name):
         cap = int(cap_match.group(1)) if cap_match else None
         effect_text = normalize_effect(CAP_RE.sub("", effect_text))
         board = board_by_name.get(group_name)
+        required = core_required_points.get(name)
+        if required is not None:
+            core_level = 1 if required <= 12 else 2
+        elif name in prism_core_names:
+            core_level = 2
+        else:
+            core_level = None
         god_id = board.get("godId") if board is not None else group_slug
         god_name = board.get("godName") if board is not None else group_name
         talents.append({
@@ -429,6 +436,7 @@ def parse_core_talents(doc, board_by_name):
             "name": name,
             "text": effect_text,
             "cap": cap,
+            "coreLevel": core_level,
             "boardId": board.get("id") if board is not None else group_slug,
             "boardName": board.get("name") if board is not None else group_name,
             "groupName": group_name,
@@ -557,6 +565,27 @@ def load_talent_boards():
     return {b["name"]: b for b in data.get("boards", [])}
 
 
+def load_core_required_points():
+    """现有 30 块天赋板核心天赋的 requiredPoints（12 → 一级核心天赋，24 → 二级核心天赋）。"""
+    with open(TALENTS_JSON, encoding="utf-8") as f:
+        data = json.load(f)
+    result = {}
+    for board in data.get("boards", []):
+        for core in board.get("tree", {}).get("coreTalents", []):
+            result[core.get("name")] = core.get("requiredPoints")
+    return result
+
+
+def load_prism_core_names():
+    """22 个异度棱镜特殊核心：替换进阶天赋板核心天赋，按二级核心天赋记录。"""
+    path = os.path.join(ROOT, "src", "TorchlightBuild.Core", "Data", "ethereal_prism.json")
+    if not os.path.exists(path):
+        return set()
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    return {p.get("shortName") for p in data.get("prisms", []) if p.get("kind") == "special"}
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--offline", action="store_true", help="仅使用 tools/.cache/equip 已下载的 html")
@@ -566,12 +595,14 @@ def main():
     doc = html.fromstring(page)
 
     boards = load_talent_boards()
+    core_required_points = load_core_required_points()
+    prism_core_names = load_prism_core_names()
     item_bases = parse_item_bases(doc)
     manual_rules = parse_manual_rules(doc)
     overview = parse_overview(doc)
     imprint_rules = parse_imprint_rules(doc)
     talents = parse_talents(doc, boards)
-    core_talents = parse_core_talents(doc, boards)
+    core_talents = parse_core_talents(doc, boards, core_required_points, prism_core_names)
 
     pages = {}
     for meta in LEGENDARY_SLATES:

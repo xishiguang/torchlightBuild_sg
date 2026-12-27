@@ -6,19 +6,141 @@ using TorchlightBuild.Core.Divinities;
 
 namespace TorchlightBuild.App.ViewModels;
 
-/// <summary>神格页顶部分类 / 图鉴分区的切换按钮（IsSelected + SelectCommand）。</summary>
-public sealed class DivinityTabOptionViewModel : ObservableObject
+/// <summary>下拉框中的一项（大类 / 细分 / 形状）。</summary>
+public sealed class DivinitySelectOptionViewModel
 {
-    private bool _isSelected;
-
-    public DivinityTabOptionViewModel(string key, string label, Action<DivinityTabOptionViewModel> onSelect)
+    public DivinitySelectOptionViewModel(string key, string displayText, object? value = null)
     {
         Key = key;
-        Label = label;
-        SelectCommand = new RelayCommand(() => onSelect(this));
+        DisplayText = displayText;
+        Value = value;
     }
 
     public string Key { get; }
+
+    public string DisplayText { get; }
+
+    public object? Value { get; }
+
+    public override string ToString() => DisplayText;
+}
+
+/// <summary>神格词缀候选项 / 已选项的统一包装（普通神格天赋、核心天赋或冥王天赋点）。</summary>
+public sealed class DivinityAffixChoiceViewModel
+{
+    public DivinityAffixChoiceViewModel(DivinitySlateTalentDefinition talent)
+    {
+        ArgumentNullException.ThrowIfNull(talent);
+        Id = talent.Id;
+        Text = talent.Text;
+        Cap = talent.Cap;
+        Talent = talent;
+        IsCore = talent.IsCore;
+        CoreLevel = talent.CoreLevel;
+        KindLabel = talent.IsCore
+            ? talent.CoreLevel switch
+            {
+                1 => "核心·一级",
+                2 => "核心·二级",
+                _ => "核心",
+            }
+            : talent.KindShortName;
+        SourceLabel = !string.IsNullOrWhiteSpace(talent.BoardName)
+            ? talent.BoardName
+            : !string.IsNullOrWhiteSpace(talent.GroupName)
+                ? talent.GroupName
+                : talent.CategoryName;
+    }
+
+    public DivinityAffixChoiceViewModel(NetherKingDivinityAffixDefinition affix)
+    {
+        ArgumentNullException.ThrowIfNull(affix);
+        Id = affix.Id;
+        Text = affix.Text;
+        Cap = affix.Cap;
+        NetherAffix = affix;
+        KindLabel = affix.KindShortName;
+        SourceLabel = "冥王天赋点";
+    }
+
+    public string Id { get; }
+
+    public string Text { get; }
+
+    public int? Cap { get; }
+
+    public bool HasCap => Cap is not null;
+
+    public string CapText => Cap is null ? string.Empty : $"神格生效上限：{Cap}";
+
+    public string KindLabel { get; }
+
+    public string SourceLabel { get; }
+
+    public bool IsCore { get; }
+
+    public int? CoreLevel { get; }
+
+    public bool IsNetherKingAffix => NetherAffix is not null;
+
+    public DivinitySlateTalentDefinition? Talent { get; }
+
+    public NetherKingDivinityAffixDefinition? NetherAffix { get; }
+
+    public override string ToString() => Text;
+}
+
+/// <summary>词条编辑弹窗中的一个槽位。</summary>
+public sealed class DivinitySlateAffixSlotViewModel : ObservableObject
+{
+    private DivinityAffixChoiceViewModel? _choice;
+
+    public DivinitySlateAffixSlotViewModel(int index, string label, string hint)
+    {
+        Index = index;
+        Label = label;
+        Hint = hint;
+    }
+
+    public int Index { get; }
+
+    public string Label { get; }
+
+    public string Hint { get; }
+
+    public DivinityAffixChoiceViewModel? Choice
+    {
+        get => _choice;
+        private set
+        {
+            if (SetProperty(ref _choice, value))
+            {
+                OnPropertyChanged(nameof(SelectedText));
+                OnPropertyChanged(nameof(HasSelection));
+            }
+        }
+    }
+
+    public bool HasSelection => Choice is not null;
+
+    public string SelectedText => Choice is null ? "未选择" : Choice.Text.Replace('\n', ' ');
+
+    public void SetChoice(DivinityAffixChoiceViewModel? choice) => Choice = choice;
+}
+
+/// <summary>审判位置调整弹窗中的一个候选（“缺哪一格”）。</summary>
+public sealed class DivinityJudgmentPositionOptionViewModel : ObservableObject
+{
+    private bool _isSelected;
+
+    public DivinityJudgmentPositionOptionViewModel(int index, string label, Action<int> onSelect)
+    {
+        Index = index;
+        Label = label;
+        SelectCommand = new RelayCommand(() => onSelect(Index));
+    }
+
+    public int Index { get; }
 
     public string Label { get; }
 
@@ -29,92 +151,6 @@ public sealed class DivinityTabOptionViewModel : ObservableObject
         get => _isSelected;
         set => SetProperty(ref _isSelected, value);
     }
-}
-
-/// <summary>神格石板摆放右侧列表的筛选（全部 / 非传奇神格石板 / 传奇神格石板）。</summary>
-public sealed class DivinitySlateFilterOptionViewModel
-{
-    public DivinitySlateFilterOptionViewModel(string label, DivinitySlateKind? kind)
-    {
-        Label = label;
-        Kind = kind;
-    }
-
-    public string Label { get; }
-
-    public DivinitySlateKind? Kind { get; }
-
-    public string DisplayText => Label;
-}
-
-/// <summary>可放置到棋盘的神格石板（非传奇类型 × 形状，或传奇神格石板）。</summary>
-public sealed class DivinitySlateOptionViewModel
-{
-    public DivinitySlateOptionViewModel(
-        DivinitySlateKind kind,
-        string slateId,
-        string title,
-        string subtitle,
-        string icon,
-        DivinitySlateShape shape,
-        string categoryId,
-        string categoryName,
-        string glyph,
-        IReadOnlyList<string> effectLines,
-        int? effectCap,
-        string capText,
-        string? poolSummary)
-    {
-        Kind = kind;
-        SlateId = slateId;
-        Title = title;
-        Subtitle = subtitle;
-        Icon = icon;
-        IconSource = AssetImages.DivinitySlateIcon(icon);
-        Shape = shape;
-        CategoryId = categoryId;
-        CategoryName = categoryName;
-        Glyph = glyph;
-        AccentBrush = DivinitySlatePalette.BorderBrush(kind, categoryId);
-        EffectLines = effectLines;
-        EffectCap = effectCap;
-        CapText = capText;
-        PoolSummary = poolSummary ?? string.Empty;
-    }
-
-    public DivinitySlateKind Kind { get; }
-
-    public string SlateId { get; }
-
-    public string Title { get; }
-
-    public string Subtitle { get; }
-
-    public string Icon { get; }
-
-    public ImageSource? IconSource { get; }
-
-    public DivinitySlateShape Shape { get; }
-
-    public string CategoryId { get; }
-
-    public string CategoryName { get; }
-
-    public string Glyph { get; }
-
-    public Brush AccentBrush { get; }
-
-    public IReadOnlyList<string> EffectLines { get; }
-
-    public int? EffectCap { get; }
-
-    public string CapText { get; }
-
-    public string PoolSummary { get; }
-
-    public bool IsLegendary => Kind == DivinitySlateKind.Legendary;
-
-    public bool IsNonLegendary => Kind == DivinitySlateKind.NonLegendary;
 }
 
 /// <summary>棋盘的 36 个 6×6 网格位置（其中 24 个是黑色可放置格，其余 12 个隐藏）。</summary>
@@ -182,6 +218,7 @@ public static class DivinitySlatePalette
     public static readonly Brush EmptyGlyph = Hex("#8C96AB");
     public static readonly Brush SelectedBorder = Hex("#FFE0A0");
     public static readonly Brush SelectedBackground = Hex("#223044");
+    public static readonly Brush JudgmentMarkerBorder = Hex("#8B6FD6");
 
     static DivinitySlatePalette()
     {
@@ -192,7 +229,10 @@ public static class DivinitySlatePalette
         Add("machines", "#3E341B", "#AD8A45", "#FFE0A6");
         Add("might", "#4A3018", "#B47435", "#FFD3A8");
         Add("legendary", "#4B3E1C", "#D8B45B", "#FFF1C4");
-        Add("nether", "#2B2A5A", "#7A76D1", "#D8D5FF");
+        Add("judgment", "#2B2A5A", "#8174D6", "#D8D5FF");
+        Add("contamination", "#2B2A5A", "#8174D6", "#D8D5FF");
+        Add("banishment", "#2B2A5A", "#8174D6", "#D8D5FF");
+        Add("nether", "#2B2A5A", "#8174D6", "#D8D5FF");
     }
 
     public static Brush BackgroundBrush(DivinitySlateKind kind, string categoryId)
@@ -217,7 +257,7 @@ public static class DivinitySlatePalette
     {
         DivinitySlateKind.NonLegendary => categoryId,
         DivinitySlateKind.Legendary => "legendary",
-        DivinitySlateKind.NetherKing => "nether",
+        DivinitySlateKind.NetherKing => categoryId,
         _ => "unknown",
     };
 
@@ -234,41 +274,4 @@ public static class DivinitySlatePalette
         brush.Freeze();
         return brush;
     }
-}
-
-/// <summary>类型列表中的一项：六类非传奇之一，或额外的「新神」天赋分组。</summary>
-public sealed class DivinityNonLegendaryTypeOptionViewModel
-{
-    public DivinityNonLegendaryTypeOptionViewModel(DivinitySlateTypeDefinition definition, string countText)
-    {
-        Id = definition.Id;
-        Name = definition.Name;
-        Subtitle = $"{definition.GodName} · {definition.Attribute}";
-        CountText = countText;
-        Definition = definition;
-        IsExtra = false;
-    }
-
-    public DivinityNonLegendaryTypeOptionViewModel(int extraCount)
-    {
-        Id = "new-god";
-        Name = "新神（额外）";
-        Subtitle = "编年史中另列的 27 条新神中型天赋";
-        CountText = $"额外 {extraCount} 条";
-        IsExtra = true;
-    }
-
-    public string Id { get; }
-
-    public string Name { get; }
-
-    public string Subtitle { get; }
-
-    public string CountText { get; }
-
-    public DivinitySlateTypeDefinition? Definition { get; }
-
-    public bool IsExtra { get; }
-
-    public override string ToString() => Name;
 }
