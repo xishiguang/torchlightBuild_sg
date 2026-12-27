@@ -7,8 +7,9 @@ namespace TorchlightBuild.Core.Skills;
 /// 技能数据库：读取内嵌资源 <c>Data/skills.json</c>（由 <c>tools/fetch_tlidb_skills.py</c> 生成）。
 /// 只读；提供全部技能、三个技能库（主动 / 辅助 / 被动）以及按 id / 标签查询。
 /// <para>
-/// 主动技能库 <see cref="ActiveSkills"/>：214 个（1 ~ 21 级）；辅助技能库 <see cref="SupportSkills"/>：155 个（1 ~ 40 级）；
-/// 被动技能库 <see cref="PassiveSkills"/>：55 个（1 ~ 40 级）。每个技能都带类型标签（主动 / 辅助 / 被动）与页面原生标签。
+/// 主动技能库 <see cref="ActiveSkills"/>：214 个（1 ~ 21 级）；辅助技能库 <see cref="SupportSkills"/>：468 个
+/// （普通 155 + 华贵 148 + 崇高 165，1 ~ 40 级）；被动技能库 <see cref="PassiveSkills"/>：55 个（1 ~ 40 级）。
+/// 每个技能都带类型标签（主动 / 辅助 / 被动）与页面原生标签；辅助另有 TLI 实测的兼容标签组。
 /// </para>
 /// </summary>
 public sealed class SkillDatabase
@@ -34,6 +35,8 @@ public sealed class SkillDatabase
         string activeSource,
         string supportSource,
         string passiveSource,
+        string magnificentSource,
+        string nobleSource,
         string fetchedAt,
         string note)
     {
@@ -41,6 +44,8 @@ public sealed class SkillDatabase
         ActiveSource = activeSource;
         SupportSource = supportSource;
         PassiveSource = passiveSource;
+        MagnificentSupportSource = magnificentSource;
+        NobleSupportSource = nobleSource;
         FetchedAt = fetchedAt;
         Note = note;
 
@@ -67,7 +72,7 @@ public sealed class SkillDatabase
     /// <summary>主动技能库（214 个，1 ~ 21 级，均带「主动」标签）。</summary>
     public IReadOnlyList<Skill> ActiveSkills => _active;
 
-    /// <summary>辅助技能库（155 个，1 ~ 40 级，均带「辅助」标签）。</summary>
+    /// <summary>辅助技能库（468 个 = 普通 155 + 华贵 148 + 崇高 165，1 ~ 40 级，均带「辅助」标签）。</summary>
     public IReadOnlyList<Skill> SupportSkills => _support;
 
     /// <summary>被动技能库（55 个，1 ~ 40 级，均带「被动」标签）。</summary>
@@ -81,6 +86,12 @@ public sealed class SkillDatabase
 
     /// <summary>数据来源：被动技能列表页。</summary>
     public string PassiveSource { get; }
+
+    /// <summary>数据来源：华贵辅助技能列表页。</summary>
+    public string MagnificentSupportSource { get; }
+
+    /// <summary>数据来源：崇高辅助技能列表页。</summary>
+    public string NobleSupportSource { get; }
 
     /// <summary>抓取日期（yyyy-MM-dd）。</summary>
     public string FetchedAt { get; }
@@ -142,6 +153,8 @@ public sealed class SkillDatabase
             sources.Active ?? string.Empty,
             sources.Support ?? string.Empty,
             sources.Passive ?? string.Empty,
+            sources.Magnificent ?? string.Empty,
+            sources.Noble ?? string.Empty,
             payload.FetchedAt ?? string.Empty,
             payload.Note ?? string.Empty);
     }
@@ -203,6 +216,17 @@ public sealed class SkillDatabase
                 }
             }
 
+            SkillSupportType supportType = Enum.TryParse(dto.SupportType, ignoreCase: true, out SkillSupportType parsedSupportType)
+                ? parsedSupportType
+                : SkillSupportType.Normal;
+            IReadOnlyList<int>? gameTags = dto.GameTags;
+            IReadOnlyList<IReadOnlyList<int>>? supportNeeds = dto.SupportNeeds?
+                .Select(g => (IReadOnlyList<int>)(g ?? new List<int>()))
+                .ToList();
+            IReadOnlyList<IReadOnlyList<int>>? supportExcludes = dto.SupportExcludes?
+                .Select(g => (IReadOnlyList<int>)(g ?? new List<int>()))
+                .ToList();
+
             yield return new Skill(
                 dto.Id ?? string.Empty,
                 dto.Name ?? string.Empty,
@@ -214,7 +238,12 @@ public sealed class SkillDatabase
                 stats,
                 levels,
                 dto.WeaponRestriction ?? string.Empty,
-                dto.MinionSkills);
+                dto.MinionSkills,
+                supportType,
+                gameTags,
+                supportNeeds,
+                supportExcludes,
+                dto.BoundSkillId ?? string.Empty);
         }
     }
 
@@ -242,6 +271,10 @@ public sealed class SkillDatabase
         public string? Support { get; set; }
 
         public string? Passive { get; set; }
+
+        public string? Magnificent { get; set; }
+
+        public string? Noble { get; set; }
     }
 
     private sealed class SkillDto
@@ -263,6 +296,16 @@ public sealed class SkillDatabase
         public string? WeaponRestriction { get; set; }
 
         public List<string>? MinionSkills { get; set; }
+
+        public string? SupportType { get; set; }
+
+        public List<int>? GameTags { get; set; }
+
+        public List<List<int>>? SupportNeeds { get; set; }
+
+        public List<List<int>>? SupportExcludes { get; set; }
+
+        public string? BoundSkillId { get; set; }
 
         public List<StatDto>? Stats { get; set; }
 

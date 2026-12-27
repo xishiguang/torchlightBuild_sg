@@ -40,7 +40,7 @@ torchlightBuild_sg/
 │  │  ├─ Items/AffixCatalog.cs       # 词缀库页词缀总览 + 搜索（见 8.5）
 │  │  ├─ Heroes/                     # ★ 英雄与英雄特性（见第 7 节）
 │  │  ├─ Talents/                    # ★ 天赋板与天赋树（6「……之神」+ 24 进阶板；TalentTree / TalentAllocation 见 7.7）+ 天赋词缀库 TalentAffixDefinition / TalentAffixLibrary
-│  │  ├─ Skills/                     # ★ 技能库（主动 214 / 辅助 155 / 被动 55）+ SkillLoadout（技能页装配，见第 10 节）
+│  │  ├─ Skills/                     # ★ 技能库（主动 214 / 辅助 468 / 被动 55）+ SkillLoadout + SkillSupportRules（辅助兼容，见第 10 节）
 │  │  ├─ Equipment/                  # ★ 装备物品库（基础装备 + 基础词条，见第 11 节）与装备词缀库（打造词缀库：前缀 / 后缀全 T 阶 + 基础词缀 + 侵蚀基底，见第 12 节）
 │  │  ├─ Divinities/                 # ★ 神格：DivinitySlateDatabase / 24 格棋盘 / 6 类非传奇 / 7 传奇 / 190 核心 / 复制结算；NetherKingDivinity* 词缀库与 3 孔位装载（见 7.11）
 │  │  ├─ Prisms/                     # ★ 异度棱镜 / 逆像：范围形状、词缀 / 特殊核心、3 孔位实例、装载与校准、天赋板规则上下文（见 7.8）
@@ -53,7 +53,7 @@ torchlightBuild_sg/
 │     ├─ Assets/Heroes/              # 英雄头像 PNG + Traits/ 特性图标 PNG（脚本生成）
 │     ├─ Assets/Memories/            # 追忆图标 PNG（脚本生成）
 │     ├─ Assets/Talents/             # 天赋板头像 PNG（30 张）+ Nodes/ 节点图标（121 张）+ Core/ 核心天赋图标（132 张），脚本生成
-│     ├─ Assets/Skills/              # 技能图标 PNG（脚本生成，380 张；5 个 CDN 缺失的图标界面用首字占位）
+│     ├─ Assets/Skills/              # 技能图标 PNG（脚本生成，695 张）
 │     ├─ Assets/Prisms/              # 异度棱镜 / 逆像图标 PNG（25 张，脚本生成）
 │     ├─ Assets/Pactspirits/         # 契灵图标 PNG（116×192，脚本生成；当前 179 张，2 个 CDN 缺图）
 │     ├─ Assets/Destinies/           # 命运图标 PNG（128×128，脚本生成）
@@ -436,6 +436,7 @@ dotnet run --project src/TorchlightBuild.App
 
 - 参照游戏技能页重做（用户提供截图）并美化样式；已接入技能库（第 10 节）：点击槽位打开技能选择弹窗，选定结果存入 `SkillLoadout`，**技能数值暂未参与伤害 / 生存计算**，技能等级与节点解锁（0 / 10 / 15 / 50 / 100 阈值）仍为样式占位。
 - **分组与去重规则**：**同一行技能为一组**（主动 5 组 + 被动 4 组），**一组技能中不能出现相同的辅助技能**。`SkillLoadout.SetSupport` 在同组其他槽位已放入同一辅助技能时抛 `ArgumentException`（同一槽位重复设置同一技能不算冲突；不同行 / 主动与被动行之间允许重复）；`SkillLoadout.IsSupportInRow(isPassive, row, supportId, exceptSlot)` 供界面判断。选择弹窗打开某个辅助槽时，本组其他槽位已用的辅助技能卡片置灰并显示「本组已用」角标（`SkillPickerItemViewModel.IsUnavailable`），点击无效，ToolTip 说明不可重复。
+- **辅助标签筛选（大前提）**：主技能存在时，选择辅助技能弹窗只列出 `SkillSupportRules.CanSupport(主技能, 辅助)` 为真的辅助（TLI 实测 `supportNeeds` OR 组 / 组内 AND + `supportExcludes`；华贵 / 崇高专属辅助以 `boundSkillId` 绑定唯一目标技能）；标签胶囊计数与“共 N 个技能”基于筛后集合。切换主技能时 `SkillLoadout.SetSkill` 清除本行不再兼容的辅助，`SkillViewModel.SyncRowSupportsFromLoadout` 同步辅助槽 UI 与能量；清空主技能仍清空整行。若本行尚无主技能，弹窗先显示全部辅助，选定主技能后再按规则清理不兼容项。
 - **能量规则**：右上角能量徽章显示 `已用/上限`（`SkillViewModel.EnergyText`，如 `0/520`）。**上限 = 430 + 角色等级**（`GameConstants.BaseSkillEnergy = 430`、`GameConstants.SkillEnergyCapacityForLevel(level)`，等级低于 1 按 1 处理；90 级 520、100 级 530）；**已用能量 = 已装配的辅助技能按所在槽位累加**（`SkillLoadout.EnergyUsed`、`SkillLoadout.SupportEnergyCost(isPassive, slot)` / `SupportEnergyCosts(isPassive)`）：主动行辅助槽 `0 / 10 / 15 / 50 / 100`，被动行辅助槽 `10 / 10 / 15 / 50 / 100`；空槽不计，放入 / 替换 / 清空辅助技能及角色等级变化（`BuildState.Level`）时刷新。能量徽章 ToolTip（`EnergyToolTip`）列出两套耗能表与当前计算式，徽章右侧小字 `EnergyCapacityHint` 如「上限 = 430 + 等级 90」。
 - 根 `Grid` 高度绑定外层 `ScrollViewer.ViewportHeight`（`MinHeight = 630`），整页一张圆角卡片（`CornerRadius = 14`，边框 `#283A50`）：深蓝 → 紫红纵向渐变；左上蓝 / 左下红 / 右上淡金径向光晕（`IsHitTestVisible = False`）；最上层是技能选择弹窗遮罩（`Panel.ZIndex = 70`）。
 - 结构：
@@ -447,7 +448,7 @@ dotnet run --project src/TorchlightBuild.App
   - 左键点击任意辅助技能槽位：打开「选择辅助技能」弹窗，**实际落点 `ResolveSupportTargetNode` = 从被点击槽位向左（列号 0..clicked.Column，能耗不高于被点槽位）找最左侧的空辅助槽；左侧（含自身）无空槽才落到被点击槽位本身**（`_pickerTargetNode`，打开弹窗时即计算并同步高亮，`IsUnavailable` 的 `exceptSlot`、`IsCurrent`、落点写入、`HasPickerSelection` 与弹窗「清空该槽」均以该实际落点槽位为准）。
   - **右键快速清空**：主技能六边形按钮与辅助技能槽按钮分别挂 `PreviewMouseRightButtonUp`（`OnMainSkillSlotRightClick` / `OnSupportSlotRightClick`，处理后 `e.Handled = true`）→ 调 `SkillViewModel.ClearMainSkillSlot(row)` / `ClearSupportSlot(node)`。
 - 选择弹窗（`SkillView.xaml` 内 `Panel.ZIndex = 70` 的遮罩 + 居中卡片，宽 `880`、`MaxHeight = 700`，与角色页英雄弹窗同风格）：
-  - 标题栏居中显示 `PickerTitle`（选择主动技能 / 选择被动技能 / 选择辅助技能）+ 右上角关闭；选择辅助技能时标题下显示 `PickerHintText`「同一行不能重复辅助技能；左侧有空的低耗能槽位时自动优先填入最左侧空槽」（`HasPickerHint` 控制显示）；
+  - 标题栏居中显示 `PickerTitle`（选择主动技能 / 选择被动技能 / 选择辅助技能）+ 右上角关闭；选择辅助技能时标题下显示 `PickerHintText`「已按当前主动 / 被动技能『X』筛选可用辅助技能；同一行不能重复辅助技能；左侧有空的低耗能槽位时自动优先填入最左侧空槽」（未选主技能时提示选择后筛选；`HasPickerHint` 控制显示）；
   - 搜索框 `PickerQueryBox` 按名称或标签过滤（空格或全角空格分隔多关键词需全部命中，不区分大小写；命中名称或任意标签）；**不使用双向 Text 绑定**，改为 `TextChanged` 推送（`SkillView.xaml.cs` `OnPickerQueryTextChanged`），打开弹窗时清空（遵守中文输入法硬性规则）；搜索框右侧「清空该槽」按钮仅在当前槽位已有技能时显示（`HasPickerSelection`），再右侧为统计文案（`PickerSummaryText`：无筛选时 `共 N 个技能`，有搜索词或已选标签时 `匹配 N / 总数 个技能`）；
   - **标签筛选栏**（搜索框下方 `PickerTags`）：按当前弹窗大类（主动 / 辅助 / 被动）经 `SkillSearch.NativeTagCounts` 生成**原生标签**（排除类型标签「主动 / 辅助 / 被动」，按该类技能数降序、同名按字典序排列，`SkillTagCount(Tag, Count)`）；胶囊为 `ToggleButton`（`SkillTagPillStyle`），`IsChecked` 双向绑定 `SkillPickerTagViewModel.IsSelected`，点击切换选中（深蓝 `#1E4C78` 底 + `#5CC8F0` 边白字），再次点击取消；**多个标签之间为 AND（需同时带全部已选标签），并与搜索框关键词叠加过滤**（`SkillSearch.Matches`，标签精确 `HasTag`、关键词模糊包含匹配名称或标签）；「清除标签」按钮（`ClearPickerTagsCommand`）仅在 `HasSelectedPickerTags` 时显示；标签容器 `ScrollViewer` 高上限 92（约 3 行），弹窗 `MaxHeight = 700`；
   - 技能卡片（`SkillPickerItemStyle`，268 × 68，`WrapPanel` 每行 3 张）：44 × 44 图标（缺失图标用首字占位）+ 名称 + 原生标签（去类型标签，最多 4 个，金色小字）+ 当前已选技能的绿色边框与右上角 ✓（`IsCurrent`）+ 本组已用辅助技能的暗底暗边、内容透明度 0.55 与右上角「本组已用」金色角标（`IsUnavailable`，`UnavailableBadgeText`）；空结果时显示「没有匹配的技能，换个关键词试试。」；
@@ -516,7 +517,7 @@ dotnet run --project src/TorchlightBuild.App
   - `TalentViewModel` 每次加点 / 减点 / 重建树取 `ContextForBoard(slot, tree)`；安装 / 移除 / 校准后回调 `OnPrismConfigurationChanged`：若某已加点天赋板在新规则下不合法则 `ResetSlot` 并提示；范围覆盖层 `PrismOverlays`、宿主节点「镜」、逆像映射目标「映」。
   - **逆像范围**：映射目标以 `IsMirrorTarget` 按几何镜像（列 6−列）与源位置是否存在节点判断；映射目标无视前置，并在 ToolTip 说明「无前置需求；映射后的基础效果 -100%」。本工具不计算天赋数值，逆像的「随机 1~3 个词缀栏被淬亮」与映射后效果未做数值模拟，仅按规则 / 说明展示。
 - **UI**：`Assets/Prisms` 图标由 `AssetImages.PrismIcon` 加载。`TalentView` 左侧 4 个槽位下方新增异度棱镜 / 逆像摘要卡（图标 / 名称 / 状态 +「配置」）；主树 `Canvas` 在连线与节点之间叠 `PrismOverlays` 矩形覆盖层；弹窗 `PrismConfigViewModel`（`Views/TalentView.xaml` 内 `Panel.ZIndex=100`）包含：24 件棱镜 / 1 件逆像选择列表、所选物品基础词缀 / 特殊核心 / 安装说明、当前天赋板 7×5 安装网格（宿主「镜」、范围色、逆像目标「映」、可访问名称）、卸下 / 移除、3 个词缀槽位（校准 / 移除）、校准 3 选 1 / 刷新 1 次 / 取消、还原全部词缀、6 类**词缀图鉴**（完整范围 / 稀有 / 传奇 / 基础 / 异化核心 / 特殊核心）与规则 / 来源。界面遵循深底浅字；节点 / 棱镜选项 / 校准候选 / 安装格均带 `AutomationProperties.Name`，节点额外带 `AutomationId`。
-- **测试**：`tests/TorchlightBuild.Core.Tests/EtherealPrismTests.cs`（数据库计数、形状锚点、物品 / 特殊核心映射、词缀池结构、校准、装载、范围上下文、额外加点、无视前置、逆像映射目标、状态通知）；契灵 / 命运测试见 `PactSpiritTests.cs` / `DestinyTests.cs`；合计 629 项测试。
+- **测试**：`tests/TorchlightBuild.Core.Tests/EtherealPrismTests.cs`（数据库计数、形状锚点、物品 / 特殊核心映射、词缀池结构、校准、装载、范围上下文、额外加点、无视前置、逆像映射目标、状态通知）；契灵 / 命运测试见 `PactSpiritTests.cs` / `DestinyTests.cs`；合计 633 项测试。
 - **仍未接入**：棱镜 / 逆像词缀与天赋节点效果尚未折算为可聚合词条，未进入「计算」页与顶部「词缀库」；逆像镜像只做到目标 / 前置规则，不模拟映射后的实际数值与淬亮孔位。
 
 ### 7.10 契灵 / 命运（契灵页）
@@ -556,7 +557,7 @@ dotnet run --project src/TorchlightBuild.App
   - 顶部汇总卡片的「已生效增益」区：一个 `ComboBox` 选择 **契灵增益 / 契约盘节点 / 命运增益**（选项显示当前摘要），右侧「展开明细 / 收起明细」按钮控制当前类的列表区域；列表使用 `PactGainGroupTemplate`，固定高度约 150 DIP 内滚动。默认收起明细以压缩页面高度。三类列表内容：**契灵增益**=基础 + 外环（「基础 + 外环永久生效」）、**契约盘节点**=内环 / 中环（被替换节点仍列原效果但标「已被「…」替换」并灰显）、**命运增益**=全部已安装命运（双生未激活标「未激活」；额外槽位 / 未定宿命标「生效（不占资格）」）。页面底部「规则与数据来源」按钮默认收起规则文本与来源。
   - 新增/调整样式：`PactGainComboBoxStyle` / `PactGainComboItemStyle` 为深蓝金边下拉框（显示 `SelectedItem.DisplayText`，下拉项带 Title + Summary）；`PactGainCategoryOptionViewModel` 保存三类选项及各自主摘要。
   - 图片：契灵原图 232×384 → 落地 116×192，命运原图 256×256 → 落地 128×128，节点图标 64×64；界面 `Image` 全部 `Uniform`；脚本不再强制正方形 resize。
-- **测试**：`PactSpiritTests.cs`（183 / 114 / 69、类型 / 稀有度计数、已知条目与节点、三条战斗槽、全部战斗契灵 16 个真实节点 / 166 图标、内环 6 / 中环 3 / 外环 1 分组、掉落契灵无契约盘）；`DestinyTests.cs`（193 / 51 / 42 / 46 / 53 / 1、已知条目、小型→内环 / 中型→中环 / 外环不可替换、空槽与掉落契灵校验、小型 9 / 中型 4（含天命、双生天命）上限与已满替换、双生天命全局激活、未定宿命固定 5 槽位 / 中环外环不可装 / 扩展槽位最多 3 个中型且不占资格 / 小型可占满 5 槽 / 移除连带清除、更换 / 清空契灵清除命运）；`DivinitySlateTests.cs`（6 类 × 6 形状、930 条非传奇天赋与 135 条神格生效上限、27 条新神核心、190 核心 / 141 条上限、新神 36 条只进核心槽、7 传奇效果 / 图标 / 上限 / 形状、3 冥王、24 格棋盘与旋转 / 越界 / 重叠 / 移除）；合计 629 项。
+- **测试**：`PactSpiritTests.cs`（183 / 114 / 69、类型 / 稀有度计数、已知条目与节点、三条战斗槽、全部战斗契灵 16 个真实节点 / 166 图标、内环 6 / 中环 3 / 外环 1 分组、掉落契灵无契约盘）；`DestinyTests.cs`（193 / 51 / 42 / 46 / 53 / 1、已知条目、小型→内环 / 中型→中环 / 外环不可替换、空槽与掉落契灵校验、小型 9 / 中型 4（含天命、双生天命）上限与已满替换、双生天命全局激活、未定宿命固定 5 槽位 / 中环外环不可装 / 扩展槽位最多 3 个中型且不占资格 / 小型可占满 5 槽 / 移除连带清除、更换 / 清空契灵清除命运）；`DivinitySlateTests.cs`（6 类 × 6 形状、930 条非传奇天赋与 135 条神格生效上限、27 条新神核心、190 核心 / 141 条上限、新神 36 条只进核心槽、7 传奇效果 / 图标 / 上限 / 形状、3 冥王、24 格棋盘与旋转 / 越界 / 重叠 / 移除）；合计 633 项。
 - **仍未接入**：契灵与命运的词条文本尚未折算为 `AffixLibrary` 可聚合词条，未进入「计算」页；徽章 / 技能升级等尚未实现。
 
 ### 7.11 神格石板与冥王神格（神格页）
@@ -586,7 +587,7 @@ dotnet run --project src/TorchlightBuild.App
   - 词条编辑弹窗：候选按规则过滤；星星蛾火只有 4 个方向候选；搜索 / 清空 / 上限拦截；候选来自 930 非传奇、190 核心、116 冥王。
   - 新神 36 条只在核心候选池出现（神之谱系第 3 / 4 槽）；非传奇 / 传奇中型候选不再出现新神条目。
   - 复制结算当前不写 `BuildState` / 计算页；`NetherKingDivinityLoadout` 未与棋盘同步；冥王每名角色 1 枚。
-- **测试**：`DivinitySlateTests.cs` 覆盖：6 类 / 6 形状 / 930 非传奇（395 / 285 / 250）/ Extra 27 core / 190 核心（新神 36、141 cap1、49 null、18/136/36 层级）、新神非核心槽拒绝、传奇效果 / 上限 / 形状、规则文本、24 格布局、放置 / 移除 / 大形状、冥王标记 / 缺左下 / 侵染两向 / 放逐两向 / 上限 7、槽位规则（含星星蛾火 1 方向、蛾火燎原等 0 槽、新神只进核心）、`TryReplaceShape`；新增复制结算测试（星星蛾火按方向 / 无方向；蛾火燎原全相邻 + 核心不可复制 + cap1 传奇中型复制无效；寰空神隙左中右种类过滤 + 核心排除 + cap1 无效）；合计 629 项测试。
+- **测试**：`DivinitySlateTests.cs` 覆盖：6 类 / 6 形状 / 930 非传奇（395 / 285 / 250）/ Extra 27 core / 190 核心（新神 36、141 cap1、49 null、18/136/36 层级）、新神非核心槽拒绝、传奇效果 / 上限 / 形状、规则文本、24 格布局、放置 / 移除 / 大形状、冥王标记 / 缺左下 / 侵染两向 / 放逐两向 / 上限 7、槽位规则（含星星蛾火 1 方向、蛾火燎原等 0 槽、新神只进核心）、`TryReplaceShape`；新增复制结算测试（星星蛾火按方向 / 无方向；蛾火燎原全相邻 + 核心不可复制 + cap1 传奇中型复制无效；寰空神隙按选中左 / 右方向过滤 + 核心排除 + cap1 无效）；合计 633 项测试。
 
 ## 8. 追忆（角色页）
 
@@ -670,39 +671,42 @@ dotnet run --project src/TorchlightBuild.App
 
 ## 10. 技能库（主动 / 辅助 / 被动）
 
-> 数据来源：[tlidb.com/cn/Active_Skill](https://tlidb.com/cn/Active_Skill)、[Support_Skill](https://tlidb.com/cn/Support_Skill)、[Passive_Skill](https://tlidb.com/cn/Passive_Skill) 三个列表页与全部技能详情页。
-> 抓取脚本 `tools/fetch_tlidb_skills.py`（带缓存 `tools/.cache/skills/`，支持 `--offline`）→ 产出 `src/TorchlightBuild.Core/Data/skills.json`（内嵌资源，逻辑名 `TorchlightBuild.Core.Data.skills.json`，约 3.4 MB）。刷新：`python tools/fetch_tlidb_skills.py` → `dotnet test`。
-> 规则调整必须同步本节、Core 代码注释与 `SkillDatabaseTests`。
+> 数据来源：[tlidb.com/cn/Active_Skill](https://tlidb.com/cn/Active_Skill)、[Support_Skill](https://tlidb.com/cn/Support_Skill)、[Passive_Skill](https://tlidb.com/cn/Passive_Skill)、[Magnificent_Support_Skill](https://tlidb.com/cn/Magnificent_Support_Skill)、[Noble_Support_Skill](https://tlidb.com/cn/Noble_Support_Skill) 的列表页与全部技能详情页；辅助兼容规则补充自 [TLI Companion](https://tlicompanion.com/data) 实测的 `skill-stones` / `supports` 表（底层为 tli-dps-calc 数据）。
+> 抓取脚本：`tools/fetch_tlidb_skills.py`（带缓存 `tools/.cache/skills/`，支持 `--offline`）→ `skills.json`；`tools/fetch_tli_skill_compat.py` 写入 `gameTags` / `supportNeeds` / `supportExcludes` / `boundSkillId`（缓存 `tools/.cache/tli_skill_compat/`，支持 `--offline`）；`tools/fetch_tlidb_skill_icons.py` 下载 695 张图标。刷新顺序：tlidb 技能 → TLI 兼容 → 图标 → `dotnet test`。
+> 规则调整必须同步本节、Core 代码注释与 `SkillDatabaseTests` / `SkillSupportRulesTests` / `SkillLoadoutTests`。
 
 ### 10.1 三个技能库与数量
 
 | 技能库 | `SkillKind` | 类型标签 | 数量 | 收录等级 | tlidb 列表页 |
 | --- | --- | --- | --- | --- | --- |
-| 主动技能库 `SkillDatabase.ActiveSkills` | `Active` | `主动` | 214 | 1 ~ 20 | Active_Skill |
-| 辅助技能库 `SkillDatabase.SupportSkills` | `Support` | `辅助` | 155 | 1 ~ 40 | Support_Skill |
+| 主动技能库 `SkillDatabase.ActiveSkills` | `Active` | `主动` | 214 | 1 ~ 21 | Active_Skill |
+| 辅助技能库 `SkillDatabase.SupportSkills` | `Support` | `辅助` | 468 = 普通 155 + 华贵 148 + 崇高 165 | 1 ~ 40 | Support_Skill + Magnificent_Support_Skill + Noble_Support_Skill |
 | 被动技能库 `SkillDatabase.PassiveSkills` | `Passive` | `被动` | 55 | 1 ~ 40 | Passive_Skill |
 
-- `SkillDatabase.AllSkills` = 主动 → 辅助 → 被动（各自保持 tlidb 列表页顺序），共 424 个；`id`（tlidb slug，如 `Leap_Attack` / `Multiple_Projectiles` / `Fearless`）全局唯一。
-- **等级范围**：主动技能只收录 **1 ~ 20 级**（tlidb 页面 21 ~ 40 级是 20 级的重复值，脚本不解析；模型层也校验主动技能等级数据只能是 1 ~ 20）；辅助 / 被动收录 **1 ~ 40 级**（`SkillRules.ActiveMaxLevel = 20`、`SupportMaxLevel = 40`、`PassiveMaxLevel = 40`，`SkillRules.MaxLevel(kind)`）。
-- **固定描述技能**：页面没有「成长」表的技能不提供逐级数值，`levels` 为空数组（`HasLevels == false`）——主动 11 个（`Defensive_Buffer`、`Charging_Warcry`、`Summon_Grim_Phantom`、`Thundercloud_Surge`、`Gold_Rush`、`Withering_Payback`、`Vendetta`、`Endless_Vendetta`、`Stasis_Vault`、`Supreme_Descent`、`Selves_of_All_Realms`）、辅助 3 个（`Cost_Conversion`、`Resilient`、`Thrive_in_Adversity`）、被动 0 个；其说明保存在 `simpleText` / `detailsText` 中。
+- `SkillDatabase.AllSkills` = 主动 → 辅助 → 被动（各自保持 tlidb 列表页顺序；华贵 / 崇高附加在普通辅助之后），共 **737 个**；`id`（tlidb slug，如 `Leap_Attack` / `Multiple_Projectiles` / `Fearless` / `Focused_Shot_Aspire_Magnificent`）全局唯一。
+- **等级范围**：主动技能收录 **1 ~ 21 级**（`SkillRules.ActiveMaxLevel = 21`；页面 22 ~ 40 级不收录）；辅助 / 被动收录 **1 ~ 40 级**（`SupportMaxLevel = 40`、`PassiveMaxLevel = 40`）。
+- **固定描述技能**：页面没有可用等级成长表的技能不提供逐级数值，`levels` 为空数组（`HasLevels == false`）——主动 11 个（`Defensive_Buffer`、`Charging_Warcry`、`Summon_Grim_Phantom`、`Thundercloud_Surge`、`Gold_Rush`、`Withering_Payback`、`Vendetta`、`Endless_Vendetta`、`Stasis_Vault`、`Supreme_Descent`、`Selves_of_All_Realms`）、普通辅助 3 个（`Cost_Conversion`、`Resilient`、`Thrive_in_Adversity`）、华贵 / 崇高专属辅助 313 个（页面「成长 /3」为 Tier / name 档位表，不映射 1 ~ 40 级）、被动 0 个；说明保存在 `simpleText` / `detailsText`。
+- `SupportType`：`Normal` 155 / `Magnificent` 148 / `Noble` 165；专属辅助均无等级成长。
 
-### 10.2 标签规则（必须遵守）
+### 10.2 标签与辅助兼容规则（必须遵守）
 
-- 每个技能的 `Tags` = **页面列表页的原生标签**（保持页面顺序、去重，如 位移 / 攻击 / 近战 / 物理 / 破击 / 范围 / 力量 / 法术 / 召唤 / 光环 …）+ **类型标签**（主动 / 辅助 / 被动，常量 `SkillRules.ActiveTag` / `SupportTag` / `PassiveTag`，`SkillRules.TagName(kind)`）。
-- 每个技能**必须**带有自己的类型标签且恰好出现一次（`Skill` 构造时校验）：主动技能带 `主动`；辅助技能带 `辅助`（辅助列表页原生已含「辅助」，不重复追加）；被动技能追加 `被动`。原生标签来自列表页（含 力量 / 敏捷 / 智慧 等主属性标签，卡片内标签不含主属性）。全部技能合并后共 46 种标签。
-- 查询：`skill.HasTag(tag)`、`SkillDatabase.FindByTag(tag)`（保持 主动 → 辅助 → 被动 顺序；如 `FindByTag("主动")` = 214、`FindByTag("辅助")` = 155、`FindByTag("被动")` = 55、`FindByTag("法术")` = 147、`FindByTag("召唤")` = 31、`FindByTag("投射物")` = 63、`FindByTag("光环")` = 48）。
+- 每个技能的 `Tags` = **页面列表页的原生标签**（保持页面顺序、去重）+ **类型标签**（主动 / 辅助 / 被动；`SkillRules.ActiveTag` / `SupportTag` / `PassiveTag`）；每个技能必须恰好带一次自己的类型标签。全部技能合并后仍是 46 种页面标签。
+- 查询：`HasTag` / `FindByTag`（主动 → 辅助 → 被动顺序；`FindByTag("主动")` = 214、`FindByTag("辅助")` = 468、`FindByTag("被动")` = 55、`FindByTag("法术")` = 147、`FindByTag("召唤")` = 31、`FindByTag("投射物")` = 63、`FindByTag("光环")` = 48）。
+- **兼容字段（TLI 实测）**：`GameTags` 是主动 / 被动技能的游戏数值标签；`SupportNeeds` 是辅助可连接的需求标签组（OR 组、组内全部标签 AND）；`SupportExcludes` 是排除组（任一组全部命中即不可辅助）。
+- **可辅助判定（`SkillSupportRules.CanSupport`）**：目标必须为主动 / 被动、辅助必须为 `Support`；先判断 `BoundSkillId`（非空时只允许该唯一目标技能）；否则若 `SupportNeeds` 与目标 `GameTags` 均有数据，要求至少命中一个 needs 组且不命中任何 excludes 组；数据缺失时回退为「辅助页面原生标签（去掉类型标签）全部出现在目标 Tags 中」。
+- **华贵 / 崇高专属辅助**：`supportType` 记录来源；名称前缀（「：」前）能对应唯一主动 / 被动技能时写入 `boundSkillId`（当前 305 个），例如 `Focused_Shot_Aspire_Magnificent` → `Focused_Shot`、`Summon_Thunder_Magus_Lightning_Ward_Magnificent` → 被动 `Summon_Thunder_Magus`；另 8 个「智械 / 模组化」专属辅助没有单个技能前缀，继续使用 TLI needs 规则。
+- **未强制规则**：华贵 / 崇高的第 3 / 第 5 固定辅助栏位限制（TLI `permittedSlots`）与 `addsTags` / `removesTags` 暂未参与装配；技能页当前所有辅助槽仍按能量列显示。
 
 ### 10.3 数据结构（`Core/Skills/`）
 
-- `Skill`（`Skill.cs`）：`Id`、`Name`、`Kind`、`KindTag`、`MaxLevel`、`Tags`、`IconUrl`（tlidb CDN 128px 图标地址）、`SimpleText`（卡片 Simple 描述，满级数值的简写版）、`DetailsText`（卡片 Details 描述；辅助技能没有 Details 为空串）、`Stats`、`PrimaryAttributes`、`Levels`、`HasLevels`、`WeaponRestriction`（武器限定，41 个主动技能有）、`MinionSkills`（「召唤物技能: A, B」，3 个主动 + 5 个被动召唤技能有）。
-- `Stats`（`SkillStat { Label, Value }`，按页面顺序）：tlidb 卡片的全部数值行 —— `主属性`（`PrimaryAttributes` 按 `,` `，` `、` 拆分为列表，如 `Chromatic_Shot` → 力量 / 敏捷 / 智慧）、`魔力消耗`、`施法速度`、`伤害倍率`、`冷却时间`、`魔力消耗倍率`（辅助技能）、`魔力封印`（被动技能）；`skill.Stat("伤害倍率")` 取文本值（如 `228%`）。
-- `Levels`（`SkillLevel { Level, Text, DamageSummary }`）：每级一条，`Text` 为纯文本描述（`<br>` → 换行、`<hr>` → 空行分段、`<e>` 保留链接文字、HTML 实体反转义）；`DamageSummary` 来自 tlidb `damage_effective` 栏位（如「伤害倍率 130%」；主动 133 个、被动 8 个技能有此栏位，辅助没有）。`TextAt(level)` 有成长表时按等级取（越界夹到 1 ~ MaxLevel）、`DamageSummaryAt(level)` 同理；固定描述技能 `TextAt` 返回 `DetailsText`（为空时 `SimpleText`）。
-- **未收录**：召唤技能页面的「Minion /N」召唤物属性表（`skill_level / hp / damage / armour` 等）与「Alts / Skill Shop」等页面附属块不在技能等级数据范围内。
-- `Skill.IconFileName`：本地图标文件名（取 `IconUrl` 最后一段把扩展名换成 `.png`，如 `Icon_Skill_Leapslam_128.png`），对应 `App/Assets/Skills/<IconFileName>`；`tools/fetch_tlidb_skill_icons.py` 下载 385 个去重图标中的 380 个（`Icon_Skill_Blizzard_128`、`Icon_Support_Blind_128`、`UI_SkillIcon_Support_SelflessSpecial_Icon_128`、`UI_Skill_ArrowSpirit_Icon_128`、`UI_Skill_LightingTreat_Icon_128` 在 CDN 上 403 缺失，界面用技能名首字占位）。
-- `SkillLoadout`（`SkillLoadout.cs`）：技能页装配 —— 主动 5 行（`ActiveRowCount = 5`）+ 被动 4 行（`PassiveRowCount = 4`），每行 1 个主技能（`GetSkill` / `SetSkill`）+ 5 个辅助技能槽（`SupportSlotCount = 5`，`GetSupport` / `SetSupport`）；只存 id（null = 未选择），写入时校验：主动行只接受 `Active`、被动行只接受 `Passive`、辅助槽只接受 `Support`，id 不存在或类型不符抛 `ArgumentException`，行号 / 槽位越界抛 `ArgumentOutOfRangeException`；**同一行（一组）内不能重复使用相同的辅助技能**（同组其他槽位已有时抛 `ArgumentException`，`IsSupportInRow(isPassive, row, supportId, exceptSlot)` 供界面判断）。
-- `SkillDatabase`（`SkillDatabase.cs`）：`Default`（内嵌加载一次）/ `FromJson` / `LoadEmbedded` / `Find(id)` / `ByKind(kind)` / `FindByTag(tag)`、`ActiveSource` / `SupportSource` / `PassiveSource` / `FetchedAt` / `Note`；构造时校验 id 唯一、`kind` 与所在数组一致、等级数据完整连续。
-- **能量**：主动行辅助槽耗能 `0 / 10 / 15 / 50 / 100`，被动行辅助槽 `10 / 10 / 15 / 50 / 100`（`SupportEnergyCosts(isPassive)` / `SupportEnergyCost(isPassive, slot)`）；`EnergyUsed` = 已装配辅助技能按所在槽位累加（空槽不计）；上限 = 430 + 角色等级（`GameConstants.BaseSkillEnergy` / `SkillEnergyCapacityForLevel`）。
-- **接入现状**：技能库已接入技能页的技能选择弹窗（7.6，主动 / 被动 / 辅助选择、图标、按名称与标签搜索、清空该槽、同组辅助技能去重、能量统计与显示）；技能等级与节点解锁、技能数值参与伤害计算、计算页词缀列表接入技能词缀均尚未实现。
+- `Skill`（`Skill.cs`）：`Id`、`Name`、`Kind`、`KindTag`、`MaxLevel`、`Tags`、`IconUrl`、`SimpleText`、`DetailsText`、`Stats`、`PrimaryAttributes`、`Levels`、`HasLevels`、`WeaponRestriction`、`MinionSkills`；新增 `SupportType`、`IsMagnificentSupport` / `IsNobleSupport` / `IsSpecialSupport`、`GameTags`、`SupportNeeds`、`SupportExcludes`、`BoundSkillId` / `HasBoundSkill`。
+- `Stats` / `Levels` 结构不变；`Levels` 对专属辅助为空；`TextAt(level)` 对固定描述技能回退到 `DetailsText` / `SimpleText`。
+- `SkillSupportRules`：集中实现 `CanSupport(target, support)`（needs OR-of-AND、excludes、boundSkillId、标签回退）。
+- `SkillLoadout`：主动 5 行 + 被动 4 行、每行 1 主技能 + 5 辅助槽；`SetSupport` 除类型 / 同组去重外，在主技能存在且不兼容时抛 `ArgumentException`；`SetSkill` 切换非空主技能时保留兼容辅助、清理不兼容辅助；`SetSkill(null)` 清空本行辅助；`SetSupport` 不强制第 3 / 第 5 槽位限制。
+- `SkillDatabase`：`Default` / `FromJson` / `Find` / `ByKind` / `FindByTag`；来源新增 `MagnificentSupportSource` / `NobleSupportSource`；加载时写入 `SupportType` / `GameTags` / `SupportNeeds` / `SupportExcludes` / `BoundSkillId`。
+- 图标：`Skill.IconFileName` 取 `IconUrl` 末段换 `.png`，`tools/fetch_tlidb_skill_icons.py` 生成 695 张 64px PNG 到 `App/Assets/Skills/`。
+- **能量**：主动行辅助槽 `0 / 10 / 15 / 50 / 100`，被动行 `10 / 10 / 15 / 50 / 100`；上限 = 430 + 角色等级。
+- **测试**：`SkillDatabaseTests`（214 / 468 / 55、普通/华贵/崇高计数、737 总数、固定描述 316 个辅助、标签计数、来源）、`SkillSupportRulesTests`（需求/排除组、专属绑定、loadout 拒绝与切换清理）、`SkillLoadoutTests`（类型、同组去重、能量、兼容切换）、`SkillSearchTests` 等；合计 **633 项**。
 
 ## 11. 装备物品库（基础装备与基础词条）
 
@@ -802,7 +806,7 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
 - [x] 计算页：只读展示其他页签物品的词缀列表，三级展开（来源页签 → 实际物品 → 物品上的词条；当前为「角色」页签下 英雄特性 + 追忆 1 / 2 / 3 的 5 个词条位；已移除原临时输入 / 指标卡 / 生存伤害明细）
 - [x] 词缀库页签（顶栏右侧，计算左侧）：只读展示全部已记录词缀（追忆词缀 234 + 通用词条库 13 + 天赋词缀 1014 = 1261 条）并支持关键词搜索；点击词条可展开查看每个档位的数值 / 天赋点的效果词条
 - [x] 天赋页：选择天赋板界面（4 个槽位；1 号槽位只能选 6 块「……之神」基础板，2 ~ 4 号槽位从 24 块进阶板中选择，排除新神 / 冥王；数据 `talents.json` + 30 张头像）
-- [x] 技能库（第 10 节）：主动 214（1 ~ 20 级）/ 辅助 155（1 ~ 40 级）/ 被动 55（1 ~ 40 级），页面原生标签 + 主动 / 辅助 / 被动类型标签（`skills.json` + `SkillDatabase` + 380 张图标）
+- [x] 技能库（第 10 节）：主动 214（1 ~ 21 级）/ 辅助 468（普通 155 + 华贵 148 + 崇高 165；1 ~ 40 级）/ 被动 55（1 ~ 40 级），页面原生标签 + 主动 / 辅助 / 被动类型标签 + TLI 辅助兼容规则（`skills.json` + `SkillDatabase` + `SkillSupportRules` + 695 张图标）
 - [x] 技能页技能选择（第 7.6）：左侧六边形选主动 / 被动技能、右侧 5 × 9 辅助技能槽选辅助技能，弹窗支持按名称 / 标签搜索与清空该槽，`SkillLoadout` 记录装配
 - [x] 技能页美化与规则：同一行技能为一组、组内辅助技能不可重复（弹窗标记「本组已用」）；右上角能量 = 已用 / 上限（上限 = 430 + 角色等级；主动槽 0 / 10 / 15 / 50 / 100，被动槽 10 / 10 / 15 / 50 / 100）
 - [x] 技能页辅助技能图标与同一行主动 / 被动技能一致：六边形底 / 描边 / 发光与图标尺寸同主技能（主动蓝、被动红），高亮态图标同为 32 × 32
@@ -834,4 +838,4 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
   - 切换 `SelectedSkill` 立即更新行可见性并在后台刷新「基础点伤」与「每秒施法速度」（修复切技能不更新每秒施法速度的问题），不弹全屏 Loading。
   - **ComboBox 循环防护**：`ApplyComputationResult` 在 `SkillOptions` 内容（SkillId/RowIndex/Level）未变时不得重赋 `SkillOptions`，并把选中项映射回原列表中的已有实例（仅引用变化时才触发 `OnPropertyChanged(nameof(SelectedSkill))`）；`SelectedSkill` setter 忽略非空选项下的瞬态 `null` 回写。否则 TwoWay `SelectedItem` 会因 ItemsSource 实例替换不断回写 null/新项，造成每 ~40ms 一次的自维持重算循环与 Loading 不灭。
 - **明细与画刷**：`OpenDetail` 未打开时依赖 `IsDetailOpen` setter 单次刷新（禁止重复调两次 `RefreshDetailContent`）；非生存值明细及时清空 `SurvivalEhpTiles`；明细来源列表使用自带虚拟化的 `ListBox`（`VirtualizingPanel.IsVirtualizing="True"`、`VirtualizationMode="Standard"`、透明容器模板、`AutomationProperties.Name="词缀明细来源列表"`），不要包在无限高度的非虚拟化 `ItemsControl` 里；颜色画刷统一走冻结缓存 `SharedBrushCache`。
-- **纯函数重载与测试**：`AffixStatCalculator.Calculate(BuildAffixList, strength, intelligence, dexterity, skill, level)` 与 `BasicFlatDamageCalculator.Calculate(list, skill, level, AttackWeaponSnapshot?)` 供后台与测试复用；回归测试见 `tests/TorchlightBuild.Core.Tests/CalculatorOptimizationTests.cs`（与旧正则参考实现全库档位逐一比对、缓存失效、纯重载与原重载等价），当前全量测试合计 629 项（Debug / Release 均通过）。
+- **纯函数重载与测试**：`AffixStatCalculator.Calculate(BuildAffixList, strength, intelligence, dexterity, skill, level)` 与 `BasicFlatDamageCalculator.Calculate(list, skill, level, AttackWeaponSnapshot?)` 供后台与测试复用；回归测试见 `tests/TorchlightBuild.Core.Tests/CalculatorOptimizationTests.cs`（与旧正则参考实现全库档位逐一比对、缓存失效、纯重载与原重载等价），当前全量测试合计 633 项（Debug / Release 均通过）。

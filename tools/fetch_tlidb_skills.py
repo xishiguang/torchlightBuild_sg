@@ -4,7 +4,7 @@
 从 tlidb.com 抓取《火炬之光：无限》三类技能数据，产出：
   src/TorchlightBuild.Core/Data/skills.json
     - active  ：主动技能库（214 个，技能等级 1 ~ 21）
-    - support ：辅助技能库（155 个，技能等级 1 ~ 40）
+    - support ：辅助技能库（468 个 = 普通 155 + 华贵 148 + 崇高 165，技能等级 1 ~ 40）
     - passive ：被动技能库（55 个，技能等级 1 ~ 40）
 
 用法：
@@ -12,7 +12,8 @@
   python tools/fetch_tlidb_skills.py --offline  # 不联网，只用缓存重新解析
 
 规则摘要（与 AGENTS.md 第 10 节一致）：
-  - 数据来源：Active_Skill / Support_Skill / Passive_Skill 三个列表页 + 每个技能的详情页。
+  - 数据来源：Active_Skill / Support_Skill / Passive_Skill 三个列表页 + 每个技能的详情页；
+    华贵 / 崇高辅助另从 Magnificent_Support_Skill（148）/ Noble_Support_Skill（165）列表页与详情页抓取，合并进 support。
   - 技能数值只保留 1 ~ 21 级（主动，供 21 级技能选择与悬浮数值）/ 1 ~ 40 级（辅助、被动）；主动 22 ~ 40 级不收录；主动 21 级页面无 damage_effective 栏（伤害倍率与 20 级一致），模型层回退卡片伤害倍率。
   - 每个技能都带标签：页面列表上的原生标签（保留原顺序、去重）+ 类型标签（主动 / 辅助 / 被动）。
   - 没有「成长」表的技能（页面未提供逐级数值）记为 levels = []，其说明保留在 simpleText / detailsText 中。
@@ -45,7 +46,15 @@ SOURCES = {
     "active": "https://tlidb.com/cn/Active_Skill",
     "support": "https://tlidb.com/cn/Support_Skill",
     "passive": "https://tlidb.com/cn/Passive_Skill",
+    "magnificent": "https://tlidb.com/cn/Magnificent_Support_Skill",
+    "noble": "https://tlidb.com/cn/Noble_Support_Skill",
 }
+
+# 华贵 / 崇高辅助（专属辅助）列表页：仍属于 Support，但各自用独立页面 / 详情内容 / 独立 supportType 标记。
+EXTRA_SUPPORT_KINDS = (
+    ("Magnificent", "Magnificent_Support_Skill", "华贵辅助技能", "magnificent"),
+    ("Noble", "Noble_Support_Skill", "崇高辅助技能", "noble"),
+)
 WORKERS = 8
 
 
@@ -192,6 +201,10 @@ def parse_detail(html, entry, kind, kind_tag, max_level):
             raise ValueError("%s 的「成长」卡片缺少数据表" % entry["id"])
         table_html = seg[table_at:table_end]
     headers = tuple(clean_text(h) for h in re.findall(r"<th[^>]*>([^<]*)</th>", table_html[:table_html.find("</tr>")])) if table_html else ()
+    if table_html and headers == ("Tier", "name") and kind == "Support":
+        # 华贵 / 崇高辅助页面有「成长 /3」但结构为 Tier / name（品质档位），不是 1~40 级成长表；
+        # 按固定描述技能处理（Simple 保留），不强行映射成等级。
+        table_html = ""
     if table_html and headers != ("level", "Descript"):
         raise ValueError("%s 出现未知成长数据表：%s" % (entry["id"], headers))
     if table_html:
@@ -244,9 +257,12 @@ def main():
     listing = {}
     for kind, key, heading, kind_tag, max_level in KINDS:
         listing[kind] = parse_list(fetch_page(kind + "_Skill", offline=args.offline), heading)
+    for kind, slug, heading, support_type in EXTRA_SUPPORT_KINDS:
+        listing[kind] = parse_list(fetch_page(slug, offline=args.offline), heading)
 
     # 并发补齐详情页缓存（已缓存则直接读取）
     all_entries = [e for kind, _, _, _, _ in KINDS for e in listing[kind]]
+    all_entries += [e for kind, _, _, _ in EXTRA_SUPPORT_KINDS for e in listing[kind]]
     if not args.offline:
         with concurrent.futures.ThreadPoolExecutor(max_workers=WORKERS) as pool:
             list(pool.map(lambda e: fetch_page(e["id"], offline=False), all_entries))
@@ -256,7 +272,7 @@ def main():
         "sources": SOURCES,
         "fetchedAt": time.strftime("%Y-%m-%d"),
         "note": "数据来自 tlidb 编年史技能页（测试期数据，可能随版本变动）；主动 1~21 级，辅助 / 被动 1~40 级；"
-                "标签 = 页面原生标签 + 类型标签（主动 / 辅助 / 被动）。",
+                "标签 = 页面原生标签 + 类型标签（主动 / 辅助 / 被动）；辅助包含普通 / 华贵 / 崇高（supportType）。",
     }
     summary = []
     total_levels = 0
@@ -273,6 +289,23 @@ def main():
         total_levels += sum(len(s["levels"]) for s in skills)
         summary.append("%s %d（有成长表 %d，固定描述 %d，各 %d 级）" % (
             heading, len(skills), with_levels, len(skills) - with_levels, max_level))
+
+    # 华贵 / 崇高辅助并入 support 数组，并写入 supportType（普通辅助缺省即可）
+    for kind, slug, heading, support_type in EXTRA_SUPPORT_KINDS:
+        skills = []
+        for entry in listing[kind]:
+            if entry["id"] in ids:
+                raise ValueError("技能 id 重复：" + entry["id"])
+            ids.add(entry["id"])
+            html = fetch_page(entry["id"], offline=True)
+            skill = parse_detail(html, entry, "Support", "辅助", 40)
+            skill["supportType"] = support_type
+            skills.append(skill)
+        payload["support"].extend(skills)
+        with_levels = sum(1 for s in skills if s["levels"])
+        total_levels += sum(len(s["levels"]) for s in skills)
+        summary.append("%s %d（有成长表 %d，固定描述 %d，各 40 级）" % (
+            heading, len(skills), with_levels, len(skills) - with_levels))
 
     with open(DATA_JSON, "w", encoding="utf-8", newline="\n") as f:
         json.dump(payload, f, ensure_ascii=False, indent=1)

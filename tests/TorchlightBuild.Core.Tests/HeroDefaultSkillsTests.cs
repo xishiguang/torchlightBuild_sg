@@ -53,8 +53,8 @@ public class HeroDefaultSkillsTests
         Assert.Equal(SkillLoadout.DefaultSkillLevel, loadout.GetSkillLevel(false, 0));
 
         // 装配辅助并调整主技能等级、roll 后辅助等级，再清空主技能 → 回填默认主技能，辅助不动
-        string supportA = Db.SupportSkills[0].Id;
-        string supportB = Db.SupportSkills[1].Id;
+        string supportA = "Cost_Conversion";
+        string supportB = "Increased_Area";
         loadout.SetSupport(false, 0, 0, supportA);
         loadout.SetSupport(false, 0, 2, supportB);
         loadout.SetSupportLevel(false, 0, 2, 33);
