@@ -183,7 +183,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             LinkedStat(DetailStatKind.Intelligence, "智慧", "#58C6FF", "智慧：基础智慧 + 固定智慧词缀后乘百分比提高"),
             LinkedStat(DetailStatKind.Dexterity, "敏捷", "#58D6A4", "敏捷：基础敏捷 + 固定敏捷词缀后乘百分比提高"),
             LinkedStat(DetailStatKind.DamageBonus, "伤害加成", "#E8C478", "伤害加成：通用「伤害」非额外百分比词缀合计"),
-            LinkedStat(DetailStatKind.ExtraDamageBonus, "额外伤害加成", "#E8C478", "额外伤害加成：通用「伤害」额外词缀独立相乘折算总增益"),
+            LinkedStat(DetailStatKind.ExtraDamageBonus, "额外伤害加成", "#E8C478", "额外伤害加成：通用与各类型（法术/攻击/腐蚀等）「额外伤害」词缀独立相乘折算总增益"),
             LinkedStat(DetailStatKind.CastsPerSecond, "每秒施法速度", "#7C8CFF", "每秒施法速度 = 所选技能基础施法速度 ×（1 + 提高%）× 额外乘区"),
             LinkedStat(DetailStatKind.CastSpeedBonus, "施法速度加成", "#7C8CFF", "施法速度加成：非额外施法速度与攻击与施法速度百分比合计"),
             LinkedStat(DetailStatKind.ExtraCastSpeedBonus, "额外施法速度加成", "#7C8CFF", "额外施法速度加成：额外施法速度词缀独立相乘折算总增益"),

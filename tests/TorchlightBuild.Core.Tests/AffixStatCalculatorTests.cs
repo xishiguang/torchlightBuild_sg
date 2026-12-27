@@ -265,6 +265,24 @@ public class AffixStatCalculatorTests
     }
 
     [Fact]
+    public void ExtraDamageBonus_IncludesTypedExtraDamage_AndExcludesCritMinionAndNonExtra()
+    {
+        BuildAffixList list = ListOf(
+            ("效果 1", "Lv.20", "技能持续时，额外 16.65% 法术伤害"),
+            ("效果 2", "T1", "额外 +20% 腐蚀伤害"),
+            ("效果 3", "T1", "近战技能额外 +27% 伤害"),
+            ("后缀 1", "T1", "+10% 法术伤害"),
+            ("后缀 2", "T1", "额外 +12% 法术暴击伤害"),
+            ("后缀 3", "T1", "额外 +20% 召唤物伤害"));
+
+        StatAffixResult extra = One(CalcAffixStatRow.ExtraDamageBonus, list);
+        Assert.Equal(3, extra.Contributions.Count);
+        double expectedFactor = 1.1665 * 1.2 * 1.27;
+        Assert.Equal(expectedFactor, extra.ExtraFactor, 6);
+        Assert.Equal((expectedFactor - 1) * 100, extra.ResultValue, 6);
+    }
+
+    [Fact]
     public void CastSpeed_Rows_UseSelectedSkillBaseSpeed()
     {
         var skill = new Skill("TestCast", "测试法术", SkillKind.Active, new[] { "法术", "主动" }, "说明", "",

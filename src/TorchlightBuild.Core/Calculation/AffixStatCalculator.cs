@@ -307,8 +307,8 @@ public static class AffixStatCalculator
                 includeExtra: false, resultName: "总伤害加成",
                 formulaHint: "公式：伤害加成 = 所有通用「伤害」非额外百分比词缀的百分点之和（如「+9% 伤害」「+18% 伤害」，不含特定伤害类型或带「额外」前缀的词缀）。"),
             CalcAffixStatRow.ExtraDamageBonus => CalcExtraOnlyRow(
-                row, "额外伤害加成", affixList, (string seg, System.Text.RegularExpressions.Match m, out double v, out bool extra) => MatchLabeledPercent(seg, m, "伤害", out v, out extra),
-                formulaHint: "公式：总额外伤害加成 = [Π（1 + 各额外词缀% ÷ 100） − 1] × 100%。只统计带「额外」前缀的通用「伤害」词缀（如「额外 +30% 伤害」），每条词缀独立相乘。"),
+                row, "额外伤害加成", affixList, MatchExtraDamageBonus,
+                formulaHint: "公式：总额外伤害加成 = [Π（1 + 各额外词缀% ÷ 100） − 1] × 100%。统计带「额外」前缀的伤害词缀（含激发/光环技能与普通词缀中的通用「额外 …伤害」及「额外 …法术/攻击/元素/腐蚀等类型伤害」，如「技能持续时，额外 16.65% 法术伤害」），不含暴击伤害与召唤物/魔灵词缀，每条词缀独立相乘。"),
 
             CalcAffixStatRow.CastsPerSecond => CalcCastsPerSecond(state, affixList, selectedSkill, selectedSkillLevel),
             CalcAffixStatRow.CastSpeedBonus => CalcAdditivePercentRow(
@@ -765,7 +765,8 @@ public static class AffixStatCalculator
             CalcAffixStatRow.WitherDamage => BuildDamageRowRegex("凋零伤害", "凋零"),
             CalcAffixStatRow.IgniteDamage => BuildDamageRowRegex("点燃伤害", "点燃"),
             CalcAffixStatRow.TraumaDamage => BuildDamageRowRegex("创伤伤害", "创伤"),
-            CalcAffixStatRow.DamageBonus or CalcAffixStatRow.ExtraDamageBonus => BuildPercentRegex("伤害"),
+            CalcAffixStatRow.DamageBonus => BuildPercentRegex("伤害"),
+            CalcAffixStatRow.ExtraDamageBonus => BuildExtraDamageBonusRegex(),
             CalcAffixStatRow.CastSpeedBonus or CalcAffixStatRow.ExtraCastSpeedBonus or CalcAffixStatRow.CastsPerSecond => BuildPercentRegex(CastSpeedLabel),
             _ => throw new ArgumentOutOfRangeException(nameof(row), row, "该行不使用通用匹配正则。"),
         };
@@ -778,6 +779,11 @@ public static class AffixStatCalculator
 
     private static Regex BuildPercentRegex(string label)
         => new(@"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*(?<pct>%)\s*(?<label>" + label + @")(?![\u4e00-\u9fff])",
+            RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    // 额外伤害加成同时收录「额外 …% 伤害」与「额外 …% 法术/攻击/腐蚀/元素等伤害」（排除暴击伤害由匹配器负责）
+    private static Regex BuildExtraDamageBonusRegex()
+        => new(@"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*(?<pct>%)\s*(?<label>[\u4e00-\u9fff]*伤害)(?![\u4e00-\u9fff])",
             RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     private static Regex BuildArmorRegex()
@@ -856,6 +862,25 @@ public static class AffixStatCalculator
 
         isExtra = m.Groups["pct"].Value == "%" && IsExtraMatch(segment, m);
         return true;
+    }
+
+    private static bool MatchExtraDamageBonus(string segment, Match m, out double value, out bool isExtra)
+    {
+        value = 0;
+        isExtra = false;
+        if (m.Groups["label"].Value.Contains("暴击伤害", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        // 「召唤物」可能出现在数字前（召唤物额外…）或数字后标签里（额外…召唤物伤害），按当前分句排除
+        string clause = ClauseAround(segment, m);
+        if (clause.Contains("召唤物", StringComparison.Ordinal) || clause.Contains("魔灵", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        return MatchCommonPercent(segment, m, out value, out isExtra);
     }
 
     private static bool MatchLabeledPercent(string segment, Match m, string label, out double value, out bool isExtra)
