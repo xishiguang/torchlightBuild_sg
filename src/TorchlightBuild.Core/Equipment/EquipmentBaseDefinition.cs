@@ -123,6 +123,9 @@ public sealed class EquipmentBaseDefinition
 
     public string IconUrl { get; }
 
+    /// <summary>本地图标文件名（Assets/Equipment/Bases 下的 PNG，保持源图 7:10 比例）。</summary>
+    public string IconFileName => IconFileNaming.ToPngFileName(IconUrl);
+
     /// <summary>基底自带的固有词条（只读，跟随基底）。</summary>
     public IReadOnlyList<EquipmentInherentAffix> InherentAffixes { get; }
 

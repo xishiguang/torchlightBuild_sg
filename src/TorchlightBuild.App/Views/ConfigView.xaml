@@ -38,14 +38,7 @@
                 <Path Data="{StaticResource Icon.Diamond}" Width="10" Height="10" Stretch="Uniform"
                       Fill="{StaticResource Brush.Accent}" Margin="0,0,10,0" VerticalAlignment="Center" />
                 <TextBlock Text="配置项" Style="{StaticResource PageTitleStyle}" FontSize="20" />
-                <Border Background="#171B1E" BorderBrush="#7A5A2B" BorderThickness="1"
-                        CornerRadius="3" Padding="9,3" Margin="12,0,0,0" VerticalAlignment="Center">
-                    <TextBlock Text="实时作用于计算页" FontSize="11.5" Foreground="{StaticResource Brush.AccentBright}" />
-                </Border>
             </StackPanel>
-            <TextBlock Text="配置自身祝福层数与怪物防御属性；勾选祝福后按所填层数结算"
-                       HorizontalAlignment="Right" VerticalAlignment="Center"
-                       FontSize="12" Foreground="{StaticResource Brush.TextMuted}" />
         </Grid>
 
         <Grid Grid.Row="1">
@@ -157,8 +150,6 @@
                         </StackPanel>
                     </Border>
 
-                    <TextBlock Text="勾选祝福左侧方框即按所填层数读取该祝福（同时结算基础效果与「每有 1 层 / 至少拥有 / 拥有 / 达到上限」条件词缀）；未勾选则不注入该祝福基础效果，相关条件词缀保持原样汇总。"
-                               FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap" Margin="2,4,2,0" />
                 </StackPanel>
             </Border>
 
@@ -187,8 +178,6 @@
                                 <TextBlock Text="{Binding MonsterArmorSummaryText}" FontSize="12" Foreground="{StaticResource Brush.TextSecondary}"
                                            Margin="14,0,0,0" VerticalAlignment="Center" />
                             </StackPanel>
-                            <TextBlock Text="默认 27273（原始护甲减伤 50%）；非物理伤害原始减伤只生效 60%"
-                                       FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" Margin="0,9,0,0" TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
 
@@ -206,16 +195,10 @@
                                 <TextBlock Text="{Binding MonsterResistanceSummaryText}" FontSize="12" Foreground="{StaticResource Brush.TextSecondary}"
                                            Margin="14,0,0,0" VerticalAlignment="Center" />
                             </StackPanel>
-                            <TextBlock Text="默认 30%；火焰 / 冰霜 / 闪电 / 腐蚀四系共用该基准抗性"
-                                       FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" Margin="0,9,0,0" TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
 
-                    <Border Background="#101C2B" BorderBrush="#2C425C" BorderThickness="1" CornerRadius="4"
-                            Padding="13,11" Margin="0,14,0,0">
-                        <TextBlock FontSize="11.5" Foreground="{StaticResource Brush.TextSecondary}" TextWrapping="Wrap" LineHeight="19"
-                                   Text="计算口径：护甲减伤穿透直接从怪物护甲减伤比例扣除（可降到负值）；抗性穿透从对应系怪物抗性中扣除。计算页「输出」中的「怪物护甲减伤」「怪物抗性（穿透后）」两行实时显示穿透后的减伤结果，点击查看来源明细。" />
-                    </Border>
+
                 </StackPanel>
             </Border>
         </Grid>

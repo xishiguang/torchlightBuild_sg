@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Windows.Media;
+using TorchlightBuild.App.Services;
 using TorchlightBuild.Core;
 using TorchlightBuild.Core.Equipment;
 
@@ -38,7 +39,7 @@ public sealed class EquipmentViewModel : ObservableObject
     private EquipmentInstance? _editingLegendaryInstance;
     private bool _isVoraxDialogOpen;
     private VoraxLimbDefinition? _selectedVoraxLimb;
-    private string _addStatusText = "点击右侧「新增打造装备」，选择类型与具体基底后开始打造（默认物品等级 100，打造中可切换）";
+    private string _addStatusText = string.Empty;
     private bool _isAffixEditorOpen;
     private EquipmentAffixEditorViewModel? _affixEditor;
 
@@ -265,9 +266,9 @@ public sealed class EquipmentViewModel : ObservableObject
         ? (_selectedCraftCategory is null
             ? "尚未选择类型与具体基底"
             : _selectedCraftWeaponTypeId is { Length: > 0 } typeId
-                ? $"已选类型：{_selectedCraftCategory.Value.DisplayName()} / {WeaponTypeName(typeId)}，请选择具体装备基底"
-                : $"已选类型：{_selectedCraftCategory.Value.DisplayName()}，请选择具体装备基底")
-        : $"已选：{_selectedCraftBase.CategoryName} / {_selectedCraftBase.TypeName} · {_selectedCraftBase.Name}（珍品） · 默认物品等级 {EquipmentInstance.DefaultItemLevel}（进入打造后可切换）";
+                ? $"已选类型：{_selectedCraftCategory.Value.DisplayName()} / {WeaponTypeName(typeId)}"
+                : $"已选类型：{_selectedCraftCategory.Value.DisplayName()}")
+        : $"已选：{_selectedCraftBase.CategoryName} / {_selectedCraftBase.TypeName} · {_selectedCraftBase.Name}（珍品）";
 
     /// <summary>词缀编辑弹窗是否展开。</summary>
     public bool IsAffixEditorOpen
@@ -369,8 +370,16 @@ public sealed class EquipmentViewModel : ObservableObject
     public string AddStatusText
     {
         get => _addStatusText;
-        private set => SetProperty(ref _addStatusText, value);
+        private set
+        {
+            if (SetProperty(ref _addStatusText, value))
+            {
+                OnPropertyChanged(nameof(HasAddStatusText));
+            }
+        }
     }
+
+    public bool HasAddStatusText => AddStatusText.Length > 0;
 
     private void OpenCraftDialog()
     {
@@ -912,6 +921,13 @@ public sealed class EquipmentSlotOptionViewModel
 
     public string RarityText => Instance is null ? string.Empty : Instance.Rarity.DisplayName() + "装备";
 
+    /// <summary>槽位下拉项图标（按传奇 / 渴瘾 / 基底顺序取图；保持源图比例）。</summary>
+    public ImageSource? IconSource => AssetImages.EquipmentIcon(Instance);
+
+    public bool HasIcon => IconSource is not null;
+
+    public string OptionSubtitle => Instance is null ? "未装备" : $"{RarityText} · {CategoryName}";
+
     public string NameColorHex { get; }
 
     public SolidColorBrush NameBrush { get; }
@@ -1034,6 +1050,8 @@ public sealed class EquipmentLibraryItemViewModel
 
     public EquipmentInstance Instance { get; }
 
+    public ImageSource? IconSource => AssetImages.EquipmentIcon(Instance);
+
     public string Name => Instance.DisplayName;
 
     public string NameColorHex => Instance.Rarity.ColorHex();
@@ -1148,6 +1166,8 @@ public sealed class EquipmentVoraxLimbOptionViewModel : ObservableObject
 
     public VoraxLimbDefinition Limb { get; }
 
+    public ImageSource? IconSource => AssetImages.VoraxLimbIcon(Limb.IconFileName);
+
     public string Name => Limb.Name;
 
     public string CategoryName => Limb.CategoryName;
@@ -1177,6 +1197,8 @@ public sealed class EquipmentCraftBaseOptionViewModel : ObservableObject
     }
 
     public EquipmentBaseDefinition Base { get; }
+
+    public ImageSource? IconSource => AssetImages.EquipmentBaseIcon(Base.IconFileName);
 
     public string Name => Base.Name;
 
@@ -1261,6 +1283,8 @@ public sealed class EquipmentLegendaryOptionViewModel
     }
 
     public LegendaryEquipmentDefinition Definition { get; }
+
+    public ImageSource? IconSource => AssetImages.LegendaryEquipmentIcon(Definition.IconFileName);
 
     public string Name => Definition.Name;
 

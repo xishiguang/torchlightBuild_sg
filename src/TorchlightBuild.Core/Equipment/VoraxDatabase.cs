@@ -57,6 +57,9 @@ public sealed class VoraxLimbDefinition
 
     public string IconUrl { get; }
 
+    /// <summary>本地图标文件名（Assets/Equipment/Vorax 下的 PNG，保持源图比例）。</summary>
+    public string IconFileName => IconFileNaming.ToPngFileName(IconUrl);
+
     public string SourceUrl { get; }
 
     public override string ToString() => $"{Name}（{CategoryName}）";

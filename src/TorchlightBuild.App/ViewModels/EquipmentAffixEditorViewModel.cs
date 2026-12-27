@@ -239,9 +239,7 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
     public bool IsSaveBlocked => !CanSave;
 
     public string SaveBlockHintText => CanSave
-        ? IsVorax
-            ? "保存规则：渴瘾专属词缀库 + 缝合传奇词缀（前 / 后缀）· 至臻与进阶各最多 2 条 · 基础词条仅珍品可选、最多 2 条 · 同一词缀不可重复"
-            : "保存规则：至臻（仅物品等级 100 珍品可选）与进阶各最多 2 条；基础词条仅珍品可选、最多 2 条；同一词缀不可重复"
+        ? string.Empty
         : "无法保存：" + string.Join("；", Instance.ValidateCraftLimits());
 
     public string BaseAffixSectionHintText => Instance.IsPriceless
@@ -287,20 +285,10 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
     }
 
     public string PickerSummaryText => _isStitchedLegendaryFilterActive
-        ? $"匹配 {FilteredAffixes.Count} 条（缝合传奇「{Instance.StitchedLegendary?.Name}」{Instance.StitchedLegendaryTierLabel} 词缀，可加入前缀或后缀槽）· 右侧可调 roll 值（默认满值）· 未被其他槽位选用的词缀均可选择"
+        ? $"匹配 {FilteredAffixes.Count} 条 · 缝合传奇「{Instance.StitchedLegendary?.Name}」{Instance.StitchedLegendaryTierLabel} · 当前 {LimitSummaryText}"
         : IsVorax
-            ? $"匹配 {FilteredAffixes.Count} 条（渴瘾专属{LabelOf(_pickCategory)}池当前等级可出词缀，与正常装备词缀库独立）"
-              + (_pickCategory.IsCraftable()
-                  ? $" · 物品等级 {Instance.ItemLevel} · 卡片下拉选 T 阶（含各档数值），右侧可调 roll 值（默认满值）· 当前 {LimitSummaryText} · 已被其他槽位选用的词缀不可重复选"
-                    + (Instance.IsPriceless ? "" : " · 非珍品不可选至臻词缀（仅物品等级 100 可选）")
-                  : $" · 基础词条最多 {Instance.MaxBaseAffixCount} 条（已放 {Instance.BaseAffixCount}/{Instance.MaxBaseAffixCount}）· 右侧可调 roll 值（默认满值）"
-                    + (Instance.IsPriceless ? "（珍品装备）" : "（仅物品等级 100 珍品装备可选 2 条基础词条）"))
-            : $"匹配 {FilteredAffixes.Count} 条（{LabelOf(_pickCategory)}池当前等级可出词缀）"
-              + (_pickCategory.IsCraftable()
-                  ? $" · 物品等级 {Instance.ItemLevel} · 卡片下拉选 T 阶（含各档数值），右侧可调 roll 值（默认满值）· 当前 {LimitSummaryText} · 已被其他槽位选用的词缀不可重复选"
-                    + (Instance.IsPriceless ? "" : " · 非珍品不可选至臻词缀（仅物品等级 100 可选）")
-                  : $" · 基础词条最多 {Instance.MaxBaseAffixCount} 条（已放 {Instance.BaseAffixCount}/{Instance.MaxBaseAffixCount}）· 右侧可调 roll 值（默认满值）"
-                    + (Instance.IsPriceless ? "（珍品装备）" : "（仅物品等级 100 珍品装备可选 2 条基础词条）"));
+            ? $"匹配 {FilteredAffixes.Count} 条 · {LabelOf(_pickCategory)} · 物品等级 {Instance.ItemLevel} · 当前 {LimitSummaryText}"
+            : $"匹配 {FilteredAffixes.Count} 条 · {LabelOf(_pickCategory)} · 物品等级 {Instance.ItemLevel} · 当前 {LimitSummaryText}";
 
     public bool HasNoAffixMatch => FilteredAffixes.Count == 0;
 

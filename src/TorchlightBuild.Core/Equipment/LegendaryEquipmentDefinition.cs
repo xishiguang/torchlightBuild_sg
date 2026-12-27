@@ -401,6 +401,9 @@ public sealed class LegendaryEquipmentDefinition
     /// <summary>tlidb CDN 图标地址。</summary>
     public string IconUrl { get; }
 
+    /// <summary>本地图标文件名（Assets/Equipment/Legendary 下的 PNG，保持源图比例）。</summary>
+    public string IconFileName => IconFileNaming.ToPngFileName(IconUrl);
+
     /// <summary>数据来源地址（装备类型详情页 + <c>#传奇装备</c>）。</summary>
     public string SourceUrl { get; }
 
