@@ -20,7 +20,8 @@ public sealed record BuildAffixLine(
     string TierBadge,
     string Name,
     string Text,
-    bool IsEmpty)
+    bool IsEmpty,
+    bool IncludeInCalculation = true)
 {
     /// <summary>是否显示档位徽标（空位没有徽标）。</summary>
     public bool HasTierBadge => !string.IsNullOrEmpty(TierBadge);
@@ -134,7 +135,12 @@ public static class BuildAffixListBuilder
             groups.Add(traitGroup);
         }
 
-        // 角色页 · 追忆 1 / 2 / 3（槽位 0 未开放，不列出）
+        // 角色页 · 追忆 0（追忆复苏后的基础特性槽）与追忆 1 / 2 / 3
+        if (state.Memories.BaseTraitMemory is { } baseTraitMemory)
+        {
+            groups.Add(BuildMemoryGroup(baseTraitMemory, isBaseTraitSlot: true));
+        }
+
         foreach (MemoryState memory in state.Memories.All)
         {
             groups.Add(BuildMemoryGroup(memory));
@@ -221,7 +227,8 @@ public static class BuildAffixListBuilder
                 TierBadge: $"Lv.{rank}",
                 Name: trait.Name,
                 Text: string.Join("\n", trait.LinesAt(rank)),
-                IsEmpty: false));
+                IsEmpty: false,
+                IncludeInCalculation: false));
         }
 
         int selectedCount = active.Count(t => !t.IsBase);
@@ -238,14 +245,21 @@ public static class BuildAffixListBuilder
 
     private static string TraitSlotLabel(HeroTrait trait) => trait.IsBase ? "基础" : $"{trait.RequiredLevel} 级";
 
-    private static BuildAffixGroup BuildMemoryGroup(MemoryState memory)
+    private static BuildAffixGroup BuildMemoryGroup(MemoryState memory, bool isBaseTraitSlot = false)
     {
         string rarityName = memory.Rarity.DisplayName();
         string colorName = memory.Rarity.ColorName();
         string subtitle = $"{rarityName}（{colorName}）· {memory.Level} 级";
         if (memory.TraitLevelBonus > 0)
         {
-            subtitle += $" · 特性等级 +{memory.TraitLevelBonus}";
+            subtitle += isBaseTraitSlot
+                ? $" · 基础特性等级 +{memory.TraitLevelBonus}"
+                : $" · 特性等级 +{memory.TraitLevelBonus}";
+        }
+
+        if (isBaseTraitSlot)
+        {
+            subtitle += " · 复苏 -60%";
         }
 
         var lines = new List<BuildAffixLine>(5);
@@ -264,24 +278,24 @@ public static class BuildAffixListBuilder
         // 固有词条（2 条）+ 随机词条（2 条）
         for (int i = 0; i < MemoryRules.InherentAffixCount; i++)
         {
-            lines.Add(LineOf(MemoryAffixSlot.Inherent, i, memory.InherentAffixes[i]));
+            lines.Add(LineOf(MemoryAffixSlot.Inherent, i, memory.InherentAffixes[i], memory));
         }
 
         for (int i = 0; i < MemoryRules.RandomAffixCount; i++)
         {
-            lines.Add(LineOf(MemoryAffixSlot.Random, i, memory.RandomAffixes[i]));
+            lines.Add(LineOf(MemoryAffixSlot.Random, i, memory.RandomAffixes[i], memory));
         }
 
         return new BuildAffixGroup(
             SourceTab: MemorySourceTab,
             SourceBadge: "追忆",
-            ItemTitle: $"追忆 {memory.Slot} · {memory.Kind.DisplayName()}",
+            ItemTitle: isBaseTraitSlot ? "追忆 0 · 基础特性追忆（人造月亮：本源）" : $"追忆 {memory.Slot} · {memory.Kind.DisplayName()}",
             ItemSubtitle: subtitle,
             AccentHex: memory.Rarity.ColorHex(),
             Lines: lines);
     }
 
-    private static BuildAffixLine LineOf(MemoryAffixSlot slot, int index, MemoryAffixRef? affix)
+    private static BuildAffixLine LineOf(MemoryAffixSlot slot, int index, MemoryAffixRef? affix, MemoryState? memory = null)
     {
         if (affix is null)
         {
@@ -292,7 +306,7 @@ public static class BuildAffixListBuilder
             SlotLabel: SlotLabel(slot, index),
             TierBadge: affix.TierBadge,
             Name: affix.Definition.Name,
-            Text: affix.DisplayText,
+            Text: memory is null ? affix.DisplayText : memory.EffectiveAffixDisplayText(affix),
             IsEmpty: false);
     }
 

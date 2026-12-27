@@ -31,7 +31,9 @@ public sealed record CalculatorComputationInput(
     bool IsDamageLuckyEnabled = false,
     bool IsDamageSuperLuckyEnabled = false,
     bool IsMonsterParalyzed = false,
-    int MonsterParalysisStacks = GameConstants.DefaultParalysisStacks);
+    int MonsterParalysisStacks = GameConstants.DefaultParalysisStacks,
+    AttackWeaponSnapshot? OffhandWeapon = null,
+    SpecialSkillDefinition? SpecialSkill = null);
 
 /// <summary>「计算」页一轮全量计算的纯结果包（不含任何 WPF 对象，可安全跨线程传递）。</summary>
 public sealed record CalculatorComputationResult(
@@ -49,7 +51,8 @@ public sealed record CalculatorComputationResult(
     int EnemyLevel,
     MonsterMitigationResult? MonsterMitigation = null,
     DpsResult? Dps = null,
-    SkillShotProfile? Shot = null);
+    SkillShotProfile? Shot = null,
+    BurstSkillCalculationResult? Burst = null);
 
 /// <summary>组合各专项计算器的一次性纯函数入口（供「计算」页后台任务调用）。</summary>
 public static class CalculatorComputation
@@ -110,6 +113,24 @@ public static class CalculatorComputation
             stats[CalcAffixStatRow.Armor].ResultValue, resistances, list, life.RoundedMaxLife + shield.RoundedMaxShield, input.Blessings);
         MonsterMitigationResult monster = MonsterMitigationCalculator.Calculate(list, input.MonsterArmor, input.MonsterResistancePercent);
 
+        // 特殊技能（爆裂）：不占技能栏位，但可在计算页独立选择一个作为计算目标。
+        // 其行补入 StatResults，供 UI 显示；主技能基础点伤 / 生存 / DPS 仍使用原有 stats。
+        IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> combinedStats = stats;
+        BurstSkillCalculationResult? burst = null;
+        if (input.SpecialSkill is { } specialSkill)
+        {
+            burst = BurstSkillCalculator.Calculate(
+                list, specialSkill, input.HeroTraits, input.Level, input.SelectedSkill,
+                input.Weapon, input.OffhandWeapon, stats, luck);
+            var merged = new Dictionary<CalcAffixStatRow, StatAffixResult>(stats);
+            foreach ((CalcAffixStatRow row, StatAffixResult value) in burst.Rows)
+            {
+                merged[row] = value;
+            }
+
+            combinedStats = merged;
+        }
+
         // 投射物数量直接取「其他 · 投射物数量」行的实际数量（技能基础 + 词缀增量，已按上限封顶）
         StatAffixResult projectileRow = stats[CalcAffixStatRow.ProjectileCount];
         double baseProjectiles = double.TryParse(projectileRow.BaseValueText, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed)
@@ -143,11 +164,12 @@ public static class CalculatorComputation
             shield,
             mana,
             resistances,
-            stats,
+            combinedStats,
             survival,
             input.EnemyLevel,
             monster,
             dps,
-            shot);
+            shot,
+            burst);
     }
 }

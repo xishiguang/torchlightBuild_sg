@@ -278,7 +278,7 @@ public class CalculatorOptimizationTests
             IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> pureStats =
                 AffixStatCalculator.Calculate(list, state.Strength, state.Intelligence, state.Dexterity, skill, skillLevel, weapon: weaponSnapshot);
             Assert.Equal(expectedStats.Count, pureStats.Count);
-            foreach (CalcAffixStatRow row in Enum.GetValues<CalcAffixStatRow>())
+            foreach (CalcAffixStatRow row in Enum.GetValues<CalcAffixStatRow>().Where(r => !AffixStatCalculator.IsBurstStatRow(r)))
             {
                 Assert.Equal(expectedStats[row].ResultValue, pureStats[row].ResultValue);
                 Assert.Equal(expectedStats[row].ValueText, pureStats[row].ValueText);

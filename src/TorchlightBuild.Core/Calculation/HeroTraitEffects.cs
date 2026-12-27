@@ -28,7 +28,10 @@ public sealed class HeroTraitEffects
         bool grantsDamageLucky = false,
         string? damageLuckySource = null,
         bool grantsDamageSuperLucky = false,
-        string? damageSuperLuckySource = null)
+        string? damageSuperLuckySource = null,
+        IReadOnlyList<StatAffixContribution>? moveSpeedPercent = null,
+        IReadOnlyList<StatAffixContribution>? attackCritChancePercent = null,
+        IReadOnlyList<StatAffixContribution>? spellCritChancePercent = null)
     {
         EffectiveCaps = effectiveCaps;
         GenericExtraDamage = genericExtraDamage;
@@ -43,6 +46,9 @@ public sealed class HeroTraitEffects
         DamageLuckySource = damageLuckySource;
         GrantsDamageSuperLucky = grantsDamageSuperLucky;
         DamageSuperLuckySource = damageSuperLuckySource;
+        MoveSpeedPercent = moveSpeedPercent ?? Array.Empty<StatAffixContribution>();
+        AttackCritChancePercent = attackCritChancePercent ?? Array.Empty<StatAffixContribution>();
+        SpellCritChancePercent = spellCritChancePercent ?? Array.Empty<StatAffixContribution>();
     }
 
     /// <summary>考虑「公正预言」后的三种祝福有效层数上限（聚能上限取三种上限加成的最大值）。</summary>
@@ -71,6 +77,15 @@ public sealed class HeroTraitEffects
 
     /// <summary>额外防御值贡献（庇护预言）：等价拆分为额外护甲 / 额外护盾 / 额外闪避三个乘区。</summary>
     public IReadOnlyList<StatAffixContribution> DefenseValueExtra { get; }
+
+    /// <summary>移动速度（普通百分比）贡献：狂人·怒火每点怒气提供的移动速度。</summary>
+    public IReadOnlyList<StatAffixContribution> MoveSpeedPercent { get; }
+
+    /// <summary>攻击暴击值提高贡献：狂人·怒火 怒不可遏的每点怒气暴击值。</summary>
+    public IReadOnlyList<StatAffixContribution> AttackCritChancePercent { get; }
+
+    /// <summary>法术暴击值提高贡献：狂人·怒火 怒不可遏的每点怒气暴击值。</summary>
+    public IReadOnlyList<StatAffixContribution> SpellCritChancePercent { get; }
 
     /// <summary>技能范围（普通百分比）贡献：人造月亮。</summary>
     public IReadOnlyList<StatAffixContribution> SkillRangePercent { get; }
@@ -206,6 +221,34 @@ public static class HeroTraitEffectBuilder
         var skillRange = new List<StatAffixContribution>();
         var duration = new List<StatAffixContribution>();
         var cooldown = new List<StatAffixContribution>();
+        IReadOnlyList<StatAffixContribution> moveSpeed = None;
+        IReadOnlyList<StatAffixContribution> attackCrit = None;
+        IReadOnlyList<StatAffixContribution> spellCrit = None;
+
+        if (snapshot.IsAnger)
+        {
+            Dictionary<CalcAffixStatRow, List<StatAffixContribution>> angerContributions =
+                AngerTraitCalculator.BuildContributions(snapshot);
+            if (angerContributions.TryGetValue(CalcAffixStatRow.CoreOutput, out List<StatAffixContribution>? angerDamage))
+            {
+                genericExtra.AddRange(angerDamage);
+            }
+
+            if (angerContributions.TryGetValue(CalcAffixStatRow.MoveSpeed, out List<StatAffixContribution>? angerMove))
+            {
+                moveSpeed = angerMove;
+            }
+
+            if (angerContributions.TryGetValue(CalcAffixStatRow.AttackCritChance, out List<StatAffixContribution>? angerCrit))
+            {
+                attackCrit = angerCrit;
+            }
+
+            if (angerContributions.TryGetValue(CalcAffixStatRow.SpellCritChance, out List<StatAffixContribution>? angerSpellCrit))
+            {
+                spellCrit = angerSpellCrit;
+            }
+        }
 
         // 无暇预言：神赐获得的增益可以额外叠加一次（叠层上限 +1）；技能效果持续时间 ±N%
         int extraStack = 0;
@@ -473,7 +516,10 @@ public static class HeroTraitEffectBuilder
             cooldown,
             quadFactory,
             grantsDamageLucky,
-            damageLuckySource);
+            damageLuckySource,
+            moveSpeedPercent: moveSpeed,
+            attackCritChancePercent: attackCrit,
+            spellCritChancePercent: spellCrit);
     }
 
     private static bool HasActiveTrait(HeroTraitSnapshot snapshot, string traitId)

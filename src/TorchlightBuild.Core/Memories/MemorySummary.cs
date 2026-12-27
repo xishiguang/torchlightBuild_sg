@@ -87,6 +87,9 @@ public sealed class MemorySummary
     /// <summary>奋进的追忆为对应特性（3 号特性）提供的特性等级加成（强化等级 + 词条固定值）。</summary>
     public int ProgressTraitLevelBonus { get; init; }
 
+    /// <summary>追忆复苏基础特性追忆（0 号槽）为基础特性提供的特性等级加成；未启用时为 0。</summary>
+    public int BaseTraitLevelBonus { get; init; }
+
     /// <summary>单个追忆为「对应特性」提供的特性等级加成（强化 30 / 50 级 + 词条「英雄特性等级」）。</summary>
     public int TraitLevelBonusFor(MemoryKind kind) => kind switch
     {

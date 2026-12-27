@@ -26,6 +26,39 @@ public sealed class MemoryLoadout
     /// <summary>三个槽位，按槽位顺序（1 → 2 → 3）。</summary>
     public IReadOnlyList<MemoryState> All { get; }
 
+    /// <summary>
+    /// 追忆复苏后的基础特性追忆槽（0 号槽；安装「人造月亮：本源」复苏词条后开放）。
+    /// 为空表示未启用追忆复苏 / 未安装基础特性追忆。
+    /// </summary>
+    public MemoryState? BaseTraitMemory { get; private set; }
+
+    public bool HasBaseTraitMemory => BaseTraitMemory is not null;
+
+    /// <summary>基础特性追忆（0 号槽）对基础特性的等级加成；未启用时为 0。</summary>
+    public int BaseTraitLevelBonus => BaseTraitMemory?.TraitLevelBonus ?? 0;
+
+    /// <summary>启用 / 关闭追忆复苏基础特性追忆槽（本源追忆，基础与随机词缀数值 -60%）。关闭时清空该槽。</summary>
+    public void SetBaseTraitMemoryEnabled(bool enabled)
+    {
+        if (!enabled)
+        {
+            BaseTraitMemory = null;
+            return;
+        }
+
+        if (BaseTraitMemory is null)
+        {
+            BaseTraitMemory = new MemoryState(MemoryKind.Origin)
+            {
+                BaseAndRandomValueScale = MemoryRules.ArtificialMoonValueScale,
+            };
+        }
+    }
+
+    /// <summary>包含 0 号基础特性追忆槽的全部已启用槽位（先 1/2/3，再 0 号追忆复苏槽）。</summary>
+    public IReadOnlyList<MemoryState> AllWithBaseTrait
+        => BaseTraitMemory is null ? All : new[] { Origin, Discipline, Progress, BaseTraitMemory };
+
     /// <summary>按槽位编号（1 / 2 / 3）取追忆状态；槽位 0 不可选会抛 <see cref="ArgumentOutOfRangeException"/>。</summary>
     public MemoryState this[int slot] => slot switch
     {
@@ -64,5 +97,7 @@ public sealed class MemoryLoadout
         {
             state.ClearAffixes();
         }
+
+        BaseTraitMemory?.ClearAffixes();
     }
 }

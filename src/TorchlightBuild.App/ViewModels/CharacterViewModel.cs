@@ -131,6 +131,7 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
 
         OpenHeroPickerCommand = new RelayCommand(OpenHeroPicker);
         CloseHeroPickerCommand = new RelayCommand(CloseHeroPicker);
+        ToggleMemoryRevivalCommand = new RelayCommand(ToggleMemoryRevival);
 
         Hero initial = _database.Find(state.SelectedHeroId) ?? _database.Find(BuildState.DefaultHeroId) ?? _database.Heroes[0];
         LoadHero(initial);
@@ -142,6 +143,44 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
 
     /// <summary>共享的构建状态（角色等级经 <see cref="LevelText"/> 校验后写入 <see cref="BuildState.Level"/>）。</summary>
     public BuildState State => _state;
+
+    /// <summary>当前英雄是否为狂人·雷恩「怒火」（显示怒气 / 暴气控件）。</summary>
+    public bool IsAngerHero => string.Equals(_currentHero.Id, "Anger", StringComparison.Ordinal);
+
+    /// <summary>当前怒气值（0 ~ 100）。</summary>
+    public double Rage
+    {
+        get => _state.Rage;
+        set
+        {
+            if (Math.Abs(_state.Rage - value) < 1e-9)
+            {
+                return;
+            }
+
+            _state.Rage = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>是否处于暴气状态。</summary>
+    public bool IsBerserk
+    {
+        get => _state.IsBerserk;
+        set
+        {
+            if (_state.IsBerserk == value)
+            {
+                return;
+            }
+
+            _state.IsBerserk = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(BerserkStateText));
+        }
+    }
+
+    public string BerserkStateText => _state.IsBerserk ? "暴气中" : "未暴气";
 
     /// <summary>
     /// 角色等级输入文本：仅接受 1 ~ 100 的整数；超出范围或非数字时重置为 90（<see cref="BuildState.DefaultCharacterLevel"/>），
@@ -328,8 +367,15 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
 
     // ---------- 右上：追忆选择（0 ~ 3 四个槽位） ----------
 
-    /// <summary>追忆槽位 0 / 1 / 2 / 3（槽位 0 暂不可选）。</summary>
+    /// <summary>追忆槽位 0 / 1 / 2 / 3（槽位 0 为追忆复苏基础特性追忆槽）。</summary>
     public IReadOnlyList<MemorySlotViewModel> MemorySlots { get; }
+
+    /// <summary>是否已启用追忆复苏（[人造月亮：本源]）：启用后 0 号槽可安装第四个追忆。</summary>
+    public bool IsMemoryRevivalEnabled => _state.Memories.HasBaseTraitMemory;
+
+    public string MemoryRevivalButtonText => IsMemoryRevivalEnabled ? "追忆复苏 ✓" : "追忆复苏";
+
+    public RelayCommand ToggleMemoryRevivalCommand { get; }
 
     /// <summary>当前选中槽位的追忆编辑面板（稀有度 / 等级 / 5 个词条位 / 词缀选择器）。</summary>
     public MemoryEditorViewModel MemoryEditor { get; }
@@ -346,8 +392,15 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         var slots = new List<MemorySlotViewModel>(MemorySlotCount);
         for (int i = 0; i < MemorySlotCount; i++)
         {
-            MemoryDefinition? definition = _memoryDb.FindBySlot(i);
-            slots.Add(new MemorySlotViewModel(i, definition, AssetImages.MemoryIcon(definition?.Icon), OnMemorySlotSelected));
+            bool isBaseTraitSlot = i == 0;
+            MemoryDefinition? definition = isBaseTraitSlot ? _memoryDb[MemoryKind.Origin] : _memoryDb.FindBySlot(i);
+            slots.Add(new MemorySlotViewModel(
+                i,
+                definition,
+                AssetImages.MemoryIcon(definition?.Icon),
+                OnMemorySlotSelected,
+                isBaseTraitSlot: isBaseTraitSlot,
+                titleOverride: isBaseTraitSlot ? "基础特性追忆" : null));
         }
 
         return slots;
@@ -361,8 +414,21 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         }
 
         _selectedMemorySlot = slot.Index;
-        MemoryKind kind = (MemoryKind)slot.Index;
-        MemoryEditor.Load(_state.Memories[kind], _memoryDb[kind]);
+        if (slot.Index == 0)
+        {
+            if (_state.Memories.BaseTraitMemory is not { } baseMemory)
+            {
+                return;
+            }
+
+            MemoryEditor.Load(baseMemory, _memoryDb[MemoryKind.Origin]);
+        }
+        else
+        {
+            MemoryKind kind = (MemoryKind)slot.Index;
+            MemoryEditor.Load(_state.Memories[kind], _memoryDb[kind]);
+        }
+
         MemoryEditor.Open();
         RefreshMemorySlots();
         OnPropertyChanged(nameof(SelectedMemorySlotIndex));
@@ -381,11 +447,35 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         foreach (MemorySlotViewModel slot in MemorySlots)
         {
             slot.IsSelected = slot.Index == _selectedMemorySlot;
-            if (slot.IsSelectable)
+            if (slot.Index == 0)
+            {
+                bool enabled = _state.Memories.BaseTraitMemory is not null;
+                slot.IsBaseSlotEnabled = enabled;
+                slot.Refresh(enabled ? _state.Memories.BaseTraitMemory : null);
+            }
+            else if (slot.IsSelectable)
             {
                 slot.Refresh(_state.Memories[(MemoryKind)slot.Index]);
             }
         }
+    }
+
+    private void ToggleMemoryRevival()
+    {
+        _state.Memories.SetBaseTraitMemoryEnabled(!_state.Memories.HasBaseTraitMemory);
+        _state.NotifyMemoriesChanged();
+        OnPropertyChanged(nameof(IsMemoryRevivalEnabled));
+        OnPropertyChanged(nameof(MemoryRevivalButtonText));
+        if (_selectedMemorySlot == 0 && !_state.Memories.HasBaseTraitMemory)
+        {
+            _selectedMemorySlot = (int)MemoryKind.Origin;
+        }
+
+        RefreshMemorySlots();
+        RefreshSideSummary();
+        RefreshTraitViews();
+        MemoryKind kind = _selectedMemorySlot is >= 1 and <= 3 ? (MemoryKind)_selectedMemorySlot : MemoryKind.Origin;
+        MemoryEditor.Load(_state.Memories[kind], _memoryDb[kind]);
     }
 
     /// <summary>
@@ -400,6 +490,27 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
     /// <summary>特性等级构成说明（用于 ToolTip 与树节点详情）。</summary>
     private string TraitLevelNote(HeroTrait trait, int rank)
     {
+        if (trait.IsBase)
+        {
+            if (_state.Memories.BaseTraitMemory is not { } baseMemory)
+            {
+                return "特性等级 1";
+            }
+
+            var baseParts = new List<string> { "基础 1" };
+            if (baseMemory.TraitLevelBonusFromLevel > 0)
+            {
+                baseParts.Add($"追忆 {baseMemory.Level} 级 +{baseMemory.TraitLevelBonusFromLevel}");
+            }
+
+            if (baseMemory.TraitLevelFlat > 0)
+            {
+                baseParts.Add($"追忆词条 +{baseMemory.TraitLevelFlat}");
+            }
+
+            return $"特性等级 {rank}（{string.Join(" + ", baseParts)} · 来自基础特性追忆）";
+        }
+
         MemoryKind? kind = MemoryKindForTrait(trait);
         if (kind is null)
         {
@@ -430,6 +541,19 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
 
     private void OnStatePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(BuildState.Rage))
+        {
+            OnPropertyChanged(nameof(Rage));
+            return;
+        }
+
+        if (e.PropertyName == nameof(BuildState.IsBerserk))
+        {
+            OnPropertyChanged(nameof(IsBerserk));
+            OnPropertyChanged(nameof(BerserkStateText));
+            return;
+        }
+
         if (e.PropertyName != nameof(BuildState.Level))
         {
             return;
@@ -486,10 +610,26 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsNormalHero));
         OnPropertyChanged(nameof(MechanicBadge));
         OnPropertyChanged(nameof(MechanicHint));
+        OnPropertyChanged(nameof(IsAngerHero));
+        OnPropertyChanged(nameof(Rage));
+        OnPropertyChanged(nameof(IsBerserk));
+        OnPropertyChanged(nameof(BerserkStateText));
+        OnPropertyChanged(nameof(IsMemoryRevivalEnabled));
+        OnPropertyChanged(nameof(MemoryRevivalButtonText));
 
         RefreshMemorySlots();
-        MemoryKind kind = _selectedMemorySlot is >= 1 and <= 3 ? (MemoryKind)_selectedMemorySlot : MemoryKind.Origin;
-        MemoryEditor.Load(_state.Memories[kind], _memoryDb[kind]);
+        if (_selectedMemorySlot == 0)
+        {
+            if (_state.Memories.BaseTraitMemory is { } baseMemory)
+            {
+                MemoryEditor.Load(baseMemory, _memoryDb[MemoryKind.Origin]);
+            }
+        }
+        else
+        {
+            MemoryKind kind = _selectedMemorySlot is >= 1 and <= 3 ? (MemoryKind)_selectedMemorySlot : MemoryKind.Origin;
+            MemoryEditor.Load(_state.Memories[kind], _memoryDb[kind]);
+        }
     }
 
     private void LoadHero(Hero hero)
@@ -511,6 +651,7 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         }
 
         _state.HeroTraits = _selection;
+        OnPropertyChanged(nameof(IsAngerHero));
         RefreshTraitViews();
 
         foreach (HeroOptionViewModel option in Heroes)

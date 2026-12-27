@@ -35,6 +35,11 @@ public class AffixStatCalculatorTests
         Assert.Equal(36, results.Count);
         foreach (CalcAffixStatRow row in Enum.GetValues<CalcAffixStatRow>())
         {
+            if (AffixStatCalculator.IsBurstStatRow(row))
+            {
+                continue;
+            }
+
             StatAffixResult r = results[row];
             Assert.Equal(row, r.Row);
             Assert.False(string.IsNullOrWhiteSpace(r.ValueText));

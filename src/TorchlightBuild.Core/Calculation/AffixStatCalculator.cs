@@ -116,6 +116,27 @@ public enum CalcAffixStatRow
 
     /// <summary>其他 - 麻痹效果（基础 100%，行值显示扣除 100% 后的净增益；供麻痹增伤作为每层效果的倍率系数）。</summary>
     ParalysisEffect,
+
+    /// <summary>输出 - 爆裂技能等级（基础 20 + 适用的技能等级加成；由 BurstSkillCalculator 填充）。</summary>
+    BurstSkillLevel,
+
+    /// <summary>输出 - 爆裂单次期望伤害（由 BurstSkillCalculator 填充）。</summary>
+    BurstDamage,
+
+    /// <summary>输出 - 爆裂冷却时间（秒；由 BurstSkillCalculator 填充）。</summary>
+    BurstCooldown,
+
+    /// <summary>输出 - 爆裂每秒触发次数（由 BurstSkillCalculator 填充）。</summary>
+    BurstTriggerRate,
+
+    /// <summary>输出 - 爆裂 DPS（由 BurstSkillCalculator 填充）。</summary>
+    BurstDps,
+
+    /// <summary>输出 - 爆裂范围加成（暴怒原罪额外 +200%；由 BurstSkillCalculator 填充）。</summary>
+    BurstArea,
+
+    /// <summary>输出 - 爆裂怒气收支（由 BurstSkillCalculator 填充）。</summary>
+    BurstRageFlow,
 }
 
 /// <summary>统一词缀明细的加成类型（决定弹窗徽标文案、颜色与数值单位）。</summary>
@@ -275,6 +296,11 @@ public static class AffixStatCalculator
         var result = new Dictionary<CalcAffixStatRow, StatAffixResult>();
         foreach (CalcAffixStatRow row in Enum.GetValues<CalcAffixStatRow>())
         {
+            if (IsBurstStatRow(row))
+            {
+                continue;
+            }
+
             synthetic.TryGetValue(row, out List<StatAffixContribution>? additional);
             StatAffixResult computed = CalculateRow(
                 row, segments, strength, intelligence, dexterity,
@@ -292,6 +318,16 @@ public static class AffixStatCalculator
 
         return result;
     }
+
+    /// <summary>爆裂专用行由 <see cref="BurstSkillCalculator"/> 填充，不在通用词缀计算循环里生成。</summary>
+    public static bool IsBurstStatRow(CalcAffixStatRow row)
+        => row is CalcAffixStatRow.BurstSkillLevel
+            or CalcAffixStatRow.BurstDamage
+            or CalcAffixStatRow.BurstCooldown
+            or CalcAffixStatRow.BurstTriggerRate
+            or CalcAffixStatRow.BurstDps
+            or CalcAffixStatRow.BurstArea
+            or CalcAffixStatRow.BurstRageFlow;
 
     /// <summary>供配置页摘要快速读取「麻痹效果」行结果（仅解析该行，不做整表计算）；不叠加祝福 / 特性合成贡献。</summary>
     public static StatAffixResult CalculateParalysisEffect(BuildAffixList affixList)
@@ -343,6 +379,9 @@ public static class AffixStatCalculator
         Add(map, CalcAffixStatRow.ExtraDamageBonus, extraDamage);
         Add(map, CalcAffixStatRow.Armor, traits.DefenseValueExtra);
         Add(map, CalcAffixStatRow.Evasion, traits.DefenseValueExtra);
+        Add(map, CalcAffixStatRow.MoveSpeed, traits.MoveSpeedPercent);
+        Add(map, CalcAffixStatRow.AttackCritChance, traits.AttackCritChancePercent);
+        Add(map, CalcAffixStatRow.SpellCritChance, traits.SpellCritChancePercent);
         Add(map, CalcAffixStatRow.SkillRange, traits.SkillRangePercent);
         Add(map, CalcAffixStatRow.SkillEffectDuration, traits.SkillEffectDurationPercent);
         Add(map, CalcAffixStatRow.DivineGiftCooldownRecoverySpeed, traits.DivineGiftCooldownRecoveryExtra);
@@ -465,7 +504,8 @@ public static class AffixStatCalculator
                 formulaHint: "公式：最终移动速度 = 基础值合计（米/秒）×（1 + 百分比合计 ÷ 100）×（1 + 额外合计 ÷ 100）。基础值合计为角色基础移动速度 6.5 米/秒；百分比合计为普通移动速度提高% 相加；额外词缀独立相乘。含条件触发词缀，天赋节点按点数放大。",
                 unifiedSummaryCards: true, resultLabelOverride: "最终移动速度",
                 summaryBaseFormula: $"基础移动速度 {Num(GameConstants.BaseMovementSpeed)} 米/秒",
-                summaryPercentSubText: "普通移动速度提高% 相加"),
+                summaryPercentSubText: "普通移动速度提高% 相加",
+                additional: additional),
             CalcAffixStatRow.SkillRange => CalcFlatPercentRow(
                 row, "技能范围", "%", segments, MatchSkillRange, HasSkillRangeText,
                 baseValue: 100, baseLabel: "基础技能范围", baseFormula: "基础技能范围视为 100%",
@@ -540,10 +580,10 @@ public static class AffixStatCalculator
                 row, "额外施法速度加成", segments, MatchCastSpeed, HasCastSpeedText,
                 formulaHint: "公式：额外施法速度总加成 = [Π（1 + 各额外词缀% ÷ 100） − 1] × 100%。统计带「额外」的施法速度 / 攻击与施法速度词缀（含「额外 +N% 施法速度」与「+N% 额外施法速度」写法），各自独立相乘。"),
 
-            CalcAffixStatRow.SpellCritChance => CalcSpellCritChance(segments, critLucky),
+            CalcAffixStatRow.SpellCritChance => CalcSpellCritChance(segments, critLucky, additional),
             CalcAffixStatRow.SpellCritDamage => CalcSpellCritDamage(segments),
             CalcAffixStatRow.AttackSpeed => CalcAttackSpeedRow(segments, weapon, additional),
-            CalcAffixStatRow.AttackCritChance => CalcAttackCritChance(segments, weapon, critLucky),
+            CalcAffixStatRow.AttackCritChance => CalcAttackCritChance(segments, weapon, critLucky, additional),
             CalcAffixStatRow.AttackCritDamage => CalcAttackCritDamage(segments),
 
             CalcAffixStatRow.AuraEffect => CalcOtherPercentRow(
@@ -1431,7 +1471,8 @@ public static class AffixStatCalculator
         return core;
     }
 
-    private static StatAffixResult CalcSpellCritChance(SegmentItem[] segments, bool critLucky)
+    private static StatAffixResult CalcSpellCritChance(
+        SegmentItem[] segments, bool critLucky, IReadOnlyList<StatAffixContribution>? additional = null)
     {
         var contributions = new List<StatAffixContribution>();
         foreach (SegmentItem item in segments)
@@ -1456,6 +1497,11 @@ public static class AffixStatCalculator
                     : IsExtraMatch(item.Segment, m) ? StatAffixContributionKind.Extra : StatAffixContributionKind.Percent;
                 contributions.Add(CreateContribution(item, kind, value));
             }
+        }
+
+        if (additional is { Count: > 0 })
+        {
+            contributions.AddRange(additional);
         }
 
         AccumulateKinds(contributions, out double flat, out double pct, out double extraFactor, out _);
@@ -1645,7 +1691,8 @@ public static class AffixStatCalculator
     /// 攻击暴击率：基础暴击值取所选武器固有「N 暴击值」（如 500），加固定攻击 / 通用暴击值（排除武器固有行，避免重复），
     /// 最终暴击值 =（基础暴击值 + 固定值）×（1 + 暴击值提高%）× 额外乘区；暴击率% = clamp(最终暴击值 ÷ 100, 0, 100)。
     /// </summary>
-    private static StatAffixResult CalcAttackCritChance(SegmentItem[] segments, AttackWeaponSnapshot? weapon, bool critLucky)
+    private static StatAffixResult CalcAttackCritChance(
+        SegmentItem[] segments, AttackWeaponSnapshot? weapon, bool critLucky, IReadOnlyList<StatAffixContribution>? additional = null)
     {
         double baseCrit = 0;
         if (weapon is not null)
@@ -1690,6 +1737,11 @@ public static class AffixStatCalculator
                     : IsExtraMatch(item.Segment, m) ? StatAffixContributionKind.Extra : StatAffixContributionKind.Percent;
                 contributions.Add(CreateContribution(item, kind, value));
             }
+        }
+
+        if (additional is { Count: > 0 })
+        {
+            contributions.AddRange(additional);
         }
 
         AccumulateKinds(contributions, out double flat, out double pct, out double extraFactor, out _);

@@ -37,6 +37,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private ResistanceCalculationResult? _lastResistances;
     private SurvivalValueResult? _lastSurvivalValue;
     private DpsResult? _lastDps;
+    private BurstSkillCalculationResult? _lastBurst;
     private bool _isDetailOpen;
     private string _detailTitle = string.Empty;
     private Brush _detailAccentBrush = new SolidColorBrush(Colors.Transparent);
@@ -82,6 +83,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private readonly CalculatorStatValueViewModel _monsterResistanceStat;
     private BuildAffixList _lastAffixList = BuildAffixList.Empty;
     private readonly IReadOnlyList<CalculatorStatValueViewModel> _otherOutputStats;
+    private readonly List<CalculatorStatValueViewModel> _burstStats = new();
     private readonly Dictionary<DetailStatKind, CalculatorStatValueViewModel> _linkedStatVms = new();
     private IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> _statResults = new Dictionary<CalcAffixStatRow, StatAffixResult>();
 
@@ -122,6 +124,13 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         [DetailStatKind.FrostbiteEffect] = CalcAffixStatRow.FrostbiteEffect,
         [DetailStatKind.FrostbiteValue] = CalcAffixStatRow.FrostbiteValue,
         [DetailStatKind.ParalysisEffect] = CalcAffixStatRow.ParalysisEffect,
+        [DetailStatKind.BurstSkillLevel] = CalcAffixStatRow.BurstSkillLevel,
+        [DetailStatKind.BurstDamage] = CalcAffixStatRow.BurstDamage,
+        [DetailStatKind.BurstCooldown] = CalcAffixStatRow.BurstCooldown,
+        [DetailStatKind.BurstTriggerRate] = CalcAffixStatRow.BurstTriggerRate,
+        [DetailStatKind.BurstDps] = CalcAffixStatRow.BurstDps,
+        [DetailStatKind.BurstArea] = CalcAffixStatRow.BurstArea,
+        [DetailStatKind.BurstRageFlow] = CalcAffixStatRow.BurstRageFlow,
     };
     private IReadOnlyList<CalculatorSkillOptionViewModel> _skillOptions = Array.Empty<CalculatorSkillOptionViewModel>();
     private CalculatorSkillOptionViewModel? _selectedSkill;
@@ -137,6 +146,16 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     public CalculatorViewModel(BuildState state)
     {
         _state = state;
+        var specialOptions = new List<CalculatorSpecialSkillOptionViewModel>
+        {
+            new(null, "无", null),
+        };
+        foreach (SpecialSkillDefinition special in SpecialSkillDatabase.All)
+        {
+            specialOptions.Add(new CalculatorSpecialSkillOptionViewModel(special.Id, special.Name, special));
+        }
+
+        SpecialSkillOptions = specialOptions;
         _detailAccentBrush = ToBrush(LifeAccentHex);
         CloseDetailCommand = new RelayCommand(() => IsDetailOpen = false);
         _lifeStat = new CalculatorStatValueViewModel(
@@ -233,6 +252,13 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             LinkedStat(DetailStatKind.CastSpeedBonus, "施法速度加成", "#7C8CFF", "施法速度加成：非额外施法速度与攻击与施法速度百分比合计"),
             LinkedStat(DetailStatKind.ExtraCastSpeedBonus, "额外施法速度加成", "#7C8CFF", "额外施法速度加成：额外施法速度词缀独立相乘折算总增益"),
         };
+        _burstStats.Add(LinkedStat(DetailStatKind.BurstSkillLevel, "爆裂技能等级", "#F5BE55", "爆裂技能等级 = 基础 20 + 适用于爆裂的技能等级加成；每超过 20 级提供额外增伤"));
+        _burstStats.Add(LinkedStat(DetailStatKind.BurstDamage, "爆裂单次期望伤害", "#F27A4A", "爆裂单次期望伤害 = 340% 武器伤害（双持平均）× 属性 × 通用增伤 × 攻击增伤 × 怒火特性 × 技能等级额外增伤 × 暴击期望"));
+        _burstStats.Add(LinkedStat(DetailStatKind.BurstCooldown, "爆裂冷却", "#58C6FF", "爆裂冷却 = 0.3 秒 ÷（1 + 冷却回复速度%）；尽情挥发将攻击速度加成按比例转为冷却回复，基础特性 Lv.5 人造月亮每 10 点怒气提供 1.5% 冷却回复"));
+        _burstStats.Add(LinkedStat(DetailStatKind.BurstTriggerRate, "爆裂触发频率", "#7C8CFF", "暴气状态下攻击命中触发；触发频率 = min(攻击速度, 1 ÷ 爆裂冷却)"));
+        _burstStats.Add(LinkedStat(DetailStatKind.BurstDps, "爆裂 DPS", "#F5BE55", "爆裂 DPS = 爆裂单次期望伤害 × 爆裂触发频率"));
+        _burstStats.Add(LinkedStat(DetailStatKind.BurstArea, "爆裂范围加成", "#58C6FF", "爆裂基础范围 3 米；暴怒原罪额外 +200% 爆裂范围"));
+        _burstStats.Add(LinkedStat(DetailStatKind.BurstRageFlow, "爆裂怒气收支", "#E8A33D", "暴气状态下基础特性每秒消耗 15 点怒气；义愤填膺改为每秒生成 18~40 点怒气，同时爆裂每次消耗 8~4 点怒气"));
         _attackSpeedStat = LinkedStat(DetailStatKind.AttackSpeed, "每秒攻击速度", "#7C8CFF", "每秒攻击速度 = 武器基础攻击速度（武器1 固有「攻击速度」，为空取武器2）×（1 + 攻击速度提高%）× 额外乘区（攻击技能用）");
         _attackCritChanceStat = LinkedStat(DetailStatKind.AttackCritChance, "攻击暴击率", "#F2C94C", "攻击暴击率：由（武器固有暴击值 + 固定攻击/通用暴击值）×（1+暴击值提高%）÷ 100 换算（上限 100%）");
         _attackCritDamageStat = LinkedStat(DetailStatKind.AttackCritDamage, "攻击暴击伤害", "#F2994A", "攻击暴击伤害：基础 150% + 攻击/通用暴击伤害词缀百分点");
@@ -450,7 +476,8 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             _state.SetSelectedCalculatorSkill(selected?.SkillId, selected?.RowIndex ?? -1);
             Skill? skill = selected is not null ? SkillDatabase.Default.Find(selected.SkillId) : null;
             int skillLevel = skill is not null ? _state.Skills.GetSkillLevel(false, selected!.RowIndex) : 0;
-            AttackWeaponSnapshot? weapon = AttackWeaponSnapshot.Capture(BasicFlatDamageCalculator.SelectAttackWeapon(_state));
+            (AttackWeaponSnapshot? weapon, AttackWeaponSnapshot? offhandWeapon) = AttackWeaponSnapshot.CaptureDualWield(_state.Equipment);
+            SpecialSkillDefinition? specialSkill = SpecialSkillDatabase.Find(_state.SelectedSpecialSkillId);
 
             var supports = new List<(Skill Support, int Level)>();
             if (selected is not null)
@@ -487,7 +514,9 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 _state.IsDamageLuckyEnabled,
                 _state.IsDamageSuperLuckyEnabled,
                 _state.IsMonsterParalyzed,
-                _state.MonsterParalysisStacks);
+                _state.MonsterParalysisStacks,
+                OffhandWeapon: offhandWeapon,
+                SpecialSkill: specialSkill);
 
             // 3. 后台线程执行纯函数计算（不触碰 BuildState / Loadout 等可变对象），UI 线程保持响应
             CalculatorComputationResult result = await Task.Run(() => CalculatorComputation.Compute(input), cts.Token).ConfigureAwait(true);
@@ -615,6 +644,31 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     }
 
     public bool HasSelectedSkill => SelectedSkill is not null;
+
+    /// <summary>特殊技能选项（不占技能栏位；当前包含「无」与「爆裂」）。</summary>
+    public IReadOnlyList<CalculatorSpecialSkillOptionViewModel> SpecialSkillOptions { get; }
+
+    /// <summary>当前选择的特殊技能；与 <see cref="BuildState.SelectedSpecialSkillId"/> 双向同步。</summary>
+    public CalculatorSpecialSkillOptionViewModel? SelectedSpecialSkill
+    {
+        get
+        {
+            string id = _state.SelectedSpecialSkillId;
+            return SpecialSkillOptions.FirstOrDefault(o => string.Equals(o.SkillId ?? string.Empty, id, StringComparison.Ordinal))
+                ?? SpecialSkillOptions[0];
+        }
+        set
+        {
+            string next = value?.SkillId ?? string.Empty;
+            if (string.Equals(_state.SelectedSpecialSkillId, next, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _state.SelectedSpecialSkillId = next;
+            OnPropertyChanged();
+        }
+    }
 
     /// <summary>「计算模式」下拉选项：直击 / 持续 / 召唤物（目前仅界面样式与本地选择状态，不影响计算）。</summary>
     public IReadOnlyList<CalcModeOption> CalcModeOptions { get; } = new CalcModeOption[]
@@ -773,6 +827,11 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         {
             items.Add(_spellCritChanceStat);
             items.Add(_spellCritDamageStat);
+        }
+
+        if (_lastBurst is not null)
+        {
+            items.AddRange(_burstStats);
         }
 
         return items;
@@ -1041,6 +1100,13 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         FrostbiteEffect,
         FrostbiteValue,
         ParalysisEffect,
+        BurstSkillLevel,
+        BurstDamage,
+        BurstCooldown,
+        BurstTriggerRate,
+        BurstDps,
+        BurstArea,
+        BurstRageFlow,
     }
 
     private static bool TryGetBaseFlatIndex(DetailStatKind kind, out int index)
@@ -1077,6 +1143,9 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     {
         if (e.PropertyName is nameof(BuildState.Memories)
             or nameof(BuildState.HeroTraits)
+            or nameof(BuildState.Rage)
+            or nameof(BuildState.IsBerserk)
+            or nameof(BuildState.SelectedSpecialSkillId)
             or nameof(BuildState.Equipment)
             or nameof(BuildState.Talents)
             or nameof(BuildState.Level)
@@ -1086,6 +1155,11 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             or nameof(BuildState.Prisms)
             or BuildState.ConfigurationPropertyName)
         {
+            if (e.PropertyName == nameof(BuildState.SelectedSpecialSkillId))
+            {
+                OnPropertyChanged(nameof(SelectedSpecialSkill));
+            }
+
             // 始终先记脏；在计算页时按去抖合并调度后台重算，不在计算页则等切回时统一算一次
             _isDirty = true;
             OnPropertyChanged(nameof(HasPendingChanges));
@@ -1168,6 +1242,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         _lastSurvivalValue = result.SurvivalValue;
         _lastMonsterMitigation = result.MonsterMitigation;
         _lastDps = result.Dps;
+        _lastBurst = result.Burst;
         _statResults = result.StatResults;
         _specialDamage = result.SpecialDamage;
 
@@ -1190,7 +1265,10 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
 
         foreach ((DetailStatKind kind, CalcAffixStatRow calcRow) in LinkedCalcRowMap)
         {
-            _linkedStatVms[kind].ValueText = _statResults[calcRow].ValueText;
+            if (_statResults.TryGetValue(calcRow, out StatAffixResult? rowResult))
+            {
+                _linkedStatVms[kind].ValueText = rowResult.ValueText;
+            }
         }
 
         int enemyLevel = result.EnemyLevel;
@@ -2430,6 +2508,27 @@ public sealed class AffixContributionDetailViewModel
         => (value > 0 ? "+" : string.Empty) + value.ToString("0.##", CultureInfo.InvariantCulture);
 
     private static Brush ToBrush(string hex) => SharedBrushCache.Get(hex);
+}
+
+/// <summary>计算页「特殊技能」下拉选项。</summary>
+public sealed class CalculatorSpecialSkillOptionViewModel
+{
+    public CalculatorSpecialSkillOptionViewModel(string? skillId, string name, SpecialSkillDefinition? definition)
+    {
+        SkillId = skillId;
+        Name = name;
+        Definition = definition;
+    }
+
+    public string? SkillId { get; }
+
+    public string Name { get; }
+
+    public string DisplayName => Name;
+
+    public SpecialSkillDefinition? Definition { get; }
+
+    public override string ToString() => Name;
 }
 
 internal static class SharedBrushCache
