@@ -4,6 +4,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using TorchlightBuild.App.Services;
 using TorchlightBuild.Core;
+using TorchlightBuild.Core.Prisms;
 using TorchlightBuild.Core.Talents;
 
 namespace TorchlightBuild.App.ViewModels;
@@ -371,6 +372,11 @@ public sealed class TalentNodeViewModel
         int boardSpent,
         TalentTreeNode? prerequisite,
         int prerequisitePoints,
+        int maxPoints,
+        bool isPrismHost,
+        bool isInPrismRange,
+        bool isPrismMirrorTarget,
+        IReadOnlyList<string> prismEffectLines,
         Action<string> onAdd,
         Action<string> onRemove)
     {
@@ -380,6 +386,11 @@ public sealed class TalentNodeViewModel
         BoardSpent = boardSpent;
         Prerequisite = prerequisite;
         PrerequisitePoints = prerequisitePoints;
+        MaxPoints = maxPoints;
+        IsPrismHost = isPrismHost;
+        IsInPrismRange = isInPrismRange;
+        IsPrismMirrorTarget = isPrismMirrorTarget;
+        PrismEffectLines = prismEffectLines ?? Array.Empty<string>();
         Icon = AssetImages.TalentNodeIcon(node.Icon);
         CenterX = TalentLayout.ColumnX(node.Column);
         CenterY = TalentLayout.RowY(node.Row);
@@ -391,7 +402,7 @@ public sealed class TalentNodeViewModel
         DiscStrokeThickness = allocated ? TalentNodeVisuals.StrokeThicknessFor(node.Kind) : 2.0;
         AddCommand = new RelayCommand(() => onAdd(node.Id));
         RemoveCommand = new RelayCommand(() => onRemove(node.Id));
-        ToolTipText = BuildToolTip(node, points, block, boardSpent, prerequisite, prerequisitePoints);
+        ToolTipText = BuildToolTip(node, points, block, boardSpent, prerequisite, prerequisitePoints, maxPoints, PrismEffectLines);
     }
 
     public TalentTreeNode Node { get; }
@@ -418,7 +429,26 @@ public sealed class TalentNodeViewModel
 
     public int Points { get; }
 
-    public int MaxPoints => Node.MaxPoints;
+    /// <summary>加入异度棱镜「额外加点」后的实际上限（未受棱镜影响时等于节点基础上限）。</summary>
+    public int MaxPoints { get; }
+
+    /// <summary>节点自身的基础最大点数（不含异度棱镜）。</summary>
+    public int BaseMaxPoints => Node.MaxPoints;
+
+    /// <summary>是否位于任一异度棱镜 / 逆像的影响范围内。</summary>
+    public bool IsInPrismRange { get; }
+
+    /// <summary>是否是某个棱镜的安装位置（原本效果被覆盖）。</summary>
+    public bool IsPrismHost { get; }
+
+    /// <summary>是否是逆像映射目标（映射区域内的天赋无前置需求）。</summary>
+    public bool IsPrismMirrorTarget { get; }
+
+    /// <summary>异度棱镜提供的词缀说明（悬停提示用）。</summary>
+    public IReadOnlyList<string> PrismEffectLines { get; }
+
+    /// <summary>是否有异度棱镜附加说明。</summary>
+    public bool HasPrismEffectLines => PrismEffectLines.Count > 0;
 
     public TalentAllocateBlock Block { get; }
 
@@ -448,6 +478,9 @@ public sealed class TalentNodeViewModel
 
     public string KindName => TalentTreeRules.KindName(Node.Kind);
 
+    /// <summary>供屏幕阅读器 / 自动化识别节点使用。</summary>
+    public string AccessibleName => $"{Name}（{KindName}）";
+
     public ICommand AddCommand { get; }
 
     public ICommand RemoveCommand { get; }
@@ -460,7 +493,9 @@ public sealed class TalentNodeViewModel
         TalentAllocateBlock block,
         int boardSpent,
         TalentTreeNode? prerequisite,
-        int prerequisitePoints)
+        int prerequisitePoints,
+        int maxPoints,
+        IReadOnlyList<string> prismEffectLines)
     {
         var lines = new List<string>
         {
@@ -473,8 +508,16 @@ public sealed class TalentNodeViewModel
         }
 
         lines.Add(string.Empty);
-        lines.Add($"已投入：{points} / {node.MaxPoints}");
+        lines.Add(maxPoints > node.MaxPoints
+            ? $"已投入：{points} / {maxPoints}（基础 {node.MaxPoints} + 异度棱镜 {maxPoints - node.MaxPoints}）"
+            : $"已投入：{points} / {maxPoints}");
         lines.Add($"本板已加：{boardSpent} 点（该列门槛 {node.RequiredPoints} 点）");
+        if (prismEffectLines.Count > 0)
+        {
+            lines.Add(string.Empty);
+            lines.Add("—— 异度棱镜 ——");
+            lines.AddRange(prismEffectLines);
+        }
         if (prerequisite is not null)
         {
             lines.Add($"前置：{TalentTreeRules.KindName(prerequisite.Kind)}（已投入 {prerequisitePoints} / {prerequisite.MaxPoints}）");
@@ -499,6 +542,58 @@ public sealed class TalentNodeViewModel
 
         return string.Join("\n", lines);
     }
+}
+
+/// <summary>当前天赋板上一个已安装棱镜 / 逆像的矩形影响范围覆盖层。</summary>
+public sealed class PrismOverlayViewModel
+{
+    public PrismOverlayViewModel(
+        PrismInstance instance,
+        double left,
+        double top,
+        double width,
+        double height,
+        string title,
+        bool isInverse,
+        Brush fill,
+        Brush stroke,
+        double strokeThickness,
+        string toolTipText)
+    {
+        Instance = instance;
+        Left = left;
+        Top = top;
+        Width = width;
+        Height = height;
+        Title = title;
+        IsInverse = isInverse;
+        Fill = fill;
+        Stroke = stroke;
+        StrokeThickness = strokeThickness;
+        ToolTipText = toolTipText;
+    }
+
+    public PrismInstance Instance { get; }
+
+    public double Left { get; }
+
+    public double Top { get; }
+
+    public double Width { get; }
+
+    public double Height { get; }
+
+    public string Title { get; }
+
+    public bool IsInverse { get; }
+
+    public Brush Fill { get; }
+
+    public Brush Stroke { get; }
+
+    public double StrokeThickness { get; }
+
+    public string ToolTipText { get; }
 }
 
 /// <summary>天赋树节点之间的一条连线（前置 → 升级）；两端都已投入点数时高亮。</summary>
@@ -634,6 +729,7 @@ public sealed class TalentViewModel : ObservableObject
     private IReadOnlyList<TalentEdgeViewModel> _edges = Array.Empty<TalentEdgeViewModel>();
     private IReadOnlyList<TalentCoreViewModel> _coreNodes = Array.Empty<TalentCoreViewModel>();
     private IReadOnlyList<TalentCoreLabelViewModel> _coreLabels = Array.Empty<TalentCoreLabelViewModel>();
+    private IReadOnlyList<PrismOverlayViewModel> _prismOverlays = Array.Empty<PrismOverlayViewModel>();
     private double _trackMarkerLeft = TalentLayout.ColumnX(0) - 2;
     private string _addedPointsText = "当前天赋板已加0点天赋";
     private string _talentPointsText = string.Empty;
@@ -689,6 +785,8 @@ public sealed class TalentViewModel : ObservableObject
 
         ReselectCommand = new RelayCommand(ClearActiveBoard);
         ClearCommand = new RelayCommand(ResetActiveBoardAllocation);
+        PrismConfig = new PrismConfigViewModel(_state, OnPrismConfigurationChanged);
+        PrismConfig.UpdateActiveBoard(ActiveSlot.Number, ActiveSlot.Board?.Board);
 
         _state.PropertyChanged += OnStatePropertyChanged;
         RefreshPointsText();
@@ -761,6 +859,16 @@ public sealed class TalentViewModel : ObservableObject
         private set => SetProperty(ref _coreLabels, value);
     }
 
+    /// <summary>当前天赋板上已安装棱镜 / 逆像的影响范围覆盖层。</summary>
+    public IReadOnlyList<PrismOverlayViewModel> PrismOverlays
+    {
+        get => _prismOverlays;
+        private set => SetProperty(ref _prismOverlays, value);
+    }
+
+    /// <summary>异度棱镜 / 逆像配置与养成（弹窗、左侧摘要、安装位置与校准）。</summary>
+    public PrismConfigViewModel PrismConfig { get; }
+
     /// <summary>刻度线上当前进度光带的 X（对应当前本板已加点数所在列）。</summary>
     public double TrackMarkerLeft
     {
@@ -817,6 +925,7 @@ public sealed class TalentViewModel : ObservableObject
             item.IsSelected = ReferenceEquals(item, slot);
         }
 
+        PrismConfig.UpdateActiveBoard(slot.Number, slot.Board?.Board);
         RebuildTree();
         RaiseStateChanged();
     }
@@ -834,6 +943,7 @@ public sealed class TalentViewModel : ObservableObject
         _state.Talents.SetBoard(slot.Number, board.Board);
         slot.Board = board;
         _state.NotifyTalentsChanged();
+        PrismConfig.UpdateActiveBoard(slot.Number, board.Board);
         RebuildTree();
         RaiseStateChanged();
     }
@@ -847,8 +957,16 @@ public sealed class TalentViewModel : ObservableObject
         }
 
         _state.Talents.ClearBoard(ActiveSlot.Number);
+        bool prismRemoved = _state.Prisms.UninstallFromBoard(ActiveSlot.Number);
         ActiveSlot.Board = null;
         _state.NotifyTalentsChanged();
+        if (prismRemoved)
+        {
+            _state.NotifyPrismsChanged();
+        }
+
+        PrismConfig.UpdateActiveBoard(ActiveSlot.Number, null);
+        PrismConfig.Refresh();
         RebuildTree();
         RaiseStateChanged();
     }
@@ -869,7 +987,9 @@ public sealed class TalentViewModel : ObservableObject
 
     private void AddPoint(string nodeId)
     {
-        if (!_state.Talents.TryAllocate(ActiveSlot.Number, nodeId, _state.TalentPoints))
+        PrismBoardContext? prism = _state.Prisms.ContextForBoard(
+            ActiveSlot.Number, _state.Talents.GetSlot(ActiveSlot.Number)?.Tree);
+        if (!_state.Talents.TryAllocate(ActiveSlot.Number, nodeId, _state.TalentPoints, prism))
         {
             return;
         }
@@ -880,7 +1000,9 @@ public sealed class TalentViewModel : ObservableObject
 
     private void RemovePoint(string nodeId)
     {
-        if (!_state.Talents.TryDeallocate(ActiveSlot.Number, nodeId))
+        PrismBoardContext? prism = _state.Prisms.ContextForBoard(
+            ActiveSlot.Number, _state.Talents.GetSlot(ActiveSlot.Number)?.Tree);
+        if (!_state.Talents.TryDeallocate(ActiveSlot.Number, nodeId, prism))
         {
             return;
         }
@@ -952,6 +1074,7 @@ public sealed class TalentViewModel : ObservableObject
             Edges = Array.Empty<TalentEdgeViewModel>();
             CoreNodes = Array.Empty<TalentCoreViewModel>();
             CoreLabels = Array.Empty<TalentCoreLabelViewModel>();
+            PrismOverlays = Array.Empty<PrismOverlayViewModel>();
             AddedPointsText = "当前天赋板已加0点天赋";
             TrackMarkerLeft = TalentLayout.ColumnX(0) - 2;
             RefreshPointsText();
@@ -961,6 +1084,7 @@ public sealed class TalentViewModel : ObservableObject
         TalentTree tree = allocation.Tree;
         int spent = allocation.Spent;
         int remaining = _state.Talents.Remaining(_state.TalentPoints);
+        PrismBoardContext? prism = _state.Prisms.ContextForBoard(ActiveSlot.Number, tree);
 
         var nodeVms = new Dictionary<string, TalentNodeViewModel>(tree.Nodes.Count, StringComparer.Ordinal);
         var nodes = new List<TalentNodeViewModel>(tree.Nodes.Count);
@@ -971,10 +1095,15 @@ public sealed class TalentViewModel : ObservableObject
             var vm = new TalentNodeViewModel(
                 node,
                 allocation.PointsOf(node.Id),
-                allocation.CanAllocate(node.Id, remaining),
+                allocation.CanAllocate(node.Id, remaining, prism),
                 spent,
                 prerequisite,
                 prerequisitePoints,
+                allocation.EffectiveMaxPoints(node, prism),
+                prism?.IsHostNode(node.Id) ?? false,
+                prism?.IsInAnyRange(node) ?? false,
+                prism?.IsMirrorTarget(node) ?? false,
+                prism?.EffectLinesFor(node) ?? Array.Empty<string>(),
                 AddPoint,
                 RemovePoint);
             nodeVms[node.Id] = vm;
@@ -1006,10 +1135,115 @@ public sealed class TalentViewModel : ObservableObject
         Edges = edges;
         CoreNodes = cores;
         CoreLabels = labels;
+        PrismOverlays = BuildPrismOverlays(prism);
         AddedPointsText = $"当前天赋板已加{spent}点天赋";
         int column = Math.Min(spent / TalentTreeRules.PointsPerColumn, TalentTreeRules.ColumnCount - 1);
         TrackMarkerLeft = TalentLayout.ColumnX(column) - 2;
         RefreshPointsText();
+    }
+
+    /// <summary>
+    /// 异度棱镜规则变化后的回调：若某块已加点的天赋板在新规则下不再合法（例如移除了额外加点 / 无视前置），
+    /// 重置该板加点，保证界面与核心状态始终合法。
+    /// </summary>
+    private void OnPrismConfigurationChanged()
+    {
+        bool resetAny = false;
+        for (int slotNumber = 1; slotNumber <= TalentRules.SlotCount; slotNumber++)
+        {
+            TalentBoardAllocation? allocation = _state.Talents.GetSlot(slotNumber);
+            if (allocation is null)
+            {
+                continue;
+            }
+
+            PrismBoardContext? context = _state.Prisms.ContextForBoard(slotNumber, allocation.Tree);
+            if (!allocation.ValidateWithPrism(context))
+            {
+                _state.Talents.ResetSlot(slotNumber);
+                resetAny = true;
+            }
+        }
+
+        if (resetAny)
+        {
+            _state.NotifyTalentsChanged();
+            PrismConfig.ReportStatus("异度棱镜规则变化导致部分天赋加点失效，相关天赋板加点已自动重置。");
+        }
+
+        RebuildTree();
+    }
+
+    private static IReadOnlyList<PrismOverlayViewModel> BuildPrismOverlays(PrismBoardContext? context)
+    {
+        if (context is null)
+        {
+            return Array.Empty<PrismOverlayViewModel>();
+        }
+
+        var overlays = new List<PrismOverlayViewModel>();
+        foreach (PrismInstance instance in context.Instances)
+        {
+            List<(int Column, int Row)> cells = instance.RangeShape
+                .CellsInBoard(instance.PrismColumn, instance.PrismRow)
+                .ToList();
+            if (cells.Count == 0)
+            {
+                continue;
+            }
+
+            int minColumn = cells.Min(c => c.Column);
+            int maxColumn = cells.Max(c => c.Column);
+            int minRow = cells.Min(c => c.Row);
+            int maxRow = cells.Max(c => c.Row);
+
+            double left = TalentLayout.ColumnX(minColumn) - 64;
+            double top = TalentLayout.RowY(minRow) - 48;
+            double width = (maxColumn - minColumn + 1) * 128;
+            double height = (maxRow - minRow + 1) * 96;
+
+            bool inverse = instance.IsInverse;
+            overlays.Add(new PrismOverlayViewModel(
+                instance,
+                left,
+                top,
+                width,
+                height,
+                $"{instance.Definition.ShortName} · {instance.RangeShape.ShortName}",
+                inverse,
+                PrismUiPalette.Create(inverse ? "#1F38BDF8" : "#26A78BFA"),
+                PrismUiPalette.Create(inverse ? "#38BDF8" : "#A78BFA"),
+                inverse ? 1.6 : 1.4,
+                BuildOverlayToolTip(instance)));
+        }
+
+        return overlays;
+    }
+
+    private static string BuildOverlayToolTip(PrismInstance instance)
+    {
+        var lines = new List<string>
+        {
+            instance.Definition.Name,
+            $"范围：{instance.RangeShape.Name}（棱镜位于第 {instance.RangeShape.AnchorRow} 行第 {instance.RangeShape.AnchorColumn} 列）",
+            $"安装位置：第 {instance.PrismColumn + 1} 列第 {instance.PrismRow + 1} 行",
+        };
+        if (!string.IsNullOrWhiteSpace(instance.Definition.FullBaseEffectText))
+        {
+            lines.Add($"基础效果：{instance.Definition.FullBaseEffectText.Replace('\n', ' ')}");
+        }
+
+        if (instance.RareAffix is { } rare)
+        {
+            lines.Add($"稀有：{rare.EffectText.Replace('\n', ' ')}");
+        }
+
+        if (instance.LegendaryAffix is { } legendary)
+        {
+            lines.Add($"传奇：{legendary.Text.Replace('\n', ' ')}");
+        }
+
+        return string.Join("\n", lines);
     }
 
     private void RaiseStateChanged()

@@ -1,0 +1,5727 @@
+{
+ "source": "https://tlidb.com/cn/Ethereal_Prism",
+ "fetchedAt": "2026-12-27",
+ "note": "异度棱镜 / 逆像数据：读取 tlidb「异度棱镜 Affix /393」「Item /31」「校准棱镜 - 帮助手册」、7 个范围形状页与 22 个特殊核心页。词缀池按效果文本去重并保留权重；逆像与异度棱镜各最多安装 1 个，安装在非核心天赋位置并覆盖其原本效果。",
+ "maxEtherealPrism": 1,
+ "maxInverseImage": 1,
+ "defaultAffixSlotCount": 3,
+ "rules": [
+  {
+   "id": "install-limit",
+   "text": "异度棱镜与逆像各最多安装 1 个。"
+  },
+  {
+   "id": "install-position",
+   "text": "安装在非核心天赋位置，覆盖其原本的效果。"
+  },
+  {
+   "id": "affix-slots",
+   "text": "每个异度棱镜拥有 1~3 个随机词缀孔位；第 1 个孔位为棱镜影响范围词缀，第 2 个孔位为棱镜附加效果词缀，第 3 个孔位为棱镜传奇机制效果词缀。"
+  },
+  {
+   "id": "calibration",
+   "text": "校准时会生成 3 个随机备选词缀，可在其中选择一个作为最终结果。"
+  },
+  {
+   "id": "leveler",
+   "text": "棱镜水平仪可在本次校准时刷新一次备选随机词缀（棱镜水平仪 I / II / III 分别对应第 1 / 2 / 3 个孔位）。"
+  },
+  {
+   "id": "restore",
+   "text": "已经拥有至少 1 条随机词缀的棱镜，可通过还原功能消耗特定材料进行还原；已达到可塑性上限的棱镜无法还原。"
+  },
+  {
+   "id": "range-anchor",
+   "text": "影响范围是由棱镜展开的矩形区域，棱镜位于该区域内的固定行 / 列（见各范围形状）。"
+  },
+  {
+   "id": "inverse-mirror",
+   "text": "逆像：将范围内所有天赋镜像映射到镜像区域，映射区域内的所有天赋无前置需求；未淬亮词缀固定为 -100%。"
+  },
+  {
+   "id": "core-replace",
+   "text": "特殊棱镜的基础词缀可替换进阶天赋板的核心天赋；异化核心天赋不再替换，而是为当前天赋板核心天赋附加对应效果，并附带一种负面效果。"
+  }
+ ],
+ "shapes": [
+  {
+   "id": "1x1",
+   "name": "1 × 1 矩形",
+   "shortName": "1×1",
+   "width": 1,
+   "height": 1,
+   "anchorRow": 1,
+   "anchorColumn": 1,
+   "text": "默认影响范围（1 × 1 矩形）",
+   "rule": "未校准时棱镜只影响自身所在的天赋位置。",
+   "source": "",
+   "isDefault": true
+  },
+  {
+   "id": "3x3",
+   "name": "3 × 3 矩形",
+   "shortName": "3×3",
+   "width": 3,
+   "height": 3,
+   "anchorRow": 2,
+   "anchorColumn": 2,
+   "text": "影响范围扩大至 3 × 3 矩形",
+   "rule": "影响范围是由棱镜展开的一片区域，决定了能够影响到哪些天赋。\n棱镜位于影响范围的第2行第2列。",
+   "source": "https://tlidb.com/cn/3x3_Rectangle",
+   "isDefault": false
+  },
+  {
+   "id": "3x4",
+   "name": "3 × 4 矩形",
+   "shortName": "3×4",
+   "width": 3,
+   "height": 4,
+   "anchorRow": 2,
+   "anchorColumn": 2,
+   "text": "影响范围扩大至 3 × 4 矩形",
+   "rule": "影响范围是由棱镜展开的一片区域，决定了能够影响到哪些天赋。\n棱镜位于影响范围的第2行第2列。",
+   "source": "https://tlidb.com/cn/3x4_Rectangle",
+   "isDefault": false
+  },
+  {
+   "id": "4x3",
+   "name": "4 × 3 矩形",
+   "shortName": "4×3",
+   "width": 4,
+   "height": 3,
+   "anchorRow": 2,
+   "anchorColumn": 2,
+   "text": "影响范围扩大至 4 × 3 矩形",
+   "rule": "影响范围是由棱镜展开的一片区域，决定了能够影响到哪些天赋。\n棱镜位于影响范围的第2行第2列。",
+   "source": "https://tlidb.com/cn/4x3_Rectangle",
+   "isDefault": false
+  },
+  {
+   "id": "2x2",
+   "name": "2 × 2 矩形",
+   "shortName": "2×2",
+   "width": 2,
+   "height": 2,
+   "anchorRow": 1,
+   "anchorColumn": 1,
+   "text": "影响范围扩大至 2 × 2 矩形",
+   "rule": "影响范围是由棱镜展开的一片区域，决定了能够影响到哪些天赋。\n棱镜位于影响范围的第1行第1列。",
+   "source": "https://tlidb.com/cn/2x2_Rectangle",
+   "isDefault": false
+  },
+  {
+   "id": "7x1",
+   "name": "7 × 1 矩形",
+   "shortName": "7×1",
+   "width": 7,
+   "height": 1,
+   "anchorRow": 1,
+   "anchorColumn": 4,
+   "text": "影响范围扩大至 7 × 1 矩形",
+   "rule": "影响范围是由棱镜展开的一片区域，决定了能够影响到哪些天赋。\n棱镜位于影响范围的第1行第4列。",
+   "source": "https://tlidb.com/cn/7x1_Rectangle",
+   "isDefault": false
+  },
+  {
+   "id": "2x4",
+   "name": "2 × 4 矩形",
+   "shortName": "2×4",
+   "width": 2,
+   "height": 4,
+   "anchorRow": 2,
+   "anchorColumn": 1,
+   "text": "影响范围扩大至 2 × 4 矩形",
+   "rule": "影响范围是由棱镜展开的一片区域，决定了能够影响到哪些天赋。\n棱镜位于影响范围的第2行第1列。",
+   "source": "https://tlidb.com/cn/2x4_Rectangle",
+   "isDefault": false
+  },
+  {
+   "id": "4x2",
+   "name": "4 × 2 矩形",
+   "shortName": "4×2",
+   "width": 4,
+   "height": 2,
+   "anchorRow": 1,
+   "anchorColumn": 2,
+   "text": "影响范围扩大至 4 × 2 矩形",
+   "rule": "影响范围是由棱镜展开的一片区域，决定了能够影响到哪些天赋。\n棱镜位于影响范围的第1行第2列。",
+   "source": "https://tlidb.com/cn/4x2_Rectangle",
+   "isDefault": false
+  }
+ ],
+ "prisms": [
+  {
+   "id": "ethereal-prism-haze",
+   "name": "异度棱镜：朦胧",
+   "shortName": "朦胧",
+   "slug": "Ethereal_Prism_Haze",
+   "kind": "normal",
+   "isInverse": false,
+   "icon": "ethereal-prism-haze.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/Item/UI_S12_LengJing_Blue00.webp",
+   "baseEffectText": "",
+   "baseEffectLines": [],
+   "baseModifierIds": [],
+   "description": "（异度棱镜与逆像各最多安装1个）\n安装在非核心天赋位置，覆盖其原本的效果。",
+   "baseAffixId": "",
+   "baseAffixKind": "",
+   "coreName": "",
+   "coreSlug": "",
+   "coreEffectText": ""
+  },
+  {
+   "id": "ethereal-prism-phantasmagoria",
+   "name": "异度棱镜：诡幻",
+   "shortName": "诡幻",
+   "slug": "Ethereal_Prism_Phantasmagoria",
+   "kind": "special",
+   "isInverse": false,
+   "icon": "ethereal-prism-phantasmagoria.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/Item/UI_S12_LengJing_Purple_guihuan01.webp",
+   "baseEffectText": "+75% 该棱镜上的随机词缀的效果",
+   "baseEffectLines": [
+    "+75% 该棱镜上的随机词缀的效果"
+   ],
+   "baseModifierIds": [
+    "1204200001"
+   ],
+   "description": "（异度棱镜与逆像各最多安装1个）\n安装在非核心天赋位置，覆盖其原本的效果。",
+   "baseAffixId": "1204200001",
+   "baseAffixKind": "random-affix-bonus",
+   "coreName": "",
+   "coreSlug": "",
+   "coreEffectText": ""
+  },
+  {
+   "id": "ethereal-prism-one-for-all",
+   "name": "异度棱镜：一荣俱荣",
+   "shortName": "一荣俱荣",
+   "slug": "Ethereal_Prism_One_For_All",
+   "kind": "special",
+   "isInverse": false,
+   "icon": "ethereal-prism-one-for-all.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/Item/UI_S12_LengJing_Purple02.webp",
+   "baseEffectText": "用一荣俱荣替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "baseEffectLines": [
+    "用一荣俱荣替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "baseModifierIds": [
+    "1204210021"
+   ],
+   "description": "（异度棱镜与逆像各最多安装1个）\n安装在非核心天赋位置，覆盖其原本的效果。",
+   "baseAffixId": "1204210021",
+   "baseAffixKind": "core-replace",
+   "coreName": "一荣俱荣",
+   "coreSlug": "One_For_All",
+   "coreEffectText": "获得 50% 火焰抗性的冰冷与闪电抗性"
+  },
+  {
+   "id": "ethereal-prism-unwavering-fortress",
+   "name": "异度棱镜：不动如山",
+   "shortName": "不动如山",
+   "slug": "Ethereal_Prism_Unwavering_Fortress",
+   "kind": "special",
+   "isInverse": false,
+   "icon": "ethereal-prism-unwavering-fortress.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/Item/UI_S12_LengJing_Purple03.webp",
+   "baseEffectText": "用不动如山替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "baseEffectLines": [
+    "用不动如山替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "baseModifierIds": [
+    "1204210031"
+   ],
+   "description": "（异度棱镜与逆像各最多安装1个）\n安装在非核心天赋位置，覆盖其原本的效果。",
+   "baseAffixId": "1204210031",
+   "baseAffixKind": "core-replace",
+   "coreName": "不动如山",
+   "coreSlug": "Unwavering_Fortress",
+   "coreEffectText": "每隔 10 秒，获得等同于护甲值 1.5% 的防护，吸收 100% 受到的非真实伤害，再次获得时刷新防护值\n最大生命值固定为 100\n你的闪避值和最大护盾恒定为 0"
+  },
+  {
+   "id": "ethereal-prism-unstoppable-force",
+   "name": "异度棱镜：所向披靡",
+   "shortName": "所向披靡",
+   "slug": "Ethereal_Prism_Unstoppable_Force",
+   "kind": "special",
+   "isInverse": false,
+   "icon": "ethereal-prism-unstoppable-force.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/Item/UI_S12_LengJing_Purple04.webp",
+   "baseEffectText": "用所向披靡替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "baseEffectLines": [
+    "用所向披靡替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "baseModifierIds": [
+    "1204210041"
+   ],
+   "description": "（异度棱镜与逆像各最多安装1个）\n安装在非核心天赋位置，覆盖其原本的效果。",
+   "baseAffixId": "1204210041",
+   "baseAffixKind": "core-replace",
+   "coreName": "所向披靡",
+   "coreSlug": "Unstoppable_Force",
+   "coreEffectText": "连携技能的终结技处于连续攻击状态时，必定造成相当于最大连续攻击计数的伤害"
+  },
+  {
+   "id": "ethereal-prism-hares-agility",
+   "name": "异度棱镜：动若脱兔",
+   "shortName": "动若脱兔",
+   "slug": "Ethereal_Prism_Hares_Agility",
+   "kind": "special",
+   "isInverse": false,
+   "icon": "ethereal-prism-hares-agility.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/Item/UI_S12_LengJing_Purple05.webp",
+   "baseEffectText": "用动若脱兔替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "baseEffectLines": [
+    "用动若脱兔替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "baseModifierIds": [
+    "1204210051"
+   ],
+   "description": "（异度棱镜与逆像各最多安装1个）\n安装在非核心天赋位置，覆盖其原本的效果。",
+   "baseAffixId": "1204210051",
+   "baseAffixKind": "core-replace",
+   "coreName": "动若脱兔",
+   "coreSlug": "Hares_Agility",
+   "coreEffectText": "离开静止状态时，获得 1 层增益，增益持续 2 秒，上限 5 层\n每层增益额外 +14% 对近处敌人造成的伤害，+8% 攻击速度"
+  },
+  {
+   "id": "ethereal-prism-sweeping-fury",
+   "name": "异度棱镜：风卷残云",
+   "shortName": "风卷残云",
+   "slug": "Ethereal_Prism_Sweeping_Fury",
+   "kind": "special",
+   "isInverse": false,
+   "icon": "ethereal-prism-sweeping-fury.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/Item/UI_S12_LengJing_Purple06.webp",
+   "baseEffectText": "用风卷残云替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "baseEffectLines": [
+    "用风卷残云替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "baseModifierIds": [
+    "1204210061"
+   ],
+   "description": "（异度棱镜与逆像各最多安装1个）\n安装在非核心天赋位置，覆盖其原本的效果。",
+   "baseAffixId": "1204210061",
+   "baseAffixKind": "core-replace",
+   "coreName": "风卷残云",
+   "coreSlug": "Sweeping_Fury",
+   "coreEffectText": "核心远程直射投射物技能击中时，有 100% 几率额外释放核心技能，额外释放的技能投射物环形发射，且额外 -60% 伤害，该效果有 0.03 秒间隔。无法对哨卫、坠落和引导技能生效。\n投射物数量上限为 5\n+2 直射投射物穿透次数"
+  },
+  {
+   "id": "ethereal-prism-keen-intellect",
+   "name": "异度棱镜：神机妙算",
+   "shortName": "神机妙算",
+   "slug": "Ethereal_Prism_Keen_Intellect",
+   "kind": "special",
+   "isInverse": false,
+   "icon": "ethereal-prism-keen-intellect.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/Item/UI_S12_LengJing_Purple08.webp",
+   "baseEffectText": "用神机妙算替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "baseEffectLines": [
+    "用神机妙算替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "baseModifierIds": [
+    "1204210081"
+   ],
+   "description": "（异度棱镜与逆像各最多安装1个）\n安装在非核心天赋位置，覆盖其原本的效果。",
+   "baseAffixId": "1204210081",
+   "baseAffixKind": "core-replace",
+   "coreName": "神机妙算",
+   "coreSlug": "Keen_Intellect",
+   "coreEffectText": "根据装备的不同法术技能的数量，获得各种不同的增益效果：每装备一个激发技能，额外 +13% 法术伤害（叠乘）\n每装备一个诅咒技能， +6% 元素和腐蚀抗性穿透， +6% 护甲减伤穿透\n每装备一个防护技能，额外 +13% 最大魔力（叠乘）\n每装备一个位移技能，额外 +13% 施法速度（叠乘）"
+  },
+  {
+   "id": "ethereal-prism-towering-presence",
+   "name": "异度棱镜：盛气凌人",
+   "shortName": "盛气凌人",
+   "slug": "Ethereal_Prism_Towering_Presence",
+   "kind": "special",
+   "isInverse": false,
+   "icon": "ethereal-prism-towering-presence.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/Item/UI_S12_LengJing_Purple09.webp",
+   "baseEffectText": "用盛气凌人替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "baseEffectLines": [
+    "用盛气凌人替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "baseModifierIds": [
+    "1204210091"
+   ],
+   "description": "（异度棱镜与逆像各最多安装1个）\n安装在非核心天赋位置，覆盖其原本的效果。",
+   "baseAffixId": "1204210091",
+   "baseAffixKind": "core-replace",
+   "coreName": "盛气凌人",
+   "coreSlug": "Towering_Presence",
+   "coreEffectText": "附加主手武器伤害的 100% 至法术\n附加主手武器暴击值的 75% 至法术技能基础暴击值\n额外 -99% 异常伤害"
+  },
+  {
+   "id": "ethereal-prism-spell-ripple",
+   "name": "异度棱镜：推波助澜",
+   "shortName": "推波助澜",
+   "slug": "Ethereal_Prism_Spell_Ripple",
+   "kind": "special",
+   "isInverse": false,
+   "icon": "ethereal-prism-spell-ripple.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/Item/UI_S12_LengJing_Purple10.webp",
+   "baseEffectText": "用推波助澜替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "baseEffectLines": [
+    "用推波助澜替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "baseModifierIds": [
+    "1204210111"
+   ],
+   "description": "（异度棱镜与逆像各最多安装1个）\n安装在非核心天赋位置，覆盖其原本的效果。",
+   "baseAffixId": "1204210111",
+   "baseAffixKind": "core-replace",
+   "coreName": "推波助澜",
+   "coreSlug": "Spell_Ripple",
+   "coreEffectText": "法术技能击中时，有 50% 几率生成一道脉冲，造成 150% 击中伤害的真实伤害，该效果有 0.03 秒间隔"
+  },
+  {
+   "id": "ethereal-prism-juggernaut",
+   "name": "异度棱镜：势不可挡",
+   "shortName": "势不可挡",
+   "slug": "Ethereal_Prism_Juggernaut",
+   "kind": "special",
+   "isInverse": false,
+   "icon": "ethereal-prism-juggernaut.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/Item/UI_S12_LengJing_Purple11.webp",
+   "baseEffectText": "用势不可挡替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "baseEffectLines": [
+    "用势不可挡替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "baseModifierIds": [
+    "1204210121"
+   ],
+   "description": "（异度棱镜与逆像各最多安装1个）\n安装在非核心天赋位置，覆盖其原本的效果。",
+   "baseAffixId": "1204210121",
+   "baseAffixKind": "core-replace",
+   "coreName": "势不可挡",
+   "coreSlug": "Juggernaut",
+   "coreEffectText": "暴击时，使敌人降低 10% 护甲、2% 元素抗性和腐蚀抗性，持续 8 秒，最多叠加 10 层"
+  },
+  {
+   "id": "ethereal-prism-adaptive-defense",
+   "name": "异度棱镜：刚柔并济",
+   "shortName": "刚柔并济",
+   "slug": "Ethereal_Prism_Adaptive_Defense",
+   "kind": "special",
+   "isInverse": false,
+   "icon": "ethereal-prism-adaptive-defense.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/Item/UI_S12_LengJing_Purple12.webp",
+   "baseEffectText": "用刚柔并济替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "baseEffectLines": [
+    "用刚柔并济替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "baseModifierIds": [
+    "1204210131"
+   ],
+   "description": "（异度棱镜与逆像各最多安装1个）\n安装在非核心天赋位置，覆盖其原本的效果。",
+   "baseAffixId": "1204210131",
+   "baseAffixKind": "core-replace",
+   "coreName": "刚柔并济",
+   "coreSlug": "Adaptive_Defense",
+   "coreEffectText": "如果最近未被击中，+40% 受伤缓冲。被击中时，该效果继续生效 4 秒\n如果最近被击中，每 0.5 秒获得 1 层偏斜"
+  },
+  {
+   "id": "ethereal-prism-unmatched-valor",
+   "name": "异度棱镜：万夫之勇",
+   "shortName": "万夫之勇",
+   "slug": "Ethereal_Prism_Unmatched_Valor",
+   "kind": "special",
+   "isInverse": false,
+   "icon": "ethereal-prism-unmatched-valor.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/Item/UI_S12_LengJing_Purple13.webp",
+   "baseEffectText": "用万夫之勇替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "baseEffectLines": [
+    "用万夫之勇替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "baseModifierIds": [
+    "1204210141"
+   ],
+   "description": "（异度棱镜与逆像各最多安装1个）\n安装在非核心天赋位置，覆盖其原本的效果。",
+   "baseAffixId": "1204210141",
+   "baseAffixKind": "core-replace",
+   "coreName": "万夫之勇",
+   "coreSlug": "Unmatched_Valor",
+   "coreEffectText": "固定拥有 130 点战意值"
+  },
+  {
+   "id": "ethereal-prism-self-delusion",
+   "name": "异度棱镜：自欺欺人",
+   "shortName": "自欺欺人",
+   "slug": "Ethereal_Prism_Self-Delusion",
+   "kind": "special",
+   "isInverse": false,
+   "icon": "ethereal-prism-self-delusion.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/Item/UI_S12_LengJing_Purple14.webp",
+   "baseEffectText": "用自欺欺人替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "baseEffectLines": [
+    "用自欺欺人替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "baseModifierIds": [
+    "1204210151"
+   ],
+   "description": "（异度棱镜与逆像各最多安装1个）\n安装在非核心天赋位置，覆盖其原本的效果。",
+   "baseAffixId": "1204210151",
+   "baseAffixKind": "core-replace",
+   "coreName": "自欺欺人",
+   "coreSlug": "Self-Delusion",
+   "coreEffectText": "敌人每拥有一种控制类状态，额外 +12% 对其造成的腐蚀伤害\n施加的控制类状态反射自身"
+  },
+  {
+   "id": "ethereal-prism-escalating-affliction",
+   "name": "异度棱镜：变本加厉",
+   "shortName": "变本加厉",
+   "slug": "Ethereal_Prism_Escalating_Affliction",
+   "kind": "special",
+   "isInverse": false,
+   "icon": "ethereal-prism-escalating-affliction.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/Item/UI_S12_LengJing_Purple15.webp",
+   "baseEffectText": "用变本加厉替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "baseEffectLines": [
+    "用变本加厉替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "baseModifierIds": [
+    "1204210161"
+   ],
+   "description": "（异度棱镜与逆像各最多安装1个）\n安装在非核心天赋位置，覆盖其原本的效果。",
+   "baseAffixId": "1204210161",
+   "baseAffixKind": "core-replace",
+   "coreName": "变本加厉",
+   "coreSlug": "Escalating_Affliction",
+   "coreEffectText": "每点加剧值效果替换为：额外 +0.1% - +3% 受到的持续伤害，且现在每隔 1 秒刷新一次，受到伤害幸运加成\n对最大伤害加成与额外加成的 90% 同样于持续伤害"
+  },
+  {
+   "id": "ethereal-prism-commanders-gambit",
+   "name": "异度棱镜：三军夺帅",
+   "shortName": "三军夺帅",
+   "slug": "Ethereal_Prism_Commanders_Gambit",
+   "kind": "special",
+   "isInverse": false,
+   "icon": "ethereal-prism-commanders-gambit.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/Item/UI_S12_LengJing_Purple17.webp",
+   "baseEffectText": "用三军夺帅替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "baseEffectLines": [
+    "用三军夺帅替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "baseModifierIds": [
+    "1204210181"
+   ],
+   "description": "（异度棱镜与逆像各最多安装1个）\n安装在非核心天赋位置，覆盖其原本的效果。",
+   "baseAffixId": "1204210181",
+   "baseAffixKind": "core-replace",
+   "coreName": "三军夺帅",
+   "coreSlug": "Commanders_Gambit",
+   "coreEffectText": "额外 -100% 坚韧祝福、灵动祝福、聚能祝福效果\n获得任意祝福时，周围 10 米内的召唤物也获得对应祝福\n召唤物的祝福上限等同于你的祝福上限的三倍"
+  },
+  {
+   "id": "ethereal-prism-circle-of-life",
+   "name": "异度棱镜：生生不息",
+   "shortName": "生生不息",
+   "slug": "Ethereal_Prism_Circle_of_Life",
+   "kind": "special",
+   "isInverse": false,
+   "icon": "ethereal-prism-circle-of-life.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/Item/UI_S12_LengJing_Purple18.webp",
+   "baseEffectText": "用生生不息替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "baseEffectLines": [
+    "用生生不息替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "baseModifierIds": [
+    "1204210191"
+   ],
+   "description": "（异度棱镜与逆像各最多安装1个）\n安装在非核心天赋位置，覆盖其原本的效果。",
+   "baseAffixId": "1204210191",
+   "baseAffixKind": "core-replace",
+   "coreName": "生生不息",
+   "coreSlug": "Circle_of_Life",
+   "coreEffectText": "每隔 1 秒，获得等同于距离自身最近的魔灵 80% 的生长值，且生长值获得与统御值相同的回归速度\n每拥有 10 点生长值，魔灵额外 +1% 伤害，自身额外 +0.1% 体型、 +0.5% 技能范围"
+  },
+  {
+   "id": "ethereal-prism-miraculous-touch",
+   "name": "异度棱镜：妙手回春",
+   "shortName": "妙手回春",
+   "slug": "Ethereal_Prism_Miraculous_Touch",
+   "kind": "special",
+   "isInverse": false,
+   "icon": "ethereal-prism-miraculous-touch.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/Item/UI_S12_LengJing_Purple19.webp",
+   "baseEffectText": "用妙手回春替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "baseEffectLines": [
+    "用妙手回春替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "baseModifierIds": [
+    "1204210201"
+   ],
+   "description": "（异度棱镜与逆像各最多安装1个）\n安装在非核心天赋位置，覆盖其原本的效果。",
+   "baseAffixId": "1204210201",
+   "baseAffixKind": "core-replace",
+   "coreName": "妙手回春",
+   "coreSlug": "Miraculous_Touch",
+   "coreEffectText": "释放灵药技能时，触发妙手偶得\n灵药技能每秒获得 1 充能进度"
+  },
+  {
+   "id": "ethereal-prism-dark-advance",
+   "name": "异度棱镜：兵临城下",
+   "shortName": "兵临城下",
+   "slug": "Ethereal_Prism_Dark_Advance",
+   "kind": "special",
+   "isInverse": false,
+   "icon": "ethereal-prism-dark-advance.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/Item/UI_S12_LengJing_Purple20.webp",
+   "baseEffectText": "用兵临城下替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "baseEffectLines": [
+    "用兵临城下替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "baseModifierIds": [
+    "1204210211"
+   ],
+   "description": "（异度棱镜与逆像各最多安装1个）\n安装在非核心天赋位置，覆盖其原本的效果。",
+   "baseAffixId": "1204210211",
+   "baseAffixKind": "core-replace",
+   "coreName": "兵临城下",
+   "coreSlug": "Dark_Advance",
+   "coreEffectText": "释放黑暗之门时，向指定方向位移一段距离\n黑暗之门 +3 充能点数上限\n黑暗之门额外 +50% 冷却回复速度\n如果最近释放过黑暗之门，额外 +30% 召唤物伤害"
+  },
+  {
+   "id": "ethereal-prism-effortless-command",
+   "name": "异度棱镜：运筹帷幄",
+   "shortName": "运筹帷幄",
+   "slug": "Ethereal_Prism_Effortless_Command",
+   "kind": "special",
+   "isInverse": false,
+   "icon": "ethereal-prism-effortless-command.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/Item/UI_S12_LengJing_Purple21.webp",
+   "baseEffectText": "用运筹帷幄替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "baseEffectLines": [
+    "用运筹帷幄替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "baseModifierIds": [
+    "1204210231"
+   ],
+   "description": "（异度棱镜与逆像各最多安装1个）\n安装在非核心天赋位置，覆盖其原本的效果。",
+   "baseAffixId": "1204210231",
+   "baseAffixKind": "core-replace",
+   "coreName": "运筹帷幄",
+   "coreSlug": "Effortless_Command",
+   "coreEffectText": "+1000 最大能量值"
+  },
+  {
+   "id": "ethereal-prism-crushing-blast",
+   "name": "异度棱镜：摧枯拉朽",
+   "shortName": "摧枯拉朽",
+   "slug": "Ethereal_Prism_Crushing_Blast",
+   "kind": "special",
+   "isInverse": false,
+   "icon": "ethereal-prism-crushing-blast.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/Item/UI_S12_LengJing_Purple22.webp",
+   "baseEffectText": "用摧枯拉朽替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "baseEffectLines": [
+    "用摧枯拉朽替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "baseModifierIds": [
+    "1204210241"
+   ],
+   "description": "（异度棱镜与逆像各最多安装1个）\n安装在非核心天赋位置，覆盖其原本的效果。",
+   "baseAffixId": "1204210241",
+   "baseAffixKind": "core-replace",
+   "coreName": "摧枯拉朽",
+   "coreSlug": "Crushing_Blast",
+   "coreEffectText": "攻击或法术击败敌人 25% 几率爆炸，对半径 6 米内的敌人造成被击败的敌人最大生命 250% 的真实伤害\n额外 +30% 对劲敌造成的伤害"
+  },
+  {
+   "id": "ethereal-prism-storms-command",
+   "name": "异度棱镜：叱咤风云",
+   "shortName": "叱咤风云",
+   "slug": "Ethereal_Prism_Storms_Command",
+   "kind": "special",
+   "isInverse": false,
+   "icon": "ethereal-prism-storms-command.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/Item/UI_S12_LengJing_Purple24.webp",
+   "baseEffectText": "用叱咤风云替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "baseEffectLines": [
+    "用叱咤风云替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "baseModifierIds": [
+    "1204210261"
+   ],
+   "description": "（异度棱镜与逆像各最多安装1个）\n安装在非核心天赋位置，覆盖其原本的效果。",
+   "baseAffixId": "1204210261",
+   "baseAffixKind": "core-replace",
+   "coreName": "叱咤风云",
+   "coreSlug": "Storms_Command",
+   "coreEffectText": "每释放一个不同的战吼，额外 +35% 攻击伤害， 持续 8 秒\n额外 -99% 激发技能与防护技能效果"
+  },
+  {
+   "id": "ethereal-prism-fires-allure",
+   "name": "异度棱镜：引火上身",
+   "shortName": "引火上身",
+   "slug": "Ethereal_Prism_Fires_Allure",
+   "kind": "special",
+   "isInverse": false,
+   "icon": "ethereal-prism-fires-allure.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/Item/UI_S12_LengJing_Purple25.webp",
+   "baseEffectText": "用引火上身替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "baseEffectLines": [
+    "用引火上身替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "baseModifierIds": [
+    "1204210271"
+   ],
+   "description": "（异度棱镜与逆像各最多安装1个）\n安装在非核心天赋位置，覆盖其原本的效果。",
+   "baseAffixId": "1204210271",
+   "baseAffixKind": "core-replace",
+   "coreName": "引火上身",
+   "coreSlug": "Fires_Allure",
+   "coreEffectText": "施加烧灼代替点燃\n周围 10 米内的敌人每有 1 层烧灼， -10% 火焰抗性"
+  },
+  {
+   "id": "ethereal-prism-fiery-fantasy",
+   "name": "异度棱镜：异想天开",
+   "shortName": "异想天开",
+   "slug": "Ethereal_Prism_Fiery_Fantasy",
+   "kind": "special",
+   "isInverse": false,
+   "icon": "ethereal-prism-fiery-fantasy.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/Item/UI_S12_LengJing_Purple26.webp",
+   "baseEffectText": "用异想天开替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "baseEffectLines": [
+    "用异想天开替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "baseModifierIds": [
+    "1204210281"
+   ],
+   "description": "（异度棱镜与逆像各最多安装1个）\n安装在非核心天赋位置，覆盖其原本的效果。",
+   "baseAffixId": "1204210281",
+   "baseAffixKind": "core-replace",
+   "coreName": "异想天开",
+   "coreSlug": "Fiery_Fantasy",
+   "coreEffectText": "每拥有 +1% 超过 100% 的点燃几率，额外 +3% 点燃伤害，最多额外 +150%\n每拥有 +1% 超过 100% 的凋零几率，额外 +3% 凋零伤害，最多额外 +150%\n每拥有 +1% 超过 100% 的创伤几率，额外 +3% 创伤伤害，最多额外 +150%"
+  },
+  {
+   "id": "inverse-image",
+   "name": "逆像",
+   "shortName": "逆像",
+   "slug": "Inverse_Image",
+   "kind": "inverse",
+   "isInverse": true,
+   "icon": "inverse-image.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/Item/UI_S12_LengJing_Golden01.webp",
+   "baseEffectText": "将范围内所有天赋镜像映射到镜像区域，映射区域内的所有天赋无前置需求。\n-100% 映射后的所有小型天赋效果\n-100% 映射后的所有中型天赋效果\n-100% 映射后的所有传奇中型天赋效果",
+   "baseEffectLines": [
+    "将范围内所有天赋镜像映射到镜像区域，映射区域内的所有天赋无前置需求。",
+    "-100% 映射后的所有小型天赋效果",
+    "-100% 映射后的所有中型天赋效果",
+    "-100% 映射后的所有传奇中型天赋效果"
+   ],
+   "baseModifierIds": [
+    "1224725001",
+    "1224626031",
+    "1224626041",
+    "1224626051"
+   ],
+   "description": "（异度棱镜与逆像各最多安装1个）\n安装在非核心天赋位置，覆盖其原本的效果。\n随机1-3个词缀栏被淬亮",
+   "baseAffixId": "inverse.mirror",
+   "baseAffixKind": "inverse",
+   "coreName": "",
+   "coreSlug": "",
+   "coreEffectText": ""
+  }
+ ],
+ "materials": [
+  {
+   "id": "prism-gauge-rare",
+   "name": "棱镜校尺-稀有",
+   "shortName": "棱镜校尺-稀有",
+   "slug": "Prism_Gauge_-_Rare",
+   "kind": "normal",
+   "isInverse": false,
+   "icon": "prism-gauge-rare.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/Item/UI_S12_LengJing_dazao02.webp",
+   "baseEffectText": "",
+   "baseEffectLines": [],
+   "baseModifierIds": [],
+   "description": "可用于校准棱镜"
+  },
+  {
+   "id": "prism-gauge-legendary",
+   "name": "棱镜校尺-传奇",
+   "shortName": "棱镜校尺-传奇",
+   "slug": "Prism_Gauge_-_Legendary",
+   "kind": "normal",
+   "isInverse": false,
+   "icon": "prism-gauge-legendary.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/Item/UI_S12_LengJing_dazao01.webp",
+   "baseEffectText": "",
+   "baseEffectLines": [],
+   "baseModifierIds": [],
+   "description": "可用于校准棱镜"
+  },
+  {
+   "id": "prism-level-i",
+   "name": "棱镜水平仪 I",
+   "shortName": "棱镜水平仪 I",
+   "slug": "Prism_Level_I",
+   "kind": "normal",
+   "isInverse": false,
+   "icon": "prism-level-i.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/Item/UI_Item_S12_LengJing_dazao03.webp",
+   "baseEffectText": "",
+   "baseEffectLines": [],
+   "baseModifierIds": [],
+   "description": ""
+  },
+  {
+   "id": "prism-level-ii",
+   "name": "棱镜水平仪 II",
+   "shortName": "棱镜水平仪 II",
+   "slug": "Prism_Level_II",
+   "kind": "normal",
+   "isInverse": false,
+   "icon": "prism-level-ii.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/Item/UI_Item_S12_LengJing_dazao04.webp",
+   "baseEffectText": "",
+   "baseEffectLines": [],
+   "baseModifierIds": [],
+   "description": ""
+  },
+  {
+   "id": "prism-level-iii",
+   "name": "棱镜水平仪 III",
+   "shortName": "棱镜水平仪 III",
+   "slug": "Prism_Level_III",
+   "kind": "normal",
+   "isInverse": false,
+   "icon": "prism-level-iii.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/Item/UI_Item_S12_LengJing_dazao05.webp",
+   "baseEffectText": "",
+   "baseEffectLines": [],
+   "baseModifierIds": [],
+   "description": ""
+  },
+  {
+   "id": "prism-repairer",
+   "name": "棱镜修复仪",
+   "shortName": "棱镜修复仪",
+   "slug": "Prism_Repairer",
+   "kind": "normal",
+   "isInverse": false,
+   "icon": "prism-repairer.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/Item/128/UI_Item_S12_LengJing_dazao06_128.webp",
+   "baseEffectText": "",
+   "baseEffectLines": [],
+   "baseModifierIds": [],
+   "description": ""
+  }
+ ],
+ "baseAffixes": [
+  {
+   "id": "1204200001",
+   "text": "+75% 该棱镜上的随机词缀的效果",
+   "lines": [
+    "+75% 该棱镜上的随机词缀的效果"
+   ],
+   "kind": "random-affix-bonus",
+   "modifierIds": [
+    "1204200001"
+   ],
+   "coreName": "",
+   "coreSlug": "",
+   "coreEffectText": ""
+  },
+  {
+   "id": "1204200101",
+   "text": "为巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋附加额外效果：\n持单手武器时，额外 +12% 攻击伤害\n额外 +12% 双手武器基础伤害",
+   "lines": [
+    "为巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋附加额外效果：",
+    "持单手武器时，额外 +12% 攻击伤害",
+    "额外 +12% 双手武器基础伤害"
+   ],
+   "kind": "core-bonus",
+   "modifierIds": [
+    "1204200101",
+    "1204404001"
+   ],
+   "coreName": "",
+   "coreSlug": "",
+   "coreEffectText": ""
+  },
+  {
+   "id": "1204200102",
+   "text": "为巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋附加额外效果：\n静止时，额外 +12% 攻击伤害和攻击造成的异常伤害，额外 -5% 受到的伤害",
+   "lines": [
+    "为巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋附加额外效果：",
+    "静止时，额外 +12% 攻击伤害和攻击造成的异常伤害，额外 -5% 受到的伤害"
+   ],
+   "kind": "core-bonus",
+   "modifierIds": [
+    "1204200102",
+    "1204404002"
+   ],
+   "coreName": "",
+   "coreSlug": "",
+   "coreEffectText": ""
+  },
+  {
+   "id": "1204200104",
+   "text": "为巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋附加额外效果：\n每有 +5% 移动速度，额外 +1% 伤害，最多 +12%",
+   "lines": [
+    "为巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋附加额外效果：",
+    "每有 +5% 移动速度，额外 +1% 伤害，最多 +12%"
+   ],
+   "kind": "core-bonus",
+   "modifierIds": [
+    "1204200104",
+    "1204404004"
+   ],
+   "coreName": "",
+   "coreSlug": "",
+   "coreEffectText": ""
+  },
+  {
+   "id": "1204200105",
+   "text": "为巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋附加额外效果：\n周围 10 米内有劲敌时，额外 +12% 攻击伤害与攻击造成的异常伤害\n周围 10 米内没有劲敌时，+50% 技能范围",
+   "lines": [
+    "为巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋附加额外效果：",
+    "周围 10 米内有劲敌时，额外 +12% 攻击伤害与攻击造成的异常伤害",
+    "周围 10 米内没有劲敌时，+50% 技能范围"
+   ],
+   "kind": "core-bonus",
+   "modifierIds": [
+    "1204200105",
+    "1204404005"
+   ],
+   "coreName": "",
+   "coreSlug": "",
+   "coreEffectText": ""
+  },
+  {
+   "id": "1204200106",
+   "text": "为巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋附加额外效果：\n+30 每秒施加加剧值\n额外 +10% 持续伤害",
+   "lines": [
+    "为巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋附加额外效果：",
+    "+30 每秒施加加剧值",
+    "额外 +10% 持续伤害"
+   ],
+   "kind": "core-bonus",
+   "modifierIds": [
+    "1204200106",
+    "1204404006"
+   ],
+   "coreName": "",
+   "coreSlug": "",
+   "coreEffectText": ""
+  },
+  {
+   "id": "1204200108",
+   "text": "为巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋附加额外效果：\n引导调谐力场时，如果周围 10 米内没有哨卫，则触发哨卫核心技能，间隔 1 秒\n+30% 调谐力场的激发技能效果",
+   "lines": [
+    "为巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋附加额外效果：",
+    "引导调谐力场时，如果周围 10 米内没有哨卫，则触发哨卫核心技能，间隔 1 秒",
+    "+30% 调谐力场的激发技能效果"
+   ],
+   "kind": "core-bonus",
+   "modifierIds": [
+    "1204200108",
+    "1204404008"
+   ],
+   "coreName": "",
+   "coreSlug": "",
+   "coreEffectText": ""
+  },
+  {
+   "id": "1204200109",
+   "text": "为巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋附加额外效果：\n释放夺目绽放时，对 15 米内的敌人施加致盲\n魔灵对致盲的敌人，额外 +12% 伤害",
+   "lines": [
+    "为巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋附加额外效果：",
+    "释放夺目绽放时，对 15 米内的敌人施加致盲",
+    "魔灵对致盲的敌人，额外 +12% 伤害"
+   ],
+   "kind": "core-bonus",
+   "modifierIds": [
+    "1204200109",
+    "1204404009"
+   ],
+   "coreName": "",
+   "coreSlug": "",
+   "coreEffectText": ""
+  },
+  {
+   "id": "1204200110",
+   "text": "为巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋附加额外效果：\n每有 1 层法术迸发上限，额外 +4% 法术伤害，最多额外 +16% 法术伤害",
+   "lines": [
+    "为巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋附加额外效果：",
+    "每有 1 层法术迸发上限，额外 +4% 法术伤害，最多额外 +16% 法术伤害"
+   ],
+   "kind": "core-bonus",
+   "modifierIds": [
+    "1204200110",
+    "1204404010"
+   ],
+   "coreName": "",
+   "coreSlug": "",
+   "coreEffectText": ""
+  },
+  {
+   "id": "1204200113",
+   "text": "为巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋附加额外效果：\n每拥有一个智械召唤物，额外 2.5% 召唤物伤害",
+   "lines": [
+    "为巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋附加额外效果：",
+    "每拥有一个智械召唤物，额外 2.5% 召唤物伤害"
+   ],
+   "kind": "core-bonus",
+   "modifierIds": [
+    "1204200113",
+    "1204404013"
+   ],
+   "coreName": "",
+   "coreSlug": "",
+   "coreEffectText": ""
+  },
+  {
+   "id": "1204200114",
+   "text": "为巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋附加额外效果：\n拥有法术激进时，额外 +12% 法术伤害",
+   "lines": [
+    "为巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋附加额外效果：",
+    "拥有法术激进时，额外 +12% 法术伤害"
+   ],
+   "kind": "core-bonus",
+   "modifierIds": [
+    "1204200114",
+    "1204404014"
+   ],
+   "coreName": "",
+   "coreSlug": "",
+   "coreEffectText": ""
+  },
+  {
+   "id": "1204210021",
+   "text": "用一荣俱荣替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "lines": [
+    "用一荣俱荣替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "kind": "core-replace",
+   "modifierIds": [
+    "1204210021"
+   ],
+   "coreName": "一荣俱荣",
+   "coreSlug": "One_For_All",
+   "coreEffectText": "获得 50% 火焰抗性的冰冷与闪电抗性"
+  },
+  {
+   "id": "1204210031",
+   "text": "用不动如山替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "lines": [
+    "用不动如山替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "kind": "core-replace",
+   "modifierIds": [
+    "1204210031"
+   ],
+   "coreName": "不动如山",
+   "coreSlug": "Unwavering_Fortress",
+   "coreEffectText": "每隔 10 秒，获得等同于护甲值 1.5% 的防护，吸收 100% 受到的非真实伤害，再次获得时刷新防护值\n最大生命值固定为 100\n你的闪避值和最大护盾恒定为 0"
+  },
+  {
+   "id": "1204210041",
+   "text": "用所向披靡替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "lines": [
+    "用所向披靡替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "kind": "core-replace",
+   "modifierIds": [
+    "1204210041"
+   ],
+   "coreName": "所向披靡",
+   "coreSlug": "Unstoppable_Force",
+   "coreEffectText": "连携技能的终结技处于连续攻击状态时，必定造成相当于最大连续攻击计数的伤害"
+  },
+  {
+   "id": "1204210051",
+   "text": "用动若脱兔替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "lines": [
+    "用动若脱兔替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "kind": "core-replace",
+   "modifierIds": [
+    "1204210051"
+   ],
+   "coreName": "动若脱兔",
+   "coreSlug": "Hares_Agility",
+   "coreEffectText": "离开静止状态时，获得 1 层增益，增益持续 2 秒，上限 5 层\n每层增益额外 +14% 对近处敌人造成的伤害，+8% 攻击速度"
+  },
+  {
+   "id": "1204210061",
+   "text": "用风卷残云替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "lines": [
+    "用风卷残云替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "kind": "core-replace",
+   "modifierIds": [
+    "1204210061"
+   ],
+   "coreName": "风卷残云",
+   "coreSlug": "Sweeping_Fury",
+   "coreEffectText": "核心远程直射投射物技能击中时，有 100% 几率额外释放核心技能，额外释放的技能投射物环形发射，且额外 -60% 伤害，该效果有 0.03 秒间隔。无法对哨卫、坠落和引导技能生效。\n投射物数量上限为 5\n+2 直射投射物穿透次数"
+  },
+  {
+   "id": "1204210081",
+   "text": "用神机妙算替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "lines": [
+    "用神机妙算替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "kind": "core-replace",
+   "modifierIds": [
+    "1204210081"
+   ],
+   "coreName": "神机妙算",
+   "coreSlug": "Keen_Intellect",
+   "coreEffectText": "根据装备的不同法术技能的数量，获得各种不同的增益效果：每装备一个激发技能，额外 +13% 法术伤害（叠乘）\n每装备一个诅咒技能， +6% 元素和腐蚀抗性穿透， +6% 护甲减伤穿透\n每装备一个防护技能，额外 +13% 最大魔力（叠乘）\n每装备一个位移技能，额外 +13% 施法速度（叠乘）"
+  },
+  {
+   "id": "1204210091",
+   "text": "用盛气凌人替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "lines": [
+    "用盛气凌人替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "kind": "core-replace",
+   "modifierIds": [
+    "1204210091"
+   ],
+   "coreName": "盛气凌人",
+   "coreSlug": "Towering_Presence",
+   "coreEffectText": "附加主手武器伤害的 100% 至法术\n附加主手武器暴击值的 75% 至法术技能基础暴击值\n额外 -99% 异常伤害"
+  },
+  {
+   "id": "1204210111",
+   "text": "用推波助澜替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "lines": [
+    "用推波助澜替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "kind": "core-replace",
+   "modifierIds": [
+    "1204210111"
+   ],
+   "coreName": "推波助澜",
+   "coreSlug": "Spell_Ripple",
+   "coreEffectText": "法术技能击中时，有 50% 几率生成一道脉冲，造成 150% 击中伤害的真实伤害，该效果有 0.03 秒间隔"
+  },
+  {
+   "id": "1204210121",
+   "text": "用势不可挡替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "lines": [
+    "用势不可挡替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "kind": "core-replace",
+   "modifierIds": [
+    "1204210121"
+   ],
+   "coreName": "势不可挡",
+   "coreSlug": "Juggernaut",
+   "coreEffectText": "暴击时，使敌人降低 10% 护甲、2% 元素抗性和腐蚀抗性，持续 8 秒，最多叠加 10 层"
+  },
+  {
+   "id": "1204210131",
+   "text": "用刚柔并济替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "lines": [
+    "用刚柔并济替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "kind": "core-replace",
+   "modifierIds": [
+    "1204210131"
+   ],
+   "coreName": "刚柔并济",
+   "coreSlug": "Adaptive_Defense",
+   "coreEffectText": "如果最近未被击中，+40% 受伤缓冲。被击中时，该效果继续生效 4 秒\n如果最近被击中，每 0.5 秒获得 1 层偏斜"
+  },
+  {
+   "id": "1204210141",
+   "text": "用万夫之勇替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "lines": [
+    "用万夫之勇替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "kind": "core-replace",
+   "modifierIds": [
+    "1204210141"
+   ],
+   "coreName": "万夫之勇",
+   "coreSlug": "Unmatched_Valor",
+   "coreEffectText": "固定拥有 130 点战意值"
+  },
+  {
+   "id": "1204210151",
+   "text": "用自欺欺人替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "lines": [
+    "用自欺欺人替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "kind": "core-replace",
+   "modifierIds": [
+    "1204210151"
+   ],
+   "coreName": "自欺欺人",
+   "coreSlug": "Self-Delusion",
+   "coreEffectText": "敌人每拥有一种控制类状态，额外 +12% 对其造成的腐蚀伤害\n施加的控制类状态反射自身"
+  },
+  {
+   "id": "1204210161",
+   "text": "用变本加厉替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "lines": [
+    "用变本加厉替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "kind": "core-replace",
+   "modifierIds": [
+    "1204210161"
+   ],
+   "coreName": "变本加厉",
+   "coreSlug": "Escalating_Affliction",
+   "coreEffectText": "每点加剧值效果替换为：额外 +0.1% - +3% 受到的持续伤害，且现在每隔 1 秒刷新一次，受到伤害幸运加成\n对最大伤害加成与额外加成的 90% 同样于持续伤害"
+  },
+  {
+   "id": "1204210181",
+   "text": "用三军夺帅替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "lines": [
+    "用三军夺帅替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "kind": "core-replace",
+   "modifierIds": [
+    "1204210181"
+   ],
+   "coreName": "三军夺帅",
+   "coreSlug": "Commanders_Gambit",
+   "coreEffectText": "额外 -100% 坚韧祝福、灵动祝福、聚能祝福效果\n获得任意祝福时，周围 10 米内的召唤物也获得对应祝福\n召唤物的祝福上限等同于你的祝福上限的三倍"
+  },
+  {
+   "id": "1204210191",
+   "text": "用生生不息替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "lines": [
+    "用生生不息替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "kind": "core-replace",
+   "modifierIds": [
+    "1204210191"
+   ],
+   "coreName": "生生不息",
+   "coreSlug": "Circle_of_Life",
+   "coreEffectText": "每隔 1 秒，获得等同于距离自身最近的魔灵 80% 的生长值，且生长值获得与统御值相同的回归速度\n每拥有 10 点生长值，魔灵额外 +1% 伤害，自身额外 +0.1% 体型、 +0.5% 技能范围"
+  },
+  {
+   "id": "1204210201",
+   "text": "用妙手回春替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "lines": [
+    "用妙手回春替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "kind": "core-replace",
+   "modifierIds": [
+    "1204210201"
+   ],
+   "coreName": "妙手回春",
+   "coreSlug": "Miraculous_Touch",
+   "coreEffectText": "释放灵药技能时，触发妙手偶得\n灵药技能每秒获得 1 充能进度"
+  },
+  {
+   "id": "1204210211",
+   "text": "用兵临城下替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "lines": [
+    "用兵临城下替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "kind": "core-replace",
+   "modifierIds": [
+    "1204210211"
+   ],
+   "coreName": "兵临城下",
+   "coreSlug": "Dark_Advance",
+   "coreEffectText": "释放黑暗之门时，向指定方向位移一段距离\n黑暗之门 +3 充能点数上限\n黑暗之门额外 +50% 冷却回复速度\n如果最近释放过黑暗之门，额外 +30% 召唤物伤害"
+  },
+  {
+   "id": "1204210231",
+   "text": "用运筹帷幄替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "lines": [
+    "用运筹帷幄替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "kind": "core-replace",
+   "modifierIds": [
+    "1204210231"
+   ],
+   "coreName": "运筹帷幄",
+   "coreSlug": "Effortless_Command",
+   "coreEffectText": "+1000 最大能量值"
+  },
+  {
+   "id": "1204210241",
+   "text": "用摧枯拉朽替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "lines": [
+    "用摧枯拉朽替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "kind": "core-replace",
+   "modifierIds": [
+    "1204210241"
+   ],
+   "coreName": "摧枯拉朽",
+   "coreSlug": "Crushing_Blast",
+   "coreEffectText": "攻击或法术击败敌人 25% 几率爆炸，对半径 6 米内的敌人造成被击败的敌人最大生命 250% 的真实伤害\n额外 +30% 对劲敌造成的伤害"
+  },
+  {
+   "id": "1204210261",
+   "text": "用叱咤风云替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "lines": [
+    "用叱咤风云替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "kind": "core-replace",
+   "modifierIds": [
+    "1204210261"
+   ],
+   "coreName": "叱咤风云",
+   "coreSlug": "Storms_Command",
+   "coreEffectText": "每释放一个不同的战吼，额外 +35% 攻击伤害， 持续 8 秒\n额外 -99% 激发技能与防护技能效果"
+  },
+  {
+   "id": "1204210271",
+   "text": "用引火上身替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "lines": [
+    "用引火上身替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "kind": "core-replace",
+   "modifierIds": [
+    "1204210271"
+   ],
+   "coreName": "引火上身",
+   "coreSlug": "Fires_Allure",
+   "coreEffectText": "施加烧灼代替点燃\n周围 10 米内的敌人每有 1 层烧灼， -10% 火焰抗性"
+  },
+  {
+   "id": "1204210281",
+   "text": "用异想天开替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "lines": [
+    "用异想天开替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋"
+   ],
+   "kind": "core-replace",
+   "modifierIds": [
+    "1204210281"
+   ],
+   "coreName": "异想天开",
+   "coreSlug": "Fiery_Fantasy",
+   "coreEffectText": "每拥有 +1% 超过 100% 的点燃几率，额外 +3% 点燃伤害，最多额外 +150%\n每拥有 +1% 超过 100% 的凋零几率，额外 +3% 凋零伤害，最多额外 +150%\n每拥有 +1% 超过 100% 的创伤几率，额外 +3% 创伤伤害，最多额外 +150%"
+  }
+ ],
+ "rangeAffixes": [
+  {
+   "id": "1214308011",
+   "shapeId": "3x3",
+   "text": "影响范围扩大至 3 × 3 矩形",
+   "weight": 3,
+   "modifierIds": [
+    "1214308011",
+    "1224308011",
+    "1234308011"
+   ],
+   "shape": {
+    "slug": "3x3_Rectangle",
+    "source": "https://tlidb.com/cn/3x3_Rectangle",
+    "anchorRow": 2,
+    "anchorColumn": 2,
+    "rule": "影响范围是由棱镜展开的一片区域，决定了能够影响到哪些天赋。\n棱镜位于影响范围的第2行第2列。"
+   }
+  },
+  {
+   "id": "1214308021",
+   "shapeId": "3x4",
+   "text": "影响范围扩大至 3 × 4 矩形",
+   "weight": 3,
+   "modifierIds": [
+    "1214308021",
+    "1224308021",
+    "1234308021"
+   ],
+   "shape": {
+    "slug": "3x4_Rectangle",
+    "source": "https://tlidb.com/cn/3x4_Rectangle",
+    "anchorRow": 2,
+    "anchorColumn": 2,
+    "rule": "影响范围是由棱镜展开的一片区域，决定了能够影响到哪些天赋。\n棱镜位于影响范围的第2行第2列。"
+   }
+  },
+  {
+   "id": "1214308031",
+   "shapeId": "4x3",
+   "text": "影响范围扩大至 4 × 3 矩形",
+   "weight": 3,
+   "modifierIds": [
+    "1214308031",
+    "1224308031",
+    "1234308031"
+   ],
+   "shape": {
+    "slug": "4x3_Rectangle",
+    "source": "https://tlidb.com/cn/4x3_Rectangle",
+    "anchorRow": 2,
+    "anchorColumn": 2,
+    "rule": "影响范围是由棱镜展开的一片区域，决定了能够影响到哪些天赋。\n棱镜位于影响范围的第2行第2列。"
+   }
+  },
+  {
+   "id": "1214308041",
+   "shapeId": "2x2",
+   "text": "影响范围扩大至 2 × 2 矩形",
+   "weight": 3,
+   "modifierIds": [
+    "1214308041",
+    "1224308041",
+    "1234308041"
+   ],
+   "shape": {
+    "slug": "2x2_Rectangle",
+    "source": "https://tlidb.com/cn/2x2_Rectangle",
+    "anchorRow": 1,
+    "anchorColumn": 1,
+    "rule": "影响范围是由棱镜展开的一片区域，决定了能够影响到哪些天赋。\n棱镜位于影响范围的第1行第1列。"
+   }
+  },
+  {
+   "id": "1214308051",
+   "shapeId": "7x1",
+   "text": "影响范围扩大至 7 × 1 矩形",
+   "weight": 3,
+   "modifierIds": [
+    "1214308051",
+    "1224308051",
+    "1234308051"
+   ],
+   "shape": {
+    "slug": "7x1_Rectangle",
+    "source": "https://tlidb.com/cn/7x1_Rectangle",
+    "anchorRow": 1,
+    "anchorColumn": 4,
+    "rule": "影响范围是由棱镜展开的一片区域，决定了能够影响到哪些天赋。\n棱镜位于影响范围的第1行第4列。"
+   }
+  },
+  {
+   "id": "1214308061",
+   "shapeId": "2x4",
+   "text": "影响范围扩大至 2 × 4 矩形",
+   "weight": 3,
+   "modifierIds": [
+    "1214308061",
+    "1224308061",
+    "1234308061"
+   ],
+   "shape": {
+    "slug": "2x4_Rectangle",
+    "source": "https://tlidb.com/cn/2x4_Rectangle",
+    "anchorRow": 2,
+    "anchorColumn": 1,
+    "rule": "影响范围是由棱镜展开的一片区域，决定了能够影响到哪些天赋。\n棱镜位于影响范围的第2行第1列。"
+   }
+  },
+  {
+   "id": "1214308071",
+   "shapeId": "4x2",
+   "text": "影响范围扩大至 4 × 2 矩形",
+   "weight": 3,
+   "modifierIds": [
+    "1214308071",
+    "1224308071",
+    "1234308071"
+   ],
+   "shape": {
+    "slug": "4x2_Rectangle",
+    "source": "https://tlidb.com/cn/4x2_Rectangle",
+    "anchorRow": 1,
+    "anchorColumn": 2,
+    "rule": "影响范围是由棱镜展开的一片区域，决定了能够影响到哪些天赋。\n棱镜位于影响范围的第1行第2列。"
+   }
+  }
+ ],
+ "rareAffixes": [
+  {
+   "id": "1214300011",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： +6% 攻击伤害",
+   "effectText": "+6% 攻击伤害",
+   "lines": [
+    "范围内的所有小型天赋还获得： +6% 攻击伤害"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300011",
+    "1204400011",
+    "1234300011"
+   ]
+  },
+  {
+   "id": "1214300021",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： +6% 法术伤害",
+   "effectText": "+6% 法术伤害",
+   "lines": [
+    "范围内的所有小型天赋还获得： +6% 法术伤害"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300021",
+    "1204400021",
+    "1234300021"
+   ]
+  },
+  {
+   "id": "1214300031",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： +6% 持续伤害",
+   "effectText": "+6% 持续伤害",
+   "lines": [
+    "范围内的所有小型天赋还获得： +6% 持续伤害"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300031",
+    "1204400031",
+    "1234300031"
+   ]
+  },
+  {
+   "id": "1214300041",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： +1% 元素抗性和腐蚀抗性",
+   "effectText": "+1% 元素抗性和腐蚀抗性",
+   "lines": [
+    "范围内的所有小型天赋还获得： +1% 元素抗性和腐蚀抗性"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300041",
+    "1204400041",
+    "1234300041"
+   ]
+  },
+  {
+   "id": "1214300051",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： +2% 攻击与施法速度\n+2% 召唤物攻击与施法速度",
+   "effectText": "+2% 攻击与施法速度\n+2% 召唤物攻击与施法速度",
+   "lines": [
+    "范围内的所有小型天赋还获得： +2% 攻击与施法速度",
+    "+2% 召唤物攻击与施法速度"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300051",
+    "1204400051",
+    "1234300051"
+   ]
+  },
+  {
+   "id": "1214300061",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： +10% 暴击值\n+10% 召唤物暴击值",
+   "effectText": "+10% 暴击值\n+10% 召唤物暴击值",
+   "lines": [
+    "范围内的所有小型天赋还获得： +10% 暴击值",
+    "+10% 召唤物暴击值"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300061",
+    "1204400061",
+    "1234300061"
+   ]
+  },
+  {
+   "id": "1214300071",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： +6% 暴击伤害\n+6% 召唤物暴击伤害",
+   "effectText": "+6% 暴击伤害\n+6% 召唤物暴击伤害",
+   "lines": [
+    "范围内的所有小型天赋还获得： +6% 暴击伤害",
+    "+6% 召唤物暴击伤害"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300071",
+    "1204400071",
+    "1234300071"
+   ]
+  },
+  {
+   "id": "1214300081",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： +2% 防御值",
+   "effectText": "+2% 防御值",
+   "lines": [
+    "范围内的所有小型天赋还获得： +2% 防御值"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300081",
+    "1204400081",
+    "1234300081"
+   ]
+  },
+  {
+   "id": "1214300091",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： +2% 最大生命",
+   "effectText": "+2% 最大生命",
+   "lines": [
+    "范围内的所有小型天赋还获得： +2% 最大生命"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300091",
+    "1204400091",
+    "1234300091"
+   ]
+  },
+  {
+   "id": "1214300101",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： +4% 最大魔力",
+   "effectText": "+4% 最大魔力",
+   "lines": [
+    "范围内的所有小型天赋还获得： +4% 最大魔力"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300101",
+    "1204400101",
+    "1234300101"
+   ]
+  },
+  {
+   "id": "1214300111",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： +6% 攻击伤害",
+   "effectText": "+6% 攻击伤害",
+   "lines": [
+    "范围内的所有中型天赋还获得： +6% 攻击伤害"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300111",
+    "1204400011",
+    "1234300111"
+   ]
+  },
+  {
+   "id": "1214300121",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： +6% 法术伤害",
+   "effectText": "+6% 法术伤害",
+   "lines": [
+    "范围内的所有中型天赋还获得： +6% 法术伤害"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300121",
+    "1204400021",
+    "1234300122"
+   ]
+  },
+  {
+   "id": "1214300131",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： +6% 持续伤害",
+   "effectText": "+6% 持续伤害",
+   "lines": [
+    "范围内的所有中型天赋还获得： +6% 持续伤害"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300131",
+    "1204400031",
+    "1234300131"
+   ]
+  },
+  {
+   "id": "1214300141",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： +1% 元素抗性和腐蚀抗性",
+   "effectText": "+1% 元素抗性和腐蚀抗性",
+   "lines": [
+    "范围内的所有中型天赋还获得： +1% 元素抗性和腐蚀抗性"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300141",
+    "1204400041",
+    "1234300141"
+   ]
+  },
+  {
+   "id": "1214300151",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： +2% 攻击与施法速度\n+2% 召唤物攻击与施法速度",
+   "effectText": "+2% 攻击与施法速度\n+2% 召唤物攻击与施法速度",
+   "lines": [
+    "范围内的所有中型天赋还获得： +2% 攻击与施法速度",
+    "+2% 召唤物攻击与施法速度"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300151",
+    "1204400051",
+    "1234300151"
+   ]
+  },
+  {
+   "id": "1214300161",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： +10% 暴击值\n+10% 召唤物暴击值",
+   "effectText": "+10% 暴击值\n+10% 召唤物暴击值",
+   "lines": [
+    "范围内的所有中型天赋还获得： +10% 暴击值",
+    "+10% 召唤物暴击值"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300161",
+    "1204400061",
+    "1234300161"
+   ]
+  },
+  {
+   "id": "1214300171",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： +6% 暴击伤害\n+6% 召唤物暴击伤害",
+   "effectText": "+6% 暴击伤害\n+6% 召唤物暴击伤害",
+   "lines": [
+    "范围内的所有中型天赋还获得： +6% 暴击伤害",
+    "+6% 召唤物暴击伤害"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300171",
+    "1204400071",
+    "1234300171"
+   ]
+  },
+  {
+   "id": "1214300181",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： +2% 防御值",
+   "effectText": "+2% 防御值",
+   "lines": [
+    "范围内的所有中型天赋还获得： +2% 防御值"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300181",
+    "1204400081",
+    "1234300181"
+   ]
+  },
+  {
+   "id": "1214300191",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： +2% 最大生命",
+   "effectText": "+2% 最大生命",
+   "lines": [
+    "范围内的所有中型天赋还获得： +2% 最大生命"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300191",
+    "1204400091",
+    "1234300191"
+   ]
+  },
+  {
+   "id": "1214300201",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： +4% 最大魔力",
+   "effectText": "+4% 最大魔力",
+   "lines": [
+    "范围内的所有中型天赋还获得： +4% 最大魔力"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300201",
+    "1204400101",
+    "1234300201"
+   ]
+  },
+  {
+   "id": "1214300211",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： +10 力量",
+   "effectText": "+10 力量",
+   "lines": [
+    "范围内的所有小型天赋还获得： +10 力量"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300211",
+    "1204400111",
+    "1234300211"
+   ]
+  },
+  {
+   "id": "1214300221",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： +10 敏捷",
+   "effectText": "+10 敏捷",
+   "lines": [
+    "范围内的所有小型天赋还获得： +10 敏捷"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300221",
+    "1204400121",
+    "1234300221"
+   ]
+  },
+  {
+   "id": "1214300231",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： +10 智慧",
+   "effectText": "+10 智慧",
+   "lines": [
+    "范围内的所有小型天赋还获得： +10 智慧"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300231",
+    "1204400131",
+    "1234300231"
+   ]
+  },
+  {
+   "id": "1214300241",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： +2% 魔力封印补偿",
+   "effectText": "+2% 魔力封印补偿",
+   "lines": [
+    "范围内的所有小型天赋还获得： +2% 魔力封印补偿"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300241",
+    "1204400141",
+    "1234300241"
+   ]
+  },
+  {
+   "id": "1214300251",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： +8% 投射物速度",
+   "effectText": "+8% 投射物速度",
+   "lines": [
+    "范围内的所有小型天赋还获得： +8% 投射物速度"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300251",
+    "1204400151",
+    "1234300251"
+   ]
+  },
+  {
+   "id": "1214300271",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： +6% 法术迸发充能速度",
+   "effectText": "+6% 法术迸发充能速度",
+   "lines": [
+    "范围内的所有小型天赋还获得： +6% 法术迸发充能速度"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300271",
+    "1204400171",
+    "1234300271"
+   ]
+  },
+  {
+   "id": "1214300291",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： +2% 攻击与法术格挡率",
+   "effectText": "+2% 攻击与法术格挡率",
+   "lines": [
+    "范围内的所有小型天赋还获得： +2% 攻击与法术格挡率"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300291",
+    "1204400191",
+    "1234300291"
+   ]
+  },
+  {
+   "id": "1214300301",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： +6% 加剧效果",
+   "effectText": "+6% 加剧效果",
+   "lines": [
+    "范围内的所有小型天赋还获得： +6% 加剧效果"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300301",
+    "1204400201",
+    "1234300301"
+   ]
+  },
+  {
+   "id": "1214300311",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： +10 力量",
+   "effectText": "+10 力量",
+   "lines": [
+    "范围内的所有中型天赋还获得： +10 力量"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300311",
+    "1204400111",
+    "1234300311"
+   ]
+  },
+  {
+   "id": "1214300321",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： +10 敏捷",
+   "effectText": "+10 敏捷",
+   "lines": [
+    "范围内的所有中型天赋还获得： +10 敏捷"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300321",
+    "1204400121",
+    "1234300321"
+   ]
+  },
+  {
+   "id": "1214300331",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： +10 智慧",
+   "effectText": "+10 智慧",
+   "lines": [
+    "范围内的所有中型天赋还获得： +10 智慧"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300331",
+    "1204400131",
+    "1234300331"
+   ]
+  },
+  {
+   "id": "1214300341",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： +2% 魔力封印补偿",
+   "effectText": "+2% 魔力封印补偿",
+   "lines": [
+    "范围内的所有中型天赋还获得： +2% 魔力封印补偿"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300341",
+    "1204400141",
+    "1234300341"
+   ]
+  },
+  {
+   "id": "1214300351",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： +8% 投射物速度",
+   "effectText": "+8% 投射物速度",
+   "lines": [
+    "范围内的所有中型天赋还获得： +8% 投射物速度"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300351",
+    "1204400151",
+    "1234300351"
+   ]
+  },
+  {
+   "id": "1214300371",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： +6% 法术迸发充能速度",
+   "effectText": "+6% 法术迸发充能速度",
+   "lines": [
+    "范围内的所有中型天赋还获得： +6% 法术迸发充能速度"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300371",
+    "1204400171",
+    "1234300371"
+   ]
+  },
+  {
+   "id": "1214300391",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： +2% 攻击与法术格挡率",
+   "effectText": "+2% 攻击与法术格挡率",
+   "lines": [
+    "范围内的所有中型天赋还获得： +2% 攻击与法术格挡率"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300391",
+    "1204400191",
+    "1234300391"
+   ]
+  },
+  {
+   "id": "1214300401",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： +6% 加剧效果",
+   "effectText": "+6% 加剧效果",
+   "lines": [
+    "范围内的所有中型天赋还获得： +6% 加剧效果"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300401",
+    "1204400201",
+    "1234300401"
+   ]
+  },
+  {
+   "id": "1214300411",
+   "targetKind": "legendary",
+   "text": "范围内的所有传奇中型天赋还获得： +5% 格挡比例",
+   "effectText": "+5% 格挡比例",
+   "lines": [
+    "范围内的所有传奇中型天赋还获得： +5% 格挡比例"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300411",
+    "1204400511",
+    "1234300411"
+   ]
+  },
+  {
+   "id": "1214300421",
+   "targetKind": "legendary",
+   "text": "范围内的所有传奇中型天赋还获得： +7% 移动速度",
+   "effectText": "+7% 移动速度",
+   "lines": [
+    "范围内的所有传奇中型天赋还获得： +7% 移动速度"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300421",
+    "1204400521",
+    "1234300421"
+   ]
+  },
+  {
+   "id": "1214300431",
+   "targetKind": "legendary",
+   "text": "范围内的所有传奇中型天赋还获得： +9% 斩击几率",
+   "effectText": "+9% 斩击几率",
+   "lines": [
+    "范围内的所有传奇中型天赋还获得： +9% 斩击几率"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300431",
+    "1204400531",
+    "1234300431"
+   ]
+  },
+  {
+   "id": "1214300441",
+   "targetKind": "legendary",
+   "text": "范围内的所有传奇中型天赋还获得： 额外 +6% 幻影伤害",
+   "effectText": "额外 +6% 幻影伤害",
+   "lines": [
+    "范围内的所有传奇中型天赋还获得： 额外 +6% 幻影伤害"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300441",
+    "1204400541",
+    "1234300441"
+   ]
+  },
+  {
+   "id": "1214300451",
+   "targetKind": "legendary",
+   "text": "范围内的所有传奇中型天赋还获得： +30% 破击蓄能回复速度",
+   "effectText": "+30% 破击蓄能回复速度",
+   "lines": [
+    "范围内的所有传奇中型天赋还获得： +30% 破击蓄能回复速度"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300451",
+    "1204400551",
+    "1234300451"
+   ]
+  },
+  {
+   "id": "1214300461",
+   "targetKind": "legendary",
+   "text": "范围内的所有传奇中型天赋还获得： +10 冰结值上限",
+   "effectText": "+10 冰结值上限",
+   "lines": [
+    "范围内的所有传奇中型天赋还获得： +10 冰结值上限"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300461",
+    "1204400561",
+    "1234300461"
+   ]
+  },
+  {
+   "id": "1214300471",
+   "targetKind": "legendary",
+   "text": "范围内的所有传奇中型天赋还获得： +16% 恶化几率",
+   "effectText": "+16% 恶化几率",
+   "lines": [
+    "范围内的所有传奇中型天赋还获得： +16% 恶化几率"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300471",
+    "1204400571",
+    "1234300471"
+   ]
+  },
+  {
+   "id": "1214300481",
+   "targetKind": "legendary",
+   "text": "范围内的所有传奇中型天赋还获得： 连续攻击伤害递增 12%",
+   "effectText": "连续攻击伤害递增 12%",
+   "lines": [
+    "范围内的所有传奇中型天赋还获得： 连续攻击伤害递增 12%"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300481",
+    "1204400581",
+    "1234300481"
+   ]
+  },
+  {
+   "id": "1214300491",
+   "targetKind": "legendary",
+   "text": "范围内的所有传奇中型天赋还获得： 每秒统御值增加 3 点",
+   "effectText": "每秒统御值增加 3 点",
+   "lines": [
+    "范围内的所有传奇中型天赋还获得： 每秒统御值增加 3 点"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300491",
+    "1204400591",
+    "1234300491"
+   ]
+  },
+  {
+   "id": "1214300501",
+   "targetKind": "legendary",
+   "text": "范围内的所有传奇中型天赋还获得： 魔灵 +24 初始生长值",
+   "effectText": "魔灵 +24 初始生长值",
+   "lines": [
+    "范围内的所有传奇中型天赋还获得： 魔灵 +24 初始生长值"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300501",
+    "1204400601",
+    "1234300501"
+   ]
+  },
+  {
+   "id": "1214300511",
+   "targetKind": "legendary",
+   "text": "范围内的所有传奇中型天赋还获得： +25% 收割时间",
+   "effectText": "+25% 收割时间",
+   "lines": [
+    "范围内的所有传奇中型天赋还获得： +25% 收割时间"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300511",
+    "1204400611",
+    "1234300511"
+   ]
+  },
+  {
+   "id": "1214300521",
+   "targetKind": "legendary",
+   "text": "范围内的所有传奇中型天赋还获得： +6% 光环效果",
+   "effectText": "+6% 光环效果",
+   "lines": [
+    "范围内的所有传奇中型天赋还获得： +6% 光环效果"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300521",
+    "1204400621",
+    "1234300521"
+   ]
+  },
+  {
+   "id": "1214300551",
+   "targetKind": "legendary",
+   "text": "范围内的所有传奇中型天赋还获得： +12% 魔灵之源效果",
+   "effectText": "+12% 魔灵之源效果",
+   "lines": [
+    "范围内的所有传奇中型天赋还获得： +12% 魔灵之源效果"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300551",
+    "1204400631",
+    "1234300551"
+   ]
+  },
+  {
+   "id": "1214300561",
+   "targetKind": "legendary",
+   "text": "范围内的所有传奇中型天赋还获得： +15% 麻痹效果",
+   "effectText": "+15% 麻痹效果",
+   "lines": [
+    "范围内的所有传奇中型天赋还获得： +15% 麻痹效果"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300561",
+    "1204400641",
+    "1234300561"
+   ]
+  },
+  {
+   "id": "1214300571",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： +6% 召唤物伤害",
+   "effectText": "+6% 召唤物伤害",
+   "lines": [
+    "范围内的所有小型天赋还获得： +6% 召唤物伤害"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300571",
+    "1204400231",
+    "1234300571"
+   ]
+  },
+  {
+   "id": "1214300581",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： +6% 召唤物伤害",
+   "effectText": "+6% 召唤物伤害",
+   "lines": [
+    "范围内的所有中型天赋还获得： +6% 召唤物伤害"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300581",
+    "1204400231",
+    "1234300581"
+   ]
+  },
+  {
+   "id": "1214300591",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： +4% 冰冷抗性",
+   "effectText": "+4% 冰冷抗性",
+   "lines": [
+    "范围内的所有小型天赋还获得： +4% 冰冷抗性"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300591",
+    "1204400241",
+    "1234300591"
+   ]
+  },
+  {
+   "id": "1214300601",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： +4% 冰冷抗性",
+   "effectText": "+4% 冰冷抗性",
+   "lines": [
+    "范围内的所有中型天赋还获得： +4% 冰冷抗性"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300601",
+    "1204400241",
+    "1234300601"
+   ]
+  },
+  {
+   "id": "1214300611",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： +4% 火焰抗性",
+   "effectText": "+4% 火焰抗性",
+   "lines": [
+    "范围内的所有小型天赋还获得： +4% 火焰抗性"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300611",
+    "1204400251",
+    "1234300611"
+   ]
+  },
+  {
+   "id": "1214300621",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： +4% 火焰抗性",
+   "effectText": "+4% 火焰抗性",
+   "lines": [
+    "范围内的所有中型天赋还获得： +4% 火焰抗性"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300621",
+    "1204400251",
+    "1234300621"
+   ]
+  },
+  {
+   "id": "1214300631",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： +4% 闪电抗性",
+   "effectText": "+4% 闪电抗性",
+   "lines": [
+    "范围内的所有小型天赋还获得： +4% 闪电抗性"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300631",
+    "1204400261",
+    "1234300631"
+   ]
+  },
+  {
+   "id": "1214300641",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： +4% 闪电抗性",
+   "effectText": "+4% 闪电抗性",
+   "lines": [
+    "范围内的所有中型天赋还获得： +4% 闪电抗性"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300641",
+    "1204400261",
+    "1234300641"
+   ]
+  },
+  {
+   "id": "1214300651",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： +4% 腐蚀抗性",
+   "effectText": "+4% 腐蚀抗性",
+   "lines": [
+    "范围内的所有小型天赋还获得： +4% 腐蚀抗性"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300651",
+    "1204400271",
+    "1234300651"
+   ]
+  },
+  {
+   "id": "1214300661",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： +4% 腐蚀抗性",
+   "effectText": "+4% 腐蚀抗性",
+   "lines": [
+    "范围内的所有中型天赋还获得： +4% 腐蚀抗性"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300661",
+    "1204400271",
+    "1234300661"
+   ]
+  },
+  {
+   "id": "1214300671",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： +2% 光环效果",
+   "effectText": "+2% 光环效果",
+   "lines": [
+    "范围内的所有小型天赋还获得： +2% 光环效果"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300671",
+    "1204400281",
+    "1234300671"
+   ]
+  },
+  {
+   "id": "1214300681",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： +2% 光环效果",
+   "effectText": "+2% 光环效果",
+   "lines": [
+    "范围内的所有中型天赋还获得： +2% 光环效果"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300681",
+    "1204400281",
+    "1234300681"
+   ]
+  },
+  {
+   "id": "1214300691",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： +4% 魔灵之源效果",
+   "effectText": "+4% 魔灵之源效果",
+   "lines": [
+    "范围内的所有小型天赋还获得： +4% 魔灵之源效果"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300691",
+    "1204400291",
+    "1234300691"
+   ]
+  },
+  {
+   "id": "1214300701",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： +4% 魔灵之源效果",
+   "effectText": "+4% 魔灵之源效果",
+   "lines": [
+    "范围内的所有中型天赋还获得： +4% 魔灵之源效果"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300701",
+    "1204400291",
+    "1234300701"
+   ]
+  },
+  {
+   "id": "1214300711",
+   "targetKind": "legendary",
+   "text": "范围内的所有传奇中型天赋还获得： +6% 魔力封印补偿",
+   "effectText": "+6% 魔力封印补偿",
+   "lines": [
+    "范围内的所有传奇中型天赋还获得： +6% 魔力封印补偿"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300711",
+    "1204400651",
+    "1234300711"
+   ]
+  },
+  {
+   "id": "1214300731",
+   "targetKind": "legendary",
+   "text": "范围内的所有传奇中型天赋还获得： +50% 地面蓄能回复速度",
+   "effectText": "+50% 地面蓄能回复速度",
+   "lines": [
+    "范围内的所有传奇中型天赋还获得： +50% 地面蓄能回复速度"
+   ],
+   "weight": 2,
+   "modifierIds": [
+    "1214300731",
+    "1204400671",
+    "1234300731"
+   ]
+  },
+  {
+   "id": "1224300011",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： 10.5% 攻击伤害",
+   "effectText": "10.5% 攻击伤害",
+   "lines": [
+    "范围内的所有小型天赋还获得： 10.5% 攻击伤害"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300011",
+    "1204430011"
+   ]
+  },
+  {
+   "id": "1224300021",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： 10.5% 法术伤害",
+   "effectText": "10.5% 法术伤害",
+   "lines": [
+    "范围内的所有小型天赋还获得： 10.5% 法术伤害"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300021",
+    "1204430021"
+   ]
+  },
+  {
+   "id": "1224300031",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： 10.5% 持续伤害",
+   "effectText": "10.5% 持续伤害",
+   "lines": [
+    "范围内的所有小型天赋还获得： 10.5% 持续伤害"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300031",
+    "1204430031"
+   ]
+  },
+  {
+   "id": "1224300041",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： +2% 元素抗性和腐蚀抗性",
+   "effectText": "+2% 元素抗性和腐蚀抗性",
+   "lines": [
+    "范围内的所有小型天赋还获得： +2% 元素抗性和腐蚀抗性"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300041",
+    "1204430041"
+   ]
+  },
+  {
+   "id": "1224300051",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： 3.5% 攻击与施法速度\n3.5% 召唤物攻击与施法速度",
+   "effectText": "3.5% 攻击与施法速度\n3.5% 召唤物攻击与施法速度",
+   "lines": [
+    "范围内的所有小型天赋还获得： 3.5% 攻击与施法速度",
+    "3.5% 召唤物攻击与施法速度"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300051",
+    "1204430051"
+   ]
+  },
+  {
+   "id": "1224300061",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： 17.5% 暴击值\n17.5% 召唤物暴击值",
+   "effectText": "17.5% 暴击值\n17.5% 召唤物暴击值",
+   "lines": [
+    "范围内的所有小型天赋还获得： 17.5% 暴击值",
+    "17.5% 召唤物暴击值"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300061",
+    "1204430061"
+   ]
+  },
+  {
+   "id": "1224300071",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： 10.5% 暴击伤害\n10.5% 召唤物暴击伤害",
+   "effectText": "10.5% 暴击伤害\n10.5% 召唤物暴击伤害",
+   "lines": [
+    "范围内的所有小型天赋还获得： 10.5% 暴击伤害",
+    "10.5% 召唤物暴击伤害"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300071",
+    "1204430071"
+   ]
+  },
+  {
+   "id": "1224300081",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： 3.5% 防御值",
+   "effectText": "3.5% 防御值",
+   "lines": [
+    "范围内的所有小型天赋还获得： 3.5% 防御值"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300081",
+    "1204430081"
+   ]
+  },
+  {
+   "id": "1224300091",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： 3.5% 最大生命",
+   "effectText": "3.5% 最大生命",
+   "lines": [
+    "范围内的所有小型天赋还获得： 3.5% 最大生命"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300091",
+    "1204430091"
+   ]
+  },
+  {
+   "id": "1224300101",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： +7% 最大魔力",
+   "effectText": "+7% 最大魔力",
+   "lines": [
+    "范围内的所有小型天赋还获得： +7% 最大魔力"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300101",
+    "1204430101"
+   ]
+  },
+  {
+   "id": "1224300111",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： 10.5% 攻击伤害",
+   "effectText": "10.5% 攻击伤害",
+   "lines": [
+    "范围内的所有中型天赋还获得： 10.5% 攻击伤害"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300111",
+    "1204430011"
+   ]
+  },
+  {
+   "id": "1224300122",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： 10.5% 法术伤害",
+   "effectText": "10.5% 法术伤害",
+   "lines": [
+    "范围内的所有中型天赋还获得： 10.5% 法术伤害"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300122",
+    "1204430021"
+   ]
+  },
+  {
+   "id": "1224300131",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： 10.5% 持续伤害",
+   "effectText": "10.5% 持续伤害",
+   "lines": [
+    "范围内的所有中型天赋还获得： 10.5% 持续伤害"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300131",
+    "1204430031"
+   ]
+  },
+  {
+   "id": "1224300141",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： +2% 元素抗性和腐蚀抗性",
+   "effectText": "+2% 元素抗性和腐蚀抗性",
+   "lines": [
+    "范围内的所有中型天赋还获得： +2% 元素抗性和腐蚀抗性"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300141",
+    "1204430041"
+   ]
+  },
+  {
+   "id": "1224300151",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： 3.5% 攻击与施法速度\n3.5% 召唤物攻击与施法速度",
+   "effectText": "3.5% 攻击与施法速度\n3.5% 召唤物攻击与施法速度",
+   "lines": [
+    "范围内的所有中型天赋还获得： 3.5% 攻击与施法速度",
+    "3.5% 召唤物攻击与施法速度"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300151",
+    "1204430051"
+   ]
+  },
+  {
+   "id": "1224300161",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： 17.5% 暴击值\n17.5% 召唤物暴击值",
+   "effectText": "17.5% 暴击值\n17.5% 召唤物暴击值",
+   "lines": [
+    "范围内的所有中型天赋还获得： 17.5% 暴击值",
+    "17.5% 召唤物暴击值"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300161",
+    "1204430061"
+   ]
+  },
+  {
+   "id": "1224300171",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： 10.5% 暴击伤害\n10.5% 召唤物暴击伤害",
+   "effectText": "10.5% 暴击伤害\n10.5% 召唤物暴击伤害",
+   "lines": [
+    "范围内的所有中型天赋还获得： 10.5% 暴击伤害",
+    "10.5% 召唤物暴击伤害"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300171",
+    "1204430071"
+   ]
+  },
+  {
+   "id": "1224300181",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： 3.5% 防御值",
+   "effectText": "3.5% 防御值",
+   "lines": [
+    "范围内的所有中型天赋还获得： 3.5% 防御值"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300181",
+    "1204430081"
+   ]
+  },
+  {
+   "id": "1224300191",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： 3.5% 最大生命",
+   "effectText": "3.5% 最大生命",
+   "lines": [
+    "范围内的所有中型天赋还获得： 3.5% 最大生命"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300191",
+    "1204430091"
+   ]
+  },
+  {
+   "id": "1224300201",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： +7% 最大魔力",
+   "effectText": "+7% 最大魔力",
+   "lines": [
+    "范围内的所有中型天赋还获得： +7% 最大魔力"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300201",
+    "1204430101"
+   ]
+  },
+  {
+   "id": "1224300211",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： 17.5 力量",
+   "effectText": "17.5 力量",
+   "lines": [
+    "范围内的所有小型天赋还获得： 17.5 力量"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300211",
+    "1204430111"
+   ]
+  },
+  {
+   "id": "1224300221",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： 17.5 敏捷",
+   "effectText": "17.5 敏捷",
+   "lines": [
+    "范围内的所有小型天赋还获得： 17.5 敏捷"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300221",
+    "1204430121"
+   ]
+  },
+  {
+   "id": "1224300231",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： 17.5 智慧",
+   "effectText": "17.5 智慧",
+   "lines": [
+    "范围内的所有小型天赋还获得： 17.5 智慧"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300231",
+    "1204430131"
+   ]
+  },
+  {
+   "id": "1224300241",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： 3.5% 魔力封印补偿",
+   "effectText": "3.5% 魔力封印补偿",
+   "lines": [
+    "范围内的所有小型天赋还获得： 3.5% 魔力封印补偿"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300241",
+    "1204430141"
+   ]
+  },
+  {
+   "id": "1224300251",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： +14% 投射物速度",
+   "effectText": "+14% 投射物速度",
+   "lines": [
+    "范围内的所有小型天赋还获得： +14% 投射物速度"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300251",
+    "1204430151"
+   ]
+  },
+  {
+   "id": "1224300271",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： 10.5% 法术迸发充能速度",
+   "effectText": "10.5% 法术迸发充能速度",
+   "lines": [
+    "范围内的所有小型天赋还获得： 10.5% 法术迸发充能速度"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300271",
+    "1204430171"
+   ]
+  },
+  {
+   "id": "1224300291",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： 3.5% 攻击与法术格挡率",
+   "effectText": "3.5% 攻击与法术格挡率",
+   "lines": [
+    "范围内的所有小型天赋还获得： 3.5% 攻击与法术格挡率"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300291",
+    "1204430191"
+   ]
+  },
+  {
+   "id": "1224300301",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： 10.5% 加剧效果",
+   "effectText": "10.5% 加剧效果",
+   "lines": [
+    "范围内的所有小型天赋还获得： 10.5% 加剧效果"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300301",
+    "1204430201"
+   ]
+  },
+  {
+   "id": "1224300311",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： 17.5 力量",
+   "effectText": "17.5 力量",
+   "lines": [
+    "范围内的所有中型天赋还获得： 17.5 力量"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300311",
+    "1204430111"
+   ]
+  },
+  {
+   "id": "1224300321",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： 17.5 敏捷",
+   "effectText": "17.5 敏捷",
+   "lines": [
+    "范围内的所有中型天赋还获得： 17.5 敏捷"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300321",
+    "1204430121"
+   ]
+  },
+  {
+   "id": "1224300331",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： 17.5 智慧",
+   "effectText": "17.5 智慧",
+   "lines": [
+    "范围内的所有中型天赋还获得： 17.5 智慧"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300331",
+    "1204430131"
+   ]
+  },
+  {
+   "id": "1224300341",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： 3.5% 魔力封印补偿",
+   "effectText": "3.5% 魔力封印补偿",
+   "lines": [
+    "范围内的所有中型天赋还获得： 3.5% 魔力封印补偿"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300341",
+    "1204430141"
+   ]
+  },
+  {
+   "id": "1224300351",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： +14% 投射物速度",
+   "effectText": "+14% 投射物速度",
+   "lines": [
+    "范围内的所有中型天赋还获得： +14% 投射物速度"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300351",
+    "1204430151"
+   ]
+  },
+  {
+   "id": "1224300371",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： 10.5% 法术迸发充能速度",
+   "effectText": "10.5% 法术迸发充能速度",
+   "lines": [
+    "范围内的所有中型天赋还获得： 10.5% 法术迸发充能速度"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300371",
+    "1204430171"
+   ]
+  },
+  {
+   "id": "1224300391",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： 3.5% 攻击与法术格挡率",
+   "effectText": "3.5% 攻击与法术格挡率",
+   "lines": [
+    "范围内的所有中型天赋还获得： 3.5% 攻击与法术格挡率"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300391",
+    "1204430191"
+   ]
+  },
+  {
+   "id": "1224300401",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： 10.5% 加剧效果",
+   "effectText": "10.5% 加剧效果",
+   "lines": [
+    "范围内的所有中型天赋还获得： 10.5% 加剧效果"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300401",
+    "1204430201"
+   ]
+  },
+  {
+   "id": "1224300411",
+   "targetKind": "legendary",
+   "text": "范围内的所有传奇中型天赋还获得： +9% 格挡比例",
+   "effectText": "+9% 格挡比例",
+   "lines": [
+    "范围内的所有传奇中型天赋还获得： +9% 格挡比例"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300411",
+    "1204430511"
+   ]
+  },
+  {
+   "id": "1224300421",
+   "targetKind": "legendary",
+   "text": "范围内的所有传奇中型天赋还获得： 12.5% 移动速度",
+   "effectText": "12.5% 移动速度",
+   "lines": [
+    "范围内的所有传奇中型天赋还获得： 12.5% 移动速度"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300421",
+    "1204430521"
+   ]
+  },
+  {
+   "id": "1224300431",
+   "targetKind": "legendary",
+   "text": "范围内的所有传奇中型天赋还获得： +16% 斩击几率",
+   "effectText": "+16% 斩击几率",
+   "lines": [
+    "范围内的所有传奇中型天赋还获得： +16% 斩击几率"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300431",
+    "1204430531"
+   ]
+  },
+  {
+   "id": "1224300441",
+   "targetKind": "legendary",
+   "text": "范围内的所有传奇中型天赋还获得： 额外 10.5% 幻影伤害",
+   "effectText": "额外 10.5% 幻影伤害",
+   "lines": [
+    "范围内的所有传奇中型天赋还获得： 额外 10.5% 幻影伤害"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300441",
+    "1204430541"
+   ]
+  },
+  {
+   "id": "1224300451",
+   "targetKind": "legendary",
+   "text": "范围内的所有传奇中型天赋还获得： 52.5% 破击蓄能回复速度",
+   "effectText": "52.5% 破击蓄能回复速度",
+   "lines": [
+    "范围内的所有传奇中型天赋还获得： 52.5% 破击蓄能回复速度"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300451",
+    "1204430551"
+   ]
+  },
+  {
+   "id": "1224300461",
+   "targetKind": "legendary",
+   "text": "范围内的所有传奇中型天赋还获得： 17.5 冰结值上限",
+   "effectText": "17.5 冰结值上限",
+   "lines": [
+    "范围内的所有传奇中型天赋还获得： 17.5 冰结值上限"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300461",
+    "1204430561"
+   ]
+  },
+  {
+   "id": "1224300471",
+   "targetKind": "legendary",
+   "text": "范围内的所有传奇中型天赋还获得： +28% 恶化几率",
+   "effectText": "+28% 恶化几率",
+   "lines": [
+    "范围内的所有传奇中型天赋还获得： +28% 恶化几率"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300471",
+    "1204430571"
+   ]
+  },
+  {
+   "id": "1224300481",
+   "targetKind": "legendary",
+   "text": "范围内的所有传奇中型天赋还获得： 连续攻击伤害递增 21%",
+   "effectText": "连续攻击伤害递增 21%",
+   "lines": [
+    "范围内的所有传奇中型天赋还获得： 连续攻击伤害递增 21%"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300481",
+    "1204430581"
+   ]
+  },
+  {
+   "id": "1224300491",
+   "targetKind": "legendary",
+   "text": "范围内的所有传奇中型天赋还获得： 每秒统御值增加 5.5 点",
+   "effectText": "每秒统御值增加 5.5 点",
+   "lines": [
+    "范围内的所有传奇中型天赋还获得： 每秒统御值增加 5.5 点"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300491",
+    "1204430591"
+   ]
+  },
+  {
+   "id": "1224300501",
+   "targetKind": "legendary",
+   "text": "范围内的所有传奇中型天赋还获得： 魔灵 +42 初始生长值",
+   "effectText": "魔灵 +42 初始生长值",
+   "lines": [
+    "范围内的所有传奇中型天赋还获得： 魔灵 +42 初始生长值"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300501",
+    "1204430601"
+   ]
+  },
+  {
+   "id": "1224300511",
+   "targetKind": "legendary",
+   "text": "范围内的所有传奇中型天赋还获得： +44% 收割时间",
+   "effectText": "+44% 收割时间",
+   "lines": [
+    "范围内的所有传奇中型天赋还获得： +44% 收割时间"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300511",
+    "1204430611"
+   ]
+  },
+  {
+   "id": "1224300521",
+   "targetKind": "legendary",
+   "text": "范围内的所有传奇中型天赋还获得： 10.5% 光环效果",
+   "effectText": "10.5% 光环效果",
+   "lines": [
+    "范围内的所有传奇中型天赋还获得： 10.5% 光环效果"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300521",
+    "1204430621"
+   ]
+  },
+  {
+   "id": "1224300551",
+   "targetKind": "legendary",
+   "text": "范围内的所有传奇中型天赋还获得： +21% 魔灵之源效果",
+   "effectText": "+21% 魔灵之源效果",
+   "lines": [
+    "范围内的所有传奇中型天赋还获得： +21% 魔灵之源效果"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300551",
+    "1204430631"
+   ]
+  },
+  {
+   "id": "1224300561",
+   "targetKind": "legendary",
+   "text": "范围内的所有传奇中型天赋还获得： 26.5% 麻痹效果",
+   "effectText": "26.5% 麻痹效果",
+   "lines": [
+    "范围内的所有传奇中型天赋还获得： 26.5% 麻痹效果"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300561",
+    "1204430641"
+   ]
+  },
+  {
+   "id": "1224300571",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： 10.5% 召唤物伤害",
+   "effectText": "10.5% 召唤物伤害",
+   "lines": [
+    "范围内的所有小型天赋还获得： 10.5% 召唤物伤害"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300571",
+    "1204430231"
+   ]
+  },
+  {
+   "id": "1224300581",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： 10.5% 召唤物伤害",
+   "effectText": "10.5% 召唤物伤害",
+   "lines": [
+    "范围内的所有中型天赋还获得： 10.5% 召唤物伤害"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300581",
+    "1204430231"
+   ]
+  },
+  {
+   "id": "1224300591",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： +7% 冰冷抗性",
+   "effectText": "+7% 冰冷抗性",
+   "lines": [
+    "范围内的所有小型天赋还获得： +7% 冰冷抗性"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300591",
+    "1204430241"
+   ]
+  },
+  {
+   "id": "1224300601",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： +7% 冰冷抗性",
+   "effectText": "+7% 冰冷抗性",
+   "lines": [
+    "范围内的所有中型天赋还获得： +7% 冰冷抗性"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300601",
+    "1204430241"
+   ]
+  },
+  {
+   "id": "1224300611",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： +7% 火焰抗性",
+   "effectText": "+7% 火焰抗性",
+   "lines": [
+    "范围内的所有小型天赋还获得： +7% 火焰抗性"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300611",
+    "1204430251"
+   ]
+  },
+  {
+   "id": "1224300621",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： +7% 火焰抗性",
+   "effectText": "+7% 火焰抗性",
+   "lines": [
+    "范围内的所有中型天赋还获得： +7% 火焰抗性"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300621",
+    "1204430251"
+   ]
+  },
+  {
+   "id": "1224300631",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： +7% 闪电抗性",
+   "effectText": "+7% 闪电抗性",
+   "lines": [
+    "范围内的所有小型天赋还获得： +7% 闪电抗性"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300631",
+    "1204430261"
+   ]
+  },
+  {
+   "id": "1224300641",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： +7% 闪电抗性",
+   "effectText": "+7% 闪电抗性",
+   "lines": [
+    "范围内的所有中型天赋还获得： +7% 闪电抗性"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300641",
+    "1204430261"
+   ]
+  },
+  {
+   "id": "1224300651",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： +7% 腐蚀抗性",
+   "effectText": "+7% 腐蚀抗性",
+   "lines": [
+    "范围内的所有小型天赋还获得： +7% 腐蚀抗性"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300651",
+    "1204430271"
+   ]
+  },
+  {
+   "id": "1224300661",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： +7% 腐蚀抗性",
+   "effectText": "+7% 腐蚀抗性",
+   "lines": [
+    "范围内的所有中型天赋还获得： +7% 腐蚀抗性"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300661",
+    "1204430271"
+   ]
+  },
+  {
+   "id": "1224300671",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： 3.5% 光环效果",
+   "effectText": "3.5% 光环效果",
+   "lines": [
+    "范围内的所有小型天赋还获得： 3.5% 光环效果"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300671",
+    "1204430281"
+   ]
+  },
+  {
+   "id": "1224300681",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： 3.5% 光环效果",
+   "effectText": "3.5% 光环效果",
+   "lines": [
+    "范围内的所有中型天赋还获得： 3.5% 光环效果"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300681",
+    "1204430281"
+   ]
+  },
+  {
+   "id": "1224300691",
+   "targetKind": "small",
+   "text": "范围内的所有小型天赋还获得： +7% 魔灵之源效果",
+   "effectText": "+7% 魔灵之源效果",
+   "lines": [
+    "范围内的所有小型天赋还获得： +7% 魔灵之源效果"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300691",
+    "1204430291"
+   ]
+  },
+  {
+   "id": "1224300701",
+   "targetKind": "medium",
+   "text": "范围内的所有中型天赋还获得： +7% 魔灵之源效果",
+   "effectText": "+7% 魔灵之源效果",
+   "lines": [
+    "范围内的所有中型天赋还获得： +7% 魔灵之源效果"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300701",
+    "1204430291"
+   ]
+  },
+  {
+   "id": "1224300711",
+   "targetKind": "legendary",
+   "text": "范围内的所有传奇中型天赋还获得： 10.5% 魔力封印补偿",
+   "effectText": "10.5% 魔力封印补偿",
+   "lines": [
+    "范围内的所有传奇中型天赋还获得： 10.5% 魔力封印补偿"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300711",
+    "1204430651"
+   ]
+  },
+  {
+   "id": "1224300731",
+   "targetKind": "legendary",
+   "text": "范围内的所有传奇中型天赋还获得： +88% 地面蓄能回复速度",
+   "effectText": "+88% 地面蓄能回复速度",
+   "lines": [
+    "范围内的所有传奇中型天赋还获得： +88% 地面蓄能回复速度"
+   ],
+   "weight": 1,
+   "modifierIds": [
+    "1224300731",
+    "1204430671"
+   ]
+  }
+ ],
+ "legendaryAffixes": [
+  {
+   "id": "1214305011",
+   "text": "范围内的所有小型天赋可额外加点 1 次",
+   "lines": [
+    "范围内的所有小型天赋可额外加点 1 次"
+   ],
+   "effectText": "范围内的所有小型天赋可额外加点 1 次",
+   "extraPoints": [
+    {
+     "kind": "small",
+     "points": 1
+    }
+   ],
+   "ignorePrerequisiteKinds": [],
+   "requiresTwoLegendaryInRange": false,
+   "weight": 3,
+   "modifierIds": [
+    "1214305011",
+    "1224305011",
+    "1234305011"
+   ]
+  },
+  {
+   "id": "1214305021",
+   "text": "范围内的所有中型天赋可额外加点 1 次",
+   "lines": [
+    "范围内的所有中型天赋可额外加点 1 次"
+   ],
+   "effectText": "范围内的所有中型天赋可额外加点 1 次",
+   "extraPoints": [
+    {
+     "kind": "medium",
+     "points": 1
+    }
+   ],
+   "ignorePrerequisiteKinds": [],
+   "requiresTwoLegendaryInRange": false,
+   "weight": 3,
+   "modifierIds": [
+    "1214305021",
+    "1224305021",
+    "1234305021"
+   ]
+  },
+  {
+   "id": "1214305031",
+   "text": "范围内的所有小型天赋可额外加点 2 次",
+   "lines": [
+    "范围内的所有小型天赋可额外加点 2 次"
+   ],
+   "effectText": "范围内的所有小型天赋可额外加点 2 次",
+   "extraPoints": [
+    {
+     "kind": "small",
+     "points": 2
+    }
+   ],
+   "ignorePrerequisiteKinds": [],
+   "requiresTwoLegendaryInRange": false,
+   "weight": 3,
+   "modifierIds": [
+    "1214305031",
+    "1224305031",
+    "1234305031"
+   ]
+  },
+  {
+   "id": "1214305041",
+   "text": "范围内的所有中型天赋可额外加点 2 次",
+   "lines": [
+    "范围内的所有中型天赋可额外加点 2 次"
+   ],
+   "effectText": "范围内的所有中型天赋可额外加点 2 次",
+   "extraPoints": [
+    {
+     "kind": "medium",
+     "points": 2
+    }
+   ],
+   "ignorePrerequisiteKinds": [],
+   "requiresTwoLegendaryInRange": false,
+   "weight": 3,
+   "modifierIds": [
+    "1214305041",
+    "1224305041",
+    "1234305041"
+   ]
+  },
+  {
+   "id": "1214305051",
+   "text": "范围内的所有小型天赋可额外加点 3 次",
+   "lines": [
+    "范围内的所有小型天赋可额外加点 3 次"
+   ],
+   "effectText": "范围内的所有小型天赋可额外加点 3 次",
+   "extraPoints": [
+    {
+     "kind": "small",
+     "points": 3
+    }
+   ],
+   "ignorePrerequisiteKinds": [],
+   "requiresTwoLegendaryInRange": false,
+   "weight": 3,
+   "modifierIds": [
+    "1214305051",
+    "1224305051",
+    "1234305051"
+   ]
+  },
+  {
+   "id": "1214305061",
+   "text": "范围内的所有中型天赋可额外加点 3 次",
+   "lines": [
+    "范围内的所有中型天赋可额外加点 3 次"
+   ],
+   "effectText": "范围内的所有中型天赋可额外加点 3 次",
+   "extraPoints": [
+    {
+     "kind": "medium",
+     "points": 3
+    }
+   ],
+   "ignorePrerequisiteKinds": [],
+   "requiresTwoLegendaryInRange": false,
+   "weight": 3,
+   "modifierIds": [
+    "1214305061",
+    "1224305061",
+    "1234305061"
+   ]
+  },
+  {
+   "id": "1214306011",
+   "text": "范围内的所有传奇中型天赋可无视前置点数要求",
+   "lines": [
+    "范围内的所有传奇中型天赋可无视前置点数要求"
+   ],
+   "effectText": "范围内的所有传奇中型天赋可无视前置点数要求",
+   "extraPoints": [],
+   "ignorePrerequisiteKinds": [
+    "legendary"
+   ],
+   "requiresTwoLegendaryInRange": false,
+   "weight": 2,
+   "modifierIds": [
+    "1214306011",
+    "1224306011"
+   ]
+  },
+  {
+   "id": "1214310011",
+   "text": "范围内激活2个传奇中型天赋时，+1 坚韧祝福层数上限",
+   "lines": [
+    "范围内激活2个传奇中型天赋时，+1 坚韧祝福层数上限"
+   ],
+   "effectText": "+1 坚韧祝福层数上限",
+   "extraPoints": [],
+   "ignorePrerequisiteKinds": [],
+   "requiresTwoLegendaryInRange": true,
+   "weight": 2,
+   "modifierIds": [
+    "1214310011",
+    "1204410001",
+    "1234310011"
+   ]
+  },
+  {
+   "id": "1214310021",
+   "text": "范围内激活2个传奇中型天赋时，+1 灵动祝福层数上限",
+   "lines": [
+    "范围内激活2个传奇中型天赋时，+1 灵动祝福层数上限"
+   ],
+   "effectText": "+1 灵动祝福层数上限",
+   "extraPoints": [],
+   "ignorePrerequisiteKinds": [],
+   "requiresTwoLegendaryInRange": true,
+   "weight": 2,
+   "modifierIds": [
+    "1214310021",
+    "1204410002",
+    "1234310021"
+   ]
+  },
+  {
+   "id": "1214310031",
+   "text": "范围内激活2个传奇中型天赋时，+1 聚能祝福层数上限",
+   "lines": [
+    "范围内激活2个传奇中型天赋时，+1 聚能祝福层数上限"
+   ],
+   "effectText": "+1 聚能祝福层数上限",
+   "extraPoints": [],
+   "ignorePrerequisiteKinds": [],
+   "requiresTwoLegendaryInRange": true,
+   "weight": 2,
+   "modifierIds": [
+    "1214310031",
+    "1204410003",
+    "1234310031"
+   ]
+  },
+  {
+   "id": "1214310041",
+   "text": "范围内激活2个传奇中型天赋时，使用近战技能时，获得一层强硬\n额外拥有 1 层强硬",
+   "lines": [
+    "范围内激活2个传奇中型天赋时，使用近战技能时，获得一层强硬",
+    "额外拥有 1 层强硬"
+   ],
+   "effectText": "使用近战技能时，获得一层强硬\n额外拥有 1 层强硬",
+   "extraPoints": [],
+   "ignorePrerequisiteKinds": [],
+   "requiresTwoLegendaryInRange": true,
+   "weight": 2,
+   "modifierIds": [
+    "1214310041",
+    "1204410004",
+    "1234310041"
+   ]
+  },
+  {
+   "id": "1214310051",
+   "text": "范围内激活2个传奇中型天赋时，造成法术伤害时，施加软弱\n+40% 软弱效果",
+   "lines": [
+    "范围内激活2个传奇中型天赋时，造成法术伤害时，施加软弱",
+    "+40% 软弱效果"
+   ],
+   "effectText": "造成法术伤害时，施加软弱\n+40% 软弱效果",
+   "extraPoints": [],
+   "ignorePrerequisiteKinds": [],
+   "requiresTwoLegendaryInRange": true,
+   "weight": 2,
+   "modifierIds": [
+    "1214310051",
+    "1204410005",
+    "1234310051"
+   ]
+  },
+  {
+   "id": "1214310061",
+   "text": "范围内激活2个传奇中型天赋时，释放攻击技能时，获得攻击激进\n+40% 攻击激进效果",
+   "lines": [
+    "范围内激活2个传奇中型天赋时，释放攻击技能时，获得攻击激进",
+    "+40% 攻击激进效果"
+   ],
+   "effectText": "释放攻击技能时，获得攻击激进\n+40% 攻击激进效果",
+   "extraPoints": [],
+   "ignorePrerequisiteKinds": [],
+   "requiresTwoLegendaryInRange": true,
+   "weight": 2,
+   "modifierIds": [
+    "1214310061",
+    "1204410006",
+    "1234310061"
+   ]
+  },
+  {
+   "id": "1214310071",
+   "text": "范围内激活2个传奇中型天赋时，释放法术技能时，获得法术激进\n+40% 法术激进效果",
+   "lines": [
+    "范围内激活2个传奇中型天赋时，释放法术技能时，获得法术激进",
+    "+40% 法术激进效果"
+   ],
+   "effectText": "释放法术技能时，获得法术激进\n+40% 法术激进效果",
+   "extraPoints": [],
+   "ignorePrerequisiteKinds": [],
+   "requiresTwoLegendaryInRange": true,
+   "weight": 2,
+   "modifierIds": [
+    "1214310071",
+    "1204410007",
+    "1234310071"
+   ]
+  },
+  {
+   "id": "1214310081",
+   "text": "范围内激活2个传奇中型天赋时，造成持续伤害时，获得一层折磨\n+40% 折磨效果",
+   "lines": [
+    "范围内激活2个传奇中型天赋时，造成持续伤害时，获得一层折磨",
+    "+40% 折磨效果"
+   ],
+   "effectText": "造成持续伤害时，获得一层折磨\n+40% 折磨效果",
+   "extraPoints": [],
+   "ignorePrerequisiteKinds": [],
+   "requiresTwoLegendaryInRange": true,
+   "weight": 2,
+   "modifierIds": [
+    "1214310081",
+    "1204410008",
+    "1234310081"
+   ]
+  },
+  {
+   "id": "1214310091",
+   "text": "范围内激活2个传奇中型天赋时，固定拥有 100 点 迷踪值",
+   "lines": [
+    "范围内激活2个传奇中型天赋时，固定拥有 100 点 迷踪值"
+   ],
+   "effectText": "固定拥有 100 点 迷踪值",
+   "extraPoints": [],
+   "ignorePrerequisiteKinds": [],
+   "requiresTwoLegendaryInRange": true,
+   "weight": 2,
+   "modifierIds": [
+    "1214310091",
+    "1204410009",
+    "1234310091"
+   ]
+  },
+  {
+   "id": "1214310111",
+   "text": "范围内激活2个传奇中型天赋时，释放防护技能时，+100% 几率获得屏障",
+   "lines": [
+    "范围内激活2个传奇中型天赋时，释放防护技能时，+100% 几率获得屏障"
+   ],
+   "effectText": "释放防护技能时，+100% 几率获得屏障",
+   "extraPoints": [],
+   "ignorePrerequisiteKinds": [],
+   "requiresTwoLegendaryInRange": true,
+   "weight": 2,
+   "modifierIds": [
+    "1214310111",
+    "1204410011",
+    "1234310111"
+   ]
+  },
+  {
+   "id": "1214310121",
+   "text": "范围内激活2个传奇中型天赋时，击中时，施加冰冷渗透\n+40% 冰冷渗透效果",
+   "lines": [
+    "范围内激活2个传奇中型天赋时，击中时，施加冰冷渗透",
+    "+40% 冰冷渗透效果"
+   ],
+   "effectText": "击中时，施加冰冷渗透\n+40% 冰冷渗透效果",
+   "extraPoints": [],
+   "ignorePrerequisiteKinds": [],
+   "requiresTwoLegendaryInRange": true,
+   "weight": 2,
+   "modifierIds": [
+    "1214310121",
+    "1204410012",
+    "1234310121"
+   ]
+  },
+  {
+   "id": "1214310131",
+   "text": "范围内激活2个传奇中型天赋时，击中时，施加火焰渗透\n+40% 火焰渗透效果",
+   "lines": [
+    "范围内激活2个传奇中型天赋时，击中时，施加火焰渗透",
+    "+40% 火焰渗透效果"
+   ],
+   "effectText": "击中时，施加火焰渗透\n+40% 火焰渗透效果",
+   "extraPoints": [],
+   "ignorePrerequisiteKinds": [],
+   "requiresTwoLegendaryInRange": true,
+   "weight": 2,
+   "modifierIds": [
+    "1214310131",
+    "1204410013",
+    "1234310131"
+   ]
+  },
+  {
+   "id": "1214310141",
+   "text": "范围内激活2个传奇中型天赋时，击中时，施加闪电渗透\n+40% 闪电渗透效果",
+   "lines": [
+    "范围内激活2个传奇中型天赋时，击中时，施加闪电渗透",
+    "+40% 闪电渗透效果"
+   ],
+   "effectText": "击中时，施加闪电渗透\n+40% 闪电渗透效果",
+   "extraPoints": [],
+   "ignorePrerequisiteKinds": [],
+   "requiresTwoLegendaryInRange": true,
+   "weight": 2,
+   "modifierIds": [
+    "1214310141",
+    "1204410014",
+    "1234310141"
+   ]
+  },
+  {
+   "id": "1214310151",
+   "text": "范围内激活2个传奇中型天赋时，你可以施加 1 个额外诅咒\n释放诅咒技能时，获得一个 1 级的随机诅咒状态，持续 5 秒",
+   "lines": [
+    "范围内激活2个传奇中型天赋时，你可以施加 1 个额外诅咒",
+    "释放诅咒技能时，获得一个 1 级的随机诅咒状态，持续 5 秒"
+   ],
+   "effectText": "你可以施加 1 个额外诅咒\n释放诅咒技能时，获得一个 1 级的随机诅咒状态，持续 5 秒",
+   "extraPoints": [],
+   "ignorePrerequisiteKinds": [],
+   "requiresTwoLegendaryInRange": true,
+   "weight": 3,
+   "modifierIds": [
+    "1214310151",
+    "1204410015",
+    "1224310151",
+    "1204431015",
+    "1234310151"
+   ]
+  },
+  {
+   "id": "1214310161",
+   "text": "范围内激活2个传奇中型天赋时，免疫控制类状态\n-25% 防御值",
+   "lines": [
+    "范围内激活2个传奇中型天赋时，免疫控制类状态",
+    "-25% 防御值"
+   ],
+   "effectText": "免疫控制类状态\n-25% 防御值",
+   "extraPoints": [],
+   "ignorePrerequisiteKinds": [],
+   "requiresTwoLegendaryInRange": true,
+   "weight": 2,
+   "modifierIds": [
+    "1214310161",
+    "1204410016",
+    "1234310161"
+   ]
+  },
+  {
+   "id": "1214310171",
+   "text": "范围内激活2个传奇中型天赋时，-100% 受到诅咒效果",
+   "lines": [
+    "范围内激活2个传奇中型天赋时，-100% 受到诅咒效果"
+   ],
+   "effectText": "-100% 受到诅咒效果",
+   "extraPoints": [],
+   "ignorePrerequisiteKinds": [],
+   "requiresTwoLegendaryInRange": true,
+   "weight": 3,
+   "modifierIds": [
+    "1214310171",
+    "1204410017",
+    "1224310171",
+    "1204431017",
+    "1234310171"
+   ]
+  },
+  {
+   "id": "1214310181",
+   "text": "范围内激活2个传奇中型天赋时，免疫元素异常状态\n-8% 元素抗性",
+   "lines": [
+    "范围内激活2个传奇中型天赋时，免疫元素异常状态",
+    "-8% 元素抗性"
+   ],
+   "effectText": "免疫元素异常状态\n-8% 元素抗性",
+   "extraPoints": [],
+   "ignorePrerequisiteKinds": [],
+   "requiresTwoLegendaryInRange": true,
+   "weight": 2,
+   "modifierIds": [
+    "1214310181",
+    "1204410018",
+    "1234310181"
+   ]
+  },
+  {
+   "id": "1214310191",
+   "text": "范围内激活2个传奇中型天赋时，+1 纽带层数上限",
+   "lines": [
+    "范围内激活2个传奇中型天赋时，+1 纽带层数上限"
+   ],
+   "effectText": "+1 纽带层数上限",
+   "extraPoints": [],
+   "ignorePrerequisiteKinds": [],
+   "requiresTwoLegendaryInRange": true,
+   "weight": 2,
+   "modifierIds": [
+    "1214310191",
+    "1204410019",
+    "1234310191"
+   ]
+  },
+  {
+   "id": "1224310011",
+   "text": "范围内激活2个传奇中型天赋时，+2 坚韧祝福层数上限",
+   "lines": [
+    "范围内激活2个传奇中型天赋时，+2 坚韧祝福层数上限"
+   ],
+   "effectText": "+2 坚韧祝福层数上限",
+   "extraPoints": [],
+   "ignorePrerequisiteKinds": [],
+   "requiresTwoLegendaryInRange": true,
+   "weight": 1,
+   "modifierIds": [
+    "1224310011",
+    "1204431001"
+   ]
+  },
+  {
+   "id": "1224310021",
+   "text": "范围内激活2个传奇中型天赋时，+2 灵动祝福层数上限",
+   "lines": [
+    "范围内激活2个传奇中型天赋时，+2 灵动祝福层数上限"
+   ],
+   "effectText": "+2 灵动祝福层数上限",
+   "extraPoints": [],
+   "ignorePrerequisiteKinds": [],
+   "requiresTwoLegendaryInRange": true,
+   "weight": 1,
+   "modifierIds": [
+    "1224310021",
+    "1204431002"
+   ]
+  },
+  {
+   "id": "1224310031",
+   "text": "范围内激活2个传奇中型天赋时，+2 聚能祝福层数上限",
+   "lines": [
+    "范围内激活2个传奇中型天赋时，+2 聚能祝福层数上限"
+   ],
+   "effectText": "+2 聚能祝福层数上限",
+   "extraPoints": [],
+   "ignorePrerequisiteKinds": [],
+   "requiresTwoLegendaryInRange": true,
+   "weight": 1,
+   "modifierIds": [
+    "1224310031",
+    "1204431003"
+   ]
+  },
+  {
+   "id": "1224310041",
+   "text": "范围内激活2个传奇中型天赋时，使用近战技能时，获得一层强硬\n额外拥有 2 层强硬",
+   "lines": [
+    "范围内激活2个传奇中型天赋时，使用近战技能时，获得一层强硬",
+    "额外拥有 2 层强硬"
+   ],
+   "effectText": "使用近战技能时，获得一层强硬\n额外拥有 2 层强硬",
+   "extraPoints": [],
+   "ignorePrerequisiteKinds": [],
+   "requiresTwoLegendaryInRange": true,
+   "weight": 1,
+   "modifierIds": [
+    "1224310041",
+    "1204431004"
+   ]
+  },
+  {
+   "id": "1224310051",
+   "text": "范围内激活2个传奇中型天赋时，造成法术伤害时，施加软弱\n+100% 软弱效果",
+   "lines": [
+    "范围内激活2个传奇中型天赋时，造成法术伤害时，施加软弱",
+    "+100% 软弱效果"
+   ],
+   "effectText": "造成法术伤害时，施加软弱\n+100% 软弱效果",
+   "extraPoints": [],
+   "ignorePrerequisiteKinds": [],
+   "requiresTwoLegendaryInRange": true,
+   "weight": 1,
+   "modifierIds": [
+    "1224310051",
+    "1204431005"
+   ]
+  },
+  {
+   "id": "1224310061",
+   "text": "范围内激活2个传奇中型天赋时，释放攻击技能时，获得攻击激进\n+100% 攻击激进效果",
+   "lines": [
+    "范围内激活2个传奇中型天赋时，释放攻击技能时，获得攻击激进",
+    "+100% 攻击激进效果"
+   ],
+   "effectText": "释放攻击技能时，获得攻击激进\n+100% 攻击激进效果",
+   "extraPoints": [],
+   "ignorePrerequisiteKinds": [],
+   "requiresTwoLegendaryInRange": true,
+   "weight": 1,
+   "modifierIds": [
+    "1224310061",
+    "1204431006"
+   ]
+  },
+  {
+   "id": "1224310071",
+   "text": "范围内激活2个传奇中型天赋时，释放法术技能时，获得法术激进\n+100% 法术激进效果",
+   "lines": [
+    "范围内激活2个传奇中型天赋时，释放法术技能时，获得法术激进",
+    "+100% 法术激进效果"
+   ],
+   "effectText": "释放法术技能时，获得法术激进\n+100% 法术激进效果",
+   "extraPoints": [],
+   "ignorePrerequisiteKinds": [],
+   "requiresTwoLegendaryInRange": true,
+   "weight": 1,
+   "modifierIds": [
+    "1224310071",
+    "1204431007"
+   ]
+  },
+  {
+   "id": "1224310081",
+   "text": "范围内激活2个传奇中型天赋时，造成持续伤害时，获得一层折磨\n+100% 折磨效果",
+   "lines": [
+    "范围内激活2个传奇中型天赋时，造成持续伤害时，获得一层折磨",
+    "+100% 折磨效果"
+   ],
+   "effectText": "造成持续伤害时，获得一层折磨\n+100% 折磨效果",
+   "extraPoints": [],
+   "ignorePrerequisiteKinds": [],
+   "requiresTwoLegendaryInRange": true,
+   "weight": 1,
+   "modifierIds": [
+    "1224310081",
+    "1204431008"
+   ]
+  },
+  {
+   "id": "1224310091",
+   "text": "范围内激活2个传奇中型天赋时，固定拥有 120 点 迷踪值",
+   "lines": [
+    "范围内激活2个传奇中型天赋时，固定拥有 120 点 迷踪值"
+   ],
+   "effectText": "固定拥有 120 点 迷踪值",
+   "extraPoints": [],
+   "ignorePrerequisiteKinds": [],
+   "requiresTwoLegendaryInRange": true,
+   "weight": 1,
+   "modifierIds": [
+    "1224310091",
+    "1204431009"
+   ]
+  },
+  {
+   "id": "1224310111",
+   "text": "范围内激活2个传奇中型天赋时，释放防护技能时，+175% 几率获得屏障",
+   "lines": [
+    "范围内激活2个传奇中型天赋时，释放防护技能时，+175% 几率获得屏障"
+   ],
+   "effectText": "释放防护技能时，+175% 几率获得屏障",
+   "extraPoints": [],
+   "ignorePrerequisiteKinds": [],
+   "requiresTwoLegendaryInRange": true,
+   "weight": 1,
+   "modifierIds": [
+    "1224310111",
+    "1204431011"
+   ]
+  },
+  {
+   "id": "1224310121",
+   "text": "范围内激活2个传奇中型天赋时，击中时，施加冰冷渗透\n+100% 冰冷渗透效果",
+   "lines": [
+    "范围内激活2个传奇中型天赋时，击中时，施加冰冷渗透",
+    "+100% 冰冷渗透效果"
+   ],
+   "effectText": "击中时，施加冰冷渗透\n+100% 冰冷渗透效果",
+   "extraPoints": [],
+   "ignorePrerequisiteKinds": [],
+   "requiresTwoLegendaryInRange": true,
+   "weight": 1,
+   "modifierIds": [
+    "1224310121",
+    "1204431012"
+   ]
+  },
+  {
+   "id": "1224310131",
+   "text": "范围内激活2个传奇中型天赋时，击中时，施加火焰渗透\n+100% 火焰渗透效果",
+   "lines": [
+    "范围内激活2个传奇中型天赋时，击中时，施加火焰渗透",
+    "+100% 火焰渗透效果"
+   ],
+   "effectText": "击中时，施加火焰渗透\n+100% 火焰渗透效果",
+   "extraPoints": [],
+   "ignorePrerequisiteKinds": [],
+   "requiresTwoLegendaryInRange": true,
+   "weight": 1,
+   "modifierIds": [
+    "1224310131",
+    "1204431013"
+   ]
+  },
+  {
+   "id": "1224310141",
+   "text": "范围内激活2个传奇中型天赋时，击中时，施加闪电渗透\n+100% 闪电渗透效果",
+   "lines": [
+    "范围内激活2个传奇中型天赋时，击中时，施加闪电渗透",
+    "+100% 闪电渗透效果"
+   ],
+   "effectText": "击中时，施加闪电渗透\n+100% 闪电渗透效果",
+   "extraPoints": [],
+   "ignorePrerequisiteKinds": [],
+   "requiresTwoLegendaryInRange": true,
+   "weight": 1,
+   "modifierIds": [
+    "1224310141",
+    "1204431014"
+   ]
+  },
+  {
+   "id": "1224310161",
+   "text": "范围内激活2个传奇中型天赋时，免疫控制类状态",
+   "lines": [
+    "范围内激活2个传奇中型天赋时，免疫控制类状态"
+   ],
+   "effectText": "免疫控制类状态",
+   "extraPoints": [],
+   "ignorePrerequisiteKinds": [],
+   "requiresTwoLegendaryInRange": true,
+   "weight": 1,
+   "modifierIds": [
+    "1224310161",
+    "1204431016"
+   ]
+  },
+  {
+   "id": "1224310181",
+   "text": "范围内激活2个传奇中型天赋时，免疫元素异常状态",
+   "lines": [
+    "范围内激活2个传奇中型天赋时，免疫元素异常状态"
+   ],
+   "effectText": "免疫元素异常状态",
+   "extraPoints": [],
+   "ignorePrerequisiteKinds": [],
+   "requiresTwoLegendaryInRange": true,
+   "weight": 1,
+   "modifierIds": [
+    "1224310181",
+    "1204431018"
+   ]
+  },
+  {
+   "id": "1224310191",
+   "text": "范围内激活2个传奇中型天赋时，+2 纽带层数上限",
+   "lines": [
+    "范围内激活2个传奇中型天赋时，+2 纽带层数上限"
+   ],
+   "effectText": "+2 纽带层数上限",
+   "extraPoints": [],
+   "ignorePrerequisiteKinds": [],
+   "requiresTwoLegendaryInRange": true,
+   "weight": 1,
+   "modifierIds": [
+    "1224310191",
+    "1204431019"
+   ]
+  },
+  {
+   "id": "1234306011",
+   "text": "范围内的所有传奇中型天赋可无视前置点数要求\n范围内的所有中型天赋可无视前置点数要求",
+   "lines": [
+    "范围内的所有传奇中型天赋可无视前置点数要求",
+    "范围内的所有中型天赋可无视前置点数要求"
+   ],
+   "effectText": "范围内的所有传奇中型天赋可无视前置点数要求\n范围内的所有中型天赋可无视前置点数要求",
+   "extraPoints": [],
+   "ignorePrerequisiteKinds": [
+    "legendary",
+    "medium"
+   ],
+   "requiresTwoLegendaryInRange": false,
+   "weight": 1,
+   "modifierIds": [
+    "1234306011"
+   ]
+  }
+ ],
+ "alteredCoreAffixes": [
+  {
+   "id": "1234333002",
+   "coreName": "一荣俱荣",
+   "penaltyText": "-5% 元素抗性",
+   "effectText": "获得 50% 火焰抗性的冰冷与闪电抗性",
+   "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [一荣俱荣] 获得 50% 火焰抗性的冰冷与闪电抗性",
+   "lines": [
+    "-5% 元素抗性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [一荣俱荣] 获得 50% 火焰抗性的冰冷与闪电抗性"
+   ],
+   "modifierIds": [
+    "1234333002",
+    "1204411002"
+   ]
+  },
+  {
+   "id": "1234333003",
+   "coreName": "不动如山",
+   "penaltyText": "-5% 元素抗性",
+   "effectText": "每隔 10 秒，获得等同于护甲值 1.5% 的抵御，抵扣 100% 受到的非真实伤害，再次获得时刷新抵御值\n最大生命固定为 100\n你的闪避值和最大护盾恒定为 0",
+   "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [不动如山] 每隔 10 秒，获得等同于护甲值 1.5% 的抵御，抵扣 100% 受到的非真实伤害，再次获得时刷新抵御值\n最大生命固定为 100\n你的闪避值和最大护盾恒定为 0",
+   "lines": [
+    "-5% 元素抗性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [不动如山] 每隔 10 秒，获得等同于护甲值 1.5% 的抵御，抵扣 100% 受到的非真实伤害，再次获得时刷新抵御值",
+    "最大生命固定为 100",
+    "你的闪避值和最大护盾恒定为 0"
+   ],
+   "modifierIds": [
+    "1234333003",
+    "1204411003"
+   ]
+  },
+  {
+   "id": "1234333004",
+   "coreName": "所向披靡",
+   "penaltyText": "-5% 元素抗性",
+   "effectText": "连携技能的终结技处于连续攻击状态时，必定造成相当于最大连续攻击计数的伤害",
+   "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [所向披靡] 连携技能的终结技处于连续攻击状态时，必定造成相当于最大连续攻击计数的伤害",
+   "lines": [
+    "-5% 元素抗性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [所向披靡] 连携技能的终结技处于连续攻击状态时，必定造成相当于最大连续攻击计数的伤害"
+   ],
+   "modifierIds": [
+    "1234333004",
+    "1204411004"
+   ]
+  },
+  {
+   "id": "1234333005",
+   "coreName": "动若脱兔",
+   "penaltyText": "-5% 元素抗性",
+   "effectText": "离开静止状态时，获得 1 层增益，增益持续 2 秒，上限 5 层\n每层增益额外 +14% 对近处敌人造成的伤害，+8% 攻击速度",
+   "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [动若脱兔] 离开静止状态时，获得 1 层增益，增益持续 2 秒，上限 5 层\n每层增益额外 +14% 对近处敌人造成的伤害，+8% 攻击速度",
+   "lines": [
+    "-5% 元素抗性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [动若脱兔] 离开静止状态时，获得 1 层增益，增益持续 2 秒，上限 5 层",
+    "每层增益额外 +14% 对近处敌人造成的伤害，+8% 攻击速度"
+   ],
+   "modifierIds": [
+    "1234333005",
+    "1204411005"
+   ]
+  },
+  {
+   "id": "1234333006",
+   "coreName": "风卷残云",
+   "penaltyText": "-5% 元素抗性",
+   "effectText": "核心远程直射投射物技能击中时，有100%几率额外释放核心技能，额外释放的技能投射物环形发射，且额外 -60% 伤害，该效果有 0.03 秒间隔。无法对哨卫、坠落和引导技能生效。\n投射物数量上限为 5\n+2 直射投射物穿透次数",
+   "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [风卷残云] 核心远程直射投射物技能击中时，有100%几率额外释放核心技能，额外释放的技能投射物环形发射，且额外 -60% 伤害，该效果有 0.03 秒间隔。无法对哨卫、坠落和引导技能生效。\n投射物数量上限为 5\n+2 直射投射物穿透次数",
+   "lines": [
+    "-5% 元素抗性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [风卷残云] 核心远程直射投射物技能击中时，有100%几率额外释放核心技能，额外释放的技能投射物环形发射，且额外 -60% 伤害，该效果有 0.03 秒间隔。无法对哨卫、坠落和引导技能生效。",
+    "投射物数量上限为 5",
+    "+2 直射投射物穿透次数"
+   ],
+   "modifierIds": [
+    "1234333006",
+    "1204411006"
+   ]
+  },
+  {
+   "id": "1234333008",
+   "coreName": "神机妙算",
+   "penaltyText": "-5% 元素抗性",
+   "effectText": "每装备一个主动激发技能，额外 +13% 法术伤害（叠乘）\n每装备一个主动诅咒技能，+6% 元素和腐蚀抗性穿透，+6% 护甲减伤穿透\n每装备一个主动防护技能，额外 +13% 最大魔力（叠乘）\n每装备一个主动位移技能，额外 +13% 施法速度（叠乘）",
+   "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [神机妙算] 每装备一个主动激发技能，额外 +13% 法术伤害（叠乘）\n每装备一个主动诅咒技能，+6% 元素和腐蚀抗性穿透，+6% 护甲减伤穿透\n每装备一个主动防护技能，额外 +13% 最大魔力（叠乘）\n每装备一个主动位移技能，额外 +13% 施法速度（叠乘）",
+   "lines": [
+    "-5% 元素抗性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [神机妙算] 每装备一个主动激发技能，额外 +13% 法术伤害（叠乘）",
+    "每装备一个主动诅咒技能，+6% 元素和腐蚀抗性穿透，+6% 护甲减伤穿透",
+    "每装备一个主动防护技能，额外 +13% 最大魔力（叠乘）",
+    "每装备一个主动位移技能，额外 +13% 施法速度（叠乘）"
+   ],
+   "modifierIds": [
+    "1234333008",
+    "1204411008"
+   ]
+  },
+  {
+   "id": "1234333009",
+   "coreName": "盛气凌人",
+   "penaltyText": "-5% 元素抗性",
+   "effectText": "附加主手武器伤害的 100% 至法术\n附加主手武器暴击值的 75% 至法术技能基础暴击值\n额外 -99% 异常伤害",
+   "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [盛气凌人] 附加主手武器伤害的 100% 至法术\n附加主手武器暴击值的 75% 至法术技能基础暴击值\n额外 -99% 异常伤害",
+   "lines": [
+    "-5% 元素抗性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [盛气凌人] 附加主手武器伤害的 100% 至法术",
+    "附加主手武器暴击值的 75% 至法术技能基础暴击值",
+    "额外 -99% 异常伤害"
+   ],
+   "modifierIds": [
+    "1234333009",
+    "1204411009"
+   ]
+  },
+  {
+   "id": "1234333011",
+   "coreName": "推波助澜",
+   "penaltyText": "-5% 元素抗性",
+   "effectText": "核心法术技能击中时，有 50% 几率生成一道脉冲，造成 150% 击中伤害的真实伤害，该效果有 0.03 秒间隔",
+   "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [推波助澜] 核心法术技能击中时，有 50% 几率生成一道脉冲，造成 150% 击中伤害的真实伤害，该效果有 0.03 秒间隔",
+   "lines": [
+    "-5% 元素抗性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [推波助澜] 核心法术技能击中时，有 50% 几率生成一道脉冲，造成 150% 击中伤害的真实伤害，该效果有 0.03 秒间隔"
+   ],
+   "modifierIds": [
+    "1234333011",
+    "1204411011"
+   ]
+  },
+  {
+   "id": "1234333012",
+   "coreName": "势不可挡",
+   "penaltyText": "-5% 元素抗性",
+   "effectText": "暴击时，使敌人额外 -10% 护甲、-2% 元素抗性和腐蚀抗性，持续 8 秒，最多叠加 10 层",
+   "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [势不可挡] 暴击时，使敌人额外 -10% 护甲、-2% 元素抗性和腐蚀抗性，持续 8 秒，最多叠加 10 层",
+   "lines": [
+    "-5% 元素抗性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [势不可挡] 暴击时，使敌人额外 -10% 护甲、-2% 元素抗性和腐蚀抗性，持续 8 秒，最多叠加 10 层"
+   ],
+   "modifierIds": [
+    "1234333012",
+    "1204411012"
+   ]
+  },
+  {
+   "id": "1234333013",
+   "coreName": "刚柔并济",
+   "penaltyText": "-5% 元素抗性",
+   "effectText": "如果最近未被击中， +40% 受伤缓冲。被击中时，该效果继续生效 4 秒\n如果最近被击中，每 0.5 秒获得 1 层偏斜",
+   "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [刚柔并济] 如果最近未被击中， +40% 受伤缓冲。被击中时，该效果继续生效 4 秒\n如果最近被击中，每 0.5 秒获得 1 层偏斜",
+   "lines": [
+    "-5% 元素抗性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [刚柔并济] 如果最近未被击中， +40% 受伤缓冲。被击中时，该效果继续生效 4 秒",
+    "如果最近被击中，每 0.5 秒获得 1 层偏斜"
+   ],
+   "modifierIds": [
+    "1234333013",
+    "1204411013"
+   ]
+  },
+  {
+   "id": "1234333014",
+   "coreName": "万夫之勇",
+   "penaltyText": "-5% 元素抗性",
+   "effectText": "固定拥有 130 点战意值",
+   "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [万夫之勇] 固定拥有 130 点战意值",
+   "lines": [
+    "-5% 元素抗性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [万夫之勇] 固定拥有 130 点战意值"
+   ],
+   "modifierIds": [
+    "1234333014",
+    "1204411014"
+   ]
+  },
+  {
+   "id": "1234333015",
+   "coreName": "自欺欺人",
+   "penaltyText": "-5% 元素抗性",
+   "effectText": "敌人每拥有一种控制类状态，额外 +12% 对其造成的腐蚀伤害\n施加的控制类状态反射自身",
+   "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [自欺欺人] 敌人每拥有一种控制类状态，额外 +12% 对其造成的腐蚀伤害\n施加的控制类状态反射自身",
+   "lines": [
+    "-5% 元素抗性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [自欺欺人] 敌人每拥有一种控制类状态，额外 +12% 对其造成的腐蚀伤害",
+    "施加的控制类状态反射自身"
+   ],
+   "modifierIds": [
+    "1234333015",
+    "1204411015"
+   ]
+  },
+  {
+   "id": "1234333016",
+   "coreName": "变本加厉",
+   "penaltyText": "-5% 元素抗性",
+   "effectText": "每点加剧值效果替换为：额外 0.1% - +3% 受到的持续伤害，且每隔 1 秒刷新一次，受到伤害幸运加成\n对最大伤害加成与额外加成的 90% 同样于持续伤害",
+   "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [变本加厉] 每点加剧值效果替换为：额外 0.1% - +3% 受到的持续伤害，且每隔 1 秒刷新一次，受到伤害幸运加成\n对最大伤害加成与额外加成的 90% 同样于持续伤害",
+   "lines": [
+    "-5% 元素抗性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [变本加厉] 每点加剧值效果替换为：额外 0.1% - +3% 受到的持续伤害，且每隔 1 秒刷新一次，受到伤害幸运加成",
+    "对最大伤害加成与额外加成的 90% 同样于持续伤害"
+   ],
+   "modifierIds": [
+    "1234333016",
+    "1204411016"
+   ]
+  },
+  {
+   "id": "1234333018",
+   "coreName": "三军夺帅",
+   "penaltyText": "-5% 元素抗性",
+   "effectText": "额外 -100% 坚韧祝福、灵动祝福、聚能祝福效果\n获得任意祝福时，周围 10 米内的召唤物也获得对应祝福\n召唤物的祝福上限等同于你的祝福上限的三倍",
+   "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [三军夺帅] 额外 -100% 坚韧祝福、灵动祝福、聚能祝福效果\n获得任意祝福时，周围 10 米内的召唤物也获得对应祝福\n召唤物的祝福上限等同于你的祝福上限的三倍",
+   "lines": [
+    "-5% 元素抗性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [三军夺帅] 额外 -100% 坚韧祝福、灵动祝福、聚能祝福效果",
+    "获得任意祝福时，周围 10 米内的召唤物也获得对应祝福",
+    "召唤物的祝福上限等同于你的祝福上限的三倍"
+   ],
+   "modifierIds": [
+    "1234333018",
+    "1204411018"
+   ]
+  },
+  {
+   "id": "1234333019",
+   "coreName": "生生不息",
+   "penaltyText": "-5% 元素抗性",
+   "effectText": "每隔 1 秒，获得等同于距离自身最近的魔灵 80% 的生长值，且生长值获得与统御值相同的回归速度\n每拥有 10 点生长值，魔灵额外 +1% 伤害，自身额外 0.1% 体型、 0.5% 技能范围",
+   "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [生生不息] 每隔 1 秒，获得等同于距离自身最近的魔灵 80% 的生长值，且生长值获得与统御值相同的回归速度\n每拥有 10 点生长值，魔灵额外 +1% 伤害，自身额外 0.1% 体型、 0.5% 技能范围",
+   "lines": [
+    "-5% 元素抗性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [生生不息] 每隔 1 秒，获得等同于距离自身最近的魔灵 80% 的生长值，且生长值获得与统御值相同的回归速度",
+    "每拥有 10 点生长值，魔灵额外 +1% 伤害，自身额外 0.1% 体型、 0.5% 技能范围"
+   ],
+   "modifierIds": [
+    "1234333019",
+    "1204411019"
+   ]
+  },
+  {
+   "id": "1234333020",
+   "coreName": "妙手回春",
+   "penaltyText": "-5% 元素抗性",
+   "effectText": "释放灵药技能时，触发妙手偶得\n灵药技能每秒获得 1 充能进度",
+   "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [妙手回春] 释放灵药技能时，触发妙手偶得\n灵药技能每秒获得 1 充能进度",
+   "lines": [
+    "-5% 元素抗性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [妙手回春] 释放灵药技能时，触发妙手偶得",
+    "灵药技能每秒获得 1 充能进度"
+   ],
+   "modifierIds": [
+    "1234333020",
+    "1204411020"
+   ]
+  },
+  {
+   "id": "1234333021",
+   "coreName": "兵临城下",
+   "penaltyText": "-5% 元素抗性",
+   "effectText": "释放黑暗之门时，向指定方向位移一段距离\n黑暗之门 +3 充能点数上限\n黑暗之门额外 +50% 冷却回复速度\n如果最近释放过黑暗之门，额外 +30% 召唤物伤害",
+   "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [兵临城下] 释放黑暗之门时，向指定方向位移一段距离\n黑暗之门 +3 充能点数上限\n黑暗之门额外 +50% 冷却回复速度\n如果最近释放过黑暗之门，额外 +30% 召唤物伤害",
+   "lines": [
+    "-5% 元素抗性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [兵临城下] 释放黑暗之门时，向指定方向位移一段距离",
+    "黑暗之门 +3 充能点数上限",
+    "黑暗之门额外 +50% 冷却回复速度",
+    "如果最近释放过黑暗之门，额外 +30% 召唤物伤害"
+   ],
+   "modifierIds": [
+    "1234333021",
+    "1204411021"
+   ]
+  },
+  {
+   "id": "1234333023",
+   "coreName": "运筹帷幄",
+   "penaltyText": "-5% 元素抗性",
+   "effectText": "+1000 最大能量值",
+   "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： 1204411023",
+   "lines": [
+    "-5% 元素抗性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： 1204411023"
+   ],
+   "modifierIds": [
+    "1234333023"
+   ]
+  },
+  {
+   "id": "1234333024",
+   "coreName": "摧枯拉朽",
+   "penaltyText": "-5% 元素抗性",
+   "effectText": "攻击或者法术击败敌人时 25% 几率爆炸，对半径 6 米内的敌人造成被击败的敌人最大生命 250% 的真实伤害\n额外 +30% 对劲敌造成的伤害",
+   "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [摧枯拉朽] 攻击或者法术击败敌人时 25% 几率爆炸，对半径 6 米内的敌人造成被击败的敌人最大生命 250% 的真实伤害\n额外 +30% 对劲敌造成的伤害",
+   "lines": [
+    "-5% 元素抗性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [摧枯拉朽] 攻击或者法术击败敌人时 25% 几率爆炸，对半径 6 米内的敌人造成被击败的敌人最大生命 250% 的真实伤害",
+    "额外 +30% 对劲敌造成的伤害"
+   ],
+   "modifierIds": [
+    "1234333024",
+    "1204411024"
+   ]
+  },
+  {
+   "id": "1234333026",
+   "coreName": "叱咤风云",
+   "penaltyText": "-5% 元素抗性",
+   "effectText": "每释放一个不同的战吼，额外 +35% 攻击伤害， 持续 8 秒\n额外 -99% 激发技能与防护技能效果",
+   "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [叱咤风云] 每释放一个不同的战吼，额外 +35% 攻击伤害， 持续 8 秒\n额外 -99% 激发技能与防护技能效果",
+   "lines": [
+    "-5% 元素抗性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [叱咤风云] 每释放一个不同的战吼，额外 +35% 攻击伤害， 持续 8 秒",
+    "额外 -99% 激发技能与防护技能效果"
+   ],
+   "modifierIds": [
+    "1234333026",
+    "1204411026"
+   ]
+  },
+  {
+   "id": "1234333027",
+   "coreName": "引火上身",
+   "penaltyText": "-5% 元素抗性",
+   "effectText": "施加烧灼代替点燃\n周围 10 米内的敌人每有 1 层烧灼， -10% 火焰抗性",
+   "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [引火上身] 施加烧灼代替点燃\n周围 10 米内的敌人每有 1 层烧灼， -10% 火焰抗性",
+   "lines": [
+    "-5% 元素抗性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [引火上身] 施加烧灼代替点燃",
+    "周围 10 米内的敌人每有 1 层烧灼， -10% 火焰抗性"
+   ],
+   "modifierIds": [
+    "1234333027",
+    "1204411027"
+   ]
+  },
+  {
+   "id": "1234333028",
+   "coreName": "异想天开",
+   "penaltyText": "-5% 元素抗性",
+   "effectText": "每拥有 +1% 超过 100% 的点燃几率，额外 +3% 点燃伤害，最多额外 +150%\n每拥有 +1% 超过 100% 的凋零几率，额外 +3% 凋零伤害，最多额外 +150%\n每拥有 +1% 超过 100% 的创伤几率，额外 +3% 创伤伤害，最多额外 +150%",
+   "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [异想天开] 每拥有 +1% 超过 100% 的点燃几率，额外 +3% 点燃伤害，最多额外 +150%\n每拥有 +1% 超过 100% 的凋零几率，额外 +3% 凋零伤害，最多额外 +150%\n每拥有 +1% 超过 100% 的创伤几率，额外 +3% 创伤伤害，最多额外 +150%",
+   "lines": [
+    "-5% 元素抗性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [异想天开] 每拥有 +1% 超过 100% 的点燃几率，额外 +3% 点燃伤害，最多额外 +150%",
+    "每拥有 +1% 超过 100% 的凋零几率，额外 +3% 凋零伤害，最多额外 +150%",
+    "每拥有 +1% 超过 100% 的创伤几率，额外 +3% 创伤伤害，最多额外 +150%"
+   ],
+   "modifierIds": [
+    "1234333028",
+    "1204411028"
+   ]
+  },
+  {
+   "id": "1234333102",
+   "coreName": "一荣俱荣",
+   "penaltyText": "-30 全属性",
+   "effectText": "获得 50% 火焰抗性的冰冷与闪电抗性",
+   "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [一荣俱荣] 获得 50% 火焰抗性的冰冷与闪电抗性",
+   "lines": [
+    "-30 全属性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [一荣俱荣] 获得 50% 火焰抗性的冰冷与闪电抗性"
+   ],
+   "modifierIds": [
+    "1234333102",
+    "1204411002"
+   ]
+  },
+  {
+   "id": "1234333103",
+   "coreName": "不动如山",
+   "penaltyText": "-30 全属性",
+   "effectText": "每隔 10 秒，获得等同于护甲值 1.5% 的抵御，抵扣 100% 受到的非真实伤害，再次获得时刷新抵御值\n最大生命固定为 100\n你的闪避值和最大护盾恒定为 0",
+   "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [不动如山] 每隔 10 秒，获得等同于护甲值 1.5% 的抵御，抵扣 100% 受到的非真实伤害，再次获得时刷新抵御值\n最大生命固定为 100\n你的闪避值和最大护盾恒定为 0",
+   "lines": [
+    "-30 全属性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [不动如山] 每隔 10 秒，获得等同于护甲值 1.5% 的抵御，抵扣 100% 受到的非真实伤害，再次获得时刷新抵御值",
+    "最大生命固定为 100",
+    "你的闪避值和最大护盾恒定为 0"
+   ],
+   "modifierIds": [
+    "1234333103",
+    "1204411003"
+   ]
+  },
+  {
+   "id": "1234333104",
+   "coreName": "所向披靡",
+   "penaltyText": "-30 全属性",
+   "effectText": "连携技能的终结技处于连续攻击状态时，必定造成相当于最大连续攻击计数的伤害",
+   "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [所向披靡] 连携技能的终结技处于连续攻击状态时，必定造成相当于最大连续攻击计数的伤害",
+   "lines": [
+    "-30 全属性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [所向披靡] 连携技能的终结技处于连续攻击状态时，必定造成相当于最大连续攻击计数的伤害"
+   ],
+   "modifierIds": [
+    "1234333104",
+    "1204411004"
+   ]
+  },
+  {
+   "id": "1234333105",
+   "coreName": "动若脱兔",
+   "penaltyText": "-30 全属性",
+   "effectText": "离开静止状态时，获得 1 层增益，增益持续 2 秒，上限 5 层\n每层增益额外 +14% 对近处敌人造成的伤害，+8% 攻击速度",
+   "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [动若脱兔] 离开静止状态时，获得 1 层增益，增益持续 2 秒，上限 5 层\n每层增益额外 +14% 对近处敌人造成的伤害，+8% 攻击速度",
+   "lines": [
+    "-30 全属性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [动若脱兔] 离开静止状态时，获得 1 层增益，增益持续 2 秒，上限 5 层",
+    "每层增益额外 +14% 对近处敌人造成的伤害，+8% 攻击速度"
+   ],
+   "modifierIds": [
+    "1234333105",
+    "1204411005"
+   ]
+  },
+  {
+   "id": "1234333106",
+   "coreName": "风卷残云",
+   "penaltyText": "-30 全属性",
+   "effectText": "核心远程直射投射物技能击中时，有100%几率额外释放核心技能，额外释放的技能投射物环形发射，且额外 -60% 伤害，该效果有 0.03 秒间隔。无法对哨卫、坠落和引导技能生效。\n投射物数量上限为 5\n+2 直射投射物穿透次数",
+   "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [风卷残云] 核心远程直射投射物技能击中时，有100%几率额外释放核心技能，额外释放的技能投射物环形发射，且额外 -60% 伤害，该效果有 0.03 秒间隔。无法对哨卫、坠落和引导技能生效。\n投射物数量上限为 5\n+2 直射投射物穿透次数",
+   "lines": [
+    "-30 全属性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [风卷残云] 核心远程直射投射物技能击中时，有100%几率额外释放核心技能，额外释放的技能投射物环形发射，且额外 -60% 伤害，该效果有 0.03 秒间隔。无法对哨卫、坠落和引导技能生效。",
+    "投射物数量上限为 5",
+    "+2 直射投射物穿透次数"
+   ],
+   "modifierIds": [
+    "1234333106",
+    "1204411006"
+   ]
+  },
+  {
+   "id": "1234333108",
+   "coreName": "神机妙算",
+   "penaltyText": "-30 全属性",
+   "effectText": "每装备一个主动激发技能，额外 +13% 法术伤害（叠乘）\n每装备一个主动诅咒技能，+6% 元素和腐蚀抗性穿透，+6% 护甲减伤穿透\n每装备一个主动防护技能，额外 +13% 最大魔力（叠乘）\n每装备一个主动位移技能，额外 +13% 施法速度（叠乘）",
+   "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [神机妙算] 每装备一个主动激发技能，额外 +13% 法术伤害（叠乘）\n每装备一个主动诅咒技能，+6% 元素和腐蚀抗性穿透，+6% 护甲减伤穿透\n每装备一个主动防护技能，额外 +13% 最大魔力（叠乘）\n每装备一个主动位移技能，额外 +13% 施法速度（叠乘）",
+   "lines": [
+    "-30 全属性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [神机妙算] 每装备一个主动激发技能，额外 +13% 法术伤害（叠乘）",
+    "每装备一个主动诅咒技能，+6% 元素和腐蚀抗性穿透，+6% 护甲减伤穿透",
+    "每装备一个主动防护技能，额外 +13% 最大魔力（叠乘）",
+    "每装备一个主动位移技能，额外 +13% 施法速度（叠乘）"
+   ],
+   "modifierIds": [
+    "1234333108",
+    "1204411008"
+   ]
+  },
+  {
+   "id": "1234333109",
+   "coreName": "盛气凌人",
+   "penaltyText": "-30 全属性",
+   "effectText": "附加主手武器伤害的 100% 至法术\n附加主手武器暴击值的 75% 至法术技能基础暴击值\n额外 -99% 异常伤害",
+   "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [盛气凌人] 附加主手武器伤害的 100% 至法术\n附加主手武器暴击值的 75% 至法术技能基础暴击值\n额外 -99% 异常伤害",
+   "lines": [
+    "-30 全属性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [盛气凌人] 附加主手武器伤害的 100% 至法术",
+    "附加主手武器暴击值的 75% 至法术技能基础暴击值",
+    "额外 -99% 异常伤害"
+   ],
+   "modifierIds": [
+    "1234333109",
+    "1204411009"
+   ]
+  },
+  {
+   "id": "1234333111",
+   "coreName": "推波助澜",
+   "penaltyText": "-30 全属性",
+   "effectText": "核心法术技能击中时，有 50% 几率生成一道脉冲，造成 150% 击中伤害的真实伤害，该效果有 0.03 秒间隔",
+   "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [推波助澜] 核心法术技能击中时，有 50% 几率生成一道脉冲，造成 150% 击中伤害的真实伤害，该效果有 0.03 秒间隔",
+   "lines": [
+    "-30 全属性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [推波助澜] 核心法术技能击中时，有 50% 几率生成一道脉冲，造成 150% 击中伤害的真实伤害，该效果有 0.03 秒间隔"
+   ],
+   "modifierIds": [
+    "1234333111",
+    "1204411011"
+   ]
+  },
+  {
+   "id": "1234333112",
+   "coreName": "势不可挡",
+   "penaltyText": "-30 全属性",
+   "effectText": "暴击时，使敌人额外 -10% 护甲、-2% 元素抗性和腐蚀抗性，持续 8 秒，最多叠加 10 层",
+   "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [势不可挡] 暴击时，使敌人额外 -10% 护甲、-2% 元素抗性和腐蚀抗性，持续 8 秒，最多叠加 10 层",
+   "lines": [
+    "-30 全属性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [势不可挡] 暴击时，使敌人额外 -10% 护甲、-2% 元素抗性和腐蚀抗性，持续 8 秒，最多叠加 10 层"
+   ],
+   "modifierIds": [
+    "1234333112",
+    "1204411012"
+   ]
+  },
+  {
+   "id": "1234333113",
+   "coreName": "刚柔并济",
+   "penaltyText": "-30 全属性",
+   "effectText": "如果最近未被击中， +40% 受伤缓冲。被击中时，该效果继续生效 4 秒\n如果最近被击中，每 0.5 秒获得 1 层偏斜",
+   "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [刚柔并济] 如果最近未被击中， +40% 受伤缓冲。被击中时，该效果继续生效 4 秒\n如果最近被击中，每 0.5 秒获得 1 层偏斜",
+   "lines": [
+    "-30 全属性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [刚柔并济] 如果最近未被击中， +40% 受伤缓冲。被击中时，该效果继续生效 4 秒",
+    "如果最近被击中，每 0.5 秒获得 1 层偏斜"
+   ],
+   "modifierIds": [
+    "1234333113",
+    "1204411013"
+   ]
+  },
+  {
+   "id": "1234333114",
+   "coreName": "万夫之勇",
+   "penaltyText": "-30 全属性",
+   "effectText": "固定拥有 130 点战意值",
+   "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [万夫之勇] 固定拥有 130 点战意值",
+   "lines": [
+    "-30 全属性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [万夫之勇] 固定拥有 130 点战意值"
+   ],
+   "modifierIds": [
+    "1234333114",
+    "1204411014"
+   ]
+  },
+  {
+   "id": "1234333115",
+   "coreName": "自欺欺人",
+   "penaltyText": "-30 全属性",
+   "effectText": "敌人每拥有一种控制类状态，额外 +12% 对其造成的腐蚀伤害\n施加的控制类状态反射自身",
+   "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [自欺欺人] 敌人每拥有一种控制类状态，额外 +12% 对其造成的腐蚀伤害\n施加的控制类状态反射自身",
+   "lines": [
+    "-30 全属性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [自欺欺人] 敌人每拥有一种控制类状态，额外 +12% 对其造成的腐蚀伤害",
+    "施加的控制类状态反射自身"
+   ],
+   "modifierIds": [
+    "1234333115",
+    "1204411015"
+   ]
+  },
+  {
+   "id": "1234333116",
+   "coreName": "变本加厉",
+   "penaltyText": "-30 全属性",
+   "effectText": "每点加剧值效果替换为：额外 0.1% - +3% 受到的持续伤害，且每隔 1 秒刷新一次，受到伤害幸运加成\n对最大伤害加成与额外加成的 90% 同样于持续伤害",
+   "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [变本加厉] 每点加剧值效果替换为：额外 0.1% - +3% 受到的持续伤害，且每隔 1 秒刷新一次，受到伤害幸运加成\n对最大伤害加成与额外加成的 90% 同样于持续伤害",
+   "lines": [
+    "-30 全属性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [变本加厉] 每点加剧值效果替换为：额外 0.1% - +3% 受到的持续伤害，且每隔 1 秒刷新一次，受到伤害幸运加成",
+    "对最大伤害加成与额外加成的 90% 同样于持续伤害"
+   ],
+   "modifierIds": [
+    "1234333116",
+    "1204411016"
+   ]
+  },
+  {
+   "id": "1234333118",
+   "coreName": "三军夺帅",
+   "penaltyText": "-30 全属性",
+   "effectText": "额外 -100% 坚韧祝福、灵动祝福、聚能祝福效果\n获得任意祝福时，周围 10 米内的召唤物也获得对应祝福\n召唤物的祝福上限等同于你的祝福上限的三倍",
+   "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [三军夺帅] 额外 -100% 坚韧祝福、灵动祝福、聚能祝福效果\n获得任意祝福时，周围 10 米内的召唤物也获得对应祝福\n召唤物的祝福上限等同于你的祝福上限的三倍",
+   "lines": [
+    "-30 全属性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [三军夺帅] 额外 -100% 坚韧祝福、灵动祝福、聚能祝福效果",
+    "获得任意祝福时，周围 10 米内的召唤物也获得对应祝福",
+    "召唤物的祝福上限等同于你的祝福上限的三倍"
+   ],
+   "modifierIds": [
+    "1234333118",
+    "1204411018"
+   ]
+  },
+  {
+   "id": "1234333119",
+   "coreName": "生生不息",
+   "penaltyText": "-30 全属性",
+   "effectText": "每隔 1 秒，获得等同于距离自身最近的魔灵 80% 的生长值，且生长值获得与统御值相同的回归速度\n每拥有 10 点生长值，魔灵额外 +1% 伤害，自身额外 0.1% 体型、 0.5% 技能范围",
+   "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [生生不息] 每隔 1 秒，获得等同于距离自身最近的魔灵 80% 的生长值，且生长值获得与统御值相同的回归速度\n每拥有 10 点生长值，魔灵额外 +1% 伤害，自身额外 0.1% 体型、 0.5% 技能范围",
+   "lines": [
+    "-30 全属性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [生生不息] 每隔 1 秒，获得等同于距离自身最近的魔灵 80% 的生长值，且生长值获得与统御值相同的回归速度",
+    "每拥有 10 点生长值，魔灵额外 +1% 伤害，自身额外 0.1% 体型、 0.5% 技能范围"
+   ],
+   "modifierIds": [
+    "1234333119",
+    "1204411019"
+   ]
+  },
+  {
+   "id": "1234333120",
+   "coreName": "妙手回春",
+   "penaltyText": "-30 全属性",
+   "effectText": "释放灵药技能时，触发妙手偶得\n灵药技能每秒获得 1 充能进度",
+   "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [妙手回春] 释放灵药技能时，触发妙手偶得\n灵药技能每秒获得 1 充能进度",
+   "lines": [
+    "-30 全属性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [妙手回春] 释放灵药技能时，触发妙手偶得",
+    "灵药技能每秒获得 1 充能进度"
+   ],
+   "modifierIds": [
+    "1234333120",
+    "1204411020"
+   ]
+  },
+  {
+   "id": "1234333121",
+   "coreName": "兵临城下",
+   "penaltyText": "-30 全属性",
+   "effectText": "释放黑暗之门时，向指定方向位移一段距离\n黑暗之门 +3 充能点数上限\n黑暗之门额外 +50% 冷却回复速度\n如果最近释放过黑暗之门，额外 +30% 召唤物伤害",
+   "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [兵临城下] 释放黑暗之门时，向指定方向位移一段距离\n黑暗之门 +3 充能点数上限\n黑暗之门额外 +50% 冷却回复速度\n如果最近释放过黑暗之门，额外 +30% 召唤物伤害",
+   "lines": [
+    "-30 全属性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [兵临城下] 释放黑暗之门时，向指定方向位移一段距离",
+    "黑暗之门 +3 充能点数上限",
+    "黑暗之门额外 +50% 冷却回复速度",
+    "如果最近释放过黑暗之门，额外 +30% 召唤物伤害"
+   ],
+   "modifierIds": [
+    "1234333121",
+    "1204411021"
+   ]
+  },
+  {
+   "id": "1234333123",
+   "coreName": "运筹帷幄",
+   "penaltyText": "-30 全属性",
+   "effectText": "+1000 最大能量值",
+   "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： 1204411023",
+   "lines": [
+    "-30 全属性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： 1204411023"
+   ],
+   "modifierIds": [
+    "1234333123"
+   ]
+  },
+  {
+   "id": "1234333124",
+   "coreName": "摧枯拉朽",
+   "penaltyText": "-30 全属性",
+   "effectText": "攻击或者法术击败敌人时 25% 几率爆炸，对半径 6 米内的敌人造成被击败的敌人最大生命 250% 的真实伤害\n额外 +30% 对劲敌造成的伤害",
+   "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [摧枯拉朽] 攻击或者法术击败敌人时 25% 几率爆炸，对半径 6 米内的敌人造成被击败的敌人最大生命 250% 的真实伤害\n额外 +30% 对劲敌造成的伤害",
+   "lines": [
+    "-30 全属性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [摧枯拉朽] 攻击或者法术击败敌人时 25% 几率爆炸，对半径 6 米内的敌人造成被击败的敌人最大生命 250% 的真实伤害",
+    "额外 +30% 对劲敌造成的伤害"
+   ],
+   "modifierIds": [
+    "1234333124",
+    "1204411024"
+   ]
+  },
+  {
+   "id": "1234333126",
+   "coreName": "叱咤风云",
+   "penaltyText": "-30 全属性",
+   "effectText": "每释放一个不同的战吼，额外 +35% 攻击伤害， 持续 8 秒\n额外 -99% 激发技能与防护技能效果",
+   "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [叱咤风云] 每释放一个不同的战吼，额外 +35% 攻击伤害， 持续 8 秒\n额外 -99% 激发技能与防护技能效果",
+   "lines": [
+    "-30 全属性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [叱咤风云] 每释放一个不同的战吼，额外 +35% 攻击伤害， 持续 8 秒",
+    "额外 -99% 激发技能与防护技能效果"
+   ],
+   "modifierIds": [
+    "1234333126",
+    "1204411026"
+   ]
+  },
+  {
+   "id": "1234333127",
+   "coreName": "引火上身",
+   "penaltyText": "-30 全属性",
+   "effectText": "施加烧灼代替点燃\n周围 10 米内的敌人每有 1 层烧灼， -10% 火焰抗性",
+   "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [引火上身] 施加烧灼代替点燃\n周围 10 米内的敌人每有 1 层烧灼， -10% 火焰抗性",
+   "lines": [
+    "-30 全属性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [引火上身] 施加烧灼代替点燃",
+    "周围 10 米内的敌人每有 1 层烧灼， -10% 火焰抗性"
+   ],
+   "modifierIds": [
+    "1234333127",
+    "1204411027"
+   ]
+  },
+  {
+   "id": "1234333128",
+   "coreName": "异想天开",
+   "penaltyText": "-30 全属性",
+   "effectText": "每拥有 +1% 超过 100% 的点燃几率，额外 +3% 点燃伤害，最多额外 +150%\n每拥有 +1% 超过 100% 的凋零几率，额外 +3% 凋零伤害，最多额外 +150%\n每拥有 +1% 超过 100% 的创伤几率，额外 +3% 创伤伤害，最多额外 +150%",
+   "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [异想天开] 每拥有 +1% 超过 100% 的点燃几率，额外 +3% 点燃伤害，最多额外 +150%\n每拥有 +1% 超过 100% 的凋零几率，额外 +3% 凋零伤害，最多额外 +150%\n每拥有 +1% 超过 100% 的创伤几率，额外 +3% 创伤伤害，最多额外 +150%",
+   "lines": [
+    "-30 全属性",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [异想天开] 每拥有 +1% 超过 100% 的点燃几率，额外 +3% 点燃伤害，最多额外 +150%",
+    "每拥有 +1% 超过 100% 的凋零几率，额外 +3% 凋零伤害，最多额外 +150%",
+    "每拥有 +1% 超过 100% 的创伤几率，额外 +3% 创伤伤害，最多额外 +150%"
+   ],
+   "modifierIds": [
+    "1234333128",
+    "1204411028"
+   ]
+  },
+  {
+   "id": "1234333202",
+   "coreName": "一荣俱荣",
+   "penaltyText": "-8% 防御值",
+   "effectText": "获得 50% 火焰抗性的冰冷与闪电抗性",
+   "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [一荣俱荣] 获得 50% 火焰抗性的冰冷与闪电抗性",
+   "lines": [
+    "-8% 防御值",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [一荣俱荣] 获得 50% 火焰抗性的冰冷与闪电抗性"
+   ],
+   "modifierIds": [
+    "1234333202",
+    "1204411002"
+   ]
+  },
+  {
+   "id": "1234333203",
+   "coreName": "不动如山",
+   "penaltyText": "-8% 防御值",
+   "effectText": "每隔 10 秒，获得等同于护甲值 1.5% 的抵御，抵扣 100% 受到的非真实伤害，再次获得时刷新抵御值\n最大生命固定为 100\n你的闪避值和最大护盾恒定为 0",
+   "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [不动如山] 每隔 10 秒，获得等同于护甲值 1.5% 的抵御，抵扣 100% 受到的非真实伤害，再次获得时刷新抵御值\n最大生命固定为 100\n你的闪避值和最大护盾恒定为 0",
+   "lines": [
+    "-8% 防御值",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [不动如山] 每隔 10 秒，获得等同于护甲值 1.5% 的抵御，抵扣 100% 受到的非真实伤害，再次获得时刷新抵御值",
+    "最大生命固定为 100",
+    "你的闪避值和最大护盾恒定为 0"
+   ],
+   "modifierIds": [
+    "1234333203",
+    "1204411003"
+   ]
+  },
+  {
+   "id": "1234333204",
+   "coreName": "所向披靡",
+   "penaltyText": "-8% 防御值",
+   "effectText": "连携技能的终结技处于连续攻击状态时，必定造成相当于最大连续攻击计数的伤害",
+   "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [所向披靡] 连携技能的终结技处于连续攻击状态时，必定造成相当于最大连续攻击计数的伤害",
+   "lines": [
+    "-8% 防御值",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [所向披靡] 连携技能的终结技处于连续攻击状态时，必定造成相当于最大连续攻击计数的伤害"
+   ],
+   "modifierIds": [
+    "1234333204",
+    "1204411004"
+   ]
+  },
+  {
+   "id": "1234333205",
+   "coreName": "动若脱兔",
+   "penaltyText": "-8% 防御值",
+   "effectText": "离开静止状态时，获得 1 层增益，增益持续 2 秒，上限 5 层\n每层增益额外 +14% 对近处敌人造成的伤害，+8% 攻击速度",
+   "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [动若脱兔] 离开静止状态时，获得 1 层增益，增益持续 2 秒，上限 5 层\n每层增益额外 +14% 对近处敌人造成的伤害，+8% 攻击速度",
+   "lines": [
+    "-8% 防御值",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [动若脱兔] 离开静止状态时，获得 1 层增益，增益持续 2 秒，上限 5 层",
+    "每层增益额外 +14% 对近处敌人造成的伤害，+8% 攻击速度"
+   ],
+   "modifierIds": [
+    "1234333205",
+    "1204411005"
+   ]
+  },
+  {
+   "id": "1234333206",
+   "coreName": "风卷残云",
+   "penaltyText": "-8% 防御值",
+   "effectText": "核心远程直射投射物技能击中时，有100%几率额外释放核心技能，额外释放的技能投射物环形发射，且额外 -60% 伤害，该效果有 0.03 秒间隔。无法对哨卫、坠落和引导技能生效。\n投射物数量上限为 5\n+2 直射投射物穿透次数",
+   "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [风卷残云] 核心远程直射投射物技能击中时，有100%几率额外释放核心技能，额外释放的技能投射物环形发射，且额外 -60% 伤害，该效果有 0.03 秒间隔。无法对哨卫、坠落和引导技能生效。\n投射物数量上限为 5\n+2 直射投射物穿透次数",
+   "lines": [
+    "-8% 防御值",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [风卷残云] 核心远程直射投射物技能击中时，有100%几率额外释放核心技能，额外释放的技能投射物环形发射，且额外 -60% 伤害，该效果有 0.03 秒间隔。无法对哨卫、坠落和引导技能生效。",
+    "投射物数量上限为 5",
+    "+2 直射投射物穿透次数"
+   ],
+   "modifierIds": [
+    "1234333206",
+    "1204411006"
+   ]
+  },
+  {
+   "id": "1234333208",
+   "coreName": "神机妙算",
+   "penaltyText": "-8% 防御值",
+   "effectText": "每装备一个主动激发技能，额外 +13% 法术伤害（叠乘）\n每装备一个主动诅咒技能，+6% 元素和腐蚀抗性穿透，+6% 护甲减伤穿透\n每装备一个主动防护技能，额外 +13% 最大魔力（叠乘）\n每装备一个主动位移技能，额外 +13% 施法速度（叠乘）",
+   "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [神机妙算] 每装备一个主动激发技能，额外 +13% 法术伤害（叠乘）\n每装备一个主动诅咒技能，+6% 元素和腐蚀抗性穿透，+6% 护甲减伤穿透\n每装备一个主动防护技能，额外 +13% 最大魔力（叠乘）\n每装备一个主动位移技能，额外 +13% 施法速度（叠乘）",
+   "lines": [
+    "-8% 防御值",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [神机妙算] 每装备一个主动激发技能，额外 +13% 法术伤害（叠乘）",
+    "每装备一个主动诅咒技能，+6% 元素和腐蚀抗性穿透，+6% 护甲减伤穿透",
+    "每装备一个主动防护技能，额外 +13% 最大魔力（叠乘）",
+    "每装备一个主动位移技能，额外 +13% 施法速度（叠乘）"
+   ],
+   "modifierIds": [
+    "1234333208",
+    "1204411008"
+   ]
+  },
+  {
+   "id": "1234333209",
+   "coreName": "盛气凌人",
+   "penaltyText": "-8% 防御值",
+   "effectText": "附加主手武器伤害的 100% 至法术\n附加主手武器暴击值的 75% 至法术技能基础暴击值\n额外 -99% 异常伤害",
+   "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [盛气凌人] 附加主手武器伤害的 100% 至法术\n附加主手武器暴击值的 75% 至法术技能基础暴击值\n额外 -99% 异常伤害",
+   "lines": [
+    "-8% 防御值",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [盛气凌人] 附加主手武器伤害的 100% 至法术",
+    "附加主手武器暴击值的 75% 至法术技能基础暴击值",
+    "额外 -99% 异常伤害"
+   ],
+   "modifierIds": [
+    "1234333209",
+    "1204411009"
+   ]
+  },
+  {
+   "id": "1234333211",
+   "coreName": "推波助澜",
+   "penaltyText": "-8% 防御值",
+   "effectText": "核心法术技能击中时，有 50% 几率生成一道脉冲，造成 150% 击中伤害的真实伤害，该效果有 0.03 秒间隔",
+   "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [推波助澜] 核心法术技能击中时，有 50% 几率生成一道脉冲，造成 150% 击中伤害的真实伤害，该效果有 0.03 秒间隔",
+   "lines": [
+    "-8% 防御值",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [推波助澜] 核心法术技能击中时，有 50% 几率生成一道脉冲，造成 150% 击中伤害的真实伤害，该效果有 0.03 秒间隔"
+   ],
+   "modifierIds": [
+    "1234333211",
+    "1204411011"
+   ]
+  },
+  {
+   "id": "1234333212",
+   "coreName": "势不可挡",
+   "penaltyText": "-8% 防御值",
+   "effectText": "暴击时，使敌人额外 -10% 护甲、-2% 元素抗性和腐蚀抗性，持续 8 秒，最多叠加 10 层",
+   "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [势不可挡] 暴击时，使敌人额外 -10% 护甲、-2% 元素抗性和腐蚀抗性，持续 8 秒，最多叠加 10 层",
+   "lines": [
+    "-8% 防御值",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [势不可挡] 暴击时，使敌人额外 -10% 护甲、-2% 元素抗性和腐蚀抗性，持续 8 秒，最多叠加 10 层"
+   ],
+   "modifierIds": [
+    "1234333212",
+    "1204411012"
+   ]
+  },
+  {
+   "id": "1234333213",
+   "coreName": "刚柔并济",
+   "penaltyText": "-8% 防御值",
+   "effectText": "如果最近未被击中， +40% 受伤缓冲。被击中时，该效果继续生效 4 秒\n如果最近被击中，每 0.5 秒获得 1 层偏斜",
+   "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [刚柔并济] 如果最近未被击中， +40% 受伤缓冲。被击中时，该效果继续生效 4 秒\n如果最近被击中，每 0.5 秒获得 1 层偏斜",
+   "lines": [
+    "-8% 防御值",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [刚柔并济] 如果最近未被击中， +40% 受伤缓冲。被击中时，该效果继续生效 4 秒",
+    "如果最近被击中，每 0.5 秒获得 1 层偏斜"
+   ],
+   "modifierIds": [
+    "1234333213",
+    "1204411013"
+   ]
+  },
+  {
+   "id": "1234333214",
+   "coreName": "万夫之勇",
+   "penaltyText": "-8% 防御值",
+   "effectText": "固定拥有 130 点战意值",
+   "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [万夫之勇] 固定拥有 130 点战意值",
+   "lines": [
+    "-8% 防御值",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [万夫之勇] 固定拥有 130 点战意值"
+   ],
+   "modifierIds": [
+    "1234333214",
+    "1204411014"
+   ]
+  },
+  {
+   "id": "1234333215",
+   "coreName": "自欺欺人",
+   "penaltyText": "-8% 防御值",
+   "effectText": "敌人每拥有一种控制类状态，额外 +12% 对其造成的腐蚀伤害\n施加的控制类状态反射自身",
+   "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [自欺欺人] 敌人每拥有一种控制类状态，额外 +12% 对其造成的腐蚀伤害\n施加的控制类状态反射自身",
+   "lines": [
+    "-8% 防御值",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [自欺欺人] 敌人每拥有一种控制类状态，额外 +12% 对其造成的腐蚀伤害",
+    "施加的控制类状态反射自身"
+   ],
+   "modifierIds": [
+    "1234333215",
+    "1204411015"
+   ]
+  },
+  {
+   "id": "1234333216",
+   "coreName": "变本加厉",
+   "penaltyText": "-8% 防御值",
+   "effectText": "每点加剧值效果替换为：额外 0.1% - +3% 受到的持续伤害，且每隔 1 秒刷新一次，受到伤害幸运加成\n对最大伤害加成与额外加成的 90% 同样于持续伤害",
+   "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [变本加厉] 每点加剧值效果替换为：额外 0.1% - +3% 受到的持续伤害，且每隔 1 秒刷新一次，受到伤害幸运加成\n对最大伤害加成与额外加成的 90% 同样于持续伤害",
+   "lines": [
+    "-8% 防御值",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [变本加厉] 每点加剧值效果替换为：额外 0.1% - +3% 受到的持续伤害，且每隔 1 秒刷新一次，受到伤害幸运加成",
+    "对最大伤害加成与额外加成的 90% 同样于持续伤害"
+   ],
+   "modifierIds": [
+    "1234333216",
+    "1204411016"
+   ]
+  },
+  {
+   "id": "1234333218",
+   "coreName": "三军夺帅",
+   "penaltyText": "-8% 防御值",
+   "effectText": "额外 -100% 坚韧祝福、灵动祝福、聚能祝福效果\n获得任意祝福时，周围 10 米内的召唤物也获得对应祝福\n召唤物的祝福上限等同于你的祝福上限的三倍",
+   "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [三军夺帅] 额外 -100% 坚韧祝福、灵动祝福、聚能祝福效果\n获得任意祝福时，周围 10 米内的召唤物也获得对应祝福\n召唤物的祝福上限等同于你的祝福上限的三倍",
+   "lines": [
+    "-8% 防御值",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [三军夺帅] 额外 -100% 坚韧祝福、灵动祝福、聚能祝福效果",
+    "获得任意祝福时，周围 10 米内的召唤物也获得对应祝福",
+    "召唤物的祝福上限等同于你的祝福上限的三倍"
+   ],
+   "modifierIds": [
+    "1234333218",
+    "1204411018"
+   ]
+  },
+  {
+   "id": "1234333219",
+   "coreName": "生生不息",
+   "penaltyText": "-8% 防御值",
+   "effectText": "每隔 1 秒，获得等同于距离自身最近的魔灵 80% 的生长值，且生长值获得与统御值相同的回归速度\n每拥有 10 点生长值，魔灵额外 +1% 伤害，自身额外 0.1% 体型、 0.5% 技能范围",
+   "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [生生不息] 每隔 1 秒，获得等同于距离自身最近的魔灵 80% 的生长值，且生长值获得与统御值相同的回归速度\n每拥有 10 点生长值，魔灵额外 +1% 伤害，自身额外 0.1% 体型、 0.5% 技能范围",
+   "lines": [
+    "-8% 防御值",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [生生不息] 每隔 1 秒，获得等同于距离自身最近的魔灵 80% 的生长值，且生长值获得与统御值相同的回归速度",
+    "每拥有 10 点生长值，魔灵额外 +1% 伤害，自身额外 0.1% 体型、 0.5% 技能范围"
+   ],
+   "modifierIds": [
+    "1234333219",
+    "1204411019"
+   ]
+  },
+  {
+   "id": "1234333220",
+   "coreName": "妙手回春",
+   "penaltyText": "-8% 防御值",
+   "effectText": "释放灵药技能时，触发妙手偶得\n灵药技能每秒获得 1 充能进度",
+   "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [妙手回春] 释放灵药技能时，触发妙手偶得\n灵药技能每秒获得 1 充能进度",
+   "lines": [
+    "-8% 防御值",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [妙手回春] 释放灵药技能时，触发妙手偶得",
+    "灵药技能每秒获得 1 充能进度"
+   ],
+   "modifierIds": [
+    "1234333220",
+    "1204411020"
+   ]
+  },
+  {
+   "id": "1234333221",
+   "coreName": "兵临城下",
+   "penaltyText": "-8% 防御值",
+   "effectText": "释放黑暗之门时，向指定方向位移一段距离\n黑暗之门 +3 充能点数上限\n黑暗之门额外 +50% 冷却回复速度\n如果最近释放过黑暗之门，额外 +30% 召唤物伤害",
+   "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [兵临城下] 释放黑暗之门时，向指定方向位移一段距离\n黑暗之门 +3 充能点数上限\n黑暗之门额外 +50% 冷却回复速度\n如果最近释放过黑暗之门，额外 +30% 召唤物伤害",
+   "lines": [
+    "-8% 防御值",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [兵临城下] 释放黑暗之门时，向指定方向位移一段距离",
+    "黑暗之门 +3 充能点数上限",
+    "黑暗之门额外 +50% 冷却回复速度",
+    "如果最近释放过黑暗之门，额外 +30% 召唤物伤害"
+   ],
+   "modifierIds": [
+    "1234333221",
+    "1204411021"
+   ]
+  },
+  {
+   "id": "1234333223",
+   "coreName": "运筹帷幄",
+   "penaltyText": "-8% 防御值",
+   "effectText": "+1000 最大能量值",
+   "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： 1204411023",
+   "lines": [
+    "-8% 防御值",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： 1204411023"
+   ],
+   "modifierIds": [
+    "1234333223"
+   ]
+  },
+  {
+   "id": "1234333224",
+   "coreName": "摧枯拉朽",
+   "penaltyText": "-8% 防御值",
+   "effectText": "攻击或者法术击败敌人时 25% 几率爆炸，对半径 6 米内的敌人造成被击败的敌人最大生命 250% 的真实伤害\n额外 +30% 对劲敌造成的伤害",
+   "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [摧枯拉朽] 攻击或者法术击败敌人时 25% 几率爆炸，对半径 6 米内的敌人造成被击败的敌人最大生命 250% 的真实伤害\n额外 +30% 对劲敌造成的伤害",
+   "lines": [
+    "-8% 防御值",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [摧枯拉朽] 攻击或者法术击败敌人时 25% 几率爆炸，对半径 6 米内的敌人造成被击败的敌人最大生命 250% 的真实伤害",
+    "额外 +30% 对劲敌造成的伤害"
+   ],
+   "modifierIds": [
+    "1234333224",
+    "1204411024"
+   ]
+  },
+  {
+   "id": "1234333226",
+   "coreName": "叱咤风云",
+   "penaltyText": "-8% 防御值",
+   "effectText": "每释放一个不同的战吼，额外 +35% 攻击伤害， 持续 8 秒\n额外 -99% 激发技能与防护技能效果",
+   "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [叱咤风云] 每释放一个不同的战吼，额外 +35% 攻击伤害， 持续 8 秒\n额外 -99% 激发技能与防护技能效果",
+   "lines": [
+    "-8% 防御值",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [叱咤风云] 每释放一个不同的战吼，额外 +35% 攻击伤害， 持续 8 秒",
+    "额外 -99% 激发技能与防护技能效果"
+   ],
+   "modifierIds": [
+    "1234333226",
+    "1204411026"
+   ]
+  },
+  {
+   "id": "1234333227",
+   "coreName": "引火上身",
+   "penaltyText": "-8% 防御值",
+   "effectText": "施加烧灼代替点燃\n周围 10 米内的敌人每有 1 层烧灼， -10% 火焰抗性",
+   "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [引火上身] 施加烧灼代替点燃\n周围 10 米内的敌人每有 1 层烧灼， -10% 火焰抗性",
+   "lines": [
+    "-8% 防御值",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [引火上身] 施加烧灼代替点燃",
+    "周围 10 米内的敌人每有 1 层烧灼， -10% 火焰抗性"
+   ],
+   "modifierIds": [
+    "1234333227",
+    "1204411027"
+   ]
+  },
+  {
+   "id": "1234333228",
+   "coreName": "异想天开",
+   "penaltyText": "-8% 防御值",
+   "effectText": "每拥有 +1% 超过 100% 的点燃几率，额外 +3% 点燃伤害，最多额外 +150%\n每拥有 +1% 超过 100% 的凋零几率，额外 +3% 凋零伤害，最多额外 +150%\n每拥有 +1% 超过 100% 的创伤几率，额外 +3% 创伤伤害，最多额外 +150%",
+   "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [异想天开] 每拥有 +1% 超过 100% 的点燃几率，额外 +3% 点燃伤害，最多额外 +150%\n每拥有 +1% 超过 100% 的凋零几率，额外 +3% 凋零伤害，最多额外 +150%\n每拥有 +1% 超过 100% 的创伤几率，额外 +3% 创伤伤害，最多额外 +150%",
+   "lines": [
+    "-8% 防御值",
+    "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [异想天开] 每拥有 +1% 超过 100% 的点燃几率，额外 +3% 点燃伤害，最多额外 +150%",
+    "每拥有 +1% 超过 100% 的凋零几率，额外 +3% 凋零伤害，最多额外 +150%",
+    "每拥有 +1% 超过 100% 的创伤几率，额外 +3% 创伤伤害，最多额外 +150%"
+   ],
+   "modifierIds": [
+    "1234333228",
+    "1204411028"
+   ]
+  }
+ ],
+ "coreEffects": [
+  {
+   "name": "一荣俱荣",
+   "slug": "One_For_All",
+   "effectText": "获得 50% 火焰抗性的冰冷与闪电抗性",
+   "replaceText": "用一荣俱荣替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "alteredVariants": [
+    {
+     "penaltyText": "-5% 元素抗性",
+     "effectText": "获得 50% 火焰抗性的冰冷与闪电抗性",
+     "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [一荣俱荣] 获得 50% 火焰抗性的冰冷与闪电抗性"
+    },
+    {
+     "penaltyText": "-30 全属性",
+     "effectText": "获得 50% 火焰抗性的冰冷与闪电抗性",
+     "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [一荣俱荣] 获得 50% 火焰抗性的冰冷与闪电抗性"
+    },
+    {
+     "penaltyText": "-8% 防御值",
+     "effectText": "获得 50% 火焰抗性的冰冷与闪电抗性",
+     "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [一荣俱荣] 获得 50% 火焰抗性的冰冷与闪电抗性"
+    }
+   ],
+   "source": "https://tlidb.com/cn/One_For_All"
+  },
+  {
+   "name": "不动如山",
+   "slug": "Unwavering_Fortress",
+   "effectText": "每隔 10 秒，获得等同于护甲值 1.5% 的防护，吸收 100% 受到的非真实伤害，再次获得时刷新防护值\n最大生命值固定为 100\n你的闪避值和最大护盾恒定为 0",
+   "replaceText": "用不动如山替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "alteredVariants": [
+    {
+     "penaltyText": "-5% 元素抗性",
+     "effectText": "每隔 10 秒，获得等同于护甲值 1.5% 的抵御，抵扣 100% 受到的非真实伤害，再次获得时刷新抵御值\n最大生命固定为 100\n你的闪避值和最大护盾恒定为 0",
+     "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [不动如山] 每隔 10 秒，获得等同于护甲值 1.5% 的抵御，抵扣 100% 受到的非真实伤害，再次获得时刷新抵御值\n最大生命固定为 100\n你的闪避值和最大护盾恒定为 0"
+    },
+    {
+     "penaltyText": "-30 全属性",
+     "effectText": "每隔 10 秒，获得等同于护甲值 1.5% 的抵御，抵扣 100% 受到的非真实伤害，再次获得时刷新抵御值\n最大生命固定为 100\n你的闪避值和最大护盾恒定为 0",
+     "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [不动如山] 每隔 10 秒，获得等同于护甲值 1.5% 的抵御，抵扣 100% 受到的非真实伤害，再次获得时刷新抵御值\n最大生命固定为 100\n你的闪避值和最大护盾恒定为 0"
+    },
+    {
+     "penaltyText": "-8% 防御值",
+     "effectText": "每隔 10 秒，获得等同于护甲值 1.5% 的抵御，抵扣 100% 受到的非真实伤害，再次获得时刷新抵御值\n最大生命固定为 100\n你的闪避值和最大护盾恒定为 0",
+     "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [不动如山] 每隔 10 秒，获得等同于护甲值 1.5% 的抵御，抵扣 100% 受到的非真实伤害，再次获得时刷新抵御值\n最大生命固定为 100\n你的闪避值和最大护盾恒定为 0"
+    }
+   ],
+   "source": "https://tlidb.com/cn/Unwavering_Fortress"
+  },
+  {
+   "name": "所向披靡",
+   "slug": "Unstoppable_Force",
+   "effectText": "连携技能的终结技处于连续攻击状态时，必定造成相当于最大连续攻击计数的伤害",
+   "replaceText": "用所向披靡替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "alteredVariants": [
+    {
+     "penaltyText": "-5% 元素抗性",
+     "effectText": "连携技能的终结技处于连续攻击状态时，必定造成相当于最大连续攻击计数的伤害",
+     "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [所向披靡] 连携技能的终结技处于连续攻击状态时，必定造成相当于最大连续攻击计数的伤害"
+    },
+    {
+     "penaltyText": "-30 全属性",
+     "effectText": "连携技能的终结技处于连续攻击状态时，必定造成相当于最大连续攻击计数的伤害",
+     "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [所向披靡] 连携技能的终结技处于连续攻击状态时，必定造成相当于最大连续攻击计数的伤害"
+    },
+    {
+     "penaltyText": "-8% 防御值",
+     "effectText": "连携技能的终结技处于连续攻击状态时，必定造成相当于最大连续攻击计数的伤害",
+     "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [所向披靡] 连携技能的终结技处于连续攻击状态时，必定造成相当于最大连续攻击计数的伤害"
+    }
+   ],
+   "source": "https://tlidb.com/cn/Unstoppable_Force"
+  },
+  {
+   "name": "动若脱兔",
+   "slug": "Hares_Agility",
+   "effectText": "离开静止状态时，获得 1 层增益，增益持续 2 秒，上限 5 层\n每层增益额外 +14% 对近处敌人造成的伤害，+8% 攻击速度",
+   "replaceText": "用动若脱兔替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "alteredVariants": [
+    {
+     "penaltyText": "-5% 元素抗性",
+     "effectText": "离开静止状态时，获得 1 层增益，增益持续 2 秒，上限 5 层\n每层增益额外 +14% 对近处敌人造成的伤害，+8% 攻击速度",
+     "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [动若脱兔] 离开静止状态时，获得 1 层增益，增益持续 2 秒，上限 5 层\n每层增益额外 +14% 对近处敌人造成的伤害，+8% 攻击速度"
+    },
+    {
+     "penaltyText": "-30 全属性",
+     "effectText": "离开静止状态时，获得 1 层增益，增益持续 2 秒，上限 5 层\n每层增益额外 +14% 对近处敌人造成的伤害，+8% 攻击速度",
+     "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [动若脱兔] 离开静止状态时，获得 1 层增益，增益持续 2 秒，上限 5 层\n每层增益额外 +14% 对近处敌人造成的伤害，+8% 攻击速度"
+    },
+    {
+     "penaltyText": "-8% 防御值",
+     "effectText": "离开静止状态时，获得 1 层增益，增益持续 2 秒，上限 5 层\n每层增益额外 +14% 对近处敌人造成的伤害，+8% 攻击速度",
+     "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [动若脱兔] 离开静止状态时，获得 1 层增益，增益持续 2 秒，上限 5 层\n每层增益额外 +14% 对近处敌人造成的伤害，+8% 攻击速度"
+    }
+   ],
+   "source": "https://tlidb.com/cn/Hares_Agility"
+  },
+  {
+   "name": "风卷残云",
+   "slug": "Sweeping_Fury",
+   "effectText": "核心远程直射投射物技能击中时，有 100% 几率额外释放核心技能，额外释放的技能投射物环形发射，且额外 -60% 伤害，该效果有 0.03 秒间隔。无法对哨卫、坠落和引导技能生效。\n投射物数量上限为 5\n+2 直射投射物穿透次数",
+   "replaceText": "用风卷残云替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "alteredVariants": [
+    {
+     "penaltyText": "-5% 元素抗性",
+     "effectText": "核心远程直射投射物技能击中时，有100%几率额外释放核心技能，额外释放的技能投射物环形发射，且额外 -60% 伤害，该效果有 0.03 秒间隔。无法对哨卫、坠落和引导技能生效。\n投射物数量上限为 5\n+2 直射投射物穿透次数",
+     "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [风卷残云] 核心远程直射投射物技能击中时，有100%几率额外释放核心技能，额外释放的技能投射物环形发射，且额外 -60% 伤害，该效果有 0.03 秒间隔。无法对哨卫、坠落和引导技能生效。\n投射物数量上限为 5\n+2 直射投射物穿透次数"
+    },
+    {
+     "penaltyText": "-30 全属性",
+     "effectText": "核心远程直射投射物技能击中时，有100%几率额外释放核心技能，额外释放的技能投射物环形发射，且额外 -60% 伤害，该效果有 0.03 秒间隔。无法对哨卫、坠落和引导技能生效。\n投射物数量上限为 5\n+2 直射投射物穿透次数",
+     "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [风卷残云] 核心远程直射投射物技能击中时，有100%几率额外释放核心技能，额外释放的技能投射物环形发射，且额外 -60% 伤害，该效果有 0.03 秒间隔。无法对哨卫、坠落和引导技能生效。\n投射物数量上限为 5\n+2 直射投射物穿透次数"
+    },
+    {
+     "penaltyText": "-8% 防御值",
+     "effectText": "核心远程直射投射物技能击中时，有100%几率额外释放核心技能，额外释放的技能投射物环形发射，且额外 -60% 伤害，该效果有 0.03 秒间隔。无法对哨卫、坠落和引导技能生效。\n投射物数量上限为 5\n+2 直射投射物穿透次数",
+     "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [风卷残云] 核心远程直射投射物技能击中时，有100%几率额外释放核心技能，额外释放的技能投射物环形发射，且额外 -60% 伤害，该效果有 0.03 秒间隔。无法对哨卫、坠落和引导技能生效。\n投射物数量上限为 5\n+2 直射投射物穿透次数"
+    }
+   ],
+   "source": "https://tlidb.com/cn/Sweeping_Fury"
+  },
+  {
+   "name": "神机妙算",
+   "slug": "Keen_Intellect",
+   "effectText": "根据装备的不同法术技能的数量，获得各种不同的增益效果：每装备一个激发技能，额外 +13% 法术伤害（叠乘）\n每装备一个诅咒技能， +6% 元素和腐蚀抗性穿透， +6% 护甲减伤穿透\n每装备一个防护技能，额外 +13% 最大魔力（叠乘）\n每装备一个位移技能，额外 +13% 施法速度（叠乘）",
+   "replaceText": "用神机妙算替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "alteredVariants": [
+    {
+     "penaltyText": "-5% 元素抗性",
+     "effectText": "每装备一个主动激发技能，额外 +13% 法术伤害（叠乘）\n每装备一个主动诅咒技能，+6% 元素和腐蚀抗性穿透，+6% 护甲减伤穿透\n每装备一个主动防护技能，额外 +13% 最大魔力（叠乘）\n每装备一个主动位移技能，额外 +13% 施法速度（叠乘）",
+     "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [神机妙算] 每装备一个主动激发技能，额外 +13% 法术伤害（叠乘）\n每装备一个主动诅咒技能，+6% 元素和腐蚀抗性穿透，+6% 护甲减伤穿透\n每装备一个主动防护技能，额外 +13% 最大魔力（叠乘）\n每装备一个主动位移技能，额外 +13% 施法速度（叠乘）"
+    },
+    {
+     "penaltyText": "-30 全属性",
+     "effectText": "每装备一个主动激发技能，额外 +13% 法术伤害（叠乘）\n每装备一个主动诅咒技能，+6% 元素和腐蚀抗性穿透，+6% 护甲减伤穿透\n每装备一个主动防护技能，额外 +13% 最大魔力（叠乘）\n每装备一个主动位移技能，额外 +13% 施法速度（叠乘）",
+     "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [神机妙算] 每装备一个主动激发技能，额外 +13% 法术伤害（叠乘）\n每装备一个主动诅咒技能，+6% 元素和腐蚀抗性穿透，+6% 护甲减伤穿透\n每装备一个主动防护技能，额外 +13% 最大魔力（叠乘）\n每装备一个主动位移技能，额外 +13% 施法速度（叠乘）"
+    },
+    {
+     "penaltyText": "-8% 防御值",
+     "effectText": "每装备一个主动激发技能，额外 +13% 法术伤害（叠乘）\n每装备一个主动诅咒技能，+6% 元素和腐蚀抗性穿透，+6% 护甲减伤穿透\n每装备一个主动防护技能，额外 +13% 最大魔力（叠乘）\n每装备一个主动位移技能，额外 +13% 施法速度（叠乘）",
+     "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [神机妙算] 每装备一个主动激发技能，额外 +13% 法术伤害（叠乘）\n每装备一个主动诅咒技能，+6% 元素和腐蚀抗性穿透，+6% 护甲减伤穿透\n每装备一个主动防护技能，额外 +13% 最大魔力（叠乘）\n每装备一个主动位移技能，额外 +13% 施法速度（叠乘）"
+    }
+   ],
+   "source": "https://tlidb.com/cn/Keen_Intellect"
+  },
+  {
+   "name": "盛气凌人",
+   "slug": "Towering_Presence",
+   "effectText": "附加主手武器伤害的 100% 至法术\n附加主手武器暴击值的 75% 至法术技能基础暴击值\n额外 -99% 异常伤害",
+   "replaceText": "用盛气凌人替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "alteredVariants": [
+    {
+     "penaltyText": "-5% 元素抗性",
+     "effectText": "附加主手武器伤害的 100% 至法术\n附加主手武器暴击值的 75% 至法术技能基础暴击值\n额外 -99% 异常伤害",
+     "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [盛气凌人] 附加主手武器伤害的 100% 至法术\n附加主手武器暴击值的 75% 至法术技能基础暴击值\n额外 -99% 异常伤害"
+    },
+    {
+     "penaltyText": "-30 全属性",
+     "effectText": "附加主手武器伤害的 100% 至法术\n附加主手武器暴击值的 75% 至法术技能基础暴击值\n额外 -99% 异常伤害",
+     "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [盛气凌人] 附加主手武器伤害的 100% 至法术\n附加主手武器暴击值的 75% 至法术技能基础暴击值\n额外 -99% 异常伤害"
+    },
+    {
+     "penaltyText": "-8% 防御值",
+     "effectText": "附加主手武器伤害的 100% 至法术\n附加主手武器暴击值的 75% 至法术技能基础暴击值\n额外 -99% 异常伤害",
+     "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [盛气凌人] 附加主手武器伤害的 100% 至法术\n附加主手武器暴击值的 75% 至法术技能基础暴击值\n额外 -99% 异常伤害"
+    }
+   ],
+   "source": "https://tlidb.com/cn/Towering_Presence"
+  },
+  {
+   "name": "推波助澜",
+   "slug": "Spell_Ripple",
+   "effectText": "法术技能击中时，有 50% 几率生成一道脉冲，造成 150% 击中伤害的真实伤害，该效果有 0.03 秒间隔",
+   "replaceText": "用推波助澜替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "alteredVariants": [
+    {
+     "penaltyText": "-5% 元素抗性",
+     "effectText": "核心法术技能击中时，有 50% 几率生成一道脉冲，造成 150% 击中伤害的真实伤害，该效果有 0.03 秒间隔",
+     "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [推波助澜] 核心法术技能击中时，有 50% 几率生成一道脉冲，造成 150% 击中伤害的真实伤害，该效果有 0.03 秒间隔"
+    },
+    {
+     "penaltyText": "-30 全属性",
+     "effectText": "核心法术技能击中时，有 50% 几率生成一道脉冲，造成 150% 击中伤害的真实伤害，该效果有 0.03 秒间隔",
+     "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [推波助澜] 核心法术技能击中时，有 50% 几率生成一道脉冲，造成 150% 击中伤害的真实伤害，该效果有 0.03 秒间隔"
+    },
+    {
+     "penaltyText": "-8% 防御值",
+     "effectText": "核心法术技能击中时，有 50% 几率生成一道脉冲，造成 150% 击中伤害的真实伤害，该效果有 0.03 秒间隔",
+     "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [推波助澜] 核心法术技能击中时，有 50% 几率生成一道脉冲，造成 150% 击中伤害的真实伤害，该效果有 0.03 秒间隔"
+    }
+   ],
+   "source": "https://tlidb.com/cn/Spell_Ripple"
+  },
+  {
+   "name": "势不可挡",
+   "slug": "Juggernaut",
+   "effectText": "暴击时，使敌人降低 10% 护甲、2% 元素抗性和腐蚀抗性，持续 8 秒，最多叠加 10 层",
+   "replaceText": "用势不可挡替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "alteredVariants": [
+    {
+     "penaltyText": "-5% 元素抗性",
+     "effectText": "暴击时，使敌人额外 -10% 护甲、-2% 元素抗性和腐蚀抗性，持续 8 秒，最多叠加 10 层",
+     "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [势不可挡] 暴击时，使敌人额外 -10% 护甲、-2% 元素抗性和腐蚀抗性，持续 8 秒，最多叠加 10 层"
+    },
+    {
+     "penaltyText": "-30 全属性",
+     "effectText": "暴击时，使敌人额外 -10% 护甲、-2% 元素抗性和腐蚀抗性，持续 8 秒，最多叠加 10 层",
+     "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [势不可挡] 暴击时，使敌人额外 -10% 护甲、-2% 元素抗性和腐蚀抗性，持续 8 秒，最多叠加 10 层"
+    },
+    {
+     "penaltyText": "-8% 防御值",
+     "effectText": "暴击时，使敌人额外 -10% 护甲、-2% 元素抗性和腐蚀抗性，持续 8 秒，最多叠加 10 层",
+     "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [势不可挡] 暴击时，使敌人额外 -10% 护甲、-2% 元素抗性和腐蚀抗性，持续 8 秒，最多叠加 10 层"
+    }
+   ],
+   "source": "https://tlidb.com/cn/Juggernaut"
+  },
+  {
+   "name": "刚柔并济",
+   "slug": "Adaptive_Defense",
+   "effectText": "如果最近未被击中，+40% 受伤缓冲。被击中时，该效果继续生效 4 秒\n如果最近被击中，每 0.5 秒获得 1 层偏斜",
+   "replaceText": "用刚柔并济替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "alteredVariants": [
+    {
+     "penaltyText": "-5% 元素抗性",
+     "effectText": "如果最近未被击中， +40% 受伤缓冲。被击中时，该效果继续生效 4 秒\n如果最近被击中，每 0.5 秒获得 1 层偏斜",
+     "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [刚柔并济] 如果最近未被击中， +40% 受伤缓冲。被击中时，该效果继续生效 4 秒\n如果最近被击中，每 0.5 秒获得 1 层偏斜"
+    },
+    {
+     "penaltyText": "-30 全属性",
+     "effectText": "如果最近未被击中， +40% 受伤缓冲。被击中时，该效果继续生效 4 秒\n如果最近被击中，每 0.5 秒获得 1 层偏斜",
+     "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [刚柔并济] 如果最近未被击中， +40% 受伤缓冲。被击中时，该效果继续生效 4 秒\n如果最近被击中，每 0.5 秒获得 1 层偏斜"
+    },
+    {
+     "penaltyText": "-8% 防御值",
+     "effectText": "如果最近未被击中， +40% 受伤缓冲。被击中时，该效果继续生效 4 秒\n如果最近被击中，每 0.5 秒获得 1 层偏斜",
+     "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [刚柔并济] 如果最近未被击中， +40% 受伤缓冲。被击中时，该效果继续生效 4 秒\n如果最近被击中，每 0.5 秒获得 1 层偏斜"
+    }
+   ],
+   "source": "https://tlidb.com/cn/Adaptive_Defense"
+  },
+  {
+   "name": "万夫之勇",
+   "slug": "Unmatched_Valor",
+   "effectText": "固定拥有 130 点战意值",
+   "replaceText": "用万夫之勇替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "alteredVariants": [
+    {
+     "penaltyText": "-5% 元素抗性",
+     "effectText": "固定拥有 130 点战意值",
+     "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [万夫之勇] 固定拥有 130 点战意值"
+    },
+    {
+     "penaltyText": "-30 全属性",
+     "effectText": "固定拥有 130 点战意值",
+     "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [万夫之勇] 固定拥有 130 点战意值"
+    },
+    {
+     "penaltyText": "-8% 防御值",
+     "effectText": "固定拥有 130 点战意值",
+     "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [万夫之勇] 固定拥有 130 点战意值"
+    }
+   ],
+   "source": "https://tlidb.com/cn/Unmatched_Valor"
+  },
+  {
+   "name": "自欺欺人",
+   "slug": "Self-Delusion",
+   "effectText": "敌人每拥有一种控制类状态，额外 +12% 对其造成的腐蚀伤害\n施加的控制类状态反射自身",
+   "replaceText": "用自欺欺人替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "alteredVariants": [
+    {
+     "penaltyText": "-5% 元素抗性",
+     "effectText": "敌人每拥有一种控制类状态，额外 +12% 对其造成的腐蚀伤害\n施加的控制类状态反射自身",
+     "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [自欺欺人] 敌人每拥有一种控制类状态，额外 +12% 对其造成的腐蚀伤害\n施加的控制类状态反射自身"
+    },
+    {
+     "penaltyText": "-30 全属性",
+     "effectText": "敌人每拥有一种控制类状态，额外 +12% 对其造成的腐蚀伤害\n施加的控制类状态反射自身",
+     "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [自欺欺人] 敌人每拥有一种控制类状态，额外 +12% 对其造成的腐蚀伤害\n施加的控制类状态反射自身"
+    },
+    {
+     "penaltyText": "-8% 防御值",
+     "effectText": "敌人每拥有一种控制类状态，额外 +12% 对其造成的腐蚀伤害\n施加的控制类状态反射自身",
+     "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [自欺欺人] 敌人每拥有一种控制类状态，额外 +12% 对其造成的腐蚀伤害\n施加的控制类状态反射自身"
+    }
+   ],
+   "source": "https://tlidb.com/cn/Self-Delusion"
+  },
+  {
+   "name": "变本加厉",
+   "slug": "Escalating_Affliction",
+   "effectText": "每点加剧值效果替换为：额外 +0.1% - +3% 受到的持续伤害，且现在每隔 1 秒刷新一次，受到伤害幸运加成\n对最大伤害加成与额外加成的 90% 同样于持续伤害",
+   "replaceText": "用变本加厉替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "alteredVariants": [
+    {
+     "penaltyText": "-5% 元素抗性",
+     "effectText": "每点加剧值效果替换为：额外 0.1% - +3% 受到的持续伤害，且每隔 1 秒刷新一次，受到伤害幸运加成\n对最大伤害加成与额外加成的 90% 同样于持续伤害",
+     "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [变本加厉] 每点加剧值效果替换为：额外 0.1% - +3% 受到的持续伤害，且每隔 1 秒刷新一次，受到伤害幸运加成\n对最大伤害加成与额外加成的 90% 同样于持续伤害"
+    },
+    {
+     "penaltyText": "-30 全属性",
+     "effectText": "每点加剧值效果替换为：额外 0.1% - +3% 受到的持续伤害，且每隔 1 秒刷新一次，受到伤害幸运加成\n对最大伤害加成与额外加成的 90% 同样于持续伤害",
+     "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [变本加厉] 每点加剧值效果替换为：额外 0.1% - +3% 受到的持续伤害，且每隔 1 秒刷新一次，受到伤害幸运加成\n对最大伤害加成与额外加成的 90% 同样于持续伤害"
+    },
+    {
+     "penaltyText": "-8% 防御值",
+     "effectText": "每点加剧值效果替换为：额外 0.1% - +3% 受到的持续伤害，且每隔 1 秒刷新一次，受到伤害幸运加成\n对最大伤害加成与额外加成的 90% 同样于持续伤害",
+     "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [变本加厉] 每点加剧值效果替换为：额外 0.1% - +3% 受到的持续伤害，且每隔 1 秒刷新一次，受到伤害幸运加成\n对最大伤害加成与额外加成的 90% 同样于持续伤害"
+    }
+   ],
+   "source": "https://tlidb.com/cn/Escalating_Affliction"
+  },
+  {
+   "name": "三军夺帅",
+   "slug": "Commanders_Gambit",
+   "effectText": "额外 -100% 坚韧祝福、灵动祝福、聚能祝福效果\n获得任意祝福时，周围 10 米内的召唤物也获得对应祝福\n召唤物的祝福上限等同于你的祝福上限的三倍",
+   "replaceText": "用三军夺帅替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "alteredVariants": [
+    {
+     "penaltyText": "-5% 元素抗性",
+     "effectText": "额外 -100% 坚韧祝福、灵动祝福、聚能祝福效果\n获得任意祝福时，周围 10 米内的召唤物也获得对应祝福\n召唤物的祝福上限等同于你的祝福上限的三倍",
+     "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [三军夺帅] 额外 -100% 坚韧祝福、灵动祝福、聚能祝福效果\n获得任意祝福时，周围 10 米内的召唤物也获得对应祝福\n召唤物的祝福上限等同于你的祝福上限的三倍"
+    },
+    {
+     "penaltyText": "-30 全属性",
+     "effectText": "额外 -100% 坚韧祝福、灵动祝福、聚能祝福效果\n获得任意祝福时，周围 10 米内的召唤物也获得对应祝福\n召唤物的祝福上限等同于你的祝福上限的三倍",
+     "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [三军夺帅] 额外 -100% 坚韧祝福、灵动祝福、聚能祝福效果\n获得任意祝福时，周围 10 米内的召唤物也获得对应祝福\n召唤物的祝福上限等同于你的祝福上限的三倍"
+    },
+    {
+     "penaltyText": "-8% 防御值",
+     "effectText": "额外 -100% 坚韧祝福、灵动祝福、聚能祝福效果\n获得任意祝福时，周围 10 米内的召唤物也获得对应祝福\n召唤物的祝福上限等同于你的祝福上限的三倍",
+     "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [三军夺帅] 额外 -100% 坚韧祝福、灵动祝福、聚能祝福效果\n获得任意祝福时，周围 10 米内的召唤物也获得对应祝福\n召唤物的祝福上限等同于你的祝福上限的三倍"
+    }
+   ],
+   "source": "https://tlidb.com/cn/Commanders_Gambit"
+  },
+  {
+   "name": "生生不息",
+   "slug": "Circle_of_Life",
+   "effectText": "每隔 1 秒，获得等同于距离自身最近的魔灵 80% 的生长值，且生长值获得与统御值相同的回归速度\n每拥有 10 点生长值，魔灵额外 +1% 伤害，自身额外 +0.1% 体型、 +0.5% 技能范围",
+   "replaceText": "用生生不息替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "alteredVariants": [
+    {
+     "penaltyText": "-5% 元素抗性",
+     "effectText": "每隔 1 秒，获得等同于距离自身最近的魔灵 80% 的生长值，且生长值获得与统御值相同的回归速度\n每拥有 10 点生长值，魔灵额外 +1% 伤害，自身额外 0.1% 体型、 0.5% 技能范围",
+     "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [生生不息] 每隔 1 秒，获得等同于距离自身最近的魔灵 80% 的生长值，且生长值获得与统御值相同的回归速度\n每拥有 10 点生长值，魔灵额外 +1% 伤害，自身额外 0.1% 体型、 0.5% 技能范围"
+    },
+    {
+     "penaltyText": "-30 全属性",
+     "effectText": "每隔 1 秒，获得等同于距离自身最近的魔灵 80% 的生长值，且生长值获得与统御值相同的回归速度\n每拥有 10 点生长值，魔灵额外 +1% 伤害，自身额外 0.1% 体型、 0.5% 技能范围",
+     "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [生生不息] 每隔 1 秒，获得等同于距离自身最近的魔灵 80% 的生长值，且生长值获得与统御值相同的回归速度\n每拥有 10 点生长值，魔灵额外 +1% 伤害，自身额外 0.1% 体型、 0.5% 技能范围"
+    },
+    {
+     "penaltyText": "-8% 防御值",
+     "effectText": "每隔 1 秒，获得等同于距离自身最近的魔灵 80% 的生长值，且生长值获得与统御值相同的回归速度\n每拥有 10 点生长值，魔灵额外 +1% 伤害，自身额外 0.1% 体型、 0.5% 技能范围",
+     "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [生生不息] 每隔 1 秒，获得等同于距离自身最近的魔灵 80% 的生长值，且生长值获得与统御值相同的回归速度\n每拥有 10 点生长值，魔灵额外 +1% 伤害，自身额外 0.1% 体型、 0.5% 技能范围"
+    }
+   ],
+   "source": "https://tlidb.com/cn/Circle_of_Life"
+  },
+  {
+   "name": "妙手回春",
+   "slug": "Miraculous_Touch",
+   "effectText": "释放灵药技能时，触发妙手偶得\n灵药技能每秒获得 1 充能进度",
+   "replaceText": "用妙手回春替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "alteredVariants": [
+    {
+     "penaltyText": "-5% 元素抗性",
+     "effectText": "释放灵药技能时，触发妙手偶得\n灵药技能每秒获得 1 充能进度",
+     "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [妙手回春] 释放灵药技能时，触发妙手偶得\n灵药技能每秒获得 1 充能进度"
+    },
+    {
+     "penaltyText": "-30 全属性",
+     "effectText": "释放灵药技能时，触发妙手偶得\n灵药技能每秒获得 1 充能进度",
+     "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [妙手回春] 释放灵药技能时，触发妙手偶得\n灵药技能每秒获得 1 充能进度"
+    },
+    {
+     "penaltyText": "-8% 防御值",
+     "effectText": "释放灵药技能时，触发妙手偶得\n灵药技能每秒获得 1 充能进度",
+     "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [妙手回春] 释放灵药技能时，触发妙手偶得\n灵药技能每秒获得 1 充能进度"
+    }
+   ],
+   "source": "https://tlidb.com/cn/Miraculous_Touch"
+  },
+  {
+   "name": "兵临城下",
+   "slug": "Dark_Advance",
+   "effectText": "释放黑暗之门时，向指定方向位移一段距离\n黑暗之门 +3 充能点数上限\n黑暗之门额外 +50% 冷却回复速度\n如果最近释放过黑暗之门，额外 +30% 召唤物伤害",
+   "replaceText": "用兵临城下替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "alteredVariants": [
+    {
+     "penaltyText": "-5% 元素抗性",
+     "effectText": "释放黑暗之门时，向指定方向位移一段距离\n黑暗之门 +3 充能点数上限\n黑暗之门额外 +50% 冷却回复速度\n如果最近释放过黑暗之门，额外 +30% 召唤物伤害",
+     "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [兵临城下] 释放黑暗之门时，向指定方向位移一段距离\n黑暗之门 +3 充能点数上限\n黑暗之门额外 +50% 冷却回复速度\n如果最近释放过黑暗之门，额外 +30% 召唤物伤害"
+    },
+    {
+     "penaltyText": "-30 全属性",
+     "effectText": "释放黑暗之门时，向指定方向位移一段距离\n黑暗之门 +3 充能点数上限\n黑暗之门额外 +50% 冷却回复速度\n如果最近释放过黑暗之门，额外 +30% 召唤物伤害",
+     "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [兵临城下] 释放黑暗之门时，向指定方向位移一段距离\n黑暗之门 +3 充能点数上限\n黑暗之门额外 +50% 冷却回复速度\n如果最近释放过黑暗之门，额外 +30% 召唤物伤害"
+    },
+    {
+     "penaltyText": "-8% 防御值",
+     "effectText": "释放黑暗之门时，向指定方向位移一段距离\n黑暗之门 +3 充能点数上限\n黑暗之门额外 +50% 冷却回复速度\n如果最近释放过黑暗之门，额外 +30% 召唤物伤害",
+     "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [兵临城下] 释放黑暗之门时，向指定方向位移一段距离\n黑暗之门 +3 充能点数上限\n黑暗之门额外 +50% 冷却回复速度\n如果最近释放过黑暗之门，额外 +30% 召唤物伤害"
+    }
+   ],
+   "source": "https://tlidb.com/cn/Dark_Advance"
+  },
+  {
+   "name": "运筹帷幄",
+   "slug": "Effortless_Command",
+   "effectText": "+1000 最大能量值",
+   "replaceText": "用运筹帷幄替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "alteredVariants": [
+    {
+     "penaltyText": "-5% 元素抗性",
+     "effectText": "+1000 最大能量值",
+     "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： 1204411023"
+    },
+    {
+     "penaltyText": "-30 全属性",
+     "effectText": "+1000 最大能量值",
+     "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： 1204411023"
+    },
+    {
+     "penaltyText": "-8% 防御值",
+     "effectText": "+1000 最大能量值",
+     "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： 1204411023"
+    }
+   ],
+   "source": "https://tlidb.com/cn/Effortless_Command"
+  },
+  {
+   "name": "摧枯拉朽",
+   "slug": "Crushing_Blast",
+   "effectText": "攻击或法术击败敌人 25% 几率爆炸，对半径 6 米内的敌人造成被击败的敌人最大生命 250% 的真实伤害\n额外 +30% 对劲敌造成的伤害",
+   "replaceText": "用摧枯拉朽替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "alteredVariants": [
+    {
+     "penaltyText": "-5% 元素抗性",
+     "effectText": "攻击或者法术击败敌人时 25% 几率爆炸，对半径 6 米内的敌人造成被击败的敌人最大生命 250% 的真实伤害\n额外 +30% 对劲敌造成的伤害",
+     "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [摧枯拉朽] 攻击或者法术击败敌人时 25% 几率爆炸，对半径 6 米内的敌人造成被击败的敌人最大生命 250% 的真实伤害\n额外 +30% 对劲敌造成的伤害"
+    },
+    {
+     "penaltyText": "-30 全属性",
+     "effectText": "攻击或者法术击败敌人时 25% 几率爆炸，对半径 6 米内的敌人造成被击败的敌人最大生命 250% 的真实伤害\n额外 +30% 对劲敌造成的伤害",
+     "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [摧枯拉朽] 攻击或者法术击败敌人时 25% 几率爆炸，对半径 6 米内的敌人造成被击败的敌人最大生命 250% 的真实伤害\n额外 +30% 对劲敌造成的伤害"
+    },
+    {
+     "penaltyText": "-8% 防御值",
+     "effectText": "攻击或者法术击败敌人时 25% 几率爆炸，对半径 6 米内的敌人造成被击败的敌人最大生命 250% 的真实伤害\n额外 +30% 对劲敌造成的伤害",
+     "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [摧枯拉朽] 攻击或者法术击败敌人时 25% 几率爆炸，对半径 6 米内的敌人造成被击败的敌人最大生命 250% 的真实伤害\n额外 +30% 对劲敌造成的伤害"
+    }
+   ],
+   "source": "https://tlidb.com/cn/Crushing_Blast"
+  },
+  {
+   "name": "叱咤风云",
+   "slug": "Storms_Command",
+   "effectText": "每释放一个不同的战吼，额外 +35% 攻击伤害， 持续 8 秒\n额外 -99% 激发技能与防护技能效果",
+   "replaceText": "用叱咤风云替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "alteredVariants": [
+    {
+     "penaltyText": "-5% 元素抗性",
+     "effectText": "每释放一个不同的战吼，额外 +35% 攻击伤害， 持续 8 秒\n额外 -99% 激发技能与防护技能效果",
+     "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [叱咤风云] 每释放一个不同的战吼，额外 +35% 攻击伤害， 持续 8 秒\n额外 -99% 激发技能与防护技能效果"
+    },
+    {
+     "penaltyText": "-30 全属性",
+     "effectText": "每释放一个不同的战吼，额外 +35% 攻击伤害， 持续 8 秒\n额外 -99% 激发技能与防护技能效果",
+     "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [叱咤风云] 每释放一个不同的战吼，额外 +35% 攻击伤害， 持续 8 秒\n额外 -99% 激发技能与防护技能效果"
+    },
+    {
+     "penaltyText": "-8% 防御值",
+     "effectText": "每释放一个不同的战吼，额外 +35% 攻击伤害， 持续 8 秒\n额外 -99% 激发技能与防护技能效果",
+     "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [叱咤风云] 每释放一个不同的战吼，额外 +35% 攻击伤害， 持续 8 秒\n额外 -99% 激发技能与防护技能效果"
+    }
+   ],
+   "source": "https://tlidb.com/cn/Storms_Command"
+  },
+  {
+   "name": "引火上身",
+   "slug": "Fires_Allure",
+   "effectText": "施加烧灼代替点燃\n周围 10 米内的敌人每有 1 层烧灼， -10% 火焰抗性",
+   "replaceText": "用引火上身替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "alteredVariants": [
+    {
+     "penaltyText": "-5% 元素抗性",
+     "effectText": "施加烧灼代替点燃\n周围 10 米内的敌人每有 1 层烧灼， -10% 火焰抗性",
+     "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [引火上身] 施加烧灼代替点燃\n周围 10 米内的敌人每有 1 层烧灼， -10% 火焰抗性"
+    },
+    {
+     "penaltyText": "-30 全属性",
+     "effectText": "施加烧灼代替点燃\n周围 10 米内的敌人每有 1 层烧灼， -10% 火焰抗性",
+     "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [引火上身] 施加烧灼代替点燃\n周围 10 米内的敌人每有 1 层烧灼， -10% 火焰抗性"
+    },
+    {
+     "penaltyText": "-8% 防御值",
+     "effectText": "施加烧灼代替点燃\n周围 10 米内的敌人每有 1 层烧灼， -10% 火焰抗性",
+     "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [引火上身] 施加烧灼代替点燃\n周围 10 米内的敌人每有 1 层烧灼， -10% 火焰抗性"
+    }
+   ],
+   "source": "https://tlidb.com/cn/Fires_Allure"
+  },
+  {
+   "name": "异想天开",
+   "slug": "Fiery_Fantasy",
+   "effectText": "每拥有 +1% 超过 100% 的点燃几率，额外 +3% 点燃伤害，最多额外 +150%\n每拥有 +1% 超过 100% 的凋零几率，额外 +3% 凋零伤害，最多额外 +150%\n每拥有 +1% 超过 100% 的创伤几率，额外 +3% 创伤伤害，最多额外 +150%",
+   "replaceText": "用异想天开替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋",
+   "alteredVariants": [
+    {
+     "penaltyText": "-5% 元素抗性",
+     "effectText": "每拥有 +1% 超过 100% 的点燃几率，额外 +3% 点燃伤害，最多额外 +150%\n每拥有 +1% 超过 100% 的凋零几率，额外 +3% 凋零伤害，最多额外 +150%\n每拥有 +1% 超过 100% 的创伤几率，额外 +3% 创伤伤害，最多额外 +150%",
+     "text": "-5% 元素抗性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [异想天开] 每拥有 +1% 超过 100% 的点燃几率，额外 +3% 点燃伤害，最多额外 +150%\n每拥有 +1% 超过 100% 的凋零几率，额外 +3% 凋零伤害，最多额外 +150%\n每拥有 +1% 超过 100% 的创伤几率，额外 +3% 创伤伤害，最多额外 +150%"
+    },
+    {
+     "penaltyText": "-30 全属性",
+     "effectText": "每拥有 +1% 超过 100% 的点燃几率，额外 +3% 点燃伤害，最多额外 +150%\n每拥有 +1% 超过 100% 的凋零几率，额外 +3% 凋零伤害，最多额外 +150%\n每拥有 +1% 超过 100% 的创伤几率，额外 +3% 创伤伤害，最多额外 +150%",
+     "text": "-30 全属性\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [异想天开] 每拥有 +1% 超过 100% 的点燃几率，额外 +3% 点燃伤害，最多额外 +150%\n每拥有 +1% 超过 100% 的凋零几率，额外 +3% 凋零伤害，最多额外 +150%\n每拥有 +1% 超过 100% 的创伤几率，额外 +3% 创伤伤害，最多额外 +150%"
+    },
+    {
+     "penaltyText": "-8% 防御值",
+     "effectText": "每拥有 +1% 超过 100% 的点燃几率，额外 +3% 点燃伤害，最多额外 +150%\n每拥有 +1% 超过 100% 的凋零几率，额外 +3% 凋零伤害，最多额外 +150%\n每拥有 +1% 超过 100% 的创伤几率，额外 +3% 创伤伤害，最多额外 +150%",
+     "text": "-8% 防御值\n异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加： [异想天开] 每拥有 +1% 超过 100% 的点燃几率，额外 +3% 点燃伤害，最多额外 +150%\n每拥有 +1% 超过 100% 的凋零几率，额外 +3% 凋零伤害，最多额外 +150%\n每拥有 +1% 超过 100% 的创伤几率，额外 +3% 创伤伤害，最多额外 +150%"
+    }
+   ],
+   "source": "https://tlidb.com/cn/Fiery_Fantasy"
+  }
+ ],
+ "counts": {
+  "affixRows": 393,
+  "baseAffixRows": 33,
+  "randomAffixRows": 87,
+  "rareAffixRows": 198,
+  "legendaryAffixRows": 75,
+  "prisms": 25,
+  "materials": 6,
+  "uniqueRangeAffixes": 7,
+  "uniqueRareAffixes": 132,
+  "uniqueLegendaryAffixes": 42,
+  "uniqueBaseAffixes": 33,
+  "uniqueAlteredCoreAffixes": 66,
+  "coreEffects": 22
+ }
+}

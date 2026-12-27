@@ -87,6 +87,9 @@ public static class AssetImages
     /// <summary>冥王神格图标（文件名如 <c>divinity_judgment.png</c>，位于 Assets/Divinities 下）。</summary>
     public static ImageSource? DivinityIcon(string? fileName) => Load("Divinities", fileName);
 
+    /// <summary>异度棱镜 / 逆像图标（文件名如 <c>ethereal-prism-haze.png</c>，位于 Assets/Prisms 下）。</summary>
+    public static ImageSource? PrismIcon(string? fileName) => Load("Prisms", fileName);
+
     /// <summary>把图片包成圆形头像画刷；无图片时返回 <c>null</c>。</summary>
     public static ImageBrush? HeroPortraitBrush(string? fileName) => ToBrush(HeroPortrait(fileName));
 

@@ -34,7 +34,9 @@ torchlightBuild_sg/
 │  │  ├─ Talents/                    # ★ 天赋板与天赋树（6「……之神」+ 24 进阶板；TalentTree / TalentAllocation 见 7.7）+ 天赋词缀库 TalentAffixDefinition / TalentAffixLibrary
 │  │  ├─ Skills/                     # ★ 技能库（主动 214 / 辅助 155 / 被动 55）+ SkillLoadout（技能页装配，见第 10 节）
 │  │  ├─ Equipment/                  # ★ 装备物品库（基础装备 + 基础词条，见第 11 节）与装备词缀库（打造词缀库：前缀 / 后缀全 T 阶 + 基础词缀 + 侵蚀基底，见第 12 节）
-│  │  └─ Data/heroes.json, memories.json, talents.json, skills.json, equipments.json, equipment_affixes.json  # 内嵌资源（tlidb 抓取）
+│  │  ├─ Divinities/                 # ★ 冥王神格：词缀库与装载状态（见神格页）
+│  │  ├─ Prisms/                     # ★ 异度棱镜 / 逆像：范围形状、词缀 / 特殊核心、3 孔位实例、装载与校准、天赋板规则上下文（见 7.8）
+│  │  └─ Data/heroes.json, memories.json, talents.json, skills.json, equipments.json, equipment_affixes.json, nether_kings_divinity.json, ethereal_prism.json  # 内嵌资源（tlidb 抓取）
 │  └─ TorchlightBuild.App/           # WPF 界面
 │     ├─ MainWindow.xaml             # 顶栏（品牌 + Tab）+ 内容区 + 状态栏
 │     ├─ Themes/                     # Colors / Controls / Templates
@@ -43,6 +45,7 @@ torchlightBuild_sg/
 │     ├─ Assets/Memories/            # 追忆图标 PNG（脚本生成）
 │     ├─ Assets/Talents/             # 天赋板头像 PNG（30 张）+ Nodes/ 节点图标（121 张）+ Core/ 核心天赋图标（132 张），脚本生成
 │     ├─ Assets/Skills/              # 技能图标 PNG（脚本生成，380 张；5 个 CDN 缺失的图标界面用首字占位）
+│     ├─ Assets/Prisms/              # 异度棱镜 / 逆像图标 PNG（25 张，脚本生成）
 │     ├─ ViewModels/                 # MainViewModel、各页签 VM
 │     └─ Views/                      # CharacterView / EquipmentView / SkillView / TalentView / AffixLibraryView / CalculatorView / PlaceholderView
 ├─ tools/fetch_tlidb_heroes.py       # 抓取 tlidb 英雄数据 → heroes.json + PNG 图标
@@ -53,7 +56,9 @@ torchlightBuild_sg/
 ├─ tools/fetch_tlidb_skill_icons.py  # 下载 skills.json 里的 iconUrl → Assets/Skills/*.png（64px 量化 PNG）
 ├─ tools/fetch_tlidb_equipments.py   # 抓取 tlidb Craft 页 → equipments.json（38 种装备类型的基础装备 + 基础词条，见第 11 节）
 ├─ tools/fetch_tlidb_equipment_affixes.py # 抓取 tlidb 38 个装备详情页「打造」页签 → equipment_affixes.json（装备词缀库，见第 12 节）
-└─ tests/TorchlightBuild.Core.Tests/ # xUnit 测试（公式 + 词条库 + 英雄特性 + 追忆 + 词缀总览 + 天赋板 + 天赋树与加点 + 技能库 + 装备物品库 + 装备词缀库）
+├─ tools/fetch_tlidb_nether_kings_divinity.py # 抓取 tlidb 冥王的神格页 → nether_kings_divinity.json + Assets/Divinities/*.png
+├─ tools/fetch_tlidb_ethereal_prism.py # 抓取 tlidb 异度棱镜 / 范围页 / 校准帮助手册 / 22 个特殊核心页 → ethereal_prism.json + Assets/Prisms/*.png
+└─ tests/TorchlightBuild.Core.Tests/ # xUnit 测试（公式 + 词条库 + 英雄特性 + 追忆 + 词缀总览 + 天赋板 + 天赋树与加点 + 技能库 + 装备物品库 + 装备词缀库 + 冥王神格 + 异度棱镜）
 ```
 
 ## 3. 构建 / 运行 / 测试
@@ -81,7 +86,7 @@ dotnet run --project src/TorchlightBuild.App
 | 角色 | `CharacterView` | 左 1/3 上下 2 : 3 —— 上 2/5 角色大图（点击更换角色）+ 等级，下 3/5 已选择的特性 + 追忆属性（28 英雄）；右 2/3 上下 1 : 2 —— 上 1/3 追忆选择（槽位 0 锁定；1/2/3 = 本源的追忆 / 守己的追忆 / 奋进的追忆，稀有度 / 等级 / 5 个词条位，见第 8 节）、下 2/3 英雄特性选择（见第 7 节）；启动默认英雄特性每组选第一个（普通英雄 = 怒火 / 义愤填膺 / 顾此失彼 / 尽情挥发），追忆默认 至臻 50 级 |
 | 装备 | `EquipmentView` | 三栏布局（各占约 1/3）：**左侧「已装备」**（黑底白字下拉框 10 行：武器1 / 武器2 / 头盔 / 胸甲 / 手套 / 鞋子 / 项链 / 戒指1 / 戒指2 / 腰带，默认「无」，下拉只列适配该槽位的装备库物品，选中装备移入槽位、原槽位物品退回装备库，选「无」卸下）；**中间「装备库」**（右侧新增进来的物品卡片：名称、分类、基础词条摘要，卡片带「装备」自动穿戴到适配槽位与「移除」按钮，空库有提示）；**右侧「装备新增」**（分类筛选胶囊「全部 + 11 分类」+ 装备物品库 38 件物品列表，每件带「+ 新增」按钮把该物品加入中间装备库；底部操作反馈文案）。数据落在 `Core/Equipment/EquipmentLoadout.cs`（`EquipmentInstance` 实例 + 10 槽位 + Library），物品来源 `EquipmentDatabase`（装备物品库 38 件 / 785 条基础词条，见第 11 节）；装备词缀库（见第 12 节）尚未在页签接入，装备词条也未折算进计算页 |
 | 技能 | `SkillView` | 技能装配（游戏技能页样式）：**主动技能 5 组（列头耗能 0 / 10 / 15 / 50 / 100）+ 被动技能 4 组（列头耗能 10 / 10 / 15 / 50 / 100）**；**同一行技能为一组，组内不能重复使用相同的辅助技能**（选择弹窗里本组已用的辅助技能置灰 +「本组已用」角标、点击无效）；右上角能量徽章 = 已用 / 上限（上限 = 430 + 角色等级，已用 = 已装配辅助技能按所在槽位耗能累加）；左侧六边形（主动蓝 / 被动红）点击选主动 / 被动技能，右侧 5 × 9 个辅助技能槽点击选辅助技能（弹窗卡片 + 名称 / 标签搜索 +「清空该槽」）；装配写入 `SkillLoadout`（类型校验 + 同组去重 + 能量统计，**技能数值暂未参与计算**，技能等级 / 节点解锁逻辑未接入）（见 7.6） |
-| 天赋 | `TalentView` | 天赋板选择 + **真实天赋树与加点**（参照 tlidb 天赋板详情页）：左侧「总览 + 已用 / 总天赋点 + 4 个天赋板槽位」；右侧按槽位状态显示 —— **未选择**：按所属之神分 6 列的选择界面（**1 ~ 4 号槽位样式一致**：1 号槽位每列只有该「……之神」1 张卡、只能选 6 块「……之神」；2 ~ 4 号槽位每列 4 块进阶板、共 24 块，排除新神 / 冥王）；**已选定**：真实天赋树（7 列 × 5 行节点 + 连线 + 12 / 24 核心天赋，左键加点、右键减点、点击核心天赋选择 / 取消，共享总池 = 等级 − 1 + 16；未加点节点 / 未选中核心天赋置灰，节点角标始终显示 已投入/可点次数，未投入为 0/3、0/1）；「重选」回到选择界面并清空该槽位加点，「清空」仅重置该槽位加点。词条库与「计算」页尚未接入（见 7.7） |
+| 天赋 | `TalentView` | 天赋板选择 + **真实天赋树与加点**（参照 tlidb 天赋板详情页）：左侧「总览 + 已用 / 总天赋点 + 4 个天赋板槽位」；右侧按槽位状态显示 —— **未选择**：按所属之神分 6 列的选择界面（**1 ~ 4 号槽位样式一致**：1 号槽位每列只有该「……之神」1 张卡、只能选 6 块「……之神」；2 ~ 4 号槽位每列 4 块进阶板、共 24 块，排除新神 / 冥王）；**已选定**：真实天赋树（7 列 × 5 行节点 + 连线 + 12 / 24 核心天赋，左键加点、右键减点、点击核心天赋选择 / 取消，共享总池 = 等级 − 1 + 16；未加点节点 / 未选中核心天赋置灰，节点角标始终显示 已投入/可点次数，未投入为 0/3、0/1）；「重选」回到选择界面并清空该槽位加点，「清空」仅重置该槽位加点。**异度棱镜 / 逆像**：左侧摘要 + 配置弹窗（从 24 件异度棱镜 / 1 件逆像选择、基础词缀与特殊核心效果、当前天赋板 7 × 5 安装位置、3 个随机词缀孔位校准 / 水平仪刷新 / 还原、词缀图鉴、规则）；宿主节点以「镜」标记、棱镜范围以矩形覆盖层显示、逆像映射目标以「映」标记；传奇词缀可增加范围内对应类型天赋加点上限 / 无视前置，逆像映射目标无前置需求。词条库与「计算」页尚未接入（见 7.7、7.8） |
 | 神格 | `DivinityView` | 冥王的神格：左侧展示已安装神格（类型图标 / 主效果 / 关键词 / 3 个孔位）与移除；右侧「新增冥王神格」从审判 / 侵染 / 放逐三种完整神格中选择一种，确认后安装并打开孔位 1 的词缀选择；词缀选择弹窗使用 116 条冥王天赋点词缀库（小型 20 / 中型 20 / 传奇中型 21 / 至臻 55），支持分类筛选与多词搜索；每名角色最多安装 1 枚，词缀不参与计算 |
 | 宠物 | `PlaceholderView` | 占位面板 |
 | 追随者 | `PlaceholderView` | 占位面板 |
@@ -410,6 +415,28 @@ dotnet run --project src/TorchlightBuild.App
   - **槽位视图**（`ShowSlotsPanel`）：顶部基础词缀条（当前文本 + T 阶徽标 +「更换基础词缀」），下方左右两列「前缀 N/3」「后缀 N/3」各 3 张槽位卡（`EquipmentAffixSlotEditorRowViewModel`：已填显示词缀文本与 **T 阶下拉框**（黑底白字复用 `EquipSlotComboBoxStyle`，`DisplayText` 如 `T1 · Lv.86`，切换即 `SetPrefixTier`/`SetSuffixTier`）+「更换」+「清空」；空槽显示提示 +「+ 添加前缀/后缀」）。
   - **词缀选择视图**（`IsPickerOpen`）：标题 `PickerTitle` +「返回槽位」；打造词缀显示词缀库筛选胶囊（全部 / 初阶 / 进阶 / 至臻，`LibraryFilters`）+ 搜索框（`OnAffixPickerSearchTextChanged` 经 `TextChanged` 调 `SetSearchQuery`，不绑定 Text，支持空格分隔多关键词匹配模板或各 T 阶文本，搜索词在本次编辑会话内保留避免重开不同步）；词缀卡显示词缀库标签与 T 阶数（`MetaText`），点「选择」写入目标槽位并返回槽位视图；**新选前缀 / 后缀默认使用 T1 词缀**（Core `EquipmentAffixDefinition.DefaultTier`：前缀 / 后缀取 `FindTier("1")`，无 T1 时回退 `BestTier`；基础词缀取唯一档；`EquipmentLoadout.SetPrefix` / `SetSuffix` 不传 `tierLabel` 时也用 `DefaultTier`）。选择卡片展示默认档位数值主行（`DefaultTierBadgeText` + `DefaultTierText` + `DefaultTierMetaText` 蓝框卡）+ 模板行 `TemplateLineText` + **全部 T 阶数值明细**（`TierLines`：`EquipmentAffixTierLineViewModel` 显示 `TierLabel`、`Lv` 与完整 `Text` 数值，默认 T1 行绿色高亮），不再只显示 `#` 模板或截断预览，卡片外层不再挂 ToolTip 以免遮挡数值。
 - 所有按钮 / 下拉项均为深底浅字（不出现黑底黑字）；Core 规则测试见 `EquipmentLoadoutTests`（含 3 项实例词缀槽位测试）。
+
+### 7.9 异度棱镜 / 逆像（天赋页）
+
+- 数据来源：[tlidb.com/cn/Ethereal_Prism](https://tlidb.com/cn/Ethereal_Prism)、范围页、校准帮助手册与 22 个特殊核心页，由 `tools/fetch_tlidb_ethereal_prism.py`（带缓存 `tools/.cache/equip/`，支持 `--offline`）生成 `src/TorchlightBuild.Core/Data/ethereal_prism.json`（内嵌资源，逻辑名 `TorchlightBuild.Core.Data.ethereal_prism.json`）与 `src/TorchlightBuild.App/Assets/Prisms/*.png`（25 张 256px PNG）。页面共 31 件物品 = 25 件棱镜（24 件异度棱镜 + 1 件逆像）+ 6 件校准 / 还原材料（不当作棱镜）。
+- **数据规模**：范围词缀 7（均权重 3，对应 7 种矩形范围）、稀有附加效果 132、传奇机制 42、基础词缀 33（核心替换 22 / 核心附加 10 / 随机词缀加成 1）、异化核心词缀 66（22 个核心 × 3 种负面效果）、特殊核心效果 22、规则 9。页面 393 条原始词缀行按效果文本去重为词缀池并保留权重 / modifierIds；10 条核心附加基础词缀未挂到任何已列物品，仍保留在基础词缀池供图鉴查阅。
+- **Core 模型（`Core/Prisms/`）**：
+  - `PrismRangeShape`：`Width` / `Height` / `AnchorRow` / `AnchorColumn`（1 起），`OriginColumn` / `OriginRow`、`Contains`、`CellsInBoard`；`PrismRangeShape.Default` 为 1×1。7 种形状：2×2 锚点(1,1)、3×3(2,2)、3×4(2,2)、4×3(2,2)、2×4(2,1)、4×2(1,2)、7×1(1,4)（行,列）；宽 / 高按 tlidb 矩形列数、行数。
+  - `PrismDefinition`：`Id` / `Name` / `ShortName` / `Kind`（Normal / Special / Inverse）/ `Icon` / `BaseAffixId` / `BaseAffixKind` / `BaseEffectText` / `BaseEffectLines` / `Description` / `CoreName` / `CoreEffectText` / `FullBaseEffectText`；`IsInverse`、`HasCoreReplacement`。
+  - `PrismAffixDefinition`：`Kind`（Range / Rare / Legendary / Base / AlteredCore）、`Text` / `Lines` / `Weight` / `ModifierIds`、`Shape`、`TargetKind`、`EffectText`、`ExtraPointBonuses`（`PrismExtraPointBonus`）、`IgnorePrerequisiteKinds`、`RequiresTwoLegendaryInRange`、`PenaltyText`、`CoreName`、`CoreEffectText`、`BaseKind`；`GrantsExtraPointsTo` / `IgnoresPrerequisiteFor` / `IsCompatibleWith(slot)`。
+  - `PrismInstance`：物品定义 + 3 个随机词缀孔位（`AffixSlots`，`SetAffix` 校验孔位类别，范围词缀决定 `RangeShape`）+ 安装位置（`BoardSlotNumber` 1~4、`NodeId`、`PrismColumn` 0~6、`PrismRow` 0~4）；`Covers`、`IsHostNode`、`Install` / `Uninstall` / `ClearAffixes`、`CreateCopy`。
+  - `PrismLoadout`：角色携带的异度棱镜与逆像各最多 1 件（`EtherealPrism` / `InverseImage`、`Select` 保留安装位置 / 换物品清空词缀、`SetAffix` / `ClearAffix` / `ClearAffixes`、`Install` / `Uninstall` / `Remove`、`InstalledOnBoard`、`UninstallFromBoard`、`ContextForBoard(slot, tree?)`）。
+  - `PrismBoardContext`：`Instances`、`IsHostNode`、`CoveringInstances`、`BonusMaxPoints`、`IgnoresPrerequisite`、`IsMirrorTarget` / `IsMirrorTargetOf`、`EffectLinesFor`、`MirrorColumn`（`6 − column`）。
+  - `PrismCalibration.RollOptions(pool, random, count = 3, excludeId?)`：按权重无放回抽 3 个不同词缀；池内不足时回退整池。
+- **校准与养成规则（UI 模拟，不扣材料库存）**：第 1 孔位范围（池 7，棱镜校尺-稀有，棱镜水平仪 I）、第 2 孔位稀有附加（池 132，棱镜校尺-稀有，水平仪 II）、第 3 孔位传奇机制（池 42，棱镜校尺-传奇，水平仪 III）。每次校准生成 3 个备选（`PrismCalibration.OptionCount`），点击一个写入；每次打开校准时可用水平仪刷新 1 次（`_calibrationRerollUsed`）；「还原全部词缀」清空 3 个孔位（模拟棱镜修复仪）。页面 6 件材料 `PrismDatabase.Materials`。
+- **天赋加点联动（必须保持）**：
+  - `TalentBoardAllocation.CanAllocate(nodeId, remainingPoints, prism?)` / `TryAllocate` 用 `EffectiveMaxPoints(node, prism)` 判别加满：基础 `MaxPoints` + 范围内传奇词缀「额外加点 N 次」之和；`IsPrerequisiteActive(node, prism)` 在传奇词缀 / 逆像映射目标命中时无视前置；`CanDeallocate` / `TryDeallocate` 支持 prism（依赖节点被无视时可减前置）；`ValidateWithPrism(prism)` 校验当前加点仍合法。
+  - `TalentLoadout.TryAllocate(slot, nodeId, totalPoints, prism?)` / `TryDeallocate(..., prism?)` / `IsValidWithPrism(slot, prism?)`；`BuildState.Prisms`（`PrismLoadout`）+ `NotifyPrismsChanged()`。
+  - `TalentViewModel` 每次加点 / 减点 / 重建树取 `ContextForBoard(slot, tree)`；安装 / 移除 / 校准后回调 `OnPrismConfigurationChanged`：若某已加点天赋板在新规则下不合法则 `ResetSlot` 并提示；范围覆盖层 `PrismOverlays`、宿主节点「镜」、逆像映射目标「映」。
+  - **逆像范围**：映射目标以 `IsMirrorTarget` 按几何镜像（列 6−列）与源位置是否存在节点判断；映射目标无视前置，并在 ToolTip 说明「无前置需求；映射后的基础效果 -100%」。本工具不计算天赋数值，逆像的「随机 1~3 个词缀栏被淬亮」与映射后效果未做数值模拟，仅按规则 / 说明展示。
+- **UI**：`Assets/Prisms` 图标由 `AssetImages.PrismIcon` 加载。`TalentView` 左侧 4 个槽位下方新增异度棱镜 / 逆像摘要卡（图标 / 名称 / 状态 +「配置」）；主树 `Canvas` 在连线与节点之间叠 `PrismOverlays` 矩形覆盖层；弹窗 `PrismConfigViewModel`（`Views/TalentView.xaml` 内 `Panel.ZIndex=100`）包含：24 件棱镜 / 1 件逆像选择列表、所选物品基础词缀 / 特殊核心 / 安装说明、当前天赋板 7×5 安装网格（宿主「镜」、范围色、逆像目标「映」、可访问名称）、卸下 / 移除、3 个词缀槽位（校准 / 移除）、校准 3 选 1 / 刷新 1 次 / 取消、还原全部词缀、6 类**词缀图鉴**（完整范围 / 稀有 / 传奇 / 基础 / 异化核心 / 特殊核心）与规则 / 来源。界面遵循深底浅字；节点 / 棱镜选项 / 校准候选 / 安装格均带 `AutomationProperties.Name`，节点额外带 `AutomationId`。
+- **测试**：`tests/TorchlightBuild.Core.Tests/EtherealPrismTests.cs`（数据库计数、形状锚点、物品 / 特殊核心映射、词缀池结构、校准、装载、范围上下文、额外加点、无视前置、逆像映射目标、状态通知）；合计 474 项测试。
+- **仍未接入**：棱镜 / 逆像词缀与天赋节点效果尚未折算为可聚合词条，未进入「计算」页与顶部「词缀库」；逆像镜像只做到目标 / 前置规则，不模拟映射后的实际数值与淬亮孔位。
 
 ## 8. 追忆（角色页）
 

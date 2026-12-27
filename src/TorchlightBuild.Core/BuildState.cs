@@ -5,6 +5,7 @@ using TorchlightBuild.Core.Divinities;
 using TorchlightBuild.Core.Equipment;
 using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Memories;
+using TorchlightBuild.Core.Prisms;
 using TorchlightBuild.Core.Skills;
 using TorchlightBuild.Core.Talents;
 
@@ -439,6 +440,17 @@ public sealed class BuildState : INotifyPropertyChanged
     /// <summary>冥王神格安装状态或孔位词缀变化后通知外部（如「计算」页）刷新。</summary>
     public void NotifyDivinitiesChanged()
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Divinities)));
+
+    // ==================== 异度棱镜（天赋页） ====================
+
+    private readonly PrismLoadout _prisms = new();
+
+    /// <summary>角色携带的异度棱镜 / 逆像（各最多 1 件）及其校准与安装状态，与天赋页加点共享同一实例。</summary>
+    public PrismLoadout Prisms => _prisms;
+
+    /// <summary>异度棱镜选择 / 校准 / 安装 / 移除后通知外部刷新。</summary>
+    public void NotifyPrismsChanged()
+        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Prisms)));
 
     private bool Set<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)
     {
