@@ -219,6 +219,9 @@ public sealed class DivinitySlatesViewModel : ObservableObject
 
     public ImageSource? DetailIcon => _selectedInfo?.IconSource;
 
+    /// <summary>预览图顺时针旋转角度（来自形状的 _r1/_r2/_r3 旋转后缀；左右镜像型使用各自的原图标）。</summary>
+    public double DetailIconRotation => _selectedInfo?.Shape.RotationDegrees ?? 0;
+
     public IReadOnlyList<string> DetailLines => _selectedInfo?.EffectLines ?? Array.Empty<string>();
 
     public string DetailCapText => _selectedInfo?.CapText ?? string.Empty;
@@ -676,6 +679,7 @@ public sealed class DivinitySlatesViewModel : ObservableObject
         OnPropertyChanged(nameof(DetailTitle));
         OnPropertyChanged(nameof(DetailSubtitle));
         OnPropertyChanged(nameof(DetailIcon));
+        OnPropertyChanged(nameof(DetailIconRotation));
         OnPropertyChanged(nameof(DetailLines));
         OnPropertyChanged(nameof(DetailCapText));
         OnPropertyChanged(nameof(DetailAffixSummary));

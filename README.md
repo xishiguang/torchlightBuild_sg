@@ -81,7 +81,7 @@ dotnet test tests/TorchlightBuild.Core.Tests/TorchlightBuild.Core.Tests.csproj
 ├─ tools/fetch_tlidb_ethereal_prism.py # 抓取 tlidb 异度棱镜页 / 范围页 / 校准帮助手册 / 22 个特殊核心页 → ethereal_prism.json + Assets/Prisms/*.png（支持 --offline）
 ├─ tools/fetch_tlidb_pactspirits.py # 抓取 tlidb 契灵列表与 114 条战斗契灵详情 → pactspirits.json + Assets/Pactspirits/*.png（183 条，含 69 条掉落契灵；支持 --offline）
 ├─ tools/fetch_tlidb_destinies.py # 抓取 tlidb 命运页与帮助手册 → destinies.json + Assets/Destinies/*.png（193 条；支持 --offline）
-└─ tests/TorchlightBuild.Core.Tests/  # 单元测试（642 项：生存 / 伤害 / 机动、词条库、英雄特性、追忆与 roll、词缀总览与搜索、档位数值、天赋点、天赋板数据库与槽位规则、天赋树与加点、天赋词缀库、技能库、辅助标签兼容、技能装配 / 同组去重 / 能量与图标文件名、配置项祝福 / 怪物减伤、装备物品库、装备词缀库、高塔序列词缀库、传奇装备库、渴瘾装备、装备装配 `EquipmentLoadout`、冥王神格词缀库与装载状态、神格石板数据库 / 6 类 6 形状 / 930 非传奇 / 190 核心（新神 36 只进核心槽）/ 7 传奇 / 3 冥王 / 24 格棋盘与旋转 / 审判四选三 / 冥王形状 / 词缀槽位规则 / 星星蛾火四方向 / 复制结算（核心不可复制、生效上限无效等）/ 神格生效上限 / `TryReplaceShape`、异度棱镜词缀 / 范围锚点 / 校准 / 装载与天赋规则、契灵数据库 / 专属契约盘节点 / 内环中环外环分组、命运数据库 / 内环与中环节点替换 / 安装资格 / 双生激活 / 未定宿命扩展规则）
+└─ tests/TorchlightBuild.Core.Tests/  # 单元测试（643 项：生存 / 伤害 / 机动、词条库、英雄特性、追忆与 roll、词缀总览与搜索、档位数值、天赋点、天赋板数据库与槽位规则、天赋树与加点、天赋词缀库、技能库、辅助标签兼容、技能装配 / 同组去重 / 能量与图标文件名、配置项祝福 / 怪物减伤、装备物品库、装备词缀库、高塔序列词缀库、传奇装备库、渴瘾装备、装备装配 `EquipmentLoadout`、冥王神格词缀库与装载状态、神格石板数据库 / 6 类 6 形状 / 930 非传奇 / 190 核心（新神 36 只进核心槽）/ 7 传奇 / 3 冥王 / 24 格棋盘与旋转 / 审判四选三 / 冥王形状 / 词缀槽位规则 / 星星蛾火四方向 / 复制结算（核心不可复制、生效上限无效等）/ 神格生效上限 / `TryReplaceShape`、异度棱镜词缀 / 范围锚点 / 校准 / 装载与天赋规则、契灵数据库 / 专属契约盘节点 / 内环中环外环分组、命运数据库 / 内环与中环节点替换 / 安装资格 / 双生激活 / 未定宿命扩展规则）
 ```
 
 ## 词条库设计摘要
@@ -235,7 +235,7 @@ python tools/fetch_tlidb_heroes.py
   - `DivinityAffixReference` / `DivinityCopyDirection` / `DivinityCopyResolver`：复制结算输入与结果（手动 / 复制 / 是否生效 / 来源）；`NetherKingDivinityAffixDefinition.Cap` 解析 7 条上限。
   - `NetherKingDivinity*` 与 `NetherKingDivinityLoadout` 保留为底层数据（3 孔位装载模型不再有独立 UI）。
 - **神格摆放（`DivinitySlatesView` / `DivinitySlatesViewModel`）**：
-  - 单页布局：左侧 528 × 528 DIP 棋盘 + 清空 + 状态；右侧选择区改为「大类 → 对应天赋 / 传奇种类 / 冥王类型 → 形状」联动下拉；形状下拉含朝向（非传奇六种底材旋转去重、传奇与侵染 / 放逐按图标旋转、审判四种缺格）。
+  - 单页布局：左侧 528 × 528 DIP 棋盘 + 清空 + 状态；右侧选择区改为「大类 → 对应天赋 / 传奇种类 / 冥王类型 → 形状」联动下拉；**选定形状后，详情预览图标按该朝向 / 角度即时旋转（左右镜像型使用各自原图标）**；形状下拉含朝向（非传奇六种底材旋转去重、传奇与侵染 / 放逐按图标旋转、审判四种缺格）。
   - 点击空格放置；传奇按 `EffectCap` 限制同名；冥王每名角色 1 枚；选中审判时四个候选格紫色描边；可点击按钮按当前缺格放置审判。
   - **拖动已放置石板**：按住已放置石板的任一格拖动，实时显示目标格预览（合法金边 / 重叠或越界红边）；松开时合法则直接移动并保留词缀，重叠 / 越界自动退回原位并在状态栏提示；点按但不拖动仍打开操作弹窗。`DivinitySlateBoard.CanMove` 负责预览校验，`TryMove` 负责提交；旋转后的锚点可落在非黑色格上，从而贴边放置。 
   - **点击已放置石板**：操作弹窗列出效果 / 描述、生效上限、已选词条（复制方向槽、手动词条、复制结果与无效原因）；有手动槽位时显示「编辑词条」；审判另有四个缺格按钮；复制类石板无手动槽位。

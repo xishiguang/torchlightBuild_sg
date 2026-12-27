@@ -483,7 +483,12 @@
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
                                         <Image Grid.Column="0" Source="{Binding DetailIcon}" Width="48" Height="68"
-                                               Stretch="Uniform" Margin="0,0,10,0" VerticalAlignment="Top" />
+                                               Stretch="Uniform" Margin="0,0,10,0" VerticalAlignment="Top"
+                                               RenderTransformOrigin="0.5,0.5">
+                                            <Image.RenderTransform>
+                                                <RotateTransform Angle="{Binding DetailIconRotation}" />
+                                            </Image.RenderTransform>
+                                        </Image>
                                         <StackPanel Grid.Column="1">
                                             <TextBlock Text="{Binding DetailTitle}" FontSize="14" FontWeight="SemiBold"
                                                        Foreground="#F4F6FA" TextWrapping="Wrap" />

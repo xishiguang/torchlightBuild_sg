@@ -278,6 +278,24 @@ public class DivinitySlateTests
     }
 
     [Fact]
+    public void Shape_Options_Carry_Preview_Rotation_Degrees()
+    {
+        DivinitySlateShape l1 = Db.FindShape("L1")!;
+        IReadOnlyList<DivinitySlateShape> rotations = DivinitySlateShapeRotations.UniqueRotations(l1);
+        Assert.Equal(new[] { "L1", "L1_r1", "L1_r2", "L1_r3" }, rotations.Select(s => s.Id));
+        Assert.Equal(new[] { 0, 90, 180, 270 }, rotations.Select(s => s.RotationDegrees));
+        Assert.Contains("· 270°", rotations[3].Name);
+
+        // 方形四向重合，只有 0° 一个选项；旋转工具仍按实际格子去重。
+        Assert.Single(DivinitySlateShapeRotations.UniqueRotations(Db.FindShape("O1")!));
+
+        // 冥王侵染的 3 格直线只有 0° / 90° 两个选项；审判的四个缺角位置不旋转。
+        IReadOnlyList<DivinitySlateShape> contamination = DivinityNetherSlateShapes.ShapesFor(NetherKingDivinityTypeIds.Contamination);
+        Assert.Equal(new[] { 0, 90 }, contamination.Select(s => s.RotationDegrees));
+        Assert.All(DivinityNetherSlateShapes.JudgmentShapes, s => Assert.Equal(0, s.RotationDegrees));
+    }
+
+    [Fact]
     public void Board_Places_And_Rejects_Invalid_Shapes()
     {
         var board = new DivinitySlateBoard();
