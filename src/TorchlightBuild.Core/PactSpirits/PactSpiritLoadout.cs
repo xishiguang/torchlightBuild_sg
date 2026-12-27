@@ -4,13 +4,15 @@ namespace TorchlightBuild.Core.PactSpirits;
 public enum DestinyInstallLocationKind
 {
     InnerNode,
+    MiddleNode,
     UndeterminedFateSlot,
     ExtraFateSlot,
 }
 
 /// <summary>
 /// 一个战斗契灵槽位：战斗契灵 + 安装在其契约盘上的命运。
-/// 命运只替换其所安装的内环节点效果；未定宿命槽位与未定宿命扩展出的命运槽位是额外的安置位置。
+/// 小型命运替换内环节点，中型命运（含天命 / 双生天命）替换中环节点；外环节点永久生效。
+/// 未定宿命槽位与未定宿命提供的 5 个额外命运槽位是额外的安置位置。
 /// </summary>
 public sealed class PactSpiritSlot
 {
@@ -33,16 +35,19 @@ public sealed class PactSpiritSlot
 
     public string DisplayName => "槽位 " + (Index + 1);
 
-    /// <summary>安装在 10 个增益节点（仅内环节点可安装）上的命运，键为节点 Index。</summary>
+    /// <summary>安装在增益节点上的命运，键为节点 Index（小型→内环，中型→中环；外环不可替换）。</summary>
     public IReadOnlyDictionary<int, DestinyDefinition> NodeDestinies => _nodeDestinies;
 
     /// <summary>未定宿命槽位上安装的命运（只能为未定宿命）。</summary>
     public DestinyDefinition? UndeterminedFate => _undeterminedFate;
 
-    /// <summary>未定宿命提供的额外命运槽位（只保留实际启用的数量，空槽为 null）。</summary>
+    /// <summary>未定宿命提供的 5 个额外命运槽位（安装未定宿命后才存在，空槽为 null）。</summary>
     public IReadOnlyList<DestinyDefinition?> ExtraFateSlots => _extraFateSlots;
 
     public int ExtraFateSlotCount => _extraFateSlots.Count;
+
+    /// <summary>5 个额外命运槽位中已安装的中型命运数量（最多 3 个）。</summary>
+    public int ExtraMediumFateCount => _extraFateSlots.Count(destiny => destiny is not null && destiny.SlotGroup == DestinySlotGroup.Medium);
 
     public bool HasUndeterminedFate => _undeterminedFate is not null;
 
@@ -75,7 +80,7 @@ public sealed class PactSpiritSlot
         _extraFateSlots[extraSlotIndex] = destiny;
     }
 
-    internal void SetUndeterminedFate(DestinyDefinition? destiny, int extraSlotCount)
+    internal void SetUndeterminedFate(DestinyDefinition? destiny)
     {
         _undeterminedFate = destiny;
         _extraFateSlots.Clear();
@@ -84,7 +89,7 @@ public sealed class PactSpiritSlot
             return;
         }
 
-        for (int i = 0; i < extraSlotCount; i++)
+        for (int i = 0; i < DestinyRules.MaxExtraFateSlots; i++)
         {
             _extraFateSlots.Add(null);
         }
@@ -136,7 +141,7 @@ public sealed class InstalledDestiny
 
     public DestinyInstallLocationKind LocationKind { get; }
 
-    /// <summary>所在增益节点的 tlidb Index（仅 InnerNode）。</summary>
+    /// <summary>所在增益节点的 tlidb Index（InnerNode / MiddleNode）。</summary>
     public int? NodeIndex { get; }
 
     public string NodeName { get; }
@@ -146,13 +151,15 @@ public sealed class InstalledDestiny
 
     public bool IsActive { get; }
 
-    /// <summary>是否占用小型 / 中型安装资格（内环节点上的命运占用；未定宿命槽位与扩展槽位不占用）。</summary>
+    /// <summary>是否占用小型 / 中型安装资格（内环 / 中环节点上的命运占用；未定宿命槽位与扩展槽位不占用）。</summary>
     public bool UsesInstallQualification
-        => LocationKind == DestinyInstallLocationKind.InnerNode && !Destiny.IsUndetermined;
+        => LocationKind is DestinyInstallLocationKind.InnerNode or DestinyInstallLocationKind.MiddleNode
+            && !Destiny.IsUndetermined;
 
     public string LocationText => LocationKind switch
     {
         DestinyInstallLocationKind.InnerNode => "内环节点 · " + NodeName,
+        DestinyInstallLocationKind.MiddleNode => "中环节点 · " + NodeName,
         DestinyInstallLocationKind.UndeterminedFateSlot => "未定宿命槽位",
         DestinyInstallLocationKind.ExtraFateSlot => $"未定宿命扩展槽位 {ExtraSlotIndex ?? 0}",
         _ => string.Empty,
@@ -162,11 +169,12 @@ public sealed class InstalledDestiny
 /// <summary>
 /// 角色当前的战斗契灵（最多 3 个）及其契约盘命运。
 /// <para>
-/// 规则（帮助手册 + 当前游戏数据）：
-/// 1. 每个战斗契灵拥有 10 个自动点满的增益节点；只有 6 个内环（Micro）节点可被命运替换。
-/// 2. 安装命运只会替换那个内环节点的效果，不会使整只契灵的基础属性 / 其他节点失效。
-/// 3. 小型 / 中型（含天命、双生天命）安装资格分别为 9 / 4，只统计安装在内环节点上的命运。
-/// 4. 每个战斗契灵有一个未定宿命槽位；未定宿命提供 1~5 个未定扩展槽位，这些槽位上的命运不占小型 / 中型资格。
+/// 规则（帮助手册 + 游戏内规则）：
+/// 1. 每个战斗契灵拥有 10 个自动生效的增益节点；外环节点永久生效、不可被命运替换。
+/// 2. 小型命运只能替换内环节点（6 个）；中型命运（含天命 / 双生天命）只能替换中环节点（3 个）。
+/// 3. 小型 / 中型安装资格分别为 9 / 4，只统计安装在内环 / 中环节点上的命运。
+/// 4. 每个战斗契灵有一个未定宿命槽位；未定宿命固定提供 5 个额外命运槽位，其中最多 3 个可安装中型命运，
+///    其余可安装小型命运；这些槽位上的命运不占小型 / 中型资格。
 /// </para>
 /// </summary>
 public sealed class PactSpiritLoadout
@@ -223,6 +231,12 @@ public sealed class PactSpiritLoadout
     public int NodeDestinyCount => _battleSlots.Sum(slot => slot.NodeDestinyCount);
 
     public int ExtraFateDestinyCount => _battleSlots.Sum(slot => slot.ExtraFateSlots.Count(destiny => destiny is not null));
+
+    public int ExtraFateSlotTotalCount => _battleSlots.Sum(slot => slot.ExtraFateSlotCount);
+
+    /// <summary>未定宿命扩展槽位中已安装的中型命运数量（含天命 / 双生天命，每个契灵最多 3 个）。</summary>
+    public int ExtraMediumDestinyCount => _battleSlots.Sum(slot =>
+        slot.ExtraFateSlots.Count(destiny => destiny is not null && destiny.SlotGroup == DestinySlotGroup.Medium));
 
     /// <summary>所有已安装命运数量（含未定宿命与扩展槽位）。</summary>
     public int TotalDestinyCount => InstalledDestinies.Count;
@@ -289,9 +303,15 @@ public sealed class PactSpiritLoadout
             return false;
         }
 
-        if (!node.IsInnerNode)
+        if (node.IsOuterNode)
         {
-            reason = "只有内环（Micro）节点可以安装命运。";
+            reason = "外环节点永久生效，不能被命运替换。";
+            return false;
+        }
+
+        if (!node.IsInnerNode && !node.IsMiddleNode)
+        {
+            reason = "该节点不能被命运替换。";
             return false;
         }
 
@@ -304,6 +324,15 @@ public sealed class PactSpiritLoadout
         if (destiny.IsUndetermined)
         {
             reason = "未定宿命只能安装到未定宿命槽位。";
+            return false;
+        }
+
+        DestinySlotGroup requiredGroup = node.IsInnerNode ? DestinySlotGroup.Small : DestinySlotGroup.Medium;
+        if (destiny.SlotGroup != requiredGroup)
+        {
+            reason = destiny.SlotGroup == DestinySlotGroup.Small
+                ? "小型命运只能替换内环节点。"
+                : "中型命运（含天命 / 双生天命）只能替换中环节点。";
             return false;
         }
 
@@ -421,10 +450,13 @@ public sealed class PactSpiritLoadout
         return true;
     }
 
+    /// <summary>
+    /// 安装未定宿命；固定预留 5 个额外命运槽位（其中最多 3 个可安装中型命运）。
+    /// 这些槽位上的命运不占用小型 / 中型安装资格。
+    /// </summary>
     public bool InstallUndeterminedFate(
         int slotIndex,
         DestinyDefinition destiny,
-        int extraSlotCount,
         out string? reason)
     {
         if (!CanInstallUndeterminedFate(slotIndex, destiny, out reason))
@@ -432,13 +464,7 @@ public sealed class PactSpiritLoadout
             return false;
         }
 
-        if (extraSlotCount < 1 || extraSlotCount > DestinyRules.MaxExtraFateSlots)
-        {
-            reason = $"未定宿命的扩展命运槽位数量必须为 1 ~ {DestinyRules.MaxExtraFateSlots}。";
-            return false;
-        }
-
-        _battleSlots[slotIndex].SetUndeterminedFate(destiny, extraSlotCount);
+        _battleSlots[slotIndex].SetUndeterminedFate(destiny);
         return true;
     }
 
@@ -449,7 +475,7 @@ public sealed class PactSpiritLoadout
             return false;
         }
 
-        slot.SetUndeterminedFate(null, 0);
+        slot.SetUndeterminedFate(null);
         return true;
     }
 
@@ -496,6 +522,21 @@ public sealed class PactSpiritLoadout
         {
             reason = "未定宿命只能安装到未定宿命槽位。";
             return false;
+        }
+
+        if (destiny.SlotGroup == DestinySlotGroup.Medium)
+        {
+            int mediumInExtraSlots = slot.ExtraFateSlots.Count(item => item is not null && item.SlotGroup == DestinySlotGroup.Medium);
+            if (slot.GetExtraFate(extraSlotIndex) is { SlotGroup: DestinySlotGroup.Medium })
+            {
+                mediumInExtraSlots--;
+            }
+
+            if (mediumInExtraSlots + 1 > DestinyRules.MaxExtraMediumFates)
+            {
+                reason = $"未定宿命扩展槽位最多安装 {DestinyRules.MaxExtraMediumFates} 个中型命运（天命 / 双生天命按中型计入）。";
+                return false;
+            }
         }
 
         return true;
@@ -602,14 +643,17 @@ public sealed class PactSpiritLoadout
             return;
         }
 
-        foreach (PactContractNodeDefinition node in pactSpirit.InnerNodes)
+        foreach (PactContractNodeDefinition node in pactSpirit.GainNodes)
         {
             if (slot.GetNodeDestiny(node.Index) is { } nodeDestiny)
             {
+                DestinyInstallLocationKind location = node.IsMiddleNode
+                    ? DestinyInstallLocationKind.MiddleNode
+                    : DestinyInstallLocationKind.InnerNode;
                 result.Add(new InstalledDestiny(
                     slot,
                     nodeDestiny,
-                    DestinyInstallLocationKind.InnerNode,
+                    location,
                     node.Index,
                     node.Name,
                     null,

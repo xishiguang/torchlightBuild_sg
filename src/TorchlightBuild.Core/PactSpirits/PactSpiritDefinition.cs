@@ -58,6 +58,8 @@ public sealed class PactSpiritDefinition
             .OrderBy(node => node.Index)
             .ToList();
         InnerNodes = GainNodes.Where(node => node.IsInnerNode).ToList();
+        MiddleNodes = GainNodes.Where(node => node.IsMiddleNode).ToList();
+        OuterNode = GainNodes.FirstOrDefault(node => node.IsOuterNode);
         FateSlots = ContractNodes.Where(node => node.IsFateSlot).ToList();
         UndeterminedFateSlot = ContractNodes.FirstOrDefault(node => node.IsUndeterminedFateSlot);
     }
@@ -125,17 +127,23 @@ public sealed class PactSpiritDefinition
     /// <summary>自动点满的 10 个增益节点（内环 6 / 中环 3 / 外环 1）。</summary>
     public IReadOnlyList<PactContractNodeDefinition> GainNodes { get; }
 
-    /// <summary>内环（Micro）节点；只有这些节点可以被命运替换。</summary>
+    /// <summary>内环（Micro）节点；可被小型命运替换。</summary>
     public IReadOnlyList<PactContractNodeDefinition> InnerNodes { get; }
 
-    /// <summary>未定宿命解锁的额外命运槽位节点（当前数据固定 5 个，是否启用由未定宿命决定）。</summary>
+    /// <summary>中环节点；可被中型命运（含天命 / 双生天命）替换。</summary>
+    public IReadOnlyList<PactContractNodeDefinition> MiddleNodes { get; }
+
+    /// <summary>外环节点；永久生效，不可被命运替换。</summary>
+    public PactContractNodeDefinition? OuterNode { get; }
+
+    /// <summary>未定宿命解锁的额外命运槽位节点（当前数据固定 5 个，实际容量由未定宿命决定）。</summary>
     public IReadOnlyList<PactContractNodeDefinition> FateSlots { get; }
 
     /// <summary>未定宿命槽位。</summary>
     public PactContractNodeDefinition? UndeterminedFateSlot { get; }
 
-    /// <summary>该契灵是否有完整契约盘数据。</summary>
-    public bool HasContractBoard => GainNodes.Count == PactContractBoardLayout.GainNodesPerRegion;
+    /// <summary>该契灵是否有完整契约盘数据（10 个增益节点）。</summary>
+    public bool HasContractBoard => GainNodes.Count == 10;
 
     /// <summary>契灵原始属性词条（进攻强化 + 升阶奖励），不会因为安装命运而整体失效。</summary>
     public IReadOnlyList<string> OriginalModifiers

@@ -3,7 +3,7 @@ using Xunit;
 
 namespace TorchlightBuild.Core.Tests;
 
-/// <summary>校验契灵数据库、专属契约盘数据、槽位与游戏内契约盘几何。</summary>
+/// <summary>校验契灵数据库、专属契约盘数据与战斗槽位。</summary>
 public class PactSpiritTests
 {
     private static readonly PactSpiritDatabase Db = PactSpiritDatabase.Default;
@@ -63,8 +63,13 @@ public class PactSpiritTests
             Assert.Equal(3, item.GainNodes.Count(node => node.Kind == PactContractNodeKind.Middle));
             Assert.Equal(1, item.GainNodes.Count(node => node.Kind == PactContractNodeKind.Outer));
             Assert.Equal(6, item.InnerNodes.Count);
+            Assert.Equal(3, item.MiddleNodes.Count);
+            Assert.NotNull(item.OuterNode);
+            Assert.True(item.OuterNode!.IsOuterNode);
             Assert.Equal(5, item.FateSlots.Count);
             Assert.NotNull(item.UndeterminedFateSlot);
+            Assert.All(item.InnerNodes, node => Assert.True(node.IsInnerNode));
+            Assert.All(item.MiddleNodes, node => Assert.True(node.IsMiddleNode));
             Assert.All(item.GainNodes, node =>
             {
                 Assert.False(string.IsNullOrWhiteSpace(node.Name));
@@ -163,47 +168,20 @@ public class PactSpiritTests
     }
 
     [Fact]
-    public void Board_Layout_Uses_Three_Rotated_Regions_And_Ten_Game_Nodes()
+    public void Ring_Groups_Map_To_Small_Medium_And_Permanent_Outer_Nodes()
     {
-        Assert.Equal(3, PactContractBoardLayout.RegionCount);
-        Assert.Equal(10, PactContractBoardLayout.GainNodesPerRegion);
+        PactSpiritDefinition redUmbrella = Db.Find("Red_Umbrella")!;
+        Assert.Equal(6, redUmbrella.InnerNodes.Count);
+        Assert.Equal(3, redUmbrella.MiddleNodes.Count);
+        Assert.NotNull(redUmbrella.OuterNode);
 
-        for (int region = 0; region < PactContractBoardLayout.RegionCount; region++)
-        {
-            IReadOnlyList<PactBoardPoint> geometry = PactContractBoardLayout.GeometryOrderPositions(region);
-            Assert.Equal(10, geometry.Count);
-            Assert.Equal(10, geometry.Distinct().Count());
+        Assert.All(redUmbrella.InnerNodes, node => Assert.Equal(PactContractNodeKind.Inner, node.Kind));
+        Assert.All(redUmbrella.MiddleNodes, node => Assert.Equal(PactContractNodeKind.Middle, node.Kind));
+        Assert.Equal(PactContractNodeKind.Outer, redUmbrella.OuterNode!.Kind);
+        Assert.Equal("攻击伤害Ⅰ", redUmbrella.InnerNodes[0].Name);
+        Assert.Equal("攻击伤害Ⅱ", redUmbrella.MiddleNodes[0].Name);
+        Assert.Equal("狂暴", redUmbrella.OuterNode.Name);
 
-            var dataPositions = Enumerable.Range(0, PactContractBoardLayout.GainNodesPerRegion)
-                .Select(index => PactContractBoardLayout.DataNodePosition(region, index))
-                .ToList();
-            Assert.Equal(10, dataPositions.Distinct().Count());
-            Assert.All(dataPositions, point =>
-            {
-                Assert.InRange(point.X, 0, PactContractBoardLayout.CanvasSize);
-                Assert.InRange(point.Y, 0, PactContractBoardLayout.CanvasSize);
-            });
-        }
-
-        // 三个区域是同一模板旋转 120° / 240°。
-        PactBoardPoint first = PactContractBoardLayout.DataNodePosition(0, 0);
-        PactBoardPoint second = PactContractBoardLayout.DataNodePosition(1, 0);
-        Assert.NotEqual(first, second);
-        Assert.InRange(second.X, 0, PactContractBoardLayout.CanvasSize);
-
-        Assert.Equal(1, PactContractBoardLayout.UndeterminedSlotsPerPactspirit);
-        Assert.Equal(5, PactContractBoardLayout.FateSlotsPerPactspirit);
-        Assert.Equal(5, PactContractBoardLayout.ExtraFateSlotMax);
-        Assert.Equal(3, Enumerable.Range(0, 3).Select(PactContractBoardLayout.PortraitPosition).Distinct().Count());
-    }
-
-    [Fact]
-    public void Extra_Fate_Slot_Positions_Scale_With_Undetermined_Fate_Count()
-    {
-        Assert.Empty(PactContractBoardLayout.ExtraFateSlotPositions(0, 0));
-        Assert.Single(PactContractBoardLayout.ExtraFateSlotPositions(0, 1));
-        Assert.Equal(3, PactContractBoardLayout.ExtraFateSlotPositions(1, 3).Count);
-        Assert.Equal(5, PactContractBoardLayout.ExtraFateSlotPositions(2, 5).Count);
-        Assert.Equal(5, PactContractBoardLayout.ExtraFateSlotPositions(2, 99).Count);
+        Assert.Equal(10, redUmbrella.InnerNodes.Count + redUmbrella.MiddleNodes.Count + 1);
     }
 }

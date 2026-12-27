@@ -105,18 +105,6 @@
             </Style.Triggers>
         </Style>
 
-        <Style x:Key="PactSelectedSlotIconPlaceholderStyle" TargetType="TextBlock">
-            <Setter Property="Visibility" Value="Collapsed" />
-            <Setter Property="Foreground" Value="{StaticResource Brush.TextMuted}" />
-            <Setter Property="FontWeight" Value="Bold" />
-            <Setter Property="HorizontalAlignment" Value="Center" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding SelectedSlot.HasIcon}" Value="False">
-                    <Setter Property="Visibility" Value="Visible" />
-                </DataTrigger>
-            </Style.Triggers>
-        </Style>
 
         <!-- ============ 列表容器 ============ -->
         <Style x:Key="PactCatalogRowStyle" TargetType="ListBoxItem">
@@ -173,34 +161,6 @@
         </Style>
 
         <!-- ============ 槽位芯片 / 中央槽位 ============ -->
-        <Style x:Key="PactSlotChipStyle" TargetType="Button">
-            <Setter Property="Foreground" Value="{StaticResource Brush.TextSecondary}" />
-            <Setter Property="FontSize" Value="11.5" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Focusable" Value="False" />
-            <Setter Property="Margin" Value="0,0,5,0" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" Background="#122033" BorderBrush="#2E384C" BorderThickness="1"
-                                CornerRadius="10" Padding="9,3">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brush.Accent}" />
-                            </Trigger>
-                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#332816" />
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brush.Accent}" />
-                                <Setter Property="Foreground" Value="{StaticResource Brush.AccentBright}" />
-                            </DataTrigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
 
         <!-- ============ 契约盘中央战斗契灵头像（游戏内圆徽 + 名称） ============ -->
         <Style x:Key="PactPortraitButtonStyle" TargetType="Button">
@@ -218,10 +178,6 @@
                                 <Setter TargetName="Bd" Property="Background" Value="#0D1F2C" />
                                 <Setter TargetName="Bd" Property="BorderBrush" Value="#4A607B" />
                             </Trigger>
-                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#2A2114" />
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brush.Accent}" />
-                            </DataTrigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -236,15 +192,16 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Grid>
-                            <Ellipse x:Name="Glow" Margin="-5" Fill="#5537C6C8" Visibility="Collapsed" />
-                            <Border x:Name="Bd" Background="#0E1A29" BorderBrush="#344963"
-                                    BorderThickness="1.4" CornerRadius="999">
-                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                  TextElement.Foreground="{TemplateBinding Foreground}" />
-                            </Border>
-                        </Grid>
+                        <Border x:Name="Bd" Background="#0E1A29" BorderBrush="#344963"
+                                BorderThickness="1.4" CornerRadius="999">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              TextElement.Foreground="{TemplateBinding Foreground}" />
+                        </Border>
                         <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsOuterNode}" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#1B2334" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#C79A4A" />
+                            </DataTrigger>
                             <DataTrigger Binding="{Binding IsSocket}" Value="True">
                                 <Setter TargetName="Bd" Property="Background" Value="#17142B" />
                                 <Setter TargetName="Bd" Property="BorderBrush" Value="#7E6AD6" />
@@ -253,11 +210,13 @@
                                 <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brush.Accent}" />
                                 <Setter TargetName="Bd" Property="BorderThickness" Value="1.8" />
                             </DataTrigger>
-                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                <Setter TargetName="Glow" Property="Visibility" Value="Visible" />
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brush.Teal}" />
-                                <Setter TargetName="Bd" Property="BorderThickness" Value="2.2" />
+                            <DataTrigger Binding="{Binding IsLocked}" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#0A111B" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#263344" />
                             </DataTrigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.55" />
+                            </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brush.AccentBright}" />
                             </Trigger>
@@ -268,40 +227,6 @@
         </Style>
 
         <!-- ============ 契约板多行输入框 ============ -->
-        <Style x:Key="PactMultilineBoxStyle" TargetType="TextBox">
-            <Setter Property="Background" Value="{StaticResource Brush.InputBackground}" />
-            <Setter Property="Foreground" Value="{StaticResource Brush.TextPrimary}" />
-            <Setter Property="CaretBrush" Value="{StaticResource Brush.Accent}" />
-            <Setter Property="SelectionBrush" Value="{StaticResource Brush.Accent}" />
-            <Setter Property="BorderBrush" Value="{StaticResource Brush.Border}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Padding" Value="10,7" />
-            <Setter Property="FontSize" Value="12.5" />
-            <Setter Property="AcceptsReturn" Value="True" />
-            <Setter Property="TextWrapping" Value="Wrap" />
-            <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
-            <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="TextBox">
-                        <Border x:Name="Bd" Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4">
-                            <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"
-                                          VerticalAlignment="Stretch" Focusable="False" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brush.BorderStrong}" />
-                            </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brush.Accent}" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
 
         <!-- ============ 增益分组 ============ -->
         <Style x:Key="PactGainGroupStyle" TargetType="Border">
@@ -620,6 +545,49 @@
                 </TextBlock>
             </StackPanel>
         </DataTemplate>
+
+        <!-- ============ 契约盘节点卡片（内环 / 中环 / 外环 / 未定宿命扩展槽位通用） ============ -->
+        <DataTemplate x:Key="PactBoardNodeTileTemplate">
+            <StackPanel Margin="2,3" HorizontalAlignment="Center" VerticalAlignment="Top">
+                <Button Style="{StaticResource PactContractNodeButtonStyle}"
+                        Width="{Binding ButtonSize}" Height="{Binding ButtonSize}"
+                        HorizontalAlignment="Center"
+                        Command="{Binding SelectCommand}"
+                        IsEnabled="{Binding CanSelect}"
+                        ToolTip="{Binding ToolTipText}"
+                        AutomationProperties.Name="{Binding Name}">
+                    <Grid>
+                        <Image Source="{Binding Icon}" Stretch="Uniform" Margin="2" />
+                        <TextBlock Text="{Binding IconGlyph}" FontSize="14"
+                                   Style="{StaticResource PactIconPlaceholderStyle}" />
+                    </Grid>
+                </Button>
+                <TextBlock Text="{Binding PrimaryLabel}" FontSize="10.5"
+                           Foreground="{StaticResource Brush.TextPrimary}"
+                           HorizontalAlignment="Center" TextAlignment="Center"
+                           MaxWidth="{Binding LabelWidth}" TextTrimming="CharacterEllipsis"
+                           Margin="0,4,0,0" />
+                <TextBlock Text="{Binding SecondaryLabel}" FontSize="9.5"
+                           HorizontalAlignment="Center" TextAlignment="Center"
+                           MaxWidth="{Binding LabelWidth}" TextTrimming="CharacterEllipsis"
+                           Margin="0,1,0,0">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="{StaticResource Brush.AccentBright}" />
+                            <Setter Property="Visibility" Value="Visible" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasFate}" Value="False">
+                                    <Setter Property="Foreground" Value="{StaticResource Brush.TextMuted}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding HasSecondaryLabel}" Value="False">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
+        </DataTemplate>
     </UserControl.Resources>
 
     <Grid MinHeight="650">
@@ -685,363 +653,245 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <Grid Grid.Row="0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="14" />
-                        <ColumnDefinition Width="390" />
-                    </Grid.ColumnDefinitions>
-
-                    <!-- 契约盘主卡片 -->
-                    <Border Grid.Column="0" Style="{StaticResource CardStyle}" Padding="14">
+                <!-- 顶部汇总 -->
+                <Border Grid.Row="0" Style="{StaticResource CardStyle}" Padding="14">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <Grid>
-                                <StackPanel>
-                                    <TextBlock Text="战斗契约盘" Style="{StaticResource CardTitleStyle}" />
-                                    <TextBlock Text="游戏内三区域契约盘：每个区域 10 个增益节点（内环 6 / 中环 3 / 外环 1）。选择战斗契灵后自动点满；命运只替换对应内环节点。"
-                                               Style="{StaticResource CardHintStyle}" />
-                                </StackPanel>
-                                <Border Background="#0D1B29" BorderBrush="#2A4258" BorderThickness="1" CornerRadius="4"
-                                        Padding="9,5" HorizontalAlignment="Right" VerticalAlignment="Top">
-                                    <TextBlock Text="{Binding BoardSummaryText}" FontSize="10.5"
-                                               Foreground="{StaticResource Brush.AccentBright}" />
-                                </Border>
-                            </Grid>
-
-                            <TextBlock Text="{Binding BoardEmptyHint}" FontSize="11.5" Foreground="{StaticResource Brush.TextSecondary}"
-                                       TextWrapping="Wrap" Margin="0,8,0,0" />
-
-                            <Border Background="#07111D" BorderBrush="#1E344A" BorderThickness="1"
-                                    CornerRadius="8" Padding="0" Margin="0,10,0,0">
-                                <Viewbox Height="640" Stretch="Uniform" HorizontalAlignment="Center">
-                                    <Canvas Width="1000" Height="1000" ClipToBounds="True">
-                                        <!-- 中央三角底座（游戏内 3 个战斗契灵头像所在位置） -->
-                                        <Polygon Points="430,466 574,463 504,590" Fill="#0A1522" Stroke="#28405A" StrokeThickness="2" />
-                                        <Polygon Points="450,486 554,484 504,570" Fill="#050B12" Stroke="#1C3148" StrokeThickness="1" />
-
-                                        <!-- 游戏内白色连线：每个区域 10 个节点首尾连成一圈 -->
-                                        <ItemsControl ItemsSource="{Binding BoardConnections}">
-                                            <ItemsControl.ItemsPanel>
-                                                <ItemsPanelTemplate>
-                                                    <Canvas Width="1000" Height="1000" />
-                                                </ItemsPanelTemplate>
-                                            </ItemsControl.ItemsPanel>
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <Line X1="{Binding X1}" Y1="{Binding Y1}" X2="{Binding X2}" Y2="{Binding Y2}"
-                                                          Stroke="#DDE7F2" StrokeThickness="{Binding StrokeThickness}"
-                                                          Opacity="{Binding StrokeOpacity}" />
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-
-                                        <!-- 真实节点：图标 / 名称 / 效果全部来自 tlidb 详情页 -->
-                                        <ItemsControl ItemsSource="{Binding BoardNodes}">
-                                            <ItemsControl.ItemsPanel>
-                                                <ItemsPanelTemplate>
-                                                    <Canvas Width="1000" Height="1000" />
-                                                </ItemsPanelTemplate>
-                                            </ItemsControl.ItemsPanel>
-                                            <ItemsControl.ItemContainerStyle>
-                                                <Style TargetType="{x:Type ContentPresenter}">
-                                                    <Setter Property="Canvas.Left" Value="{Binding CanvasLeft}" />
-                                                    <Setter Property="Canvas.Top" Value="{Binding CanvasTop}" />
-                                                </Style>
-                                            </ItemsControl.ItemContainerStyle>
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <Button Style="{StaticResource PactContractNodeButtonStyle}"
-                                                            Width="{Binding ButtonSize}" Height="{Binding ButtonSize}"
-                                                            Command="{Binding SelectCommand}"
-                                                            ToolTip="{Binding ToolTipText}"
-                                                            AutomationProperties.Name="{Binding Name}">
-                                                        <Grid>
-                                                            <Image Source="{Binding Icon}" Stretch="Uniform" Margin="2" />
-                                                            <TextBlock Text="{Binding IconGlyph}" FontSize="15"
-                                                                       HorizontalAlignment="Center" VerticalAlignment="Center">
-                                                                <TextBlock.Style>
-                                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource PactIconPlaceholderStyle}">
-                                                                        <Setter Property="Visibility" Value="Collapsed" />
-                                                                        <Style.Triggers>
-                                                                            <DataTrigger Binding="{Binding HasIcon}" Value="False">
-                                                                                <Setter Property="Visibility" Value="Visible" />
-                                                                            </DataTrigger>
-                                                                        </Style.Triggers>
-                                                                    </Style>
-                                                                </TextBlock.Style>
-                                                            </TextBlock>
-                                                            <Border HorizontalAlignment="Right" VerticalAlignment="Top"
-                                                                    Background="#0B1624" BorderBrush="{StaticResource Brush.Accent}"
-                                                                    BorderThickness="1" CornerRadius="6" Padding="2,0"
-                                                                    Margin="0,-2,-2,0">
-                                                                <Border.Style>
-                                                                    <Style TargetType="Border">
-                                                                        <Setter Property="Visibility" Value="Collapsed" />
-                                                                        <Style.Triggers>
-                                                                            <DataTrigger Binding="{Binding ShowFateMarker}" Value="True">
-                                                                                <Setter Property="Visibility" Value="Visible" />
-                                                                            </DataTrigger>
-                                                                        </Style.Triggers>
-                                                                    </Style>
-                                                                </Border.Style>
-                                                                <TextBlock Text="{Binding MarkerText}" FontSize="9"
-                                                                           Foreground="{StaticResource Brush.AccentBright}" />
-                                                            </Border>
-                                                        </Grid>
-                                                    </Button>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-
-                                        <!-- 游戏内中央 3 个战斗契灵头像：点击选择 / 更换契灵 -->
-                                        <ItemsControl ItemsSource="{Binding BattleSlots}">
-                                            <ItemsControl.ItemsPanel>
-                                                <ItemsPanelTemplate>
-                                                    <Canvas Width="1000" Height="1000" />
-                                                </ItemsPanelTemplate>
-                                            </ItemsControl.ItemsPanel>
-                                            <ItemsControl.ItemContainerStyle>
-                                                <Style TargetType="{x:Type ContentPresenter}">
-                                                    <Setter Property="Canvas.Left" Value="{Binding PortraitLeft}" />
-                                                    <Setter Property="Canvas.Top" Value="{Binding PortraitTop}" />
-                                                </Style>
-                                            </ItemsControl.ItemContainerStyle>
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <Button Style="{StaticResource PactPortraitButtonStyle}"
-                                                            Width="100" Height="96"
-                                                            Command="{Binding DataContext.OpenBattlePickerCommand, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
-                                                            CommandParameter="{Binding Index}"
-                                                            ToolTip="{Binding ToolTipText}"
-                                                            AutomationProperties.Name="{Binding Name}">
-                                                        <Grid>
-                                                            <Grid.RowDefinitions>
-                                                                <RowDefinition Height="*" />
-                                                                <RowDefinition Height="Auto" />
-                                                            </Grid.RowDefinitions>
-                                                            <Border Width="42" Height="68" CornerRadius="5"
-                                                                    Background="#101C2B" BorderBrush="#3B526B" BorderThickness="1">
-                                                                <Grid>
-                                                                    <Image Source="{Binding Icon}" Stretch="Uniform" />
-                                                                    <TextBlock Text="{Binding IconGlyph}" FontSize="18"
-                                                                               HorizontalAlignment="Center" VerticalAlignment="Center">
-                                                                        <TextBlock.Style>
-                                                                            <Style TargetType="TextBlock" BasedOn="{StaticResource PactIconPlaceholderStyle}">
-                                                                                <Setter Property="Visibility" Value="Collapsed" />
-                                                                                <Style.Triggers>
-                                                                                    <DataTrigger Binding="{Binding HasIcon}" Value="False">
-                                                                                        <Setter Property="Visibility" Value="Visible" />
-                                                                                    </DataTrigger>
-                                                                                </Style.Triggers>
-                                                                            </Style>
-                                                                        </TextBlock.Style>
-                                                                    </TextBlock>
-                                                                </Grid>
-                                                            </Border>
-                                                            <TextBlock Grid.Row="1" Text="{Binding Name}" FontSize="17"
-                                                                       Foreground="{StaticResource Brush.TextPrimary}"
-                                                                       HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"
-                                                                       MaxWidth="94" Margin="0,2,0,0" />
-                                                        </Grid>
-                                                    </Button>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </Canvas>
-                                </Viewbox>
-                            </Border>
-
-                            <TextBlock Text="{Binding BoardCenterHint}" FontSize="10.5"
-                                       Foreground="{StaticResource Brush.TextMuted}" Margin="0,7,0,0" TextWrapping="Wrap" />
+                            <TextBlock Text="战斗契约盘" Style="{StaticResource CardTitleStyle}" />
+                            <TextBlock Text="选择战斗契灵后自动点亮 10 个增益节点；外环永久生效，内环可替换小型天命，中环可替换中型天命。"
+                                       Style="{StaticResource CardHintStyle}" />
+                            <TextBlock Text="{Binding DestinyCapacitySummary}" FontSize="11"
+                                       Foreground="{StaticResource Brush.TextSecondary}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                            <TextBlock Text="{Binding DestinyCapacityHint}" FontSize="10.5"
+                                       Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap" Margin="0,3,0,0" />
                         </StackPanel>
-                    </Border>
+                        <Border Grid.Column="1" Background="#0D1B29" BorderBrush="#2A4258" BorderThickness="1"
+                                CornerRadius="4" Padding="10,6" VerticalAlignment="Top" Margin="14,0,0,0">
+                            <TextBlock Text="{Binding BoardSummaryText}" FontSize="10.5"
+                                       Foreground="{StaticResource Brush.AccentBright}" TextWrapping="Wrap" MaxWidth="520" />
+                        </Border>
+                    </Grid>
+                </Border>
 
-                    <!-- 右侧：当前槽位 / 已安装命运 -->
-                    <Border Grid.Column="2" Style="{StaticResource CardStyle}" Padding="14">
-                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                                      MaxHeight="790">
-                            <StackPanel>
-                                <TextBlock Text="当前槽位" Style="{StaticResource CardTitleStyle}" />
-                                <ItemsControl ItemsSource="{Binding BattleSlots}" Margin="0,10,0,0">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <UniformGrid Rows="1" Columns="3" />
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Button Style="{StaticResource PactSlotChipStyle}"
-                                                    Content="{Binding DisplayName}"
-                                                    Command="{Binding SelectCommand}"
-                                                    AutomationProperties.Name="{Binding DisplayName}" />
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
+                <!-- 三个战斗契灵卡片 -->
+                <ItemsControl Grid.Row="1" ItemsSource="{Binding BattleSlots}" Margin="0,14,-10,0">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Rows="1" Columns="3" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Style="{StaticResource CardStyle}" Padding="12" Margin="0,0,10,0" VerticalAlignment="Stretch">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
 
-                                <Grid Margin="0,4,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <Border Width="58" Height="96" CornerRadius="8" Background="#1A1F2B"
-                                            BorderBrush="{StaticResource Brush.Border}" BorderThickness="1">
-                                        <Grid>
-                                            <Image Source="{Binding SelectedSlot.Icon}" Stretch="Uniform" />
-                                            <TextBlock Text="{Binding SelectedSlot.IconGlyph}" FontSize="16"
-                                                       HorizontalAlignment="Center" VerticalAlignment="Center">
-                                                <TextBlock.Style>
-                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource PactSelectedSlotIconPlaceholderStyle}">
-                                                        <Setter Property="Visibility" Value="Collapsed" />
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding SelectedSlot.HasIcon}" Value="False">
-                                                                <Setter Property="Visibility" Value="Visible" />
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
+                                    <!-- 卡片头：槽位、契灵、操作 -->
+                                    <Grid Grid.Row="0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Button Grid.Column="0" Style="{StaticResource PactPortraitButtonStyle}"
+                                                Width="56" Height="70" Margin="0,0,9,0"
+                                                Command="{Binding DataContext.OpenBattlePickerCommand, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                                                CommandParameter="{Binding Index}"
+                                                ToolTip="{Binding ToolTipText}"
+                                                AutomationProperties.Name="{Binding Name}">
+                                            <Border Background="#101C2B" BorderBrush="#3A516A" BorderThickness="1" CornerRadius="5">
+                                                <Grid>
+                                                    <Image Source="{Binding Icon}" Stretch="Uniform" />
+                                                    <TextBlock Text="{Binding IconGlyph}" FontSize="16"
+                                                               Style="{StaticResource PactIconPlaceholderStyle}" />
+                                                </Grid>
+                                            </Border>
+                                        </Button>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding SlotTitle}" FontSize="10.5"
+                                                       Foreground="{StaticResource Brush.TextMuted}" />
+                                            <TextBlock Text="{Binding Name}" FontSize="14.5" FontWeight="SemiBold"
+                                                       Foreground="{StaticResource Brush.TextPrimary}"
+                                                       TextTrimming="CharacterEllipsis" Margin="0,1,0,0" />
+                                            <TextBlock Text="{Binding Subtitle}" FontSize="10.5"
+                                                       Foreground="{StaticResource Brush.TextSecondary}"
+                                                       TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+                                            <TextBlock Text="{Binding DestinyCountText}" FontSize="10"
+                                                       Foreground="{StaticResource Brush.AccentBright}"
+                                                       Margin="0,3,0,0" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" Margin="6,0,0,0" VerticalAlignment="Top">
+                                            <StackPanel.Style>
+                                                <Style TargetType="StackPanel">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding HasPactSpirit}" Value="False">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </StackPanel.Style>
+                                            <Button Content="更换契灵" Style="{StaticResource PactSmallButtonStyle}"
+                                                    Command="{Binding DataContext.OpenBattlePickerCommand, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                                                    CommandParameter="{Binding Index}" Margin="0,0,0,4" />
+                                            <Button Content="清空" Style="{StaticResource PactSmallButtonStyle}"
+                                                    Command="{Binding DataContext.ClearBattleSlotCommand, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                                                    CommandParameter="{Binding Index}" />
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <!-- 已选择：按外环 / 中环 / 内环 / 未定宿命分组 -->
+                                    <StackPanel Grid.Row="1" Margin="0,10,0,0">
+                                        <StackPanel.Style>
+                                            <Style TargetType="StackPanel">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasPactSpirit}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </StackPanel.Style>
+
+                                        <Grid Margin="0,2,0,0">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Border Width="3" Height="12" CornerRadius="1.5"
+                                                        Background="{StaticResource Brush.Accent}" Margin="0,0,6,0" />
+                                                <TextBlock Text="外环" FontSize="11.5" FontWeight="SemiBold"
+                                                           Foreground="{StaticResource Brush.AccentBright}" />
+                                            </StackPanel>
+                                            <TextBlock Text="1 个 · 永久生效，不可替换" FontSize="9.5"
+                                                       Foreground="{StaticResource Brush.TextMuted}"
+                                                       HorizontalAlignment="Right" VerticalAlignment="Center" />
                                         </Grid>
-                                    </Border>
-                                    <StackPanel Grid.Column="1" Margin="10,0,0,0">
-                                        <TextBlock Text="{Binding SelectedSlot.DisplayName}" FontSize="10.5"
-                                                   Foreground="{StaticResource Brush.TextMuted}" />
-                                        <TextBlock Text="{Binding SelectedSlot.Name}" FontSize="14" FontWeight="SemiBold"
-                                                   Foreground="{StaticResource Brush.TextPrimary}"
-                                                   TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
-                                        <TextBlock Text="{Binding SelectedSlot.Subtitle}" FontSize="11"
+                                        <ItemsControl ItemsSource="{Binding OuterNodes}"
+                                                      ItemTemplate="{StaticResource PactBoardNodeTileTemplate}" Margin="0,3,0,0">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <UniformGrid Rows="1" Columns="1" />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                        </ItemsControl>
+
+                                        <Border Height="1" Background="{StaticResource Brush.Border}" Margin="0,7,0,7" />
+                                        <Grid Margin="0,2,0,0">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Border Width="3" Height="12" CornerRadius="1.5"
+                                                        Background="{StaticResource Brush.Teal}" Margin="0,0,6,0" />
+                                                <TextBlock Text="中环" FontSize="11.5" FontWeight="SemiBold"
+                                                           Foreground="{StaticResource Brush.Teal}" />
+                                            </StackPanel>
+                                            <TextBlock Text="3 个 · 可替换中型天命" FontSize="9.5"
+                                                       Foreground="{StaticResource Brush.TextMuted}"
+                                                       HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                        </Grid>
+                                        <ItemsControl ItemsSource="{Binding MiddleNodes}"
+                                                      ItemTemplate="{StaticResource PactBoardNodeTileTemplate}" Margin="0,3,0,0">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <UniformGrid Rows="1" Columns="3" />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                        </ItemsControl>
+
+                                        <Border Height="1" Background="{StaticResource Brush.Border}" Margin="0,7,0,7" />
+                                        <Grid Margin="0,2,0,0">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Border Width="3" Height="12" CornerRadius="1.5"
+                                                        Background="#4B8FB8" Margin="0,0,6,0" />
+                                                <TextBlock Text="内环" FontSize="11.5" FontWeight="SemiBold"
+                                                           Foreground="#7FB9D8" />
+                                            </StackPanel>
+                                            <TextBlock Text="6 个 · 可替换小型天命" FontSize="9.5"
+                                                       Foreground="{StaticResource Brush.TextMuted}"
+                                                       HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                        </Grid>
+                                        <ItemsControl ItemsSource="{Binding InnerNodes}"
+                                                      ItemTemplate="{StaticResource PactBoardNodeTileTemplate}" Margin="0,3,0,0">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <UniformGrid Rows="2" Columns="3" />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                        </ItemsControl>
+
+                                        <Border BorderBrush="#3B2F5C" BorderThickness="1" CornerRadius="6"
+                                                Background="#101A2E" Padding="8,7" Margin="0,10,0,0">
+                                            <StackPanel>
+                                                <Grid>
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Border Width="3" Height="12" CornerRadius="1.5"
+                                                                Background="#8B78E6" Margin="0,0,6,0" />
+                                                        <TextBlock Text="未定宿命" FontSize="11.5" FontWeight="SemiBold"
+                                                                   Foreground="#B7A8FF" />
+                                                    </StackPanel>
+                                                    <TextBlock Text="{Binding ExtraSlotStatusText}" FontSize="9.5"
+                                                               Foreground="{StaticResource Brush.TextMuted}"
+                                                               HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                                </Grid>
+                                                <ItemsControl ItemsSource="{Binding SocketAndExtraNodes}"
+                                                              ItemTemplate="{StaticResource PactBoardNodeTileTemplate}" Margin="0,3,0,0">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <UniformGrid Rows="1" Columns="6" />
+                                                        </ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                </ItemsControl>
+                                                <TextBlock Text="固定预留 5 个额外槽位；不占安装资格，其中最多 3 个可安装中型天命（含天命 / 双生天命）。"
+                                                           FontSize="9.5" Foreground="{StaticResource Brush.TextMuted}"
+                                                           TextWrapping="Wrap" Margin="0,3,0,0" />
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+
+                                    <!-- 空槽位 -->
+                                    <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,18,0,18">
+                                        <StackPanel.Style>
+                                            <Style TargetType="StackPanel">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasPactSpirit}" Value="True">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </StackPanel.Style>
+                                        <Border Width="62" Height="62" CornerRadius="31" Background="#101C2B"
+                                                BorderBrush="#3A516A" BorderThickness="1">
+                                            <TextBlock Text="＋" FontSize="26" Foreground="{StaticResource Brush.TextMuted}"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                        <TextBlock Text="该槽位尚未选择战斗契灵" FontSize="12"
                                                    Foreground="{StaticResource Brush.TextSecondary}"
-                                                   TextTrimming="CharacterEllipsis" Margin="0,3,0,0" />
-                                        <TextBlock Text="{Binding SelectedSlot.Overview}" FontSize="11"
+                                                   HorizontalAlignment="Center" Margin="0,10,0,0" />
+                                        <TextBlock Text="选择后自动点亮其契约盘 10 个节点" FontSize="10.5"
                                                    Foreground="{StaticResource Brush.TextMuted}"
-                                                   TextWrapping="Wrap" MaxHeight="34" Margin="0,4,0,0" />
+                                                   HorizontalAlignment="Center" Margin="0,3,0,0" />
+                                        <Button Content="选择战斗契灵" Style="{StaticResource PactEquipButtonStyle}"
+                                                Command="{Binding DataContext.OpenBattlePickerCommand, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                                                CommandParameter="{Binding Index}" Margin="0,12,0,0" />
                                     </StackPanel>
                                 </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
 
-                                <WrapPanel Margin="0,10,0,0">
-                                    <Button Content="更换契灵" Style="{StaticResource PactSmallButtonStyle}"
-                                            Command="{Binding OpenSelectedSlotPickerCommand}"
-                                            Margin="0,0,6,5" />
-                                    <Button Content="清空槽位" Style="{StaticResource PactSmallButtonStyle}"
-                                            Command="{Binding ClearSelectedSlotCommand}"
-                                            Margin="0,0,0,5" />
-                                </WrapPanel>
-
-                                <Border BorderThickness="1" CornerRadius="5" Padding="8,6" Margin="0,5,0,0">
-                                    <Border.Style>
-                                        <Style TargetType="Border">
-                                            <Setter Property="Background" Value="#0D1F1C" />
-                                            <Setter Property="BorderBrush" Value="#245048" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding SelectedSlot.HasPactSpirit}" Value="False">
-                                                    <Setter Property="Background" Value="#101826" />
-                                                    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border}" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Border.Style>
-                                    <TextBlock Text="{Binding SelectedSlot.BoardStatusText}" FontSize="11"
-                                               Foreground="{StaticResource Brush.TextSecondary}" TextWrapping="Wrap" />
-                                </Border>
-
-                                <Border Height="1" Background="{StaticResource Brush.Border}" Margin="0,12,0,10" />
-                                <TextBlock Text="{Binding SelectedSlot.DestinyHeaderText}"
-                                           Style="{StaticResource SectionLabelStyle}" />
-                                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                                              MaxHeight="220" Margin="0,8,0,0">
-                                    <ItemsControl ItemsSource="{Binding SelectedSlot.DestinyItems}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Border Style="{StaticResource PactInstalledRowStyle}"
-                                                        ToolTip="{Binding ToolTipText}">
-                                                    <Grid>
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="Auto" />
-                                                            <ColumnDefinition Width="*" />
-                                                            <ColumnDefinition Width="Auto" />
-                                                        </Grid.ColumnDefinitions>
-                                                        <Border Width="26" Height="26" CornerRadius="4"
-                                                                Background="#1A1F2B" BorderBrush="{StaticResource Brush.Border}"
-                                                                BorderThickness="1">
-                                                            <Grid>
-                                                                <Image Source="{Binding Icon}" Stretch="Uniform" />
-                                                                <TextBlock Text="{Binding IconGlyph}" FontSize="9"
-                                                                           HorizontalAlignment="Center" VerticalAlignment="Center">
-                                                                    <TextBlock.Style>
-                                                                        <Style TargetType="TextBlock" BasedOn="{StaticResource PactIconPlaceholderStyle}">
-                                                                            <Setter Property="Visibility" Value="Collapsed" />
-                                                                            <Style.Triggers>
-                                                                                <DataTrigger Binding="{Binding HasIcon}" Value="False">
-                                                                                    <Setter Property="Visibility" Value="Visible" />
-                                                                                </DataTrigger>
-                                                                            </Style.Triggers>
-                                                                        </Style>
-                                                                    </TextBlock.Style>
-                                                                </TextBlock>
-                                                            </Grid>
-                                                        </Border>
-                                                        <StackPanel Grid.Column="1" Margin="8,0,0,0">
-                                                            <TextBlock Text="{Binding Name}" FontSize="11.5"
-                                                                       Foreground="{StaticResource Brush.TextPrimary}"
-                                                                       TextTrimming="CharacterEllipsis" />
-                                                            <StackPanel Orientation="Horizontal">
-                                                                <TextBlock Text="{Binding LocationText}" FontSize="10"
-                                                                           Foreground="{StaticResource Brush.TextMuted}"
-                                                                           TextTrimming="CharacterEllipsis" MaxWidth="170" />
-                                                                <TextBlock Text="{Binding StatusText}" FontSize="10"
-                                                                           Margin="6,0,0,0">
-                                                                    <TextBlock.Style>
-                                                                        <Style TargetType="TextBlock">
-                                                                            <Setter Property="Foreground" Value="{StaticResource Brush.AccentBright}" />
-                                                                            <Style.Triggers>
-                                                                                <DataTrigger Binding="{Binding IsInactive}" Value="True">
-                                                                                    <Setter Property="Foreground" Value="{StaticResource Brush.TextMuted}" />
-                                                                                </DataTrigger>
-                                                                            </Style.Triggers>
-                                                                        </Style>
-                                                                    </TextBlock.Style>
-                                                                </TextBlock>
-                                                            </StackPanel>
-                                                        </StackPanel>
-                                                        <Button Grid.Column="2" Content="×" Style="{StaticResource PactSmallButtonStyle}"
-                                                                Command="{Binding RemoveCommand}" Padding="8,1" Margin="6,0,0,0"
-                                                                VerticalAlignment="Center" ToolTip="{Binding RemoveTooltip}" />
-                                                    </Grid>
-                                                </Border>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </ScrollViewer>
-                                <TextBlock Text="{Binding SelectedSlot.DestinyEmptyHint}" FontSize="11"
-                                           Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap" Margin="0,8,0,0">
-                                    <TextBlock.Style>
-                                        <Style TargetType="TextBlock">
-                                            <Setter Property="Visibility" Value="Visible" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding SelectedSlot.HasDestinies}" Value="True">
-                                                    <Setter Property="Visibility" Value="Collapsed" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </TextBlock.Style>
-                                </TextBlock>
-                                <TextBlock Text="{Binding DestinyCapacitySummary}" FontSize="10.5"
-                                           Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap"
-                                           Margin="0,10,0,0" />
-                                <TextBlock Text="安装命运只替换所选内环节点；移除后恢复该节点。未定宿命扩展槽位上的命运不占用小型 / 中型安装资格。"
-                                           FontSize="10.5" Foreground="{StaticResource Brush.TextSecondary}"
-                                           TextWrapping="Wrap" Margin="0,6,0,0" />
-                            </StackPanel>
-                        </ScrollViewer>
-                    </Border>
-                </Grid>
-
-                <!-- 已生效增益统计：契灵基础 / 契约盘真实节点 / 命运分开 -->
-                <Border Grid.Row="1" Style="{StaticResource CardStyle}" Padding="14" Margin="0,14,0,0">
+                <!-- 已生效增益统计 -->
+                <Border Grid.Row="2" Style="{StaticResource CardStyle}" Padding="14" Margin="0,14,0,0">
                     <StackPanel>
                         <TextBlock Text="已生效增益统计" Style="{StaticResource CardTitleStyle}" />
-                        <TextBlock Text="分开统计契灵基础效果、契约盘自动点满的节点效果与已安装命运；被命运替换的内环只取消该节点原本效果。"
+                        <TextBlock Text="契灵基础效果与外环节点永久生效；内环 / 中环节点按原效果统计，被命运替换的节点仍列出但灰显；命运单独统计。"
                                    Style="{StaticResource CardHintStyle}" />
                         <Grid Margin="0,12,0,0">
                             <Grid.ColumnDefinitions>
@@ -1067,7 +917,7 @@
                                                    Foreground="{StaticResource Brush.TextMuted}"
                                                    HorizontalAlignment="Right" VerticalAlignment="Center" />
                                     </Grid>
-                                    <TextBlock Grid.Row="1" Text="契灵基础效果（进攻强化 / 升阶奖励）始终生效"
+                                    <TextBlock Grid.Row="1" Text="契灵基础效果（进攻强化 / 升阶奖励）+ 外环节点，永久生效"
                                                FontSize="10.5" Foreground="{StaticResource Brush.TextMuted}"
                                                Margin="0,4,0,6" />
                                     <Grid Grid.Row="2" MinHeight="170">
@@ -1108,7 +958,7 @@
                                                    Foreground="{StaticResource Brush.TextMuted}"
                                                    HorizontalAlignment="Right" VerticalAlignment="Center" />
                                     </Grid>
-                                    <TextBlock Grid.Row="1" Text="选择契灵后自动点满；仅内环（Micro）节点可被命运替换"
+                                    <TextBlock Grid.Row="1" Text="内环 / 中环节点（可被对应大小的命运替换）"
                                                FontSize="10.5" Foreground="{StaticResource Brush.TextMuted}"
                                                Margin="0,4,0,6" />
                                     <Grid Grid.Row="2" MinHeight="170">
@@ -1210,7 +1060,7 @@
                                            VerticalAlignment="Center" Margin="0,0,8,0" />
                                 <TextBox x:Name="BattleSearchBox" Width="300" Height="30"
                                          Style="{StaticResource PactInputBoxStyle}"
-                                         TextChanged="BattleSearchBox_TextChanged"
+                                         Text="{Binding BattleQuery, UpdateSourceTrigger=PropertyChanged}"
                                          ToolTip="按名称 / 类型 / 稀有度 / 概述 / 词条 / id 搜索，空格分隔多词需全部命中" />
                             </StackPanel>
                             <TextBlock Text="{Binding BattleResultText}" FontSize="11.5"
@@ -1343,7 +1193,7 @@
                                            VerticalAlignment="Center" Margin="0,0,8,0" />
                                 <TextBox x:Name="DestinySearchBox" Width="300" Height="30"
                                          Style="{StaticResource PactInputBoxStyle}"
-                                         TextChanged="DestinySearchBox_TextChanged"
+                                         Text="{Binding DestinyQuery, UpdateSourceTrigger=PropertyChanged}"
                                          ToolTip="按名称 / 类别 / 效果 / 安装说明 / id 搜索，空格分隔多词需全部命中" />
                             </StackPanel>
                             <TextBlock Text="{Binding DestinyResultText}" FontSize="11.5"
@@ -1400,7 +1250,7 @@
             <!-- ============ 契约盘节点弹窗 ============ -->
             <Grid Grid.RowSpan="2" Background="#E0050A12" Panel.ZIndex="120"
                   Visibility="{Binding IsNodeEditorOpen, Converter={StaticResource BoolToVisibility}}">
-                <Border Width="560" MaxHeight="670" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,24,0,0"
+                <Border Width="580" MaxHeight="700" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,24,0,0"
                         Background="{StaticResource Brush.CardSurface}" BorderBrush="{StaticResource Brush.CardBorder}"
                         BorderThickness="1" CornerRadius="8" Padding="18">
                     <Grid>
@@ -1443,7 +1293,7 @@
                                     </ItemsControl>
                                 </StackPanel>
 
-                                <!-- 内环 / 扩展槽位上已经安装的命运 -->
+                                <!-- 已安装的可替换命运（内环 / 中环 / 额外槽位） -->
                                 <Border Background="#0B1624" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1"
                                         CornerRadius="6" Padding="12,10" Margin="0,12,0,0"
                                         Visibility="{Binding SelectedNodeHasReplaceableFate, Converter={StaticResource BoolToVisibility}}">
@@ -1458,16 +1308,15 @@
                                     </StackPanel>
                                 </Border>
 
-                                <!-- 内环节点 / 扩展槽位：安装、更换、移除命运 -->
+                                <!-- 内环 / 中环 / 未定宿命扩展槽位：安装、更换、移除命运 -->
                                 <StackPanel Margin="0,12,0,0"
                                             Visibility="{Binding SelectedNodeCanChangeFate, Converter={StaticResource BoolToVisibility}}">
-                                    <TextBlock Text="安装或更换命运后，只会替换这个位置原本的效果；该契灵其它节点与基础效果不受影响。"
+                                    <TextBlock Text="{Binding SelectedNodeFateHint}"
                                                FontSize="11" Foreground="{StaticResource Brush.TextSecondary}" TextWrapping="Wrap" />
                                     <WrapPanel Margin="0,10,0,0">
                                         <Button Content="{Binding SelectedNodeFateActionText}" Style="{StaticResource PactEquipButtonStyle}"
                                                 Command="{Binding OpenNodeFatePickerCommand}" Margin="0,0,8,6" />
-                                        <Button Content="移除命运"
-                                                Command="{Binding RemoveSelectedNodeFateCommand}" Margin="0,0,0,6">
+                                        <Button Content="移除命运" Command="{Binding RemoveSelectedNodeFateCommand}" Margin="0,0,0,6">
                                             <Button.Style>
                                                 <Style TargetType="Button" BasedOn="{StaticResource PactSmallButtonStyle}">
                                                     <Setter Property="Visibility" Value="Visible" />
@@ -1486,7 +1335,7 @@
                                 <StackPanel Margin="0,12,0,0"
                                             Visibility="{Binding SelectedNodeIsUndeterminedEmpty, Converter={StaticResource BoolToVisibility}}">
                                     <TextBlock Text="未定宿命槽位" Style="{StaticResource SectionLabelStyle}" />
-                                    <TextBlock Text="安装未定宿命后会取代该槽位原本效果，并扩展额外的命运槽位。未定宿命会携带 1~3 个槽位（当前物品说明为至多 5 个）；这些槽位上的命运不占用小型 / 中型安装资格。"
+                                    <TextBlock Text="安装未定宿命后会取代该槽位原本效果，并固定预留 5 个额外命运槽位；其中最多 3 个可安装中型天命（含天命 / 双生天命），其余可安装小型天命。这些槽位不占用小型 / 中型安装资格。"
                                                FontSize="11" Foreground="{StaticResource Brush.TextSecondary}" TextWrapping="Wrap" Margin="0,6,0,0" />
                                     <Border Background="#0B1624" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1"
                                             CornerRadius="6" Padding="10" Margin="0,10,0,0">
@@ -1499,19 +1348,8 @@
                                                     BorderBrush="{StaticResource Brush.Border}" BorderThickness="1">
                                                 <Grid>
                                                     <Image Source="{Binding UndeterminedFateIcon}" Stretch="Uniform" />
-                                                    <TextBlock Text="未" FontSize="16" HorizontalAlignment="Center"
-                                                               VerticalAlignment="Center" Foreground="{StaticResource Brush.TextSecondary}">
-                                                        <TextBlock.Style>
-                                                            <Style TargetType="TextBlock" BasedOn="{StaticResource PactIconPlaceholderStyle}">
-                                                                <Setter Property="Visibility" Value="Collapsed" />
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding HasUndeterminedFateIcon}" Value="False">
-                                                                        <Setter Property="Visibility" Value="Visible" />
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </TextBlock.Style>
-                                                    </TextBlock>
+                                                    <TextBlock Text="未" FontSize="16"
+                                                               Style="{StaticResource PactIconPlaceholderStyle}" />
                                                 </Grid>
                                             </Border>
                                             <StackPanel Grid.Column="1" Margin="10,0,0,0">
@@ -1522,19 +1360,6 @@
                                             </StackPanel>
                                         </Grid>
                                     </Border>
-                                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0" VerticalAlignment="Center">
-                                        <TextBlock Text="扩展命运槽位" FontSize="11.5" Foreground="{StaticResource Brush.TextSecondary}"
-                                                   VerticalAlignment="Center" />
-                                        <Button Content="−" Style="{StaticResource PactSmallButtonStyle}" Width="30" Height="26"
-                                                Padding="0" Margin="10,0,0,0" Command="{Binding DecreaseUndeterminedSlotCountCommand}" />
-                                        <TextBlock Text="{Binding PendingUndeterminedSlotCountText}" FontSize="16" FontWeight="Bold"
-                                                   FontFamily="{StaticResource Font.Numeric}" Foreground="{StaticResource Brush.AccentBright}"
-                                                   VerticalAlignment="Center" Margin="12,0" MinWidth="26" TextAlignment="Center" />
-                                        <Button Content="+" Style="{StaticResource PactSmallButtonStyle}" Width="30" Height="26"
-                                                Padding="0" Command="{Binding IncreaseUndeterminedSlotCountCommand}" />
-                                        <TextBlock Text="个（1 ~ 5）" FontSize="10.5" Foreground="{StaticResource Brush.TextMuted}"
-                                                   VerticalAlignment="Center" Margin="8,0,0,0" />
-                                    </StackPanel>
                                     <Button Content="安装未定宿命" Style="{StaticResource PactEquipButtonStyle}"
                                             Command="{Binding InstallSelectedUndeterminedFateCommand}"
                                             HorizontalAlignment="Left" Margin="0,12,0,0" />
@@ -1551,27 +1376,22 @@
                                                        Foreground="{StaticResource Brush.AccentBright}" Margin="0,6,0,0" />
                                             <TextBlock Text="{Binding SelectedBoardNode.FateEffectText}" FontSize="12"
                                                        Foreground="{StaticResource Brush.TextPrimary}" TextWrapping="Wrap" Margin="0,6,0,0" />
-                                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                                                <TextBlock Text="当前已扩展命运槽位：" FontSize="11.5"
-                                                           Foreground="{StaticResource Brush.TextSecondary}" />
-                                                <TextBlock Text="{Binding SelectedBoardNode.ExtraFateSlotCount}" FontSize="11.5"
-                                                           Foreground="{StaticResource Brush.AccentBright}" />
-                                                <TextBlock Text=" 个" FontSize="11.5" Foreground="{StaticResource Brush.TextSecondary}" />
-                                            </StackPanel>
+                                            <TextBlock Text="固定预留 5 个额外命运槽位；最多 3 个可安装中型天命（含天命 / 双生天命），其余可安装小型天命。"
+                                                       FontSize="11" Foreground="{StaticResource Brush.TextSecondary}" TextWrapping="Wrap" Margin="0,8,0,0" />
                                         </StackPanel>
                                     </Border>
-                                    <TextBlock Text="移除未定宿命会同时移除其扩展槽位上的全部命运，请先确认。"
+                                    <TextBlock Text="移除未定宿命会同时移除其 5 个扩展槽位中的全部命运，请先确认。"
                                                FontSize="10.5" Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap" Margin="0,8,0,0" />
                                     <Button Content="移除未定宿命" Style="{StaticResource PactSmallButtonStyle}"
                                             Command="{Binding RemoveSelectedUndeterminedFateCommand}"
                                             HorizontalAlignment="Left" Margin="0,10,0,0" />
                                 </StackPanel>
 
-                                <!-- 中环 / 外环：不可替换 -->
-                                <TextBlock Text="中环 / 外环节点不会被命运替换；只有内环（Micro）节点可以安装命运。"
+                                <!-- 外环：永久生效 -->
+                                <TextBlock Text="外环节点永久生效，不可被命运替换；内环只能替换小型天命，中环只能替换中型天命（含天命 / 双生天命）。"
                                            FontSize="11" Foreground="{StaticResource Brush.TextSecondary}" TextWrapping="Wrap"
                                            Margin="0,14,0,0"
-                                           Visibility="{Binding SelectedNodeIsLockedGainNode, Converter={StaticResource BoolToVisibility}}" />
+                                           Visibility="{Binding SelectedNodeIsOuterNode, Converter={StaticResource BoolToVisibility}}" />
 
                                 <TextBlock Text="{Binding NodeEditorFeedback}" FontSize="11.5"
                                            Foreground="{StaticResource Brush.Life}" TextWrapping="Wrap" Margin="0,10,0,0">
@@ -1587,7 +1407,7 @@
                                     </TextBlock.Style>
                                 </TextBlock>
 
-                                <TextBlock Text="节点图标、名称与效果来自该战斗契灵的 tlidb 详情页；模拟器默认自动点满 10 个增益节点。"
+                                <TextBlock Text="节点图标、名称与效果来自该战斗契灵的 tlidb 详情页；外环节点永久生效，不受命运影响。"
                                            Style="{StaticResource CardHintStyle}" Margin="0,12,0,0" />
                             </StackPanel>
                         </ScrollViewer>
@@ -1611,7 +1431,7 @@
                                        VerticalAlignment="Center" Margin="0,0,8,0" />
                             <TextBox x:Name="DropSearchBox" Width="260" Height="30"
                                      Style="{StaticResource PactInputBoxStyle}"
-                                     TextChanged="DropSearchBox_TextChanged"
+                                     Text="{Binding DropQuery, UpdateSourceTrigger=PropertyChanged}"
                                      ToolTip="按名称 / 稀有度 / 概述 / 词条 / id 搜索，空格分隔多词需全部命中" />
                         </StackPanel>
                         <TextBlock Text="{Binding DropResultText}" FontSize="11.5" Foreground="{StaticResource Brush.Teal}"

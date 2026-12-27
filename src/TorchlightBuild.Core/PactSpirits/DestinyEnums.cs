@@ -20,7 +20,8 @@ public enum DestinySlotGroup
 
 /// <summary>
 /// 安装资格上限（帮助手册：小型 9 / 中型 4，每个战斗契灵一个未定宿命槽位，共 3 个）。
-/// 未定宿命提供的额外命运槽位不占用小型 / 中型安装资格。
+/// 未定宿命提供 5 个额外命运槽位，其中最多 3 个可安装中型命运（天命 / 双生天命同样按中型计入）。
+/// 额外命运槽位不占用小型 / 中型安装资格。
 /// </summary>
 public static class DestinyRules
 {
@@ -28,6 +29,7 @@ public static class DestinyRules
     public const int MaxMedium = 4;
     public const int MaxUndetermined = 3;
     public const int MaxExtraFateSlots = 5;
+    public const int MaxExtraMediumFates = 3;
 }
 
 /// <summary>命运类别的显示名、数据键、槽位分组与解析。</summary>

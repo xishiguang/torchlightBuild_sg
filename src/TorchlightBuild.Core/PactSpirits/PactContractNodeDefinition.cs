@@ -12,8 +12,8 @@ public enum PactContractNodeKind
 
 /// <summary>
 /// 一个战斗契灵专属契约盘上的节点（来自 tlidb 详情页）。
-/// 前 10 个为可自动点满的增益节点（内环 6 / 中环 3 / 外环 1）；
-/// 其余为 1 个未定宿命槽位与 5 个未定宿命解锁的命运槽位。
+/// 前 10 个为自动生效的增益节点（内环 6 / 中环 3 / 外环 1）；
+/// 其余为 1 个未定宿命槽位与 5 个未定宿命解锁的额外命运槽位。
 /// </summary>
 public sealed class PactContractNodeDefinition
 {
@@ -63,16 +63,22 @@ public sealed class PactContractNodeDefinition
 
     public int DataId { get; }
 
-    /// <summary>是否为 10 个自动点满的增益节点之一。</summary>
+    /// <summary>是否为 10 个自动生效的增益节点之一。</summary>
     public bool IsGainNode => Kind is PactContractNodeKind.Inner or PactContractNodeKind.Middle or PactContractNodeKind.Outer;
 
-    /// <summary>是否为可被命运替换的内环（Micro）节点。</summary>
+    /// <summary>内环节点：可被小型命运替换。</summary>
     public bool IsInnerNode => Kind == PactContractNodeKind.Inner;
+
+    /// <summary>中环节点：可被中型命运（含天命 / 双生天命）替换。</summary>
+    public bool IsMiddleNode => Kind == PactContractNodeKind.Middle;
+
+    /// <summary>外环节点：永久生效，不可被命运替换。</summary>
+    public bool IsOuterNode => Kind == PactContractNodeKind.Outer;
 
     /// <summary>是否为未定宿命槽位。</summary>
     public bool IsUndeterminedFateSlot => Kind == PactContractNodeKind.UndeterminedFateSlot;
 
-    /// <summary>是否为未定宿命解锁的额外命运槽位。</summary>
+    /// <summary>是否为未定宿命解锁的额外命运槽位数据。</summary>
     public bool IsFateSlot => Kind == PactContractNodeKind.FateSlot;
 
     /// <summary>是否为可显示在契约盘上的节点（不含 5 个待解锁命运槽）。</summary>

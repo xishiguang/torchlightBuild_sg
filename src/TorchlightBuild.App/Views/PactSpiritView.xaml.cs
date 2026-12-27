@@ -12,28 +12,4 @@ public partial class PactSpiritView : UserControl
     }
 
     private PactSpiritViewModel? ViewModel => DataContext as PactSpiritViewModel;
-
-    private void BattleSearchBox_TextChanged(object sender, TextChangedEventArgs e)
-    {
-        if (ViewModel is { } viewModel)
-        {
-            viewModel.BattleQuery = BattleSearchBox.Text;
-        }
-    }
-
-    private void DropSearchBox_TextChanged(object sender, TextChangedEventArgs e)
-    {
-        if (ViewModel is { } viewModel)
-        {
-            viewModel.DropQuery = DropSearchBox.Text;
-        }
-    }
-
-    private void DestinySearchBox_TextChanged(object sender, TextChangedEventArgs e)
-    {
-        if (ViewModel is { } viewModel)
-        {
-            viewModel.DestinyQuery = DestinySearchBox.Text;
-        }
-    }
 }
