@@ -11,8 +11,7 @@ namespace TorchlightBuild.App.ViewModels;
 /// <summary>
 /// 「计算」页：左半边为计算值面板（生命 / 护盾 / 魔力 / 护甲 / 闪避 / 火焰抗性 / 闪电抗性 / 冰霜抗性 / 腐蚀抗性），
 /// 右半边为汇总各来源页签物品词缀的三级可折叠列表（来源页签 → 实际物品 → 物品上的词条）。
-/// 生命（基础 = 37 + 等级 × 13）、护盾（基础 = 0）与魔力（基础 = 35 + 等级 × 5）已接入词缀列表计算，点击可查看来源明细；
-/// 护甲与闪避基础值为 0（词缀计算待接入）；四抗暂为占位（<c>--</c>）。
+/// 生命、护盾、魔力与四种抗性已接入词缀列表计算，点击可查看来源明细；护甲与闪避基础值为 0（词缀计算待接入）。
 /// </summary>
 public sealed class CalculatorViewModel : ObservableObject, IDisposable
 {
@@ -24,19 +23,26 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private readonly CalculatorStatValueViewModel _lifeStat;
     private readonly CalculatorStatValueViewModel _shieldStat;
     private readonly CalculatorStatValueViewModel _manaStat;
+    private readonly CalculatorStatValueViewModel[] _resistanceStats;
     private LifeCalculationResult? _lastLife;
     private ShieldCalculationResult? _lastShield;
     private ManaCalculationResult? _lastMana;
+    private ResistanceCalculationResult? _lastResistances;
     private bool _isDetailOpen;
     private string _detailTitle = string.Empty;
     private Brush _detailAccentBrush = new SolidColorBrush(Colors.Transparent);
     private string _detailBaseLabel = string.Empty;
     private string _detailBaseValueText = string.Empty;
     private string _detailBaseFormulaText = string.Empty;
+    private string _detailFlatLabel = "基础值合计";
+    private string _detailFlatSubText = "所有固定值相加";
     private string _detailFlatTotalText = string.Empty;
+    private string _detailPercentLabel = "百分比合计";
+    private string _detailPercentSubText = "所有百分比相加";
     private string _detailPercentTotalText = string.Empty;
     private string _detailResultLabel = string.Empty;
     private string _detailResultText = string.Empty;
+    private string _detailResultSubText = "四舍五入取整";
     private string _detailEmptyHint = string.Empty;
     private IReadOnlyList<AffixContributionDetailViewModel> _detailContributions = Array.Empty<AffixContributionDetailViewModel>();
     private BuildAffixList _affixList = BuildAffixList.Empty;
@@ -69,6 +75,27 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             isClickable: true,
             toolTipText: "魔力 =（35 + 等级 × 5 + 基础值合计）×（1 + 百分比合计%）；点击查看影响魔力的词缀明细",
             onClick: () => OpenDetail(DetailStatKind.Mana));
+        (string Name, string Accent, string TipName)[] resDefs =
+        {
+            ("火焰抗性", "#F27A4A", "火焰抗性"),
+            ("闪电抗性", "#E8C34A", "闪电抗性"),
+            ("冰霜抗性", "#58C6FF", "冰冷（冰霜）抗性"),
+            ("腐蚀抗性", "#C478F2", "腐蚀抗性"),
+        };
+        DetailStatKind[] resKinds = { DetailStatKind.FireResistance, DetailStatKind.LightningResistance, DetailStatKind.ColdResistance, DetailStatKind.ErosionResistance };
+        _resistanceStats = new CalculatorStatValueViewModel[4];
+        for (int i = 0; i < 4; i++)
+        {
+            var kind = resKinds[i];
+            _resistanceStats[i] = new CalculatorStatValueViewModel(
+                resDefs[i].Name,
+                resDefs[i].Accent,
+                valueText: "--",
+                isClickable: true,
+                toolTipText: $"{resDefs[i].TipName}：基础抗性 0，默认上限 60%（抗性上限词缀最高提升至 90%）；数值为「有效抗性 / 当前上限」，点击查看明细",
+                onClick: () => OpenDetail(kind));
+        }
+
         SurvivalValues = new[]
         {
             _lifeStat,
@@ -78,10 +105,10 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 toolTipText: "护甲：基础值为 0，词缀计算逻辑待接入"),
             new CalculatorStatValueViewModel("闪避", "#58D6A4", valueText: "0",
                 toolTipText: "闪避：基础值为 0，词缀计算逻辑待接入"),
-            new CalculatorStatValueViewModel("火焰抗性", "#F27A4A"),
-            new CalculatorStatValueViewModel("闪电抗性", "#E8C34A"),
-            new CalculatorStatValueViewModel("冰霜抗性", "#58C6FF"),
-            new CalculatorStatValueViewModel("腐蚀抗性", "#C478F2"),
+            _resistanceStats[0],
+            _resistanceStats[1],
+            _resistanceStats[2],
+            _resistanceStats[3],
         };
         _state.PropertyChanged += OnStateChanged;
         Rebuild();
@@ -135,6 +162,30 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         private set => SetProperty(ref _detailBaseFormulaText, value);
     }
 
+    public string DetailFlatLabel
+    {
+        get => _detailFlatLabel;
+        private set => SetProperty(ref _detailFlatLabel, value);
+    }
+
+    public string DetailFlatSubText
+    {
+        get => _detailFlatSubText;
+        private set => SetProperty(ref _detailFlatSubText, value);
+    }
+
+    public string DetailPercentLabel
+    {
+        get => _detailPercentLabel;
+        private set => SetProperty(ref _detailPercentLabel, value);
+    }
+
+    public string DetailPercentSubText
+    {
+        get => _detailPercentSubText;
+        private set => SetProperty(ref _detailPercentSubText, value);
+    }
+
     public string DetailFlatTotalText
     {
         get => _detailFlatTotalText;
@@ -157,6 +208,12 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     {
         get => _detailResultText;
         private set => SetProperty(ref _detailResultText, value);
+    }
+
+    public string DetailResultSubText
+    {
+        get => _detailResultSubText;
+        private set => SetProperty(ref _detailResultSubText, value);
     }
 
     public string DetailEmptyHint
@@ -220,6 +277,10 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         Life,
         Shield,
         Mana,
+        FireResistance,
+        LightningResistance,
+        ColdResistance,
+        ErosionResistance,
     }
 
     private DetailStatKind _openDetailKind = DetailStatKind.Life;
@@ -274,6 +335,13 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         _lastMana = ManaCalculator.Calculate(_state.Level, list);
         _manaStat.ValueText = _lastMana.RoundedMaxMana.ToString(CultureInfo.InvariantCulture);
 
+        _lastResistances = ResistanceCalculator.Calculate(_state.Level, list);
+        for (int i = 0; i < 4; i++)
+        {
+            ResistanceItemResult r = _lastResistances.Items[i];
+            _resistanceStats[i].ValueText = $"{FormatNumber(r.EffectiveValue)}% / {FormatNumber(r.Cap)}%";
+        }
+
         if (IsDetailOpen)
         {
             RefreshDetailContent();
@@ -282,6 +350,12 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
 
     private void RefreshDetailContent()
     {
+        DetailFlatLabel = "基础值合计";
+        DetailFlatSubText = "所有固定值相加";
+        DetailPercentLabel = "百分比合计";
+        DetailPercentSubText = "所有百分比相加";
+        DetailResultSubText = "四舍五入取整";
+
         if (_openDetailKind == DetailStatKind.Life && _lastLife is { } life)
         {
             DetailTitle = "生命 · 词缀影响明细";
@@ -327,6 +401,42 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             DetailEmptyHint = "当前词缀列表中暂无影响最大魔力的词缀（如「+180 最大魔力」「+8% 最大魔力」）。";
             DetailContributions = mana.Contributions.Select(AffixContributionDetailViewModel.FromMana).ToList();
         }
+        else if (_lastResistances is not null)
+        {
+            ResistanceItemResult? res = _openDetailKind switch
+            {
+                DetailStatKind.FireResistance => _lastResistances.Fire,
+                DetailStatKind.LightningResistance => _lastResistances.Lightning,
+                DetailStatKind.ColdResistance => _lastResistances.Cold,
+                DetailStatKind.ErosionResistance => _lastResistances.Erosion,
+                _ => null,
+            };
+            if (res is not null)
+            {
+                ApplyResistanceDetail(res);
+            }
+        }
+    }
+
+    private void ApplyResistanceDetail(ResistanceItemResult res)
+    {
+        DetailTitle = $"{res.Name} · 词缀影响明细";
+        DetailAccentBrush = ToBrush(_resistanceStats[(int)res.Element].AccentHexValue);
+        DetailBaseLabel = $"基础{res.Name}";
+        DetailBaseValueText = $"{FormatNumber(res.BaseValue)}%";
+        DetailBaseFormulaText = "默认基础抗性为 0";
+        DetailFlatLabel = "词缀抗性合计";
+        DetailFlatTotalText = $"{FormatSigned(res.ValueTotal)}%";
+        DetailFlatSubText = "所有抗性词缀相加（未封顶）";
+        DetailPercentLabel = "当前抗性上限";
+        DetailPercentTotalText = $"{FormatNumber(res.Cap)}%";
+        DetailPercentSubText = $"基础 60% {(res.CapBonus >= 0 ? "+" : string.Empty)}{FormatNumber(res.CapBonus)}%（最高 90%）";
+        DetailResultLabel = $"有效{res.Name}";
+        DetailResultText = $"{FormatNumber(res.EffectiveValue)}%";
+        DetailResultSubText = "受当前抗性上限限制";
+        DetailFormulaHint = "公式：抗性上限 = min(60% + 抗性上限词缀合计, 90%)；有效抗性 = min(基础抗性 0 + 词缀抗性合计, 当前抗性上限)。标有「上限」徽标的词缀仅提高上限。";
+        DetailEmptyHint = $"当前词缀列表中暂无影响{res.Name}的词缀（如「+20% 火焰抗性」「+15% 元素抗性」「+2% 抗性上限」）。";
+        DetailContributions = res.Contributions.Select(AffixContributionDetailViewModel.FromResistance).ToList();
     }
 
     private static string FormatNumber(double value)
@@ -449,8 +559,11 @@ public sealed class CalculatorStatValueViewModel : ObservableObject
         IsClickable = isClickable;
         _toolTipText = toolTipText ?? $"{name}：当前仅展示界面占位，尚未接入实际计算逻辑";
         ClickCommand = onClick is null ? null : new RelayCommand(onClick);
+        AccentHexValue = accentHex;
         AccentBrush = ToBrush(accentHex);
     }
+
+    public string AccentHexValue { get; }
 
     public string Name { get; }
 
@@ -494,14 +607,15 @@ public sealed class AffixContributionDetailViewModel
         bool isPercent,
         double value,
         double totalValue,
-        int multiplier)
+        int multiplier,
+        string? kindBrushHex = null)
     {
         SourceText = $"{sourceTab} · {itemTitle}";
         SlotText = string.IsNullOrEmpty(tierBadge) ? slotLabel : $"{slotLabel} · {tierBadge}";
         AffixName = affixName;
         Text = text.Replace("\n", "　");
         KindLabel = kindLabel;
-        KindBrush = ToBrush(isPercent ? "#E8C478" : "#58C6FF");
+        KindBrush = ToBrush(kindBrushHex ?? (isPercent ? "#E8C478" : "#58C6FF"));
         string unit = isPercent ? "%" : string.Empty;
         string signValue = FormatSigned(value) + unit;
         ContributionText = multiplier > 1
@@ -520,6 +634,11 @@ public sealed class AffixContributionDetailViewModel
     public static AffixContributionDetailViewModel FromShield(ShieldAffixContribution c)
         => new(c.SourceTab, c.ItemTitle, c.SlotLabel, c.TierBadge, c.AffixName, c.Text,
             c.KindLabel, c.IsPercent, c.Value, c.TotalValue, c.Multiplier);
+
+    public static AffixContributionDetailViewModel FromResistance(ResistanceContribution c)
+        => new(c.SourceTab, c.ItemTitle, c.SlotLabel, c.TierBadge, c.AffixName, c.Text,
+            c.KindLabel, isPercent: true, c.Value, c.TotalValue, c.Multiplier,
+            c.IsCap ? "#C478F2" : "#58C6FF");
 
     public string SourceText { get; }
 
