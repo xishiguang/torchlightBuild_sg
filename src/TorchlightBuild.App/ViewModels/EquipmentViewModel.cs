@@ -760,12 +760,16 @@ public sealed class EquipmentViewModel : ObservableObject
         else if (current is null || !string.Equals(current.InstanceId, option.InstanceId, StringComparison.Ordinal))
         {
             bool offHandHadWeapon = row.SlotIndex == EquipmentLoadout.Weapon1Slot
+                && option.Instance?.Definition.Category == EquipmentCategory.TwoHand
                 && Loadout.GetEquipped(EquipmentLoadout.Weapon2Slot) is { } off
                 && EquipmentLoadout.IsWeaponCategory(off.Definition.Category);
             if (Loadout.Equip(option.InstanceId, row.SlotIndex))
             {
+                bool dualWieldingSame = ReferenceEquals(Loadout.GetEquipped(EquipmentLoadout.Weapon1Slot), Loadout.GetEquipped(EquipmentLoadout.Weapon2Slot))
+                    && Loadout.GetEquipped(EquipmentLoadout.Weapon1Slot) is not null;
                 AddStatusText = $"已装备 {row.Label}：{Loadout.GetEquipped(row.SlotIndex)?.DisplayName}"
-                    + (offHandHadWeapon ? "（双手武器已自动卸下武器2的武器，装备仍保留在装备库）" : string.Empty);
+                    + (offHandHadWeapon ? "（双手武器已自动卸下武器2的武器，装备仍保留在装备库）" : string.Empty)
+                    + (dualWieldingSame ? "（武器1与武器2双持同一把单手武器，词缀按两把计算）" : string.Empty);
             }
             else if (option.Instance is { } inst && Loadout.IsBlockedByTwoHandRule(row.SlotIndex, inst.Definition.Category))
             {
@@ -797,8 +801,11 @@ public sealed class EquipmentViewModel : ObservableObject
                     {
                         bool isTwoHandInMain = ReferenceEquals(Loadout.GetEquipped(EquipmentLoadout.Weapon1Slot), item.Instance)
                             && item.Instance.Definition.Category == EquipmentCategory.TwoHand;
+                        bool dualWieldingSame = ReferenceEquals(Loadout.GetEquipped(EquipmentLoadout.Weapon1Slot), item.Instance)
+                            && ReferenceEquals(Loadout.GetEquipped(EquipmentLoadout.Weapon2Slot), item.Instance);
                         AddStatusText = $"已装备：{item.Name}（{item.TypeName}）"
-                            + (isTwoHandInMain && offHandHadWeapon ? "；双手武器已自动卸下武器2的武器（仍保留在装备库）" : string.Empty);
+                            + (isTwoHandInMain && offHandHadWeapon ? "；双手武器已自动卸下武器2的武器（仍保留在装备库）" : string.Empty)
+                            + (dualWieldingSame ? "（已双持同一把单手武器，词缀按两把计算）" : string.Empty);
                     }
                     else if (item.Instance.Definition.Category == EquipmentCategory.OneHand && Loadout.HasTwoHandInWeapon1)
                     {

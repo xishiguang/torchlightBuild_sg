@@ -754,7 +754,7 @@ public sealed class EquipmentInstance
 /// 已装备槽位：武器1 / 武器2 / 头盔 / 胸甲 / 手套 / 鞋子 / 项链 / 戒指1 / 戒指2 / 腰带。
 /// 装备库是全部已保存装备的主列表；已装备槽位只是引用装备库中的实例 —— 装备穿戴后仍保留在装备库中，
 /// 不会从装备库消失；卸下（选择「无」）只清空槽位引用，从装备库「移除」或清空装备库才会同时卸下对应槽位。
-/// 同一个实例最多同时占用一个已装备槽位（换槽穿戴会自动离开原槽位）。
+/// 同一个实例最多同时占用一个已装备槽位（换槽穿戴会自动离开原槽位），<b>单手武器例外</b>：同一把单手武器实例可同时装备在武器1与武器2（双持同一把），词缀按两把分别计入。
 /// 双手武器规则：武器1装备双手武器时，武器2不能再装备单手 / 双手武器（盾牌不受限）；装上双手武器会自动卸下武器2已装备的武器（仍留在装备库）。
 /// </para>
 /// </summary>
@@ -1024,8 +1024,8 @@ public sealed class EquipmentLoadout
         return slot == Weapon2Slot && IsWeaponCategory(category) && HasTwoHandInWeapon1;
     }
 
-    /// <summary>已装备的渴瘾装备件数（0 或 1）。</summary>
-    public int EquippedVoraxCount => _equipped.Count(e => e?.IsVorax == true);
+    /// <summary>已装备的渴瘾装备件数（按不同实例计，0 或 1）。</summary>
+    public int EquippedVoraxCount => _equipped.OfType<EquipmentInstance>().Where(e => e.IsVorax).Select(e => e.InstanceId).Distinct().Count();
 
     /// <summary>是否已装备一件渴瘾装备（此时不能再装备第二件渴瘾装备）。</summary>
     public bool HasEquippedVorax => EquippedVoraxCount >= VoraxDatabase.Default.MaxEquipped;
@@ -1037,7 +1037,7 @@ public sealed class EquipmentLoadout
     public bool IsBlockedByVoraxRule(EquipmentInstance item, int slot)
     {
         ValidateSlot(slot);
-        return item.IsVorax && _equipped.Select((e, i) => (e, i)).Any(x => x.i != slot && x.e?.IsVorax == true);
+        return item.IsVorax && _equipped.Select((e, i) => (e, i)).Any(x => x.i != slot && x.e is not null && !ReferenceEquals(x.e, item) && x.e.IsVorax);
     }
 
     /// <summary>装备库中可放入指定槽位的候选物品（排除被双手武器规则限制的武器2武器候选与第二件渴瘾装备）。</summary>
@@ -1065,8 +1065,14 @@ public sealed class EquipmentLoadout
             && !IsBlockedByVoraxRule(_library[index], slot);
     }
 
+    /// <summary>是否允许同一实例同时装备在指定两个槽位：仅单手武器允许同时占武器1与武器2（双持同一把），其余装备与双手武器均不允许。</summary>
+    public static bool CanShareInstanceBetweenSlots(EquipmentInstance item, int otherSlot, int slot)
+        => item.Definition.Category == EquipmentCategory.OneHand
+            && ((otherSlot == Weapon1Slot && slot == Weapon2Slot) || (otherSlot == Weapon2Slot && slot == Weapon1Slot));
+
     /// <summary>
-    /// 把装备库中的指定实例装备到某槽位：实例仍保留在装备库中；若它已装备在其他槽位，则先从原槽位移除再装入新槽位。
+    /// 把装备库中的指定实例装备到某槽位：实例仍保留在装备库中；若它已装备在其他槽位，通常先从原槽位移除再装入新槽位
+    /// （例外：单手武器装入武器1 / 武器2时，若已装在另一武器槽则保留，形成同一把单手武器双持）。
     /// 实例不在装备库、分类与该槽位不匹配，或违反「武器1持双手武器时武器2不能带武器」「最多同时穿戴 1 件渴瘾装备」规则时返回 <c>false</c>（不改变任何状态）。
     /// 当把双手武器装入武器1时，若武器2原本装备了武器（单手 / 双手），会自动卸下武器2的武器（仍保留在装备库）。
     /// </summary>
@@ -1089,7 +1095,7 @@ public sealed class EquipmentLoadout
 
         for (int other = 0; other < SlotCount; other++)
         {
-            if (other != slot && ReferenceEquals(_equipped[other], item))
+            if (other != slot && ReferenceEquals(_equipped[other], item) && !CanShareInstanceBetweenSlots(item, other, slot))
             {
                 _equipped[other] = null;
             }
@@ -1108,7 +1114,10 @@ public sealed class EquipmentLoadout
         return true;
     }
 
-    /// <summary>自动装备：已穿戴则保持不变；否则优先放入第一个可兼容的空槽位，若兼容槽位都已满则替换第一个兼容槽位（跳过被双手武器 / 渴瘾唯一规则限制的槽位）。</summary>
+    /// <summary>
+    /// 自动装备：单手武器只装在一个武器槽且另一武器槽为空且可兼容时，补入另一武器槽实现同一把双持；
+    /// 其余已穿戴情形保持不变。未穿戴时优先放入第一个可兼容的空槽位，若兼容槽位都已满则替换第一个兼容槽位（跳过被双手武器 / 渴瘾唯一规则限制的槽位）。
+    /// </summary>
     public bool EquipAuto(string instanceId)
     {
         int libraryIndex = FindLibraryIndex(instanceId);
@@ -1117,16 +1126,33 @@ public sealed class EquipmentLoadout
             return false;
         }
 
+        EquipmentInstance item = _library[libraryIndex];
+        int equippedSlot = -1;
         for (int slot = 0; slot < SlotCount; slot++)
         {
             if (_equipped[slot] is { } equipped
                 && string.Equals(equipped.InstanceId, instanceId, StringComparison.Ordinal))
             {
-                return true;
+                equippedSlot = slot;
+                break;
             }
         }
 
-        EquipmentInstance item = _library[libraryIndex];
+        if (equippedSlot >= 0)
+        {
+            if (item.Definition.Category == EquipmentCategory.OneHand)
+            {
+                int otherWeaponSlot = equippedSlot == Weapon1Slot ? Weapon2Slot
+                    : equippedSlot == Weapon2Slot ? Weapon1Slot
+                    : -1;
+                if (otherWeaponSlot >= 0 && _equipped[otherWeaponSlot] is null && CanEquip(instanceId, otherWeaponSlot))
+                {
+                    return Equip(instanceId, otherWeaponSlot);
+                }
+            }
+
+            return true;
+        }
         EquipmentCategory category = item.Definition.Category;
         int firstCompatible = -1;
         for (int slot = 0; slot < SlotCount; slot++)

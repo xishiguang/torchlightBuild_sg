@@ -333,6 +333,43 @@ public class BuildAffixListTests
     }
 
     [Fact]
+    public void Build_DualWield_Same_OneHand_ListsTwoSlotGroups_And_DoublesAffixContribution()
+    {
+        var state = new BuildState { Strength = 0 };
+        EquipmentInstance weapon = state.Equipment.Add("claw");
+        EquipmentAffixDefinition strPrefix = weapon.AffixSet!.Prefixes.First(a =>
+            a.DefaultTier.Ranges.Count == 1 && a.DefaultTier.Text.EndsWith("力量", StringComparison.Ordinal));
+        Assert.True(weapon.SetPrefix(0, strPrefix, strPrefix.DefaultTier.Tier));
+
+        Assert.True(state.Equipment.Equip(weapon.InstanceId, EquipmentLoadout.Weapon1Slot));
+        TorchlightBuild.Core.Calculation.StatAffixResult single = TorchlightBuild.Core.Calculation.AffixStatCalculator
+            .Calculate(state, BuildAffixListBuilder.Build(state))[TorchlightBuild.Core.Calculation.CalcAffixStatRow.Strength];
+        Assert.True(single.FlatTotal > 0, "所选力量前缀应被关联计算器识别");
+
+        Assert.True(state.Equipment.Equip(weapon.InstanceId, EquipmentLoadout.Weapon2Slot));
+        BuildAffixList list = BuildAffixListBuilder.Build(state);
+        BuildAffixGroup[] equipGroups = list.Groups.Where(g => g.SourceTab == "装备").ToArray();
+        Assert.Equal(2, equipGroups.Length);
+        Assert.Equal("武器1", equipGroups[0].SourceBadge);
+        Assert.Equal("武器2", equipGroups[1].SourceBadge);
+        Assert.Equal($"武器1 · {weapon.DisplayName}", equipGroups[0].ItemTitle);
+        Assert.Equal($"武器2 · {weapon.DisplayName}", equipGroups[1].ItemTitle);
+        Assert.Equal(equipGroups[0].Lines.Count(l => !l.IsEmpty), equipGroups[1].Lines.Count(l => !l.IsEmpty));
+
+        TorchlightBuild.Core.Calculation.StatAffixResult dual = TorchlightBuild.Core.Calculation.AffixStatCalculator
+            .Calculate(state, list)[TorchlightBuild.Core.Calculation.CalcAffixStatRow.Strength];
+        Assert.Equal(single.FlatTotal * 2, dual.FlatTotal, 6);
+        Assert.Equal(single.PercentTotal * 2, dual.PercentTotal, 6);
+
+        // 卸下武器2后恢复一份
+        Assert.NotNull(state.Equipment.Unequip(EquipmentLoadout.Weapon2Slot));
+        TorchlightBuild.Core.Calculation.StatAffixResult backToSingle = TorchlightBuild.Core.Calculation.AffixStatCalculator
+            .Calculate(state, BuildAffixListBuilder.Build(state))[TorchlightBuild.Core.Calculation.CalcAffixStatRow.Strength];
+        Assert.Equal(single.FlatTotal, backToSingle.FlatTotal, 6);
+        Assert.Equal(single.PercentTotal, backToSingle.PercentTotal, 6);
+    }
+
+    [Fact]
     public void Build_EquippedLegendary_ListsFixedTierAffixesWithAccent()
     {
         var state = new BuildState();
