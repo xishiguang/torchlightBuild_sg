@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using TorchlightBuild.Core.Calculation;
 using TorchlightBuild.Core.Divinities;
@@ -440,12 +441,15 @@ public static class BuildAffixListBuilder
     /// 技能页 · 当前主技能栏携带的激发技能（主动技能中含「激发」标签）与光环技能（被动技能中含「光环」标签）分组：
     /// 每个技能一个分组（徽标为「激发」/「光环」，名称为技能名），按该槽位当前**实际技能等级**（面板等级 + 词缀列表中的「+N XX技能等级」加成）取 <see cref="Skill.TextAt"/> 的效果行
     /// （跳过末尾为「：」的引导标题行、抓取错位的重复消耗文本行及「失去该…效果」条件说明），每条效果带 <c>Lv.等级</c> 徽标；
-    /// 普通主动/被动技能与辅助槽技能不列入。
+    /// 光环技能的效果数值再按**实际光环效果**（通用光环效果 + 仅作用于该技能的专属光环效果，见 <see cref="AuraEffectBonus"/>）放大后写入文本（后续全部计算自动生效），
+    /// 含「光环效果 / 不受光环效果影响」的行原样保留；激发技能不享受光环效果；普通主动/被动技能与辅助槽技能不列入。
     /// </summary>
     private static IEnumerable<BuildAffixGroup> BuildSkillGroups(BuildState state, BuildAffixList skillLevelBasis)
     {
         SkillLoadout loadout = state.Skills;
         IReadOnlyList<SkillLevelBonusSource> levelSources = SkillLevelResolver.CollectSources(skillLevelBasis);
+        StatAffixResult genericAuraEffect = AffixStatCalculator.CalculateAuraEffect(skillLevelBasis);
+        IReadOnlyList<AuraEffectModifier> specificAuraEffects = AuraEffectBonus.CollectSpecific(skillLevelBasis);
         for (int pass = 0; pass < 2; pass++)
         {
             bool isPassive = pass == 1;
@@ -470,27 +474,46 @@ public static class BuildAffixListBuilder
                     .Where(IsSkillAffixEffectLine)
                     .ToList();
 
+                // 光环技能：实际光环效果 = (100 + 通用普通 + 专属普通) × 通用额外乘区；激发技能不享受光环效果
+                double auraActualPercent = 100;
+                if (isPassive)
+                {
+                    double specificPercent = AuraEffectBonus.SumForSkill(specificAuraEffects, skill.Name);
+                    auraActualPercent = AuraEffectBonus.ResolveActualPercent(genericAuraEffect, specificPercent);
+                }
+
+                double auraFactor = auraActualPercent / 100.0;
                 var lines = new List<BuildAffixLine>(effectLines.Count);
                 for (int i = 0; i < effectLines.Count; i++)
                 {
+                    string effectText = isPassive ? AuraEffectBonus.ScaleText(effectLines[i], auraFactor) : effectLines[i];
                     lines.Add(new BuildAffixLine(
                         SlotLabel: $"效果 {i + 1}",
                         TierBadge: $"Lv.{level}",
                         Name: skill.Name,
-                        Text: effectLines[i],
+                        Text: effectText,
                         IsEmpty: false));
+                }
+
+                string subtitle = $"{kindLabel}栏第 {row + 1} 槽 · Lv.{level}";
+                if (isPassive && Math.Abs(auraActualPercent - 100.0) > 1e-9)
+                {
+                    subtitle += $" · 实际光环效果 {FormatAuraNumber(auraActualPercent)}%（效果数值 ×{FormatAuraNumber(auraFactor)}）";
                 }
 
                 yield return new BuildAffixGroup(
                     SourceTab: SkillSourceTab,
                     SourceBadge: tag,
                     ItemTitle: skill.Name,
-                    ItemSubtitle: $"{kindLabel}栏第 {row + 1} 槽 · Lv.{level}",
+                    ItemSubtitle: subtitle,
                     AccentHex: accent,
                     Lines: lines);
             }
         }
     }
+
+    private static string FormatAuraNumber(double value)
+        => Math.Round(value, 2, MidpointRounding.AwayFromZero).ToString("0.##", CultureInfo.InvariantCulture);
 
     /// <summary>
     /// 天赋页 · 单块天赋板分组：只列已投入点数的树节点（徽标 `点数/上限`，文本取该节点描述）与已选中的核心天赋；

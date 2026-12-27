@@ -339,6 +339,19 @@ public static class AffixStatCalculator
             ParalysisEffectRegex, HasParalysisEffectText, ParalysisEffectCapRegex, MatchParalysisEffect);
     }
 
+    /// <summary>
+    /// 仅解析「光环效果」行（通用非专属词缀口径），供光环技能按实际光环效果放大其效果数值时读取
+    /// （<see cref="AuraEffectBonus"/>）；不叠加祝福 / 特性合成贡献，与整表计算中该行口径一致。
+    /// </summary>
+    public static StatAffixResult CalculateAuraEffect(BuildAffixList affixList)
+    {
+        ArgumentNullException.ThrowIfNull(affixList);
+        SegmentItem[] segments = MaterializeSegments(affixList, blessings: null, traitEffects: null);
+        return CalcOtherPercentRow(
+            CalcAffixStatRow.AuraEffect, "光环效果", segments,
+            AuraEffectRegex, HasAuraEffectText, AuraEffectCapRegex);
+    }
+
     /// <summary>把英雄特性解析出的贡献并入指定计算行的合成贡献表（与配置项祝福合成贡献同链路）。</summary>
     private static void MergeTraitContributions(
         Dictionary<CalcAffixStatRow, List<StatAffixContribution>> map,
