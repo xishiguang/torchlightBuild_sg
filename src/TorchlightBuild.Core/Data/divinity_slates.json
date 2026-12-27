@@ -21415,9 +21415,17 @@
     [
      3,
      0
+    ],
+    [
+     4,
+     0
+    ],
+    [
+     5,
+     0
     ]
    ],
-   "shapeName": "4 格直线",
+   "shapeName": "6 格直线",
    "iconUrl": "https://cdn.tlidb.com/UIV2/Common/Icon/UI/Textures/TalentSlate/NoAtlas_112_160/UI_MI_TalantNG_Gold_II1_0_Icon_112.webp",
    "icon": "legendary_space_rift.png",
    "effects": [

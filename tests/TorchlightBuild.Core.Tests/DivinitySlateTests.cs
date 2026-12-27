@@ -178,7 +178,11 @@ public class DivinitySlateTests
         Assert.Equal(1, Db.FindLegendarySlate("sparks_of_moth_fire")!.Shape.CellCount);
         Assert.Equal(2, Db.FindLegendarySlate("fallen_starlight")!.Shape.CellCount);
         Assert.Equal(3, Db.FindLegendarySlate("a_corner_of_divinity")!.Shape.CellCount);
-        Assert.Equal(4, Db.FindLegendarySlate("space_rift")!.Shape.CellCount);
+        DivinityLegendarySlateDefinition spaceRift = Db.FindLegendarySlate("space_rift")!;
+        Assert.Equal(6, spaceRift.Shape.CellCount);
+        Assert.Equal("6 格直线", spaceRift.ShapeName);
+        Assert.Equal(6, spaceRift.Shape.RowCount);
+        Assert.Equal(1, spaceRift.Shape.ColumnCount);
         Assert.Equal(7, Db.FindLegendarySlate("pedigree_of_gods")!.Shape.CellCount);
         Assert.Equal(8, Db.FindLegendarySlate("residence_of_stars")!.Shape.CellCount);
         Assert.Equal(1, Db.FindLegendarySlate("when_sparks_set_the_prairie_ablaze")!.Shape.CellCount);

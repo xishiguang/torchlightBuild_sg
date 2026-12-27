@@ -142,8 +142,8 @@ LEGENDARY_SLATES = [
         "id": "space_rift",
         "slug": "Space_Rift",
         "name": "寰空神隙",
-        "shapeCells": [[0, 0], [1, 0], [2, 0], [3, 0]],
-        "shapeName": "4 格直线",
+        "shapeCells": [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0]],
+        "shapeName": "6 格直线",
     },
     {
         "id": "pedigree_of_gods",
