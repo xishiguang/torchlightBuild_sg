@@ -146,6 +146,81 @@
             <Setter Property="Margin" Value="0,0,0,2" />
         </Style>
 
+        <!-- 单条已选 / 已复制词条（操作弹窗与已装备总览共用） -->
+        <DataTemplate x:Key="DivAffixLineTemplate">
+            <StackPanel Margin="0,0,0,7">
+                <WrapPanel Orientation="Horizontal">
+                    <Border Background="#1E2A3D" CornerRadius="4" Padding="6,1" Margin="0,0,6,0">
+                        <TextBlock Text="{Binding Label}" FontSize="9.5" Foreground="#E8C26A" />
+                    </Border>
+                    <Border Background="#253044" CornerRadius="4" Padding="6,1" Margin="0,0,6,0">
+                        <TextBlock Text="{Binding KindLabel}" FontSize="9.5" Foreground="#C8D1E2" />
+                    </Border>
+                    <Border Background="#2A1F2E" CornerRadius="4" Padding="6,1" Margin="0,0,6,0"
+                            Visibility="{Binding HasCap, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="{Binding CapText}" FontSize="9.5" Foreground="#FFB3B3" />
+                    </Border>
+                    <Border CornerRadius="4" Padding="6,1" Margin="0,0,6,0"
+                            Visibility="{Binding HasStatus, Converter={StaticResource BoolToVisibility}}">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Background" Value="#1F3B2D" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsIneffective}" Value="True">
+                                        <Setter Property="Background" Value="#4A2222" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock Text="{Binding StatusText}" FontSize="9.5" Foreground="#E7F5EE" />
+                    </Border>
+                </WrapPanel>
+                <TextBlock Text="{Binding Text}" FontSize="11" Foreground="#D5DCE8"
+                           TextWrapping="Wrap" Margin="0,3,0,0" />
+                <TextBlock Text="{Binding MetaText}" FontSize="9.5" Foreground="#8C96AB"
+                           TextWrapping="Wrap" Margin="0,2,0,0" />
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- “已装备词条”总览中的一块石板 -->
+        <DataTemplate x:Key="DivAffixSummaryGroupTemplate">
+            <Border Background="#101825" BorderBrush="#263245" BorderThickness="1" CornerRadius="6"
+                    Padding="10,8" Margin="0,0,0,8">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Image Grid.Column="0" Source="{Binding Icon}" Width="20" Height="28" Stretch="Uniform"
+                               Margin="0,0,8,0" VerticalAlignment="Top" />
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold"
+                                       Foreground="#F4F6FA" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding Subtitle}" FontSize="9.5" Foreground="#8C96AB"
+                                       TextWrapping="Wrap" Margin="0,2,0,0" />
+                        </StackPanel>
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding Lines}" ItemTemplate="{StaticResource DivAffixLineTemplate}"
+                                  Margin="0,6,0,0"
+                                  Visibility="{Binding HasLines, Converter={StaticResource BoolToVisibility}}" />
+                    <TextBlock Text="{Binding EmptyText}" FontSize="10.5" Foreground="{StaticResource Brush.TextMuted}"
+                               TextWrapping="Wrap" Margin="0,5,0,0">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ShowEmptyText}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
         <Style x:Key="DivAffixPickItemStyle" TargetType="ListBoxItem">
             <Setter Property="Focusable" Value="False" />
             <Setter Property="Padding" Value="0" />
@@ -314,87 +389,147 @@
                         </StackPanel>
                     </Grid>
 
-                    <Grid Grid.Row="1" Margin="0,8,0,0">
+                    <Grid Grid.Row="1" Margin="0,7,0,0">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="76" />
+                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-                        <TextBlock Grid.Row="0" Grid.Column="0" Text="大类" Style="{StaticResource FieldLabelStyle}"
-                                   FontSize="11.5" VerticalAlignment="Center" Margin="0,0,0,6" />
-                        <ComboBox Grid.Row="0" Grid.Column="1" Height="31" Margin="0,0,0,6"
+                        <TextBlock Text="已装备词条" FontSize="11" Foreground="{StaticResource Brush.TextSecondary}"
+                                   VerticalAlignment="Center" />
+                        <ComboBox Grid.Column="1" Height="30" Margin="8,0,8,0" MinWidth="190"
                                   Style="{StaticResource DivComboBoxStyle}"
                                   DisplayMemberPath="DisplayText"
-                                  ItemsSource="{Binding Categories}"
-                                  SelectedItem="{Binding SelectedCategory, Mode=TwoWay}" />
-                        <TextBlock Grid.Row="1" Grid.Column="0" Text="{Binding SubtypeLabel}" Style="{StaticResource FieldLabelStyle}"
-                                   FontSize="11.5" VerticalAlignment="Center" Margin="0,0,0,6" />
-                        <ComboBox Grid.Row="1" Grid.Column="1" Height="31" Margin="0,0,0,6"
-                                  Style="{StaticResource DivComboBoxStyle}"
-                                  DisplayMemberPath="DisplayText"
-                                  ItemsSource="{Binding Subtypes}"
-                                  SelectedItem="{Binding SelectedSubtype, Mode=TwoWay}" />
-                        <TextBlock Grid.Row="2" Grid.Column="0" Text="形状" Style="{StaticResource FieldLabelStyle}"
-                                   FontSize="11.5" VerticalAlignment="Center" />
-                        <ComboBox Grid.Row="2" Grid.Column="1" Height="31"
-                                  Style="{StaticResource DivComboBoxStyle}"
-                                  DisplayMemberPath="DisplayText"
-                                  ItemsSource="{Binding ShapeOptions}"
-                                  SelectedItem="{Binding SelectedShape, Mode=TwoWay}" />
+                                  ItemsSource="{Binding AffixSummaryCategories}"
+                                  SelectedItem="{Binding SelectedAffixSummaryCategory, Mode=TwoWay}" />
+                        <Button Grid.Column="2" Content="{Binding AffixSummaryToggleText}"
+                                Style="{StaticResource DivSmallButtonStyle}"
+                                Command="{Binding ToggleAffixSummaryCommand}" />
                     </Grid>
 
-                    <Border Grid.Row="2" Background="{StaticResource Brush.PanelInset}"
-                            BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" CornerRadius="6"
-                            Padding="10,9" Margin="0,9,0,0">
-                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                            <StackPanel>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <Image Grid.Column="0" Source="{Binding DetailIcon}" Width="48" Height="68"
-                                           Stretch="Uniform" Margin="0,0,10,0" VerticalAlignment="Top" />
-                                    <StackPanel Grid.Column="1">
-                                        <TextBlock Text="{Binding DetailTitle}" FontSize="14" FontWeight="SemiBold"
-                                                   Foreground="#F4F6FA" TextWrapping="Wrap" />
-                                        <TextBlock Text="{Binding DetailSubtitle}" FontSize="10.5" Foreground="#8C96AB"
-                                                   TextWrapping="Wrap" Margin="0,2,0,0" />
-                                        <TextBlock Text="{Binding DetailCapText}" FontSize="10.5" Foreground="#E8C26A"
-                                                   TextWrapping="Wrap" Margin="0,2,0,0" />
-                                    </StackPanel>
-                                </Grid>
+                    <Grid Grid.Row="2" Margin="0,8,0,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
 
-                                <ItemsControl ItemsSource="{Binding DetailLines}" Margin="0,8,0,0">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Grid Margin="0,0,0,3">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="Auto" />
-                                                    <ColumnDefinition Width="*" />
-                                                </Grid.ColumnDefinitions>
-                                                <TextBlock Text="•" Foreground="#8C96AB" Margin="0,0,5,0" />
-                                                <TextBlock Grid.Column="1" Text="{Binding}" Style="{StaticResource DivTalentLineStyle}" />
-                                            </Grid>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
+                        <Grid Grid.Row="0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="76" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Grid.Column="0" Text="大类" Style="{StaticResource FieldLabelStyle}"
+                                       FontSize="11.5" VerticalAlignment="Center" Margin="0,0,0,6" />
+                            <ComboBox Grid.Row="0" Grid.Column="1" Height="31" Margin="0,0,0,6"
+                                      Style="{StaticResource DivComboBoxStyle}"
+                                      DisplayMemberPath="DisplayText"
+                                      ItemsSource="{Binding Categories}"
+                                      SelectedItem="{Binding SelectedCategory, Mode=TwoWay}" />
+                            <TextBlock Grid.Row="1" Grid.Column="0" Text="{Binding SubtypeLabel}" Style="{StaticResource FieldLabelStyle}"
+                                       FontSize="11.5" VerticalAlignment="Center" Margin="0,0,0,6" />
+                            <ComboBox Grid.Row="1" Grid.Column="1" Height="31" Margin="0,0,0,6"
+                                      Style="{StaticResource DivComboBoxStyle}"
+                                      DisplayMemberPath="DisplayText"
+                                      ItemsSource="{Binding Subtypes}"
+                                      SelectedItem="{Binding SelectedSubtype, Mode=TwoWay}" />
+                            <TextBlock Grid.Row="2" Grid.Column="0" Text="形状" Style="{StaticResource FieldLabelStyle}"
+                                       FontSize="11.5" VerticalAlignment="Center" />
+                            <ComboBox Grid.Row="2" Grid.Column="1" Height="31"
+                                      Style="{StaticResource DivComboBoxStyle}"
+                                      DisplayMemberPath="DisplayText"
+                                      ItemsSource="{Binding ShapeOptions}"
+                                      SelectedItem="{Binding SelectedShape, Mode=TwoWay}" />
+                        </Grid>
 
-                                <TextBlock Text="{Binding DetailAffixSummary}" FontSize="11" Foreground="#E8C26A"
-                                           TextWrapping="Wrap" Margin="0,7,0,0" />
-                                <TextBlock Text="{Binding DetailHint}" FontSize="10.5" Foreground="{StaticResource Brush.TextMuted}"
-                                           TextWrapping="Wrap" Margin="0,5,0,0" />
-                                <Button Content="按当前形状放置审判" Style="{StaticResource DivSmallButtonStyle}"
-                                        Command="{Binding PlaceJudgmentCommand}"
-                                        Visibility="{Binding IsJudgmentSelected, Converter={StaticResource BoolToVisibility}}"
-                                        HorizontalAlignment="Left" Margin="0,8,0,0" />
-                            </StackPanel>
-                        </ScrollViewer>
-                    </Border>
+
+                        <Border Grid.Row="1" Background="{StaticResource Brush.PanelInset}"
+                                BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" CornerRadius="6"
+                                Padding="10,9" Margin="0,9,0,0">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <StackPanel>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Image Grid.Column="0" Source="{Binding DetailIcon}" Width="48" Height="68"
+                                               Stretch="Uniform" Margin="0,0,10,0" VerticalAlignment="Top" />
+                                        <StackPanel Grid.Column="1">
+                                            <TextBlock Text="{Binding DetailTitle}" FontSize="14" FontWeight="SemiBold"
+                                                       Foreground="#F4F6FA" TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding DetailSubtitle}" FontSize="10.5" Foreground="#8C96AB"
+                                                       TextWrapping="Wrap" Margin="0,2,0,0" />
+                                            <TextBlock Text="{Binding DetailCapText}" FontSize="10.5" Foreground="#E8C26A"
+                                                       TextWrapping="Wrap" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <ItemsControl ItemsSource="{Binding DetailLines}" Margin="0,8,0,0">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid Margin="0,0,0,3">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="•" Foreground="#8C96AB" Margin="0,0,5,0" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding}" Style="{StaticResource DivTalentLineStyle}" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <TextBlock Text="{Binding DetailAffixSummary}" FontSize="11" Foreground="#E8C26A"
+                                               TextWrapping="Wrap" Margin="0,7,0,0" />
+                                    <TextBlock Text="{Binding DetailHint}" FontSize="10.5" Foreground="{StaticResource Brush.TextMuted}"
+                                               TextWrapping="Wrap" Margin="0,5,0,0" />
+                                    <Button Content="按当前形状放置审判" Style="{StaticResource DivSmallButtonStyle}"
+                                            Command="{Binding PlaceJudgmentCommand}"
+                                            Visibility="{Binding IsJudgmentSelected, Converter={StaticResource BoolToVisibility}}"
+                                            HorizontalAlignment="Left" Margin="0,8,0,0" />
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Border>
+
+                        <Border Grid.Row="0" Grid.RowSpan="2" Panel.ZIndex="5"
+                                Background="{StaticResource Brush.PanelInset}"
+                                BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" CornerRadius="6"
+                                Padding="10,9"
+                                Visibility="{Binding IsAffixSummaryExpanded, Converter={StaticResource BoolToVisibility}}">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <TextBlock Text="{Binding AffixSummaryHintText}" FontSize="10.5"
+                                           Foreground="{StaticResource Brush.TextSecondary}" TextWrapping="Wrap" />
+                                <ScrollViewer Grid.Row="1" Margin="0,8,0,0"
+                                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                    <ItemsControl ItemsSource="{Binding AffixSummaryGroups}"
+                                                  ItemTemplate="{StaticResource DivAffixSummaryGroupTemplate}" />
+                                </ScrollViewer>
+                                <TextBlock Grid.Row="1" Text="{Binding AffixSummaryEmptyText}" FontSize="11"
+                                           Foreground="{StaticResource Brush.TextMuted}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasAffixSummaryGroups}" Value="False">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
+                        </Border>
+                    </Grid>
                 </Grid>
             </Border>
         </Grid>
@@ -402,10 +537,11 @@
         <!-- ==================== 已放置石板操作弹窗 ==================== -->
         <Grid Background="#D90A111B"
               Visibility="{Binding IsActionModalOpen, Converter={StaticResource BoolToVisibility}}">
-            <Border Style="{StaticResource CardStyle}" Width="560" MaxHeight="580" Padding="18,14"
+            <Border Style="{StaticResource CardStyle}" Width="590" MaxHeight="600" Padding="18,14"
                     HorizontalAlignment="Center" VerticalAlignment="Center">
                 <Grid>
                     <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
@@ -433,7 +569,7 @@
                         </StackPanel>
                     </Grid>
 
-                    <ScrollViewer Grid.Row="1" MaxHeight="180" Margin="0,10,0,0"
+                    <ScrollViewer Grid.Row="1" MaxHeight="100" Margin="0,10,0,0"
                                   VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <ItemsControl ItemsSource="{Binding ActionLines}">
                             <ItemsControl.ItemTemplate>
@@ -454,7 +590,30 @@
                     <TextBlock Grid.Row="2" Text="{Binding ActionAffixSummary}" FontSize="11.5" Foreground="#E8C26A"
                                Margin="0,8,0,0" TextWrapping="Wrap" />
 
-                    <StackPanel Grid.Row="3" Margin="0,10,0,0"
+                    <StackPanel Grid.Row="3" Margin="0,8,0,0">
+                        <TextBlock Text="已选词条" FontSize="11" FontWeight="SemiBold" Foreground="#D5DCE8" />
+                        <ScrollViewer Margin="0,5,0,0" MaxHeight="130"
+                                      Visibility="{Binding HasActionAffixLines, Converter={StaticResource BoolToVisibility}}"
+                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <ItemsControl ItemsSource="{Binding ActionAffixLines}"
+                                          ItemTemplate="{StaticResource DivAffixLineTemplate}" />
+                        </ScrollViewer>
+                        <TextBlock Text="{Binding ActionAffixEmptyText}" FontSize="10.5"
+                                   Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap" Margin="0,5,0,0">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasActionAffixLines}" Value="False">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
+
+                    <StackPanel Grid.Row="4" Margin="0,10,0,0"
                                 Visibility="{Binding ActionCanAdjustJudgment, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock Text="审判位置：四个标记位置中空缺一格（占用其余三格）"
                                    FontSize="11" Foreground="#C8D1E2" TextWrapping="Wrap" />
@@ -473,10 +632,10 @@
                         </ItemsControl>
                     </StackPanel>
 
-                    <TextBlock Grid.Row="4" Text="{Binding ActionMessage}" FontSize="10.5" Foreground="#FF9A9A"
+                    <TextBlock Grid.Row="5" Text="{Binding ActionMessage}" FontSize="10.5" Foreground="#FF9A9A"
                                Margin="0,8,0,0" TextWrapping="Wrap" />
 
-                    <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+                    <StackPanel Grid.Row="6" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
                         <Button Content="编辑词条" Style="{StaticResource PrimaryButtonStyle}"
                                 Command="{Binding OpenAffixEditorCommand}"
                                 Visibility="{Binding ActionCanEditAffixes, Converter={StaticResource BoolToVisibility}}"

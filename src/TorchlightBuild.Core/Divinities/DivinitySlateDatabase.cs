@@ -8,7 +8,7 @@ namespace TorchlightBuild.Core.Divinities;
 /// （由 <c>tools/fetch_tlidb_divinity_slates.py</c> 从 tlidb「神格石板」页与各详情页抓取生成）。
 /// <para>
 /// 包含基础规则、24 格棋盘布局、6 种四格形状、6 类非传奇神格石板（绑定六神天赋页）、
-/// 957 条非传奇天赋（含 27 条新神额外中型天赋）、163 条核心天赋、7 件传奇神格石板与冥王分类摘要。
+/// 930 条非传奇天赋（仅六神标准池）、190 条核心天赋（含 36 条新神核心）、7 件传奇神格石板与冥王分类摘要。
 /// </para>
 /// </summary>
 public sealed class DivinitySlateDatabase
@@ -104,13 +104,13 @@ public sealed class DivinitySlateDatabase
     /// <summary>六类非传奇神格石板（狩猎 / 欺诈 / 知识 / 征战 / 机械 / 巨力）。</summary>
     public IReadOnlyList<DivinitySlateTypeDefinition> NonLegendaryTypes { get; }
 
-    /// <summary>957 条非传奇天赋（小型 395 / 中型 312 / 传奇中型 250；含 27 条 IsExtra 的新神中型）。</summary>
+    /// <summary>930 条非传奇天赋（小型 395 / 中型 285 / 传奇中型 250；不含新神）。</summary>
     public IReadOnlyList<DivinitySlateTalentDefinition> NonLegendaryTalents { get; }
 
-    /// <summary>27 条新神中型天赋（不归入六类标准石板，单独保留）。</summary>
+    /// <summary>27 条新神核心天赋（CoreLevel null，只能出现在神之谱系的一级 / 二级核心槽；与 9 条新神核心共 36 条）。</summary>
     public IReadOnlyList<DivinitySlateTalentDefinition> ExtraTalents { get; }
 
-    /// <summary>163 条核心天赋（只能出现在神之谱系上）。</summary>
+    /// <summary>190 条核心天赋（原有 163 条 + 27 条新神核心；只能出现在神之谱系上）。</summary>
     public IReadOnlyList<DivinitySlateTalentDefinition> CoreTalents { get; }
 
     /// <summary>7 件传奇神格石板。</summary>
@@ -135,7 +135,7 @@ public sealed class DivinitySlateDatabase
 
     public int NetherKingTypeCount => NetherKingTypes.Count;
 
-    /// <summary>编年史「非传奇神格石板 /1236」包含的总条目：957 天赋 + 163 核心 + 116 冥王。</summary>
+    /// <summary>编年史「非传奇神格石板 /1236」包含的总条目：930 非传奇 + 190 核心 + 116 冥王 = 1236（新神 27 条从非传奇改归核心，总数不变）。</summary>
     public int TotalTalentPoolCount => NonLegendaryTalents.Count + CoreTalents.Count + NetherKingAffixCount;
 
     public bool HasCoreTalents => CoreTalents.Count > 0;
@@ -282,16 +282,8 @@ public sealed class DivinitySlateDatabase
         }
 
         var extraTalents = payload.ExtraTalents is null
-            ? regularTalents.Where(t => t.IsExtra).ToList()
-            : payload.ExtraTalents.Select(dto =>
-            {
-                if (!DivinitySlateLabels.TryParseKind(dto.KindKey, out DivinitySlateTalentKind kind))
-                {
-                    kind = DivinitySlateTalentKind.Medium;
-                }
-
-                return BuildTalent(dto, kind);
-            }).ToList();
+            ? coreTalents.Where(t => t.IsExtra).ToList()
+            : payload.ExtraTalents.Select(dto => BuildTalent(dto, DivinitySlateTalentKind.Core)).ToList();
 
         var legendaries = new List<DivinityLegendarySlateDefinition>(payload.LegendarySlates.Count);
         foreach (LegendaryDto dto in payload.LegendarySlates)
@@ -354,14 +346,14 @@ public sealed class DivinitySlateDatabase
             }
         }
 
-        if (regularTalents.Count != 957)
+        if (regularTalents.Count != 930)
         {
-            throw new InvalidDataException($"非传奇天赋应为 957 条，实际 {regularTalents.Count}。");
+            throw new InvalidDataException($"非传奇天赋应为 930 条（不含新神），实际 {regularTalents.Count}。");
         }
 
-        if (coreTalents.Count != 163)
+        if (coreTalents.Count != 190)
         {
-            throw new InvalidDataException($"核心天赋应为 163 条，实际 {coreTalents.Count}。");
+            throw new InvalidDataException($"核心天赋应为 190 条（含 27 条新神核心），实际 {coreTalents.Count}。");
         }
 
         if (legendaries.Count != 7)

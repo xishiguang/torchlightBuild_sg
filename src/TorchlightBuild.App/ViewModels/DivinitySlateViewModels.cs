@@ -63,6 +63,15 @@ public sealed class DivinityAffixChoiceViewModel
         SourceLabel = "冥王天赋点";
     }
 
+    public DivinityAffixChoiceViewModel(DivinityCopyDirection direction)
+    {
+        CopyDirection = direction;
+        Id = direction.ChoiceId();
+        Text = direction.EffectText();
+        KindLabel = "方向";
+        SourceLabel = "星星蛾火";
+    }
+
     public string Id { get; }
 
     public string Text { get; }
@@ -83,9 +92,34 @@ public sealed class DivinityAffixChoiceViewModel
 
     public bool IsNetherKingAffix => NetherAffix is not null;
 
+    public bool IsCopyDirection => CopyDirection is not null;
+
+    public DivinityCopyDirection? CopyDirection { get; }
+
     public DivinitySlateTalentDefinition? Talent { get; }
 
     public NetherKingDivinityAffixDefinition? NetherAffix { get; }
+
+    /// <summary>转为 Core 层引用，供复制结算 / 后续计算使用。</summary>
+    public DivinityAffixReference ToReference()
+    {
+        if (CopyDirection is DivinityCopyDirection direction)
+        {
+            return DivinityAffixReference.ForDirection(direction);
+        }
+
+        if (NetherAffix is not null)
+        {
+            return DivinityAffixReference.ForNether(NetherAffix);
+        }
+
+        if (Talent is not null)
+        {
+            return DivinityAffixReference.ForTalent(Talent);
+        }
+
+        throw new InvalidOperationException($"词条 {Id} 缺少底层引用。");
+    }
 
     public override string ToString() => Text;
 }
@@ -151,6 +185,84 @@ public sealed class DivinityJudgmentPositionOptionViewModel : ObservableObject
         get => _isSelected;
         set => SetProperty(ref _isSelected, value);
     }
+}
+
+
+/// <summary>一条展示用的已选 / 已复制词条。</summary>
+public sealed class DivinityAffixLineViewModel
+{
+    public DivinityAffixLineViewModel(
+        string label,
+        string kindLabel,
+        string text,
+        string metaText,
+        string statusText,
+        string capText,
+        bool isCopied,
+        bool isIneffective)
+    {
+        Label = label;
+        KindLabel = kindLabel;
+        Text = text;
+        MetaText = metaText;
+        StatusText = statusText;
+        CapText = capText;
+        IsCopied = isCopied;
+        IsIneffective = isIneffective;
+    }
+
+    /// <summary>槽位名称，如「天赋词缀 1」「复制方向」「复制」。</summary>
+    public string Label { get; }
+
+    public string KindLabel { get; }
+
+    public string Text { get; }
+
+    public string MetaText { get; }
+
+    public string StatusText { get; }
+
+    public string CapText { get; }
+
+    public bool HasCap => !string.IsNullOrWhiteSpace(CapText);
+
+    public bool HasStatus => !string.IsNullOrWhiteSpace(StatusText);
+
+    public bool IsCopied { get; }
+
+    public bool IsIneffective { get; }
+}
+
+/// <summary>“已装备词条”明细中的一块石板。</summary>
+public sealed class DivinityEquippedSlateGroupViewModel
+{
+    public DivinityEquippedSlateGroupViewModel(
+        string title,
+        string subtitle,
+        ImageSource? icon,
+        IReadOnlyList<DivinityAffixLineViewModel> lines,
+        string emptyText)
+    {
+        Title = title;
+        Subtitle = subtitle;
+        Icon = icon;
+        Lines = lines;
+        EmptyText = emptyText;
+    }
+
+    public string Title { get; }
+
+    public string Subtitle { get; }
+
+    public ImageSource? Icon { get; }
+
+    public IReadOnlyList<DivinityAffixLineViewModel> Lines { get; }
+
+    public string EmptyText { get; }
+
+    public bool HasLines => Lines.Count > 0;
+
+    public bool ShowEmptyText => Lines.Count == 0;
 }
 
 /// <summary>棋盘的 36 个 6×6 网格位置（其中 24 个是黑色可放置格，其余 12 个隐藏）。</summary>

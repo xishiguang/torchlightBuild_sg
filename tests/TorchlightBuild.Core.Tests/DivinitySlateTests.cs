@@ -3,7 +3,7 @@ using Xunit;
 
 namespace TorchlightBuild.Core.Tests;
 
-/// <summary>校验神格石板数据（tlidb 六类非传奇 / 7 传奇 / 163 核心 / 冥王分类）与 24 格棋盘摆放规则。</summary>
+/// <summary>校验神格石板数据（tlidb 六类非传奇 / 7 传奇 / 190 核心（含新神 36）/ 冥王分类）与 24 格棋盘摆放规则。</summary>
 public class DivinitySlateTests
 {
     private static readonly DivinitySlateDatabase Db = DivinitySlateDatabase.Default;
@@ -15,9 +15,9 @@ public class DivinitySlateTests
         Assert.Equal(6, Db.ShapeCount);
         Assert.Equal(36, Db.NonLegendaryTypes.Sum(t => t.Shapes.Count));
         Assert.Equal(36, Db.NonLegendaryTypes.SelectMany(t => t.Shapes).Select(s => s.ItemId).Distinct().Count());
-        Assert.Equal(957, Db.NonLegendaryTalents.Count);
+        Assert.Equal(930, Db.NonLegendaryTalents.Count);
         Assert.Equal(27, Db.ExtraTalents.Count);
-        Assert.Equal(163, Db.CoreTalentCount);
+        Assert.Equal(190, Db.CoreTalentCount);
         Assert.Equal(7, Db.LegendarySlateCount);
         Assert.Equal(3, Db.NetherKingTypeCount);
         Assert.Equal(116, Db.NetherKingAffixCount);
@@ -26,9 +26,9 @@ public class DivinitySlateTests
         Assert.Equal(3, Db.NetherKingSlotCount);
 
         Assert.Equal(395, Db.NonLegendaryTalents.Count(t => t.Kind == DivinitySlateTalentKind.Small));
-        Assert.Equal(312, Db.NonLegendaryTalents.Count(t => t.Kind == DivinitySlateTalentKind.Medium));
+        Assert.Equal(285, Db.NonLegendaryTalents.Count(t => t.Kind == DivinitySlateTalentKind.Medium));
         Assert.Equal(250, Db.NonLegendaryTalents.Count(t => t.Kind == DivinitySlateTalentKind.LegendaryMedium));
-        Assert.Equal(27, Db.NonLegendaryTalents.Count(t => t.IsExtra));
+        Assert.Equal(0, Db.NonLegendaryTalents.Count(t => t.IsExtra));
     }
 
     [Fact]
@@ -67,6 +67,9 @@ public class DivinitySlateTests
         Assert.Contains(Db.NonLegendaryTalents, t => t.GodName == "狩猎之神" && t.CategoryId == "hunting");
         Assert.All(Db.ExtraTalents, t => Assert.True(t.IsExtra));
         Assert.All(Db.ExtraTalents, t => Assert.Equal("new-god", t.CategoryId));
+        Assert.All(Db.ExtraTalents, t => Assert.Equal(DivinitySlateTalentKind.Core, t.Kind));
+        Assert.Equal(36, Db.CoreTalents.Count(t => t.CategoryId == "new-god"));
+        Assert.Equal(36, Db.CoreTalents.Count(t => t.GroupName == "新神"));
     }
 
     [Fact]
@@ -123,7 +126,7 @@ public class DivinitySlateTests
     [Fact]
     public void Core_Talents_Are_Limited_To_Pedigree_Of_Gods()
     {
-        Assert.Equal(163, Db.CoreTalents.Count);
+        Assert.Equal(190, Db.CoreTalents.Count);
         Assert.All(Db.CoreTalents, t =>
         {
             Assert.Equal(DivinitySlateTalentKind.Core, t.Kind);
@@ -132,12 +135,12 @@ public class DivinitySlateTests
             Assert.DoesNotContain("神格生效上限", t.Text);
         });
         Assert.Equal(141, Db.CoreTalents.Count(t => t.Cap == 1));
-        Assert.Equal(22, Db.CoreTalents.Count(t => t.Cap is null));
-        Assert.Equal(9, Db.CoreTalents.Count(t => t.GroupName == "新神"));
+        Assert.Equal(49, Db.CoreTalents.Count(t => t.Cap is null));
+        Assert.Equal(36, Db.CoreTalents.Count(t => t.GroupName == "新神"));
         Assert.Equal(22, Db.CoreTalents.Count(t => t.GroupName.Length == 0));
         Assert.Equal(18, Db.CoreTalents.Count(t => t.CoreLevel == 1));
         Assert.Equal(136, Db.CoreTalents.Count(t => t.CoreLevel == 2));
-        Assert.Equal(9, Db.CoreTalents.Count(t => t.CoreLevel is null));
+        Assert.Equal(36, Db.CoreTalents.Count(t => t.CoreLevel is null));
         Assert.Contains(Db.CoreTalents, t => t.Name == "万界如常" && t.GroupName == "新神" && t.Cap == 1);
         Assert.Contains(Db.CoreTalents, t => t.Name == "一荣俱荣" && t.GroupName.Length == 0);
         Assert.Contains("神之谱系", Db.Rules.CoreTalentRule);
@@ -416,8 +419,13 @@ public class DivinitySlateTests
             Assert.False(rule.AllowCore);
             Assert.Equal("hunting", rule.CategoryId);
         });
-        Assert.Empty(DivinitySlateAffixRules.ForLegendary("sparks_of_moth_fire"));
+        var spark = DivinitySlateAffixRules.ForLegendary("sparks_of_moth_fire");
+        Assert.Single(spark);
+        Assert.True(spark[0].AllowCopyDirection);
+        Assert.False(spark[0].AllowSmall || spark[0].AllowMedium || spark[0].AllowLegendaryMedium || spark[0].AllowCore);
+        Assert.Empty(DivinitySlateAffixRules.ForLegendary("when_sparks_set_the_prairie_ablaze"));
         Assert.Empty(DivinitySlateAffixRules.ForLegendary("space_rift"));
+        Assert.Empty(DivinitySlateAffixRules.ForLegendary("residence_of_stars"));
         Assert.Equal(4, DivinitySlateAffixRules.ForLegendary("fallen_starlight").Count);
         Assert.Equal(2, DivinitySlateAffixRules.ForLegendary("a_corner_of_divinity").Count);
         Assert.Equal(4, DivinitySlateAffixRules.ForLegendary("pedigree_of_gods").Count);
@@ -436,6 +444,16 @@ public class DivinitySlateTests
         Assert.False(pedigree[2].AllowsTalent(core2));
         Assert.True(pedigree[3].AllowsTalent(core2));
         Assert.False(pedigree[3].AllowsTalent(core1));
+
+        // 新神 36 条全部是核心天赋：只能进神之谱系的核心槽，不能进小型 / 中型槽。
+        DivinitySlateTalentDefinition newGodCore = Db.CoreTalents.First(t => t.CategoryId == "new-god");
+        Assert.Equal(DivinitySlateTalentKind.Core, newGodCore.Kind);
+        Assert.False(pedigree[0].AllowsTalent(newGodCore));
+        Assert.False(pedigree[1].AllowsTalent(newGodCore));
+        Assert.True(pedigree[2].AllowsTalent(newGodCore));
+        Assert.True(pedigree[3].AllowsTalent(newGodCore));
+        Assert.All(DivinitySlateAffixRules.ForNonLegendary("hunting"), rule => Assert.False(rule.AllowsTalent(newGodCore)));
+        Assert.All(fallen, rule => Assert.False(rule.AllowsTalent(newGodCore)));
 
         DivinitySlateTalentDefinition huntingSmall = Db.TalentsForCategory("hunting").First(t => t.Kind == DivinitySlateTalentKind.Small);
         DivinitySlateTalentDefinition mightSmall = Db.TalentsForCategory("might").First(t => t.Kind == DivinitySlateTalentKind.Small);
@@ -480,6 +498,158 @@ public class DivinitySlateTests
         Assert.False(board.TryReplaceShape(placed.InstanceId, defaultShape, 1, 1, out reason));
         Assert.Contains("重叠", reason);
         Assert.True(board.IsCellOccupied(4, 1));
+    }
+
+    [Fact]
+    public void Star_Moth_Fire_Copies_Last_Talent_From_Selected_Direction_And_Never_Copies_Core()
+    {
+        var board = new DivinitySlateBoard();
+        DivinityPlacedSlate star = PlaceOneCell(board, "sparks_of_moth_fire", "星星蛾火", 2, 2);
+        DivinityPlacedSlate source = PlaceOneCell(board, "fallen_starlight", "源石板", 1, 2);
+        DivinityPlacedSlate below = PlaceOneCell(board, "fallen_starlight", "下侧石板", 3, 2);
+
+        DivinitySlateTalentDefinition small = Db.NonLegendaryTalents.First(t => t.Kind == DivinitySlateTalentKind.Small);
+        DivinitySlateTalentDefinition medium = Db.NonLegendaryTalents.First(t => t.Kind == DivinitySlateTalentKind.Medium);
+        DivinitySlateTalentDefinition core = Db.CoreTalents.First(t => t.Cap == 1);
+
+        var starSelections = new DivinityAffixReference?[] { DivinityAffixReference.ForDirection(DivinityCopyDirection.Up) };
+        var upSourceSelections = new DivinityAffixReference?[]
+        {
+            DivinityAffixReference.ForTalent(small),
+            DivinityAffixReference.ForTalent(medium),
+        };
+        var belowSourceSelections = new DivinityAffixReference?[]
+        {
+            DivinityAffixReference.ForTalent(medium),
+            DivinityAffixReference.ForTalent(core),
+        };
+
+        var result = DivinityCopyResolver.Resolve(board, new Dictionary<string, IReadOnlyList<DivinityAffixReference?>>
+        {
+            [star.InstanceId] = starSelections,
+            [source.InstanceId] = upSourceSelections,
+            [below.InstanceId] = belowSourceSelections,
+        });
+
+        DivinitySlateAffixResolution starResolution = result.Slates.Single(s => s.Placement.InstanceId == star.InstanceId);
+        Assert.Equal(DivinityCopyDirection.Up, starResolution.CopyDirection);
+        DivinityAffixEffect copied = Assert.Single(starResolution.Copied);
+        Assert.True(copied.IsCopied);
+        Assert.True(copied.IsEffective);
+        Assert.Equal(medium.Id, copied.Reference.Id);
+        Assert.Equal("源石板", copied.SourcePlacementName);
+        Assert.Empty(result.Slates.Single(s => s.Placement.InstanceId == below.InstanceId).Copied);
+
+        // 未选择方向时不复制。
+        var noDirection = DivinityCopyResolver.Resolve(board, new Dictionary<string, IReadOnlyList<DivinityAffixReference?>>
+        {
+            [source.InstanceId] = upSourceSelections,
+            [below.InstanceId] = belowSourceSelections,
+        });
+        Assert.Empty(noDirection.Slates.Single(s => s.Placement.InstanceId == star.InstanceId).Copied);
+    }
+
+    [Fact]
+    public void Moth_Fire_Prairie_Copies_All_Adjacent_Last_Talents_And_Marks_Capped_Legendary_Ineffective()
+    {
+        var board = new DivinitySlateBoard();
+        DivinityPlacedSlate prairie = PlaceOneCell(board, "when_sparks_set_the_prairie_ablaze", "蛾火燎原之刻", 2, 2);
+        DivinityPlacedSlate diagonal = PlaceOneCell(board, "fallen_starlight", "斜邻石板", 1, 1);
+        DivinityPlacedSlate right = PlaceOneCell(board, "fallen_starlight", "右侧石板", 2, 3);
+        DivinityPlacedSlate coreNeighbor = PlaceOneCell(board, "fallen_starlight", "核心石板", 3, 2);
+
+        DivinitySlateTalentDefinition small = Db.NonLegendaryTalents.First(t => t.Kind == DivinitySlateTalentKind.Small);
+        DivinitySlateTalentDefinition medium = Db.NonLegendaryTalents.First(t => t.Kind == DivinitySlateTalentKind.Medium);
+        DivinitySlateTalentDefinition cappedLegendary = Db.NonLegendaryTalents.First(t => t.Kind == DivinitySlateTalentKind.LegendaryMedium && t.Cap == 1);
+        DivinitySlateTalentDefinition core = Db.CoreTalents.First(t => t.Cap == 1);
+
+        var result = DivinityCopyResolver.Resolve(board, new Dictionary<string, IReadOnlyList<DivinityAffixReference?>>
+        {
+            [prairie.InstanceId] = Array.Empty<DivinityAffixReference?>(),
+            [diagonal.InstanceId] = new DivinityAffixReference?[]
+            {
+                DivinityAffixReference.ForTalent(small),
+                DivinityAffixReference.ForTalent(cappedLegendary),
+            },
+            [right.InstanceId] = new DivinityAffixReference?[]
+            {
+                DivinityAffixReference.ForTalent(medium),
+            },
+            [coreNeighbor.InstanceId] = new DivinityAffixReference?[]
+            {
+                DivinityAffixReference.ForTalent(core),
+            },
+        });
+
+        IReadOnlyList<DivinityAffixEffect> copied = result.Slates.Single(s => s.Placement.InstanceId == prairie.InstanceId).Copied;
+        Assert.Equal(2, copied.Count);
+        DivinityAffixEffect capped = copied.Single(c => c.Reference.Id == cappedLegendary.Id);
+        Assert.True(capped.IsCopied);
+        Assert.False(capped.IsEffective);
+        Assert.Contains("神格生效上限", capped.IneffectiveReason);
+        Assert.Equal("斜邻石板", capped.SourcePlacementName);
+        DivinityAffixEffect effective = copied.Single(c => c.Reference.Id == medium.Id);
+        Assert.True(effective.IsEffective);
+        Assert.Equal("右侧石板", effective.SourcePlacementName);
+
+        // 核心不可复制，即使它是该相邻石板的最后一条天赋。
+        Assert.DoesNotContain(copied, c => c.Reference.IsCore);
+    }
+
+    [Fact]
+    public void Space_Rift_Copies_Qualifying_Middle_Left_Right_Groups_Only()
+    {
+        var board = new DivinitySlateBoard();
+        DivinityPlacedSlate rift = PlaceOneCell(board, "space_rift", "寰空神隙", 2, 2);
+        DivinityPlacedSlate left = PlaceOneCell(board, "fallen_starlight", "左侧石板", 2, 1);
+        DivinityPlacedSlate right = PlaceOneCell(board, "fallen_starlight", "右侧石板", 2, 3);
+
+        DivinitySlateTalentDefinition small = Db.NonLegendaryTalents.First(t => t.Kind == DivinitySlateTalentKind.Small);
+        DivinitySlateTalentDefinition medium = Db.NonLegendaryTalents.First(t => t.Kind == DivinitySlateTalentKind.Medium);
+        DivinitySlateTalentDefinition cappedLegendary = Db.NonLegendaryTalents.First(t => t.Kind == DivinitySlateTalentKind.LegendaryMedium && t.Cap == 1);
+        DivinitySlateTalentDefinition core = Db.CoreTalents.First(t => t.Cap == 1);
+        NetherKingDivinityAffixDefinition pinnacle = NetherKingDivinityDatabase.Default.Affixes.First(a => a.Kind == NetherKingDivinityAffixKind.Pinnacle);
+
+        var result = DivinityCopyResolver.Resolve(board, new Dictionary<string, IReadOnlyList<DivinityAffixReference?>>
+        {
+            [rift.InstanceId] = Array.Empty<DivinityAffixReference?>(),
+            [left.InstanceId] = new DivinityAffixReference?[]
+            {
+                DivinityAffixReference.ForTalent(small),
+                DivinityAffixReference.ForTalent(medium),
+                DivinityAffixReference.ForTalent(core),
+            },
+            [right.InstanceId] = new DivinityAffixReference?[]
+            {
+                DivinityAffixReference.ForTalent(cappedLegendary),
+                DivinityAffixReference.ForNether(pinnacle),
+            },
+        });
+
+        IReadOnlyList<DivinityAffixEffect> copied = result.Slates.Single(s => s.Placement.InstanceId == rift.InstanceId).Copied;
+        Assert.False(anyCore(copied));
+        Assert.Contains(copied, c => c.Reference.Id == medium.Id && c.IsEffective);
+        Assert.Contains(copied, c => c.Reference.Id == cappedLegendary.Id && !c.IsEffective);
+        Assert.Contains(copied, c => c.Reference.Id == pinnacle.Id && c.IsEffective);
+        Assert.DoesNotContain(copied, c => c.Reference.Id == small.Id);
+        Assert.All(copied, c => Assert.False(c.Reference.IsCore));
+
+        static bool anyCore(IReadOnlyList<DivinityAffixEffect> effects) => effects.Any(e => e.Reference.IsCore);
+    }
+
+    private static DivinityPlacedSlate PlaceOneCell(DivinitySlateBoard board, string slateId, string displayName, int row, int column)
+    {
+        var shape = new DivinitySlateShape("test-one-cell", "1 格", new[] { new DivinityBoardCell(0, 0) });
+        var request = new DivinitySlatePlacementRequest
+        {
+            Kind = DivinitySlateKind.Legendary,
+            SlateId = slateId,
+            DisplayName = displayName,
+            Shape = shape,
+            CategoryId = "legendary",
+        };
+        Assert.True(board.TryPlace(request, row, column, out DivinityPlacedSlate? placed, out string? reason), reason);
+        return placed!;
     }
 
 }

@@ -37,21 +37,28 @@ public sealed class DivinitySlatesViewModel : ObservableObject
     private readonly DivinitySlateBoard _board = new();
     private readonly Dictionary<string, List<DivinityAffixChoiceViewModel?>> _affixSelections = new(StringComparer.Ordinal);
     private readonly List<DivinitySelectOptionViewModel> _categories;
+    private readonly List<DivinitySelectOptionViewModel> _affixSummaryCategories;
 
     private IReadOnlyList<DivinitySelectOptionViewModel> _subtypes = Array.Empty<DivinitySelectOptionViewModel>();
     private IReadOnlyList<DivinitySelectOptionViewModel> _shapeOptions = Array.Empty<DivinitySelectOptionViewModel>();
     private DivinitySelectOptionViewModel _selectedCategory;
+    private DivinitySelectOptionViewModel _selectedAffixSummaryCategory;
     private DivinitySelectOptionViewModel? _selectedSubtype;
     private DivinitySelectOptionViewModel? _selectedShape;
     private SelectedSlateInfo? _selectedInfo;
 
     private IReadOnlyList<DivinityBoardCellViewModel> _boardCells = Array.Empty<DivinityBoardCellViewModel>();
     private string _statusText = "选择大类、天赋 / 种类与形状后，点击棋盘黑色空格放置。";
+    private bool _isAffixSummaryExpanded;
+    private IReadOnlyList<DivinityEquippedSlateGroupViewModel> _affixSummaryGroups = Array.Empty<DivinityEquippedSlateGroupViewModel>();
+    private string _affixSummaryEmptyText = "尚未装备神格石板。";
 
     private bool _isActionModalOpen;
     private DivinityPlacedSlate? _actionPlacement;
     private string _actionMessage = string.Empty;
     private IReadOnlyList<DivinityJudgmentPositionOptionViewModel> _judgmentPositionOptions = Array.Empty<DivinityJudgmentPositionOptionViewModel>();
+    private IReadOnlyList<DivinityAffixLineViewModel> _actionAffixLines = Array.Empty<DivinityAffixLineViewModel>();
+    private string _actionAffixEmptyText = "尚未选择或复制词条";
 
     private bool _isAffixEditorOpen;
     private DivinityPlacedSlate? _editingPlacement;
@@ -79,8 +86,18 @@ public sealed class DivinitySlatesViewModel : ObservableObject
             new("nether", "冥王神格石板", DivinitySlateKind.NetherKing),
         };
         _selectedCategory = _categories[0];
+        _affixSummaryCategories = new List<DivinitySelectOptionViewModel>
+        {
+            new("all", "全部已装备石板"),
+            new("nonlegendary", "非传奇神格"),
+            new("legendary", "传奇神格"),
+            new("nether", "冥王神格"),
+            new("copied", "复制效果"),
+        };
+        _selectedAffixSummaryCategory = _affixSummaryCategories[0];
 
         ClearBoardCommand = new RelayCommand(ClearBoard);
+        ToggleAffixSummaryCommand = new RelayCommand(() => IsAffixSummaryExpanded = !IsAffixSummaryExpanded);
         PlaceJudgmentCommand = new RelayCommand(TryPlaceSelectedJudgment);
         CloseActionModalCommand = new RelayCommand(CloseActionModal);
         RemoveActionPlacementCommand = new RelayCommand(RemoveActionPlacement);
@@ -285,6 +302,53 @@ public sealed class DivinitySlatesViewModel : ObservableObject
     public RelayCommand RemoveActionPlacementCommand { get; }
 
     public RelayCommand OpenAffixEditorCommand { get; }
+
+    public IReadOnlyList<DivinityAffixLineViewModel> ActionAffixLines => _actionAffixLines;
+
+    public bool HasActionAffixLines => _actionAffixLines.Count > 0;
+
+    public string ActionAffixEmptyText => _actionAffixEmptyText;
+
+    // ==================== 已装备词条总览 ====================
+
+    public IReadOnlyList<DivinitySelectOptionViewModel> AffixSummaryCategories => _affixSummaryCategories;
+
+    public DivinitySelectOptionViewModel SelectedAffixSummaryCategory
+    {
+        get => _selectedAffixSummaryCategory;
+        set
+        {
+            if (value is not null && SetProperty(ref _selectedAffixSummaryCategory, value))
+            {
+                RefreshAffixSummary();
+            }
+        }
+    }
+
+    public bool IsAffixSummaryExpanded
+    {
+        get => _isAffixSummaryExpanded;
+        set
+        {
+            if (SetProperty(ref _isAffixSummaryExpanded, value))
+            {
+                OnPropertyChanged(nameof(AffixSummaryToggleText));
+                RefreshAffixSummary();
+            }
+        }
+    }
+
+    public string AffixSummaryToggleText => IsAffixSummaryExpanded ? "收起明细 ▴" : "展开明细 ▾";
+
+    public RelayCommand ToggleAffixSummaryCommand { get; }
+
+    public IReadOnlyList<DivinityEquippedSlateGroupViewModel> AffixSummaryGroups => _affixSummaryGroups;
+
+    public bool HasAffixSummaryGroups => _affixSummaryGroups.Count > 0;
+
+    public string AffixSummaryEmptyText => _affixSummaryEmptyText;
+
+    public string AffixSummaryHintText => "含复制效果：核心天赋不可复制；复制后达到神格生效上限的词条仍显示，但标记为已复制但无效。";
 
     // ==================== 词条编辑弹窗 ====================
 
@@ -696,6 +760,11 @@ public sealed class DivinitySlatesViewModel : ObservableObject
         _actionPlacement = placement;
         ActionMessage = string.Empty;
         _isActionModalOpen = true;
+        DivinityBoardAffixResolution resolution = BuildAffixResolution();
+        DivinitySlateAffixResolution? slateResolution = resolution.Slates
+            .FirstOrDefault(s => string.Equals(s.Placement.InstanceId, placement.InstanceId, StringComparison.Ordinal));
+        _actionAffixLines = BuildAffixLines(placement, slateResolution);
+        _actionAffixEmptyText = _actionAffixLines.Count > 0 ? string.Empty : AffixEmptyTextForPlacement(placement);
         RebuildJudgmentPositionOptions();
         OnPropertyChanged(nameof(IsActionModalOpen));
         OnPropertyChanged(nameof(ActionTitle));
@@ -709,6 +778,9 @@ public sealed class DivinitySlatesViewModel : ObservableObject
         OnPropertyChanged(nameof(ActionShapeText));
         OnPropertyChanged(nameof(ActionMessage));
         OnPropertyChanged(nameof(JudgmentPositionOptions));
+        OnPropertyChanged(nameof(ActionAffixLines));
+        OnPropertyChanged(nameof(HasActionAffixLines));
+        OnPropertyChanged(nameof(ActionAffixEmptyText));
         OpenAffixEditorCommand.RaiseCanExecuteChanged();
         RefreshBoardCells();
     }
@@ -874,6 +946,150 @@ public sealed class DivinitySlatesViewModel : ObservableObject
             ? list.Count(c => c is not null)
             : 0;
 
+    private DivinityBoardAffixResolution BuildAffixResolution()
+    {
+        var references = new Dictionary<string, IReadOnlyList<DivinityAffixReference?>>(StringComparer.Ordinal);
+        foreach (DivinityPlacedSlate placement in _board.Placements)
+        {
+            references[placement.InstanceId] = GetSelections(placement.InstanceId)
+                .Select(choice => choice?.ToReference())
+                .ToList();
+        }
+
+        return DivinityCopyResolver.Resolve(_board, references);
+    }
+
+    private IReadOnlyList<DivinityAffixLineViewModel> BuildAffixLines(
+        DivinityPlacedSlate placement,
+        DivinitySlateAffixResolution? slateResolution)
+    {
+        var lines = new List<DivinityAffixLineViewModel>();
+        IReadOnlyList<DivinitySlateAffixSlotRule> rules = RulesFor(placement);
+        List<DivinityAffixChoiceViewModel?> choices = GetSelections(placement.InstanceId);
+        for (int i = 0; i < rules.Count; i++)
+        {
+            if (i >= choices.Count || choices[i] is not DivinityAffixChoiceViewModel choice)
+            {
+                continue;
+            }
+
+            lines.Add(new DivinityAffixLineViewModel(
+                rules[i].Label,
+                choice.KindLabel,
+                choice.Text,
+                choice.SourceLabel,
+                string.Empty,
+                choice.CapText,
+                isCopied: false,
+                isIneffective: false));
+        }
+
+        if (slateResolution is not null)
+        {
+            foreach (DivinityAffixEffect effect in slateResolution.Copied)
+            {
+                string status = effect.IsEffective
+                    ? "已复制"
+                    : effect.Reference.Cap is int copiedCap
+                        ? $"已复制但无效（上限 {copiedCap}）"
+                        : "已复制但无效";
+                string meta = effect.SourcePlacementName is null ? string.Empty : $"来自 {effect.SourcePlacementName}";
+                string capText = effect.Reference.Cap is int cap ? $"神格生效上限：{cap}" : string.Empty;
+                lines.Add(new DivinityAffixLineViewModel(
+                    "复制",
+                    effect.Reference.KindLabel,
+                    effect.Reference.Text,
+                    meta,
+                    status,
+                    capText,
+                    isCopied: true,
+                    isIneffective: !effect.IsEffective));
+            }
+        }
+
+        return lines;
+    }
+
+    private static string AffixEmptyTextForPlacement(DivinityPlacedSlate placement)
+        => placement.SlateId switch
+        {
+            "sparks_of_moth_fire" => "尚未选择复制方向",
+            "when_sparks_set_the_prairie_ablaze" or "space_rift" or "residence_of_stars" => "没有可复制的相邻词条",
+            _ => "尚未选择词条",
+        };
+
+    private void RefreshAffixSummary()
+    {
+        DivinityBoardAffixResolution resolution = BuildAffixResolution();
+        string filter = _selectedAffixSummaryCategory.Key;
+        var groups = new List<DivinityEquippedSlateGroupViewModel>();
+        foreach (DivinityPlacedSlate placement in _board.Placements)
+        {
+            DivinitySlateAffixResolution? slateResolution = resolution.Slates
+                .FirstOrDefault(s => string.Equals(s.Placement.InstanceId, placement.InstanceId, StringComparison.Ordinal));
+            IReadOnlyList<DivinityAffixLineViewModel> allLines = BuildAffixLines(placement, slateResolution);
+            IReadOnlyList<DivinityAffixLineViewModel> lines;
+            if (filter == "copied")
+            {
+                lines = allLines.Where(line => line.IsCopied).ToList();
+                if (lines.Count == 0)
+                {
+                    continue;
+                }
+            }
+            else if (filter == "nonlegendary")
+            {
+                if (placement.Kind != DivinitySlateKind.NonLegendary)
+                {
+                    continue;
+                }
+
+                lines = allLines;
+            }
+            else if (filter == "legendary")
+            {
+                if (placement.Kind != DivinitySlateKind.Legendary)
+                {
+                    continue;
+                }
+
+                lines = allLines;
+            }
+            else if (filter == "nether")
+            {
+                if (placement.Kind != DivinitySlateKind.NetherKing)
+                {
+                    continue;
+                }
+
+                lines = allLines;
+            }
+            else
+            {
+                lines = allLines;
+            }
+
+            groups.Add(new DivinityEquippedSlateGroupViewModel(
+                placement.DisplayName,
+                $"{placement.Kind.ShortName()} · {placement.Shape.Name}",
+                ActionPlacementIcon(placement),
+                lines,
+                lines.Count > 0 ? string.Empty : AffixEmptyTextForPlacement(placement)));
+        }
+
+        _affixSummaryGroups = groups;
+        _affixSummaryEmptyText = groups.Count == 0
+            ? (_board.PlacementCount == 0
+                ? "尚未装备神格石板。"
+                : filter == "copied"
+                    ? "尚无复制效果。"
+                    : "当前分类下没有词条。")
+            : string.Empty;
+        OnPropertyChanged(nameof(AffixSummaryGroups));
+        OnPropertyChanged(nameof(HasAffixSummaryGroups));
+        OnPropertyChanged(nameof(AffixSummaryEmptyText));
+    }
+
     private void OpenAffixEditor()
     {
         if (_actionPlacement is null || RulesFor(_actionPlacement).Count == 0)
@@ -959,7 +1175,11 @@ public sealed class DivinitySlatesViewModel : ObservableObject
 
         DivinitySlateAffixSlotRule rule = rules[_activeAffixSlot.Index];
         var candidates = new List<DivinityAffixChoiceViewModel>();
-        if (rule.AllowNetherKingAffix)
+        if (rule.AllowCopyDirection)
+        {
+            candidates.AddRange(DivinityCopyDirections.All.Select(d => new DivinityAffixChoiceViewModel(d)));
+        }
+        else if (rule.AllowNetherKingAffix)
         {
             candidates.AddRange(_netherDatabase.Affixes.Select(a => new DivinityAffixChoiceViewModel(a)));
         }
@@ -1037,6 +1257,7 @@ public sealed class DivinitySlatesViewModel : ObservableObject
         AffixEditorMessage = string.Empty;
         OnPropertyChanged(nameof(ActionAffixSummary));
         OnPropertyChanged(nameof(ActionShapeText));
+        RefreshAffixSummary();
     }
 
     private static string choiceCapText(DivinityAffixChoiceViewModel candidate)
@@ -1082,6 +1303,7 @@ public sealed class DivinitySlatesViewModel : ObservableObject
         _activeAffixSlot.SetChoice(null);
         AffixEditorMessage = string.Empty;
         OnPropertyChanged(nameof(ActionAffixSummary));
+        RefreshAffixSummary();
     }
 
     // ==================== 棋盘渲染 ====================
@@ -1145,6 +1367,7 @@ public sealed class DivinitySlatesViewModel : ObservableObject
         _boardCells = cells;
         OnPropertyChanged(nameof(BoardCells));
         OnPropertyChanged(nameof(BoardSummaryText));
+        RefreshAffixSummary();
     }
 
     private static int GetJudgmentMissingIndex(string shapeId)
