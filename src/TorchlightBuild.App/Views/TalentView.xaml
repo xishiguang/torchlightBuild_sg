@@ -512,10 +512,6 @@
                                 <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
 
-                            <TextBlock Text="{Binding PickerHeaderText}"
-                                       FontSize="13.5" FontWeight="SemiBold" Foreground="#DCE3F0"
-                                       Margin="6,2,0,8" />
-
                             <ItemsControl Grid.Row="1" ItemsSource="{Binding PickerColumns}" VerticalAlignment="Center">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
@@ -585,9 +581,6 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
 
-                            <TextBlock Grid.Row="2" Text="{Binding PickerHint}"
-                                       HorizontalAlignment="Center" Margin="0,8,0,8"
-                                       FontSize="13" Foreground="#9FABC2" />
                         </Grid>
 
                         <!-- ========== 状态 3：已选择天赋板 → 顶部信息条 + 真实天赋树（12 / 24 核心天赋 + 0~18 刻度 + 节点 / 连线） ========== -->
@@ -626,11 +619,6 @@
                                     </StackPanel>
                                 </StackPanel>
 
-                                <TextBlock Grid.Column="1"
-                                           Text="左键节点加点（+1）· 右键节点减 1 点 · 点击顶部核心天赋选择 / 取消"
-                                           HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                                           Margin="0,0,4,6"
-                                           FontSize="11.5" Foreground="#95A0B5" />
                             </Grid>
 
                             <!-- 天赋树画布（设计尺寸 960 × 628：顶部核心天赋 + 0~18 刻度 + 7 列 × 5 行节点，Viewbox 等比缩放） -->
@@ -1068,11 +1056,6 @@
                                         </ItemsControl>
                                     </Border>
 
-                                    <TextBlock Text="点击非核心天赋格安装；棱镜会覆盖该位置原本效果；异度棱镜与逆像各最多安装 1 个。"
-                                               FontSize="10.5" Foreground="#8C96AB" TextWrapping="Wrap" Margin="2,6,2,0" />
-                                    <TextBlock Text="逆像：范围内天赋镜像映射到天赋板另一侧，目标格以「映」标记，映射区域内的天赋无前置需求；本工具不计算天赋数值，未淬亮词缀按 -100% 说明展示。"
-                                               FontSize="10.5" Foreground="#7FD3F2" TextWrapping="Wrap" Margin="2,4,2,0"
-                                               Visibility="{Binding PrismConfig.IsInverseMode, Converter={StaticResource BoolToVisibility}}" />
                                     <TextBlock Text="{Binding PrismConfig.SelectedRangeSummary, StringFormat=当前范围：{0}}"
                                                FontSize="11" Foreground="#B9C9E3" TextWrapping="Wrap" Margin="2,5,2,0" />
 
@@ -1181,19 +1164,6 @@
                                         </StackPanel>
                                     </Border>
 
-                                    <!-- 规则与来源 -->
-                                    <Border Background="#09121D" BorderBrush="#253044" BorderThickness="1"
-                                            CornerRadius="8" Padding="10,8" Margin="2,13,2,0">
-                                        <StackPanel>
-                                            <TextBlock Text="规则与说明" FontSize="12" FontWeight="SemiBold" Foreground="#C9D1E0" />
-                                            <TextBlock Text="{Binding PrismConfig.RulesText}"
-                                                       FontSize="10.5" Foreground="#8C96AB"
-                                                       TextWrapping="Wrap" LineHeight="16" Margin="0,5,0,0" />
-                                            <TextBlock Text="{Binding PrismConfig.DataSourceText}"
-                                                       FontSize="9.5" Foreground="#5F6B82"
-                                                       TextWrapping="Wrap" Margin="0,5,0,0" />
-                                        </StackPanel>
-                                    </Border>
 
                                 </StackPanel>
                             </ScrollViewer>

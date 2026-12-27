@@ -613,19 +613,7 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <TextBlock Text="{Binding RuleHint}" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}"
-                           TextWrapping="Wrap" Margin="0,10,0,0">
-                    <TextBlock.Style>
-                        <Style TargetType="TextBlock">
-                            <Setter Property="Visibility" Value="Visible" />
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding HasFooter}" Value="False">
-                                    <Setter Property="Visibility" Value="Collapsed" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </TextBlock.Style>
-                </TextBlock>
+
             </StackPanel>
         </DataTemplate>
 
@@ -689,8 +677,7 @@
             </Grid.ColumnDefinitions>
             <StackPanel Grid.Column="0" Margin="0,0,16,0">
                 <TextBlock Text="契灵" Style="{StaticResource PageTitleStyle}" />
-                <TextBlock Text="Pactspirit · 三区域契约盘 / 战斗契灵 / 命运 / 未定宿命 / 掉落契灵数据 · 数据与规则参考 tlidb 与帮助手册"
-                           Style="{StaticResource PageSubtitleStyle}" />
+                
                 <StackPanel Orientation="Horizontal" Margin="0,9,0,0">
                     <Path Data="{StaticResource Icon.Diamond}" Width="8" Height="8" Stretch="Uniform"
                           Fill="{StaticResource Brush.Accent}" VerticalAlignment="Center" />
@@ -706,9 +693,7 @@
                     <TextBlock Text="{Binding HeaderSummaryText}" FontSize="11.5" FontWeight="SemiBold"
                                Foreground="{StaticResource Brush.AccentBright}" />
                 </Border>
-                <TextBlock Text="契灵自动点满契约盘 · 命运只替换对应内环节点" FontSize="10.5"
-                           Foreground="{StaticResource Brush.TextMuted}"
-                           HorizontalAlignment="Right" Margin="0,5,0,0" />
+                
             </StackPanel>
         </Grid>
 
@@ -753,8 +738,7 @@
                             </Grid.ColumnDefinitions>
                             <StackPanel>
                                 <TextBlock Text="战斗契约盘" Style="{StaticResource CardTitleStyle}" />
-                                <TextBlock Text="外环永久生效 · 内环可替换小型天命 · 中环可替换中型天命"
-                                           Style="{StaticResource CardHintStyle}" />
+                                
                             </StackPanel>
                             <Border Grid.Column="1" Background="#0D1B29" BorderBrush="#2A4258" BorderThickness="1"
                                     CornerRadius="4" Padding="10,5" VerticalAlignment="Top" Margin="14,0,0,0">
@@ -1000,9 +984,7 @@
                                                         </ItemsPanelTemplate>
                                                     </ItemsControl.ItemsPanel>
                                                 </ItemsControl>
-                                                <TextBlock Text="固定预留 5 个额外槽位；不占安装资格，其中最多 3 个可安装中型天命（含天命 / 双生天命）。"
-                                                           FontSize="9.5" Foreground="{StaticResource Brush.TextMuted}"
-                                                           TextWrapping="Wrap" Margin="0,3,0,0" />
+                                                
                                             </StackPanel>
                                         </Border>
                                     </StackPanel>
@@ -1027,9 +1009,7 @@
                                         <TextBlock Text="该槽位尚未选择战斗契灵" FontSize="12"
                                                    Foreground="{StaticResource Brush.TextSecondary}"
                                                    HorizontalAlignment="Center" Margin="0,10,0,0" />
-                                        <TextBlock Text="选择后自动点亮其契约盘 10 个节点" FontSize="10.5"
-                                                   Foreground="{StaticResource Brush.TextMuted}"
-                                                   HorizontalAlignment="Center" Margin="0,3,0,0" />
+                                        
                                         <Button Content="选择战斗契灵" Style="{StaticResource PactEquipButtonStyle}"
                                                 Command="{Binding DataContext.OpenBattlePickerCommand, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
                                                 CommandParameter="{Binding Index}" Margin="0,12,0,0" />
@@ -1060,8 +1040,7 @@
                         <Grid Grid.Row="0">
                             <StackPanel>
                                 <TextBlock Text="{Binding BattlePickerTitle}" Style="{StaticResource CardTitleStyle}" />
-                                <TextBlock Text="从 114 条战斗契灵中选择；装备后该槽位原来的命运会被清空。"
-                                           Style="{StaticResource CardHintStyle}" />
+                                
                             </StackPanel>
                             <Button Content="关闭" Style="{StaticResource PactSmallButtonStyle}"
                                     Command="{Binding CloseBattlePickerCommand}"
@@ -1348,8 +1327,7 @@
                                 <StackPanel Margin="0,12,0,0"
                                             Visibility="{Binding SelectedNodeIsUndeterminedEmpty, Converter={StaticResource BoolToVisibility}}">
                                     <TextBlock Text="未定宿命槽位" Style="{StaticResource SectionLabelStyle}" />
-                                    <TextBlock Text="安装未定宿命后会取代该槽位原本效果，并固定预留 5 个额外命运槽位；其中最多 3 个可安装中型天命（含天命 / 双生天命），其余可安装小型天命。这些槽位不占用小型 / 中型安装资格。"
-                                               FontSize="11" Foreground="{StaticResource Brush.TextSecondary}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                                    
                                     <Border Background="#0B1624" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1"
                                             CornerRadius="6" Padding="10" Margin="0,10,0,0">
                                         <Grid>
@@ -1389,22 +1367,17 @@
                                                        Foreground="{StaticResource Brush.AccentBright}" Margin="0,6,0,0" />
                                             <TextBlock Text="{Binding SelectedBoardNode.FateEffectText}" FontSize="12"
                                                        Foreground="{StaticResource Brush.TextPrimary}" TextWrapping="Wrap" Margin="0,6,0,0" />
-                                            <TextBlock Text="固定预留 5 个额外命运槽位；最多 3 个可安装中型天命（含天命 / 双生天命），其余可安装小型天命。"
-                                                       FontSize="11" Foreground="{StaticResource Brush.TextSecondary}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                                            
                                         </StackPanel>
                                     </Border>
-                                    <TextBlock Text="移除未定宿命会同时移除其 5 个扩展槽位中的全部命运，请先确认。"
-                                               FontSize="10.5" Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                                    
                                     <Button Content="移除未定宿命" Style="{StaticResource PactSmallButtonStyle}"
                                             Command="{Binding RemoveSelectedUndeterminedFateCommand}"
                                             HorizontalAlignment="Left" Margin="0,10,0,0" />
                                 </StackPanel>
 
                                 <!-- 外环：永久生效 -->
-                                <TextBlock Text="外环节点永久生效，不可被命运替换；内环只能替换小型天命，中环只能替换中型天命（含天命 / 双生天命）。"
-                                           FontSize="11" Foreground="{StaticResource Brush.TextSecondary}" TextWrapping="Wrap"
-                                           Margin="0,14,0,0"
-                                           Visibility="{Binding SelectedNodeIsOuterNode, Converter={StaticResource BoolToVisibility}}" />
+                                
 
                                 <TextBlock Text="{Binding NodeEditorFeedback}" FontSize="11.5"
                                            Foreground="{StaticResource Brush.Life}" TextWrapping="Wrap" Margin="0,10,0,0">
@@ -1420,8 +1393,7 @@
                                     </TextBlock.Style>
                                 </TextBlock>
 
-                                <TextBlock Text="节点图标、名称与效果来自该战斗契灵的 tlidb 详情页；外环节点永久生效，不受命运影响。"
-                                           Style="{StaticResource CardHintStyle}" Margin="0,12,0,0" />
+                                
                             </StackPanel>
                         </ScrollViewer>
                     </Grid>
@@ -1479,26 +1451,5 @@
             </Border>
         </Grid>
 
-        <!-- ============ 数据来源 / 规则（默认收起） ============ -->
-        <Grid Grid.Row="3" Margin="2,8,2,0">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-            <Button Content="{Binding RulesToggleText}" Style="{StaticResource PactSmallButtonStyle}"
-                    Command="{Binding ToggleRulesCommand}" HorizontalAlignment="Left" />
-            <Grid Grid.Row="1" Margin="0,8,0,0"
-                  Visibility="{Binding IsRulesExpanded, Converter={StaticResource BoolToVisibility}}">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <TextBlock Text="{Binding RulesText}" FontSize="11" Foreground="{StaticResource Brush.TextMuted}"
-                           TextWrapping="Wrap" Margin="0,0,20,0" />
-                <TextBlock Grid.Column="1" Text="{Binding SourceText}" FontSize="10.5"
-                           Foreground="{StaticResource Brush.TextMuted}"
-                           VerticalAlignment="Bottom" TextAlignment="Right" MaxWidth="320" TextWrapping="Wrap" />
-            </Grid>
-        </Grid>
     </Grid>
 </UserControl>

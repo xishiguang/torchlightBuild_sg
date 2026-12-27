@@ -169,10 +169,9 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
                 return string.Empty;
             }
 
-            string scope = _pickerRow?.Skill is { } skill
-                ? $"已按当前{(_pickerRow.IsPassive ? "被动" : "主动")}技能「{skill.Name}」筛选可用辅助技能；"
-                : "选择主动 / 被动技能后将只显示可用辅助技能；";
-            return scope + "同一行不能重复辅助技能；左侧有空的低耗能槽位时自动优先填入最左侧空槽";
+            return _pickerRow?.Skill is { } skill
+                ? $"已按当前{(_pickerRow.IsPassive ? "被动" : "主动")}技能「{skill.Name}」筛选可用辅助技能"
+                : "选择主技能后仅显示可用辅助技能";
         }
     }
 

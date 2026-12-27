@@ -81,8 +81,6 @@
             </Grid.ColumnDefinitions>
             <StackPanel Grid.Column="0" Margin="0,0,16,0">
                 <TextBlock Text="词缀库" Style="{StaticResource PageTitleStyle}" />
-                <TextBlock Text="词缀库中登记的全部词缀（追忆词缀 + 通用词条库 + 天赋词缀 + 装备词缀 + 高塔序列词缀 + 传奇装备词缀），仅展示；可按名称、来源、效果、档位、标签或 ID 搜索，点击词条可展开查看档位数值 / 效果词条 / 序列信息 / 侵蚀档位。"
-                           Style="{StaticResource PageSubtitleStyle}" />
                 <StackPanel Orientation="Horizontal" Margin="0,9,0,0">
                     <Path Data="{StaticResource Icon.Diamond}" Width="8" Height="8" Stretch="Uniform"
                           Fill="{StaticResource Brush.Accent}" VerticalAlignment="Center" />
@@ -114,9 +112,6 @@
                          TextChanged="OnQueryTextChanged"
                          InputMethod.IsInputMethodEnabled="True"
                          ToolTip="按名称、来源、效果、档位、标签或 ID 搜索：空格分隔多个关键词时需同时命中（不区分大小写）" />
-                <TextBlock Grid.Column="2" Text="多个关键词用空格分隔，需同时命中（不区分大小写）"
-                           FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}"
-                           VerticalAlignment="Center" Margin="14,0,0,0" TextTrimming="CharacterEllipsis" />
             </Grid>
         </Border>
 

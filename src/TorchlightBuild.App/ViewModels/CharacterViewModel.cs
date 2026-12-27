@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
 using TorchlightBuild.App.Services;
@@ -47,16 +48,57 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
     private const double TraitHexSingleOffsetY = 112;
     private const double TraitHexFarOffsetY = 158;
 
+    // 统一特性图（非树状英雄也使用树状节点/连线）：底部根节点 + 三组需求等级分支（45 / 60 / 75）
+    private const double ChoiceCanvasWidth = 1020;
+    private const double ChoiceCanvasHeight = 540;
+    private const double ChoiceBaseCenterX = 510;
+    private const double ChoiceBaseCenterY = 460;
+    private const double ChoiceBaseSize = 112;
+    private const double ChoiceGroupCenterY = 300;
+    private const double ChoiceFanRadius = 135;
+    private const double ChoiceTraitSize = 76;
+    private static readonly double[] ChoiceGroupXs = { 180, 510, 840 };
+
+    // 统一特性星系底图：以基础特性为恒星，沿用原普通英雄星图的三层椭圆星轨 + 两条大弧线 + 紫 / 蓝光晕。
+    private static readonly Brush BackdropPurpleGlow = CreateRadialBrush(0xB8, 0x6D, 0x3F, 0xEA);
+    private static readonly Brush BackdropBlueGlow = CreateRadialBrush(0x99, 0x46, 0x6F, 0xE8);
+    private static readonly Brush BackdropGoldGlow = CreateRadialBrush(0x66, 0xF2, 0xB2, 0x4C);
+    private static readonly Brush BackdropOrbitPale = CreateFrozenBrush(0xFF, 0xC4, 0xB8, 0xFF);
+    private static readonly Brush BackdropOrbitBlue = CreateFrozenBrush(0xFF, 0x9D, 0xB8, 0xF0);
+    private static readonly Brush BackdropOrbitDeep = CreateFrozenBrush(0xFF, 0x86, 0xA8, 0xEC);
+    private static readonly Brush BackdropDotBrush = CreateFrozenBrush(0xFF, 0xD7, 0xE4, 0xFF);
+    private static readonly Brush BackdropStarBrush = CreateFrozenBrush(0xFF, 0xE8, 0xB8, 0x4A);
+
+    // 星点坐标使用画布归一化位置，保证不同英雄画布尺寸下都能铺满；低透明度、位于节点与连线之后。
+    private static readonly (double X, double Y, double Size, double Opacity)[] BackdropDots =
+    {
+        (0.06, 0.20, 4.0, 0.55), (0.12, 0.78, 5.5, 0.55), (0.18, 0.44, 3.5, 0.48),
+        (0.27, 0.12, 5.0, 0.60), (0.33, 0.86, 5.5, 0.50), (0.41, 0.30, 4.5, 0.56),
+        (0.47, 0.68, 3.5, 0.50), (0.54, 0.16, 5.0, 0.66), (0.60, 0.52, 4.0, 0.48),
+        (0.66, 0.88, 5.5, 0.50), (0.73, 0.20, 4.5, 0.58), (0.79, 0.62, 3.5, 0.46),
+        (0.86, 0.36, 5.5, 0.56), (0.92, 0.82, 5.0, 0.58), (0.96, 0.14, 4.0, 0.60),
+        (0.38, 0.58, 3.5, 0.46), (0.70, 0.40, 5.0, 0.54), (0.22, 0.92, 3.5, 0.45),
+    };
+
+    private static readonly (double X, double Y, double Size, double Angle, double Opacity)[] BackdropStars =
+    {
+        (0.24, 0.24, 10.0, 15, 0.72), (0.36, 0.10, 9.0, -20, 0.62), (0.44, 0.72, 11.0, 35, 0.68),
+        (0.56, 0.40, 8.0, 50, 0.58), (0.62, 0.80, 10.0, -10, 0.64), (0.72, 0.16, 9.0, 25, 0.66),
+        (0.80, 0.52, 11.0, -30, 0.66), (0.90, 0.66, 9.0, 10, 0.62), (0.14, 0.60, 10.0, -15, 0.62),
+        (0.50, 0.92, 9.0, 20, 0.52), (0.32, 0.56, 8.0, -5, 0.48), (0.68, 0.30, 8.0, 40, 0.54),
+    };
+
     private readonly BuildState _state;
     private readonly HeroDatabase _database;
     private readonly MemoryDatabase _memoryDb = MemoryDatabase.Default;
 
     private Hero _currentHero = null!;
     private HeroTraitSelection _selection = null!;
-    private HeroTrait? _focusedTreeTrait;
+    private HeroTrait? _focusedTrait;
     private bool _isHeroPickerOpen;
     private string _heroQuery = string.Empty;
     private IReadOnlyList<HeroPickRowViewModel> _filteredHeroRows = Array.Empty<HeroPickRowViewModel>();
+    private double _treeCanvasWidth = TreeCanvasDefaultWidth;
     private double _treeCanvasHeight = 320;
     private int _selectedMemorySlot;
 
@@ -73,6 +115,9 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         TraitLinks = new ObservableCollection<TraitLinkViewModel>();
         TreeNodes = new ObservableCollection<TraitNodeViewModel>();
         TreeEdges = new ObservableCollection<TraitEdgeViewModel>();
+        TraitBackdropEllipses = new ObservableCollection<TraitBackdropEllipseViewModel>();
+        TraitBackdropDots = new ObservableCollection<TraitBackdropDotViewModel>();
+        TraitBackdropStars = new ObservableCollection<TraitBackdropStarViewModel>();
         TreeDetail = new TraitDetailViewModel();
         BaseTrait = new BaseTraitViewModel();
 
@@ -197,6 +242,11 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
     /// <summary>关闭选择角色弹窗。</summary>
     public ICommand CloseHeroPickerCommand { get; }
 
+    /// <summary>右侧详情下方交互说明：树状按点/前置，非树状按同组互斥与取消规则。</summary>
+    public string TraitInteractionHint => IsTreeHero
+        ? "点击节点查看右侧详情；已点亮节点可取消（会级联取消后续节点），可点亮节点消耗 1 点特性点，灰色节点会在此说明未满足的条件。每携带一个追忆（1 / 2 / 3）特性天赋点 +1。"
+        : "点击节点查看右侧详情；同一需求等级组内互斥：点击同组其他特性会替换当前选择，再次点击已激活特性可取消（唯一候选组自动生效、不可取消）。";
+
     // ---------- 特性点与特性等级 ----------
 
     /// <summary>头部徽标：树状特性显示「特性点 已用 / 携带追忆数」；非树状特性显示「已激活 X / 4」。</summary>
@@ -236,7 +286,11 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
 
     // ---------- 树状英雄：节点画布 + 当前节点详情 ----------
 
-    public double TreeCanvasWidth => TreeCanvasDefaultWidth;
+    public double TreeCanvasWidth
+    {
+        get => _treeCanvasWidth;
+        private set => SetProperty(ref _treeCanvasWidth, value);
+    }
 
     public double TreeCanvasHeight
     {
@@ -247,6 +301,13 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
     public ObservableCollection<TraitNodeViewModel> TreeNodes { get; }
 
     public ObservableCollection<TraitEdgeViewModel> TreeEdges { get; }
+
+    /// <summary>统一特性图的星系底图：光晕 / 星轨 / 大弧线。</summary>
+    public ObservableCollection<TraitBackdropEllipseViewModel> TraitBackdropEllipses { get; }
+
+    public ObservableCollection<TraitBackdropDotViewModel> TraitBackdropDots { get; }
+
+    public ObservableCollection<TraitBackdropStarViewModel> TraitBackdropStars { get; }
 
     public TraitDetailViewModel TreeDetail { get; }
 
@@ -399,7 +460,7 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         _state.HeroTraits = _selection;
         _state.NotifyHeroTraitsChanged();
 
-        _focusedTreeTrait = hero.BaseTrait;
+        _focusedTrait = hero.BaseTrait;
         if (hero.IsTree)
         {
             BuildTree();
@@ -438,7 +499,7 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
 
         _selection = new HeroTraitSelection(hero, _state.Level, _state.IsMemoryCarried);
         _selection.SelectDefaults(); // 英雄特性默认选择第一个（普通英雄每组第一个 / 树状特性按顺序补满点数）
-        _focusedTreeTrait = hero.BaseTrait;
+        _focusedTrait = hero.BaseTrait;
 
         if (hero.IsTree)
         {
@@ -466,6 +527,7 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsNormalHero));
         OnPropertyChanged(nameof(MechanicBadge));
         OnPropertyChanged(nameof(MechanicHint));
+        OnPropertyChanged(nameof(TraitInteractionHint));
     }
 
     private void BuildGroups()
@@ -476,39 +538,83 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         TreeNodes.Clear();
         TreeEdges.Clear();
 
-        int columnIndex = 0;
+        HeroTrait? baseTrait = _currentHero.BaseTrait;
+        const double rootX = ChoiceBaseCenterX;
+        const double rootY = ChoiceBaseCenterY;
+        if (baseTrait is not null)
+        {
+            TreeNodes.Add(new TraitNodeViewModel(
+                baseTrait,
+                rootX - ChoiceBaseSize / 2.0,
+                rootY - ChoiceBaseSize / 2.0,
+                ChoiceBaseSize,
+                OnTreeNodeClicked,
+                isTree: false));
+        }
+
+        int groupIndex = 0;
         foreach (HeroTraitGroup group in _currentHero.ChoiceGroups)
         {
-            double cx = TraitColumnXs[Math.Min(columnIndex, TraitColumnXs.Length - 1)];
-            double cy = TraitCenterY;
-            IReadOnlyList<(double Dx, double Dy)> offsets = ComputeTraitOffsets(group.Traits.Count);
+            double hubX = ChoiceGroupXs[Math.Min(groupIndex, ChoiceGroupXs.Length - 1)];
+            double hubY = ChoiceGroupCenterY;
+            string groupKey = $"group:{group.RequiredLevel}";
+            if (baseTrait is not null)
+            {
+                TreeEdges.Add(new TraitEdgeViewModel(baseTrait.Id, groupKey, rootX, rootY, hubX, hubY));
+            }
 
+            IReadOnlyList<double> angles = ChoiceFanAngles(group.Traits.Count);
             var options = new List<TraitOptionViewModel>(group.Traits.Count);
             for (int i = 0; i < group.Traits.Count; i++)
             {
                 HeroTrait trait = group.Traits[i];
-                double ox = cx + offsets[i].Dx;
-                double oy = cy + offsets[i].Dy;
+                double radians = angles[i] * Math.PI / 180.0;
+                double cx = hubX + ChoiceFanRadius * Math.Cos(radians);
+                double cy = hubY - ChoiceFanRadius * Math.Sin(radians);
                 var option = new TraitOptionViewModel(
                     trait,
-                    left: ox - TraitOptionViewModel.NodeWidth / 2.0,
-                    top: oy - TraitOptionViewModel.NodeHeight / 2.0,
+                    left: cx - TraitOptionViewModel.NodeWidth / 2.0,
+                    top: cy - TraitOptionViewModel.NodeHeight / 2.0,
                     OnTraitOptionClicked);
                 options.Add(option);
-
-                // 唯一候选组自动生效，只在中央徽章显示图标，不画候选六边形
-                if (group.Traits.Count > 1)
-                {
-                    TraitOptions.Add(option);
-                    double bend = ComputeLinkBend(columnIndex, ox - cx, oy - cy);
-                    TraitLinks.Add(new TraitLinkViewModel(trait.Id, ox, oy, cx, cy, bend));
-                }
+                TreeNodes.Add(new TraitNodeViewModel(
+                    trait,
+                    cx - ChoiceTraitSize / 2.0,
+                    cy - ChoiceTraitSize / 2.0,
+                    ChoiceTraitSize,
+                    OnTreeNodeClicked,
+                    isTree: false));
+                TreeEdges.Add(new TraitEdgeViewModel(groupKey, trait.Id, hubX, hubY, cx, cy));
             }
 
             TraitColumns.Add(new TraitColumnViewModel(
-                columnIndex + 1, group, MemoryKindForTrait(group.Traits[0]), cx, cy, options, OnTraitCenterClicked));
-            columnIndex++;
+                groupIndex + 1, group, MemoryKindForTrait(group.Traits[0]), hubX, hubY, options, OnTraitCenterClicked));
+            groupIndex++;
         }
+
+        TreeCanvasWidth = ChoiceCanvasWidth;
+        TreeCanvasHeight = ChoiceCanvasHeight;
+        BuildTraitBackdrop(TreeNodes.FirstOrDefault(n => n.Trait.IsBase));
+    }
+
+    /// <summary>同一需求等级组的候选节点在以组标签为圆心的扇形上排布；人数越多扇面越宽，避免互相重叠。</summary>
+    private static IReadOnlyList<double> ChoiceFanAngles(int count)
+    {
+        if (count <= 1)
+        {
+            return new[] { 90.0 };
+        }
+
+        double spread = count switch
+        {
+            2 => 80.0,
+            3 => 100.0,
+            4 => 120.0,
+            _ => 140.0,
+        };
+        double start = 90.0 - spread / 2.0;
+        double step = spread / (count - 1);
+        return Enumerable.Range(0, count).Select(i => start + step * i).ToList();
     }
 
     /// <summary>
@@ -587,6 +693,7 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         double vbW = Math.Max(1, viewBox[2]);
         double vbH = Math.Max(1, viewBox[3]);
         double scale = TreeCanvasDefaultWidth / vbW;
+        TreeCanvasWidth = TreeCanvasDefaultWidth;
         TreeCanvasHeight = Math.Max(140, Math.Round(vbH * scale));
 
         var byId = new Dictionary<string, TraitNodeViewModel>(StringComparer.Ordinal);
@@ -596,7 +703,7 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
             double size = radius * 2.0;
             double left = (trait.X!.Value - vbX) * scale - radius;
             double top = (trait.Y!.Value - vbY) * scale - radius;
-            var node = new TraitNodeViewModel(trait, left, top, size, OnTreeNodeClicked);
+            var node = new TraitNodeViewModel(trait, left, top, size, OnTreeNodeClicked, isTree: true);
             byId[trait.Id] = node;
             TreeNodes.Add(node);
         }
@@ -617,6 +724,116 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
                 child.CenterX,
                 child.CenterY));
         }
+
+        BuildTraitBackdrop(TreeNodes.FirstOrDefault(n => n.Trait.IsBase));
+    }
+
+    private void BuildTraitBackdrop(TraitNodeViewModel? baseNode)
+    {
+        TraitBackdropEllipses.Clear();
+        TraitBackdropDots.Clear();
+        TraitBackdropStars.Clear();
+        if (baseNode is null)
+        {
+            return;
+        }
+
+        double cx = baseNode.CenterX;
+        double cy = baseNode.CenterY;
+        double s = Math.Clamp(baseNode.Size / 112.0, 0.82, 1.25);
+
+        // 基础特性恒星周围的空间光晕：紫雾 + 蓝光 + 暖金核心光。
+        AddBackdropEllipse(cx - 262 * s, cy - 186 * s, 440 * s, 380 * s, 0, 1,
+            BackdropPurpleGlow, null, 0);
+        AddBackdropEllipse(cx - 152 * s, cy - 160 * s, 310 * s, 310 * s, 0, 1,
+            BackdropBlueGlow, null, 0);
+        AddBackdropEllipse(cx - 70 * s, cy - 70 * s, 140 * s, 140 * s, 0, 0.9,
+            BackdropGoldGlow, null, 0);
+
+        // 原版星图轴线：三层椭圆星轨 + 两条贯穿的大弧线，全部以基础特性为圆心。
+        AddBackdropEllipse(cx - 85 * s, cy - 75 * s, 170 * s, 150 * s, -26, 0.50,
+            null, BackdropOrbitPale, 1.0);
+        AddBackdropEllipse(cx - 125 * s, cy - 88 * s, 250 * s, 176 * s, -24, 0.34,
+            null, BackdropOrbitBlue, 1.0);
+        AddBackdropEllipse(cx - 175 * s, cy - 125 * s, 350 * s, 250 * s, -18, 0.24,
+            null, BackdropOrbitDeep, 1.0);
+        AddBackdropEllipse(cx - 440 * s, cy - 260 * s, 880 * s, 520 * s, -10, 0.18,
+            null, BackdropOrbitDeep, 1.2);
+        AddBackdropEllipse(cx - 520 * s, cy - 310 * s, 1040 * s, 620 * s, -6, 0.12,
+            null, BackdropOrbitDeep, 1.0);
+
+        double width = TreeCanvasWidth;
+        double height = TreeCanvasHeight;
+        foreach ((double x, double y, double size, double opacity) in BackdropDots)
+        {
+            TraitBackdropDots.Add(new TraitBackdropDotViewModel
+            {
+                Left = x * width - size / 2.0,
+                Top = y * height - size / 2.0,
+                Size = size,
+                Opacity = opacity,
+            });
+        }
+
+        foreach ((double x, double y, double size, double angle, double opacity) in BackdropStars)
+        {
+            TraitBackdropStars.Add(new TraitBackdropStarViewModel
+            {
+                Left = x * width - size / 2.0,
+                Top = y * height - size / 2.0,
+                Size = size,
+                Angle = angle,
+                Opacity = opacity,
+            });
+        }
+    }
+
+    private void AddBackdropEllipse(
+        double left,
+        double top,
+        double width,
+        double height,
+        double angle,
+        double opacity,
+        Brush? fill,
+        Brush? stroke,
+        double strokeThickness)
+    {
+        TraitBackdropEllipses.Add(new TraitBackdropEllipseViewModel
+        {
+            Left = left,
+            Top = top,
+            Width = width,
+            Height = height,
+            Angle = angle,
+            Opacity = opacity,
+            Fill = fill,
+            Stroke = stroke,
+            StrokeThickness = strokeThickness,
+        });
+    }
+
+    private static SolidColorBrush CreateFrozenBrush(byte a, byte r, byte g, byte b)
+    {
+        var brush = new SolidColorBrush(Color.FromArgb(a, r, g, b));
+        brush.Freeze();
+        return brush;
+    }
+
+    private static RadialGradientBrush CreateRadialBrush(byte a, byte r, byte g, byte b)
+    {
+        var brush = new RadialGradientBrush
+        {
+            MappingMode = BrushMappingMode.RelativeToBoundingBox,
+            GradientOrigin = new Point(0.5, 0.5),
+            Center = new Point(0.5, 0.5),
+            RadiusX = 0.5,
+            RadiusY = 0.5,
+        };
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(a, r, g, b), 0));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0, r, g, b), 1));
+        brush.Freeze();
+        return brush;
     }
 
     private void OpenHeroPicker()
@@ -695,7 +912,7 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
 
     private void OnTreeNodeClicked(TraitNodeViewModel node)
     {
-        _focusedTreeTrait = node.Trait;
+        _focusedTrait = node.Trait;
 
         if (node.State == HeroTraitState.Selected)
         {
@@ -717,26 +934,23 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(PointsUsed));
         OnPropertyChanged(nameof(PointsTotal));
         OnPropertyChanged(nameof(MechanicHint));
+        OnPropertyChanged(nameof(TraitInteractionHint));
         RefreshSideSummary();
 
-        if (_currentHero.IsTree)
+        foreach (TraitNodeViewModel node in TreeNodes)
         {
-            foreach (TraitNodeViewModel node in TreeNodes)
-            {
-                int rank = TraitRankFor(node.Trait);
-                node.Refresh(_selection, rank, TraitLevelNote(node.Trait, rank));
-            }
-
-            foreach (TraitEdgeViewModel edge in TreeEdges)
-            {
-                edge.IsActive = _selection.IsSelected(edge.ChildId);
-            }
-
-            UpdateTreeDetail();
+            int rank = TraitRankFor(node.Trait);
+            node.Refresh(_selection, rank, TraitLevelNote(node.Trait, rank));
         }
-        else
+
+        foreach (TraitEdgeViewModel edge in TreeEdges)
         {
-            BaseTrait.Update(_currentHero.BaseTrait, 1);
+            edge.IsActive = IsEdgeActive(edge);
+        }
+
+        if (!_currentHero.IsTree)
+        {
+            // 组标签 / 徽章的选中状态与旧版栏位提示保持同步（界面只需组标签的选中态）。
             foreach (TraitColumnViewModel column in TraitColumns)
             {
                 HeroTrait? representative = column.Options.FirstOrDefault()?.Trait;
@@ -749,12 +963,22 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
                 int rank = TraitRankFor(representative);
                 column.Refresh(_selection, rank, TraitLevelNote(representative, rank));
             }
-
-            foreach (TraitLinkViewModel link in TraitLinks)
-            {
-                link.IsActive = _selection.IsSelected(link.TraitId);
-            }
         }
+
+        UpdateTraitDetail();
+    }
+
+    /// <summary>树状英雄按子节点点亮高亮；非树状的组分支按同组是否有选中项高亮，其余按具体特性。</summary>
+    private bool IsEdgeActive(TraitEdgeViewModel edge)
+    {
+        const string GroupPrefix = "group:";
+        if (edge.ChildId.StartsWith(GroupPrefix, StringComparison.Ordinal)
+            && int.TryParse(edge.ChildId.AsSpan(GroupPrefix.Length), out int requiredLevel))
+        {
+            return _selection.SelectedTraits.Any(t => t.RequiredLevel == requiredLevel);
+        }
+
+        return _selection.IsSelected(edge.ChildId);
     }
 
     /// <summary>刷新左下「已选择的特性 + 追忆属性」面板数据（特性、等级、追忆词条变化时都会调用）。</summary>
@@ -776,28 +1000,65 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(HasMemoryAttributes));
     }
 
-    private void UpdateTreeDetail()    {
-        HeroTrait? trait = _focusedTreeTrait ?? _currentHero.BaseTrait;
+    private void UpdateTraitDetail()
+    {
+        HeroTrait? trait = _focusedTrait ?? _currentHero.BaseTrait;
         if (trait is null)
         {
             return;
         }
 
         int rank = TraitRankFor(trait);
-
         HeroTraitState state = _selection.GetState(trait);
-        string stateText = state switch
-        {
-            HeroTraitState.Base => "基础特性 · 默认激活",
-            HeroTraitState.Selected => "已点亮：再次点击可取消（会级联取消其后续节点）",
-            HeroTraitState.Available => "可点亮：点击节点消耗 1 点特性点",
-            HeroTraitState.LevelLocked => $"角色等级不足：需 {trait.RequiredLevel} 级",
-            HeroTraitState.PrerequisiteLocked
-                => "需先点亮前置：" + string.Join("、", _currentHero.ParentsOf(trait.Id).Select(p => p.Name)),
-            HeroTraitState.PointsExhausted => $"特性点已用完（{_selection.PointsUsed} / {_selection.PointsTotal}）",
-            _ => string.Empty,
-        };
+        bool isTree = _currentHero.IsTree;
+        HeroTraitGroup? group = isTree
+            ? null
+            : _currentHero.ChoiceGroups.FirstOrDefault(g => g.RequiredLevel == trait.RequiredLevel);
 
-        TreeDetail.Update(trait, stateText, rank, TraitLevelNote(trait, rank));
+        string stateText;
+        if (state == HeroTraitState.Base)
+        {
+            stateText = "基础特性 · 默认激活";
+        }
+        else if (isTree)
+        {
+            stateText = state switch
+            {
+                HeroTraitState.Selected => "已点亮：再次点击可取消（会级联取消其后续节点）",
+                HeroTraitState.Available => "可点亮：点击节点消耗 1 点特性点",
+                HeroTraitState.LevelLocked => $"角色等级不足：需 {trait.RequiredLevel} 级",
+                HeroTraitState.PrerequisiteLocked
+                    => "需先点亮前置：" + string.Join("、", _currentHero.ParentsOf(trait.Id).Select(p => p.Name)),
+                HeroTraitState.PointsExhausted => $"特性点已用完（{_selection.PointsUsed} / {_selection.PointsTotal}）",
+                _ => string.Empty,
+            };
+        }
+        else
+        {
+            string memoryName = MemoryKindForTrait(trait)?.DisplayName() ?? "对应追忆";
+            HeroTrait? groupChoice = group?.Traits.FirstOrDefault(t => _selection.IsSelected(t.Id));
+            stateText = state switch
+            {
+                HeroTraitState.Selected => group?.IsForced == true
+                    ? "已激活：唯一候选，自动生效（不可取消）"
+                    : "已激活：再次点击可取消；点击同组其他特性可替换当前选择",
+                HeroTraitState.Available => groupChoice is null
+                    ? "可激活：点击激活（不消耗特性点）"
+                    : $"可激活：点击后替换同组当前已选「{groupChoice.Name}」（不消耗特性点）",
+                HeroTraitState.MemoryLocked => $"未激活：需携带「{memoryName}」后该组激活",
+                HeroTraitState.LevelLocked => $"角色等级不足：需 {trait.RequiredLevel} 级",
+                _ => string.Empty,
+            };
+        }
+
+        string requiredText = $"需求等级 {trait.RequiredLevel}";
+        if (!isTree && group is not null)
+        {
+            string memoryShortName = MemoryKindForTrait(trait)?.ShortName() ?? string.Empty;
+            string groupRule = group.IsForced ? "唯一候选" : $"{group.Traits.Count} 选 1";
+            requiredText += $" · {memoryShortName}追忆 · {groupRule}";
+        }
+
+        TreeDetail.Update(trait, stateText, rank, TraitLevelNote(trait, rank), requiredText);
     }
 }

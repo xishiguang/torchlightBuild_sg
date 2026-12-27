@@ -388,8 +388,6 @@
                     </ItemsControl>
 
                     <StackPanel Grid.Row="2" Margin="3,6,3,0">
-                        <TextBlock Text="选择后点击棋盘黑色空格放置；放置后可按住石板拖动调整位置，遇重叠会退回原位。点按（不拖动）已放置石板可编辑词条或移除。"
-                                   FontSize="10.5" Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap" />
                         <TextBlock Text="{Binding StatusText}" FontSize="11" Foreground="{StaticResource Brush.AccentBright}"
                                    TextWrapping="Wrap" Margin="0,4,0,0" />
                     </StackPanel>
@@ -409,8 +407,6 @@
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock Text="选择神格石板" FontSize="14" FontWeight="SemiBold"
                                        Foreground="#F4F6FA" VerticalAlignment="Center" />
-                            <TextBlock Text="· 大类 → 天赋 / 种类 / 类型 → 形状" FontSize="10.5"
-                                       Foreground="#8C96AB" Margin="8,0,0,0" VerticalAlignment="Center" />
                         </StackPanel>
                     </Grid>
 
@@ -483,7 +479,12 @@
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
                                         <Image Grid.Column="0" Source="{Binding DetailIcon}" Width="48" Height="68"
-                                               Stretch="Uniform" Margin="0,0,10,0" VerticalAlignment="Top" />
+                                               Stretch="Uniform" Margin="0,0,10,0" VerticalAlignment="Top"
+                                               RenderTransformOrigin="0.5,0.5">
+                                            <Image.RenderTransform>
+                                                <RotateTransform Angle="{Binding DetailIconRotation}" />
+                                            </Image.RenderTransform>
+                                        </Image>
                                         <StackPanel Grid.Column="1">
                                             <TextBlock Text="{Binding DetailTitle}" FontSize="14" FontWeight="SemiBold"
                                                        Foreground="#F4F6FA" TextWrapping="Wrap" />
@@ -531,8 +532,6 @@
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="*" />
                                 </Grid.RowDefinitions>
-                                <TextBlock Text="{Binding AffixSummaryHintText}" FontSize="10.5"
-                                           Foreground="{StaticResource Brush.TextSecondary}" TextWrapping="Wrap" />
                                 <ScrollViewer Grid.Row="1" Margin="0,8,0,0"
                                               VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                     <ItemsControl ItemsSource="{Binding AffixSummaryGroups}"
@@ -640,8 +639,6 @@
 
                     <StackPanel Grid.Row="4" Margin="0,10,0,0"
                                 Visibility="{Binding ActionCanAdjustJudgment, Converter={StaticResource BoolToVisibility}}">
-                        <TextBlock Text="审判位置：四个标记位置中空缺一格（占用其余三格）"
-                                   FontSize="11" Foreground="#C8D1E2" TextWrapping="Wrap" />
                         <ItemsControl ItemsSource="{Binding JudgmentPositionOptions}" Margin="0,7,0,0">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
@@ -697,9 +694,6 @@
                             <TextBlock Text="{Binding AffixEditorSubtitle}" FontSize="10.5" Foreground="#8C96AB"
                                        Margin="0,2,0,0" />
                         </StackPanel>
-                        <TextBlock Grid.Column="1" Text="点击词条即写入当前槽位；达到神格生效上限的词条会被拦截。"
-                                   FontSize="10.5" Foreground="{StaticResource Brush.TextMuted}"
-                                   VerticalAlignment="Center" />
                     </Grid>
 
                     <Grid Grid.Row="1">

@@ -53,6 +53,25 @@ public sealed class DivinitySlateShape
 
     public int ColumnCount => Cells.Count == 0 ? 0 : Cells.Max(c => c.Column) + 1;
 
+    /// <summary>
+    /// 由旋转工具（<see cref="DivinitySlateShapeRotations.UniqueRotations"/>）生成的顺时针角度：
+    /// 0 / 90 / 180 / 270。基础形状（含左右镜像型 L2 / Z2 等）为 0；轮廓仅 2 个方向时
+    /// 只生成 0° / 90° 两个选项，角度仍与格子一致。
+    /// </summary>
+    public int RotationDegrees
+    {
+        get
+        {
+            if (Id.EndsWith("_r1", StringComparison.Ordinal)) return 90;
+            if (Id.EndsWith("_r2", StringComparison.Ordinal)) return 180;
+            if (Id.EndsWith("_r3", StringComparison.Ordinal)) return 270;
+            if (Name.EndsWith("· 90°", StringComparison.Ordinal)) return 90;
+            if (Name.EndsWith("· 180°", StringComparison.Ordinal)) return 180;
+            if (Name.EndsWith("· 270°", StringComparison.Ordinal)) return 270;
+            return 0;
+        }
+    }
+
     /// <summary>顺时针旋转 90°（返回新形状，保持归一化）。</summary>
     public DivinitySlateShape RotateClockwise()
     {

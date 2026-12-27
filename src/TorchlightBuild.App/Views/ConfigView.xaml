@@ -38,14 +38,7 @@
                 <Path Data="{StaticResource Icon.Diamond}" Width="10" Height="10" Stretch="Uniform"
                       Fill="{StaticResource Brush.Accent}" Margin="0,0,10,0" VerticalAlignment="Center" />
                 <TextBlock Text="配置项" Style="{StaticResource PageTitleStyle}" FontSize="20" />
-                <Border Background="#171B1E" BorderBrush="#7A5A2B" BorderThickness="1"
-                        CornerRadius="3" Padding="9,3" Margin="12,0,0,0" VerticalAlignment="Center">
-                    <TextBlock Text="实时作用于计算页" FontSize="11.5" Foreground="{StaticResource Brush.AccentBright}" />
-                </Border>
             </StackPanel>
-            <TextBlock Text="配置状态（三种祝福层数 / 神赐 / 伤害幸运与特别幸运）与怪物防御属性（护甲 / 抗性 / 是否被冰结 / 是否被麻痹）；勾选祝福后读取词缀列表的层数上限并默认取最大值"
-                       HorizontalAlignment="Right" VerticalAlignment="Center"
-                       FontSize="12" Foreground="{StaticResource Brush.TextMuted}" />
         </Grid>
 
         <Grid Grid.Row="1">
@@ -202,8 +195,6 @@
 
                     <TextBlock Text="{Binding EffectSummaryText}" FontSize="12" Foreground="{StaticResource Brush.TextSecondary}"
                                TextWrapping="Wrap" Margin="2,12,2,0" />
-                    <TextBlock Text="勾选祝福即读取词缀列表（装备 / 天赋 / 追忆 / 技能等）中的「+N X 祝福层数上限」调整上限，并默认把层数设为最大值（最大值 = 基础上限 4 层 + 词缀合计）；手动输入不超过上限。未勾选则不注入该祝福基础效果，相关条件词缀保持原样汇总。伤害幸运 / 伤害特别幸运启用后，基础点伤与区间类词缀按 roll 2 / 3 次取高的期望折算（下限 + k/(k+1) × 区间）；由特性、词缀或当前技能授予时自动锁定勾选。"
-                               FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap" Margin="2,8,2,0" />
                 </StackPanel>
             </Border>
 
@@ -307,14 +298,6 @@
                         </StackPanel>
                     </Border>
 
-                    <TextBlock Text="怪物护甲默认 27273（原始护甲减伤 50%），非物理伤害原始减伤只生效 60%；怪物抗性为火焰 / 冰霜 / 闪电 / 腐蚀四系共用的穿透前基准抗性（默认 30%）。"
-                               FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap" Margin="2,10,2,0" />
-
-                    <Border Background="#101C2B" BorderBrush="#2C425C" BorderThickness="1" CornerRadius="4"
-                            Padding="13,11" Margin="0,14,0,0">
-                        <TextBlock FontSize="11.5" Foreground="{StaticResource Brush.TextSecondary}" TextWrapping="Wrap" LineHeight="19"
-                                   Text="计算口径：护甲减伤穿透直接从怪物护甲减伤比例扣除（可降到负值）；抗性穿透从对应系怪物抗性中扣除。计算页「击中」中的「怪物护甲减伤」「怪物抗性（穿透后）」两行实时显示穿透后的减伤结果，点击查看来源明细。冰结增伤（仅冰霜元素，勾选「怪物被冰结」后生效）= 冰结值 ÷ 100 × 实际冰结效果；冰结值 = 基础 10 点 + 「+N 冰结值上限」词缀合计，默认封顶 120 点，持有「冰结值可以突破最大上限，最高 200 点」时封顶 200 点。麻痹增伤（仅闪电元素，勾选「怪物被麻痹」后生效）= 层数（1–10，默认 10）× 每层 5% × 实际麻痹效果（基础 100% + 「麻痹效果」词缀合计）；闪电击中施加麻痹概率、单次击中造成最大护盾与生命之和 10% 伤害补 1 层、默认 2 秒逐层独立计时由配置层数快照体现，静态计算不模拟。" />
-                    </Border>
                 </StackPanel>
             </Border>
         </Grid>

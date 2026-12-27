@@ -357,8 +357,6 @@
         <Grid Grid.Row="0" Margin="2,0,0,14">
             <StackPanel>
                 <TextBlock Text="计算" Style="{StaticResource PageTitleStyle}" />
-                <TextBlock Text="左半边为「计算」面板（所有行均已关联右栏词缀计算数值，点击任意行可查看关联词缀明细）；右半边汇总展示其他页签物品的词缀列表。"
-                           Style="{StaticResource PageSubtitleStyle}" />
                 <StackPanel Orientation="Horizontal" Margin="0,9,0,0">
                     <Path Data="{StaticResource Icon.Diamond}" Width="8" Height="8" Stretch="Uniform"
                           Fill="{StaticResource Brush.Accent}" VerticalAlignment="Center" />
@@ -488,8 +486,6 @@
                             <TextBlock Text="核心 / 生存 / 击中 已接入" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Brush.Accent}" />
                         </Border>
                     </Grid>
-                    <TextBlock Text="核心 / 生存 / 击中 / 其他 各行已关联右栏词缀列表计算数值，点击任意行可查看影响该行的词缀来源与公式明细；持续 16 行为占位分组（显示 --），召唤物暂为空。"
-                               FontSize="12" Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap" Margin="0,0,0,12" />
 
                     <!-- 选择技能 + 是否显示无关属性 -->
                     <Border Background="{StaticResource Brush.InputBackground}" BorderBrush="{StaticResource Brush.Border}"
@@ -649,8 +645,6 @@
                         </StackPanel>
                     </Border>
 
-                    <TextBlock Text="提示：核心 / 生存 / 击中 各行已关联右栏词缀列表与角色等级自动更新；抗性显示为「有效抗性 / 当前上限」（默认上限 60%，上限词缀最高提至 90%）；持续 / 召唤物 / 其他 为占位行，尚未接入计算。"
-                               FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap" Margin="2,10,0,0" />
                 </StackPanel>
             </Border>
         </Grid>

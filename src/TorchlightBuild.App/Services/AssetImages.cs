@@ -1,5 +1,6 @@
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using TorchlightBuild.Core.Equipment;
 
 namespace TorchlightBuild.App.Services;
 
@@ -10,6 +11,36 @@ namespace TorchlightBuild.App.Services;
 public static class AssetImages
 {
     private static readonly Dictionary<string, ImageSource?> Cache = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>具体装备基底图标（文件名如 <c>Icon_Equip_Weapon_Claw_Norm_001_112.png</c>，保持源图 7:10 比例）。</summary>
+    public static ImageSource? EquipmentBaseIcon(string? fileName) => Load("Equipment/Bases", fileName);
+
+    /// <summary>传奇装备图标（文件名如 <c>Icon_Equip_Weapon_Claw_Epic_101_112.png</c>）。</summary>
+    public static ImageSource? LegendaryEquipmentIcon(string? fileName) => Load("Equipment/Legendary", fileName);
+
+    /// <summary>渴瘾肢体图标（文件名如 <c>UI_S13_Equipment_02.png</c>）。</summary>
+    public static ImageSource? VoraxLimbIcon(string? fileName) => Load("Equipment/Vorax", fileName);
+
+    /// <summary>装备实例图标：传奇优先、渴瘾次之，否则使用基底图标。</summary>
+    public static ImageSource? EquipmentIcon(EquipmentInstance? instance)
+    {
+        if (instance is null)
+        {
+            return null;
+        }
+
+        if (instance.Legendary is { } legendary)
+        {
+            return LegendaryEquipmentIcon(legendary.IconFileName);
+        }
+
+        if (instance.VoraxLimb is { } limb)
+        {
+            return VoraxLimbIcon(limb.IconFileName);
+        }
+
+        return EquipmentBaseIcon(instance.Base.IconFileName);
+    }
 
     /// <summary>英雄头像（文件名如 <c>anger.png</c>）。</summary>
     public static ImageSource? HeroPortrait(string? fileName) => Load("Heroes", fileName);
