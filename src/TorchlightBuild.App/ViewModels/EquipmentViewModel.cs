@@ -26,6 +26,7 @@ public sealed class EquipmentViewModel : ObservableObject
     private readonly VoraxDatabase _voraxDatabase;
     private readonly Action? _equipmentChanged;
     private EquipmentCategory? _selectedCraftCategory;
+    private string? _selectedCraftWeaponTypeId;
     private EquipmentBaseDefinition? _selectedCraftBase;
     private string _craftBaseSearchText = string.Empty;
     private bool _isCraftDialogOpen;
@@ -83,6 +84,7 @@ public sealed class EquipmentViewModel : ObservableObject
         CraftTypeOptions = new ObservableCollection<EquipmentCraftTypeOptionViewModel>(
             EquipmentCategories.All.Select(category => new EquipmentCraftTypeOptionViewModel(
                 category, SelectCraftCategory)));
+        CraftWeaponTypeOptions = new ObservableCollection<EquipmentCraftWeaponTypeOptionViewModel>();
         CraftBaseOptions = new ObservableCollection<EquipmentCraftBaseOptionViewModel>();
         VoraxLimbOptions = new ObservableCollection<EquipmentVoraxLimbOptionViewModel>(
             _voraxDatabase.Limbs.Select(limb => new EquipmentVoraxLimbOptionViewModel(limb, SelectVoraxLimb)));
@@ -233,8 +235,18 @@ public sealed class EquipmentViewModel : ObservableObject
     /// <summary>第 1 步：11 个装备大类（计数为该大类下具体装备基底数量）。</summary>
     public ObservableCollection<EquipmentCraftTypeOptionViewModel> CraftTypeOptions { get; }
 
-    /// <summary>第 2 步：当前类型与搜索关键词下的具体装备基底（如 寂夜破空之爪、猎龙者利爪）。</summary>
+    /// <summary>第 1 步二级武器类型选项（仅单手 / 双手显示：首项「全部」+ 各武器子类型，如 爪 / 匕首 / 单手剑）。</summary>
+    public ObservableCollection<EquipmentCraftWeaponTypeOptionViewModel> CraftWeaponTypeOptions { get; }
+
+    /// <summary>第 2 步：当前类型、二级武器类型与搜索关键词下的具体装备基底（如 寂夜破空之爪、猎龙者利爪）。</summary>
     public ObservableCollection<EquipmentCraftBaseOptionViewModel> CraftBaseOptions { get; }
+
+    /// <summary>是否显示二级武器类型筛选行（仅装备大类为单手或双手时显示）。</summary>
+    public bool ShowCraftWeaponTypeOptions => _selectedCraftCategory is EquipmentCategory.OneHand or EquipmentCategory.TwoHand;
+
+    public string CraftWeaponTypeLabelText => ShowCraftWeaponTypeOptions
+        ? $"{_selectedCraftCategory!.Value.DisplayName()}二级武器类型（可选，默认全部）"
+        : string.Empty;
 
     /// <summary>第 2 步基底搜索框文本（OneWay 显示，输入由 TextChanged 推送，避免打断中文输入法）。</summary>
     public string CraftBaseSearchText
@@ -260,7 +272,7 @@ public sealed class EquipmentViewModel : ObservableObject
                 return string.Empty;
             }
 
-            int total = _baseDatabase.ByCategory(_selectedCraftCategory.Value)
+            int total = CraftCategoryBaseSource()
                 .Count(b => b.RequiredLevel >= MinCraftBaseRequiredLevel);
             return CraftBaseOptions.Count == total
                 ? $"共 {total} 个基底（仅需求等级 ≥ 60）"
@@ -277,7 +289,11 @@ public sealed class EquipmentViewModel : ObservableObject
     public bool HasCraftBaseEmpty => CraftBaseEmptyHint.Length > 0;
 
     public string CraftSelectionSummaryText => _selectedCraftBase is null
-        ? (_selectedCraftCategory is null ? "尚未选择类型与具体基底" : $"已选类型：{_selectedCraftCategory.Value.DisplayName()}，请选择具体装备基底")
+        ? (_selectedCraftCategory is null
+            ? "尚未选择类型与具体基底"
+            : _selectedCraftWeaponTypeId is { Length: > 0 } typeId
+                ? $"已选类型：{_selectedCraftCategory.Value.DisplayName()} / {WeaponTypeName(typeId)}，请选择具体装备基底"
+                : $"已选类型：{_selectedCraftCategory.Value.DisplayName()}，请选择具体装备基底")
         : $"已选：{_selectedCraftBase.CategoryName} / {_selectedCraftBase.TypeName} · {_selectedCraftBase.Name}（珍品） · 默认物品等级 {EquipmentInstance.DefaultItemLevel}（进入打造后可切换）";
 
     /// <summary>词缀编辑弹窗是否展开。</summary>
@@ -386,6 +402,7 @@ public sealed class EquipmentViewModel : ObservableObject
     private void OpenCraftDialog()
     {
         _selectedCraftCategory = null;
+        _selectedCraftWeaponTypeId = null;
         _selectedCraftBase = null;
         CraftBaseSearchText = string.Empty;
         foreach (EquipmentCraftTypeOptionViewModel item in CraftTypeOptions)
@@ -393,6 +410,7 @@ public sealed class EquipmentViewModel : ObservableObject
             item.IsSelected = false;
         }
 
+        CraftWeaponTypeOptions.Clear();
         CraftBaseOptions.Clear();
         NotifyCraftSelectionChanged();
         IsCraftDialogOpen = true;
@@ -403,10 +421,43 @@ public sealed class EquipmentViewModel : ObservableObject
     private void SelectCraftCategory(EquipmentCategory category)
     {
         _selectedCraftCategory = category;
+        _selectedCraftWeaponTypeId = null;
         CraftBaseSearchText = string.Empty;
         foreach (EquipmentCraftTypeOptionViewModel item in CraftTypeOptions)
         {
             item.IsSelected = item.Category == category;
+        }
+
+        RebuildCraftWeaponTypeOptions(category);
+        RebuildCraftBaseOptions(selectFirstIfMissing: true);
+        if (_selectedCraftBase is null)
+        {
+            NotifyCraftSelectionChanged();
+        }
+    }
+
+    private void RebuildCraftWeaponTypeOptions(EquipmentCategory category)
+    {
+        CraftWeaponTypeOptions.Clear();
+        if (category is not (EquipmentCategory.OneHand or EquipmentCategory.TwoHand))
+        {
+            return;
+        }
+
+        var all = new EquipmentCraftWeaponTypeOptionViewModel(null, "全部", SelectCraftWeaponType) { IsSelected = true };
+        CraftWeaponTypeOptions.Add(all);
+        foreach (EquipmentDefinition definition in _database.ByCategory(category))
+        {
+            CraftWeaponTypeOptions.Add(new EquipmentCraftWeaponTypeOptionViewModel(definition.Id, definition.Name, SelectCraftWeaponType));
+        }
+    }
+
+    private void SelectCraftWeaponType(string? typeId)
+    {
+        _selectedCraftWeaponTypeId = string.IsNullOrEmpty(typeId) ? null : typeId;
+        foreach (EquipmentCraftWeaponTypeOptionViewModel option in CraftWeaponTypeOptions)
+        {
+            option.IsSelected = string.Equals(option.TypeId, _selectedCraftWeaponTypeId, StringComparison.Ordinal);
         }
 
         RebuildCraftBaseOptions(selectFirstIfMissing: true);
@@ -416,14 +467,28 @@ public sealed class EquipmentViewModel : ObservableObject
         }
     }
 
+    private IEnumerable<EquipmentBaseDefinition> CraftCategoryBaseSource()
+    {
+        IEnumerable<EquipmentBaseDefinition> source = _baseDatabase.ByCategory(_selectedCraftCategory!.Value);
+        if (_selectedCraftWeaponTypeId is { Length: > 0 } typeId)
+        {
+            source = source.Where(b => string.Equals(b.TypeId, typeId, StringComparison.Ordinal));
+        }
+
+        return source;
+    }
+
+    private string WeaponTypeName(string typeId)
+        => _database.Find(typeId)?.Name ?? CraftWeaponTypeOptions.FirstOrDefault(o => o.TypeId == typeId)?.Name ?? typeId;
+
     private void RebuildCraftBaseOptions(bool selectFirstIfMissing)
     {
         string previousSelectedId = _selectedCraftBase?.Id ?? string.Empty;
         CraftBaseOptions.Clear();
-        if (_selectedCraftCategory is { } category)
+        if (_selectedCraftCategory is not null)
         {
             string query = _craftBaseSearchText.Trim();
-            IEnumerable<EquipmentBaseDefinition> source = _baseDatabase.ByCategory(category)
+            IEnumerable<EquipmentBaseDefinition> source = CraftCategoryBaseSource()
                 .Where(b => b.RequiredLevel >= MinCraftBaseRequiredLevel)
                 .OrderByDescending(b => b.RequiredLevel);
             if (query.Length > 0)
@@ -482,6 +547,8 @@ public sealed class EquipmentViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(CanConfirmCraft));
         OnPropertyChanged(nameof(HasSelectedCraftCategory));
+        OnPropertyChanged(nameof(ShowCraftWeaponTypeOptions));
+        OnPropertyChanged(nameof(CraftWeaponTypeLabelText));
         OnPropertyChanged(nameof(CraftBaseEmptyHint));
         OnPropertyChanged(nameof(HasCraftBaseEmpty));
         OnPropertyChanged(nameof(CraftSelectedBaseInherentText));
@@ -975,6 +1042,31 @@ public sealed class EquipmentCraftTypeOptionViewModel : ObservableObject
     }
 
     public EquipmentCategory Category { get; }
+
+    public string Name { get; }
+
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set => SetProperty(ref _isSelected, value);
+    }
+
+    public RelayCommand SelectCommand { get; }
+}
+
+/// <summary>新增打造弹窗第 1 步的二级武器类型选项（仅单手 / 双手；<see cref="TypeId"/> 为 null 表示「全部」）。</summary>
+public sealed class EquipmentCraftWeaponTypeOptionViewModel : ObservableObject
+{
+    private bool _isSelected;
+
+    public EquipmentCraftWeaponTypeOptionViewModel(string? typeId, string name, Action<string?> onSelect)
+    {
+        TypeId = typeId;
+        Name = name;
+        SelectCommand = new RelayCommand(() => onSelect(TypeId));
+    }
+
+    public string? TypeId { get; }
 
     public string Name { get; }
 
