@@ -30,6 +30,8 @@
     <EmbeddedResource Include="Data\vorax_affixes.json" LogicalName="TorchlightBuild.Core.Data.vorax_affixes.json" />
     <!-- 渴瘾装备可缝合传奇装备清单与肢体定义：由 tools/fetch_tlidb_vorax.py 抓取各渴瘾肢体详情页「传奇品质」页签生成 -->
     <EmbeddedResource Include="Data\vorax_stitch_legendaries.json" LogicalName="TorchlightBuild.Core.Data.vorax_stitch_legendaries.json" />
+    <!-- 传奇装备库与固定词缀（T1 普通档 / T0 侵蚀档）：由 tools/fetch_tlidb_legendary_equipment.py 抓取各装备类型详情页生成 -->
+    <EmbeddedResource Include="Data\legendary_equipment.json" LogicalName="TorchlightBuild.Core.Data.legendary_equipment.json" />
   </ItemGroup>
 
 </Project>
