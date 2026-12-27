@@ -77,7 +77,7 @@ dotnet test tests/TorchlightBuild.Core.Tests/TorchlightBuild.Core.Tests.csproj
 ├─ tools/fetch_tlidb_ethereal_prism.py # 抓取 tlidb 异度棱镜页 / 范围页 / 校准帮助手册 / 22 个特殊核心页 → ethereal_prism.json + Assets/Prisms/*.png（支持 --offline）
 ├─ tools/fetch_tlidb_pactspirits.py # 抓取 tlidb 契灵列表与 114 条战斗契灵详情 → pactspirits.json + Assets/Pactspirits/*.png（183 条，含 69 条掉落契灵；支持 --offline）
 ├─ tools/fetch_tlidb_destinies.py # 抓取 tlidb 命运页与帮助手册 → destinies.json + Assets/Destinies/*.png（193 条；支持 --offline）
-└─ tests/TorchlightBuild.Core.Tests/  # 单元测试（603 项：生存 / 伤害 / 机动、词条库、英雄特性、追忆与 roll、词缀总览与搜索、档位数值、天赋点、天赋板数据库与槽位规则、天赋树与加点、天赋词缀库、技能库、技能装配 / 同组去重 / 能量与图标文件名、装备物品库、装备词缀库、高塔序列词缀库、传奇装备库、渴瘾装备、装备装配 `EquipmentLoadout`、冥王神格词缀库与装载状态、神格石板数据库 / 6 类 6 形状 / 957 天赋 / 163 核心 / 7 传奇 / 24 格棋盘与旋转、异度棱镜词缀 / 范围锚点 / 校准 / 装载与天赋规则、契灵数据库 / 专属契约盘节点 / 内环中环外环分组、命运数据库 / 内环与中环节点替换 / 安装资格 / 双生激活 / 未定宿命扩展规则）
+└─ tests/TorchlightBuild.Core.Tests/  # 单元测试（608 项：生存 / 伤害 / 机动、词条库、英雄特性、追忆与 roll、词缀总览与搜索、档位数值、天赋点、天赋板数据库与槽位规则、天赋树与加点、天赋词缀库、技能库、技能装配 / 同组去重 / 能量与图标文件名、装备物品库、装备词缀库、高塔序列词缀库、传奇装备库、渴瘾装备、装备装配 `EquipmentLoadout`、冥王神格词缀库与装载状态、神格石板数据库 / 6 类 6 形状 / 957 天赋 / 163 核心 / 7 传奇 / 24 格棋盘与旋转、异度棱镜词缀 / 范围锚点 / 校准 / 装载与天赋规则、契灵数据库 / 专属契约盘节点 / 内环中环外环分组、命运数据库 / 内环与中环节点替换 / 安装资格 / 双生激活 / 未定宿命扩展规则）
 ```
 
 ## 词条库设计摘要
