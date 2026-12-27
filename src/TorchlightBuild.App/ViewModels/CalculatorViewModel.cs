@@ -7,7 +7,7 @@ namespace TorchlightBuild.App.ViewModels;
 
 /// <summary>
 /// 「计算」页：汇总其他页签物品上的全部词缀并只读展示。
-/// 三级可折叠层次：来源页签（角色 / 装备 …）→ 实际物品 → 物品上的词条。
+/// 三级可折叠层次：来源页签（角色 / 装备 / 天赋 …）→ 实际物品 → 物品上的词条。
 /// 当前只列出词缀列表，不展示也不计算实际输出与生存（规则后续填充）。
 /// </summary>
 public sealed class CalculatorViewModel : ObservableObject, IDisposable
@@ -48,13 +48,16 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     /// <summary>当前是否有任何词缀被列出（用于空状态提示）。</summary>
     public bool IsEmpty => AffixList.AffixCount == 0;
 
-    public string EmptyHint => "当前没有列出任何词缀：请在「角色」页选择英雄特性并为追忆选择词条。";
+    public string EmptyHint => "当前没有列出任何词缀：请在「角色」「装备」「天赋」页配置英雄特性、追忆、携带装备或天赋。";
 
     public void Dispose() => _state.PropertyChanged -= OnStateChanged;
 
     private void OnStateChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(BuildState.Memories) or nameof(BuildState.HeroTraits))
+        if (e.PropertyName is nameof(BuildState.Memories)
+            or nameof(BuildState.HeroTraits)
+            or nameof(BuildState.Equipment)
+            or nameof(BuildState.Talents))
         {
             Rebuild();
         }

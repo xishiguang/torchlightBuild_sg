@@ -1,5 +1,7 @@
+using TorchlightBuild.Core.Equipment;
 using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Memories;
+using TorchlightBuild.Core.Talents;
 
 namespace TorchlightBuild.Core.Items;
 
@@ -76,7 +78,9 @@ public sealed record BuildAffixList(
 /// 已接入物品：角色页的 英雄特性（当前生效的特性 = 基础特性 + 已点亮/已选中的特性，每个特性作为一条词条：
 /// 档位徽标 `Lv.特性等级`、名称 = 特性名、文本 = 该等级档位的效果文本）与追忆 1 / 2 / 3
 /// （槽位 0 未开放，不列出；每个追忆 5 个词条位：基础 1 + 固有 2 + 随机 2）；
-/// 装备 / 天赋 / 神格 / 天命 / 宠物页签尚未接入物品模型，接入后在 <see cref="Build"/> 为每个物品追加一个分组（<see cref="BuildAffixGroup.SourceTab"/> 填对应页签名），
+/// 装备页当前携带的全部装备（仅已装备槽位，未装备的装备库物品不列出；打造 / 渴瘾装备列固有 + 基础 + 前缀 + 后缀，
+/// 传奇装备列固定传奇词缀）；天赋页已选出的天赋词缀（已投入点数的树节点按点数列示，外加已选中的核心天赋，空天赋板不列出）；
+/// 神格 / 天命 / 宠物页签尚未接入物品模型，接入后在 <see cref="Build"/> 为每个物品追加一个分组（<see cref="BuildAffixGroup.SourceTab"/> 填对应页签名），
 /// 一级页签由 <see cref="Build"/> 按 <see cref="BuildAffixGroup.SourceTab"/> 自动归并。
 /// </para>
 /// </summary>
@@ -84,7 +88,10 @@ public static class BuildAffixListBuilder
 {
     private const string MemorySourceTab = "角色";
     private const string TraitSourceTab = "角色";
+    private const string EquipmentSourceTab = "装备";
+    private const string TalentSourceTab = "天赋";
     private const string TraitAccentHex = "#F6D58E";
+    private const string TalentAccentHex = "#B38CFF";
 
     public static BuildAffixList Build(BuildState state)
     {
@@ -103,6 +110,28 @@ public static class BuildAffixListBuilder
         foreach (MemoryState memory in state.Memories.All)
         {
             groups.Add(BuildMemoryGroup(memory));
+        }
+
+        // 装备页 · 当前携带的装备（按 10 个槽位顺序）
+        for (int slot = 0; slot < EquipmentLoadout.SlotCount; slot++)
+        {
+            if (state.Equipment.GetEquipped(slot) is { } item)
+            {
+                groups.Add(BuildEquipmentGroup(slot, item));
+            }
+        }
+
+        // 天赋页 · 已选出的天赋词缀（已加点节点 + 已选核心天赋）
+        for (int slotNumber = 1; slotNumber <= TalentRules.SlotCount; slotNumber++)
+        {
+            if (state.Talents.GetSlot(slotNumber) is { } allocation)
+            {
+                BuildAffixGroup? talentGroup = BuildTalentGroup(slotNumber, allocation);
+                if (talentGroup is not null)
+                {
+                    groups.Add(talentGroup);
+                }
+            }
         }
 
         int itemCount = groups.Count;
@@ -231,4 +260,152 @@ public static class BuildAffixListBuilder
         MemoryAffixSlot.Random => $"随机 {index + 1}",
         _ => slot.DisplayName(),
     };
+
+    /// <summary>
+    /// 装备页 · 单件已携带装备分组：传奇装备列出所选 T1 / T0 固定词缀；
+    /// 打造 / 渴瘾装备列出基底固有词条 + 已解锁的基础词条位 + 3 前缀 + 3 后缀（未选槽位保留空位）。
+    /// </summary>
+    private static BuildAffixGroup BuildEquipmentGroup(int slot, EquipmentInstance item)
+    {
+        string slotName = EquipmentLoadout.SlotName(slot);
+        string subtitle = $"{item.Definition.CategoryName} · {item.Base.TypeName} · {item.Rarity.DisplayName()} · 物品等级 {item.ItemLevel}";
+        if (item.IsLegendary)
+        {
+            subtitle += $" · {item.LegendaryTierLabel} 词缀";
+        }
+        else if (item.IsVorax)
+        {
+            subtitle += item.StitchedLegendary is { } stitched
+                ? $" · 缝合传奇：{stitched.Name}（{item.StitchedLegendaryTierLabel}）"
+                : " · 未选缝合传奇";
+        }
+
+        var lines = new List<BuildAffixLine>();
+        if (item.IsLegendary)
+        {
+            IReadOnlyList<string> legendaryLines = item.LegendaryAffixLines;
+            for (int i = 0; i < legendaryLines.Count; i++)
+            {
+                lines.Add(new BuildAffixLine(
+                    SlotLabel: $"词缀 {i + 1}",
+                    TierBadge: item.LegendaryTierLabel,
+                    Name: "传奇词缀",
+                    Text: legendaryLines[i],
+                    IsEmpty: false));
+            }
+        }
+        else
+        {
+            for (int i = 0; i < item.InherentAffixes.Count; i++)
+            {
+                lines.Add(new BuildAffixLine(
+                    SlotLabel: $"固有 {i + 1}",
+                    TierBadge: string.Empty,
+                    Name: "固有词条",
+                    Text: item.InherentAffixes[i].Text,
+                    IsEmpty: false));
+            }
+
+            for (int i = 0; i < item.BaseAffixes.Count; i++)
+            {
+                if (i < item.MaxBaseAffixCount || item.BaseAffixes[i] is not null)
+                {
+                    lines.Add(EquipmentAffixLine($"基础 {i + 1}", item.BaseAffixes[i], "基础词条"));
+                }
+            }
+
+            for (int i = 0; i < EquipmentInstance.CraftedSlotCount; i++)
+            {
+                lines.Add(EquipmentAffixLine($"前缀 {i + 1}", item.Prefixes[i], "前缀"));
+            }
+
+            for (int i = 0; i < EquipmentInstance.CraftedSlotCount; i++)
+            {
+                lines.Add(EquipmentAffixLine($"后缀 {i + 1}", item.Suffixes[i], "后缀"));
+            }
+        }
+
+        return new BuildAffixGroup(
+            SourceTab: EquipmentSourceTab,
+            SourceBadge: slotName,
+            ItemTitle: $"{slotName} · {item.DisplayName}",
+            ItemSubtitle: subtitle,
+            AccentHex: item.Rarity.ColorHex(),
+            Lines: lines);
+    }
+
+    private static BuildAffixLine EquipmentAffixLine(string slotLabel, EquipmentAffixChoice? choice, string fallbackName)
+    {
+        if (choice is null)
+        {
+            return new BuildAffixLine(slotLabel, string.Empty, "未选择", string.Empty, IsEmpty: true);
+        }
+
+        string name = choice.Affix.IsStitchedLegendary
+            ? "缝合传奇"
+            : choice.Affix.Library?.DisplayName() ?? fallbackName;
+        return new BuildAffixLine(
+            SlotLabel: slotLabel,
+            TierBadge: choice.TierLabel,
+            Name: name,
+            Text: choice.DisplayText,
+            IsEmpty: false);
+    }
+
+    /// <summary>
+    /// 天赋页 · 单块天赋板分组：只列已投入点数的树节点（徽标 `点数/上限`，文本取该节点描述）与已选中的核心天赋；
+    /// 尚未加点且未选核心天赋的天赋板不生成分组。
+    /// </summary>
+    private static BuildAffixGroup? BuildTalentGroup(int slotNumber, TalentBoardAllocation allocation)
+    {
+        var lines = new List<BuildAffixLine>();
+        int nodeCount = 0;
+        foreach (TalentTreeNode node in allocation.Tree.Nodes)
+        {
+            int points = allocation.PointsOf(node.Id);
+            if (points <= 0 || string.IsNullOrWhiteSpace(node.Description))
+            {
+                continue;
+            }
+
+            nodeCount++;
+            lines.Add(new BuildAffixLine(
+                SlotLabel: TalentTreeRules.KindName(node.Kind),
+                TierBadge: $"{points}/{node.MaxPoints} 点",
+                Name: node.Name,
+                Text: node.Description,
+                IsEmpty: false));
+        }
+
+        int coreCount = 0;
+        foreach (TalentCoreNode core in allocation.Tree.CoreNodes)
+        {
+            if (!allocation.IsCoreSelected(core.Id) || string.IsNullOrWhiteSpace(core.Description))
+            {
+                continue;
+            }
+
+            coreCount++;
+            lines.Add(new BuildAffixLine(
+                SlotLabel: "核心天赋",
+                TierBadge: $"{core.RequiredPoints} 门槛",
+                Name: core.Name,
+                Text: core.Description,
+                IsEmpty: false));
+        }
+
+        if (lines.Count == 0)
+        {
+            return null;
+        }
+
+        string subtitle = $"已投入 {allocation.Spent} 点 · 天赋节点 {nodeCount} 个 · 核心天赋 {coreCount} 个";
+        return new BuildAffixGroup(
+            SourceTab: TalentSourceTab,
+            SourceBadge: $"天赋板 {slotNumber}",
+            ItemTitle: $"天赋板 {slotNumber} · {allocation.Board.Name}",
+            ItemSubtitle: subtitle,
+            AccentHex: TalentAccentHex,
+            Lines: lines);
+    }
 }

@@ -19,7 +19,7 @@ public sealed class MainViewModel : ObservableObject
         LeftTabs = new List<TabViewModel>
         {
             CreateTab("character", "角色", new CharacterViewModel(_state, _heroDb)),
-            CreateTab("equipment", "装备", new EquipmentViewModel()),
+            CreateTab("equipment", "装备", new EquipmentViewModel(_state)),
             CreateTab("skill", "技能", new SkillViewModel(_state)),
             CreateTab("talent", "天赋", new TalentViewModel(_state)),
             CreateTab("divinity", "神格", new DivinityViewModel()),

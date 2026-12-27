@@ -1,7 +1,9 @@
 using TorchlightBuild.Core;
+using TorchlightBuild.Core.Equipment;
 using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Items;
 using TorchlightBuild.Core.Memories;
+using TorchlightBuild.Core.Talents;
 using Xunit;
 
 namespace TorchlightBuild.Core.Tests;
@@ -281,5 +283,151 @@ public class BuildAffixListTests
 
         Assert.DoesNotContain(list.Groups, g => g.SourceBadge == "特性");
         Assert.Equal(3, list.ItemCount);
+    }
+
+    [Fact]
+    public void Build_EquippedItems_ListsOnlyEquippedWithTheirAffixes()
+    {
+        var state = new BuildState();
+        EquipmentLoadout equipment = state.Equipment;
+        EquipmentBaseDefinition ringBase = EquipmentBaseDatabase.Default.ByTypeId("ring")
+            .First(b => b.RequiredLevel >= EquipmentViewModelMinLevel());
+        EquipmentInstance worn = equipment.AddBase(ringBase.Id, itemLevel: 100);
+        EquipmentInstance unworn = equipment.AddBase(ringBase.Id, itemLevel: 100);
+
+        EquipmentAffixSet affixSet = worn.AffixSet!;
+        EquipmentAffixDefinition prefix = affixSet.Prefixes.First(a => a.DefaultTier.Ranges.Count > 0);
+        EquipmentAffixDefinition suffix = affixSet.Suffixes.First(a => a.Id != prefix.Id && a.Template != prefix.Template);
+        Assert.True(worn.SetPrefix(0, prefix, prefix.DefaultTier.Tier));
+        Assert.True(worn.SetSuffix(1, suffix, suffix.DefaultTier.Tier, suffix.DefaultTier.Ranges.Select(r => (r.Min + r.Max) / 2).ToArray()));
+        Assert.True(worn.SetRollValues(EquipmentAffixCategory.Prefix, 0, prefix.DefaultTier.Ranges.Select(r => r.Min).ToArray()));
+
+        Assert.True(equipment.Equip(worn.InstanceId, EquipmentLoadout.Ring1Slot));
+        Assert.Null(equipment.GetEquipped(EquipmentLoadout.Ring2Slot));
+
+        BuildAffixList list = BuildAffixListBuilder.Build(state);
+        BuildAffixGroup group = Assert.Single(list.Groups, g => g.SourceTab == "装备");
+
+        Assert.Equal("戒指1", group.SourceBadge);
+        Assert.Equal($"戒指1 · {worn.DisplayName}", group.ItemTitle);
+        Assert.Equal(EquipmentRarity.Crafted.ColorHex(), group.AccentHex);
+        Assert.Equal(worn.InherentAffixes.Count + 2 + 3 + 3, group.Lines.Count);
+        Assert.DoesNotContain(list.Groups, g => g.ItemTitle.Contains(unworn.InstanceId, StringComparison.Ordinal));
+
+        BuildAffixLine prefixLine = group.Lines.Single(l => l.SlotLabel == "前缀 1");
+        Assert.False(prefixLine.IsEmpty);
+        Assert.Equal(prefix.DefaultTier.TierLabel, prefixLine.TierBadge);
+        Assert.Equal(worn.Prefixes[0]!.DisplayText, prefixLine.Text);
+        Assert.Equal(worn.Prefixes[0]!.DisplayText, prefix.DefaultTier.TextForValues(prefix.DefaultTier.Ranges.Select(r => r.Min).ToArray()));
+
+        BuildAffixLine suffixLine = group.Lines.Single(l => l.SlotLabel == "后缀 2");
+        Assert.Equal(suffix.DefaultTier.TierLabel, suffixLine.TierBadge);
+        Assert.Equal(worn.Suffixes[1]!.DisplayText, suffixLine.Text);
+
+        Assert.True(group.Lines.Single(l => l.SlotLabel == "前缀 2").IsEmpty);
+        Assert.True(group.Lines.Single(l => l.SlotLabel == "后缀 1").IsEmpty);
+
+        // 卸下后不再列入计算页
+        Assert.NotNull(equipment.Unequip(EquipmentLoadout.Ring1Slot));
+        Assert.DoesNotContain(BuildAffixListBuilder.Build(state).Groups, g => g.SourceTab == "装备");
+    }
+
+    [Fact]
+    public void Build_EquippedLegendary_ListsFixedTierAffixesWithAccent()
+    {
+        var state = new BuildState();
+        LegendaryEquipmentDefinition legendary = LegendaryEquipmentDatabase.Default.Find("eternal-moon")!;
+        EquipmentInstance instance = state.Equipment.AddLegendary(legendary, LegendaryAffixTier.CorrodedTier);
+        Assert.True(state.Equipment.EquipAuto(instance.InstanceId));
+
+        BuildAffixGroup group = Assert.Single(BuildAffixListBuilder.Build(state).Groups, g => g.SourceTab == "装备");
+        Assert.Equal($"武器1 · {legendary.Name}", group.ItemTitle);
+        Assert.Equal(EquipmentRarities.LegendaryColorHex, group.AccentHex);
+        Assert.Equal(legendary.Entries.Count, group.Lines.Count);
+        Assert.Equal(group.Lines.Count, group.AffixCount);
+        Assert.Equal(0, group.EmptySlotCount);
+        Assert.All(group.Lines, l => Assert.Equal("T0", l.TierBadge));
+        Assert.Equal(legendary.Entries.Select(e => e.Affix is null ? e.Placeholder! : (e.Affix.FindTier("0") ?? e.Affix.T1).Text),
+            group.Lines.Select(l => l.Text));
+    }
+
+    [Fact]
+    public void Build_TalentChoices_ListsAllocatedNodesAndSelectedCores()
+    {
+        var state = new BuildState();
+        TalentBoard godBoard = TalentDatabase.Default.Find("God_of_Might")!;
+        TalentBoard advancedBoard = TalentDatabase.Default.Boards.First(b => !b.IsGod);
+
+        // 1 号板：加小型节点到 12 点并选一个核心天赋
+        TalentBoardAllocation first = state.Talents.SetBoard(1, godBoard);
+        FillSmallNodes(first, targetPoints: 12, state.TalentPoints);
+        Assert.True(first.TrySelectCore(godBoard.Tree.CoreNodes.First(c => c.RequiredPoints == 12).Id));
+
+        // 2 号板：装入但未加点 → 不生成天赋分组
+        state.Talents.SetBoard(2, advancedBoard);
+
+        BuildAffixList list = BuildAffixListBuilder.Build(state);
+        BuildAffixTab talentTab = Assert.Single(list.Tabs, t => t.TabLabel == "天赋");
+        BuildAffixGroup group = Assert.Single(talentTab.Groups);
+
+        Assert.Equal("天赋板 1", group.SourceBadge);
+        Assert.Equal("天赋板 1 · 巨力之神", group.ItemTitle);
+        Assert.StartsWith($"已投入 {first.Spent} 点 ·", group.ItemSubtitle);
+
+        int expectedNodeCount = godBoard.Tree.Nodes.Count(n => first.PointsOf(n.Id) > 0 && !string.IsNullOrWhiteSpace(n.Description));
+        int nodeLineCount = group.Lines.Count(l => l.SlotLabel != "核心天赋");
+        Assert.Equal(expectedNodeCount, nodeLineCount);
+
+        BuildAffixLine firstNode = group.Lines.First(l => l.SlotLabel != "核心天赋");
+        TalentTreeNode node = godBoard.Tree.Nodes.First(n => first.PointsOf(n.Id) > 0 && !string.IsNullOrWhiteSpace(n.Description));
+        Assert.Equal($"{first.PointsOf(node.Id)}/{node.MaxPoints} 点", firstNode.TierBadge);
+        Assert.Equal(node.Description, firstNode.Text);
+
+        BuildAffixLine coreLine = group.Lines.Single(l => l.SlotLabel == "核心天赋");
+        Assert.Equal(godBoard.Tree.CoreNodes.First(c => first.IsCoreSelected(c.Id)).Name, coreLine.Name);
+
+        // 一级页签顺序：角色在前，天赋在后
+        Assert.Equal(new[] { "角色", "天赋" }, list.Tabs.Select(t => t.TabLabel));
+
+        // 取消核心与清空加点后核心词缀 / 分组消失
+        first.TryDeselectCore(godBoard.Tree.CoreNodes.First(c => first.IsCoreSelected(c.Id)).Id);
+        Assert.DoesNotContain(BuildAffixListBuilder.Build(state).Groups.SelectMany(g => g.Lines), l => l.SlotLabel == "核心天赋");
+        Assert.Single(BuildAffixListBuilder.Build(state).Groups, g => g.SourceTab == "天赋");
+
+        state.Talents.ResetSlot(1);
+        Assert.DoesNotContain(BuildAffixListBuilder.Build(state).Groups, g => g.SourceTab == "天赋");
+    }
+
+    [Fact]
+    public void BuildState_EquipmentNotify_RaisesEquipmentPropertyChanged()
+    {
+        var state = new BuildState();
+        var changed = new List<string>();
+        state.PropertyChanged += (_, e) => changed.Add(e.PropertyName ?? string.Empty);
+
+        state.NotifyEquipmentChanged();
+        Assert.Contains(nameof(BuildState.Equipment), changed);
+        Assert.Same(state.Equipment, state.Equipment);
+    }
+
+    private static int EquipmentViewModelMinLevel() => 60;
+
+    private static void FillSmallNodes(TalentBoardAllocation allocation, int targetPoints, int budget)
+    {
+        foreach (TalentTreeNode node in allocation.Tree.Nodes.Where(n => n.Kind == TalentNodeKind.Small))
+        {
+            for (int i = 0; i < node.MaxPoints && allocation.Spent < targetPoints; i++)
+            {
+                if (!allocation.TryAllocate(node.Id, budget))
+                {
+                    break;
+                }
+            }
+
+            if (allocation.Spent >= targetPoints)
+            {
+                return;
+            }
+        }
     }
 }

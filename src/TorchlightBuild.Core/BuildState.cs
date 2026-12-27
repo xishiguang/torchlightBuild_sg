@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using TorchlightBuild.Core.Calculation;
+using TorchlightBuild.Core.Equipment;
 using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Memories;
 using TorchlightBuild.Core.Talents;
@@ -383,6 +384,17 @@ public sealed class BuildState : INotifyPropertyChanged
     /// <summary>追忆装配发生变化后，通知外部（计算页、特性展示等）刷新。</summary>
     public void NotifyMemoriesChanged()
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Memories)));
+
+    // ==================== 装备（装备页） ====================
+
+    private readonly EquipmentLoadout _equipment = new();
+
+    /// <summary>装备库与 10 个已装备槽位的装配状态（装备页与「计算」页共享同一实例）。</summary>
+    public EquipmentLoadout Equipment => _equipment;
+
+    /// <summary>装备穿戴 / 卸下 / 移除 / 词缀保存后通知外部（计算页等）刷新。</summary>
+    public void NotifyEquipmentChanged()
+        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Equipment)));
 
     // ==================== 天赋（天赋页） ====================
 

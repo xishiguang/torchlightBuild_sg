@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Windows.Media;
+using TorchlightBuild.Core;
 using TorchlightBuild.Core.Equipment;
 
 namespace TorchlightBuild.App.ViewModels;
@@ -23,6 +24,7 @@ public sealed class EquipmentViewModel : ObservableObject
     private readonly EquipmentBaseDatabase _baseDatabase;
     private readonly LegendaryEquipmentDatabase _legendaryDatabase;
     private readonly VoraxDatabase _voraxDatabase;
+    private readonly Action? _equipmentChanged;
     private EquipmentCategory? _selectedCraftCategory;
     private EquipmentBaseDefinition? _selectedCraftBase;
     private string _craftBaseSearchText = string.Empty;
@@ -49,16 +51,30 @@ public sealed class EquipmentViewModel : ObservableObject
     {
     }
 
+    /// <summary>使用共享 <see cref="BuildState"/> 中的 <see cref="BuildState.Equipment"/>，变更时通知计算页刷新。</summary>
+    public EquipmentViewModel(BuildState state)
+        : this(
+            EquipmentDatabase.Default,
+            EquipmentBaseDatabase.Default,
+            LegendaryEquipmentDatabase.Default,
+            state?.Equipment ?? throw new ArgumentNullException(nameof(state)),
+            state.NotifyEquipmentChanged)
+    {
+    }
+
     public EquipmentViewModel(
         EquipmentDatabase database,
         EquipmentBaseDatabase baseDatabase,
-        LegendaryEquipmentDatabase? legendaryDatabase = null)
+        LegendaryEquipmentDatabase? legendaryDatabase = null,
+        EquipmentLoadout? loadout = null,
+        Action? equipmentChanged = null)
     {
         _database = database ?? throw new ArgumentNullException(nameof(database));
         _baseDatabase = baseDatabase ?? throw new ArgumentNullException(nameof(baseDatabase));
         _legendaryDatabase = legendaryDatabase ?? LegendaryEquipmentDatabase.Default;
         _voraxDatabase = VoraxDatabase.Default;
-        Loadout = new EquipmentLoadout(_database);
+        Loadout = loadout ?? new EquipmentLoadout(_database);
+        _equipmentChanged = equipmentChanged;
 
         SlotRows = new ObservableCollection<EquipmentSlotRowViewModel>(
             Enumerable.Range(0, EquipmentLoadout.SlotCount)
@@ -740,6 +756,7 @@ public sealed class EquipmentViewModel : ObservableObject
         OnPropertyChanged(nameof(EquippedCountText));
         OnPropertyChanged(nameof(HasLibraryItems));
         OnPropertyChanged(nameof(ShowLibraryEmpty));
+        _equipmentChanged?.Invoke();
     }
 }
 
