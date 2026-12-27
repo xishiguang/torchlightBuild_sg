@@ -15,6 +15,12 @@
 
 ## 2. 目录结构
 
+> **本机工作位置（2026-12-27 起）**：所有 TorchlightBuild 相关内容以后只在本机 `D:\Game\GameMaker` 下操作和处理，不再向桌面输出，也不使用旧的 `C:\Users\admin\apps\torchlightBuild_sg` 工作副本。
+> - 程序：`D:\Game\GameMaker\TorchlightBuild.App.exe`
+> - 源码：`D:\Game\GameMaker\源码\TorchlightBuild_sg`
+> - 分类页面 / 工作档案 / 界面预览：`D:\Game\GameMaker\分类`
+> - 构建与发布记录：`D:\Game\GameMaker\构建`
+
 ```
 torchlightBuild_sg/
 ├─ AGENTS.md                         # 本文件（开发规则，最高优先级）
@@ -80,7 +86,7 @@ dotnet run --project src/TorchlightBuild.App
 
 提交前必须 `dotnet build` 零错误、`dotnet test` 全部通过。改动只需**本地 `git commit`**，不需要每次修改后都推送到 GitHub（除非用户明确要求）。
 
-打包：`dotnet publish src/TorchlightBuild.App/TorchlightBuild.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:DebugSymbols=false -o artifacts/publish`；把 `artifacts/publish/TorchlightBuild.App.exe` 复制到桌面，**文件名为「项目名 + 年月日时分秒」**（`C://Users//时光//Desktop//TorchlightBuild_sg_yyyyMMddHHmmss.exe`，时间取本机当前时间 `date +%Y%m%d%H%M%S`）。每次打包新建一个带时间戳的文件，不再覆盖固定名 `TorchlightBuild_sg.exe`。
+打包：在 `D:\Game\GameMaker\源码\TorchlightBuild_sg` 下执行 `dotnet publish src/TorchlightBuild.App/TorchlightBuild.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:DebugSymbols=false -o "D:\Game\GameMaker\构建\publish"`，然后把 `D:\Game\GameMaker\构建\publish\TorchlightBuild.App.exe` 复制覆盖为 `D:\Game\GameMaker\TorchlightBuild.App.exe`（固定名，不再向桌面输出）。如需留档，可在 `D:\Game\GameMaker\构建\历史版本\` 另存带时间戳的副本。
 
 ## 4. 界面约定
 
