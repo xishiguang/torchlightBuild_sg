@@ -242,7 +242,7 @@ public static class AffixStatCalculator
             CalcAffixStatRow.MoveSpeed => CalcFlatPercentRow(
                 row, "移动速度", "%", affixList, MatchMoveSpeed,
                 baseValue: GameConstants.BaseMovementSpeed, baseLabel: "基础移动速度", baseFormula: "角色基础移动速度 6.5 米/秒",
-                resultUnit: " 米/秒", roundResult: false,
+                resultUnit: " 米/秒", roundResult: false, baseValueText: "0%（6.5米）",
                 formulaHint: "公式：移动速度 = 6.5 米/秒 ×（1 + 移动速度提高% ÷ 100）× Π（1 + 额外移动速度% ÷ 100）；含条件触发词缀，天赋节点按点数放大。"),
             CalcAffixStatRow.SkillRange => CalcFlatPercentRow(
                 row, "技能范围", "%", affixList, MatchSkillRange,
@@ -361,7 +361,8 @@ public static class AffixStatCalculator
 
     private static StatAffixResult CalcFlatPercentRow(
         CalcAffixStatRow row, string name, string flatUnit, BuildAffixList list, SegmentMatcher matcher,
-        double baseValue, string baseLabel, string baseFormula, string resultUnit, bool roundResult, string formulaHint)
+        double baseValue, string baseLabel, string baseFormula, string resultUnit, bool roundResult, string formulaHint,
+        string? baseValueText = null)
     {
         var contributions = new List<StatAffixContribution>();
         foreach ((string Segment, BuildAffixGroup Group, BuildAffixLine Line, int Mult) item in EnumerateSegments(list))
@@ -390,7 +391,7 @@ public static class AffixStatCalculator
 
         return new StatAffixResult(
             row, name, resultText, result, flat, pct, extraFactor,
-            baseLabel, Num(baseValue), baseFormula,
+            baseLabel, baseValueText ?? Num(baseValue), baseFormula,
             "基础值合计", "固定值词缀相加（含复合词缀对应部分）", Signed(flat) + flatUnit,
             "百分比合计", contributions.Any(c => c.Kind == StatAffixContributionKind.Extra) ? "普通提高相加（额外词缀另按乘区折算）" : "所有百分比提高相加",
             Signed(pct) + "%",

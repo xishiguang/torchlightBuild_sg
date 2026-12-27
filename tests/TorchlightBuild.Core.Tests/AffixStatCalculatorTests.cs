@@ -56,6 +56,8 @@ public class AffixStatCalculatorTests
         Assert.Equal(1.2, r.ExtraFactor, 6);
         Assert.Equal(6.5 * 1.1 * 1.2, r.ResultValue, 6);
         Assert.Equal(2, r.Contributions.Count);
+        Assert.Equal("基础移动速度", r.BaseLabel);
+        Assert.Equal("0%（6.5米）", r.BaseValueText);
     }
 
     [Fact]
