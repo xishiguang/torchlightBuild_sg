@@ -34,7 +34,7 @@
 
     <!-- 以下 2 个占位页签共用 PlaceholderView -->
 
-    <DataTemplate DataType="{x:Type vm:PetViewModel}">
+    <DataTemplate DataType="{x:Type vm:PactSpiritViewModel}">
         <views:PlaceholderView />
     </DataTemplate>
 

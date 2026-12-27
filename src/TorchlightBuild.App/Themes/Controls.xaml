@@ -92,8 +92,8 @@
             <DataTrigger Binding="{Binding Key}" Value="divinity">
                 <Setter TargetName="TabIcon" Property="Data" Value="{StaticResource Icon.Divinity}" />
             </DataTrigger>
-            <DataTrigger Binding="{Binding Key}" Value="pet">
-                <Setter TargetName="TabIcon" Property="Data" Value="{StaticResource Icon.Pet}" />
+            <DataTrigger Binding="{Binding Key}" Value="pact-spirit">
+                <Setter TargetName="TabIcon" Property="Data" Value="{StaticResource Icon.PactSpirit}" />
             </DataTrigger>
             <DataTrigger Binding="{Binding Key}" Value="follower">
                 <Setter TargetName="TabIcon" Property="Data" Value="{StaticResource Icon.Follower}" />
@@ -417,6 +417,16 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+    </Style>
+
+    <!--
+        所有从编年史 / 游戏抓取的图片默认等比适应（Uniform），不再使用默认填充拉伸。
+        圆形头像、技能菱形槽等需要裁切填满的场景显式写 Stretch="UniformToFill"；
+        画刷型图片（ImageBrush）在 AssetImages / TalentViewModel 中统一使用 UniformToFill，保持等比裁切。
+    -->
+    <Style TargetType="{x:Type Image}">
+        <Setter Property="Stretch" Value="Uniform" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
     </Style>
 
 </ResourceDictionary>
