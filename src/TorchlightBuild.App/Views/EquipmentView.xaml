@@ -648,7 +648,7 @@
                         <StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                                 <TextBlock Text="1. 选择类型" FontSize="14" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center" />
-                                <TextBlock Text="先确定装备大类（计数仅统计需求等级 ≥ 60 的基底）" FontSize="12" Foreground="#8C96AB" Margin="10,0,0,0" VerticalAlignment="Center" />
+                                <TextBlock Text="先确定装备大类" FontSize="12" Foreground="#8C96AB" Margin="10,0,0,0" VerticalAlignment="Center" />
                             </StackPanel>
                             <ItemsControl ItemsSource="{Binding CraftTypeOptions}">
                                 <ItemsControl.ItemsPanel>
@@ -658,14 +658,10 @@
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Button Style="{StaticResource CraftSelectCardStyle}" Width="134" Height="50"
+                                        <Button Style="{StaticResource CraftSelectCardStyle}" Width="134" Height="42"
                                                 Margin="0,0,8,6" Command="{Binding SelectCommand}">
-                                            <StackPanel HorizontalAlignment="Center">
-                                                <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold"
-                                                           Foreground="#F4F6FA" HorizontalAlignment="Center" />
-                                                <TextBlock Text="{Binding CountText}" FontSize="10.5"
-                                                           Foreground="#8C96AB" HorizontalAlignment="Center" Margin="0,3,0,0" />
-                                            </StackPanel>
+                                            <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold"
+                                                       Foreground="#F4F6FA" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                         </Button>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>

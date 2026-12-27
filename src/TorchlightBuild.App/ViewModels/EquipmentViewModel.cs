@@ -62,9 +62,7 @@ public sealed class EquipmentViewModel : ObservableObject
 
         CraftTypeOptions = new ObservableCollection<EquipmentCraftTypeOptionViewModel>(
             EquipmentCategories.All.Select(category => new EquipmentCraftTypeOptionViewModel(
-                category,
-                _baseDatabase.ByCategory(category).Count(b => b.RequiredLevel >= MinCraftBaseRequiredLevel),
-                SelectCraftCategory)));
+                category, SelectCraftCategory)));
         CraftBaseOptions = new ObservableCollection<EquipmentCraftBaseOptionViewModel>();
         LegendaryCategoryOptions = new ObservableCollection<EquipmentLegendaryCategoryOptionViewModel>(
             new[] { (EquipmentCategory?)null }.Concat(EquipmentCategories.All.Select(c => (EquipmentCategory?)c))
@@ -873,19 +871,16 @@ public sealed class EquipmentCraftTypeOptionViewModel : ObservableObject
 {
     private bool _isSelected;
 
-    public EquipmentCraftTypeOptionViewModel(EquipmentCategory category, int baseCount, Action<EquipmentCategory> onSelect)
+    public EquipmentCraftTypeOptionViewModel(EquipmentCategory category, Action<EquipmentCategory> onSelect)
     {
         Category = category;
         Name = category.DisplayName();
-        CountText = $"{baseCount} 个基底";
         SelectCommand = new RelayCommand(() => onSelect(category));
     }
 
     public EquipmentCategory Category { get; }
 
     public string Name { get; }
-
-    public string CountText { get; }
 
     public bool IsSelected
     {
