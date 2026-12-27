@@ -1032,6 +1032,23 @@ public sealed class EquipmentLoadout
         return instance;
     }
 
+    /// <summary>直接新增一件渴瘾装备到装备库（使用其专属词缀库与基底，品质为渴瘾红色，物品等级 1 ~ 100），返回新实例。</summary>
+    public EquipmentInstance AddVorax(VoraxLimbDefinition limb, int itemLevel = EquipmentInstance.DefaultItemLevel)
+    {
+        ArgumentNullException.ThrowIfNull(limb);
+        VoraxDatabase db = VoraxDatabase.Default;
+        var instance = new EquipmentInstance(
+            $"e{++_nextSequence}",
+            db.DefinitionOf(limb.Id),
+            db.AffixSetOf(limb.Id),
+            Math.Clamp(itemLevel, EquipmentInstance.MinItemLevel, EquipmentInstance.MaxItemLevel),
+            db.BaseOf(limb.Id),
+            EquipmentRarity.Vorax,
+            voraxLimb: limb);
+        _library.Add(instance);
+        return instance;
+    }
+
     /// <summary>创建一件尚未入库的渴瘾装备草稿（使用其专属词缀库，名称红色，默认物品等级 100）。</summary>
     public EquipmentInstance CreateVoraxDraft(VoraxLimbDefinition limb, int itemLevel = EquipmentInstance.DefaultItemLevel)
     {

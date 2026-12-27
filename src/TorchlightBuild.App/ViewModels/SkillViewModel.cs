@@ -493,6 +493,36 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>按英雄切换 / 初始化第 1 主动技能栏默认技能：更新回填目标并把默认技能写入第 1 主动栏。</summary>
+    /// <summary>从共享 <see cref="BuildState.Skills"/> 重新同步全部主动/被动行的主技能、等级与辅助槽 UI（导入配置后调用，不改动底层装配）。</summary>
+    public void ReloadFromState()
+    {
+        ClosePicker();
+        foreach (SkillSlotRowViewModel row in ActiveSkillRows.Concat(PassiveSkillRows))
+        {
+            Skill? skill = Loadout.GetSkill(row.IsPassive, row.RowIndex) is { Length: > 0 } sid ? Database.Find(sid) : null;
+            row.SetSkill(skill);
+            if (skill is not null)
+            {
+                row.SetSkillLevelSilent(Loadout.GetSkillLevel(row.IsPassive, row.RowIndex));
+            }
+
+            foreach (SkillNodeViewModel node in row.Nodes)
+            {
+                Skill? support = Loadout.GetSupport(row.IsPassive, row.RowIndex, node.Column) is { Length: > 0 } supportId
+                    ? Database.Find(supportId)
+                    : null;
+                node.SetSupport(support);
+                if (support is not null)
+                {
+                    node.SetSkillLevelSilent(Loadout.GetSupportLevel(row.IsPassive, row.RowIndex, node.Column));
+                }
+            }
+        }
+
+        RefreshEnergy();
+        OnPropertyChanged(nameof(HasPickerSelection));
+    }
+
     private void ApplyHeroDefaultFirstSkill(string? heroId)
     {
         Skill? skill = HeroDefaultSkills.ResolveForHeroId(heroId, Database);

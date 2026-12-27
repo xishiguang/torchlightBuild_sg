@@ -1052,6 +1052,23 @@ public sealed class TalentViewModel : ObservableObject
         RefreshPointsText();
     }
 
+    /// <summary>从共享 <see cref="BuildState.Talents"/> 刷新左侧 4 个天赋板槽位与当前槽位天赋树显示（导入配置后调用）。</summary>
+    public void ReloadFromState()
+    {
+        var boardVms = GodBoards.Concat(AdvancedBoards).ToList();
+        foreach (TalentSlotViewModel slot in Slots)
+        {
+            TalentBoardAllocation? allocation = _state.Talents.GetSlot(slot.Number);
+            slot.Board = allocation is null ? null : boardVms.FirstOrDefault(b => b.Id == allocation.Board.Id);
+        }
+
+        RefreshPointsText();
+        PrismConfig.UpdateActiveBoard(ActiveSlot.Number, ActiveSlot.Board?.Board);
+        PrismConfig.Refresh();
+        RebuildTree();
+        RaiseStateChanged();
+    }
+
     private void RefreshPointsText()
     {
         int total = _state.TalentPoints;
