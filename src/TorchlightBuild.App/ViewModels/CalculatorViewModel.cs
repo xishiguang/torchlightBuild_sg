@@ -56,6 +56,14 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private readonly CalculatorStatValueViewModel _witherDamageStat;
     private readonly CalculatorStatValueViewModel _igniteDamageStat;
     private readonly CalculatorStatValueViewModel _traumaDamageStat;
+    private readonly CalculatorStatValueViewModel[] _baseFlatDamageStats;
+    private static readonly DetailStatKind[] BaseFlatDamageKinds =
+    {
+        DetailStatKind.BasePhysicalDamage, DetailStatKind.BaseFireDamage, DetailStatKind.BaseColdDamage,
+        DetailStatKind.BaseLightningDamage, DetailStatKind.BaseErosionDamage,
+    };
+    private BasicFlatDamageResult? _lastBasicFlatDamage;
+    private BuildAffixList _lastAffixList = BuildAffixList.Empty;
     private readonly IReadOnlyList<CalculatorStatValueViewModel> _otherOutputStats;
     private readonly Dictionary<DetailStatKind, CalculatorStatValueViewModel> _linkedStatVms = new();
     private IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> _statResults = new Dictionary<CalcAffixStatRow, StatAffixResult>();
@@ -178,6 +186,18 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         _witherDamageStat = LinkedStat(DetailStatKind.WitherDamage, "凋零伤害", "#C478F2", "凋零伤害：汇总「凋零伤害」增伤并关联基础凋零点伤词缀（身上具备基础凋零伤害词缀时显示，或勾选无关属性）");
         _igniteDamageStat = LinkedStat(DetailStatKind.IgniteDamage, "点燃伤害", "#FF7A45", "点燃伤害：汇总「点燃伤害」增伤并关联基础点燃点伤词缀（身上具备基础点燃伤害词缀时显示，或勾选无关属性）");
         _traumaDamageStat = LinkedStat(DetailStatKind.TraumaDamage, "创伤伤害", "#D64545", "创伤伤害：汇总「创伤伤害」增伤并关联基础创伤点伤词缀（身上具备基础创伤伤害词缀时显示，或勾选无关属性）");
+        _baseFlatDamageStats = new CalculatorStatValueViewModel[BasicFlatElements.Count];
+        for (int i = 0; i < BasicFlatElements.Count; i++)
+        {
+            DetailStatKind kind = BaseFlatDamageKinds[i];
+            _baseFlatDamageStats[i] = new CalculatorStatValueViewModel(
+                BasicFlatElements.RowNames[i],
+                BasicFlatElements.AccentHexes[i],
+                valueText: "--",
+                isClickable: true,
+                toolTipText: $"{BasicFlatElements.RowNames[i]}：为 0 时不显示；点击查看基础点伤来源与伤害转化明细",
+                onClick: () => OpenDetail(kind));
+        }
         _otherOutputStats = new[]
         {
             LinkedStat(DetailStatKind.Strength, "力量", "#E5484D", "力量：基础力量 + 固定力量词缀后乘百分比提高"),
@@ -351,6 +371,10 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             {
                 OnPropertyChanged(nameof(HasSelectedSkill));
                 RebuildOutputGroup();
+                if (IsDetailOpen && TryGetBaseFlatIndex(_openDetailKind, out _))
+                {
+                    RefreshDetailContent();
+                }
             }
         }
     }
@@ -415,7 +439,25 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         bool showIgnite = OutputRowVisibility.ShouldShowSpecialDamage(_specialDamage.Ignite, showIrrelevant);
         bool showTrauma = OutputRowVisibility.ShouldShowSpecialDamage(_specialDamage.Trauma, showIrrelevant);
 
-        var items = new List<CalculatorStatValueViewModel>(15);
+        Skill? selectedSkill = SelectedSkill is { } cur ? SkillDatabase.Default.Find(cur.SkillId) : null;
+        int level = selectedSkill is null ? 0 : _state.Skills.GetSkillLevel(false, SelectedSkill!.RowIndex);
+        _lastBasicFlatDamage = BasicFlatDamageCalculator.Calculate(_state, _lastAffixList, selectedSkill, level);
+        for (int i = 0; i < BasicFlatElements.Count; i++)
+        {
+            BasicFlatElementResult el = _lastBasicFlatDamage.Elements[i];
+            var vm = _baseFlatDamageStats[i];
+            vm.ValueText = FormatNumber(el.FinalValue);
+            vm.ToolTipText = $"{el.RowName} = {FormatNumber(el.FinalValue)}（{(_lastBasicFlatDamage.IsAttackSkill == true ? "攻击技能：（武器基础伤害 + 攻击附加点伤）× 伤害倍率" : "法术技能：技能面板基础点伤 + 法术附加点伤 × 伤害倍率")}，转换后点伤；点击查看明细）";
+        }
+
+        var items = new List<CalculatorStatValueViewModel>(20);
+        for (int i = 0; i < BasicFlatElements.Count; i++)
+        {
+            if (_lastBasicFlatDamage.Elements[i].HasValue)
+            {
+                items.Add(_baseFlatDamageStats[i]);
+            }
+        }
         if (showSpell) items.Add(_spellDamageStat);
         if (showAttack) items.Add(_attackDamageStat);
         if (showWither) items.Add(_witherDamageStat);
@@ -650,6 +692,26 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         ExtraCastSpeedBonus,
         SpellCritChance,
         SpellCritDamage,
+        BasePhysicalDamage,
+        BaseFireDamage,
+        BaseColdDamage,
+        BaseLightningDamage,
+        BaseErosionDamage,
+    }
+
+    private static bool TryGetBaseFlatIndex(DetailStatKind kind, out int index)
+    {
+        for (int i = 0; i < BaseFlatDamageKinds.Length; i++)
+        {
+            if (BaseFlatDamageKinds[i] == kind)
+            {
+                index = i;
+                return true;
+            }
+        }
+
+        index = -1;
+        return false;
     }
 
     private DetailStatKind _openDetailKind = DetailStatKind.Life;
@@ -702,6 +764,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         }
 
         BuildAffixList list = BuildAffixListBuilder.Build(_state);
+        _lastAffixList = list;
         _specialDamage = OutputRowVisibility.DetectSpecialDamage(list);
         RebuildSkillOptions();
         RebuildOutputGroup();
@@ -835,6 +898,10 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         {
             ApplySurvivalValueDetail(sv);
         }
+        else if (TryGetBaseFlatIndex(_openDetailKind, out int flatIdx) && _lastBasicFlatDamage is { } bfd)
+        {
+            ApplyBasicFlatDamageDetail(bfd, bfd.Elements[flatIdx]);
+        }
         else if (LinkedCalcRowMap.TryGetValue(_openDetailKind, out CalcAffixStatRow calcRow)
             && _statResults.TryGetValue(calcRow, out StatAffixResult? statResult))
         {
@@ -948,6 +1015,42 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             AddOnce(AffixContributionDetailViewModel.FromStatAffix(c, brushHexOverride: "#E8C478"));
         }
 
+        DetailContributions = items;
+    }
+
+    private void ApplyBasicFlatDamageDetail(BasicFlatDamageResult res, BasicFlatElementResult el)
+    {
+        bool isAttack = res.IsAttackSkill == true;
+        DetailTitle = $"{el.RowName} · 基础点伤明细（{(isAttack ? "攻击技能" : "法术技能")}）";
+        DetailAccentBrush = ToBrush(el.AccentHex);
+        DetailBaseLabel = isAttack ? "武器基础伤害（该元素）" : "技能面板基础点伤（该元素）";
+        DetailBaseValueText = FormatNumber(el.PanelOrWeaponBase);
+        DetailBaseFormulaText = isAttack
+            ? (string.IsNullOrEmpty(res.WeaponName) ? "未装备武器（武器基础伤害按 0 计）" : $"武器：{res.WeaponName}（含基底物理、局部物理%与局部附加）")
+            : (string.IsNullOrEmpty(res.PanelSourceLine) ? $"技能：{res.SkillName} Lv.{res.SkillLevel}（描述中未解析到该元素的固定数值点伤）" : $"技能：{res.SkillName} Lv.{res.SkillLevel} · {res.PanelSourceLine}");
+        DetailFlatLabel = isAttack ? "攻击附加点伤均值" : "法术附加点伤均值";
+        DetailFlatTotalText = FormatNumber(el.AddedFlatMean);
+        DetailFlatSubText = isAttack
+            ? "「攻击附加」+「攻击和法术附加」词缀区间均值合计（未乘倍率）"
+            : "「法术附加」+「攻击和法术附加」词缀区间均值合计（未乘倍率）";
+        DetailPercentLabel = "技能面板伤害倍率";
+        DetailPercentTotalText = FormatNumber(res.Multiplier * 100.0) + "%";
+        DetailPercentSubText = $"转换前 {FormatNumber(el.PreConversionValue)} → 转换后 {FormatNumber(el.FinalValue)}（转换流入 +{FormatNumber(el.ConversionIn)} / 转换流出 {FormatNumber(el.ConversionOut)}）";
+        DetailResultLabel = el.RowName;
+        DetailResultText = FormatNumber(el.FinalValue);
+        DetailResultSubText = el.IncomingBonusNotes.Count > 0
+            ? string.Join("；", el.IncomingBonusNotes) + $"；加成后参考伤害 {FormatNumber(el.BonusAppliedReferenceValue)}"
+            : $"本元素普通增伤 {FormatNumber(el.ElementIncreasePercent)}%，加成后参考点伤 {FormatNumber(el.BonusAppliedReferenceValue)}（行值为基础点伤未乘增伤）";
+        DetailFormulaHint = BasicFlatDamageCalculator.BuildFormulaHint(res);
+        DetailEmptyHint = "暂无关联的附加点伤、输出伤害转化或元素伤害加成词缀（点伤来源也可来自上方技能描述或武器局部词缀）。";
+
+        var items = new List<AffixContributionDetailViewModel>();
+        foreach (BasicFlatSourceRow row in el.SourceRows)
+        {
+            items.Add(AffixContributionDetailViewModel.ForSurvivalRow(
+                row.SourceTab, row.ItemTitle, row.SlotLabel, "来源", el.AccentHex, row.Text, row.RightText, row.KindLabel));
+        }
+        items.AddRange(el.Contributions.Select(c => AffixContributionDetailViewModel.FromStatAffix(c)));
         DetailContributions = items;
     }
 
