@@ -67,7 +67,6 @@ public sealed class BuildState : INotifyPropertyChanged
     private HeroTraitSelection? _heroTraits;
     private double _rage = BaseMaxRage;
     private bool _isBerserk = true;
-    private string _selectedSpecialSkillId = string.Empty;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -540,13 +539,6 @@ public sealed class BuildState : INotifyPropertyChanged
     {
         get => _isBerserk;
         set => Set(ref _isBerserk, value);
-    }
-
-    /// <summary>计算页当前选择的特殊技能 id（不占技能栏位）；空字符串表示未选择。</summary>
-    public string SelectedSpecialSkillId
-    {
-        get => _selectedSpecialSkillId;
-        set => Set(ref _selectedSpecialSkillId, value ?? string.Empty);
     }
 
     /// <summary>捕获英雄特性 / 怒气 / 暴气的不可变快照，供后台计算线程使用。</summary>

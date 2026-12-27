@@ -490,7 +490,6 @@
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="170" />
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="172" />
                                 </Grid.ColumnDefinitions>
@@ -502,19 +501,9 @@
                                     <ComboBox ItemsSource="{Binding SkillOptions}" SelectedItem="{Binding SelectedSkill, Mode=TwoWay}"
                                               Style="{StaticResource CalcSkillComboBoxStyle}"
                                               AutomationProperties.Name="选择技能下拉框"
-                                              ToolTip="可选技能来自「技能」页技能栏已配置的主动技能；根据技能类型显示攻击伤害或法术伤害行" />
+                                              ToolTip="可选技能来自「技能」页技能栏已配置的主动技能；选择狂人1（怒火）时爆裂会默认出现在此下拉中。根据技能类型显示攻击伤害或法术伤害行" />
                                 </StackPanel>
-                                <StackPanel Grid.Column="1" Margin="0,0,10,0">
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,8">
-                                        <Border Width="4" Height="14" CornerRadius="2" Background="#F5BE55" VerticalAlignment="Center" />
-                                        <TextBlock Text="特殊技能" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextPrimary}" Margin="7,0,0,0" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                    <ComboBox ItemsSource="{Binding SpecialSkillOptions}" SelectedItem="{Binding SelectedSpecialSkill, Mode=TwoWay}"
-                                              Style="{StaticResource CalcSkillComboBoxStyle}"
-                                              AutomationProperties.Name="特殊技能下拉框"
-                                              ToolTip="爆裂：基础 Lv.20 · 340% 武器伤害（双持平均）· 标签：攻击/近战/物理/触发/范围/力量/敏捷；不占技能栏位，每 +1 技能等级额外 +10% 伤害" />
-                                </StackPanel>
-                                <StackPanel Grid.Column="2" Width="172" Margin="0,0,10,0"
+                                <StackPanel Grid.Column="1" Width="172" Margin="0,0,10,0"
                                             Visibility="{Binding IsProjectileSkill, Converter={StaticResource BoolToVisibility}}">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,8">
                                         <Border Width="4" Height="14" CornerRadius="2" Background="#E8C478" VerticalAlignment="Center" />
@@ -525,7 +514,7 @@
                                               AutomationProperties.Name="技能模式下拉框"
                                               ToolTip="仅投射物技能可选：1 个投射物（默认）或所有投射物（同一次释放全部命中同一目标，按霰弹衰减折算）" />
                                 </StackPanel>
-                                <StackPanel Grid.Column="3">
+                                <StackPanel Grid.Column="2">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,8">
                                         <Border Width="4" Height="14" CornerRadius="2" Background="#58D6A4" VerticalAlignment="Center" />
                                         <TextBlock Text="计算模式" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextPrimary}" Margin="7,0,0,0" VerticalAlignment="Center" />

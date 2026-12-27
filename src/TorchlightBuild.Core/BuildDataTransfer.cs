@@ -49,7 +49,6 @@ public static class BuildDataTransfer
         snapshot.Character.SelectedTraitIds = state.HeroTraits?.SelectedTraitIds.ToList() ?? new List<string>();
         snapshot.Character.Rage = state.Rage;
         snapshot.Character.IsBerserk = state.IsBerserk;
-        snapshot.Character.SelectedSpecialSkillId = state.SelectedSpecialSkillId;
         foreach (MemoryState memory in state.Memories.All)
         {
             snapshot.Character.Memories.Add(ToMemorySlotSnapshot(memory));
@@ -279,7 +278,6 @@ public static class BuildDataTransfer
         state.SelectedHeroId = hero.Id;
         state.Rage = snapshot.Character.Rage;
         state.IsBerserk = snapshot.Character.IsBerserk;
-        state.SelectedSpecialSkillId = SpecialSkillDatabase.Find(snapshot.Character.SelectedSpecialSkillId)?.Id ?? string.Empty;
 
         // 追忆（1 / 2 / 3 号槽 + 追忆复苏基础特性追忆 0 号槽）
         foreach (MemorySlotSnapshot memoryDto in snapshot.Character.Memories)
@@ -916,9 +914,6 @@ public sealed class CharacterSnapshot
 
     /// <summary>是否处于暴气状态（默认 true）。</summary>
     public bool IsBerserk { get; set; } = true;
-
-    /// <summary>计算页当前选择的特殊技能 id（空字符串表示未选择）。</summary>
-    public string SelectedSpecialSkillId { get; set; } = string.Empty;
 }
 
 public sealed class MemorySlotSnapshot
