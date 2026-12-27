@@ -28,11 +28,11 @@
         <views:EquipmentView />
     </DataTemplate>
 
-    <!-- 以下 3 个占位页签共用 PlaceholderView -->
-
     <DataTemplate DataType="{x:Type vm:DivinityViewModel}">
-        <views:PlaceholderView />
+        <views:DivinityView />
     </DataTemplate>
+
+    <!-- 以下 2 个占位页签共用 PlaceholderView -->
 
     <DataTemplate DataType="{x:Type vm:PetViewModel}">
         <views:PlaceholderView />

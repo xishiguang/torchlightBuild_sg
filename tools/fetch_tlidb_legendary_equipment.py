@@ -50,7 +50,6 @@ NAME_RE = re.compile(
     r'(</a>)',
     re.S,
 )
-HREF_RE = re.compile(r'href="([^"]+)"')
 LEVEL_RE = re.compile(r"需求等级\s*(\d+)")
 ICON_RE = re.compile(r'<img src="([^"]+)"')
 ENTRY_RE = re.compile(r"<div>(.*?)</div>", re.S)
@@ -246,7 +245,7 @@ def main():
     }
 
     os.makedirs(os.path.dirname(DATA_JSON), exist_ok=True)
-    with open(DATA_JSON, "w", encoding="utf-8") as f:
+    with open(DATA_JSON, "w", encoding="utf-8", newline="\n") as f:
         json.dump(payload, f, ensure_ascii=False, indent=1)
     affix_count = sum(1 for item in items for entry in item["entries"] if "t1" in entry)
     placeholder_count = sum(1 for item in items for entry in item["entries"] if "placeholder" in entry)
