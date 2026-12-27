@@ -32,12 +32,11 @@
         <views:DivinityView />
     </DataTemplate>
 
-    <!-- 以下 2 个占位页签共用 PlaceholderView -->
-
     <DataTemplate DataType="{x:Type vm:PactSpiritViewModel}">
-        <views:PlaceholderView />
+        <views:PactSpiritView />
     </DataTemplate>
 
+    <!-- 追随者仍共用占位页 -->
     <DataTemplate DataType="{x:Type vm:FollowerViewModel}">
         <views:PlaceholderView />
     </DataTemplate>

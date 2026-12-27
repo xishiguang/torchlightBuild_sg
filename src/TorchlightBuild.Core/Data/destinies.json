@@ -1,0 +1,3055 @@
+{
+ "source": "https://tlidb.com/cn/Destiny",
+ "helpSource": "https://tlidb.com/cn/Destiny_Type",
+ "fetchedAt": "2026-12-27",
+ "note": "命运（Destiny）数据：读取 tlidb「命运 /193」列表与帮助手册 Destiny_Type / Undetermined_Fate。共 193 条 = 小型宿命 51 + 中型宿命 42 + 天命 46 + 双生天命 53 + 未定宿命 1。安装资格上限：小型宿命 9、中型宿命 4、天命 5；未定宿命为独立特殊槽位。小型 / 中型 / 天命 安装后替换对应天赋点或安装到命运槽位；双生天命需要同时安装两个相同条目才会激活（每种仅生效一次）。关键规则：安装命运后会抵消原本契灵提供的属性值（包括原始词条与契约点加成）。",
+ "maxSmall": 9,
+ "maxMedium": 4,
+ "maxKismet": 5,
+ "maxUndetermined": 1,
+ "rules": [
+  "小型宿命：可替换一个小型天赋点，或安装在小型命运槽位中；安装资格上限 9。",
+  "中型宿命：可替换一个中型天赋点，或安装在中型命运槽位中；安装资格上限 4。",
+  "天命：传奇中型命运，具有独特属性；计入天命安装资格（上限 5）。",
+  "双生天命：特殊传奇中型命运，需要同时安装两个相同条目才会激活；每种双生天命仅可生效一次；计入天命安装资格。",
+  "未定宿命：安装在未定宿命槽位，取代原本效果并扩展若干个额外命运槽位（至多 5 个）；其提供的槽位不占用命运安装资格。",
+  "安装命运后，对应契灵原本提供的属性值与契约点加成都将被抵消；被命运替换后的契灵只保留命运带来的效果。"
+ ],
+ "helpTexts": [
+  "常见命运分为小型宿命、中型宿命、天命、双生天命四种。>小型宿命>小型宿命可替换一个小型天赋点，或安装在小型命运槽位中。小型命运的安装资格上限是9。>中型宿命>中型宿命可替换一个小型天赋点，或安装在中型命运槽位中。中型命运的安装资格上限是4。>天命>天命是传奇中型命运，具有独特的属性。>双生天命>双生天命是特殊的传奇中型命运，可以提供极为强大的特殊属性，但是需要同时安装两个相同的双生天命才能激活。每种双生天命仅可生效一次。>",
+  "id: 350900"
+ ],
+ "destinies": [
+  {
+   "id": "Micro_Fate_Fire_Resistance",
+   "slug": "Micro_Fate_Fire_Resistance",
+   "name": "小型宿命：火焰抗性",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "+(5–7)% 火焰抗性"
+   ],
+   "effectText": "+(5–7)% 火焰抗性",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_1_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_1_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Fire_Resistance"
+  },
+  {
+   "id": "Micro_Fate_Cold_Resistance",
+   "slug": "Micro_Fate_Cold_Resistance",
+   "name": "小型宿命：冰冷抗性",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "+(5–7)% 冰冷抗性"
+   ],
+   "effectText": "+(5–7)% 冰冷抗性",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_2_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_2_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Cold_Resistance"
+  },
+  {
+   "id": "Micro_Fate_Lightning_Resistance",
+   "slug": "Micro_Fate_Lightning_Resistance",
+   "name": "小型宿命：闪电抗性",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "+(5–7)% 闪电抗性"
+   ],
+   "effectText": "+(5–7)% 闪电抗性",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_3_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_3_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Lightning_Resistance"
+  },
+  {
+   "id": "Micro_Fate_Erosion_Resistance",
+   "slug": "Micro_Fate_Erosion_Resistance",
+   "name": "小型宿命：腐蚀抗性",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "+(5–7)% 腐蚀抗性"
+   ],
+   "effectText": "+(5–7)% 腐蚀抗性",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_4_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_4_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Erosion_Resistance"
+  },
+  {
+   "id": "Micro_Fate_Attack_Damage",
+   "slug": "Micro_Fate_Attack_Damage",
+   "name": "小型宿命：攻击伤害",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "+(14–18)% 攻击伤害"
+   ],
+   "effectText": "+(14–18)% 攻击伤害",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_5_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_5_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Attack_Damage"
+  },
+  {
+   "id": "Micro_Fate_Spell_Damage",
+   "slug": "Micro_Fate_Spell_Damage",
+   "name": "小型宿命：法术伤害",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "+(14–18)% 法术伤害",
+    "+(14–18)% 召唤物伤害"
+   ],
+   "effectText": "+(14–18)% 法术伤害\n+(14–18)% 召唤物伤害",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_6_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_6_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Spell_Damage"
+  },
+  {
+   "id": "Micro_Fate_Strength",
+   "slug": "Micro_Fate_Strength",
+   "name": "小型宿命：力量",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "+(12–15) 力量"
+   ],
+   "effectText": "+(12–15) 力量",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_8_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_8_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Strength"
+  },
+  {
+   "id": "Micro_Fate_Dexterity",
+   "slug": "Micro_Fate_Dexterity",
+   "name": "小型宿命：敏捷",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "+(12–15) 敏捷"
+   ],
+   "effectText": "+(12–15) 敏捷",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_9_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_9_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Dexterity"
+  },
+  {
+   "id": "Micro_Fate_Intelligence",
+   "slug": "Micro_Fate_Intelligence",
+   "name": "小型宿命：智慧",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "+(12–15) 智慧"
+   ],
+   "effectText": "+(12–15) 智慧",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_10_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_10_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Intelligence"
+  },
+  {
+   "id": "Micro_Fate_Armor",
+   "slug": "Micro_Fate_Armor",
+   "name": "小型宿命：护甲",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "+(7–9)% 护甲值"
+   ],
+   "effectText": "+(7–9)% 护甲值",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_11_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_11_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Armor"
+  },
+  {
+   "id": "Micro_Fate_Evade",
+   "slug": "Micro_Fate_Evade",
+   "name": "小型宿命：闪避",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "+(7–9)% 闪避值"
+   ],
+   "effectText": "+(7–9)% 闪避值",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_12_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_12_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Evade"
+  },
+  {
+   "id": "Micro_Fate_Energy_Shield",
+   "slug": "Micro_Fate_Energy_Shield",
+   "name": "小型宿命：护盾",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "+(5–6)% 最大护盾"
+   ],
+   "effectText": "+(5–6)% 最大护盾",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_13_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_13_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Energy_Shield"
+  },
+  {
+   "id": "Micro_Fate_Critical_Strike_Rating",
+   "slug": "Micro_Fate_Critical_Strike_Rating",
+   "name": "小型宿命：暴击值",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "+(24–30)% 暴击值",
+    "+(24–30)% 召唤物暴击值"
+   ],
+   "effectText": "+(24–30)% 暴击值\n+(24–30)% 召唤物暴击值",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_14_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_14_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Critical_Strike_Rating"
+  },
+  {
+   "id": "Micro_Fate_Attack_Block_Chance",
+   "slug": "Micro_Fate_Attack_Block_Chance",
+   "name": "小型宿命：攻击格挡率",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "+(6–8)% 攻击格挡率"
+   ],
+   "effectText": "+(6–8)% 攻击格挡率",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_15_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_15_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Attack_Block_Chance"
+  },
+  {
+   "id": "Micro_Fate_Spell_Block_Chance",
+   "slug": "Micro_Fate_Spell_Block_Chance",
+   "name": "小型宿命：法术格挡率",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "+(6–8)% 法术格挡率"
+   ],
+   "effectText": "+(6–8)% 法术格挡率",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_16_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_16_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Spell_Block_Chance"
+  },
+  {
+   "id": "Micro_Fate_Reaping_Duration",
+   "slug": "Micro_Fate_Reaping_Duration",
+   "name": "小型宿命：收割时间",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "+(10–13)% 收割时间"
+   ],
+   "effectText": "+(10–13)% 收割时间",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_17_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_17_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Reaping_Duration"
+  },
+  {
+   "id": "Micro_Fate_Life_Regeneration",
+   "slug": "Micro_Fate_Life_Regeneration",
+   "name": "小型宿命：生命自然回复",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "+(5–7.5)% 生命自然回复速度"
+   ],
+   "effectText": "+(5–7.5)% 生命自然回复速度",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_18_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_18_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Life_Regeneration"
+  },
+  {
+   "id": "Micro_Fate_Energy_Shield_Charge_Speed",
+   "slug": "Micro_Fate_Energy_Shield_Charge_Speed",
+   "name": "小型宿命：护盾充能速度",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "+(3–5)% 护盾充能速度"
+   ],
+   "effectText": "+(3–5)% 护盾充能速度",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_19_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_19_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Energy_Shield_Charge_Speed"
+  },
+  {
+   "id": "Micro_Fate_Multistrike_Chance",
+   "slug": "Micro_Fate_Multistrike_Chance",
+   "name": "小型宿命：连续攻击几率",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "+(10–12)% 连续攻击几率"
+   ],
+   "effectText": "+(10–12)% 连续攻击几率",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_20_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_20_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Multistrike_Chance"
+  },
+  {
+   "id": "Micro_Fate_Attack_Cast_Speed",
+   "slug": "Micro_Fate_Attack_Cast_Speed",
+   "name": "小型宿命：攻击施法速度",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "+(4–6)% 攻击和施法速度",
+    "+(4–6)% 召唤物攻击和施法速度"
+   ],
+   "effectText": "+(4–6)% 攻击和施法速度\n+(4–6)% 召唤物攻击和施法速度",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_40_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_40_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Attack_Cast_Speed"
+  },
+  {
+   "id": "Micro_Fate_Mana%25",
+   "slug": "Micro_Fate_Mana%25",
+   "name": "小型宿命：魔力百分比",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "+(6–8)% 最大魔力"
+   ],
+   "effectText": "+(6–8)% 最大魔力",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_52_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_52_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Mana%25"
+  },
+  {
+   "id": "Micro_Fate_Focus_Speed",
+   "slug": "Micro_Fate_Focus_Speed",
+   "name": "小型宿命：贯注速度",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "+(7–9)% 贯注速度"
+   ],
+   "effectText": "+(7–9)% 贯注速度",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_52_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_52_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Focus_Speed"
+  },
+  {
+   "id": "Micro_Fate_Terra_Charge_Recovery_Speed",
+   "slug": "Micro_Fate_Terra_Charge_Recovery_Speed",
+   "name": "小型宿命：地面蓄能回复速度",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "+(20–25)% 地面蓄能回复速度"
+   ],
+   "effectText": "+(20–25)% 地面蓄能回复速度",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_55_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_55_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Terra_Charge_Recovery_Speed"
+  },
+  {
+   "id": "Micro_Fate_Aura_Effect",
+   "slug": "Micro_Fate_Aura_Effect",
+   "name": "小型宿命：光环效果",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "+(2–3)% 光环效果"
+   ],
+   "effectText": "+(2–3)% 光环效果",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_26_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_26_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Aura_Effect"
+  },
+  {
+   "id": "Micro_Fate_Affliction_Effect",
+   "slug": "Micro_Fate_Affliction_Effect",
+   "name": "小型宿命：加剧效果",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "+(10–13)% 加剧效果"
+   ],
+   "effectText": "+(10–13)% 加剧效果",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_22_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_22_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Affliction_Effect"
+  },
+  {
+   "id": "Micro_Fate_Block_Ratio",
+   "slug": "Micro_Fate_Block_Ratio",
+   "name": "小型宿命：格挡比例",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "+(1–3)% 格挡比例"
+   ],
+   "effectText": "+(1–3)% 格挡比例",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_23_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_23_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Block_Ratio"
+  },
+  {
+   "id": "Micro_Fate_Critical_Strike_Damage",
+   "slug": "Micro_Fate_Critical_Strike_Damage",
+   "name": "小型宿命：暴击伤害",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "+(12–15)% 暴击伤害",
+    "+(12–15)% 召唤物暴击伤害"
+   ],
+   "effectText": "+(12–15)% 暴击伤害\n+(12–15)% 召唤物暴击伤害",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_24_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_24_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Critical_Strike_Damage"
+  },
+  {
+   "id": "Micro_Fate_Seal_Compensation",
+   "slug": "Micro_Fate_Seal_Compensation",
+   "name": "小型宿命：封印补偿",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "+(1–3)% 魔力封印补偿"
+   ],
+   "effectText": "+(1–3)% 魔力封印补偿",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_27_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_27_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Seal_Compensation"
+  },
+  {
+   "id": "Micro_Fate_Curse_Effect",
+   "slug": "Micro_Fate_Curse_Effect",
+   "name": "小型宿命：诅咒效果",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "+(1–3)% 诅咒效果"
+   ],
+   "effectText": "+(1–3)% 诅咒效果",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_28_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_28_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Curse_Effect"
+  },
+  {
+   "id": "Micro_Fate_Movement_Speed",
+   "slug": "Micro_Fate_Movement_Speed",
+   "name": "小型宿命：移动速度",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "+(1–3)% 移动速度"
+   ],
+   "effectText": "+(1–3)% 移动速度",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_29_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_29_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Movement_Speed"
+  },
+  {
+   "id": "Micro_Fate_Energy_Shield_Restored_on_Defeat",
+   "slug": "Micro_Fate_Energy_Shield_Restored_on_Defeat",
+   "name": "小型宿命：击败回复护盾",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "击败时，回复 (0.1–0.2)% 护盾"
+   ],
+   "effectText": "击败时，回复 (0.1–0.2)% 护盾",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_30_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_30_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Energy_Shield_Restored_on_Defeat"
+  },
+  {
+   "id": "Micro_Fate_Life_Restored_on_Defeat",
+   "slug": "Micro_Fate_Life_Restored_on_Defeat",
+   "name": "小型宿命：击败回复生命",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "击败时，回复 (0.2–0.3)% 生命"
+   ],
+   "effectText": "击败时，回复 (0.2–0.3)% 生命",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_31_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_31_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Life_Restored_on_Defeat"
+  },
+  {
+   "id": "Micro_Fate_Command",
+   "slug": "Micro_Fate_Command",
+   "name": "小型宿命：统御值",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "每秒统御值增加 (1–2) 点"
+   ],
+   "effectText": "每秒统御值增加 (1–2) 点",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_32_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_32_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Command"
+  },
+  {
+   "id": "Micro_Fate_Double_Damage_Chance",
+   "slug": "Micro_Fate_Double_Damage_Chance",
+   "name": "小型宿命：双倍伤害几率",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "+(1–3)% 几率造成双倍伤害",
+    "召唤物 +(1–3)% 几率造成双倍伤害"
+   ],
+   "effectText": "+(1–3)% 几率造成双倍伤害\n召唤物 +(1–3)% 几率造成双倍伤害",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_33_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_33_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Double_Damage_Chance"
+  },
+  {
+   "id": "Micro_Fate_Multistrike_Increment",
+   "slug": "Micro_Fate_Multistrike_Increment",
+   "name": "小型宿命：连续攻击递增",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "连续攻击伤害递增 (4–6)%"
+   ],
+   "effectText": "连续攻击伤害递增 (4–6)%",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_34_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_34_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Multistrike_Increment"
+  },
+  {
+   "id": "Micro_Fate_Growth",
+   "slug": "Micro_Fate_Growth",
+   "name": "小型宿命：生长值",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "魔灵 +(10–12) 初始生长值"
+   ],
+   "effectText": "魔灵 +(10–12) 初始生长值",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_35_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_35_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Growth"
+  },
+  {
+   "id": "Micro_Fate_Max_Fire_Resistance",
+   "slug": "Micro_Fate_Max_Fire_Resistance",
+   "name": "小型宿命：火焰抗性上限",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "+(1–2)% 火焰抗性上限"
+   ],
+   "effectText": "+(1–2)% 火焰抗性上限",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_36_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_36_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Max_Fire_Resistance"
+  },
+  {
+   "id": "Micro_Fate_Max_Cold_Resistance",
+   "slug": "Micro_Fate_Max_Cold_Resistance",
+   "name": "小型宿命：冰冷抗性上限",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "+(1–2)% 冰冷抗性上限"
+   ],
+   "effectText": "+(1–2)% 冰冷抗性上限",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_37_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_37_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Max_Cold_Resistance"
+  },
+  {
+   "id": "Micro_Fate_Max_Lightning_Resistance",
+   "slug": "Micro_Fate_Max_Lightning_Resistance",
+   "name": "小型宿命：闪电抗性上限",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "+(1–2)% 闪电抗性上限"
+   ],
+   "effectText": "+(1–2)% 闪电抗性上限",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_38_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_38_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Max_Lightning_Resistance"
+  },
+  {
+   "id": "Micro_Fate_Max_Erosion_Resistance",
+   "slug": "Micro_Fate_Max_Erosion_Resistance",
+   "name": "小型宿命：腐蚀抗性上限",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "+(1–2)% 腐蚀抗性上限"
+   ],
+   "effectText": "+(1–2)% 腐蚀抗性上限",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_39_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_39_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Max_Erosion_Resistance"
+  },
+  {
+   "id": "Micro_Fate_Origin_of_Spirit_Magus",
+   "slug": "Micro_Fate_Origin_of_Spirit_Magus",
+   "name": "小型宿命：魔灵之源",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "+(7–9)% 魔灵之源效果"
+   ],
+   "effectText": "+(7–9)% 魔灵之源效果",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_40_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_40_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Origin_of_Spirit_Magus"
+  },
+  {
+   "id": "Micro_Fate_Deterioration_Chance",
+   "slug": "Micro_Fate_Deterioration_Chance",
+   "name": "小型宿命：恶化几率",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "+(2–4)% 恶化几率"
+   ],
+   "effectText": "+(2–4)% 恶化几率",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_42_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_42_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Deterioration_Chance"
+  },
+  {
+   "id": "Micro_Fate_Deterioration_Duration",
+   "slug": "Micro_Fate_Deterioration_Duration",
+   "name": "小型宿命：恶化持续时间",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "+(3–5)% 恶化持续时间"
+   ],
+   "effectText": "+(3–5)% 恶化持续时间",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_43_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_43_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Deterioration_Duration"
+  },
+  {
+   "id": "Micro_Fate_Ignite_Damage_Mitigation",
+   "slug": "Micro_Fate_Ignite_Damage_Mitigation",
+   "name": "小型宿命：点燃伤害减免",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "额外 (-36–-30)% 受到点燃伤害",
+    "(-36–-30)% 受到点燃效果"
+   ],
+   "effectText": "额外 (-36–-30)% 受到点燃伤害\n(-36–-30)% 受到点燃效果",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_44_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_44_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Ignite_Damage_Mitigation"
+  },
+  {
+   "id": "Micro_Fate_Numbed_Effect_Mitigation",
+   "slug": "Micro_Fate_Numbed_Effect_Mitigation",
+   "name": "小型宿命：麻痹效果减免",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "(-55–-45)% 受到麻痹效果"
+   ],
+   "effectText": "(-55–-45)% 受到麻痹效果",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_45_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_45_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Numbed_Effect_Mitigation"
+  },
+  {
+   "id": "Micro_Fate_Wilt_Damage_Mitigation",
+   "slug": "Micro_Fate_Wilt_Damage_Mitigation",
+   "name": "小型宿命：凋零伤害减免",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "(-36–-30)% 受到凋零伤害"
+   ],
+   "effectText": "(-36–-30)% 受到凋零伤害",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_46_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_46_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Wilt_Damage_Mitigation"
+  },
+  {
+   "id": "Micro_Fate_Trauma_Damage_Mitigation",
+   "slug": "Micro_Fate_Trauma_Damage_Mitigation",
+   "name": "小型宿命：创伤伤害减免",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "(-36–-30)% 受到创伤伤害"
+   ],
+   "effectText": "(-36–-30)% 受到创伤伤害",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_47_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_47_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Trauma_Damage_Mitigation"
+  },
+  {
+   "id": "Micro_Fate_Slow_Effect_Mitigation",
+   "slug": "Micro_Fate_Slow_Effect_Mitigation",
+   "name": "小型宿命：减速效果减免",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "(-55–-45)% 受到减速效果"
+   ],
+   "effectText": "(-55–-45)% 受到减速效果",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_48_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_48_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Slow_Effect_Mitigation"
+  },
+  {
+   "id": "Micro_Fate_Paralysis_Effect_Mitigation",
+   "slug": "Micro_Fate_Paralysis_Effect_Mitigation",
+   "name": "小型宿命：瘫痪效果减免",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "(-55–-45)% 受到瘫痪效果"
+   ],
+   "effectText": "(-55–-45)% 受到瘫痪效果",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_49_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_49_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Paralysis_Effect_Mitigation"
+  },
+  {
+   "id": "Micro_Fate_Weaken_Effect_Mitigation",
+   "slug": "Micro_Fate_Weaken_Effect_Mitigation",
+   "name": "小型宿命：虚弱效果减免",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "(-55–-45)% 受到虚弱效果"
+   ],
+   "effectText": "(-55–-45)% 受到虚弱效果",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_50_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_50_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Weaken_Effect_Mitigation"
+  },
+  {
+   "id": "Micro_Fate_Numbed_Effect",
+   "slug": "Micro_Fate_Numbed_Effect",
+   "name": "小型宿命：麻痹效果",
+   "category": "小型宿命",
+   "categoryKey": "small",
+   "effectLines": [
+    "+(6–8)% 麻痹效果"
+   ],
+   "effectText": "+(6–8)% 麻痹效果",
+   "footer": "安装后替换一个小型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_SFate_54_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_SFate_54_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Micro_Fate_Numbed_Effect"
+  },
+  {
+   "id": "Medium_Fate_Fire_Resistance",
+   "slug": "Medium_Fate_Fire_Resistance",
+   "name": "中型宿命：火焰抗性",
+   "category": "中型宿命",
+   "categoryKey": "medium",
+   "effectLines": [
+    "+(10–14)% 火焰抗性"
+   ],
+   "effectText": "+(10–14)% 火焰抗性",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_MFate_1_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_MFate_1_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Medium_Fate_Fire_Resistance"
+  },
+  {
+   "id": "Medium_Fate_Cold_Resistance",
+   "slug": "Medium_Fate_Cold_Resistance",
+   "name": "中型宿命：冰冷抗性",
+   "category": "中型宿命",
+   "categoryKey": "medium",
+   "effectLines": [
+    "+(10–14)% 冰冷抗性"
+   ],
+   "effectText": "+(10–14)% 冰冷抗性",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_MFate_2_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_MFate_2_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Medium_Fate_Cold_Resistance"
+  },
+  {
+   "id": "Medium_Fate_Lightning_Resistance",
+   "slug": "Medium_Fate_Lightning_Resistance",
+   "name": "中型宿命：闪电抗性",
+   "category": "中型宿命",
+   "categoryKey": "medium",
+   "effectLines": [
+    "+(10–14)% 闪电抗性"
+   ],
+   "effectText": "+(10–14)% 闪电抗性",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_MFate_3_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_MFate_3_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Medium_Fate_Lightning_Resistance"
+  },
+  {
+   "id": "Medium_Fate_Erosion_Resistance",
+   "slug": "Medium_Fate_Erosion_Resistance",
+   "name": "中型宿命：腐蚀抗性",
+   "category": "中型宿命",
+   "categoryKey": "medium",
+   "effectLines": [
+    "+(10–14)% 腐蚀抗性"
+   ],
+   "effectText": "+(10–14)% 腐蚀抗性",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_MFate_4_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_MFate_4_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Medium_Fate_Erosion_Resistance"
+  },
+  {
+   "id": "Medium_Fate_Attack_Damage",
+   "slug": "Medium_Fate_Attack_Damage",
+   "name": "中型宿命：攻击伤害",
+   "category": "中型宿命",
+   "categoryKey": "medium",
+   "effectLines": [
+    "+(28–36)% 攻击伤害"
+   ],
+   "effectText": "+(28–36)% 攻击伤害",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_MFate_5_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_MFate_5_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Medium_Fate_Attack_Damage"
+  },
+  {
+   "id": "Medium_Fate_Spell_Damage",
+   "slug": "Medium_Fate_Spell_Damage",
+   "name": "中型宿命：法术伤害",
+   "category": "中型宿命",
+   "categoryKey": "medium",
+   "effectLines": [
+    "+(28–36)% 法术伤害",
+    "+(28–36)% 召唤物伤害"
+   ],
+   "effectText": "+(28–36)% 法术伤害\n+(28–36)% 召唤物伤害",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_MFate_6_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_MFate_6_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Medium_Fate_Spell_Damage"
+  },
+  {
+   "id": "Medium_Fate_Strength",
+   "slug": "Medium_Fate_Strength",
+   "name": "中型宿命：力量",
+   "category": "中型宿命",
+   "categoryKey": "medium",
+   "effectLines": [
+    "+(24–30) 力量"
+   ],
+   "effectText": "+(24–30) 力量",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_MFate_8_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_MFate_8_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Medium_Fate_Strength"
+  },
+  {
+   "id": "Medium_Fate_Dexterity",
+   "slug": "Medium_Fate_Dexterity",
+   "name": "中型宿命：敏捷",
+   "category": "中型宿命",
+   "categoryKey": "medium",
+   "effectLines": [
+    "+(24–30) 敏捷"
+   ],
+   "effectText": "+(24–30) 敏捷",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_MFate_9_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_MFate_9_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Medium_Fate_Dexterity"
+  },
+  {
+   "id": "Medium_Fate_Intelligence",
+   "slug": "Medium_Fate_Intelligence",
+   "name": "中型宿命：智慧",
+   "category": "中型宿命",
+   "categoryKey": "medium",
+   "effectLines": [
+    "+(24–30) 智慧"
+   ],
+   "effectText": "+(24–30) 智慧",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_MFate_10_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_MFate_10_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Medium_Fate_Intelligence"
+  },
+  {
+   "id": "Medium_Fate_Armor",
+   "slug": "Medium_Fate_Armor",
+   "name": "中型宿命：护甲",
+   "category": "中型宿命",
+   "categoryKey": "medium",
+   "effectLines": [
+    "+(14–18)% 护甲值"
+   ],
+   "effectText": "+(14–18)% 护甲值",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_MFate_11_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_MFate_11_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Medium_Fate_Armor"
+  },
+  {
+   "id": "Medium_Fate_Evade",
+   "slug": "Medium_Fate_Evade",
+   "name": "中型宿命：闪避",
+   "category": "中型宿命",
+   "categoryKey": "medium",
+   "effectLines": [
+    "+(14–18)% 闪避值"
+   ],
+   "effectText": "+(14–18)% 闪避值",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_MFate_12_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_MFate_12_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Medium_Fate_Evade"
+  },
+  {
+   "id": "Medium_Fate_Energy_Shield",
+   "slug": "Medium_Fate_Energy_Shield",
+   "name": "中型宿命：护盾",
+   "category": "中型宿命",
+   "categoryKey": "medium",
+   "effectLines": [
+    "+(10–12)% 最大护盾"
+   ],
+   "effectText": "+(10–12)% 最大护盾",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_MFate_13_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_MFate_13_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Medium_Fate_Energy_Shield"
+  },
+  {
+   "id": "Medium_Fate_Critical_Strike_Rating",
+   "slug": "Medium_Fate_Critical_Strike_Rating",
+   "name": "中型宿命：暴击值",
+   "category": "中型宿命",
+   "categoryKey": "medium",
+   "effectLines": [
+    "+(48–60)% 暴击值",
+    "+(48–60)% 召唤物暴击值"
+   ],
+   "effectText": "+(48–60)% 暴击值\n+(48–60)% 召唤物暴击值",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_MFate_14_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_MFate_14_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Medium_Fate_Critical_Strike_Rating"
+  },
+  {
+   "id": "Medium_Fate_Attack_Block_Chance",
+   "slug": "Medium_Fate_Attack_Block_Chance",
+   "name": "中型宿命：攻击格挡率",
+   "category": "中型宿命",
+   "categoryKey": "medium",
+   "effectLines": [
+    "+(12–15)% 攻击格挡率"
+   ],
+   "effectText": "+(12–15)% 攻击格挡率",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_MFate_15_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_MFate_15_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Medium_Fate_Attack_Block_Chance"
+  },
+  {
+   "id": "Medium_Fate_Spell_Block_Chance",
+   "slug": "Medium_Fate_Spell_Block_Chance",
+   "name": "中型宿命：法术格挡率",
+   "category": "中型宿命",
+   "categoryKey": "medium",
+   "effectLines": [
+    "+(12–15)% 法术格挡率"
+   ],
+   "effectText": "+(12–15)% 法术格挡率",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_MFate_16_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_MFate_16_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Medium_Fate_Spell_Block_Chance"
+  },
+  {
+   "id": "Medium_Fate_Reaping_Duration",
+   "slug": "Medium_Fate_Reaping_Duration",
+   "name": "中型宿命：收割时间",
+   "category": "中型宿命",
+   "categoryKey": "medium",
+   "effectLines": [
+    "+(20–26)% 收割时间"
+   ],
+   "effectText": "+(20–26)% 收割时间",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_MFate_17_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_MFate_17_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Medium_Fate_Reaping_Duration"
+  },
+  {
+   "id": "Medium_Fate_Life_Regeneration",
+   "slug": "Medium_Fate_Life_Regeneration",
+   "name": "中型宿命：生命自然回复",
+   "category": "中型宿命",
+   "categoryKey": "medium",
+   "effectLines": [
+    "+(10–15)% 生命自然回复速度"
+   ],
+   "effectText": "+(10–15)% 生命自然回复速度",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_MFate_18_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_MFate_18_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Medium_Fate_Life_Regeneration"
+  },
+  {
+   "id": "Medium_Fate_Energy_Shield_Charge_Speed",
+   "slug": "Medium_Fate_Energy_Shield_Charge_Speed",
+   "name": "中型宿命：护盾充能速度",
+   "category": "中型宿命",
+   "categoryKey": "medium",
+   "effectLines": [
+    "+(6–10)% 护盾充能速度"
+   ],
+   "effectText": "+(6–10)% 护盾充能速度",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_MFate_19_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_MFate_19_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Medium_Fate_Energy_Shield_Charge_Speed"
+  },
+  {
+   "id": "Medium_Fate_Multistrike_Chance",
+   "slug": "Medium_Fate_Multistrike_Chance",
+   "name": "中型宿命：连续攻击几率",
+   "category": "中型宿命",
+   "categoryKey": "medium",
+   "effectLines": [
+    "+(20–24)% 连续攻击几率"
+   ],
+   "effectText": "+(20–24)% 连续攻击几率",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_MFate_20_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_MFate_20_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Medium_Fate_Multistrike_Chance"
+  },
+  {
+   "id": "Medium_Fate_Attack_Cast_Speed",
+   "slug": "Medium_Fate_Attack_Cast_Speed",
+   "name": "中型宿命：攻击施法速度",
+   "category": "中型宿命",
+   "categoryKey": "medium",
+   "effectLines": [
+    "+(10–12)% 攻击和施法速度",
+    "+(10–12)% 召唤物攻击和施法速度"
+   ],
+   "effectText": "+(10–12)% 攻击和施法速度\n+(10–12)% 召唤物攻击和施法速度",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_MFate_40_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_MFate_40_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Medium_Fate_Attack_Cast_Speed"
+  },
+  {
+   "id": "Medium_Fate_Mana%25",
+   "slug": "Medium_Fate_Mana%25",
+   "name": "中型宿命：魔力百分比",
+   "category": "中型宿命",
+   "categoryKey": "medium",
+   "effectLines": [
+    "+(12–16)% 最大魔力"
+   ],
+   "effectText": "+(12–16)% 最大魔力",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_MFate_52_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_MFate_52_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Medium_Fate_Mana%25"
+  },
+  {
+   "id": "Medium_Fate_Focus_Speed",
+   "slug": "Medium_Fate_Focus_Speed",
+   "name": "中型宿命：贯注速度",
+   "category": "中型宿命",
+   "categoryKey": "medium",
+   "effectLines": [
+    "+(14–18)% 贯注速度"
+   ],
+   "effectText": "+(14–18)% 贯注速度",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_MFate_52_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_MFate_52_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Medium_Fate_Focus_Speed"
+  },
+  {
+   "id": "Medium_Fate_Terra_Charge_Recovery_Speed",
+   "slug": "Medium_Fate_Terra_Charge_Recovery_Speed",
+   "name": "中型宿命：地面蓄能回复速度",
+   "category": "中型宿命",
+   "categoryKey": "medium",
+   "effectLines": [
+    "+(40–50)% 地面蓄能回复速度"
+   ],
+   "effectText": "+(40–50)% 地面蓄能回复速度",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_MFate_55_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_MFate_55_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Medium_Fate_Terra_Charge_Recovery_Speed"
+  },
+  {
+   "id": "Medium_Fate_Aura_Effect",
+   "slug": "Medium_Fate_Aura_Effect",
+   "name": "中型宿命：光环效果",
+   "category": "中型宿命",
+   "categoryKey": "medium",
+   "effectLines": [
+    "+(5–7)% 光环效果"
+   ],
+   "effectText": "+(5–7)% 光环效果",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_MFate_26_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_MFate_26_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Medium_Fate_Aura_Effect"
+  },
+  {
+   "id": "Medium_Fate_Affliction_Effect",
+   "slug": "Medium_Fate_Affliction_Effect",
+   "name": "中型宿命：加剧效果",
+   "category": "中型宿命",
+   "categoryKey": "medium",
+   "effectLines": [
+    "+(20–26)% 加剧效果"
+   ],
+   "effectText": "+(20–26)% 加剧效果",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_MFate_22_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_MFate_22_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Medium_Fate_Affliction_Effect"
+  },
+  {
+   "id": "Medium_Fate_Block_Ratio",
+   "slug": "Medium_Fate_Block_Ratio",
+   "name": "中型宿命：格挡比例",
+   "category": "中型宿命",
+   "categoryKey": "medium",
+   "effectLines": [
+    "+(4–6)% 格挡比例"
+   ],
+   "effectText": "+(4–6)% 格挡比例",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_MFate_23_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_MFate_23_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Medium_Fate_Block_Ratio"
+  },
+  {
+   "id": "Medium_Fate_Critical_Strike_Damage",
+   "slug": "Medium_Fate_Critical_Strike_Damage",
+   "name": "中型宿命：暴击伤害",
+   "category": "中型宿命",
+   "categoryKey": "medium",
+   "effectLines": [
+    "+(24–30)% 暴击伤害",
+    "+(24–30)% 召唤物暴击伤害"
+   ],
+   "effectText": "+(24–30)% 暴击伤害\n+(24–30)% 召唤物暴击伤害",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_MFate_24_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_MFate_24_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Medium_Fate_Critical_Strike_Damage"
+  },
+  {
+   "id": "Medium_Fate_Seal_Compensation",
+   "slug": "Medium_Fate_Seal_Compensation",
+   "name": "中型宿命：封印补偿",
+   "category": "中型宿命",
+   "categoryKey": "medium",
+   "effectLines": [
+    "+(4–6)% 魔力封印补偿"
+   ],
+   "effectText": "+(4–6)% 魔力封印补偿",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_MFate_27_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_MFate_27_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Medium_Fate_Seal_Compensation"
+  },
+  {
+   "id": "Medium_Fate_Curse_Effect",
+   "slug": "Medium_Fate_Curse_Effect",
+   "name": "中型宿命：诅咒效果",
+   "category": "中型宿命",
+   "categoryKey": "medium",
+   "effectLines": [
+    "+(4–6)% 诅咒效果"
+   ],
+   "effectText": "+(4–6)% 诅咒效果",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_MFate_28_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_MFate_28_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Medium_Fate_Curse_Effect"
+  },
+  {
+   "id": "Medium_Fate_Movement_Speed",
+   "slug": "Medium_Fate_Movement_Speed",
+   "name": "中型宿命：移动速度",
+   "category": "中型宿命",
+   "categoryKey": "medium",
+   "effectLines": [
+    "+(4–6)% 移动速度"
+   ],
+   "effectText": "+(4–6)% 移动速度",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_MFate_29_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_MFate_29_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Medium_Fate_Movement_Speed"
+  },
+  {
+   "id": "Medium_Fate_Energy_Shield_Restored_on_Defeat",
+   "slug": "Medium_Fate_Energy_Shield_Restored_on_Defeat",
+   "name": "中型宿命：击败回复护盾",
+   "category": "中型宿命",
+   "categoryKey": "medium",
+   "effectLines": [
+    "击败时，回复 (0.2–0.4)% 护盾"
+   ],
+   "effectText": "击败时，回复 (0.2–0.4)% 护盾",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_MFate_30_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_MFate_30_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Medium_Fate_Energy_Shield_Restored_on_Defeat"
+  },
+  {
+   "id": "Medium_Fate_Life_Restored_on_Defeat",
+   "slug": "Medium_Fate_Life_Restored_on_Defeat",
+   "name": "中型宿命：击败回复生命",
+   "category": "中型宿命",
+   "categoryKey": "medium",
+   "effectLines": [
+    "击败时，回复 (0.4–0.6)% 生命"
+   ],
+   "effectText": "击败时，回复 (0.4–0.6)% 生命",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_MFate_31_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_MFate_31_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Medium_Fate_Life_Restored_on_Defeat"
+  },
+  {
+   "id": "Medium_Fate_Command",
+   "slug": "Medium_Fate_Command",
+   "name": "中型宿命：统御值",
+   "category": "中型宿命",
+   "categoryKey": "medium",
+   "effectLines": [
+    "每秒统御值增加 (2–4) 点"
+   ],
+   "effectText": "每秒统御值增加 (2–4) 点",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_MFate_32_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_MFate_32_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Medium_Fate_Command"
+  },
+  {
+   "id": "Medium_Fate_Double_Damage_Chance",
+   "slug": "Medium_Fate_Double_Damage_Chance",
+   "name": "中型宿命：双倍伤害几率",
+   "category": "中型宿命",
+   "categoryKey": "medium",
+   "effectLines": [
+    "+(4–6)% 几率造成双倍伤害",
+    "召唤物 +(4–6)% 几率造成双倍伤害"
+   ],
+   "effectText": "+(4–6)% 几率造成双倍伤害\n召唤物 +(4–6)% 几率造成双倍伤害",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_MFate_33_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_MFate_33_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Medium_Fate_Double_Damage_Chance"
+  },
+  {
+   "id": "Medium_Fate_Multistrike_Increment",
+   "slug": "Medium_Fate_Multistrike_Increment",
+   "name": "中型宿命：连续攻击递增",
+   "category": "中型宿命",
+   "categoryKey": "medium",
+   "effectLines": [
+    "连续攻击伤害递增 (10–12)%"
+   ],
+   "effectText": "连续攻击伤害递增 (10–12)%",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_MFate_34_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_MFate_34_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Medium_Fate_Multistrike_Increment"
+  },
+  {
+   "id": "Medium_Fate_Growth",
+   "slug": "Medium_Fate_Growth",
+   "name": "中型宿命：生长值",
+   "category": "中型宿命",
+   "categoryKey": "medium",
+   "effectLines": [
+    "魔灵 +(20–24) 初始生长值"
+   ],
+   "effectText": "魔灵 +(20–24) 初始生长值",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_MFate_35_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_MFate_35_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Medium_Fate_Growth"
+  },
+  {
+   "id": "Medium_Fate_Max_Fire_Resistance",
+   "slug": "Medium_Fate_Max_Fire_Resistance",
+   "name": "中型宿命：火焰抗性上限",
+   "category": "中型宿命",
+   "categoryKey": "medium",
+   "effectLines": [
+    "+(2–4)% 火焰抗性上限"
+   ],
+   "effectText": "+(2–4)% 火焰抗性上限",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_MFate_36_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_MFate_36_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Medium_Fate_Max_Fire_Resistance"
+  },
+  {
+   "id": "Medium_Fate_Max_Cold_Resistance",
+   "slug": "Medium_Fate_Max_Cold_Resistance",
+   "name": "中型宿命：冰冷抗性上限",
+   "category": "中型宿命",
+   "categoryKey": "medium",
+   "effectLines": [
+    "+(2–4)% 冰冷抗性上限"
+   ],
+   "effectText": "+(2–4)% 冰冷抗性上限",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_MFate_37_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_MFate_37_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Medium_Fate_Max_Cold_Resistance"
+  },
+  {
+   "id": "Medium_Fate_Max_Lightning_Resistance",
+   "slug": "Medium_Fate_Max_Lightning_Resistance",
+   "name": "中型宿命：闪电抗性上限",
+   "category": "中型宿命",
+   "categoryKey": "medium",
+   "effectLines": [
+    "+(2–4)% 闪电抗性上限"
+   ],
+   "effectText": "+(2–4)% 闪电抗性上限",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_MFate_38_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_MFate_38_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Medium_Fate_Max_Lightning_Resistance"
+  },
+  {
+   "id": "Medium_Fate_Max_Erosion_Resistance",
+   "slug": "Medium_Fate_Max_Erosion_Resistance",
+   "name": "中型宿命：腐蚀抗性上限",
+   "category": "中型宿命",
+   "categoryKey": "medium",
+   "effectLines": [
+    "+(2–4)% 腐蚀抗性上限"
+   ],
+   "effectText": "+(2–4)% 腐蚀抗性上限",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_MFate_39_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_MFate_39_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Medium_Fate_Max_Erosion_Resistance"
+  },
+  {
+   "id": "Medium_Fate_Origin_of_Spirit_Magus",
+   "slug": "Medium_Fate_Origin_of_Spirit_Magus",
+   "name": "中型宿命：魔灵之源",
+   "category": "中型宿命",
+   "categoryKey": "medium",
+   "effectLines": [
+    "+(15–18)% 魔灵之源效果"
+   ],
+   "effectText": "+(15–18)% 魔灵之源效果",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_MFate_40_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_MFate_40_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Medium_Fate_Origin_of_Spirit_Magus"
+  },
+  {
+   "id": "Medium_Fate_Numbed_Effect",
+   "slug": "Medium_Fate_Numbed_Effect",
+   "name": "中型宿命：麻痹效果",
+   "category": "中型宿命",
+   "categoryKey": "medium",
+   "effectLines": [
+    "+(14–16)% 麻痹效果"
+   ],
+   "effectText": "+(14–16)% 麻痹效果",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_MFate_54_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Fate/128/UI_S9Pet_MFate_54_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Medium_Fate_Numbed_Effect"
+  },
+  {
+   "id": "Kismet_Double_Blade",
+   "slug": "Kismet_Double_Blade",
+   "name": "天命：双头刀",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "双持时，+(12–15)% 主手武器暴击值，副手武器附加 (10–12) - (15–17) 点物理伤害"
+   ],
+   "effectText": "双持时，+(12–15)% 主手武器暴击值，副手武器附加 (10–12) - (15–17) 点物理伤害",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny1_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny1_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Double_Blade"
+  },
+  {
+   "id": "Kismet_Lion",
+   "slug": "Kismet_Lion",
+   "name": "天命：狮子",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "最近每释放 1 次战吼技能， +(4–5)% 战吼效果，最多叠加 3 层"
+   ],
+   "effectText": "最近每释放 1 次战吼技能， +(4–5)% 战吼效果，最多叠加 3 层",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny2_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny2_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Lion"
+  },
+  {
+   "id": "Kismet_Guillotine",
+   "slug": "Kismet_Guillotine",
+   "name": "天命：断头台",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "+(4–6)% 斩击几率",
+    "额外 +(4–6)% 斩击伤害"
+   ],
+   "effectText": "+(4–6)% 斩击几率\n额外 +(4–6)% 斩击伤害",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny3_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny3_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Guillotine"
+  },
+  {
+   "id": "Kismet_War_Hammer",
+   "slug": "Kismet_War_Hammer",
+   "name": "天命：战锤",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "持锤时， +(50–60)% 破击蓄能回复速度"
+   ],
+   "effectText": "持锤时， +(50–60)% 破击蓄能回复速度",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny6_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny6_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_War_Hammer"
+  },
+  {
+   "id": "Kismet_Hound",
+   "slug": "Kismet_Hound",
+   "name": "天命：猎犬",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "+(16–20)% 连续攻击几率",
+    "连续攻击伤害递增 (8–10)%"
+   ],
+   "effectText": "+(16–20)% 连续攻击几率\n连续攻击伤害递增 (8–10)%",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny7_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny7_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Hound"
+  },
+  {
+   "id": "Kismet_Giant_Bear",
+   "slug": "Kismet_Giant_Bear",
+   "name": "天命：巨熊",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "对劲敌，+(50–60)% 近战攻击暴击伤害"
+   ],
+   "effectText": "对劲敌，+(50–60)% 近战攻击暴击伤害",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny8_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny8_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Giant_Bear"
+  },
+  {
+   "id": "Kismet_Scale",
+   "slug": "Kismet_Scale",
+   "name": "天命：天秤",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "双持时，每装备一把不同类型的武器，+(35–40)% 攻击伤害"
+   ],
+   "effectText": "双持时，每装备一把不同类型的武器，+(35–40)% 攻击伤害",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny9_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny9_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Scale"
+  },
+  {
+   "id": "Kismet_Giant",
+   "slug": "Kismet_Giant",
+   "name": "天命：巨人",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "持双手武器时，攻击技能 +(4–6)% 几率造成三倍伤害"
+   ],
+   "effectText": "持双手武器时，攻击技能 +(4–6)% 几率造成三倍伤害",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny10_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny10_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Giant"
+  },
+  {
+   "id": "Kismet_Prosthetics",
+   "slug": "Kismet_Prosthetics",
+   "name": "天命：义肢",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "智械召唤物体型 +(9–12)%",
+    "智械召唤物 +(9–12)% 几率造成双倍伤害"
+   ],
+   "effectText": "智械召唤物体型 +(9–12)%\n智械召唤物 +(9–12)% 几率造成双倍伤害",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny11_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny11_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Prosthetics"
+  },
+  {
+   "id": "Kismet_Leader",
+   "slug": "Kismet_Leader",
+   "name": "天命：首脑",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "每秒统御值增加 2 点",
+    "+(15–20)% 召唤物最大生命"
+   ],
+   "effectText": "每秒统御值增加 2 点\n+(15–20)% 召唤物最大生命",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny12_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny12_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Leader"
+  },
+  {
+   "id": "Kismet_Screw",
+   "slug": "Kismet_Screw",
+   "name": "天命：螺钉",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "+(100–120) 召唤物暴击值"
+   ],
+   "effectText": "+(100–120) 召唤物暴击值",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny13_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny13_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Screw"
+  },
+  {
+   "id": "Kismet_Green_Shoot",
+   "slug": "Kismet_Green_Shoot",
+   "name": "天命：绿芽",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "魔灵 +(50–60) 初始生长值",
+    "魔灵 +20% 冷却回复速度"
+   ],
+   "effectText": "魔灵 +(50–60) 初始生长值\n魔灵 +20% 冷却回复速度",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny14_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny14_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Green_Shoot"
+  },
+  {
+   "id": "Kismet_Wind_Chime",
+   "slug": "Kismet_Wind_Chime",
+   "name": "天命：风铃",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "魔灵 +(12–15)% 强化技能使用几率"
+   ],
+   "effectText": "魔灵 +(12–15)% 强化技能使用几率",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny15_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny15_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Wind_Chime"
+  },
+  {
+   "id": "Kismet_Bouquet",
+   "slug": "Kismet_Bouquet",
+   "name": "天命：花团",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "每拥有一个魔灵，额外 +(3–4)% 魔灵伤害"
+   ],
+   "effectText": "每拥有一个魔灵，额外 +(3–4)% 魔灵伤害",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny16_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny16_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Bouquet"
+  },
+  {
+   "id": "Kismet_Tiger_Roar",
+   "slug": "Kismet_Tiger_Roar",
+   "name": "天命：虎啸",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "击中时， +100% 几率附加震慑",
+    "对生命濒危敌人，额外 +(10–12)% 伤害"
+   ],
+   "effectText": "击中时， +100% 几率附加震慑\n对生命濒危敌人，额外 +(10–12)% 伤害",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny17_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny17_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Tiger_Roar"
+  },
+  {
+   "id": "Kismet_Mercury_Bottle",
+   "slug": "Kismet_Mercury_Bottle",
+   "name": "天命：水银瓶",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "+(70–80) 每秒施加加剧值"
+   ],
+   "effectText": "+(70–80) 每秒施加加剧值",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny18_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny18_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Mercury_Bottle"
+  },
+  {
+   "id": "Kismet_Scorpion_Stinger",
+   "slug": "Kismet_Scorpion_Stinger",
+   "name": "天命：蝎尾针",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "+(3–5)% 技能效果持续时间",
+    "最近每造成 1 次收割，+2% 收割回复速度，最高 20%"
+   ],
+   "effectText": "+(3–5)% 技能效果持续时间\n最近每造成 1 次收割，+2% 收割回复速度，最高 20%",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny19_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny19_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Scorpion_Stinger"
+  },
+  {
+   "id": "Kismet_Growth_Ring",
+   "slug": "Kismet_Growth_Ring",
+   "name": "天命：年轮",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "+(10–15)% 地面技能持续时间",
+    "+(20–25)% 地面技能范围",
+    "+(30–35)% 地面蓄能回复速度"
+   ],
+   "effectText": "+(10–15)% 地面技能持续时间\n+(20–25)% 地面技能范围\n+(30–35)% 地面蓄能回复速度",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny20_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny20_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Growth_Ring"
+  },
+  {
+   "id": "Kismet_Spades",
+   "slug": "Kismet_Spades",
+   "name": "天命：黑桃心",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "+(8–10)% 最大生命",
+    "额外 +5% 持续伤害",
+    "每秒自然回复 2% 生命"
+   ],
+   "effectText": "+(8–10)% 最大生命\n额外 +5% 持续伤害\n每秒自然回复 2% 生命",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny21_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny21_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Spades"
+  },
+  {
+   "id": "Kismet_Black_Square",
+   "slug": "Kismet_Black_Square",
+   "name": "天命：黑方块",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "+(8–10)% 最大护盾",
+    "额外 +5% 持续伤害",
+    "额外 -10% 护盾充能间隔"
+   ],
+   "effectText": "+(8–10)% 最大护盾\n额外 +5% 持续伤害\n额外 -10% 护盾充能间隔",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny22_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny22_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Black_Square"
+  },
+  {
+   "id": "Kismet_Red_Leech",
+   "slug": "Kismet_Red_Leech",
+   "name": "天命：红蛭",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "对创伤状态下的敌人， +(100–150)% 暴击值",
+    "对创伤状态下的敌人， -20% 暴击伤害"
+   ],
+   "effectText": "对创伤状态下的敌人， +(100–150)% 暴击值\n对创伤状态下的敌人， -20% 暴击伤害",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny23_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny23_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Red_Leech"
+  },
+  {
+   "id": "Kismet_Volcano",
+   "slug": "Kismet_Volcano",
+   "name": "天命：火山",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "(-25–-20)% 点燃几率",
+    "额外 (-25–-20)% 点燃持续时间",
+    "+1 点燃上限"
+   ],
+   "effectText": "(-25–-20)% 点燃几率\n额外 (-25–-20)% 点燃持续时间\n+1 点燃上限",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny25_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny25_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Volcano"
+  },
+  {
+   "id": "Kismet_Spider_Fluid",
+   "slug": "Kismet_Spider_Fluid",
+   "name": "天命：蛛液",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "最近每造成 1 层凋零，+1% 伤害，至多叠加 100 层",
+    "附加 5 - 5 基础凋零伤害"
+   ],
+   "effectText": "最近每造成 1 层凋零，+1% 伤害，至多叠加 100 层\n附加 5 - 5 基础凋零伤害",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny26_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny26_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Spider_Fluid"
+  },
+  {
+   "id": "Kismet_Hunter",
+   "slug": "Kismet_Hunter",
+   "name": "天命：猎户",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "投射物伤害随距离递增：对远处的敌人至多 +(70–100)% 伤害",
+    "投射物伤害随飞行距离递增：对远处的敌人至多 +(70–100)% 暴击值"
+   ],
+   "effectText": "投射物伤害随距离递增：对远处的敌人至多 +(70–100)% 伤害\n投射物伤害随飞行距离递增：对远处的敌人至多 +(70–100)% 暴击值",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny27_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny27_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Hunter"
+  },
+  {
+   "id": "Kismet_Fisherman",
+   "slug": "Kismet_Fisherman",
+   "name": "天命：渔夫",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "近处存在劲敌时， +(100–120)% 标记效果",
+    "直射投射物具有反向击退"
+   ],
+   "effectText": "近处存在劲敌时， +(100–120)% 标记效果\n直射投射物具有反向击退",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny28_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny28_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Fisherman"
+  },
+  {
+   "id": "Kismet_Hawk",
+   "slug": "Kismet_Hawk",
+   "name": "天命：鹰隼",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "免疫致盲",
+    "使用攻击投射物技能时，对周围敌人附加致盲"
+   ],
+   "effectText": "免疫致盲\n使用攻击投射物技能时，对周围敌人附加致盲",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny29_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny29_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Hawk"
+  },
+  {
+   "id": "Kismet_Ripple",
+   "slug": "Kismet_Ripple",
+   "name": "天命：涟漪",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "激活法术迸发时，每次法术迸发 +(8–10)% 技能范围"
+   ],
+   "effectText": "激活法术迸发时，每次法术迸发 +(8–10)% 技能范围",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny30_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny30_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Ripple"
+  },
+  {
+   "id": "Kismet_Mouth_of_the_Spring",
+   "slug": "Kismet_Mouth_of_the_Spring",
+   "name": "天命：泉眼",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "+(12–15)% 法术迸发充能速度",
+    "法术迸发充能时，额外 -5% 受到的伤害"
+   ],
+   "effectText": "+(12–15)% 法术迸发充能速度\n法术迸发充能时，额外 -5% 受到的伤害",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny31_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny31_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Mouth_of_the_Spring"
+  },
+  {
+   "id": "Kismet_Witch_Cloak",
+   "slug": "Kismet_Witch_Cloak",
+   "name": "天命：魔女斗篷",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "(8–10)% 的伤害优先抵扣魔力"
+   ],
+   "effectText": "(8–10)% 的伤害优先抵扣魔力",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny32_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny32_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Witch_Cloak"
+  },
+  {
+   "id": "Kismet_Guard",
+   "slug": "Kismet_Guard",
+   "name": "天命：侍卫",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "额外 +(5–6)% 哨卫技能释放频率",
+    "+1 一次能够放置的哨卫数量"
+   ],
+   "effectText": "额外 +(5–6)% 哨卫技能释放频率\n+1 一次能够放置的哨卫数量",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny33_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny33_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Guard"
+  },
+  {
+   "id": "Kismet_Shadow_Mage",
+   "slug": "Kismet_Shadow_Mage",
+   "name": "天命：影法师",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "+(40–50)% 哨卫持续时间",
+    "放置哨卫的技能额外 +10% 施法速度"
+   ],
+   "effectText": "+(40–50)% 哨卫持续时间\n放置哨卫的技能额外 +10% 施法速度",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny34_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny34_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Shadow_Mage"
+  },
+  {
+   "id": "Kismet_Ice_Soul",
+   "slug": "Kismet_Ice_Soul",
+   "name": "天命：冰魂",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "哨卫周围敌人被冰结"
+   ],
+   "effectText": "哨卫周围敌人被冰结",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny35_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny35_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Ice_Soul"
+  },
+  {
+   "id": "Kismet_Stone_Bear",
+   "slug": "Kismet_Stone_Bear",
+   "name": "天命：石熊",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "返还时，获得 1 层坚韧祝福"
+   ],
+   "effectText": "返还时，获得 1 层坚韧祝福",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny36_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny36_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Stone_Bear"
+  },
+  {
+   "id": "Kismet_Civet",
+   "slug": "Kismet_Civet",
+   "name": "天命：灵猫",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "移动状态下，每 0.5 秒获得 1 层灵动祝福"
+   ],
+   "effectText": "移动状态下，每 0.5 秒获得 1 层灵动祝福",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny37_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny37_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Civet"
+  },
+  {
+   "id": "Kismet_Pale_Fox",
+   "slug": "Kismet_Pale_Fox",
+   "name": "天命：苍狐",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "使用非核心技能时，获得 1 层聚能祝福"
+   ],
+   "effectText": "使用非核心技能时，获得 1 层聚能祝福",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny38_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny38_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Pale_Fox"
+  },
+  {
+   "id": "Kismet_Longevity_Tree",
+   "slug": "Kismet_Longevity_Tree",
+   "name": "天命：长生树",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "+(2–3)% 元素抗性上限"
+   ],
+   "effectText": "+(2–3)% 元素抗性上限",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny39_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny39_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Longevity_Tree"
+  },
+  {
+   "id": "Kismet_Shield",
+   "slug": "Kismet_Shield",
+   "name": "天命：盾牌",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "持盾时，+(12–15)% 防御值",
+    "持盾时，+3% 移动速度"
+   ],
+   "effectText": "持盾时，+(12–15)% 防御值\n持盾时，+3% 移动速度",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny40_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny40_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Shield"
+  },
+  {
+   "id": "Kismet_Star_Trail",
+   "slug": "Kismet_Star_Trail",
+   "name": "天命：星轨",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "所在契约分支上的小型宿命效果提高 +45%"
+   ],
+   "effectText": "所在契约分支上的小型宿命效果提高 +45%",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny85_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny85_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Star_Trail"
+  },
+  {
+   "id": "Kismet_Synthetic_Heart",
+   "slug": "Kismet_Synthetic_Heart",
+   "name": "天命：智械心",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "+1 智械数量上限"
+   ],
+   "effectText": "+1 智械数量上限",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny87_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny87_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Synthetic_Heart"
+  },
+  {
+   "id": "Kismet_Creek",
+   "slug": "Kismet_Creek",
+   "name": "天命：溪流",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "灵药技能每秒获得 1 充能进度",
+    "灵药技能持续期间， +(6–9)% 移动速度"
+   ],
+   "effectText": "灵药技能每秒获得 1 充能进度\n灵药技能持续期间， +(6–9)% 移动速度",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny93_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny93_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Creek"
+  },
+  {
+   "id": "Kismet_Sacred_Crest",
+   "slug": "Kismet_Sacred_Crest",
+   "name": "天命：圣徽",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "(-60–-40)% 受到诅咒效果"
+   ],
+   "effectText": "(-60–-40)% 受到诅咒效果",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny99_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny99_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Sacred_Crest"
+  },
+  {
+   "id": "Kismet_Fluffy_Ball",
+   "slug": "Kismet_Fluffy_Ball",
+   "name": "天命：绒团",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "+(40–60)% 暴击伤害减免"
+   ],
+   "effectText": "+(40–60)% 暴击伤害减免",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny100_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny100_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Fluffy_Ball"
+  },
+  {
+   "id": "Kismet_Ashes",
+   "slug": "Kismet_Ashes",
+   "name": "天命：余灰",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "对点燃的敌人造成的火焰伤害额外 +(10–12)%",
+    "-30% 点燃几率"
+   ],
+   "effectText": "对点燃的敌人造成的火焰伤害额外 +(10–12)%\n-30% 点燃几率",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny109_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny109_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Ashes"
+  },
+  {
+   "id": "Kismet_Ascetic",
+   "slug": "Kismet_Ascetic",
+   "name": "天命：苦行者",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "每消耗 1 点连携点，连携终结技 +(1.7–1.9)% 双倍伤害几率"
+   ],
+   "effectText": "每消耗 1 点连携点，连携终结技 +(1.7–1.9)% 双倍伤害几率",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny111_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny111_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Ascetic"
+  },
+  {
+   "id": "Kismet_Tigers_Chain",
+   "slug": "Kismet_Tigers_Chain",
+   "name": "天命：擒虎",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "释放连携起手技时，反向击退 8 米内的敌人，击退距离为 (1.5–2) 米",
+    "该效果的生效半径受技能范围加成",
+    "最近每释放一次连携终结技，+8% 击退距离，最多叠加 5 次",
+    "额外 +(4–6)% 连携技能伤害"
+   ],
+   "effectText": "释放连携起手技时，反向击退 8 米内的敌人，击退距离为 (1.5–2) 米\n该效果的生效半径受技能范围加成\n最近每释放一次连携终结技，+8% 击退距离，最多叠加 5 次\n额外 +(4–6)% 连携技能伤害",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny112_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny112_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Tigers_Chain"
+  },
+  {
+   "id": "Kismet_Deeproot",
+   "slug": "Kismet_Deeproot",
+   "name": "天命：深根",
+   "category": "天命",
+   "categoryKey": "kismet",
+   "effectLines": [
+    "获得 20 级精密再生增益"
+   ],
+   "effectText": "获得 20 级精密再生增益",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny115_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny115_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Kismet_Deeproot"
+  },
+  {
+   "id": "Dual_Kismet_Solid_Rock",
+   "slug": "Dual_Kismet_Solid_Rock",
+   "name": "双生天命：坚岩",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "使用近战技能时，获得一层强硬",
+    "+2强硬层数上限"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n使用近战技能时，获得一层强硬\n+2强硬层数上限",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny51_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny51_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Solid_Rock"
+  },
+  {
+   "id": "Dual_Kismet_Fire_in_the_Stone",
+   "slug": "Dual_Kismet_Fire_in_the_Stone",
+   "name": "双生天命：石中火",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "拥有坚固时，+100% 火焰抗性",
+    "-25% 闪电抗性",
+    "-25% 冰冷抗性"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n拥有坚固时，+100% 火焰抗性\n-25% 闪电抗性\n-25% 冰冷抗性",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny52_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny52_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Fire_in_the_Stone"
+  },
+  {
+   "id": "Dual_Kismet_Sun_Slash",
+   "slug": "Dual_Kismet_Sun_Slash",
+   "name": "双生天命：斩日",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "获得耀阳"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n获得耀阳",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny88_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny88_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Sun_Slash"
+  },
+  {
+   "id": "Dual_Kismet_Evil_Flame",
+   "slug": "Dual_Kismet_Evil_Flame",
+   "name": "双生天命：恶焰",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "攻击或法术击败受诅咒的敌人有 15% 几率爆炸，对半径 5 米内的敌人造成被击败的敌人最大生命 250% 的真实伤害",
+    "+15% 技能范围"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n攻击或法术击败受诅咒的敌人有 15% 几率爆炸，对半径 5 米内的敌人造成被击败的敌人最大生命 250% 的真实伤害\n+15% 技能范围",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny86_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny86_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Evil_Flame"
+  },
+  {
+   "id": "Dual_Kismet_Hot_Ice",
+   "slug": "Dual_Kismet_Hot_Ice",
+   "name": "双生天命：热冰",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "-2% 冰冷抗性上限，+35 冰结值上限"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n-2% 冰冷抗性上限，+35 冰结值上限",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny53_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny53_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Hot_Ice"
+  },
+  {
+   "id": "Dual_Kismet_Echidna",
+   "slug": "Dual_Kismet_Echidna",
+   "name": "双生天命：针鼹",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "获得20级精密锐利贯注增益",
+    "+60% 贯注的增益效果"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n获得20级精密锐利贯注增益\n+60% 贯注的增益效果",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny54_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny54_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Echidna"
+  },
+  {
+   "id": "Dual_Kismet_Viper",
+   "slug": "Dual_Kismet_Viper",
+   "name": "双生天命：蝮蛇",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "获得20级精密侵蚀贯注增益",
+    "+60% 贯注的增益效果"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n获得20级精密侵蚀贯注增益\n+60% 贯注的增益效果",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny55_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny55_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Viper"
+  },
+  {
+   "id": "Dual_Kismet_Rock_Core",
+   "slug": "Dual_Kismet_Rock_Core",
+   "name": "双生天命：岩心",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "拥有20级磐石之灵的魔灵之源效果",
+    "+30%魔灵之源效果"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n拥有20级磐石之灵的魔灵之源效果\n+30%魔灵之源效果",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny56_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny56_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Rock_Core"
+  },
+  {
+   "id": "Dual_Kismet_Fire_Plume",
+   "slug": "Dual_Kismet_Fire_Plume",
+   "name": "双生天命：火羽",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "拥有20级火焰之灵的魔灵之源效果",
+    "+30%魔灵之源效果"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n拥有20级火焰之灵的魔灵之源效果\n+30%魔灵之源效果",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny57_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny57_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Fire_Plume"
+  },
+  {
+   "id": "Dual_Kismet_Thunder_Branch",
+   "slug": "Dual_Kismet_Thunder_Branch",
+   "name": "双生天命：雷枝",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "拥有20级雷霆之灵的魔灵之源效果",
+    "+30%魔灵之源效果"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n拥有20级雷霆之灵的魔灵之源效果\n+30%魔灵之源效果",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny58_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny58_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Thunder_Branch"
+  },
+  {
+   "id": "Dual_Kismet_Ice_Flower",
+   "slug": "Dual_Kismet_Ice_Flower",
+   "name": "双生天命：冰花",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "拥有20级寒冰之灵的魔灵之源效果",
+    "+30%魔灵之源效果"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n拥有20级寒冰之灵的魔灵之源效果\n+30%魔灵之源效果",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny59_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny59_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Ice_Flower"
+  },
+  {
+   "id": "Dual_Kismet_Dark_Moon",
+   "slug": "Dual_Kismet_Dark_Moon",
+   "name": "双生天命：暗月",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "拥有20级腐化之灵的魔灵之源效果",
+    "+30%魔灵之源效果"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n拥有20级腐化之灵的魔灵之源效果\n+30%魔灵之源效果",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny60_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny60_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Dark_Moon"
+  },
+  {
+   "id": "Dual_Kismet_Ghost_Bee",
+   "slug": "Dual_Kismet_Ghost_Bee",
+   "name": "双生天命：幽灵蜂",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "+50% 幻影索敌范围",
+    "+50% 影袭技能范围"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n+50% 幻影索敌范围\n+50% 影袭技能范围",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny61_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny61_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Ghost_Bee"
+  },
+  {
+   "id": "Dual_Kismet_Mechanical_Tree",
+   "slug": "Dual_Kismet_Mechanical_Tree",
+   "name": "双生天命：机械树",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "每有一个魔灵，额外+10%智械召唤物伤害",
+    "每有一个智械，额外+8%魔灵伤害"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n每有一个魔灵，额外+10%智械召唤物伤害\n每有一个智械，额外+8%魔灵伤害",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny62_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny62_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Mechanical_Tree"
+  },
+  {
+   "id": "Dual_Kismet_Queen_Ant",
+   "slug": "Dual_Kismet_Queen_Ant",
+   "name": "双生天命：蚁后",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "魔灵最近每使用一次终极技能，使所有魔灵额外 +3% 终极技能伤害和终极技能造成的异常伤害（叠乘），可以叠加 3 层"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n魔灵最近每使用一次终极技能，使所有魔灵额外 +3% 终极技能伤害和终极技能造成的异常伤害（叠乘），可以叠加 3 层",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny63_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny63_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Queen_Ant"
+  },
+  {
+   "id": "Dual_Kismet_Hanging_Bird",
+   "slug": "Dual_Kismet_Hanging_Bird",
+   "name": "双生天命：倒吊鸟",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "至少拥有 3 层偏斜时，伤害幸运"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n至少拥有 3 层偏斜时，伤害幸运",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny64_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny64_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Hanging_Bird"
+  },
+  {
+   "id": "Dual_Kismet_Twin_Cities",
+   "slug": "Dual_Kismet_Twin_Cities",
+   "name": "双生天命：双城",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "每隔 4 秒，交替获得持续时间为 5 秒的 12 级痛觉延迟和寒冰盾"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n每隔 4 秒，交替获得持续时间为 5 秒的 12 级痛觉延迟和寒冰盾",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny66_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny66_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Twin_Cities"
+  },
+  {
+   "id": "Dual_Kismet_Bounded_Holy_Maiden",
+   "slug": "Dual_Kismet_Bounded_Holy_Maiden",
+   "name": "双生天命：束缚圣女",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "无法造成点燃，麻痹，凋零，创伤",
+    "击中时，造成瘫痪，致盲，虚弱，减速，嘲讽和冰结",
+    "-60% 控制状态效果"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n无法造成点燃，麻痹，凋零，创伤\n击中时，造成瘫痪，致盲，虚弱，减速，嘲讽和冰结\n-60% 控制状态效果",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny67_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny67_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Bounded_Holy_Maiden"
+  },
+  {
+   "id": "Dual_Kismet_Mammoth",
+   "slug": "Dual_Kismet_Mammoth",
+   "name": "双生天命：猛犸",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "击中时，触发 20 级复苏战吼，间隔 3 秒"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n击中时，触发 20 级复苏战吼，间隔 3 秒",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny68_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny68_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Mammoth"
+  },
+  {
+   "id": "Dual_Kismet_Mountain_God",
+   "slug": "Dual_Kismet_Mountain_God",
+   "name": "双生天命：山神",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "附加 2% 护甲值至屏障吸收量"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n附加 2% 护甲值至屏障吸收量",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny69_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny69_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Mountain_God"
+  },
+  {
+   "id": "Dual_Kismet_Spirit_Orb",
+   "slug": "Dual_Kismet_Spirit_Orb",
+   "name": "双生天命：灵球",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "静止时，每 0.5 秒获得虚无灵球，上限 5 层"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n静止时，每 0.5 秒获得虚无灵球，上限 5 层",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny70_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny70_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Spirit_Orb"
+  },
+  {
+   "id": "Dual_Kismet_Hunters_Hand",
+   "slug": "Dual_Kismet_Hunters_Hand",
+   "name": "双生天命：游猎之手",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "使用攻击直射投射物技能 0.5 秒后，触发核心主动技能，间隔 1 秒",
+    "使用攻击直射投射物技能 1 秒后，触发核心主动技能，间隔 1 秒",
+    "使用攻击直射投射物技能 1.5 秒后，触发核心主动技能，间隔 1 秒"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n使用攻击直射投射物技能 0.5 秒后，触发核心主动技能，间隔 1 秒\n使用攻击直射投射物技能 1 秒后，触发核心主动技能，间隔 1 秒\n使用攻击直射投射物技能 1.5 秒后，触发核心主动技能，间隔 1 秒",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny71_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny71_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Hunters_Hand"
+  },
+  {
+   "id": "Dual_Kismet_Gods_Fall",
+   "slug": "Dual_Kismet_Gods_Fall",
+   "name": "双生天命：神人之殇",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "+2 全部技能等级",
+    "释放技能时，失去 5% 当前生命和护盾"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n+2 全部技能等级\n释放技能时，失去 5% 当前生命和护盾",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny72_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny72_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Gods_Fall"
+  },
+  {
+   "id": "Dual_Kismet_Headless",
+   "slug": "Dual_Kismet_Headless",
+   "name": "双生天命：无首人",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "-50% 头盔防御值",
+    "+100% 胸甲防御值"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n-50% 头盔防御值\n+100% 胸甲防御值",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny73_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny73_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Headless"
+  },
+  {
+   "id": "Dual_Kismet_Heartless",
+   "slug": "Dual_Kismet_Heartless",
+   "name": "双生天命：空心人",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "额外 -100% 胸甲防御值",
+    "额外 +30% 头、手、鞋防御值"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n额外 -100% 胸甲防御值\n额外 +30% 头、手、鞋防御值",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny74_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny74_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Heartless"
+  },
+  {
+   "id": "Dual_Kismet_Pointer",
+   "slug": "Dual_Kismet_Pointer",
+   "name": "双生天命：指针",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "+1 偏斜上限",
+    "每有 1 层偏斜，+8% 闪避值"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n+1 偏斜上限\n每有 1 层偏斜，+8% 闪避值",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny75_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny75_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Pointer"
+  },
+  {
+   "id": "Dual_Kismet_Shadow",
+   "slug": "Dual_Kismet_Shadow",
+   "name": "双生天命：绝影",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "+2000 闪避值",
+    "-20% 几率避免伤害",
+    "闪避后， +30% 移动速度，该效果在 10 秒内衰减至0"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n+2000 闪避值\n-20% 几率避免伤害\n闪避后， +30% 移动速度，该效果在 10 秒内衰减至0",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny77_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny77_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Shadow"
+  },
+  {
+   "id": "Dual_Kismet_Three-Eyed_Cat",
+   "slug": "Dual_Kismet_Three-Eyed_Cat",
+   "name": "双生天命：三眼猫",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "-5% 魔力封印补偿",
+    "同时被光环、贯注、魔灵之源影响时，额外 +30% 伤害"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n-5% 魔力封印补偿\n同时被光环、贯注、魔灵之源影响时，额外 +30% 伤害",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny78_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny78_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Three-Eyed_Cat"
+  },
+  {
+   "id": "Dual_Kismet_Two-Headed_Crow",
+   "slug": "Dual_Kismet_Two-Headed_Crow",
+   "name": "双生天命：双头鸦",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "你可以额外施加 1 个诅咒",
+    "-5% 诅咒效果"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n你可以额外施加 1 个诅咒\n-5% 诅咒效果",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny80_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny80_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Two-Headed_Crow"
+  },
+  {
+   "id": "Dual_Kismet_Plague_Source",
+   "slug": "Dual_Kismet_Plague_Source",
+   "name": "双生天命：疫源",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "造成持续伤害 0.5 秒后，收割 3 秒持续伤害，冷却 99 秒"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n造成持续伤害 0.5 秒后，收割 3 秒持续伤害，冷却 99 秒",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny81_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny81_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Plague_Source"
+  },
+  {
+   "id": "Dual_Kismet_Star-Chasing_Arrow",
+   "slug": "Dual_Kismet_Star-Chasing_Arrow",
+   "name": "双生天命：逐星之箭",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "攻击直射投射物额外 +15%伤害",
+    "若最近攻击直射投射物对远处敌人造成伤害，位移技能额外 +5% 攻击速度"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n攻击直射投射物额外 +15%伤害\n若最近攻击直射投射物对远处敌人造成伤害，位移技能额外 +5% 攻击速度",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny82_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny82_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Star-Chasing_Arrow"
+  },
+  {
+   "id": "Dual_Kismet_Mighty_Arrow",
+   "slug": "Dual_Kismet_Mighty_Arrow",
+   "name": "双生天命：万钧之箭",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "额外 -25% 投射物速度，-25% 投射物持续时间",
+    "额外 +25% 周围敌人受到的攻击直射投射物伤害"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n额外 -25% 投射物速度，-25% 投射物持续时间\n额外 +25% 周围敌人受到的攻击直射投射物伤害",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny83_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny83_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Mighty_Arrow"
+  },
+  {
+   "id": "Dual_Kismet_Great_Library",
+   "slug": "Dual_Kismet_Great_Library",
+   "name": "双生天命：大图书馆",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "每安装一个不同名天命，额外伤害提高 2% （叠加）",
+    "每安装一个不同名天命，使你受到的伤害降低 1%（叠乘）"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n每安装一个不同名天命，额外伤害提高 2% （叠加）\n每安装一个不同名天命，使你受到的伤害降低 1%（叠乘）",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny84_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny84_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Great_Library"
+  },
+  {
+   "id": "Dual_Kismet_Iron_Wall",
+   "slug": "Dual_Kismet_Iron_Wall",
+   "name": "双生天命：铁壁",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "双持时 -30% 攻击格挡率， +30% 格挡比例"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n双持时 -30% 攻击格挡率， +30% 格挡比例",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny65_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny65_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Iron_Wall"
+  },
+  {
+   "id": "Dual_Kismet_Hatch_Out",
+   "slug": "Dual_Kismet_Hatch_Out",
+   "name": "双生天命：破壳",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "没有护盾时，-5 光环技能等级，+30% 魔力封印补偿"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n没有护盾时，-5 光环技能等级，+30% 魔力封印补偿",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny79_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny79_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Hatch_Out"
+  },
+  {
+   "id": "Dual_Kismet_Perched_River",
+   "slug": "Dual_Kismet_Perched_River",
+   "name": "双生天命：悬河",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "额外 +30% 法术迸发充能速度",
+    "消耗法术迸发时，失去 1 层聚能祝福"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n额外 +30% 法术迸发充能速度\n消耗法术迸发时，失去 1 层聚能祝福",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny89_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny89_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Perched_River"
+  },
+  {
+   "id": "Dual_Kismet_Flash_Flood",
+   "slug": "Dual_Kismet_Flash_Flood",
+   "name": "双生天命：山洪",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "法术迸发上限减半",
+    "最近每激活一次法术迸发，额外 +8% 攻击和施法速度，最高 40%"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n法术迸发上限减半\n最近每激活一次法术迸发，额外 +8% 攻击和施法速度，最高 40%",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny90_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny90_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Flash_Flood"
+  },
+  {
+   "id": "Dual_Kismet_Wraith",
+   "slug": "Dual_Kismet_Wraith",
+   "name": "双生天命：伥鬼",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "附加 25% 非腐蚀伤害的腐蚀伤害"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n附加 25% 非腐蚀伤害的腐蚀伤害",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny91_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny91_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Wraith"
+  },
+  {
+   "id": "Dual_Kismet_Spindle",
+   "slug": "Dual_Kismet_Spindle",
+   "name": "双生天命：纺锤",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "造成伤害时，触发 25 级邪恶侵蚀，冷却 0.2 秒",
+    "-50% 诅咒技能范围"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n造成伤害时，触发 25 级邪恶侵蚀，冷却 0.2 秒\n-50% 诅咒技能范围",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny92_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny92_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Spindle"
+  },
+  {
+   "id": "Dual_Kismet_Mirror_Cracks",
+   "slug": "Dual_Kismet_Mirror_Cracks",
+   "name": "双生天命：镜痕",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "-3 防护技能等级",
+    "+45% 防护技能效果"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n-3 防护技能等级\n+45% 防护技能效果",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny94_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny94_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Mirror_Cracks"
+  },
+  {
+   "id": "Dual_Kismet_Unholy_Grail",
+   "slug": "Dual_Kismet_Unholy_Grail",
+   "name": "双生天命：肮脏圣杯",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "回复技能 -40% 回复时间",
+    "释放灵药技能时，获得 4 层随机祝福"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n回复技能 -40% 回复时间\n释放灵药技能时，获得 4 层随机祝福",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny95_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny95_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Unholy_Grail"
+  },
+  {
+   "id": "Dual_Kismet_Sky_Piercer",
+   "slug": "Dual_Kismet_Sky_Piercer",
+   "name": "双生天命：破空之箭",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "使用位移技能后 5 秒内 ，+20% 攻击直射投射物速度，额外 +15% 攻击直射投射物伤害"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n使用位移技能后 5 秒内 ，+20% 攻击直射投射物速度，额外 +15% 攻击直射投射物伤害",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny97_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny97_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Sky_Piercer"
+  },
+  {
+   "id": "Dual_Kismet_Prophet",
+   "slug": "Dual_Kismet_Prophet",
+   "name": "双生天命：预言家",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "受伤缓冲固定为 0",
+    "将要受到击中伤害时，回复 10% 已损生命，间隔 0.05 秒"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n受伤缓冲固定为 0\n将要受到击中伤害时，回复 10% 已损生命，间隔 0.05 秒",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny98_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny98_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Prophet"
+  },
+  {
+   "id": "Dual_Kismet_Butterfly_in_a_Bottle",
+   "slug": "Dual_Kismet_Butterfly_in_a_Bottle",
+   "name": "双生天命：瓶中蝶",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "免疫创伤、凋零和点燃",
+    "-8% 元素抗性"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n免疫创伤、凋零和点燃\n-8% 元素抗性",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny101_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny101_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Butterfly_in_a_Bottle"
+  },
+  {
+   "id": "Dual_Kismet_Bird_in_a_Pond",
+   "slug": "Dual_Kismet_Bird_in_a_Pond",
+   "name": "双生天命：池中鸟",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "免疫控制类状态",
+    "-25% 防御值"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n免疫控制类状态\n-25% 防御值",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny102_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny102_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Bird_in_a_Pond"
+  },
+  {
+   "id": "Dual_Kismet_Fish_in_a_Cage",
+   "slug": "Dual_Kismet_Fish_in_a_Cage",
+   "name": "双生天命：笼中鱼",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "免疫元素异常状态",
+    "-25% 腐蚀抗性"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n免疫元素异常状态\n-25% 腐蚀抗性",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny103_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny103_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Fish_in_a_Cage"
+  },
+  {
+   "id": "Dual_Kismet_Witchs_Cauldron",
+   "slug": "Dual_Kismet_Witchs_Cauldron",
+   "name": "双生天命：女巫之釜",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "护盾满时，移除所有护盾，额外+20%最大魔力，额外+10%法术伤害，持续4秒"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n护盾满时，移除所有护盾，额外+20%最大魔力，额外+10%法术伤害，持续4秒",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny108_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny108_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Witchs_Cauldron"
+  },
+  {
+   "id": "Dual_Kismet_Peerless",
+   "slug": "Dual_Kismet_Peerless",
+   "name": "双生天命：极武",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "+1 连携终结技可释放次数",
+    "保持连携序列不被重置的时间固定为 0.3 秒"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n+1 连携终结技可释放次数\n保持连携序列不被重置的时间固定为 0.3 秒",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny110_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny110_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Peerless"
+  },
+  {
+   "id": "Dual_Kismet_Bitterbond",
+   "slug": "Dual_Kismet_Bitterbond",
+   "name": "双生天命：怨偶",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "每有一个未激活纠缠，+5% 元素抗性上限",
+    "每有一个激活纠缠，+25% 法术激进效果"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n每有一个未激活纠缠，+5% 元素抗性上限\n每有一个激活纠缠，+25% 法术激进效果",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny114_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny114_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Bitterbond"
+  },
+  {
+   "id": "Dual_Kismet_Resentful_Maiden",
+   "slug": "Dual_Kismet_Resentful_Maiden",
+   "name": "双生天命：怨女",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "+1 纠缠数量上限",
+    "+10% 纠缠持续时间"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n+1 纠缠数量上限\n+10% 纠缠持续时间",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny113_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny113_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Resentful_Maiden"
+  },
+  {
+   "id": "Dual_Kismet_Banshee",
+   "slug": "Dual_Kismet_Banshee",
+   "name": "双生天命：报丧女妖",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "触发恶兆后，额外 +15% 收割时间，持续 2 秒",
+    "触发恶兆时，对周围 3 个非劲敌施加 3 层 恶兆"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n触发恶兆后，额外 +15% 收割时间，持续 2 秒\n触发恶兆时，对周围 3 个非劲敌施加 3 层 恶兆",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny116_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny116_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Banshee"
+  },
+  {
+   "id": "Dual_Kismet_Shackles",
+   "slug": "Dual_Kismet_Shackles",
+   "name": "双生天命：镣铐",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "消耗破击蓄能时，获得 45% 移动速度，该效果在 2 秒内逐渐衰减至 0",
+    "额外 +10% 破击技能技能范围"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n消耗破击蓄能时，获得 45% 移动速度，该效果在 2 秒内逐渐衰减至 0\n额外 +10% 破击技能技能范围",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny5_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny5_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Shackles"
+  },
+  {
+   "id": "Dual_Kismet_Ribbon",
+   "slug": "Dual_Kismet_Ribbon",
+   "name": "双生天命：绸带",
+   "category": "双生天命",
+   "categoryKey": "dualKismet",
+   "effectLines": [
+    "如果契约板上存在两个该天命，激活以下效果：",
+    "+1 纽带层数上限",
+    "+50% 纽带获得速度"
+   ],
+   "effectText": "如果契约板上存在两个该天命，激活以下效果：\n+1 纽带层数上限\n+50% 纽带获得速度",
+   "footer": "安装后替换一个中型天赋点\n移除时需要消耗额外道具",
+   "icon": "UI_S9Pet_Destiny117_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/DestinyFate/Destiny/128/UI_S9Pet_Destiny117_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Dual_Kismet_Ribbon"
+  },
+  {
+   "id": "Undetermined_Fate",
+   "slug": "Undetermined_Fate",
+   "name": "未定宿命",
+   "category": "未定宿命",
+   "categoryKey": "undetermined",
+   "effectLines": [
+    "安装在未定宿命槽位，取代原本的效果，并扩展若干个额外的命运槽位（至多5个）。"
+   ],
+   "effectText": "安装在未定宿命槽位，取代原本的效果，并扩展若干个额外的命运槽位（至多5个）。",
+   "footer": "",
+   "icon": "UI_S9Pet_UndeterminedFate_128.png",
+   "iconUrl": "https://cdn.tlidb.com/UI/Textures/Common/Icon/Item/128/UI_S9Pet_UndeterminedFate_128.webp",
+   "sourceUrl": "https://tlidb.com/cn/Undetermined_Fate"
+  }
+ ]
+}

@@ -90,6 +90,12 @@ public static class AssetImages
     /// <summary>异度棱镜 / 逆像图标（文件名如 <c>ethereal-prism-haze.png</c>，位于 Assets/Prisms 下）。</summary>
     public static ImageSource? PrismIcon(string? fileName) => Load("Prisms", fileName);
 
+    /// <summary>契灵立绘 / 图标（文件名如 <c>UI_Pet_SSR_ChiSan2_01_116.png</c>，位于 Assets/Pactspirits 下；保持 116×192 比例）。</summary>
+    public static ImageSource? PactSpiritIcon(string? fileName) => Load("Pactspirits", fileName);
+
+    /// <summary>命运图标（文件名如 <c>UI_S9Pet_SFate_1_128.png</c>，位于 Assets/Destinies 下；保持 128×128 比例）。</summary>
+    public static ImageSource? DestinyIcon(string? fileName) => Load("Destinies", fileName);
+
     /// <summary>把图片包成圆形头像画刷；无图片时返回 <c>null</c>。</summary>
     public static ImageBrush? HeroPortraitBrush(string? fileName) => ToBrush(HeroPortrait(fileName));
 
