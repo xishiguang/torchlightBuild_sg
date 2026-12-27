@@ -7,7 +7,7 @@ using TorchlightBuild.Core.Memories;
 
 namespace TorchlightBuild.App.ViewModels;
 
-/// <summary>选择英雄特性弹窗里的一张特性卡片（头像 + 简称序号如「枪 II」+ 特性流派名）。</summary>
+/// <summary>选择英雄特性弹窗里的一张特性卡片（头像 + 简称序号如「枪 II」+ 特性流派名 + 实现状态徽标「已完成 / 未实现」）。</summary>
 public sealed class HeroOptionViewModel : ObservableObject
 {
     private bool _isCurrent;
@@ -39,7 +39,13 @@ public sealed class HeroOptionViewModel : ObservableObject
 
     public bool IsTree => Hero.IsTree;
 
-    public string ToolTipText => $"{Hero.DisplayName}\n{MechanicLabel} · 点击选择";
+    /// <summary>该英雄特性的计算是否已实现（已实现 = 「已完成」绿色徽标，否则 = 「未实现」灰色徽标）。</summary>
+    public bool IsImplemented => HeroImplementation.IsImplemented(Hero);
+
+    /// <summary>实现状态文案：已完成 / 未实现。</summary>
+    public string ImplementationLabel => HeroImplementation.LabelFor(Hero);
+
+    public string ToolTipText => $"{Hero.DisplayName}\n{MechanicLabel} · {ImplementationLabel} · 点击选择";
 
     /// <summary>是否为当前已选英雄特性（绿色边框 + 右上角 ✔ 角标）。</summary>
     public bool IsCurrent

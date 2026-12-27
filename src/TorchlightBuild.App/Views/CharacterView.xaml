@@ -1146,8 +1146,35 @@
                                                                             Background="{Binding PortraitBrush}"
                                                                             BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" />
                                                                     <StackPanel Grid.Column="1" Margin="9,0,0,0" VerticalAlignment="Center">
-                                                                        <TextBlock Text="{Binding CardTitle}" FontSize="13.5" FontWeight="Bold"
-                                                                                   Foreground="{StaticResource Brush.TextPrimary}" />
+                                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                                            <TextBlock Text="{Binding CardTitle}" FontSize="13.5" FontWeight="Bold"
+                                                                                       Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
+                                                                            <!-- 实现状态徽标：已实现 = 绿色「已完成」，未实现 = 灰色「未实现」 -->
+                                                                            <Border CornerRadius="3" Padding="4,1" Margin="5,0,0,0" VerticalAlignment="Center">
+                                                                                <Border.Style>
+                                                                                    <Style TargetType="Border">
+                                                                                        <Setter Property="Background" Value="#1C2635" />
+                                                                                        <Style.Triggers>
+                                                                                            <DataTrigger Binding="{Binding IsImplemented}" Value="True">
+                                                                                                <Setter Property="Background" Value="#153326" />
+                                                                                            </DataTrigger>
+                                                                                        </Style.Triggers>
+                                                                                    </Style>
+                                                                                </Border.Style>
+                                                                                <TextBlock Text="{Binding ImplementationLabel}" FontSize="9" FontWeight="SemiBold">
+                                                                                    <TextBlock.Style>
+                                                                                        <Style TargetType="TextBlock">
+                                                                                            <Setter Property="Foreground" Value="{StaticResource Brush.TextMuted}" />
+                                                                                            <Style.Triggers>
+                                                                                                <DataTrigger Binding="{Binding IsImplemented}" Value="True">
+                                                                                                    <Setter Property="Foreground" Value="{StaticResource Brush.Success}" />
+                                                                                                </DataTrigger>
+                                                                                            </Style.Triggers>
+                                                                                        </Style>
+                                                                                    </TextBlock.Style>
+                                                                                </TextBlock>
+                                                                            </Border>
+                                                                        </StackPanel>
                                                                         <TextBlock Text="{Binding TraitName}" FontSize="11" Margin="0,2,0,0"
                                                                                    Foreground="{StaticResource Brush.Accent}"
                                                                                    TextTrimming="CharacterEllipsis" />
