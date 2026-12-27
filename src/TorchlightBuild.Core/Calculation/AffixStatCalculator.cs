@@ -59,8 +59,11 @@ public enum CalcAffixStatRow
     /// <summary>输出 - 伤害加成（通用「伤害」非额外提高% 合计）。</summary>
     DamageBonus,
 
-    /// <summary>输出 - 额外伤害加成（通用「伤害」额外词缀相乘折算总增益%）。</summary>
+    /// <summary>输出 - 额外伤害加成（通用「伤害」额外词缀与双倍几率独立乘区相乘折算总增益%，双倍几率上限 100%）。</summary>
     ExtraDamageBonus,
+
+    /// <summary>输出 - 双倍几率（双倍伤害几率百分点相加，上限 100%，独立乘区 1 + 几率/100）。</summary>
+    DoubleDamageChance,
 
     /// <summary>输出 - 每秒施法速度（所选技能基础施法速度 × (1 + 提高%) × 额外乘区）。</summary>
     CastsPerSecond,
@@ -306,9 +309,8 @@ public static class AffixStatCalculator
                 row, "伤害加成", affixList, (string seg, System.Text.RegularExpressions.Match m, out double v, out bool extra) => MatchLabeledPercent(seg, m, "伤害", out v, out extra),
                 includeExtra: false, resultName: "总伤害加成",
                 formulaHint: "公式：伤害加成 = 所有通用「伤害」非额外百分比词缀的百分点之和（如「+9% 伤害」「+18% 伤害」，不含特定伤害类型或带「额外」前缀的词缀）。"),
-            CalcAffixStatRow.ExtraDamageBonus => CalcExtraOnlyRow(
-                row, "额外伤害加成", affixList, MatchExtraDamageBonus,
-                formulaHint: "公式：总额外伤害加成 = [Π（1 + 各额外词缀% ÷ 100） − 1] × 100%。统计带「额外」前缀的伤害词缀（含激发/光环技能与普通词缀中的通用「额外 …伤害」及「额外 …法术/攻击/元素/腐蚀等类型伤害」，如「技能持续时，额外 16.65% 法术伤害」），不含暴击伤害与召唤物/魔灵词缀，每条词缀独立相乘。"),
+            CalcAffixStatRow.ExtraDamageBonus => CalcExtraDamageBonusRow(affixList),
+            CalcAffixStatRow.DoubleDamageChance => CalcDoubleDamageChance(affixList),
 
             CalcAffixStatRow.CastsPerSecond => CalcCastsPerSecond(state, affixList, selectedSkill, selectedSkillLevel),
             CalcAffixStatRow.CastSpeedBonus => CalcAdditivePercentRow(
@@ -649,6 +651,107 @@ public static class AffixStatCalculator
             contributions);
     }
 
+    private static List<StatAffixContribution> CollectDoubleDamageChance(BuildAffixList list, out double rawSum)
+    {
+        var contributions = new List<StatAffixContribution>();
+        foreach ((string Segment, BuildAffixGroup Group, BuildAffixLine Line, int Mult) item in EnumerateSegments(list))
+        {
+            foreach (Match m in DoubleChancePattern.Matches(item.Segment))
+            {
+                if (!TryGetSignedValue(item.Segment, m, out double value) || value <= 0)
+                {
+                    continue;
+                }
+
+                if (IsExcludedClause(item.Segment, m, "召唤物", "魔灵", "智械"))
+                {
+                    continue;
+                }
+
+                // 排除「每 N 点力量…上限 N%」等带转化率上限的分句及四倍伤害溢出换算分句
+                if (item.Segment.Contains("上限", StringComparison.Ordinal) || item.Segment.Contains("四倍", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                contributions.Add(CreateContribution(item, StatAffixContributionKind.Percent, value));
+            }
+        }
+
+        rawSum = contributions.Sum(c => c.TotalValue);
+        return contributions;
+    }
+
+    private static StatAffixResult CalcDoubleDamageChance(BuildAffixList list)
+    {
+        List<StatAffixContribution> contributions = CollectDoubleDamageChance(list, out double rawSum);
+        double chance = Math.Clamp(rawSum, 0, 100);
+        double factor = 1 + chance / 100.0;
+        string text = Num(chance) + "%";
+
+        return new StatAffixResult(
+            CalcAffixStatRow.DoubleDamageChance, "双倍几率", text, chance, 0, rawSum, factor,
+            "基础几率", "0%", "基础双倍伤害几率为 0%",
+            "词缀合计", "双倍几率词缀百分点相加（未封顶）", Signed(rawSum) + "%",
+            "当前上限", "双倍几率最大值 100%，超出不计", "100%",
+            "最终双倍几率", $"独立伤害乘区 ×{Num(factor)}（1 + 双倍几率 ÷ 100）",
+            "公式：双倍几率 = min(100%, 所有双倍几率词缀百分点之和)（如「+30% 几率造成双倍伤害」「+8% 双倍伤害几率」，区间取上限并乘天赋投入点数，排除召唤物/魔灵/智械与四倍换算）。伤害独立乘区 = 1 + 双倍几率 ÷ 100（最高 ×2）；该乘区同时计入「额外伤害加成」（双倍几率折算增益最大 +100%）。",
+            "当前词缀列表中暂无双倍伤害几率词缀（如「+30% 几率造成双倍伤害」「+8% 双倍伤害几率」）。",
+            contributions);
+    }
+
+    private static StatAffixResult CalcExtraDamageBonusRow(BuildAffixList list)
+    {
+        var contributions = new List<StatAffixContribution>();
+        foreach ((string Segment, BuildAffixGroup Group, BuildAffixLine Line, int Mult) item in EnumerateSegments(list))
+        {
+            foreach (Match m in MatcherRegexFor(CalcAffixStatRow.ExtraDamageBonus).Matches(item.Segment))
+            {
+                if (!MatchExtraDamageBonus(item.Segment, m, out double value, out bool isExtra) || !isExtra || value == 0)
+                {
+                    continue;
+                }
+
+                if (IsExcludedClause(item.Segment, m, "召唤物", "魔灵"))
+                {
+                    continue;
+                }
+
+                contributions.Add(CreateContribution(item, StatAffixContributionKind.Extra, value));
+            }
+        }
+
+        int extraCount = contributions.Count;
+        double extraFactor = ProductFactor(contributions);
+        _ = CollectDoubleDamageChance(list, out double doubleRawSum);
+        double doubleChance = Math.Clamp(doubleRawSum, 0, 100);
+        double doubleFactor = 1 + doubleChance / 100.0;
+        if (doubleChance > 0)
+        {
+            contributions.Add(new StatAffixContribution(
+                SourceTab: "汇总", SourceBadge: "独立乘区", ItemTitle: "双倍几率",
+                SlotLabel: "双倍几率", TierBadge: doubleRawSum > 100 ? $"合计 {Num(doubleRawSum)}%（已封顶）" : $"合计 {Num(doubleRawSum)}%",
+                AffixName: "双倍几率",
+                Text: $"双倍几率独立乘区 ×{doubleFactor.ToString("0.##", CultureInfo.InvariantCulture)}（折算增益最多 +100%）",
+                Kind: StatAffixContributionKind.Extra, Value: doubleChance, Multiplier: 1, CustomLabel: "双倍几率"));
+        }
+
+        double totalFactor = extraFactor * doubleFactor;
+        double bonus = (totalFactor - 1) * 100;
+        if (double.IsNaN(bonus)) bonus = 0;
+        string text = Signed(bonus) + "%";
+
+        return new StatAffixResult(
+            CalcAffixStatRow.ExtraDamageBonus, "额外伤害加成", text, bonus, 0, bonus, totalFactor,
+            "基础乘区", "×1", "无额外词缀与双倍几率时乘区为 ×1",
+            "额外词缀条数", "匹配到的「额外」伤害词缀条数（不含下方双倍几率汇总项）", extraCount + " 条",
+            "乘区总增益", $"额外词缀乘区 ×{Num(extraFactor)} × 双倍几率乘区 ×{Num(doubleFactor)}", text,
+            "合计额外伤害加成", "额外词缀与双倍几率独立相乘折算",
+            "公式：总额外伤害加成 = [Π（1 + 各额外词缀% ÷ 100） ×（1 + 有效双倍几率% ÷ 100） − 1] × 100%。统计带「额外」的伤害词缀（含激发/光环技能与普通词缀中的通用/类型「额外 …伤害」，不含暴击伤害、双倍几率词缀本身与召唤物/魔灵词缀）以及「双倍几率」独立乘区（双倍几率百分点相加并封顶 100%，故双倍几率带来的折算增益最大为 +100%）。",
+            "当前词缀列表中暂无带「额外」的伤害词缀或双倍几率词缀。",
+            contributions);
+    }
+
     private static StatAffixResult CalcCastsPerSecond(
         BuildState state, BuildAffixList list, Skill? selectedSkill, int selectedSkillLevel)
     {
@@ -767,6 +870,7 @@ public static class AffixStatCalculator
             CalcAffixStatRow.TraumaDamage => BuildDamageRowRegex("创伤伤害", "创伤"),
             CalcAffixStatRow.DamageBonus => BuildPercentRegex("伤害"),
             CalcAffixStatRow.ExtraDamageBonus => BuildExtraDamageBonusRegex(),
+            CalcAffixStatRow.DoubleDamageChance => DoubleChancePattern,
             CalcAffixStatRow.CastSpeedBonus or CalcAffixStatRow.ExtraCastSpeedBonus or CalcAffixStatRow.CastsPerSecond => BuildPercentRegex(CastSpeedLabel),
             _ => throw new ArgumentOutOfRangeException(nameof(row), row, "该行不使用通用匹配正则。"),
         };
@@ -785,6 +889,10 @@ public static class AffixStatCalculator
     private static Regex BuildExtraDamageBonusRegex()
         => new(@"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*(?<pct>%)\s*(?<label>[\u4e00-\u9fff]*伤害)(?![\u4e00-\u9fff])",
             RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    private static readonly Regex DoubleChancePattern = new(
+        @"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*(?<pct>%)\s*(?<label>几率造成双倍伤害|双倍伤害几率)(?![\u4e00-\u9fff])",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     private static Regex BuildArmorRegex()
         => new(@"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*(?<pct>%?)\s*(?<label>(?:该装备)?护甲值|(?:点)?(?:护甲和闪避值|护甲与闪避值)|防御值)(?![\u4e00-\u9fff])",
@@ -869,6 +977,12 @@ public static class AffixStatCalculator
         value = 0;
         isExtra = false;
         if (m.Groups["label"].Value.Contains("暴击伤害", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        // 双倍几率词缀由双倍几率独立乘区统一折算（上限 100%），避免在此重复计入
+        if (m.Groups["label"].Value.Contains("双倍伤害", StringComparison.Ordinal))
         {
             return false;
         }

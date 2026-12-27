@@ -29,10 +29,10 @@ public class AffixStatCalculatorTests
     }
 
     [Fact]
-    public void ReturnsAll23Rows_WithEmptyContributionsWhenListEmpty()
+    public void ReturnsAll24Rows_WithEmptyContributionsWhenListEmpty()
     {
         var results = AffixStatCalculator.Calculate(new BuildState(), BuildAffixList.Empty);
-        Assert.Equal(23, results.Count);
+        Assert.Equal(24, results.Count);
         foreach (CalcAffixStatRow row in Enum.GetValues<CalcAffixStatRow>())
         {
             StatAffixResult r = results[row];
@@ -374,5 +374,54 @@ public class AffixStatCalculatorTests
         Assert.Equal(life.Contributions.Count + shield.Contributions.Count, merged.Count);
         Assert.Contains(merged, c => c.CustomLabel == "生命");
         Assert.Contains(merged, c => c.CustomLabel == "护盾");
+    }
+
+    [Fact]
+    public void DoubleDamageChance_SumsChanceAndCountsIndependentMultiplierIntoExtraBonus()
+    {
+        BuildAffixList list = ListOf(
+            ("前缀 1", "T1", "+30% 几率造成双倍伤害"),
+            ("前缀 2", "T2", "+(20-25)% 几率造成双倍伤害"),
+            ("后缀 1", "T1", "+10% 双倍伤害几率"),
+            ("小天赋", "3/3 点", "+5% 几率造成双倍伤害"),
+            ("后缀 2", "T1", "召唤物 +50% 几率造成双倍伤害"),
+            ("传奇", "T0", "每 10 点力量，+5% 几率造成双倍伤害，上限 +50%"),
+            ("传奇 2", "T0", "每 10% 溢出的双倍伤害几率，有 20% 几率转而造成四倍伤害"));
+
+        StatAffixResult chance = One(CalcAffixStatRow.DoubleDamageChance, list);
+        Assert.Equal(80, chance.ResultValue, 6); // 30 + 25 + 10 + 5*3 = 80
+        Assert.Equal("80%", chance.ValueText);
+        Assert.Equal(1.8, chance.ExtraFactor, 6); // 独立乘区 1 + 80/100
+
+        StatAffixResult extra = One(CalcAffixStatRow.ExtraDamageBonus, list);
+        Assert.Equal(1.8, extra.ExtraFactor, 6);
+        Assert.Equal(80, extra.ResultValue, 6); // 无其它额外词缀时双倍几率 80% 折算为 +80%
+        Assert.Equal("+80%", extra.ValueText);
+        StatAffixContribution summary = Assert.Single(extra.Contributions);
+        Assert.Equal("双倍几率", summary.CustomLabel);
+    }
+
+    [Fact]
+    public void DoubleDamageChance_CapsAt100_InExtraDamageBonus_AndCombinesWithExtraDamageWords()
+    {
+        BuildAffixList list = ListOf(
+            ("前缀 1", "T1", "+60% 几率造成双倍伤害"),
+            ("后缀 1", "T1", "+55% 双倍伤害几率"),
+            ("后缀 2", "T1", "额外 +30% 伤害"),
+            ("后缀 3", "T1", "额外 +20% 法术伤害"),
+            ("后缀 4", "T1", "额外 +20% 几率造成双倍伤害"));
+
+        StatAffixResult chance = One(CalcAffixStatRow.DoubleDamageChance, list);
+        Assert.Equal(100, chance.ResultValue, 6); // 60+55+20=135 封顶 100
+        Assert.Equal("100%", chance.ValueText);
+
+        StatAffixResult extra = One(CalcAffixStatRow.ExtraDamageBonus, list);
+        // 额外词缀 1.3*1.2 = 1.56；双倍几率乘区上限 ×2 → 3.12 倍（+212%）
+        Assert.Equal(3.12, extra.ExtraFactor, 6);
+        Assert.Equal(212, extra.ResultValue, 6);
+        Assert.Equal("+212%", extra.ValueText);
+        Assert.Equal(2, extra.Contributions.Count(c => c.CustomLabel != "双倍几率")); // 双倍几率词缀未被额外词缀重复计入
+        StatAffixContribution doubleItem = Assert.Single(extra.Contributions, c => c.CustomLabel == "双倍几率");
+        Assert.Equal(100, doubleItem.TotalValue, 6); // 计入额外伤害加成的双倍几率本身也不超过 100%
     }
 }
