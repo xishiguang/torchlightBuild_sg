@@ -1125,7 +1125,7 @@ internal static class EquipmentFormatHelper
             $"装备名称：{instance.DisplayName}（{instance.Base.CategoryName} · {instance.Base.TypeName} · {instance.Base.RequiredLevelText}）",
             instance.IsPriceless
                 ? $"物品等级：{instance.ItemLevel}（珍品：可选至臻词缀，最多 2 条基础词条）"
-                : $"物品等级：{instance.ItemLevel}（非珍品：最多 1 条基础词条，不可选至臻词缀）",
+                : $"物品等级：{instance.ItemLevel}（非珍品：不可选基础词条与至臻词缀）",
             "—— 固有词条（随基底，只读）——",
         };
         if (instance.InherentAffixes.Count == 0)
@@ -1140,11 +1140,14 @@ internal static class EquipmentFormatHelper
             }
         }
 
-        lines.Add($"—— 基础词条 {instance.BaseAffixCount}/{instance.MaxBaseAffixCount} ——");
-        for (int i = 0; i < instance.MaxBaseAffixCount; i++)
+        if (instance.MaxBaseAffixCount > 0)
         {
-            EquipmentAffixChoice? b = instance.BaseAffixes[i];
-            lines.Add($"基础词条 {i + 1}：{(b is null ? "（空）" : SingleLine(b.DisplayText))}");
+            lines.Add($"—— 基础词条 {instance.BaseAffixCount}/{instance.MaxBaseAffixCount} ——");
+            for (int i = 0; i < instance.MaxBaseAffixCount; i++)
+            {
+                EquipmentAffixChoice? b = instance.BaseAffixes[i];
+                lines.Add($"基础词条 {i + 1}：{(b is null ? "（空）" : SingleLine(b.DisplayText))}");
+            }
         }
 
         lines.Add($"—— 前缀 {instance.PrefixCount}/3 ——");

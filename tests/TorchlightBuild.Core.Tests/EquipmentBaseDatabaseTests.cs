@@ -133,8 +133,8 @@ public class EquipmentBaseDatabaseTests
         EquipmentInstance draft = loadout.CreateDraft(hunter.Id, 80);
         Assert.False(draft.IsPriceless);
         Assert.Equal("猎龙者利爪", draft.DisplayName);
-        draft.SetBaseAffix(0, set.BaseAffixes[0]);
-        Assert.False(draft.SetBaseAffix(1, set.BaseAffixes[1])); // 非珍品最多 1 条基础词条
+        Assert.False(draft.SetBaseAffix(0, set.BaseAffixes[0])); // 非珍品不可选基础词条
+        Assert.False(draft.SetBaseAffix(1, set.BaseAffixes[1]));
         draft.SetPrefix(0, set.Prefixes[0]);
         Assert.Empty(loadout.Library); // 草稿阶段未入库
 
@@ -142,7 +142,7 @@ public class EquipmentBaseDatabaseTests
         Assert.Single(loadout.Library);
         Assert.Equal("猎龙者利爪", saved!.Base.Name);
         Assert.Equal(80, saved.ItemLevel);
-        Assert.Equal(1, saved.BaseAffixCount);
+        Assert.Equal(0, saved.BaseAffixCount);
         Assert.Equal(1, saved.PrefixCount);
 
         // 修改独立草稿副本但不保存：原实例不变
@@ -151,7 +151,7 @@ public class EquipmentBaseDatabaseTests
         editCopy.ClearBaseAffix(1);
         editCopy.ClearPrefix(0);
         editCopy.SetItemLevel(50);
-        Assert.Equal(1, saved.BaseAffixCount);
+        Assert.Equal(0, saved.BaseAffixCount);
         Assert.Equal(1, saved.PrefixCount);
         Assert.Equal(80, saved.ItemLevel);
 

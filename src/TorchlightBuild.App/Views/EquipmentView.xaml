@@ -599,7 +599,7 @@
                                 FontSize="17" Padding="26,12" MinWidth="220" Margin="0,12,0,0"
                                 Foreground="#C89B3C" Background="#231D12" BorderBrush="#C89B3C"
                                 ToolTip="从传奇装备库搜索并选择传奇装备，再选择词缀等级（T1 普通档 / T0 侵蚀档）加入装备库" />
-                        <TextBlock Text="打造装备：基底固有词条 + 基础词条最多 2 条 · 前缀 3 条 · 后缀 3 条&#x0a;至臻词缀与进阶词缀各最多 2 条，超限不可保存&#x0a;传奇装备：来自传奇装备库，选 T1 / T0 档词缀，词缀固定、不可编辑，可穿戴与移除"
+                        <TextBlock Text="打造装备：基底固有词条 + 仅珍品可选基础词条最多 2 条 · 前缀 3 条 · 后缀 3 条&#x0a;至臻词缀与进阶词缀各最多 2 条，超限不可保存&#x0a;传奇装备：来自传奇装备库，选 T1 / T0 档词缀，词缀固定、不可编辑，可穿戴与移除"
                                    FontSize="12" Foreground="#8C96AB" TextAlignment="Center" LineHeight="20" Margin="0,16,0,0" />
                     </StackPanel>
                 </Grid>
@@ -967,7 +967,7 @@
             </Border>
         </Grid>
 
-        <!-- ==================== 词缀编辑弹窗（固有词条 + 2 基础词条 + 3 前缀 + 3 后缀，草稿保存制） ==================== -->
+        <!-- ==================== 词缀编辑弹窗（固有词条 + 仅珍品可选 2 基础词条 + 3 前缀 + 3 后缀，草稿保存制） ==================== -->
         <Grid Panel.ZIndex="70" Background="#C0000000"
               Visibility="{Binding IsAffixEditorOpen, Converter={StaticResource BoolToVisibility}}">
             <Border Width="960" MaxHeight="730" Margin="16"
@@ -1030,7 +1030,7 @@
                                                       Style="{StaticResource EquipSlotComboBoxStyle}" FontSize="13"
                                                       ItemsSource="{Binding ItemLevelOptions}"
                                                       SelectedItem="{Binding SelectedItemLevelOption, Mode=TwoWay}"
-                                                      ToolTip="选择物品等级：100 / 86 / 82（默认 100）；100 级为珍品装备（可选至臻词缀、2 条基础词条）" />
+                                                      ToolTip="选择物品等级：100 / 86 / 82（默认 100）；仅 100 级珍品装备可选至臻词缀与 2 条基础词条，非珍品不可选基础词条" />
                                             <TextBlock Text="{Binding ItemLevelHintText}"
                                                        FontSize="11.5" Foreground="#8C96AB" VerticalAlignment="Center" TextWrapping="Wrap" />
                                         </StackPanel>
@@ -1120,7 +1120,7 @@
                                             </StackPanel>
                                         </Border>
 
-                                        <!-- 基础词条（可有两条） -->
+                                        <!-- 基础词条（仅珍品可选，最多两条；非珍品两槽均锁定） -->
                                         <Border Background="#0E1522" BorderBrush="#2A3A54" BorderThickness="1" CornerRadius="8" Padding="12,9" Margin="0,0,0,10">
                                             <StackPanel>
                                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,7">

@@ -80,7 +80,7 @@ public sealed class EquipmentAffixChoice
 /// 一件装备实例（草稿或已加入装备库 / 已穿戴）：由具体装备基底 <see cref="Base"/>（如 寂夜破空之爪）、
 /// 所属装备类型 <see cref="Definition"/>（如 爪）与词缀库 <see cref="AffixSet"/> 构成。
 /// <para>
-/// 装备构成：固有词条（跟随基底，只读）+ 基础词条（珍品最多 2 条、非珍品最多 1 条，见 <see cref="MaxBaseAffixCount"/>，可空可换可清）
+/// 装备构成：固有词条（跟随基底，只读）+ 基础词条（仅珍品最多 2 条，非珍品不可选，见 <see cref="MaxBaseAffixCount"/>，可空可换可清）
 /// + 3 个前缀槽 + 3 个后缀槽。物品等级 100 为珍品装备：<see cref="DisplayName"/> 带「（珍品）」，仅珍品可选至臻词缀并拥有 2 个基础词条槽位。
 /// 保存限制：至臻词缀最多 <see cref="MaxPinnacleCount"/> 条、进阶词缀最多 <see cref="MaxAdvancedCount"/> 条，
 /// 且同一词缀（同词缀族或同文本模板，跨基础词条 / 前缀 / 后缀池同样算重复）最多选择 1 次（固有词条由基底固定，不参与去重）。
@@ -105,8 +105,8 @@ public sealed class EquipmentInstance
     public const int MaxItemLevel = 100;
     public const int PricelessItemLevel = 100;
 
-    /// <summary>非珍品装备允许的最大基础词条条数（只有珍品装备才有第 2 条基础词条槽位）。</summary>
-    public const int NonPricelessMaxBaseAffixCount = 1;
+    /// <summary>非珍品装备允许的最大基础词条条数（只有珍品装备才能选择基础词条，共 2 条）。</summary>
+    public const int NonPricelessMaxBaseAffixCount = 0;
 
     private readonly EquipmentAffixChoice?[] _baseAffixes = new EquipmentAffixChoice?[BaseAffixSlotCount];
     private readonly EquipmentAffixChoice?[] _prefixes = new EquipmentAffixChoice?[CraftedSlotCount];
@@ -281,7 +281,7 @@ public sealed class EquipmentInstance
 
         if (BaseAffixCount > MaxBaseAffixCount)
         {
-            errors.Add($"非珍品装备（物品等级 {ItemLevel}）基础词条最多 {NonPricelessMaxBaseAffixCount} 条，当前已选 {BaseAffixCount} 条（达到物品等级 {PricelessItemLevel} 解锁第 2 条）");
+            errors.Add($"非珍品装备（物品等级 {ItemLevel}）不可选择基础词条，当前已选 {BaseAffixCount} 条（物品等级达到 {PricelessItemLevel} 珍品后开放 2 条）");
         }
 
         var occupied = AllCraftSlots().Where(s => s.Choice is not null).ToList();
@@ -379,7 +379,7 @@ public sealed class EquipmentInstance
     /// <summary>
     /// 调整装备物品等级（1 ~ 100），并收敛已选词缀：
     /// 当前 T 阶在新等级仍可用则保留；不可用则改取该新等级下的默认档；该词缀在新等级完全不可出则清空该槽。
-    /// 物品等级降到 100 以下（不再是珍品）时：清空全部至臻词缀，基础词条只保留 1 条（若第 1 槽为空且第 2 槽有值则自动上移保留）。
+    /// 物品等级降到 100 以下（不再是珍品）时：清空全部至臻词缀与全部基础词条。
     /// </summary>
     public void SetItemLevel(int itemLevel)
     {
@@ -405,14 +405,12 @@ public sealed class EquipmentInstance
             _suffixes[i] = ClampChoiceToItemLevel(_suffixes[i]);
         }
 
-        if (!IsPriceless && _baseAffixes[1] is not null)
+        if (!IsPriceless)
         {
-            if (_baseAffixes[0] is null)
+            for (int i = 0; i < BaseAffixSlotCount; i++)
             {
-                _baseAffixes[0] = _baseAffixes[1];
+                _baseAffixes[i] = null;
             }
-
-            _baseAffixes[1] = null;
         }
     }
 

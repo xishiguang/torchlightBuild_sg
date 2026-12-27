@@ -6,7 +6,7 @@ namespace TorchlightBuild.App.ViewModels;
 
 /// <summary>
 /// 装备词缀编辑窗口（草稿模式）：编辑对象为一份独立的装备草稿（<see cref="Instance"/>），
-/// 构成 = 固有词条（跟随基底只读）+ 基础词条最多 2 条 + 3 前缀 + 3 后缀。
+/// 构成 = 固有词条（跟随基底只读）+ 基础词条（仅珍品最多 2 条，非珍品不可选）+ 3 前缀 + 3 后缀。
 /// 至臻词缀与进阶词缀各最多 2 条；超出时 <see cref="CanSave"/> 为 <c>false</c>，「保存装备」按钮禁用且不可保存。
 /// </summary>
 public sealed class EquipmentAffixEditorViewModel : ObservableObject
@@ -95,7 +95,7 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
 
     public string RuleText => Instance.IsPriceless
         ? $"珍品装备（物品等级 {Instance.ItemLevel}）：名称附（珍品）· 可选至臻词缀 · 基础词条最多 2 条 + 3 前缀 + 3 后缀 · 同一词缀不可重复选择"
-        : $"非珍品装备（物品等级 {Instance.ItemLevel}）：基础词条最多 1 条，不可选至臻词缀（物品等级 100 珍品装备解锁至臻与第 2 条基础词条）· 3 前缀 + 3 后缀 · 同一词缀不可重复选择";
+        : $"非珍品装备（物品等级 {Instance.ItemLevel}）：不可选基础词条与至臻词缀（物品等级 100 珍品装备解锁至臻与 2 条基础词条）· 3 前缀 + 3 后缀 · 同一词缀不可重复选择";
 
     /// <summary>打造时可下拉选择的物品等级档位（100 / 86 / 82）。</summary>
     public IReadOnlyList<EquipmentCraftItemLevelOptionViewModel> ItemLevelOptions { get; }
@@ -116,7 +116,7 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
 
     public string ItemLevelHintText => Instance.IsPriceless
         ? $"仅显示 Lv ≤ {Instance.ItemLevel} 的 T 阶 · 当前为珍品（名称带（珍品））：可选至臻词缀，2 条基础词条槽已开放"
-        : $"仅显示 Lv ≤ {Instance.ItemLevel} 的 T 阶 · 非珍品：基础词条限 1 条、不可选至臻词缀（调至 100 级解锁）";
+        : $"仅显示 Lv ≤ {Instance.ItemLevel} 的 T 阶 · 非珍品：不可选基础词条与至臻词缀（调至 100 级解锁）";
 
     public string BaseAffixCountText => $"{Instance.BaseAffixCount} / {Instance.MaxBaseAffixCount}";
 
@@ -137,12 +137,12 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
     public bool IsSaveBlocked => !CanSave;
 
     public string SaveBlockHintText => CanSave
-        ? "保存规则：至臻（仅物品等级 100 珍品可选）与进阶各最多 2 条；基础词条珍品最多 2 条、非珍品最多 1 条；同一词缀不可重复"
+        ? "保存规则：至臻（仅物品等级 100 珍品可选）与进阶各最多 2 条；基础词条仅珍品可选、最多 2 条；同一词缀不可重复"
         : "无法保存：" + string.Join("；", Instance.ValidateCraftLimits());
 
     public string BaseAffixSectionHintText => Instance.IsPriceless
         ? "（珍品装备：最多 2 条，可空、可更换、可清空）"
-        : "（非珍品最多 1 条；物品等级 100 珍品装备解锁第 2 条）";
+        : "（非珍品不可选；物品等级 100 珍品装备解锁 2 条）";
 
     public string LimitSummaryText => $"至臻 {Instance.PinnacleCount}/2 · 进阶 {Instance.AdvancedCount}/2";
 
@@ -183,7 +183,7 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
             ? $" · 物品等级 {Instance.ItemLevel} · 卡片下拉选 T 阶（含各档数值），右侧可调 roll 值（默认满值）· 当前 {LimitSummaryText} · 已被其他槽位选用的词缀不可重复选"
             + (Instance.IsPriceless ? "" : " · 非珍品不可选至臻词缀（仅物品等级 100 可选）")
             : $" · 基础词条最多 {Instance.MaxBaseAffixCount} 条（已放 {Instance.BaseAffixCount}/{Instance.MaxBaseAffixCount}）· 右侧可调 roll 值（默认满值）"
-            + (Instance.IsPriceless ? "（珍品装备）" : "（物品等级 100 珍品装备解锁第 2 条基础词条）"));
+            + (Instance.IsPriceless ? "（珍品装备）" : "（仅物品等级 100 珍品装备可选 2 条基础词条）"));
 
     public bool HasNoAffixMatch => FilteredAffixes.Count == 0;
 
@@ -486,12 +486,12 @@ public sealed class EquipmentAffixSlotEditorRowViewModel : ObservableObject
 
     public bool IsCrafted => Category.IsCraftable();
 
-    /// <summary>非珍品装备的第 2 个基础词条槽位锁定（物品等级达到 100 才解锁）。</summary>
+    /// <summary>非珍品装备的基础词条槽位全部锁定（物品等级达到 100 珍品才开放 2 条）。</summary>
     public bool IsSlotLocked => Category == EquipmentAffixCategory.Base && SlotIndex >= _owner.Instance.MaxBaseAffixCount;
 
     public bool CanPick => !IsSlotLocked;
 
-    public string LockedHintText => $"未解锁：物品等级达到 {EquipmentInstance.PricelessItemLevel}（珍品）才开放第 2 条基础词条";
+    public string LockedHintText => $"未解锁：物品等级达到 {EquipmentInstance.PricelessItemLevel}（珍品）才可放置 {EquipmentInstance.BaseAffixSlotCount} 条基础词条";
 
     /// <summary>当前已选档位徽标（只读展示，T 阶在选择词缀时指定，槽位页不再切换 T 阶）。</summary>
     public string CurrentTierBadgeText => IsCrafted && Choice is { } c ? c.TierLabel : string.Empty;
