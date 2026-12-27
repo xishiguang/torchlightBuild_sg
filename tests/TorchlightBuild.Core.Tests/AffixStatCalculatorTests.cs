@@ -29,10 +29,10 @@ public class AffixStatCalculatorTests
     }
 
     [Fact]
-    public void ReturnsAll35Rows_WithEmptyContributionsWhenListEmpty()
+    public void ReturnsAll36Rows_WithEmptyContributionsWhenListEmpty()
     {
         var results = AffixStatCalculator.Calculate(new BuildState(), BuildAffixList.Empty);
-        Assert.Equal(35, results.Count);
+        Assert.Equal(36, results.Count);
         foreach (CalcAffixStatRow row in Enum.GetValues<CalcAffixStatRow>())
         {
             StatAffixResult r = results[row];

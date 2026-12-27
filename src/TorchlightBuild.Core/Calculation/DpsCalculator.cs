@@ -39,7 +39,8 @@ public sealed record DpsElementResult(
     double Dps,
     IReadOnlyList<StatAffixContribution> ExtraContributions,
     double DpsBeforeShot = 0,
-    double FrostbiteFactor = 1)
+    double FrostbiteFactor = 1,
+    double ParalysisFactor = 1)
 {
     /// <summary>该元素基础点伤非 0（为 0 的元素不参与秒伤求和）。</summary>
     public bool HasValue => BaseFlat > 1e-9;
@@ -85,7 +86,8 @@ public sealed record DpsResult(
     string FormulaHint,
     string EmptyHint,
     SkillShotProfile? Shot = null,
-    FrostbiteSnapshot? Frostbite = null)
+    FrostbiteSnapshot? Frostbite = null,
+    ParalysisSnapshot? Paralysis = null)
 {
     /// <summary>是否已选择技能（未选择技能时秒伤行显示 "--"）。</summary>
     public bool HasValue => HasSkill;
@@ -116,7 +118,8 @@ public static class DpsCalculator
         BlessingSnapshot? blessings = null,
         SkillShotProfile? shot = null,
         FrostbiteSnapshot? frostbite = null,
-        HeroTraitEffects? traitEffects = null)
+        HeroTraitEffects? traitEffects = null,
+        ParalysisSnapshot? paralysis = null)
     {
         ArgumentNullException.ThrowIfNull(list);
         ArgumentNullException.ThrowIfNull(basicFlat);
@@ -201,7 +204,10 @@ public static class DpsCalculator
             double frostbiteFactor = el.Index == BasicFlatElements.Cold && frostbite is { IsActive: true }
                 ? frostbite.Factor
                 : 1.0;
-            double dpsSingle = baseWithElementBonus * speed * (1 + genericPct / 100.0) * extraFactor * takenFactor * frostbiteFactor * critExpectation;
+            double paralysisFactor = el.Index == BasicFlatElements.Lightning && paralysis is { IsActive: true }
+                ? paralysis.Factor
+                : 1.0;
+            double dpsSingle = baseWithElementBonus * speed * (1 + genericPct / 100.0) * extraFactor * takenFactor * frostbiteFactor * paralysisFactor * critExpectation;
             if (double.IsNaN(dpsSingle) || double.IsInfinity(dpsSingle) || dpsSingle < 0)
             {
                 dpsSingle = 0;
@@ -223,7 +229,8 @@ public static class DpsCalculator
                 dps,
                 elementExtras,
                 dpsSingle,
-                frostbiteFactor));
+                frostbiteFactor,
+                paralysisFactor));
         }
 
         double totalDps = elements.Sum(e => e.Dps);
@@ -266,6 +273,9 @@ public static class DpsCalculator
             + (frostbite is { IsActive: true }
                 ? $"，冰结增伤：冰结值 {FormatNum(frostbite.Value)} 点 ÷ 100 × 实际冰结效果 {FormatNum(frostbite.EffectPercent)}% = 额外 +{FormatNum(frostbite.ExtraDamagePercent)}% 受到冰冷伤害（仅冰霜元素 ×{FormatNum(frostbite.Factor)}）"
                 : string.Empty)
+            + (paralysis is { IsActive: true }
+                ? $"，麻痹增伤：{paralysis.Stacks} 层 × 每层 {FormatNum(paralysis.PerStackPercent)}%（基础 {FormatNum(GameConstants.ParalysisExtraLightningDamagePercentPerStack)}% × 实际麻痹效果 {FormatNum(paralysis.EffectPercent)}%）= 额外 +{FormatNum(paralysis.ExtraDamagePercent)}% 受到闪电伤害（仅闪电元素 ×{FormatNum(paralysis.Factor)}）"
+                : string.Empty)
             + (basicFlat.Luck is { HasAnyLucky: true } luck && basicFlat.Luck.CritLucky
                 ? $"，伤害幸运：基础点伤按 roll 次数取高期望（{luck.DescribeRolls()}）；暴击幸运：暴击率 {FormatNum(critChance)}% 已按 1 − (1 − p)² 折算"
                 : basicFlat.Luck is { HasAnyLucky: true } luckOnly
@@ -300,7 +310,8 @@ public static class DpsCalculator
                 ? "当前攻击技能没有速度：请先在「装备」页为武器1（或武器2）装备一把武器（每秒攻击速度取武器固有「攻击速度」），或所选技能没有基础点伤。"
                 : "当前所选技能没有基础点伤（如未装备武器且无附加点伤词缀），秒伤为 0。",
             Shot: shot,
-            Frostbite: frostbite);
+            Frostbite: frostbite,
+            Paralysis: paralysis);
     }
 
     /// <summary>

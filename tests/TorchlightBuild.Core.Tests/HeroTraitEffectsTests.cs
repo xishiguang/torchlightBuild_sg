@@ -329,6 +329,43 @@ public class HeroTraitEffectsTests
     }
 
     [Fact]
+    public void DivineGiftTraits_ReadActualFocusBlessingStacks()
+    {
+        var caps = new BlessingCaps(4, 4, 4);
+        var root = Snap(new[] { ("1100001", 1) }, divine: true, consumed: 4);
+
+        // 聚能祝福 4 层（= 上限）且配置消耗 4 → 神赐实际消耗满层 → 根节点 +20%
+        HeroTraitEffects full = Effects(root, AllBlessings(4, 4, 4), caps);
+        StatAffixContribution rootBonus = Assert.Single(full.GenericExtraDamage);
+        Assert.Equal(20.0, rootBonus.Value, 6);
+        Assert.Contains("4 / 4 层", rootBonus.Text);
+
+        // 聚能祝福只有 3 层（未满）：神赐最多消耗 3 层 → 不满层，不触发根节点
+        Assert.Empty(Effects(root, AllBlessings(3, 4, 4), caps).GenericExtraDamage);
+
+        // 未勾选聚能祝福视为 0 层：即使神赐配置消耗 4 层也不触发
+        Assert.Empty(Effects(root, new BlessingSnapshot(false, 0, true, 4, true, 4), caps).GenericExtraDamage);
+
+        // 轮回 / 告别按 min(配置消耗, 当前聚能祝福层数) 叠层：聚能 2 层、配置消耗 4 → 只按 2 层
+        var cycleFarewell = Snap(new[] { ("1100031", 2), ("1100032", 2) }, divine: true, consumed: 4);
+        HeroTraitEffects two = Effects(cycleFarewell, AllBlessings(2, 4, 4), caps);
+        StatAffixContribution cycle = Assert.Single(two.GenericExtraDamage);
+        Assert.Equal(13.0, cycle.Value, 6); // 轮回 Lv.2：6.5% × 2 层
+        Assert.Contains("按当前聚能祝福 2 层计", cycle.Text);
+        Assert.Equal(10.0, two.DoubleChanceSum, 6); // 告别 Lv.2：5% × 2 层
+
+        // 当前聚能 5 层但配置消耗 3 层 → 按配置的 3 层（取较小值）
+        var consumedThree = Snap(new[] { ("1100031", 2) }, divine: true, consumed: 3);
+        HeroTraitEffects three = Effects(consumedThree, AllBlessings(5, 4, 4), new BlessingCaps(5, 4, 4));
+        Assert.Equal(19.5, Assert.Single(three.GenericExtraDamage).Value, 6);
+
+        // 惩戒预言的伤害幸运同样要求传入祝福快照（灵动 = 聚能且均勾选）才能读取到层数条件
+        var punishment = Snap(new[] { ("1100023", 1) });
+        Assert.False(Effects(punishment, blessings: null).GrantsDamageLucky);
+        Assert.True(Effects(punishment, AllBlessings(4, 4, 4)).GrantsDamageLucky);
+    }
+
+    [Fact]
     public void Root_Level5_CreatesSkillRangeStackBonus()
     {
         // 人造月亮（Lv.5）：神赐每消耗一层聚能祝福 +10% 技能范围，最多 5 次

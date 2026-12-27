@@ -29,7 +29,9 @@ public sealed record CalculatorComputationInput(
     bool IsMonsterFrostbitten = false,
     HeroTraitSnapshot? HeroTraits = null,
     bool IsDamageLuckyEnabled = false,
-    bool IsDamageSuperLuckyEnabled = false);
+    bool IsDamageSuperLuckyEnabled = false,
+    bool IsMonsterParalyzed = false,
+    int MonsterParalysisStacks = GameConstants.DefaultParalysisStacks);
 
 /// <summary>「计算」页一轮全量计算的纯结果包（不含任何 WPF 对象，可安全跨线程传递）。</summary>
 public sealed record CalculatorComputationResult(
@@ -104,7 +106,11 @@ public static class CalculatorComputation
                 input.IsMonsterFrostbitten,
                 stats[CalcAffixStatRow.FrostbiteValue].ResultValue,
                 100 + stats[CalcAffixStatRow.FrostbiteEffect].ResultValue),
-            traitEffects);
+            traitEffects,
+            ParalysisSnapshot.Build(
+                input.IsMonsterParalyzed,
+                input.MonsterParalysisStacks,
+                100 + stats[CalcAffixStatRow.ParalysisEffect].ResultValue));
 
         return new CalculatorComputationResult(
             list,

@@ -179,7 +179,12 @@ public static class HeroTraitEffectBuilder
         return Build(snapshot, BlessingSegmentEvaluator.ComputeCaps(affixList), blessings);
     }
 
-    /// <summary>按给定的原始祝福上限构建特性效果（先经 <see cref="AdjustBlessingCaps"/> 修正）。</summary>
+    /// <summary>
+    /// 按给定的原始祝福上限构建特性效果（先经 <see cref="AdjustBlessingCaps"/> 修正）。
+    /// 神赐实际消耗层数 = min(<see cref="HeroTraitSnapshot.DivineGiftConsumedFocusStacks"/>, 当前聚能祝福层数)：
+    /// <paramref name="blessings"/> 为 <c>null</c> 时沿用配置的消耗层数；非 <c>null</c> 且未勾选聚能祝福时按 0 层计，
+    /// 根节点「满层」与轮回 / 告别 / 人造月亮的叠层均按该实际消耗层数读取。
+    /// </summary>
     public static HeroTraitEffects Build(HeroTraitSnapshot? snapshot, BlessingCaps rawCaps, BlessingSnapshot? blessings)
     {
         BlessingCaps caps = AdjustBlessingCaps(rawCaps, snapshot);
@@ -228,7 +233,18 @@ public static class HeroTraitEffectBuilder
         }
 
         bool divineEnabled = snapshot.IsDivineGiftEnabled;
-        int consumed = Math.Max(0, snapshot.DivineGiftConsumedFocusStacks);
+        int configuredConsumed = Math.Max(0, snapshot.DivineGiftConsumedFocusStacks);
+
+        // 神赐会消耗所有聚能祝福：实际消耗层数 = min(配置的神赐消耗层数, 当前聚能祝福层数)。
+        // 聚能祝福未勾选视为 0 层（与启示 / 庇护 / 惩戒预言的「拥有祝福」口径一致）；
+        // 未传入祝福快照（blessings == null）时沿用配置的消耗层数（调用方未提供自身祝福配置的场景）。
+        int availableFocusStacks = blessings is null
+            ? int.MaxValue
+            : blessings.IsFocusEnabled ? Math.Max(0, blessings.FocusStacks) : 0;
+        int consumed = Math.Min(configuredConsumed, availableFocusStacks);
+        string consumedClampNote = consumed == configuredConsumed
+            ? string.Empty
+            : $"（配置消耗 {configuredConsumed} 层，按当前聚能祝福 {availableFocusStacks} 层计）";
 
         // 1100001 众神之伟智（根节点，基础特性常驻）
         if (byId.TryGetValue(TraitRoot, out ActiveHeroTrait? root))
@@ -258,7 +274,7 @@ public static class HeroTraitEffectBuilder
                         int stacks = Math.Min(consumed, maxStacks);
                         skillRange.Add(Make(
                             snapshot, root,
-                            $"人造月亮：神赐消耗 {consumed} 层聚能祝福 → 每层 +{Num(p)}% 技能范围 × {stacks} 层（最多 {maxStacks} 次）",
+                            $"人造月亮：神赐消耗 {consumed} 层聚能祝福{consumedClampNote} → 每层 +{Num(p)}% 技能范围 × {stacks} 层（最多 {maxStacks} 次）",
                             p * stacks, StatAffixContributionKind.Percent, "神赐"));
                     }
                 }
@@ -398,7 +414,7 @@ public static class HeroTraitEffectBuilder
                         double value = p * stacks;
                         genericExtra.Add(Make(
                             snapshot, cycle,
-                            $"神赐消耗 {consumed} 层聚能祝福 → 每层额外 +{Num(p)}% 伤害 × {stacks} 层（最多 {maxStacks} 层）= 额外 +{Num(value)}%",
+                            $"神赐消耗 {consumed} 层聚能祝福{consumedClampNote} → 每层额外 +{Num(p)}% 伤害 × {stacks} 层（最多 {maxStacks} 层）= 额外 +{Num(value)}%",
                             value, StatAffixContributionKind.Extra, "神赐"));
                     }
                 }
@@ -424,7 +440,7 @@ public static class HeroTraitEffectBuilder
                         double value = p * stacks;
                         doubleChance.Add(Make(
                             snapshot, farewell,
-                            $"神赐消耗 {consumed} 层聚能祝福 → 每层 +{Num(p)}% 双倍伤害几率 × {stacks} 层（最多 {maxStacks} 次）= +{Num(value)}%",
+                            $"神赐消耗 {consumed} 层聚能祝福{consumedClampNote} → 每层 +{Num(p)}% 双倍伤害几率 × {stacks} 层（最多 {maxStacks} 次）= +{Num(value)}%",
                             value, StatAffixContributionKind.Percent, "神赐"));
                     }
                 }

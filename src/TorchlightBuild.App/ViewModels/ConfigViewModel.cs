@@ -26,6 +26,8 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
     private string _divineStacksText;
     private string _monsterArmorText;
     private string _monsterResistanceText;
+    private string _monsterParalysisStacksText;
+    private double _paralysisEffectNetPercent;
     private int _focusCap;
     private int _tenacityCap;
     private int _agilityCap;
@@ -36,6 +38,7 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
     private bool _damageLuckyLocked;
     private bool _damageSuperLuckyLocked;
     private bool _lastLockLuckyFlag;
+    private string _lastLockConfigKey = string.Empty;
     private IReadOnlyList<string> _luckSources = Array.Empty<string>();
     private IReadOnlyList<string> _superLuckSources = Array.Empty<string>();
     private bool _disposed;
@@ -58,6 +61,7 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         _divineStacksText = _state.DivineGiftConsumedFocusStacks.ToString(CultureInfo.InvariantCulture);
         _monsterArmorText = FormatNumber(_state.MonsterArmor);
         _monsterResistanceText = FormatNumber(_state.MonsterResistancePercent);
+        _monsterParalysisStacksText = _state.MonsterParalysisStacks.ToString(CultureInfo.InvariantCulture);
         RefreshLuckLock();
         _state.PropertyChanged += OnStateChanged;
     }
@@ -344,9 +348,17 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
                 return "未启用神赐：神赐相关增益（满层聚能额外伤害 / 轮回·告别每层叠层 / 人造月亮等）不计入计算。";
             }
 
-            int consumed = _state.DivineGiftConsumedFocusStacks;
+            if (!_state.IsFocusBlessingEnabled)
+            {
+                return "神赐常驻生效：未勾选聚能祝福（当前 0 层），神赐实际消耗 0 层；勾选聚能祝福后按 min(神赐消耗, 当前聚能祝福层数) 计算满层额外伤害与轮回 / 告别叠层。";
+            }
+
+            int configured = _state.DivineGiftConsumedFocusStacks;
+            int available = Math.Max(0, _state.FocusBlessingStacks);
+            int consumed = Math.Min(configured, available);
             bool full = _focusCap > 0 && consumed >= _focusCap;
-            return $"神赐常驻生效：本次消耗聚能祝福 {consumed} 层（聚能上限 {_focusCap} 层{(full ? "，满层触发满层聚能额外伤害" : string.Empty)}）；"
+            string clamp = configured > consumed ? $"（配置消耗 {configured} 层，按当前聚能祝福 {available} 层计）" : string.Empty;
+            return $"神赐常驻生效：本次消耗聚能祝福 {consumed} 层{clamp}（聚能上限 {_focusCap} 层{(full ? "，聚能祝福满层触发满层额外伤害" : string.Empty)}）；"
                 + "每消耗一层驱动轮回预言（额外伤害，最多 5 层）、告别预言（双倍几率，最多 8 次）等叠层。";
         }
     }
@@ -574,6 +586,99 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         ? "已勾选：按冰结值计算冰结增伤（冰结值 ÷ 100 × 实际冰结效果，独立额外乘区，仅冰霜元素；数值见计算页「其他 · 冰结值 / 冰结效果」）"
         : "未勾选：不计算冰结值增伤（冰霜元素秒伤不乘冰结增伤乘区）";
 
+    // ==================== 怪物是否被麻痹 ====================
+
+    /// <summary>
+    /// 怪物是否被麻痹（勾选后按「每层 5% × 实际麻痹效果 × 层数」计算受到的闪电伤害额外增加，独立额外乘区，仅作用于闪电元素）。
+    /// 层数默认 10（上限），可手动调整为 1–10。
+    /// </summary>
+    public bool IsMonsterParalyzed
+    {
+        get => _state.IsMonsterParalyzed;
+        set
+        {
+            if (_state.IsMonsterParalyzed == value)
+            {
+                return;
+            }
+
+            _state.IsMonsterParalyzed = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(MonsterParalysisSummaryText));
+        }
+    }
+
+    /// <summary>怪物当前麻痹层数文本（1–10，默认 10；输入超过上限立即收敛回写，空串 / 非法输入失焦时恢复）。</summary>
+    public string MonsterParalysisStacksText
+    {
+        get => _monsterParalysisStacksText;
+        set
+        {
+            string text = value ?? string.Empty;
+            if (!SetProperty(ref _monsterParalysisStacksText, text))
+            {
+                return;
+            }
+
+            if (TryParseNonNegativeInt(text, out int n))
+            {
+                int clamped = Math.Clamp(n, 1, GameConstants.MaxParalysisStacks);
+                if (_state.MonsterParalysisStacks != clamped)
+                {
+                    _state.MonsterParalysisStacks = clamped;
+                }
+
+                if (clamped != n)
+                {
+                    // 低于 1 或超过上限：立即收敛并回写文本
+                    _monsterParalysisStacksText = clamped.ToString(CultureInfo.InvariantCulture);
+                    OnPropertyChanged(nameof(MonsterParalysisStacksText));
+                }
+
+                OnPropertyChanged(nameof(MonsterParalysisSummaryText));
+            }
+        }
+    }
+
+    /// <summary>麻痹层数输入框 ToolTip：说明上下限与逐层独立计时、10% 生命护盾阈值等未模拟的动态规则。</summary>
+    public string MonsterParalysisStacksToolTip
+        => $"怪物当前麻痹层数（1 ~ {GameConstants.MaxParalysisStacks} 层，默认 {GameConstants.DefaultParalysisStacks} 层，可手动调低）。"
+           + $"每层使敌人受到的闪电伤害额外 +{FormatNumber(GameConstants.ParalysisExtraLightningDamagePercentPerStack)}% × 实际麻痹效果（基础 100% + 词缀「麻痹效果」）。"
+           + "静态计算取当前层数快照：不模拟闪电击中概率施加、单次击中造成最大护盾与生命之和 10% 伤害补 1 层、默认 2 秒逐层独立衰减。";
+
+    public string MonsterParalysisSummaryText
+    {
+        get
+        {
+            if (!_state.IsMonsterParalyzed)
+            {
+                return "未勾选：不计算麻痹增伤（闪电元素秒伤不乘麻痹乘区）";
+            }
+
+            double effect = 100 + _paralysisEffectNetPercent;
+            ParalysisSnapshot snapshot = ParalysisSnapshot.Build(true, _state.MonsterParalysisStacks, effect);
+            return $"已麻痹 {snapshot.Stacks} 层：实际麻痹效果 {FormatNumber(effect)}%（基础 100% {(_paralysisEffectNetPercent >= 0 ? "+" : string.Empty)}{FormatNumber(_paralysisEffectNetPercent)}%）"
+                + $" → 每层额外 +{FormatNumber(snapshot.PerStackPercent)}% 受到闪电伤害 × {snapshot.Stacks} 层 = 额外 +{FormatNumber(snapshot.ExtraDamagePercent)}%"
+                + $"（×{snapshot.Factor.ToString("0.###", CultureInfo.InvariantCulture)}，独立额外乘区，仅闪电元素）";
+        }
+    }
+
+    /// <summary>重新读取词缀列表中的「麻痹效果」净增益（用于配置页摘要展示；异常时回退 0%）。</summary>
+    private void RefreshParalysisEffect()
+    {
+        try
+        {
+            BuildAffixList list = BuildAffixListBuilder.Build(_state);
+            _paralysisEffectNetPercent = AffixStatCalculator.CalculateParalysisEffect(list).ResultValue;
+        }
+        catch
+        {
+            _paralysisEffectNetPercent = 0;
+        }
+
+        OnPropertyChanged(nameof(MonsterParalysisSummaryText));
+    }
+
     /// <summary>输入框失焦时把空串 / 非法中间文本恢复为当前已生效数值的标准文本。</summary>
     public void FormatInputTexts()
     {
@@ -583,12 +688,14 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         _divineStacksText = _state.DivineGiftConsumedFocusStacks.ToString(CultureInfo.InvariantCulture);
         _monsterArmorText = FormatNumber(_state.MonsterArmor);
         _monsterResistanceText = FormatNumber(_state.MonsterResistancePercent);
+        _monsterParalysisStacksText = _state.MonsterParalysisStacks.ToString(CultureInfo.InvariantCulture);
         OnPropertyChanged(nameof(FocusStacksText));
         OnPropertyChanged(nameof(TenacityStacksText));
         OnPropertyChanged(nameof(AgilityStacksText));
         OnPropertyChanged(nameof(DivineGiftStacksText));
         OnPropertyChanged(nameof(MonsterArmorText));
         OnPropertyChanged(nameof(MonsterResistanceText));
+        OnPropertyChanged(nameof(MonsterParalysisStacksText));
     }
 
     public void Dispose()
@@ -616,12 +723,13 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
 
         if (e.PropertyName is BuildState.ConfigurationPropertyName)
         {
-            // 配置项通知包含层数 / 怪物属性等；只有「伤害幸运」开关变化才影响条件型特别幸运的锁定，避免每次输入都重建词缀列表
-            if (_state.IsDamageLuckyEnabled != _lastLockLuckyFlag)
+            // 配置项通知包含层数 / 怪物属性等：仅当伤害幸运开关或三种祝福层数变化时才重建词缀列表刷新幸运锁定
+            if (_state.IsDamageLuckyEnabled != _lastLockLuckyFlag || BuildLuckConfigKey() != _lastLockConfigKey)
             {
                 RefreshLuckLock();
             }
 
+            OnPropertyChanged(nameof(DivineGiftSummaryText));
             return;
         }
 
@@ -642,7 +750,8 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         try
         {
             BuildAffixList list = BuildAffixListBuilder.Build(_state);
-            HeroTraitEffects traits = HeroTraitEffectBuilder.Build(HeroTraitSnapshot.Capture(_state), list);
+            HeroTraitEffects traits = HeroTraitEffectBuilder.Build(
+                HeroTraitSnapshot.Capture(_state), list, BlessingSnapshot.Capture(_state));
             luck = DamageLuckResolver.Resolve(
                 list,
                 traits,
@@ -670,6 +779,7 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         _damageLuckyLocked = luckyLocked;
         _damageSuperLuckyLocked = superLocked;
         _lastLockLuckyFlag = _state.IsDamageLuckyEnabled;
+        _lastLockConfigKey = BuildLuckConfigKey();
         _luckSources = luck.LuckySources;
         _superLuckSources = superSources;
 
@@ -684,6 +794,13 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(DamageLuckSummaryText));
         OnPropertyChanged(nameof(DamageSuperLuckySummaryText));
     }
+
+    /// <summary>影响幸运锁定的配置项摘要（伤害幸运开关 + 三种祝福的勾选与层数）；变化时才重新解析来源。</summary>
+    private string BuildLuckConfigKey()
+        => $"{( _state.IsDamageLuckyEnabled ? 1 : 0)}{(_state.IsDamageSuperLuckyEnabled ? 1 : 0)}|"
+           + $"{( _state.IsFocusBlessingEnabled ? 1 : 0)}:{_state.FocusBlessingStacks}|"
+           + $"{( _state.IsTenacityBlessingEnabled ? 1 : 0)}:{_state.TenacityBlessingStacks}|"
+           + $"{( _state.IsAgilityBlessingEnabled ? 1 : 0)}:{_state.AgilityBlessingStacks}";
 
     /// <summary>读取词缀列表计算三种祝福的层数上限（含「公正预言」上限转移修正）；<paramref name="applyToStacks"/> 为 true 时把已勾选祝福的层数按新上限收敛 / 跟随。</summary>
     private void RefreshCaps(bool applyToStacks)
@@ -714,6 +831,7 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(AgilityStacksToolTip));
         OnPropertyChanged(nameof(DivineGiftCapText));
         OnPropertyChanged(nameof(DivineGiftSummaryText));
+        RefreshParalysisEffect();
 
         if (!applyToStacks)
         {

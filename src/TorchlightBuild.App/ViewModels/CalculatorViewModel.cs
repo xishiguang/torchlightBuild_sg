@@ -121,6 +121,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         [DetailStatKind.ProjectileCount] = CalcAffixStatRow.ProjectileCount,
         [DetailStatKind.FrostbiteEffect] = CalcAffixStatRow.FrostbiteEffect,
         [DetailStatKind.FrostbiteValue] = CalcAffixStatRow.FrostbiteValue,
+        [DetailStatKind.ParalysisEffect] = CalcAffixStatRow.ParalysisEffect,
     };
     private IReadOnlyList<CalculatorSkillOptionViewModel> _skillOptions = Array.Empty<CalculatorSkillOptionViewModel>();
     private CalculatorSkillOptionViewModel? _selectedSkill;
@@ -318,6 +319,8 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                         "冰结效果 = (100% + 通用冰结效果提高%) × 额外乘区，行值显示扣除基础 100% 后的净增益；仅统计通用「冰结效果」词缀，周围友军 / 条件归属文本不计入；实际冰结效果参与冰结增伤乘区（冰结值 ÷ 100 × 实际冰结效果）"),
                     LinkedStat(DetailStatKind.FrostbiteValue, "冰结值", "#4CC2FF",
                         "冰结值 = min(基础 10 + 通用「+N 冰结值上限」词缀合计, 冰结值上限)；上限默认 120，持有「冰结值可以突破最大上限，最高 200 点」时提高到 200；行值直接显示最终冰结值；超过 100 点时敌人被冰封"),
+                    LinkedStat(DetailStatKind.ParalysisEffect, "麻痹效果", "#E8C34A",
+                        "麻痹效果 = (100% + 通用麻痹效果提高%) × 额外乘区，行值显示扣除基础 100% 后的净增益；仅统计通用「麻痹效果」词缀，条件触发 / 技能专属 / 范围光环文本不计入；实际麻痹效果参与麻痹增伤（每层 5% × 实际麻痹效果 ÷ 100 × 层数，仅闪电元素）"),
                 }),
         };
         CalcRootSummary = $"{CalculationGroups.Count} 个分类 · {CalculationGroups.Sum(g => g.Items.Count)} 项指标";
@@ -482,7 +485,9 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 _state.IsMonsterFrostbitten,
                 HeroTraitSnapshot.Capture(_state),
                 _state.IsDamageLuckyEnabled,
-                _state.IsDamageSuperLuckyEnabled);
+                _state.IsDamageSuperLuckyEnabled,
+                _state.IsMonsterParalyzed,
+                _state.MonsterParalysisStacks);
 
             // 3. 后台线程执行纯函数计算（不触碰 BuildState / Loadout 等可变对象），UI 线程保持响应
             CalculatorComputationResult result = await Task.Run(() => CalculatorComputation.Compute(input), cts.Token).ConfigureAwait(true);
@@ -1032,6 +1037,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         ProjectileCount,
         FrostbiteEffect,
         FrostbiteValue,
+        ParalysisEffect,
     }
 
     private static bool TryGetBaseFlatIndex(DetailStatKind kind, out int index)
@@ -1240,7 +1246,10 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         string frostbiteNote = dps.Frostbite is { IsActive: true } frost
             ? $" × 冰结增伤（冰霜元素 ×{FormatNumber(frost.Factor)}：冰结值 {FormatNumber(frost.Value)} 点 ÷ 100 × 实际冰结效果 {FormatNumber(frost.EffectPercent)}% = 额外 +{FormatNumber(frost.ExtraDamagePercent)}% 受到冰冷伤害）"
             : string.Empty;
-        _dpsStat.ToolTipText = $"秒伤 = Σ 各元素 [ 基础点伤 × {dps.SpeedKind} {FormatNumber(dps.Speed)} 次/秒 ×（1 + 普通增伤 {FormatSigned(dps.GenericIncreasePercent)}% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 ×{dps.CritExpectation.ToString("0.###", CultureInfo.InvariantCulture)} ]{shotNote}{frostbiteNote}（{dps.SkillName} · {kind}）；点击查看明细";
+        string paralysisNote = dps.Paralysis is { IsActive: true } para
+            ? $" × 麻痹增伤（闪电元素 ×{FormatNumber(para.Factor)}：{para.Stacks} 层 × 每层 {FormatNumber(para.PerStackPercent)}%（5% × 实际麻痹效果 {FormatNumber(para.EffectPercent)}%）= 额外 +{FormatNumber(para.ExtraDamagePercent)}% 受到闪电伤害）"
+            : string.Empty;
+        _dpsStat.ToolTipText = $"秒伤 = Σ 各元素 [ 基础点伤 × {dps.SpeedKind} {FormatNumber(dps.Speed)} 次/秒 ×（1 + 普通增伤 {FormatSigned(dps.GenericIncreasePercent)}% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 ×{dps.CritExpectation.ToString("0.###", CultureInfo.InvariantCulture)} ]{shotNote}{frostbiteNote}{paralysisNote}（{dps.SkillName} · {kind}）；点击查看明细";
     }
 
     /// <summary>
@@ -1302,7 +1311,10 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         string frostbiteSummary = dps.Frostbite is { IsActive: true } frost
             ? $"；冰结增伤（仅冰霜元素）：冰结值 {FormatNumber(frost.Value)} 点 ÷ 100 × 实际冰结效果 {FormatNumber(frost.EffectPercent)}% = 额外 +{FormatNumber(frost.ExtraDamagePercent)}% 受到冰冷伤害（乘区 ×{FormatNumber(frost.Factor)}）"
             : string.Empty;
-        DetailResultSubText = "Σ 各元素 DPS（小于 10 万显示整数；10 万及以上显示 X.XX万，1 亿及以上 X.XX亿，1 万亿及以上 X.XX万亿，保留两位小数）" + shotSummary + frostbiteSummary;
+        string paralysisSummary = dps.Paralysis is { IsActive: true } para
+            ? $"；麻痹增伤（仅闪电元素）：{para.Stacks} 层 × 每层 {FormatNumber(para.PerStackPercent)}%（基础 5% × 实际麻痹效果 {FormatNumber(para.EffectPercent)}%）= 额外 +{FormatNumber(para.ExtraDamagePercent)}% 受到闪电伤害（乘区 ×{FormatNumber(para.Factor)}）"
+            : string.Empty;
+        DetailResultSubText = "Σ 各元素 DPS（小于 10 万显示整数；10 万及以上显示 X.XX万，1 亿及以上 X.XX亿，1 万亿及以上 X.XX万亿，保留两位小数）" + shotSummary + frostbiteSummary + paralysisSummary;
         DetailFormulaHint = dps.FormulaHint
             + (dps.Shot is { UsesAllProjectiles: true } ? " " + dps.Shot.FormulaHint : string.Empty);
         DetailEmptyHint = dps.EmptyHint;
@@ -1318,7 +1330,10 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             string frostbiteText = el.FrostbiteFactor != 1
                 ? $" × 冰结增伤 {el.FrostbiteFactor.ToString("0.###", CultureInfo.InvariantCulture)}"
                 : string.Empty;
-            string tip = $"{el.Name}：基础点伤 {FormatNumber(el.BaseFlat)} ×（1 + 元素专项增伤 {FormatSigned(el.ElementBonusPercent)}%）= {FormatNumber(el.BaseFlatWithElementBonus)}；× 速度 {FormatNumber(dps.Speed)} 次/秒 × 普通增伤 {genericMultText} × 额外乘区 {extraText} × 承伤系数 {takenText}{frostbiteText} × 暴击期望 {critMultText}{shotFactorText} = {DpsCalculator.FormatDps(el.Dps)}"
+            string paralysisText = el.ParalysisFactor != 1
+                ? $" × 麻痹增伤 {el.ParalysisFactor.ToString("0.###", CultureInfo.InvariantCulture)}"
+                : string.Empty;
+            string tip = $"{el.Name}：基础点伤 {FormatNumber(el.BaseFlat)} ×（1 + 元素专项增伤 {FormatSigned(el.ElementBonusPercent)}%）= {FormatNumber(el.BaseFlatWithElementBonus)}；× 速度 {FormatNumber(dps.Speed)} 次/秒 × 普通增伤 {genericMultText} × 额外乘区 {extraText} × 承伤系数 {takenText}{frostbiteText}{paralysisText} × 暴击期望 {critMultText}{shotFactorText} = {DpsCalculator.FormatDps(el.Dps)}"
                 + (dps.Shot is { UsesAllProjectiles: true } ? $"（单投射物 {DpsCalculator.FormatDps(el.SingleProjectileDps)}）" : string.Empty);
             rows.Add(new DpsElementRowViewModel(
                 el.Name,
@@ -1435,6 +1450,22 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 foreach (StatAffixContribution c in frostbiteEffectRow.Contributions)
                 {
                     Add(AffixContributionDetailViewModel.FromStatAffix(c with { CustomLabel = "冰结效果" }, brushHexOverride: "#58C6FF"));
+                }
+            }
+        }
+
+        if (dps.Paralysis is { IsActive: true } paralysis)
+        {
+            items.Add(AffixContributionDetailViewModel.ForSurvivalRow(
+                "配置项", "麻痹增伤", $"麻痹 {paralysis.Stacks} 层",
+                $"额外 +{FormatNumber(paralysis.ExtraDamagePercent)}%", "#E8C34A",
+                $"麻痹增伤 = {paralysis.Stacks} 层 × 每层 {FormatNumber(paralysis.PerStackPercent)}%（基础 {FormatNumber(GameConstants.ParalysisExtraLightningDamagePercentPerStack)}% × 实际麻痹效果 {FormatNumber(paralysis.EffectPercent)}%）= 额外 +{FormatNumber(paralysis.ExtraDamagePercent)}% 受到闪电伤害（独立额外乘区，仅作用于闪电元素 ×{FormatNumber(paralysis.Factor)}）",
+                $"×{FormatNumber(paralysis.Factor)}", "麻痹增伤"));
+            if (_statResults.TryGetValue(CalcAffixStatRow.ParalysisEffect, out StatAffixResult? paralysisEffectRow))
+            {
+                foreach (StatAffixContribution c in paralysisEffectRow.Contributions)
+                {
+                    Add(AffixContributionDetailViewModel.FromStatAffix(c with { CustomLabel = "麻痹效果" }, brushHexOverride: "#E8C34A"));
                 }
             }
         }

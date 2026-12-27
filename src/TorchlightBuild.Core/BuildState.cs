@@ -322,6 +322,8 @@ public sealed class BuildState : INotifyPropertyChanged
     private double _monsterArmor = GameConstants.DefaultMonsterArmor;
     private double _monsterResistancePercent = GameConstants.DefaultMonsterResistancePercent;
     private bool _isMonsterFrostbitten;
+    private bool _isMonsterParalyzed;
+    private int _monsterParalysisStacks = GameConstants.DefaultParalysisStacks;
 
     /// <summary>配置项（自身祝福 / 怪物属性）任一变更时额外发出的聚合 PropertyChanged 属性名，供计算页统一标脏。</summary>
     public const string ConfigurationPropertyName = "Configuration";
@@ -459,6 +461,24 @@ public sealed class BuildState : INotifyPropertyChanged
     {
         get => _isMonsterFrostbitten;
         set { if (Set(ref _isMonsterFrostbitten, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>
+    /// 怪物是否被麻痹（配置项输入，默认不勾选）。勾选后按当前麻痹层数计算：
+    /// 每层使敌人受到的闪电伤害额外 +5% × 实际麻痹效果（独立额外乘区，仅作用于闪电元素）；层数上限 10。
+    /// 静态计算直接取填写的层数快照，不模拟命中施加概率、10% 生命护盾阈值补层与 2 秒逐层衰减。
+    /// </summary>
+    public bool IsMonsterParalyzed
+    {
+        get => _isMonsterParalyzed;
+        set { if (Set(ref _isMonsterParalyzed, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>怪物当前麻痹层数（1–10 层，默认 10 层；仅勾选 <see cref="IsMonsterParalyzed"/> 时生效）。</summary>
+    public int MonsterParalysisStacks
+    {
+        get => _monsterParalysisStacks;
+        set { if (Set(ref _monsterParalysisStacks, Math.Clamp(value, 1, GameConstants.MaxParalysisStacks))) OnConfigurationChanged(); }
     }
 
     // ==================== 英雄与英雄特性 ====================

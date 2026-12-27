@@ -113,6 +113,9 @@ public enum CalcAffixStatRow
 
     /// <summary>其他 - 冰结值（行值直接显示最终冰结值 = 基础 10 + 通用「+N 冰结值上限」词缀合计，默认封顶 120，突破词缀时 200）。</summary>
     FrostbiteValue,
+
+    /// <summary>其他 - 麻痹效果（基础 100%，行值显示扣除 100% 后的净增益；供麻痹增伤作为每层效果的倍率系数）。</summary>
+    ParalysisEffect,
 }
 
 /// <summary>统一词缀明细的加成类型（决定弹窗徽标文案、颜色与数值单位）。</summary>
@@ -288,6 +291,16 @@ public static class AffixStatCalculator
         }
 
         return result;
+    }
+
+    /// <summary>供配置页摘要快速读取「麻痹效果」行结果（仅解析该行，不做整表计算）；不叠加祝福 / 特性合成贡献。</summary>
+    public static StatAffixResult CalculateParalysisEffect(BuildAffixList affixList)
+    {
+        ArgumentNullException.ThrowIfNull(affixList);
+        SegmentItem[] segments = MaterializeSegments(affixList, blessings: null, traitEffects: null);
+        return CalcOtherPercentRow(
+            CalcAffixStatRow.ParalysisEffect, "麻痹效果", segments,
+            ParalysisEffectRegex, HasParalysisEffectText, ParalysisEffectCapRegex, MatchParalysisEffect);
     }
 
     /// <summary>把英雄特性解析出的贡献并入指定计算行的合成贡献表（与配置项祝福合成贡献同链路）。</summary>
@@ -547,6 +560,8 @@ public static class AffixStatCalculator
             CalcAffixStatRow.FrostbiteEffect => CalcOtherPercentRow(
                 row, "冰结效果", segments, FrostbiteEffectRegex, HasFrostbiteEffectText, FrostbiteEffectCapRegex, MatchFrostbiteEffect),
             CalcAffixStatRow.FrostbiteValue => CalcFrostbiteValueRow(segments),
+            CalcAffixStatRow.ParalysisEffect => CalcOtherPercentRow(
+                row, "麻痹效果", segments, ParalysisEffectRegex, HasParalysisEffectText, ParalysisEffectCapRegex, MatchParalysisEffect),
 
             _ => throw new ArgumentOutOfRangeException(nameof(row), row, "未知词缀关联行。"),
         };
@@ -1296,6 +1311,37 @@ public static class AffixStatCalculator
         return true;
     }
 
+    /// <summary>
+    /// 麻痹效果专用匹配：在通用其他匹配基础上排除条件 / 技能专属 / 范围内光环 / 受击等文本
+    /// （如「如果最近消耗过灵动祝福，+50% 麻痹效果」「闪电伤害暴击时，额外 +X% 麻痹效果」「猫猫灵影施加麻痹时…」
+    /// 「范围内…还获得：+15% 麻痹效果」「每有 +1% 移动速度，额外 0.4% 麻痹效果，最多 +80%」）。
+    /// </summary>
+    private static bool MatchParalysisEffect(string segment, Match m, out double value, out bool isExtra)
+    {
+        if (!MatchGenericOtherStat(segment, m, out value, out isExtra))
+        {
+            return false;
+        }
+
+        if (segment.Contains("受到", StringComparison.Ordinal)
+            || segment.Contains("最近", StringComparison.Ordinal)
+            || segment.Contains("暴击时", StringComparison.Ordinal)
+            || segment.Contains("猫猫灵影", StringComparison.Ordinal)
+            || segment.Contains("艾瑞卡", StringComparison.Ordinal)
+            || segment.Contains("施加麻痹", StringComparison.Ordinal)
+            || segment.Contains("范围内", StringComparison.Ordinal)
+            || segment.Contains("移动速度", StringComparison.Ordinal)
+            || segment.Contains("基础效果", StringComparison.Ordinal)
+            || segment.Contains("最多", StringComparison.Ordinal))
+        {
+            value = 0;
+            isExtra = false;
+            return false;
+        }
+
+        return true;
+    }
+
     /// <summary>冰结效果专用匹配：在通用其他匹配基础上排除友军 / 周围光环 / 英雄特性限定（畸雪）等归属与条件文本。</summary>
     private static bool MatchFrostbiteEffect(string segment, Match m, out double value, out bool isExtra)
     {
@@ -1970,6 +2016,8 @@ public static class AffixStatCalculator
     private static readonly Regex FrostbiteEffectRegex = BuildGenericOtherPercentRegex("冰结效果");
     private static readonly Regex FrostbiteEffectCapRegex = BuildOtherCapRegex("冰结效果");
     private static readonly Regex FrostbiteValueGainRegex = BuildGenericOtherCountRegex("冰结值上限");
+    private static readonly Regex ParalysisEffectRegex = BuildGenericOtherPercentRegex("麻痹效果");
+    private static readonly Regex ParalysisEffectCapRegex = BuildOtherCapRegex("麻痹效果");
     private static readonly Regex FrostbiteBreakthroughPattern = new(
         @"冰结值可以突破最大上限\s*[，,]?\s*最高\s*(?<cap>\d+(?:\.\d+)?)\s*点",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
@@ -2012,6 +2060,7 @@ public static class AffixStatCalculator
             CalcAffixStatRow.ProjectileCount => ProjectileCountRegex,
             CalcAffixStatRow.FrostbiteEffect => FrostbiteEffectRegex,
             CalcAffixStatRow.FrostbiteValue => FrostbiteValueGainRegex,
+            CalcAffixStatRow.ParalysisEffect => ParalysisEffectRegex,
             _ => throw new ArgumentOutOfRangeException(nameof(row), row, "该行不使用通用匹配正则。"),
         };
     }
@@ -2037,6 +2086,7 @@ public static class AffixStatCalculator
     private static bool HasProjectileCountText(string s) => s.Contains("投射物数量", StringComparison.Ordinal);
     private static bool HasFrostbiteEffectText(string s) => s.Contains("冰结效果", StringComparison.Ordinal);
     private static bool HasFrostbiteValueText(string s) => s.Contains("冰结值上限", StringComparison.Ordinal);
+    private static bool HasParalysisEffectText(string s) => s.Contains("麻痹效果", StringComparison.Ordinal);
 
     private const string CastSpeedLabel = @"(?:攻击[与和]施法速度|施法速度)";
 

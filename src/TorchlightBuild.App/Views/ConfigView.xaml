@@ -43,7 +43,7 @@
                     <TextBlock Text="实时作用于计算页" FontSize="11.5" Foreground="{StaticResource Brush.AccentBright}" />
                 </Border>
             </StackPanel>
-            <TextBlock Text="配置状态（三种祝福层数 / 神赐 / 伤害幸运与特别幸运）与怪物防御属性（护甲 / 抗性 / 是否被冰结）；勾选祝福后读取词缀列表的层数上限并默认取最大值"
+            <TextBlock Text="配置状态（三种祝福层数 / 神赐 / 伤害幸运与特别幸运）与怪物防御属性（护甲 / 抗性 / 是否被冰结 / 是否被麻痹）；勾选祝福后读取词缀列表的层数上限并默认取最大值"
                        HorizontalAlignment="Right" VerticalAlignment="Center"
                        FontSize="12" Foreground="{StaticResource Brush.TextMuted}" />
         </Grid>
@@ -150,7 +150,7 @@
                                          Text="{Binding DivineGiftStacksText, UpdateSourceTrigger=PropertyChanged}"
                                          LostFocus="OnConfigInputLostFocus"
                                          AutomationProperties.Name="神赐消耗聚能祝福层数输入框"
-                                         ToolTip="神赐会消耗所有聚能祝福：默认取聚能祝福上限层数（自动跟随上限）；可手动调低，输入超过上限时按上限计" />
+                                         ToolTip="神赐会消耗所有聚能祝福：默认取聚能祝福上限层数（自动跟随上限）；可手动调低，输入超过上限时按上限计。实际消耗层数 = min(输入值, 当前聚能祝福层数)，未勾选聚能祝福时按 0 层计" />
                                 <TextBlock Text="层" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}" Margin="4,0,0,0" VerticalAlignment="Center" />
                                 <TextBlock Text="{Binding DivineGiftCapText}" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" Margin="12,0,0,0" VerticalAlignment="Center" />
                             </StackPanel>
@@ -279,13 +279,41 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- 怪物是否被麻痹：勾选后按麻痹层数与麻痹效果计算受到的闪电伤害额外增加（仅闪电元素） -->
+                    <Border Background="{StaticResource Brush.PanelInset}" BorderBrush="{StaticResource Brush.Border}"
+                            BorderThickness="1" CornerRadius="5" Padding="14,12" Margin="0,10,0,0">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <CheckBox IsChecked="{Binding IsMonsterParalyzed, Mode=TwoWay}"
+                                          Cursor="Hand" VerticalAlignment="Center"
+                                          AutomationProperties.Name="怪物是否被麻痹勾选"
+                                          ToolTip="勾选后按「怪物处于麻痹状态」计算：每层使敌人受到的闪电伤害额外 +5% × 实际麻痹效果，独立额外乘区，仅作用于闪电元素" />
+                                <TextBlock Text="怪物被麻痹" FontSize="13.5" FontWeight="SemiBold"
+                                           Foreground="{StaticResource Brush.TextPrimary}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                <TextBlock Text="层数" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}"
+                                           Margin="14,0,0,0" VerticalAlignment="Center" />
+                                <TextBox Style="{StaticResource ConfigNumberBoxStyle}" Width="46" Padding="2,4" Margin="8,0,0,0"
+                                         Text="{Binding MonsterParalysisStacksText, UpdateSourceTrigger=PropertyChanged}"
+                                         IsEnabled="{Binding IsMonsterParalyzed}"
+                                         LostFocus="OnConfigInputLostFocus"
+                                         AutomationProperties.Name="麻痹层数输入框"
+                                         ToolTip="{Binding MonsterParalysisStacksToolTip}" />
+                                <TextBlock Text="层" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}" Margin="4,0,0,0" VerticalAlignment="Center" />
+                                <TextBlock Text="/ 10 层（上限）" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding MonsterParalysisSummaryText}" FontSize="11.5"
+                                       Foreground="{StaticResource Brush.TextSecondary}" Margin="0,8,0,0"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+
                     <TextBlock Text="怪物护甲默认 27273（原始护甲减伤 50%），非物理伤害原始减伤只生效 60%；怪物抗性为火焰 / 冰霜 / 闪电 / 腐蚀四系共用的穿透前基准抗性（默认 30%）。"
                                FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap" Margin="2,10,2,0" />
 
                     <Border Background="#101C2B" BorderBrush="#2C425C" BorderThickness="1" CornerRadius="4"
                             Padding="13,11" Margin="0,14,0,0">
                         <TextBlock FontSize="11.5" Foreground="{StaticResource Brush.TextSecondary}" TextWrapping="Wrap" LineHeight="19"
-                                   Text="计算口径：护甲减伤穿透直接从怪物护甲减伤比例扣除（可降到负值）；抗性穿透从对应系怪物抗性中扣除。计算页「击中」中的「怪物护甲减伤」「怪物抗性（穿透后）」两行实时显示穿透后的减伤结果，点击查看来源明细。冰结增伤（仅冰霜元素，勾选「怪物被冰结」后生效）= 冰结值 ÷ 100 × 实际冰结效果；冰结值 = 基础 10 点 + 「+N 冰结值上限」词缀合计，默认封顶 120 点，持有「冰结值可以突破最大上限，最高 200 点」时封顶 200 点。" />
+                                   Text="计算口径：护甲减伤穿透直接从怪物护甲减伤比例扣除（可降到负值）；抗性穿透从对应系怪物抗性中扣除。计算页「击中」中的「怪物护甲减伤」「怪物抗性（穿透后）」两行实时显示穿透后的减伤结果，点击查看来源明细。冰结增伤（仅冰霜元素，勾选「怪物被冰结」后生效）= 冰结值 ÷ 100 × 实际冰结效果；冰结值 = 基础 10 点 + 「+N 冰结值上限」词缀合计，默认封顶 120 点，持有「冰结值可以突破最大上限，最高 200 点」时封顶 200 点。麻痹增伤（仅闪电元素，勾选「怪物被麻痹」后生效）= 层数（1–10，默认 10）× 每层 5% × 实际麻痹效果（基础 100% + 「麻痹效果」词缀合计）；闪电击中施加麻痹概率、单次击中造成最大护盾与生命之和 10% 伤害补 1 层、默认 2 秒逐层独立计时由配置层数快照体现，静态计算不模拟。" />
                     </Border>
                 </StackPanel>
             </Border>

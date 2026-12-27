@@ -177,4 +177,18 @@ public static class GameConstants
 
     /// <summary>暴击幸运：暴击判定 roll 两次取高 → 暴击率 p 折算为 1 − (1 − p)^2。</summary>
     public const int CritLuckyRollCount = 2;
+
+    // ---------- 配置项：麻痹（2026-12-27 用户口径） ----------
+
+    /// <summary>麻痹：每层使敌人受到的闪电伤害额外 +5%（受「麻痹效果」缩放，独立额外乘区，仅闪电元素）。</summary>
+    public const double ParalysisExtraLightningDamagePercentPerStack = 5;
+
+    /// <summary>麻痹层数上限：10 层。</summary>
+    public const int MaxParalysisStacks = 10;
+
+    /// <summary>麻痹层数默认值（勾选「怪物被麻痹」时默认按上限 10 层计，可手动调低）。</summary>
+    public const int DefaultParalysisStacks = 10;
+
+    /// <summary>麻痹默认持续时间（秒）；静态计算不模拟逐层独立计时，仅作口径记录。</summary>
+    public const double ParalysisDurationSeconds = 2;
 }
