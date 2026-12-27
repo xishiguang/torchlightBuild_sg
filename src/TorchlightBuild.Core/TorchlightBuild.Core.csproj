@@ -26,6 +26,10 @@
     <EmbeddedResource Include="Data\equipment_affixes.json" LogicalName="TorchlightBuild.Core.Data.equipment_affixes.json" />
     <!-- 具体装备基底库（627 个带名称的装备基底及其固有词条）：由 tools/fetch_tlidb_equipment_bases.py 从装备类型页首个页签抓取生成 -->
     <EmbeddedResource Include="Data\equipment_bases.json" LogicalName="TorchlightBuild.Core.Data.equipment_bases.json" />
+    <!-- 渴瘾装备专属词缀库（10 件渴瘾肢体，基础词缀与打造词缀与正常装备独立）：由 tools/fetch_tlidb_vorax.py 抓取 tlidb.com/cn/Craft 与各渴瘾肢体详情页生成 -->
+    <EmbeddedResource Include="Data\vorax_affixes.json" LogicalName="TorchlightBuild.Core.Data.vorax_affixes.json" />
+    <!-- 渴瘾装备可缝合传奇装备清单与肢体定义：由 tools/fetch_tlidb_vorax.py 抓取各渴瘾肢体详情页「传奇品质」页签生成 -->
+    <EmbeddedResource Include="Data\vorax_stitch_legendaries.json" LogicalName="TorchlightBuild.Core.Data.vorax_stitch_legendaries.json" />
   </ItemGroup>
 
 </Project>

@@ -120,7 +120,10 @@ public sealed class EquipmentInstance
         EquipmentBaseDefinition? baseDefinition = null,
         EquipmentRarity rarity = EquipmentRarity.Crafted,
         LegendaryEquipmentDefinition? legendary = null,
-        string legendaryTier = LegendaryAffixTier.NormalTier)
+        string legendaryTier = LegendaryAffixTier.NormalTier,
+        VoraxLimbDefinition? voraxLimb = null,
+        LegendaryEquipmentDefinition? stitchedLegendary = null,
+        string stitchedLegendaryTier = LegendaryAffixTier.NormalTier)
     {
         if (string.IsNullOrWhiteSpace(instanceId))
         {
@@ -129,9 +132,17 @@ public sealed class EquipmentInstance
 
         ValidateItemLevel(itemLevel);
         ArgumentNullException.ThrowIfNull(definition);
-        EquipmentBaseDefinition resolvedBase = baseDefinition
-            ?? EquipmentBaseDatabase.Default.ByTypeId(definition.Id).FirstOrDefault()
-            ?? throw new InvalidOperationException($"装备类型 {definition.Name}（{definition.Id}）没有可用的具体装备基底。");
+
+        if (voraxLimb is not null && !string.Equals(definition.Id, voraxLimb.Id, StringComparison.Ordinal))
+        {
+            throw new ArgumentException($"渴瘾肢体 {voraxLimb.Name} 的定义 id 应为 {voraxLimb.Id}，实际 {definition.Id}。", nameof(voraxLimb));
+        }
+
+        EquipmentBaseDefinition resolvedBase = voraxLimb is not null
+            ? VoraxDatabase.Default.BaseOf(voraxLimb.Id)
+            : baseDefinition
+                ?? EquipmentBaseDatabase.Default.ByTypeId(definition.Id).FirstOrDefault()
+                ?? throw new InvalidOperationException($"装备类型 {definition.Name}（{definition.Id}）没有可用的具体装备基底。");
         if (!string.Equals(resolvedBase.TypeId, definition.Id, StringComparison.Ordinal))
         {
             throw new ArgumentException($"基底 {resolvedBase.Name} 属于类型 {resolvedBase.TypeId}，不能用于类型 {definition.Id}。", nameof(baseDefinition));
@@ -150,14 +161,25 @@ public sealed class EquipmentInstance
             throw new ArgumentException($"传奇装备词缀等级只能是 {LegendaryAffixTier.NormalTier}（T1）或 {LegendaryAffixTier.CorrodedTier}（T0），实际「{legendaryTier}」。", nameof(legendaryTier));
         }
 
+        string normalizedStitchTier = (stitchedLegendaryTier ?? string.Empty).Trim();
+        ValidateStitchedLegendary(voraxLimb, stitchedLegendary, normalizedStitchTier);
+
         InstanceId = instanceId;
         Definition = definition;
         Base = resolvedBase;
         Legendary = legendary;
         LegendaryTier = legendary is not null ? normalizedTier : LegendaryAffixTier.NormalTier;
+        VoraxLimb = voraxLimb;
+        StitchedLegendary = stitchedLegendary;
+        StitchedLegendaryTier = stitchedLegendary is not null ? normalizedStitchTier : string.Empty;
         ItemLevel = legendary is not null ? Math.Clamp(legendary.RequiredLevel, MinItemLevel, MaxItemLevel) : itemLevel;
-        Rarity = legendary is not null ? EquipmentRarity.Legendary : rarity;
-        AffixSet = affixSet ?? EquipmentAffixDatabase.Default.Find(definition.Id);
+        Rarity = legendary is not null ? EquipmentRarity.Legendary
+            : voraxLimb is not null ? EquipmentRarity.Vorax
+            : rarity;
+        AffixSet = voraxLimb is not null
+            ? VoraxDatabase.Default.AffixSetOf(voraxLimb.Id)
+                ?? throw new InvalidOperationException($"渴瘾肢体 {voraxLimb.Name} 没有专属词缀库。")
+            : affixSet ?? EquipmentAffixDatabase.Default.Find(definition.Id);
     }
 
     /// <summary>实例唯一 id（由 <see cref="EquipmentLoadout"/> 按序号生成，如 <c>e1</c>、<c>e2</c>；未保存草稿为临时 id）。</summary>
@@ -194,7 +216,26 @@ public sealed class EquipmentInstance
             return (e.Affix.FindTier(LegendaryTier) ?? e.Affix.T1).Text;
         }).ToList();
 
-    /// <summary>装备品质：打造装备默认 <see cref="EquipmentRarity.Crafted"/>（粉色），传奇装备为 <see cref="EquipmentRarity.Legendary"/>（暗金色）。</summary>
+    /// <summary>渴瘾肢体定义（非 <c>null</c> 时表示渴瘾装备，使用独立词缀库，名称红色，最多同时穿戴 1 件）。</summary>
+    public VoraxLimbDefinition? VoraxLimb { get; }
+
+    /// <summary>是否渴瘾装备。</summary>
+    public bool IsVorax => VoraxLimb is not null;
+
+    /// <summary>已选的缝合传奇装备（仅渴瘾装备可选一件；其真实词缀可加入前 / 后缀槽）。</summary>
+    public LegendaryEquipmentDefinition? StitchedLegendary { get; private set; }
+
+    /// <summary>缝合传奇装备所选词缀等级：<c>1</c>（T1 普通档）/ <c>0</c>（T0 侵蚀档）；未选为空字符串。</summary>
+    public string StitchedLegendaryTier { get; private set; }
+
+    /// <summary>缝合传奇装备词缀等级徽标（<c>T1</c> / <c>T0</c>）；未选为空。</summary>
+    public string StitchedLegendaryTierLabel => StitchedLegendary is null ? string.Empty : "T" + StitchedLegendaryTier;
+
+    /// <summary>缝合传奇装备中的真实词缀（占位文本不可选入槽位）。</summary>
+    public IReadOnlyList<LegendaryAffixDefinition> StitchedLegendaryAffixes => StitchedLegendary?.Affixes
+        ?? Array.Empty<LegendaryAffixDefinition>();
+
+    /// <summary>装备品质：打造装备默认 <see cref="EquipmentRarity.Crafted"/>（粉色），传奇装备 <see cref="EquipmentRarity.Legendary"/>（暗金色），渴瘾装备 <see cref="EquipmentRarity.Vorax"/>（红色）。</summary>
     public EquipmentRarity Rarity { get; private set; }
 
     /// <summary>设置装备品质（影响名称颜色展示）。</summary>
@@ -473,10 +514,107 @@ public sealed class EquipmentInstance
     public bool SetSuffixTier(int slotIndex, EquipmentAffixTier tier)
         => SetTier(_suffixes, slotIndex, tier);
 
+    /// <summary>选择 / 更换 / 清空渴瘾装备的缝合传奇装备（必须在可缝合清单内，并指定 T1 普通档或 T0 侵蚀档）；更换时自动清空旧缝合传奇已放入前 / 后缀的词缀。</summary>
+    public bool SetStitchedLegendary(LegendaryEquipmentDefinition? legendary, string legendaryTier = LegendaryAffixTier.NormalTier)
+    {
+        string normalizedTier = (legendaryTier ?? string.Empty).Trim();
+        ValidateStitchedLegendary(VoraxLimb, legendary, normalizedTier);
+        if (legendary is not null && !IsVorax)
+        {
+            return false;
+        }
+
+        StitchedLegendary = legendary;
+        StitchedLegendaryTier = legendary is not null ? normalizedTier : string.Empty;
+        for (int i = 0; i < CraftedSlotCount; i++)
+        {
+            if (_prefixes[i]?.Affix.IsStitchedLegendary == true)
+            {
+                _prefixes[i] = null;
+            }
+
+            if (_suffixes[i]?.Affix.IsStitchedLegendary == true)
+            {
+                _suffixes[i] = null;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>把所选缝合传奇装备的一条词缀放入渴瘾装备前缀槽（0 ~ 2），默认取所选 T1 / T0 档。</summary>
+    public bool SetStitchedPrefix(int slotIndex, LegendaryAffixDefinition affix, string? tierLabel = null, IReadOnlyList<double>? rollValues = null)
+        => SetStitchedCrafted(_prefixes, slotIndex, affix, EquipmentAffixCategory.Prefix, tierLabel, rollValues);
+
+    /// <summary>把所选缝合传奇装备的一条词缀放入渴瘾装备后缀槽（0 ~ 2），默认取所选 T1 / T0 档。</summary>
+    public bool SetStitchedSuffix(int slotIndex, LegendaryAffixDefinition affix, string? tierLabel = null, IReadOnlyList<double>? rollValues = null)
+        => SetStitchedCrafted(_suffixes, slotIndex, affix, EquipmentAffixCategory.Suffix, tierLabel, rollValues);
+
+    private static void ValidateStitchedLegendary(
+        VoraxLimbDefinition? limb,
+        LegendaryEquipmentDefinition? legendary,
+        string normalizedTier)
+    {
+        if (legendary is null)
+        {
+            return;
+        }
+
+        if (limb is null)
+        {
+            throw new InvalidOperationException("只有渴瘾装备才能选择缝合传奇装备。");
+        }
+
+        if (!string.Equals(normalizedTier, LegendaryAffixTier.NormalTier, StringComparison.Ordinal)
+            && !string.Equals(normalizedTier, LegendaryAffixTier.CorrodedTier, StringComparison.Ordinal))
+        {
+            throw new ArgumentException($"缝合传奇词缀等级只能是 {LegendaryAffixTier.NormalTier}（T1）或 {LegendaryAffixTier.CorrodedTier}（T0），实际「{normalizedTier}」。", nameof(normalizedTier));
+        }
+
+        if (!VoraxDatabase.Default.IsLegendaryAllowed(limb, legendary))
+        {
+            throw new ArgumentException($"传奇装备 {legendary.Name} 不在 {limb.Name} 的可缝合清单中（{limb.StitchHint}）。", nameof(legendary));
+        }
+    }
+
+    private bool SetStitchedCrafted(
+        EquipmentAffixChoice?[] target,
+        int slotIndex,
+        LegendaryAffixDefinition affix,
+        EquipmentAffixCategory expectedCategory,
+        string? tierLabel,
+        IReadOnlyList<double>? rollValues)
+    {
+        if (!IsVorax || StitchedLegendary is null || affix is null
+            || !string.Equals(affix.ItemId, StitchedLegendary.Id, StringComparison.Ordinal)
+            || slotIndex < 0 || slotIndex >= CraftedSlotCount)
+        {
+            return false;
+        }
+
+        string tier = tierLabel ?? StitchedLegendaryTier;
+        LegendaryAffixTier? legendaryTier = affix.FindTier(tier);
+        if (legendaryTier is null)
+        {
+            return false;
+        }
+
+        EquipmentAffixDefinition definition = EquipmentAffixDefinition.ForStitchedLegendary(affix, legendaryTier, expectedCategory);
+        if (IsAffixSelectedElsewhere(definition, expectedCategory, slotIndex))
+        {
+            return false;
+        }
+
+        target[slotIndex] = new EquipmentAffixChoice(definition, definition.BestTier, rollValues);
+        return true;
+    }
+
     /// <summary>复制一份独立的草稿副本（基底、词缀库、物品等级与全部词缀槽一致，后续修改互不影响）。</summary>
     public EquipmentInstance CreateCopy(string instanceId)
     {
-        var copy = new EquipmentInstance(instanceId, Definition, AffixSet, ItemLevel, Base, Rarity, Legendary, LegendaryTier);
+        var copy = new EquipmentInstance(
+            instanceId, Definition, AffixSet, ItemLevel, Base, Rarity, Legendary, LegendaryTier,
+            VoraxLimb, StitchedLegendary, StitchedLegendaryTier);
         copy.CopyCraftFrom(this);
         return copy;
     }
@@ -493,6 +631,13 @@ public sealed class EquipmentInstance
         ValidateItemLevel(other.ItemLevel);
         ItemLevel = other.ItemLevel;
         Rarity = other.Rarity;
+        if (IsVorax)
+        {
+            ValidateStitchedLegendary(VoraxLimb, other.StitchedLegendary, other.StitchedLegendaryTier);
+            StitchedLegendary = other.StitchedLegendary;
+            StitchedLegendaryTier = other.StitchedLegendaryTier;
+        }
+
         for (int i = 0; i < BaseAffixSlotCount; i++)
         {
             _baseAffixes[i] = other._baseAffixes[i];
@@ -748,6 +893,21 @@ public sealed class EquipmentLoadout
         return instance;
     }
 
+    /// <summary>创建一件尚未入库的渴瘾装备草稿（使用其专属词缀库，名称红色，默认物品等级 100）。</summary>
+    public EquipmentInstance CreateVoraxDraft(VoraxLimbDefinition limb, int itemLevel = EquipmentInstance.DefaultItemLevel)
+    {
+        ArgumentNullException.ThrowIfNull(limb);
+        VoraxDatabase db = VoraxDatabase.Default;
+        return new EquipmentInstance(
+            "draft",
+            db.DefinitionOf(limb.Id),
+            db.AffixSetOf(limb.Id),
+            itemLevel,
+            db.BaseOf(limb.Id),
+            EquipmentRarity.Vorax,
+            voraxLimb: limb);
+    }
+
     /// <summary>创建一份尚未入库的装备草稿（不写入装备库，供词缀编辑窗口修改并在点「保存装备」时提交）。</summary>
     public EquipmentInstance CreateDraft(EquipmentBaseDefinition baseDefinition, int itemLevel = EquipmentInstance.DefaultItemLevel)
     {
@@ -769,14 +929,13 @@ public sealed class EquipmentLoadout
     public bool TryCommitNewDraft(EquipmentInstance draft, out EquipmentInstance? saved)
     {
         saved = null;
-        if (draft is null || !draft.CanSave || _database.Find(draft.Base.TypeId) is null)
+        if (draft is null || !draft.CanSave
+            || (!draft.IsVorax && _database.Find(draft.Base.TypeId) is null))
         {
             return false;
         }
 
-        EquipmentDefinition definition = _database.Find(draft.Base.TypeId)!;
-        var instance = new EquipmentInstance($"e{++_nextSequence}", definition, draft.AffixSet, draft.ItemLevel, draft.Base);
-        instance.CopyCraftFrom(draft);
+        EquipmentInstance instance = draft.CreateCopy($"e{++_nextSequence}");
         _library.Add(instance);
         saved = instance;
         return true;
@@ -865,15 +1024,32 @@ public sealed class EquipmentLoadout
         return slot == Weapon2Slot && IsWeaponCategory(category) && HasTwoHandInWeapon1;
     }
 
-    /// <summary>装备库中可放入指定槽位的候选物品（排除被双手武器规则限制的武器2武器候选）。</summary>
+    /// <summary>已装备的渴瘾装备件数（0 或 1）。</summary>
+    public int EquippedVoraxCount => _equipped.Count(e => e?.IsVorax == true);
+
+    /// <summary>是否已装备一件渴瘾装备（此时不能再装备第二件渴瘾装备）。</summary>
+    public bool HasEquippedVorax => EquippedVoraxCount >= VoraxDatabase.Default.MaxEquipped;
+
+    /// <summary>渴瘾装备唯一穿戴规则说明：最多同时穿戴 1 件渴瘾装备。</summary>
+    public const string VoraxRestrictionText = "最多同时穿戴 1 件渴瘾装备，请先卸下已装备的渴瘾装备";
+
+    /// <summary>判断指定渴瘾装备实例当前是否因「只能带一件渴瘾装备」规则被禁止放入指定槽位（同槽位替换不受限）。</summary>
+    public bool IsBlockedByVoraxRule(EquipmentInstance item, int slot)
+    {
+        ValidateSlot(slot);
+        return item.IsVorax && _equipped.Select((e, i) => (e, i)).Any(x => x.i != slot && x.e?.IsVorax == true);
+    }
+
+    /// <summary>装备库中可放入指定槽位的候选物品（排除被双手武器规则限制的武器2武器候选与第二件渴瘾装备）。</summary>
     public IReadOnlyList<EquipmentInstance> CandidatesForSlot(int slot)
     {
         ValidateSlot(slot);
         return _library.Where(i => IsCategoryAllowed(slot, i.Definition.Category)
-            && !IsBlockedByTwoHandRule(slot, i.Definition.Category)).ToList();
+            && !IsBlockedByTwoHandRule(slot, i.Definition.Category)
+            && !IsBlockedByVoraxRule(i, slot)).ToList();
     }
 
-    /// <summary>判断指定装备库实例当前能否装备到指定槽位（部位分类匹配 + 不违反双手武器规则）。</summary>
+    /// <summary>判断指定装备库实例当前能否装备到指定槽位（部位分类匹配 + 不违反双手武器与渴瘾唯一规则）。</summary>
     public bool CanEquip(string instanceId, int slot)
     {
         ValidateSlot(slot);
@@ -884,12 +1060,14 @@ public sealed class EquipmentLoadout
         }
 
         EquipmentCategory category = _library[index].Definition.Category;
-        return IsCategoryAllowed(slot, category) && !IsBlockedByTwoHandRule(slot, category);
+        return IsCategoryAllowed(slot, category)
+            && !IsBlockedByTwoHandRule(slot, category)
+            && !IsBlockedByVoraxRule(_library[index], slot);
     }
 
     /// <summary>
     /// 把装备库中的指定实例装备到某槽位：实例仍保留在装备库中；若它已装备在其他槽位，则先从原槽位移除再装入新槽位。
-    /// 实例不在装备库、分类与该槽位不匹配，或违反「武器1持双手武器时武器2不能带武器」规则时返回 <c>false</c>（不改变任何状态）。
+    /// 实例不在装备库、分类与该槽位不匹配，或违反「武器1持双手武器时武器2不能带武器」「最多同时穿戴 1 件渴瘾装备」规则时返回 <c>false</c>（不改变任何状态）。
     /// 当把双手武器装入武器1时，若武器2原本装备了武器（单手 / 双手），会自动卸下武器2的武器（仍保留在装备库）。
     /// </summary>
     public bool Equip(string instanceId, int slot)
@@ -903,7 +1081,8 @@ public sealed class EquipmentLoadout
 
         EquipmentInstance item = _library[index];
         if (!IsCategoryAllowed(slot, item.Definition.Category)
-            || IsBlockedByTwoHandRule(slot, item.Definition.Category))
+            || IsBlockedByTwoHandRule(slot, item.Definition.Category)
+            || IsBlockedByVoraxRule(item, slot))
         {
             return false;
         }
@@ -929,7 +1108,7 @@ public sealed class EquipmentLoadout
         return true;
     }
 
-    /// <summary>自动装备：已穿戴则保持不变；否则优先放入第一个可兼容的空槽位，若兼容槽位都已满则替换第一个兼容槽位（跳过被双手武器规则限制的槽位）。</summary>
+    /// <summary>自动装备：已穿戴则保持不变；否则优先放入第一个可兼容的空槽位，若兼容槽位都已满则替换第一个兼容槽位（跳过被双手武器 / 渴瘾唯一规则限制的槽位）。</summary>
     public bool EquipAuto(string instanceId)
     {
         int libraryIndex = FindLibraryIndex(instanceId);
@@ -947,11 +1126,14 @@ public sealed class EquipmentLoadout
             }
         }
 
-        EquipmentCategory category = _library[libraryIndex].Definition.Category;
+        EquipmentInstance item = _library[libraryIndex];
+        EquipmentCategory category = item.Definition.Category;
         int firstCompatible = -1;
         for (int slot = 0; slot < SlotCount; slot++)
         {
-            if (!IsCategoryAllowed(slot, category) || IsBlockedByTwoHandRule(slot, category))
+            if (!IsCategoryAllowed(slot, category)
+                || IsBlockedByTwoHandRule(slot, category)
+                || IsBlockedByVoraxRule(item, slot))
             {
                 continue;
             }

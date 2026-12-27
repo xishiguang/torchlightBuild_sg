@@ -13,10 +13,17 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
 {
     private readonly Action _close;
     private readonly Func<bool> _onSave;
+    private readonly LegendaryEquipmentDatabase _legendaryDatabase;
+    private readonly VoraxDatabase _voraxDatabase;
     private bool _isPickerOpen;
     private EquipmentAffixCategory _pickCategory = EquipmentAffixCategory.Prefix;
     private int _pickSlotIndex;
     private EquipmentAffixLibraryKind? _selectedLibrary;
+    private bool _isStitchedLegendaryFilterActive;
+    private bool _isStitchDialogOpen;
+    private bool _isStitchTierDialogOpen;
+    private EquipmentLegendaryOptionViewModel? _selectedStitchLegendary;
+    private EquipmentLegendaryTierOptionViewModel? _selectedStitchTierOption;
     private string _searchQuery = string.Empty;
     private bool _closed;
 
@@ -28,6 +35,8 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
             .ToList();
         _close = close ?? throw new ArgumentNullException(nameof(close));
         _onSave = onSave ?? throw new ArgumentNullException(nameof(onSave));
+        _legendaryDatabase = LegendaryEquipmentDatabase.Default;
+        _voraxDatabase = VoraxDatabase.Default;
         AffixSet = instance.AffixSet ?? EquipmentAffixDatabase.Default.Find(instance.Base.TypeId)
             ?? throw new InvalidOperationException($"找不到装备类型 {instance.Base.TypeName} 的词缀库。");
 
@@ -54,6 +63,26 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
         };
         LibraryFilters[0].IsSelected = true;
 
+        StitchLegendaryOptions = new ObservableCollection<EquipmentLegendaryOptionViewModel>();
+        StitchTierOptions = new ObservableCollection<EquipmentLegendaryTierOptionViewModel>();
+        if (IsVorax)
+        {
+            foreach (string id in _voraxDatabase.AllowedLegendaryIds(instance.VoraxLimb!))
+            {
+                if (_legendaryDatabase.Find(id) is { } definition)
+                {
+                    StitchLegendaryOptions.Add(new EquipmentLegendaryOptionViewModel(definition, SelectStitchLegendary));
+                }
+            }
+        }
+
+        OpenStitchDialogCommand = new RelayCommand(OpenStitchDialog);
+        CloseStitchDialogCommand = new RelayCommand(() => IsStitchDialogOpen = false);
+        BackFromStitchTierCommand = new RelayCommand(() => IsStitchTierDialogOpen = false);
+        ClearStitchedLegendaryCommand = new RelayCommand(ClearStitchedLegendary, () => HasStitchedLegendary);
+        ConfirmStitchTierCommand = new RelayCommand(ConfirmStitchTier, () => _selectedStitchLegendary is not null && _selectedStitchTierOption is not null);
+        ToggleStitchedLegendaryFilterCommand = new RelayCommand(ToggleStitchedLegendaryFilter, () => HasStitchedLegendary);
+
         FilteredAffixes = new ObservableCollection<EquipmentAffixPickOptionViewModel>();
         RefreshAll();
     }
@@ -62,6 +91,77 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
     public EquipmentInstance Instance { get; }
 
     public EquipmentAffixSet AffixSet { get; }
+
+    public bool IsVorax => Instance.IsVorax;
+
+    public bool HasStitchedLegendary => Instance.StitchedLegendary is not null;
+
+    public string VoraxStitchHintText => Instance.VoraxLimb is { } limb
+        ? $"{limb.StitchHint} · 最多同时穿戴 1 件渴瘾装备"
+        : string.Empty;
+
+    public string StitchedLegendaryText => Instance.StitchedLegendary is { } legendary
+        ? $"已选缝合传奇：{legendary.Name}（{Instance.StitchedLegendaryTierLabel} · {legendary.AffixCount} 条词缀可加入前缀 / 后缀）"
+        : "尚未选择缝合传奇装备（可选 1 件）";
+
+    public bool IsStitchDialogOpen
+    {
+        get => _isStitchDialogOpen;
+        private set => SetProperty(ref _isStitchDialogOpen, value);
+    }
+
+    public bool IsStitchTierDialogOpen
+    {
+        get => _isStitchTierDialogOpen;
+        private set => SetProperty(ref _isStitchTierDialogOpen, value);
+    }
+
+    public ObservableCollection<EquipmentLegendaryOptionViewModel> StitchLegendaryOptions { get; }
+
+    public ObservableCollection<EquipmentLegendaryTierOptionViewModel> StitchTierOptions { get; }
+
+    public string SelectedStitchLegendaryTitleText => _selectedStitchLegendary is null
+        ? string.Empty
+        : $"已选：{_selectedStitchLegendary.Name}（{_selectedStitchLegendary.TypeName} · {_selectedStitchLegendary.RequiredLevelText}）";
+
+    public EquipmentLegendaryTierOptionViewModel? SelectedStitchTierOption
+    {
+        get => _selectedStitchTierOption;
+        set
+        {
+            if (value is null || !SetProperty(ref _selectedStitchTierOption, value))
+            {
+                return;
+            }
+
+            foreach (EquipmentLegendaryTierOptionViewModel option in StitchTierOptions)
+            {
+                option.IsSelected = ReferenceEquals(option, value);
+            }
+
+            ConfirmStitchTierCommand.RaiseCanExecuteChanged();
+        }
+    }
+
+    public bool IsStitchedLegendaryFilterActive => _isStitchedLegendaryFilterActive;
+
+    public bool ShowStitchedLegendaryFilter => IsVorax && HasStitchedLegendary && _pickCategory.IsCraftable() && IsPickerOpen;
+
+    public string StitchedLegendaryFilterLabel => Instance.StitchedLegendary is { } legendary
+        ? $"缝合传奇：{legendary.Name}（{Instance.StitchedLegendaryTierLabel}）"
+        : string.Empty;
+
+    public ICommand OpenStitchDialogCommand { get; }
+
+    public ICommand CloseStitchDialogCommand { get; }
+
+    public ICommand BackFromStitchTierCommand { get; }
+
+    public RelayCommand ClearStitchedLegendaryCommand { get; }
+
+    public RelayCommand ConfirmStitchTierCommand { get; }
+
+    public RelayCommand ToggleStitchedLegendaryFilterCommand { get; }
 
     public ICommand CloseCommand { get; }
 
@@ -93,9 +193,11 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
 
     public bool ShowNoInherentAffixes => !HasInherentAffixes;
 
-    public string RuleText => Instance.IsPriceless
-        ? $"珍品装备（物品等级 {Instance.ItemLevel}）：名称附（珍品）· 可选至臻词缀 · 基础词条最多 2 条 + 3 前缀 + 3 后缀 · 同一词缀不可重复选择"
-        : $"非珍品装备（物品等级 {Instance.ItemLevel}）：不可选基础词条与至臻词缀（物品等级 100 珍品装备解锁至臻与 2 条基础词条）· 3 前缀 + 3 后缀 · 同一词缀不可重复选择";
+    public string RuleText => IsVorax
+        ? $"渴瘾装备（红色 · 渴瘾专属词缀库 · 最多同时穿戴 1 件）：可选 1 件缝合传奇装备并在前 / 后缀中加入其词缀 · 物品等级 {Instance.ItemLevel} · 至臻与进阶各最多 2 条 · 同一词缀不可重复选择"
+        : Instance.IsPriceless
+            ? $"珍品装备（物品等级 {Instance.ItemLevel}）：名称附（珍品）· 可选至臻词缀 · 基础词条最多 2 条 + 3 前缀 + 3 后缀 · 同一词缀不可重复选择"
+            : $"非珍品装备（物品等级 {Instance.ItemLevel}）：不可选基础词条与至臻词缀（物品等级 100 珍品装备解锁至臻与 2 条基础词条）· 3 前缀 + 3 后缀 · 同一词缀不可重复选择";
 
     /// <summary>打造时可下拉选择的物品等级档位（100 / 86 / 82）。</summary>
     public IReadOnlyList<EquipmentCraftItemLevelOptionViewModel> ItemLevelOptions { get; }
@@ -137,7 +239,9 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
     public bool IsSaveBlocked => !CanSave;
 
     public string SaveBlockHintText => CanSave
-        ? "保存规则：至臻（仅物品等级 100 珍品可选）与进阶各最多 2 条；基础词条仅珍品可选、最多 2 条；同一词缀不可重复"
+        ? IsVorax
+            ? "保存规则：渴瘾专属词缀库 + 缝合传奇词缀（前 / 后缀）· 至臻与进阶各最多 2 条 · 基础词条仅珍品可选、最多 2 条 · 同一词缀不可重复"
+            : "保存规则：至臻（仅物品等级 100 珍品可选）与进阶各最多 2 条；基础词条仅珍品可选、最多 2 条；同一词缀不可重复"
         : "无法保存：" + string.Join("；", Instance.ValidateCraftLimits());
 
     public string BaseAffixSectionHintText => Instance.IsPriceless
@@ -168,7 +272,11 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
         _ => category.DisplayName(),
     };
 
-    public string PickerTitle => $"选择{LabelOf(_pickCategory)}（{Instance.Base.Name} · {Instance.Base.TypeName}词缀池）";
+    public string PickerTitle => _isStitchedLegendaryFilterActive && Instance.StitchedLegendary is { } legendary
+        ? $"选择{LabelOf(_pickCategory)}（缝合传奇：{legendary.Name} · {Instance.StitchedLegendaryTierLabel}）"
+        : IsVorax
+            ? $"选择{LabelOf(_pickCategory)}（{Instance.Base.Name} · 渴瘾专属词缀库）"
+            : $"选择{LabelOf(_pickCategory)}（{Instance.Base.Name} · {Instance.Base.TypeName}词缀池）";
 
     public bool ShowLibraryFilters => _pickCategory.IsCraftable();
 
@@ -178,12 +286,21 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
         private set => SetProperty(ref _searchQuery, value);
     }
 
-    public string PickerSummaryText => $"匹配 {FilteredAffixes.Count} 条（{LabelOf(_pickCategory)}池当前等级可出词缀）"
-        + (_pickCategory.IsCraftable()
-            ? $" · 物品等级 {Instance.ItemLevel} · 卡片下拉选 T 阶（含各档数值），右侧可调 roll 值（默认满值）· 当前 {LimitSummaryText} · 已被其他槽位选用的词缀不可重复选"
-            + (Instance.IsPriceless ? "" : " · 非珍品不可选至臻词缀（仅物品等级 100 可选）")
-            : $" · 基础词条最多 {Instance.MaxBaseAffixCount} 条（已放 {Instance.BaseAffixCount}/{Instance.MaxBaseAffixCount}）· 右侧可调 roll 值（默认满值）"
-            + (Instance.IsPriceless ? "（珍品装备）" : "（仅物品等级 100 珍品装备可选 2 条基础词条）"));
+    public string PickerSummaryText => _isStitchedLegendaryFilterActive
+        ? $"匹配 {FilteredAffixes.Count} 条（缝合传奇「{Instance.StitchedLegendary?.Name}」{Instance.StitchedLegendaryTierLabel} 词缀，可加入前缀或后缀槽）· 右侧可调 roll 值（默认满值）· 未被其他槽位选用的词缀均可选择"
+        : IsVorax
+            ? $"匹配 {FilteredAffixes.Count} 条（渴瘾专属{LabelOf(_pickCategory)}池当前等级可出词缀，与正常装备词缀库独立）"
+              + (_pickCategory.IsCraftable()
+                  ? $" · 物品等级 {Instance.ItemLevel} · 卡片下拉选 T 阶（含各档数值），右侧可调 roll 值（默认满值）· 当前 {LimitSummaryText} · 已被其他槽位选用的词缀不可重复选"
+                    + (Instance.IsPriceless ? "" : " · 非珍品不可选至臻词缀（仅物品等级 100 可选）")
+                  : $" · 基础词条最多 {Instance.MaxBaseAffixCount} 条（已放 {Instance.BaseAffixCount}/{Instance.MaxBaseAffixCount}）· 右侧可调 roll 值（默认满值）"
+                    + (Instance.IsPriceless ? "（珍品装备）" : "（仅物品等级 100 珍品装备可选 2 条基础词条）"))
+            : $"匹配 {FilteredAffixes.Count} 条（{LabelOf(_pickCategory)}池当前等级可出词缀）"
+              + (_pickCategory.IsCraftable()
+                  ? $" · 物品等级 {Instance.ItemLevel} · 卡片下拉选 T 阶（含各档数值），右侧可调 roll 值（默认满值）· 当前 {LimitSummaryText} · 已被其他槽位选用的词缀不可重复选"
+                    + (Instance.IsPriceless ? "" : " · 非珍品不可选至臻词缀（仅物品等级 100 可选）")
+                  : $" · 基础词条最多 {Instance.MaxBaseAffixCount} 条（已放 {Instance.BaseAffixCount}/{Instance.MaxBaseAffixCount}）· 右侧可调 roll 值（默认满值）"
+                    + (Instance.IsPriceless ? "（珍品装备）" : "（仅物品等级 100 珍品装备可选 2 条基础词条）"));
 
     public bool HasNoAffixMatch => FilteredAffixes.Count == 0;
 
@@ -281,9 +398,92 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
 
         _pickCategory = category;
         _pickSlotIndex = slotIndex;
+        _isStitchedLegendaryFilterActive = false;
         IsPickerOpen = true;
         OnPropertyChanged(nameof(PickerTitle));
         OnPropertyChanged(nameof(ShowLibraryFilters));
+        OnPropertyChanged(nameof(ShowStitchedLegendaryFilter));
+        RebuildAffixOptions();
+    }
+
+    private void OpenStitchDialog()
+    {
+        if (!IsVorax)
+        {
+            return;
+        }
+
+        _selectedStitchLegendary = null;
+        _selectedStitchTierOption = null;
+        StitchTierOptions.Clear();
+        IsStitchTierDialogOpen = false;
+        OnPropertyChanged(nameof(SelectedStitchLegendaryTitleText));
+        IsStitchDialogOpen = true;
+    }
+
+    private void SelectStitchLegendary(EquipmentLegendaryOptionViewModel option)
+    {
+        _selectedStitchLegendary = option;
+        StitchTierOptions.Clear();
+        StitchTierOptions.Add(new EquipmentLegendaryTierOptionViewModel(
+            option.Definition, LegendaryAffixTier.NormalTier, "普通档", "未侵蚀传奇词缀", SelectStitchTier));
+        StitchTierOptions.Add(new EquipmentLegendaryTierOptionViewModel(
+            option.Definition, LegendaryAffixTier.CorrodedTier, "侵蚀档", "侵蚀后的传奇词缀", SelectStitchTier));
+        _selectedStitchTierOption = StitchTierOptions[0];
+        StitchTierOptions[0].IsSelected = true;
+        OnPropertyChanged(nameof(SelectedStitchLegendaryTitleText));
+        OnPropertyChanged(nameof(SelectedStitchTierOption));
+        ConfirmStitchTierCommand.RaiseCanExecuteChanged();
+        IsStitchTierDialogOpen = true;
+    }
+
+    private void SelectStitchTier(EquipmentLegendaryTierOptionViewModel option) => SelectedStitchTierOption = option;
+
+    private void ConfirmStitchTier()
+    {
+        if (_selectedStitchLegendary is null || _selectedStitchTierOption is null)
+        {
+            return;
+        }
+
+        Instance.SetStitchedLegendary(_selectedStitchLegendary.Definition, _selectedStitchTierOption.Tier);
+        _isStitchedLegendaryFilterActive = false;
+        IsStitchTierDialogOpen = false;
+        IsStitchDialogOpen = false;
+        RefreshAll();
+    }
+
+    private void ClearStitchedLegendary()
+    {
+        if (!Instance.SetStitchedLegendary(null))
+        {
+            return;
+        }
+
+        _isStitchedLegendaryFilterActive = false;
+        RefreshAll();
+    }
+
+    private void ToggleStitchedLegendaryFilter()
+    {
+        if (!HasStitchedLegendary)
+        {
+            return;
+        }
+
+        _isStitchedLegendaryFilterActive = !_isStitchedLegendaryFilterActive;
+        if (_isStitchedLegendaryFilterActive)
+        {
+            LibraryFilters[0].IsSelected = true;
+            _selectedLibrary = null;
+            foreach (EquipmentAffixLibraryFilterViewModel item in LibraryFilters)
+            {
+                item.IsSelected = ReferenceEquals(item, LibraryFilters[0]);
+            }
+        }
+
+        OnPropertyChanged(nameof(IsStitchedLegendaryFilterActive));
+        OnPropertyChanged(nameof(PickerTitle));
         RebuildAffixOptions();
     }
 
@@ -296,11 +496,14 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
     private void SelectLibraryFilter(EquipmentAffixLibraryFilterViewModel filter)
     {
         _selectedLibrary = filter.Kind;
+        _isStitchedLegendaryFilterActive = false;
         foreach (EquipmentAffixLibraryFilterViewModel item in LibraryFilters)
         {
             item.IsSelected = ReferenceEquals(item, filter);
         }
 
+        OnPropertyChanged(nameof(IsStitchedLegendaryFilterActive));
+        OnPropertyChanged(nameof(PickerTitle));
         RebuildAffixOptions();
     }
 
@@ -310,16 +513,27 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
         string[] keywords = _searchQuery
             .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-        IEnumerable<EquipmentAffixDefinition> source = PoolForPick;
-        if (_pickCategory.IsCraftable())
+        IEnumerable<EquipmentAffixDefinition> source;
+        if (_isStitchedLegendaryFilterActive && _pickCategory.IsCraftable() && Instance.StitchedLegendary is { } stitched)
         {
-            source = source.Where(a => a.HasAvailableTier(Instance.ItemLevel)
-                && (!a.IsPinnacle || Instance.IsPriceless));
+            string tierLabel = Instance.StitchedLegendaryTier;
+            source = stitched.Affixes.Select(a =>
+                EquipmentAffixDefinition.ForStitchedLegendary(
+                    a, a.FindTier(tierLabel) ?? a.T1, _pickCategory));
         }
-
-        if (_pickCategory.IsCraftable() && _selectedLibrary is { } library)
+        else
         {
-            source = source.Where(a => a.Library == library);
+            source = PoolForPick;
+            if (_pickCategory.IsCraftable())
+            {
+                source = source.Where(a => a.HasAvailableTier(Instance.ItemLevel)
+                    && (!a.IsPinnacle || Instance.IsPriceless));
+            }
+
+            if (_pickCategory.IsCraftable() && _selectedLibrary is { } library)
+            {
+                source = source.Where(a => a.Library == library);
+            }
         }
 
         foreach (string keyword in keywords)
@@ -354,13 +568,29 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
             return;
         }
 
-        bool ok = _pickCategory switch
+        bool ok;
+        if (_isStitchedLegendaryFilterActive && _pickCategory.IsCraftable() && Instance.StitchedLegendary is { } stitched)
         {
-            EquipmentAffixCategory.Base => Instance.SetBaseAffix(_pickSlotIndex, affix, rollValues),
-            EquipmentAffixCategory.Prefix => Instance.SetPrefix(_pickSlotIndex, affix, tier.Tier, rollValues),
-            EquipmentAffixCategory.Suffix => Instance.SetSuffix(_pickSlotIndex, affix, tier.Tier, rollValues),
-            _ => false,
-        };
+            LegendaryAffixDefinition? legendaryAffix = stitched.FindAffixByModifierId(tier.ModifierId);
+            ok = _pickCategory switch
+            {
+                EquipmentAffixCategory.Prefix => legendaryAffix is not null
+                    && Instance.SetStitchedPrefix(_pickSlotIndex, legendaryAffix, tier.Tier, rollValues),
+                EquipmentAffixCategory.Suffix => legendaryAffix is not null
+                    && Instance.SetStitchedSuffix(_pickSlotIndex, legendaryAffix, tier.Tier, rollValues),
+                _ => false,
+            };
+        }
+        else
+        {
+            ok = _pickCategory switch
+            {
+                EquipmentAffixCategory.Base => Instance.SetBaseAffix(_pickSlotIndex, affix, rollValues),
+                EquipmentAffixCategory.Prefix => Instance.SetPrefix(_pickSlotIndex, affix, tier.Tier, rollValues),
+                EquipmentAffixCategory.Suffix => Instance.SetSuffix(_pickSlotIndex, affix, tier.Tier, rollValues),
+                _ => false,
+            };
+        }
 
         if (ok)
         {
@@ -422,6 +652,14 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
         OnPropertyChanged(nameof(ItemLevelHintText));
         OnPropertyChanged(nameof(TitleText));
         OnPropertyChanged(nameof(BaseTagText));
+        OnPropertyChanged(nameof(StitchedLegendaryText));
+        OnPropertyChanged(nameof(HasStitchedLegendary));
+        OnPropertyChanged(nameof(ShowStitchedLegendaryFilter));
+        OnPropertyChanged(nameof(StitchedLegendaryFilterLabel));
+        OnPropertyChanged(nameof(PickerTitle));
+        OnPropertyChanged(nameof(PickerSummaryText));
+        ClearStitchedLegendaryCommand.RaiseCanExecuteChanged();
+        ToggleStitchedLegendaryFilterCommand.RaiseCanExecuteChanged();
         NotifyLimitStateChanged();
     }
 }
@@ -503,7 +741,7 @@ public sealed class EquipmentAffixSlotEditorRowViewModel : ObservableObject
         : Choice?.DisplayText.Replace('\n', ' ') ?? $"空槽位（点击右侧按钮从{CategoryLabel}池添加）";
 
     public string AffixToolTip => Choice is { } choice
-        ? $"{CategoryLabel} · {(choice.Affix.Library?.DisplayName() ?? "基础词条池")}\n{choice.DisplayText}\n原始区间：{choice.Tier.Text}\n词缀模板：{choice.Affix.Template}"
+        ? $"{CategoryLabel} · {(choice.Affix.IsStitchedLegendary ? $"缝合传奇 {choice.TierLabel}" : choice.Affix.Library?.DisplayName() ?? "基础词条池")}\n{choice.DisplayText}\n原始区间：{choice.Tier.Text}\n词缀模板：{choice.Affix.Template}"
         : $"{SlotLabel}：尚未添加";
 
     private IReadOnlyList<EquipmentAffixRollFieldViewModel> _rollFields = Array.Empty<EquipmentAffixRollFieldViewModel>();
@@ -525,9 +763,11 @@ public sealed class EquipmentAffixSlotEditorRowViewModel : ObservableObject
 
     public string PickButtonText => IsSlotLocked ? "未解锁" : HasAffix ? "更换" : $"+ 添加{CategoryLabel}";
 
-    public string LibraryTagText => Choice?.Affix.Library?.DisplayName() ?? string.Empty;
+    public string LibraryTagText => Choice is { } choice
+        ? choice.Affix.IsStitchedLegendary ? "缝合传奇" : choice.Affix.Library?.DisplayName() ?? string.Empty
+        : string.Empty;
 
-    public bool HasLibraryTag => Choice?.Affix.Library is not null;
+    public bool HasLibraryTag => Choice is not null && (Choice.Affix.HasLibrary || Choice.Affix.IsStitchedLegendary);
 
     public ICommand PickCommand { get; }
 
@@ -682,7 +922,7 @@ public sealed class EquipmentAffixPickOptionViewModel : ObservableObject
 
     public IReadOnlyList<EquipmentAffixTierOptionViewModel> TierOptions { get; }
 
-    public bool ShowTierSelector => Affix.Category.IsCraftable();
+    public bool ShowTierSelector => Affix.Category.IsCraftable() && !Affix.IsStitchedLegendary;
 
     /// <summary>当前在选词缀卡上选定的 T 阶档位选项（单行下拉框双向绑定）。</summary>
     public EquipmentAffixTierOptionViewModel? SelectedTierOption
@@ -711,6 +951,11 @@ public sealed class EquipmentAffixPickOptionViewModel : ObservableObject
     {
         get
         {
+            if (Affix.IsStitchedLegendary)
+            {
+                return $"缝合传奇固定档位 · {SelectedTier.TierLabel}";
+            }
+
             if (!Affix.Category.IsCraftable())
             {
                 return $"基础词条档位 · {SelectedTier.TierLabel}";
@@ -728,13 +973,17 @@ public sealed class EquipmentAffixPickOptionViewModel : ObservableObject
     /// <summary>基础词条池不显示 T 阶下拉，直接显示固定档位数值文本。</summary>
     public bool ShowFixedTierText => !ShowTierSelector;
 
-    public string LibraryName => Affix.Library?.DisplayName() ?? (Affix.Category == EquipmentAffixCategory.Base ? "基础词条" : Affix.CategoryName);
+    public string LibraryName => Affix.IsStitchedLegendary
+        ? "缝合传奇"
+        : Affix.Library?.DisplayName() ?? (Affix.Category == EquipmentAffixCategory.Base ? "基础词条" : Affix.CategoryName);
 
-    public bool HasLibrary => Affix.HasLibrary;
+    public bool HasLibrary => Affix.HasLibrary || Affix.IsStitchedLegendary;
 
-    public string MetaText => Affix.Category.IsCraftable()
-        ? $"{TierOptions.Count}/{Affix.TierCount} 个 T 阶当前可选 · 下拉选 T 阶后右侧调 roll 值"
-        : $"基础词条 · {Affix.BestTier.TierLabel}";
+    public string MetaText => Affix.IsStitchedLegendary
+        ? $"缝合传奇固定档位 · {Affix.BestTier.TierLabel} · 右侧可调 roll 值"
+        : Affix.Category.IsCraftable()
+            ? $"{TierOptions.Count}/{Affix.TierCount} 个 T 阶当前可选 · 下拉选 T 阶后右侧调 roll 值"
+            : $"基础词条 · {Affix.BestTier.TierLabel}";
 
     public string SelectButtonToolTip => IsDuplicateBlocked
         ? $"该词缀已在{OccupiedSlotLabel}选用，同一装备不能选择两条相同词缀；如需调整请先清空原槽位"

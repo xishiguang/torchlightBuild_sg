@@ -5,7 +5,7 @@ using TorchlightBuild.Core.Equipment;
 namespace TorchlightBuild.App.ViewModels;
 
 /// <summary>
-/// 「装备」页：三栏布局 —— 左侧已装备槽位（下拉选择）、中间装备库（已保存的装备）、右侧「新增打造装备」与「新增传奇装备」入口。
+/// 「装备」页：三栏布局 —— 左侧已装备槽位（下拉选择）、中间装备库（已保存的装备）、右侧「新增打造装备」「新增传奇装备」「新增渴瘾装备」入口。
 /// 打造流程：新增打造装备 → 选择类型（11 大类）→ 选择具体装备基底（仅需求等级 ≥ 60，按需求等级倒序）
 /// → 确认基底开始打造（默认物品等级 100）→ 进入词缀编辑（草稿，可下拉切换物品等级 100 / 86 / 82）
 /// → 满足至臻 / 进阶各最多 2 条规则后点「保存装备」才入库。
@@ -22,6 +22,7 @@ public sealed class EquipmentViewModel : ObservableObject
     private readonly EquipmentDatabase _database;
     private readonly EquipmentBaseDatabase _baseDatabase;
     private readonly LegendaryEquipmentDatabase _legendaryDatabase;
+    private readonly VoraxDatabase _voraxDatabase;
     private EquipmentCategory? _selectedCraftCategory;
     private EquipmentBaseDefinition? _selectedCraftBase;
     private string _craftBaseSearchText = string.Empty;
@@ -32,6 +33,8 @@ public sealed class EquipmentViewModel : ObservableObject
     private bool _isLegendaryTierDialogOpen;
     private EquipmentLegendaryOptionViewModel? _selectedLegendaryOption;
     private EquipmentLegendaryTierOptionViewModel? _selectedLegendaryTierOption;
+    private bool _isVoraxDialogOpen;
+    private VoraxLimbDefinition? _selectedVoraxLimb;
     private string _addStatusText = "点击右侧「新增打造装备」，选择类型与具体基底后开始打造（默认物品等级 100，打造中可切换）";
     private bool _isAffixEditorOpen;
     private EquipmentAffixEditorViewModel? _affixEditor;
@@ -54,6 +57,7 @@ public sealed class EquipmentViewModel : ObservableObject
         _database = database ?? throw new ArgumentNullException(nameof(database));
         _baseDatabase = baseDatabase ?? throw new ArgumentNullException(nameof(baseDatabase));
         _legendaryDatabase = legendaryDatabase ?? LegendaryEquipmentDatabase.Default;
+        _voraxDatabase = VoraxDatabase.Default;
         Loadout = new EquipmentLoadout(_database);
 
         SlotRows = new ObservableCollection<EquipmentSlotRowViewModel>(
@@ -64,6 +68,8 @@ public sealed class EquipmentViewModel : ObservableObject
             EquipmentCategories.All.Select(category => new EquipmentCraftTypeOptionViewModel(
                 category, SelectCraftCategory)));
         CraftBaseOptions = new ObservableCollection<EquipmentCraftBaseOptionViewModel>();
+        VoraxLimbOptions = new ObservableCollection<EquipmentVoraxLimbOptionViewModel>(
+            _voraxDatabase.Limbs.Select(limb => new EquipmentVoraxLimbOptionViewModel(limb, SelectVoraxLimb)));
         LegendaryCategoryOptions = new ObservableCollection<EquipmentLegendaryCategoryOptionViewModel>(
             new[] { (EquipmentCategory?)null }.Concat(EquipmentCategories.All.Select(c => (EquipmentCategory?)c))
                 .Select(category => new EquipmentLegendaryCategoryOptionViewModel(
@@ -85,6 +91,9 @@ public sealed class EquipmentViewModel : ObservableObject
         ConfirmLegendaryTierCommand = new RelayCommand(
             _ => AddLegendaryToLibrary(),
             _ => _selectedLegendaryOption is not null && _selectedLegendaryTierOption is not null);
+        OpenVoraxDialogCommand = new RelayCommand(OpenVoraxDialog);
+        CloseVoraxDialogCommand = new RelayCommand(() => IsVoraxDialogOpen = false);
+        ConfirmVoraxCommand = new RelayCommand(ConfirmVorax, () => _selectedVoraxLimb is not null);
         CloseAffixEditorCommand = new RelayCommand(CloseAffixEditor);
         RefreshAll();
     }
@@ -159,6 +168,28 @@ public sealed class EquipmentViewModel : ObservableObject
 
     /// <summary>词缀等级选择弹窗中的可选档位（T1 普通档 / T0 侵蚀档）。</summary>
     public ObservableCollection<EquipmentLegendaryTierOptionViewModel> LegendaryTierOptions { get; }
+
+    /// <summary>新增渴瘾装备弹窗是否打开。</summary>
+    public bool IsVoraxDialogOpen
+    {
+        get => _isVoraxDialogOpen;
+        private set => SetProperty(ref _isVoraxDialogOpen, value);
+    }
+
+    public RelayCommand OpenVoraxDialogCommand { get; }
+
+    public RelayCommand CloseVoraxDialogCommand { get; }
+
+    public RelayCommand ConfirmVoraxCommand { get; }
+
+    /// <summary>10 件渴瘾肢体选项（各自带专属词缀库与可缝合传奇清单）。</summary>
+    public ObservableCollection<EquipmentVoraxLimbOptionViewModel> VoraxLimbOptions { get; }
+
+    public bool CanConfirmVorax => _selectedVoraxLimb is not null;
+
+    public string VoraxSelectionSummaryText => _selectedVoraxLimb is null
+        ? "请选择一件渴瘾肢体（渴瘾装备名称红色，最多同时穿戴 1 件）"
+        : $"已选：{_selectedVoraxLimb.Name}（{_selectedVoraxLimb.CategoryName}）· {_selectedVoraxLimb.StitchHint} · 最多同时穿戴 1 件渴瘾装备";
 
     /// <summary>传奇装备弹窗的大类筛选选项（第 1 项为「全部」，计数为传奇库中该大类数量）。</summary>
     public ObservableCollection<EquipmentLegendaryCategoryOptionViewModel> LegendaryCategoryOptions { get; }
@@ -452,6 +483,45 @@ public sealed class EquipmentViewModel : ObservableObject
         EquipmentInstance draft = Loadout.CreateDraft(_selectedCraftBase, EquipmentInstance.DefaultItemLevel);
         IsCraftDialogOpen = false;
         AddStatusText = $"正在打造：{draft.DisplayName}（物品等级 {draft.ItemLevel}，可在上方切换）—— 保存后才会写入装备库";
+        OpenAffixEditorCore(draft, sourceInstance: null);
+    }
+
+    private void OpenVoraxDialog()
+    {
+        _selectedVoraxLimb = null;
+        foreach (EquipmentVoraxLimbOptionViewModel option in VoraxLimbOptions)
+        {
+            option.IsSelected = false;
+        }
+
+        OnPropertyChanged(nameof(CanConfirmVorax));
+        OnPropertyChanged(nameof(VoraxSelectionSummaryText));
+        IsVoraxDialogOpen = true;
+    }
+
+    private void SelectVoraxLimb(VoraxLimbDefinition limb)
+    {
+        _selectedVoraxLimb = limb;
+        foreach (EquipmentVoraxLimbOptionViewModel option in VoraxLimbOptions)
+        {
+            option.IsSelected = ReferenceEquals(option.Limb, limb);
+        }
+
+        OnPropertyChanged(nameof(CanConfirmVorax));
+        OnPropertyChanged(nameof(VoraxSelectionSummaryText));
+        ConfirmVoraxCommand.RaiseCanExecuteChanged();
+    }
+
+    private void ConfirmVorax()
+    {
+        if (_selectedVoraxLimb is null)
+        {
+            return;
+        }
+
+        EquipmentInstance draft = Loadout.CreateVoraxDraft(_selectedVoraxLimb, EquipmentInstance.DefaultItemLevel);
+        IsVoraxDialogOpen = false;
+        AddStatusText = $"正在打造渴瘾装备：{draft.DisplayName}（红色 · 渴瘾专属词缀库 · 可选择 1 件缝合传奇装备）—— 保存后才会写入装备库";
         OpenAffixEditorCore(draft, sourceInstance: null);
     }
 
@@ -789,9 +859,18 @@ public sealed class EquipmentSlotRowViewModel : ObservableObject
             EquipmentInstance? equipped = loadout.GetEquipped(SlotIndex);
             Options = list;
             SelectedOption = list.FirstOrDefault(o => o.InstanceId == equipped?.InstanceId) ?? list[0];
-            RestrictionHintText = SlotIndex == EquipmentLoadout.Weapon2Slot && loadout.HasTwoHandInWeapon1
+            string restriction = SlotIndex == EquipmentLoadout.Weapon2Slot && loadout.HasTwoHandInWeapon1
                 ? "双手武器占用：武器2不可带武器（可选盾牌）"
                 : string.Empty;
+            if (restriction.Length == 0 && loadout.HasEquippedVorax
+                && loadout.Library.Any(i => i.IsVorax
+                    && EquipmentLoadout.IsCategoryAllowed(SlotIndex, i.Definition.Category)
+                    && loadout.IsBlockedByVoraxRule(i, SlotIndex)))
+            {
+                restriction = EquipmentLoadout.VoraxRestrictionText;
+            }
+
+            RestrictionHintText = restriction;
         }
         finally
         {
@@ -881,6 +960,36 @@ public sealed class EquipmentCraftTypeOptionViewModel : ObservableObject
     public EquipmentCategory Category { get; }
 
     public string Name { get; }
+
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set => SetProperty(ref _isSelected, value);
+    }
+
+    public RelayCommand SelectCommand { get; }
+}
+
+/// <summary>新增渴瘾装备弹窗中的一件渴瘾肢体选项（10 件，各自带专属词缀库与可缝合传奇清单）。</summary>
+public sealed class EquipmentVoraxLimbOptionViewModel : ObservableObject
+{
+    private bool _isSelected;
+
+    public EquipmentVoraxLimbOptionViewModel(VoraxLimbDefinition limb, Action<VoraxLimbDefinition> onSelect)
+    {
+        Limb = limb ?? throw new ArgumentNullException(nameof(limb));
+        SelectCommand = new RelayCommand(() => onSelect(limb));
+    }
+
+    public VoraxLimbDefinition Limb { get; }
+
+    public string Name => Limb.Name;
+
+    public string CategoryName => Limb.CategoryName;
+
+    public string SlotHint => Limb.SlotHint;
+
+    public string StitchHint => Limb.StitchHint;
 
     public bool IsSelected
     {
@@ -1118,6 +1227,9 @@ internal static class EquipmentFormatHelper
         var lines = new List<string>
         {
             $"装备名称：{instance.DisplayName}（{instance.Base.CategoryName} · {instance.Base.TypeName} · {instance.Base.RequiredLevelText}）",
+            instance.IsVorax
+                ? $"品质：渴瘾（红色 · 渴瘾专属词缀库 · 最多同时穿戴 1 件）· 缝合传奇：{(instance.StitchedLegendary is { } stitched ? $"{stitched.Name}（{instance.StitchedLegendaryTierLabel}）" : "未选择")}"
+                : $"品质：{instance.Rarity.DisplayName()}",
             instance.IsPriceless
                 ? $"物品等级：{instance.ItemLevel}（珍品：可选至臻词缀，最多 2 条基础词条）"
                 : $"物品等级：{instance.ItemLevel}（非珍品：不可选基础词条与至臻词缀）",

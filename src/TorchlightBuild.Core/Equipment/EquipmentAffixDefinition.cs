@@ -17,7 +17,8 @@ public sealed class EquipmentAffixDefinition
         EquipmentAffixCategory category,
         EquipmentAffixLibraryKind? library,
         string template,
-        IReadOnlyList<EquipmentAffixTier> tiers)
+        IReadOnlyList<EquipmentAffixTier> tiers,
+        bool isStitchedLegendary = false)
     {
         if (string.IsNullOrWhiteSpace(id))
         {
@@ -29,7 +30,7 @@ public sealed class EquipmentAffixDefinition
             throw new ArgumentException($"词缀 {id} 的文本模板（template）不能为空。", nameof(template));
         }
 
-        if (category.IsCraftable() && library is null)
+        if (category.IsCraftable() && library is null && !isStitchedLegendary)
         {
             throw new ArgumentException($"词缀 {id} 是{category.DisplayName()}，必须带词缀库（初阶 / 进阶 / 至臻词缀）。", nameof(library));
         }
@@ -67,8 +68,30 @@ public sealed class EquipmentAffixDefinition
         Id = id;
         Category = category;
         Library = library;
+        IsStitchedLegendary = isStitchedLegendary;
         Template = template;
         Tiers = new ReadOnlyCollection<EquipmentAffixTier>(tiers.ToList());
+    }
+
+    /// <summary>
+    /// 把缝合传奇装备的一条固定词缀包装成可放入渴瘾装备前缀 / 后缀槽的词缀定义。
+    /// 它不属于渴瘾打造词缀库（<see cref="Library"/> 为 <c>null</c>），只有所选 T1 / T0 一个档位。
+    /// </summary>
+    public static EquipmentAffixDefinition ForStitchedLegendary(
+        LegendaryAffixDefinition affix,
+        LegendaryAffixTier tier,
+        EquipmentAffixCategory category)
+    {
+        ArgumentNullException.ThrowIfNull(affix);
+        ArgumentNullException.ThrowIfNull(tier);
+        if (category is not (EquipmentAffixCategory.Prefix or EquipmentAffixCategory.Suffix))
+        {
+            throw new ArgumentException("缝合传奇词缀只能放入前缀或后缀槽。", nameof(category));
+        }
+
+        string id = $"stitched.{affix.ItemId}.{(category == EquipmentAffixCategory.Prefix ? "prefix" : "suffix")}.{tier.ModifierId}";
+        var slotTier = new EquipmentAffixTier(tier.Tier, tier.ModifierId, tier.Text, tier.Ranges, 0, 0);
+        return new EquipmentAffixDefinition(id, category, null, tier.Template, new[] { slotTier }, isStitchedLegendary: true);
     }
 
     /// <summary>全局唯一 id：<c>equipment.{装备id}.{prefix|suffix|base|corrosion}.{首档 modifierId}</c>。</summary>
@@ -83,8 +106,11 @@ public sealed class EquipmentAffixDefinition
     /// <summary>词缀库（初阶词缀 / 进阶词缀 / 至臻词缀）；基础词缀与侵蚀基底为 <c>null</c>。</summary>
     public EquipmentAffixLibraryKind? Library { get; }
 
-    /// <summary>是否带词缀库（前缀 / 后缀为 true）。</summary>
+    /// <summary>是否带词缀库（前缀 / 后缀为 true；缝合传奇词缀为 false）。</summary>
     public bool HasLibrary => Library is not null;
+
+    /// <summary>是否来自渴瘾装备缝合的传奇装备词缀（不属于打造词缀库，只有固定 T1 / T0 档）。</summary>
+    public bool IsStitchedLegendary { get; }
 
     /// <summary>是否是至臻词缀（只有物品等级 100 的珍品装备可以选择）。</summary>
     public bool IsPinnacle => Library == EquipmentAffixLibraryKind.Pinnacle;
