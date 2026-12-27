@@ -1,0 +1,267 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using TorchlightBuild.Core.Items;
+
+namespace TorchlightBuild.Core.Calculation;
+
+/// <summary>怪物属性（配置项）与穿透词缀结算后的对怪减伤结果。五元素索引沿用 <see cref="BasicFlatElements"/>（0 物理、1 火、2 冰、3 电、4 腐蚀）。</summary>
+public sealed record MonsterMitigationResult(
+    double MonsterArmor,
+    double RawArmorReductionPercent,
+    double ArmorPenetrationPercent,
+    double PhysicalArmorReductionPercent,
+    double NonPhysicalArmorReductionPercent,
+    double MonsterResistancePercent,
+    IReadOnlyList<double> ResistancePenetrationPercents,
+    IReadOnlyList<double> EffectiveResistancePercents,
+    IReadOnlyList<double> DamageTakenFactors,
+    IReadOnlyList<StatAffixContribution> ArmorPenetrationContributions,
+    IReadOnlyList<IReadOnlyList<StatAffixContribution>> ResistancePenetrationContributions)
+{
+    public double PhysicalTakenFactor => DamageTakenFactors[BasicFlatElements.Physical];
+
+    public double PhysicalEffectiveArmorReductionPercent => PhysicalArmorReductionPercent;
+
+    public double NonPhysicalEffectiveArmorReductionPercent => NonPhysicalArmorReductionPercent;
+}
+
+/// <summary>
+/// 对怪减伤结算（配置项怪物护甲 / 抗性 + 角色词缀中的护甲减伤穿透与抗性穿透）：
+/// <list type="bullet">
+///   <item>怪物原始护甲减伤 = min(80%, 怪物护甲 ÷ (0.9×怪物护甲 + 30000))（默认 27273 → 50%）；非物理伤害原始减伤先乘 60% 再扣护甲减伤穿透。</item>
+///   <item>护甲减伤穿透（百分点相加，乘天赋点数）直接从护甲减伤比例扣除，<b>可扣到负值</b>（负减伤放大承伤）。</item>
+///   <item>抗性穿透从怪物配置抗性中扣除对应元素点数（元素和腐蚀穿透作用于火/冰/电/腐蚀，元素穿透作用于火/冰/电，火/冰/电/腐蚀各自穿透只作用于对应系；区间取上限、乘天赋点数、排除召唤物等归属），可降到负抗性。</item>
+///   <item>承伤倍率（击中口径）：物理 = max(0, 1 − 穿透后物理护甲减伤%)；非物理 = max(0, (1 − 穿透后非物理护甲减伤%) × (1 − 穿透后抗性%/100))。</item>
+/// </list>
+/// </summary>
+public static class MonsterMitigationCalculator
+{
+    private const string NumAlternation =
+        @"(?:\(\s*(?<lo>[+-]?\d+(?:\.\d+)?)\s*[-~]\s*(?<hi>[+-]?\d+(?:\.\d+)?)\s*\)|(?<num>[+-]?\d+(?:\.\d+)?))";
+
+    private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(1);
+
+    private static readonly Regex TalentPointsBadgePattern = new(
+        @"^\s*(?<pts>\d+)\s*/\s*\d+\s*点",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    private static readonly Regex PenAfterPercentPattern = new(
+        @"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*%\s*(?<label>元素和腐蚀抗性穿透|元素抗性穿透|元素穿透|火焰抗性穿透|火焰穿透|冰冷抗性穿透|冰冷穿透|冰霜穿透|闪电抗性穿透|闪电穿透|腐蚀抗性穿透|腐蚀穿透|护甲减伤穿透)(?![\u4e00-\u9fff])",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    private static readonly Regex PenBeforePercentPattern = new(
+        @"伤害穿透\s*(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*%\s*(?<label>元素和腐蚀|元素|火焰|冰冷|冰霜|闪电|腐蚀)\s*抗性",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    private static readonly char[] ClauseSeparators = { '，', ',', '；', ';', '\n' };
+
+    public static MonsterMitigationResult Calculate(BuildAffixList list, double monsterArmor, double monsterResistancePercent)
+    {
+        ArgumentNullException.ThrowIfNull(list);
+
+        double armor = double.IsNaN(monsterArmor) || double.IsInfinity(monsterArmor) ? GameConstants.DefaultMonsterArmor : Math.Max(0, monsterArmor);
+        double baseRes = double.IsNaN(monsterResistancePercent) || double.IsInfinity(monsterResistancePercent)
+            ? GameConstants.DefaultMonsterResistancePercent
+            : monsterResistancePercent;
+
+        var armorPenContribs = new List<StatAffixContribution>();
+        var resPenContribs = new List<StatAffixContribution>[BasicFlatElements.Count];
+        for (int i = 0; i < resPenContribs.Length; i++)
+        {
+            resPenContribs[i] = new List<StatAffixContribution>();
+        }
+
+        foreach (BuildAffixGroup group in list.Groups)
+        {
+            foreach (BuildAffixLine line in group.Lines)
+            {
+                if (line.IsEmpty || string.IsNullOrWhiteSpace(line.Text) || !line.Text.Contains("穿透", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                int points = PointsMultiplier(line.TierBadge);
+                foreach (string rawLine in line.Text.Split('\n'))
+                {
+                    string segment = rawLine.Trim();
+                    if (!segment.Contains('%') || !segment.Contains("穿透", StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    foreach (Match m in PenAfterPercentPattern.Matches(segment))
+                    {
+                        if (IsExcludedSegment(segment, m.Index) || !TryReadPercentValue(segment, m, out double value))
+                        {
+                            continue;
+                        }
+
+                        string label = m.Groups["label"].Value;
+                        if (label == "护甲减伤穿透")
+                        {
+                            armorPenContribs.Add(CreateContribution(group, line, value, points, label));
+                            continue;
+                        }
+
+                        int[] targets = TargetsForLabel(label);
+                        var c = CreateContribution(group, line, value, points, label);
+                        foreach (int idx in targets)
+                        {
+                            resPenContribs[idx].Add(c);
+                        }
+                    }
+
+                    foreach (Match m in PenBeforePercentPattern.Matches(segment))
+                    {
+                        if (IsExcludedSegment(segment, m.Index) || !TryReadPercentValue(segment, m, out double value))
+                        {
+                            continue;
+                        }
+
+                        int[] targets = TargetsForLabel(m.Groups["label"].Value);
+                        var c = CreateContribution(group, line, value, points, "伤害穿透抗性");
+                        foreach (int idx in targets)
+                        {
+                            resPenContribs[idx].Add(c);
+                        }
+                    }
+                }
+            }
+        }
+
+        double armorPenPercent = Sum(armorPenContribs);
+        double rawArmorReductionPercent = Math.Min(
+            GameConstants.ArmorDamageReductionCap * 100.0,
+            ArmorFormula.MonsterReduction(armor) * 100.0);
+        double physArmorRed = Math.Min(GameConstants.ArmorDamageReductionCap * 100.0, rawArmorReductionPercent - armorPenPercent);
+        double nonPhysArmorRed = Math.Min(GameConstants.ArmorDamageReductionCap * 100.0, rawArmorReductionPercent * GameConstants.ArmorNonPhysicalEffectiveness - armorPenPercent);
+
+        var resPenValues = new double[BasicFlatElements.Count];
+        var effRes = new double[BasicFlatElements.Count];
+        var taken = new double[BasicFlatElements.Count];
+        var resPenLists = new IReadOnlyList<StatAffixContribution>[BasicFlatElements.Count];
+
+        for (int i = 0; i < BasicFlatElements.Count; i++)
+        {
+            resPenLists[i] = resPenContribs[i];
+            resPenValues[i] = i == BasicFlatElements.Physical ? 0 : Sum(resPenContribs[i]);
+            effRes[i] = i == BasicFlatElements.Physical ? 0 : baseRes - resPenValues[i];
+            if (i == BasicFlatElements.Physical)
+            {
+                taken[i] = Math.Max(0, 1.0 - physArmorRed / 100.0);
+            }
+            else
+            {
+                taken[i] = Math.Max(0, (1.0 - nonPhysArmorRed / 100.0) * (1.0 - effRes[i] / 100.0));
+            }
+        }
+
+        return new MonsterMitigationResult(
+            armor, rawArmorReductionPercent, armorPenPercent, physArmorRed, nonPhysArmorRed,
+            baseRes, resPenValues, effRes, taken, armorPenContribs, resPenLists);
+    }
+
+    private static int[] TargetsForLabel(string label)
+    {
+        switch (label)
+        {
+            case "元素和腐蚀抗性穿透":
+            case "元素和腐蚀":
+                return new[] { BasicFlatElements.Fire, BasicFlatElements.Cold, BasicFlatElements.Lightning, BasicFlatElements.Erosion };
+            case "元素抗性穿透":
+            case "元素穿透":
+            case "元素":
+                return new[] { BasicFlatElements.Fire, BasicFlatElements.Cold, BasicFlatElements.Lightning };
+            case "火焰穿透":
+            case "火焰抗性穿透":
+            case "火焰":
+                return new[] { BasicFlatElements.Fire };
+            case "冰冷穿透":
+            case "冰冷抗性穿透":
+            case "冰霜穿透":
+            case "冰冷":
+            case "冰霜":
+                return new[] { BasicFlatElements.Cold };
+            case "闪电穿透":
+            case "闪电抗性穿透":
+            case "闪电":
+                return new[] { BasicFlatElements.Lightning };
+            default:
+                return new[] { BasicFlatElements.Erosion };
+        }
+    }
+
+    private static bool TryReadPercentValue(string segment, Match m, out double value)
+    {
+        value = 0;
+        string numText = m.Groups["num"].Success ? m.Groups["num"].Value : m.Groups["hi"].Value;
+        if (!double.TryParse(numText, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed)
+            || double.IsNaN(parsed) || double.IsInfinity(parsed))
+        {
+            return false;
+        }
+
+        if (m.Groups["outer"].Value == "-")
+        {
+            parsed = -Math.Abs(parsed);
+        }
+        else if (m.Groups["outer"].Value == "+")
+        {
+            parsed = Math.Abs(parsed);
+        }
+
+        value = parsed;
+        return true;
+    }
+
+    private static bool IsExcludedSegment(string segment, int matchIndex)
+    {
+        string before = segment[..matchIndex];
+        int lastSep = -1;
+        foreach (char c in ClauseSeparators)
+        {
+            int idx = before.LastIndexOf(c);
+            if (idx > lastSep)
+            {
+                lastSep = idx;
+            }
+        }
+
+        string clause = lastSep >= 0 ? before[(lastSep + 1)..] : before;
+        return clause.Contains("召唤物", StringComparison.Ordinal)
+               || clause.Contains("魔灵", StringComparison.Ordinal)
+               || clause.Contains("智械", StringComparison.Ordinal)
+               || clause.Contains("宠物", StringComparison.Ordinal)
+               || clause.Contains("投射物穿透", StringComparison.Ordinal);
+    }
+
+    private static StatAffixContribution CreateContribution(
+        BuildAffixGroup group, BuildAffixLine line, double value, int points, string label)
+        => new(
+            group.SourceTab, group.ItemTitle, group.SourceBadge, line.SlotLabel, line.TierBadge,
+            line.Name, line.Text, StatAffixContributionKind.Percent, value, points, CustomLabel: label);
+
+    private static double Sum(IEnumerable<StatAffixContribution> items)
+    {
+        double sum = 0;
+        foreach (StatAffixContribution c in items)
+        {
+            sum += c.TotalValue;
+        }
+
+        return sum;
+    }
+
+    private static int PointsMultiplier(string tierBadge)
+    {
+        if (string.IsNullOrEmpty(tierBadge))
+        {
+            return 1;
+        }
+
+        Match match = TalentPointsBadgePattern.Match(tierBadge);
+        return match.Success && int.TryParse(match.Groups["pts"].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int points) && points > 0
+            ? points
+            : 1;
+    }
+}

@@ -41,4 +41,8 @@
         <views:PlaceholderView />
     </DataTemplate>
 
+    <DataTemplate DataType="{x:Type vm:ConfigViewModel}">
+        <views:ConfigView />
+    </DataTemplate>
+
 </ResourceDictionary>

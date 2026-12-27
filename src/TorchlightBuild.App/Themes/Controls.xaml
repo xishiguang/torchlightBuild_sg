@@ -98,6 +98,9 @@
             <DataTrigger Binding="{Binding Key}" Value="follower">
                 <Setter TargetName="TabIcon" Property="Data" Value="{StaticResource Icon.Follower}" />
             </DataTrigger>
+            <DataTrigger Binding="{Binding Key}" Value="config">
+                <Setter TargetName="TabIcon" Property="Data" Value="{StaticResource Icon.Config}" />
+            </DataTrigger>
             <DataTrigger Binding="{Binding Key}" Value="affix-library">
                 <Setter TargetName="TabIcon" Property="Data" Value="{StaticResource Icon.Library}" />
             </DataTrigger>
