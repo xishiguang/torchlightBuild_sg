@@ -191,10 +191,50 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             LinkedStat(DetailStatKind.SpellCritDamage, "法术暴击伤害", "#F2994A", "法术暴击伤害：基础 150% + 法术/通用暴击伤害词缀百分点"),
         };
 
-        RebuildSkillOptions();
-        RebuildOutputGroup();
+        // 性能优化：不在构造时全量计算词缀，等首次切换到「计算」页签时再按需计算
         _state.PropertyChanged += OnStateChanged;
+    }
+
+    private bool _isTabActive;
+    private bool _isDirty = true;
+
+    /// <summary>「计算」页签当前是否处于选中可见状态（非选中时不做后台词缀计算）。</summary>
+    public bool IsTabActive => _isTabActive;
+
+    /// <summary>已完成的全量词缀计算次数（性能诊断用）。</summary>
+    public int CalculationCount { get; private set; }
+
+    /// <summary>
+    /// 由主窗口页签选中状态驱动：切换到「计算」页时若有未计算变更则统一重算一次；
+    /// 切离「计算」页后只记录脏标记、关闭明细弹窗，不在后台实时重算。
+    /// </summary>
+    public void SetTabActive(bool isActive)
+    {
+        if (_isTabActive == isActive)
+        {
+            return;
+        }
+
+        _isTabActive = isActive;
+        if (isActive)
+        {
+            RefreshIfDirty();
+        }
+        else if (IsDetailOpen)
+        {
+            IsDetailOpen = false;
+        }
+    }
+
+    private void RefreshIfDirty()
+    {
+        if (!_isDirty)
+        {
+            return;
+        }
+
         Rebuild();
+        _isDirty = false;
     }
 
     private CalculatorStatValueViewModel LinkedStat(DetailStatKind kind, string name, string accentHex, string toolTip)
@@ -552,12 +592,23 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             or nameof(BuildState.Level)
             or nameof(BuildState.Skills))
         {
-            Rebuild();
+            if (_isTabActive)
+            {
+                Rebuild();
+                _isDirty = false;
+            }
+            else
+            {
+                // 不在「计算」页时只标记脏数据，零词缀计算开销；切回计算页时统一重算
+                _isDirty = true;
+            }
         }
     }
 
     private void Rebuild()
     {
+        CalculationCount++;
+
         // 刷新前记下当前展开 / 折叠状态，刷新后按页签 + 物品恢复，避免编辑词缀时节点弹回
         Dictionary<string, bool> tabExpanded = new();
         Dictionary<(string Tab, string Item), bool> itemExpanded = new();

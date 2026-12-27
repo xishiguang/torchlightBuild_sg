@@ -28,7 +28,15 @@ public sealed class MainViewModel : ObservableObject
         };
 
         AffixLibraryTab = CreateTab("affix-library", "词缀库", new AffixLibraryViewModel());
-        CalculatorTab = CreateTab("calculator", "计算", new CalculatorViewModel(_state));
+        var calculatorViewModel = new CalculatorViewModel(_state);
+        CalculatorTab = CreateTab("calculator", "计算", calculatorViewModel);
+        CalculatorTab.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(TabViewModel.IsSelected))
+            {
+                calculatorViewModel.SetTabActive(CalculatorTab.IsSelected);
+            }
+        };
 
         _selectedTab = LeftTabs[0];
         SyncSelection();
