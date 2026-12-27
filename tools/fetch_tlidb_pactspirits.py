@@ -8,7 +8,7 @@
 数据来源：
   - https://tlidb.com/cn/Pactspirit （列表页；Pactspirit /183）
   - 列表页内各战斗契灵详情页（用于补齐「进攻强化」与「提前解锁契约点」字段）
-  - 帮助手册：Plactsperit / Drop_Pactspirit / Regular_Pactspirit_Setting / Pact_Point / Pactspirit_Rally
+  - 帮助手册：Pactspirit / Drop_Pactspirit / Regular_Pactspirit_Setting / Pact_Point / Pactspirit_Rally
 
 约定：
   - 掉落契灵只作为数据录入（isBattle=false），不要求详情页。

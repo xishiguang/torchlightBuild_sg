@@ -28,4 +28,12 @@ public partial class PactSpiritView : UserControl
             viewModel.DropQuery = DropSearchBox.Text;
         }
     }
+
+    private void DestinySearchBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (ViewModel is { } viewModel)
+        {
+            viewModel.DestinyQuery = DestinySearchBox.Text;
+        }
+    }
 }
