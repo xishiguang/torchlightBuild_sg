@@ -166,4 +166,51 @@ public class SurvivalValueCalculatorTests
         // 3 点放大：5% * 3 = 15% 减伤 → M_all = 0.85
         Assert.Equal(0.85, r.GeneralReductionFactor, 6);
     }
+
+    [Fact]
+    public void EffectiveLifePool_IsPoolDividedByTypeDamageTakenFactor()
+    {
+        double armor = 30000;
+        double armorRaw = armor / (0.9 * armor + 30000);
+        double mAll = 0.8; // -20% 受到的伤害
+        SurvivalValueResult r = SurvivalValueCalculator.Calculate(
+            armor, ResistanceCalculator.Calculate(90, ListOf("+50% 火焰抗性", "-20% 受到的伤害")),
+            ListOf("+50% 火焰抗性", "-20% 受到的伤害"), effectiveLifePool: 20000);
+
+        Assert.Equal(10, r.Types.Count);
+        foreach (SurvivalDamageTypeResult t in r.Types)
+        {
+            Assert.Equal(20000 / t.DamageTakenFactor, t.EffectiveLifePool, 6);
+        }
+
+        SurvivalDamageTypeResult fireDot = r.TypeOf(SurvivalDamageElement.Fire, SurvivalDamageForm.Dot);
+        Assert.Equal(0.5 * mAll, fireDot.DamageTakenFactor, 6);
+        Assert.Equal(50000, fireDot.EffectiveLifePool, 6);
+
+        SurvivalDamageTypeResult fireHit = r.TypeOf(SurvivalDamageElement.Fire, SurvivalDamageForm.Hit);
+        double expectedFireHitD = (1 - armorRaw * 0.6) * 0.5 * mAll;
+        Assert.Equal(expectedFireHitD, fireHit.DamageTakenFactor, 6);
+        Assert.Equal(20000 / expectedFireHitD, fireHit.EffectiveLifePool, 6);
+    }
+
+    [Fact]
+    public void EffectiveLifePool_UsesPostConversionFactor_AndInfinityWhenFullyReduced()
+    {
+        BuildAffixList convList = ListOf("40% 受到的物理伤害转化为火焰伤害", "+50% 火焰抗性");
+        SurvivalValueResult conv = SurvivalValueCalculator.Calculate(
+            0, ResistanceCalculator.Calculate(90, convList), convList, effectiveLifePool: 10000);
+
+        // 物理击中：60% 剩余按物理承伤 0.6，40% 转火焰承伤 0.4*0.5=0.2 → D = 0.8
+        Assert.Equal(0.8, conv.TypeOf(SurvivalDamageElement.Physical, SurvivalDamageForm.Hit).DamageTakenFactor, 6);
+        Assert.Equal(12500, conv.TypeOf(SurvivalDamageElement.Physical, SurvivalDamageForm.Hit).EffectiveLifePool, 6);
+
+        BuildAffixList immuneList = ListOf("-100% 受到的伤害");
+        SurvivalValueResult immune = SurvivalValueCalculator.Calculate(
+            0, ResistanceCalculator.Calculate(90, immuneList), immuneList, effectiveLifePool: 10000);
+        Assert.All(immune.Types, t =>
+        {
+            Assert.Equal(0, t.DamageTakenFactor, 9);
+            Assert.True(double.IsPositiveInfinity(t.EffectiveLifePool));
+        });
+    }
 }

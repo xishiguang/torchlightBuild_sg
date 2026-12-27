@@ -722,7 +722,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         _linkedStatVms[DetailStatKind.CoreSurvival].ValueText = pool.ToString(CultureInfo.InvariantCulture);
 
         double armorVal = _statResults[CalcAffixStatRow.Armor].ResultValue;
-        _lastSurvivalValue = SurvivalValueCalculator.Calculate(armorVal, _lastResistances, list);
+        _lastSurvivalValue = SurvivalValueCalculator.Calculate(armorVal, _lastResistances, list, pool);
         _linkedStatVms[DetailStatKind.SurvivalValue].ValueText =
             _lastSurvivalValue.SurvivalValuePercent.ToString("0.##", CultureInfo.InvariantCulture) + "%";
 
@@ -887,7 +887,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
 
     private void ApplySurvivalValueDetail(SurvivalValueResult sv)
     {
-        DetailTitle = "生存值 · 十类伤害平均减伤明细";
+        DetailTitle = "生存值 · 十类伤害减伤与有效生命池明细";
         DetailAccentBrush = ToBrush("#58D6A4");
         DetailBaseLabel = "平均承伤系数";
         DetailBaseValueText = sv.AverageDamageTakenFactor.ToString("0.####", CultureInfo.InvariantCulture);
@@ -900,7 +900,8 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         DetailPercentTotalText = $"{FormatNumber(sv.AverageDotReductionPercent)}%";
         DetailResultLabel = "生存值（平均减伤率）";
         DetailResultText = $"{FormatNumber(sv.SurvivalValuePercent)}%";
-        DetailResultSubText = $"敌人等级按最大 {SurvivalValueCalculator.DefaultEnemyLevel} 计 · 护甲 {FormatNumber(sv.ArmorValue)}";
+        long pool = (_lastLife?.RoundedMaxLife ?? 0) + (_lastShield?.RoundedMaxShield ?? 0);
+        DetailResultSubText = $"有效生命池 {pool}（生命+护盾） · 敌人等级 {SurvivalValueCalculator.DefaultEnemyLevel} · 护甲 {FormatNumber(sv.ArmorValue)}";
         DetailFormulaHint = "公式：" + SurvivalValueCalculator.FormulaHint;
         DetailEmptyHint = "暂无十类伤害结算数据。";
 
@@ -908,12 +909,15 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         foreach (SurvivalDamageTypeResult t in sv.Types)
         {
             bool hasConv = sv.Conversions.Any(c => c.Source == t.Element);
+            string ehpText = FormatEffectiveLifePool(t.EffectiveLifePool);
+            string dText = t.DamageTakenFactor.ToString("0.####", CultureInfo.InvariantCulture);
             items.Add(AffixContributionDetailViewModel.ForSurvivalRow(
                 "十类伤害", t.Name, t.Form == SurvivalDamageForm.Hit ? "击中" : "持续",
                 hasConv ? "含承伤转换" : "未转换",
                 t.Form == SurvivalDamageForm.Hit ? "#58C6FF" : "#C478F2",
-                t.CalculationDescription,
-                $"{FormatNumber(t.ReductionPercent)}%"));
+                $"{t.CalculationDescription}；有效生命池 {pool} ÷ 承伤系数 {dText} = {ehpText}",
+                $"{ehpText}（减伤 {FormatNumber(t.ReductionPercent)}%）",
+                "有效生命池"));
         }
 
         // 追加去重后的关联词缀来源（护甲 / 四抗 / 三类减伤 / 承伤转换），方便核对词缀出处
@@ -1020,6 +1024,11 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
 
     private static string FormatNumber(double value)
         => value.ToString("0.##", CultureInfo.InvariantCulture);
+
+    private static string FormatEffectiveLifePool(double value)
+        => double.IsInfinity(value) || double.IsNaN(value)
+            ? "∞"
+            : FormatNumber(Math.Round(value, MidpointRounding.AwayFromZero));
 
     private static string FormatExtraGain(double extraGainPercent)
         => $"{FormatSigned(Math.Round(extraGainPercent, 4, MidpointRounding.AwayFromZero))}%";
@@ -1299,10 +1308,10 @@ public sealed class AffixContributionDetailViewModel
 
     public static AffixContributionDetailViewModel ForSurvivalRow(
         string sourceTab, string itemTitle, string slotText, string tagText,
-        string kindBrushHex, string description, string rightText)
+        string kindBrushHex, string description, string rightText, string kindLabel = "减伤率")
     {
         var vm = new AffixContributionDetailViewModel(sourceTab, itemTitle, slotText, tagText,
-            itemTitle, description, "减伤率", isPercent: true, value: 0, totalValue: 0, multiplier: 1, kindBrushHex);
+            itemTitle, description, kindLabel, isPercent: true, value: 0, totalValue: 0, multiplier: 1, kindBrushHex);
         vm.OverrideTexts(rightText);
         return vm;
     }
