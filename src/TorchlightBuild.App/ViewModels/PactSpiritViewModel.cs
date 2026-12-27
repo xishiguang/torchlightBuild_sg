@@ -28,6 +28,7 @@ public sealed class PactSpiritViewModel : ObservableObject
     private readonly List<PactSpiritSlotViewModel> _battleSlotViewModels;
     private readonly DestinyDefinition? _undeterminedFate;
     private readonly int _destinyInstallableCount;
+    private readonly List<PactGainCategoryOptionViewModel> _gainCategories;
 
     private readonly HashSet<PactSpiritCategory> _selectedBattleCategories = new();
     private readonly HashSet<PactSpiritRarity> _selectedBattleRarities = new();
@@ -46,6 +47,8 @@ public sealed class PactSpiritViewModel : ObservableObject
     private IReadOnlyList<PactGainGroupViewModel> _pactSpiritGains = Array.Empty<PactGainGroupViewModel>();
     private IReadOnlyList<PactGainGroupViewModel> _boardNodeGains = Array.Empty<PactGainGroupViewModel>();
     private IReadOnlyList<PactGainGroupViewModel> _destinyGains = Array.Empty<PactGainGroupViewModel>();
+    private IReadOnlyList<PactGainGroupViewModel> _displayedGains = Array.Empty<PactGainGroupViewModel>();
+    private PactGainCategoryOptionViewModel _selectedGainCategory;
     private string _battleQuery = string.Empty;
     private string _dropQuery = string.Empty;
     private string _destinyQuery = string.Empty;
@@ -54,6 +57,8 @@ public sealed class PactSpiritViewModel : ObservableObject
     private bool _isBattlePickerOpen;
     private bool _isDestinyPickerOpen;
     private bool _isNodeEditorOpen;
+    private bool _isGainDetailsExpanded;
+    private bool _isRulesExpanded;
     private int _battlePickerSlotIndex;
     private int _destinyScopeCount = 192;
 
@@ -73,6 +78,14 @@ public sealed class PactSpiritViewModel : ObservableObject
         _battleAllItems = _database.Battle.Select(item => new PactSpiritCatalogItemViewModel(item)).ToList();
         _dropAllItems = _database.Drops.Select(item => new PactSpiritCatalogItemViewModel(item)).ToList();
         _destinyAllItems = _destinyDatabase.All.Select(item => new DestinyCatalogItemViewModel(item)).ToList();
+
+        _gainCategories = new List<PactGainCategoryOptionViewModel>
+        {
+            new("spirit", "契灵增益"),
+            new("nodes", "契约盘节点"),
+            new("destiny", "命运增益"),
+        };
+        _selectedGainCategory = _gainCategories[0];
 
         var battleCategoryFilters = new List<PactSpiritFilterOptionViewModel>
         {
@@ -147,6 +160,8 @@ public sealed class PactSpiritViewModel : ObservableObject
         RemoveSelectedNodeFateCommand = new RelayCommand(RemoveSelectedNodeFate, () => SelectedNodeCanChangeFate && SelectedNodeHasFate);
         InstallSelectedUndeterminedFateCommand = new RelayCommand(InstallSelectedUndeterminedFate, () => SelectedNodeIsUndeterminedEmpty);
         RemoveSelectedUndeterminedFateCommand = new RelayCommand(RemoveSelectedUndeterminedFate, () => SelectedNodeIsUndeterminedInstalled);
+        ToggleGainDetailsCommand = new RelayCommand(() => IsGainDetailsExpanded = !IsGainDetailsExpanded);
+        ToggleRulesCommand = new RelayCommand(() => IsRulesExpanded = !IsRulesExpanded);
 
         RefreshBattleFilterSelection();
         RefreshDropFilterSelection();
@@ -533,47 +548,97 @@ public sealed class PactSpiritViewModel : ObservableObject
 
     // ==================== 已生效增益统计 ====================
 
+    public IReadOnlyList<PactGainCategoryOptionViewModel> GainCategories => _gainCategories;
+
+    public PactGainCategoryOptionViewModel SelectedGainCategory
+    {
+        get => _selectedGainCategory;
+        set
+        {
+            if (value is not null && SetProperty(ref _selectedGainCategory, value))
+            {
+                RefreshDisplayedGains();
+                OnPropertyChanged(nameof(GainCategoryHint));
+                OnPropertyChanged(nameof(GainCategoryEmptyText));
+            }
+        }
+    }
+
+    /// <summary>三大类加成中当前下拉框选中的一类（未展开时也保持选中项）。</summary>
+    public IReadOnlyList<PactGainGroupViewModel> DisplayedGains
+    {
+        get => _displayedGains;
+        private set
+        {
+            if (SetProperty(ref _displayedGains, value))
+            {
+                OnPropertyChanged(nameof(HasDisplayedGains));
+            }
+        }
+    }
+
+    public bool HasDisplayedGains => DisplayedGains.Count > 0;
+
+    public string GainCategoryHint => SelectedGainCategory.Key switch
+    {
+        "nodes" => "内环 / 中环节点：可被对应大小的命运替换；被替换的节点灰显并保留原效果。",
+        "destiny" => "已安装命运效果：双生天命需 2 个相同才激活；额外槽位与未定宿命不占安装资格。",
+        _ => "契灵基础效果（进攻强化 / 升阶奖励）+ 外环节点，永久生效。",
+    };
+
+    public string GainCategoryEmptyText => SelectedGainCategory.Key == "destiny"
+        ? "尚未安装命运"
+        : "尚未选择战斗契灵";
+
+    public bool IsGainDetailsExpanded
+    {
+        get => _isGainDetailsExpanded;
+        set
+        {
+            if (SetProperty(ref _isGainDetailsExpanded, value))
+            {
+                OnPropertyChanged(nameof(GainDetailsToggleText));
+            }
+        }
+    }
+
+    public string GainDetailsToggleText => IsGainDetailsExpanded ? "收起明细 ▴" : "展开明细 ▾";
+
+    public RelayCommand ToggleGainDetailsCommand { get; }
+
+    public bool IsRulesExpanded
+    {
+        get => _isRulesExpanded;
+        set
+        {
+            if (SetProperty(ref _isRulesExpanded, value))
+            {
+                OnPropertyChanged(nameof(RulesToggleText));
+            }
+        }
+    }
+
+    public string RulesToggleText => IsRulesExpanded ? "收起规则与数据来源 ▴" : "规则与数据来源 ▾";
+
+    public RelayCommand ToggleRulesCommand { get; }
+
     public IReadOnlyList<PactGainGroupViewModel> PactSpiritGains
     {
         get => _pactSpiritGains;
-        private set
-        {
-            if (SetProperty(ref _pactSpiritGains, value))
-            {
-                OnPropertyChanged(nameof(HasPactSpiritGains));
-            }
-        }
+        private set => SetProperty(ref _pactSpiritGains, value);
     }
 
     public IReadOnlyList<PactGainGroupViewModel> BoardNodeGains
     {
         get => _boardNodeGains;
-        private set
-        {
-            if (SetProperty(ref _boardNodeGains, value))
-            {
-                OnPropertyChanged(nameof(HasBoardNodeGains));
-            }
-        }
+        private set => SetProperty(ref _boardNodeGains, value);
     }
 
     public IReadOnlyList<PactGainGroupViewModel> DestinyGains
     {
         get => _destinyGains;
-        private set
-        {
-            if (SetProperty(ref _destinyGains, value))
-            {
-                OnPropertyChanged(nameof(HasDestinyGains));
-            }
-        }
+        private set => SetProperty(ref _destinyGains, value);
     }
-
-    public bool HasPactSpiritGains => PactSpiritGains.Count > 0;
-
-    public bool HasDestinyGains => DestinyGains.Count > 0;
-
-    public bool HasBoardNodeGains => BoardNodeGains.Count > 0;
 
     public string PactSpiritGainSummaryText => _loadout.Count == 0
         ? "尚未选择战斗契灵"
@@ -1202,6 +1267,22 @@ public sealed class PactSpiritViewModel : ObservableObject
         OnPropertyChanged(nameof(DestinyGainSummaryText));
         OnPropertyChanged(nameof(BoardNodeGainSummaryText));
         OnPropertyChanged(nameof(BoardSummaryText));
+
+        _gainCategories[0].Summary = PactSpiritGainSummaryText;
+        _gainCategories[1].Summary = BoardNodeGainSummaryText;
+        _gainCategories[2].Summary = DestinyGainSummaryText;
+        RefreshDisplayedGains();
+    }
+
+    private void RefreshDisplayedGains()
+    {
+        IReadOnlyList<PactGainGroupViewModel> source = SelectedGainCategory.Key switch
+        {
+            "nodes" => BoardNodeGains,
+            "destiny" => DestinyGains,
+            _ => PactSpiritGains,
+        };
+        DisplayedGains = source;
     }
 
     // ==================== 工具方法 ====================
