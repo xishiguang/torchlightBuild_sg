@@ -391,6 +391,20 @@ public sealed class BuildState : INotifyPropertyChanged
     public void NotifyMemoriesChanged()
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Memories)));
 
+    // ==================== 药香师特性（药材选择与计算规则） ====================
+
+    private readonly SageTraitLoadout _sageTraits = new();
+
+    /// <summary>
+    /// 药香师｜赛琪的药材选择与额外灵药技能效果来源（仅在选中 <see cref="SageTraitCalculator.HeroId"/> 时参与计算）。
+    /// 伤害 / 防御 / 功能 / 特殊药材各自为单一枚举值，天然满足「各选一项、同类互斥」。
+    /// </summary>
+    public SageTraitLoadout SageTraits => _sageTraits;
+
+    /// <summary>药香师药材或额外加成发生变化后，通知「计算」页刷新。</summary>
+    public void NotifySageTraitsChanged()
+        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SageTraits)));
+
     // ==================== 装备（装备页） ====================
 
     private readonly EquipmentLoadout _equipment = new();

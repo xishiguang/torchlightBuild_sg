@@ -380,6 +380,130 @@
 
             <!-- 右半边：词缀列表 -->
             <StackPanel Grid.Column="2">
+                <!-- 药香师｜赛琪 特性数值与计算规则（仅在选中药香师时显示） -->
+                <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14" Padding="14,12"
+                        Visibility="{Binding SagePanel.IsVisible, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,8">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border Width="4" Height="16" CornerRadius="2" Background="{StaticResource Brush.Teal}" VerticalAlignment="Center" />
+                                <TextBlock Text="药香师 · 甘草前调特性计算" FontSize="14.5" FontWeight="SemiBold"
+                                           Foreground="{StaticResource Brush.TextPrimary}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding SagePanel.ElixirBonusText}" FontSize="11.5" FontWeight="SemiBold"
+                                       Foreground="{StaticResource Brush.Accent}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        </Grid>
+
+                        <TextBlock Text="{Binding SagePanel.StatusText}" FontSize="12" Foreground="{StaticResource Brush.TextSecondary}"
+                                   TextWrapping="Wrap" Margin="0,0,0,6" />
+                        <TextBlock Text="{Binding SagePanel.ElixirBonusSourceText}" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}"
+                                   TextWrapping="Wrap" Margin="0,0,0,8" />
+
+                        <!-- 药材互斥选择：伤害 / 防御 / 功能 / 特殊 各选一项 -->
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="10" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="8" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <StackPanel Grid.Column="0" Grid.Row="0">
+                                <TextBlock Text="伤害药材（三选一）" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" Margin="0,0,0,3" />
+                                <ComboBox ItemsSource="{Binding SagePanel.DamageHerbOptions}" DisplayMemberPath="Label"
+                                          SelectedValuePath="Value" SelectedValue="{Binding SagePanel.SelectedDamageHerb, Mode=TwoWay}"
+                                          Style="{StaticResource CalcSkillComboBoxStyle}"
+                                          ToolTip="锐叶草 / 双棘花 / 弥散孢子三选一；效果受灵药技能效果加成" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2" Grid.Row="0">
+                                <TextBlock Text="防御药材（三选一）" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" Margin="0,0,0,3" />
+                                <ComboBox ItemsSource="{Binding SagePanel.DefenseHerbOptions}" DisplayMemberPath="Label"
+                                          SelectedValuePath="Value" SelectedValue="{Binding SagePanel.SelectedDefenseHerb, Mode=TwoWay}"
+                                          Style="{StaticResource CalcSkillComboBoxStyle}"
+                                          ToolTip="韧苔 / 幽灵花蕊 / 变色藤三选一；效果受灵药技能效果加成" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="0" Grid.Row="2">
+                                <TextBlock Text="功能药材 · 辛味通窍盐（三选一）" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" Margin="0,0,0,3" />
+                                <ComboBox ItemsSource="{Binding SagePanel.UtilityHerbOptions}" DisplayMemberPath="Label"
+                                          SelectedValuePath="Value" SelectedValue="{Binding SagePanel.SelectedUtilityHerb, Mode=TwoWay}"
+                                          Style="{StaticResource CalcSkillComboBoxStyle}"
+                                          ToolTip="荚果壳 / 剑兰叶片 / 风滚草种籽三选一；充能进度不受灵药技能效果影响" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2" Grid.Row="2">
+                                <TextBlock Text="特殊药材 · 复调甘草酊（三选一）" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" Margin="0,0,0,3" />
+                                <ComboBox ItemsSource="{Binding SagePanel.SpecialHerbOptions}" DisplayMemberPath="Label"
+                                          SelectedValuePath="Value" SelectedValue="{Binding SagePanel.SelectedSpecialHerb, Mode=TwoWay}"
+                                          Style="{StaticResource CalcSkillComboBoxStyle}"
+                                          ToolTip="妖精的眼泪 / 雷龙的鳞片 / 石像鬼的犄角三选一；不受灵药技能效果影响" />
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- 额外来源与最大魔力提高（供不凋花蜜露与灵药技能效果汇总） -->
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="10" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="其他灵药技能效果 +%" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" Margin="0,0,0,3" />
+                                <TextBox Text="{Binding SagePanel.ExtraElixirEffectBonusText, Mode=TwoWay}"
+                                         Background="{StaticResource Brush.InputBackground}" Foreground="{StaticResource Brush.TextPrimary}"
+                                         BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" Padding="8,5" FontSize="12.5" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="最大魔力提高 %（不凋花蜜露）" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" Margin="0,0,0,3" />
+                                <TextBox Text="{Binding SagePanel.MaxManaIncreasedText, Mode=TwoWay}"
+                                         Background="{StaticResource Brush.InputBackground}" Foreground="{StaticResource Brush.TextPrimary}"
+                                         BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" Padding="8,5" FontSize="12.5" />
+                            </StackPanel>
+                        </Grid>
+
+                        <TextBlock Text="{Binding SagePanel.PreparableHint}" FontSize="11.5" Foreground="{StaticResource Brush.Accent}"
+                                   TextWrapping="Wrap" Margin="0,0,0,8" />
+
+                        <!-- 逐特性 / 逐药材数值明细 -->
+                        <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding SagePanel.Lines}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,1,0,0" Padding="0,7">
+                                            <StackPanel>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="42" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="{Binding SlotLabel}" FontSize="10.5" Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="12" FontWeight="SemiBold"
+                                                               Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
+                                                    <Border Grid.Column="2" Background="{StaticResource Brush.AccentSoft}" CornerRadius="4" Padding="5,1"
+                                                            VerticalAlignment="Center"
+                                                            Visibility="{Binding IsAffectedByElixirEffect, Converter={StaticResource BoolToVisibility}}">
+                                                        <TextBlock Text="灵药加成" FontSize="10" Foreground="{StaticResource Brush.Accent}" />
+                                                    </Border>
+                                                </Grid>
+                                                <TextBlock Text="{Binding ValueText}" FontSize="12" FontWeight="SemiBold"
+                                                           Foreground="{StaticResource Brush.Teal}" TextWrapping="Wrap" Margin="42,2,0,0" />
+                                                <TextBlock Text="{Binding Note}" FontSize="11" Foreground="{StaticResource Brush.TextMuted}"
+                                                           TextWrapping="Wrap" Margin="42,1,0,0" />
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </StackPanel>
+                </Border>
+
                 <Grid Margin="2,0,2,10">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Border Width="4" Height="16" CornerRadius="2" Background="{StaticResource Brush.Accent}" VerticalAlignment="Center" />

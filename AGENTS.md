@@ -31,7 +31,7 @@ torchlightBuild_sg/
 │  │  ├─ Memories/                   # ★ 追忆（见第 8 节）
 │  │  ├─ Items/BuildAffixList.cs     # 计算页词缀总览收集器
 │  │  ├─ Items/AffixCatalog.cs       # 词缀库页词缀总览 + 搜索（见 8.5）
-│  │  ├─ Heroes/                     # ★ 英雄与英雄特性（见第 7 节）
+│  │  ├─ Heroes/                     # ★ 英雄与英雄特性（见第 7 节；SageTraitRules.cs = 药香师数值与计算规则，见 7.12）
 │  │  ├─ Talents/                    # ★ 天赋板与天赋树（6「……之神」+ 24 进阶板；TalentTree / TalentAllocation 见 7.7）+ 天赋词缀库 TalentAffixDefinition / TalentAffixLibrary
 │  │  ├─ Skills/                     # ★ 技能库（主动 214 / 辅助 155 / 被动 55）+ SkillLoadout（技能页装配，见第 10 节）
 │  │  ├─ Equipment/                  # ★ 装备物品库（基础装备 + 基础词条，见第 11 节）与装备词缀库（打造词缀库：前缀 / 后缀全 T 阶 + 基础词缀 + 侵蚀基底，见第 12 节）
@@ -565,6 +565,20 @@ dotnet run --project src/TorchlightBuild.App
   - 样式：`DivBoardCellButtonStyle` / `DivSlateOptionItemStyle` / `DivLibraryPillStyle` 等深蓝金边主题；图标使用 `AssetImages.DivinitySlateIcon`；`DivinitySlateIconConverter` / `DivinityNetherIconConverter` 用于列表。
 - **测试**：`DivinitySlateTests.cs` 覆盖上述计数、六类池、形状连通 / 旋转、上限、传奇效果 / 上限 / 形状、核心天赋限制、规则文本、24 格布局、放置 / 越界 / 重叠 / 移除 / 大形状。
 
+### 7.12 药香师｜赛琪特性数值与计算规则（计算页）
+
+> 数值来源：[tlidb.com/cn/Licorice_Note](https://tlidb.com/cn/Licorice_Note)（已内嵌于 `Data/heroes.json` 的 1~5 级文本）；规则以用户确认为准。实现见 `Core/Heroes/SageTraitRules.cs`、`App/ViewModels/SageTraitPanelViewModel.cs`、`App/Views/CalculatorView.xaml`，测试见 `SageTraitRulesTests.cs`。
+
+- **生效前置**：基础特性「甘草前调」（`1800001`）需技能页**第 2 主动技能栏位**（行号 1）配置带「灵药」标签的主动技能，否则该特性与全部药香药材不生效；
+- **药材互斥**：伤害药材（锐叶草 / 双棘花 / 弥散孢子）、防御药材（韧苔 / 幽灵花蕊 / 变色藤）、辛味通窍盐功能药材（荚果壳 / 剑兰叶片 / 风滚草种籽）、复调甘草酊特殊药材（妖精的眼泪 / 雷龙的鳞片 / 石像鬼的犄角）**各选一项、同类互斥**；`SageTraitLoadout` 以四个单值枚举强制互斥；
+- **灵药技能效果加成分流**：
+  - 加成来源：甘草前调 Lv.5「人造月亮」+12%、野心家香氛 Lv.1~5 +18%~+30%（**一般视为常驻**）、不凋花蜜露（最大生命 / 最大魔力加成的 100%~180%，上限 +30%~+70%）、其他来源手动补充；
+  - **受加成**：甘草前调的伤害药材与防御药材效果；
+  - **不受加成**：辛味通窍盐功能药材的充能进度、复调甘草酊及其三种特殊药材效果；
+- **辛味通窍盐**（`1800011`，45 级）：随机预备间隔 8/7/6/5/4 秒，激发 / 诅咒技能加成 200%~320%（上限分别 +40%~+160% / +30%~+110%）；**仅作用于该特性随机预备的那一个技能**，安装多个带「激发 / 诅咒」标签技能时同一时间仅 1 个受加成；
+- **60 级互斥**：「长生不老药」（`1800021`）与「野心家香氛」（`1800022`）互斥，由 `HeroTraitSelection` 同需求等级组互斥保证；
+- **追忆复苏**：追忆复苏词条实际绑定已装备英雄追忆，不属于可直接获得的属性；基础特性槽位规则适用于所有英雄（见第 8 节）。
+
 ## 8. 追忆（角色页）
 
 > 数据来源：[tlidb.com/cn/Hero_Memories](https://tlidb.com/cn/Hero_Memories)（英雄追忆 / 基础属性 / 固有词缀 / 随机词缀）。刷新：`python tools/fetch_tlidb_memories.py`（带缓存 `tools/.cache/`）→ 产出 `Core/Data/memories.json`（内嵌资源）与 `App/Assets/Memories/memory_*.png`。**复苏词条不纳入**。
@@ -606,6 +620,7 @@ dotnet run --project src/TorchlightBuild.App
   - **追忆 1 / 2 / 3**（每件 5 行；基础行显示当前等级对应档位与文本；文本为所选 roll 值渲染后的结果，如 `+3% 火焰抗性上限`）。
   装备 / 天赋 / 神格 / 天命 / 契灵尚未接入物品模型，不列出（因此目前只显示「角色」一个一级页签）。
 - 后续页签接入物品模型时，在 `BuildAffixListBuilder` 为每个物品追加一个 `BuildAffixGroup`（`SourceTab` 填对应页签名）即可，一级页签分组与 UI 自动展开。
+- **药香师特性面板**（见 7.12）：「计算」页右栏词缀列表上方在选中 `Licorice_Note` 时显示「药香师 · 甘草前调特性计算」卡片，提供四类药材互斥下拉框、其他灵药技能效果与最大魔力提高输入、生效前置状态、灵药技能效果加成来源与逐特性 / 逐药材数值明细；由 `SageTraitPanelViewModel` 订阅 `BuildState.SageTraits` 与 `BuildState` 变化实时刷新。
 
 ### 8.5 词缀库页（全部已记录词缀 + 搜索）
 

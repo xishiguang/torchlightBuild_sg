@@ -21,6 +21,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private const string ManaAccentHex = "#7C8CFF";
 
     private readonly BuildState _state;
+    public SageTraitPanelViewModel SagePanel { get; }
     private readonly CalculatorStatValueViewModel _lifeStat;
     private readonly CalculatorStatValueViewModel _shieldStat;
     private readonly CalculatorStatValueViewModel _manaStat;
@@ -192,6 +193,10 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             LinkedStat(DetailStatKind.SpellCritChance, "法术暴击率", "#F2C94C", "法术暴击率：由（基础 500 + 固定暴击值）×（1+暴击值提高%）÷ 100 换算（上限 100%）"),
             LinkedStat(DetailStatKind.SpellCritDamage, "法术暴击伤害", "#F2994A", "法术暴击伤害：基础 150% + 法术/通用暴击伤害词缀百分点"),
         };
+
+        // 药香师特性数值与计算规则面板（仅在当期英雄为药香师时显示）
+        SagePanel = new SageTraitPanelViewModel(_state);
+        _state.SageTraits.PropertyChanged += OnSageTraitsChanged;
 
         // 性能优化：不在构造时全量计算词缀，等首次切换到「计算」页签时再按需计算
         _state.PropertyChanged += OnStateChanged;
@@ -614,7 +619,11 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
 
     public string EmptyHint => "当前没有列出任何词缀：请在「角色」「装备」「天赋」页配置英雄特性、追忆、携带装备或天赋。";
 
-    public void Dispose() => _state.PropertyChanged -= OnStateChanged;
+    public void Dispose()
+    {
+        _state.PropertyChanged -= OnStateChanged;
+        _state.SageTraits.PropertyChanged -= OnSageTraitsChanged;
+    }
 
     private enum DetailStatKind
     {
@@ -662,6 +671,11 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         RefreshDetailContent();
     }
 
+    private void OnSageTraitsChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        SagePanel.Refresh();
+    }
+
     private void OnStateChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(BuildState.Memories)
@@ -669,8 +683,10 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             or nameof(BuildState.Equipment)
             or nameof(BuildState.Talents)
             or nameof(BuildState.Level)
-            or nameof(BuildState.Skills))
+            or nameof(BuildState.Skills)
+            or nameof(BuildState.SageTraits))
         {
+            SagePanel.Refresh();
             if (_isTabActive && !IsLoading)
             {
                 Rebuild();
@@ -688,6 +704,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private void Rebuild()
     {
         CalculationCount++;
+        SagePanel.Refresh();
 
         // 刷新前记下当前展开 / 折叠状态，刷新后按页签 + 物品恢复，避免编辑词缀时节点弹回
         Dictionary<string, bool> tabExpanded = new();
