@@ -102,6 +102,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private IReadOnlyList<CalculatorSkillOptionViewModel> _skillOptions = Array.Empty<CalculatorSkillOptionViewModel>();
     private CalculatorSkillOptionViewModel? _selectedSkill;
     private bool _isShowingIrrelevantStats;
+    private CalcModeOption _selectedCalcMode = new("直击");
     private string _skillSelectionHint = string.Empty;
     private SpecialDamagePresence _specialDamage = SpecialDamagePresence.None;
     private IReadOnlyList<CalculatorStatGroupViewModel> _calculationGroups = Array.Empty<CalculatorStatGroupViewModel>();
@@ -482,6 +483,21 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     }
 
     public bool HasSelectedSkill => SelectedSkill is not null;
+
+    /// <summary>「计算模式」下拉选项：直击 / 持续 / 召唤物（目前仅界面样式与本地选择状态，不影响计算）。</summary>
+    public IReadOnlyList<CalcModeOption> CalcModeOptions { get; } = new CalcModeOption[]
+    {
+        new("直击"),
+        new("持续"),
+        new("召唤物"),
+    };
+
+    /// <summary>当前选中的计算模式（默认直击；仅更新本地选择并通知 UI，不标脏、不触发重算）。</summary>
+    public CalcModeOption SelectedCalcMode
+    {
+        get => _selectedCalcMode;
+        set => SetProperty(ref _selectedCalcMode, value ?? new CalcModeOption("直击"));
+    }
 
     /// <summary>是否显示无关属性（勾选后显示另一类型的攻击/法术伤害行，以及无基础词缀的凋零/点燃/创伤伤害行；仅做显示过滤，不重算数值）。</summary>
     public bool IsShowingIrrelevantStats
@@ -1471,6 +1487,12 @@ public sealed class AffixGroupViewModel : ObservableObject
 }
 
 /// <summary>「计算」页「选择技能」下拉框的一项：技能栏中已配置的一个主动技能。</summary>
+/// <summary>「计算模式」下拉选项项（复用 CalcSkillComboBoxStyle 的 DisplayName 模板绑定）。</summary>
+public sealed record CalcModeOption(string DisplayName)
+{
+    public override string ToString() => DisplayName;
+}
+
 public sealed class CalculatorSkillOptionViewModel
 {
     public CalculatorSkillOptionViewModel(string skillId, int rowIndex, string name, int level, bool isAttack, string kindText)
