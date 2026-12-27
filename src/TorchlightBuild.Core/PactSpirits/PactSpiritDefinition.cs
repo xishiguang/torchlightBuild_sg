@@ -2,7 +2,7 @@ namespace TorchlightBuild.Core.PactSpirits;
 
 /// <summary>
 /// 一只契灵（Pactspirit）的定义。
-/// 战斗契灵包含契约点、进攻强化与升阶奖励；掉落契灵只保留数据字段。
+/// 战斗契灵包含专属契约盘、进攻强化与升阶奖励；掉落契灵只保留数据字段。
 /// </summary>
 public sealed class PactSpiritDefinition
 {
@@ -15,8 +15,6 @@ public sealed class PactSpiritDefinition
         string icon,
         string iconUrl,
         string overview,
-        string contractPointText,
-        int advanceUnlockPoints,
         string enhancementName,
         IReadOnlyList<string> enhancementModifiers,
         IReadOnlyList<string> ascensionRewards,
@@ -24,7 +22,8 @@ public sealed class PactSpiritDefinition
         int enhancementId,
         int enhancementLevel,
         string sourceUrl,
-        bool isUnnamed = false)
+        bool isUnnamed = false,
+        IReadOnlyList<PactContractNodeDefinition>? contractNodes = null)
     {
         if (string.IsNullOrWhiteSpace(id))
         {
@@ -44,8 +43,6 @@ public sealed class PactSpiritDefinition
         Icon = icon ?? string.Empty;
         IconUrl = iconUrl ?? string.Empty;
         Overview = overview ?? string.Empty;
-        ContractPointText = contractPointText ?? string.Empty;
-        AdvanceUnlockPoints = Math.Max(0, advanceUnlockPoints);
         EnhancementName = enhancementName ?? string.Empty;
         EnhancementModifiers = enhancementModifiers ?? Array.Empty<string>();
         AscensionRewards = ascensionRewards ?? Array.Empty<string>();
@@ -54,6 +51,17 @@ public sealed class PactSpiritDefinition
         EnhancementLevel = Math.Max(0, enhancementLevel);
         SourceUrl = sourceUrl ?? string.Empty;
         IsUnnamed = isUnnamed;
+
+        ContractNodes = contractNodes ?? Array.Empty<PactContractNodeDefinition>();
+        GainNodes = ContractNodes
+            .Where(node => node.IsGainNode)
+            .OrderBy(node => node.Index)
+            .ToList();
+        InnerNodes = GainNodes.Where(node => node.IsInnerNode).ToList();
+        MiddleNodes = GainNodes.Where(node => node.IsMiddleNode).ToList();
+        OuterNode = GainNodes.FirstOrDefault(node => node.IsOuterNode);
+        FateSlots = ContractNodes.Where(node => node.IsFateSlot).ToList();
+        UndeterminedFateSlot = ContractNodes.FirstOrDefault(node => node.IsUndeterminedFateSlot);
     }
 
     /// <summary>稳定 id（tlidb slug；未命名掉落契灵使用图标文件名生成）。</summary>
@@ -89,12 +97,6 @@ public sealed class PactSpiritDefinition
     /// <summary>契灵概述（如「增加攻击伤害，攻击暴击，攻击速度」）。</summary>
     public string Overview { get; }
 
-    /// <summary>契约点说明（如「提前解锁1个契约点」）；魔法契灵为空。</summary>
-    public string ContractPointText { get; }
-
-    /// <summary>提前解锁的契约点数量（魔法 0 / 稀有 1 / 传奇 2）。</summary>
-    public int AdvanceUnlockPoints { get; }
-
     /// <summary>进攻强化名称（如「进攻强化」或传奇的「狂暴」）。</summary>
     public string EnhancementName { get; }
 
@@ -119,7 +121,31 @@ public sealed class PactSpiritDefinition
     /// <summary>tlidb 列表页没有给出名称的掉落契灵。</summary>
     public bool IsUnnamed { get; }
 
-    /// <summary>契灵原始属性词条（进攻强化 + 升阶奖励）；安装命运后这些内容将被抵消。</summary>
+    /// <summary>详情页解析出的专属契约盘全部节点（10 个增益 + 1 未定宿命槽 + 5 个命运槽）。</summary>
+    public IReadOnlyList<PactContractNodeDefinition> ContractNodes { get; }
+
+    /// <summary>自动点满的 10 个增益节点（内环 6 / 中环 3 / 外环 1）。</summary>
+    public IReadOnlyList<PactContractNodeDefinition> GainNodes { get; }
+
+    /// <summary>内环（Micro）节点；可被小型命运替换。</summary>
+    public IReadOnlyList<PactContractNodeDefinition> InnerNodes { get; }
+
+    /// <summary>中环节点；可被中型命运（含天命 / 双生天命）替换。</summary>
+    public IReadOnlyList<PactContractNodeDefinition> MiddleNodes { get; }
+
+    /// <summary>外环节点；永久生效，不可被命运替换。</summary>
+    public PactContractNodeDefinition? OuterNode { get; }
+
+    /// <summary>未定宿命解锁的额外命运槽位节点（当前数据固定 5 个，实际容量由未定宿命决定）。</summary>
+    public IReadOnlyList<PactContractNodeDefinition> FateSlots { get; }
+
+    /// <summary>未定宿命槽位。</summary>
+    public PactContractNodeDefinition? UndeterminedFateSlot { get; }
+
+    /// <summary>该契灵是否有完整契约盘数据（10 个增益节点）。</summary>
+    public bool HasContractBoard => GainNodes.Count == 10;
+
+    /// <summary>契灵原始属性词条（进攻强化 + 升阶奖励），不会因为安装命运而整体失效。</summary>
     public IReadOnlyList<string> OriginalModifiers
     {
         get
@@ -146,10 +172,11 @@ public sealed class PactSpiritDefinition
                 Rarity.DisplayName(),
                 Rarity.Key(),
                 Overview,
-                ContractPointText,
                 EnhancementName,
                 Id,
-            }.Concat(EnhancementModifiers).Concat(AscensionRewards));
+            }.Concat(EnhancementModifiers)
+             .Concat(AscensionRewards)
+             .Concat(ContractNodes.SelectMany(node => new[] { node.Name, node.EffectText })));
 
     public override string ToString() => $"{Name}（{Category.DisplayName()} / {Rarity.DisplayName()}）";
 }

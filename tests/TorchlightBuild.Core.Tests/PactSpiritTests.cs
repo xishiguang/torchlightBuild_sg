@@ -3,7 +3,7 @@ using Xunit;
 
 namespace TorchlightBuild.Core.Tests;
 
-/// <summary>校验契灵数据库、战斗契灵配置与手动契约板规划。</summary>
+/// <summary>校验契灵数据库、专属契约盘数据与战斗槽位。</summary>
 public class PactSpiritTests
 {
     private static readonly PactSpiritDatabase Db = PactSpiritDatabase.Default;
@@ -35,7 +35,7 @@ public class PactSpiritTests
     }
 
     [Fact]
-    public void Battle_Pactspirits_Have_Original_Effects_And_Contract_Points()
+    public void Battle_Pactspirits_Have_Original_Effects()
     {
         Assert.All(Db.Battle, item =>
         {
@@ -45,37 +45,84 @@ public class PactSpiritTests
             Assert.False(string.IsNullOrWhiteSpace(item.EnhancementName));
             Assert.NotEmpty(item.EnhancementModifiers);
             Assert.NotEmpty(item.AscensionRewards);
-            Assert.True(item.AdvanceUnlockPoints >= 0);
         });
 
-        Assert.Equal(0, Db.Find("Awooawoo_-_Violet")!.AdvanceUnlockPoints);
-        Assert.Equal(1, Db.Find("Traveling_Lizard_-_Green_Leaf")!.AdvanceUnlockPoints);
-        Assert.Equal(2, Db.Find("Red_Umbrella")!.AdvanceUnlockPoints);
+        Assert.Equal("狂暴", Db.Find("Red_Umbrella")!.EnhancementName);
+        Assert.Equal("雾都孤女", Db.Find("Mistville_Orphan")!.Name);
     }
 
     [Fact]
-    public void Known_Pactspirits_Match_Tlidb_Data()
+    public void Every_Battle_Pactspirit_Has_Real_Contract_Board_Nodes()
+    {
+        Assert.All(Db.Battle, item =>
+        {
+            Assert.True(item.HasContractBoard);
+            Assert.Equal(16, item.ContractNodes.Count);
+            Assert.Equal(10, item.GainNodes.Count);
+            Assert.Equal(6, item.GainNodes.Count(node => node.Kind == PactContractNodeKind.Inner));
+            Assert.Equal(3, item.GainNodes.Count(node => node.Kind == PactContractNodeKind.Middle));
+            Assert.Equal(1, item.GainNodes.Count(node => node.Kind == PactContractNodeKind.Outer));
+            Assert.Equal(6, item.InnerNodes.Count);
+            Assert.Equal(3, item.MiddleNodes.Count);
+            Assert.NotNull(item.OuterNode);
+            Assert.True(item.OuterNode!.IsOuterNode);
+            Assert.Equal(5, item.FateSlots.Count);
+            Assert.NotNull(item.UndeterminedFateSlot);
+            Assert.All(item.InnerNodes, node => Assert.True(node.IsInnerNode));
+            Assert.All(item.MiddleNodes, node => Assert.True(node.IsMiddleNode));
+            Assert.All(item.GainNodes, node =>
+            {
+                Assert.False(string.IsNullOrWhiteSpace(node.Name));
+                Assert.NotEmpty(node.EffectLines);
+                Assert.True(node.HasIcon);
+            });
+        });
+
+        Assert.All(Db.Drops, item =>
+        {
+            Assert.False(item.HasContractBoard);
+            Assert.Empty(item.ContractNodes);
+        });
+
+        Assert.Equal(166, Db.Battle
+            .SelectMany(item => item.ContractNodes)
+            .Where(node => node.HasIcon)
+            .Select(node => node.Icon)
+            .Distinct()
+            .Count());
+    }
+
+    [Fact]
+    public void Known_Pactspirit_Board_Matches_Tlidb_Detail_Page()
     {
         PactSpiritDefinition redUmbrella = Db.Find("Red_Umbrella")!;
         Assert.Equal("赤伞", redUmbrella.Name);
         Assert.Equal(PactSpiritCategory.Attack, redUmbrella.Category);
         Assert.Equal(PactSpiritRarity.Legendary, redUmbrella.Rarity);
-        Assert.Equal("狂暴", redUmbrella.EnhancementName);
-        Assert.Equal("提前解锁2个契约点", redUmbrella.ContractPointText);
         Assert.Contains("瘫痪", redUmbrella.EnhancementModifiers[0]);
-        Assert.Contains("额外 +4% 伤害", redUmbrella.AscensionRewards[^1]);
+
+        PactContractNodeDefinition[] gain = redUmbrella.GainNodes.ToArray();
+        Assert.Equal("攻击伤害Ⅰ", gain[0].Name);
+        Assert.Equal("+12% 攻击伤害", gain[0].EffectText);
+        Assert.Equal("UI_Contract_Small6_Icon_64.png", gain[0].Icon);
+        Assert.Equal(PactContractNodeKind.Inner, gain[0].Kind);
+        Assert.Equal("攻击伤害Ⅰ", gain[1].Name);
+
+        Assert.Equal("攻击伤害Ⅱ", gain[6].Name);
+        Assert.Equal("+24% 攻击伤害", gain[6].EffectText);
+        Assert.Equal(PactContractNodeKind.Middle, gain[6].Kind);
+        Assert.Equal("狂暴", gain[9].Name);
+        Assert.Contains("瘫痪", gain[9].EffectText);
+        Assert.Equal(PactContractNodeKind.Outer, gain[9].Kind);
+        Assert.Equal("UI_Contract_Large4_Icon_64.png", gain[9].Icon);
+
+        Assert.Equal("未定宿命槽位", redUmbrella.UndeterminedFateSlot!.Name);
+        Assert.Equal("UI_Contract_Small62_Icon_64.png", redUmbrella.UndeterminedFateSlot.Icon);
+        Assert.All(redUmbrella.FateSlots, slot => Assert.Equal("命运槽位", slot.Name));
+
         Assert.Equal(20, Db.Find("Awooawoo_-_Violet")!.EnhancementId);
         Assert.Equal(37, redUmbrella.EnhancementId);
         Assert.Equal(10, redUmbrella.EnhancementLevel);
-
-        PactSpiritDefinition orphan = Db.Find("Mistville_Orphan")!;
-        Assert.True(orphan.IsDropOnly);
-        Assert.Equal("雾都孤女", orphan.Name);
-        Assert.Equal(PactSpiritCategory.Drop, orphan.Category);
-        Assert.Equal(PactSpiritRarity.Legendary, orphan.Rarity);
-        Assert.Empty(orphan.EnhancementModifiers);
-        Assert.NotEmpty(orphan.AscensionRewards);
-        Assert.Contains("雾都", orphan.AscensionRewards[0]);
     }
 
     [Fact]
@@ -94,7 +141,7 @@ public class PactSpiritTests
     }
 
     [Fact]
-    public void Loadout_Tracks_Three_Battle_Slots_And_Contract_Point_Bonus()
+    public void Loadout_Tracks_Three_Battle_Slots()
     {
         var loadout = new PactSpiritLoadout();
         PactSpiritDefinition magic = Db.Find("Awooawoo_-_Violet")!;
@@ -103,7 +150,6 @@ public class PactSpiritTests
 
         Assert.Equal(3, loadout.SlotCount);
         Assert.Equal(0, loadout.Count);
-        Assert.Equal(0, loadout.ActiveContractPointBonus);
 
         Assert.False(loadout.SetBattle(-1, magic));
         Assert.False(loadout.SetBattle(3, magic));
@@ -112,67 +158,30 @@ public class PactSpiritTests
         Assert.True(loadout.SetBattle(2, legendary));
         Assert.False(loadout.SetBattle(2, legendary));
         Assert.Equal(3, loadout.Count);
-        Assert.Equal(3, loadout.ActiveContractPointBonus);
         Assert.Equal(new[] { magic, rare, legendary }, loadout.BattlePactspirits);
 
         Assert.True(loadout.ClearBattle(2));
         Assert.Equal(2, loadout.Count);
-        Assert.Equal(1, loadout.ActiveContractPointBonus);
 
         loadout.Clear();
         Assert.Equal(0, loadout.Count);
-        Assert.Equal(0, loadout.ActiveContractPointBonus);
     }
 
     [Fact]
-    public void Board_Default_Has_Three_Regions_And_Ten_Nodes_Per_Region()
+    public void Ring_Groups_Map_To_Small_Medium_And_Permanent_Outer_Nodes()
     {
-        PactBoardPlan board = PactBoardPlan.CreateDefault();
+        PactSpiritDefinition redUmbrella = Db.Find("Red_Umbrella")!;
+        Assert.Equal(6, redUmbrella.InnerNodes.Count);
+        Assert.Equal(3, redUmbrella.MiddleNodes.Count);
+        Assert.NotNull(redUmbrella.OuterNode);
 
-        Assert.Equal("战斗契约板", board.Name);
-        Assert.Equal(PactBoardPlan.NodeCount, board.Nodes.Count);
-        Assert.Equal(30, board.Nodes.Count);
-        Assert.Equal(PactBoardPlan.DefaultManualBasePoints, board.ManualBasePoints);
-        Assert.Equal(24, board.ManualBasePoints);
-        Assert.Equal(0, board.ActiveNodeCount);
-        Assert.Equal(0, board.UsedPoints);
+        Assert.All(redUmbrella.InnerNodes, node => Assert.Equal(PactContractNodeKind.Inner, node.Kind));
+        Assert.All(redUmbrella.MiddleNodes, node => Assert.Equal(PactContractNodeKind.Middle, node.Kind));
+        Assert.Equal(PactContractNodeKind.Outer, redUmbrella.OuterNode!.Kind);
+        Assert.Equal("攻击伤害Ⅰ", redUmbrella.InnerNodes[0].Name);
+        Assert.Equal("攻击伤害Ⅱ", redUmbrella.MiddleNodes[0].Name);
+        Assert.Equal("狂暴", redUmbrella.OuterNode.Name);
 
-        for (int region = 0; region < PactBoardPlan.RegionCount; region++)
-        {
-            Assert.Equal(6, board.Nodes.Count(n => n.RegionIndex == region && n.Ring == PactBoardRing.Inner));
-            Assert.Equal(3, board.Nodes.Count(n => n.RegionIndex == region && n.Ring == PactBoardRing.Middle));
-            Assert.Equal(1, board.Nodes.Count(n => n.RegionIndex == region && n.Ring == PactBoardRing.Outer));
-        }
-
-        Assert.Equal("区域一 · 内环 1", board.FindNode("r0-inner-0")!.Label);
-        Assert.Equal("区域三 · 外环 1", board.FindNode("r2-outer-0")!.Label);
-    }
-
-    [Fact]
-    public void Board_Supports_Manual_Node_Editing_And_Point_Tracking()
-    {
-        PactBoardPlan board = PactBoardPlan.CreateDefault();
-        PactBoardNode node = board.FindNode("r1-middle-1")!;
-
-        Assert.True(board.SetNodeActive(node.Id, true));
-        Assert.False(board.SetNodeActive(node.Id, true));
-        Assert.Equal(1, board.UsedPoints);
-        Assert.Equal(1, board.ActiveNodeCount);
-        Assert.Equal(1, board.ActiveCount(1, PactBoardRing.Middle));
-
-        Assert.True(board.UpdateNode(node.Id, "手动节点", "额外 +10% 伤害"));
-        Assert.Equal("手动节点", node.Label);
-        Assert.Equal("额外 +10% 伤害", node.Effect);
-        Assert.False(board.UpdateNode(node.Id, "手动节点", "额外 +10% 伤害"));
-        Assert.False(board.UpdateNode("missing", "x", "y"));
-
-        board.ManualBasePoints = 12;
-        Assert.Equal(12, board.ManualBasePoints);
-
-        board.Reset();
-        Assert.Equal(PactBoardPlan.DefaultManualBasePoints, board.ManualBasePoints);
-        Assert.Equal(0, board.ActiveNodeCount);
-        Assert.Equal(string.Empty, node.Effect);
-        Assert.Equal("区域二 · 中环 2", node.Label);
+        Assert.Equal(10, redUmbrella.InnerNodes.Count + redUmbrella.MiddleNodes.Count + 1);
     }
 }

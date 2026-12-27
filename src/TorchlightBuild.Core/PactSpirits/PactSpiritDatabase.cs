@@ -153,6 +153,26 @@ public sealed class PactSpiritDatabase
                 throw new InvalidDataException($"契灵 {dto.Id} 的稀有度未知：「{dto.RarityKey} / {dto.Rarity}」。");
             }
 
+            var contractNodes = new List<PactContractNodeDefinition>();
+            foreach (PactContractNodeDto nodeDto in dto.ContractNodes ?? new List<PactContractNodeDto>())
+            {
+                if (!TryParseContractKind(nodeDto.Kind, out PactContractNodeKind kind))
+                {
+                    throw new InvalidDataException($"契灵 {dto.Id} 的契约盘节点类型未知：「{nodeDto.Kind}」。");
+                }
+
+                contractNodes.Add(new PactContractNodeDefinition(
+                    nodeDto.Index,
+                    nodeDto.Level,
+                    kind,
+                    nodeDto.Ring ?? string.Empty,
+                    nodeDto.Name ?? string.Empty,
+                    nodeDto.EffectLines ?? new List<string>(),
+                    nodeDto.Icon ?? string.Empty,
+                    nodeDto.IconUrl ?? string.Empty,
+                    nodeDto.DataId));
+            }
+
             items.Add(new PactSpiritDefinition(
                 dto.Id,
                 dto.Slug,
@@ -162,8 +182,6 @@ public sealed class PactSpiritDatabase
                 dto.Icon,
                 dto.IconUrl,
                 dto.Overview,
-                dto.ContractPointText,
-                dto.AdvanceUnlockPoints,
                 dto.EnhancementName,
                 dto.EnhancementModifiers ?? new List<string>(),
                 dto.AscensionRewards ?? new List<string>(),
@@ -171,7 +189,8 @@ public sealed class PactSpiritDatabase
                 dto.EnhancementId,
                 dto.EnhancementLevel,
                 dto.SourceUrl,
-                dto.IsUnnamed));
+                dto.IsUnnamed,
+                contractNodes));
         }
 
         var rules = payload.Rules ?? new List<string>();
@@ -183,6 +202,31 @@ public sealed class PactSpiritDatabase
             payload.Source ?? string.Empty,
             payload.FetchedAt ?? string.Empty,
             payload.Note ?? string.Empty);
+    }
+
+    private static bool TryParseContractKind(string? value, out PactContractNodeKind kind)
+    {
+        switch ((value ?? string.Empty).Trim().ToLowerInvariant())
+        {
+            case "inner":
+                kind = PactContractNodeKind.Inner;
+                return true;
+            case "middle":
+                kind = PactContractNodeKind.Middle;
+                return true;
+            case "outer":
+                kind = PactContractNodeKind.Outer;
+                return true;
+            case "fateslot":
+                kind = PactContractNodeKind.FateSlot;
+                return true;
+            case "undeterminedfateslot":
+                kind = PactContractNodeKind.UndeterminedFateSlot;
+                return true;
+            default:
+                kind = default;
+                return false;
+        }
     }
 
     private static PactSpiritDatabase LoadEmbedded()
@@ -237,10 +281,6 @@ public sealed class PactSpiritDatabase
 
         public string Overview { get; set; } = string.Empty;
 
-        public string ContractPointText { get; set; } = string.Empty;
-
-        public int AdvanceUnlockPoints { get; set; }
-
         public string EnhancementName { get; set; } = string.Empty;
 
         public List<string>? EnhancementModifiers { get; set; }
@@ -256,5 +296,30 @@ public sealed class PactSpiritDatabase
         public string SourceUrl { get; set; } = string.Empty;
 
         public bool IsUnnamed { get; set; }
+
+        public List<PactContractNodeDto>? ContractNodes { get; set; }
+    }
+
+    private sealed class PactContractNodeDto
+    {
+        public int Index { get; set; }
+
+        public int Level { get; set; }
+
+        public string? Kind { get; set; }
+
+        public string? Ring { get; set; }
+
+        public string? Name { get; set; }
+
+        public List<string>? EffectLines { get; set; }
+
+        public string? EffectText { get; set; }
+
+        public string? Icon { get; set; }
+
+        public string? IconUrl { get; set; }
+
+        public int DataId { get; set; }
     }
 }

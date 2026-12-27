@@ -96,6 +96,9 @@ public static class AssetImages
     /// <summary>命运图标（文件名如 <c>UI_S9Pet_SFate_1_128.png</c>，位于 Assets/Destinies 下；保持 128×128 比例）。</summary>
     public static ImageSource? DestinyIcon(string? fileName) => Load("Destinies", fileName);
 
+    /// <summary>契约盘节点图标（文件名如 <c>UI_Contract_Small6_Icon_64.png</c>，位于 Assets/ContractNodes 下；保持 64×64 比例）。</summary>
+    public static ImageSource? ContractNodeIcon(string? fileName) => Load("ContractNodes", fileName);
+
     /// <summary>把图片包成圆形头像画刷；无图片时返回 <c>null</c>。</summary>
     public static ImageBrush? HeroPortraitBrush(string? fileName) => ToBrush(HeroPortrait(fileName));
 

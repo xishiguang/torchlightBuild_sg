@@ -36,7 +36,7 @@ torchlightBuild_sg/
 │  │  ├─ Equipment/                  # ★ 装备物品库（基础装备 + 基础词条，见第 11 节）与装备词缀库（打造词缀库：前缀 / 后缀全 T 阶 + 基础词缀 + 侵蚀基底，见第 12 节）
 │  │  ├─ Divinities/                 # ★ 冥王神格：词缀库与装载状态（见神格页）
 │  │  ├─ Prisms/                     # ★ 异度棱镜 / 逆像：范围形状、词缀 / 特殊核心、3 孔位实例、装载与校准、天赋板规则上下文（见 7.8）
-│  │  ├─ PactSpirits/                # ★ 契灵与命运：PactSpiritDefinition / Database / Loadout / PactBoardPlan；DestinyDefinition / Database / DestinyRules（见 7.10）
+│  │  ├─ PactSpirits/                # ★ 契灵与命运：PactSpiritDefinition / Database / Loadout / PactContractNodeDefinition；DestinyDefinition / Database / DestinyRules（见 7.10）
 │  │  └─ Data/heroes.json, memories.json, talents.json, skills.json, equipments.json, equipment_affixes.json, nether_kings_divinity.json, ethereal_prism.json, pactspirits.json, destinies.json  # 内嵌资源（tlidb 抓取）
 │  └─ TorchlightBuild.App/           # WPF 界面
 │     ├─ MainWindow.xaml             # 顶栏（品牌 + Tab）+ 内容区 + 状态栏
@@ -93,7 +93,7 @@ dotnet run --project src/TorchlightBuild.App
 | 技能 | `SkillView` | 技能装配（游戏技能页样式）：**主动技能 5 组（列头耗能 0 / 10 / 15 / 50 / 100）+ 被动技能 4 组（列头耗能 10 / 10 / 15 / 50 / 100）**；**同一行技能为一组，组内不能重复使用相同的辅助技能**（选择弹窗里本组已用的辅助技能置灰 +「本组已用」角标、点击无效）；右上角能量徽章 = 已用 / 上限（上限 = 430 + 角色等级，已用 = 已装配辅助技能按所在槽位耗能累加）；左侧六边形（主动蓝 / 被动红）点击选主动 / 被动技能，右侧 5 × 9 个辅助技能槽点击选辅助技能（弹窗卡片 + 名称 / 标签搜索 +「清空该槽」）；装配写入 `SkillLoadout`（类型校验 + 同组去重 + 能量统计，**技能数值暂未参与计算**，技能等级 / 节点解锁逻辑未接入）（见 7.6） |
 | 天赋 | `TalentView` | 天赋板选择 + **真实天赋树与加点**（参照 tlidb 天赋板详情页）：左侧「总览 + 已用 / 总天赋点 + 4 个天赋板槽位」；右侧按槽位状态显示 —— **未选择**：按所属之神分 6 列的选择界面（**1 ~ 4 号槽位样式一致**：1 号槽位每列只有该「……之神」1 张卡、只能选 6 块「……之神」；2 ~ 4 号槽位每列 4 块进阶板、共 24 块，排除新神 / 冥王）；**已选定**：真实天赋树（7 列 × 5 行节点 + 连线 + 12 / 24 核心天赋，左键加点、右键减点、点击核心天赋选择 / 取消，共享总池 = 等级 − 1 + 16；未加点节点 / 未选中核心天赋置灰，节点角标始终显示 已投入/可点次数，未投入为 0/3、0/1）；「重选」回到选择界面并清空该槽位加点，「清空」仅重置该槽位加点。**异度棱镜 / 逆像**：左侧摘要 + 配置弹窗（从 24 件异度棱镜 / 1 件逆像选择、基础词缀与特殊核心效果、当前天赋板 7 × 5 安装位置、3 个随机词缀孔位校准 / 水平仪刷新 / 还原、词缀图鉴、规则）；宿主节点以「镜」标记、棱镜范围以矩形覆盖层显示、逆像映射目标以「映」标记；传奇词缀可增加范围内对应类型天赋加点上限 / 无视前置，逆像映射目标无前置需求。词条库与「计算」页尚未接入（见 7.7、7.8） |
 | 神格 | `DivinityView` | 冥王的神格：左侧展示已安装神格（类型图标 / 主效果 / 关键词 / 3 个孔位）与移除；右侧「新增冥王神格」从审判 / 侵染 / 放逐三种完整神格中选择一种，确认后安装并打开孔位 1 的词缀选择；词缀选择弹窗使用 116 条冥王天赋点词缀库（小型 20 / 中型 20 / 传奇中型 21 / 至臻 55），支持分类筛选与多词搜索；每名角色最多安装 1 枚，词缀不参与计算 |
-| 契灵 | `PactSpiritView` | 以契约板为中心整合战斗契灵与命运：中央 3 个槽位点击选择战斗契灵（弹窗按类型 / 稀有度多选标签搜索 114 条战斗契灵），右侧「当前槽位」面板添加 / 移除命运（弹窗搜索 193 条命运），下方「已加点增益统计」分契灵 / 命运 / 节点三栏；3 区域 × 3 环手动契约板（30 节点，节点名称与效果手动录入）；掉落契灵页签只读 69 条数据；安装命运后原契灵属性与契约点加成被抵消（见 7.10） |
+| 契灵 | `PactSpiritView` | 三列对称契约盘卡片整合战斗契灵与命运：每槽位一张卡片，选择契灵后自动点亮专属契约盘 10 个真实节点（外环 1 / 中环 3 / 内环 6，tlidb 图标与效果）；小型命运只替换内环节点，中型命运（含天命 / 双生天命）只替换中环节点，外环永久生效；卡片内置未定宿命槽位 + 固定 5 个额外槽位（最多 3 个中型、不占资格）；下方「已生效增益统计」分契灵基础 + 外环 / 内环中环节点 / 命运三栏；掉落契灵页签只读 69 条数据（见 7.10） |
 | 追随者 | `PlaceholderView` | 占位面板 |
 | 词缀库（置右，计算左侧） | `AffixLibraryView` | **只读展示词缀库中登记的全部词缀**（追忆词缀 234 + 通用词条库 13 + 天赋词缀 1014 + 装备词缀 2534 = 3795 条，见 8.5），支持关键词搜索（名称 / 来源 / 效果 / 档位 / 标签 / ID，空格分隔多词）；**点击任意词条整行展开 / 收起，显示每个档位的数值 / 天赋点的效果词条**（由好到差）；不参与计算 |
 | 计算（置右） | `CalculatorView` | **只读展示其他页签物品的全部词缀列表，按三级展开**：来源页签（角色 / 装备 …）→ 实际物品 → 物品上的词条（`BuildAffixListBuilder`；当前为「角色」页签下 英雄特性（基础特性 + 已选特性各一条词条，`Lv.N` 档位）与 追忆 1 / 2 / 3 的 5 个词条位，含未选择空位）；**不展示、不计算实际输出与生存**（规则后续填充） |
@@ -108,7 +108,7 @@ dotnet run --project src/TorchlightBuild.App
 - 页面级改动：角色页角色图渐变与角标改为新配色；装备页 `EquipPanelStyle`、下拉框 / 弹出层改为深蓝金边、空库增加金色菱形；技能页外框、顶部金线与 ToolTip 配色；天赋页外框 / 顶部金线，异度棱镜弹窗整体替换为深蓝面板；神格页标题改用 `PageTitleStyle` + 页头装饰线、面板 / 空态改为金色铭文环；词缀库与计算页页头增加钻石 + 金线 + 青绿点装饰；追随者占位页改为符文圆徽、四角金线、菱形项目符号与深蓝面板；契灵页使用同一主题的契约板布局与弹窗。
 - **约束**：后续新增装饰优先复用 `Art.xaml` / `Controls.xaml` 的矢量与渐变资源；不要在仓库加入大尺寸背景图或重复的位图图标；文字必须保持浅色 + 足够对比度；页面标题 / 全局卡片优先使用共享样式，避免回到逐页硬编码的纯色面板。
 - **图片适配**：从编年史 / 游戏抓取的图片默认使用 `Stretch="Uniform"`（等比适应）；`Themes/Controls.xaml` 为 `Image` 增加隐式样式默认 `Uniform`。圆形头像、技能槽等需要裁切填满的场景显式使用 `UniformToFill`；`AssetImages.ToBrush` 与 `TalentViewModel` 的 `ImageBrush` 统一 `UniformToFill`（保持等比裁切，不拉伸）。已自查源图尺寸：Heroes 256（落地 192/384）、Traits 256、Skills 256、Talents 110×110、Nodes 120×120、Core 256×256、Prisms 256×256、Destiny 256×256（落地 128×128）均为正方形；**非正方形原图有三类：冥王神格 112×160、追忆图标 112×160（均为 7:10）、契灵图标 232×384（落地 116×192，约 29:48）**。神格位置框已按 7:10 改为 70×100（已安装）与 98×140（类型卡）；追忆槽位改为 35×50、追忆编辑弹窗标题图标改为 30×43；契灵槽位 / 中央槽位 / 选择弹窗大图分别约为 58×96 / 40×66 / 116×192，`Image` 全部 `Uniform`；命运图标为 128×128 方图。`tools/fetch_tlidb_*.py` 的图片保存函数不再强制 `resize((size, size))`，改为等比缩放到最大边 / 目标框；追忆脚本已按 112×160 重新导出 3 张图标，契灵脚本按 116×192 输出、命运脚本按 128×128 输出，避免再次出现拉伸。
-- **契灵页签**：`PactSpiritViewModel`（原 `PetViewModel`）、页签 Key `pact-spirit`、标题「契灵」、角标「契」，由 `MainViewModel` 组装、`Themes/Templates.xaml` 映射 `PactSpiritView`；导航图标资源 `Art.xaml` 的 `Icon.PactSpirit`（原 `Icon.Pet`）。Core 的 `StatKeys.PetDamage`、`AffixTags.Pet`、「宠物伤害」等旧数据标签暂保留「宠物」字样以兼容现有词条与测试，后续导入真实契灵数据时统一迁移。契灵页已接入 `Pactspirits` / `destinies` 数据、手动契约板与命运；完整规则见 7.10。
+- **契灵页签**：`PactSpiritViewModel`（原 `PetViewModel`）、页签 Key `pact-spirit`、标题「契灵」、角标「契」，由 `MainViewModel` 组装、`Themes/Templates.xaml` 映射 `PactSpiritView`；导航图标资源 `Art.xaml` 的 `Icon.PactSpirit`（原 `Icon.Pet`）。Core 的 `StatKeys.PetDamage`、`AffixTags.Pet`、「宠物伤害」等旧数据标签暂保留「宠物」字样以兼容现有词条与测试，后续导入真实契灵数据时统一迁移。契灵页已接入 `Pactspirits` / `destinies` 数据、三列对称契约盘卡片、命运与未定宿命；完整规则见 7.10。
 
 ## 5. 词条库设计（核心规则，必须遵守）
 
@@ -493,34 +493,46 @@ dotnet run --project src/TorchlightBuild.App
   - `TalentViewModel` 每次加点 / 减点 / 重建树取 `ContextForBoard(slot, tree)`；安装 / 移除 / 校准后回调 `OnPrismConfigurationChanged`：若某已加点天赋板在新规则下不合法则 `ResetSlot` 并提示；范围覆盖层 `PrismOverlays`、宿主节点「镜」、逆像映射目标「映」。
   - **逆像范围**：映射目标以 `IsMirrorTarget` 按几何镜像（列 6−列）与源位置是否存在节点判断；映射目标无视前置，并在 ToolTip 说明「无前置需求；映射后的基础效果 -100%」。本工具不计算天赋数值，逆像的「随机 1~3 个词缀栏被淬亮」与映射后效果未做数值模拟，仅按规则 / 说明展示。
 - **UI**：`Assets/Prisms` 图标由 `AssetImages.PrismIcon` 加载。`TalentView` 左侧 4 个槽位下方新增异度棱镜 / 逆像摘要卡（图标 / 名称 / 状态 +「配置」）；主树 `Canvas` 在连线与节点之间叠 `PrismOverlays` 矩形覆盖层；弹窗 `PrismConfigViewModel`（`Views/TalentView.xaml` 内 `Panel.ZIndex=100`）包含：24 件棱镜 / 1 件逆像选择列表、所选物品基础词缀 / 特殊核心 / 安装说明、当前天赋板 7×5 安装网格（宿主「镜」、范围色、逆像目标「映」、可访问名称）、卸下 / 移除、3 个词缀槽位（校准 / 移除）、校准 3 选 1 / 刷新 1 次 / 取消、还原全部词缀、6 类**词缀图鉴**（完整范围 / 稀有 / 传奇 / 基础 / 异化核心 / 特殊核心）与规则 / 来源。界面遵循深底浅字；节点 / 棱镜选项 / 校准候选 / 安装格均带 `AutomationProperties.Name`，节点额外带 `AutomationId`。
-- **测试**：`tests/TorchlightBuild.Core.Tests/EtherealPrismTests.cs`（数据库计数、形状锚点、物品 / 特殊核心映射、词缀池结构、校准、装载、范围上下文、额外加点、无视前置、逆像映射目标、状态通知）；契灵 / 命运测试见 `PactSpiritTests.cs` / `DestinyTests.cs`；合计 579 项测试。
+- **测试**：`tests/TorchlightBuild.Core.Tests/EtherealPrismTests.cs`（数据库计数、形状锚点、物品 / 特殊核心映射、词缀池结构、校准、装载、范围上下文、额外加点、无视前置、逆像映射目标、状态通知）；契灵 / 命运测试见 `PactSpiritTests.cs` / `DestinyTests.cs`；合计 585 项测试。
 - **仍未接入**：棱镜 / 逆像词缀与天赋节点效果尚未折算为可聚合词条，未进入「计算」页与顶部「词缀库」；逆像镜像只做到目标 / 前置规则，不模拟映射后的实际数值与淬亮孔位。
 
 ### 7.10 契灵 / 命运（契灵页）
 
 - **数据来源 / 文件**：
-  - `tools/fetch_tlidb_pactspirits.py` 从 [tlidb.com/cn/Pactspirit](https://tlidb.com/cn/Pactspirit) 列表页与 114 个战斗契灵详情页生成 `Core/Data/pactspirits.json`（内嵌资源 `TorchlightBuild.Core.Data.pactspirits.json`）与 `App/Assets/Pactspirits/*.png`。共 183 条 = 战斗 114（攻击 39 / 法术 18 / 召唤 15 / 生存 15 / 持续 12 / 火冰电腐蚀 / 灵药各 3）+ 掉落 69；稀有度各 61。掉落契灵只做数据录入，2 条未命名掉落契灵保留原页面缺名状态，2 个 CDN 403 图标使用占位。
+  - `tools/fetch_tlidb_pactspirits.py` 从 [tlidb.com/cn/Pactspirit](https://tlidb.com/cn/Pactspirit) 列表页与 114 个战斗契灵详情页生成 `Core/Data/pactspirits.json`（内嵌资源 `TorchlightBuild.Core.Data.pactspirits.json`）、`App/Assets/Pactspirits/*.png` 与 `App/Assets/ContractNodes/*.png`。共 183 条 = 战斗 114（攻击 39 / 法术 18 / 召唤 15 / 生存 15 / 持续 12 / 火冰电腐蚀 / 灵药各 3）+ 掉落 69；稀有度各 61。战斗契灵详情页解析出 16 个契约盘节点（10 个增益：内环 6 / 中环 3 / 外环 1；1 个未定宿命槽位；5 个未定宿命解锁的命运槽位），节点图标 166 张（64×64）。掉落契灵只做数据录入，2 条未命名掉落契灵保留原页面缺名状态，2 个 CDN 403 图标使用占位。
   - `tools/fetch_tlidb_destinies.py` 从 [tlidb.com/cn/Destiny](https://tlidb.com/cn/Destiny) 并参考帮助手册 `Destiny_Type` / `Undetermined_Fate` 生成 `Core/Data/destinies.json` 与 `App/Assets/Destinies/*.png`。共 193 条 = 小型宿命 51 / 中型宿命 42 / 天命 46 / 双生天命 53 / 未定宿命 1；每个条目保留类别、效果行、安装 / 移除说明和图标。
-  - 参考帮助手册：`Pactspirit`、`Drop_Pactspirit`、`Regular_Pactspirit_Setting`、`Pact_Point`、`Destiny_Type`、`Undetermined_Fate`；SS7 官方说明：可同时结契 3 个掉落契灵 + 3 个战斗契灵；命运可替换契灵原有契约点效果。
+  - 参考帮助手册：`Pactspirit`、`Drop_Pactspirit`、`Regular_Pactspirit_Setting`、`Destiny_Type`、`Undetermined_Fate`；SS7 官方说明：可同时结契 3 个掉落契灵 + 3 个战斗契灵；命运可替换已加点天赋点原本效果。
 - **Core 模型（`Core/PactSpirits/`）**：
-  - `PactSpiritDefinition` / `PactSpiritDatabase`：183 条、战斗 114、掉落 69，字段含类型、稀有度、图标、概述、`contractPointText` / `advanceUnlockPoints`、`enhancementName` / `enhancementModifiers`、`ascensionRewards`、tlidb 来源与 `enhancementId/level`。
-  - `PactSpiritSlot` / `PactSpiritLoadout`：最多 3 个战斗槽位；槽位持有 `PactSpirit` 与 `Destinies`；`IsOffset = PactSpirit != null && Destinies.Count > 0`，被抵消时 `ContractPointBonus = 0`；`SetBattle` 更换 / 清空契灵会清空该槽位命运。
-  - `DestinyDefinition` / `DestinyDatabase` / `DestinyCategory` / `DestinySlotGroup` / `DestinyRules`：小型 9、中型 4、天命 5（双生天命计入天命资格）、未定 1；双生天命全局计数 ≥ 2 才激活；`PactSpiritLoadout` 提供 `CanInstallDestiny` / `InstallDestiny` / `RemoveDestiny` / `ClearDestinies` / `CountDestiny` / `IsDestinyActive`。
-  - `PactBoardPlan`：3 区域 × 内环 6 / 中环 3 / 外环 1 = 30 个手填节点，`ManualBasePoints` 默认 24、每节点 1 点；节点名称 / 效果 / 是否点亮可编辑，`Reset` 恢复默认标签并清空效果。
+  - `PactSpiritDefinition` / `PactSpiritDatabase`：183 条、战斗 114、掉落 69，字段含类型、稀有度、图标、概述、`enhancementName` / `enhancementModifiers`、`ascensionRewards`、tlidb 来源、`enhancementId/level`、`ContractNodes` 及派生 `GainNodes` / `InnerNodes` / `MiddleNodes` / `OuterNode` / `FateSlots` / `UndeterminedFateSlot`；不再保留点数或契约点字段。
+  - `PactContractNodeDefinition` / `PactContractNodeKind`：节点序号、等级、类型（Inner / Middle / Outer / FateSlot / UndeterminedFateSlot）、环名、名称、效果行、图标、dataId 与搜索文本；提供 `IsInnerNode` / `IsMiddleNode` / `IsOuterNode`。
+  - `PactSpiritSlot` / `PactSpiritLoadout`：最多 3 个战斗槽位；槽位持有 `PactSpirit`、`NodeDestinies`（键为增益节点 Index；小型→内环、中型→中环，外环不可存）、`UndeterminedFate` 与固定 5 个 `ExtraFateSlots`；`ExtraMediumFateCount` / `ExtraFateSlotTotalCount` 用于界面计数。`SetBattle` 更换 / 清空契灵会清除该槽位全部命运。安装 / 移除方法：`InstallNodeDestiny` / `RemoveNodeDestiny` / `InstallUndeterminedFate` / `RemoveUndeterminedFate` / `InstallExtraDestiny` / `RemoveExtraDestiny` / `ClearDestinies`。`InstallUndeterminedFate` 只接收槽位与命运，不再接收数量；安装后固定得到 5 个额外槽位。
+  - `DestinyDefinition` / `DestinyDatabase` / `DestinyCategory` / `DestinySlotGroup` / `DestinyRules`：小型资格 9、中型资格 4（天命与双生天命按中型计入）；`MaxExtraFateSlots = 5`、`MaxExtraMediumFates = 3`；未定宿命每战斗槽位 1（共 3）。小型命运只能进内环，中型命运（含天命 / 双生天命）只能进中环；外环永久生效不可替换。未定扩展槽位可装小型或中型，其中每个契灵最多 3 个中型；这些槽位不占小型 / 中型资格。双生天命在节点与扩展槽位中的总计数 ≥ 2 才激活。
 - **规则（必须保持）**：
-  - 安装任意命运后，被安装槽位契灵原本的 `契约点加成` 与 `进攻强化 / 升阶奖励` 全部抵消；移除该槽位全部命运后恢复。对应 UI：槽位状态「原属性已抵消（含契约点加成）」、统计区状态「已抵消」、契约板「契灵加赠」归零。
-  - 命运安装资格：小型 9 / 中型 4 / 天命 5，双生天命占用天命资格；双生天命必须安装 2 个相同条目才生效，每种仅生效一次。未定宿命按独立 1 个槽位录入；其「扩展 1~3 个额外槽位（至多 5 个）」规则以原文 / 帮助文本保留，目前未动态展开额外资格（属于后续扩展）。
-  - 战斗契约板与掉落契约板各含 3 个区域；本页当前展开**战斗契约板**手动规划，掉落契灵仅数据列表。tlidb 没有契约板节点表，节点内容必须由用户手动录入，不能伪装为游戏真实节点数据。
-  - 魔法的契约点加赠 0、稀有 1、传奇 2；`BoardPactSpiritBonusPoints` 取当前未被抵消的战斗契灵 `AdvanceUnlockPoints` 之和，`BoardAvailablePoints = ManualBasePoints + BoardPactSpiritBonusPoints`。
+  - 选择战斗契灵后自动点亮其专属契约盘的 10 个增益节点；不维护点数预算，不提供手工节点名称 / 效果编辑。
+  - 小型命运只能替换内环节点；中型命运（含天命 / 双生天命）只能替换中环节点；外环节点永久生效，不能被命运替换。
+  - 安装命运只替换所安装内环 / 中环节点的效果；该契灵的外环节点、其它节点、基础属性（进攻强化 / 升阶奖励）与背景效果全部保留。卸载命运后该节点恢复原效果。
+  - 安装资格：小型 9、中型 4；天命 / 双生天命计入中型资格；未定宿命槽位与扩展槽位不占小型 / 中型资格。替换节点上已有命运时先扣除旧命运资格，再检查新命运资格（替换同资格命运净数量不变）。
+  - 每个战斗契灵 1 个未定宿命槽位（共 3 个），只能安装未定宿命；安装后固定预留 5 个额外命运槽位（界面在安装前也显示 5 个未解锁占位）。5 个槽位中最多 3 个可安装中型命运（含天命 / 双生天命），其余可安装小型命运；不再让用户选择数量或槽位类型。
+  - 移除未定宿命会同时移除其 5 个扩展槽位上的全部命运；节点弹窗必须提示。
+  - 双生天命需同时安装 2 个相同条目才激活，计数包含内环 / 中环节点与额外槽位；不足 2 个时界面显示「未激活」。
+  - 安装 / 移除 / 更换契灵、命运后，卡片节点图标与副标签、顶部汇总、资格计数与三栏统计必须同步刷新；更换 / 清空战斗契灵会清除该槽位全部命运。
+- **布局选择（必须保持）**：
+  - 用户已明确：无需复刻游戏内三叶连线画布，解锁顺序也不影响本模拟器（默认点亮全部节点）。因此采用**三列等宽对称卡片**，每张卡片代表一个战斗契灵槽位，内部按「外环 / 中环 / 内环」分组并用固定 3 列排布内环节点（2 列×3 行数据顺序重排为 3 列×2 行，同一列上下为同类型节点）。
+  - 每个契灵的未定宿命区位于其卡片内部（对应的「大框」）：未定宿命槽位 + 5 个固定扩展槽位，安装前显示未解锁占位。不要重新引入 Canvas、几何坐标、白色连线或 120° 旋转布局。
+  - 卡片必须等宽、顶部对齐、内部留白一致，不互相挤压；所有节点按钮保持原来的圆形图标与 `Uniform` 图片比例。
 - **UI（`Views/PactSpiritView.xaml` / `PactSpiritViewModel`）**：
-  - 子页签只剩「契约板」「掉落契灵」。战斗契灵与命运已整合进契约板页，不再有独立「战斗契灵」「命运」页面。
-  - 契约板中央 3 个槽位直接点击打开战斗契灵选择弹窗（卡片列表 + 名称 / 类型 / 词条搜索 + 详情 + 「装备到此槽位」）；右侧「当前槽位」面板：槽位切换芯片（只切换当前槽位）、契灵图标 / 名称 / 状态、「更换契灵」「清空槽位」、命运列表（逐条「×」移除）、「添加命运」按钮。打开命运弹窗可按名称 / 类别 / 效果 / 来源说明搜索 193 条命运，顶部显示资格计数与超限提示。列表任意条目必须支持鼠标点击切换选中并刷新详情；`PactCatalogRowStyle` 的 `ListBoxItem` 必须保持 `Focusable=True`（只关闭 `FocusVisualStyle`），若设为 `False`，WPF 会把鼠标点击吞掉，表现为只能保留默认第一项（2026-12-27 已修复）。
-  - 战斗契灵弹窗的「类型」「稀有度」各一行独立标签：同组与跨组均支持多选，选中多个标签取交集并用搜索框关键词继续过滤；「全部」清空该组选择。掉落契灵页签的稀有度标签也支持多选。图片、图标与文字均需保持原比例 / 完整可见，**搜索框与筛选标签必须分行布局，禁止使用 Margin 偏移把标签压到搜索框上**（2026-12-27 已修复一次该问题）。
-  - 点击契约板节点打开「契约节点编辑」弹窗（名称 / 效果手动输入，支持多行；点亮 / 取消点亮），不再把节点编辑挤在侧栏。
-  - 下方「已加点增益统计」三栏：**契灵增益**（按槽位显示，被抵消的槽位仍列出但标「已抵消」并灰显）、**命运增益**（双生天命不足 2 个标「未激活」）、**契约板节点增益**（已点亮节点的手动效果；未填写显示「（未填写效果）」）。
-  - 图片：契灵原图 232×384 → 落地 116×192，命运原图 256×256 → 落地 128×128；界面 `Image` 全部 `Uniform`；脚本不再强制正方形 resize。
-- **测试**：`PactSpiritTests.cs`（183 / 114 / 69、类型 / 稀有度计数、已知条目、三条战斗槽、契约点加赠、手动契约板 30 节点 / 编辑 / 重置）；`DestinyTests.cs`（193 / 51 / 42 / 46 / 53 / 1、已知条目、安装命运抵消原契灵属性与契约点、掉落契灵不可入槽、小型 / 中型 / 天命 / 未定上限、双生激活、更换 / 清空契灵清除命运）；合计 579 项。
-- **仍未接入**：契灵与命运的词条文本尚未折算为 `AffixLibrary` 可聚合词条，未进入「计算」页；未定宿命的额外槽位动态扩展、游戏内契约板真实节点表、徽章 / 技能升级等尚未实现。
+  - 子页签只剩「契约板」「掉落契灵」。战斗契灵与命运已整合进契约板页，不再有独立「战斗契灵」「命运」页面，也不再保留「当前槽位」侧栏。
+  - 顶部汇总卡显示切换说明、全局安装资格与汇总；下方三列卡片：头部为契灵头像 / 槽位 / 名称 / 稀有度类型 / 已安装命运数与「更换契灵」「清空」；空槽位显示「选择战斗契灵」大按钮。
+  - 已选卡片：外环区（1 个，永久生效）、中环区（3 个，可替换中型天命）、内环区（6 个，可替换小型天命，3 列 × 2 行按同列配对）、未定宿命区（未定宿命槽位 + 槽位 1~5）。节点按钮直接显示真实图标；被命运替换时显示命运图标，下方副标签显示「对应命运名称」；未定宿命未安装时 5 个扩展槽位显示锁形占位与「未解锁」。
+  - 节点弹窗：外环只显示效果与永久生效提示；内环节点显示「安装 / 更换小型命运」，中环节点显示「安装 / 更换中型命运」；已安装命运显示可移除；未定宿命槽位显示未定宿命图标 / 名称 / 效果与安装 / 移除按钮。未定宿命扩展槽位弹窗显示「安装命运 / 更换命运」，并提示额外槽位不占资格、最多 3 个中型。
+  - 命运选择弹窗按目标动态筛选：内环节点只显示小型命运（全部 51 / 小型 51）；中环节点只显示中型范围（全部 141 = 中型 42 + 天命 46 + 双生天命 53）；额外槽位显示全部 192 条可安装命运（未定宿命通过槽位安装）。弹窗标题/提示说明当前替换类型；安装失败（如资格已满、额外槽位中型已满）在弹窗内显示原因。
+  - 战斗契灵弹窗：名称 / 类型与稀有度多选标签 / 卡片列表 / 详情 + 「装备到此槽位」。类型与稀有度各一行独立标签，同组与跨组均支持多选、多个标签与搜索框关键词取交集；「全部」清空该组选择。掉落契灵页签稀有度标签也支持多选。图片、图标与文字保持原比例 / 完整可见，**搜索框与筛选标签必须分行布局，禁止使用 Margin 偏移把标签压到搜索框上**（2026-12-27 已修复一次该问题）。
+  - 搜索框（战斗 / 命运 / 掉落）直接双向绑定 VM 的 Query，不再使用 code-behind 的 TextChanged 事件；打开新目标命运弹窗时清空 Query 并重建该目标的筛选胶囊。
+  - 列表任意条目必须支持鼠标点击切换选中并刷新详情；`PactCatalogRowStyle` 的 `ListBoxItem` 必须保持 `Focusable=True`（只关闭 `FocusVisualStyle`），若设为 `False`，WPF 会把鼠标点击吞掉，表现为只能保留默认第一项（2026-12-27 已修复）。
+  - 下方「已生效增益统计」三栏：**契灵增益**（按槽位显示进攻强化 / 升阶奖励 + 外环节点，状态「基础 + 外环永久生效」）、**契约盘节点**（只列内环 / 中环节点；被命运替换的节点仍列原效果但标「已被「…」替换」并灰显）、**命运增益**（按内环 / 中环 / 未定宿命槽位 / 扩展槽位列出；双生天命不足 2 个标「未激活」；额外槽位与未定宿命标「生效（不占资格）」）。
+  - 图片：契灵原图 232×384 → 落地 116×192，命运原图 256×256 → 落地 128×128，节点图标 64×64；界面 `Image` 全部 `Uniform`；脚本不再强制正方形 resize。
+- **测试**：`PactSpiritTests.cs`（183 / 114 / 69、类型 / 稀有度计数、已知条目与节点、三条战斗槽、全部战斗契灵 16 个真实节点 / 166 图标、内环 6 / 中环 3 / 外环 1 分组、掉落契灵无契约盘）；`DestinyTests.cs`（193 / 51 / 42 / 46 / 53 / 1、已知条目、小型→内环 / 中型→中环 / 外环不可替换、空槽与掉落契灵校验、小型 9 / 中型 4（含天命、双生天命）上限与已满替换、双生天命全局激活、未定宿命固定 5 槽位 / 中环外环不可装 / 扩展槽位最多 3 个中型且不占资格 / 小型可占满 5 槽 / 移除连带清除、更换 / 清空契灵清除命运）；合计 585 项。
+- **仍未接入**：契灵与命运的词条文本尚未折算为 `AffixLibrary` 可聚合词条，未进入「计算」页；徽章 / 技能升级等尚未实现。
 
 ## 8. 追忆（角色页）
 

@@ -7,15 +7,14 @@
 
 数据来源：
   - https://tlidb.com/cn/Pactspirit （列表页；Pactspirit /183）
-  - 列表页内各战斗契灵详情页（用于补齐「进攻强化」与「提前解锁契约点」字段）
-  - 帮助手册：Pactspirit / Drop_Pactspirit / Regular_Pactspirit_Setting / Pact_Point / Pactspirit_Rally
+  - 列表页内各战斗契灵详情页（用于补齐「进攻强化」与 16 个契约盘节点字段）
+  - 帮助手册：Pactspirit / Drop_Pactspirit / Regular_Pactspirit_Setting / Pactspirit_Rally / Undetermined_Fate
 
 约定：
   - 掉落契灵只作为数据录入（isBattle=false），不要求详情页。
   - 契灵图标原图为 232×384（2x 的 116×192 资产）；输出保持 116:192 原比例，
     不做强制正方形 resize（由 Pillow 等比缩放到最大 116×192）。
-  - 契约点：稀有「提前解锁1个契约点」、传奇「提前解锁2个契约点」；
-    魔法契灵没有该字段。
+  - 契约盘不再使用点数预算：只保留节点、图标与效果，选择契灵后默认全部增益节点生效。
 
 用法：
   python tools/fetch_tlidb_pactspirits.py            # 优先读缓存，缺页则联网抓取
@@ -37,6 +36,7 @@ from fetch_tlidb_equipment_affixes import fetch
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_JSON = os.path.join(ROOT, "src", "TorchlightBuild.Core", "Data", "pactspirits.json")
 ASSET_DIR = os.path.join(ROOT, "src", "TorchlightBuild.App", "Assets", "Pactspirits")
+NODE_ASSET_DIR = os.path.join(ROOT, "src", "TorchlightBuild.App", "Assets", "ContractNodes")
 BASE = "https://tlidb.com/cn/"
 PAGE_SLUG = "Pactspirit"
 
@@ -69,9 +69,12 @@ NOTE = (
     "契灵（Pactspirit）数据：读取 tlidb「契灵 /183」列表与战斗契灵详情页；"
     "共 183 条 = 114 条战斗契灵（攻击 39 / 法术 18 / 召唤 15 / 生存 15 / 持续 12 / "
     "火冰电腐蚀各 3 / 灵药 3）+ 69 条掉落契灵。"
-    "掉落契灵只做数据录入，不参与契灵 / 契约板配置。"
-    "每名角色可同时结契 3 个战斗契灵与 3 个掉落契灵；"
-    "稀有契灵提前解锁 1 个契约点，传奇契灵提前解锁 2 个契约点。"
+    "掉落契灵只做数据录入，不参与战斗槽位 / 契约盘配置。"
+    "每名角色可同时结契 3 个战斗契灵与 3 个掉落契灵。"
+    "每个战斗契灵的契约盘节点、节点图标与效果均来自其 tlidb 详情页："
+    "10 个增益节点（内环 6 / 中环 3 / 外环 1）+ 1 个未定宿命槽位 + 5 个由未定宿命解锁的命运槽位。"
+    "本模拟器选择契灵后自动点亮 10 个增益节点；"
+    "小型命运只能替换内环节点，中型命运（含天命 / 双生天命）只能替换中环节点，外环节点永久生效。"
 )
 
 
@@ -182,6 +185,63 @@ def parse_list(doc, offline):
     return items
 
 
+def parse_contract_nodes(doc):
+    """解析详情页中的专属契约盘节点（10 个增益节点 + 1 未定槽 + 5 命运槽）。"""
+    rows = doc.xpath(
+        '//div[contains(@class,"d-flex") and contains(@class,"border") '
+        'and .//div[contains(@class,"ring")]]'
+    )
+    nodes = []
+    for order, row in enumerate(rows):
+        title_nodes = row.xpath('.//div[@class="flex-grow-1 ms-2"]/div[1]')
+        title = normalize(title_nodes[0].text_content()) if title_nodes else ""
+        modifier_nodes = row.xpath('.//div[contains(@class,"modifier")]')
+        effect_lines = text_lines(modifier_nodes[0]) if modifier_nodes else []
+        ring_nodes = row.xpath('.//div[contains(@class,"ring")]')
+        ring = normalize(ring_nodes[0].text_content()) if ring_nodes else ""
+        img = row.xpath('.//img/@src')
+        icon_url = img[0] if img else ""
+        icon_node = row.xpath('.//img[@data-id]')
+        data_id = 0
+        data_level = 0
+        if icon_node:
+            try:
+                data_id = int(icon_node[0].get("data-id") or 0)
+            except ValueError:
+                data_id = 0
+            try:
+                data_level = int(icon_node[0].get("data-level") or 0)
+            except ValueError:
+                data_level = 0
+
+        if ring == "内环影响":
+            kind = "inner"
+        elif ring == "中环影响":
+            kind = "middle"
+        elif ring == "外环影响":
+            kind = "outer"
+        elif ring == "命运":
+            kind = "undeterminedFateSlot" if "未定" in title else "fateSlot"
+        else:
+            kind = "unknown"
+
+        nodes.append(
+            {
+                "index": order,
+                "level": data_level or (order + 1),
+                "kind": kind,
+                "ring": ring,
+                "name": title,
+                "effectLines": effect_lines,
+                "effectText": "\n".join(effect_lines),
+                "icon": image_file_name(icon_url) if icon_url else "",
+                "iconUrl": icon_url,
+                "dataId": data_id,
+            }
+        )
+    return nodes
+
+
 def parse_detail(raw_for_html):
     doc = html.document_fromstring(raw_for_html)
     cards = doc.xpath('//div[contains(@class,"popupItem")]')
@@ -189,12 +249,6 @@ def parse_detail(raw_for_html):
         raise ValueError("契灵详情页缺少 popupItem 卡片")
     card = cards[0]
     des = card.xpath('.//div[@data-src="des_effect"]')
-    point = card.xpath('.//div[@data-src="point"]')
-    contract_text = normalize(point[0].text_content()) if point else ""
-    advance = 0
-    m = re.search(r"提前解锁\s*(\d+)\s*个契约点", contract_text)
-    if m:
-        advance = int(m.group(1))
 
     enhancement_name = ""
     enhancement_modifiers = []
@@ -231,14 +285,13 @@ def parse_detail(raw_for_html):
 
     return {
         "overview": normalize(des[0].text_content()) if des else "",
-        "contractPointText": contract_text,
-        "advanceUnlockPoints": advance,
         "enhancementName": enhancement_name,
         "enhancementModifiers": enhancement_modifiers,
         "ascensionRewards": ascension_rewards,
         "enhancementIconUrl": enhancement_icon,
         "enhancementId": enhancement_id,
         "enhancementLevel": enhancement_level,
+        "contractNodes": parse_contract_nodes(doc),
     }
 
 
@@ -259,6 +312,7 @@ def main():
     if sum(1 for i in items if i["isDropOnly"]) != EXPECTED_DROP:
         raise ValueError("掉落契灵数量异常：%d（期望 %d）" % (sum(1 for i in items if i["isDropOnly"]), EXPECTED_DROP))
 
+    downloaded_node_icons = set()
     for item in items:
         if item["isBattle"]:
             if not item["sourceUrl"]:
@@ -268,32 +322,47 @@ def main():
             if detail["overview"]:
                 item["overview"] = detail["overview"]
             item.update({
-                "contractPointText": detail["contractPointText"],
-                "advanceUnlockPoints": detail["advanceUnlockPoints"],
                 "enhancementName": detail["enhancementName"],
                 "enhancementModifiers": detail["enhancementModifiers"],
                 "ascensionRewards": detail["ascensionRewards"],
                 "enhancementIconUrl": detail["enhancementIconUrl"],
                 "enhancementId": detail["enhancementId"],
                 "enhancementLevel": detail["enhancementLevel"],
+                "contractNodes": detail["contractNodes"],
             })
             if not item["ascensionRewards"]:
                 item["ascensionRewards"] = item.get("listAscensionRewards", [])
         else:
             item.update({
-                "contractPointText": "",
-                "advanceUnlockPoints": 0,
                 "enhancementName": "",
                 "enhancementModifiers": [],
                 "ascensionRewards": item.get("listAscensionRewards", []),
                 "enhancementIconUrl": "",
                 "enhancementId": 0,
                 "enhancementLevel": 0,
+                "contractNodes": [],
             })
 
         item.pop("listAscensionRewards", None)
 
         if not args.no_images:
+            for node in item.get("contractNodes", []):
+                icon_name = node.get("icon") or ""
+                icon_url = node.get("iconUrl") or ""
+                if not icon_name or not icon_url or icon_name in downloaded_node_icons:
+                    continue
+                try:
+                    raw = fetch(
+                        icon_url,
+                        "Pactspirit/node/" + icon_name.replace(".png", ".webp"),
+                        offline=args.offline,
+                    )
+                    save_png(raw, os.path.join(NODE_ASSET_DIR, icon_name), 64, 64)
+                    downloaded_node_icons.add(icon_name)
+                except Exception as ex:
+                    node["iconMissing"] = True
+                    print("  [warn] 契约盘节点图标不可用 %s: %s" % (icon_name, ex))
+
             try:
                 icon_raw = fetch(item["iconUrl"], "Pactspirit/img/" + item["icon"].replace(".png", ".webp"), offline=args.offline)
                 save_png(icon_raw, os.path.join(ASSET_DIR, item["icon"]), 116, 192)
@@ -311,9 +380,12 @@ def main():
         "maxDropSlots": 3,
         "rules": [
             "战斗契灵与掉落契灵各可同时结契 3 个；掉落契灵只作为数据录入。",
-            "契灵概述 / 进攻强化 / 升阶奖励为契灵原始属性；稀有与传奇契灵分别提前解锁 1 / 2 个契约点。",
-            "战斗契灵可在「战斗契灵」页签选择，并用于手动规划战斗契约板；契约板节点由用户手动录入。",
-            "安装命运后，被安装契灵的原始属性值与契约点加成都将被抵消（详见后续命运数据与页面提示）。",
+            "战斗契灵安装后提供专属契约盘：10 个增益节点（内环 6 / 中环 3 / 外环 1）+ 1 个未定宿命槽位 + 5 个由未定宿命解锁的命运槽位。",
+            "模拟器选择战斗契灵后自动点亮其契约盘的 10 个增益节点，不再维护点数预算。",
+            "小型命运只能替换内环节点；中型命运（含天命 / 双生天命）只能替换中环节点；外环节点永久生效，不可被命运替换。",
+            "安装命运只替换对应节点的原本效果；该契灵的其他属性、其他节点与基础效果不受影响。",
+            "安装资格：小型命运 9 个、中型命运 4 个（天命 / 双生天命按中型计入）；未定宿命独立占用各自战斗契灵的未定宿命槽位。",
+            "未定宿命固定预留 5 个额外命运槽位，其中最多 3 个可安装中型命运（含天命 / 双生天命），其余可安装小型命运；这些额外槽位上的命运不占用小型 / 中型安装资格。",
         ],
         "pactspirits": items,
     }
@@ -322,13 +394,20 @@ def main():
         json.dump(payload, f, ensure_ascii=False, indent=1)
         f.write("\n")
 
+    node_icon_names = {
+        node["icon"]
+        for item in items
+        for node in item.get("contractNodes", [])
+        if node.get("icon")
+    }
     print(
-        "契灵 %d（战斗 %d / 掉落 %d），图标 %d 张 → %s"
+        "契灵 %d（战斗 %d / 掉落 %d），契灵图标 %d 张，契约盘节点图标 %d 张 → %s"
         % (
             len(items),
             sum(1 for i in items if i["isBattle"]),
             sum(1 for i in items if i["isDropOnly"]),
             0 if args.no_images else len({i["icon"] for i in items}),
+            len(node_icon_names),
             DATA_JSON,
         )
     )

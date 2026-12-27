@@ -4,7 +4,7 @@ using TorchlightBuild.Core.PactSpirits;
 
 namespace TorchlightBuild.App.ViewModels;
 
-/// <summary>契灵页内部子页签（当前：契约板 / 掉落契灵）。</summary>
+/// <summary>契灵页内部子页签（契约板 / 掉落契灵）。</summary>
 public sealed class PactSpiritTabOptionViewModel : ObservableObject
 {
     private bool _isSelected;
@@ -61,7 +61,7 @@ public sealed class PactSpiritFilterOptionViewModel : ObservableObject
     public RelayCommand SelectCommand { get; }
 }
 
-/// <summary>命运筛选胶囊（全部 / 小型 / 中型 / 天命 / 双生天命 / 未定）。</summary>
+/// <summary>命运筛选胶囊（全部 / 小型 / 中型 / 天命 / 双生天命）。</summary>
 public sealed class DestinyFilterOptionViewModel : ObservableObject
 {
     private bool _isSelected;
@@ -109,10 +109,6 @@ public sealed class PactSpiritCatalogItemViewModel
     public string RarityKey => Definition.Rarity.Key();
 
     public string Overview => Definition.Overview;
-
-    public string ContractPointText => Definition.ContractPointText;
-
-    public bool HasContractPoint => !string.IsNullOrWhiteSpace(ContractPointText);
 
     public string EnhancementName => Definition.EnhancementName;
 
@@ -167,11 +163,6 @@ public sealed class PactSpiritCatalogItemViewModel
                 lines.Add(Overview);
             }
 
-            if (HasContractPoint)
-            {
-                lines.Add(ContractPointText);
-            }
-
             return string.Join("\n", lines);
         }
     }
@@ -184,11 +175,6 @@ public sealed class PactSpiritCatalogItemViewModel
             if (!string.IsNullOrWhiteSpace(Overview))
             {
                 lines.Add(Overview);
-            }
-
-            if (HasContractPoint)
-            {
-                lines.Add(ContractPointText);
             }
 
             if (Definition.EnhancementModifiers.Count > 0)
@@ -206,48 +192,6 @@ public sealed class PactSpiritCatalogItemViewModel
             return string.Join("\n", lines);
         }
     }
-}
-
-/// <summary>一条已安装的命运（侧栏列表用）。</summary>
-public sealed class InstalledDestinyViewModel
-{
-    public InstalledDestinyViewModel(
-        DestinyDefinition definition,
-        int indexInSlot,
-        bool isActive,
-        Action onRemove)
-    {
-        Definition = definition;
-        IndexInSlot = indexInSlot;
-        IsActive = isActive;
-        RemoveCommand = new RelayCommand(onRemove);
-    }
-
-    public DestinyDefinition Definition { get; }
-
-    public int IndexInSlot { get; }
-
-    public bool IsActive { get; }
-
-    public string Name => Definition.Name;
-
-    public string CategoryName => Definition.CategoryName;
-
-    public bool IsDualKismet => Definition.IsDualKismet;
-
-    public bool IsInactive => IsDualKismet && !IsActive;
-
-    public string StatusText => IsInactive ? "未激活（需 2 个相同）" : "生效";
-
-    public ImageSource? Icon => Definition.HasIcon ? AssetImages.DestinyIcon(Definition.Icon) : null;
-
-    public bool HasIcon => Icon is not null;
-
-    public string IconGlyph => Definition.HasIcon ? "命" : "缺";
-
-    public string ToolTipText => $"{Name} · {CategoryName}\n{Definition.EffectText}";
-
-    public RelayCommand RemoveCommand { get; }
 }
 
 /// <summary>命运图鉴 / 详情共用的展示项。</summary>
@@ -268,7 +212,9 @@ public sealed class DestinyCatalogItemViewModel
 
     public string CategoryKey => Definition.CategoryKey;
 
-    public string SlotGroupName => Definition.SlotGroup.DisplayName();
+    public string SlotGroupName => Definition.IsUndetermined
+        ? "独立槽位"
+        : Definition.SlotGroup == DestinySlotGroup.Small ? "小型资格" : "中型资格";
 
     public string EffectText => Definition.EffectText;
 
@@ -279,6 +225,17 @@ public sealed class DestinyCatalogItemViewModel
     public string Footer => Definition.Footer;
 
     public bool HasFooter => !string.IsNullOrWhiteSpace(Footer);
+
+    /// <summary>按实际规则整理的安装提示；tlidb 条目底部文案与当前帮助手册存在差异时不直接展示。</summary>
+    public string RuleHint => Definition.Category switch
+    {
+        DestinyCategory.Small => "只能替换内环节点，占用小型安装资格。",
+        DestinyCategory.Medium => "只能替换中环节点，占用中型安装资格。",
+        DestinyCategory.Kismet => "传奇中型命运：只能替换中环节点，占用中型安装资格。",
+        DestinyCategory.DualKismet => "需要同时安装 2 个相同条目才会激活；只能替换中环节点，占用中型安装资格。",
+        DestinyCategory.Undetermined => "只能安装在未定宿命槽位；固定预留 5 个额外命运槽位（最多 3 个中型命运）。",
+        _ => string.Empty,
+    };
 
     public bool IsDualKismet => Definition.IsDualKismet;
 
@@ -302,9 +259,9 @@ public sealed class DestinyCatalogItemViewModel
                 lines.Add(EffectText);
             }
 
-            if (HasFooter)
+            if (!string.IsNullOrWhiteSpace(RuleHint))
             {
-                lines.Add(Footer);
+                lines.Add(RuleHint);
             }
 
             return string.Join("\n", lines);
@@ -312,33 +269,296 @@ public sealed class DestinyCatalogItemViewModel
     }
 }
 
-/// <summary>战斗契灵槽位（最多 3 个）：显示契灵、命运与抵消状态。</summary>
+/// <summary>
+/// 契约盘上的一个可点击节点（内环 / 中环 / 外环 / 未定宿命槽位 / 额外命运槽位）。
+/// 显示图标、主标签与副标签（原节点名 / 已安装命运 / 解锁状态）。
+/// </summary>
+public sealed class PactBoardNodeViewModel : ObservableObject
+{
+    private readonly Action<PactBoardNodeViewModel> _onSelect;
+
+    public PactBoardNodeViewModel(
+        int slotIndex,
+        PactContractNodeDefinition? gainNode,
+        int? gainNodeIndex,
+        int? extraSlotIndex,
+        DestinyDefinition? fate,
+        string id,
+        string name,
+        string kindText,
+        string iconFile,
+        string iconGlyph,
+        string effectText,
+        bool isLocked,
+        Action<PactBoardNodeViewModel> onSelect)
+    {
+        SlotIndex = slotIndex;
+        GainNode = gainNode;
+        GainNodeIndex = gainNodeIndex;
+        ExtraSlotIndex = extraSlotIndex;
+        Fate = fate;
+        Id = id;
+        Name = name;
+        KindText = kindText;
+        IconFile = iconFile ?? string.Empty;
+        IconGlyph = iconGlyph ?? "缺";
+        OriginalEffectText = effectText ?? string.Empty;
+        IsLocked = isLocked;
+        _onSelect = onSelect;
+        SelectCommand = new RelayCommand(() => _onSelect(this));
+
+        IconSize = DetermineIconSize();
+        ButtonSize = IconSize + 12;
+
+        if (IsUndeterminedSlot)
+        {
+            PrimaryLabel = "未定宿命";
+        }
+        else if (IsExtraFateSlot)
+        {
+            PrimaryLabel = $"槽位 {(ExtraSlotIndex ?? 0) + 1}";
+        }
+        else
+        {
+            PrimaryLabel = Name;
+        }
+
+        if (IsLocked)
+        {
+            SecondaryLabel = "未解锁";
+        }
+        else if (HasFate)
+        {
+            SecondaryLabel = FateName;
+        }
+        else if (IsUndeterminedSlot)
+        {
+            SecondaryLabel = "未安装";
+        }
+        else if (IsExtraFateSlot)
+        {
+            SecondaryLabel = "空槽";
+        }
+        else
+        {
+            SecondaryLabel = string.Empty;
+        }
+
+        LabelWidth = IsSocket ? 62 : 104;
+    }
+
+    public int SlotIndex { get; }
+
+    public PactContractNodeDefinition? GainNode { get; }
+
+    public int? GainNodeIndex { get; }
+
+    public int? ExtraSlotIndex { get; }
+
+    public DestinyDefinition? Fate { get; }
+
+    public string Id { get; }
+
+    /// <summary>完整名称（弹窗标题 / 搜索用）。</summary>
+    public string Name { get; }
+
+    public string KindText { get; }
+
+    public string IconFile { get; }
+
+    public string IconGlyph { get; }
+
+    public string OriginalEffectText { get; }
+
+    public bool IsLocked { get; }
+
+    public double IconSize { get; }
+
+    public double ButtonSize { get; }
+
+    public string PrimaryLabel { get; }
+
+    public string SecondaryLabel { get; }
+
+    public bool HasSecondaryLabel => !string.IsNullOrWhiteSpace(SecondaryLabel);
+
+    public double LabelWidth { get; }
+
+    public bool CanSelect => !IsLocked;
+
+    public bool IsGainNode => GainNode?.IsGainNode == true;
+
+    public bool IsInnerNode => GainNode?.IsInnerNode == true;
+
+    public bool IsMiddleNode => GainNode?.IsMiddleNode == true;
+
+    public bool IsOuterNode => GainNode?.IsOuterNode == true;
+
+    public bool IsUndeterminedSlot => GainNode?.IsUndeterminedFateSlot == true;
+
+    public bool IsExtraFateSlot => ExtraSlotIndex.HasValue;
+
+    public bool IsSocket => IsUndeterminedSlot || IsExtraFateSlot;
+
+    public bool HasFate => Fate is not null;
+
+    public string FateName => Fate?.Name ?? string.Empty;
+
+    public string FateCategoryName => Fate?.CategoryName ?? string.Empty;
+
+    public string FateEffectText => Fate?.EffectText ?? string.Empty;
+
+    public ImageSource? Icon
+    {
+        get
+        {
+            if (Fate is not null)
+            {
+                return AssetImages.DestinyIcon(Fate.Icon);
+            }
+
+            if (!IsLocked && !string.IsNullOrWhiteSpace(IconFile))
+            {
+                return AssetImages.ContractNodeIcon(IconFile);
+            }
+
+            return null;
+        }
+    }
+
+    public bool HasIcon => Icon is not null;
+
+    public string StatusText
+    {
+        get
+        {
+            if (IsLocked)
+            {
+                return "未解锁（安装未定宿命后开放）";
+            }
+
+            if (IsUndeterminedSlot)
+            {
+                return HasFate ? "未定宿命已安装" : "未安装未定宿命";
+            }
+
+            if (IsExtraFateSlot)
+            {
+                return HasFate ? "已安装命运" : "空槽";
+            }
+
+            if (IsOuterNode)
+            {
+                return "永久生效（不可替换）";
+            }
+
+            if (HasFate)
+            {
+                return "已被命运替换";
+            }
+
+            return "生效";
+        }
+    }
+
+    public string ToolTipText
+    {
+        get
+        {
+            var lines = new List<string> { Name, KindText };
+            if (IsLocked)
+            {
+                lines.Add("安装未定宿命后解锁；未定宿命固定提供 5 个额外命运槽位。");
+                return string.Join("\n", lines);
+            }
+
+            if (!string.IsNullOrWhiteSpace(OriginalEffectText))
+            {
+                lines.Add(OriginalEffectText);
+            }
+
+            if (Fate is not null)
+            {
+                lines.Add("已安装：" + Fate.Name);
+                lines.Add(Fate.EffectText);
+            }
+            else if (IsUndeterminedSlot)
+            {
+                lines.Add("点击安装未定宿命；安装后解锁下方 5 个额外命运槽位。");
+            }
+            else if (IsExtraFateSlot)
+            {
+                lines.Add("点击安装命运；可安装小型或中型命运（天命 / 双生天命按中型计入）。");
+            }
+
+            lines.Add(StatusText);
+            return string.Join("\n", lines);
+        }
+    }
+
+    public RelayCommand SelectCommand { get; }
+
+    private double DetermineIconSize()
+    {
+        if (GainNode is { IsGainNode: true })
+        {
+            return GainNode.Kind switch
+            {
+                PactContractNodeKind.Inner => 31,
+                PactContractNodeKind.Middle => 46,
+                PactContractNodeKind.Outer => 61,
+                _ => 31,
+            };
+        }
+
+        if (IsUndeterminedSlot)
+        {
+            return 36;
+        }
+
+        if (IsExtraFateSlot)
+        {
+            if (IsLocked)
+            {
+                return 30;
+            }
+
+            if (Fate is null)
+            {
+                return 34;
+            }
+
+            return Fate.SlotGroup == DestinySlotGroup.Medium ? 40 : 30;
+        }
+
+        return 34;
+    }
+}
+
+/// <summary>战斗契灵槽位（最多 3 个）：按外环 / 中环 / 内环 / 未定宿命分组展示契约盘。</summary>
 public sealed class PactSpiritSlotViewModel : ObservableObject
 {
     private readonly PactSpiritSlot _slot;
-    private readonly Action<PactSpiritSlotViewModel> _onSelect;
-    private readonly Action<int, int> _onRemoveDestiny;
-    private readonly Func<DestinyDefinition, bool> _isDestinyActive;
-    private IReadOnlyList<InstalledDestinyViewModel> _destinyItems = Array.Empty<InstalledDestinyViewModel>();
-    private bool _isSelected;
+    private readonly Action<PactBoardNodeViewModel> _onSelectNode;
+    private IReadOnlyList<PactBoardNodeViewModel> _outerNodes = Array.Empty<PactBoardNodeViewModel>();
+    private IReadOnlyList<PactBoardNodeViewModel> _middleNodes = Array.Empty<PactBoardNodeViewModel>();
+    private IReadOnlyList<PactBoardNodeViewModel> _innerNodes = Array.Empty<PactBoardNodeViewModel>();
+    private IReadOnlyList<PactBoardNodeViewModel> _socketAndExtraNodes = Array.Empty<PactBoardNodeViewModel>();
 
     public PactSpiritSlotViewModel(
         PactSpiritSlot slot,
-        Action<PactSpiritSlotViewModel> onSelect,
-        Action<int, int> onRemoveDestiny,
-        Func<DestinyDefinition, bool> isDestinyActive)
+        Action<PactBoardNodeViewModel> onSelectNode)
     {
         _slot = slot ?? throw new ArgumentNullException(nameof(slot));
-        _onSelect = onSelect;
-        _onRemoveDestiny = onRemoveDestiny;
-        _isDestinyActive = isDestinyActive;
-        SelectCommand = new RelayCommand(() => _onSelect(this));
-        RefreshDestinies();
+        _onSelectNode = onSelectNode ?? throw new ArgumentNullException(nameof(onSelectNode));
+        BuildNodes();
     }
 
     public int Index => _slot.Index;
 
     public string DisplayName => _slot.DisplayName;
+
+    public string SlotTitle => "槽位 " + (Index + 1);
 
     public bool HasPactSpirit => !_slot.IsEmpty;
 
@@ -352,18 +572,12 @@ public sealed class PactSpiritSlotViewModel : ObservableObject
         {
             PactSpiritDefinition? definition = _slot.PactSpirit;
             return definition is null
-                ? "点击选择战斗契灵"
+                ? "点击头像选择战斗契灵"
                 : $"{definition.Rarity.DisplayName()} · {definition.Category.DisplayName()}";
         }
     }
 
     public string Overview => _slot.PactSpirit?.Overview ?? string.Empty;
-
-    public string ContractPointText => _slot.PactSpirit?.ContractPointText ?? string.Empty;
-
-    public bool HasContractPoint => !string.IsNullOrWhiteSpace(ContractPointText);
-
-    public string EnhancementName => _slot.PactSpirit?.EnhancementName ?? string.Empty;
 
     public ImageSource? Icon => _slot.PactSpirit is { HasIcon: true } definition
         ? AssetImages.PactSpiritIcon(definition.Icon)
@@ -373,30 +587,32 @@ public sealed class PactSpiritSlotViewModel : ObservableObject
 
     public string IconGlyph => HasPactSpirit ? (HasIcon ? "契" : "缺") : "＋";
 
-    public bool IsOffset => _slot.IsOffset;
-
     public bool HasDestinies => _slot.HasDestinies;
 
     public int DestinyCount => _slot.DestinyCount;
 
-    public string DestinyHeaderText => $"已安装命运 {DestinyCount} 件";
+    public string DestinyCountText => HasPactSpirit ? $"已安装命运 {DestinyCount} 件" : string.Empty;
 
-    public string DestinyEmptyHint => HasPactSpirit
-        ? "尚未安装命运；安装后该契灵原属性将被抵消"
-        : "请先选择战斗契灵，再为其安装命运";
+    public string BoardStatusText => HasPactSpirit
+        ? "契约盘 10 个增益节点自动生效 · 外环节点永久生效 · 内环 / 中环可替换"
+        : "尚未选择战斗契灵";
 
-    public string OriginalStatusText
+    public string ExtraSlotStatusText
     {
         get
         {
             if (!HasPactSpirit)
             {
-                return "尚未选择战斗契灵";
+                return string.Empty;
             }
 
-            return IsOffset
-                ? "原属性已抵消（含契约点加成）"
-                : "原属性与契约点加成生效";
+            if (!_slot.HasUndeterminedFate)
+            {
+                return "安装未定宿命后解锁 5 个额外命运槽位";
+            }
+
+            int used = _slot.ExtraFateSlots.Count(destiny => destiny is not null);
+            return $"额外槽位 {used}/5 · 中型 {_slot.ExtraMediumFateCount}/{DestinyRules.MaxExtraMediumFates}";
         }
     }
 
@@ -407,243 +623,170 @@ public sealed class PactSpiritSlotViewModel : ObservableObject
             PactSpiritDefinition? definition = _slot.PactSpirit;
             if (definition is null)
             {
-                return $"{DisplayName}：空槽位，点击选择战斗契灵";
+                return $"{DisplayName}：空槽位，点击选择战斗契灵。";
             }
 
             var lines = new List<string>
             {
                 $"{definition.Name} · {definition.Rarity.DisplayName()} · {definition.Category.DisplayName()}",
                 definition.Overview,
+                "契约盘 10 个增益节点自动生效；外环节点永久生效，内环 / 中环可被对应大小的命运替换。",
             };
-            if (!string.IsNullOrWhiteSpace(definition.ContractPointText))
+            if (_slot.HasUndeterminedFate)
             {
-                lines.Add(definition.ContractPointText);
-            }
-
-            if (definition.EnhancementModifiers.Count > 0)
-            {
-                lines.Add("【" + (string.IsNullOrWhiteSpace(definition.EnhancementName) ? "进攻强化" : definition.EnhancementName) + "】");
-                lines.AddRange(definition.EnhancementModifiers);
-            }
-
-            if (definition.AscensionRewards.Count > 0)
-            {
-                lines.Add("【升阶奖励】");
-                lines.AddRange(definition.AscensionRewards);
-            }
-
-            if (IsOffset)
-            {
-                lines.Add("【已安装命运：原属性与契约点加成被抵消】");
+                lines.Add(ExtraSlotStatusText);
             }
 
             return string.Join("\n", lines);
         }
     }
 
-    public IReadOnlyList<InstalledDestinyViewModel> DestinyItems
+    public IReadOnlyList<PactBoardNodeViewModel> OuterNodes
     {
-        get => _destinyItems;
-        private set
-        {
-            if (SetProperty(ref _destinyItems, value))
-            {
-                OnPropertyChanged(nameof(HasDestinies));
-                OnPropertyChanged(nameof(DestinyCount));
-            }
-        }
+        get => _outerNodes;
+        private set => SetProperty(ref _outerNodes, value);
     }
 
-    public bool IsSelected
+    public IReadOnlyList<PactBoardNodeViewModel> MiddleNodes
     {
-        get => _isSelected;
-        set => SetProperty(ref _isSelected, value);
+        get => _middleNodes;
+        private set => SetProperty(ref _middleNodes, value);
     }
 
-    public RelayCommand SelectCommand { get; }
-
-    public void RefreshDestinies()
+    public IReadOnlyList<PactBoardNodeViewModel> InnerNodes
     {
-        var items = new List<InstalledDestinyViewModel>(_slot.Destinies.Count);
-        int slotIndex = _slot.Index;
-        for (int i = 0; i < _slot.Destinies.Count; i++)
-        {
-            int destinyIndex = i;
-            DestinyDefinition destiny = _slot.Destinies[i];
-            items.Add(new InstalledDestinyViewModel(
-                destiny,
-                i,
-                _isDestinyActive(destiny),
-                () => _onRemoveDestiny(slotIndex, destinyIndex)));
-        }
-
-        DestinyItems = items;
-        OnPropertyChanged(nameof(HasDestinies));
-        OnPropertyChanged(nameof(DestinyCount));
-        OnPropertyChanged(nameof(DestinyHeaderText));
-        OnPropertyChanged(nameof(DestinyEmptyHint));
+        get => _innerNodes;
+        private set => SetProperty(ref _innerNodes, value);
     }
 
-    /// <summary>槽位内容变更后刷新所有展示属性。</summary>
+    /// <summary>未定宿命槽位 + 固定 5 个额外命运槽位（安装前显示为未解锁占位）。</summary>
+    public IReadOnlyList<PactBoardNodeViewModel> SocketAndExtraNodes
+    {
+        get => _socketAndExtraNodes;
+        private set => SetProperty(ref _socketAndExtraNodes, value);
+    }
+
     public void Refresh()
     {
-        RefreshDestinies();
+        BuildNodes();
         OnPropertyChanged(nameof(HasPactSpirit));
         OnPropertyChanged(nameof(IsEmpty));
         OnPropertyChanged(nameof(Name));
         OnPropertyChanged(nameof(Subtitle));
         OnPropertyChanged(nameof(Overview));
-        OnPropertyChanged(nameof(ContractPointText));
-        OnPropertyChanged(nameof(HasContractPoint));
-        OnPropertyChanged(nameof(EnhancementName));
         OnPropertyChanged(nameof(Icon));
         OnPropertyChanged(nameof(HasIcon));
         OnPropertyChanged(nameof(IconGlyph));
-        OnPropertyChanged(nameof(IsOffset));
-        OnPropertyChanged(nameof(OriginalStatusText));
+        OnPropertyChanged(nameof(HasDestinies));
+        OnPropertyChanged(nameof(DestinyCount));
+        OnPropertyChanged(nameof(DestinyCountText));
+        OnPropertyChanged(nameof(BoardStatusText));
+        OnPropertyChanged(nameof(ExtraSlotStatusText));
         OnPropertyChanged(nameof(ToolTipText));
+    }
+
+    private void BuildNodes()
+    {
+        PactSpiritDefinition? definition = _slot.PactSpirit;
+        if (definition is null)
+        {
+            OuterNodes = Array.Empty<PactBoardNodeViewModel>();
+            MiddleNodes = Array.Empty<PactBoardNodeViewModel>();
+            InnerNodes = Array.Empty<PactBoardNodeViewModel>();
+            SocketAndExtraNodes = Array.Empty<PactBoardNodeViewModel>();
+            return;
+        }
+
+        OuterNodes = definition.GainNodes
+            .Where(node => node.IsOuterNode)
+            .Select(CreateGainNode)
+            .ToList();
+        MiddleNodes = definition.GainNodes
+            .Where(node => node.IsMiddleNode)
+            .Select(CreateGainNode)
+            .ToList();
+        // tlidb 数据顺序为 [攻击×2, 暴击×2, 攻速×2]；在卡片中按行优先排成 3 列 × 2 行，
+        // 因此先把每对相同节点的第一个 / 第二个拆开排列，使同一列的上下两个节点相同。
+        InnerNodes = definition.GainNodes
+            .Where(node => node.IsInnerNode)
+            .OrderBy(node => node.Index % 2)
+            .ThenBy(node => node.Index)
+            .Select(CreateGainNode)
+            .ToList();
+
+        var socketAndExtras = new List<PactBoardNodeViewModel>(6);
+        if (definition.UndeterminedFateSlot is { } undeterminedNode)
+        {
+            socketAndExtras.Add(new PactBoardNodeViewModel(
+                _slot.Index,
+                undeterminedNode,
+                null,
+                null,
+                _slot.UndeterminedFate,
+                $"slot-{_slot.Index}-undetermined",
+                "未定宿命槽位",
+                "未定宿命槽位 · 点击安装 / 管理",
+                undeterminedNode.Icon,
+                "未",
+                string.Empty,
+                isLocked: false,
+                _onSelectNode));
+        }
+
+        bool undeterminedInstalled = _slot.HasUndeterminedFate;
+        for (int i = 0; i < DestinyRules.MaxExtraFateSlots; i++)
+        {
+            PactContractNodeDefinition? slotNode = i < definition.FateSlots.Count ? definition.FateSlots[i] : null;
+            DestinyDefinition? extraFate = undeterminedInstalled ? _slot.GetExtraFate(i) : null;
+            socketAndExtras.Add(new PactBoardNodeViewModel(
+                _slot.Index,
+                null,
+                null,
+                i,
+                extraFate,
+                $"slot-{_slot.Index}-extra-{i}",
+                $"未定宿命扩展槽位 {i + 1}",
+                undeterminedInstalled
+                    ? "未定宿命扩展槽位 · 可安装小型或中型命运"
+                    : "未定宿命扩展槽位 · 安装未定宿命后解锁",
+                undeterminedInstalled ? slotNode?.Icon ?? string.Empty : string.Empty,
+                undeterminedInstalled ? "槽" : "锁",
+                string.Empty,
+                isLocked: !undeterminedInstalled,
+                _onSelectNode));
+        }
+
+        SocketAndExtraNodes = socketAndExtras;
+
+        PactBoardNodeViewModel CreateGainNode(PactContractNodeDefinition node)
+        {
+            DestinyDefinition? fate = _slot.GetNodeDestiny(node.Index);
+            string kindText = node.RingDisplayName + "节点 · " + node.Kind switch
+            {
+                PactContractNodeKind.Inner => "可替换小型天命",
+                PactContractNodeKind.Middle => "可替换中型天命",
+                PactContractNodeKind.Outer => "永久生效，不可替换",
+                _ => "契约盘节点",
+            };
+            return new PactBoardNodeViewModel(
+                _slot.Index,
+                node,
+                node.Index,
+                null,
+                fate,
+                $"slot-{_slot.Index}-gain-{node.Index}",
+                node.Name,
+                kindText,
+                node.Icon,
+                "契",
+                node.EffectText,
+                isLocked: false,
+                _onSelectNode);
+        }
     }
 }
 
-/// <summary>手动契约板节点。</summary>
-public sealed class PactBoardNodeViewModel : ObservableObject
-{
-    private readonly PactBoardNode _node;
-    private readonly Action<PactBoardNodeViewModel> _onSelect;
-    private readonly Action _onChanged;
-    private bool _isSelected;
-
-    public PactBoardNodeViewModel(
-        PactBoardNode node,
-        double left,
-        double top,
-        Action<PactBoardNodeViewModel> onSelect,
-        Action onChanged)
-    {
-        _node = node ?? throw new ArgumentNullException(nameof(node));
-        Left = left;
-        Top = top;
-        _onSelect = onSelect;
-        _onChanged = onChanged;
-        SelectCommand = new RelayCommand(() => _onSelect(this));
-        ToggleCommand = new RelayCommand(() => IsActive = !IsActive);
-    }
-
-    public string Id => _node.Id;
-
-    public int RegionIndex => _node.RegionIndex;
-
-    public string RegionName => PactBoardPlan.RegionName(_node.RegionIndex);
-
-    public PactBoardRing Ring => _node.Ring;
-
-    public string RingName => PactBoardPlan.RingName(_node.Ring);
-
-    public string IndexText => (_node.IndexInRing + 1).ToString();
-
-    public double Left { get; }
-
-    public double Top { get; }
-
-    public string Label
-    {
-        get => _node.Label;
-        set
-        {
-            string next = string.IsNullOrWhiteSpace(value) ? _node.DefaultLabel : value.Trim();
-            if (string.Equals(_node.Label, next, StringComparison.Ordinal))
-            {
-                return;
-            }
-
-            _node.Label = next;
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(DisplayTitle));
-            OnPropertyChanged(nameof(ToolTipText));
-            _onChanged();
-        }
-    }
-
-    public string Effect
-    {
-        get => _node.Effect;
-        set
-        {
-            string next = (value ?? string.Empty).Trim();
-            if (string.Equals(_node.Effect, next, StringComparison.Ordinal))
-            {
-                return;
-            }
-
-            _node.Effect = next;
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(EffectDisplay));
-            OnPropertyChanged(nameof(ToolTipText));
-            _onChanged();
-        }
-    }
-
-    public string EffectDisplay => string.IsNullOrWhiteSpace(_node.Effect) ? "（未填写效果）" : _node.Effect;
-
-    public bool IsActive
-    {
-        get => _node.IsActive;
-        set
-        {
-            if (_node.IsActive == value)
-            {
-                return;
-            }
-
-            _node.IsActive = value;
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(ToggleLabel));
-            OnPropertyChanged(nameof(StatusText));
-            _onChanged();
-        }
-    }
-
-    public bool HasEffect => !string.IsNullOrWhiteSpace(_node.Effect);
-
-    public string ToggleLabel => IsActive ? "取消点亮" : "点亮此节点";
-
-    public string StatusText => IsActive ? "已点亮" : "未点亮";
-
-    public string DisplayTitle => Label;
-
-    public string ToolTipText
-    {
-        get
-        {
-            var lines = new List<string> { DisplayTitle, EffectDisplay, StatusText };
-            return string.Join("\n", lines);
-        }
-    }
-
-    public bool IsSelected
-    {
-        get => _isSelected;
-        set => SetProperty(ref _isSelected, value);
-    }
-
-    public RelayCommand SelectCommand { get; }
-
-    public RelayCommand ToggleCommand { get; }
-
-    public void RefreshFromModel()
-    {
-        OnPropertyChanged(nameof(Label));
-        OnPropertyChanged(nameof(Effect));
-        OnPropertyChanged(nameof(EffectDisplay));
-        OnPropertyChanged(nameof(IsActive));
-        OnPropertyChanged(nameof(ToggleLabel));
-        OnPropertyChanged(nameof(StatusText));
-        OnPropertyChanged(nameof(DisplayTitle));
-        OnPropertyChanged(nameof(ToolTipText));
-    }
-}
-
-/// <summary>已生效增益分组：标题 + 效果行。用于分开统计契灵、命运与契约板节点。</summary>
+/// <summary>增益分组：标题 + 效果行。用于分开统计契灵基础 / 外环、内环中环节点与命运。</summary>
 public sealed class PactGainGroupViewModel
 {
     public PactGainGroupViewModel(string title, IReadOnlyList<string> lines, string statusText, bool isMuted)
@@ -661,6 +804,4 @@ public sealed class PactGainGroupViewModel
     public string StatusText { get; }
 
     public bool IsMuted { get; }
-
-    public bool HasStatus => !string.IsNullOrWhiteSpace(StatusText);
 }

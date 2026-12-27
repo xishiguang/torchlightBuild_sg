@@ -24,14 +24,6 @@ public enum PactSpiritRarity
     Legendary,
 }
 
-/// <summary>契约板环位（内环 / 中环 / 外环）。</summary>
-public enum PactBoardRing
-{
-    Inner,
-    Middle,
-    Outer,
-}
-
 /// <summary>契灵类型的显示名、数据键、顺序与判定。</summary>
 public static class PactSpiritCategories
 {
