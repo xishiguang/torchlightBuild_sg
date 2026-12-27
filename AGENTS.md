@@ -821,3 +821,17 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
 - [ ] 追随者页签从占位面板变为可用界面（选物品、按标签过滤选词条、选 t 阶、掷值）
 - [ ] 真实词条数据导入（统一经 `AffixLibrary.Import`）
 - [ ] 校准待确认项：怪物护甲逐级表（当前线性占位）、各技能逐技能公式；补齐格挡/减伤/受伤缓冲/屏障等未纳入机制
+
+
+## 计算页性能优化与后台快照计算规则（2026-12-27）
+
+- **正则与切句缓存（Core `AffixStatCalculator`）**：全部匹配正则必须为 `static readonly`（禁止在循环/匹配器函数内 `new Regex(..., RegexOptions.Compiled)`）；`Calculate` 先通过 `MaterializeSegments` 一次切句并预计算点数倍率得到 `SegmentItem[]` 供全部 24 行复用；各匹配器配字面量预筛（`Has...Text`）；「双倍伤害几率」只扫描一次并共享给双倍几率行与额外伤害加成行；累计按 Flat/Percent/Extra 同序累加保证浮点结果一致。
+- **roll 文本与展示缓存**：`EquipmentAffixTier`（构造时 `BuildRollSpans` 预定位各波动括号区间跨度，`TextForValues` 单次 `StringBuilder` 拼接替换，保持原逐区间首个匹配与 `Ranges` 下标语义）、`MemoryAffixTier`（预计算 `_rangeSpans` 与兜底 `_fallbackMinIndex`）不再在渲染时编译正则；`EquipmentAffixChoice.DisplayText`、`MemoryAffixRef.DisplayText`（实例不可变）缓存结果；`EquipmentInstance.LegendaryAffixLines` 按实例缓存并在改档位/候选/roll/`CopyCraftFrom` 时失效。
+- **纯快照后台计算**：`CalculatorViewModel` 在 UI 线程只采集不可变输入（`BuildAffixListBuilder.Build`、等级/力智敏/敌人等级、`Skill` 只读引用、`AttackWeaponSnapshot.Capture`），后台线程执行 `CalculatorComputation.Compute`（纯函数组合 `BasicFlatDamageCalculator`/`Life`/`Shield`/`Mana`/`Resistance`/`AffixStatCalculator`/`SurvivalValueCalculator` 的无状态重载，Core 不引用 WPF），完成后回 UI 线程一次性应用；后台任务绝不直接读写 `BuildState` / `EquipmentInstance` 等可变集合。
+- **去抖与版本作废**：切到计算页延迟 30ms、页内状态变更去抖 120ms；每次 `ScheduleRefresh` 递增 `_refreshVersion` 并 `Cancel` 旧 `CancellationTokenSource`（旧 CTS 在 `finally` 中 `Dispose`，禁止在 catch/finally 访问可能已 dispose 的 `cts.Token`）；仅当 `version == _refreshVersion && !cts.IsCancellationRequested && _isTabActive` 时应用结果（`finally` 中收起 Loading 也须校验 `version == _refreshVersion`）。切离页签立即 `CancelPendingRefresh()`、收起 Loading 并关弹窗；非计算页 `OnStateChanged` 只记脏不计算。
+- **不触发多余重算 / 防循环（必须保持）**：
+  - `IsShowingIrrelevantStats` 仅做输出列表显示过滤（`UpdateOutputGroupVisibility`），不重算数值，且复用「核心/生存/输出」分组实例（`UpdateItems` 原地更新）并保留右树展开状态。
+  - 切换 `SelectedSkill` 立即更新行可见性并在后台刷新「基础点伤」与「每秒施法速度」（修复切技能不更新每秒施法速度的问题），不弹全屏 Loading。
+  - **ComboBox 循环防护**：`ApplyComputationResult` 在 `SkillOptions` 内容（SkillId/RowIndex/Level）未变时不得重赋 `SkillOptions`，并把选中项映射回原列表中的已有实例（仅引用变化时才触发 `OnPropertyChanged(nameof(SelectedSkill))`）；`SelectedSkill` setter 忽略非空选项下的瞬态 `null` 回写。否则 TwoWay `SelectedItem` 会因 ItemsSource 实例替换不断回写 null/新项，造成每 ~40ms 一次的自维持重算循环与 Loading 不灭。
+- **明细与画刷**：`OpenDetail` 未打开时依赖 `IsDetailOpen` setter 单次刷新（禁止重复调两次 `RefreshDetailContent`）；非生存值明细及时清空 `SurvivalEhpTiles`；明细来源列表使用自带虚拟化的 `ListBox`（`VirtualizingPanel.IsVirtualizing="True"`、`VirtualizationMode="Standard"`、透明容器模板、`AutomationProperties.Name="词缀明细来源列表"`），不要包在无限高度的非虚拟化 `ItemsControl` 里；颜色画刷统一走冻结缓存 `SharedBrushCache`。
+- **纯函数重载与测试**：`AffixStatCalculator.Calculate(BuildAffixList, strength, intelligence, dexterity, skill, level)` 与 `BasicFlatDamageCalculator.Calculate(list, skill, level, AttackWeaponSnapshot?)` 供后台与测试复用；回归测试见 `tests/TorchlightBuild.Core.Tests/CalculatorOptimizationTests.cs`（与旧正则参考实现全库档位逐一比对、缓存失效、纯重载与原重载等价），当前全量测试合计 629 项（Debug / Release 均通过）。

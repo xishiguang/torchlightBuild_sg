@@ -33,8 +33,10 @@ public sealed class MemoryAffixRef
     /// <summary>展示文本（原始区间文本），例如 <c>+(38-42)% 暴击伤害</c>；基础词条随稀有度变化，由界面按稀有度取值。</summary>
     public string Text => Definition.TextAt(TierIndex);
 
-    /// <summary>按所选 roll 值渲染的展示文本，例如 roll=40 → <c>+40% 暴击伤害</c>；纯文本词缀原样返回。</summary>
-    public string DisplayText => Tier.TextForValue(Value);
+    private string? _displayText;
+
+    /// <summary>按所选 roll 值渲染的展示文本，例如 roll=40 → <c>+40% 暴击伤害</c>；纯文本词缀原样返回。实例不可变，渲染结果缓存复用。</summary>
+    public string DisplayText => _displayText ??= Tier.TextForValue(Value);
 
     /// <summary>档位徽标：固有 / 随机为 T1 / T3 等；基础词条为空（档位由稀有度决定，界面显示稀有度档位标签「稀有 / 卓越 / 至臻」）。</summary>
     public string TierBadge => Definition.Slot == MemoryAffixSlot.Base ? string.Empty : "T" + Tier.Label;

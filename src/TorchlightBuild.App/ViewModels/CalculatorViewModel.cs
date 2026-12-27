@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Globalization;
 using System.Windows.Input;
@@ -220,7 +221,12 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private bool _isTabActive;
     private bool _isDirty = true;
     private bool _isLoading;
+    private bool _hasComputedOnce;
     private int _refreshVersion;
+    private CancellationTokenSource? _refreshCts;
+
+    private static readonly TimeSpan TabSwitchDelay = TimeSpan.FromMilliseconds(30);
+    private static readonly TimeSpan DebounceDelay = TimeSpan.FromMilliseconds(120);
 
     /// <summary>「计算」页签当前是否处于选中可见状态（非选中时不做后台词缀计算）。</summary>
     public bool IsTabActive => _isTabActive;
@@ -250,13 +256,15 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     /// <summary>是否有尚未反映到计算页的变更（供状态检查与测试使用）。</summary>
     public bool HasPendingChanges => _isDirty;
 
-    /// <summary>已完成的全量词缀计算次数（性能诊断用）。</summary>
+    /// <summary>已完成并应用到界面的全量词缀计算次数（性能诊断用）。</summary>
     public int CalculationCount { get; private set; }
 
+    /// <summary>最近一次后台计算异常（仅诊断/测试观测用，正常为 null）。</summary>
+    public Exception? LastBackgroundError { get; private set; }
+
     /// <summary>
-    /// 由主窗口页签选中状态驱动：切换到「计算」页时先检查其他页签是否有未计算的变更（<see cref="HasPendingChanges"/>）；
-    /// 有变更则先弹出 Loading 遮罩，待 UI 渲染遮罩后统一重算并刷新数据，完成后自动取消 Loading；
-    /// 无变更则直接切换、不重算也不弹 Loading。切离「计算」页后只记录脏标记、取消未完成 Loading 并关闭明细弹窗。
+    /// 由主窗口页签选中状态驱动：切到「计算」页且有未应用变更时显示 Loading 并在后台线程计算；
+    /// 无变更则直接切换、不重算也不弹 Loading。切离「计算」页立即取消/作废未完成后台任务、收起 Loading 并关闭明细弹窗。
     /// </summary>
     public void SetTabActive(bool isActive)
     {
@@ -268,12 +276,14 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         _isTabActive = isActive;
         if (isActive)
         {
-            StartDirtyRefresh();
+            if (_isDirty || !_hasComputedOnce)
+            {
+                ScheduleRefresh(TabSwitchDelay, showLoading: true);
+            }
         }
         else
         {
-            // 切离时作废尚未开始计算的后台任务并立即收起 Loading
-            _refreshVersion++;
+            CancelPendingRefresh();
             IsLoading = false;
             if (IsDetailOpen)
             {
@@ -282,35 +292,94 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void StartDirtyRefresh()
+    private void CancelPendingRefresh()
     {
-        if (!_isTabActive || !_isDirty || IsLoading)
-        {
-            return;
-        }
-
-        IsLoading = true;
-        int version = ++_refreshVersion;
-        _ = CompleteDirtyRefreshAsync(version);
+        _refreshVersion++;
+        _refreshCts?.Cancel();
+        _refreshCts = null;
     }
 
-    private async Task CompleteDirtyRefreshAsync(int version)
+    private void ScheduleRefresh(TimeSpan delay, bool showLoading)
+    {
+        int version = ++_refreshVersion;
+        _refreshCts?.Cancel();
+        var cts = new CancellationTokenSource();
+        _refreshCts = cts;
+        if (showLoading || IsLoading)
+        {
+            IsLoading = true;
+        }
+
+        _ = RunRefreshAsync(version, cts, delay);
+    }
+
+    private async Task RunRefreshAsync(int version, CancellationTokenSource cts, TimeSpan delay)
     {
         try
         {
-            // 先让出 UI 线程让 Loading 遮罩完成一次渲染，再执行同步词缀汇总计算，避免遮罩一闪而过或来不及显示
-            await Task.Delay(80).ConfigureAwait(true);
-            if (version != _refreshVersion || !_isTabActive || !_isDirty)
+            // 1. 去抖等待：连续多次状态变更合并为一轮；同时让出 UI 线程先渲染 Loading 遮罩与旋转动画
+            if (delay > TimeSpan.Zero)
+            {
+                await Task.Delay(delay, cts.Token).ConfigureAwait(true);
+            }
+
+            if (cts.IsCancellationRequested || version != _refreshVersion || !_isTabActive)
             {
                 return;
             }
 
-            Rebuild();
+            // 2. 在 UI 线程采集不可变快照（只读文本/数值，不跑正则扫描；BuildAffixListBuilder 为纯字符串汇总）
+            (IReadOnlyList<CalculatorSkillOptionViewModel> options, CalculatorSkillOptionViewModel? selected) = ResolveSkillSelection();
+            Skill? skill = selected is not null ? SkillDatabase.Default.Find(selected.SkillId) : null;
+            int skillLevel = skill is not null ? _state.Skills.GetSkillLevel(false, selected!.RowIndex) : 0;
+            BuildAffixList list = BuildAffixListBuilder.Build(_state);
+            AttackWeaponSnapshot? weapon = AttackWeaponSnapshot.Capture(BasicFlatDamageCalculator.SelectAttackWeapon(_state));
+
+            var input = new CalculatorComputationInput(
+                list,
+                _state.Level,
+                _state.EnemyLevel,
+                _state.Strength,
+                _state.Intelligence,
+                _state.Dexterity,
+                selected?.SkillId,
+                selected?.RowIndex ?? -1,
+                skill,
+                skillLevel,
+                weapon);
+
+            // 3. 后台线程执行纯函数计算（不触碰 BuildState / Loadout 等可变对象），UI 线程保持响应
+            CalculatorComputationResult result = await Task.Run(() => CalculatorComputation.Compute(input), cts.Token).ConfigureAwait(true);
+
+            if (cts.IsCancellationRequested || version != _refreshVersion || !_isTabActive)
+            {
+                return;
+            }
+
+            // 4. 回到 UI 线程一次性应用最新结果
+            ApplyComputationResult(result, options, selected);
             _isDirty = false;
+            _hasComputedOnce = true;
+            CalculationCount++;
             OnPropertyChanged(nameof(HasPendingChanges));
+        }
+        catch (OperationCanceledException)
+        {
+            // 被更新一轮刷新或切离页签取消：直接丢弃
+        }
+        catch (Exception ex)
+        {
+            LastBackgroundError = ex;
+            System.Diagnostics.Debug.WriteLine(ex);
         }
         finally
         {
+            if (ReferenceEquals(_refreshCts, cts))
+            {
+                _refreshCts = null;
+            }
+
+            cts.Dispose();
             if (version == _refreshVersion)
             {
                 IsLoading = false;
@@ -367,13 +436,25 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         get => _selectedSkill;
         set
         {
+            // 忽略下拉框在 ItemsSource 刷新瞬间的瞬态 null 回写（防止 TwoWay 绑定误触二次重算）
+            if (value is null && SkillOptions.Count > 0)
+            {
+                return;
+            }
+
             if (SetProperty(ref _selectedSkill, value))
             {
                 OnPropertyChanged(nameof(HasSelectedSkill));
-                RebuildOutputGroup();
-                if (IsDetailOpen && TryGetBaseFlatIndex(_openDetailKind, out _))
+                UpdateOutputGroupVisibility();
+                if (IsDetailOpen && (TryGetBaseFlatIndex(_openDetailKind, out _) || _openDetailKind == DetailStatKind.CastsPerSecond))
                 {
                     RefreshDetailContent();
+                }
+
+                // 切换技能同时影响「基础点伤」和「每秒施法速度」（基础施法速度），在后台合并重算后一起刷新
+                if (_isTabActive)
+                {
+                    ScheduleRefresh(TabSwitchDelay, showLoading: false);
                 }
             }
         }
@@ -381,7 +462,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
 
     public bool HasSelectedSkill => SelectedSkill is not null;
 
-    /// <summary>是否显示无关属性（勾选后显示另一类型的攻击/法术伤害行，以及无基础词缀的凋零/点燃/创伤伤害行）。</summary>
+    /// <summary>是否显示无关属性（勾选后显示另一类型的攻击/法术伤害行，以及无基础词缀的凋零/点燃/创伤伤害行；仅做显示过滤，不重算数值）。</summary>
     public bool IsShowingIrrelevantStats
     {
         get => _isShowingIrrelevantStats;
@@ -389,7 +470,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         {
             if (SetProperty(ref _isShowingIrrelevantStats, value))
             {
-                RebuildOutputGroup();
+                UpdateOutputGroupVisibility();
             }
         }
     }
@@ -400,7 +481,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         private set => SetProperty(ref _skillSelectionHint, value);
     }
 
-    private void RebuildSkillOptions()
+    private (IReadOnlyList<CalculatorSkillOptionViewModel> Options, CalculatorSkillOptionViewModel? Selected) ResolveSkillSelection()
     {
         string? prevId = SelectedSkill?.SkillId;
         int? prevRow = SelectedSkill?.RowIndex;
@@ -419,18 +500,32 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             list.Add(new CalculatorSkillOptionViewModel(id, row, skill.Name, level, isAttack, kindText));
         }
 
-        SkillOptions = list;
         CalculatorSkillOptionViewModel? next =
             (prevId is not null ? list.FirstOrDefault(o => o.SkillId == prevId && o.RowIndex == prevRow) ?? list.FirstOrDefault(o => o.SkillId == prevId) : null)
             ?? list.FirstOrDefault();
-        // 不触发额外重复刷新，直接赋值并在末尾统一重建输出组
-        _selectedSkill = next;
-        OnPropertyChanged(nameof(SelectedSkill));
-        OnPropertyChanged(nameof(HasSelectedSkill));
+        return (list, next);
     }
 
-    private void RebuildOutputGroup()
+    private void ApplyBasicFlatToOutputRows()
     {
+        if (_lastBasicFlatDamage is null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < BasicFlatElements.Count; i++)
+        {
+            BasicFlatElementResult el = _lastBasicFlatDamage.Elements[i];
+            var vm = _baseFlatDamageStats[i];
+            vm.ValueText = FormatNumber(el.FinalValue);
+            vm.ToolTipText = $"{el.RowName} = {FormatNumber(el.FinalValue)}（{(_lastBasicFlatDamage.IsAttackSkill == true ? "攻击技能：（武器基础伤害 + 攻击附加点伤）× 伤害倍率" : "法术技能：技能面板基础点伤 + 法术附加点伤 × 伤害倍率")}，转换后点伤；点击查看明细）";
+        }
+    }
+
+    private void UpdateOutputGroupVisibility()
+    {
+        ApplyBasicFlatToOutputRows();
+
         bool showIrrelevant = IsShowingIrrelevantStats;
         bool? isAttack = SelectedSkill?.IsAttack;
         bool showAttack = OutputRowVisibility.ShouldShowAttackDamage(isAttack, showIrrelevant);
@@ -439,25 +534,18 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         bool showIgnite = OutputRowVisibility.ShouldShowSpecialDamage(_specialDamage.Ignite, showIrrelevant);
         bool showTrauma = OutputRowVisibility.ShouldShowSpecialDamage(_specialDamage.Trauma, showIrrelevant);
 
-        Skill? selectedSkill = SelectedSkill is { } cur ? SkillDatabase.Default.Find(cur.SkillId) : null;
-        int level = selectedSkill is null ? 0 : _state.Skills.GetSkillLevel(false, SelectedSkill!.RowIndex);
-        _lastBasicFlatDamage = BasicFlatDamageCalculator.Calculate(_state, _lastAffixList, selectedSkill, level);
-        for (int i = 0; i < BasicFlatElements.Count; i++)
-        {
-            BasicFlatElementResult el = _lastBasicFlatDamage.Elements[i];
-            var vm = _baseFlatDamageStats[i];
-            vm.ValueText = FormatNumber(el.FinalValue);
-            vm.ToolTipText = $"{el.RowName} = {FormatNumber(el.FinalValue)}（{(_lastBasicFlatDamage.IsAttackSkill == true ? "攻击技能：（武器基础伤害 + 攻击附加点伤）× 伤害倍率" : "法术技能：技能面板基础点伤 + 法术附加点伤 × 伤害倍率")}，转换后点伤；点击查看明细）";
-        }
-
         var items = new List<CalculatorStatValueViewModel>(20);
-        for (int i = 0; i < BasicFlatElements.Count; i++)
+        if (_lastBasicFlatDamage is { } bfd)
         {
-            if (_lastBasicFlatDamage.Elements[i].HasValue)
+            for (int i = 0; i < BasicFlatElements.Count; i++)
             {
-                items.Add(_baseFlatDamageStats[i]);
+                if (bfd.Elements[i].HasValue)
+                {
+                    items.Add(_baseFlatDamageStats[i]);
+                }
             }
         }
+
         if (showSpell) items.Add(_spellDamageStat);
         if (showAttack) items.Add(_attackDamageStat);
         if (showWither) items.Add(_witherDamageStat);
@@ -471,18 +559,19 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 ? "技能栏暂无主动技能（可先在「技能」页配置）；未选择技能时显示攻击与法术伤害行"
                 : "未选择技能，显示攻击与法术伤害行";
 
-        bool expanded = CalculationGroups.FirstOrDefault(g => g.Name == "输出")?.IsExpanded ?? true;
-        var groups = new List<CalculatorStatGroupViewModel>();
-        foreach (string fixedName in new[] { "核心", "生存" })
+        // 复用已有的核心 / 生存 / 输出分组实例，仅更新「输出」组的子项列表，避免整棵左树容器反复重建与折叠状态丢失
+        var groups = CalculationGroups.ToList();
+        CalculatorStatGroupViewModel? outputGroup = groups.FirstOrDefault(g => g.Name == "输出");
+        if (outputGroup is null)
         {
-            var oldGroup = CalculationGroups.FirstOrDefault(g => g.Name == fixedName);
-            if (oldGroup is not null)
-            {
-                groups.Add(new CalculatorStatGroupViewModel(oldGroup.Name, oldGroup.AccentHexValue, oldGroup.Items) { IsExpanded = oldGroup.IsExpanded });
-            }
+            groups.Add(new CalculatorStatGroupViewModel("输出", "#F27A4A", items));
+            CalculationGroups = groups;
         }
-        groups.Add(new CalculatorStatGroupViewModel("输出", "#F27A4A", items) { IsExpanded = expanded });
-        CalculationGroups = groups;
+        else
+        {
+            outputGroup.UpdateItems(items);
+        }
+
         CalcRootSummary = $"{CalculationGroups.Count} 个分类 · {CalculationGroups.Sum(g => g.Items.Count)} 项指标";
     }
 
@@ -656,7 +745,12 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
 
     public string EmptyHint => "当前没有列出任何词缀：请在「角色」「装备」「天赋」页配置英雄特性、追忆、携带装备或天赋。";
 
-    public void Dispose() => _state.PropertyChanged -= OnStateChanged;
+    public void Dispose()
+    {
+        _state.PropertyChanged -= OnStateChanged;
+        _isTabActive = false;
+        CancelPendingRefresh();
+    }
 
     private enum DetailStatKind
     {
@@ -719,9 +813,14 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private void OpenDetail(DetailStatKind kind)
     {
         _openDetailKind = kind;
-        SurvivalEhpTiles = Array.Empty<SurvivalEhpTileViewModel>();
-        IsDetailOpen = true;
-        RefreshDetailContent();
+        if (!IsDetailOpen)
+        {
+            IsDetailOpen = true; // IsDetailOpen setter 在打开时执行一次 RefreshDetailContent
+        }
+        else
+        {
+            RefreshDetailContent();
+        }
     }
 
     private void OnStateChanged(object? sender, PropertyChangedEventArgs e)
@@ -733,24 +832,21 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             or nameof(BuildState.Level)
             or nameof(BuildState.Skills))
         {
-            if (_isTabActive && !IsLoading)
+            // 始终先记脏；在计算页时按去抖合并调度后台重算，不在计算页则等切回时统一算一次
+            _isDirty = true;
+            OnPropertyChanged(nameof(HasPendingChanges));
+            if (_isTabActive)
             {
-                Rebuild();
-                _isDirty = false;
-            }
-            else
-            {
-                // 不在「计算」页或正在 Loading 等待重算时只标记脏数据，避免 Loading 期间重复全量计算
-                _isDirty = true;
-                OnPropertyChanged(nameof(HasPendingChanges));
+                ScheduleRefresh(DebounceDelay, showLoading: true);
             }
         }
     }
 
-    private void Rebuild()
+    private void ApplyComputationResult(
+        CalculatorComputationResult result,
+        IReadOnlyList<CalculatorSkillOptionViewModel> options,
+        CalculatorSkillOptionViewModel? selected)
     {
-        CalculationCount++;
-
         // 刷新前记下当前展开 / 折叠状态，刷新后按页签 + 物品恢复，避免编辑词缀时节点弹回
         Dictionary<string, bool> tabExpanded = new();
         Dictionary<(string Tab, string Item), bool> itemExpanded = new();
@@ -763,11 +859,52 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             }
         }
 
-        BuildAffixList list = BuildAffixListBuilder.Build(_state);
+        // 技能下拉选项：内容未变化时复用原列表与原实例，避免 ComboBox 因 ItemsSource 重置反复回写 SelectedItem 造成循环重算
+        bool sameOptions = SkillOptions.Count == options.Count;
+        if (sameOptions)
+        {
+            for (int i = 0; i < options.Count; i++)
+            {
+                if (SkillOptions[i].SkillId != options[i].SkillId
+                    || SkillOptions[i].RowIndex != options[i].RowIndex
+                    || SkillOptions[i].Level != options[i].Level)
+                {
+                    sameOptions = false;
+                    break;
+                }
+            }
+        }
+
+        CalculatorSkillOptionViewModel? effectiveSelected = selected;
+        if (sameOptions)
+        {
+            effectiveSelected = selected is null
+                ? null
+                : SkillOptions.FirstOrDefault(o => o.SkillId == selected.SkillId && o.RowIndex == selected.RowIndex) ?? SkillOptions.FirstOrDefault();
+        }
+        else
+        {
+            SkillOptions = options;
+        }
+
+        if (!ReferenceEquals(_selectedSkill, effectiveSelected))
+        {
+            _selectedSkill = effectiveSelected;
+            OnPropertyChanged(nameof(SelectedSkill));
+            OnPropertyChanged(nameof(HasSelectedSkill));
+        }
+
+        BuildAffixList list = result.AffixList;
         _lastAffixList = list;
-        _specialDamage = OutputRowVisibility.DetectSpecialDamage(list);
-        RebuildSkillOptions();
-        RebuildOutputGroup();
+        _lastBasicFlatDamage = result.BasicFlatDamage;
+        _lastLife = result.Life;
+        _lastShield = result.Shield;
+        _lastMana = result.Mana;
+        _lastResistances = result.Resistances;
+        _lastSurvivalValue = result.SurvivalValue;
+        _statResults = result.StatResults;
+        _specialDamage = result.SpecialDamage;
+
         AffixList = list;
         Tabs = list.Tabs
             .Select(tab => new AffixTabViewModel(tab, tabExpanded, itemExpanded))
@@ -775,52 +912,44 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         SummaryText = $"物品 {list.ItemCount} · 已选词缀 {list.AffixCount} · 空位 {list.EmptySlotCount}";
         OnPropertyChanged(nameof(IsEmpty));
 
-        _lastLife = LifeCalculator.Calculate(_state.Level, list);
-        _lifeStat.ValueText = _lastLife.RoundedMaxLife.ToString(CultureInfo.InvariantCulture);
+        _lifeStat.ValueText = result.Life.RoundedMaxLife.ToString(CultureInfo.InvariantCulture);
+        _shieldStat.ValueText = result.Shield.RoundedMaxShield.ToString(CultureInfo.InvariantCulture);
+        _manaStat.ValueText = result.Mana.RoundedMaxMana.ToString(CultureInfo.InvariantCulture);
 
-        _lastShield = ShieldCalculator.Calculate(_state.Level, list);
-        _shieldStat.ValueText = _lastShield.RoundedMaxShield.ToString(CultureInfo.InvariantCulture);
-
-        _lastMana = ManaCalculator.Calculate(_state.Level, list);
-        _manaStat.ValueText = _lastMana.RoundedMaxMana.ToString(CultureInfo.InvariantCulture);
-
-        _lastResistances = ResistanceCalculator.Calculate(_state.Level, list);
         for (int i = 0; i < 4; i++)
         {
-            ResistanceItemResult r = _lastResistances.Items[i];
+            ResistanceItemResult r = result.Resistances.Items[i];
             _resistanceStats[i].ValueText = $"{FormatNumber(r.EffectiveValue)}% / {FormatNumber(r.Cap)}%";
         }
 
-        Skill? selectedSkill = SelectedSkill is { } sel ? SkillDatabase.Default.Find(sel.SkillId) : null;
-        _statResults = AffixStatCalculator.Calculate(_state, list, selectedSkill, SelectedSkill?.Level ?? 0);
         foreach ((DetailStatKind kind, CalcAffixStatRow calcRow) in LinkedCalcRowMap)
         {
             _linkedStatVms[kind].ValueText = _statResults[calcRow].ValueText;
         }
 
+        int enemyLevel = result.EnemyLevel;
+
         // 护甲 / 闪避行：数值外附带减伤 / 闪避几率，格式 数值（左%/右%）
         double armorRowValue = _statResults[CalcAffixStatRow.Armor].ResultValue;
-        double armorRawReduction = ArmorFormula.PlayerReduction(armorRowValue, _state.EnemyLevel);
+        double armorRawReduction = ArmorFormula.PlayerReduction(armorRowValue, enemyLevel);
         double armorPhysPct = Math.Min(armorRawReduction, GameConstants.ArmorDamageReductionCap) * 100.0;
         double armorNonPhysPct = Math.Min(armorRawReduction * GameConstants.ArmorNonPhysicalEffectiveness, GameConstants.ArmorDamageReductionCap) * 100.0;
         var armorVm = _linkedStatVms[DetailStatKind.Armor];
         armorVm.ValueText = $"{_statResults[CalcAffixStatRow.Armor].ValueText}（{FormatNumber(armorPhysPct)}%/{FormatNumber(armorNonPhysPct)}%）";
-        armorVm.ToolTipText = $"显示格式：护甲值（物理减伤% / 非物理减伤%）；非物理减伤 = 物理原始减伤 × 60%（物理与非物理均封顶 80%），敌人等级 Lv.{Math.Clamp(_state.EnemyLevel, 1, GameConstants.ArmorFormulaEnemyLevelCap)}；点击查看关联词缀明细";
+        armorVm.ToolTipText = $"显示格式：护甲值（物理减伤% / 非物理减伤%）；非物理减伤 = 物理原始减伤 × 60%（物理与非物理均封顶 80%），敌人等级 Lv.{Math.Clamp(enemyLevel, 1, GameConstants.ArmorFormulaEnemyLevelCap)}；点击查看关联词缀明细";
 
         double evasionRowValue = _statResults[CalcAffixStatRow.Evasion].ResultValue;
-        double rowEnemyHit = EnemyTable.HitRatingAt(_state.EnemyLevel);
+        double rowEnemyHit = EnemyTable.HitRatingAt(enemyLevel);
         double dodgeAttackPct = EvasionFormula.Chance(evasionRowValue, rowEnemyHit) * 100.0;
         double dodgeSpellPct = EvasionFormula.Chance(evasionRowValue * (1.0 - GameConstants.EvasionSpellPenalty), rowEnemyHit) * 100.0;
         var evasionVm = _linkedStatVms[DetailStatKind.Evasion];
         evasionVm.ValueText = $"{_statResults[CalcAffixStatRow.Evasion].ValueText}（{FormatNumber(dodgeAttackPct)}%/{FormatNumber(dodgeSpellPct)}%）";
-        evasionVm.ToolTipText = $"显示格式：闪避值（攻击闪避率% / 对法术闪避率%）；对法术闪避值降低 40%，闪避率上限 75%，敌人等级 Lv.{Math.Clamp(_state.EnemyLevel, 1, EnemyTable.MaxEnemyLevel)}（命中 {FormatNumber(rowEnemyHit)}）；点击查看关联词缀明细";
+        evasionVm.ToolTipText = $"显示格式：闪避值（攻击闪避率% / 对法术闪避率%）；对法术闪避值降低 40%，闪避率上限 75%，敌人等级 Lv.{Math.Clamp(enemyLevel, 1, EnemyTable.MaxEnemyLevel)}（命中 {FormatNumber(rowEnemyHit)}）；点击查看关联词缀明细";
 
-        long pool = _lastLife.RoundedMaxLife + _lastShield.RoundedMaxShield;
-
-        double armorVal = _statResults[CalcAffixStatRow.Armor].ResultValue;
-        _lastSurvivalValue = SurvivalValueCalculator.Calculate(armorVal, _lastResistances, list, pool);
         _linkedStatVms[DetailStatKind.SurvivalValue].ValueText =
-            _lastSurvivalValue.SurvivalValuePercent.ToString("0.##", CultureInfo.InvariantCulture) + "%";
+            result.SurvivalValue.SurvivalValuePercent.ToString("0.##", CultureInfo.InvariantCulture) + "%";
+
+        UpdateOutputGroupVisibility();
 
         if (IsDetailOpen)
         {
@@ -830,6 +959,11 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
 
     private void RefreshDetailContent()
     {
+        if (_openDetailKind != DetailStatKind.SurvivalValue && SurvivalEhpTiles.Count > 0)
+        {
+            SurvivalEhpTiles = Array.Empty<SurvivalEhpTileViewModel>();
+        }
+
         DetailFlatLabel = "基础值合计";
         DetailFlatSubText = "所有固定值相加";
         DetailPercentLabel = "百分比合计";
@@ -1094,12 +1228,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private static string FormatSigned(double value)
         => (value > 0 ? "+" : string.Empty) + FormatNumber(value);
 
-    private static Brush ToBrush(string hex)
-    {
-        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)!);
-        brush.Freeze();
-        return brush;
-    }
+    private static Brush ToBrush(string hex) => SharedBrushCache.Get(hex);
 }
 
 /// <summary>
@@ -1178,17 +1307,9 @@ public sealed class AffixGroupViewModel : ObservableObject
 
     public string AffixCountText { get; }
 
-    private static Brush ToBrush(string hex)
-    {
-        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)!);
-        brush.Freeze();
-        return brush;
-    }
+    private static Brush ToBrush(string hex) => SharedBrushCache.Get(hex);
 }
 
-/// <summary>
-/// 计算页左半边「计算」树叶节点单项（名称 + 数值 + 左侧色条）；全部行均可通过 <see cref="ClickCommand"/> 打开关联词缀明细。
-/// </summary>
 /// <summary>「计算」页「选择技能」下拉框的一项：技能栏中已配置的一个主动技能。</summary>
 public sealed class CalculatorSkillOptionViewModel
 {
@@ -1231,7 +1352,6 @@ public sealed class CalculatorStatGroupViewModel : ObservableObject
         AccentHexValue = accentHex;
         AccentBrush = ToBrush(accentHex);
         Items = items;
-        SummaryText = $"{items.Count} 项";
     }
 
     public string Name { get; }
@@ -1240,9 +1360,9 @@ public sealed class CalculatorStatGroupViewModel : ObservableObject
 
     public Brush AccentBrush { get; }
 
-    public IReadOnlyList<CalculatorStatValueViewModel> Items { get; }
+    public IReadOnlyList<CalculatorStatValueViewModel> Items { get; private set; }
 
-    public string SummaryText { get; }
+    public string SummaryText => $"{Items.Count} 项";
 
     public bool IsExpanded
     {
@@ -1250,12 +1370,15 @@ public sealed class CalculatorStatGroupViewModel : ObservableObject
         set => SetProperty(ref _isExpanded, value);
     }
 
-    private static Brush ToBrush(string hex)
+    /// <summary>原地更新分组子项列表（保留分组容器与其展开/折叠状态）。</summary>
+    public void UpdateItems(IReadOnlyList<CalculatorStatValueViewModel> items)
     {
-        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)!);
-        brush.Freeze();
-        return brush;
+        Items = items;
+        OnPropertyChanged(nameof(Items));
+        OnPropertyChanged(nameof(SummaryText));
     }
+
+    private static Brush ToBrush(string hex) => SharedBrushCache.Get(hex);
 }
 
 public sealed class CalculatorStatValueViewModel : ObservableObject
@@ -1302,12 +1425,7 @@ public sealed class CalculatorStatValueViewModel : ObservableObject
         set => SetProperty(ref _toolTipText, value);
     }
 
-    private static Brush ToBrush(string hex)
-    {
-        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)!);
-        brush.Freeze();
-        return brush;
-    }
+    private static Brush ToBrush(string hex) => SharedBrushCache.Get(hex);
 }
 
 /// <summary>生命 / 魔力来源明细弹窗中的一条来源词缀行。</summary>
@@ -1329,12 +1447,7 @@ public sealed class SurvivalEhpTileViewModel
 
     public string ToolTip { get; }
 
-    private static Brush ToBrush(string hex)
-    {
-        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)!);
-        brush.Freeze();
-        return brush;
-    }
+    private static Brush ToBrush(string hex) => SharedBrushCache.Get(hex);
 }
 
 public sealed class AffixContributionDetailViewModel
@@ -1420,10 +1533,18 @@ public sealed class AffixContributionDetailViewModel
     private static string FormatSigned(double value)
         => (value > 0 ? "+" : string.Empty) + value.ToString("0.##", CultureInfo.InvariantCulture);
 
-    private static Brush ToBrush(string hex)
-    {
-        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)!);
-        brush.Freeze();
-        return brush;
-    }
+    private static Brush ToBrush(string hex) => SharedBrushCache.Get(hex);
+}
+
+internal static class SharedBrushCache
+{
+    private static readonly ConcurrentDictionary<string, Brush> Brushes = new(StringComparer.OrdinalIgnoreCase);
+
+    public static Brush Get(string hex)
+        => Brushes.GetOrAdd(hex, static h =>
+        {
+            var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(h)!);
+            brush.Freeze();
+            return brush;
+        });
 }
