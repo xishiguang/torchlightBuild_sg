@@ -242,8 +242,11 @@ public static class AffixStatCalculator
             CalcAffixStatRow.MoveSpeed => CalcFlatPercentRow(
                 row, "移动速度", "%", affixList, MatchMoveSpeed,
                 baseValue: GameConstants.BaseMovementSpeed, baseLabel: "基础移动速度", baseFormula: "角色基础移动速度 6.5 米/秒",
-                resultUnit: " 米/秒", roundResult: false, baseValueText: "0%（6.5米）",
-                formulaHint: "公式：移动速度 = 6.5 米/秒 ×（1 + 移动速度提高% ÷ 100）× Π（1 + 额外移动速度% ÷ 100）；含条件触发词缀，天赋节点按点数放大。"),
+                resultUnit: " 米/秒", roundResult: false,
+                formulaHint: "公式：最终移动速度 = 基础值合计（米/秒）×（1 + 百分比合计 ÷ 100）×（1 + 额外合计 ÷ 100）。基础值合计为角色基础移动速度 6.5 米/秒；百分比合计为普通移动速度提高% 相加；额外词缀独立相乘。含条件触发词缀，天赋节点按点数放大。",
+                unifiedSummaryCards: true, resultLabelOverride: "最终移动速度",
+                summaryBaseFormula: $"基础移动速度 {Num(GameConstants.BaseMovementSpeed)} 米/秒",
+                summaryPercentSubText: "普通移动速度提高% 相加"),
             CalcAffixStatRow.SkillRange => CalcFlatPercentRow(
                 row, "技能范围", "%", affixList, MatchSkillRange,
                 baseValue: 100, baseLabel: "基础技能范围", baseFormula: "基础技能范围视为 100%",
@@ -364,7 +367,8 @@ public static class AffixStatCalculator
     private static StatAffixResult CalcFlatPercentRow(
         CalcAffixStatRow row, string name, string flatUnit, BuildAffixList list, SegmentMatcher matcher,
         double baseValue, string baseLabel, string baseFormula, string resultUnit, bool roundResult, string formulaHint,
-        string? baseValueText = null, bool unifiedSummaryCards = false, string? resultLabelOverride = null)
+        string? baseValueText = null, bool unifiedSummaryCards = false, string? resultLabelOverride = null,
+        string? summaryBaseFormula = null, string? summaryPercentSubText = null)
     {
         var contributions = new List<StatAffixContribution>();
         foreach ((string Segment, BuildAffixGroup Group, BuildAffixLine Line, int Mult) item in EnumerateSegments(list))
@@ -404,8 +408,8 @@ public static class AffixStatCalculator
             int extraCount = contributions.Count(c => c.Kind == StatAffixContributionKind.Extra);
             return new StatAffixResult(
                 row, name, resultText, result, flat, pct, extraFactor,
-                "基础值合计", Num(baseValue + flat), $"基础 {Num(baseValue)} + 固定值合计 {Signed(flat)}",
-                "百分比合计", "普通百分比提高相加（含防御值%）", Signed(pct) + "%",
+                "基础值合计", Num(baseValue + flat), summaryBaseFormula ?? $"基础 {Num(baseValue)} + 固定值合计 {Signed(flat)}",
+                "百分比合计", summaryPercentSubText ?? "普通百分比提高相加（含防御值%）", Signed(pct) + "%",
                 "额外合计", extraCount == 0 ? "无额外词缀时乘区为 ×1" : $"各额外词缀独立相乘的净增益（共 {extraCount} 条，乘区 ×{extraFactor.ToString("0.###", CultureInfo.InvariantCulture)}）",
                 Signed(extraGain) + "%",
                 resultLabelOverride ?? ("最终" + name), roundResult ? "四舍五入取整" : "按词缀加成折算",

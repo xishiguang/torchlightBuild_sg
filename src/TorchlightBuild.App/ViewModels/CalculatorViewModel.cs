@@ -742,14 +742,18 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         {
             DetailTitle = "生命 · 词缀影响明细";
             DetailAccentBrush = ToBrush(LifeAccentHex);
-            DetailBaseLabel = "基础生命";
-            DetailBaseValueText = FormatNumber(life.BaseLife);
-            DetailBaseFormulaText = $"37 + 等级 {life.Level} × 13";
-            DetailFlatTotalText = FormatSigned(life.FlatTotal);
-            DetailPercentTotalText = $"{FormatSigned(life.PercentTotal)}%";
+            DetailBaseLabel = "基础值合计";
+            DetailBaseValueText = FormatNumber(life.BaseSum);
+            DetailBaseFormulaText = $"基础生命 {FormatNumber(life.BaseLife)}（37 + 等级 {life.Level} × 13）+ 固定值 {FormatSigned(life.FlatTotal)}";
+            DetailFlatLabel = "百分比合计";
+            DetailFlatSubText = "普通最大生命提高% 相加";
+            DetailFlatTotalText = $"{FormatSigned(life.PercentTotal)}%";
+            DetailPercentLabel = "额外合计";
+            DetailPercentSubText = ExtraSummarySubText(life.Contributions.Count(c => c.Kind == LifeAffixKind.Extra), life.ExtraFactor);
+            DetailPercentTotalText = FormatExtraGain(life.ExtraGainPercent);
             DetailResultLabel = "最终生命";
             DetailResultText = life.RoundedMaxLife.ToString(CultureInfo.InvariantCulture);
-            DetailFormulaHint = "公式：最终生命 =（基础生命 + 基础值合计）×（1 + 百分比合计 ÷ 100）；天赋树节点按已投入点数放大。";
+            DetailFormulaHint = "公式：最终生命 = 基础值合计 ×（1 + 百分比合计 ÷ 100）×（1 + 额外合计 ÷ 100）。基础值合计 = 基础生命 + 固定生命词缀；普通最大生命% 相加，「额外 +N% 最大生命」独立相乘；天赋树节点按已投入点数放大。";
             DetailEmptyHint = "当前词缀列表中暂无影响最大生命的词缀（如「+257 最大生命」「+8% 最大生命」）。";
             DetailContributions = life.Contributions.Select(AffixContributionDetailViewModel.FromLife).ToList();
         }
@@ -777,14 +781,18 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         {
             DetailTitle = "魔力 · 词缀影响明细";
             DetailAccentBrush = ToBrush(ManaAccentHex);
-            DetailBaseLabel = "基础魔力";
-            DetailBaseValueText = FormatNumber(mana.BaseMana);
-            DetailBaseFormulaText = $"35 + 等级 {mana.Level} × 5";
-            DetailFlatTotalText = FormatSigned(mana.FlatTotal);
-            DetailPercentTotalText = $"{FormatSigned(mana.PercentTotal)}%";
+            DetailBaseLabel = "基础值合计";
+            DetailBaseValueText = FormatNumber(mana.BaseSum);
+            DetailBaseFormulaText = $"基础魔力 {FormatNumber(mana.BaseMana)}（35 + 等级 {mana.Level} × 5）+ 固定值 {FormatSigned(mana.FlatTotal)}";
+            DetailFlatLabel = "百分比合计";
+            DetailFlatSubText = "普通最大魔力提高% 相加";
+            DetailFlatTotalText = $"{FormatSigned(mana.PercentTotal)}%";
+            DetailPercentLabel = "额外合计";
+            DetailPercentSubText = ExtraSummarySubText(mana.Contributions.Count(c => c.Kind == ManaAffixKind.Extra), mana.ExtraFactor);
+            DetailPercentTotalText = FormatExtraGain(mana.ExtraGainPercent);
             DetailResultLabel = "最终魔力";
             DetailResultText = mana.RoundedMaxMana.ToString(CultureInfo.InvariantCulture);
-            DetailFormulaHint = "公式：最终魔力 =（基础魔力 + 基础值合计）×（1 + 百分比合计 ÷ 100）；天赋树节点按已投入点数放大。";
+            DetailFormulaHint = "公式：最终魔力 = 基础值合计 ×（1 + 百分比合计 ÷ 100）×（1 + 额外合计 ÷ 100）。基础值合计 = 基础魔力 + 固定魔力词缀；普通最大魔力% 相加，「额外 +N% 最大魔力」独立相乘；天赋树节点按已投入点数放大。";
             DetailEmptyHint = "当前词缀列表中暂无影响最大魔力的词缀（如「+180 最大魔力」「+8% 最大魔力」）。";
             DetailContributions = mana.Contributions.Select(AffixContributionDetailViewModel.FromMana).ToList();
         }
@@ -933,6 +941,14 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
 
     private static string FormatNumber(double value)
         => value.ToString("0.##", CultureInfo.InvariantCulture);
+
+    private static string FormatExtraGain(double extraGainPercent)
+        => $"{FormatSigned(Math.Round(extraGainPercent, 4, MidpointRounding.AwayFromZero))}%";
+
+    private static string ExtraSummarySubText(int extraCount, double extraFactor)
+        => extraCount == 0
+            ? "无额外词缀时乘区为 ×1"
+            : $"各额外词缀独立相乘的净增益（共 {extraCount} 条，乘区 ×{extraFactor.ToString("0.###", CultureInfo.InvariantCulture)}）";
 
     private static string FormatSigned(double value)
         => (value > 0 ? "+" : string.Empty) + FormatNumber(value);
@@ -1185,11 +1201,13 @@ public sealed class AffixContributionDetailViewModel
 
     public static AffixContributionDetailViewModel FromLife(LifeAffixContribution c)
         => new(c.SourceTab, c.ItemTitle, c.SlotLabel, c.TierBadge, c.AffixName, c.Text,
-            c.KindLabel, c.IsPercent, c.Value, c.TotalValue, c.Multiplier);
+            c.KindLabel, c.IsPercent, c.Value, c.TotalValue, c.Multiplier,
+            c.Kind == LifeAffixKind.Extra ? "#C478F2" : null);
 
     public static AffixContributionDetailViewModel FromMana(ManaAffixContribution c)
         => new(c.SourceTab, c.ItemTitle, c.SlotLabel, c.TierBadge, c.AffixName, c.Text,
-            c.KindLabel, c.IsPercent, c.Value, c.TotalValue, c.Multiplier);
+            c.KindLabel, c.IsPercent, c.Value, c.TotalValue, c.Multiplier,
+            c.Kind == ManaAffixKind.Extra ? "#C478F2" : null);
 
     public static AffixContributionDetailViewModel FromShield(ShieldAffixContribution c)
         => new(c.SourceTab, c.ItemTitle, c.SlotLabel, c.TierBadge, c.AffixName, c.Text,

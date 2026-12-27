@@ -12,6 +12,9 @@ public enum ManaAffixKind
 
     /// <summary>百分比提高（如 <c>+8% 最大魔力</c>）。</summary>
     Percent,
+
+    /// <summary>额外百分比提高（如 <c>额外 +25% 最大魔力</c>），独立乘区相乘。</summary>
+    Extra,
 }
 
 /// <summary>一条影响了魔力的词缀来源明细（供「计算」页点击魔力查看）。</summary>
@@ -30,22 +33,29 @@ public sealed record ManaAffixContribution(
     /// <summary>乘入点数倍数后的实际贡献值（普通词缀 <see cref="Multiplier"/> 为 1）。</summary>
     public double TotalValue => Value * Multiplier;
 
-    public bool IsPercent => Kind == ManaAffixKind.Percent;
+    public bool IsPercent => Kind is ManaAffixKind.Percent or ManaAffixKind.Extra;
 
-    public string KindLabel => IsPercent ? "百分比" : "基础值";
+    public string KindLabel => Kind == ManaAffixKind.Extra ? "额外" : IsPercent ? "百分比" : "基础值";
 }
 
-/// <summary>魔力计算结果：基础魔力 + 词缀基础值，再乘以词缀魔力百分比之和。</summary>
+/// <summary>魔力计算结果：基础魔力 + 词缀基础值，乘以词缀魔力百分比之和，再乘额外魔力乘区。</summary>
 public sealed record ManaCalculationResult(
     int Level,
     double BaseMana,
     double FlatTotal,
     double PercentTotal,
     double MaxMana,
-    IReadOnlyList<ManaAffixContribution> Contributions)
+    IReadOnlyList<ManaAffixContribution> Contributions,
+    double ExtraFactor = 1.0)
 {
     /// <summary>四舍五入后的整数最大魔力（界面展示用）。</summary>
     public long RoundedMaxMana => (long)Math.Round(MaxMana, MidpointRounding.AwayFromZero);
+
+    /// <summary>基础值合计 = 基础魔力 + 固定魔力合计。</summary>
+    public double BaseSum => BaseMana + FlatTotal;
+
+    /// <summary>额外合计净增益（百分点）=（额外乘区 − 1）× 100。</summary>
+    public double ExtraGainPercent => (ExtraFactor - 1.0) * 100.0;
 }
 
 /// <summary>
@@ -124,7 +134,7 @@ public static class ManaCalculator
                             TierBadge: line.TierBadge,
                             AffixName: line.Name,
                             Text: line.Text,
-                            Kind: isPercent ? ManaAffixKind.Percent : ManaAffixKind.Flat,
+                            Kind: !isPercent ? ManaAffixKind.Flat : IsExtraMatch(segment, match) ? ManaAffixKind.Extra : ManaAffixKind.Percent,
                             Value: value,
                             Multiplier: multiplier));
                     }
@@ -134,14 +144,22 @@ public static class ManaCalculator
 
         double flatTotal = contributions.Where(c => c.Kind == ManaAffixKind.Flat).Sum(c => c.TotalValue);
         double percentTotal = contributions.Where(c => c.Kind == ManaAffixKind.Percent).Sum(c => c.TotalValue);
-        double maxMana = (baseMana + flatTotal) * (1.0 + percentTotal / 100.0);
+        double extraFactor = 1.0;
+        foreach (ManaAffixContribution extra in contributions.Where(c => c.Kind == ManaAffixKind.Extra))
+        {
+            extraFactor *= 1.0 + extra.TotalValue / 100.0;
+        }
+        double maxMana = (baseMana + flatTotal) * (1.0 + percentTotal / 100.0) * extraFactor;
         if (double.IsNaN(maxMana) || maxMana < 0)
         {
             maxMana = 0;
         }
 
-        return new ManaCalculationResult(level, baseMana, flatTotal, percentTotal, maxMana, contributions);
+        return new ManaCalculationResult(level, baseMana, flatTotal, percentTotal, maxMana, contributions, extraFactor);
     }
+
+    private static bool IsExtraMatch(string segment, Match match)
+        => segment[..match.Index].TrimEnd().EndsWith("额外", StringComparison.Ordinal);
 
     private static int PointsMultiplier(string tierBadge)
     {

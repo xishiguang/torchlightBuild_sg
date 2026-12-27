@@ -56,8 +56,14 @@ public class AffixStatCalculatorTests
         Assert.Equal(1.2, r.ExtraFactor, 6);
         Assert.Equal(6.5 * 1.1 * 1.2, r.ResultValue, 6);
         Assert.Equal(2, r.Contributions.Count);
-        Assert.Equal("基础移动速度", r.BaseLabel);
-        Assert.Equal("0%（6.5米）", r.BaseValueText);
+        Assert.Equal("基础值合计", r.BaseLabel);
+        Assert.Equal("6.5", r.BaseValueText);
+        Assert.Equal("百分比合计", r.FlatLabel);
+        Assert.Equal("+10%", r.FlatTotalText);
+        Assert.Equal("额外合计", r.PercentLabel);
+        Assert.Equal("+20%", r.PercentTotalText);
+        Assert.Equal("最终移动速度", r.ResultLabel);
+        Assert.Equal(r.ResultValue.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + " 米/秒", r.ValueText);
     }
 
     [Fact]
