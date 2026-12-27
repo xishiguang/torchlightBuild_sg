@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Text.RegularExpressions;
 using TorchlightBuild.Core.Affix;
 
 namespace TorchlightBuild.Core.Talents;
@@ -81,9 +80,6 @@ public static class TalentAffixKinds
 /// </summary>
 public sealed class TalentAffixDefinition
 {
-    // 「额外」词条写法：额外 +30% / 额外 -90% / 额外 8% 等（排除「额外造成 1 层」「额外诅咒」等普通用法）
-    private static readonly Regex ExtraPattern = new(@"额外\s*[+-]?\s*\d", RegexOptions.Compiled);
-
     public TalentAffixDefinition(
         string id,
         string boardId,
@@ -198,7 +194,7 @@ public sealed class TalentAffixDefinition
     public IReadOnlyList<string> Tags { get; }
 
     /// <summary>是否带「额外」词条写法（文本含「额外 +N」「额外 N%」等，排除「额外造成 1 层」等普通用法）。</summary>
-    public bool IsExtra => ExtraPattern.IsMatch(Text);
+    public bool IsExtra => AffixTextRules.HasExtraWording(Text);
 
     /// <summary>来源类别：<c>{天赋板名} · {类型名}</c>（如「巨力之神 · 小型天赋」「巨力之神 · 核心天赋」）。</summary>
     public string Category => $"{BoardName} · {KindName}";

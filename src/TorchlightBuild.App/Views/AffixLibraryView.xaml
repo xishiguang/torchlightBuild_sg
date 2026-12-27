@@ -47,17 +47,44 @@
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <!-- 虚拟化列表的容器：去掉 ListBoxItem 的默认选中底色、边框与焦点框（行内按钮自己处理悬停高亮） -->
+        <Style x:Key="AffixRowItemStyle" TargetType="ListBoxItem">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <ContentPresenter />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
 
-    <StackPanel>
-        <!-- 页头 -->
-        <Grid Margin="2,0,0,14">
-            <StackPanel>
+    <!-- 根 Grid 高度绑定外层 ScrollViewer 视口高度：让列表在卡片内部滚动，虚拟化才能只渲染可见行（词缀共 5343 条） -->
+    <Grid Height="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType={x:Type ScrollViewer}}}"
+          MinHeight="560">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- 页头：左列放标题与副标题（副标题只在左列宽度内换行，不会被右侧统计徽标遮住），右列放统计徽标 -->
+        <Grid Grid.Row="0" Margin="2,0,0,14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" Margin="0,0,16,0">
                 <TextBlock Text="词缀库" Style="{StaticResource PageTitleStyle}" />
-                <TextBlock Text="词缀库中登记的全部词缀（追忆词缀 + 通用词条库 + 天赋词缀），仅展示；可按名称、来源、效果、档位、标签或 ID 搜索，点击词条可展开查看档位数值 / 效果词条。"
+                <TextBlock Text="词缀库中登记的全部词缀（追忆词缀 + 通用词条库 + 天赋词缀 + 装备词缀 + 高塔序列词缀 + 传奇装备词缀），仅展示；可按名称、来源、效果、档位、标签或 ID 搜索，点击词条可展开查看档位数值 / 效果词条 / 序列信息 / 侵蚀档位。"
                            Style="{StaticResource PageSubtitleStyle}" />
             </StackPanel>
-            <Border HorizontalAlignment="Right" VerticalAlignment="Center"
+            <Border Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
                     Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1"
                     CornerRadius="8" Padding="12,6">
                 <TextBlock Text="{Binding SummaryText}" FontSize="12" FontWeight="SemiBold"
@@ -66,7 +93,7 @@
         </Grid>
 
         <!-- 搜索 -->
-        <Border Style="{StaticResource CardStyle}" Padding="16,12" Margin="0,0,0,14">
+        <Border Grid.Row="1" Style="{StaticResource CardStyle}" Padding="16,12" Margin="0,0,0,14">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -85,11 +112,16 @@
             </Grid>
         </Border>
 
-        <!-- 词缀列表 -->
-        <Border Style="{StaticResource CardStyle}" Padding="0">
-            <StackPanel>
-                <!-- 表头 -->
-                <Grid Margin="18,11,18,9">
+        <!-- 词缀列表（表头固定，列表区域内部滚动） -->
+        <Border Grid.Row="2" Style="{StaticResource CardStyle}" Padding="0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- 表头（右侧多留 17px 给列表滚动条，与行内列对齐） -->
+                <Grid Grid.Row="0" Margin="18,11,35,9">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="22" />
                         <ColumnDefinition Width="185" />
@@ -104,9 +136,24 @@
                                HorizontalAlignment="Right" />
                 </Grid>
 
-                <!-- 词缀行（点击展开档位数值） -->
-                <ItemsControl ItemsSource="{Binding Rows}">
-                    <ItemsControl.ItemTemplate>
+                <!-- 词缀行：虚拟化列表（只创建可见行的可视元素，滚动时回收复用），点击行展开档位数值 -->
+                <ListBox x:Name="RowsList" Grid.Row="1"
+                         ItemsSource="{Binding Rows}"
+                         ItemContainerStyle="{StaticResource AffixRowItemStyle}"
+                         Background="Transparent"
+                         BorderThickness="0"
+                         Padding="0"
+                         Focusable="False"
+                         ScrollViewer.CanContentScroll="True"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto"
+                         VirtualizingStackPanel.IsVirtualizing="True"
+                         VirtualizingStackPanel.VirtualizationMode="Recycling"
+                         VirtualizingStackPanel.ScrollUnit="Pixel"
+                         VirtualizingStackPanel.CacheLengthUnit="Page"
+                         VirtualizingStackPanel.CacheLength="1,1"
+                         KeyboardNavigation.DirectionalNavigation="Contained">
+                    <ListBox.ItemTemplate>
                         <DataTemplate>
                             <Border BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,1,0,0">
                                 <StackPanel>
@@ -163,13 +210,13 @@
                                         </Grid>
                                     </Button>
 
-                                    <!-- 展开：各档位数值（由好到差） -->
+                                    <!-- 展开：各档位数值（由好到差）；未展开时 ExpandedTiers 为空，不创建档位子项 -->
                                     <Border Background="#131722"
                                             Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVisibility}}">
                                         <StackPanel Margin="58,4,18,12">
                                             <TextBlock Text="{Binding PanelTitle}" FontSize="11"
                                                        Foreground="{StaticResource Brush.TextMuted}" Margin="0,4,0,6" />
-                                            <ItemsControl ItemsSource="{Binding Tiers}">
+                                            <ItemsControl ItemsSource="{Binding ExpandedTiers}">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate>
                                                         <Grid Margin="0,2">
@@ -196,14 +243,14 @@
                                 </StackPanel>
                             </Border>
                         </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                    </ListBox.ItemTemplate>
+                </ListBox>
 
                 <!-- 无匹配提示 -->
-                <TextBlock Text="{Binding EmptyHint}" FontSize="13" Foreground="{StaticResource Brush.TextMuted}"
+                <TextBlock Grid.Row="1" Text="{Binding EmptyHint}" FontSize="13" Foreground="{StaticResource Brush.TextMuted}"
                            Margin="18,16,18,16"
                            Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}" />
-            </StackPanel>
+            </Grid>
         </Border>
-    </StackPanel>
+    </Grid>
 </UserControl>

@@ -4,7 +4,7 @@
 
 C# / .NET 8 + WPF 桌面应用，纯 MVVM、零第三方 UI 依赖；计算逻辑独立在 `TorchlightBuild.Core`，配 xUnit 单元测试。
 
-> ⚠️ 当前为骨架版本：基础规则（生命/护盾/护甲/抗性/闪避/暴击/三类点伤等）已按游戏帮助手册实现并有测试覆盖，但**词条区间仍为占位示例**、怪物护甲逐级表为线性占位；追忆基础属性按稀有度三档（稀有 / 卓越 / 至臻）取值；英雄特性为 tlidb 抓取的真实文字数据但尚未折算为词条数值；「计算」页当前只展示其他页签物品的词缀列表（不展示输出与生存），「词缀库」页只读展示全部已记录词缀（追忆词缀 234 + 通用词条库 13 + 天赋词缀 1014 = 1261 条）、支持搜索并可展开查看各档位数值 / 天赋点的效果词条；**装备物品库**已从 tlidb Craft 页收录 38 种装备类型的基础装备（785 条基础词条，`equipments.json` + `EquipmentDatabase`），**装备词缀库**已从 38 个装备详情页「打造」页签收录全部词缀（前缀 713 / 后缀 684 的全部 T 阶 + 基础词缀 785 + 侵蚀基底 352，`equipment_affixes.json` + `EquipmentAffixDatabase`），装备页签已接入三栏界面（左侧已装备下拉槽位 / 中间装备库 / 右侧装备新增，物品来自装备物品库），装备词条尚未折算进计算页；神格 / 宠物 / 追随者页签为占位面板；天赋页已接入 30 块天赋板（6 块「……之神」+ 24 块进阶板）、4 槽位选择界面与真实天赋树（节点 / 连线 / 核心天赋，天赋点 = 等级 − 1 + 16，左键加点、右键减点、核心天赋达门槛点选；未投点节点 / 未选中核心天赋置灰、节点角标显示 已投入/可点次数），但节点效果尚未折算为词条；角色页默认英雄特性每组选第一个、追忆默认至臻 50 级；技能库已收录 tlidb 全部 424 个技能（主动 214 / 辅助 155 / 被动 55，含 1 ~ 20 / 1 ~ 40 级数据与原生标签 + 主动 / 辅助 / 被动标签），技能页已接入技能选择弹窗（主动 / 被动 / 辅助，可按名称与标签搜索，搜索栏下方提供可点击的原生标签胶囊筛选；右键清空槽位，清空主技能连带清空辅助、切换主技能保留辅助，辅助优先填入左侧低耗能空槽）、同组辅助技能去重（同一行为一组，组内不可重复）与右上角能量显示（已用 / 上限，上限 = 430 + 角色等级；主动槽 0 / 10 / 15 / 50 / 100，被动槽 10 / 10 / 15 / 50 / 100），但技能等级、节点解锁与技能数值尚未参与计算。
+> ⚠️ 当前为骨架版本：基础规则（生命/护盾/护甲/抗性/闪避/暴击/三类点伤等）已按游戏帮助手册实现并有测试覆盖，但**词条区间仍为占位示例**、怪物护甲逐级表为线性占位；追忆基础属性按稀有度三档（稀有 / 卓越 / 至臻）取值；英雄特性为 tlidb 抓取的真实文字数据但尚未折算为词条数值；「计算」页当前只展示其他页签物品的词缀列表（不展示输出与生存），「词缀库」页只读展示全部已记录词缀（6 个词缀库：追忆词缀 234 + 通用词条库 13 + 天赋词缀 1014 + 装备词缀 2534 + 高塔序列词缀 111 + 传奇装备词缀 1437 = 5343 条）、支持搜索并可展开查看各档位数值 / 天赋点的效果词条 / 高塔序列信息 / 传奇装备词缀的普通档（T1）与侵蚀档（T0）；**装备物品库**已从 tlidb Craft 页收录 38 种装备类型的基础装备（785 条基础词条，`equipments.json` + `EquipmentDatabase`），**装备词缀库**已从 38 个装备详情页「打造」页签收录全部词缀（前缀 713 / 后缀 684 的全部 T 阶 + 基础词缀 785 + 侵蚀基底 352，`equipment_affixes.json` + `EquipmentAffixDatabase`），**传奇装备库**已从 38 个装备类型详情页的「传奇装备」「传奇装备已侵蚀」页签收录 338 件传奇装备（35 个装备类型）与 1437 条传奇词缀（每条含 T1 普通档与 T0 侵蚀档，`legendary_equipment.json` + `LegendaryEquipmentDatabase`），装备页签已接入三栏界面（左侧已装备下拉槽位 / 中间装备库 / 右侧装备新增，物品来自装备物品库），装备词条尚未折算进计算页；神格 / 宠物 / 追随者页签为占位面板；天赋页已接入 30 块天赋板（6 块「……之神」+ 24 块进阶板）、4 槽位选择界面与真实天赋树（节点 / 连线 / 核心天赋，天赋点 = 等级 − 1 + 16，左键加点、右键减点、核心天赋达门槛点选；未投点节点 / 未选中核心天赋置灰、节点角标显示 已投入/可点次数），但节点效果尚未折算为词条；角色页默认英雄特性每组选第一个、追忆默认至臻 50 级；技能库已收录 tlidb 全部 424 个技能（主动 214 / 辅助 155 / 被动 55，含 1 ~ 20 / 1 ~ 40 级数据与原生标签 + 主动 / 辅助 / 被动标签），技能页已接入技能选择弹窗（主动 / 被动 / 辅助，可按名称与标签搜索，搜索栏下方提供可点击的原生标签胶囊筛选；右键清空槽位，清空主技能连带清空辅助、切换主技能保留辅助，辅助优先填入左侧低耗能空槽）、同组辅助技能去重（同一行为一组，组内不可重复）与右上角能量显示（已用 / 上限，上限 = 430 + 角色等级；主动槽 0 / 10 / 15 / 50 / 100，被动槽 10 / 10 / 15 / 50 / 100），但技能等级、节点解锁与技能数值尚未参与计算。
 
 ## 功能现状
 
@@ -17,7 +17,7 @@ C# / .NET 8 + WPF 桌面应用，纯 MVVM、零第三方 UI 依赖；计算逻�
 | 神格 | 🧩 占位面板 |
 | 宠物 | 🧩 占位面板 |
 | 追随者 | 🧩 占位面板 |
-| 词缀库（固定在顶栏右侧，计算左侧） | ✅ 只读展示词缀库中登记的全部词缀（追忆词缀 234 条 + 通用词条库 13 条 + 天赋词缀 1014 条 = 1261 条；来源 / 名称 / 效果 / 档位），支持关键词搜索（名称 / 来源 / 效果 / 档位 / 标签 / ID，空格分隔多词需全部命中，不区分大小写）；**点击任意词条可展开 / 收起，查看每个档位的数值 / 天赋点的效果词条**（追忆：至臻 / 卓越 / 稀有、T1~T3、T0~T3；通用：t0+ ~ t3；天赋：去掉「（神格生效上限：1）」备注行后的效果词条，单条标「效果」、多条标「词条 1 / 词条 2 …」）；不参与计算 |
+| 词缀库（固定在顶栏右侧，计算左侧） | ✅ 只读展示词缀库中登记的全部词缀（6 个词缀库：追忆词缀 234 条 + 通用词条库 13 条 + 天赋词缀 1014 条 + 装备词缀 2534 条 + 高塔序列词缀 111 条 + 传奇装备词缀 1437 条 = 5343 条；来源 / 名称 / 效果 / 档位），支持关键词搜索（名称 / 来源 / 效果 / 档位 / 标签 / ID，空格分隔多词需全部命中，不区分大小写）；**点击任意词条可展开 / 收起，查看每个档位的数值 / 天赋点的效果词条 / 高塔序列信息 / 传奇装备词缀的 T0 侵蚀与 T1 普通两档**（追忆：至臻 / 卓越 / 稀有、T1~T3、T0~T3；通用：t0+ ~ t3；天赋：去掉「（神格生效上限：1）」备注行后的效果词条，单条标「效果」、多条标「词条 1 / 词条 2 …」；装备：前缀 / 后缀全部 T 阶 T0+ ~ T7，基础词缀 / 侵蚀基底单档 T2 / T0；高塔序列：序列 / 芯片 / 适用武器；传奇装备：T0 侵蚀（侵蚀词缀）→ T1（普通词缀））；**列表为虚拟化 `ListBox`**（只创建可见行的可视元素，仅约 37 个容器，滚动回收复用；表头固定；搜索输入 120ms 防抖、结果回到顶部）；不参与计算 |
 | 计算（固定在顶栏右侧） | ✅ 只读展示其他页签物品的全部词缀列表，**按三级可折叠展开**：来源页签（角色 / 装备 …）→ 实际物品 → 物品上的词条（当前为「角色」页签下 英雄特性（基础特性 + 已选特性各一条词条，`Lv.N` 档位）与追忆 1 / 2 / 3 的 5 个词条位：基础 / 固有 1 / 固有 2 / 随机 1 / 随机 2，含未选择空位、档位与按所选 roll 值渲染的文本，如「+3% 火焰抗性上限」）；**当前不计算、不展示实际输出与生存**（规则后续填充） |
 
 - 顶栏 Tab 顺序：角色、装备、技能、天赋、神格、宠物、追随者（靠左）；词缀库、计算（固定右侧，词缀库在计算左侧）。
@@ -50,8 +50,8 @@ dotnet test tests/TorchlightBuild.Core.Tests/TorchlightBuild.Core.Tests.csproj
 │  │  ├─ Heroes/                  # 英雄与英雄特性：Hero / HeroTrait / HeroTraitSelection / HeroDatabase
 │  │  ├─ Talents/                 # 天赋板与天赋树：TalentBoard / TalentRules / TalentDatabase / TalentTree / TalentAllocation（TalentBoardAllocation、TalentLoadout）+ 天赋词缀库 TalentAffixDefinition / TalentAffixLibrary
 │  │  ├─ Skills/                  # 技能库：Skill / SkillLevel / SkillStat / SkillKind / SkillDatabase / SkillLoadout
-│  │  ├─ Equipment/               # 装备物品库 + 装备词缀库：EquipmentCategory / EquipmentAffixRange / EquipmentBaseAffix / EquipmentDefinition / EquipmentDatabase / EquipmentLoadout（装备页三栏槽位与装备库）；EquipmentAffixEnums / EquipmentAffixTier / EquipmentAffixDefinition / EquipmentAffixSet / EquipmentAffixDatabase
-│  │  └─ Data/heroes.json, memories.json, talents.json, skills.json, equipments.json, equipment_affixes.json  # 内嵌数据（tlidb 抓取）
+│  │  ├─ Equipment/               # 装备物品库 + 装备词缀库 + 武器高塔序列词缀库 + 传奇装备库：EquipmentCategory / EquipmentAffixRange / EquipmentBaseAffix / EquipmentDefinition / EquipmentDatabase / EquipmentLoadout（装备页三栏槽位与装备库）；EquipmentAffixEnums / EquipmentAffixTier / EquipmentAffixDefinition / EquipmentAffixSet / EquipmentAffixDatabase；TowerSequenceAffixDefinition / TowerSequenceAffixDatabase；LegendaryEquipmentDefinition / LegendaryEquipmentDatabase
+│  │  └─ Data/heroes.json, memories.json, talents.json, skills.json, equipments.json, equipment_affixes.json, tower_sequence_affixes.json, legendary_equipment.json  # 内嵌数据（tlidb 抓取）
 │  └─ TorchlightBuild.App/        # WPF 界面（Themes / ViewModels / Views / Services / Assets/Heroes / Assets/Memories / Assets/Talents / Assets/Skills）
 ├─ tools/fetch_tlidb_heroes.py    # 抓取 tlidb.com/cn/Hero → heroes.json + 头像 / 特性图标 PNG
 ├─ tools/fetch_tlidb_memories.py  # 抓取 tlidb 追忆 → memories.json + 追忆图标 PNG
@@ -61,7 +61,9 @@ dotnet test tests/TorchlightBuild.Core.Tests/TorchlightBuild.Core.Tests.csproj
 ├─ tools/fetch_tlidb_skill_icons.py # 下载 skills.json 的 iconUrl → Assets/Skills/*.png（380 张，5 个 CDN 缺失）
 ├─ tools/fetch_tlidb_equipments.py # 抓取 tlidb Craft 页 → equipments.json（38 种装备类型的基础装备 + 基础词条，支持 --offline）
 ├─ tools/fetch_tlidb_equipment_affixes.py # 抓取 tlidb 38 个装备详情页「打造」页签 → equipment_affixes.json（装备词缀库：前缀 / 后缀全部 T 阶 + 基础词缀 + 侵蚀基底，支持 --offline）
-└─ tests/TorchlightBuild.Core.Tests/  # 单元测试（346 项：生存 / 伤害 / 机动、词条库、英雄特性、追忆与 roll、词缀总览与搜索、档位数值、天赋点、天赋板数据库与槽位规则、天赋树与加点、天赋词缀库、技能库、技能装配 / 同组去重 / 能量与图标文件名、装备物品库、装备词缀库、装备装配 `EquipmentLoadout`）
+├─ tools/fetch_tlidb_tower_sequence.py # 抓取 tlidb 高塔序列页 TOWER_Sequence → tower_sequence_affixes.json（武器高塔序列词缀库：24 条序列、111 条序列词缀，支持 --offline）
+├─ tools/fetch_tlidb_legendary_equipment.py # 抓取 tlidb 38 个装备详情页「传奇装备」「传奇装备已侵蚀」页签 → legendary_equipment.json（传奇装备库：338 件传奇装备、1437 条词缀（每条含 T1 普通 + T0 侵蚀两档），支持 --offline）
+└─ tests/TorchlightBuild.Core.Tests/  # 单元测试（427 项：生存 / 伤害 / 机动、词条库、英雄特性、追忆与 roll、词缀总览与搜索、档位数值、天赋点、天赋板数据库与槽位规则、天赋树与加点、天赋词缀库、技能库、技能装配 / 同组去重 / 能量与图标文件名、装备物品库、装备词缀库、高塔序列词缀库、传奇装备库、装备装配 `EquipmentLoadout`）
 ```
 
 ## 词条库设计摘要
@@ -114,7 +116,8 @@ double max = first.Ranges[1].Max;                            // 19（T2 档区�
 - **词缀族归并**：按页面顺序把相邻行归并成词缀族——下一行 T 阶未出现且（文本模板相同 或 modifierId 前段 `modifierId[:-2]` 相同）→ 并入当前族，否则另起一族；族内 T 阶严格由好到差。覆盖 tlidb 的几类特殊情况：0+ 与 T0~T3 的 modifierId 前段不同（护盾返还等）、低 T 阶少一行「额外 +X% 伤害」（祝福层数上限 / 哨卫数量上限等）、只有 T0+/T0 没有 T1（戒指「对冰封的敌人额外 #% 伤害」）、只有 T0~T7 没有 T0+（力量手套「最大魔力」）、同模板重复列出的 7 组（按页面原样保留为两条，id 用各自首档 modifierId 区分）。
 - **字段**：词缀 id = `equipment.{装备id}.{prefix|suffix|base|corrosion}.{首档 modifierId}`；`library`（初阶词缀 / 进阶词缀 / 至臻词缀 或 null）；`template`（数值替换为 `#`、`<br/>` → ` / `，如 `# 最大生命`）；`tiers` 每项含 `tier`（`0+`、`0`~`7`；基础词缀 / 侵蚀基底 `0`~`2`）、`modifierId`、`level`、`weight`、`text`（多行用 `\n`）、`ranges`（`min` / `max` / `percent`）。全库 13367 个数值项（7945 个百分比、11393 个波动区间），53 条纯文本 T 阶。
 - **模型**（`TorchlightBuild.Core.Equipment`）：`EquipmentAffixDatabase.Default`（`Equipments` / `AllAffixes` / `Find` / `FindByName` / `FindAffix` / `FindByModifierId` / `ByCategory` / `ByLibrary`）、`EquipmentAffixSet`（`Prefixes` / `Suffixes` / `BaseAffixes` / `CorrosionBaseAffixes` / `AllAffixes`、`ByCategory` / `ByLibrary` / `PoolOf(category, library)`）、`EquipmentAffixDefinition`（`Library` / `Template` / `Tiers` / `BestTier` / `FindTier`）、`EquipmentAffixTier`、`EquipmentAffixCategory` / `EquipmentAffixCategories`、`EquipmentAffixLibraryKind` / `EquipmentAffixLibraryKinds`。
-- **尚未接入**：词缀尚未映射到 `StatKeys` / `AffixKind`（未折算为可聚合词条），未进入词缀库页与「计算」页；装备页签目前只使用基础装备物品库；传奇装备词缀、已侵蚀词缀、装备赋能未收录。完整规则见 [`AGENTS.md`](AGENTS.md) 第 12 节。
+- **已接入「词缀库」页**：装备词缀库全部 2534 条词缀显示在词缀库 tab（第 4 个来源「装备词缀」）——来源列为「{装备名} · {初阶前缀 / 进阶前缀 / 至臻前缀 / 初阶后缀 / 进阶后缀 / 至臻后缀 / 基础词缀 / 侵蚀基底}」，词缀名取文本模板（如 `# 最大生命`），效果取最好档文本，档位为「N 档（T0+ 最好）」（基础词缀 / 侵蚀基底为「单档（T2）/ 单档（T0）」），展开面板逐档列 T0+ ~ T7；标签 `{ 装备, 装备名, 初阶词缀 / 进阶词缀 / 至臻词缀 / 基础词缀 / 侵蚀基底 }`；额外标记按「额外 +N / 额外 N%」写法判定（146 条）。
+- **尚未接入**：词缀尚未映射到 `StatKeys` / `AffixKind`（未折算为可聚合词条），未进入 `AffixLibrary` 与「计算」页；装备页签目前只使用基础装备物品库；传奇装备词缀、已侵蚀词缀、装备赋能未收录。完整规则见 [`AGENTS.md`](AGENTS.md) 第 12 节。
 
 ```csharp
 EquipmentAffixDatabase affixDb = EquipmentAffixDatabase.Default;
@@ -122,6 +125,47 @@ EquipmentAffixSet shield = affixDb.Find("str-shield")!;                        /
 EquipmentAffixDefinition life = shield.Prefixes[0];                            // 初阶前缀「最大生命」（T0+ ~ T7，共 9 阶）
 EquipmentAffixTier best = life.BestTier;                                       // T0+：+(494-558) 最大生命（Lv 100 / Wt 0）
 IReadOnlyList<EquipmentAffixDefinition> pinnaclePrefixes = shield.PoolOf(EquipmentAffixCategory.Prefix, EquipmentAffixLibraryKind.Pinnacle);
+```
+
+## 武器高塔序列词缀库（高塔序列）
+
+- **数据**：`tools/fetch_tlidb_tower_sequence.py` 读取 [tlidb.com/cn/TOWER_Sequence](https://tlidb.com/cn/TOWER_Sequence)「高塔序列」页签的表格（词缀效果 / 来源 / 类型）→ `Core/Data/tower_sequence_affixes.json`（内嵌资源，约 40 KB；刷新：`python tools/fetch_tlidb_tower_sequence.py`，缓存 `tools/.cache/TOWER_Sequence.html`，支持 `--offline`）。
+- **规则**（页面「高塔序列」说明）：高塔序列可为**非传奇武器（包括盾牌）**研发，序列是一种特殊词缀、**不替换原有基础词缀**，**每件武器仅可研发一条序列**；研发时每轮给出随机颜色的芯片，所有轮次选完后芯片颜色（**顺序不限**）与目标序列一致即成功；**基础研发 3 枚芯片 → 中阶序列**，**深度研发 4 枚芯片 → 高阶序列**。
+- **范围**：**24 条序列（中阶序列 10 + 高阶序列 14）、111 条序列词缀（中阶 51 + 高阶 60）**，适用武器类型 22 种（单手 10 + 双手 9 + 盾牌 3，均为 `EquipmentDatabase` 的装备类型名）。
+  - 中阶序列（3 枚芯片）：1|2|6（7 条）· 2|3|4（5）· 3|4|7（5）· 4|5|6（5）· 1|3|5（4）· 5|6|7（5）· 3|6|7（6）· 1|4|7（6）· 1|2|5（5）· 1|2|3（3）；
+  - 高阶序列（4 枚芯片）：1|4|5|7（2）· 1|1|1|5（7）· 6|6|6|7（2）· 2|2|2|3（4）· 3|3|6|7（8）· 4|4|5|6（9）· 1|3|5|7（7）· 4|5|5|7（3）· 1|2|3|4（2）· 2|2|2|4（5）· 5|5|6|6（4）· 2|3|5|6（4）· 1|4|6|7（2）· 2|5|6|7（1）。
+- **字段**：序列 id = `{mid|high}-{芯片颜色用 - 连接}`（如 `mid-1-2-6`、`high-1-1-1-5`），序列名 = tlidb「类型」列文本（如「中阶序列 1|2|6」）；词缀 id = `tower-sequence.{序列 id}.{modifierId}`（如 `tower-sequence.mid-1-2-6.160401001`）；每条词缀含 `modifierId`、`template`（数值替换为 `#`、`<br/>` → ` / `，如 `额外 #% 主手武器伤害`、`额外 #% 伤害 / 额外 #% 施法速度`）、`text`（多行用 `\n`）、`sources`（适用武器类型，保持页面顺序）。全库 33 条多行效果、86 种文本模板；额外标记按「额外 +N / 额外 N%」写法判定（29 条）。
+- **模型**（`TorchlightBuild.Core.Equipment`）：`TowerSequenceAffixDatabase.Default`（`Sequences` / `AllAffixes`、`Find(sequenceId)` / `FindAffix(affixId)` / `FindByModifierId(modifierId)` / `ByKind(kind)` / `AffixesFor(weaponType)`）、`TowerSequenceDefinition`（`Id` / `Name` / `Kind` / `Chips` / `Affixes`）、`TowerSequenceAffixDefinition`（`ModifierId` / `Kind` / `Chips` / `SequenceId` / `SequenceName` / `Template` / `Text` / `Sources` / `IsExtra`）、`TowerSequenceKind` / `TowerSequenceKinds`（中阶序列 / 高阶序列）。
+- **已接入「词缀库」页**（第 5 个来源「高塔序列」，111 条）：来源列 = 适用武器类型（如「爪 / 手杖 / 单手锤 / 单手剑 / 单手斧 / 匕首 / 手枪」），词缀名 = 文本模板，效果 = 完整效果文本，档位 = 序列名（如「中阶序列 1|2|6」），标签 `{ 高塔序列, 序列名 } + 适用武器类型`；展开面板标题「序列信息」，列 序列 / 芯片 / 适用武器。
+- **尚未接入**：序列词缀尚未映射到 `StatKeys` / `AffixKind`（未折算为可聚合词条），未进入 `AffixLibrary` 与「计算」页；装备页签尚未接入高塔序列的研发 / 选择。完整规则见 [`AGENTS.md`](AGENTS.md) 第 13 节。
+
+```csharp
+TowerSequenceAffixDatabase towerDb = TowerSequenceAffixDatabase.Default;
+TowerSequenceDefinition seq = towerDb.Find("mid-1-2-6")!;                    // 中阶序列 1|2|6（芯片 1|2|6），7 条词缀
+TowerSequenceAffixDefinition claw = towerDb.FindByModifierId("160401001")!;  // 额外 +8% 主手武器伤害（适用：爪 / 手杖 / 单手锤 / 单手剑 / 单手斧 / 匕首 / 手枪）
+IReadOnlyList<TowerSequenceAffixDefinition> staffAffixes = towerDb.AffixesFor("法杖"); // 法杖适用的 18 条序列词缀
+```
+
+## 传奇装备库（传奇装备与侵蚀词缀）
+
+- **数据**：`tools/fetch_tlidb_legendary_equipment.py` 读取 [tlidb.com/cn/Dagger#传奇装备](https://tlidb.com/cn/Dagger#传奇装备) 这类 **38 个装备类型详情页的「传奇装备」与「传奇装备已侵蚀」两个页签** → `Core/Data/legendary_equipment.json`（内嵌资源，约 1.1 MB；刷新：`python tools/fetch_tlidb_legendary_equipment.py`，缓存 `tools/.cache/equip/<slug>.html`，支持 `--offline`）。
+- **范围**：**338 件传奇装备**（35 个装备类型；灵杖 / 武杖 / 火炮 三个类型页没有传奇装备页签）、**1437 条传奇词缀**（每条含普通档 T1 与侵蚀档 T0 两档，共 2874 个 modifierId，全库唯一）、**47 行占位文本**（24 件装备带占位文本，如 `<随机一条属性词缀>`，没有 modifierId，不进入词缀库页）。
+  - 各类型传奇装备数量：爪 4 · 匕首 4 · 单手剑 4 · 单手锤 5 · 单手斧 2 · 法杖 8 · 魔杖 2 · 手杖 1 · 手枪 4 · 双手剑 6 · 双手锤 1 · 双手斧 3 · 锡杖 2 · 弓 5 · 弩 3 · 火枪 2 · 力量头部 16 · 敏捷头部 10 · 智慧头部 13 · 力量胸甲 18 · 敏捷胸甲 9 · 智慧胸甲 21 · 力量手套 15 · 敏捷手套 15 · 智慧手套 13 · 力量鞋子 9 · 敏捷鞋子 15 · 智慧鞋子 12 · 力量盾牌 4 · 敏捷盾牌 3 · 智慧盾牌 3 · 项链 46 · 戒指 27 · 灵戒 2 · 腰带 31。
+- **普通档（T1）与侵蚀档（T0）配对**：同一件装备在「传奇装备」页签的词缀是普通档 T1（`tier tier1`），在「传奇装备已侵蚀」页签同一位置的词缀是侵蚀词缀，即对应的 **T0 档**（`tier tier0`）。两个页签的卡片按顺序一一配对（同 slug、同名称、同需求等级、同条目结构、同占位文本）；T1 的 modifierId 末位恒为 1、T0 恒为 0，通常只差最后一位，但页面编号并非总是规整（智慧胸甲「恶劫」第 3 条：T1 `89035311` → T0 `80935310`），所以**按位置配对**而不是按编号配对。侵蚀后文本通常会变强（数值更高，如 求告匕首 `+(90-100)%` → `+(110-150)% 该装备物理伤害`），也可能整句改写（如 恶劫「额外 -25% 恶化持续时间」→ 多一行「+(15-30)% 恶化伤害」；全库 225 条侵蚀后文本模板与普通档不同）。
+- **同名多形态**：戒指页有 3 张同名卡片「污秽祝祷」（分别对应灵动 / 聚能 / 坚韧祝福），按页面原样保留为 3 件装备，id 依次为 `unholy-prayer`、`unholy-prayer-2`、`unholy-prayer-3`（slug 均为 `Unholy_Prayer`）。
+- **字段**：装备 id = 英文 slug 的 kebab-case（如 `imploration-dagger`），含 `name`（中文名）、`slug`（卡片链接 href，如 `Imploration_Dagger`）、`typeId` / `typeName` / `category`（与装备物品库 38 个类型一致）、`requiredLevel`、`iconUrl`（tlidb CDN）、`sourceUrl`（`https://tlidb.com/cn/{页面}#传奇装备`）、`entries`（按页面顺序：真实词缀 `{ id, t1, t0 }` 或占位文本 `{ placeholder }`）；词缀 id = `legendary.{装备 id}.{T1 modifierId}`（如 `legendary.imploration-dagger.51280411`）；每个档位含 `modifierId`、`template`（数值替换为 `#`、`<br/>` → ` / `）、`text`（纯文本，多行用 `\n`）、`ranges`（`min` / `max` / `percent`）。全库 142 条多行词缀（T0 139 / T1 46，最多 5 行）、29 条纯文本词缀（两档都没有数值项）、T0 共 1826 个数值项 / T1 共 1711 个数值项；额外标记按 T0 / T1 任一档的「额外 +N / 额外 N%」写法判定（220 条）。
+- **模型**（`TorchlightBuild.Core.Equipment`）：`LegendaryEquipmentDatabase.Default`（`Items` / `AllAffixes`、`Find(id)` / `FindByName(name)` / `FindBySlug(slug)` / `ByTypeId(typeId)` / `ByCategory(category)` / `FindAffix(affixId)` / `FindAffixByModifierId(modifierId)`（T1 / T0 编号都可以））、`LegendaryEquipmentDefinition`（`Id` / `Name` / `Slug` / `TypeId` / `TypeName` / `Category` / `RequiredLevel` / `IconUrl` / `SourceUrl` / `Entries` / `Affixes` / `Placeholders`）、`LegendaryEquipmentEntry`（真实词缀或占位文本）、`LegendaryAffixDefinition`（`Id` / `ItemId` / `T1` 普通档 / `T0` 侵蚀档 / `Tiers`（由好到差 T0 → T1）/ `BestTier` = T0 / `Template` / `Text` / `IsExtra` / `WordingChanged` / `FindTier` / `MatchesModifierId`）、`LegendaryAffixTier`（`Tier` `1` / `0`、`TierLabel` T1 / T0、`IsCorroded`、`ModifierId`、`Template` / `Text` / `Lines` / `Ranges`）。
+- **已接入「词缀库」页**（第 6 个来源「传奇装备」，1437 条）：来源列 = `{装备类型} · {传奇装备名}`（如「匕首 · 求告匕首」），词缀名 = 侵蚀档（T0）文本模板（如 `#% 该装备物理伤害`），效果 = 侵蚀档文本，档位 =「2 档（T0 侵蚀最好）」，标签 `{ 传奇装备, 装备类型, 传奇装备名 }`；展开面板两档：`T0 侵蚀`（侵蚀词缀）→ `T1`（普通词缀），标题「档位数值（由好到差）」；额外标记按 T0 / T1 任一档判定（220 条）。
+- **尚未接入**：传奇词缀尚未映射到 `StatKeys` / `AffixKind`（未折算为可聚合词条），未进入 `AffixLibrary` 与「计算」页；装备页签尚未接入传奇装备的选择 / 侵蚀。完整规则见 [`AGENTS.md`](AGENTS.md) 第 14 节。
+
+```csharp
+LegendaryEquipmentDatabase legendaryDb = LegendaryEquipmentDatabase.Default;
+LegendaryEquipmentDefinition dagger = legendaryDb.Find("imploration-dagger")!;        // 求告匕首（匕首 · 需求等级 30），5 条词缀
+LegendaryAffixDefinition first = dagger.Affixes[0];                                    // legendary.imploration-dagger.51280411
+string normal = first.T1.Text;                                                         // +(90-100)% 该装备物理伤害（T1 普通档）
+string corroded = first.T0.Text;                                                       // +(110-150)% 该装备物理伤害（T0 侵蚀档）
+LegendaryAffixDefinition byCorrodedId = legendaryDb.FindAffixByModifierId("51280410")!; // 用侵蚀档 modifierId 也能查到同一条词缀
+IReadOnlyList<LegendaryEquipmentDefinition> belts = legendaryDb.ByTypeId("belt");      // 腰带 31 件传奇装备
 ```
 
 ## 角色与英雄特性（角色页）
@@ -196,9 +240,11 @@ python tools/fetch_tlidb_heroes.py
 - [x] 天赋页调整：1 号槽位选择界面与 2 ~ 4 号槽位样式统一（仅 6 块「……之神」）；未投点节点与未选中核心天赋置灰；节点角标始终显示「已投入 / 可点次数」（未投入 0/3、0/1）
 - [x] 角色页默认：英雄特性默认选择第一个（普通英雄每组第一个 / 树状按定义顺序补满）；追忆默认至臻 50 级
 - [x] 装备页三栏界面：左侧已装备 10 槽位下拉框（黑底白字）、中间装备库（装备 / 移除）、右侧装备新增（分类筛选 + 装备物品库 38 件 + 新增按钮加入装备库）
-- [x] 装备物品库数据：tlidb Craft 页 38 种装备类型的基础装备 + 785 条基础词条（`equipments.json` + `EquipmentDatabase`，含档位 T0~T2 与数值项）；装备页签 / 词缀库页 / 计算页接入待后续
-- [x] 装备词缀库数据：tlidb 38 个装备详情页「打造」页签的全部词缀（前缀 713 / 后缀 684 的全部 T 阶 + 基础词缀 785 + 侵蚀基底 352；`equipment_affixes.json` + `EquipmentAffixDatabase`，含初阶 / 进阶 / 至臻词缀库与 Lv / Wt）；装备页签 / 词缀库页 / 计算页接入待后续
+- [x] 装备物品库数据：tlidb Craft 页 38 种装备类型的基础装备 + 785 条基础词条（`equipments.json` + `EquipmentDatabase`，含档位 T0~T2 与数值项）；装备页签 / 计算页接入待后续（基础词缀已随装备词缀库显示在词缀库页）
+- [x] 装备词缀库数据：tlidb 38 个装备详情页「打造」页签的全部词缀（前缀 713 / 后缀 684 的全部 T 阶 + 基础词缀 785 + 侵蚀基底 352；`equipment_affixes.json` + `EquipmentAffixDatabase`，含初阶 / 进阶 / 至臻词缀库与 Lv / Wt）；已接入词缀库页（「装备词缀」来源，2534 条）；装备页签打造词缀 / 计算页接入待后续
 - [x] 天赋词缀库数据：天赋 tab 30 块天赋板的全部天赋点（天赋树节点 882 + 核心天赋 132 = 1014 条）派生为天赋词缀（`TalentAffixLibrary` / `TalentAffixDefinition`，挂在 `TalentDatabase.Affixes`），已接入词缀库页（「天赋词缀」来源）；尚未折算为可聚合词条、未接入计算页
+- [x] 武器高塔序列词缀库数据：tlidb 高塔序列页 TOWER_Sequence 的 24 条序列（中阶 10 + 高阶 14）+ 111 条序列词缀（`tower_sequence_affixes.json` + `TowerSequenceAffixDatabase`），已接入词缀库页（「高塔序列」来源，第 5 个来源）；装备页签研发 / 选择与计算页接入待后续
+- [x] 传奇装备库数据：tlidb 38 个装备类型详情页「传奇装备」「传奇装备已侵蚀」页签的 338 件传奇装备（35 个装备类型）、1437 条传奇词缀（每条含 T1 普通档 + T0 侵蚀档两档）与 47 行占位文本（`legendary_equipment.json` + `LegendaryEquipmentDatabase`），已接入词缀库页（「传奇装备」来源，第 6 个来源，1437 条）；装备页签选择传奇装备 / 侵蚀与计算页接入待后续
 - [ ] 技能等级、节点解锁与技能数值接入计算页 / 词缀库 / 伤害计算
 - [ ] 物品模型：各物品由 `RolledAffix` 列表构成并带容器标签
 - [ ] 词条库接入计算层（用 `AffixTotals.Apply` 产出最终属性）

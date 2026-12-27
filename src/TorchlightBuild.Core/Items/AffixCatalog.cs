@@ -1,5 +1,6 @@
 using System.Globalization;
 using TorchlightBuild.Core.Affix;
+using TorchlightBuild.Core.Equipment;
 using TorchlightBuild.Core.Memories;
 using TorchlightBuild.Core.Talents;
 
@@ -10,8 +11,9 @@ public sealed record AffixCatalogTier(string Label, string Text);
 
 /// <summary>
 /// 「词缀库」页词缀总览里的一条词缀（只读展示，不参与任何数值计算）。
-/// 覆盖三个词缀库：追忆词缀库（<see cref="MemoryAffixLibrary"/>，真实数据）、通用词条库（<see cref="AffixLibrary"/>，占位示例）
-/// 与天赋词缀库（<see cref="TalentAffixLibrary"/>，天赋 tab 全部天赋点的效果文本）。
+/// 覆盖六个词缀库：追忆词缀库（<see cref="MemoryAffixLibrary"/>，234 条）、通用词条库（<see cref="AffixLibrary"/>，13 条占位示例）、
+/// 天赋词缀库（<see cref="TalentAffixLibrary"/>，1014 条）、装备词缀库（<see cref="EquipmentAffixDatabase"/>，2534 条）、
+/// 武器高塔序列词缀库（<see cref="TowerSequenceAffixDatabase"/>，111 条）与传奇装备库（<see cref="LegendaryEquipmentDatabase"/>，1437 条）。
 /// </summary>
 public sealed record AffixCatalogEntry(
     string Id,
@@ -39,7 +41,7 @@ public sealed record AffixCatalogEntry(
 }
 
 /// <summary>
-/// 词缀总览构建器：把「词缀库」页要展示的全部词缀（追忆词缀 + 通用词条库 + 天赋词缀）汇总为 <see cref="AffixCatalogEntry"/> 列表，
+/// 词缀总览构建器：把「词缀库」页要展示的全部词缀（追忆词缀 + 通用词条库 + 天赋词缀 + 装备词缀 + 高塔序列词缀 + 传奇装备词缀）汇总为 <see cref="AffixCatalogEntry"/> 列表，
 /// 并提供关键词搜索（只展示、不计算）。
 /// </summary>
 public static class AffixCatalogBuilder
@@ -53,29 +55,64 @@ public static class AffixCatalogBuilder
     /// <summary>天赋词缀条目的词缀库名。</summary>
     public const string TalentLibraryLabel = "天赋词缀";
 
-    /// <summary>追忆词缀 / 通用词条的展开面板标题：各档位数值（由好到差）。</summary>
+    /// <summary>装备词缀条目的词缀库名。</summary>
+    public const string EquipmentLibraryLabel = "装备词缀";
+
+    /// <summary>武器高塔序列词缀条目的词缀库名。</summary>
+    public const string TowerSequenceLibraryLabel = "高塔序列";
+
+    /// <summary>传奇装备词缀条目的词缀库名。</summary>
+    public const string LegendaryLibraryLabel = "传奇装备";
+
+    /// <summary>传奇装备词缀展开面板里侵蚀档（T0）的档位标签。</summary>
+    public const string LegendaryCorrodedTierLabel = "T0 侵蚀";
+
+    /// <summary>传奇装备词缀展开面板里普通档（T1）的档位标签。</summary>
+    public const string LegendaryNormalTierLabel = "T1";
+
+    /// <summary>传奇装备词缀的档位文本：两个档位，T0（侵蚀词缀）最好。</summary>
+    public const string LegendaryTierText = "2 档（T0 侵蚀最好）";
+
+    /// <summary>追忆词缀 / 通用词条 / 装备词缀的展开面板标题：各档位数值（由好到差）。</summary>
     public const string DefaultTierPanelTitle = "档位数值（由好到差）";
 
     /// <summary>天赋词缀的展开面板标题：该天赋点包含的效果词条。</summary>
     public const string TalentTierPanelTitle = "效果词条";
 
+    /// <summary>高塔序列词缀的展开面板标题：序列 / 芯片 / 适用武器。</summary>
+    public const string TowerSequenceTierPanelTitle = "序列信息";
+
     /// <summary>
     /// 构建词缀总览：先列追忆词缀库（按追忆 本源 → 守己 → 奋进，词条位 基础 → 固有 → 随机），
-    /// 再列通用词条库（按加入顺序），最后列天赋词缀库（按天赋板顺序 → 板内天赋树节点（按列、行）→ 核心天赋）。
+    /// 再列通用词条库（按加入顺序），再列天赋词缀库（按天赋板顺序 → 板内天赋树节点（按列、行）→ 核心天赋），
+    /// 再列装备词缀库（按 38 种装备类型顺序 → 每件装备的前缀 → 后缀 → 基础词缀 → 侵蚀基底），
+    /// 再列武器高塔序列词缀库（按序列顺序（中阶序列 → 高阶序列）→ 序列内按 tlidb 页面顺序），
+    /// 最后列传奇装备词缀（按 38 种装备类型顺序 → 页面内传奇装备卡片顺序 → 卡片上的词缀顺序）。
     /// </summary>
     /// <param name="generalLibrary">通用词条库；为 <c>null</c> 时使用内置示例词条库。</param>
     /// <param name="memoryLibrary">追忆词缀库；为 <c>null</c> 时使用内嵌追忆数据。</param>
     /// <param name="talentLibrary">天赋词缀库；为 <c>null</c> 时使用内嵌天赋数据派生的天赋词缀库。</param>
+    /// <param name="equipmentAffixLibrary">装备词缀库；为 <c>null</c> 时使用内嵌装备词缀库（equipment_affixes.json）。</param>
+    /// <param name="towerSequenceLibrary">武器高塔序列词缀库；为 <c>null</c> 时使用内嵌高塔序列词缀库（tower_sequence_affixes.json）。</param>
+    /// <param name="legendaryLibrary">传奇装备库；为 <c>null</c> 时使用内嵌传奇装备库（legendary_equipment.json）。</param>
     public static IReadOnlyList<AffixCatalogEntry> Build(
         AffixLibrary? generalLibrary = null,
         MemoryAffixLibrary? memoryLibrary = null,
-        TalentAffixLibrary? talentLibrary = null)
+        TalentAffixLibrary? talentLibrary = null,
+        EquipmentAffixDatabase? equipmentAffixLibrary = null,
+        TowerSequenceAffixDatabase? towerSequenceLibrary = null,
+        LegendaryEquipmentDatabase? legendaryLibrary = null)
     {
         generalLibrary ??= AffixLibrary.CreateWithSeedData();
         memoryLibrary ??= MemoryDatabase.Default.Affixes;
         talentLibrary ??= TalentAffixLibrary.Default;
+        equipmentAffixLibrary ??= EquipmentAffixDatabase.Default;
+        towerSequenceLibrary ??= TowerSequenceAffixDatabase.Default;
+        legendaryLibrary ??= LegendaryEquipmentDatabase.Default;
 
-        var entries = new List<AffixCatalogEntry>(memoryLibrary.Count + generalLibrary.Count + talentLibrary.Count);
+        var entries = new List<AffixCatalogEntry>(
+            memoryLibrary.Count + generalLibrary.Count + talentLibrary.Count
+            + equipmentAffixLibrary.AffixCount + towerSequenceLibrary.AffixCount + legendaryLibrary.AffixCount);
 
         foreach (MemoryAffixDefinition definition in memoryLibrary.All)
         {
@@ -90,6 +127,27 @@ public static class AffixCatalogBuilder
         foreach (TalentAffixDefinition definition in talentLibrary.All)
         {
             entries.Add(FromTalentAffix(definition));
+        }
+
+        foreach (EquipmentAffixSet set in equipmentAffixLibrary.Equipments)
+        {
+            foreach (EquipmentAffixDefinition definition in set.AllAffixes)
+            {
+                entries.Add(FromEquipmentAffix(set, definition));
+            }
+        }
+
+        foreach (TowerSequenceAffixDefinition definition in towerSequenceLibrary.AllAffixes)
+        {
+            entries.Add(FromTowerSequenceAffix(definition));
+        }
+
+        foreach (LegendaryEquipmentDefinition item in legendaryLibrary.Items)
+        {
+            foreach (LegendaryAffixDefinition definition in item.Affixes)
+            {
+                entries.Add(FromLegendaryAffix(item, definition));
+            }
         }
 
         return entries;
@@ -112,7 +170,12 @@ public static class AffixCatalogBuilder
 
         string[] tokens = query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
         return source
-            .Where(entry => tokens.All(token => entry.SearchText.Contains(token, StringComparison.OrdinalIgnoreCase)))
+            .Where(entry =>
+            {
+                // SearchText 是拼接出来的只读文本：每条词缀只拼一次，多个关键词复用同一份文本
+                string searchText = entry.SearchText;
+                return tokens.All(token => searchText.Contains(token, StringComparison.OrdinalIgnoreCase));
+            })
             .ToList();
     }
 
@@ -195,6 +258,122 @@ public static class AffixCatalogBuilder
             Tags: definition.Tags,
             Tiers: tiers,
             TierPanelTitle: TalentTierPanelTitle);
+    }
+
+    /// <summary>
+    /// 装备词缀：装备词缀库里的一条词缀（一个词缀族，含全部 T 阶）。
+    /// 来源列 = 「{装备名} · {初阶前缀 / 进阶前缀 / 至臻前缀 / 初阶后缀 / 进阶后缀 / 至臻后缀 / 基础词缀 / 侵蚀基底}」；
+    /// 词缀名取文本模板（如 <c># 最大生命</c>、<c>#% 火焰抗性</c>）；效果取最好档（首档）文本；档位为「N 档（T0+ 最好）」，
+    /// 基础词缀 / 侵蚀基底为单档「单档（T2）/ 单档（T0）」；展开面板逐档列 T0+ ~ T7（基础词缀 / 侵蚀基底为单档）。
+    /// 额外标记按最好档文本的「额外 +N / 额外 N%」写法判定（如「额外 +(45-50)% 创伤伤害」）。
+    /// </summary>
+    private static AffixCatalogEntry FromEquipmentAffix(EquipmentAffixSet set, EquipmentAffixDefinition definition)
+    {
+        List<AffixCatalogTier> tiers = definition.Tiers
+            .Select(t => new AffixCatalogTier(t.TierLabel, t.Text))
+            .ToList();
+
+        string kindLabel = FormatEquipmentAffixKind(definition);
+        string category = $"{set.Name} · {kindLabel}";
+        string tierText = definition.HasLibrary
+            ? $"{definition.TierCount} 档（{definition.BestTier.TierLabel} 最好）"
+            : $"单档（{definition.BestTier.TierLabel}）";
+        IReadOnlyList<string> tags = new[]
+        {
+            AffixTags.Equipment,
+            set.Name,
+            definition.Library?.DisplayName() ?? kindLabel,
+        };
+
+        return new AffixCatalogEntry(
+            Id: definition.Id,
+            Name: definition.Template,
+            Library: EquipmentLibraryLabel,
+            Category: category,
+            IsExtra: AffixTextRules.HasExtraWording(definition.BestTier.Text),
+            EffectText: definition.BestTier.Text,
+            TierText: tierText,
+            Tags: tags,
+            Tiers: tiers);
+    }
+
+    /// <summary>
+    /// 装备词缀的类型标签（与 tlidb Craft 页「类型」列命名一致）：
+    /// 前缀 / 后缀按词缀库拼成「初阶前缀 / 进阶前缀 / 至臻前缀 / 初阶后缀 / 进阶后缀 / 至臻后缀」；基础词缀与侵蚀基底直接用类别名。
+    /// </summary>
+    private static string FormatEquipmentAffixKind(EquipmentAffixDefinition definition)
+    {
+        if (definition.Category == EquipmentAffixCategory.Prefix || definition.Category == EquipmentAffixCategory.Suffix)
+        {
+            string library = definition.Library switch
+            {
+                EquipmentAffixLibraryKind.Basic => "初阶",
+                EquipmentAffixLibraryKind.Advanced => "进阶",
+                EquipmentAffixLibraryKind.Pinnacle => "至臻",
+                _ => string.Empty,
+            };
+            return library + (definition.Category == EquipmentAffixCategory.Prefix ? "前缀" : "后缀");
+        }
+
+        return definition.CategoryName;
+    }
+
+    /// <summary>
+    /// 高塔序列词缀：武器高塔序列词缀库里的一条词缀（一个序列在某一组武器类型上的效果）。
+    /// 来源列 = 适用武器类型（与 tlidb 高塔序列页「来源」列一致，如「爪 / 手杖 / 单手锤 / …」）；
+    /// 词缀名取文本模板（如 <c>额外 #% 主手武器伤害</c>）；效果取完整效果文本（多行用 <c>\n</c>）；
+    /// 档位列 = 序列名（如「中阶序列 1|2|6」「高阶序列 1|1|1|5」）；展开面板（标题「序列信息」）列 序列 / 芯片 / 适用武器。
+    /// </summary>
+    private static AffixCatalogEntry FromTowerSequenceAffix(TowerSequenceAffixDefinition definition)
+    {
+        var tiers = new List<AffixCatalogTier>
+        {
+            new("序列", definition.SequenceName),
+            new("芯片", string.Join(" · ", definition.Chips)),
+            new("适用武器", definition.SourceText),
+        };
+        IReadOnlyList<string> tags = new[] { TowerSequenceLibraryLabel, definition.SequenceName }
+            .Concat(definition.Sources)
+            .ToList();
+
+        return new AffixCatalogEntry(
+            Id: definition.Id,
+            Name: definition.Template,
+            Library: TowerSequenceLibraryLabel,
+            Category: definition.SourceText,
+            IsExtra: definition.IsExtra,
+            EffectText: definition.Text,
+            TierText: definition.SequenceName,
+            Tags: tags,
+            Tiers: tiers,
+            TierPanelTitle: TowerSequenceTierPanelTitle);
+    }
+
+    /// <summary>
+    /// 传奇装备词缀：传奇装备库里的一条词缀（一件传奇装备上的一个词缀位置，含普通档 T1 与侵蚀档 T0）。
+    /// 来源列 = 「{装备类型} · {传奇装备名}」（如「匕首 · 求告匕首」）；词缀名取最好档（侵蚀 T0）的文本模板（如 <c>#% 该装备物理伤害</c>）；
+    /// 效果取侵蚀档（T0）文本；档位为「2 档（T0 侵蚀最好）」；展开面板（标题「档位数值（由好到差）」）两档：T0 侵蚀（侵蚀词缀）→ T1（普通词缀）。
+    /// 额外标记按 T0 / T1 任一档文本的「额外 +N / 额外 N%」写法判定。
+    /// </summary>
+    private static AffixCatalogEntry FromLegendaryAffix(LegendaryEquipmentDefinition item, LegendaryAffixDefinition definition)
+    {
+        var tiers = new List<AffixCatalogTier>
+        {
+            new(LegendaryCorrodedTierLabel, definition.T0.Text),
+            new(LegendaryNormalTierLabel, definition.T1.Text),
+        };
+        IReadOnlyList<string> tags = new[] { LegendaryLibraryLabel, item.TypeName, item.Name };
+
+        return new AffixCatalogEntry(
+            Id: definition.Id,
+            Name: definition.Template,
+            Library: LegendaryLibraryLabel,
+            Category: $"{item.TypeName} · {item.Name}",
+            IsExtra: definition.IsExtra,
+            EffectText: definition.T0.Text,
+            TierText: LegendaryTierText,
+            Tags: tags,
+            Tiers: tiers);
     }
 
     /// <summary>通用词条按指定 t 阶的区间生成效果文本，例如「+30-34 力量」「额外 +12-14% 伤害」。</summary>
