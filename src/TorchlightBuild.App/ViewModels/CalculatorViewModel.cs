@@ -80,6 +80,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         [DetailStatKind.Dexterity] = CalcAffixStatRow.Dexterity,
         [DetailStatKind.DamageBonus] = CalcAffixStatRow.DamageBonus,
         [DetailStatKind.ExtraDamageBonus] = CalcAffixStatRow.ExtraDamageBonus,
+        [DetailStatKind.DoubleDamageChance] = CalcAffixStatRow.DoubleDamageChance,
         [DetailStatKind.CastsPerSecond] = CalcAffixStatRow.CastsPerSecond,
         [DetailStatKind.CastSpeedBonus] = CalcAffixStatRow.CastSpeedBonus,
         [DetailStatKind.ExtraCastSpeedBonus] = CalcAffixStatRow.ExtraCastSpeedBonus,
@@ -110,7 +111,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             ShieldAccentHex,
             valueText: "--",
             isClickable: true,
-            toolTipText: "护盾 =（0 + 基础值合计）×（1 + 百分比合计%）；点击查看影响护盾的词缀明细",
+            toolTipText: "护盾 =（基础值合计）×（1 + 百分比合计%）×（1 + 额外合计%）；点击查看影响护盾的词缀明细",
             onClick: () => OpenDetail(DetailStatKind.Shield));
         _manaStat = new CalculatorStatValueViewModel(
             "魔力",
@@ -183,7 +184,8 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             LinkedStat(DetailStatKind.Intelligence, "智慧", "#58C6FF", "智慧：基础智慧 + 固定智慧词缀后乘百分比提高"),
             LinkedStat(DetailStatKind.Dexterity, "敏捷", "#58D6A4", "敏捷：基础敏捷 + 固定敏捷词缀后乘百分比提高"),
             LinkedStat(DetailStatKind.DamageBonus, "伤害加成", "#E8C478", "伤害加成：通用「伤害」非额外百分比词缀合计"),
-            LinkedStat(DetailStatKind.ExtraDamageBonus, "额外伤害加成", "#E8C478", "额外伤害加成：通用与各类型（法术/攻击/腐蚀等）「额外伤害」词缀独立相乘折算总增益"),
+            LinkedStat(DetailStatKind.ExtraDamageBonus, "额外伤害加成", "#E8C478", "额外伤害加成：通用与各类型（法术/攻击/腐蚀等）「额外伤害」词缀独立相乘，并计入双倍几率独立乘区（双倍几率上限 100%，折算增益最多 +100%）"),
+            LinkedStat(DetailStatKind.DoubleDamageChance, "双倍几率", "#E8C478", "双倍几率：双倍伤害几率词缀百分点相加、上限 100%；伤害独立乘区 = 1 + 双倍几率 ÷ 100（最高 ×2），同时计入额外伤害加成"),
             LinkedStat(DetailStatKind.CastsPerSecond, "每秒施法速度", "#7C8CFF", "每秒施法速度 = 所选技能基础施法速度 ×（1 + 提高%）× 额外乘区"),
             LinkedStat(DetailStatKind.CastSpeedBonus, "施法速度加成", "#7C8CFF", "施法速度加成：非额外施法速度与攻击与施法速度百分比合计"),
             LinkedStat(DetailStatKind.ExtraCastSpeedBonus, "额外施法速度加成", "#7C8CFF", "额外施法速度加成：额外施法速度词缀独立相乘折算总增益"),
@@ -642,6 +644,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         Dexterity,
         DamageBonus,
         ExtraDamageBonus,
+        DoubleDamageChance,
         CastsPerSecond,
         CastSpeedBonus,
         ExtraCastSpeedBonus,
@@ -800,12 +803,12 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             DetailFlatSubText = "最大护盾%与防御值%相加（不含该装备护盾%）";
             DetailFlatTotalText = $"{FormatSigned(shield.PercentTotal)}%";
             DetailPercentLabel = "额外合计";
-            DetailPercentTotalText = "0%";
-            DetailPercentSubText = "暂无额外护盾词缀，乘区为 ×1";
+            DetailPercentTotalText = FormatExtraGain(shield.ExtraGainPercent);
+            DetailPercentSubText = ExtraSummarySubText(shield.Contributions.Count(c => c.Kind == ShieldAffixKind.Extra), shield.ExtraFactor);
             DetailResultLabel = "最终护盾";
             DetailResultText = shield.RoundedMaxShield.ToString(CultureInfo.InvariantCulture);
             DetailResultSubText = "四舍五入取整";
-            DetailFormulaHint = "公式：最终护盾 = 基础值合计 ×（1 + 百分比合计 ÷ 100）×（1 + 额外合计 ÷ 100）。基础值合计 = 基础护盾 0 + 全局固定护盾 + 各装备自身护盾（每件装备先按自身「该装备护盾」固定值与百分比结算）；百分比合计计入最大护盾% 与防御值%，「该装备护盾%」只作用于当前装备基础值、不进入百分比合计。";
+            DetailFormulaHint = "公式：最终护盾 = 基础值合计 ×（1 + 百分比合计 ÷ 100）×（1 + 额外合计 ÷ 100）。基础值合计 = 基础护盾 0 + 全局固定护盾 + 各装备自身护盾（每件装备先按自身「该装备护盾」固定值与百分比结算）；百分比合计计入普通最大护盾% 与防御值%，「该装备护盾%」只作用于当前装备基础值、不进入百分比合计；「额外 +N% 最大护盾」计入额外合计独立相乘。";
             DetailEmptyHint = "当前词缀列表中暂无影响护盾的词缀（如「+180 最大护盾」「+8% 最大护盾」「+50 该装备护盾」「+10% 防御值」）。";
             DetailContributions = shield.Contributions.Select(AffixContributionDetailViewModel.FromShield).ToList();
         }
@@ -1272,7 +1275,8 @@ public sealed class AffixContributionDetailViewModel
 
     public static AffixContributionDetailViewModel FromShield(ShieldAffixContribution c)
         => new(c.SourceTab, c.ItemTitle, c.SlotLabel, c.TierBadge, c.AffixName, c.Text,
-            c.KindLabel, c.IsPercent, c.Value, c.TotalValue, c.Multiplier);
+            c.KindLabel, c.IsPercent, c.Value, c.TotalValue, c.Multiplier,
+            c.Kind == ShieldAffixKind.Extra ? "#C478F2" : null);
 
     public static AffixContributionDetailViewModel FromStatAffix(StatAffixContribution c, string? brushHexOverride = null)
         => new(c.SourceTab, c.ItemTitle, c.SlotLabel, c.TierBadge, c.AffixName, c.Text,
