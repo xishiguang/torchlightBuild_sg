@@ -20,6 +20,7 @@ torchlightBuild_sg/
 ├─ AGENTS.md                         # 本文件（开发规则，最高优先级）
 ├─ README.md
 ├─ TorchlightBuild.sln
+├─ docs/                          # 工作档案分类页（分类.md）与每日档案（工作档案/YYYY-MM-DD.md）
 ├─ src/
 │  ├─ TorchlightBuild.Core/          # 核心：模型 + 计算（无 UI 依赖）
 │  │  ├─ BuildState.cs               # 角色可调输入（INotifyPropertyChanged）
