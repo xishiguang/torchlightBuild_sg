@@ -65,7 +65,7 @@ public sealed class SkillLevel
 /// 每个技能必定带有自己的类型标签且只出现一次。
 /// </para>
 /// <para>
-/// 等级数据（<see cref="Levels"/>）：主动技能 1 ~ 20 级，辅助 / 被动技能 1 ~ 40 级，连续无缺级；
+/// 等级数据（<see cref="Levels"/>）：主动技能 1 ~ 21 级，辅助 / 被动技能 1 ~ 40 级，连续无缺级；
 /// 页面上没有「成长」表的固定描述技能（主动 11 个、辅助 3 个）的 <see cref="Levels"/> 为空，
 /// 说明保存在 <see cref="SimpleText"/> / <see cref="DetailsText"/> 中。
 /// </para>
@@ -177,7 +177,7 @@ public sealed class Skill
     /// <summary>类型标签：主动 / 辅助 / 被动（每个技能的 <see cref="Tags"/> 都包含它）。</summary>
     public string KindTag => SkillRules.TagName(Kind);
 
-    /// <summary>收录的等级上限：主动 20，辅助 / 被动 40。</summary>
+    /// <summary>收录的等级上限：主动 21，辅助 / 被动 40。</summary>
     public int MaxLevel => SkillRules.MaxLevel(Kind);
 
     /// <summary>页面上的原生标签（保持页面顺序）+ 类型标签（主动 / 辅助 / 被动）。</summary>
@@ -234,7 +234,7 @@ public sealed class Skill
     /// <summary>主属性列表（由 <see cref="Stats"/> 的「主属性」行拆分，如「力量, 智慧」→ [力量, 智慧]）；没有该行时为空。</summary>
     public IReadOnlyList<string> PrimaryAttributes { get; }
 
-    /// <summary>逐级数据：主动 1 ~ 20 级、辅助 / 被动 1 ~ 40 级；固定描述技能为空。</summary>
+    /// <summary>逐级数据：主动 1 ~ 21 级、辅助 / 被动 1 ~ 40 级；固定描述技能为空。</summary>
     public IReadOnlyList<SkillLevel> Levels { get; }
 
     /// <summary>是否有逐级成长数据（页面存在「成长」表）。</summary>
@@ -295,7 +295,21 @@ public sealed class Skill
         }
 
         int clamped = Math.Clamp(level, 1, MaxLevel);
-        return _levelsByNumber[clamped].DamageSummary;
+        if (_levelsByNumber[clamped].DamageSummary is { } summary)
+        {
+            return summary;
+        }
+
+        // 主动技能 21 级在 tlidb 页面上没有 damage_effective 栏，伤害倍率与 20 级一致，向上回退最近的倍率摘要。
+        for (int lv = clamped - 1; lv >= 1; lv--)
+        {
+            if (_levelsByNumber[lv].DamageSummary is { } fallback)
+            {
+                return fallback;
+            }
+        }
+
+        return null;
     }
 
     private static IReadOnlyList<string> ParsePrimaryAttributes(IReadOnlyList<SkillStat> stats)

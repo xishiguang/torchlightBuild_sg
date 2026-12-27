@@ -7,7 +7,7 @@ namespace TorchlightBuild.Core.Skills;
 /// 技能数据库：读取内嵌资源 <c>Data/skills.json</c>（由 <c>tools/fetch_tlidb_skills.py</c> 生成）。
 /// 只读；提供全部技能、三个技能库（主动 / 辅助 / 被动）以及按 id / 标签查询。
 /// <para>
-/// 主动技能库 <see cref="ActiveSkills"/>：214 个（1 ~ 20 级）；辅助技能库 <see cref="SupportSkills"/>：155 个（1 ~ 40 级）；
+/// 主动技能库 <see cref="ActiveSkills"/>：214 个（1 ~ 21 级）；辅助技能库 <see cref="SupportSkills"/>：155 个（1 ~ 40 级）；
 /// 被动技能库 <see cref="PassiveSkills"/>：55 个（1 ~ 40 级）。每个技能都带类型标签（主动 / 辅助 / 被动）与页面原生标签。
 /// </para>
 /// </summary>
@@ -64,7 +64,7 @@ public sealed class SkillDatabase
     /// <summary>全部技能（主动 → 辅助 → 被动，各自保持 tlidb 列表页顺序）。</summary>
     public IReadOnlyList<Skill> AllSkills { get; }
 
-    /// <summary>主动技能库（214 个，1 ~ 20 级，均带「主动」标签）。</summary>
+    /// <summary>主动技能库（214 个，1 ~ 21 级，均带「主动」标签）。</summary>
     public IReadOnlyList<Skill> ActiveSkills => _active;
 
     /// <summary>辅助技能库（155 个，1 ~ 40 级，均带「辅助」标签）。</summary>

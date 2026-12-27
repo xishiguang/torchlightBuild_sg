@@ -3,7 +3,7 @@
 """
 从 tlidb.com 抓取《火炬之光：无限》三类技能数据，产出：
   src/TorchlightBuild.Core/Data/skills.json
-    - active  ：主动技能库（214 个，技能等级 1 ~ 20）
+    - active  ：主动技能库（214 个，技能等级 1 ~ 21）
     - support ：辅助技能库（155 个，技能等级 1 ~ 40）
     - passive ：被动技能库（55 个，技能等级 1 ~ 40）
 
@@ -13,7 +13,7 @@
 
 规则摘要（与 AGENTS.md 第 10 节一致）：
   - 数据来源：Active_Skill / Support_Skill / Passive_Skill 三个列表页 + 每个技能的详情页。
-  - 技能数值只保留 1 ~ 20 级（主动）/ 1 ~ 40 级（辅助、被动）；主动技能页面 21 ~ 40 级为 20 级重复值，不收录。
+  - 技能数值只保留 1 ~ 21 级（主动，供 21 级技能选择与悬浮数值）/ 1 ~ 40 级（辅助、被动）；主动 22 ~ 40 级不收录；主动 21 级页面无 damage_effective 栏（伤害倍率与 20 级一致），模型层回退卡片伤害倍率。
   - 每个技能都带标签：页面列表上的原生标签（保留原顺序、去重）+ 类型标签（主动 / 辅助 / 被动）。
   - 没有「成长」表的技能（页面未提供逐级数值）记为 levels = []，其说明保留在 simpleText / detailsText 中。
   - 召唤技能的「Minion /60」召唤物属性表不在技能等级数据范围内，未收录。
@@ -37,7 +37,7 @@ UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like 
 
 # 列表页 → 类型键 / 标题 / 类型标签 / 收录等级上限
 KINDS = (
-    ("Active", "active", "主动技能", "主动", 20),
+    ("Active", "active", "主动技能", "主动", 21),
     ("Support", "support", "辅助技能", "辅助", 40),
     ("Passive", "passive", "被动技能", "被动", 40),
 )
@@ -180,7 +180,7 @@ def parse_detail(html, entry, kind, kind_tag, max_level):
     simple_text = "\n".join(clean_text(b) for b in simple_blocks if clean_text(b))
     details_text = "\n".join(clean_text(b) for b in detail_blocks if clean_text(b))
 
-    # 成长表（level / Descript）：主动取 1 ~ 20 级，辅助与被动取 1 ~ 40 级。
+    # 成长表（level / Descript）：主动取 1 ~ 21 级，辅助与被动取 1 ~ 40 级。
     # 只认「成长 /N」卡片下的表；召唤技能的「Minion /N」召唤物表不使用。
     levels = []
     growth_at = seg.find('<div class="card-header">成长')
@@ -255,7 +255,7 @@ def main():
     payload = {
         "sources": SOURCES,
         "fetchedAt": time.strftime("%Y-%m-%d"),
-        "note": "数据来自 tlidb 编年史技能页（测试期数据，可能随版本变动）；主动 1~20 级，辅助 / 被动 1~40 级；"
+        "note": "数据来自 tlidb 编年史技能页（测试期数据，可能随版本变动）；主动 1~21 级，辅助 / 被动 1~40 级；"
                 "标签 = 页面原生标签 + 类型标签（主动 / 辅助 / 被动）。",
     }
     summary = []

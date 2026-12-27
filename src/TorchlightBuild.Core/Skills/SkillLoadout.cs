@@ -124,7 +124,7 @@ public sealed class SkillLoadout
         return isPassive ? _passiveSkillLevels[row] : _activeSkillLevels[row];
     }
 
-    /// <summary>设置某一行主技能等级：夹到 1 ~ 该技能 MaxLevel（主动 20、被动 40）；该槽位未选择技能时抛 <see cref="InvalidOperationException"/>。</summary>
+    /// <summary>设置某一行主技能等级：夹到 1 ~ 该技能 MaxLevel（主动 21、被动 40）；该槽位未选择技能时抛 <see cref="InvalidOperationException"/>。</summary>
     public void SetSkillLevel(bool isPassive, int row, int level)
     {
         string skillId = GetSkill(isPassive, row)

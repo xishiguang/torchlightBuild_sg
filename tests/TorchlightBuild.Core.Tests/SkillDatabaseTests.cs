@@ -4,7 +4,7 @@ using Xunit;
 namespace TorchlightBuild.Core.Tests;
 
 /// <summary>
-/// 技能库：主动 214（1 ~ 20 级）/ 辅助 155（1 ~ 40 级）/ 被动 55（1 ~ 40 级），
+/// 技能库：主动 214（1 ~ 21 级）/ 辅助 155（1 ~ 40 级）/ 被动 55（1 ~ 40 级），
 /// 每个技能带页面原生标签 + 类型标签（主动 / 辅助 / 被动）。
 /// </summary>
 public class SkillDatabaseTests
@@ -119,8 +119,8 @@ public class SkillDatabaseTests
                 continue;
             }
 
-            Assert.Equal(20, skill.Levels.Count);
-            Assert.Equal(Enumerable.Range(1, 20), skill.Levels.Select(l => l.Level));
+            Assert.Equal(21, skill.Levels.Count);
+            Assert.Equal(Enumerable.Range(1, 21), skill.Levels.Select(l => l.Level));
             Assert.Equal(SkillRules.ActiveMaxLevel, skill.MaxLevel);
         }
 
@@ -143,12 +143,17 @@ public class SkillDatabaseTests
     }
 
     [Fact]
-    public void ActiveSkills_NeverContainLevelsAbove20()
+    public void ActiveSkills_ContainLevelsUpTo21_AndNothingAbove21()
     {
         Assert.All(Db.ActiveSkills, s =>
         {
-            Assert.All(s.Levels, l => Assert.InRange(l.Level, 1, 20));
-            Assert.Null(s.LevelAt(21));
+            Assert.All(s.Levels, l => Assert.InRange(l.Level, 1, 21));
+            if (s.HasLevels)
+            {
+                Assert.NotNull(s.LevelAt(21));
+            }
+
+            Assert.Null(s.LevelAt(22));
         });
     }
 
@@ -168,14 +173,18 @@ public class SkillDatabaseTests
         Assert.Null(leap.Stat("不存在"));
         Assert.Equal("限定空手、剑、斧、锤、武杖、锡杖", leap.WeaponRestriction);
 
-        Assert.Equal(20, leap.Levels.Count);
+        Assert.Equal(21, leap.Levels.Count);
         Assert.Contains("造成 130% 武器攻击伤害", leap.TextAt(1));
         Assert.Equal("伤害倍率 130%", leap.DamageSummaryAt(1));
         Assert.Contains("造成 228% 武器攻击伤害", leap.TextAt(20));
         Assert.Equal("伤害倍率 228%", leap.DamageSummaryAt(20));
         Assert.Equal(leap.Levels[19].Text, leap.TextAt(20));
-        // 越界自动夹到 1 ~ 20
-        Assert.Equal(leap.Levels[19].Text, leap.TextAt(99));
+        // 21 级可选：成长文本为 21 级独立数值（20.5%），无 damage_effective 栏时倍率摘要回退 20 级
+        Assert.Contains("每次加成使该技能 20.5% 伤害", leap.TextAt(21));
+        Assert.Equal("伤害倍率 228%", leap.DamageSummaryAt(21));
+        Assert.Equal(leap.Levels[20].Text, leap.TextAt(21));
+        // 越界自动夹到 1 ~ 21
+        Assert.Equal(leap.Levels[20].Text, leap.TextAt(99));
         Assert.Equal(leap.Levels[0].Text, leap.TextAt(0));
     }
 
@@ -345,7 +354,7 @@ public class SkillDatabaseTests
     [Fact]
     public void SkillRules_MaxLevelsAndTags()
     {
-        Assert.Equal(20, SkillRules.MaxLevel(SkillKind.Active));
+        Assert.Equal(21, SkillRules.MaxLevel(SkillKind.Active));
         Assert.Equal(40, SkillRules.MaxLevel(SkillKind.Support));
         Assert.Equal(40, SkillRules.MaxLevel(SkillKind.Passive));
         Assert.Equal("主动", SkillRules.TagName(SkillKind.Active));
@@ -362,14 +371,14 @@ public class SkillDatabaseTests
         Assert.Throws<ArgumentException>(() => new Skill("X", "测试", SkillKind.Active, new[] { "法术" }, "说明", ""));
         // 标签重复
         Assert.Throws<ArgumentException>(() => new Skill("X", "测试", SkillKind.Active, new[] { "主动", "主动" }, "说明", ""));
-        // 主动技能等级必须 1 ~ 20 完整 20 条
+        // 主动技能等级必须 1 ~ 21 完整 21 条
         Assert.Throws<ArgumentException>(() => new Skill(
             "X", "测试", SkillKind.Active, new[] { "主动" }, "说明", "",
             levels: new[] { new SkillLevel(1, "一级") }));
         // 等级必须从 1 开始连续
         Assert.Throws<ArgumentException>(() => new Skill(
             "X", "测试", SkillKind.Active, new[] { "主动" }, "说明", "",
-            levels: Enumerable.Range(2, 20).Select(i => new SkillLevel(i, "说明")).ToArray()));
+            levels: Enumerable.Range(2, 21).Select(i => new SkillLevel(i, "说明")).ToArray()));
         // 缺 Simple 描述
         Assert.Throws<ArgumentException>(() => new Skill("X", "测试", SkillKind.Active, new[] { "主动" }, " ", ""));
     }
@@ -425,12 +434,13 @@ public class SkillDatabaseTests
 
         string full = json.Replace(
             """[ { "level": 1, "text": "一级" } ]""",
-            "[" + string.Join(", ", Enumerable.Range(1, 20).Select(i => $$"""{ "level": {{i}}, "text": "{{i}} 级" }""")) + "]");
+            "[" + string.Join(", ", Enumerable.Range(1, 21).Select(i => $$"""{ "level": {{i}}, "text": "{{i}} 级" }""")) + "]");
         SkillDatabase db = SkillDatabase.FromJson(full);
         Assert.Equal(1, db.Count);
         Assert.Equal("a", db.ActiveSource);
         Assert.Equal("演示", db.Find("Demo")?.Name);
         Assert.Equal("100%", db.Find("Demo")?.Stat("伤害倍率"));
         Assert.Equal("20 级", db.Find("Demo")?.TextAt(20));
+        Assert.Equal("21 级", db.Find("Demo")?.TextAt(21));
     }
 }

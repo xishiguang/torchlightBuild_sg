@@ -127,6 +127,7 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
         if (row.Skill is not null)
         {
             Loadout.SetSkillLevel(row.IsPassive, row.RowIndex, level);
+            _state.NotifySkillsChanged();
         }
     }
 

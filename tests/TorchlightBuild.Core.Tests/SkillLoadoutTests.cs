@@ -389,12 +389,14 @@ public class SkillLoadoutTests
     public void SkillLevels_Clamp_To_Skill_MaxLevel()
     {
         var loadout = new SkillLoadout(Db);
-        loadout.SetSkill(false, 0, ActiveId); // 主动上限 20
+        loadout.SetSkill(false, 0, ActiveId); // 主动上限 21
         loadout.SetSkill(true, 0, PassiveId); // 被动上限 40
         loadout.SetSupport(false, 0, 0, SupportId); // 辅助上限 40
 
+        loadout.SetSkillLevel(false, 0, 21);
+        Assert.Equal(21, loadout.GetSkillLevel(false, 0));
         loadout.SetSkillLevel(false, 0, 99);
-        Assert.Equal(20, loadout.GetSkillLevel(false, 0));
+        Assert.Equal(21, loadout.GetSkillLevel(false, 0));
         loadout.SetSkillLevel(false, 0, 0);
         Assert.Equal(1, loadout.GetSkillLevel(false, 0));
 

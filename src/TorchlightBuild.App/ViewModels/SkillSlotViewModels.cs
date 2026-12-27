@@ -298,7 +298,7 @@ public sealed class SkillSlotRowViewModel : ObservableObject
 
     public string SelectedSkillName => _skill?.Name ?? string.Empty;
 
-    /// <summary>主技能等级下拉选项（主动 1 ~ 20，被动 1 ~ 40，默认选中 20 级）。</summary>
+    /// <summary>主技能等级下拉选项（主动 1 ~ 21，被动 1 ~ 40，默认选中 20 级）。</summary>
     public IReadOnlyList<SkillLevelOptionViewModel> SkillLevelOptions { get; }
 
     public SkillLevelOptionViewModel? SelectedSkillLevelOption
