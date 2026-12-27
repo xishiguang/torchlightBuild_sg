@@ -224,7 +224,7 @@
         <Grid Grid.Row="0" Margin="2,0,0,14">
             <StackPanel>
                 <TextBlock Text="计算" Style="{StaticResource PageTitleStyle}" />
-                <TextBlock Text="左半边为计算值面板（当前仅展示界面占位，实际计算逻辑后续接入）；右半边汇总展示其他页签物品的词缀列表。"
+                <TextBlock Text="左半边为计算值面板（生命已按词缀列表计算，点击查看来源明细；其余项暂为占位）；右半边汇总展示其他页签物品的词缀列表。"
                            Style="{StaticResource PageSubtitleStyle}" />
             </StackPanel>
         </Grid>
@@ -344,40 +344,212 @@
                         </StackPanel>
                         <Border HorizontalAlignment="Right" VerticalAlignment="Center"
                                 Background="{StaticResource Brush.AccentSoft}" CornerRadius="6" Padding="8,3">
-                            <TextBlock Text="计算逻辑待接入" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Brush.Accent}" />
+                            <TextBlock Text="生命已接入" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Brush.Accent}" />
                         </Border>
                     </Grid>
-                    <TextBlock Text="当前包含生命、护盾、魔力与四种抗性；数值为占位展示，尚未按词缀进行实际计算。"
+                    <TextBlock Text="生命 =（37 + 等级 × 13 + 基础值合计）×（1 + 百分比合计%）；点击生命查看来源词缀。其余项目暂为占位。"
                                FontSize="12" Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap" Margin="0,0,0,12" />
 
                     <ItemsControl ItemsSource="{Binding SurvivalValues}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border Background="{StaticResource Brush.InputBackground}" BorderBrush="{StaticResource Brush.Border}"
-                                        BorderThickness="1" CornerRadius="8" Padding="14,11" Margin="0,0,0,8"
+                                <Button Command="{Binding ClickCommand}" IsEnabled="{Binding IsClickable}"
+                                        Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,0,8"
+                                        HorizontalContentAlignment="Stretch"
                                         ToolTip="{Binding ToolTipText}">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="4" />
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <Border Grid.Column="0" Width="4" Height="20" CornerRadius="2" Background="{Binding AccentBrush}" VerticalAlignment="Center" />
-                                        <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="14" FontWeight="SemiBold"
-                                                   Foreground="{StaticResource Brush.TextPrimary}" Margin="12,0,0,0" VerticalAlignment="Center" />
-                                        <TextBlock Grid.Column="3" Text="{Binding ValueText}" FontSize="18" FontWeight="Bold"
-                                                   FontFamily="{StaticResource Font.Numeric}" Foreground="{StaticResource Brush.TextSecondary}"
-                                                   VerticalAlignment="Center" />
-                                    </Grid>
-                                </Border>
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="RowBorder"
+                                                    Background="{StaticResource Brush.InputBackground}" BorderBrush="{StaticResource Brush.Border}"
+                                                    BorderThickness="1" CornerRadius="8" Padding="14,11">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="4" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Border Grid.Column="0" Width="4" Height="20" CornerRadius="2" Background="{Binding AccentBrush}" VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="14" FontWeight="SemiBold"
+                                                               Foreground="{StaticResource Brush.TextPrimary}" Margin="12,0,0,0" VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="3" Text="{Binding ValueText}" FontSize="18" FontWeight="Bold"
+                                                               FontFamily="{StaticResource Font.Numeric}" Foreground="{StaticResource Brush.TextSecondary}"
+                                                               VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="4" Text="明细 ›" FontSize="11.5" FontWeight="SemiBold" Foreground="#FF8589"
+                                                               Margin="12,0,0,0" VerticalAlignment="Center"
+                                                               Visibility="{Binding IsClickable, Converter={StaticResource BoolToVisibility}}" />
+                                                </Grid>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <MultiDataTrigger>
+                                                    <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding IsMouseOver}" Value="True" />
+                                                        <Condition Binding="{Binding IsEnabled}" Value="True" />
+                                                    </MultiDataTrigger.Conditions>
+                                                    <Setter TargetName="RowBorder" Property="BorderBrush" Value="#E5484D" />
+                                                    <Setter TargetName="RowBorder" Property="Background" Value="#1C1A24" />
+                                                </MultiDataTrigger>
+                                                <Trigger Property="IsEnabled" Value="False">
+                                                    <Setter Property="Cursor" Value="Arrow" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
 
-                    <TextBlock Text="提示：后续接入计算公式后，此处将随右栏词缀自动更新。"
+                    <TextBlock Text="提示：生命会随右栏词缀列表与角色等级自动更新。"
                                FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap" Margin="2,4,0,0" />
                 </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- ==================== 生命明细弹窗：查看影响生命的词缀 ==================== -->
+        <Grid Grid.Row="0" Grid.RowSpan="2" Panel.ZIndex="50"
+              Visibility="{Binding IsLifeDetailOpen, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed, TargetNullValue=Collapsed}">
+            <Button Background="Transparent" BorderThickness="0" Command="{Binding CloseLifeDetailCommand}"
+                    Cursor="Arrow" ToolTip="点击空白处关闭">
+                <Button.Template>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="#D8000000" />
+                    </ControlTemplate>
+                </Button.Template>
+            </Button>
+
+            <Border Width="820" MaxHeight="680" Margin="20"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Background="#141923" BorderBrush="#E5484D" BorderThickness="1.2" CornerRadius="12" Padding="20,16">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Border Width="4" Height="18" CornerRadius="2" Background="#E5484D" VerticalAlignment="Center" />
+                            <TextBlock Text="生命 · 词缀影响明细" FontSize="17" FontWeight="Bold" Foreground="{StaticResource Brush.TextPrimary}" Margin="9,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="关闭" Padding="14,5" FontSize="12.5" Cursor="Hand"
+                                Foreground="{StaticResource Brush.TextPrimary}" Background="#222A3A" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1"
+                                Command="{Binding CloseLifeDetailCommand}">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border x:Name="BtnBd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="7" Padding="{TemplateBinding Padding}">
+                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="BtnBd" Property="Background" Value="#2E3950" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
+                    </Grid>
+
+                    <!-- 公式与各项合计 -->
+                    <Border Grid.Row="1" Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1"
+                            CornerRadius="9" Padding="14,12" Margin="0,12,0,12">
+                        <StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="10" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="10" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="10" />
+                                    <ColumnDefinition Width="1.2*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Background="{StaticResource Brush.InputBackground}" CornerRadius="7" Padding="10,8">
+                                    <StackPanel>
+                                        <TextBlock Text="基础生命" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" />
+                                        <TextBlock Text="{Binding LifeBaseValueText}" FontSize="20" FontWeight="Bold" FontFamily="{StaticResource Font.Numeric}"
+                                                   Foreground="{StaticResource Brush.TextPrimary}" Margin="0,2,0,1" />
+                                        <TextBlock Text="{Binding LifeBaseFormulaText}" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Grid.Column="2" Background="{StaticResource Brush.InputBackground}" CornerRadius="7" Padding="10,8">
+                                    <StackPanel>
+                                        <TextBlock Text="基础值合计" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" />
+                                        <TextBlock Text="{Binding LifeFlatTotalText}" FontSize="20" FontWeight="Bold" FontFamily="{StaticResource Font.Numeric}"
+                                                   Foreground="#58C6FF" Margin="0,2,0,1" />
+                                        <TextBlock Text="所有最大生命固定值相加" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Grid.Column="4" Background="{StaticResource Brush.InputBackground}" CornerRadius="7" Padding="10,8">
+                                    <StackPanel>
+                                        <TextBlock Text="百分比合计" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" />
+                                        <TextBlock Text="{Binding LifePercentTotalText}" FontSize="20" FontWeight="Bold" FontFamily="{StaticResource Font.Numeric}"
+                                                   Foreground="#E8C478" Margin="0,2,0,1" />
+                                        <TextBlock Text="所有最大生命百分比相加" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Grid.Column="6" Background="#2A1A20" BorderBrush="#E5484D" BorderThickness="1" CornerRadius="7" Padding="10,8">
+                                    <StackPanel>
+                                        <TextBlock Text="最终生命" FontSize="11.5" Foreground="#FF8589" />
+                                        <TextBlock Text="{Binding LifeResultText}" FontSize="22" FontWeight="Bold" FontFamily="{StaticResource Font.Numeric}"
+                                                   Foreground="#FF6B6D" Margin="0,2,0,1" />
+                                        <TextBlock Text="四舍五入取整" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                            <TextBlock Text="公式：最终生命 =（基础生命 + 基础值合计）×（1 + 百分比合计 ÷ 100）；天赋树节点按已投入点数放大。"
+                                       FontSize="11.5" Foreground="{StaticResource Brush.TextSecondary}" TextWrapping="Wrap" Margin="1,10,0,0" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 来源词缀列表 -->
+                    <Grid Grid.Row="2">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <ItemsControl ItemsSource="{Binding LifeContributions}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="#131722" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1"
+                                                CornerRadius="8" Padding="12,9" Margin="0,0,0,8">
+                                            <StackPanel>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding SourceText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
+                                                        <TextBlock Text="{Binding SlotText}" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" Margin="10,0,0,0" VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                    <Border Grid.Column="1" CornerRadius="4" Padding="6,2" Margin="10,0,8,0" VerticalAlignment="Center"
+                                                            Background="#1E2433" BorderBrush="{Binding KindBrush}" BorderThickness="1">
+                                                        <TextBlock Text="{Binding KindLabel}" FontSize="10.5" FontWeight="SemiBold" Foreground="{Binding KindBrush}" />
+                                                    </Border>
+                                                    <TextBlock Grid.Column="2" Text="{Binding ContributionText}" FontSize="14" FontWeight="Bold"
+                                                               FontFamily="{StaticResource Font.Numeric}" Foreground="{Binding KindBrush}" VerticalAlignment="Center" />
+                                                </Grid>
+                                                <TextBlock Text="{Binding Text}" FontSize="12" Foreground="{StaticResource Brush.TextSecondary}"
+                                                           TextWrapping="Wrap" Margin="0,5,0,0" />
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                        <Border Style="{StaticResource CardStyle}" VerticalAlignment="Top" Padding="16,14"
+                                Visibility="{Binding HasNoLifeContributions, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="当前词缀列表中暂无影响最大生命的词缀（如「+257 最大生命」「+8% 最大生命」）。"
+                                       FontSize="12.5" Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap" />
+                        </Border>
+                    </Grid>
+                </Grid>
             </Border>
         </Grid>
     </Grid>
