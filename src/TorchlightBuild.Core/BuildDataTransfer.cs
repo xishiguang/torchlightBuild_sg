@@ -79,6 +79,8 @@ public static class BuildDataTransfer
                 for (int i = 0; i < item.Legendary.Entries.Count; i++)
                 {
                     itemDto.LegendaryEntryTiers.Add(item.LegendaryEntryTierAt(i));
+                    IReadOnlyList<double> rolls = item.LegendaryEntryRollValuesAt(i);
+                    itemDto.LegendaryEntryRolls.Add(rolls.Count > 0 ? rolls.ToList() : null);
                 }
             }
 
@@ -506,6 +508,18 @@ public static class BuildDataTransfer
                 }
             }
 
+            // roll 值必须在档位恢复之后写入，才能按正确档位的区间上下限钳制
+            if (instance.IsLegendary && itemDto.LegendaryEntryRolls is not null)
+            {
+                for (int i = 0; i < itemDto.LegendaryEntryRolls.Count; i++)
+                {
+                    if (itemDto.LegendaryEntryRolls[i] is { } rolls)
+                    {
+                        instance.SetLegendaryEntryRollValues(i, rolls);
+                    }
+                }
+            }
+
             if (itemDto.Affixes is not null)
             {
                 foreach (EquipmentChoiceSnapshot choice in itemDto.Affixes)
@@ -848,6 +862,7 @@ public sealed class EquipmentItemSnapshot
     public string? BaseId { get; set; }
     public int ItemLevel { get; set; } = EquipmentInstance.DefaultItemLevel;
     public List<string> LegendaryEntryTiers { get; set; } = new();
+    public List<List<double>?> LegendaryEntryRolls { get; set; } = new();
     public string? StitchedLegendaryId { get; set; }
     public string? StitchedLegendaryTier { get; set; }
     public List<EquipmentChoiceSnapshot> Affixes { get; set; } = new();

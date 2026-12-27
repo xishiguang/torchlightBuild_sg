@@ -251,4 +251,41 @@ public class BuildDataTransferTests
         Assert.Single(state.Equipment.Library);
         Assert.NotNull(state.Equipment.GetEquipped(EquipmentLoadout.BeltSlot));
     }
+
+    [Fact]
+    public void RoundTrip_Preserves_Legendary_Entry_Roll_Values_And_Legacy_Defaults_Max()
+    {
+        var source = new BuildState();
+        LegendaryEquipmentDefinition def = LegendaryEquipmentDatabase.Default.Items
+            .First(l => l.Entries.Any(e => e.Affix is { } a && a.T1.HasRange && a.T0.HasRange));
+        EquipmentInstance leg = source.Equipment.AddLegendary(def);
+        int entryIdx = Enumerable.Range(0, def.Entries.Count).First(i => def.Entries[i].Affix is { } a && a.T1.HasRange && a.T0.HasRange);
+        Assert.True(leg.SetLegendaryEntryTier(entryIdx, "0"));
+        LegendaryAffixTier t0 = def.Entries[entryIdx].Affix!.T0;
+        int rIdx = Enumerable.Range(0, t0.Ranges.Count).First(i => t0.Ranges[i].HasRange);
+        double chosen = t0.Ranges[rIdx].RollValues().First();
+        Assert.True(leg.SetLegendaryEntryRoll(entryIdx, rIdx, chosen));
+
+        string json = BuildDataTransfer.Serialize(source, "0.1.0");
+        var target = new BuildState();
+        BuildDataTransfer.ImportJson(target, json);
+
+        EquipmentInstance imported = Assert.Single(target.Equipment.Library);
+        Assert.Equal("0", imported.LegendaryEntryTierAt(entryIdx));
+        Assert.Equal(chosen, imported.LegendaryEntryRollValuesAt(entryIdx)[rIdx], 6);
+        Assert.Equal(leg.LegendaryAffixLines, imported.LegendaryAffixLines);
+
+        // 旧版本导出文件没有 legendaryEntryRolls 字段时，导入后默认满值且不报错
+        var node = System.Text.Json.Nodes.JsonNode.Parse(json)!;
+        var libArray = node["equipment"]!["library"]!.AsArray();
+        foreach (var item in libArray)
+        {
+            item!.AsObject().Remove("legendaryEntryRolls");
+        }
+
+        var legacyTarget = new BuildState();
+        BuildDataTransfer.ImportJson(legacyTarget, node.ToJsonString());
+        EquipmentInstance legacyImported = Assert.Single(legacyTarget.Equipment.Library);
+        Assert.Equal(t0.Ranges.Select(r => r.Max).ToArray(), legacyImported.LegendaryEntryRollValuesAt(entryIdx).ToArray());
+    }
 }

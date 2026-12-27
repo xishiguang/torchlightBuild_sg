@@ -150,8 +150,8 @@ public sealed class EquipmentViewModel : ObservableObject
     public EquipmentInstance? EditingLegendaryInstance => _editingLegendaryInstance;
 
     public string LegendaryAffixTierDialogTitle => _editingLegendaryInstance is { } inst
-        ? $"{inst.DisplayName} · 逐条词缀阶级"
-        : "传奇装备词缀阶级";
+        ? $"{inst.DisplayName} · 词缀阶级与 roll 值"
+        : "传奇装备词缀阶级与 roll 值";
 
     public string LegendaryAffixTierSummaryText => _editingLegendaryInstance is { Legendary: { } leg } inst
         ? $"共 {leg.Entries.Count} 个词条位（真实词缀 {leg.AffixCount} 条）· 当前档位：{inst.LegendaryTierSummary}"
@@ -719,7 +719,13 @@ public sealed class EquipmentViewModel : ObservableObject
 
         for (int i = 0; i < legendary.Entries.Count; i++)
         {
-            EquipmentLegendaryEntryTierRowViewModel row = new(i, legendary.Entries[i], inst.LegendaryEntryTierAt(i), OnLegendaryEntryTierSelected);
+            EquipmentLegendaryEntryTierRowViewModel row = new(
+                i,
+                legendary.Entries[i],
+                inst.LegendaryEntryTierAt(i),
+                OnLegendaryEntryTierSelected,
+                inst.LegendaryEntryRollValuesAt(i),
+                OnLegendaryEntryRollChanged);
             LegendaryEntryTierRows.Add(row);
         }
     }
@@ -732,9 +738,23 @@ public sealed class EquipmentViewModel : ObservableObject
             return;
         }
 
-        row.Refresh(option.Tier);
+        row.Refresh(option.Tier, inst.LegendaryEntryRollValuesAt(row.EntryIndex));
         OnPropertyChanged(nameof(LegendaryAffixTierSummaryText));
-        AddStatusText = $"已调整 {inst.DisplayName} 词缀 {row.EntryIndex + 1} 阶级为 {option.Label}";
+        AddStatusText = $"已调整 {inst.DisplayName} 词缀 {row.EntryIndex + 1} 阶级为 {option.Label}（roll 重置为该档位满值，可继续调整）";
+        RefreshAll();
+    }
+
+    private void OnLegendaryEntryRollChanged(EquipmentLegendaryEntryTierRowViewModel row, EquipmentAffixRollFieldViewModel field)
+    {
+        EquipmentInstance? inst = _editingLegendaryInstance;
+        if (inst is null || !inst.SetLegendaryEntryRoll(row.EntryIndex, field.RangeIndex, field.SelectedValue))
+        {
+            return;
+        }
+
+        row.Refresh(inst.LegendaryEntryTierAt(row.EntryIndex), inst.LegendaryEntryRollValuesAt(row.EntryIndex));
+        OnPropertyChanged(nameof(LegendaryAffixTierSummaryText));
+        AddStatusText = $"已调整 {inst.DisplayName} 词条 {row.EntryIndex + 1} roll 值（{field.LabelText}）为 {EquipmentAffixRange.FormatNumber(field.SelectedValue)}";
         RefreshAll();
     }
 
@@ -1325,26 +1345,31 @@ public sealed class LegendaryEntryTierOptionViewModel
     public string ToolTip { get; }
 }
 
-/// <summary>传奇装备逐条词缀阶级弹窗中的一行：显示当前词缀文本、档位徽标、T1/T0 下拉框与两档预览；占位文本只读展示。</summary>
+/// <summary>传奇装备逐条词缀阶级弹窗中的一行：显示按 roll 渲染的词缀文本、T1/T0 下拉框、各波动区间的 roll 下拉框与两档区间预览；占位文本只读展示。</summary>
 public sealed class EquipmentLegendaryEntryTierRowViewModel : ObservableObject
 {
     private readonly Action<EquipmentLegendaryEntryTierRowViewModel, LegendaryEntryTierOptionViewModel> _onSelected;
+    private readonly Action<EquipmentLegendaryEntryTierRowViewModel, EquipmentAffixRollFieldViewModel>? _onRollChanged;
     private string _text = string.Empty;
     private string _tierBadge = string.Empty;
     private SolidColorBrush _tierBadgeBrush = EquipmentBrushHelper.FromHex("#E8C478");
     private LegendaryEntryTierOptionViewModel? _selectedOption;
+    private IReadOnlyList<EquipmentAffixRollFieldViewModel> _rollFields = Array.Empty<EquipmentAffixRollFieldViewModel>();
     private bool _suppressCallback;
 
     public EquipmentLegendaryEntryTierRowViewModel(
         int entryIndex,
         LegendaryEquipmentEntry entry,
         string initialTier,
-        Action<EquipmentLegendaryEntryTierRowViewModel, LegendaryEntryTierOptionViewModel> onSelected)
+        Action<EquipmentLegendaryEntryTierRowViewModel, LegendaryEntryTierOptionViewModel> onSelected,
+        IReadOnlyList<double>? initialRollValues = null,
+        Action<EquipmentLegendaryEntryTierRowViewModel, EquipmentAffixRollFieldViewModel>? onRollChanged = null)
     {
         EntryIndex = entryIndex;
         Entry = entry;
         HasAffix = entry.Affix is not null;
         _onSelected = onSelected;
+        _onRollChanged = onRollChanged;
         string t0ToolTip = entry.Affix is { } a ? a.T0.Text : string.Empty;
         string t1ToolTip = entry.Affix is { } a2 ? a2.T1.Text : string.Empty;
         Options = new[]
@@ -1354,7 +1379,7 @@ public sealed class EquipmentLegendaryEntryTierRowViewModel : ObservableObject
         };
         T1Preview = entry.Affix is { } affix ? "T1 普通：" + SingleLine(affix.T1.Text) : string.Empty;
         T0Preview = entry.Affix is { } affix0 ? "T0 侵蚀：" + SingleLine(affix0.T0.Text) : string.Empty;
-        Refresh(initialTier);
+        Refresh(initialTier, initialRollValues);
     }
 
     public int EntryIndex { get; }
@@ -1368,6 +1393,21 @@ public sealed class EquipmentLegendaryEntryTierRowViewModel : ObservableObject
     public bool IsPlaceholder => !HasAffix;
 
     public IReadOnlyList<LegendaryEntryTierOptionViewModel> Options { get; }
+
+    /// <summary>当前档位各波动数值区间的 roll 值选择项（固定值与纯文本词缀为空）。</summary>
+    public IReadOnlyList<EquipmentAffixRollFieldViewModel> RollFields
+    {
+        get => _rollFields;
+        private set
+        {
+            if (SetProperty(ref _rollFields, value))
+            {
+                OnPropertyChanged(nameof(HasRollFields));
+            }
+        }
+    }
+
+    public bool HasRollFields => RollFields.Count > 0;
 
     public string T1Preview { get; }
 
@@ -1416,24 +1456,57 @@ public sealed class EquipmentLegendaryEntryTierRowViewModel : ObservableObject
         }
     }
 
-    /// <summary>根据实例当前档位刷新本行显示文本与选中项（不触发回写回调）。</summary>
-    public void Refresh(string tier)
+    /// <summary>根据实例当前档位与 roll 值刷新本行显示文本、roll 下拉框与选中项（不触发回写回调）。</summary>
+    public void Refresh(string tier, IReadOnlyList<double>? rollValues = null)
     {
         _suppressCallback = true;
         try
         {
-            Text = Entry.Affix is { } affix
-                ? (affix.FindTier(tier) ?? affix.T1).Text
-                : Entry.Placeholder!;
+            LegendaryAffixTier? currentTier = Entry.Affix is { } affix
+                ? affix.FindTier(tier) ?? affix.T1
+                : null;
+            Text = currentTier is not null ? currentTier.TextForValues(rollValues) : Entry.Placeholder!;
             TierBadge = HasAffix ? "T" + (string.IsNullOrEmpty(tier) ? LegendaryAffixTier.NormalTier : tier) : string.Empty;
             TierBadgeBrush = EquipmentBrushHelper.FromHex(
                 string.Equals(tier, LegendaryAffixTier.CorrodedTier, StringComparison.Ordinal) ? "#C478F2" : "#E8C478");
             SelectedOption = Options[string.Equals(tier, LegendaryAffixTier.CorrodedTier, StringComparison.Ordinal) ? 1 : 0];
+            RollFields = BuildRollFields(currentTier, rollValues);
         }
         finally
         {
             _suppressCallback = false;
         }
+    }
+
+    private IReadOnlyList<EquipmentAffixRollFieldViewModel> BuildRollFields(LegendaryAffixTier? tier, IReadOnlyList<double>? rollValues)
+    {
+        if (tier is null)
+        {
+            return Array.Empty<EquipmentAffixRollFieldViewModel>();
+        }
+
+        var fields = new List<EquipmentAffixRollFieldViewModel>();
+        for (int i = 0; i < tier.Ranges.Count; i++)
+        {
+            EquipmentAffixRange range = tier.Ranges[i];
+            if (!range.HasRange)
+            {
+                continue;
+            }
+
+            double initial = rollValues is not null && i < rollValues.Count ? rollValues[i] : range.Max;
+            EquipmentAffixRollFieldViewModel? field = null;
+            field = new EquipmentAffixRollFieldViewModel(range, i, initial, (_, _) =>
+            {
+                if (!_suppressCallback)
+                {
+                    _onRollChanged?.Invoke(this, field!);
+                }
+            });
+            fields.Add(field);
+        }
+
+        return fields;
     }
 
     private static string SingleLine(string text) => text.Replace('\n', ' ').Trim();
