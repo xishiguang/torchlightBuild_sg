@@ -11,40 +11,58 @@ namespace TorchlightBuild.App.ViewModels;
 /// <summary>
 /// 「计算」页：左半边为计算值面板（生命 / 护盾 / 魔力 / 火焰抗性 / 闪电抗性 / 冰霜抗性 / 腐蚀抗性），
 /// 右半边为汇总各来源页签物品词缀的三级可折叠列表（来源页签 → 实际物品 → 物品上的词条）。
-/// 生命已接入计算：基础生命 = 37 + 等级 × 13，再按词缀列表中的最大生命基础值与百分比值计算；点击生命可查看来源明细。
-/// 其余计算值暂为界面占位（<c>--</c>）。
+/// 生命（基础 = 37 + 等级 × 13）与魔力（基础 = 35 + 等级 × 5）已接入词缀列表计算，点击可查看来源明细；其余项暂为占位（<c>--</c>）。
 /// </summary>
 public sealed class CalculatorViewModel : ObservableObject, IDisposable
 {
+    private const string LifeAccentHex = "#E5484D";
+    private const string ManaAccentHex = "#7C8CFF";
+
     private readonly BuildState _state;
     private readonly CalculatorStatValueViewModel _lifeStat;
+    private readonly CalculatorStatValueViewModel _manaStat;
+    private LifeCalculationResult? _lastLife;
+    private ManaCalculationResult? _lastMana;
+    private bool _isDetailOpen;
+    private string _detailTitle = string.Empty;
+    private Brush _detailAccentBrush = new SolidColorBrush(Colors.Transparent);
+    private string _detailBaseLabel = string.Empty;
+    private string _detailBaseValueText = string.Empty;
+    private string _detailBaseFormulaText = string.Empty;
+    private string _detailFlatTotalText = string.Empty;
+    private string _detailPercentTotalText = string.Empty;
+    private string _detailResultLabel = string.Empty;
+    private string _detailResultText = string.Empty;
+    private string _detailEmptyHint = string.Empty;
+    private IReadOnlyList<AffixContributionDetailViewModel> _detailContributions = Array.Empty<AffixContributionDetailViewModel>();
     private BuildAffixList _affixList = BuildAffixList.Empty;
     private IReadOnlyList<AffixTabViewModel> _tabs = Array.Empty<AffixTabViewModel>();
     private string _summaryText = string.Empty;
-    private bool _isLifeDetailOpen;
-    private string _lifeBaseValueText = string.Empty;
-    private string _lifeBaseFormulaText = string.Empty;
-    private string _lifeFlatTotalText = string.Empty;
-    private string _lifePercentTotalText = string.Empty;
-    private string _lifeResultText = string.Empty;
-    private IReadOnlyList<LifeAffixContributionViewModel> _lifeContributions = Array.Empty<LifeAffixContributionViewModel>();
 
     public CalculatorViewModel(BuildState state)
     {
         _state = state;
-        CloseLifeDetailCommand = new RelayCommand(() => IsLifeDetailOpen = false);
+        _detailAccentBrush = ToBrush(LifeAccentHex);
+        CloseDetailCommand = new RelayCommand(() => IsDetailOpen = false);
         _lifeStat = new CalculatorStatValueViewModel(
             "生命",
-            "#E5484D",
+            LifeAccentHex,
             valueText: "--",
             isClickable: true,
-            toolTipText: "生命 =（基础生命 + 基础值合计）×（1 + 百分比合计%）；点击查看影响生命的词缀明细",
-            onClick: () => IsLifeDetailOpen = true);
+            toolTipText: "生命 =（37 + 等级 × 13 + 基础值合计）×（1 + 百分比合计%）；点击查看影响生命的词缀明细",
+            onClick: () => OpenDetail(DetailStatKind.Life));
+        _manaStat = new CalculatorStatValueViewModel(
+            "魔力",
+            ManaAccentHex,
+            valueText: "--",
+            isClickable: true,
+            toolTipText: "魔力 =（35 + 等级 × 5 + 基础值合计）×（1 + 百分比合计%）；点击查看影响魔力的词缀明细",
+            onClick: () => OpenDetail(DetailStatKind.Mana));
         SurvivalValues = new[]
         {
             _lifeStat,
             new CalculatorStatValueViewModel("护盾", "#4CC2FF"),
-            new CalculatorStatValueViewModel("魔力", "#7C8CFF"),
+            _manaStat,
             new CalculatorStatValueViewModel("火焰抗性", "#F27A4A"),
             new CalculatorStatValueViewModel("闪电抗性", "#E8C34A"),
             new CalculatorStatValueViewModel("冰霜抗性", "#58C6FF"),
@@ -57,58 +75,102 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     /// <summary>左半边计算值列表（顺序固定：生命、护盾、魔力、火焰 / 闪电 / 冰霜 / 腐蚀抗性）。</summary>
     public IReadOnlyList<CalculatorStatValueViewModel> SurvivalValues { get; }
 
-    public ICommand CloseLifeDetailCommand { get; }
+    public ICommand CloseDetailCommand { get; }
 
-    /// <summary>生命词缀明细弹窗是否打开。</summary>
-    public bool IsLifeDetailOpen
+    /// <summary>生命 / 魔力来源明细弹窗是否打开。</summary>
+    public bool IsDetailOpen
     {
-        get => _isLifeDetailOpen;
-        set => SetProperty(ref _isLifeDetailOpen, value);
-    }
-
-    public string LifeBaseValueText
-    {
-        get => _lifeBaseValueText;
-        private set => SetProperty(ref _lifeBaseValueText, value);
-    }
-
-    public string LifeBaseFormulaText
-    {
-        get => _lifeBaseFormulaText;
-        private set => SetProperty(ref _lifeBaseFormulaText, value);
-    }
-
-    public string LifeFlatTotalText
-    {
-        get => _lifeFlatTotalText;
-        private set => SetProperty(ref _lifeFlatTotalText, value);
-    }
-
-    public string LifePercentTotalText
-    {
-        get => _lifePercentTotalText;
-        private set => SetProperty(ref _lifePercentTotalText, value);
-    }
-
-    public string LifeResultText
-    {
-        get => _lifeResultText;
-        private set => SetProperty(ref _lifeResultText, value);
-    }
-
-    public IReadOnlyList<LifeAffixContributionViewModel> LifeContributions
-    {
-        get => _lifeContributions;
-        private set
+        get => _isDetailOpen;
+        set
         {
-            if (SetProperty(ref _lifeContributions, value))
+            if (SetProperty(ref _isDetailOpen, value) && value)
             {
-                OnPropertyChanged(nameof(HasNoLifeContributions));
+                RefreshDetailContent();
             }
         }
     }
 
-    public bool HasNoLifeContributions => LifeContributions.Count == 0;
+    public string DetailTitle
+    {
+        get => _detailTitle;
+        private set => SetProperty(ref _detailTitle, value);
+    }
+
+    public Brush DetailAccentBrush
+    {
+        get => _detailAccentBrush;
+        private set => SetProperty(ref _detailAccentBrush, value);
+    }
+
+    public string DetailBaseLabel
+    {
+        get => _detailBaseLabel;
+        private set => SetProperty(ref _detailBaseLabel, value);
+    }
+
+    public string DetailBaseValueText
+    {
+        get => _detailBaseValueText;
+        private set => SetProperty(ref _detailBaseValueText, value);
+    }
+
+    public string DetailBaseFormulaText
+    {
+        get => _detailBaseFormulaText;
+        private set => SetProperty(ref _detailBaseFormulaText, value);
+    }
+
+    public string DetailFlatTotalText
+    {
+        get => _detailFlatTotalText;
+        private set => SetProperty(ref _detailFlatTotalText, value);
+    }
+
+    public string DetailPercentTotalText
+    {
+        get => _detailPercentTotalText;
+        private set => SetProperty(ref _detailPercentTotalText, value);
+    }
+
+    public string DetailResultLabel
+    {
+        get => _detailResultLabel;
+        private set => SetProperty(ref _detailResultLabel, value);
+    }
+
+    public string DetailResultText
+    {
+        get => _detailResultText;
+        private set => SetProperty(ref _detailResultText, value);
+    }
+
+    public string DetailEmptyHint
+    {
+        get => _detailEmptyHint;
+        private set => SetProperty(ref _detailEmptyHint, value);
+    }
+
+    private string _detailFormulaHint = string.Empty;
+
+    public string DetailFormulaHint
+    {
+        get => _detailFormulaHint;
+        private set => SetProperty(ref _detailFormulaHint, value);
+    }
+
+    public IReadOnlyList<AffixContributionDetailViewModel> DetailContributions
+    {
+        get => _detailContributions;
+        private set
+        {
+            if (SetProperty(ref _detailContributions, value))
+            {
+                OnPropertyChanged(nameof(HasNoDetailContributions));
+            }
+        }
+    }
+
+    public bool HasNoDetailContributions => DetailContributions.Count == 0;
 
     /// <summary>最近一次汇总结果（数据来自 <see cref="BuildAffixListBuilder"/>）。</summary>
     public BuildAffixList AffixList
@@ -137,6 +199,21 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     public string EmptyHint => "当前没有列出任何词缀：请在「角色」「装备」「天赋」页配置英雄特性、追忆、携带装备或天赋。";
 
     public void Dispose() => _state.PropertyChanged -= OnStateChanged;
+
+    private enum DetailStatKind
+    {
+        Life,
+        Mana,
+    }
+
+    private DetailStatKind _openDetailKind = DetailStatKind.Life;
+
+    private void OpenDetail(DetailStatKind kind)
+    {
+        _openDetailKind = kind;
+        IsDetailOpen = true;
+        RefreshDetailContent();
+    }
 
     private void OnStateChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -172,16 +249,50 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         SummaryText = $"物品 {list.ItemCount} · 已选词缀 {list.AffixCount} · 空位 {list.EmptySlotCount}";
         OnPropertyChanged(nameof(IsEmpty));
 
-        LifeCalculationResult life = LifeCalculator.Calculate(_state.Level, list);
-        _lifeStat.ValueText = life.RoundedMaxLife.ToString(CultureInfo.InvariantCulture);
-        LifeBaseValueText = FormatNumber(life.BaseLife);
-        LifeBaseFormulaText = $"37 + 等级 {life.Level} × 13";
-        LifeFlatTotalText = FormatSigned(life.FlatTotal);
-        LifePercentTotalText = $"{FormatSigned(life.PercentTotal)}%";
-        LifeResultText = life.RoundedMaxLife.ToString(CultureInfo.InvariantCulture);
-        LifeContributions = life.Contributions
-            .Select(c => new LifeAffixContributionViewModel(c))
-            .ToList();
+        _lastLife = LifeCalculator.Calculate(_state.Level, list);
+        _lifeStat.ValueText = _lastLife.RoundedMaxLife.ToString(CultureInfo.InvariantCulture);
+
+        _lastMana = ManaCalculator.Calculate(_state.Level, list);
+        _manaStat.ValueText = _lastMana.RoundedMaxMana.ToString(CultureInfo.InvariantCulture);
+
+        if (IsDetailOpen)
+        {
+            RefreshDetailContent();
+        }
+    }
+
+    private void RefreshDetailContent()
+    {
+        if (_openDetailKind == DetailStatKind.Life && _lastLife is { } life)
+        {
+            DetailTitle = "生命 · 词缀影响明细";
+            DetailAccentBrush = ToBrush(LifeAccentHex);
+            DetailBaseLabel = "基础生命";
+            DetailBaseValueText = FormatNumber(life.BaseLife);
+            DetailBaseFormulaText = $"37 + 等级 {life.Level} × 13";
+            DetailFlatTotalText = FormatSigned(life.FlatTotal);
+            DetailPercentTotalText = $"{FormatSigned(life.PercentTotal)}%";
+            DetailResultLabel = "最终生命";
+            DetailResultText = life.RoundedMaxLife.ToString(CultureInfo.InvariantCulture);
+            DetailFormulaHint = "公式：最终生命 =（基础生命 + 基础值合计）×（1 + 百分比合计 ÷ 100）；天赋树节点按已投入点数放大。";
+            DetailEmptyHint = "当前词缀列表中暂无影响最大生命的词缀（如「+257 最大生命」「+8% 最大生命」）。";
+            DetailContributions = life.Contributions.Select(AffixContributionDetailViewModel.FromLife).ToList();
+        }
+        else if (_openDetailKind == DetailStatKind.Mana && _lastMana is { } mana)
+        {
+            DetailTitle = "魔力 · 词缀影响明细";
+            DetailAccentBrush = ToBrush(ManaAccentHex);
+            DetailBaseLabel = "基础魔力";
+            DetailBaseValueText = FormatNumber(mana.BaseMana);
+            DetailBaseFormulaText = $"35 + 等级 {mana.Level} × 5";
+            DetailFlatTotalText = FormatSigned(mana.FlatTotal);
+            DetailPercentTotalText = $"{FormatSigned(mana.PercentTotal)}%";
+            DetailResultLabel = "最终魔力";
+            DetailResultText = mana.RoundedMaxMana.ToString(CultureInfo.InvariantCulture);
+            DetailFormulaHint = "公式：最终魔力 =（基础魔力 + 基础值合计）×（1 + 百分比合计 ÷ 100）；天赋树节点按已投入点数放大。";
+            DetailEmptyHint = "当前词缀列表中暂无影响最大魔力的词缀（如「+180 最大魔力」「+8% 最大魔力」）。";
+            DetailContributions = mana.Contributions.Select(AffixContributionDetailViewModel.FromMana).ToList();
+        }
     }
 
     private static string FormatNumber(double value)
@@ -189,6 +300,13 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
 
     private static string FormatSigned(double value)
         => (value > 0 ? "+" : string.Empty) + FormatNumber(value);
+
+    private static Brush ToBrush(string hex)
+    {
+        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)!);
+        brush.Freeze();
+        return brush;
+    }
 }
 
 /// <summary>
@@ -277,7 +395,7 @@ public sealed class AffixGroupViewModel : ObservableObject
 
 /// <summary>
 /// 计算页左半边「计算值」单项（名称 + 数值 + 左侧色条）。
-/// 生命已接入计算并可通过 <see cref="ClickCommand"/> 打开来源明细；其余项暂为占位文本 <c>--</c>。
+/// 生命与魔力已接入计算并可通过 <see cref="ClickCommand"/> 打开来源明细；其余项暂为占位文本 <c>--</c>。
 /// </summary>
 public sealed class CalculatorStatValueViewModel : ObservableObject
 {
@@ -297,9 +415,7 @@ public sealed class CalculatorStatValueViewModel : ObservableObject
         IsClickable = isClickable;
         _toolTipText = toolTipText ?? $"{name}：当前仅展示界面占位，尚未接入实际计算逻辑";
         ClickCommand = onClick is null ? null : new RelayCommand(onClick);
-        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(accentHex)!);
-        brush.Freeze();
-        AccentBrush = brush;
+        AccentBrush = ToBrush(accentHex);
     }
 
     public string Name { get; }
@@ -321,27 +437,51 @@ public sealed class CalculatorStatValueViewModel : ObservableObject
         get => _toolTipText;
         set => SetProperty(ref _toolTipText, value);
     }
+
+    private static Brush ToBrush(string hex)
+    {
+        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)!);
+        brush.Freeze();
+        return brush;
+    }
 }
 
-/// <summary>生命明细弹窗中的一条来源词缀行。</summary>
-public sealed class LifeAffixContributionViewModel
+/// <summary>生命 / 魔力来源明细弹窗中的一条来源词缀行。</summary>
+public sealed class AffixContributionDetailViewModel
 {
-    public LifeAffixContributionViewModel(LifeAffixContribution contribution)
+    private AffixContributionDetailViewModel(
+        string sourceTab,
+        string itemTitle,
+        string slotLabel,
+        string tierBadge,
+        string affixName,
+        string text,
+        string kindLabel,
+        bool isPercent,
+        double value,
+        double totalValue,
+        int multiplier)
     {
-        SourceText = $"{contribution.SourceTab} · {contribution.ItemTitle}";
-        SlotText = string.IsNullOrEmpty(contribution.TierBadge)
-            ? contribution.SlotLabel
-            : $"{contribution.SlotLabel} · {contribution.TierBadge}";
-        AffixName = contribution.AffixName;
-        Text = contribution.Text.Replace("\n", "　");
-        KindLabel = contribution.KindLabel;
-        KindBrush = ToBrush(contribution.IsPercent ? "#E8C478" : "#58C6FF");
-        string unit = contribution.IsPercent ? "%" : string.Empty;
-        string signValue = FormatSigned(contribution.Value) + unit;
-        ContributionText = contribution.Multiplier > 1
-            ? $"{signValue} × {contribution.Multiplier} 点 = {FormatSigned(contribution.TotalValue)}{unit}"
+        SourceText = $"{sourceTab} · {itemTitle}";
+        SlotText = string.IsNullOrEmpty(tierBadge) ? slotLabel : $"{slotLabel} · {tierBadge}";
+        AffixName = affixName;
+        Text = text.Replace("\n", "　");
+        KindLabel = kindLabel;
+        KindBrush = ToBrush(isPercent ? "#E8C478" : "#58C6FF");
+        string unit = isPercent ? "%" : string.Empty;
+        string signValue = FormatSigned(value) + unit;
+        ContributionText = multiplier > 1
+            ? $"{signValue} × {multiplier} 点 = {FormatSigned(totalValue)}{unit}"
             : signValue;
     }
+
+    public static AffixContributionDetailViewModel FromLife(LifeAffixContribution c)
+        => new(c.SourceTab, c.ItemTitle, c.SlotLabel, c.TierBadge, c.AffixName, c.Text,
+            c.KindLabel, c.IsPercent, c.Value, c.TotalValue, c.Multiplier);
+
+    public static AffixContributionDetailViewModel FromMana(ManaAffixContribution c)
+        => new(c.SourceTab, c.ItemTitle, c.SlotLabel, c.TierBadge, c.AffixName, c.Text,
+            c.KindLabel, c.IsPercent, c.Value, c.TotalValue, c.Multiplier);
 
     public string SourceText { get; }
 
