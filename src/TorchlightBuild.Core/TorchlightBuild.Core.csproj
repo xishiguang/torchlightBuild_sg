@@ -38,6 +38,8 @@
     <EmbeddedResource Include="Data\nether_kings_divinity.json" LogicalName="TorchlightBuild.Core.Data.nether_kings_divinity.json" />
     <!-- 异度棱镜 / 逆像词缀、范围与规则：由 tools/fetch_tlidb_ethereal_prism.py 抓取 tlidb 生成 -->
     <EmbeddedResource Include="Data\ethereal_prism.json" LogicalName="TorchlightBuild.Core.Data.ethereal_prism.json" />
+    <!-- 契灵（Pactspirit）列表与战斗契灵详情：由 tools/fetch_tlidb_pactspirits.py 抓取 tlidb 生成 -->
+    <EmbeddedResource Include="Data\pactspirits.json" LogicalName="TorchlightBuild.Core.Data.pactspirits.json" />
   </ItemGroup>
 
 </Project>
