@@ -23,9 +23,11 @@ public sealed class PactSpiritViewModel : ObservableObject
     private readonly List<PactSpiritSlotViewModel> _battleSlotViewModels;
     private readonly List<PactBoardNodeViewModel> _boardNodeViewModels;
 
+    private readonly HashSet<PactSpiritCategory> _selectedBattleCategories = new();
+    private readonly HashSet<PactSpiritRarity> _selectedBattleRarities = new();
+    private readonly HashSet<PactSpiritRarity> _selectedDropRarities = new();
+
     private PactSpiritTabOptionViewModel _selectedTab;
-    private PactSpiritFilterOptionViewModel _selectedBattleFilter;
-    private PactSpiritFilterOptionViewModel _selectedDropFilter;
     private DestinyFilterOptionViewModel _selectedDestinyFilter;
     private PactSpiritSlotViewModel _selectedSlot;
     private PactBoardNodeViewModel? _selectedBoardNode;
@@ -93,26 +95,40 @@ public sealed class PactSpiritViewModel : ObservableObject
             _selectedBoardNode.IsSelected = true;
         }
 
-        var battleFilters = new List<PactSpiritFilterOptionViewModel>
+        var battleCategoryFilters = new List<PactSpiritFilterOptionViewModel>
         {
-            new($"全部 {_database.BattleCount}", null, null, SelectBattleFilter),
+            new($"全部 {_database.BattleCount}", null, null, ToggleBattleCategoryFilter),
         };
         foreach (PactSpiritCategory category in PactSpiritCategories.Battle)
         {
-            battleFilters.Add(new PactSpiritFilterOptionViewModel(
+            battleCategoryFilters.Add(new PactSpiritFilterOptionViewModel(
                 $"{category.DisplayName()} {_database.CountByCategory(category)}",
                 category,
                 null,
-                SelectBattleFilter));
+                ToggleBattleCategoryFilter));
         }
 
-        BattleFilters = battleFilters;
-        _selectedBattleFilter = battleFilters[0];
-        _selectedBattleFilter.IsSelected = true;
+        BattleCategoryFilters = battleCategoryFilters;
+
+        var battleRarityFilters = new List<PactSpiritFilterOptionViewModel>
+        {
+            new($"全部 {_database.BattleCount}", null, null, ToggleBattleRarityFilter),
+        };
+        foreach (PactSpiritRarity rarity in PactSpiritRarities.All)
+        {
+            int count = _database.Battle.Count(item => item.Rarity == rarity);
+            battleRarityFilters.Add(new PactSpiritFilterOptionViewModel(
+                $"{rarity.DisplayName()} {count}",
+                null,
+                rarity,
+                ToggleBattleRarityFilter));
+        }
+
+        BattleRarityFilters = battleRarityFilters;
 
         var dropFilters = new List<PactSpiritFilterOptionViewModel>
         {
-            new($"全部 {_database.DropCount}", null, null, SelectDropFilter),
+            new($"全部 {_database.DropCount}", null, null, ToggleDropRarityFilter),
         };
         foreach (PactSpiritRarity rarity in PactSpiritRarities.All)
         {
@@ -121,12 +137,10 @@ public sealed class PactSpiritViewModel : ObservableObject
                 $"{rarity.DisplayName()} {count}",
                 null,
                 rarity,
-                SelectDropFilter));
+                ToggleDropRarityFilter));
         }
 
         DropFilters = dropFilters;
-        _selectedDropFilter = dropFilters[0];
-        _selectedDropFilter.IsSelected = true;
 
         var destinyFilters = new List<DestinyFilterOptionViewModel>
         {
@@ -163,6 +177,8 @@ public sealed class PactSpiritViewModel : ObservableObject
         DecreaseBoardBasePointsCommand = new RelayCommand(() => AdjustBoardBasePoints(-1));
         ResetBoardCommand = new RelayCommand(ResetBoard);
 
+        RefreshBattleFilterSelection();
+        RefreshDropFilterSelection();
         ApplyBattleFilter();
         ApplyDropFilter();
         ApplyDestinyFilter();
@@ -205,7 +221,9 @@ public sealed class PactSpiritViewModel : ObservableObject
 
     public string BattleSelectionSummary => $"已选 {_loadout.Count} / {_loadout.SlotCount}";
 
-    public IReadOnlyList<PactSpiritFilterOptionViewModel> BattleFilters { get; }
+    public IReadOnlyList<PactSpiritFilterOptionViewModel> BattleCategoryFilters { get; }
+
+    public IReadOnlyList<PactSpiritFilterOptionViewModel> BattleRarityFilters { get; }
 
     public IReadOnlyList<PactSpiritCatalogItemViewModel> BattleCatalog
     {
@@ -522,26 +540,85 @@ public sealed class PactSpiritViewModel : ObservableObject
         OnPropertyChanged(nameof(IsDropTab));
     }
 
-    private void SelectBattleFilter(PactSpiritFilterOptionViewModel option)
+    private void ToggleBattleCategoryFilter(PactSpiritFilterOptionViewModel option)
     {
-        foreach (PactSpiritFilterOptionViewModel candidate in BattleFilters)
+        if (option.Category is { } category)
         {
-            candidate.IsSelected = ReferenceEquals(candidate, option);
+            if (!_selectedBattleCategories.Remove(category))
+            {
+                _selectedBattleCategories.Add(category);
+            }
+        }
+        else
+        {
+            _selectedBattleCategories.Clear();
         }
 
-        _selectedBattleFilter = option;
+        RefreshBattleFilterSelection();
         ApplyBattleFilter();
     }
 
-    private void SelectDropFilter(PactSpiritFilterOptionViewModel option)
+    private void ToggleBattleRarityFilter(PactSpiritFilterOptionViewModel option)
+    {
+        if (option.Rarity is { } rarity)
+        {
+            if (!_selectedBattleRarities.Remove(rarity))
+            {
+                _selectedBattleRarities.Add(rarity);
+            }
+        }
+        else
+        {
+            _selectedBattleRarities.Clear();
+        }
+
+        RefreshBattleFilterSelection();
+        ApplyBattleFilter();
+    }
+
+    private void ToggleDropRarityFilter(PactSpiritFilterOptionViewModel option)
+    {
+        if (option.Rarity is { } rarity)
+        {
+            if (!_selectedDropRarities.Remove(rarity))
+            {
+                _selectedDropRarities.Add(rarity);
+            }
+        }
+        else
+        {
+            _selectedDropRarities.Clear();
+        }
+
+        RefreshDropFilterSelection();
+        ApplyDropFilter();
+    }
+
+    private void RefreshBattleFilterSelection()
+    {
+        foreach (PactSpiritFilterOptionViewModel candidate in BattleCategoryFilters)
+        {
+            candidate.IsSelected = candidate.Category is { } category
+                ? _selectedBattleCategories.Contains(category)
+                : _selectedBattleCategories.Count == 0;
+        }
+
+        foreach (PactSpiritFilterOptionViewModel candidate in BattleRarityFilters)
+        {
+            candidate.IsSelected = candidate.Rarity is { } rarity
+                ? _selectedBattleRarities.Contains(rarity)
+                : _selectedBattleRarities.Count == 0;
+        }
+    }
+
+    private void RefreshDropFilterSelection()
     {
         foreach (PactSpiritFilterOptionViewModel candidate in DropFilters)
         {
-            candidate.IsSelected = ReferenceEquals(candidate, option);
+            candidate.IsSelected = candidate.Rarity is { } rarity
+                ? _selectedDropRarities.Contains(rarity)
+                : _selectedDropRarities.Count == 0;
         }
-
-        _selectedDropFilter = option;
-        ApplyDropFilter();
     }
 
     private void SelectDestinyFilter(DestinyFilterOptionViewModel option)
@@ -558,9 +635,14 @@ public sealed class PactSpiritViewModel : ObservableObject
     private void ApplyBattleFilter()
     {
         IEnumerable<PactSpiritCatalogItemViewModel> source = _battleAllItems;
-        if (_selectedBattleFilter.Category is { } category)
+        if (_selectedBattleCategories.Count > 0)
         {
-            source = source.Where(item => item.Definition.Category == category);
+            source = source.Where(item => _selectedBattleCategories.Contains(item.Definition.Category));
+        }
+
+        if (_selectedBattleRarities.Count > 0)
+        {
+            source = source.Where(item => _selectedBattleRarities.Contains(item.Definition.Rarity));
         }
 
         if (!string.IsNullOrWhiteSpace(_battleQuery))
@@ -592,9 +674,9 @@ public sealed class PactSpiritViewModel : ObservableObject
     private void ApplyDropFilter()
     {
         IEnumerable<PactSpiritCatalogItemViewModel> source = _dropAllItems;
-        if (_selectedDropFilter.Rarity is { } rarity)
+        if (_selectedDropRarities.Count > 0)
         {
-            source = source.Where(item => item.Definition.Rarity == rarity);
+            source = source.Where(item => _selectedDropRarities.Contains(item.Definition.Rarity));
         }
 
         if (!string.IsNullOrWhiteSpace(_dropQuery))

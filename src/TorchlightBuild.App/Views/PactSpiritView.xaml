@@ -1175,6 +1175,7 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
                         <Grid Grid.Row="0">
@@ -1200,21 +1201,51 @@
                                        Foreground="{StaticResource Brush.Teal}"
                                        HorizontalAlignment="Right" VerticalAlignment="Center" />
                         </Grid>
-                        <ItemsControl Grid.Row="2" ItemsSource="{Binding BattleFilters}" Margin="0,0,0,6">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <WrapPanel Orientation="Horizontal" />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Button Content="{Binding Label}" Style="{StaticResource PactFilterPillStyle}"
-                                            AutomationProperties.Name="{Binding Label}"
-                                            Command="{Binding SelectCommand}" />
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <Grid Grid.Row="3" Margin="0,8,0,0">
+                        <Grid Grid.Row="2" Margin="0,0,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="类型" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}"
+                                       VerticalAlignment="Top" Margin="0,5,8,0" />
+                            <ItemsControl Grid.Column="1" ItemsSource="{Binding BattleCategoryFilters}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Content="{Binding Label}" Style="{StaticResource PactFilterPillStyle}"
+                                                AutomationProperties.Name="{Binding Label}"
+                                                Command="{Binding SelectCommand}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Grid>
+                        <Grid Grid.Row="3" Margin="0,0,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="稀有度" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}"
+                                       VerticalAlignment="Top" Margin="0,5,8,0" />
+                            <ItemsControl Grid.Column="1" ItemsSource="{Binding BattleRarityFilters}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Content="{Binding Label}" Style="{StaticResource PactFilterPillStyle}"
+                                                AutomationProperties.Name="{Binding Label}"
+                                                Command="{Binding SelectCommand}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Grid>
+                        <Grid Grid.Row="4" Margin="0,8,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="12" />
