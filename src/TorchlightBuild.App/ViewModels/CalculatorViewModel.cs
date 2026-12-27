@@ -571,6 +571,23 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
 
     public bool HasNoDetailContributions => DetailContributions.Count == 0;
 
+    private IReadOnlyList<SurvivalEhpTileViewModel> _survivalEhpTiles = Array.Empty<SurvivalEhpTileViewModel>();
+
+    /// <summary>生存值明细专属：十类伤害的有效生命池小方块（两行五列，仅展示有效生命值）。</summary>
+    public IReadOnlyList<SurvivalEhpTileViewModel> SurvivalEhpTiles
+    {
+        get => _survivalEhpTiles;
+        private set
+        {
+            if (SetProperty(ref _survivalEhpTiles, value))
+            {
+                OnPropertyChanged(nameof(HasSurvivalEhpTiles));
+            }
+        }
+    }
+
+    public bool HasSurvivalEhpTiles => SurvivalEhpTiles.Count > 0;
+
     /// <summary>最近一次汇总结果（数据来自 <see cref="BuildAffixListBuilder"/>）。</summary>
     public BuildAffixList AffixList
     {
@@ -641,6 +658,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private void OpenDetail(DetailStatKind kind)
     {
         _openDetailKind = kind;
+        SurvivalEhpTiles = Array.Empty<SurvivalEhpTileViewModel>();
         IsDetailOpen = true;
         RefreshDetailContent();
     }
@@ -887,7 +905,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
 
     private void ApplySurvivalValueDetail(SurvivalValueResult sv)
     {
-        DetailTitle = "生存值 · 十类伤害减伤与有效生命池明细";
+        DetailTitle = "生存值 · 十类伤害有效生命池明细";
         DetailAccentBrush = ToBrush("#58D6A4");
         DetailBaseLabel = "平均承伤系数";
         DetailBaseValueText = sv.AverageDamageTakenFactor.ToString("0.####", CultureInfo.InvariantCulture);
@@ -903,22 +921,23 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         long pool = (_lastLife?.RoundedMaxLife ?? 0) + (_lastShield?.RoundedMaxShield ?? 0);
         DetailResultSubText = $"有效生命池 {pool}（生命+护盾） · 敌人等级 {SurvivalValueCalculator.DefaultEnemyLevel} · 护甲 {FormatNumber(sv.ArmorValue)}";
         DetailFormulaHint = "公式：" + SurvivalValueCalculator.FormulaHint;
-        DetailEmptyHint = "暂无十类伤害结算数据。";
+        DetailEmptyHint = "暂无关联的护甲、抗性、减伤或承伤转换词缀。";
 
-        var items = new List<AffixContributionDetailViewModel>();
+        // 十类伤害有效生命池：两行五列小方块（sv.Types 顺序为 5 类击中 + 5 类持续），方块内仅显示有效生命值
+        var tiles = new List<SurvivalEhpTileViewModel>();
         foreach (SurvivalDamageTypeResult t in sv.Types)
         {
-            bool hasConv = sv.Conversions.Any(c => c.Source == t.Element);
             string ehpText = FormatEffectiveLifePool(t.EffectiveLifePool);
-            string dText = t.DamageTakenFactor.ToString("0.####", CultureInfo.InvariantCulture);
-            items.Add(AffixContributionDetailViewModel.ForSurvivalRow(
-                "十类伤害", t.Name, t.Form == SurvivalDamageForm.Hit ? "击中" : "持续",
-                hasConv ? "含承伤转换" : "未转换",
+            tiles.Add(new SurvivalEhpTileViewModel(
+                t.Name,
+                ehpText,
                 t.Form == SurvivalDamageForm.Hit ? "#58C6FF" : "#C478F2",
-                $"{t.CalculationDescription}；有效生命池 {pool} ÷ 承伤系数 {dText} = {ehpText}",
-                $"{ehpText}（减伤 {FormatNumber(t.ReductionPercent)}%）",
-                "有效生命池"));
+                $"{t.CalculationDescription}\n有效生命池 {pool} ÷ 承伤系数 {t.DamageTakenFactor.ToString("0.####", CultureInfo.InvariantCulture)} = {ehpText}"));
         }
+        SurvivalEhpTiles = tiles;
+
+        // 下方列表仅列关联词缀来源（护甲 / 四抗 / 三类减伤 / 承伤转换），十类伤害已用上方小方块展示
+        var items = new List<AffixContributionDetailViewModel>();
 
         // 追加去重后的关联词缀来源（护甲 / 四抗 / 三类减伤 / 承伤转换），方便核对词缀出处
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -1258,6 +1277,32 @@ public sealed class CalculatorStatValueViewModel : ObservableObject
 }
 
 /// <summary>生命 / 魔力来源明细弹窗中的一条来源词缀行。</summary>
+public sealed class SurvivalEhpTileViewModel
+{
+    public SurvivalEhpTileViewModel(string title, string valueText, string accentHex, string toolTip)
+    {
+        Title = title;
+        ValueText = valueText;
+        AccentBrush = ToBrush(accentHex);
+        ToolTip = toolTip;
+    }
+
+    public string Title { get; }
+
+    public string ValueText { get; }
+
+    public Brush AccentBrush { get; }
+
+    public string ToolTip { get; }
+
+    private static Brush ToBrush(string hex)
+    {
+        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)!);
+        brush.Freeze();
+        return brush;
+    }
+}
+
 public sealed class AffixContributionDetailViewModel
 {
     private AffixContributionDetailViewModel(

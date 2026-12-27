@@ -644,6 +644,7 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
@@ -727,8 +728,36 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- 生存值专属：十类伤害有效生命池（两行五列小方块，仅显示有效生命值） -->
+                    <Border Grid.Row="2" Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1"
+                            CornerRadius="9" Padding="10,10" Margin="0,0,0,10"
+                            Visibility="{Binding HasSurvivalEhpTiles, Converter={StaticResource BoolToVisibility}}">
+                        <ItemsControl ItemsSource="{Binding SurvivalEhpTiles}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="5" Rows="2" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="#131722" BorderBrush="{Binding AccentBrush}" BorderThickness="1"
+                                            CornerRadius="7" Padding="6,8" Margin="4" ToolTip="{Binding ToolTip}"
+                                            AutomationProperties.Name="{Binding Title}">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Title}" FontSize="12" Foreground="{StaticResource Brush.TextMuted}"
+                                                       HorizontalAlignment="Center" TextAlignment="Center" />
+                                            <TextBlock Text="{Binding ValueText}" FontSize="20" FontWeight="Bold"
+                                                       FontFamily="{StaticResource Font.Numeric}" Foreground="{Binding AccentBrush}"
+                                                       HorizontalAlignment="Center" Margin="0,4,0,0" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+
                     <!-- 来源词缀列表 -->
-                    <Grid Grid.Row="2">
+                    <Grid Grid.Row="3">
                         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <ItemsControl ItemsSource="{Binding DetailContributions}">
                                 <ItemsControl.ItemTemplate>
