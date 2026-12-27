@@ -91,7 +91,7 @@ dotnet run --project src/TorchlightBuild.App
 ## 4. 界面约定
 
 - 页面分为多个 Tab，在**顶部**切换，顺序固定为：
-  **角色、装备、技能、天赋、神格、契灵、追随者**（靠左），以及**固定在顶栏右侧的「词缀库」「计算」**（词缀库在计算左侧）。
+  **角色、装备、技能、天赋、神格、契灵、追随者、配置项**（靠左，`LeftTabs` 末尾为「配置项」key=`config`、图标 `Icon.Config`），以及**固定在顶栏右侧的「词缀库」「计算」**（词缀库在计算左侧）。
 - Tab 列表在 `MainViewModel` 中组装；「词缀库」是 `AffixLibraryTab`、「计算」是 `CalculatorTab`，一起绑定到顶栏右侧的 RadioButton（顺序：词缀库、计算）。
 - 新增页签的步骤：写 ViewModel（仍为占位状态的页签继承 `PlaceholderTabViewModel`）→ 写/复用 View → 在 `Themes/Templates.xaml` 注册 `DataTemplate` → 在 `MainViewModel` 的 `LeftTabs` 里加一行。
 - 各页签当前状态：
@@ -105,6 +105,7 @@ dotnet run --project src/TorchlightBuild.App
 | 神格 | `DivinitySlatesView` | 单页 **神格摆放**：528 × 528 DIP 的 24 格【新神的造像】棋盘；右侧「大类（非传奇 / 传奇 / 冥王）→ 对应天赋 / 传奇种类 / 冥王类型 → 形状」联动下拉 + 当前选择详情；点击已放置石板打开操作弹窗（已选词条 / 复制方向 / 复制结果、移除、编辑词条；审判可切换缺格）；星星蛾火 1 个四方向槽、寰空神隙 1 个左右方向槽、蛾火燎原 0 槽；已放置石板可按住拖动换位（重叠 / 越界退回原位并提示）；词条编辑按 5 / 4 / 2 / 4 / 3 槽位 + 新神只进核心槽 +「神格生效上限」校验；右上「已装备词条」下拉按分类展开全部石板词条与复制结算；传奇按 `EffectCap` 限同名数量，冥王每名角色 1 枚。原神格分类 / 冥王神格独立页面已删除，底层数据 / 词缀来源保留（见 7.11） |
 | 契灵 | `PactSpiritView` | 三列对称契约盘卡片整合战斗契灵与命运：每槽位一张卡片，选择契灵后自动点亮专属契约盘 10 个真实节点（外环 1 / 中环 3 / 内环 6，tlidb 图标与效果）；小型命运只替换内环节点，中型命运（含天命 / 双生天命）只替换中环节点，外环永久生效；卡片内置未定宿命槽位 + 固定 5 个额外槽位（最多 3 个中型、不占资格）；顶部汇总区内置「已生效增益」下拉框（三类整合、默认收起明细），规则与数据来源页脚默认收起；掉落契灵页签只读 69 条数据（见 7.10） |
 | 追随者 | `PlaceholderView` | 占位面板 |
+| 配置项 | `ConfigView` | 配置自身状态与怪物状态：左卡「自身祝福」（聚能 / 坚韧 / 灵动祝福勾选读取 + 层数输入，基础上限均 4 层词缀可提高），右卡「怪物属性」（怪物护甲默认 27273、怪物抗性默认 30%）；直接写入共享 `BuildState` 并实时作用于计算页 |
 | 词缀库（置右，计算左侧） | `AffixLibraryView` | **只读展示词缀库中登记的全部词缀**（追忆词缀 234 + 通用词条库 13 + 天赋词缀 1014 + 装备词缀 2534 = 3795 条，见 8.5），支持关键词搜索（名称 / 来源 / 效果 / 档位 / 标签 / ID，空格分隔多词）；**点击任意词条整行展开 / 收起，显示每个档位的数值 / 天赋点的效果词条**（由好到差）；不参与计算 |
 | 计算（置右） | `CalculatorView` | **只读展示其他页签物品的全部词缀列表，按三级展开**：来源页签（角色 / 装备 …）→ 实际物品 → 物品上的词条（`BuildAffixListBuilder`；当前为「角色」页签下 英雄特性（基础特性 + 已选特性各一条词条，`Lv.N` 档位）与 追忆 1 / 2 / 3 的 5 个词条位，含未选择空位）；**不展示、不计算实际输出与生存**（规则后续填充） |
 
@@ -835,3 +836,17 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
   - **ComboBox 循环防护**：`ApplyComputationResult` 在 `SkillOptions` 内容（SkillId/RowIndex/Level）未变时不得重赋 `SkillOptions`，并把选中项映射回原列表中的已有实例（仅引用变化时才触发 `OnPropertyChanged(nameof(SelectedSkill))`）；`SelectedSkill` setter 忽略非空选项下的瞬态 `null` 回写。否则 TwoWay `SelectedItem` 会因 ItemsSource 实例替换不断回写 null/新项，造成每 ~40ms 一次的自维持重算循环与 Loading 不灭。
 - **明细与画刷**：`OpenDetail` 未打开时依赖 `IsDetailOpen` setter 单次刷新（禁止重复调两次 `RefreshDetailContent`）；非生存值明细及时清空 `SurvivalEhpTiles`；明细来源列表使用自带虚拟化的 `ListBox`（`VirtualizingPanel.IsVirtualizing="True"`、`VirtualizationMode="Standard"`、透明容器模板、`AutomationProperties.Name="词缀明细来源列表"`），不要包在无限高度的非虚拟化 `ItemsControl` 里；颜色画刷统一走冻结缓存 `SharedBrushCache`。
 - **纯函数重载与测试**：`AffixStatCalculator.Calculate(BuildAffixList, strength, intelligence, dexterity, skill, level)` 与 `BasicFlatDamageCalculator.Calculate(list, skill, level, AttackWeaponSnapshot?)` 供后台与测试复用；回归测试见 `tests/TorchlightBuild.Core.Tests/CalculatorOptimizationTests.cs`（与旧正则参考实现全库档位逐一比对、缓存失效、纯重载与原重载等价），当前全量测试合计 629 项（Debug / Release 均通过）。
+
+## 配置项页签与祝福 / 怪物减伤计算规则（2026-12-27）
+
+- **页签与界面**：`LeftTabs` 末尾 `CreateTab("config", "配置项", new ConfigViewModel(_state))`；`Themes/Templates.xaml` 注册 `ConfigViewModel → ConfigView`；`Controls.xaml` `MainTabContentTemplate` 按 `Key="config"` 切换 `Icon.Config`（滑杆图标定义在 `Art.xaml`）。左栏三祝福块（`CheckBox` 勾选读取 + `TextBox` 层数，CheckBox 文字 `Foreground` 显式浅色），右栏怪物护甲/抗性输入；深底主题复用 `CardStyle`、`InputBoxStyle`、`Brush.PanelInset` 等。
+- **BuildState 配置属性与标脏**：`IsFocusBlessingEnabled` / `FocusBlessingStacks`、`IsTenacityBlessingEnabled` / `TenacityBlessingStacks`、`IsAgilityBlessingEnabled` / `AgilityBlessingStacks`（默认全未勾选、层数 0，层数下限 0），`MonsterArmor`（默认 `GameConstants.DefaultMonsterArmor = 27273`，负数归 0、NaN/∞ 回退默认）、`MonsterResistancePercent`（默认 `DefaultMonsterResistancePercent = 30`，允许负值，NaN/∞ 回退默认）。任一变更除自身 `PropertyChanged` 外额外发出聚合 `BuildState.ConfigurationPropertyName`（`"Configuration"`）。
+- **必须同步 `CalculatorViewModel.OnStateChanged` 白名单**：计算页标脏按 `PropertyName` 白名单过滤（`Memories`/`HeroTraits`/`Equipment`/`Talents`/`Level`/`Skills`/`ConfigurationPropertyName`）；今后给 `BuildState` 新增影响计算的独立属性时，要么走聚合通知并把常量加入该白名单，要么把属性名加入白名单，否则在配置页修改后不会标脏重算。
+- **输入框不跳变**：配置数字框（层数、护甲、抗性）不用 `LevelText` 式「非数字立即重置默认值」；用独立 `...Text` 属性解析合法值即时写 `BuildState`，空串/非法中间态只保留文本，LostFocus 调 `ConfigViewModel.FormatInputTexts()` 恢复标准文本。
+- **三种祝福官方机制（勾选读取语义）**：基础上限均 4 层（`BaseBlessingMaxStacks`）。勾选该祝福 = 读取所填层数 N：① 注入基础效果——聚能每层额外 +5% 伤害（`ExtraDamageBonus` 与 `CoreOutput` 各一条 `Kind=Extra` 合成贡献，不同祝福作为不同额外来源独立相乘）；坚韧每层 -4% 受到的伤害（叠乘），折算 `(1 - 0.96^N)*100` 百分点作为 `Kind=Reduction` 贡献并入减伤 `Π(1-r)`，同时在 `SurvivalValueCalculator` 平均承伤系数上乘 `0.96^N`（带来源贡献，来源「配置项 · 自身祝福」）；灵动每层 +4% 攻击和施法速度（普通 `Percent` 加至 `CastSpeedBonus`/`CastsPerSecond`）与额外 +2% 伤害（`Extra`）。② 同时把 `BlessingSnapshot` 交给 `BlessingSegmentEvaluator` 判定该祝福相关条件分段。未勾选 = 不注入基础效果，相关条件词缀保持原有直接汇总口径（向后兼容，默认全关与传 `null` 结果逐行一致）。
+- **BlessingSegmentEvaluator 条件分段口径**（仅处理已勾选祝福）：上限 `cap = max(0, 4 + 词缀「+N X祝福层数上限」合计 × 天赋点数)`（排除召唤物/魔灵）；「每有/每/每拥有 1 层 X 祝福」按 `min(stacks, 最多叠加/上限 N 次)` 放大（分段 `StackScale`，在 `CreateContribution` 与基础伤害均值/双倍几率 rawSum 中乘上，UI 明细仍显示 `Multiplier` 天赋点数避免「×N点」歧义；0 层跳过；`每有 1 层 X 祝福上限` 用 `(?!上限)` 排除不误放大）；「至少 N 层 / 拥有 / 具有 X 祝福」在 `stacks < N`（拥有按 1）时跳过；「达到上限 / 层数达到上限 / 处于上限」要求 `cap > 0 && stacks >= cap`。
+- **怪物减伤与穿透（`MonsterMitigationCalculator`）**：原始物理护甲减伤 `min(80%, A/(0.9A+30000))`，非物理 `min(80%, 0.6×原始)`；护甲减伤穿透直接从减伤百分点扣除且**可扣至负值**（放大承伤），非物理先乘 60% 再扣穿透；物理承伤因子 `max(0, 1 - 穿透后物理减伤/100)`，非物理 `max(0, (1-穿透后非物理减伤/100)×(1-穿透后抗性/100))`。抗性穿透从对应四系抗性中扣除（允许负抗性），支持元素和腐蚀 / 元素 / 单元素（带不带「抗性」）穿透、倒序「伤害穿透 N% 元素抗性」、「元素穿透」等复合标签；词缀区间取上限 × 天赋点数，排除召唤物/魔灵/智械/宠物分句（共享穿透同时计入对应各系）。
+- **计算页输出组两行常显指标**：「怪物护甲减伤」（`物理% / 非物理%`，色 `#D6A85A`）与「怪物抗性（穿透后）」（穿透后抗性均值，色 `#C478F2`）走 `DetailStatKind.MonsterArmorReduction` / `MonsterResistance` + `MonsterMitigationResult`（不占 `CalcAffixStatRow` 24 行枚举），不受「显示无关属性」开关影响；点击查看四卡明细与穿透来源（共享穿透来源列表按 key 去重）；5 行基础点伤明细 `DetailFormulaHint` 末尾追加对怪承伤参考。
+- **后台快照与兼容性**：`CalculatorComputationInput` 末尾新增可选 `Blessings`（`BlessingSnapshot.Capture(state)`）/`MonsterArmor`/`MonsterResistancePercent`，`AffixStatCalculator.Calculate` 与 `SurvivalValueCalculator.Calculate` 的祝福参数均为可选默认 `null`，后台 `Compute` 纯函数内完成祝福与怪物结算。
+- **离屏 WPF 验证经验**：不要对未 `Show()` 的 `MainWindow` 做 Measure/Arrange 后渲染（模板/ItemsControl 容器不展开会截出空白且 `ActualWidth=0`）；改为直接 `new ConfigView { DataContext = ... }` / `new CalculatorView { DataContext = ... }` 放进带尺寸与 `Brush.Background` 背景的 `ScrollViewer`（让明细弹窗 ViewportHeight 绑定生效）做 Measure/Arrange/Render。主流程用同步方法 + `Pump(ms)`（`DispatcherFrame` 用 `DispatcherPriority.Input` 结束，避免无限动画导致 Background 优先级饥饿），不要在 `async await` 续体里再嵌套 `DispatcherFrame`（会递归泵帧卡死）；WinExe 无控制台时不要设 `Console.OutputEncoding`，结果写 `result.log` 并配 45s 看门狗。临时工程放在仓库外 `_tmp` 并把 App `Assets` 的 png/ico 作为 `<Resource Link="assets\...">` 链入（否则 `pack://application:,,,/Assets/AppIcon.ico` 找不到资源）。
+- 测试：`tests/TorchlightBuild.Core.Tests/ConfigurationTabTests.cs`，合并后当前全量测试 **638 项**（Debug / Release 均通过）。
