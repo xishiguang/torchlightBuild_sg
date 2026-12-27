@@ -11,9 +11,10 @@ public sealed record AffixCatalogTier(string Label, string Text);
 
 /// <summary>
 /// 「词缀库」页词缀总览里的一条词缀（只读展示，不参与任何数值计算）。
-/// 覆盖六个词缀库：追忆词缀库（<see cref="MemoryAffixLibrary"/>，234 条）、通用词条库（<see cref="AffixLibrary"/>，13 条占位示例）、
+/// 覆盖七个词缀库：追忆词缀库（<see cref="MemoryAffixLibrary"/>，234 条）、通用词条库（<see cref="AffixLibrary"/>，13 条占位示例）、
 /// 天赋词缀库（<see cref="TalentAffixLibrary"/>，1014 条）、装备词缀库（<see cref="EquipmentAffixDatabase"/>，2534 条）、
-/// 武器高塔序列词缀库（<see cref="TowerSequenceAffixDatabase"/>，111 条）与传奇装备库（<see cref="LegendaryEquipmentDatabase"/>，1437 条）。
+/// 武器高塔序列词缀库（<see cref="TowerSequenceAffixDatabase"/>，111 条）、传奇装备库（<see cref="LegendaryEquipmentDatabase"/>，1437 条）
+/// 与追忆复苏词缀库（<see cref="MemoryRevivalDatabase"/>，83 条；只作用于英雄追忆，最多只生效一条）。
 /// </summary>
 public sealed record AffixCatalogEntry(
     string Id,
@@ -41,7 +42,7 @@ public sealed record AffixCatalogEntry(
 }
 
 /// <summary>
-/// 词缀总览构建器：把「词缀库」页要展示的全部词缀（追忆词缀 + 通用词条库 + 天赋词缀 + 装备词缀 + 高塔序列词缀 + 传奇装备词缀）汇总为 <see cref="AffixCatalogEntry"/> 列表，
+/// 词缀总览构建器：把「词缀库」页要展示的全部词缀（追忆词缀 + 通用词条库 + 天赋词缀 + 装备词缀 + 高塔序列词缀 + 传奇装备词缀 + 追忆复苏词缀）汇总为 <see cref="AffixCatalogEntry"/> 列表，
 /// 并提供关键词搜索（只展示、不计算）。
 /// </summary>
 public static class AffixCatalogBuilder
@@ -63,6 +64,9 @@ public static class AffixCatalogBuilder
 
     /// <summary>传奇装备词缀条目的词缀库名。</summary>
     public const string LegendaryLibraryLabel = "传奇装备";
+
+    /// <summary>追忆复苏词缀条目的词缀库名（只作用于英雄追忆，最多生效一条）。</summary>
+    public const string MemoryRevivalLibraryLabel = "追忆复苏";
 
     /// <summary>传奇装备词缀展开面板里侵蚀档（T0）的档位标签。</summary>
     public const string LegendaryCorrodedTierLabel = "T0 侵蚀";
@@ -87,7 +91,8 @@ public static class AffixCatalogBuilder
     /// 再列通用词条库（按加入顺序），再列天赋词缀库（按天赋板顺序 → 板内天赋树节点（按列、行）→ 核心天赋），
     /// 再列装备词缀库（按 38 种装备类型顺序 → 每件装备的前缀 → 后缀 → 基础词缀 → 侵蚀基底），
     /// 再列武器高塔序列词缀库（按序列顺序（中阶序列 → 高阶序列）→ 序列内按 tlidb 页面顺序），
-    /// 最后列传奇装备词缀（按 38 种装备类型顺序 → 页面内传奇装备卡片顺序 → 卡片上的词缀顺序）。
+    /// 再列传奇装备词缀（按 38 种装备类型顺序 → 页面内传奇装备卡片顺序 → 卡片上的词缀顺序），
+    /// 最后列追忆复苏词缀（按 tlidb「追忆复苏 Affix /83」页面顺序；只作用于英雄追忆，最多只生效一条）。
     /// </summary>
     /// <param name="generalLibrary">通用词条库；为 <c>null</c> 时使用内置示例词条库。</param>
     /// <param name="memoryLibrary">追忆词缀库；为 <c>null</c> 时使用内嵌追忆数据。</param>
@@ -95,13 +100,15 @@ public static class AffixCatalogBuilder
     /// <param name="equipmentAffixLibrary">装备词缀库；为 <c>null</c> 时使用内嵌装备词缀库（equipment_affixes.json）。</param>
     /// <param name="towerSequenceLibrary">武器高塔序列词缀库；为 <c>null</c> 时使用内嵌高塔序列词缀库（tower_sequence_affixes.json）。</param>
     /// <param name="legendaryLibrary">传奇装备库；为 <c>null</c> 时使用内嵌传奇装备库（legendary_equipment.json）。</param>
+    /// <param name="memoryRevivalLibrary">追忆复苏词缀库；为 <c>null</c> 时使用内嵌追忆复苏数据（memory_revival.json）。</param>
     public static IReadOnlyList<AffixCatalogEntry> Build(
         AffixLibrary? generalLibrary = null,
         MemoryAffixLibrary? memoryLibrary = null,
         TalentAffixLibrary? talentLibrary = null,
         EquipmentAffixDatabase? equipmentAffixLibrary = null,
         TowerSequenceAffixDatabase? towerSequenceLibrary = null,
-        LegendaryEquipmentDatabase? legendaryLibrary = null)
+        LegendaryEquipmentDatabase? legendaryLibrary = null,
+        MemoryRevivalDatabase? memoryRevivalLibrary = null)
     {
         generalLibrary ??= AffixLibrary.CreateWithSeedData();
         memoryLibrary ??= MemoryDatabase.Default.Affixes;
@@ -109,10 +116,12 @@ public static class AffixCatalogBuilder
         equipmentAffixLibrary ??= EquipmentAffixDatabase.Default;
         towerSequenceLibrary ??= TowerSequenceAffixDatabase.Default;
         legendaryLibrary ??= LegendaryEquipmentDatabase.Default;
+        memoryRevivalLibrary ??= MemoryRevivalDatabase.Default;
 
         var entries = new List<AffixCatalogEntry>(
             memoryLibrary.Count + generalLibrary.Count + talentLibrary.Count
-            + equipmentAffixLibrary.AffixCount + towerSequenceLibrary.AffixCount + legendaryLibrary.AffixCount);
+            + equipmentAffixLibrary.AffixCount + towerSequenceLibrary.AffixCount + legendaryLibrary.AffixCount
+            + memoryRevivalLibrary.Count);
 
         foreach (MemoryAffixDefinition definition in memoryLibrary.All)
         {
@@ -148,6 +157,11 @@ public static class AffixCatalogBuilder
             {
                 entries.Add(FromLegendaryAffix(item, definition));
             }
+        }
+
+        foreach (MemoryRevivalAffixDefinition definition in memoryRevivalLibrary.All)
+        {
+            entries.Add(FromMemoryRevivalAffix(definition));
         }
 
         return entries;
@@ -374,6 +388,48 @@ public static class AffixCatalogBuilder
             TierText: LegendaryTierText,
             Tags: tags,
             Tiers: tiers);
+    }
+
+    /// <summary>
+    /// 追忆复苏词缀：tlidb「追忆复苏 Affix /83」里的一条词缀（只读展示，不参与计算）。
+    /// 来源列 = 类型（+ 英雄特性限定，如「特殊随机词缀 · 药香师·赛琪|甘草前调」）；
+    /// 词缀名取 <c>[...]</c> 内的名称或首行文本；效果为完整效果原文；档位为 T0 ~ T3；
+    /// 展开面板（标题「效果词条」）逐条列效果并在末尾附「生效规则：仅作用于英雄追忆，最多只生效一条」。
+    /// </summary>
+    private static AffixCatalogEntry FromMemoryRevivalAffix(MemoryRevivalAffixDefinition definition)
+    {
+        IReadOnlyList<string> effectLines = definition.EffectLines;
+
+        var tiers = effectLines.Count == 1
+            ? new List<AffixCatalogTier> { new("效果", effectLines[0]) }
+            : effectLines.Select((line, index) => new AffixCatalogTier($"词条 {index + 1}", line)).ToList();
+        tiers.Add(new AffixCatalogTier("生效规则", MemoryRevivalRules.ScopeAndLimitNote));
+
+        var tags = new List<string>
+        {
+            MemoryRevivalLibraryLabel,
+            MemoryRevivalRules.TargetScope,
+            MemoryRevivalRules.ScopeAndLimitNote,
+            definition.Type,
+        };
+        if (definition.HeroLimitation.Length > 0)
+        {
+            tags.Add(definition.HeroLimitation);
+        }
+
+        return new AffixCatalogEntry(
+            Id: $"memory_revival.{definition.Id}",
+            Name: definition.Name,
+            Library: MemoryRevivalLibraryLabel,
+            Category: definition.HeroLimitation.Length > 0
+                ? $"{definition.Type} · {definition.HeroLimitation}"
+                : definition.Type,
+            IsExtra: definition.IsExtra,
+            EffectText: definition.EffectText,
+            TierText: definition.TierLabel,
+            Tags: tags,
+            Tiers: tiers,
+            TierPanelTitle: TalentTierPanelTitle);
     }
 
     /// <summary>通用词条按指定 t 阶的区间生成效果文本，例如「+30-34 力量」「额外 +12-14% 伤害」。</summary>
