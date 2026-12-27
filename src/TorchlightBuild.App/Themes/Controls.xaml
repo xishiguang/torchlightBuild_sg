@@ -2,7 +2,7 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <ResourceDictionary.MergedDictionaries>
-        <ResourceDictionary Source="pack://application:,,,/TorchlightBuild.App;component/Themes/Colors.xaml" />
+        <ResourceDictionary Source="pack://application:,,,/TorchlightBuild.App;component/Themes/Art.xaml" />
     </ResourceDictionary.MergedDictionaries>
 
     <!-- ============ 顶部 Tab 单选按钮 ============ -->
@@ -18,27 +18,46 @@
                     <Grid>
                         <Border x:Name="Bd"
                                 Background="Transparent"
-                                CornerRadius="8"
-                                Padding="18,9"
+                                BorderBrush="Transparent"
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                Padding="15,8"
                                 Margin="2,0">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <Border x:Name="Indicator"
-                                Height="3"
-                                CornerRadius="1.5"
+                                Height="2"
+                                CornerRadius="1"
                                 VerticalAlignment="Bottom"
-                                Margin="16,0"
+                                Margin="14,0"
                                 Background="Transparent" />
+                        <Rectangle x:Name="Diamond"
+                                   Width="6" Height="6"
+                                   Fill="Transparent"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Bottom"
+                                   Margin="0,0,0,-3"
+                                   RenderTransformOrigin="0.5,0.5"
+                                   IsHitTestVisible="False">
+                            <Rectangle.RenderTransform>
+                                <RotateTransform Angle="45" />
+                            </Rectangle.RenderTransform>
+                        </Rectangle>
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource Brush.Hover}" />
+                            <Setter TargetName="Bd" Property="Background" Value="#142336" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="#31475F" />
+                            <Setter TargetName="Indicator" Property="Background" Value="#55F3B457" />
+                            <Setter TargetName="Diamond" Property="Fill" Value="#88F3B457" />
                             <Setter Property="Foreground" Value="{StaticResource Brush.TextPrimary}" />
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource Brush.SurfaceElevated}" />
-                            <Setter TargetName="Indicator" Property="Background" Value="{StaticResource Brush.Accent}" />
-                            <Setter Property="Foreground" Value="{StaticResource Brush.Accent}" />
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource Brush.TabSelected}" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="#4B6786" />
+                            <Setter TargetName="Indicator" Property="Background" Value="{StaticResource Brush.AccentLine}" />
+                            <Setter TargetName="Diamond" Property="Fill" Value="{StaticResource Brush.AccentBright}" />
+                            <Setter Property="Foreground" Value="{StaticResource Brush.AccentBright}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -46,26 +65,79 @@
         </Setter>
     </Style>
 
+    <!-- 主导航的图标 + 标题内容模板（按 TabViewModel.Key 切换矢量图标） -->
+    <DataTemplate x:Key="MainTabContentTemplate">
+        <StackPanel Orientation="Horizontal">
+            <Path x:Name="TabIcon"
+                  Width="15" Height="15"
+                  Stretch="Uniform"
+                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type RadioButton}}}"
+                  Data="{StaticResource Icon.Character}"
+                  Margin="0,0,8,0"
+                  VerticalAlignment="Center" />
+            <TextBlock Text="{Binding Title}"
+                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type RadioButton}}}"
+                       VerticalAlignment="Center" />
+        </StackPanel>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding Key}" Value="equipment">
+                <Setter TargetName="TabIcon" Property="Data" Value="{StaticResource Icon.Equipment}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Key}" Value="skill">
+                <Setter TargetName="TabIcon" Property="Data" Value="{StaticResource Icon.Skill}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Key}" Value="talent">
+                <Setter TargetName="TabIcon" Property="Data" Value="{StaticResource Icon.Talent}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Key}" Value="divinity">
+                <Setter TargetName="TabIcon" Property="Data" Value="{StaticResource Icon.Divinity}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Key}" Value="pet">
+                <Setter TargetName="TabIcon" Property="Data" Value="{StaticResource Icon.Pet}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Key}" Value="follower">
+                <Setter TargetName="TabIcon" Property="Data" Value="{StaticResource Icon.Follower}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Key}" Value="affix-library">
+                <Setter TargetName="TabIcon" Property="Data" Value="{StaticResource Icon.Library}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Key}" Value="calculator">
+                <Setter TargetName="TabIcon" Property="Data" Value="{StaticResource Icon.Calculator}" />
+            </DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+
     <!-- ============ 卡片容器 ============ -->
     <Style x:Key="CardStyle" TargetType="Border">
-        <Setter Property="Background" Value="{StaticResource Brush.Surface}" />
-        <Setter Property="BorderBrush" Value="{StaticResource Brush.Border}" />
+        <Setter Property="Background" Value="{StaticResource Brush.CardSurface}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Brush.CardBorder}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="CornerRadius" Value="5" />
         <Setter Property="Padding" Value="20,18" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+    </Style>
+
+    <!-- 面板内部标题栏 / 次级容器 -->
+    <Style x:Key="GamePanelHeaderStyle" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource Brush.HeaderSurface}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Brush.Border}" />
+        <Setter Property="BorderThickness" Value="0,0,0,1" />
+        <Setter Property="Padding" Value="14,10" />
     </Style>
 
     <!-- ============ 文本 ============ -->
     <Style x:Key="PageTitleStyle" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="24" />
+        <Setter Property="FontSize" Value="26" />
         <Setter Property="FontWeight" Value="Bold" />
-        <Setter Property="Foreground" Value="{StaticResource Brush.TextPrimary}" />
+        <Setter Property="FontFamily" Value="{StaticResource Font.Display}" />
+        <Setter Property="Foreground" Value="{StaticResource Brush.TitleGold}" />
+        <Setter Property="Effect" Value="{StaticResource Effect.TitleGlow}" />
     </Style>
 
     <Style x:Key="PageSubtitleStyle" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontSize" Value="12.5" />
         <Setter Property="Foreground" Value="{StaticResource Brush.TextSecondary}" />
-        <Setter Property="Margin" Value="0,6,0,0" />
+        <Setter Property="Margin" Value="0,7,0,0" />
         <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
 
@@ -111,7 +183,7 @@
                             Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="8">
+                            CornerRadius="4">
                         <ScrollViewer x:Name="PART_ContentHost"
                                       Margin="{TemplateBinding Padding}"
                                       VerticalAlignment="Center"
@@ -121,7 +193,7 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="BorderBrush" Value="#3A4257" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brush.BorderStrong}" />
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brush.Accent}" />
@@ -140,8 +212,10 @@
 
     <!-- ============ 主按钮 ============ -->
     <Style x:Key="PrimaryButtonStyle" TargetType="Button">
-        <Setter Property="Foreground" Value="#1A1206" />
-        <Setter Property="Background" Value="{StaticResource Brush.Accent}" />
+        <Setter Property="Foreground" Value="#1B1206" />
+        <Setter Property="Background" Value="{StaticResource Brush.BrandGradient}" />
+        <Setter Property="BorderBrush" Value="#FFE3A4" />
+        <Setter Property="BorderThickness" Value="1" />
         <Setter Property="FontSize" Value="13.5" />
         <Setter Property="FontWeight" Value="Bold" />
         <Setter Property="Padding" Value="18,9" />
@@ -152,16 +226,61 @@
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="Bd"
                             Background="{TemplateBinding Background}"
-                            CornerRadius="8"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="4"
                             Padding="{TemplateBinding Padding}">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="#F4B65C" />
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource Brush.TitleGold}" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="#FFF3CF" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="#C98B2C" />
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource Brush.AccentDeep}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.45" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 次级按钮：深蓝底 + 金边悬停 -->
+    <Style x:Key="GameButtonStyle" TargetType="Button">
+        <Setter Property="Foreground" Value="{StaticResource Brush.TextPrimary}" />
+        <Setter Property="Background" Value="#122033" />
+        <Setter Property="BorderBrush" Value="#3B526B" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Padding" Value="14,7" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="4"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#1C3048" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brush.Accent}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#0D1928" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.4" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -171,10 +290,10 @@
 
     <!-- ============ 计算页指标卡 ============ -->
     <Style x:Key="MetricCardStyle" TargetType="Border">
-        <Setter Property="Background" Value="{StaticResource Brush.Surface}" />
+        <Setter Property="Background" Value="{StaticResource Brush.CardSurface}" />
         <Setter Property="BorderBrush" Value="{StaticResource Brush.Border}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="CornerRadius" Value="5" />
         <Setter Property="Padding" Value="16,14" />
     </Style>
 
@@ -194,6 +313,110 @@
     <Style x:Key="MetricHintStyle" TargetType="TextBlock">
         <Setter Property="FontSize" Value="11.5" />
         <Setter Property="Foreground" Value="{StaticResource Brush.TextMuted}" />
+    </Style>
+
+    <!-- ============ 全局滚动条：细窄深蓝轨道 + 金色悬停滑块 ============ -->
+    <Style x:Key="GameScrollBarThumbStyle" TargetType="Thumb">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Thumb">
+                    <Border x:Name="ThumbBd"
+                            Background="#425A74"
+                            BorderBrush="#7890AC"
+                            BorderThickness="1"
+                            CornerRadius="3"
+                            Margin="2,3" />
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="ThumbBd" Property="Background" Value="{StaticResource Brush.Accent}" />
+                            <Setter TargetName="ThumbBd" Property="BorderBrush" Value="{StaticResource Brush.AccentBright}" />
+                        </Trigger>
+                        <Trigger Property="IsDragging" Value="True">
+                            <Setter TargetName="ThumbBd" Property="Background" Value="{StaticResource Brush.AccentBright}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="GameScrollBarPageButtonStyle" TargetType="RepeatButton">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RepeatButton">
+                    <Border Background="Transparent" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="{x:Type ScrollBar}">
+        <Setter Property="Width" Value="10" />
+        <Setter Property="MinWidth" Value="10" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="#50708F" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ScrollBar}">
+                    <Grid Background="Transparent">
+                        <Track x:Name="PART_Track"
+                               Orientation="{TemplateBinding Orientation}"
+                               IsDirectionReversed="True">
+                            <Track.DecreaseRepeatButton>
+                                <RepeatButton x:Name="PageUpButton"
+                                              Style="{StaticResource GameScrollBarPageButtonStyle}"
+                                              Command="ScrollBar.PageUpCommand" />
+                            </Track.DecreaseRepeatButton>
+                            <Track.Thumb>
+                                <Thumb Style="{StaticResource GameScrollBarThumbStyle}" />
+                            </Track.Thumb>
+                            <Track.IncreaseRepeatButton>
+                                <RepeatButton x:Name="PageDownButton"
+                                              Style="{StaticResource GameScrollBarPageButtonStyle}"
+                                              Command="ScrollBar.PageDownCommand" />
+                            </Track.IncreaseRepeatButton>
+                        </Track>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Orientation" Value="Horizontal">
+                            <Setter Property="Height" Value="10" />
+                            <Setter Property="MinHeight" Value="10" />
+                            <Setter Property="Width" Value="Auto" />
+                            <Setter Property="MinWidth" Value="0" />
+                            <Setter TargetName="PART_Track" Property="IsDirectionReversed" Value="False" />
+                            <Setter TargetName="PageUpButton" Property="Command" Value="ScrollBar.PageLeftCommand" />
+                            <Setter TargetName="PageDownButton" Property="Command" Value="ScrollBar.PageRightCommand" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ============ 全局 ToolTip：深蓝底 + 金边 ============ -->
+    <Style TargetType="{x:Type ToolTip}">
+        <Setter Property="Background" Value="#0B1624" />
+        <Setter Property="BorderBrush" Value="#9B7438" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Foreground" Value="{StaticResource Brush.TextPrimary}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Padding" Value="10,7" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ToolTip}">
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="4"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
 </ResourceDictionary>

@@ -1,0 +1,107 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="pack://application:,,,/TorchlightBuild.App;component/Themes/Colors.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
+    <!-- ============ 装饰几何 ============ -->
+    <Geometry x:Key="Icon.Diamond">M4,0 L8,4 L4,8 L0,4 Z</Geometry>
+
+    <!-- 主导航图标：统一 16×16 视口，填充色随 Tab 前景色变化 -->
+    <GeometryGroup x:Key="Icon.Character">
+        <EllipseGeometry Center="8,4.3" RadiusX="3.2" RadiusY="3.2" />
+        <PathGeometry Figures="M2.4,15 C2.4,11.4 4.9,9.9 8,9.9 C11.1,9.9 13.6,11.4 13.6,15 Z" />
+    </GeometryGroup>
+
+    <PathGeometry x:Key="Icon.Equipment"
+                  Figures="M8,1 L14,3.2 V8.1 C14,11.3 11.6,13.8 8,15 C4.4,13.8 2,11.3 2,8.1 V3.2 Z" />
+
+    <PathGeometry x:Key="Icon.Skill"
+                  Figures="M8,0.5 L9.9,5.6 L15,8 L9.9,10.4 L8,15.5 L6.1,10.4 L1,8 L6.1,5.6 Z" />
+
+    <PathGeometry x:Key="Icon.Talent"
+                  Figures="M6.9,15 V11.2 H3.2 V8 H6.9 V5.1 H4.3 V1.5 H9.3 V5.1 H7.9 V8 H11.2 V11.2 H8.9 V15 Z" />
+
+    <GeometryGroup x:Key="Icon.Divinity" FillRule="EvenOdd">
+        <PathGeometry Figures="M8,2.2 C11.6,2.2 14.3,4.8 15.6,8 C14.3,11.2 11.6,13.8 8,13.8 C4.4,13.8 1.7,11.2 0.4,8 C1.7,4.8 4.4,2.2 8,2.2 Z" />
+        <EllipseGeometry Center="8,8" RadiusX="2.7" RadiusY="2.7" />
+        <EllipseGeometry Center="8,8" RadiusX="1.1" RadiusY="1.1" />
+    </GeometryGroup>
+
+    <GeometryGroup x:Key="Icon.Pet">
+        <EllipseGeometry Center="3.3,4.5" RadiusX="1.5" RadiusY="1.9" />
+        <EllipseGeometry Center="6.4,2.5" RadiusX="1.5" RadiusY="1.9" />
+        <EllipseGeometry Center="9.6,2.5" RadiusX="1.5" RadiusY="1.9" />
+        <EllipseGeometry Center="12.7,4.5" RadiusX="1.5" RadiusY="1.9" />
+        <PathGeometry Figures="M4,9.3 C4.8,7.8 6.2,7.3 8,7.3 C9.8,7.3 11.2,7.8 12,9.3 C12.7,10.8 11.5,12.3 10,12 C9.2,11.8 8.7,11.5 8,11.5 C7.3,11.5 6.8,11.8 6,12 C4.5,12.3 3.3,10.8 4,9.3 Z" />
+    </GeometryGroup>
+
+    <GeometryGroup x:Key="Icon.Follower" FillRule="EvenOdd">
+        <PathGeometry Figures="M8,1.2 C4.8,1.2 2.6,3.6 2.6,7 V12.5 L5.5,11.4 V14.5 H10.5 V11.4 L13.4,12.5 V7 C13.4,3.6 11.2,1.2 8,1.2 Z" />
+        <RectangleGeometry Rect="5.2,7.0 5.6,1.5" />
+    </GeometryGroup>
+
+    <PathGeometry x:Key="Icon.Library"
+                  Figures="M1.8,2.6 C4.2,2.2 6.2,2.9 8,4.4 C9.8,2.9 11.8,2.2 14.2,2.6 V13.4 C11.8,13 9.8,13.7 8,15.2 C6.2,13.7 4.2,13 1.8,13.4 Z" />
+
+    <PathGeometry x:Key="Icon.Calculator"
+                  Figures="M8,0.8 L14.4,4.5 V11.5 L8,15.2 L1.6,11.5 V4.5 Z M8,3.6 L4.2,7.9 L8,12.2 L11.8,7.9 Z"
+                  FillRule="EvenOdd" />
+
+    <!-- ============ 环境底纹：极低对比度的菱形魔纹，纯矢量无位图 ============ -->
+    <DrawingBrush x:Key="Brush.LatticePattern"
+                  TileMode="Tile"
+                  Viewport="0,0,96,96"
+                  ViewportUnits="Absolute"
+                  Viewbox="0,0,96,96"
+                  ViewboxUnits="Absolute">
+        <DrawingBrush.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing>
+                    <GeometryDrawing.Pen>
+                        <Pen Brush="#13F3B457" Thickness="0.8" />
+                    </GeometryDrawing.Pen>
+                    <GeometryDrawing.Geometry>
+                        <PathGeometry Figures="M48,0 L96,48 L48,96 L0,48 Z" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="#15F3B457">
+                    <GeometryDrawing.Geometry>
+                        <PathGeometry Figures="M48,42 L54,48 L48,54 L42,48 Z" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+            </DrawingGroup>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
+
+    <!-- ============ 轻量光效 ============ -->
+    <DropShadowEffect x:Key="Effect.GoldGlow"
+                      BlurRadius="14"
+                      ShadowDepth="0"
+                      Color="#F3B457"
+                      Opacity="0.55" />
+
+    <DropShadowEffect x:Key="Effect.TitleGlow"
+                      BlurRadius="10"
+                      ShadowDepth="0"
+                      Color="#F3B457"
+                      Opacity="0.32" />
+
+    <!-- ============ 页头 / 面板装饰 ============ -->
+    <Style x:Key="OrnamentDiamondStyle" TargetType="Path">
+        <Setter Property="Data" Value="{StaticResource Icon.Diamond}" />
+        <Setter Property="Width" Value="8" />
+        <Setter Property="Height" Value="8" />
+        <Setter Property="Stretch" Value="Uniform" />
+        <Setter Property="Fill" Value="{StaticResource Brush.Accent}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <Style x:Key="GoldRuleStyle" TargetType="Border">
+        <Setter Property="Height" Value="1" />
+        <Setter Property="Background" Value="{StaticResource Brush.AccentLine}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+</ResourceDictionary>

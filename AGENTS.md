@@ -39,7 +39,7 @@ torchlightBuild_sg/
 │  │  └─ Data/heroes.json, memories.json, talents.json, skills.json, equipments.json, equipment_affixes.json, nether_kings_divinity.json, ethereal_prism.json  # 内嵌资源（tlidb 抓取）
 │  └─ TorchlightBuild.App/           # WPF 界面
 │     ├─ MainWindow.xaml             # 顶栏（品牌 + Tab）+ 内容区 + 状态栏
-│     ├─ Themes/                     # Colors / Controls / Templates
+│     ├─ Themes/                     # Colors / Art（矢量图标 / 魔纹底 / 光效）/ Controls / Templates
 │     ├─ Services/AssetImages.cs     # 头像 / 特性图标 / 追忆图标 / 天赋板头像 / 天赋节点与核心图标 / 技能图标（pack URI 资源，带缓存）
 │     ├─ Assets/Heroes/              # 英雄头像 PNG + Traits/ 特性图标 PNG（脚本生成）
 │     ├─ Assets/Memories/            # 追忆图标 PNG（脚本生成）
@@ -92,6 +92,16 @@ dotnet run --project src/TorchlightBuild.App
 | 追随者 | `PlaceholderView` | 占位面板 |
 | 词缀库（置右，计算左侧） | `AffixLibraryView` | **只读展示词缀库中登记的全部词缀**（追忆词缀 234 + 通用词条库 13 + 天赋词缀 1014 + 装备词缀 2534 = 3795 条，见 8.5），支持关键词搜索（名称 / 来源 / 效果 / 档位 / 标签 / ID，空格分隔多词）；**点击任意词条整行展开 / 收起，显示每个档位的数值 / 天赋点的效果词条**（由好到差）；不参与计算 |
 | 计算（置右） | `CalculatorView` | **只读展示其他页签物品的全部词缀列表，按三级展开**：来源页签（角色 / 装备 …）→ 实际物品 → 物品上的词条（`BuildAffixListBuilder`；当前为「角色」页签下 英雄特性（基础特性 + 已选特性各一条词条，`Lv.N` 档位）与 追忆 1 / 2 / 3 的 5 个词条位，含未选择空位）；**不展示、不计算实际输出与生存**（规则后续填充） |
+
+### 4.1 视觉主题（暗蓝 / 青绿 / 暖金）
+
+- 设计参考：《火炬之光：无限》的深海军蓝场景、青绿魔法光、暖金金属与石刻/符文装饰。整体不新增位图资源，全部由 WPF 矢量、渐变、DrawingBrush 与少量 DropShadowEffect 构成；现有英雄 / 追忆 / 天赋 / 技能 / 装备 / 神格 / 棱镜图标保持不变。
+- 调色板集中在 `Themes/Colors.xaml`：`Color.Background #070B12`、`Surface #0D1724`、`SurfaceElevated #142236`、`Border #26384D`、`BorderStrong #3B526B`、`Accent #F3B457`、`AccentBright #FFD58A`、`AccentDeep #B77A28`、`Teal #37C6C8`、`TextPrimary #F3EFE6`、`TextSecondary #B9C3D6`、`TextMuted #79879E`。新增 `Brush.CardSurface`（深蓝纵向渐变）、`Brush.CardBorder`（顶部暖金 → 两侧冷蓝的纵向渐变描边）、`Brush.ContentBackdrop`、`Brush.GlowGold/GlowTeal/GlowBlue`、`Brush.TitleGold`、`Brush.BrandGradient`、`Brush.AccentLine`、`Brush.TabSelected`、`Font.Display`（Georgia → Bahnschrift → Microsoft YaHei UI，用于品牌 / 页标题）。
+- `Themes/Art.xaml`：矢量 Tab 图标 `Icon.Character / Equipment / Skill / Talent / Divinity / Pet / Follower / Library / Calculator`、`Icon.Diamond`、96×96 平铺魔纹 `Brush.LatticePattern`（低对比度菱形）、`Effect.GoldGlow` / `Effect.TitleGlow`、`OrnamentDiamondStyle` / `GoldRuleStyle`。所有图标为 16×16 视口 Geometry，随 Tab 前景色变色。
+- `Themes/Controls.xaml`：`TabButtonStyle` 改为带圆角细边、金色下划线、底部菱形指示与图标模板 `MainTabContentTemplate`；`CardStyle` 改为 5px 圆角 + `CardSurface` + `CardBorder`；`PageTitleStyle` 使用 `Brush.TitleGold` + 标题柔光；新增 `GameButtonStyle`、全局细窄深蓝滚动条（金色悬停滑块）与深蓝金边 ToolTip 隐式样式。`SkillView.xaml` 内保留一份本地 ToolTip 样式，用于技能等级/属性悬浮窗，配色与新主题一致。
+- `MainWindow.xaml`：TL 菱形徽章（旋转金框 + 深蓝内芯 + 金色 TL）、Georgia 品牌标题、带图标的左右 Tab、顶部背景环境光与魔纹、顶部 / 状态栏金色收边、右侧「词缀库 / 计算」分隔线；内容区以 `ContentBackdrop` + 三枚低透明度光团 + 魔纹为底，透明底页面（角色 / 装备 / 神格 / 词缀库 / 计算 / 占位）直接透出，自带背景的页面（技能 / 天赋）保留自身渐变并加金色收边。Tab 已设置 `AutomationProperties.Name`，保留原有可访问性。
+- 页面级改动：角色页角色图渐变与角标改为新配色；装备页 `EquipPanelStyle`、下拉框 / 弹出层改为深蓝金边、空库增加金色菱形；技能页外框、顶部金线与 ToolTip 配色；天赋页外框 / 顶部金线，异度棱镜弹窗整体替换为深蓝面板；神格页标题改用 `PageTitleStyle` + 页头装饰线、面板 / 空态改为金色铭文环；词缀库与计算页页头增加钻石 + 金线 + 青绿点装饰；宠物 / 追随者占位页改为符文圆徽、四角金线、菱形项目符号与深蓝面板。
+- **约束**：后续新增装饰优先复用 `Art.xaml` / `Controls.xaml` 的矢量与渐变资源；不要在仓库加入大尺寸背景图或重复的位图图标；文字必须保持浅色 + 足够对比度；页面标题 / 全局卡片优先使用共享样式，避免回到逐页硬编码的纯色面板。
 
 ## 5. 词条库设计（核心规则，必须遵守）
 
@@ -642,6 +652,7 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
 
 ## 13. 路线图
 
+- [x] 整体 UI / 美术重制（2026-12）：暗蓝 / 青绿 / 暖金主题、矢量 Tab 图标、魔纹背景、金边面板、统一页头、全局滚动条 / ToolTip、占位页重绘；纯矢量无新增位图（见 4.1）
 - [x] 角色页布局：左 1/3 角色选择 + 大图；右 2/3 上下 1 : 2 = 追忆选择（0~3 槽位）/ 英雄特性
 - [x] 英雄特性数据接入（28 个英雄，tlidb 抓取；特性分两种：非树状 = 四个互斥选择（需求等级 1 默认激活，45 / 60 / 75 由 本源 / 守己 / 奋进 追忆激活），树状 = 每携带一个追忆特性天赋点 +1；3 个树状特性英雄的选点规则与界面）
 - [x] 基础数值与公式：生命/护盾/护甲/抗性/闪避/充能/返还/EHP + 三类点伤/属性/暴击/速度/移动速度（含测试）

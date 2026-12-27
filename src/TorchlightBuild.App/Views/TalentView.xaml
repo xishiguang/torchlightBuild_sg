@@ -226,7 +226,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="Bd"
-                                Background="#101622"
+                                Background="#0E1A2A"
                                 BorderBrush="#2E384C"
                                 BorderThickness="1"
                                 CornerRadius="8"
@@ -297,7 +297,7 @@
 
         <Style x:Key="PrismTagStyle" TargetType="Border">
             <Setter Property="Background" Value="#1D2637" />
-            <Setter Property="BorderBrush" Value="#34425B" />
+            <Setter Property="BorderBrush" Value="#3B5068" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="8" />
             <Setter Property="Padding" Value="7,2" />
@@ -311,7 +311,8 @@
     -->
     <Grid Height="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType={x:Type ScrollViewer}}}"
           MinHeight="560">
-        <Border CornerRadius="14" ClipToBounds="True">
+        <Border CornerRadius="6" ClipToBounds="True"
+                BorderBrush="{StaticResource Brush.CardBorder}" BorderThickness="1">
             <Border.Background>
                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
                     <GradientStop Color="#111C30" Offset="0" />
@@ -321,6 +322,11 @@
             </Border.Background>
 
             <Grid>
+                <!-- 顶部金色收边 -->
+                <Border Height="2" VerticalAlignment="Top"
+                        Background="{StaticResource Brush.AccentLine}"
+                        Opacity="0.7" IsHitTestVisible="False" />
+
                 <!-- 右侧背景装饰：蓝色辉光 + 低透明度天赋板头像 -->
                 <Grid HorizontalAlignment="Right" Width="660" IsHitTestVisible="False">
                     <Ellipse Width="580" Height="580" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,-40,0">
@@ -439,7 +445,7 @@
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
-                                    <Border Width="30" Height="30" CornerRadius="7" Background="#0C111A" BorderBrush="#34425B" BorderThickness="1">
+                                    <Border Width="30" Height="30" CornerRadius="7" Background="#09121D" BorderBrush="#3B5068" BorderThickness="1">
                                         <Grid>
                                             <TextBlock Text="镜" FontSize="13" FontWeight="Bold" Foreground="#A78BFA"
                                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -475,7 +481,7 @@
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
-                                    <Border Width="30" Height="30" CornerRadius="7" Background="#0C111A" BorderBrush="#34425B" BorderThickness="1">
+                                    <Border Width="30" Height="30" CornerRadius="7" Background="#09121D" BorderBrush="#3B5068" BorderThickness="1">
                                         <Grid>
                                             <TextBlock Text="映" FontSize="13" FontWeight="Bold" Foreground="#38BDF8"
                                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -877,7 +883,7 @@
               Visibility="{Binding PrismConfig.IsOpen, Converter={StaticResource BoolToVisibility}}">
             <Border Width="1080" MaxHeight="760" Margin="16"
                     HorizontalAlignment="Center" VerticalAlignment="Center"
-                    Background="#10151F" BorderBrush="#E8A33D" BorderThickness="1.2"
+                    Background="#0B1523" BorderBrush="#E8A33D" BorderThickness="1.2"
                     CornerRadius="12" Padding="16,14">
                 <Grid>
                     <Grid.RowDefinitions>
@@ -933,7 +939,7 @@
                         </Grid.ColumnDefinitions>
 
                         <!-- 左：棱镜 / 逆像选择 -->
-                        <Border Grid.Column="0" Background="#0B1018" BorderBrush="#2A3444" BorderThickness="1" CornerRadius="9" Padding="10,9">
+                        <Border Grid.Column="0" Background="#09121D" BorderBrush="#2B3D53" BorderThickness="1" CornerRadius="9" Padding="10,9">
                             <Grid>
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto" />
@@ -962,7 +968,7 @@
                                                             <ColumnDefinition Width="*" />
                                                         </Grid.ColumnDefinitions>
                                                         <Border Width="40" Height="40" CornerRadius="8"
-                                                                Background="#0C111A" BorderBrush="#34425B" BorderThickness="1">
+                                                                Background="#09121D" BorderBrush="#3B5068" BorderThickness="1">
                                                             <Image Source="{Binding Icon}" Stretch="Uniform" Margin="2" />
                                                         </Border>
                                                         <StackPanel Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center">
@@ -985,19 +991,19 @@
                         </Border>
 
                         <!-- 右：详情 / 安装 / 校准 / 规则 -->
-                        <Border Grid.Column="2" Background="#0B1018" BorderBrush="#2A3444" BorderThickness="1" CornerRadius="9" Padding="12,10">
+                        <Border Grid.Column="2" Background="#09121D" BorderBrush="#2B3D53" BorderThickness="1" CornerRadius="9" Padding="12,10">
                             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                 <StackPanel>
 
                                     <!-- 所选棱镜详情 -->
-                                    <Border Background="#101622" BorderBrush="#2A3448" BorderThickness="1" CornerRadius="9" Padding="11,10">
+                                    <Border Background="#0E1A2A" BorderBrush="#2B3D53" BorderThickness="1" CornerRadius="9" Padding="11,10">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="Auto" />
                                                 <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
                                             <Border Width="64" Height="64" CornerRadius="10"
-                                                    Background="#0C111A" BorderBrush="#34425B" BorderThickness="1">
+                                                    Background="#09121D" BorderBrush="#3B5068" BorderThickness="1">
                                                 <Image Source="{Binding PrismConfig.SelectedIcon}" Stretch="Uniform" Margin="2" />
                                             </Border>
                                             <StackPanel Grid.Column="1" Margin="12,0,0,0">
@@ -1042,7 +1048,7 @@
                                     <TextBlock Text="{Binding PrismConfig.PlacementBoardText}"
                                                FontSize="11.5" Foreground="#8C96AB" TextWrapping="Wrap" Margin="2,0,2,7" />
 
-                                    <Border Background="#0C111A" BorderBrush="#2A3444" BorderThickness="1" CornerRadius="8" Padding="8,7" HorizontalAlignment="Left">
+                                    <Border Background="#09121D" BorderBrush="#2B3D53" BorderThickness="1" CornerRadius="8" Padding="8,7" HorizontalAlignment="Left">
                                         <ItemsControl ItemsSource="{Binding PrismConfig.PlacementCells}">
                                             <ItemsControl.ItemsPanel>
                                                 <ItemsPanelTemplate>
@@ -1095,7 +1101,7 @@
                                         <ItemsControl ItemsSource="{Binding PrismConfig.AffixSlots}">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
-                                                    <Border Background="#101622" BorderBrush="#2A3448" BorderThickness="1"
+                                                    <Border Background="#0E1A2A" BorderBrush="#2B3D53" BorderThickness="1"
                                                             CornerRadius="8" Padding="9,7" Margin="0,0,0,6">
                                                         <Grid>
                                                             <Grid.ColumnDefinitions>
@@ -1132,7 +1138,7 @@
                                     </StackPanel>
 
                                     <!-- 校准备选（显示 3 个随机词缀，可选择 / 刷新 1 次 / 取消） -->
-                                    <Border Background="#111A26" BorderBrush="#4B5A78" BorderThickness="1"
+                                    <Border Background="#0F1B2C" BorderBrush="#4B5A78" BorderThickness="1"
                                             CornerRadius="9" Padding="11,9" Margin="2,13,2,0"
                                             Visibility="{Binding PrismConfig.IsCalibrating, Converter={StaticResource BoolToVisibility}}">
                                         <StackPanel>
@@ -1176,7 +1182,7 @@
                                     </Border>
 
                                     <!-- 规则与来源 -->
-                                    <Border Background="#0C111A" BorderBrush="#253044" BorderThickness="1"
+                                    <Border Background="#09121D" BorderBrush="#253044" BorderThickness="1"
                                             CornerRadius="8" Padding="10,8" Margin="2,13,2,0">
                                         <StackPanel>
                                             <TextBlock Text="规则与说明" FontSize="12" FontWeight="SemiBold" Foreground="#C9D1E0" />
@@ -1195,7 +1201,7 @@
                     </Grid>
 
                     <!-- 词缀图鉴：覆盖右侧配置区，供查阅完整的范围 / 稀有 / 传奇 / 基础 / 异化核心 / 特殊核心 -->
-                    <Grid Grid.Row="2" Panel.ZIndex="20" Background="#10151F"
+                    <Grid Grid.Row="2" Panel.ZIndex="20" Background="#0B1523"
                           Visibility="{Binding PrismConfig.IsAffixLibraryOpen, Converter={StaticResource BoolToVisibility}}">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
@@ -1243,7 +1249,7 @@
                             <ItemsControl ItemsSource="{Binding PrismConfig.AffixLibraryItems}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border Background="#101622" BorderBrush="#2A3448" BorderThickness="1"
+                                        <Border Background="#0E1A2A" BorderBrush="#2B3D53" BorderThickness="1"
                                                 CornerRadius="8" Padding="10,8" Margin="0,0,0,6">
                                             <Grid>
                                                 <Grid.ColumnDefinitions>

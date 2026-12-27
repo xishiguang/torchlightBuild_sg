@@ -20,111 +20,236 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- ============ 顶部：品牌 + Tab 导航（「计算」固定在右侧） ============ -->
+        <!-- ============ 顶部：品牌 + 矢量图标 Tab 导航（「词缀库 / 计算」固定在右侧） ============ -->
         <Border Grid.Row="0"
-                Background="{StaticResource Brush.Surface}"
-                BorderBrush="{StaticResource Brush.Border}"
+                BorderBrush="#2F455E"
                 BorderThickness="0,0,0,1"
-                Padding="22,14,22,6">
-            <StackPanel>
-                <!-- 品牌行 -->
-                <Grid>
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Border Width="36" Height="36" CornerRadius="10">
-                            <Border.Background>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                    <GradientStop Color="#F6C15A" Offset="0" />
-                                    <GradientStop Color="#D9822B" Offset="1" />
-                                </LinearGradientBrush>
-                            </Border.Background>
-                            <TextBlock Text="TL"
-                                       Foreground="#191006"
-                                       FontWeight="Black"
-                                       FontSize="15"
-                                       FontFamily="Bahnschrift, Segoe UI"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center" />
-                        </Border>
-                        <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="TorchlightBuild_sg"
-                                       FontSize="17"
-                                       FontWeight="Bold"
-                                       Foreground="{StaticResource Brush.TextPrimary}" />
-                            <TextBlock Text="火炬之光：无限 · BD 生存与伤害模拟器"
-                                       FontSize="11.5"
-                                       Foreground="{StaticResource Brush.TextMuted}"
-                                       Margin="0,2,0,0" />
+                Padding="22,12,22,4">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#14263A" Offset="0" />
+                    <GradientStop Color="#0C1827" Offset="0.55" />
+                    <GradientStop Color="#08111C" Offset="1" />
+                </LinearGradientBrush>
+            </Border.Background>
+
+            <Grid>
+                <!-- 顶部环境光与菱形底纹 -->
+                <Rectangle Fill="{StaticResource Brush.LatticePattern}" Opacity="0.4" IsHitTestVisible="False" />
+                <Ellipse Width="380" Height="170"
+                         HorizontalAlignment="Left" VerticalAlignment="Top"
+                         Margin="-100,-80,0,0"
+                         Fill="{StaticResource Brush.GlowGold}"
+                         Opacity="0.6"
+                         IsHitTestVisible="False" />
+                <Ellipse Width="460" Height="190"
+                         HorizontalAlignment="Right" VerticalAlignment="Top"
+                         Margin="0,-110,-110,0"
+                         Fill="{StaticResource Brush.GlowTeal}"
+                         Opacity="0.42"
+                         IsHitTestVisible="False" />
+
+                <StackPanel>
+                    <!-- 品牌行 -->
+                    <Grid>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <!-- TL 菱形徽章 -->
+                            <Grid Width="46" Height="46">
+                                <Rectangle Width="34" Height="34"
+                                           RadiusX="2" RadiusY="2"
+                                           Fill="{StaticResource Brush.BrandGradient}"
+                                           Stroke="#FFE3A5"
+                                           StrokeThickness="1"
+                                           RenderTransformOrigin="0.5,0.5"
+                                           Effect="{StaticResource Effect.GoldGlow}">
+                                    <Rectangle.RenderTransform>
+                                        <RotateTransform Angle="45" />
+                                    </Rectangle.RenderTransform>
+                                </Rectangle>
+                                <Border Width="28" Height="28"
+                                        CornerRadius="1"
+                                        Background="#0B1420"
+                                        BorderBrush="#C18B39"
+                                        BorderThickness="1"
+                                        RenderTransformOrigin="0.5,0.5">
+                                    <Border.RenderTransform>
+                                        <RotateTransform Angle="45" />
+                                    </Border.RenderTransform>
+                                </Border>
+                                <TextBlock Text="TL"
+                                           FontFamily="{StaticResource Font.Numeric}"
+                                           FontSize="14.5"
+                                           FontWeight="Black"
+                                           Foreground="{StaticResource Brush.TitleGold}"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center" />
+                            </Grid>
+
+                            <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="TorchlightBuild"
+                                           FontFamily="{StaticResource Font.Display}"
+                                           FontSize="19"
+                                           FontWeight="Bold"
+                                           Foreground="{StaticResource Brush.TitleGold}"
+                                           Effect="{StaticResource Effect.TitleGlow}" />
+                                <TextBlock Text="火炬之光：无限 · BD 工坊"
+                                           FontSize="11.5"
+                                           Foreground="{StaticResource Brush.TextSecondary}"
+                                           Margin="0,2,0,0" />
+                            </StackPanel>
                         </StackPanel>
-                    </StackPanel>
 
-                    <Border HorizontalAlignment="Right"
-                            VerticalAlignment="Center"
-                            Background="{StaticResource Brush.AccentSoft}"
-                            CornerRadius="7"
-                            Padding="10,4">
-                        <TextBlock Text="骨架版 v0.1.0"
-                                   FontSize="11.5"
-                                   FontWeight="SemiBold"
-                                   Foreground="{StaticResource Brush.Accent}" />
-                    </Border>
-                </Grid>
+                        <Border HorizontalAlignment="Right"
+                                VerticalAlignment="Center"
+                                Background="#121D2B"
+                                BorderBrush="#7A5A2B"
+                                BorderThickness="1"
+                                CornerRadius="3"
+                                Padding="10,5">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource Icon.Diamond}"
+                                      Width="7" Height="7"
+                                      Stretch="Uniform"
+                                      Fill="{StaticResource Brush.Accent}"
+                                      VerticalAlignment="Center" />
+                                <TextBlock Text="骨架版 v0.1.0"
+                                           FontSize="11.5"
+                                           FontWeight="SemiBold"
+                                           Foreground="{StaticResource Brush.AccentBright}"
+                                           Margin="6,0,0,0"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
 
-                <!-- Tab 行 -->
-                <Grid Margin="0,14,0,0">
-                    <ItemsControl ItemsSource="{Binding LeftTabs}" HorizontalAlignment="Left">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <StackPanel Orientation="Horizontal" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <RadioButton Content="{Binding Title}"
-                                             GroupName="MainTabs"
-                                             Style="{StaticResource TabButtonStyle}"
-                                             IsChecked="{Binding IsSelected, Mode=TwoWay}" />
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                    <!-- Tab 行 -->
+                    <Grid Margin="0,11,0,0">
+                        <ItemsControl ItemsSource="{Binding LeftTabs}" HorizontalAlignment="Left">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <RadioButton Content="{Binding}"
+                                                 ContentTemplate="{StaticResource MainTabContentTemplate}"
+                                                 AutomationProperties.Name="{Binding Title}"
+                                                 GroupName="MainTabs"
+                                                 Style="{StaticResource TabButtonStyle}"
+                                                 IsChecked="{Binding IsSelected, Mode=TwoWay}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
 
-                    <!-- 置右的两个页签：词缀库 + 计算（词缀库在计算左侧） -->
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                        <RadioButton Content="{Binding AffixLibraryTab.Title}"
-                                     GroupName="MainTabs"
-                                     Style="{StaticResource TabButtonStyle}"
-                                     IsChecked="{Binding AffixLibraryTab.IsSelected, Mode=TwoWay}" />
-                        <RadioButton Content="{Binding CalculatorTab.Title}"
-                                     GroupName="MainTabs"
-                                     Style="{StaticResource TabButtonStyle}"
-                                     IsChecked="{Binding CalculatorTab.IsSelected, Mode=TwoWay}" />
-                    </StackPanel>
-                </Grid>
-            </StackPanel>
+                        <!-- 置右的两个页签：词缀库 + 计算（词缀库在计算左侧） -->
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Border Width="1" Height="22"
+                                    Background="{StaticResource Brush.AccentLine}"
+                                    Opacity="0.7"
+                                    Margin="0,0,9,0"
+                                    VerticalAlignment="Center" />
+                            <RadioButton Content="{Binding AffixLibraryTab}"
+                                         ContentTemplate="{StaticResource MainTabContentTemplate}"
+                                         AutomationProperties.Name="{Binding AffixLibraryTab.Title}"
+                                         GroupName="MainTabs"
+                                         Style="{StaticResource TabButtonStyle}"
+                                         IsChecked="{Binding AffixLibraryTab.IsSelected, Mode=TwoWay}" />
+                            <RadioButton Content="{Binding CalculatorTab}"
+                                         ContentTemplate="{StaticResource MainTabContentTemplate}"
+                                         AutomationProperties.Name="{Binding CalculatorTab.Title}"
+                                         GroupName="MainTabs"
+                                         Style="{StaticResource TabButtonStyle}"
+                                         IsChecked="{Binding CalculatorTab.IsSelected, Mode=TwoWay}" />
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+
+                <!-- 顶部金色收边 -->
+                <Border Height="1"
+                        VerticalAlignment="Bottom"
+                        Background="{StaticResource Brush.AccentLine}"
+                        Opacity="0.55"
+                        IsHitTestVisible="False" />
+            </Grid>
         </Border>
 
-        <!-- ============ 内容区 ============ -->
-        <ScrollViewer Grid.Row="1"
-                      VerticalScrollBarVisibility="Auto"
-                      HorizontalScrollBarVisibility="Disabled"
-                      Padding="24,20,24,24"
-                      Focusable="False">
-            <ContentControl Content="{Binding SelectedTab.Content}" Focusable="False" />
-        </ScrollViewer>
+        <!-- ============ 内容区：深蓝渐变 + 环境光 + 菱形魔纹底 + 页面内容 ============ -->
+        <Grid Grid.Row="1">
+            <Rectangle Fill="{StaticResource Brush.ContentBackdrop}" />
+            <Ellipse Width="1100" Height="720"
+                     HorizontalAlignment="Left" VerticalAlignment="Top"
+                     Margin="-280,-260,0,0"
+                     Fill="{StaticResource Brush.GlowTeal}"
+                     Opacity="0.46"
+                     IsHitTestVisible="False" />
+            <Ellipse Width="1000" Height="640"
+                     HorizontalAlignment="Right" VerticalAlignment="Top"
+                     Margin="0,-280,-240,0"
+                     Fill="{StaticResource Brush.GlowGold}"
+                     Opacity="0.38"
+                     IsHitTestVisible="False" />
+            <Ellipse Width="900" Height="560"
+                     HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                     Margin="0,0,-240,-300"
+                     Fill="{StaticResource Brush.GlowBlue}"
+                     Opacity="0.3"
+                     IsHitTestVisible="False" />
+            <Rectangle Fill="{StaticResource Brush.LatticePattern}"
+                       Opacity="0.55"
+                       IsHitTestVisible="False" />
+
+            <ScrollViewer VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled"
+                          Background="Transparent"
+                          Padding="24,19,24,24"
+                          Focusable="False">
+                <ContentControl Content="{Binding SelectedTab.Content}" Focusable="False" />
+            </ScrollViewer>
+        </Grid>
 
         <!-- ============ 状态栏 ============ -->
         <Border Grid.Row="2"
-                Background="{StaticResource Brush.Surface}"
-                BorderBrush="{StaticResource Brush.Border}"
+                BorderBrush="#2E435A"
                 BorderThickness="0,1,0,0"
                 Padding="24,7">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#0C1725" Offset="0" />
+                    <GradientStop Color="#070D16" Offset="1" />
+                </LinearGradientBrush>
+            </Border.Background>
             <Grid>
-                <TextBlock Text="骨架版本 · 公式为初版占位实现，系数集中在 GameConstants，待按游戏实际机制校准"
-                           FontSize="11.5"
-                           Foreground="{StaticResource Brush.TextMuted}" />
-                <TextBlock HorizontalAlignment="Right"
-                           FontSize="11.5"
-                           Foreground="{StaticResource Brush.TextMuted}"
-                           Text="{Binding ActiveTabTitle, StringFormat=当前页：{0}}" />
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Path Data="{StaticResource Icon.Diamond}"
+                          Width="6" Height="6"
+                          Stretch="Uniform"
+                          Fill="{StaticResource Brush.Accent}"
+                          Opacity="0.8"
+                          VerticalAlignment="Center" />
+                    <TextBlock Text="骨架版本 · 公式为初版占位实现，系数集中在 GameConstants，待按游戏实际机制校准"
+                               FontSize="11.5"
+                               Foreground="{StaticResource Brush.TextMuted}"
+                               Margin="8,0,0,0" />
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <TextBlock Text="当前页"
+                               FontSize="11"
+                               Foreground="{StaticResource Brush.TextMuted}"
+                               VerticalAlignment="Center" />
+                    <Border Background="#101F31"
+                            BorderBrush="#2D435C"
+                            BorderThickness="1"
+                            CornerRadius="3"
+                            Padding="9,2"
+                            Margin="8,0,0,0">
+                        <TextBlock Text="{Binding ActiveTabTitle}"
+                                   FontSize="11"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource Brush.AccentBright}" />
+                    </Border>
+                </StackPanel>
             </Grid>
         </Border>
     </Grid>

@@ -6,79 +6,127 @@
              mc:Ignorable="d"
              d:DesignHeight="640" d:DesignWidth="1180">
 
-    <!-- 装备 / 天赋 / 神格 / 宠物 / 追随者 共用的占位面板 -->
+    <!-- 宠物 / 追随者共用的占位面板：用统一的暗蓝金边甲板与符文徽章替代空白区域 -->
     <Border Style="{StaticResource CardStyle}"
-            MaxWidth="860"
+            MaxWidth="880"
             HorizontalAlignment="Center"
-            Padding="28,24">
-        <StackPanel>
-            <!-- 标题区 -->
-            <StackPanel Orientation="Horizontal">
-                <Border Width="46" Height="46" CornerRadius="12" Background="{StaticResource Brush.AccentSoft}">
-                    <TextBlock Text="{Binding Glyph}"
-                               FontSize="20"
-                               FontWeight="Bold"
-                               Foreground="{StaticResource Brush.Accent}"
-                               HorizontalAlignment="Center"
-                               VerticalAlignment="Center" />
-                </Border>
-                <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{Binding Title}"
-                                   FontSize="20"
+            Padding="30,26">
+        <Grid>
+            <!-- 四角金线装饰 -->
+            <Path Data="M0,20 L0,0 L20,0" Width="20" Height="20" Stretch="None"
+                  Stroke="{StaticResource Brush.Accent}" StrokeThickness="1.2" Opacity="0.7"
+                  HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8,8,0,0" IsHitTestVisible="False" />
+            <Path Data="M0,0 L20,0 L20,20" Width="20" Height="20" Stretch="None"
+                  Stroke="{StaticResource Brush.Accent}" StrokeThickness="1.2" Opacity="0.7"
+                  HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,8,0" IsHitTestVisible="False" />
+            <Path Data="M0,0 L0,20 L20,20" Width="20" Height="20" Stretch="None"
+                  Stroke="{StaticResource Brush.Accent}" StrokeThickness="1.2" Opacity="0.7"
+                  HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8,0,0,8" IsHitTestVisible="False" />
+            <Path Data="M0,20 L20,20 L20,0" Width="20" Height="20" Stretch="None"
+                  Stroke="{StaticResource Brush.Accent}" StrokeThickness="1.2" Opacity="0.7"
+                  HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,8,8" IsHitTestVisible="False" />
+
+            <StackPanel Margin="6,4,6,4">
+                <!-- 标题区 -->
+                <StackPanel Orientation="Horizontal">
+                    <!-- 符文徽章 -->
+                    <Grid Width="82" Height="82">
+                        <Ellipse Width="78" Height="78"
+                                 Stroke="#6D552F" StrokeThickness="1"
+                                 StrokeDashArray="2 4"
+                                 Opacity="0.85" />
+                        <Ellipse Width="60" Height="60"
+                                 Fill="#09131F"
+                                 Stroke="{StaticResource Brush.Accent}" StrokeThickness="1.2" />
+                        <Rectangle Width="44" Height="44"
+                                   Fill="#132235"
+                                   Stroke="#8D6830" StrokeThickness="1"
+                                   RenderTransformOrigin="0.5,0.5">
+                            <Rectangle.RenderTransform>
+                                <RotateTransform Angle="45" />
+                            </Rectangle.RenderTransform>
+                        </Rectangle>
+                        <TextBlock Text="{Binding Glyph}"
+                                   FontFamily="{StaticResource Font.Display}"
+                                   FontSize="24"
                                    FontWeight="Bold"
-                                   Foreground="{StaticResource Brush.TextPrimary}" />
-                        <Border Background="{StaticResource Brush.AccentSoft}" CornerRadius="6" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="占位面板"
-                                       FontSize="11"
-                                       FontWeight="SemiBold"
-                                       Foreground="{StaticResource Brush.Accent}" />
-                        </Border>
+                                   Foreground="{StaticResource Brush.TitleGold}"
+                                   Effect="{StaticResource Effect.GoldGlow}"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center" />
+                    </Grid>
+
+                    <StackPanel Margin="18,0,0,0" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding Title}"
+                                       FontSize="22"
+                                       FontWeight="Bold"
+                                       Foreground="{StaticResource Brush.TitleGold}"
+                                       Effect="{StaticResource Effect.TitleGlow}" />
+                            <Border Background="#171B1E" BorderBrush="#7A5A2B" BorderThickness="1"
+                                    CornerRadius="3" Padding="9,3" Margin="12,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="占位面板"
+                                           FontSize="10.5"
+                                           FontWeight="SemiBold"
+                                           Foreground="{StaticResource Brush.AccentBright}" />
+                            </Border>
+                        </StackPanel>
+                        <TextBlock Text="{Binding Tagline}"
+                                   FontSize="13"
+                                   Foreground="{StaticResource Brush.TextSecondary}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,7,0,0" />
                     </StackPanel>
-                    <TextBlock Text="{Binding Tagline}"
-                               FontSize="13"
-                               Foreground="{StaticResource Brush.TextSecondary}"
-                               TextWrapping="Wrap"
-                               Margin="0,5,0,0" />
                 </StackPanel>
+
+                <!-- 金色分隔线 -->
+                <Grid Margin="0,20,0,16">
+                    <Border Height="1" Background="{StaticResource Brush.AccentLine}" Opacity="0.75" VerticalAlignment="Center" />
+                    <Path Data="{StaticResource Icon.Diamond}" Width="9" Height="9" Stretch="Uniform"
+                          Fill="{StaticResource Brush.Accent}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Grid>
+
+                <!-- 规划模块 -->
+                <TextBlock Text="规划中的模块" Style="{StaticResource SectionLabelStyle}" />
+                <ItemsControl ItemsSource="{Binding PlannedModules}" Margin="0,10,0,0">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="{StaticResource Brush.PanelInset}"
+                                    BorderBrush="{StaticResource Brush.Border}"
+                                    BorderThickness="1"
+                                    CornerRadius="4"
+                                    Padding="14,11"
+                                    Margin="0,0,0,8">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Path Data="{StaticResource Icon.Diamond}" Width="9" Height="9" Stretch="Uniform"
+                                          Fill="{StaticResource Brush.Accent}" VerticalAlignment="Center" Margin="2,0,14,0" />
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="{Binding Name}"
+                                                   FontSize="14"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{StaticResource Brush.TextPrimary}" />
+                                        <TextBlock Text="{Binding Description}"
+                                                   FontSize="12.5"
+                                                   Foreground="{StaticResource Brush.TextSecondary}"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,4,0,0" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <TextBlock Text="{Binding FooterNote}"
+                           FontSize="12"
+                           Foreground="{StaticResource Brush.TextMuted}"
+                           TextWrapping="Wrap"
+                           Margin="0,11,0,0" />
             </StackPanel>
-
-            <Border Height="1" Background="{StaticResource Brush.Border}" Margin="0,20,0,16" />
-
-            <!-- 规划模块 -->
-            <TextBlock Text="规划中的模块" Style="{StaticResource SectionLabelStyle}" />
-            <ItemsControl ItemsSource="{Binding PlannedModules}" Margin="0,10,0,0">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <Border Background="{StaticResource Brush.SurfaceElevated}" CornerRadius="10" Padding="14,11" Margin="0,0,0,8">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <Ellipse Width="7" Height="7" Fill="{StaticResource Brush.Accent}" VerticalAlignment="Center" Margin="2,0,12,0" />
-                                <StackPanel Grid.Column="1">
-                                    <TextBlock Text="{Binding Name}"
-                                               FontSize="14"
-                                               FontWeight="SemiBold"
-                                               Foreground="{StaticResource Brush.TextPrimary}" />
-                                    <TextBlock Text="{Binding Description}"
-                                               FontSize="12.5"
-                                               Foreground="{StaticResource Brush.TextSecondary}"
-                                               TextWrapping="Wrap"
-                                               Margin="0,3,0,0" />
-                                </StackPanel>
-                            </Grid>
-                        </Border>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-
-            <TextBlock Text="{Binding FooterNote}"
-                       FontSize="12"
-                       Foreground="{StaticResource Brush.TextMuted}"
-                       TextWrapping="Wrap"
-                       Margin="0,10,0,0" />
-        </StackPanel>
+        </Grid>
     </Border>
 </UserControl>
