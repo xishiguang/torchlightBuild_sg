@@ -6,7 +6,7 @@ using TorchlightBuild.Core.Talents;
 namespace TorchlightBuild.Core.Items;
 
 /// <summary>
-/// 「计算」页词缀总览里的一条词缀（仅展示，不参与任何数值计算）。
+/// 「计算」页词缀总览里的一条词缀（既在右侧展示，也供左侧各计算行解析关联与来源明细）。
 /// 对应物品上的一个词条位：基础 / 固有 1 / 固有 2 / 随机 1 / 随机 2；未选词缀时 <see cref="IsEmpty"/> 为 true。
 /// </summary>
 public sealed record BuildAffixLine(
@@ -73,7 +73,7 @@ public sealed record BuildAffixList(
 /// <summary>
 /// 词缀总览收集器：把其他页签物品上的全部词缀汇总为 <see cref="BuildAffixList"/>，供「计算」页只读展示。
 /// <para>
-/// 规则：计算页当前<b>只展示词缀、不计算实际输出与生存</b>（规则后续填充）。
+/// 词缀列表为计算页各行提供统一的词缀输入（生命/护盾/魔力/四抗及 AffixStatCalculator 各行均基于该列表解析）。
 /// 三级层次：来源页签（角色 / 装备 …）→ 实际物品 → 物品上的词条。
 /// 已接入物品：角色页的 英雄特性（当前生效的特性 = 基础特性 + 已点亮/已选中的特性，每个特性作为一条词条：
 /// 档位徽标 `Lv.特性等级`、名称 = 特性名、文本 = 该等级档位的效果文本）与追忆 1 / 2 / 3

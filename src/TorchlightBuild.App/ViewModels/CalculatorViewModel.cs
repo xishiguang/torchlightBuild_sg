@@ -12,7 +12,7 @@ namespace TorchlightBuild.App.ViewModels;
 /// <summary>
 /// 「计算」页：左半边为「计算」层级树（计算 → 核心 / 生存 / 输出 → 各计算项），
 /// 右半边为汇总各来源页签物品词缀的三级可折叠列表（来源页签 → 实际物品 → 物品上的词条）。
-/// 生命、护盾、魔力与四种抗性已接入词缀列表计算，点击可查看来源明细；护甲与闪避基础值为 0；其余项暂为占位（<c>--</c>）。
+/// 全部计算行均已关联词缀列表中的相关词缀并计算数值，点击任意行可查看影响该行的词缀来源明细。
 /// </summary>
 public sealed class CalculatorViewModel : ObservableObject, IDisposable
 {
@@ -56,6 +56,35 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private readonly CalculatorStatValueViewModel _igniteDamageStat;
     private readonly CalculatorStatValueViewModel _traumaDamageStat;
     private readonly IReadOnlyList<CalculatorStatValueViewModel> _otherOutputStats;
+    private readonly Dictionary<DetailStatKind, CalculatorStatValueViewModel> _linkedStatVms = new();
+    private IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> _statResults = new Dictionary<CalcAffixStatRow, StatAffixResult>();
+
+    private static readonly IReadOnlyDictionary<DetailStatKind, CalcAffixStatRow> LinkedCalcRowMap = new Dictionary<DetailStatKind, CalcAffixStatRow>
+    {
+        [DetailStatKind.CoreOutput] = CalcAffixStatRow.CoreOutput,
+        [DetailStatKind.MoveSpeed] = CalcAffixStatRow.MoveSpeed,
+        [DetailStatKind.SkillRange] = CalcAffixStatRow.SkillRange,
+        [DetailStatKind.Armor] = CalcAffixStatRow.Armor,
+        [DetailStatKind.Evasion] = CalcAffixStatRow.Evasion,
+        [DetailStatKind.DamageReduction] = CalcAffixStatRow.DamageReduction,
+        [DetailStatKind.HitDamageReduction] = CalcAffixStatRow.HitDamageReduction,
+        [DetailStatKind.DotDamageReduction] = CalcAffixStatRow.DotDamageReduction,
+        [DetailStatKind.SpellDamage] = CalcAffixStatRow.SpellDamage,
+        [DetailStatKind.AttackDamage] = CalcAffixStatRow.AttackDamage,
+        [DetailStatKind.WitherDamage] = CalcAffixStatRow.WitherDamage,
+        [DetailStatKind.IgniteDamage] = CalcAffixStatRow.IgniteDamage,
+        [DetailStatKind.TraumaDamage] = CalcAffixStatRow.TraumaDamage,
+        [DetailStatKind.Strength] = CalcAffixStatRow.Strength,
+        [DetailStatKind.Intelligence] = CalcAffixStatRow.Intelligence,
+        [DetailStatKind.Dexterity] = CalcAffixStatRow.Dexterity,
+        [DetailStatKind.DamageBonus] = CalcAffixStatRow.DamageBonus,
+        [DetailStatKind.ExtraDamageBonus] = CalcAffixStatRow.ExtraDamageBonus,
+        [DetailStatKind.CastsPerSecond] = CalcAffixStatRow.CastsPerSecond,
+        [DetailStatKind.CastSpeedBonus] = CalcAffixStatRow.CastSpeedBonus,
+        [DetailStatKind.ExtraCastSpeedBonus] = CalcAffixStatRow.ExtraCastSpeedBonus,
+        [DetailStatKind.SpellCritChance] = CalcAffixStatRow.SpellCritChance,
+        [DetailStatKind.SpellCritDamage] = CalcAffixStatRow.SpellCritDamage,
+    };
     private IReadOnlyList<CalculatorSkillOptionViewModel> _skillOptions = Array.Empty<CalculatorSkillOptionViewModel>();
     private CalculatorSkillOptionViewModel? _selectedSkill;
     private bool _isShowingIrrelevantStats;
@@ -117,27 +146,25 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 "#C478F2",
                 new[]
                 {
-                    Placeholder("输出", "#F27A4A"),
-                    Placeholder("生存", "#58D6A4"),
-                    Placeholder("移动速度", "#58C6FF"),
-                    Placeholder("技能范围", "#E8C478"),
+                    LinkedStat(DetailStatKind.CoreOutput, "输出", "#F27A4A", "综合输出倍率 =（1 + 通用增伤%）× 额外通用伤害乘区"),
+                    LinkedStat(DetailStatKind.CoreSurvival, "生存", "#58D6A4", "有效生命池 = 最终生命 + 最终护盾"),
+                    LinkedStat(DetailStatKind.MoveSpeed, "移动速度", "#58C6FF", "移动速度 = 6.5 ×（1 + 移动速度提高%）× 额外乘区（米/秒）"),
+                    LinkedStat(DetailStatKind.SkillRange, "技能范围", "#E8C478", "技能范围 = 100% ×（1 + 技能范围提高%）× 额外乘区"),
                 }),
             new CalculatorStatGroupViewModel(
                 "生存",
                 "#58D6A4",
                 new[]
                 {
-                    Placeholder("一击线", "#FF6B6D"),
+                    LinkedStat(DetailStatKind.OneShotLine, "一击线", "#FF6B6D", "一击承受线估算 = 有效生命池 ÷ [（1 − 护甲物理减伤率）×（1 − 词缀减伤率）]"),
                     _lifeStat,
                     _shieldStat,
                     _manaStat,
-                    new CalculatorStatValueViewModel("护甲", "#D6A85A", valueText: "0",
-                        toolTipText: "护甲：基础值为 0，词缀计算逻辑待接入"),
-                    new CalculatorStatValueViewModel("闪避", "#58D6A4", valueText: "0",
-                        toolTipText: "闪避：基础值为 0，词缀计算逻辑待接入"),
-                    Placeholder("减伤", "#58D6A4"),
-                    Placeholder("击中减伤", "#58C6FF"),
-                    Placeholder("持续减伤", "#58C6FF"),
+                    LinkedStat(DetailStatKind.Armor, "护甲", "#D6A85A", "护甲：基础值 0，计入护甲值、该装备护甲值与护甲和闪避值词缀"),
+                    LinkedStat(DetailStatKind.Evasion, "闪避", "#58D6A4", "闪避：基础值 0，计入闪避值、该装备闪避值与护甲和闪避值词缀"),
+                    LinkedStat(DetailStatKind.DamageReduction, "减伤", "#58D6A4", "减伤：通用「受到的伤害」负向词缀按乘区折算"),
+                    LinkedStat(DetailStatKind.HitDamageReduction, "击中减伤", "#58C6FF", "击中减伤：受到的元素/物理/攻击/法术等类型伤害负向词缀按乘区折算"),
+                    LinkedStat(DetailStatKind.DotDamageReduction, "持续减伤", "#58C6FF", "持续减伤：「受到的持续伤害」负向词缀按乘区折算"),
                     _resistanceStats[0],
                     _resistanceStats[1],
                     _resistanceStats[2],
@@ -145,23 +172,23 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 }),
         };
 
-        _attackDamageStat = new CalculatorStatValueViewModel("攻击伤害", "#F27A4A", toolTipText: "攻击伤害：计算逻辑待接入（由所选技能类型决定是否显示）");
-        _spellDamageStat = new CalculatorStatValueViewModel("法术伤害", "#7C8CFF", toolTipText: "法术伤害：计算逻辑待接入（由所选技能类型决定是否显示）");
-        _witherDamageStat = new CalculatorStatValueViewModel("凋零伤害", "#C478F2", toolTipText: "凋零伤害：身上具备基础凋零伤害词缀时显示（或勾选「是否显示无关属性」）");
-        _igniteDamageStat = new CalculatorStatValueViewModel("点燃伤害", "#FF7A45", toolTipText: "点燃伤害：身上具备基础点燃伤害词缀时显示（或勾选「是否显示无关属性」）");
-        _traumaDamageStat = new CalculatorStatValueViewModel("创伤伤害", "#D64545", toolTipText: "创伤伤害：身上具备基础创伤伤害词缀时显示（或勾选「是否显示无关属性」）");
+        _attackDamageStat = LinkedStat(DetailStatKind.AttackDamage, "攻击伤害", "#F27A4A", "攻击伤害：按「攻击伤害」普通与额外增伤词缀汇总综合增益（由所选技能类型决定是否显示）");
+        _spellDamageStat = LinkedStat(DetailStatKind.SpellDamage, "法术伤害", "#7C8CFF", "法术伤害：按「法术伤害」普通与额外增伤词缀汇总综合增益（由所选技能类型决定是否显示）");
+        _witherDamageStat = LinkedStat(DetailStatKind.WitherDamage, "凋零伤害", "#C478F2", "凋零伤害：汇总「凋零伤害」增伤并关联基础凋零点伤词缀（身上具备基础凋零伤害词缀时显示，或勾选无关属性）");
+        _igniteDamageStat = LinkedStat(DetailStatKind.IgniteDamage, "点燃伤害", "#FF7A45", "点燃伤害：汇总「点燃伤害」增伤并关联基础点燃点伤词缀（身上具备基础点燃伤害词缀时显示，或勾选无关属性）");
+        _traumaDamageStat = LinkedStat(DetailStatKind.TraumaDamage, "创伤伤害", "#D64545", "创伤伤害：汇总「创伤伤害」增伤并关联基础创伤点伤词缀（身上具备基础创伤伤害词缀时显示，或勾选无关属性）");
         _otherOutputStats = new[]
         {
-            Placeholder("力量", "#E5484D"),
-            Placeholder("智慧", "#58C6FF"),
-            Placeholder("敏捷", "#58D6A4"),
-            Placeholder("伤害加成", "#E8C478"),
-            Placeholder("额外伤害加成", "#E8C478"),
-            Placeholder("每秒施法速度", "#7C8CFF"),
-            Placeholder("施法速度加成", "#7C8CFF"),
-            Placeholder("额外施法速度加成", "#7C8CFF"),
-            Placeholder("法术暴击率", "#F2C94C"),
-            Placeholder("法术暴击伤害", "#F2994A"),
+            LinkedStat(DetailStatKind.Strength, "力量", "#E5484D", "力量：基础力量 + 固定力量词缀后乘百分比提高"),
+            LinkedStat(DetailStatKind.Intelligence, "智慧", "#58C6FF", "智慧：基础智慧 + 固定智慧词缀后乘百分比提高"),
+            LinkedStat(DetailStatKind.Dexterity, "敏捷", "#58D6A4", "敏捷：基础敏捷 + 固定敏捷词缀后乘百分比提高"),
+            LinkedStat(DetailStatKind.DamageBonus, "伤害加成", "#E8C478", "伤害加成：通用「伤害」非额外百分比词缀合计"),
+            LinkedStat(DetailStatKind.ExtraDamageBonus, "额外伤害加成", "#E8C478", "额外伤害加成：通用「伤害」额外词缀独立相乘折算总增益"),
+            LinkedStat(DetailStatKind.CastsPerSecond, "每秒施法速度", "#7C8CFF", "每秒施法速度 = 所选技能基础施法速度 ×（1 + 提高%）× 额外乘区"),
+            LinkedStat(DetailStatKind.CastSpeedBonus, "施法速度加成", "#7C8CFF", "施法速度加成：非额外施法速度与攻击与施法速度百分比合计"),
+            LinkedStat(DetailStatKind.ExtraCastSpeedBonus, "额外施法速度加成", "#7C8CFF", "额外施法速度加成：额外施法速度词缀独立相乘折算总增益"),
+            LinkedStat(DetailStatKind.SpellCritChance, "法术暴击率", "#F2C94C", "法术暴击率：由（基础 500 + 固定暴击值）×（1+暴击值提高%）÷ 100 换算（上限 100%）"),
+            LinkedStat(DetailStatKind.SpellCritDamage, "法术暴击伤害", "#F2994A", "法术暴击伤害：基础 150% + 法术/通用暴击伤害词缀百分点"),
         };
 
         RebuildSkillOptions();
@@ -170,8 +197,15 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         Rebuild();
     }
 
-    private static CalculatorStatValueViewModel Placeholder(string name, string accentHex)
-        => new(name, accentHex);
+    private CalculatorStatValueViewModel LinkedStat(DetailStatKind kind, string name, string accentHex, string toolTip)
+    {
+        var vm = new CalculatorStatValueViewModel(
+            name, accentHex, valueText: "--", isClickable: true,
+            toolTipText: toolTip + "；点击查看关联的词缀明细",
+            onClick: () => OpenDetail(kind));
+        _linkedStatVms[kind] = vm;
+        return vm;
+    }
 
     /// <summary>「计算」根节点标题。</summary>
     public string CalcRootTitle => "计算";
@@ -473,6 +507,31 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         LightningResistance,
         ColdResistance,
         ErosionResistance,
+        CoreOutput,
+        CoreSurvival,
+        MoveSpeed,
+        SkillRange,
+        OneShotLine,
+        Armor,
+        Evasion,
+        DamageReduction,
+        HitDamageReduction,
+        DotDamageReduction,
+        SpellDamage,
+        AttackDamage,
+        WitherDamage,
+        IgniteDamage,
+        TraumaDamage,
+        Strength,
+        Intelligence,
+        Dexterity,
+        DamageBonus,
+        ExtraDamageBonus,
+        CastsPerSecond,
+        CastSpeedBonus,
+        ExtraCastSpeedBonus,
+        SpellCritChance,
+        SpellCritDamage,
     }
 
     private DetailStatKind _openDetailKind = DetailStatKind.Life;
@@ -538,6 +597,22 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             _resistanceStats[i].ValueText = $"{FormatNumber(r.EffectiveValue)}% / {FormatNumber(r.Cap)}%";
         }
 
+        Skill? selectedSkill = SelectedSkill is { } sel ? SkillDatabase.Default.Find(sel.SkillId) : null;
+        _statResults = AffixStatCalculator.Calculate(_state, list, selectedSkill, SelectedSkill?.Level ?? 0);
+        foreach ((DetailStatKind kind, CalcAffixStatRow calcRow) in LinkedCalcRowMap)
+        {
+            _linkedStatVms[kind].ValueText = _statResults[calcRow].ValueText;
+        }
+
+        long pool = _lastLife.RoundedMaxLife + _lastShield.RoundedMaxShield;
+        _linkedStatVms[DetailStatKind.CoreSurvival].ValueText = pool.ToString(CultureInfo.InvariantCulture);
+
+        double armorValue = _statResults[CalcAffixStatRow.Armor].ResultValue;
+        double armorReduction = Math.Min(ArmorFormula.PlayerReduction(armorValue, _state.EnemyLevel), GameConstants.ArmorDamageReductionCap);
+        double wordReduction = Math.Clamp(_statResults[CalcAffixStatRow.DamageReduction].ResultValue / 100.0, 0, 0.95);
+        double oneShotLine = pool / Math.Max(0.05, (1 - armorReduction) * (1 - wordReduction));
+        _linkedStatVms[DetailStatKind.OneShotLine].ValueText = ((long)Math.Round(oneShotLine, MidpointRounding.AwayFromZero)).ToString(CultureInfo.InvariantCulture);
+
         if (IsDetailOpen)
         {
             RefreshDetailContent();
@@ -597,6 +672,19 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             DetailEmptyHint = "当前词缀列表中暂无影响最大魔力的词缀（如「+180 最大魔力」「+8% 最大魔力」）。";
             DetailContributions = mana.Contributions.Select(AffixContributionDetailViewModel.FromMana).ToList();
         }
+        else if (_openDetailKind == DetailStatKind.CoreSurvival && _lastLife is { } lifePool && _lastShield is { } shieldPool)
+        {
+            ApplyCoreSurvivalDetail(lifePool, shieldPool);
+        }
+        else if (_openDetailKind == DetailStatKind.OneShotLine && _lastLife is { } oneLife && _lastShield is { } oneShield)
+        {
+            ApplyOneShotDetail(oneLife, oneShield);
+        }
+        else if (LinkedCalcRowMap.TryGetValue(_openDetailKind, out CalcAffixStatRow calcRow)
+            && _statResults.TryGetValue(calcRow, out StatAffixResult? statResult))
+        {
+            ApplyStatAffixDetail(statResult, _linkedStatVms[_openDetailKind].AccentHexValue);
+        }
         else if (_lastResistances is not null)
         {
             ResistanceItemResult? res = _openDetailKind switch
@@ -633,6 +721,98 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         DetailFormulaHint = "公式：抗性上限 = min(60% + 抗性上限词缀合计, 90%)；有效抗性 = min(基础抗性 0 + 词缀抗性合计, 当前抗性上限)。标有「上限」徽标的词缀仅提高上限。";
         DetailEmptyHint = $"当前词缀列表中暂无影响{res.Name}的词缀（如「+20% 火焰抗性」「+15% 元素抗性」「+2% 抗性上限」）。";
         DetailContributions = res.Contributions.Select(AffixContributionDetailViewModel.FromResistance).ToList();
+    }
+
+
+    private void ApplyCoreSurvivalDetail(LifeCalculationResult life, ShieldCalculationResult shield)
+    {
+        long pool = life.RoundedMaxLife + shield.RoundedMaxShield;
+        DetailTitle = "生存 · 词缀影响明细";
+        DetailAccentBrush = ToBrush("#58D6A4");
+        DetailBaseLabel = "基础生命池";
+        DetailBaseValueText = FormatNumber(life.BaseLife);
+        DetailBaseFormulaText = $"基础生命 {life.BaseLife:0.#}（37 + 等级 {life.Level} × 13）+ 基础护盾 0";
+        DetailFlatLabel = "生命/护盾固定值";
+        DetailFlatSubText = "两者固定值词缀合计之和（各自乘区前）";
+        DetailFlatTotalText = FormatSigned(life.FlatTotal + shield.FlatTotal);
+        DetailPercentLabel = "生命 / 护盾提高";
+        DetailPercentTotalText = $"{FormatSigned(life.PercentTotal)}% / {FormatSigned(shield.PercentTotal)}%";
+        DetailPercentSubText = "分别放大后再相加得到生命池";
+        DetailResultLabel = "有效生命池";
+        DetailResultText = pool.ToString(CultureInfo.InvariantCulture);
+        DetailResultSubText = "最终生命 + 最终护盾";
+        DetailFormulaHint = "公式：生存（有效生命池）= 最终生命 + 最终护盾（各自按「（基础 + 固定值）×（1 + 百分比）」计算后取整相加）。徽标「生命 / 护盾」区分词缀影响的子项；护甲、闪避、抗性与减伤词缀请见对应子行明细。";
+        DetailEmptyHint = "当前词缀列表中暂无影响生命或护盾的词缀。";
+        DetailContributions = AffixStatCalculator.CombinePoolContributions(life, shield)
+            .Select(c => AffixContributionDetailViewModel.FromStatAffix(c,
+                brushHexOverride: c.CustomLabel == "生命" ? LifeAccentHex : ShieldAccentHex))
+            .ToList();
+    }
+
+    private void ApplyOneShotDetail(LifeCalculationResult life, ShieldCalculationResult shield)
+    {
+        long pool = life.RoundedMaxLife + shield.RoundedMaxShield;
+        double armorValue = _statResults[CalcAffixStatRow.Armor].ResultValue;
+        double armorReduction = Math.Min(ArmorFormula.PlayerReduction(armorValue, _state.EnemyLevel), GameConstants.ArmorDamageReductionCap);
+        double wordReductionPercent = _statResults[CalcAffixStatRow.DamageReduction].ResultValue;
+        double wordReduction = Math.Clamp(wordReductionPercent / 100.0, 0, 0.95);
+        double oneShot = pool / Math.Max(0.05, (1 - armorReduction) * (1 - wordReduction));
+        long rounded = (long)Math.Round(oneShot, MidpointRounding.AwayFromZero);
+
+        DetailTitle = "一击线 · 词缀影响明细";
+        DetailAccentBrush = ToBrush("#FF6B6D");
+        DetailBaseLabel = "有效生命池";
+        DetailBaseValueText = pool.ToString(CultureInfo.InvariantCulture);
+        DetailBaseFormulaText = $"最终生命 {life.RoundedMaxLife} + 最终护盾 {shield.RoundedMaxShield}";
+        DetailFlatLabel = "护甲物理减伤率";
+        DetailFlatTotalText = $"{FormatNumber(armorReduction * 100)}%";
+        DetailFlatSubText = $"最终护甲 {FormatNumber(armorValue)}，敌人 Lv.{_state.EnemyLevel}，上限 80%";
+        DetailPercentLabel = "词缀减伤率";
+        DetailPercentTotalText = $"{FormatNumber(wordReductionPercent)}%";
+        DetailPercentSubText = "通用「受到的伤害」减伤词缀折算";
+        DetailResultLabel = "一击承受线（估算）";
+        DetailResultText = rounded.ToString(CultureInfo.InvariantCulture);
+        DetailResultSubText = "生命池 ÷ [(1−护甲减伤)×(1−减伤)]";
+        DetailFormulaHint = "公式：一击线 = 有效生命池 ÷ [（1 − 护甲物理减伤率）×（1 − 词缀减伤率）]，护甲减伤率按护甲公式对物理伤害计算（上限 80%）。下方合并列出生命、护盾、护甲与通用减伤的关联词缀。";
+
+        var combined = new List<AffixContributionDetailViewModel>();
+        foreach (StatAffixContribution c in AffixStatCalculator.CombinePoolContributions(life, shield))
+        {
+            combined.Add(AffixContributionDetailViewModel.FromStatAffix(c,
+                brushHexOverride: c.CustomLabel == "生命" ? LifeAccentHex : ShieldAccentHex));
+        }
+        foreach (StatAffixContribution c in _statResults[CalcAffixStatRow.Armor].Contributions)
+        {
+            combined.Add(AffixContributionDetailViewModel.FromStatAffix(c with { CustomLabel = "护甲" }, brushHexOverride: "#D6A85A"));
+        }
+        foreach (StatAffixContribution c in _statResults[CalcAffixStatRow.DamageReduction].Contributions)
+        {
+            combined.Add(AffixContributionDetailViewModel.FromStatAffix(c));
+        }
+
+        DetailEmptyHint = "当前词缀列表中暂无生命、护盾、护甲或减伤相关词缀。";
+        DetailContributions = combined;
+    }
+
+    private void ApplyStatAffixDetail(StatAffixResult res, string accentHex)
+    {
+        DetailTitle = $"{res.Name} · 词缀影响明细";
+        DetailAccentBrush = ToBrush(accentHex);
+        DetailBaseLabel = res.BaseLabel;
+        DetailBaseValueText = res.BaseValueText;
+        DetailBaseFormulaText = res.BaseFormulaText;
+        DetailFlatLabel = res.FlatLabel;
+        DetailFlatSubText = res.FlatSubText;
+        DetailFlatTotalText = res.FlatTotalText;
+        DetailPercentLabel = res.PercentLabel;
+        DetailPercentSubText = res.PercentSubText;
+        DetailPercentTotalText = res.PercentTotalText;
+        DetailResultLabel = res.ResultLabel;
+        DetailResultText = res.ValueText;
+        DetailResultSubText = res.ResultSubText;
+        DetailFormulaHint = res.FormulaHint;
+        DetailEmptyHint = res.EmptyHint;
+        DetailContributions = res.Contributions.Select(c => AffixContributionDetailViewModel.FromStatAffix(c)).ToList();
     }
 
     private static string FormatNumber(double value)
@@ -734,8 +914,7 @@ public sealed class AffixGroupViewModel : ObservableObject
 }
 
 /// <summary>
-/// 计算页左半边「计算值」单项（名称 + 数值 + 左侧色条）。
-/// 生命、护盾与魔力已接入计算并可通过 <see cref="ClickCommand"/> 打开来源明细；护甲 / 闪避显示基础值 0，四抗暂为占位文本 <c>--</c>。
+/// 计算页左半边「计算」树叶节点单项（名称 + 数值 + 左侧色条）；全部行均可通过 <see cref="ClickCommand"/> 打开关联词缀明细。
 /// </summary>
 /// <summary>「计算」页「选择技能」下拉框的一项：技能栏中已配置的一个主动技能。</summary>
 public sealed class CalculatorSkillOptionViewModel
@@ -899,6 +1078,11 @@ public sealed class AffixContributionDetailViewModel
     public static AffixContributionDetailViewModel FromShield(ShieldAffixContribution c)
         => new(c.SourceTab, c.ItemTitle, c.SlotLabel, c.TierBadge, c.AffixName, c.Text,
             c.KindLabel, c.IsPercent, c.Value, c.TotalValue, c.Multiplier);
+
+    public static AffixContributionDetailViewModel FromStatAffix(StatAffixContribution c, string? brushHexOverride = null)
+        => new(c.SourceTab, c.ItemTitle, c.SlotLabel, c.TierBadge, c.AffixName, c.Text,
+            c.KindLabel, c.IsPercent, c.Value, c.TotalValue, c.Multiplier,
+            brushHexOverride ?? c.KindBrushHex);
 
     public static AffixContributionDetailViewModel FromResistance(ResistanceContribution c)
         => new(c.SourceTab, c.ItemTitle, c.SlotLabel, c.TierBadge, c.AffixName, c.Text,

@@ -92,7 +92,7 @@
             </Setter>
         </Style>
 
-        <!-- 「计算」树叶节点词条行（点击已接入项查看明细） -->
+        <!-- 「计算」树叶节点词条行（点击任意行查看关联词缀明细） -->
         <DataTemplate x:Key="CalcStatLeafTemplate">
             <Button Command="{Binding ClickCommand}" IsEnabled="{Binding IsClickable}"
                     Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,0,7"
@@ -346,16 +346,18 @@
     </UserControl.Resources>
 
     <Grid>
+        <!-- 主体布局容器（独立行定义），明细弹窗置于外层根 Grid 之上以铺满整页并垂直居中 -->
+        <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
         <!-- 页头 -->
         <Grid Grid.Row="0" Margin="2,0,0,14">
             <StackPanel>
                 <TextBlock Text="计算" Style="{StaticResource PageTitleStyle}" />
-                <TextBlock Text="左半边为计算值面板（生命、护盾、魔力与四种抗性已接入计算，点击查看来源明细；护甲与闪避基础值为 0）；右半边汇总展示其他页签物品的词缀列表。"
+                <TextBlock Text="左半边为「计算」面板（所有行均已关联右栏词缀计算数值，点击任意行可查看关联词缀明细）；右半边汇总展示其他页签物品的词缀列表。"
                            Style="{StaticResource PageSubtitleStyle}" />
             </StackPanel>
         </Grid>
@@ -475,10 +477,10 @@
                         </StackPanel>
                         <Border HorizontalAlignment="Right" VerticalAlignment="Center"
                                 Background="{StaticResource Brush.AccentSoft}" CornerRadius="6" Padding="8,3">
-                            <TextBlock Text="生命/护盾/魔力/抗性已接入" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Brush.Accent}" />
+                            <TextBlock Text="全行已关联词缀" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Brush.Accent}" />
                         </Border>
                     </Grid>
-                    <TextBlock Text="核心分类与输出公式待接入；生命、护盾、魔力与四种抗性已按右栏词缀计算，点击行可查看来源明细。"
+                    <TextBlock Text="所有行均已关联右栏词缀列表计算数值；点击任意行可查看影响该行的词缀来源与公式明细。"
                                FontSize="12" Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap" Margin="0,0,0,12" />
 
                     <!-- 选择技能 + 是否显示无关属性 -->
@@ -602,14 +604,15 @@
                         </StackPanel>
                     </Border>
 
-                    <TextBlock Text="提示：已接入项随右栏词缀列表与角色等级自动更新；抗性显示为「有效抗性 / 当前上限」（默认上限 60%，上限词缀最高提至 90%）。"
+                    <TextBlock Text="提示：所有行均已关联右栏词缀列表与角色等级自动更新；抗性显示为「有效抗性 / 当前上限」（默认上限 60%，上限词缀最高提至 90%）。"
                                FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap" Margin="2,10,0,0" />
                 </StackPanel>
             </Border>
         </Grid>
+        </Grid>
 
-        <!-- ==================== 生命 / 魔力明细弹窗：查看影响属性来源词缀 ==================== -->
-        <Grid Grid.Row="0" Grid.RowSpan="2" Panel.ZIndex="50"
+        <!-- ==================== 词缀影响明细弹窗：查看影响属性来源词缀 ==================== -->
+        <Grid Panel.ZIndex="50"
               Visibility="{Binding IsDetailOpen, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed, TargetNullValue=Collapsed}">
             <Button Background="Transparent" BorderThickness="0" Command="{Binding CloseDetailCommand}"
                     Cursor="Arrow" ToolTip="点击空白处关闭">

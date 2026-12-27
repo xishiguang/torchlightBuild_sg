@@ -1,0 +1,312 @@
+using TorchlightBuild.Core;
+using TorchlightBuild.Core.Calculation;
+using TorchlightBuild.Core.Items;
+using TorchlightBuild.Core.Skills;
+using Xunit;
+
+namespace TorchlightBuild.Core.Tests;
+
+public class AffixStatCalculatorTests
+{
+    private static BuildAffixList ListOf(params (string Slot, string Badge, string Text)[] lines)
+    {
+        var group = new BuildAffixGroup(
+            SourceTab: "装备",
+            SourceBadge: "测试",
+            ItemTitle: "测试装备",
+            ItemSubtitle: "",
+            AccentHex: "#FFFFFF",
+            Lines: lines
+                .Select(l => new BuildAffixLine(l.Slot, l.Badge, "测试词缀", l.Text, IsEmpty: false))
+                .ToList());
+        return new BuildAffixList(new[] { group }, Array.Empty<BuildAffixTab>(), 1, group.AffixCount, 0);
+    }
+
+    private static StatAffixResult One(CalcAffixStatRow row, BuildAffixList list, Skill? skill = null, int level = 0)
+    {
+        var results = AffixStatCalculator.Calculate(new BuildState { Strength = 0 }, list, skill, level);
+        return results[row];
+    }
+
+    [Fact]
+    public void ReturnsAll23Rows_WithEmptyContributionsWhenListEmpty()
+    {
+        var results = AffixStatCalculator.Calculate(new BuildState(), BuildAffixList.Empty);
+        Assert.Equal(23, results.Count);
+        foreach (CalcAffixStatRow row in Enum.GetValues<CalcAffixStatRow>())
+        {
+            StatAffixResult r = results[row];
+            Assert.Equal(row, r.Row);
+            Assert.False(string.IsNullOrWhiteSpace(r.ValueText));
+            Assert.Empty(r.Contributions);
+            Assert.False(string.IsNullOrWhiteSpace(r.FormulaHint));
+        }
+    }
+
+    [Fact]
+    public void MoveSpeed_AppliesPercentAndExtra_Multipliers()
+    {
+        BuildAffixList list = ListOf(
+            ("前缀 1", "T1", "+10% 移动速度"),
+            ("后缀 1", "T2", "额外 +20% 移动速度"),
+            ("后缀 2", "T2", "+5% 召唤物移动速度"));
+        StatAffixResult r = One(CalcAffixStatRow.MoveSpeed, list);
+
+        Assert.Equal(10, r.PercentTotal, 6);
+        Assert.Equal(1.2, r.ExtraFactor, 6);
+        Assert.Equal(6.5 * 1.1 * 1.2, r.ResultValue, 6);
+        Assert.Equal(2, r.Contributions.Count);
+    }
+
+    [Fact]
+    public void SkillRange_OnlyMatchesGenericSkillRangeLabel()
+    {
+        BuildAffixList list = ListOf(
+            ("小天赋", "1/1 点", "+6% 技能范围"),
+            ("后缀 1", "T1", "+12% 地面技能范围"),
+            ("后缀 2", "T1", "+10% 攻击技能范围"));
+        StatAffixResult r = One(CalcAffixStatRow.SkillRange, list);
+
+        Assert.Single(r.Contributions);
+        Assert.Equal(6, r.PercentTotal, 6);
+        Assert.Equal(106, r.ResultValue, 6);
+    }
+
+    [Fact]
+    public void Armor_IncludesArmorAndCompound_ExcludesPenetration()
+    {
+        BuildAffixList list = ListOf(
+            ("固有 1", "", "+450 护甲值"),
+            ("前缀 1", "T1", "+(10-13)% 护甲值"),
+            ("前缀 2", "T1", "+200 点护甲和闪避值"),
+            ("固有 2", "", "+500 该装备护甲值"),
+            ("后缀 1", "T1", "+8% 护甲减伤穿透"),
+            ("后缀 2", "T1", "+20% 召唤物护甲值"),
+            ("后缀 3", "T1", "+25% 护甲有效率"));
+
+        StatAffixResult r = One(CalcAffixStatRow.Armor, list);
+        Assert.Equal(1150, r.FlatTotal, 6);
+        Assert.Equal(13, r.PercentTotal, 6);
+        Assert.Equal((0 + 1150) * 1.13, r.ResultValue, 6);
+        Assert.Equal("1300", r.ValueText);
+
+        // 复合词缀同时计入闪避
+        StatAffixResult evasion = One(CalcAffixStatRow.Evasion, ListOf(("前缀 2", "T1", "+200 点护甲和闪避值"), ("后缀 1", "T1", "+300 闪避值"), ("后缀 2", "T1", "+20% 闪避值")));
+        Assert.Equal(500, evasion.FlatTotal, 6);
+        Assert.Equal(20, evasion.PercentTotal, 6);
+        Assert.Equal("600", evasion.ValueText);
+    }
+
+    [Fact]
+    public void Reductions_OnlyNegativeSelfDamageTaken_AndMultiplyIndependently()
+    {
+        BuildAffixList list = ListOf(
+            ("词缀 1", "", "额外 -15% 受到的伤害"),
+            ("词缀 2", "", "额外 (-20--12)% 受到的伤害"),
+            ("词缀 3", "", "低魔时，额外 (-10--8)% 受到的伤害"),
+            ("词缀 4", "", "坚韧祝福达到上限时，+(10-13)% 受到的伤害"),
+            ("词缀 5", "", "召唤物额外 -90% 受到的伤害"),
+            ("词缀 6", "", "周围 1 米内的敌人额外 -30% 受到的伤害"),
+            ("词缀 7", "", "8% 受到的伤害转移至随机召唤物"));
+
+        StatAffixResult r = One(CalcAffixStatRow.DamageReduction, list);
+        Assert.Equal(3, r.Contributions.Count);
+        Assert.Equal(35, r.FlatTotal, 6); // 原始加总 15 + 12 + 8 = 35
+        double expectedRate = (1 - 0.85 * 0.88 * 0.92) * 100;
+        Assert.Equal(expectedRate, r.ResultValue, 6);
+        Assert.All(r.Contributions, c => Assert.True(c.IsPercent));
+    }
+
+    [Fact]
+    public void HitAndDotReductions_SeparateScopes()
+    {
+        BuildAffixList list = ListOf(
+            ("词缀 1", "", "额外 -20% 受到的物理伤害"),
+            ("词缀 2", "", "额外 -15% 受到的火焰与闪电伤害"),
+            ("词缀 3", "", "额外 -10% 受到的伤害"),
+            ("词缀 4", "", "额外 -25% 受到的持续伤害"),
+            ("词缀 5", "", "8% 受到的物理伤害转化为冰冷伤害"));
+
+        StatAffixResult hit = One(CalcAffixStatRow.HitDamageReduction, list);
+        Assert.Equal(2, hit.Contributions.Count);
+        Assert.Equal((1 - 0.8 * 0.85) * 100, hit.ResultValue, 6);
+
+        StatAffixResult dot = One(CalcAffixStatRow.DotDamageReduction, list);
+        Assert.Single(dot.Contributions);
+        Assert.Equal(25, dot.ResultValue, 6);
+    }
+
+    [Fact]
+    public void SpellAndAttackDamage_AggregateOnlyMatchingLabel()
+    {
+        BuildAffixList list = ListOf(
+            ("词缀 1", "", "+10% 法术伤害"),
+            ("词缀 2", "", "额外 +20% 法术伤害"),
+            ("词缀 3", "", "+8% 法术暴击伤害"),
+            ("词缀 4", "", "+6% 攻击伤害"),
+            ("词缀 5", "", "+5% 召唤物法术伤害"));
+
+        StatAffixResult spell = One(CalcAffixStatRow.SpellDamage, list);
+        Assert.Equal(2, spell.Contributions.Count);
+        Assert.Equal(10, spell.FlatTotal, 6);
+        Assert.Equal("+32%", spell.ValueText);
+
+        StatAffixResult attack = One(CalcAffixStatRow.AttackDamage, list);
+        Assert.Single(attack.Contributions);
+        Assert.Equal("+6%", attack.ValueText);
+    }
+
+    [Fact]
+    public void IgniteDamage_LinksBasePointDamageAndBonus()
+    {
+        BuildAffixList list = ListOf(
+            ("词缀 1", "", "附加 100 - 200 基础点燃伤害"),
+            ("词缀 2", "", "+30% 点燃伤害"),
+            ("词缀 3", "", "额外 +50% 点燃伤害"));
+
+        StatAffixResult r = One(CalcAffixStatRow.IgniteDamage, list);
+        Assert.Equal(3, r.Contributions.Count);
+        Assert.Equal("150", r.BaseValueText);
+        Assert.Equal(95, r.ResultValue, 6);
+        Assert.Equal("+95%", r.ValueText);
+        Assert.Contains(r.Contributions, c => c.Kind == StatAffixContributionKind.BaseDamage && c.IsPercent == false && c.KindLabel == "点伤");
+    }
+
+    [Fact]
+    public void Attributes_HandleCompound_AndRejectPerPointDenominator()
+    {
+        BuildAffixList list = ListOf(
+            ("固有 1", "", "+85 点力量与智慧"),
+            ("后缀 1", "T1", "+16 力量"),
+            ("后缀 2", "T1", "+10% 力量"),
+            ("小天赋", "1/1 点", "每 24 点敏捷， +1% 闪避"),
+            ("后缀 3", "T1", "+12 敏捷"));
+
+        StatAffixResult str = One(CalcAffixStatRow.Strength, list);
+        Assert.Equal(101, str.FlatTotal, 6); // 85 + 16
+        Assert.Equal("111", str.ValueText); // 101 * 1.1 = 111.1 → 111
+
+        StatAffixResult intl = One(CalcAffixStatRow.Intelligence, list);
+        Assert.Equal("85", intl.ValueText);
+
+        StatAffixResult dex = One(CalcAffixStatRow.Dexterity, list);
+        Assert.Equal("12", dex.ValueText); // 不含「每 24 点敏捷」中的 24
+
+        // BuildState 力量默认 300 作为基础值计入（16 固定 + 基础 300 = 316，无百分比词缀时）
+        Assert.Equal("316", AffixStatCalculator.Calculate(new BuildState(), ListOf(("词缀 1", "", "召唤物伤害 +5%，+16 力量")))[CalcAffixStatRow.Strength].ValueText);
+    }
+
+    [Fact]
+    public void DamageBonus_And_ExtraDamageBonus_AreSeparated()
+    {
+        BuildAffixList list = ListOf(
+            ("小天赋", "3/3 点", "+9% 伤害"),
+            ("后缀 1", "T1", "+18% 伤害"),
+            ("后缀 2", "T1", "额外 +30% 伤害"),
+            ("后缀 3", "T1", "额外 +20% 伤害"));
+
+        StatAffixResult bonus = One(CalcAffixStatRow.DamageBonus, list);
+        Assert.Equal(2, bonus.Contributions.Count);
+        Assert.Equal(45, bonus.ResultValue, 6); // 9*3 + 18 = 45
+        Assert.Equal("+45%", bonus.ValueText);
+
+        StatAffixResult extra = One(CalcAffixStatRow.ExtraDamageBonus, list);
+        Assert.Equal(2, extra.Contributions.Count);
+        Assert.Equal(56, extra.ResultValue, 4); // 1.3*1.2 - 1 = 56%
+        Assert.Equal("+56%", extra.ValueText);
+    }
+
+    [Fact]
+    public void CastSpeed_Rows_UseSelectedSkillBaseSpeed()
+    {
+        var skill = new Skill("TestCast", "测试法术", SkillKind.Active, new[] { "法术", "主动" }, "说明", "",
+            stats: new[] { new SkillStat("施法速度", "1.5") });
+        BuildAffixList list = ListOf(
+            ("小天赋", "1/1 点", "+6% 施法速度"),
+            ("后缀 1", "T1", "+20% 攻击与施法速度"),
+            ("后缀 2", "T1", "额外 +10% 施法速度"));
+
+        StatAffixResult perSecond = One(CalcAffixStatRow.CastsPerSecond, list, skill, 20);
+        Assert.Equal(2.079, perSecond.ResultValue, 6);
+        Assert.Equal("2.08 次/秒", perSecond.ValueText);
+
+        StatAffixResult inc = One(CalcAffixStatRow.CastSpeedBonus, list);
+        Assert.Equal("+26%", inc.ValueText);
+
+        StatAffixResult extra = One(CalcAffixStatRow.ExtraCastSpeedBonus, list);
+        Assert.Equal("+10%", extra.ValueText);
+
+        // 未选技能时基础速度为 0
+        Assert.Equal(0, One(CalcAffixStatRow.CastsPerSecond, list, skill: null).ResultValue, 6);
+    }
+
+    [Fact]
+    public void SpellCritChance_ConvertsCritValuePerGameFormula()
+    {
+        BuildAffixList list = ListOf(
+            ("固有 1", "", "+100 法术暴击值"),
+            ("后缀 1", "T1", "+40% 法术暴击值"),
+            ("后缀 2", "T1", "+10% 攻击暴击值"),
+            ("后缀 3", "T1", "+50 召唤物法术暴击值"));
+
+        StatAffixResult r = One(CalcAffixStatRow.SpellCritChance, list);
+        Assert.Equal(100, r.FlatTotal, 6);
+        Assert.Equal(40, r.PercentTotal, 6);
+        Assert.Equal(8.4, r.ResultValue, 6);
+        Assert.Equal("8.4%", r.ValueText);
+
+        // 无词缀时默认 500 暴击值 → 5%
+        Assert.Equal("5%", One(CalcAffixStatRow.SpellCritChance, BuildAffixList.Empty).ValueText);
+    }
+
+    [Fact]
+    public void SpellCritDamage_AddsSpellAndGeneralCritDamage_ExcludesAttackAndReduction()
+    {
+        BuildAffixList list = ListOf(
+            ("词缀 1", "", "+25% 法术暴击伤害"),
+            ("词缀 2", "", "+15% 暴击伤害"),
+            ("词缀 3", "", "+30% 攻击暴击伤害"),
+            ("词缀 4", "", "+25% 暴击伤害减免"),
+            ("词缀 5", "", "+15% 召唤物暴击伤害"));
+
+        StatAffixResult r = One(CalcAffixStatRow.SpellCritDamage, list);
+        Assert.Equal(2, r.Contributions.Count);
+        Assert.Equal("190%", r.ValueText);
+    }
+
+    [Fact]
+    public void CoreOutput_CombinesGeneralDamageAndExtra()
+    {
+        BuildAffixList list = ListOf(
+            ("后缀 1", "T1", "+9% 伤害"),
+            ("后缀 2", "T1", "额外 +30% 伤害"),
+            ("后缀 3", "T1", "+12% 火焰伤害"));
+        StatAffixResult r = One(CalcAffixStatRow.CoreOutput, list);
+        Assert.Equal(2, r.Contributions.Count);
+        Assert.Equal(1.09 * 1.3, r.ResultValue, 6);
+        Assert.Equal("1.42 倍", r.ValueText);
+    }
+
+    [Fact]
+    public void ClauseScoping_DoesNotLeakOtherClauseKeywords()
+    {
+        // 前半句出现「召唤物」不影响逗号后玩家自身的力量词缀
+        BuildAffixList list = ListOf(("词缀 1", "", "召唤物伤害 +5%，+16 力量"));
+        Assert.Equal("16", One(CalcAffixStatRow.Strength, list).ValueText);
+    }
+
+    [Fact]
+    public void CombinePoolContributions_MarksLifeAndShieldLabels()
+    {
+        BuildAffixList list = ListOf(
+            ("基础", "", "+100 最大生命\n+50 最大护盾"),
+            ("后缀 1", "T1", "+8% 最大生命"));
+        LifeCalculationResult life = LifeCalculator.Calculate(10, list);
+        ShieldCalculationResult shield = ShieldCalculator.Calculate(10, list);
+        var merged = AffixStatCalculator.CombinePoolContributions(life, shield);
+
+        Assert.Equal(life.Contributions.Count + shield.Contributions.Count, merged.Count);
+        Assert.Contains(merged, c => c.CustomLabel == "生命");
+        Assert.Contains(merged, c => c.CustomLabel == "护盾");
+    }
+}
