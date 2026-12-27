@@ -1,0 +1,467 @@
+<UserControl x:Class="TorchlightBuild.App.Views.DivinityLibraryView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:services="clr-namespace:TorchlightBuild.App.Services"
+             mc:Ignorable="d"
+             d:DesignHeight="640" d:DesignWidth="1240">
+
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+        <services:DivinitySlateIconConverter x:Key="SlateIconConverter" />
+        <services:DivinityNetherIconConverter x:Key="NetherIconConverter" />
+
+        <Style x:Key="DivLibraryPillStyle" TargetType="Button">
+            <Setter Property="Foreground" Value="#C9D1E0" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Margin" Value="0,0,6,6" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="#1A2130" BorderBrush="#2E384C" BorderThickness="1"
+                                CornerRadius="11" Padding="11,5">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#E8A33D" />
+                            </Trigger>
+                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#332816" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#E8A33D" />
+                                <Setter Property="Foreground" Value="#F5BE55" />
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="DivTypeListItemStyle" TargetType="ListBoxItem">
+            <Setter Property="Focusable" Value="True" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Bd" Background="#101622" BorderBrush="#2A3548" BorderThickness="1"
+                                CornerRadius="6" Padding="9,7">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#C9A24A" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#FFD37A" />
+                                <Setter TargetName="Bd" Property="BorderThickness" Value="1.6" />
+                                <Setter TargetName="Bd" Property="Background" Value="#221D14" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="DivTalentListItemStyle" TargetType="ListBoxItem">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border Background="Transparent" BorderBrush="#1F2B3D" BorderThickness="0,0,0,1" Padding="7,7">
+                            <ContentPresenter />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="DivLibraryCardStyle" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource Brush.PanelInset}" />
+            <Setter Property="BorderBrush" Value="{StaticResource Brush.Border}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="11,9" />
+        </Style>
+
+        <Style x:Key="DivLibraryTextStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="10.5" />
+            <Setter Property="Foreground" Value="#CDD5E2" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,0,0,2" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <ItemsControl Grid.Row="0" ItemsSource="{Binding Sections}" Margin="0,0,0,8">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <WrapPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Button Content="{Binding Label}" Style="{StaticResource DivLibraryPillStyle}"
+                            AutomationProperties.Name="{Binding Label}"
+                            Command="{Binding SelectCommand}" />
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <Grid Grid.Row="1">
+            <!-- ==================== 基础规则 ==================== -->
+            <ScrollViewer Visibility="{Binding IsRulesSection, Converter={StaticResource BoolToVisibility}}"
+                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                          MaxHeight="560">
+                <ItemsControl ItemsSource="{Binding RuleBlocks}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Style="{StaticResource DivLibraryCardStyle}" Margin="0,0,0,8">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold"
+                                               Foreground="#F5BE55" />
+                                    <ItemsControl ItemsSource="{Binding Lines}" Margin="0,5,0,0">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid Margin="0,0,0,3">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="•" Foreground="#8C96AB" Margin="0,0,6,0" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding}"
+                                                               Style="{StaticResource DivLibraryTextStyle}" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <!-- ==================== 非传奇神格石板 ==================== -->
+            <Grid Visibility="{Binding IsNonLegendarySection, Converter={StaticResource BoolToVisibility}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="250" />
+                    <ColumnDefinition Width="14" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0" Style="{StaticResource CardStyle}" Padding="10">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="天赋分类" Style="{StaticResource CardTitleStyle}" Margin="2,0,0,7" />
+                        <ListBox Grid.Row="1" ItemsSource="{Binding NonLegendaryTypes}"
+                                 SelectedItem="{Binding SelectedType, Mode=TwoWay}"
+                                 ItemContainerStyle="{StaticResource DivTypeListItemStyle}"
+                                 Background="Transparent" BorderThickness="0"
+                                 Height="352" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold"
+                                                   Foreground="#ECEFF6" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding Subtitle}" FontSize="10" Foreground="#8C96AB"
+                                                   TextWrapping="Wrap" Margin="0,1,0,0" />
+                                        <TextBlock Text="{Binding CountText}" FontSize="10" Foreground="#E8C26A"
+                                                   TextWrapping="Wrap" Margin="0,1,0,0" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Grid>
+                </Border>
+
+                <Border Grid.Column="2" Style="{StaticResource CardStyle}" Padding="12,10">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <TextBlock Grid.Row="0" Text="{Binding SelectedType.Name}" FontSize="15" FontWeight="Bold"
+                                   Foreground="#F4F6FA" />
+                        <TextBlock Grid.Row="1" Text="{Binding SelectedTypeSubtitle}" FontSize="10.5"
+                                   Foreground="#8C96AB" TextWrapping="Wrap" Margin="0,2,0,0" />
+
+                        <ItemsControl Grid.Row="2" ItemsSource="{Binding SelectedShapes}" Margin="0,7,0,0"
+                                      Visibility="{Binding HasSelectedShapes, Converter={StaticResource BoolToVisibility}}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="#101724" BorderBrush="#2A364A" BorderThickness="1"
+                                            CornerRadius="5" Padding="6,4" Margin="0,0,6,4" ToolTip="{Binding Name}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Image Source="{Binding IconSource}" Width="26" Height="36" Stretch="Uniform" />
+                                            <StackPanel VerticalAlignment="Center" Margin="5,0,0,0">
+                                                <TextBlock Text="{Binding ShapeId}" FontSize="10.5" FontWeight="SemiBold"
+                                                           Foreground="#ECEFF6" />
+                                                <TextBlock Text="{Binding ItemId}" FontSize="9" Foreground="#8C96AB" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock Grid.Row="3" Text="{Binding NonLegendaryTypeRuleNote}" Style="{StaticResource DivLibraryTextStyle}"
+                                   Margin="0,4,0,0" />
+
+                        <Grid Grid.Row="4" Margin="0,7,0,5">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <ItemsControl Grid.Column="0" ItemsSource="{Binding TalentKindFilters}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Content="{Binding Label}" Style="{StaticResource DivLibraryPillStyle}"
+                                                Command="{Binding SelectCommand}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right"
+                                        VerticalAlignment="Top">
+                                <TextBlock Text="搜索" FontSize="10.5" Foreground="#8C96AB" VerticalAlignment="Center"
+                                           Margin="0,0,6,0" />
+                                <TextBox Width="210" Height="28" Style="{StaticResource InputBoxStyle}"
+                                         Text="{Binding NonLegendaryTalentSearch, UpdateSourceTrigger=PropertyChanged}" />
+                                <TextBlock Text="{Binding NonLegendaryTalentCountText}" FontSize="10"
+                                           Foreground="#8C96AB" VerticalAlignment="Center" Margin="8,0,0,0" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid Grid.Row="5">
+                            <ListBox ItemsSource="{Binding NonLegendaryTalentResults}"
+                                     ItemContainerStyle="{StaticResource DivTalentListItemStyle}"
+                                     Background="Transparent" BorderThickness="0" Height="292"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     VirtualizingStackPanel.IsVirtualizing="True"
+                                     VirtualizingStackPanel.VirtualizationMode="Recycling">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Border Background="#22304A" CornerRadius="3" Padding="6,1">
+                                                    <TextBlock Text="{Binding KindShortName}" FontSize="10"
+                                                               Foreground="#BFD5F5" />
+                                                </Border>
+                                                <Border Background="#442B1B" CornerRadius="3" Padding="6,1" Margin="5,0,0,0"
+                                                        Visibility="{Binding HasCap, Converter={StaticResource BoolToVisibility}}">
+                                                    <TextBlock Text="{Binding CapText}" FontSize="9.5" Foreground="#F2C987" />
+                                                </Border>
+                                                <TextBlock Text="{Binding BoardName}" FontSize="9.5" Foreground="#8C96AB"
+                                                           VerticalAlignment="Center" Margin="7,0,0,0" />
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding Text}" FontSize="11" Foreground="#DCE3F0"
+                                                       TextWrapping="Wrap" Margin="0,4,0,0" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <TextBlock Text="没有匹配的天赋。" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Visibility="{Binding HasNoNonLegendaryTalentMatch, Converter={StaticResource BoolToVisibility}}" />
+                        </Grid>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!-- ==================== 传奇神格石板 ==================== -->
+            <Grid Visibility="{Binding IsLegendarySection, Converter={StaticResource BoolToVisibility}}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <StackPanel Grid.Row="0" Orientation="Horizontal">
+                    <TextBlock Text="{Binding LegendarySummaryText}" FontSize="12" Foreground="#E8C26A"
+                               VerticalAlignment="Center" />
+                    <TextBlock Text="· 核心天赋仅能出现在神之谱系上" FontSize="10.5" Foreground="#8C96AB"
+                               VerticalAlignment="Center" Margin="10,0,0,0" />
+                </StackPanel>
+                <TextBlock Grid.Row="1" Text="{Binding LegendaryCoreTalentRule}" Style="{StaticResource DivLibraryTextStyle}"
+                           Margin="0,5,0,7" />
+                <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                              MaxHeight="500">
+                    <ItemsControl ItemsSource="{Binding LegendarySlates}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource DivLibraryCardStyle}" Width="392" Margin="0,0,10,10">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Image Grid.Column="0" Source="{Binding Icon, Converter={StaticResource SlateIconConverter}}"
+                                               Width="54" Height="78" Stretch="Uniform" VerticalAlignment="Top"
+                                               Margin="0,0,10,0" />
+                                        <StackPanel Grid.Column="1">
+                                            <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="Bold"
+                                                       Foreground="#F4F6FA" />
+                                            <TextBlock Text="{Binding EffectCapText}" FontSize="10" Foreground="#E8C26A"
+                                                       TextWrapping="Wrap" Margin="0,2,0,0" />
+                                            <TextBlock Text="{Binding ShapeName}" FontSize="10" Foreground="#8C96AB"
+                                                       Margin="0,1,0,4" />
+                                            <ItemsControl ItemsSource="{Binding Effects}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Grid Margin="0,0,0,2">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="*" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Text="•" Foreground="#8C96AB" Margin="0,0,5,0" />
+                                                            <TextBlock Grid.Column="1" Text="{Binding}"
+                                                                       Style="{StaticResource DivLibraryTextStyle}" />
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <TextBlock Text="{Binding Flavor}" FontSize="9.5" FontStyle="Italic"
+                                                       Foreground="#7F8C9F" TextWrapping="Wrap" Margin="0,4,0,0" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Grid>
+
+            <!-- ==================== 核心天赋 ==================== -->
+            <Grid Visibility="{Binding IsCoreSection, Converter={StaticResource BoolToVisibility}}">
+                <Border Style="{StaticResource CardStyle}" Padding="12,10">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="{Binding CoreTalentSummaryText}" FontSize="12" Foreground="#E8C26A" />
+                        <TextBlock Grid.Row="1" Text="{Binding Rules.CoreTalentRule}" Style="{StaticResource DivLibraryTextStyle}"
+                                   Margin="0,4,0,6" />
+                        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,6">
+                            <TextBlock Text="搜索" FontSize="10.5" Foreground="#8C96AB" VerticalAlignment="Center"
+                                       Margin="0,0,6,0" />
+                            <TextBox Width="260" Height="28" Style="{StaticResource InputBoxStyle}"
+                                     Text="{Binding CoreTalentSearch, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Text="{Binding CoreTalentCountText}" FontSize="10" Foreground="#8C96AB"
+                                       VerticalAlignment="Center" Margin="8,0,0,0" />
+                        </StackPanel>
+                        <Grid Grid.Row="3">
+                            <ListBox ItemsSource="{Binding CoreTalentResults}"
+                                     ItemContainerStyle="{StaticResource DivTalentListItemStyle}"
+                                     Background="Transparent" BorderThickness="0" Height="410"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     VirtualizingStackPanel.IsVirtualizing="True"
+                                     VirtualizingStackPanel.VirtualizationMode="Recycling">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel>
+                                            <Grid>
+                                                <TextBlock Text="{Binding Name}" FontSize="11.5" FontWeight="SemiBold"
+                                                           Foreground="#ECEFF6" />
+                                                <TextBlock Text="{Binding GroupName}" FontSize="10" Foreground="#8C96AB"
+                                                           HorizontalAlignment="Right" />
+                                            </Grid>
+                                            <TextBlock Text="{Binding Text}" FontSize="11" Foreground="#DCE3F0"
+                                                       TextWrapping="Wrap" Margin="0,3,0,0" />
+                                            <Border Background="#442B1B" CornerRadius="3" Padding="6,1" Margin="0,4,0,0"
+                                                    HorizontalAlignment="Left"
+                                                    Visibility="{Binding HasCap, Converter={StaticResource BoolToVisibility}}">
+                                                <TextBlock Text="{Binding CapText}" FontSize="9.5" Foreground="#F2C987" />
+                                            </Border>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <TextBlock Text="没有匹配的核心天赋。" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Visibility="{Binding HasNoCoreTalentMatch, Converter={StaticResource BoolToVisibility}}" />
+                        </Grid>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!-- ==================== 冥王神格石板 ==================== -->
+            <ScrollViewer Visibility="{Binding IsNetherSection, Converter={StaticResource BoolToVisibility}}"
+                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                          MaxHeight="560">
+                <StackPanel>
+                    <TextBlock Text="{Binding NetherSummaryText}" FontSize="12" Foreground="#E8C26A" />
+                    <TextBlock Text="{Binding NetherRuleText}" Style="{StaticResource DivLibraryTextStyle}"
+                               Margin="0,5,0,9" />
+                    <ItemsControl ItemsSource="{Binding NetherTypes}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource DivLibraryCardStyle}" Width="392" Margin="0,0,10,10">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Image Grid.Column="0" Source="{Binding Icon, Converter={StaticResource NetherIconConverter}}"
+                                               Width="62" Height="88" Stretch="Uniform" VerticalAlignment="Top"
+                                               Margin="0,0,10,0" />
+                                        <StackPanel Grid.Column="1">
+                                            <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="Bold"
+                                                       Foreground="#F4F6FA" />
+                                            <TextBlock Text="{Binding Description}" Style="{StaticResource DivLibraryTextStyle}"
+                                                       Margin="0,4,0,0" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="冥王神格石板的 3 个孔位在「冥王神格」标签中配置。" FontSize="10.5"
+                               Foreground="#8C96AB" />
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</UserControl>

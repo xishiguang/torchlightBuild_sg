@@ -87,6 +87,9 @@ public static class AssetImages
     /// <summary>冥王神格图标（文件名如 <c>divinity_judgment.png</c>，位于 Assets/Divinities 下）。</summary>
     public static ImageSource? DivinityIcon(string? fileName) => Load("Divinities", fileName);
 
+    /// <summary>神格石板图标（文件名如 <c>slate_hunting_O1.png</c> / <c>legendary_sparks_of_moth_fire.png</c>，位于 Assets/DivinitySlates 下）。</summary>
+    public static ImageSource? DivinitySlateIcon(string? fileName) => Load("DivinitySlates", fileName);
+
     /// <summary>异度棱镜 / 逆像图标（文件名如 <c>ethereal-prism-haze.png</c>，位于 Assets/Prisms 下）。</summary>
     public static ImageSource? PrismIcon(string? fileName) => Load("Prisms", fileName);
 

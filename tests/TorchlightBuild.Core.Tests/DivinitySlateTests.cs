@@ -1,0 +1,353 @@
+using TorchlightBuild.Core.Divinities;
+using Xunit;
+
+namespace TorchlightBuild.Core.Tests;
+
+/// <summary>校验神格石板数据（tlidb 六类非传奇 / 7 传奇 / 163 核心 / 冥王分类）与 24 格棋盘摆放规则。</summary>
+public class DivinitySlateTests
+{
+    private static readonly DivinitySlateDatabase Db = DivinitySlateDatabase.Default;
+
+    [Fact]
+    public void Database_Loads_All_Divinity_Slate_Categories()
+    {
+        Assert.Equal(6, Db.NonLegendaryTypeCount);
+        Assert.Equal(6, Db.ShapeCount);
+        Assert.Equal(36, Db.NonLegendaryTypes.Sum(t => t.Shapes.Count));
+        Assert.Equal(36, Db.NonLegendaryTypes.SelectMany(t => t.Shapes).Select(s => s.ItemId).Distinct().Count());
+        Assert.Equal(957, Db.NonLegendaryTalents.Count);
+        Assert.Equal(27, Db.ExtraTalents.Count);
+        Assert.Equal(163, Db.CoreTalentCount);
+        Assert.Equal(7, Db.LegendarySlateCount);
+        Assert.Equal(3, Db.NetherKingTypeCount);
+        Assert.Equal(116, Db.NetherKingAffixCount);
+        Assert.Equal(1236, Db.TotalTalentPoolCount);
+        Assert.Equal(1, Db.NetherKingMaxEquipped);
+        Assert.Equal(3, Db.NetherKingSlotCount);
+
+        Assert.Equal(395, Db.NonLegendaryTalents.Count(t => t.Kind == DivinitySlateTalentKind.Small));
+        Assert.Equal(312, Db.NonLegendaryTalents.Count(t => t.Kind == DivinitySlateTalentKind.Medium));
+        Assert.Equal(250, Db.NonLegendaryTalents.Count(t => t.Kind == DivinitySlateTalentKind.LegendaryMedium));
+        Assert.Equal(27, Db.NonLegendaryTalents.Count(t => t.IsExtra));
+    }
+
+    [Fact]
+    public void Six_NonLegendary_Types_Match_Talent_Pools_And_Shape_Items()
+    {
+        var expected = new Dictionary<string, (string god, string attr, int small, int medium, int legendary, string itemBase)>
+        {
+            ["hunting"] = ("狩猎之神", "敏捷", 60, 44, 57, "260001"),
+            ["deception"] = ("欺诈之神", "敏捷、智慧", 65, 47, 34, "260101"),
+            ["knowledge"] = ("知识之神", "智慧", 70, 45, 50, "260201"),
+            ["war"] = ("征战之神", "力量、敏捷", 65, 46, 33, "260301"),
+            ["machines"] = ("机械之神", "力量、智慧", 68, 54, 27, "260401"),
+            ["might"] = ("巨力之神", "力量", 67, 49, 49, "260501"),
+        };
+
+        foreach ((string id, var exp) in expected)
+        {
+            DivinitySlateTypeDefinition type = Db.FindType(id)!;
+            Assert.Equal(exp.god, type.GodName);
+            Assert.Equal(exp.attr, type.Attribute);
+            Assert.Equal(exp.small, type.SmallTalentCount);
+            Assert.Equal(exp.medium, type.MediumTalentCount);
+            Assert.Equal(exp.legendary, type.LegendaryMediumTalentCount);
+            Assert.Equal(6, type.Shapes.Count);
+            Assert.Equal(new[] { "L1", "L2", "O1", "T1", "Z1", "Z2" }, type.Shapes.Select(s => s.ShapeId));
+            Assert.Equal(exp.itemBase, type.Shapes.Single(s => s.ShapeId == "Z1").ItemId);
+
+            IReadOnlyList<DivinitySlateTalentDefinition> pool = Db.TalentsForCategory(id);
+            Assert.Equal(exp.small, pool.Count(t => t.Kind == DivinitySlateTalentKind.Small));
+            Assert.Equal(exp.medium, pool.Count(t => t.Kind == DivinitySlateTalentKind.Medium));
+            Assert.Equal(exp.legendary, pool.Count(t => t.Kind == DivinitySlateTalentKind.LegendaryMedium));
+            Assert.All(pool, t => Assert.False(t.IsExtra));
+            Assert.All(pool, t => Assert.Equal(id, t.CategoryId));
+        }
+
+        Assert.Contains(Db.NonLegendaryTalents, t => t.GodName == "狩猎之神" && t.CategoryId == "hunting");
+        Assert.All(Db.ExtraTalents, t => Assert.True(t.IsExtra));
+        Assert.All(Db.ExtraTalents, t => Assert.Equal("new-god", t.CategoryId));
+    }
+
+    [Fact]
+    public void Six_NonLegendary_Shapes_Are_Four_Connected_Cells()
+    {
+        Assert.Equal(new[] { "L1", "L2", "O1", "T1", "Z1", "Z2" }, Db.Shapes.Select(s => s.Id));
+        Assert.All(Db.Shapes, shape =>
+        {
+            Assert.Equal(4, shape.CellCount);
+            Assert.Equal(0, shape.Cells.Min(c => c.Row));
+            Assert.Equal(0, shape.Cells.Min(c => c.Column));
+
+            // 四格必须正交连通。
+            var seen = new HashSet<DivinityBoardCell> { shape.Cells[0] };
+            var queue = new Queue<DivinityBoardCell>();
+            queue.Enqueue(shape.Cells[0]);
+            while (queue.Count > 0)
+            {
+                DivinityBoardCell cur = queue.Dequeue();
+                foreach (DivinityBoardCell next in shape.Cells)
+                {
+                    if (seen.Contains(next) || Math.Abs(next.Row - cur.Row) + Math.Abs(next.Column - cur.Column) != 1)
+                    {
+                        continue;
+                    }
+
+                    seen.Add(next);
+                    queue.Enqueue(next);
+                }
+            }
+
+            Assert.Equal(4, seen.Count);
+        });
+    }
+
+    [Fact]
+    public void Talent_Kinds_Caps_And_Extra_NewGod_Talents_Match_Tlidb()
+    {
+        Assert.Equal(135, Db.NonLegendaryTalents.Count(t => t.Cap == 1));
+        Assert.Equal(115, Db.NonLegendaryTalents.Count(t => t.Kind == DivinitySlateTalentKind.LegendaryMedium && t.Cap is null));
+        Assert.All(Db.NonLegendaryTalents.Where(t => t.Cap is not null), t => Assert.Equal(DivinitySlateTalentKind.LegendaryMedium, t.Kind));
+        Assert.All(Db.NonLegendaryTalents.Where(t => t.Kind != DivinitySlateTalentKind.LegendaryMedium), t => Assert.Null(t.Cap));
+
+        DivinitySlateTalentDefinition small = Db.NonLegendaryTalents.First(t => t.Kind == DivinitySlateTalentKind.Small && t.CategoryId == "might");
+        Assert.Equal("+9% 伤害", small.Text);
+        Assert.Equal("小型天赋", small.Name);
+
+        DivinitySlateTalentDefinition capped = Db.NonLegendaryTalents.First(t => t.Kind == DivinitySlateTalentKind.LegendaryMedium && t.Cap == 1);
+        Assert.Equal("神格生效上限：1", capped.CapText);
+        Assert.Equal("传奇中型天赋", capped.Name);
+        Assert.DoesNotContain("神格生效上限", capped.Text);
+    }
+
+    [Fact]
+    public void Core_Talents_Are_Limited_To_Pedigree_Of_Gods()
+    {
+        Assert.Equal(163, Db.CoreTalents.Count);
+        Assert.All(Db.CoreTalents, t =>
+        {
+            Assert.Equal(DivinitySlateTalentKind.Core, t.Kind);
+            Assert.True(t.IsCore);
+            Assert.Equal("核心天赋", t.KindName);
+            Assert.DoesNotContain("神格生效上限", t.Text);
+        });
+        Assert.Equal(141, Db.CoreTalents.Count(t => t.Cap == 1));
+        Assert.Equal(22, Db.CoreTalents.Count(t => t.Cap is null));
+        Assert.Equal(9, Db.CoreTalents.Count(t => t.GroupName == "新神"));
+        Assert.Equal(22, Db.CoreTalents.Count(t => t.GroupName.Length == 0));
+        Assert.Contains(Db.CoreTalents, t => t.Name == "万界如常" && t.GroupName == "新神" && t.Cap == 1);
+        Assert.Contains(Db.CoreTalents, t => t.Name == "一荣俱荣" && t.GroupName.Length == 0);
+        Assert.Contains("神之谱系", Db.Rules.CoreTalentRule);
+    }
+
+    [Fact]
+    public void Legendary_Slates_Load_Effects_Icons_Caps_And_Shapes()
+    {
+        Assert.Equal(7, Db.LegendarySlates.Count);
+        Assert.Equal(7, Db.LegendarySlates.Select(s => s.Icon).Distinct().Count());
+        Assert.All(Db.LegendarySlates, s =>
+        {
+            Assert.NotEmpty(s.Effects);
+            Assert.NotEmpty(s.Shape.Cells);
+            Assert.NotEmpty(s.Icon);
+            Assert.NotEmpty(s.SourceUrl);
+            Assert.False(string.IsNullOrWhiteSpace(s.ShapeName));
+        });
+
+        var expected = new Dictionary<string, int?>
+        {
+            ["sparks_of_moth_fire"] = 3,
+            ["fallen_starlight"] = 3,
+            ["a_corner_of_divinity"] = 3,
+            ["space_rift"] = null,
+            ["pedigree_of_gods"] = 1,
+            ["residence_of_stars"] = null,
+            ["when_sparks_set_the_prairie_ablaze"] = 1,
+        };
+        foreach ((string id, int? cap) in expected)
+        {
+            Assert.Equal(cap, Db.FindLegendarySlate(id)!.EffectCap);
+        }
+
+        Assert.Equal(1, Db.FindLegendarySlate("sparks_of_moth_fire")!.Shape.CellCount);
+        Assert.Equal(2, Db.FindLegendarySlate("fallen_starlight")!.Shape.CellCount);
+        Assert.Equal(3, Db.FindLegendarySlate("a_corner_of_divinity")!.Shape.CellCount);
+        Assert.Equal(4, Db.FindLegendarySlate("space_rift")!.Shape.CellCount);
+        Assert.Equal(7, Db.FindLegendarySlate("pedigree_of_gods")!.Shape.CellCount);
+        Assert.Equal(8, Db.FindLegendarySlate("residence_of_stars")!.Shape.CellCount);
+        Assert.Equal(1, Db.FindLegendarySlate("when_sparks_set_the_prairie_ablaze")!.Shape.CellCount);
+
+        DivinityLegendarySlateDefinition pedigree = Db.FindLegendarySlate("pedigree_of_gods")!;
+        Assert.Contains(pedigree.Effects, e => e.Contains("一级核心天赋"));
+        Assert.Contains(pedigree.Effects, e => e.Contains("二级核心天赋"));
+        Assert.Contains(pedigree.Effects, e => e.Contains("<小型天赋或中型天赋>"));
+
+        DivinityLegendarySlateDefinition spark = Db.FindLegendarySlate("sparks_of_moth_fire")!;
+        Assert.Equal(4, spark.Effects.Count);
+        Assert.Contains(spark.Effects, e => e.Contains("无法复制核心天赋"));
+        Assert.Contains("该神格石板生效上限：3", spark.EffectCapText);
+
+        DivinityLegendarySlateDefinition rift = Db.FindLegendarySlate("space_rift")!;
+        Assert.Equal("未标注上限", rift.EffectCapText);
+    }
+
+    [Fact]
+    public void NetherKing_Slates_Are_Three_Types_And_Rule_Is_Preserved()
+    {
+        Assert.Equal(3, Db.NetherKingTypes.Count);
+        Assert.Equal(new[] { "审判", "侵染", "放逐" }, Db.NetherKingTypes.Select(t => t.ShortName));
+        Assert.Contains("守夜", Db.Rules.NetherConcept);
+        Assert.Contains(Db.NetherKingTypes, t => t.ShortName == "放逐" && t.Description.Contains("相邻"));
+        Assert.Contains(Db.NetherKingTypes, t => t.ShortName == "审判" && t.Description.Contains("40%"));
+    }
+
+    [Fact]
+    public void Basic_Rules_Are_Recorded_From_ManualRule()
+    {
+        Assert.Contains("新神的造像", Db.Rules.Overview);
+        Assert.Contains("非传奇神格石板全域掉落", Db.Rules.DropRules.Single(r => r.Contains("全域掉落")));
+        Assert.Contains("蛾火燎原之刻", Db.Rules.DropRules.Single(r => r.Contains("除蛾火")));
+        Assert.Contains("守夜", Db.Rules.DropRules.Single(r => r.Contains("守夜")));
+        Assert.NotEmpty(Db.Rules.ImprintRules);
+        Assert.Contains(Db.Rules.ImprintRules, r => r.Contains("随机1~3个神格孔位"));
+        Assert.Contains(Db.Rules.ImprintRules, r => r.Contains("传奇中型天赋点只能被烙印在传奇（金）神格孔位上"));
+        Assert.Contains("黑色格子", Db.Rules.BoardConcept);
+        Assert.Contains("L1/L2/O1/T1/Z1/Z2", Db.Rules.ShapeNote);
+        Assert.Contains("神格生效上限", Db.Rules.CapNote);
+        Assert.Equal(4, Db.Rules.NonLegendaryCellCount);
+        Assert.Equal(6, Db.Rules.NonLegendaryShapeCount);
+        Assert.Equal(6, Db.Rules.NonLegendaryCategoryCount);
+        Assert.Equal(5, Db.Rules.NonLegendaryMaxTalentAffixes);
+        Assert.Equal(5, Db.Rules.NonLegendaryMaxLegendaryMediumTalents);
+    }
+
+    [Fact]
+    public void Board_Has_24_Cells_In_The_Reference_Shape()
+    {
+        Assert.Equal(24, DivinityBoardLayout.Cells.Count);
+        Assert.Equal(24, DivinityBoardLayout.Cells.Distinct().Count());
+        Assert.Equal(2, DivinityBoardLayout.Cells.Count(c => c.Row == 0));
+        Assert.Equal(4, DivinityBoardLayout.Cells.Count(c => c.Row == 1));
+        Assert.Equal(6, DivinityBoardLayout.Cells.Count(c => c.Row == 2));
+        Assert.Equal(6, DivinityBoardLayout.Cells.Count(c => c.Row == 3));
+        Assert.Equal(4, DivinityBoardLayout.Cells.Count(c => c.Row == 4));
+        Assert.Equal(2, DivinityBoardLayout.Cells.Count(c => c.Row == 5));
+
+        Assert.Contains(new DivinityBoardCell(0, 2), DivinityBoardLayout.Cells);
+        Assert.Contains(new DivinityBoardCell(0, 3), DivinityBoardLayout.Cells);
+        Assert.DoesNotContain(new DivinityBoardCell(0, 0), DivinityBoardLayout.Cells);
+        Assert.DoesNotContain(new DivinityBoardCell(5, 5), DivinityBoardLayout.Cells);
+        Assert.False(DivinityBoardLayout.Contains(2, 6));
+        Assert.False(DivinityBoardLayout.Contains(-1, 2));
+    }
+
+    [Fact]
+    public void Shape_Rotation_Returns_Normalized_FourCell_Shapes()
+    {
+        DivinitySlateShape l1 = Db.FindShape("L1")!;
+        DivinitySlateShape rotated = l1.RotateClockwise();
+        Assert.Equal(4, rotated.CellCount);
+        Assert.Equal(0, rotated.Cells.Min(c => c.Row));
+        Assert.Equal(0, rotated.Cells.Min(c => c.Column));
+        Assert.Equal(new[]
+        {
+            new DivinityBoardCell(0, 0),
+            new DivinityBoardCell(0, 1),
+            new DivinityBoardCell(1, 0),
+            new DivinityBoardCell(2, 0),
+        }, rotated.Cells.OrderBy(c => c.Row).ThenBy(c => c.Column));
+
+        DivinitySlateShape once = l1;
+        for (int i = 0; i < 4; i++)
+        {
+            once = once.RotateClockwise();
+        }
+
+        Assert.Equal(l1.Cells.OrderBy(c => c.Row).ThenBy(c => c.Column),
+            once.Cells.OrderBy(c => c.Row).ThenBy(c => c.Column));
+    }
+
+    [Fact]
+    public void Board_Places_And_Rejects_Invalid_Shapes()
+    {
+        var board = new DivinitySlateBoard();
+        Assert.Equal(24, board.CellCount);
+        Assert.Equal(0, board.UsedCellCount);
+
+        DivinitySlateShape l1 = Db.FindShape("L1")!;
+        var request = new DivinitySlatePlacementRequest
+        {
+            Kind = DivinitySlateKind.NonLegendary,
+            SlateId = "hunting:L1",
+            DisplayName = "狩猎之神的神格 · L1",
+            Shape = l1,
+            CategoryId = "hunting",
+        };
+
+        Assert.True(board.TryPlace(request, 0, 2, out DivinityPlacedSlate? placed, out string? reason), reason);
+        Assert.NotNull(placed);
+        Assert.Equal("slate1", placed!.InstanceId);
+        Assert.Equal(new[]
+        {
+            new DivinityBoardCell(0, 2),
+            new DivinityBoardCell(1, 2),
+            new DivinityBoardCell(1, 3),
+            new DivinityBoardCell(1, 4),
+        }, placed.Cells);
+        Assert.Equal(4, board.UsedCellCount);
+        Assert.Same(placed, board.GetPlacementAt(0, 2));
+        Assert.Null(board.GetPlacementAt(2, 0));
+
+        // 重叠
+        Assert.False(board.TryPlace(request, 0, 2, out _, out reason));
+        Assert.Contains("重叠", reason);
+
+        // 越界（row 0 的 col 0/1 不在棋盘内）
+        Assert.False(board.TryPlace(request, 0, 0, out _, out reason));
+        Assert.Equal("石板超出棋盘范围。", reason);
+
+        // 移除后可以重新放置到同一位置
+        Assert.True(board.Remove(placed.InstanceId));
+        Assert.False(board.IsCellOccupied(0, 2));
+        Assert.True(board.TryPlace(request, 0, 2, out placed, out reason), reason);
+        Assert.Equal("slate2", placed!.InstanceId);
+        Assert.True(board.RemoveAt(1, 3));
+        Assert.Equal(0, board.PlacementCount);
+    }
+
+    [Fact]
+    public void Board_Accepts_Large_Legendary_Shapes()
+    {
+        var board = new DivinitySlateBoard();
+        DivinityLegendarySlateDefinition pedigree = Db.FindLegendarySlate("pedigree_of_gods")!;
+        var pedigreeRequest = new DivinitySlatePlacementRequest
+        {
+            Kind = DivinitySlateKind.Legendary,
+            SlateId = pedigree.Id,
+            DisplayName = pedigree.Name,
+            Shape = pedigree.Shape,
+            EffectLines = pedigree.Effects,
+            EffectCap = pedigree.EffectCap,
+        };
+        Assert.True(board.TryPlace(pedigreeRequest, 1, 1, out DivinityPlacedSlate? placed, out string? reason), reason);
+        Assert.Equal(7, placed!.Cells.Count);
+        Assert.All(placed.Cells, c => Assert.True(DivinityBoardLayout.Contains(c.Row, c.Column)));
+
+        DivinityLegendarySlateDefinition residence = Db.FindLegendarySlate("residence_of_stars")!;
+        var residenceRequest = new DivinitySlatePlacementRequest
+        {
+            Kind = DivinitySlateKind.Legendary,
+            SlateId = residence.Id,
+            DisplayName = residence.Name,
+            Shape = residence.Shape,
+            EffectLines = residence.Effects,
+            EffectCap = residence.EffectCap,
+        };
+        // 棋盘剩余位置不足以容纳第二块 8 格形状；更换新棋盘后再放。
+        var board2 = new DivinitySlateBoard();
+        Assert.True(board2.TryPlace(residenceRequest, 1, 1, out placed, out reason), reason);
+        Assert.Equal(8, placed!.Cells.Count);
+        Assert.All(placed.Cells, c => Assert.True(DivinityBoardLayout.Contains(c.Row, c.Column)));
+    }
+
+}
