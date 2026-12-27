@@ -9,9 +9,9 @@ using TorchlightBuild.Core.Items;
 namespace TorchlightBuild.App.ViewModels;
 
 /// <summary>
-/// 「计算」页：左半边为计算值面板（生命 / 护盾 / 魔力 / 护甲 / 闪避 / 火焰抗性 / 闪电抗性 / 冰霜抗性 / 腐蚀抗性），
+/// 「计算」页：左半边为「计算」层级树（计算 → 核心 / 生存 / 输出 → 各计算项），
 /// 右半边为汇总各来源页签物品词缀的三级可折叠列表（来源页签 → 实际物品 → 物品上的词条）。
-/// 生命、护盾、魔力与四种抗性已接入词缀列表计算，点击可查看来源明细；护甲与闪避基础值为 0（词缀计算待接入）。
+/// 生命、护盾、魔力与四种抗性已接入词缀列表计算，点击可查看来源明细；护甲与闪避基础值为 0；其余项暂为占位（<c>--</c>）。
 /// </summary>
 public sealed class CalculatorViewModel : ObservableObject, IDisposable
 {
@@ -48,6 +48,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private BuildAffixList _affixList = BuildAffixList.Empty;
     private IReadOnlyList<AffixTabViewModel> _tabs = Array.Empty<AffixTabViewModel>();
     private string _summaryText = string.Empty;
+    private bool _isCalcRootExpanded = true;
 
     public CalculatorViewModel(BuildState state)
     {
@@ -96,26 +97,90 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 onClick: () => OpenDetail(kind));
         }
 
-        SurvivalValues = new[]
+        CalculationGroups = new[]
         {
-            _lifeStat,
-            _shieldStat,
-            _manaStat,
-            new CalculatorStatValueViewModel("护甲", "#D6A85A", valueText: "0",
-                toolTipText: "护甲：基础值为 0，词缀计算逻辑待接入"),
-            new CalculatorStatValueViewModel("闪避", "#58D6A4", valueText: "0",
-                toolTipText: "闪避：基础值为 0，词缀计算逻辑待接入"),
-            _resistanceStats[0],
-            _resistanceStats[1],
-            _resistanceStats[2],
-            _resistanceStats[3],
+            new CalculatorStatGroupViewModel(
+                "核心",
+                "#C478F2",
+                new[]
+                {
+                    Placeholder("输出", "#F27A4A"),
+                    Placeholder("生存", "#58D6A4"),
+                    Placeholder("移动速度", "#58C6FF"),
+                    Placeholder("技能范围", "#E8C478"),
+                }),
+            new CalculatorStatGroupViewModel(
+                "生存",
+                "#58D6A4",
+                new[]
+                {
+                    Placeholder("一击线", "#FF6B6D"),
+                    _lifeStat,
+                    _shieldStat,
+                    _manaStat,
+                    new CalculatorStatValueViewModel("护甲", "#D6A85A", valueText: "0",
+                        toolTipText: "护甲：基础值为 0，词缀计算逻辑待接入"),
+                    new CalculatorStatValueViewModel("闪避", "#58D6A4", valueText: "0",
+                        toolTipText: "闪避：基础值为 0，词缀计算逻辑待接入"),
+                    Placeholder("减伤", "#58D6A4"),
+                    Placeholder("击中减伤", "#58C6FF"),
+                    Placeholder("持续减伤", "#58C6FF"),
+                    _resistanceStats[0],
+                    _resistanceStats[1],
+                    _resistanceStats[2],
+                    _resistanceStats[3],
+                }),
+            new CalculatorStatGroupViewModel(
+                "输出",
+                "#F27A4A",
+                new[]
+                {
+                    Placeholder("每秒法术伤害", "#7C8CFF"),
+                    Placeholder("每秒攻击伤害", "#F27A4A"),
+                    Placeholder("每秒凋零伤害", "#C478F2"),
+                    Placeholder("每秒点燃伤害", "#FF7A45"),
+                    Placeholder("每秒创伤伤害", "#D64545"),
+                    Placeholder("力量", "#E5484D"),
+                    Placeholder("智慧", "#58C6FF"),
+                    Placeholder("敏捷", "#58D6A4"),
+                    Placeholder("伤害加成", "#E8C478"),
+                    Placeholder("额外伤害加成", "#E8C478"),
+                    Placeholder("每秒施法速度", "#7C8CFF"),
+                    Placeholder("施法速度加成", "#7C8CFF"),
+                    Placeholder("额外施法速度加成", "#7C8CFF"),
+                    Placeholder("法术暴击率", "#F2C94C"),
+                    Placeholder("法术暴击伤害", "#F2994A"),
+                }),
         };
+        _calcRootSummary = $"{CalculationGroups.Count} 个分类 · {CalculationGroups.Sum(g => g.Items.Count)} 项指标";
         _state.PropertyChanged += OnStateChanged;
         Rebuild();
     }
 
-    /// <summary>左半边计算值列表（顺序固定：生命、护盾、魔力、护甲、闪避、火焰 / 闪电 / 冰霜 / 腐蚀抗性）。</summary>
-    public IReadOnlyList<CalculatorStatValueViewModel> SurvivalValues { get; }
+    private static CalculatorStatValueViewModel Placeholder(string name, string accentHex)
+        => new(name, accentHex);
+
+    /// <summary>「计算」根节点标题。</summary>
+    public string CalcRootTitle => "计算";
+
+    private string _calcRootSummary;
+
+    /// <summary>「计算」根节点汇总文案（分类数与指标总数）。</summary>
+    public string CalcRootSummary
+    {
+        get => _calcRootSummary;
+        private set => SetProperty(ref _calcRootSummary, value);
+    }
+
+    /// <summary>「计算」根节点是否展开（默认展开）。</summary>
+    public bool IsCalcRootExpanded
+    {
+        get => _isCalcRootExpanded;
+        set => SetProperty(ref _isCalcRootExpanded, value);
+    }
+
+    /// <summary>「计算」下的三大分类：核心 / 生存 / 输出。</summary>
+    public IReadOnlyList<CalculatorStatGroupViewModel> CalculationGroups { get; }
 
     public ICommand CloseDetailCommand { get; }
 
@@ -541,6 +606,44 @@ public sealed class AffixGroupViewModel : ObservableObject
 /// 计算页左半边「计算值」单项（名称 + 数值 + 左侧色条）。
 /// 生命、护盾与魔力已接入计算并可通过 <see cref="ClickCommand"/> 打开来源明细；护甲 / 闪避显示基础值 0，四抗暂为占位文本 <c>--</c>。
 /// </summary>
+/// <summary>「计算」树的一级分类节点（核心 / 生存 / 输出），默认展开。</summary>
+public sealed class CalculatorStatGroupViewModel : ObservableObject
+{
+    private bool _isExpanded = true;
+
+    public CalculatorStatGroupViewModel(string name, string accentHex, IReadOnlyList<CalculatorStatValueViewModel> items)
+    {
+        Name = name;
+        AccentHexValue = accentHex;
+        AccentBrush = ToBrush(accentHex);
+        Items = items;
+        SummaryText = $"{items.Count} 项";
+    }
+
+    public string Name { get; }
+
+    public string AccentHexValue { get; }
+
+    public Brush AccentBrush { get; }
+
+    public IReadOnlyList<CalculatorStatValueViewModel> Items { get; }
+
+    public string SummaryText { get; }
+
+    public bool IsExpanded
+    {
+        get => _isExpanded;
+        set => SetProperty(ref _isExpanded, value);
+    }
+
+    private static Brush ToBrush(string hex)
+    {
+        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)!);
+        brush.Freeze();
+        return brush;
+    }
+}
+
 public sealed class CalculatorStatValueViewModel : ObservableObject
 {
     private string _valueText;
