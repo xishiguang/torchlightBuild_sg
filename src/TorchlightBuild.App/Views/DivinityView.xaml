@@ -270,8 +270,9 @@
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
-                                        <Border Width="64" Height="92" CornerRadius="8" Background="#0C111A" BorderBrush="#34425B" BorderThickness="1">
-                                            <Image Source="{Binding InstalledIcon}" Stretch="Uniform" Margin="2" />
+                                        <!-- 冥王神格立绘为 112×160（7:10），位置框按同一比例适配，避免裁切 / 拉伸 -->
+                                        <Border Width="70" Height="100" CornerRadius="8" Background="#0C111A" BorderBrush="#34425B" BorderThickness="1">
+                                            <Image Source="{Binding InstalledIcon}" Stretch="Uniform" />
                                         </Border>
                                         <StackPanel Grid.Column="1" Margin="14,0,0,0">
                                             <StackPanel Orientation="Horizontal">
@@ -525,8 +526,10 @@
                                             Padding="14,12"
                                             ToolTip="{Binding ToolTipText}">
                                         <StackPanel>
-                                            <Border Height="126" Background="#0C111A" BorderBrush="#2E384C" BorderThickness="1" CornerRadius="8">
-                                                <Image Source="{Binding Icon}" Stretch="Uniform" Margin="4" />
+                                            <!-- 与 112×160 的冥王神格立绘保持 7:10 比例，居中显示，不再撑满卡片宽度 -->
+                                            <Border Width="98" Height="140" HorizontalAlignment="Center"
+                                                    Background="#0C111A" BorderBrush="#2E384C" BorderThickness="1" CornerRadius="8">
+                                                <Image Source="{Binding Icon}" Stretch="Uniform" />
                                             </Border>
                                             <TextBlock Text="{Binding Name}"
                                                        FontSize="15"
