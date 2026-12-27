@@ -22,7 +22,7 @@ public sealed class MainViewModel : ObservableObject
             CreateTab("equipment", "装备", new EquipmentViewModel(_state)),
             CreateTab("skill", "技能", new SkillViewModel(_state)),
             CreateTab("talent", "天赋", new TalentViewModel(_state)),
-            CreateTab("divinity", "神格", new DivinityViewModel()),
+            CreateTab("divinity", "神格", new DivinityViewModel(_state)),
             CreateTab("pet", "宠物", new PetViewModel()),
             CreateTab("follower", "追随者", new FollowerViewModel()),
         };

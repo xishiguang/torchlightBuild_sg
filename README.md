@@ -4,7 +4,7 @@
 
 C# / .NET 8 + WPF 桌面应用，纯 MVVM、零第三方 UI 依赖；计算逻辑独立在 `TorchlightBuild.Core`，配 xUnit 单元测试。
 
-> ⚠️ 当前为骨架版本：基础规则（生命/护盾/护甲/抗性/闪避/暴击/三类点伤等）已按游戏帮助手册实现并有测试覆盖，但**词条区间仍为占位示例**、怪物护甲逐级表为线性占位；追忆基础属性按稀有度三档（稀有 / 卓越 / 至臻）取值；英雄特性为 tlidb 抓取的真实文字数据但尚未折算为词条数值；「计算」页当前只展示其他页签物品的词缀列表（不展示输出与生存），「词缀库」页只读展示全部已记录词缀（追忆词缀 234 + 通用词条库 13 + 天赋词缀 1014 = 1261 条）、支持搜索并可展开查看各档位数值 / 天赋点的效果词条；**装备物品库**已从 tlidb Craft 页收录 38 种装备类型的基础装备（785 条基础词条，`equipments.json` + `EquipmentDatabase`），**装备词缀库**已从 38 个装备详情页「打造」页签收录全部词缀（前缀 713 / 后缀 684 的全部 T 阶 + 基础词缀 785 + 侵蚀基底 352，`equipment_affixes.json` + `EquipmentAffixDatabase`），装备页签已接入三栏界面（左侧已装备下拉槽位 / 中间装备库 / 右侧装备新增，物品来自装备物品库），装备词条尚未折算进计算页；神格 / 宠物 / 追随者页签为占位面板；天赋页已接入 30 块天赋板（6 块「……之神」+ 24 块进阶板）、4 槽位选择界面与真实天赋树（节点 / 连线 / 核心天赋，天赋点 = 等级 − 1 + 16，左键加点、右键减点、核心天赋达门槛点选；未投点节点 / 未选中核心天赋置灰、节点角标显示 已投入/可点次数），但节点效果尚未折算为词条；角色页默认英雄特性每组选第一个、追忆默认至臻 50 级；技能库已收录 tlidb 全部 424 个技能（主动 214 / 辅助 155 / 被动 55，含 1 ~ 20 / 1 ~ 40 级数据与原生标签 + 主动 / 辅助 / 被动标签），技能页已接入技能选择弹窗（主动 / 被动 / 辅助，可按名称与标签搜索，搜索栏下方提供可点击的原生标签胶囊筛选；右键清空槽位，清空主技能连带清空辅助、切换主技能保留辅助，辅助优先填入左侧低耗能空槽）、同组辅助技能去重（同一行为一组，组内不可重复）与右上角能量显示（已用 / 上限，上限 = 430 + 角色等级；主动槽 0 / 10 / 15 / 50 / 100，被动槽 10 / 10 / 15 / 50 / 100），但技能等级、节点解锁与技能数值尚未参与计算。
+> ⚠️ 当前为骨架版本：基础规则（生命/护盾/护甲/抗性/闪避/暴击/三类点伤等）已按游戏帮助手册实现并有测试覆盖，但**词条区间仍为占位示例**、怪物护甲逐级表为线性占位；追忆基础属性按稀有度三档（稀有 / 卓越 / 至臻）取值；英雄特性为 tlidb 抓取的真实文字数据但尚未折算为词条数值；「计算」页当前只展示其他页签物品的词缀列表（不展示输出与生存），「词缀库」页只读展示全部已记录词缀（追忆词缀 234 + 通用词条库 13 + 天赋词缀 1014 = 1261 条）、支持搜索并可展开查看各档位数值 / 天赋点的效果词条；**装备物品库**已从 tlidb Craft 页收录 38 种装备类型的基础装备（785 条基础词条，`equipments.json` + `EquipmentDatabase`），**装备词缀库**已从 38 个装备详情页「打造」页签收录全部词缀（前缀 713 / 后缀 684 的全部 T 阶 + 基础词缀 785 + 侵蚀基底 352，`equipment_affixes.json` + `EquipmentAffixDatabase`），装备页签已接入三栏界面（左侧已装备下拉槽位 / 中间装备库 / 右侧装备新增，物品来自装备物品库），装备词条尚未折算进计算页；宠物 / 追随者页签为占位面板；**神格页**已接入冥王的神格（审判 / 侵染 / 放逐，每名角色最多安装 1 枚、完整神格 3 个孔位）与 116 条冥王天赋点词缀库（小型 20 / 中型 20 / 传奇中型 21 / 至臻 55，`nether_kings_divinity.json` + `NetherKingDivinityDatabase`），支持「新增冥王神格」、孔位词缀选择、分类筛选与关键词搜索，神格词缀尚未折算进计算页；天赋页已接入 30 块天赋板（6 块「……之神」+ 24 块进阶板）、4 槽位选择界面与真实天赋树（节点 / 连线 / 核心天赋，天赋点 = 等级 − 1 + 16，左键加点、右键减点、核心天赋达门槛点选；未投点节点 / 未选中核心天赋置灰、节点角标显示 已投入/可点次数），但节点效果尚未折算为词条；角色页默认英雄特性每组选第一个、追忆默认至臻 50 级；技能库已收录 tlidb 全部 424 个技能（主动 214 / 辅助 155 / 被动 55，含 1 ~ 20 / 1 ~ 40 级数据与原生标签 + 主动 / 辅助 / 被动标签），技能页已接入技能选择弹窗（主动 / 被动 / 辅助，可按名称与标签搜索，搜索栏下方提供可点击的原生标签胶囊筛选；右键清空槽位，清空主技能连带清空辅助、切换主技能保留辅助，辅助优先填入左侧低耗能空槽）、同组辅助技能去重（同一行为一组，组内不可重复）与右上角能量显示（已用 / 上限，上限 = 430 + 角色等级；主动槽 0 / 10 / 15 / 50 / 100，被动槽 10 / 10 / 15 / 50 / 100），但技能等级、节点解锁与技能数值尚未参与计算。
 
 ## 功能现状
 
@@ -14,7 +14,7 @@ C# / .NET 8 + WPF 桌面应用，纯 MVVM、零第三方 UI 依赖；计算逻�
 | 装备 | ✅ 三栏布局（各占约 1/3）：**左侧「已装备」**为黑底白字下拉框 10 行（武器1 / 武器2 / 头盔 / 胸甲 / 手套 / 鞋子 / 项链 / 戒指1 / 戒指2 / 腰带，默认「无」，下拉只列适配该槽位的装备库物品，选「无」卸下退回装备库）；**中间「装备库」**显示新增进来的物品卡片（名称、分类、基础词条摘要，可点「装备」自动穿戴到适配槽位或「移除」）；**右侧「装备新增」**按分类筛选装备物品库 38 件基础装备，点「+ 新增」把物品加入中间装备库；数据在 `EquipmentLoadout`，装备词条尚未折算进计算页 |
 | 技能 | ✅ 技能装配（参照游戏技能页并美化）：**主动技能 5 组（列头耗能 0 / 10 / 15 / 50 / 100）+ 被动技能 4 组（列头 10 / 10 / 15 / 50 / 100）**，顶部标题 + 右上角**能量徽章**（已用 / 上限，上限 = 430 + 角色等级；主动槽 0 / 10 / 15 / 50 / 100，被动槽 10 / 10 / 15 / 50 / 100，随已装配辅助技能累加）；每行一组圆角卡片（组号 01 ~ 05 / 01 ~ 04 + 主技能六边形 + 技能名 + 贯穿横线 + 5 个辅助槽），**同一组内不能重复使用相同的辅助技能**（弹窗里本组已用卡片置灰 +「本组已用」角标、点击无效）；左侧六边形（主动蓝 / 被动红）点击弹出「选择主动技能 / 选择被动技能」弹窗，辅助槽点击弹出「选择辅助技能」弹窗；弹窗卡片 = 图标 + 名称 + 原生标签，支持按名称 / 标签搜索与「清空该槽」；已装配的辅助技能图标与同一行主动 / 被动技能一致（同款六边形底与图标尺寸，主动蓝 / 被动红）；装配记录在 `SkillLoadout`（类型校验 + 同组去重 + 能量统计）；技能等级、节点解锁与技能数值参与计算尚未接入 |
 | 天赋 | ✅ 天赋板选择 + 真实天赋树与加点（参照 tlidb 天赋板详情页）：左侧「总览 + 天赋点 已用 / 总 + 4 个天赋板槽位」；右侧按当前槽位显示 —— **未选择时 1 ~ 4 号槽位样式一致**（按所属之神分 6 列、每列 = 神头像 + 神名 + 卡片）：**1 号槽位**每列只有该「……之神」1 张卡、只能选 6 块「……之神」；**2 ~ 4 号槽位**每列 4 张进阶板卡片（共 24 块，排除新神 / 冥王）；**已选定**：天赋板头像 +「{天赋板名} · 当前天赋板已加 N 点天赋」+「重选 / 清空」+ `0 / 3 / 6 / 9 / 12 / 15 / 18` 刻度 + 真实天赋树（7 列 × 5 行节点、连线、顶部 12 / 24 核心天赋）——未投点节点与未选中核心天赋置灰，节点角标始终显示 已投入/可点次数（未投入 0/3、0/1）；左键节点加点（+1）、右键节点减点（−1）、点击核心天赋选择 / 取消；天赋点 = 等级 − 1 + 16，4 块板共享总池，等级下降自动按加点顺序撤回超出点数；节点 / 核心效果尚未折算为词条、未接入计算页 |
-| 神格 | 🧩 占位面板 |
+| 神格 | ✅ 冥王的神格：左侧展示已安装神格（类型效果、关键词、3 个孔位）与移除；右侧「新增冥王神格」从审判 / 侵染 / 放逐三种完整神格中选择一种（弹窗卡片 + 图标 + 效果说明），确认后安装并自动打开孔位 1 的词缀选择；词缀选择弹窗读取 116 条冥王天赋点词缀库，支持全部 / 小型 / 中型 / 传奇中型 / 至臻分类筛选与名称 / 效果 / 标签 / id 多词搜索。每名角色最多安装 1 枚，完整神格 3 个孔位；词缀不参与计算 |
 | 宠物 | 🧩 占位面板 |
 | 追随者 | 🧩 占位面板 |
 | 词缀库（固定在顶栏右侧，计算左侧） | ✅ 只读展示词缀库中登记的全部词缀（追忆词缀 234 条 + 通用词条库 13 条 + 天赋词缀 1014 条 = 1261 条；来源 / 名称 / 效果 / 档位），支持关键词搜索（名称 / 来源 / 效果 / 档位 / 标签 / ID，空格分隔多词需全部命中，不区分大小写）；**点击任意词条可展开 / 收起，查看每个档位的数值 / 天赋点的效果词条**（追忆：至臻 / 卓越 / 稀有、T1~T3、T0~T3；通用：t0+ ~ t3；天赋：去掉「（神格生效上限：1）」备注行后的效果词条，单条标「效果」、多条标「词条 1 / 词条 2 …」）；不参与计算 |
@@ -50,9 +50,10 @@ dotnet test tests/TorchlightBuild.Core.Tests/TorchlightBuild.Core.Tests.csproj
 │  │  ├─ Heroes/                  # 英雄与英雄特性：Hero / HeroTrait / HeroTraitSelection / HeroDatabase
 │  │  ├─ Talents/                 # 天赋板与天赋树：TalentBoard / TalentRules / TalentDatabase / TalentTree / TalentAllocation（TalentBoardAllocation、TalentLoadout）+ 天赋词缀库 TalentAffixDefinition / TalentAffixLibrary
 │  │  ├─ Skills/                  # 技能库：Skill / SkillLevel / SkillStat / SkillKind / SkillDatabase / SkillLoadout
-│  │  ├─ Equipment/               # 装备物品库 + 装备词缀库：EquipmentCategory / EquipmentAffixRange / EquipmentBaseAffix / EquipmentDefinition / EquipmentDatabase / EquipmentLoadout（装备页三栏槽位与装备库）；EquipmentAffixEnums / EquipmentAffixTier / EquipmentAffixDefinition / EquipmentAffixSet / EquipmentAffixDatabase
-│  │  └─ Data/heroes.json, memories.json, talents.json, skills.json, equipments.json, equipment_affixes.json  # 内嵌数据（tlidb 抓取）
-│  └─ TorchlightBuild.App/        # WPF 界面（Themes / ViewModels / Views / Services / Assets/Heroes / Assets/Memories / Assets/Talents / Assets/Skills）
+│  │  ├─ Equipment/               # 装备物品库 + 装备词缀库：EquipmentCategory / EquipmentAffixRange / EquipmentBaseAffix / EquipmentDefinition / EquipmentDatabase / EquipmentLoadout（装备页三栏槽位与装备库）；EquipmentAffixEnums / EquipmentAffixTier / EquipmentAffixDefinition / EquipmentAffixSet / EquipmentAffixDatabase；传奇装备 LegendaryAffixTier / LegendaryAffixDefinition / LegendaryEquipmentDefinition / LegendaryEquipmentDatabase
+│  │  ├─ Divinities/              # 冥王神格：词缀库、三种完整神格、装载状态（每名角色最多 1 枚、3 个孔位）
+│  │  └─ Data/heroes.json, memories.json, talents.json, skills.json, equipments.json, equipment_affixes.json, equipment_bases.json, vorax_affixes.json, vorax_stitch_legendaries.json, legendary_equipment.json, nether_kings_divinity.json  # 内嵌数据（tlidb 抓取）
+│  └─ TorchlightBuild.App/        # WPF 界面（Themes / ViewModels / Views / Services / Assets/Heroes / Assets/Memories / Assets/Talents / Assets/Skills / Assets/Divinities）
 ├─ tools/fetch_tlidb_heroes.py    # 抓取 tlidb.com/cn/Hero → heroes.json + 头像 / 特性图标 PNG
 ├─ tools/fetch_tlidb_memories.py  # 抓取 tlidb 追忆 → memories.json + 追忆图标 PNG
 ├─ tools/fetch_tlidb_talents.py   # 抓取 tlidb 天赋板 → talents.json + 天赋板头像 PNG
@@ -61,7 +62,9 @@ dotnet test tests/TorchlightBuild.Core.Tests/TorchlightBuild.Core.Tests.csproj
 ├─ tools/fetch_tlidb_skill_icons.py # 下载 skills.json 的 iconUrl → Assets/Skills/*.png（380 张，5 个 CDN 缺失）
 ├─ tools/fetch_tlidb_equipments.py # 抓取 tlidb Craft 页 → equipments.json（38 种装备类型的基础装备 + 基础词条，支持 --offline）
 ├─ tools/fetch_tlidb_equipment_affixes.py # 抓取 tlidb 38 个装备详情页「打造」页签 → equipment_affixes.json（装备词缀库：前缀 / 后缀全部 T 阶 + 基础词缀 + 侵蚀基底，支持 --offline）
-└─ tests/TorchlightBuild.Core.Tests/  # 单元测试（346 项：生存 / 伤害 / 机动、词条库、英雄特性、追忆与 roll、词缀总览与搜索、档位数值、天赋点、天赋板数据库与槽位规则、天赋树与加点、天赋词缀库、技能库、技能装配 / 同组去重 / 能量与图标文件名、装备物品库、装备词缀库、装备装配 `EquipmentLoadout`）
+├─ tools/fetch_tlidb_legendary_equipment.py # 抓取 tlidb 38 个装备类型页「传奇装备 / 传奇装备已侵蚀」→ legendary_equipment.json（传奇装备库 T1 / T0 固定词缀，支持 --offline）
+├─ tools/fetch_tlidb_nether_kings_divinity.py # 抓取 tlidb 冥王的神格页 → nether_kings_divinity.json + Assets/Divinities/*.png（116 条词缀 + 3 种完整神格，支持 --offline）
+└─ tests/TorchlightBuild.Core.Tests/  # 单元测试（442 项：生存 / 伤害 / 机动、词条库、英雄特性、追忆与 roll、词缀总览与搜索、档位数值、天赋点、天赋板数据库与槽位规则、天赋树与加点、天赋词缀库、技能库、技能装配 / 同组去重 / 能量与图标文件名、装备物品库、装备词缀库、传奇装备库、渴瘾装备、装备装配 `EquipmentLoadout`、冥王神格词缀库与装载状态）
 ```
 
 ## 词条库设计摘要
