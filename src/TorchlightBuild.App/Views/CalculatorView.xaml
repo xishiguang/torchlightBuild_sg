@@ -481,10 +481,6 @@
                             <Border Width="4" Height="16" CornerRadius="2" Background="{StaticResource Brush.Shield}" VerticalAlignment="Center" />
                             <TextBlock Text="计算" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextPrimary}" Margin="8,0,0,0" VerticalAlignment="Center" />
                         </StackPanel>
-                        <Border HorizontalAlignment="Right" VerticalAlignment="Center"
-                                Background="{StaticResource Brush.AccentSoft}" CornerRadius="6" Padding="8,3">
-                            <TextBlock Text="全行已关联词缀" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Brush.Accent}" />
-                        </Border>
                     </Grid>
 
                     <!-- 选择技能 + 是否显示无关属性 -->
@@ -494,7 +490,8 @@
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="172" />
+                                    <ColumnDefinition Width="190" />
+                                    <ColumnDefinition Width="150" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0" Margin="0,0,10,0">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,8">
@@ -506,7 +503,17 @@
                                               AutomationProperties.Name="选择技能下拉框"
                                               ToolTip="可选技能来自「技能」页技能栏已配置的主动技能；根据技能类型显示攻击伤害或法术伤害行" />
                                 </StackPanel>
-                                <StackPanel Grid.Column="1">
+                                <StackPanel Grid.Column="1" Margin="0,0,10,0">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,8">
+                                        <Border Width="4" Height="14" CornerRadius="2" Background="#E8A33D" VerticalAlignment="Center" />
+                                        <TextBlock Text="特殊技能" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextPrimary}" Margin="7,0,0,0" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <ComboBox ItemsSource="{Binding SpecialSkillOptions}" SelectedItem="{Binding SelectedSpecialSkill, Mode=TwoWay}"
+                                              Style="{StaticResource CalcSkillComboBoxStyle}"
+                                              AutomationProperties.Name="特殊技能下拉框"
+                                              ToolTip="爆裂：基础 Lv.20 · 340% 武器伤害（双持平均）· 标签：攻击/近战/物理/触发/范围/力量/敏捷；不占技能栏位，每 +1 技能等级额外 +10% 伤害" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,8">
                                         <Border Width="4" Height="14" CornerRadius="2" Background="#58D6A4" VerticalAlignment="Center" />
                                         <TextBlock Text="计算模式" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextPrimary}" Margin="7,0,0,0" VerticalAlignment="Center" />
@@ -525,8 +532,6 @@
                                     <TextBlock Text="（显示全部伤害行）" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" Margin="4,0,0,0" />
                                 </StackPanel>
                             </CheckBox>
-                            <TextBlock Text="{Binding SkillSelectionHint}" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}"
-                                       TextWrapping="Wrap" Margin="0,7,0,0" />
                         </StackPanel>
                     </Border>
 

@@ -67,8 +67,11 @@ public static class MemoryRules
     /// <summary>每个追忆的随机词条数量（2 条）。</summary>
     public const int RandomAffixCount = 2;
 
-    /// <summary>已开放的追忆槽位编号（1 / 2 / 3；0 号槽位暂不可选）。</summary>
+    /// <summary>已开放的追忆槽位编号（1 / 2 / 3；0 号槽位为追忆复苏后的基础特性追忆槽）。</summary>
     public static IReadOnlyList<int> OpenSlots { get; } = new[] { 1, 2, 3 };
+
+    /// <summary>[人造月亮] 追忆复苏词条：基础特性追忆槽中基础词条与随机词条数值减少 60%。</summary>
+    public const double ArtificialMoonValueScale = 0.4;
 
     /// <summary>追忆强化等级带来的特性等级加成：30 级 +1，50 级再 +1（0 ~ 2）。</summary>
     public static int TraitLevelBonusFromLevel(int level)

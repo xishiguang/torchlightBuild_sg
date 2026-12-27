@@ -49,14 +49,14 @@ public static class MemoryAttributeListBuilder
         var names = new Dictionary<(string Stat, AffixValueType Type), string>();
         var texts = new List<string>();
 
-        foreach (MemoryState memory in loadout.All)
+        foreach (MemoryState memory in loadout.AllWithBaseTrait)
         {
             foreach (MemoryAffixRef affix in memory.AllAffixes)
             {
                 MemoryAffixDefinition definition = affix.Definition;
                 if (!definition.Numeric)
                 {
-                    string text = affix.DisplayText;
+                    string text = memory.EffectiveAffixDisplayText(affix);
                     if (!texts.Contains(text, StringComparer.Ordinal))
                     {
                         texts.Add(text);
@@ -65,9 +65,7 @@ public static class MemoryAttributeListBuilder
                     continue;
                 }
 
-                double value = definition.Slot == MemoryAffixSlot.Base
-                    ? definition.ValueAt(definition.TierIndexForRarity(memory.Rarity), affix.Ratio)
-                    : affix.Value;
+                double value = memory.EffectiveAffixValue(affix);
                 (string, AffixValueType) key = (definition.Stat, definition.ValueType);
                 if (!totals.TryGetValue(key, out double total))
                 {

@@ -540,7 +540,7 @@ public sealed class MemoryEditorViewModel : ObservableObject
                 bool canPickTier = slot.Slot == MemoryAffixSlot.Inherent;
                 slot.Update(
                     affix?.Definition.Name,
-                    affix?.DisplayText,
+                    affix is null ? null : memory.EffectiveAffixDisplayText(affix),
                     affix?.TierBadge,
                     affix?.Tier,
                     affix?.Value,

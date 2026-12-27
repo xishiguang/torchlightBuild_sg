@@ -75,7 +75,7 @@ public static class MonsterMitigationCalculator
         {
             foreach (BuildAffixLine line in group.Lines)
             {
-                if (line.IsEmpty || string.IsNullOrWhiteSpace(line.Text) || !line.Text.Contains("穿透", StringComparison.Ordinal))
+                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.Text) || !line.Text.Contains("穿透", StringComparison.Ordinal))
                 {
                     continue;
                 }

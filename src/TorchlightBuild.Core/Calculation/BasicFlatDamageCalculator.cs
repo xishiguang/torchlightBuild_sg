@@ -152,7 +152,8 @@ public static class BasicFlatDamageCalculator
 
     /// <summary>不依赖可变 <see cref="BuildState"/> / <see cref="EquipmentInstance"/> 的纯函数重载，可在后台线程安全执行。</summary>
     public static BasicFlatDamageResult Calculate(
-        BuildAffixList list, Skill? selectedSkill, int skillLevel, AttackWeaponSnapshot? weaponSnapshot)
+        BuildAffixList list, Skill? selectedSkill, int skillLevel, AttackWeaponSnapshot? weaponSnapshot,
+        AttackWeaponSnapshot? offhandWeaponSnapshot = null)
     {
         ArgumentNullException.ThrowIfNull(list);
 
@@ -182,7 +183,7 @@ public static class BasicFlatDamageCalculator
         {
             foreach (BuildAffixLine line in group.Lines)
             {
-                if (line.IsEmpty || string.IsNullOrWhiteSpace(line.Text))
+                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.Text))
                 {
                     continue;
                 }
@@ -311,6 +312,24 @@ public static class BasicFlatDamageCalculator
         if (isAttack == true && weaponSnapshot is not null)
         {
             ComputeWeaponBase(weaponSnapshot, weaponBase, weaponBaseRows, out weaponName);
+            if (offhandWeaponSnapshot is not null)
+            {
+                var offhandBase = new double[BasicFlatElements.Count];
+                var offhandRows = new List<BasicFlatSourceRow>[BasicFlatElements.Count];
+                for (int i = 0; i < BasicFlatElements.Count; i++)
+                {
+                    offhandRows[i] = new List<BasicFlatSourceRow>();
+                }
+
+                ComputeWeaponBase(offhandWeaponSnapshot, offhandBase, offhandRows, out string offhandName);
+                for (int i = 0; i < BasicFlatElements.Count; i++)
+                {
+                    weaponBase[i] = (weaponBase[i] + offhandBase[i]) / 2.0;
+                    weaponBaseRows[i].AddRange(offhandRows[i]);
+                }
+
+                weaponName = $"{weaponName} + {offhandName}（双持平均）";
+            }
         }
 
         var preConversion = new double[BasicFlatElements.Count];

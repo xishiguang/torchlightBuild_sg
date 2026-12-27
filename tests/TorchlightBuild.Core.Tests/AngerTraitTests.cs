@@ -1,0 +1,280 @@
+using TorchlightBuild.Core;
+using TorchlightBuild.Core.Calculation;
+using TorchlightBuild.Core.Equipment;
+using TorchlightBuild.Core.Heroes;
+using TorchlightBuild.Core.Items;
+using TorchlightBuild.Core.Memories;
+using TorchlightBuild.Core.Skills;
+using Xunit;
+
+namespace TorchlightBuild.Core.Tests;
+
+public class AngerTraitTests
+{
+    private static BuildState NewAngerState(double rage = 100, bool berserk = true)
+    {
+        var state = new BuildState
+        {
+            SelectedHeroId = "Anger",
+            Rage = rage,
+            IsBerserk = berserk,
+        };
+        Hero anger = HeroDatabase.Default.Find("Anger")!;
+        var selection = new HeroTraitSelection(anger, 90, state.IsMemoryCarried);
+        selection.SelectDefaults();
+        state.HeroTraits = selection;
+        return state;
+    }
+
+    private static HeroTraitSnapshot Snapshot(BuildState state) => state.CaptureHeroTraitSnapshot()!;
+
+    private static IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> Stats(BuildState state, BuildAffixList list)
+        => AffixStatCalculator.Calculate(list, state.Strength, state.Intelligence, state.Dexterity, null, 0, null, Snapshot(state));
+
+    [Fact]
+    public void BaseTrait_PerRageDamageAndMoveSpeed_AreDoubledInBerserk()
+    {
+        BuildState state = NewAngerState(100, berserk: true);
+        var snapshot = Snapshot(state);
+        AngerTraitValues values = AngerTraitCalculator.Evaluate(snapshot);
+
+        Assert.True(values.IsActive);
+        Assert.Equal(100, values.RawRage);
+        Assert.Equal(200, values.EffectiveRage);
+        Assert.Equal(44, values.RageDamageExtraPercent, 6);
+        Assert.Equal(20, values.RageMoveSpeedPercent, 6);
+        Assert.Equal(2.9, values.BurstBasePerLevelPercent, 6);
+
+        BuildAffixList list = BuildAffixListBuilder.Build(state);
+        IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats = Stats(state, list);
+        Assert.Contains(stats[CalcAffixStatRow.MoveSpeed].Contributions, c => c.AffixName == "怒火" && c.Value == 20);
+        Assert.Contains(stats[CalcAffixStatRow.ExtraDamageBonus].Contributions, c => c.AffixName == "怒火" && c.Value == 44);
+    }
+
+    [Fact]
+    public void FrenzyFurious_AddsPerRageCritValue()
+    {
+        BuildState state = NewAngerState(100, berserk: true);
+        Hero anger = HeroDatabase.Default.Find("Anger")!;
+        HeroTrait frenzy = anger.FindTrait(AngerTraitCalculator.FrenzyFuriousId)!;
+        Assert.True(state.HeroTraits!.Select(frenzy.Id));
+
+        AngerTraitValues values = AngerTraitCalculator.Evaluate(Snapshot(state));
+        Assert.True(values.HasFrenzyFurious);
+        double perRage = state.TraitRankFor(frenzy) switch { 1 => 0.3, 2 => 0.5, 3 => 0.7, 4 => 0.9, _ => 1.1 };
+        double expectedCrit = perRage * 200; // 100 怒气 × 暴气 2 倍
+        Assert.Equal(expectedCrit, values.RageCritValuePercent, 6);
+
+        BuildAffixList list = BuildAffixListBuilder.Build(state);
+        IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats = Stats(state, list);
+        Assert.Contains(stats[CalcAffixStatRow.AttackCritChance].Contributions, c => c.CustomLabel == "怒气暴击值" && c.Value == expectedCrit);
+        Assert.Contains(stats[CalcAffixStatRow.SpellCritChance].Contributions, c => c.CustomLabel == "怒气暴击值" && c.Value == expectedCrit);
+    }
+
+    [Fact]
+    public void TunnelVision_AppliesNonBurstPenalty_AndBurstBonus()
+    {
+        BuildState state = NewAngerState(100, berserk: true);
+        AngerTraitValues values = AngerTraitCalculator.Evaluate(Snapshot(state));
+
+        Assert.True(values.HasTunnelVision);
+        Assert.Equal(-80, values.NonBurstDamageExtraPercent, 6);
+        HeroTrait tunnel = HeroDatabase.Default.Find("Anger")!.FindTrait(AngerTraitCalculator.TunnelVisionId)!;
+        double expectedBurst = state.TraitRankFor(tunnel) switch { 1 => 66, 2 => 77, 3 => 88, 4 => 99, _ => 110 };
+        Assert.Equal(expectedBurst, values.BurstExtraDamagePercent, 6);
+    }
+
+    [Fact]
+    public void RighteousFury_ChangesRageFlow_AndBurstCost()
+    {
+        BuildState state = NewAngerState(100, berserk: true);
+        AngerTraitValues values = AngerTraitCalculator.Evaluate(Snapshot(state));
+
+        Assert.True(values.HasRighteousFury);
+        Assert.True(values.RagePerSecond > 0);
+        Assert.True(values.BurstRageCost > 0);
+    }
+
+    [Fact]
+    public void Burst_BaseLevel20_Uses340PercentAndDualWieldAverage()
+    {
+        var state = new BuildState { SelectedHeroId = BuildState.DefaultHeroId, SelectedSpecialSkillId = "Burst" };
+        BuildAffixList list = BuildAffixListBuilder.Build(state);
+        IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats =
+            AffixStatCalculator.Calculate(list, 0, 0, 0);
+
+        var weapon1 = new AttackWeaponSnapshot("主手", new[] { "100 - 100 物理伤害" }, Array.Empty<WeaponAffixText>());
+        var weapon2 = new AttackWeaponSnapshot("副手", new[] { "200 - 200 物理伤害" }, Array.Empty<WeaponAffixText>());
+        BurstSkillCalculationResult result = BurstSkillCalculator.Calculate(
+            list, SpecialSkillDatabase.Burst, null, 90, null, weapon1, weapon2, stats);
+
+        Assert.Equal(20, result.SkillLevel);
+        Assert.Equal(150.0 * 3.4, result.BaseFlatDamage, 6);
+        Assert.Equal(1.0, result.SkillLevelMultiplier, 6);
+        Assert.Equal(0.0, result.ExpectedDps, 6);
+    }
+
+    [Fact]
+    public void Burst_AppliesSkillLevelBonus_WithTenPercentMultiplicativeScaling()
+    {
+        var state = new BuildState();
+        var group = new BuildAffixGroup("装备", "测试", "测试装备", "", "#FFFFFF", new[]
+        {
+            new BuildAffixLine("前缀 1", "+5", "测试", "+5 攻击技能等级", false),
+        });
+        var list = new BuildAffixList(new[] { group }, Array.Empty<BuildAffixTab>(), 1, 1, 0);
+        IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats = AffixStatCalculator.Calculate(list, 0, 0, 0);
+        var weapon = new AttackWeaponSnapshot("主手", new[] { "100 - 100 物理伤害" }, Array.Empty<WeaponAffixText>());
+
+        BurstSkillCalculationResult result = BurstSkillCalculator.Calculate(
+            list, SpecialSkillDatabase.Burst, null, 90, null, weapon, null, stats);
+
+        Assert.Equal(25, result.SkillLevel);
+        Assert.Equal(Math.Pow(1.1, 5), result.SkillLevelMultiplier, 6);
+    }
+
+    [Fact]
+    public void FourthMemory_AtPinnacleWithTraitLevelInherent_RaisesBaseTraitTo5_AndUnlocksArtificialMoon()
+    {
+        BuildState state = NewAngerState(100, berserk: true);
+        state.Memories.SetBaseTraitMemoryEnabled(true);
+        MemoryState baseMemory = state.Memories.BaseTraitMemory!;
+        baseMemory.SetRarity(MemoryRarity.Pinnacle);
+        MemoryAffixDefinition traitLevel = MemoryDatabase.Default.Affixes.Find("memory.origin.inherent.trait-level")!;
+        baseMemory.SetInherent(0, traitLevel, 0);
+
+        Hero anger = HeroDatabase.Default.Find("Anger")!;
+        Assert.Equal(4, baseMemory.TraitLevelBonus);
+        Assert.Equal(5, state.TraitRankFor(anger.BaseTrait!));
+
+        AngerTraitValues values = AngerTraitCalculator.Evaluate(Snapshot(state));
+        Assert.Equal(5, values.BaseTraitRank);
+        Assert.Equal(1.5, values.ArtificialMoonCooldownPerTenRagePercent, 6);
+        Assert.Equal(3.7, values.BurstBasePerLevelPercent, 6);
+        Assert.Equal(0.4, baseMemory.BaseAndRandomValueScale, 6);
+    }
+
+    [Fact]
+    public void FourthMemory_BaseAndRandomAffixes_AreReduced60Percent_WhileInherentIsNot()
+    {
+        BuildState state = NewAngerState(100, berserk: true);
+        state.Memories.SetBaseTraitMemoryEnabled(true);
+        MemoryState baseMemory = state.Memories.BaseTraitMemory!;
+        MemoryAffixDefinition traitLevel = MemoryDatabase.Default.Affixes.Find("memory.origin.inherent.trait-level")!;
+        baseMemory.SetInherent(0, traitLevel, 0);
+        MemoryAffixDefinition randomDef = MemoryDatabase.Default.Affixes.FindBySlot(MemoryAffixSlot.Random)
+            .First(a => a.Numeric);
+        baseMemory.SetRandom(0, randomDef, 0);
+        double full = randomDef.ValueAt(0, 1.0);
+        double effective = baseMemory.EffectiveAffixValue(baseMemory.RandomAffixes[0]!);
+        Assert.Equal(full * 0.4, effective, 6);
+        Assert.Equal(2, baseMemory.TraitLevelFlat); // 固有词条不参与 -60% 缩放
+    }
+
+    [Fact]
+    public void BuildDataTransfer_RoundTrips_AngerRageBurst_AndFourthMemory()
+    {
+        BuildState source = NewAngerState(75, berserk: false);
+        source.SelectedSpecialSkillId = SpecialSkillDatabase.BurstId;
+        source.Memories.SetBaseTraitMemoryEnabled(true);
+        source.Memories.BaseTraitMemory!.SetRarity(MemoryRarity.Pinnacle);
+        MemoryAffixDefinition traitLevel = MemoryDatabase.Default.Affixes.Find("memory.origin.inherent.trait-level")!;
+        source.Memories.BaseTraitMemory.SetInherent(0, traitLevel, 0);
+
+        string json = BuildDataTransfer.Serialize(source);
+        var target = new BuildState();
+        BuildDataTransfer.ImportJson(target, json);
+
+        Assert.Equal(75, target.Rage);
+        Assert.False(target.IsBerserk);
+        Assert.Equal(SpecialSkillDatabase.BurstId, target.SelectedSpecialSkillId);
+        Assert.NotNull(target.Memories.BaseTraitMemory);
+        Assert.Equal(4, target.Memories.BaseTraitMemory!.TraitLevelBonus);
+        Hero anger = HeroDatabase.Default.Find("Anger")!;
+        Assert.Equal(5, target.TraitRankFor(anger.BaseTrait!));
+    }
+
+    [Fact]
+    public void FourthMemory_DoesNotPolluteOriginTraitLevelSummary()
+    {
+        BuildState state = NewAngerState(100, berserk: true);
+        MemorySummary before = MemoryCalculator.Summarize(state.Memories);
+        state.Memories.SetBaseTraitMemoryEnabled(true);
+        MemoryState baseMemory = state.Memories.BaseTraitMemory!;
+        baseMemory.SetRarity(MemoryRarity.Pinnacle);
+        MemoryAffixDefinition traitLevel = MemoryDatabase.Default.Affixes.Find("memory.origin.inherent.trait-level")!;
+        baseMemory.SetInherent(0, traitLevel, 0);
+        MemorySummary after = MemoryCalculator.Summarize(state.Memories);
+
+        Assert.Equal(before.OriginTraitLevelBonus, after.OriginTraitLevelBonus);
+        Assert.Equal(4, after.BaseTraitLevelBonus);
+    }
+
+    [Fact]
+    public void AngerBurst_WithBerserkAndAttackMainSkill_ProducesNonZeroHitAndDps()
+    {
+        BuildState state = NewAngerState(100, berserk: true);
+        Hero anger = HeroDatabase.Default.Find("Anger")!;
+        state.HeroTraits!.Select(anger.FindTrait(AngerTraitCalculator.FrenzyFuriousId)!.Id);
+        BuildAffixList list = BuildAffixListBuilder.Build(state);
+        Skill main = SkillDatabase.Default.ActiveSkills.First(s => OutputRowVisibility.IsAttackSkill(s));
+        HeroTraitSnapshot snapshot = Snapshot(state);
+        IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats =
+            AffixStatCalculator.Calculate(list, 0, 0, 0, main, 20, null, snapshot);
+        var weapon = new AttackWeaponSnapshot("主手", new[] { "100 - 100 物理伤害" }, Array.Empty<WeaponAffixText>());
+
+        BurstSkillCalculationResult burst = BurstSkillCalculator.Calculate(
+            list, SpecialSkillDatabase.Burst, snapshot, state.Level, main, weapon, null, stats);
+
+        Assert.True(burst.ExpectedHit > 0);
+        Assert.True(burst.TriggerRate > 0);
+        Assert.True(burst.ExpectedDps > 0);
+        Assert.Equal(SpecialSkillDatabase.Burst.CooldownSeconds, burst.CooldownSeconds, 6);
+    }
+
+    [Fact]
+    public void AngerBurst_WhenNotBerserk_HasNoTriggerRateOrDps()
+    {
+        BuildState state = NewAngerState(100, berserk: false);
+        BuildAffixList list = BuildAffixListBuilder.Build(state);
+        Skill main = SkillDatabase.Default.ActiveSkills.First(s => OutputRowVisibility.IsAttackSkill(s));
+        HeroTraitSnapshot snapshot = Snapshot(state);
+        IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats =
+            AffixStatCalculator.Calculate(list, 0, 0, 0, main, 20, null, snapshot);
+        var weapon = new AttackWeaponSnapshot("主手", new[] { "100 - 100 物理伤害" }, Array.Empty<WeaponAffixText>());
+
+        BurstSkillCalculationResult burst = BurstSkillCalculator.Calculate(
+            list, SpecialSkillDatabase.Burst, snapshot, state.Level, main, weapon, null, stats);
+
+        Assert.Equal(0, burst.TriggerRate);
+        Assert.Equal(0, burst.ExpectedDps);
+        Assert.True(burst.ExpectedHit > 0);
+    }
+
+    [Fact]
+    public void Burst_Definition_MatchesCurrentTlidb_AndSkillLevelBonusUsesTags()
+    {
+        SpecialSkillDefinition burst = SpecialSkillDatabase.Burst;
+        Assert.Equal(20, burst.BaseLevel);
+        Assert.Equal(340, burst.WeaponDamagePercent, 6);
+        Assert.Contains("攻击", burst.Tags);
+        Assert.Contains("近战", burst.Tags);
+        Assert.Contains("物理", burst.Tags);
+        Assert.Contains("触发", burst.Tags);
+        Assert.Contains("范围", burst.Tags);
+        Assert.Contains("力量", burst.Tags);
+        Assert.Contains("敏捷", burst.Tags);
+
+        var group = new BuildAffixGroup("装备", "测试", "测试装备", "", "#FFFFFF", new[]
+        {
+            new BuildAffixLine("前缀 1", "T1", "测试", "+5 攻击技能等级", false),
+            new BuildAffixLine("前缀 2", "T1", "测试", "+3 法术技能等级", false),
+            new BuildAffixLine("前缀 3", "T1", "测试", "+1 全部技能等级", false),
+            new BuildAffixLine("前缀 4", "T1", "测试", "+2 触发技能等级", false),
+            new BuildAffixLine("前缀 5", "T1", "测试", "+7 近战技能等级", false),
+        });
+        var list = new BuildAffixList(new[] { group }, Array.Empty<BuildAffixTab>(), 1, 5, 0);
+
+        Assert.Equal(20 + 5 + 1 + 2 + 7, SkillLevelBonusCalculator.LevelFor(burst, list));
+    }
+}

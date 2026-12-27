@@ -1,3 +1,4 @@
+using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Items;
 using TorchlightBuild.Core.Skills;
 
@@ -21,7 +22,10 @@ public sealed record CalculatorComputationInput(
     AttackWeaponSnapshot? Weapon,
     BlessingSnapshot? Blessings = null,
     double MonsterArmor = GameConstants.DefaultMonsterArmor,
-    double MonsterResistancePercent = GameConstants.DefaultMonsterResistancePercent);
+    double MonsterResistancePercent = GameConstants.DefaultMonsterResistancePercent,
+    HeroTraitSnapshot? HeroTraits = null,
+    SpecialSkillDefinition? SpecialSkill = null,
+    AttackWeaponSnapshot? OffhandWeapon = null);
 
 /// <summary>「计算」页一轮全量计算的纯结果包（不含任何 WPF 对象，可安全跨线程传递）。</summary>
 public sealed record CalculatorComputationResult(
@@ -37,7 +41,8 @@ public sealed record CalculatorComputationResult(
     IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> StatResults,
     SurvivalValueResult SurvivalValue,
     int EnemyLevel,
-    MonsterMitigationResult? MonsterMitigation = null);
+    MonsterMitigationResult? MonsterMitigation = null,
+    BurstSkillCalculationResult? Burst = null);
 
 /// <summary>组合各专项计算器的一次性纯函数入口（供「计算」页后台任务调用）。</summary>
 public static class CalculatorComputation
@@ -53,8 +58,20 @@ public static class CalculatorComputation
         ShieldCalculationResult shield = ShieldCalculator.Calculate(input.Level, list);
         ManaCalculationResult mana = ManaCalculator.Calculate(input.Level, list);
         ResistanceCalculationResult resistances = ResistanceCalculator.Calculate(input.Level, list);
-        IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats = AffixStatCalculator.Calculate(
-            list, input.Strength, input.Intelligence, input.Dexterity, input.SelectedSkill, input.SelectedSkillLevel, input.Blessings);
+        IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> baseStats = AffixStatCalculator.Calculate(
+            list, input.Strength, input.Intelligence, input.Dexterity, input.SelectedSkill, input.SelectedSkillLevel, input.Blessings, input.HeroTraits);
+        var stats = new Dictionary<CalcAffixStatRow, StatAffixResult>(baseStats);
+        BurstSkillCalculationResult? burst = null;
+        if (input.SpecialSkill is { } specialSkill)
+        {
+            burst = BurstSkillCalculator.Calculate(
+                list, specialSkill, input.HeroTraits, input.Level, input.SelectedSkill, input.Weapon, input.OffhandWeapon, stats);
+            foreach (KeyValuePair<CalcAffixStatRow, StatAffixResult> row in burst.Rows)
+            {
+                stats[row.Key] = row.Value;
+            }
+        }
+
         SurvivalValueResult survival = SurvivalValueCalculator.Calculate(
             stats[CalcAffixStatRow.Armor].ResultValue, resistances, list, life.RoundedMaxLife + shield.RoundedMaxShield, input.Blessings);
         MonsterMitigationResult monster = MonsterMitigationCalculator.Calculate(list, input.MonsterArmor, input.MonsterResistancePercent);
@@ -72,6 +89,7 @@ public static class CalculatorComputation
             stats,
             survival,
             input.EnemyLevel,
-            monster);
+            monster,
+            burst);
     }
 }

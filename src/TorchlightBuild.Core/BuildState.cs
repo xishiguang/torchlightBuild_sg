@@ -64,6 +64,9 @@ public sealed class BuildState : INotifyPropertyChanged
     // ---------- 英雄与特性 ----------
     private string _selectedHeroId = DefaultHeroId;
     private HeroTraitSelection? _heroTraits;
+    private double _rage = BaseMaxRage;
+    private bool _isBerserk = true;
+    private string _selectedSpecialSkillId = string.Empty;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -412,6 +415,64 @@ public sealed class BuildState : INotifyPropertyChanged
     public void NotifyHeroTraitsChanged()
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HeroTraits)));
 
+    /// <summary>狂人怒气上限的基础值（初始上限 100；后续装备 / 天赋加成预留扩展）。</summary>
+    public const double BaseMaxRage = 100;
+
+    /// <summary>当前怒气（0 ~ <see cref="BaseMaxRage"/>，仅狂人·怒火相关计算使用）。</summary>
+    public double Rage
+    {
+        get => _rage;
+        set
+        {
+            double normalized = double.IsNaN(value) || double.IsInfinity(value)
+                ? BaseMaxRage
+                : Math.Clamp(value, 0, BaseMaxRage);
+            Set(ref _rage, normalized);
+        }
+    }
+
+    /// <summary>是否处于暴气状态（与怒气值分别输入；暴气会令怒气提供的伤害 / 移速 / 暴击值收益翻倍）。</summary>
+    public bool IsBerserk
+    {
+        get => _isBerserk;
+        set => Set(ref _isBerserk, value);
+    }
+
+    /// <summary>计算页当前选择的特殊技能 id（不占技能栏位）；空字符串表示未选择。</summary>
+    public string SelectedSpecialSkillId
+    {
+        get => _selectedSpecialSkillId;
+        set => Set(ref _selectedSpecialSkillId, value ?? string.Empty);
+    }
+
+    /// <summary>捕获英雄特性 / 怒气 / 暴气的不可变快照，供后台计算线程使用。</summary>
+    public HeroTraitSnapshot? CaptureHeroTraitSnapshot()
+    {
+        if (_heroTraits is null)
+        {
+            return null;
+        }
+
+        HeroTraitSelection selection = _heroTraits;
+        Hero hero = selection.Hero;
+        var entries = new List<HeroTraitSnapshotEntry>(selection.ActiveTraits.Count);
+        foreach (HeroTrait trait in selection.ActiveTraits)
+        {
+            entries.Add(new HeroTraitSnapshotEntry(trait, TraitRankFor(trait)));
+        }
+
+        int baseRank = hero.BaseTrait is { } baseTrait ? TraitRankFor(baseTrait) : 1;
+        return new HeroTraitSnapshot(
+            hero.Id,
+            hero.Name,
+            hero.TraitName,
+            selection.CharacterLevel,
+            baseRank,
+            Rage,
+            IsBerserk,
+            entries);
+    }
+
     // ==================== 追忆（槽位 1 / 2 / 3） ====================
 
     private readonly MemoryLoadout _memories = new();
@@ -449,6 +510,12 @@ public sealed class BuildState : INotifyPropertyChanged
     public int TraitRankFor(HeroTrait trait)
     {
         ArgumentNullException.ThrowIfNull(trait);
+
+        if (trait.IsBase)
+        {
+            int baseMax = Math.Max(1, trait.MaxTier);
+            return Math.Clamp(1 + _memories.BaseTraitLevelBonus, 1, baseMax);
+        }
 
         MemoryKind? kind = _heroTraits?.Hero.MemoryKindForTrait(trait);
         if (kind is null || !IsMemoryCarried(kind.Value))
