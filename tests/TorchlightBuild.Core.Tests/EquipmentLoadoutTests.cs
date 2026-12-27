@@ -783,7 +783,7 @@ public class EquipmentLoadoutTests
         Assert.Equal(legendary.RequiredLevel, instance.ItemLevel);
         Assert.Empty(instance.InherentAffixes);
         Assert.Equal(legendary.Entries.Count, instance.LegendaryAffixLines.Count);
-        Assert.Equal(legendary.Entries[0].Affix!.T1.Text, instance.LegendaryAffixLines[0]);
+        Assert.Equal(legendary.Entries[0].Affix!.T1.TextForValues(null), instance.LegendaryAffixLines[0]);
         Assert.True(instance.CanSave);
         Assert.Single(loadout.Library);
 
@@ -808,8 +808,8 @@ public class EquipmentLoadoutTests
 
         Assert.Equal("T1", t1.LegendaryTierLabel);
         Assert.Equal("T0", t0.LegendaryTierLabel);
-        Assert.Equal(affix.T1.Text, t1.LegendaryAffixLines[affixIndex]);
-        Assert.Equal(affix.T0.Text, t0.LegendaryAffixLines[affixIndex]);
+        Assert.Equal(affix.T1.TextForValues(null), t1.LegendaryAffixLines[affixIndex]);
+        Assert.Equal(affix.T0.TextForValues(null), t0.LegendaryAffixLines[affixIndex]);
         Assert.Equal(t1.LegendaryAffixLines.Count, t0.LegendaryAffixLines.Count);
         for (int i = 0; i < legendary.Entries.Count; i++)
         {
@@ -820,7 +820,7 @@ public class EquipmentLoadoutTests
             }
         }
 
-        Assert.Equal(affix.T0.Text, t0.CreateCopy("copy").LegendaryAffixLines[affixIndex]);
+        Assert.Equal(affix.T0.TextForValues(null), t0.CreateCopy("copy").LegendaryAffixLines[affixIndex]);
         Assert.Throws<ArgumentException>(() => loadout.AddLegendary(legendary, "2"));
     }
 
@@ -842,8 +842,8 @@ public class EquipmentLoadoutTests
 
         // 只改第二条真实词缀到 T0，第一条仍保持 T1
         Assert.True(inst.SetLegendaryEntryTier(secondAffix, LegendaryAffixTier.CorrodedTier));
-        Assert.Equal(def.Entries[firstAffix].Affix!.T1.Text, inst.LegendaryAffixLines[firstAffix]);
-        Assert.Equal(def.Entries[secondAffix].Affix!.T0.Text, inst.LegendaryAffixLines[secondAffix]);
+        Assert.Equal(def.Entries[firstAffix].Affix!.T1.TextForValues(null), inst.LegendaryAffixLines[firstAffix]);
+        Assert.Equal(def.Entries[secondAffix].Affix!.T0.TextForValues(null), inst.LegendaryAffixLines[secondAffix]);
         Assert.Equal("T1", inst.LegendaryEntryTierLabelAt(firstAffix));
         Assert.Equal("T0", inst.LegendaryEntryTierLabelAt(secondAffix));
         Assert.Equal(string.Empty, inst.LegendaryTier);
@@ -868,6 +868,95 @@ public class EquipmentLoadoutTests
         Assert.Equal(inst.LegendaryAffixLines, copy.LegendaryAffixLines);
         Assert.Equal("T1×" + (def.AffixCount - 1) + " / T0×1", copy.LegendaryTierSummary);
         copy.SetLegendaryEntryTier(firstAffix, LegendaryAffixTier.CorrodedTier);
-        Assert.Equal(def.Entries[firstAffix].Affix!.T1.Text, inst.LegendaryAffixLines[firstAffix]); // 互不影响
+        Assert.Equal(def.Entries[firstAffix].Affix!.T1.TextForValues(null), inst.LegendaryAffixLines[firstAffix]); // 互不影响
+    }
+
+    [Fact]
+    public void Legendary_EntryRoll_Can_Be_Selected_Clamped_And_Preserved_On_Copy()
+    {
+        var loadout = new EquipmentLoadout(Db);
+        LegendaryEquipmentDefinition def = LegendaryEquipmentDatabase.Default.Items
+            .First(l => l.Entries.Any(e => e.Affix is not null
+                && e.Affix.T1.Ranges.Count(r => r.HasRange) >= 2));
+        int entryIndex = Enumerable.Range(0, def.Entries.Count)
+            .First(i => def.Entries[i].Affix is { } a && a.T1.Ranges.Count(r => r.HasRange) >= 2);
+        LegendaryAffixDefinition affix = def.Entries[entryIndex].Affix!;
+        EquipmentInstance inst = loadout.AddLegendary(def);
+
+        LegendaryAffixTier tier = affix.T1;
+        var defaults = tier.Ranges.Select(r => r.Max).ToArray();
+        Assert.Equal(defaults, inst.LegendaryEntryRollValuesAt(entryIndex).ToArray());
+        Assert.Equal(tier.TextForValues(null), inst.LegendaryAffixLines[entryIndex]);
+
+        List<int> varIndices = tier.Ranges.Select((r, i) => (r, i)).Where(x => x.r.HasRange).Select(x => x.i).ToList();
+        int r0 = varIndices[0];
+        int r1 = varIndices[1];
+        double low0 = tier.Ranges[r0].RollValues().First();
+        double low1 = tier.Ranges[r1].RollValues().First();
+        Assert.True(inst.SetLegendaryEntryRoll(entryIndex, r0, low0));
+        Assert.True(inst.SetLegendaryEntryRoll(entryIndex, r1, low1));
+
+        Assert.Equal(low0, inst.LegendaryEntryRollValuesAt(entryIndex)[r0], 6);
+        Assert.Equal(low1, inst.LegendaryEntryRollValuesAt(entryIndex)[r1], 6);
+        Assert.Equal(tier.TextForValues(new[] { low0, low1 }), inst.LegendaryAffixLines[entryIndex]);
+        Assert.DoesNotContain("(", inst.LegendaryAffixLines[entryIndex]);
+
+        // 越界钳制并吸附到可选 roll 值；非波动区间与非法下标拒绝
+        Assert.True(inst.SetLegendaryEntryRoll(entryIndex, r0, double.MaxValue));
+        Assert.Equal(tier.Ranges[r0].Max, inst.LegendaryEntryRollValuesAt(entryIndex)[r0], 6);
+        Assert.False(inst.SetLegendaryEntryRoll(entryIndex, r0, double.NaN));
+        int fixedIdx = Array.FindIndex(tier.Ranges.ToArray(), r => !r.HasRange);
+        if (fixedIdx >= 0)
+        {
+            Assert.False(inst.SetLegendaryEntryRoll(entryIndex, fixedIdx, 123));
+        }
+        Assert.False(inst.SetLegendaryEntryRoll(-1, r0, low0));
+        Assert.False(inst.SetLegendaryEntryRoll(entryIndex, 999, low0));
+
+        // 副本独立保留 roll 值，修改副本不影响原实例
+        inst.SetLegendaryEntryRoll(entryIndex, r0, low0);
+        EquipmentInstance copy = inst.CreateCopy("roll-copy");
+        Assert.Equal(inst.LegendaryEntryRollValuesAt(entryIndex), copy.LegendaryEntryRollValuesAt(entryIndex));
+        Assert.Equal(inst.LegendaryAffixLines[entryIndex], copy.LegendaryAffixLines[entryIndex]);
+        Assert.True(copy.SetLegendaryEntryRoll(entryIndex, r0, tier.Ranges[r0].Max));
+        Assert.Equal(low0, inst.LegendaryEntryRollValuesAt(entryIndex)[r0], 6);
+
+        // 切换 T1 / T0 后 roll 重置为新档位满值
+        Assert.True(inst.SetLegendaryEntryTier(entryIndex, LegendaryAffixTier.CorrodedTier));
+        LegendaryAffixTier t0 = affix.T0;
+        Assert.Equal(t0.Ranges.Select(r => r.Max).ToArray(), inst.LegendaryEntryRollValuesAt(entryIndex).ToArray());
+        Assert.Equal(t0.TextForValues(null), inst.LegendaryAffixLines[entryIndex]);
+    }
+
+    [Fact]
+    public void Legendary_TextForValues_Formats_Decimal_And_Negative_Ranges()
+    {
+        var decimalTier = new LegendaryAffixTier("1", "m1", "连携额外 +#% 伤害", "连携额外 +(3.0-4.0)% 伤害",
+            new[] { new EquipmentAffixRange(3, 4, true) });
+        Assert.Equal("连携额外 +3.37% 伤害", decimalTier.TextForValues(new[] { 3.37 }));
+        Assert.Equal("连携额外 +4% 伤害", decimalTier.TextForValues(null));
+
+        var negativeTier = new LegendaryAffixTier("1", "m2", "#% 技能效果持续时间", "(-20--10)% 技能效果持续时间",
+            new[] { new EquipmentAffixRange(-20, -10, true) });
+        Assert.Equal("-15% 技能效果持续时间", negativeTier.TextForValues(new double[] { -15 }));
+    }
+
+    [Fact]
+    public void Legendary_Placeholder_Has_No_Roll_And_SetRollValues_Normalizes_Input()
+    {
+        var loadout = new EquipmentLoadout(Db);
+        LegendaryEquipmentDefinition def = LegendaryEquipmentDatabase.Default.Items.First(l => l.PlaceholderCount > 0);
+        EquipmentInstance inst = loadout.AddLegendary(def);
+        int placeholderIdx = def.Entries.ToList().FindIndex(e => e.IsPlaceholder);
+        Assert.False(inst.SetLegendaryEntryRoll(placeholderIdx, 0, 1));
+        Assert.False(inst.SetLegendaryEntryRollValues(placeholderIdx, new[] { 1.0 }));
+        Assert.Empty(inst.LegendaryEntryRollValuesAt(placeholderIdx));
+
+        int affixIdx = Enumerable.Range(0, def.Entries.Count).First(i => def.Entries[i].Affix is { } a && a.T1.HasRange);
+        LegendaryAffixTier tier = def.Entries[affixIdx].Affix!.T1;
+        Assert.True(inst.SetLegendaryEntryRollValues(affixIdx, new[] { double.PositiveInfinity }));
+        Assert.Equal(tier.Ranges.Select(r => r.Max).ToArray(), inst.LegendaryEntryRollValuesAt(affixIdx).ToArray());
+        Assert.True(inst.SetLegendaryEntryRollValues(affixIdx, new[] { 1e9 }));
+        Assert.Equal(tier.Ranges[0].Max, inst.LegendaryEntryRollValuesAt(affixIdx)[0], 6);
     }
 }

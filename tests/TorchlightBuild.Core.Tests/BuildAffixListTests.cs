@@ -391,7 +391,7 @@ public class BuildAffixListTests
         Assert.True(inst.SetLegendaryEntryTier(otherIdx, LegendaryAffixTier.CorrodedTier));
         group = BuildAffixListBuilder.Build(state).Groups.Single(g => g.SourceTab == "装备");
         Assert.Equal("T0", group.Lines[otherIdx].TierBadge);
-        Assert.Equal(def.Entries[otherIdx].Affix!.T0.Text, group.Lines[otherIdx].Text);
+        Assert.Equal(def.Entries[otherIdx].Affix!.T0.TextForValues(null), group.Lines[otherIdx].Text);
         Assert.Equal("T1", group.Lines[lifeIdx].TierBadge);
         Assert.Equal(t1LifeFlat, TorchlightBuild.Core.Calculation.LifeCalculator.Calculate(state).FlatTotal, 6);
         Assert.NotEqual("混合档位", group.ItemSubtitle); // 占位副标题不会使用内部枚举串
@@ -400,8 +400,30 @@ public class BuildAffixListTests
         Assert.True(inst.SetLegendaryEntryTier(lifeIdx, LegendaryAffixTier.CorrodedTier));
         group = BuildAffixListBuilder.Build(state).Groups.Single(g => g.SourceTab == "装备");
         Assert.Equal("T0", group.Lines[lifeIdx].TierBadge);
-        Assert.Equal(def.Entries[lifeIdx].Affix!.T0.Text, group.Lines[lifeIdx].Text);
+        Assert.Equal(def.Entries[lifeIdx].Affix!.T0.TextForValues(null), group.Lines[lifeIdx].Text);
         Assert.Equal(250, TorchlightBuild.Core.Calculation.LifeCalculator.Calculate(state).FlatTotal - (t1LifeFlat - 170), 6);
+    }
+
+    [Fact]
+    public void Legendary_Roll_Selection_Updates_BuildAffixList_And_LifeCalculation()
+    {
+        var state = new BuildState();
+        LegendaryEquipmentDefinition def = LegendaryEquipmentDatabase.Default.Find("boors-iron-crown")!;
+        EquipmentInstance inst = state.Equipment.AddLegendary(def);
+        Assert.True(state.Equipment.Equip(inst.InstanceId, EquipmentLoadout.HelmetSlot));
+
+        int lifeIdx = def.Entries.ToList().FindIndex(e => e.Affix is not null && e.Affix.T1.Text.Contains("最大生命") && !e.Affix.T1.Text.Contains("%"));
+        LegendaryAffixTier t1 = def.Entries[lifeIdx].Affix!.T1;
+        int rangeIdx = Enumerable.Range(0, t1.Ranges.Count).First(i => t1.Ranges[i].HasRange);
+        double maxLife = t1.Ranges[rangeIdx].Max;
+        double minLife = t1.Ranges[rangeIdx].RollValues().First();
+        Assert.Equal(maxLife, LifeCalculator.Calculate(state).FlatTotal, 6);
+
+        Assert.True(inst.SetLegendaryEntryRoll(lifeIdx, rangeIdx, minLife));
+
+        BuildAffixGroup group = BuildAffixListBuilder.Build(state).Groups.Single(g => g.SourceTab == "装备");
+        Assert.Equal(t1.TextForValues(inst.LegendaryEntryRollValuesAt(lifeIdx)), group.Lines[lifeIdx].Text);
+        Assert.Equal(minLife, LifeCalculator.Calculate(state).FlatTotal, 6);
     }
 
     [Fact]
@@ -419,7 +441,7 @@ public class BuildAffixListTests
         Assert.Equal(group.Lines.Count, group.AffixCount);
         Assert.Equal(0, group.EmptySlotCount);
         Assert.All(group.Lines, l => Assert.Equal("T0", l.TierBadge));
-        Assert.Equal(legendary.Entries.Select(e => e.Affix is null ? e.Placeholder! : (e.Affix.FindTier("0") ?? e.Affix.T1).Text),
+        Assert.Equal(legendary.Entries.Select(e => e.Affix is null ? e.Placeholder! : (e.Affix.FindTier("0") ?? e.Affix.T1).TextForValues(null)),
             group.Lines.Select(l => l.Text));
     }
 

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Text.RegularExpressions;
 using TorchlightBuild.Core.Affix;
 
 namespace TorchlightBuild.Core.Equipment;
@@ -91,6 +92,44 @@ public sealed class LegendaryAffixTier
 
     /// <summary>是否含波动区间（任一数值项下限 ≠ 上限）。</summary>
     public bool HasRange => Ranges.Any(r => r.HasRange);
+
+    private static readonly Regex ParenthesizedIntervalRegex = new(
+        @"\(\s*([-+]?\d+(?:\.\d+)?)\s*[-~]\s*([-+]?\d+(?:\.\d+)?)\s*\)",
+        RegexOptions.CultureInvariant,
+        TimeSpan.FromSeconds(1));
+
+    /// <summary>
+    /// 按各波动数值项的 roll 值渲染展示文本：把括号区间 <c>(min-max)</c>（含小数如 <c>(3.0-4.0)</c>、负区间如 <c>(-20--10)</c>）
+    /// 依次替换为对应 roll 值并去掉括号，固定值与纯文本原样保留。未提供或缺位的 roll 值默认取上限（满值 <c>Max</c>）。
+    /// </summary>
+    public string TextForValues(IReadOnlyList<double>? rollValues)
+    {
+        if (!HasRange)
+        {
+            return Text;
+        }
+
+        var variableRanges = Ranges.Where(r => r.HasRange).ToList();
+        int index = 0;
+        return ParenthesizedIntervalRegex.Replace(Text, match =>
+        {
+            int i = index++;
+            if (i >= variableRanges.Count)
+            {
+                return match.Value;
+            }
+
+            EquipmentAffixRange range = variableRanges[i];
+            double value = rollValues is not null && i < rollValues.Count ? rollValues[i] : range.Max;
+            if (double.IsNaN(value) || double.IsInfinity(value))
+            {
+                value = range.Max;
+            }
+
+            value = Math.Clamp(value, range.Min, range.Max);
+            return EquipmentAffixRange.FormatNumber(value);
+        });
+    }
 
     public override string ToString() => $"{TierLabel} {Text.Replace('\n', ' ')}";
 }
