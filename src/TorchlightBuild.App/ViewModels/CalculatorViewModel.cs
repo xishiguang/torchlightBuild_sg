@@ -466,11 +466,11 @@ public sealed class AffixTabViewModel : ObservableObject
         IReadOnlyDictionary<(string Tab, string Item), bool> previousItemExpanded)
     {
         TabLabel = tab.TabLabel;
-        _isExpanded = previousTabExpanded.TryGetValue(tab.TabLabel, out bool expanded) ? expanded : true;
+        _isExpanded = previousTabExpanded.TryGetValue(tab.TabLabel, out bool expanded) && expanded;
         Items = tab.Groups
             .Select(group => new AffixGroupViewModel(
                 group,
-                previousItemExpanded.TryGetValue((tab.TabLabel, group.ItemTitle), out bool itemIsExpanded) ? itemIsExpanded : true))
+                previousItemExpanded.TryGetValue((tab.TabLabel, group.ItemTitle), out bool itemIsExpanded) && itemIsExpanded))
             .ToList();
         SummaryText = $"物品 {tab.ItemCount} · 已选词缀 {tab.AffixCount} · 空位 {tab.EmptySlotCount}";
     }
@@ -497,7 +497,7 @@ public sealed class AffixGroupViewModel : ObservableObject
 {
     private bool _isExpanded;
 
-    public AffixGroupViewModel(BuildAffixGroup group, bool isExpanded = true)
+    public AffixGroupViewModel(BuildAffixGroup group, bool isExpanded = false)
     {
         SourceBadge = group.SourceBadge;
         ItemTitle = group.ItemTitle;
