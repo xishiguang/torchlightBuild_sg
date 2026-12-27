@@ -44,8 +44,10 @@ public sealed class EquipmentAffixChoice
     /// <summary>原始区间模板文本（如 <c>+(23-25)% 生命返还</c>）；按 roll 渲染后的文本请用 <see cref="DisplayText"/>。</summary>
     public string Text => Tier.Text;
 
-    /// <summary>按当前所选 roll 值渲染后的展示文本（如 roll=24 → <c>+24% 生命返还</c>）。</summary>
-    public string DisplayText => Tier.TextForValues(_rollValues);
+    private string? _displayText;
+
+    /// <summary>按当前所选 roll 值渲染后的展示文本（如 roll=24 → <c>+24% 生命返还</c>）。实例不可变，渲染结果缓存复用。</summary>
+    public string DisplayText => _displayText ??= Tier.TextForValues(_rollValues);
 
     /// <summary>各数值区间当前选定的 roll 值（长度等于 <c>Tier.Ranges.Count</c>，固定值区间为其固定值）。</summary>
     public IReadOnlyList<double> RollValues => Array.AsReadOnly(_rollValues);
@@ -292,6 +294,7 @@ public sealed class EquipmentInstance
         {
             _legendaryEntryTiers[entryIndex] = normalized;
             _legendaryEntryRollValues[entryIndex] = DefaultRollValues(affix.FindTier(normalized) ?? affix.T1);
+            _legendaryAffixLinesCache = null;
         }
 
         return true;
@@ -333,6 +336,7 @@ public sealed class EquipmentInstance
         _legendaryEntryChoices[entryIndex] = choiceIndex;
         LegendaryAffixDefinition affix = Legendary.Entries[entryIndex].ChoiceOptions[choiceIndex];
         _legendaryEntryRollValues[entryIndex] = DefaultRollValues(affix.FindTier(LegendaryEntryTierAt(entryIndex)) ?? affix.T1);
+        _legendaryAffixLinesCache = null;
         return true;
     }
 
@@ -396,6 +400,7 @@ public sealed class EquipmentInstance
         }
 
         current[rangeIndex] = SnapRollValue(tier.Ranges[rangeIndex], value);
+        _legendaryAffixLinesCache = null;
         return true;
     }
 
@@ -419,6 +424,7 @@ public sealed class EquipmentInstance
             current[i] = SnapRollValue(range, raw);
         }
 
+        _legendaryAffixLinesCache = null;
         return true;
     }
 
@@ -483,7 +489,9 @@ public sealed class EquipmentInstance
         return common ?? LegendaryAffixTier.NormalTier;
     }
 
-    /// <summary>传奇装备按页面顺序展示的词缀行（各真实词缀取自身所选 T1 / T0 档并按所选 roll 值渲染文本；带候选池的占位词条渲染所选候选词缀并按数值 roll 渲染，其余占位文本原样保留）；打造装备为空。</summary>
+    private string[]? _legendaryAffixLinesCache;
+
+    /// <summary>传奇装备按页面顺序展示的词缀行（各真实词缀取自身所选 T1 / T0 档并按所选 roll 值渲染文本；带候选池的占位词条渲染所选候选词缀并按数值 roll 渲染，其余占位文本原样保留）；打造装备为空。结果按实例缓存，修改档位/roll/光环候选时失效。</summary>
     public IReadOnlyList<string> LegendaryAffixLines
     {
         get
@@ -493,21 +501,27 @@ public sealed class EquipmentInstance
                 return Array.Empty<string>();
             }
 
-            var lines = new List<string>(Legendary.Entries.Count);
+            if (_legendaryAffixLinesCache is { } cached)
+            {
+                return cached;
+            }
+
+            var lines = new string[Legendary.Entries.Count];
             for (int i = 0; i < Legendary.Entries.Count; i++)
             {
                 LegendaryEquipmentEntry e = Legendary.Entries[i];
                 if (ResolveLegendaryEntryAffix(i) is { } affix)
                 {
                     LegendaryAffixTier tier = affix.FindTier(_legendaryEntryTiers[i]) ?? affix.T1;
-                    lines.Add(tier.TextForValues(_legendaryEntryRollValues[i]));
+                    lines[i] = tier.TextForValues(_legendaryEntryRollValues[i]);
                 }
                 else
                 {
-                    lines.Add(e.Placeholder!);
+                    lines[i] = e.Placeholder!;
                 }
             }
 
+            _legendaryAffixLinesCache = lines;
             return lines;
         }
     }
@@ -961,6 +975,8 @@ public sealed class EquipmentInstance
             {
                 _legendaryEntryChoices[i] = other._legendaryEntryChoices[i];
             }
+
+            _legendaryAffixLinesCache = null;
         }
     }
 

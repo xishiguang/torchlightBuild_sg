@@ -146,6 +146,16 @@ public static class BasicFlatDamageCalculator
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(list);
 
+        AttackWeaponSnapshot? snapshot = AttackWeaponSnapshot.Capture(SelectAttackWeapon(state));
+        return Calculate(list, selectedSkill, skillLevel, snapshot);
+    }
+
+    /// <summary>不依赖可变 <see cref="BuildState"/> / <see cref="EquipmentInstance"/> 的纯函数重载，可在后台线程安全执行。</summary>
+    public static BasicFlatDamageResult Calculate(
+        BuildAffixList list, Skill? selectedSkill, int skillLevel, AttackWeaponSnapshot? weaponSnapshot)
+    {
+        ArgumentNullException.ThrowIfNull(list);
+
         bool? isAttack = selectedSkill is not null ? OutputRowVisibility.IsAttackSkill(selectedSkill) : null;
         int level = selectedSkill is null ? Math.Max(1, skillLevel) : Math.Clamp(skillLevel, 1, selectedSkill.MaxLevel);
         double multiplier = selectedSkill is null ? 0.0 : ParseMultiplier(selectedSkill, level);
@@ -298,13 +308,9 @@ public static class BasicFlatDamageCalculator
             weaponBaseRows[i] = new List<BasicFlatSourceRow>();
         }
 
-        if (isAttack == true)
+        if (isAttack == true && weaponSnapshot is not null)
         {
-            EquipmentInstance? weapon = SelectAttackWeapon(state);
-            if (weapon is not null)
-            {
-                ComputeWeaponBase(weapon, weaponBase, weaponBaseRows, out weaponName);
-            }
+            ComputeWeaponBase(weaponSnapshot, weaponBase, weaponBaseRows, out weaponName);
         }
 
         var preConversion = new double[BasicFlatElements.Count];
@@ -447,8 +453,10 @@ public static class BasicFlatDamageCalculator
             + " 行显示值为基础点伤（未乘普通增伤），某元素基础点伤为 0 时该行不显示（勾选显示无关属性也不强制显示 0 点伤行）。";
     }
 
-    private static EquipmentInstance? SelectAttackWeapon(BuildState state)
+    /// <summary>按计算页口径选择用于基础点伤的武器（优先武器1，其次武器2）。</summary>
+    public static EquipmentInstance? SelectAttackWeapon(BuildState state)
     {
+        ArgumentNullException.ThrowIfNull(state);
         EquipmentInstance? w1 = state.Equipment.GetEquipped(EquipmentLoadout.Weapon1Slot);
         if (w1 is not null && EquipmentLoadout.IsWeaponCategory(w1.Definition.Category))
         {
@@ -460,20 +468,20 @@ public static class BasicFlatDamageCalculator
     }
 
     private static void ComputeWeaponBase(
-        EquipmentInstance weapon,
+        AttackWeaponSnapshot weapon,
         double[] weaponBase,
         List<BasicFlatSourceRow>[] rows,
         out string weaponName)
     {
-        weaponName = weapon.DisplayName;
+        weaponName = weapon.WeaponName;
         double inherentPhysMean = 0;
         double localPhysFlat = 0;
         var localNonPhysFlat = new double[BasicFlatElements.Count];
         double localPhysPct = 0;
 
-        foreach (EquipmentInherentAffix inh in weapon.Base.InherentAffixes)
+        foreach (string rawInherent in weapon.InherentTexts)
         {
-            foreach (string rawLine in inh.Text.Split('\n'))
+            foreach (string rawLine in rawInherent.Split('\n'))
             {
                 string line = rawLine.Trim();
                 Match m = InherentWeaponPhysicalPattern.Match(line);
@@ -489,30 +497,10 @@ public static class BasicFlatDamageCalculator
             }
         }
 
-        var localLines = new List<(string Slot, string Text)>();
-        void AddChoices(IReadOnlyList<EquipmentAffixChoice?> choices, string labelPrefix)
+        foreach (WeaponAffixText localItem in weapon.LocalLines)
         {
-            for (int i = 0; i < choices.Count; i++)
-            {
-                if (choices[i] is { } choice && !string.IsNullOrWhiteSpace(choice.DisplayText))
-                {
-                    localLines.Add(($"{labelPrefix} {i + 1}", choice.DisplayText));
-                }
-            }
-        }
-        AddChoices(weapon.BaseAffixes, "基础词条");
-        AddChoices(weapon.Prefixes, "前缀");
-        AddChoices(weapon.Suffixes, "后缀");
-        if (weapon.IsLegendary)
-        {
-            for (int i = 0; i < weapon.LegendaryAffixLines.Count; i++)
-            {
-                localLines.Add(($"词缀 {i + 1}", weapon.LegendaryAffixLines[i]));
-            }
-        }
-
-        foreach ((string slot, string rawText) in localLines)
-        {
+            string slot = localItem.Slot;
+            string rawText = localItem.Text;
             foreach (string rawLine in rawText.Split('\n'))
             {
                 string line = rawLine.Trim();
