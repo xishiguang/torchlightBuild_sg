@@ -96,12 +96,18 @@ public static class ResistanceCalculator
     public static ResistanceCalculationResult Calculate(BuildState state)
     {
         ArgumentNullException.ThrowIfNull(state);
-        return Calculate(state.Level, BuildAffixListBuilder.Build(state));
+        return Calculate(state.Level, BuildAffixListBuilder.Build(state), BlessingSnapshot.Capture(state));
     }
 
-    public static ResistanceCalculationResult Calculate(int level, BuildAffixList affixList)
+    /// <summary>
+    /// <paramref name="blessings"/> 为祝福快照（可选）：勾选对应祝福时，「每有 1 层 X 祝福，…抗性」类词缀按当前层数放大
+    /// （带上限时取 min(层数, 上限)），0 层 / 阈值不满足的分段跳过；<c>null</c> 或未勾选时按原文本常驻计一次。
+    /// </summary>
+    public static ResistanceCalculationResult Calculate(int level, BuildAffixList affixList, BlessingSnapshot? blessings = null)
     {
         ArgumentNullException.ThrowIfNull(affixList);
+
+        BlessingCaps? blessingCaps = BlessingSegmentEvaluator.ResolveCaps(affixList, blessings);
 
         var valueLists = new Dictionary<ResistanceElement, List<ResistanceContribution>>
         {
@@ -134,6 +140,13 @@ public static class ResistanceCalculator
                         continue;
                     }
 
+                    int stackScale = 1;
+                    if (blessingCaps is not null
+                        && !BlessingSegmentEvaluator.TryEvaluate(segment, blessings!, blessingCaps, out stackScale))
+                    {
+                        continue;
+                    }
+
                     foreach (Match match in ResistancePattern.Matches(segment))
                     {
                         if (!TryParseValue(segment, match, out double value))
@@ -154,7 +167,7 @@ public static class ResistanceCalculator
                                 AffixName: line.Name,
                                 Text: line.Text,
                                 Kind: kind,
-                                Value: value,
+                                Value: value * stackScale,
                                 Multiplier: multiplier));
                         }
                     }

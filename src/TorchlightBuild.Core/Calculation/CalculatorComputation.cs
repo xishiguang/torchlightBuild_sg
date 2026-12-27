@@ -101,17 +101,18 @@ public static class CalculatorComputation
         DamageLuckState luck = DamageLuckResolver.Resolve(
             list, traitEffects, input.IsDamageLuckyEnabled, input.IsDamageSuperLuckyEnabled, luckTexts);
         BasicFlatDamageResult basicFlat = BasicFlatDamageCalculator.Calculate(
-            list, input.SelectedSkill, selectedSkillLevel, input.Weapon, luck);
+            list, input.SelectedSkill, selectedSkillLevel, input.Weapon, luck, blessings: input.Blessings, traitEffects: traitEffects);
         LifeCalculationResult life = LifeCalculator.Calculate(input.Level, list);
         ShieldCalculationResult shield = ShieldCalculator.Calculate(input.Level, list, traitEffects);
         ManaCalculationResult mana = ManaCalculator.Calculate(input.Level, list);
-        ResistanceCalculationResult resistances = ResistanceCalculator.Calculate(input.Level, list);
+        ResistanceCalculationResult resistances = ResistanceCalculator.Calculate(input.Level, list, input.Blessings);
         IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats = AffixStatCalculator.Calculate(
             list, input.Strength, input.Intelligence, input.Dexterity, input.SelectedSkill, selectedSkillLevel,
             input.Blessings, input.Weapon, traitEffects, luck);
         SurvivalValueResult survival = SurvivalValueCalculator.Calculate(
             stats[CalcAffixStatRow.Armor].ResultValue, resistances, list, life.RoundedMaxLife + shield.RoundedMaxShield, input.Blessings);
-        MonsterMitigationResult monster = MonsterMitigationCalculator.Calculate(list, input.MonsterArmor, input.MonsterResistancePercent);
+        MonsterMitigationResult monster = MonsterMitigationCalculator.Calculate(
+            list, input.MonsterArmor, input.MonsterResistancePercent, input.Blessings);
 
         // 特殊技能（爆裂）：不占技能栏位，但可在计算页独立选择一个作为计算目标。
         // 其行补入 StatResults，供 UI 显示；主技能基础点伤 / 生存 / DPS 仍使用原有 stats。
@@ -121,7 +122,7 @@ public static class CalculatorComputation
         {
             burst = BurstSkillCalculator.Calculate(
                 list, specialSkill, input.HeroTraits, input.Level, input.SelectedSkill,
-                input.Weapon, input.OffhandWeapon, stats, luck);
+                input.Weapon, input.OffhandWeapon, stats, luck, input.Blessings);
             var merged = new Dictionary<CalcAffixStatRow, StatAffixResult>(stats);
             foreach ((CalcAffixStatRow row, StatAffixResult value) in burst.Rows)
             {

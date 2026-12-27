@@ -1128,3 +1128,24 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
 
 - `tests/TorchlightBuild.Core.Tests/HeroImplementationTests.cs`（3 项）：已实现集合恰为 `Anger` 与 `Wisdom_of_The_Gods` 且都存在、两者标签为「已完成」；其余 26 个英雄全部「未实现」；null / 空 / 未知 id / 大小写不同（`anger`）均为未实现。
 - 全量测试 **739→743→746 项**（Debug 全部通过，`dotnet build` 0 警告 0 错误）。
+
+## 21. 「每有 1 层祝福」类条件词缀统一结算（2026-12-27）
+
+### 21.1 口径
+
+- 需求：`每有 1 层聚能祝福，额外 +(13–14)% 冰冷伤害` 这类「每有 1 层 X 祝福，获得词缀效果」的词缀，必须按所勾选祝福的**当前层数**放大；此前只有 `AffixStatCalculator` 走 `BlessingSegmentEvaluator`（`MaterializeSegments` 的 `StackScale`），基础点伤、抗性、穿透等自行遍历词缀文本的解析器完全未接入条件与层数放大。
+- 统一入口：`BlessingSegmentEvaluator.ResolveCaps(BuildAffixList, BlessingSnapshot?, HeroTraitEffects? = null)` —— 勾选任意祝福时返回有效层数上限（优先 `traitEffects.EffectiveCaps`，否则 `ComputeCaps(list)`），未勾选任何祝福时返回 `null`（不做条件过滤与层数放大，原文本常驻计一次）。各解析器对每个换行分段调用 `TryEvaluate(segment, blessings, caps, out stackScale)`：返回 `false` 整段跳过（0 层 / 阈值不满足 / 未达上限条件），返回 `true` 时数值 × `stackScale`（「每有 / 每拥有 1 层 X 祝福」= `min(当前层数, 上限 N 层/次)`；「每 1 层」「每有1层」去空格写法同样匹配）。
+- 接入范围：
+  - `AffixStatCalculator`（原有）：通用 / 攻击 / 法术 / 元素**额外**伤害、法术 / 攻击暴击伤害、暴击值（百分比）、双倍伤害几率、护甲 / 闪避 / 力量等属性、技能范围、技能效果持续时间、冰结 / 麻痹效果、投射物数量等全部走 `MaterializeSegments` 的行。
+  - `BasicFlatDamageCalculator`（本次新增 `blessings` / `traitEffects` 可选参数，状态重载与 `CalculatorComputation` / `BurstSkillCalculator` 传入）：`攻击和法术附加 X - Y 火焰伤害` 等附加点伤（均值 × 层数）、`+(15-20)% 火焰伤害，最多叠加 6 层` 等元素普通增伤（× `min(层数, 上限)`）、`+(4-6)% 元素伤害` 普通增伤（作用于火 / 冰 / 电）、输出伤害转化比例（× 层数）。
+  - `ResistanceCalculator.Calculate(int level, BuildAffixList, BlessingSnapshot? = null)`：`每有 1 层坚韧祝福， 1.5% 元素抗性和腐蚀抗性，最多叠加 18 层` 等抗性 / 抗性上限词缀 × 层数（带 `最多叠加 N 层` 截断）；`CalculatorComputation` 传 `input.Blessings`。
+  - `MonsterMitigationCalculator.Calculate(BuildAffixList, armor, resistance, BlessingSnapshot? = null)`：`每有 1 层灵动祝福，伤害穿透 1% 元素抗性` 等穿透词缀 × 层数；`CalculatorComputation` 传 `input.Blessings`。
+- `BasicFlatDamageCalculator` 同时补齐两处文本格式：① 附加点伤 `点` 字可省略（`攻击和法术附加 (7-8) - (9-10) 火焰伤害` → 端点均值 `(7.5 + 9.5) / 2 = 8.5`）；② `元素普通伤害加成` 支持 `元素伤害` 标签（非「额外」，作用于火 / 冰 / 电；`额外 …% 元素伤害` 仍只走额外乘区）。
+- 未勾选对应祝福时行为不变：`每有 1 层 X 祝福` 词缀按原文本常驻计 1 次（既有口径与测试保留）。
+- 仍未建模的同类词缀（机制本身未支持，非层数放大问题）：生命自然回复速度 / 每秒自然回复生命、点燃几率、每秒施加加剧值、冰冻状态持续时间与抗击退等控制时长、`每有 1 层 X 祝福` 的承伤转化（`受到` 转换不计入输出）。
+
+### 21.2 测试
+
+- `tests/TorchlightBuild.Core.Tests/BlessingPerStackAffixTests.cs`（6 项）：用户示例 `每有 1 层聚能祝福，额外 +(13-14)% 冰冷伤害` 5 层 → 冰冷额外 ×1.70（含聚能基础 ×1.25）、0 层跳过、未勾选原样 +14%；附加点伤 `(7-8) - (9-10)` 5 层 → 8.5 × 5 = 42.5 且 0 层 / 未勾选行为；`+(15-20)% 火焰伤害，最多叠加 6 层` 5 层 / 10 层截断 6 层 / 0 层，`+(4-6)% 元素伤害` 3 层 → 火冰电各 +15%；抗性 `1.5% 元素抗性和腐蚀抗性，最多叠加 18 层` 4 层 +6 / 30 层截断 +27 / 0 层 / 未勾选 +1.5；`伤害穿透 1% 元素抗性` 4 层 → 火冰电各穿透 4%、0 层 0、未勾选 1%；`每有1层灵动祝福， -24% 暴击值，最多叠加 4 次` 5 层截断 −96%。
+- 全量测试 **747→753 项**（Debug / Release 全部通过，`dotnet build` 0 警告 0 错误）。
+
