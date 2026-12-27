@@ -98,7 +98,7 @@ dotnet run --project src/TorchlightBuild.App
 
 | 页签 | 视图 | 状态 |
 | --- | --- | --- |
-| 角色 | `CharacterView` | 上排 2 : 3 —— 左角色大图（点击更换角色；选择英雄特性弹窗上下铺满）+ 等级，右追忆选择（槽位 0 锁定；1/2/3 = 本源的追忆 / 守己的追忆 / 奋进的追忆，稀有度 / 等级 / 5 个词条位，追忆属性整合在卡内，见第 8 节）；下排整行 = 统一英雄特性（左节点图 + 右当前特性详情；已移除左栏「已选择的特性」）；启动默认英雄特性每组选第一个，追忆默认至臻 50 级 |
+| 角色 | `CharacterView` | 上排 2 : 3 —— 左角色大图（点击更换角色；选择英雄特性弹窗上下铺满）+ 等级，右追忆选择（槽位 0 为追忆复苏开启的基础特性追忆槽；1/2/3 = 本源的追忆 / 守己的追忆 / 奋进的追忆，稀有度 / 等级 / 5 个词条位，追忆属性整合在卡内，见第 8 节）；下排整行 = 统一英雄特性（左节点图 + 右当前特性详情；已移除左栏「已选择的特性」）；启动默认英雄特性每组选第一个，追忆默认至臻 50 级 |
 | 装备 | `EquipmentView` | 三栏布局（各占约 1/3）：**左侧「已装备」**为 10 张深蓝圆角卡片（武器1 / 武器2 / 头盔 / 胸甲 / 手套 / 鞋子 / 项链 / 戒指1 / 戒指2 / 腰带），左槽位标签 + 右下拉框，下拉项与选中态显示装备图标、品质色名称与品质/类型副标题；**中间「装备库」**卡片显示装备图标、名称、品质/类型/物品等级、词缀摘要与「词缀 / 装备 / 移除」按钮；**右侧「装备打造」**三个入口（新增打造装备 / 新增传奇装备 / 新增渴瘾装备）打开对应弹窗，卡片均带图标。图标已从编年史导入：具体基底 627 条 / 去重 253 个、传奇 338 条 / 去重 314 个、渴瘾肢体 10 条 / 去重 7 个，存于 `Assets/Equipment/Bases|Legendary|Vorax`（保持源图比例，界面统一等比显示），抓取脚本 `tools/fetch_tlidb_equipment_icons.py`。数据在 `Core/Equipment/EquipmentLoadout.cs`，物品来源 `EquipmentDatabase`（装备物品库 38 件 / 785 条基础词条，见第 11 节）；装备词缀库见第 12 节；页面级规则/数据来源说明已收敛，规则保留在 Core 与文档中 |
 | 技能 | `SkillView` | 技能装配（游戏技能页样式）：**主动技能 5 组（列头耗能 0 / 10 / 15 / 50 / 100）+ 被动技能 4 组（列头耗能 10 / 10 / 15 / 50 / 100）**；**同一行技能为一组，组内不能重复使用相同的辅助技能**（选择弹窗里本组已用的辅助技能置灰 +「本组已用」角标、点击无效）；右上角能量徽章 = 已用 / 上限（上限 = 430 + 角色等级，已用 = 已装配辅助技能按所在槽位耗能累加）；左侧六边形（主动蓝 / 被动红）点击选主动 / 被动技能，右侧 5 × 9 个辅助技能槽点击选辅助技能（弹窗卡片 + 名称 / 标签搜索 +「清空该槽」）；装配写入 `SkillLoadout`（类型校验 + 同组去重 + 能量统计，**技能数值暂未参与计算**，技能等级 / 节点解锁逻辑未接入）（见 7.6） |
 | 天赋 | `TalentView` | 天赋板选择 + **真实天赋树与加点**（参照 tlidb 天赋板详情页）：左侧「总览 + 已用 / 总天赋点 + 4 个天赋板槽位」；右侧按槽位状态显示 —— **未选择**：按所属之神分 6 列的选择界面（**1 ~ 4 号槽位样式一致**：1 号槽位每列只有该「……之神」1 张卡、只能选 6 块「……之神」；2 ~ 4 号槽位每列 4 块进阶板、共 24 块，排除新神 / 冥王）；**已选定**：真实天赋树（7 列 × 5 行节点 + 连线 + 12 / 24 核心天赋，左键加点、右键减点、点击核心天赋选择 / 取消，共享总池 = 等级 − 1 + 16；未加点节点 / 未选中核心天赋置灰，节点角标始终显示 已投入/可点次数，未投入为 0/3、0/1）；「重选」回到选择界面并清空该槽位加点，「清空」仅重置该槽位加点。**异度棱镜 / 逆像**：左侧摘要 + 配置弹窗（从 24 件异度棱镜 / 1 件逆像选择、基础词缀与特殊核心效果、当前天赋板 7 × 5 安装位置、3 个随机词缀孔位校准 / 水平仪刷新 / 还原、词缀图鉴、规则）；宿主节点以「镜」标记、棱镜范围以矩形覆盖层显示、逆像映射目标以「映」标记；传奇词缀可增加范围内对应类型天赋加点上限 / 无视前置，逆像映射目标无前置需求。词条库与「计算」页尚未接入（见 7.7、7.8） |
@@ -377,6 +377,8 @@ dotnet run --project src/TorchlightBuild.App
 | `HeroTraitTier.cs` | 一个特性等级的文字行 |
 | `HeroTreeEdge.cs` | `HeroTreeEdge`（父→子）+ `HeroTraitGroup`（互斥组，`IsForced` = 唯一候选） |
 | `HeroDatabase.cs` | 内嵌 JSON 加载（`Default`）、`FromJson`、`Find(id)`、`TreeHeroes` |
+| `HeroTraitSnapshot.cs` | 供后台计算线程使用的不可变英雄 / 特性 / 怒气 / 暴气快照（`BuildState.CaptureHeroTraitSnapshot`） |
+| `AngerTraitCalculator.cs` | 狂人1·怒火 6 个特性节点的数值规则；输出每点怒气增伤 / 移速 / 暴击值、暴气双倍、爆裂倍率、范围 / 冷却等派生值与贡献明细 |
 | `HeroTraitSelection.cs` | **规则核心**：`Select` / `Deselect` / `Toggle` / `SelectDefaults` / `SetCharacterLevel` / `RefreshMemories` / `Reset` / `GetState` / `ActiveTraits` / `PointsUsed` / `PointsTotal`（= 携带追忆数）/ `CarriedMemoryCount` / `ActivatedCount` / `ChoiceCount`；构造时可传 `isMemoryCarried`（默认三个追忆都携带） |
 
 `HeroTraitState`：`Base` 默认激活（需求等级 1）、`Selected` 已点亮、`Available` 可选、`LevelLocked` 等级不足、`PrerequisiteLocked` 前置未点亮、`PointsExhausted` 特性点用完（树状）、`MemoryLocked` 未携带对应追忆、该需求等级组未激活（非树状）。
@@ -401,11 +403,18 @@ dotnet run --project src/TorchlightBuild.App
   - 角色等级 < 需求等级时不可选（`LevelLocked`）；**不再有全局「3 点」限制**；`PointsTotal` 仍等于携带追忆数（= 最多可激活的组数），界面按「已激活（基础 + 各组已选）/ 4」计数（`ActivatedCount` / `ChoiceCount`）。
 - **默认选择（`SelectDefaults`，`CharacterViewModel.LoadHero` 载入英雄时调用）**：普通英雄每个尚未选择的需求等级组（45 / 60 / 75）自动选中该组**第一个可激活**的特性（「英雄特性默认选择第一个」；等级 / 追忆不满足的组跳过）；树状英雄基础特性默认激活后，按特性定义顺序依次点亮第一个可点亮节点直到特性点用完。
 - **角色等级**：`BuildState.Level` 是唯一等级来源；**范围限定 1 ~ 100，超出（或输入非数字）重置为 90**（`BuildState.MinCharacterLevel / MaxCharacterLevel / DefaultCharacterLevel`；输入框经 `CharacterViewModel.LevelText` 校验并回写显示；setter 内同样做范围校验）；等级变化时界面调用 `selection.SetCharacterLevel(level)`，自动清理失效选择（树状连带后代）并补选唯一候选组。
-- **特性等级（由对应追忆决定，界面不再手动选择；树状与非树状同一套映射）**：按需求等级对应 —— **45 级特性 ↔ 本源的追忆、60 级特性 ↔ 守己的追忆、75 级特性 ↔ 奋进的追忆**（`Hero.MemoryKindForRequiredLevel` / `MemoryKindForTrait`）；**每个追忆只影响对应那一档特性**（本源的追忆只影响 45 级特性、守己的追忆只影响 60 级特性、奋进的追忆只影响 75 级特性；树状英雄即 45 / 60 / 75 级节点）。基础特性不对应追忆，固定 1 级。每个特性的等级 = **基础 1 级 + 对应追忆提供的加成**：强化到 30 级 +1、50 级再 +1（`MemoryRules.TraitLevelBonusFromLevel`），再加上该追忆词条「英雄特性等级」固定值（`MemoryState.TraitLevelFlat`，如固有词条 +2）；单个追忆总加成 `MemoryState.TraitLevelBonus`，特性等级 `1 + MemorySummary.TraitLevelBonusFor(kind)`（`MemoryLoadout.TraitLevelFor` / `BuildState.TraitLevelForMemory`；未携带对应追忆时加成为 0），界面按该特性 `MaxTier` 截断（`CharacterViewModel.TraitRankFor`）。特性等级只影响显示哪一档 `tiers` 文本，不影响选点。
+- **特性等级（由对应追忆决定，界面不再手动选择；树状与非树状同一套映射）**：按需求等级对应 —— **45 级特性 ↔ 本源的追忆、60 级特性 ↔ 守己的追忆、75 级特性 ↔ 奋进的追忆**（`Hero.MemoryKindForRequiredLevel` / `MemoryKindForTrait`）；**每个追忆只影响对应那一档特性**（本源的追忆只影响 45 级特性、守己的追忆只影响 60 级特性、奋进的追忆只影响 75 级特性；树状英雄即 45 / 60 / 75 级节点）。基础特性不对应 1 / 2 / 3 号追忆；其等级由追忆复苏开启的基础特性追忆（0 号槽）决定（未启用时为 1 级），达到 5 级触发基础特性的「人造月亮」额外效果。每个特性的等级 = **基础 1 级 + 对应追忆提供的加成**：强化到 30 级 +1、50 级再 +1（`MemoryRules.TraitLevelBonusFromLevel`），再加上该追忆词条「英雄特性等级」固定值（`MemoryState.TraitLevelFlat`，如固有词条 +2）；单个追忆总加成 `MemoryState.TraitLevelBonus`，特性等级 `1 + MemorySummary.TraitLevelBonusFor(kind)`（`MemoryLoadout.TraitLevelFor` / `BuildState.TraitLevelForMemory`；未携带对应追忆时加成为 0），界面按该特性 `MaxTier` 截断（`CharacterViewModel.TraitRankFor`）。特性等级只影响显示哪一档 `tiers` 文本，不影响选点。
 
 ### 7.4 与 BuildState / 计算页的衔接
 
-- `BuildState` 新增：`SelectedHeroId`、`HeroTraits`（`HeroTraitSelection?`），以及按追忆查询携带状态 / 特性等级的 `IsMemoryCarried(kind)` / `CarriedMemoryCount` / `MemoryTraitLevelBonusFor(kind)` / `TraitLevelForMemory(kind)`（已移除手动 `HeroTraitRank`）。`CharacterViewModel.LoadHero` 用 `new HeroTraitSelection(hero, level, state.IsMemoryCarried)` 创建选择器后立即调用 `_selection.SelectDefaults()`；界面在选点 / 取消 / 换英雄 / 改等级后调用 `State.NotifyHeroTraitsChanged()`，追忆编辑后调用 `selection.RefreshMemories()`。**当前英雄特性只记录选择与文字效果，尚未折算为词条数值**，不参与生存 / 伤害公式；「计算」页目前只展示词缀列表，不展示特性记录。下一步：把特性效果解析为词条或规则（普通/额外、`StatKeys`），经 `AffixAggregator` 进入 `AffixTotals` 后再接入计算。
+- **英雄特性数值接入（2026-12-27，狂人1·怒火为第一个）**：
+  - `BuildAffixLine.IncludeInCalculation` 默认 true；英雄特性文本行设为 false。生命 / 护盾 / 魔力 / 抗性 / 基础点伤 / 通用词缀 / 祝福 / 生存等所有通用词缀解析循环都会跳过特性文本，避免把怒火规则重新当成普通词缀解析。
+  - `BuildState` 新增 `Rage`（0 ~ 100，默认 100）、`IsBerserk`（默认 true）、`SelectedSpecialSkillId`、`CaptureHeroTraitSnapshot()`；`BuildState.TraitRankFor` 的基础特性等级改为 `1 + Memories.BaseTraitLevelBonus`（上限为该特性 `MaxTier`）。`CharacterViewModel.LoadHero` 继续用 `HeroTraitSelection` 选择器；界面在选点 / 取消 / 换英雄 / 改等级 / 追忆编辑后调用 `State.NotifyHeroTraitsChanged()`。
+  - `AngerTraitCalculator` 计算怒火：每点怒气额外 +0.22% 伤害 / +0.1% 移速（暴气 2 倍）、怒不可遏每点怒气 +0.3–1.1% 暴击值、顾此失彼非爆裂 -80% / 爆裂 +66–110%、尽情挥发攻速加成 70–110% 作用于爆裂冷却、暴怒原罪爆裂范围 +200% 与每 +2% 技能范围 +1% 爆裂伤害（上限 40–90%）、义愤填膺怒气回充与爆裂消耗、基础特性按角色等级每级 +2.9–3.7% 爆裂伤害、人造月亮每 10 怒 +1.5% 爆裂冷却回复。怒火特性文本不再参与通用解析，数值通过 `AngerTraitCalculator.BuildContributions` 并入对应计算行。
+  - `SpecialSkillDefinition` / `SpecialSkillDatabase` / `BurstSkillCalculator`：爆裂作为特殊技能（不占技能栏位），基础等级 20；340% 武器伤害、3 米范围、双持取两把武器平均；标签 攻击 / 近战 / 物理 / 触发 / 范围 / 力量 / 敏捷；每 +1 技能等级额外 +10% 伤害（叠乘）；`SkillLevelBonusCalculator` 汇总「全部技能等级」与匹配标签的「XX技能等级」。计算页增加独立「特殊技能」下拉（无 / 爆裂），输出区增加爆裂技能等级 / 单次期望伤害 / 冷却 / 触发频率 / 范围加成 / DPS / 怒气收支行，数值可点击查看特性 / 技能来源。
+  - `MemoryLoadout.BaseTraitMemory`：追忆复苏后的 0 号基础特性追忆槽（当前界面使用「人造月亮：本源」）。该槽可为 Origin 追忆，基础词条与随机词条数值按 `MemoryRules.ArtificialMoonValueScale = 0.4` 缩放，固有词条不缩放；其 `TraitLevelBonus` 计入基础特性等级（至臻 50 级 +2 + 固有「英雄特性等级 +2」= +4 → 基础特性 Lv.5，触发人造月亮）。追忆属性汇总 / BD 导出导入均包含该槽。
+  - **尚未接入**：爆裂术变体（英雄的多谋）、追忆复苏其余 82 条复苏词缀与守己 / 奋进的人造月亮槽、完整怒气时间轴 / 暴气持续时间模拟、爆裂档位硬编码、怪物护甲与抗性减伤后的爆裂最终伤害（当前爆裂 DPS 为快照期望值）。
+  - 测试：`HeroTraitParsingTests`（特性文本不落入通用解析）、`AngerTraitTests`（怒火 6 节点数值、暴气 2 倍、怒气收支、第四追忆基础特性 Lv5、人造月亮、爆裂 340% / 双持平均 / 技能等级叠乘 / BD 导出导入）、`BuildDataTransferTests` 等；当前全量 659 项。
 
 ### 7.5 角色页界面约定
 
@@ -413,7 +422,7 @@ dotnet run --project src/TorchlightBuild.App
 - **上排左侧：角色选择 + 大图 + 等级**（单张卡片，图片区 `*` 拉伸、信息区 `Auto`）：
   - 角色大图：整张图片即「更换角色」按钮（`HeroImageButtonStyle`，点击执行 `OpenHeroPickerCommand`；悬停时蒙一层暗色；左上角「更换角色 ▾」提示胶囊、右上机制角标、底部渐变上的角色名与特性名；头像 `Uniform`，`MaxWidth = 280`，底部留 42 给名称渐变，不再设 `MinHeight`）。**无左右切换按钮**；
   - 底部信息：英雄描述（单行截断 `TextTrimming=CharacterEllipsis`，悬停 ToolTip 看全文）、角色等级输入框（绑定 `CharacterViewModel.LevelText` → 写入 `BuildState.Level`）。**已删除「推荐核心技能」字样与数值**。力量 / 敏捷 / 智慧不在界面编辑（`BuildState` 字段保留供计算层使用）。
-- **追忆与追忆属性**（上排右侧卡片）：标题 +「槽位 0 – 3」角标 + 右上「点击追忆图标编辑」；4 个槽位（`MemorySlotViewModel`，`CharacterViewModel.MemorySlots`）横向等分 —— 槽位 0 锁定置灰、不可点；槽位 1 / 2 / 3 分别显示 本源的追忆 / 守己的追忆 / 奋进的追忆 的图标、名称与两行状态（默认「至臻 · 50 级」「对应特性 +2」）；**槽位底色 / 边框 / 文字随追忆稀有度变化**。下方「追忆属性」来自原左栏，已合并进此卡：标题 + 数量角标（`MemoryAttributeCountText`）+ `WrapPanel` 胶囊列表（`MemoryAttributes`，`MemoryAttributeListBuilder.Build`，按属性键 + 数值类型同名相加，无词条时显示「尚未装配任何追忆词条」）+ 可见滚动；空出左栏空间全部交给英雄特性。
+- **追忆与追忆属性**（上排右侧卡片）：标题 +「槽位 0 – 3」角标 + 右上「追忆复苏」按钮；4 个槽位（`MemorySlotViewModel`，`CharacterViewModel.MemorySlots`）横向等分 —— 槽位 0 默认锁定，开启追忆复苏后显示为「基础特性追忆」并可编辑（人造月亮：本源，基础 / 随机词缀数值 -60%）；槽位 1 / 2 / 3 分别显示 本源的追忆 / 守己的追忆 / 奋进的追忆 的图标、名称与两行状态（默认「至臻 · 50 级」「对应特性 +2」）；**槽位底色 / 边框 / 文字随追忆稀有度变化**。下方「追忆属性」来自原左栏，已合并进此卡：标题 + 数量角标（`MemoryAttributeCountText`）+ `WrapPanel` 胶囊列表（`MemoryAttributes`，`MemoryAttributeListBuilder.Build`，按属性键 + 数值类型同名相加，无词条时显示「尚未装配任何追忆词条」）+ 可见滚动；空出左栏空间全部交给英雄特性。
 - **选择英雄特性弹窗**（`IsHeroPickerOpen` 控制显隐的居中全页遮罩，`Grid.RowSpan=3`，角色页 `Panel.ZIndex = 70`）：弹窗框 `Border` `VerticalAlignment=Stretch`、`Margin=0,16`，**占满页面上下**（不再限制 800×620 / MaxHeight=620，列表 `ScrollViewer` 去掉 `MaxHeight=500`）；标题居中「选择英雄特性」+ 右上角 `×`；搜索框（`HeroQuery`，`TextChanged` 推给 VM，不使用 `Text` 双向绑定，避免中文输入法组合被打断）+ 右侧统计；主体按角色行分组（`HeroRows` / `FilteredHeroRows`，`HeroPickRowViewModel`），每行最多 3 张卡片（`HeroOptionViewModel`，方形头像 + 简称序号如「枪 II」「冰 I」+ 金色特性流派名）；当前特性绿色边框 + ✓；无匹配提示 `HasNoHeroMatch`；点卡片切换角色并关闭弹窗（`OnHeroOptionSelected`）。**选定后自动关闭，未选定点击遮罩不关闭（仍由 `CloseHeroPickerCommand` / × 关闭）。**
 - **英雄特性卡片**（下排整行，所有英雄统一为「左节点图 + 右当前特性详情」）：头部 = 标题 + `PointsText` 徽标（树状「特性点 已用 / 携带追忆数」；非树状「已激活 X / 4」）+ `MechanicHint`；详情按当前查看特性（`_focusedTrait`）计算，界面显示 `TreeDetail.RequiredText / LevelText / StateText / Lines`；右栏 `380` 宽，下方 `TraitInteractionHint` 说明当前机制操作。内容区不再区分两套模板：**底图 = 蓝色渐变（`#1F2F5A → #182446 → #111931`）+ 以基础特性节点为恒星的星系星图**；旧的三列中央徽章与固定左侧星图已移除；连线与节点统一使用树状英雄的 `TreeEdges` / `TreeNodes`（连线 3px，选中路径 `Brush.Accent`；节点使用 `TreeTraitButtonStyle`，圆形图标、基础特性金色边框、节点选中 ✓、锁定压暗）。
   - **星系底图（所有英雄）**：`BuildTraitBackdrop` 在 `BuildTree` / `BuildGroups` 末尾按基础特性节点中心与直径重建 `TraitBackdropEllipses` / `TraitBackdropDots` / `TraitBackdropStars`：三层椭圆星轨（170×150 / -26°、250×176 / -24°、350×250 / -18°）、两条大弧线（880×520 / -10°、1040×620 / -6°）、紫 / 蓝 / 金径向光晕；星点与金色星芒按画布归一化位置铺满（避免与画布尺寸绑定）；全部元素 `IsHitTestVisible = False`，位于连线与节点之后，仅作装饰，不影响点击与文字可读性。
@@ -510,7 +519,7 @@ dotnet run --project src/TorchlightBuild.App
   - `TalentViewModel` 每次加点 / 减点 / 重建树取 `ContextForBoard(slot, tree)`；安装 / 移除 / 校准后回调 `OnPrismConfigurationChanged`：若某已加点天赋板在新规则下不合法则 `ResetSlot` 并提示；范围覆盖层 `PrismOverlays`、宿主节点「镜」、逆像映射目标「映」。
   - **逆像范围**：映射目标以 `IsMirrorTarget` 按几何镜像（列 6−列）与源位置是否存在节点判断；映射目标无视前置，并在 ToolTip 说明「无前置需求；映射后的基础效果 -100%」。本工具不计算天赋数值，逆像的「随机 1~3 个词缀栏被淬亮」与映射后效果未做数值模拟，仅按规则 / 说明展示。
 - **UI**：`Assets/Prisms` 图标由 `AssetImages.PrismIcon` 加载。`TalentView` 左侧 4 个槽位下方新增异度棱镜 / 逆像摘要卡（图标 / 名称 / 状态 +「配置」）；主树 `Canvas` 在连线与节点之间叠 `PrismOverlays` 矩形覆盖层；弹窗 `PrismConfigViewModel`（`Views/TalentView.xaml` 内 `Panel.ZIndex=100`）包含：24 件棱镜 / 1 件逆像选择列表、所选物品基础词缀 / 特殊核心 / 安装说明、当前天赋板 7×5 安装网格（宿主「镜」、范围色、逆像目标「映」、可访问名称）、卸下 / 移除、3 个词缀槽位（校准 / 移除）、校准 3 选 1 / 刷新 1 次 / 取消、还原全部词缀、6 类**词缀图鉴**（完整范围 / 稀有 / 传奇 / 基础 / 异化核心 / 特殊核心）与规则 / 来源。界面遵循深底浅字；节点 / 棱镜选项 / 校准候选 / 安装格均带 `AutomationProperties.Name`，节点额外带 `AutomationId`。
-- **测试**：`tests/TorchlightBuild.Core.Tests/EtherealPrismTests.cs`（数据库计数、形状锚点、物品 / 特殊核心映射、词缀池结构、校准、装载、范围上下文、额外加点、无视前置、逆像映射目标、状态通知）；契灵 / 命运测试见 `PactSpiritTests.cs` / `DestinyTests.cs`；合计 645 项测试。
+- **测试**：`tests/TorchlightBuild.Core.Tests/EtherealPrismTests.cs`（数据库计数、形状锚点、物品 / 特殊核心映射、词缀池结构、校准、装载、范围上下文、额外加点、无视前置、逆像映射目标、状态通知）；契灵 / 命运测试见 `PactSpiritTests.cs` / `DestinyTests.cs`；合计 659 项测试。
 - **仍未接入**：棱镜 / 逆像词缀与天赋节点效果尚未折算为可聚合词条，未进入「计算」页与顶部「词缀库」；逆像镜像只做到目标 / 前置规则，不模拟映射后的实际数值与淬亮孔位。
 
 ### 7.10 契灵 / 命运（契灵页）
@@ -550,7 +559,7 @@ dotnet run --project src/TorchlightBuild.App
   - 顶部汇总卡片的「已生效增益」区：一个 `ComboBox` 选择 **契灵增益 / 契约盘节点 / 命运增益**（选项显示当前摘要），右侧「展开明细 / 收起明细」按钮控制当前类的列表区域；列表使用 `PactGainGroupTemplate`，固定高度约 150 DIP 内滚动。默认收起明细以压缩页面高度。三类列表内容：**契灵增益**=基础 + 外环（「基础 + 外环永久生效」）、**契约盘节点**=内环 / 中环（被替换节点仍列原效果但标「已被「…」替换」并灰显）、**命运增益**=全部已安装命运（双生未激活标「未激活」；额外槽位 / 未定宿命标「生效（不占资格）」）。页面底部「规则与数据来源」按钮默认收起规则文本与来源。
   - 新增/调整样式：`PactGainComboBoxStyle` / `PactGainComboItemStyle` 为深蓝金边下拉框（显示 `SelectedItem.DisplayText`，下拉项带 Title + Summary）；`PactGainCategoryOptionViewModel` 保存三类选项及各自主摘要。
   - 图片：契灵原图 232×384 → 落地 116×192，命运原图 256×256 → 落地 128×128，节点图标 64×64；界面 `Image` 全部 `Uniform`；脚本不再强制正方形 resize。
-- **测试**：`PactSpiritTests.cs`（183 / 114 / 69、类型 / 稀有度计数、已知条目与节点、三条战斗槽、全部战斗契灵 16 个真实节点 / 166 图标、内环 6 / 中环 3 / 外环 1 分组、掉落契灵无契约盘）；`DestinyTests.cs`（193 / 51 / 42 / 46 / 53 / 1、已知条目、小型→内环 / 中型→中环 / 外环不可替换、空槽与掉落契灵校验、小型 9 / 中型 4（含天命、双生天命）上限与已满替换、双生天命全局激活、未定宿命固定 5 槽位 / 中环外环不可装 / 扩展槽位最多 3 个中型且不占资格 / 小型可占满 5 槽 / 移除连带清除、更换 / 清空契灵清除命运）；`DivinitySlateTests.cs`（6 类 × 6 形状、930 条非传奇天赋与 135 条神格生效上限、27 条新神核心、190 核心 / 141 条上限、新神 36 条只进核心槽、7 传奇效果 / 图标 / 上限 / 形状、3 冥王、24 格棋盘与旋转 / 越界 / 重叠 / 移除）；合计 645 项。
+- **测试**：`PactSpiritTests.cs`（183 / 114 / 69、类型 / 稀有度计数、已知条目与节点、三条战斗槽、全部战斗契灵 16 个真实节点 / 166 图标、内环 6 / 中环 3 / 外环 1 分组、掉落契灵无契约盘）；`DestinyTests.cs`（193 / 51 / 42 / 46 / 53 / 1、已知条目、小型→内环 / 中型→中环 / 外环不可替换、空槽与掉落契灵校验、小型 9 / 中型 4（含天命、双生天命）上限与已满替换、双生天命全局激活、未定宿命固定 5 槽位 / 中环外环不可装 / 扩展槽位最多 3 个中型且不占资格 / 小型可占满 5 槽 / 移除连带清除、更换 / 清空契灵清除命运）；`DivinitySlateTests.cs`（6 类 × 6 形状、930 条非传奇天赋与 135 条神格生效上限、27 条新神核心、190 核心 / 141 条上限、新神 36 条只进核心槽、7 传奇效果 / 图标 / 上限 / 形状、3 冥王、24 格棋盘与旋转 / 越界 / 重叠 / 移除）；合计 659 项。
 - **仍未接入**：契灵与命运的词条文本尚未折算为 `AffixLibrary` 可聚合词条，未进入「计算」页；徽章 / 技能升级等尚未实现。
 
 ### 7.11 神格石板与冥王神格（神格页）
@@ -580,7 +589,7 @@ dotnet run --project src/TorchlightBuild.App
   - 词条编辑弹窗：候选按规则过滤；星星蛾火只有 4 个方向候选；搜索 / 清空 / 上限拦截；候选来自 930 非传奇、190 核心、116 冥王。
   - 新神 36 条只在核心候选池出现（神之谱系第 3 / 4 槽）；非传奇 / 传奇中型候选不再出现新神条目。
   - 复制结算当前不写 `BuildState` / 计算页；`NetherKingDivinityLoadout` 未与棋盘同步；冥王每名角色 1 枚。
-- **测试**：`DivinitySlateTests.cs` 覆盖：6 类 / 6 形状 / 930 非传奇（395 / 285 / 250）/ Extra 27 core / 190 核心（新神 36、141 cap1、49 null、18/136/36 层级）、新神非核心槽拒绝、传奇效果 / 上限 / 形状、规则文本、24 格布局、放置 / 移除 / 大形状、冥王标记 / 缺左下 / 侵染两向 / 放逐两向 / 上限 7、槽位规则（含星星蛾火 1 方向、蛾火燎原等 0 槽、新神只进核心）、`TryReplaceShape`、形状选项预览角度（0 / 90 / 180 / 270 与 `_r1/_r2/_r3`）；新增复制结算测试（星星蛾火按方向 / 无方向；蛾火燎原全相邻 + 核心不可复制 + cap1 传奇中型复制无效；寰空神隙按选中左 / 右方向过滤 + 核心排除 + cap1 无效）；合计 645 项测试。
+- **测试**：`DivinitySlateTests.cs` 覆盖：6 类 / 6 形状 / 930 非传奇（395 / 285 / 250）/ Extra 27 core / 190 核心（新神 36、141 cap1、49 null、18/136/36 层级）、新神非核心槽拒绝、传奇效果 / 上限 / 形状、规则文本、24 格布局、放置 / 移除 / 大形状、冥王标记 / 缺左下 / 侵染两向 / 放逐两向 / 上限 7、槽位规则（含星星蛾火 1 方向、蛾火燎原等 0 槽、新神只进核心）、`TryReplaceShape`、形状选项预览角度（0 / 90 / 180 / 270 与 `_r1/_r2/_r3`）；新增复制结算测试（星星蛾火按方向 / 无方向；蛾火燎原全相邻 + 核心不可复制 + cap1 传奇中型复制无效；寰空神隙按选中左 / 右方向过滤 + 核心排除 + cap1 无效）；合计 659 项测试。
 
 ## 8. 追忆（角色页）
 
@@ -589,7 +598,7 @@ dotnet run --project src/TorchlightBuild.App
 
 ### 8.1 槽位与追忆种类
 
-- 追忆槽位 0 ~ 3：**槽位 0 暂不可选（锁定）**；槽位 1 / 2 / 3 分别固定为 **本源的追忆**（Origin）/ **守己的追忆**（Discipline）/ **奋进的追忆**（Progress），一个槽位只能装对应的那一件追忆。
+- 追忆槽位 0 ~ 3：槽位 0 为追忆复苏后的基础特性追忆槽（默认锁定，可启用「人造月亮：本源」开启，基础 / 随机词缀数值 -60%）；槽位 1 / 2 / 3 分别固定为 **本源的追忆**（Origin）/ **守己的追忆**（Discipline）/ **奋进的追忆**（Progress），一个槽位只能装对应的那一件追忆。
 - 每个追忆固定 5 个词条位：**基础 1 + 固有 2 + 随机 2**。
 
 ### 8.2 稀有度与等级
@@ -699,7 +708,7 @@ dotnet run --project src/TorchlightBuild.App
 - `SkillDatabase`：`Default` / `FromJson` / `Find` / `ByKind` / `FindByTag`；来源新增 `MagnificentSupportSource` / `NobleSupportSource`；加载时写入 `SupportType` / `GameTags` / `SupportNeeds` / `SupportExcludes` / `BoundSkillId`。
 - 图标：`Skill.IconFileName` 取 `IconUrl` 末段换 `.png`，`tools/fetch_tlidb_skill_icons.py` 生成 695 张 64px PNG 到 `App/Assets/Skills/`。
 - **能量**：主动行辅助槽 `0 / 10 / 15 / 50 / 100`，被动行 `10 / 10 / 15 / 50 / 100`；上限 = 430 + 角色等级。
-- **测试**：`SkillDatabaseTests`（214 / 468 / 55、普通/华贵/崇高计数、737 总数、固定描述 316 个辅助、标签计数、来源）、`SkillSupportRulesTests`（需求/排除组、专属绑定、loadout 拒绝与切换清理）、`SkillLoadoutTests`（类型、同组去重、能量、兼容切换）、`SkillSearchTests` 等；合计 **645 项**。
+- **测试**：`SkillDatabaseTests`（214 / 468 / 55、普通/华贵/崇高计数、737 总数、固定描述 316 个辅助、标签计数、来源）、`SkillSupportRulesTests`（需求/排除组、专属绑定、loadout 拒绝与切换清理）、`SkillLoadoutTests`（类型、同组去重、能量、兼容切换）、`SkillSearchTests` 等；合计 **659 项**。
 
 ## 11. 装备物品库（基础装备与基础词条）
 
@@ -794,7 +803,7 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
 - [x] 角色页布局：上排 2 : 3 = 角色选择 + 大图 / 追忆选择（含追忆属性）；下排整行 = 统一英雄特性（左节点图 + 右详情；非树状 / 树状同一套节点与连线，宾2 分组保留）
 - [x] 英雄特性数据接入（28 个英雄，tlidb 抓取；特性分两种：非树状 = 四个互斥选择（需求等级 1 默认激活，45 / 60 / 75 由 本源 / 守己 / 奋进 追忆激活），树状 = 每携带一个追忆特性天赋点 +1；3 个树状特性英雄的选点规则与界面）
 - [x] 基础数值与公式：生命/护盾/护甲/抗性/闪避/充能/返还/EHP + 三类点伤/属性/暴击/速度/移动速度（含测试）
-- [x] 追忆：1 / 2 / 3 号槽位接入 tlidb 数据（1 基础 + 2 固有 + 2 随机；稀有度三档：稀有 30 / 卓越 40 / 至臻 50，等级与稀有度绑定且不可修改；30 / 50 级特性 +1；按标签过滤选词条；槽位 0 锁定）
+- [x] 追忆：1 / 2 / 3 号槽位接入 tlidb 数据（1 基础 + 2 固有 + 2 随机；稀有度三档：稀有 30 / 卓越 40 / 至臻 50，等级与稀有度绑定且不可修改；30 / 50 级特性 +1；按标签过滤选词条）；槽位 0 可通过追忆复苏（人造月亮：本源）开启，作为基础特性追忆槽
 - [x] 追忆编辑改为点击图标弹出 dialog；删除普通 / 魔法稀有度，默认稀有 30 级，等级不可修改；区间型词缀可选 roll 值（如 2~4）
 - [x] 计算页：只读展示其他页签物品的词缀列表，三级展开（来源页签 → 实际物品 → 物品上的词条；当前为「角色」页签下 英雄特性 + 追忆 1 / 2 / 3 的 5 个词条位；已移除原临时输入 / 指标卡 / 生存伤害明细）
 - [x] 词缀库页签（顶栏右侧，计算左侧）：只读展示全部已记录词缀（追忆词缀 234 + 通用词条库 13 + 天赋词缀 1014 = 1261 条）并支持关键词搜索；点击词条可展开查看每个档位的数值 / 天赋点的效果词条
@@ -831,7 +840,7 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
   - 切换 `SelectedSkill` 立即更新行可见性并在后台刷新「基础点伤」与「每秒施法速度」（修复切技能不更新每秒施法速度的问题），不弹全屏 Loading。
   - **ComboBox 循环防护**：`ApplyComputationResult` 在 `SkillOptions` 内容（SkillId/RowIndex/Level）未变时不得重赋 `SkillOptions`，并把选中项映射回原列表中的已有实例（仅引用变化时才触发 `OnPropertyChanged(nameof(SelectedSkill))`）；`SelectedSkill` setter 忽略非空选项下的瞬态 `null` 回写。否则 TwoWay `SelectedItem` 会因 ItemsSource 实例替换不断回写 null/新项，造成每 ~40ms 一次的自维持重算循环与 Loading 不灭。
 - **明细与画刷**：`OpenDetail` 未打开时依赖 `IsDetailOpen` setter 单次刷新（禁止重复调两次 `RefreshDetailContent`）；非生存值明细及时清空 `SurvivalEhpTiles`；明细来源列表使用自带虚拟化的 `ListBox`（`VirtualizingPanel.IsVirtualizing="True"`、`VirtualizationMode="Standard"`、透明容器模板、`AutomationProperties.Name="词缀明细来源列表"`），不要包在无限高度的非虚拟化 `ItemsControl` 里；颜色画刷统一走冻结缓存 `SharedBrushCache`。
-- **纯函数重载与测试**：`AffixStatCalculator.Calculate(BuildAffixList, strength, intelligence, dexterity, skill, level)` 与 `BasicFlatDamageCalculator.Calculate(list, skill, level, AttackWeaponSnapshot?)` 供后台与测试复用；回归测试见 `tests/TorchlightBuild.Core.Tests/CalculatorOptimizationTests.cs`（与旧正则参考实现全库档位逐一比对、缓存失效、纯重载与原重载等价），当前全量测试合计 645 项（Debug / Release 均通过）。
+- **纯函数重载与测试**：`AffixStatCalculator.Calculate(BuildAffixList, strength, intelligence, dexterity, skill, level)` 与 `BasicFlatDamageCalculator.Calculate(list, skill, level, AttackWeaponSnapshot?)` 供后台与测试复用；回归测试见 `tests/TorchlightBuild.Core.Tests/CalculatorOptimizationTests.cs`（与旧正则参考实现全库档位逐一比对、缓存失效、纯重载与原重载等价），当前全量测试合计 659 项（Debug / Release 均通过）。
 
 ## 配置项页签与祝福 / 怪物减伤计算规则（2026-12-27）
 
@@ -845,5 +854,5 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
 - **计算页输出组两行常显指标**：「怪物护甲减伤」（`物理% / 非物理%`，色 `#D6A85A`）与「怪物抗性（穿透后）」（穿透后抗性均值，色 `#C478F2`）走 `DetailStatKind.MonsterArmorReduction` / `MonsterResistance` + `MonsterMitigationResult`（不占 `CalcAffixStatRow` 24 行枚举），不受「显示无关属性」开关影响；点击查看四卡明细与穿透来源（共享穿透来源列表按 key 去重）；5 行基础点伤明细 `DetailFormulaHint` 末尾追加对怪承伤参考。
 - **后台快照与兼容性**：`CalculatorComputationInput` 末尾新增可选 `Blessings`（`BlessingSnapshot.Capture(state)`）/`MonsterArmor`/`MonsterResistancePercent`，`AffixStatCalculator.Calculate` 与 `SurvivalValueCalculator.Calculate` 的祝福参数均为可选默认 `null`，后台 `Compute` 纯函数内完成祝福与怪物结算。
 - **离屏 WPF 验证经验**：不要对未 `Show()` 的 `MainWindow` 做 Measure/Arrange 后渲染（模板/ItemsControl 容器不展开会截出空白且 `ActualWidth=0`）；改为直接 `new ConfigView { DataContext = ... }` / `new CalculatorView { DataContext = ... }` 放进带尺寸与 `Brush.Background` 背景的 `ScrollViewer`（让明细弹窗 ViewportHeight 绑定生效）做 Measure/Arrange/Render。主流程用同步方法 + `Pump(ms)`（`DispatcherFrame` 用 `DispatcherPriority.Input` 结束，避免无限动画导致 Background 优先级饥饿），不要在 `async await` 续体里再嵌套 `DispatcherFrame`（会递归泵帧卡死）；WinExe 无控制台时不要设 `Console.OutputEncoding`，结果写 `result.log` 并配 45s 看门狗。临时工程放在仓库外 `_tmp` 并把 App `Assets` 的 png/ico 作为 `<Resource Link="assets\...">` 链入（否则 `pack://application:,,,/Assets/AppIcon.ico` 找不到资源）。
-- 测试：`tests/TorchlightBuild.Core.Tests/ConfigurationTabTests.cs`，合并后当前全量测试 **645 项**（Debug / Release 均通过）。
+- 测试：`tests/TorchlightBuild.Core.Tests/ConfigurationTabTests.cs`，合并后当前全量测试 **659 项**（Debug / Release 均通过）。
 - **选择技能右侧「计算模式」下拉（仅样式）**：在计算页「选择技能」卡片内改为左右两列（左 `*` 选择技能，右 `172` 计算模式，左间距 10），复用 `CalcSkillComboBoxStyle`；选项 `CalcModeOptions` = 直击 / 持续 / 召唤物（`CalcModeOption(DisplayName)` 记录并重写 `ToString()`，以兼容样式模板里的 `SelectedItem.DisplayName`），`SelectedCalcMode` 默认「直击」**只改 VM 本地字段并通知 UI，不写 `BuildState`、不置 `_isDirty`、不调 `ScheduleRefresh`、不影响输出可见性**（后续接入计算时再改）。
