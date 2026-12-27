@@ -63,13 +63,16 @@ public sealed class DivinityAffixChoiceViewModel
         SourceLabel = "冥王天赋点";
     }
 
-    public DivinityAffixChoiceViewModel(DivinityCopyDirection direction)
+    public DivinityAffixChoiceViewModel(
+        DivinityCopyDirection direction,
+        string sourceLabel = "星星蛾火",
+        string? text = null)
     {
         CopyDirection = direction;
         Id = direction.ChoiceId();
-        Text = direction.EffectText();
+        Text = text ?? direction.EffectText();
         KindLabel = "方向";
-        SourceLabel = "星星蛾火";
+        SourceLabel = sourceLabel;
     }
 
     public string Id { get; }
@@ -105,7 +108,7 @@ public sealed class DivinityAffixChoiceViewModel
     {
         if (CopyDirection is DivinityCopyDirection direction)
         {
-            return DivinityAffixReference.ForDirection(direction);
+            return DivinityAffixReference.ForDirection(direction, SourceLabel, Text);
         }
 
         if (NetherAffix is not null)
@@ -329,6 +332,7 @@ public static class DivinitySlatePalette
     public static readonly Brush EmptyBorder = Hex("#263245");
     public static readonly Brush EmptyGlyph = Hex("#8C96AB");
     public static readonly Brush SelectedBorder = Hex("#FFE0A0");
+    public static readonly Brush InvalidPreviewBorder = Hex("#FF6B6B");
     public static readonly Brush SelectedBackground = Hex("#223044");
     public static readonly Brush JudgmentMarkerBorder = Hex("#8B6FD6");
 

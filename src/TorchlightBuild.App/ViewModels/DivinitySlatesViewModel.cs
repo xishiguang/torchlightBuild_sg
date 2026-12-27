@@ -48,6 +48,14 @@ public sealed class DivinitySlatesViewModel : ObservableObject
     private SelectedSlateInfo? _selectedInfo;
 
     private IReadOnlyList<DivinityBoardCellViewModel> _boardCells = Array.Empty<DivinityBoardCellViewModel>();
+    private IReadOnlyList<DivinityBoardCellViewModel> _dragPreviewCells = Array.Empty<DivinityBoardCellViewModel>();
+    private DivinityPlacedSlate? _dragPlacement;
+    private int _dragOriginalRow;
+    private int _dragOriginalColumn;
+    private int _dragTargetRow;
+    private int _dragTargetColumn;
+    private bool _dragTargetValid;
+    private string _dragMessage = string.Empty;
     private string _statusText = "选择大类、天赋 / 种类与形状后，点击棋盘黑色空格放置。";
     private bool _isAffixSummaryExpanded;
     private IReadOnlyList<DivinityEquippedSlateGroupViewModel> _affixSummaryGroups = Array.Empty<DivinityEquippedSlateGroupViewModel>();
@@ -187,6 +195,9 @@ public sealed class DivinitySlatesViewModel : ObservableObject
     };
 
     public IReadOnlyList<DivinityBoardCellViewModel> BoardCells => _boardCells;
+
+    /// <summary>拖动已放置石板时的 6×6 预览格（不改变实际棋盘，松手时才提交 / 退回）。</summary>
+    public IReadOnlyList<DivinityBoardCellViewModel> DragPreviewCells => _dragPreviewCells;
 
     public string BoardSummaryText => $"已放置 {_board.PlacementCount} 块 · 占用 {_board.UsedCellCount} / {_board.CellCount} 格";
 
@@ -675,6 +686,148 @@ public sealed class DivinitySlatesViewModel : ObservableObject
 
     // ==================== 棋盘 ====================
 
+    /// <summary>鼠标按住已放置石板时进入拖动；空格的点击仍交给原有放置逻辑。</summary>
+    public bool BeginSlateDrag(int row, int column)
+    {
+        if (_isActionModalOpen || _isAffixEditorOpen)
+        {
+            return false;
+        }
+
+        if (!DivinityBoardLayout.Contains(row, column))
+        {
+            return false;
+        }
+
+        DivinityPlacedSlate? placement = _board.GetPlacementAt(row, column);
+        if (placement is null)
+        {
+            return false;
+        }
+
+        _dragPlacement = placement;
+        _dragOriginalRow = placement.AnchorRow;
+        _dragOriginalColumn = placement.AnchorColumn;
+        _dragTargetRow = placement.AnchorRow;
+        _dragTargetColumn = placement.AnchorColumn;
+        _dragTargetValid = false;
+        _dragMessage = string.Empty;
+        if (_dragPreviewCells.Count > 0)
+        {
+            _dragPreviewCells = Array.Empty<DivinityBoardCellViewModel>();
+            OnPropertyChanged(nameof(DragPreviewCells));
+        }
+
+        return true;
+    }
+
+    /// <summary>拖动移动时更新预览；只计算目标格并检查越界 / 重叠，不改动已提交棋盘。</summary>
+    public void UpdateSlateDrag(int deltaRow, int deltaColumn)
+    {
+        if (_dragPlacement is null)
+        {
+            return;
+        }
+
+        _dragTargetRow = _dragOriginalRow + deltaRow;
+        _dragTargetColumn = _dragOriginalColumn + deltaColumn;
+        _dragTargetValid = _board.CanMove(
+            _dragPlacement.InstanceId,
+            _dragTargetRow,
+            _dragTargetColumn,
+            out string? reason);
+        _dragMessage = reason ?? string.Empty;
+
+        IReadOnlyList<DivinityBoardCell> targetCells = _dragPlacement.Shape.At(_dragTargetRow, _dragTargetColumn);
+        _dragPreviewCells = BuildDragPreviewCells(_dragPlacement, targetCells, _dragTargetValid);
+        OnPropertyChanged(nameof(DragPreviewCells));
+    }
+
+    /// <summary>松手提交：目标有效则直接移动并保留词缀；重叠 / 越界则保持原位并提示。</summary>
+    public void EndSlateDrag()
+    {
+        if (_dragPlacement is null)
+        {
+            ClearSlateDrag();
+            return;
+        }
+
+        DivinityPlacedSlate placement = _dragPlacement;
+        int targetRow = _dragTargetRow;
+        int targetColumn = _dragTargetColumn;
+        bool targetValid = _dragTargetValid;
+        string message = _dragMessage;
+
+        if (!targetValid)
+        {
+            ClearSlateDrag();
+            StatusText = $"{(string.IsNullOrWhiteSpace(message) ? "目标位置不可用。" : message)} 已退回原位。";
+            return;
+        }
+
+        if (_board.TryMove(placement.InstanceId, targetRow, targetColumn, out string? moveReason))
+        {
+            ClearSlateDrag();
+            StatusText = $"已将「{placement.DisplayName}」移动到新位置。";
+            RefreshBoardCells();
+        }
+        else
+        {
+            ClearSlateDrag();
+            StatusText = $"{(moveReason ?? "无法移动到该位置。")} 已退回原位。";
+        }
+    }
+
+    public void CancelSlateDrag() => ClearSlateDrag();
+
+    /// <summary>没有发生拖动时按普通点击处理（打开操作弹窗）。</summary>
+    public void HandleBoardCellClick(int row, int column) => OnBoardCellClicked(row, column);
+
+    private void ClearSlateDrag()
+    {
+        _dragPlacement = null;
+        _dragTargetValid = false;
+        _dragMessage = string.Empty;
+        if (_dragPreviewCells.Count > 0)
+        {
+            _dragPreviewCells = Array.Empty<DivinityBoardCellViewModel>();
+            OnPropertyChanged(nameof(DragPreviewCells));
+        }
+    }
+
+    private static IReadOnlyList<DivinityBoardCellViewModel> BuildDragPreviewCells(
+        DivinityPlacedSlate placement,
+        IReadOnlyList<DivinityBoardCell> targetCells,
+        bool valid)
+    {
+        var targetSet = new HashSet<DivinityBoardCell>(targetCells);
+        Brush background = DivinitySlatePalette.BackgroundBrush(placement.Kind, placement.CategoryId);
+        Brush border = valid ? DivinitySlatePalette.SelectedBorder : DivinitySlatePalette.InvalidPreviewBorder;
+        Brush glyph = DivinitySlatePalette.GlyphBrush(placement.Kind, placement.CategoryId);
+        string glyphText = GlyphForPlacement(placement);
+
+        var cells = new List<DivinityBoardCellViewModel>(36);
+        for (int row = 0; row < 6; row++)
+        {
+            for (int column = 0; column < 6; column++)
+            {
+                bool preview = targetSet.Contains(new DivinityBoardCell(row, column));
+                cells.Add(new DivinityBoardCellViewModel(
+                    row,
+                    column,
+                    preview,
+                    background,
+                    border,
+                    glyph,
+                    preview ? glyphText : string.Empty,
+                    string.Empty,
+                    static (_, _) => { }));
+            }
+        }
+
+        return cells;
+    }
+
     private void OnBoardCellClicked(int row, int column)
     {
         if (!DivinityBoardLayout.Contains(row, column))
@@ -1012,8 +1165,8 @@ public sealed class DivinitySlatesViewModel : ObservableObject
     private static string AffixEmptyTextForPlacement(DivinityPlacedSlate placement)
         => placement.SlateId switch
         {
-            "sparks_of_moth_fire" => "尚未选择复制方向",
-            "when_sparks_set_the_prairie_ablaze" or "space_rift" or "residence_of_stars" => "没有可复制的相邻词条",
+            "sparks_of_moth_fire" or "space_rift" => "尚未选择复制方向",
+            "when_sparks_set_the_prairie_ablaze" or "residence_of_stars" => "没有可复制的相邻词条",
             _ => "尚未选择词条",
         };
 
@@ -1164,7 +1317,16 @@ public sealed class DivinitySlatesViewModel : ObservableObject
         var candidates = new List<DivinityAffixChoiceViewModel>();
         if (rule.AllowCopyDirection)
         {
-            candidates.AddRange(DivinityCopyDirections.All.Select(d => new DivinityAffixChoiceViewModel(d)));
+            IReadOnlyList<DivinityCopyDirection> directions = rule.CopyDirectionOptions.Count > 0
+                ? rule.CopyDirectionOptions
+                : DivinityCopyDirections.All;
+            string sourceLabel = _editingPlacement.DisplayName;
+            bool isSpaceRift = string.Equals(_editingPlacement.SlateId, "space_rift", StringComparison.Ordinal);
+            foreach (DivinityCopyDirection direction in directions)
+            {
+                string? effectText = isSpaceRift ? direction.SpaceRiftEffectText() : null;
+                candidates.Add(new DivinityAffixChoiceViewModel(direction, sourceLabel, effectText));
+            }
         }
         else if (rule.AllowNetherKingAffix)
         {

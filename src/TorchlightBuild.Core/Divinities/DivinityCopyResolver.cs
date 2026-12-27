@@ -90,16 +90,19 @@ public sealed class DivinityAffixReference
         return new DivinityAffixReference(affix.Id, affix.Text, null, affix.Kind, affix.Cap, null, null, "冥王天赋点");
     }
 
-    public static DivinityAffixReference ForDirection(DivinityCopyDirection direction)
+    public static DivinityAffixReference ForDirection(
+        DivinityCopyDirection direction,
+        string sourceLabel = "星星蛾火",
+        string? text = null)
         => new(
             direction.ChoiceId(),
-            direction.EffectText(),
+            text ?? direction.EffectText(),
             null,
             null,
             null,
             null,
             direction,
-            "星星蛾火");
+            sourceLabel);
 }
 
 /// <summary>一条已装备词条 / 复制结果。</summary>
@@ -170,7 +173,7 @@ public sealed class DivinityBoardAffixResolution
 /// <summary>
 /// 复制类传奇石板的结算：
 /// 星星蛾火按选中的四方向之一复制相邻石板最后一条天赋；蛾火燎原复制全部相邻石板最后一条天赋；
-/// 寰空神隙复制左右相邻的中型 / 传奇中型 / 至臻冥王；众星归所复制相邻石板的中型天赋（不含传奇中型）。
+/// 寰空神隙按选中的左 / 右方向复制该侧相邻石板的中型 / 传奇中型 / 至臻冥王；众星归所复制相邻石板的中型天赋（不含传奇中型）。
 /// 核心天赋不可复制；复制出的词条若已达到「神格生效上限」则保留为“已复制但无效”。
 /// </summary>
 public static class DivinityCopyResolver
@@ -271,7 +274,13 @@ public static class DivinityCopyResolver
                 }
                 case "space_rift":
                 {
-                    foreach (DivinityPlacedSlate neighbor in GetNeighbors(board, placement, includeDiagonals: false, leftRightOnly: true))
+                    DivinityCopyDirection? direction = directionByPlacement.GetValueOrDefault(placement.InstanceId);
+                    if (direction is not (DivinityCopyDirection.Left or DivinityCopyDirection.Right))
+                    {
+                        break;
+                    }
+
+                    foreach (DivinityPlacedSlate neighbor in GetSideNeighbors(board, placement, direction.Value))
                     {
                         AddQualifyingSpaceRiftTalents(manualByPlacement, neighbor, candidates);
                     }
@@ -416,6 +425,36 @@ public static class DivinityCopyResolver
         };
         DivinityPlacedSlate? neighbor = board.GetPlacementAt(cell.Row + dr, cell.Column + dc);
         return neighbor is not null && neighbor.InstanceId != placement.InstanceId ? neighbor : null;
+    }
+
+    private static IReadOnlyList<DivinityPlacedSlate> GetSideNeighbors(
+        DivinitySlateBoard board,
+        DivinityPlacedSlate placement,
+        DivinityCopyDirection direction)
+    {
+        int columnDelta = direction switch
+        {
+            DivinityCopyDirection.Left => -1,
+            DivinityCopyDirection.Right => 1,
+            _ => 0,
+        };
+        if (columnDelta == 0)
+        {
+            return Array.Empty<DivinityPlacedSlate>();
+        }
+
+        var result = new List<DivinityPlacedSlate>();
+        var seen = new HashSet<string>(StringComparer.Ordinal) { placement.InstanceId };
+        foreach (DivinityBoardCell cell in placement.Cells)
+        {
+            DivinityPlacedSlate? neighbor = board.GetPlacementAt(cell.Row, cell.Column + columnDelta);
+            if (neighbor is not null && seen.Add(neighbor.InstanceId))
+            {
+                result.Add(neighbor);
+            }
+        }
+
+        return result;
     }
 
     private static IReadOnlyList<DivinityPlacedSlate> GetNeighbors(

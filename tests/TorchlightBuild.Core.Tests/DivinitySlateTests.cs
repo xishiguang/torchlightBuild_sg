@@ -323,6 +323,29 @@ public class DivinitySlateTests
         Assert.Equal("slate2", placed!.InstanceId);
         Assert.True(board.RemoveAt(1, 3));
         Assert.Equal(0, board.PlacementCount);
+
+        var moveBoard = new DivinitySlateBoard();
+        Assert.True(moveBoard.TryPlace(request, 0, 2, out DivinityPlacedSlate? movable, out reason), reason);
+        Assert.True(moveBoard.TryMove(movable!.InstanceId, 2, 2, out reason), reason);
+        Assert.Same(movable, moveBoard.GetPlacementAt(2, 2));
+        Assert.Null(moveBoard.GetPlacementAt(0, 2));
+        Assert.False(moveBoard.TryMove(movable.InstanceId, 0, 0, out reason));
+        Assert.Contains("超出棋盘", reason);
+        Assert.Same(movable, moveBoard.GetPlacementAt(2, 2));
+
+        var blockerShape = new DivinitySlateShape("test-one-cell", "1 格", new[] { new DivinityBoardCell(0, 0) });
+        var blockerRequest = new DivinitySlatePlacementRequest
+        {
+            Kind = DivinitySlateKind.NonLegendary,
+            SlateId = "test:blocker",
+            DisplayName = "阻挡石板",
+            Shape = blockerShape,
+            CategoryId = "hunting",
+        };
+        Assert.True(moveBoard.TryPlace(blockerRequest, 1, 2, out _, out reason), reason);
+        Assert.False(moveBoard.TryMove(movable.InstanceId, 0, 2, out reason));
+        Assert.Contains("重叠", reason);
+        Assert.Same(movable, moveBoard.GetPlacementAt(2, 2));
     }
 
     [Fact]
@@ -357,6 +380,38 @@ public class DivinitySlateTests
         var board2 = new DivinitySlateBoard();
         Assert.True(board2.TryPlace(residenceRequest, 1, 1, out placed, out reason), reason);
         Assert.Equal(8, placed!.Cells.Count);
+        Assert.All(placed.Cells, c => Assert.True(DivinityBoardLayout.Contains(c.Row, c.Column)));
+
+        DivinityLegendarySlateDefinition rift = Db.FindLegendarySlate("space_rift")!;
+        var riftRequest = new DivinitySlatePlacementRequest
+        {
+            Kind = DivinitySlateKind.Legendary,
+            SlateId = rift.Id,
+            DisplayName = rift.Name,
+            Shape = rift.Shape,
+            EffectLines = rift.Effects,
+            EffectCap = rift.EffectCap,
+        };
+        var riftBoard = new DivinitySlateBoard();
+        Assert.True(riftBoard.TryPlace(riftRequest, 0, 2, out placed, out reason), reason);
+        Assert.Equal(6, placed!.Cells.Count);
+        Assert.All(placed.Cells, c => Assert.True(DivinityBoardLayout.Contains(c.Row, c.Column)));
+
+        // 旋转后可以让锚点落在非黑色格（左上角虚线锚点），再通过拖动贴到棋盘顶端。
+        var rotatedRequest = new DivinitySlatePlacementRequest
+        {
+            Kind = DivinitySlateKind.Legendary,
+            SlateId = pedigree.Id,
+            DisplayName = pedigree.Name,
+            Shape = pedigree.Shape.RotateClockwise(),
+            EffectLines = pedigree.Effects,
+            EffectCap = pedigree.EffectCap,
+        };
+        var topBoard = new DivinitySlateBoard();
+        Assert.True(topBoard.TryPlace(rotatedRequest, 1, 1, out placed, out reason), reason);
+        Assert.True(topBoard.TryMove(placed!.InstanceId, 0, 1, out reason), reason);
+        Assert.Equal(0, placed.AnchorRow);
+        Assert.Equal(1, placed.AnchorColumn);
         Assert.All(placed.Cells, c => Assert.True(DivinityBoardLayout.Contains(c.Row, c.Column)));
     }
 
@@ -428,7 +483,13 @@ public class DivinitySlateTests
         Assert.True(spark[0].AllowCopyDirection);
         Assert.False(spark[0].AllowSmall || spark[0].AllowMedium || spark[0].AllowLegendaryMedium || spark[0].AllowCore);
         Assert.Empty(DivinitySlateAffixRules.ForLegendary("when_sparks_set_the_prairie_ablaze"));
-        Assert.Empty(DivinitySlateAffixRules.ForLegendary("space_rift"));
+        var spaceRiftRule = DivinitySlateAffixRules.ForLegendary("space_rift");
+        Assert.Single(spaceRiftRule);
+        Assert.True(spaceRiftRule[0].AllowCopyDirection);
+        Assert.Equal(
+            new[] { DivinityCopyDirection.Left, DivinityCopyDirection.Right },
+            spaceRiftRule[0].CopyDirectionOptions);
+        Assert.False(spaceRiftRule[0].AllowSmall || spaceRiftRule[0].AllowMedium || spaceRiftRule[0].AllowLegendaryMedium || spaceRiftRule[0].AllowCore);
         Assert.Empty(DivinitySlateAffixRules.ForLegendary("residence_of_stars"));
         Assert.Equal(4, DivinitySlateAffixRules.ForLegendary("fallen_starlight").Count);
         Assert.Equal(2, DivinitySlateAffixRules.ForLegendary("a_corner_of_divinity").Count);
@@ -601,7 +662,7 @@ public class DivinitySlateTests
     }
 
     [Fact]
-    public void Space_Rift_Copies_Qualifying_Middle_Left_Right_Groups_Only()
+    public void Space_Rift_Copies_Only_Selected_Left_Or_Right_Side()
     {
         var board = new DivinitySlateBoard();
         DivinityPlacedSlate rift = PlaceOneCell(board, "space_rift", "寰空神隙", 2, 2);
@@ -614,31 +675,47 @@ public class DivinitySlateTests
         DivinitySlateTalentDefinition core = Db.CoreTalents.First(t => t.Cap == 1);
         NetherKingDivinityAffixDefinition pinnacle = NetherKingDivinityDatabase.Default.Affixes.First(a => a.Kind == NetherKingDivinityAffixKind.Pinnacle);
 
-        var result = DivinityCopyResolver.Resolve(board, new Dictionary<string, IReadOnlyList<DivinityAffixReference?>>
-        {
-            [rift.InstanceId] = Array.Empty<DivinityAffixReference?>(),
-            [left.InstanceId] = new DivinityAffixReference?[]
+        DivinityBoardAffixResolution ResolveWith(params DivinityAffixReference?[] direction)
+            => DivinityCopyResolver.Resolve(board, new Dictionary<string, IReadOnlyList<DivinityAffixReference?>>
             {
-                DivinityAffixReference.ForTalent(small),
-                DivinityAffixReference.ForTalent(medium),
-                DivinityAffixReference.ForTalent(core),
-            },
-            [right.InstanceId] = new DivinityAffixReference?[]
-            {
-                DivinityAffixReference.ForTalent(cappedLegendary),
-                DivinityAffixReference.ForNether(pinnacle),
-            },
-        });
+                [rift.InstanceId] = direction,
+                [left.InstanceId] = new DivinityAffixReference?[]
+                {
+                    DivinityAffixReference.ForTalent(small),
+                    DivinityAffixReference.ForTalent(medium),
+                    DivinityAffixReference.ForTalent(core),
+                },
+                [right.InstanceId] = new DivinityAffixReference?[]
+                {
+                    DivinityAffixReference.ForTalent(cappedLegendary),
+                    DivinityAffixReference.ForNether(pinnacle),
+                },
+            });
 
-        IReadOnlyList<DivinityAffixEffect> copied = result.Slates.Single(s => s.Placement.InstanceId == rift.InstanceId).Copied;
-        Assert.False(anyCore(copied));
-        Assert.Contains(copied, c => c.Reference.Id == medium.Id && c.IsEffective);
-        Assert.Contains(copied, c => c.Reference.Id == cappedLegendary.Id && !c.IsEffective);
-        Assert.Contains(copied, c => c.Reference.Id == pinnacle.Id && c.IsEffective);
-        Assert.DoesNotContain(copied, c => c.Reference.Id == small.Id);
-        Assert.All(copied, c => Assert.False(c.Reference.IsCore));
+        DivinityBoardAffixResolution leftResult = ResolveWith(DivinityAffixReference.ForDirection(DivinityCopyDirection.Left));
+        DivinitySlateAffixResolution leftRift = leftResult.Slates.Single(s => s.Placement.InstanceId == rift.InstanceId);
+        IReadOnlyList<DivinityAffixEffect> leftCopied = leftRift.Copied;
+        Assert.Equal(DivinityCopyDirection.Left, leftRift.CopyDirection);
+        Assert.Contains(leftCopied, c => c.Reference.Id == medium.Id && c.IsEffective);
+        Assert.DoesNotContain(leftCopied, c => c.Reference.Id == small.Id);
+        Assert.DoesNotContain(leftCopied, c => c.Reference.Id == cappedLegendary.Id);
+        Assert.DoesNotContain(leftCopied, c => c.Reference.Id == pinnacle.Id);
+        Assert.All(leftCopied, c => Assert.False(c.Reference.IsCore));
 
-        static bool anyCore(IReadOnlyList<DivinityAffixEffect> effects) => effects.Any(e => e.Reference.IsCore);
+        DivinityBoardAffixResolution rightResult = ResolveWith(DivinityAffixReference.ForDirection(DivinityCopyDirection.Right));
+        DivinitySlateAffixResolution rightRift = rightResult.Slates.Single(s => s.Placement.InstanceId == rift.InstanceId);
+        IReadOnlyList<DivinityAffixEffect> rightCopied = rightRift.Copied;
+        Assert.Equal(DivinityCopyDirection.Right, rightRift.CopyDirection);
+        Assert.DoesNotContain(rightCopied, c => c.Reference.Id == medium.Id);
+        Assert.Contains(rightCopied, c => c.Reference.Id == cappedLegendary.Id && !c.IsEffective);
+        Assert.Contains(rightCopied, c => c.Reference.Id == pinnacle.Id && c.IsEffective);
+        Assert.DoesNotContain(rightCopied, c => c.Reference.Id == small.Id);
+        Assert.All(rightCopied, c => Assert.False(c.Reference.IsCore));
+
+        DivinityBoardAffixResolution none = ResolveWith();
+        DivinitySlateAffixResolution noneRift = none.Slates.Single(s => s.Placement.InstanceId == rift.InstanceId);
+        Assert.Empty(noneRift.Copied);
+        Assert.Null(noneRift.CopyDirection);
     }
 
     private static DivinityPlacedSlate PlaceOneCell(DivinitySlateBoard board, string slateId, string displayName, int row, int column)

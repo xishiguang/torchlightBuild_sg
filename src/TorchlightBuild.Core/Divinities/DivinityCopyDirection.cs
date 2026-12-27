@@ -1,6 +1,6 @@
 namespace TorchlightBuild.Core.Divinities;
 
-/// <summary>星星蛾火的四个复制方向（上 / 下 / 左 / 右）。</summary>
+/// <summary>复制方向：星星蛾火四向；寰空神隙左右。</summary>
 public enum DivinityCopyDirection
 {
     Up,
@@ -16,6 +16,12 @@ public static class DivinityCopyDirections
     {
         DivinityCopyDirection.Up,
         DivinityCopyDirection.Down,
+        DivinityCopyDirection.Left,
+        DivinityCopyDirection.Right,
+    };
+
+    public static IReadOnlyList<DivinityCopyDirection> LeftRight { get; } = new[]
+    {
         DivinityCopyDirection.Left,
         DivinityCopyDirection.Right,
     };
@@ -47,6 +53,14 @@ public static class DivinityCopyDirections
         DivinityCopyDirection.Left => "复制左侧相邻石板的最后一条天赋到该石板，无法复制核心天赋",
         DivinityCopyDirection.Right => "复制右侧相邻石板的最后一条天赋到该石板，无法复制核心天赋",
         _ => throw new ArgumentOutOfRangeException(nameof(direction), direction, "未知的复制方向。"),
+    };
+
+    /// <summary>寰空神隙的左右方向效果文本（复制中型 / 传奇中型 / 至臻冥王天赋）。</summary>
+    public static string SpaceRiftEffectText(this DivinityCopyDirection direction) => direction switch
+    {
+        DivinityCopyDirection.Left => "复制左侧相邻石板的中型天赋、传奇中型天赋和至臻冥王天赋到该石板",
+        DivinityCopyDirection.Right => "复制右侧相邻石板的中型天赋、传奇中型天赋和至臻冥王天赋到该石板",
+        _ => throw new ArgumentOutOfRangeException(nameof(direction), direction, "寰空神隙只支持左 / 右方向。"),
     };
 
     public static bool TryParse(string? key, out DivinityCopyDirection direction)
