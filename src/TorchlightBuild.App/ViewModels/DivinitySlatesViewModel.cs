@@ -92,7 +92,6 @@ public sealed class DivinitySlatesViewModel : ObservableObject
             new("nonlegendary", "非传奇神格"),
             new("legendary", "传奇神格"),
             new("nether", "冥王神格"),
-            new("copied", "复制效果"),
         };
         _selectedAffixSummaryCategory = _affixSummaryCategories[0];
 
@@ -1029,15 +1028,7 @@ public sealed class DivinitySlatesViewModel : ObservableObject
                 .FirstOrDefault(s => string.Equals(s.Placement.InstanceId, placement.InstanceId, StringComparison.Ordinal));
             IReadOnlyList<DivinityAffixLineViewModel> allLines = BuildAffixLines(placement, slateResolution);
             IReadOnlyList<DivinityAffixLineViewModel> lines;
-            if (filter == "copied")
-            {
-                lines = allLines.Where(line => line.IsCopied).ToList();
-                if (lines.Count == 0)
-                {
-                    continue;
-                }
-            }
-            else if (filter == "nonlegendary")
+            if (filter == "nonlegendary")
             {
                 if (placement.Kind != DivinitySlateKind.NonLegendary)
                 {
@@ -1079,11 +1070,7 @@ public sealed class DivinitySlatesViewModel : ObservableObject
 
         _affixSummaryGroups = groups;
         _affixSummaryEmptyText = groups.Count == 0
-            ? (_board.PlacementCount == 0
-                ? "尚未装备神格石板。"
-                : filter == "copied"
-                    ? "尚无复制效果。"
-                    : "当前分类下没有词条。")
+            ? (_board.PlacementCount == 0 ? "尚未装备神格石板。" : "当前分类下没有词条。")
             : string.Empty;
         OnPropertyChanged(nameof(AffixSummaryGroups));
         OnPropertyChanged(nameof(HasAffixSummaryGroups));
