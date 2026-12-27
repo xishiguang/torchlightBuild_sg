@@ -1,0 +1,947 @@
+{
+ "source": "https://tlidb.com/cn/Nether_Kings_Divinity",
+ "fetchedAt": "2026-12-27",
+ "note": "冥王的神格词缀库与三种完整神格定义：读取 tlidb「冥王 /116」的 116 条冥王天赋点（小型 20 / 中型 20 / 传奇中型 21 / 至臻 55）与「冥王的神格 /3」的审判 / 侵染 / 放逐，并保存页面下方神格说明与放逐的 10 个效果分支；每名角色最多安装 1 枚。",
+ "maxEquipped": 1,
+ "slotCount": 3,
+ "types": [
+  {
+   "id": "judgment",
+   "name": "冥王的神格：审判",
+   "slug": "Nether_Kings_Divinity_Judgment",
+   "icon": "divinity_judgment.png",
+   "iconUrl": "https://cdn.tlidb.com/UIV2/Common/Icon/UI/Textures/TalentSlate/NoAtlas_112_160/UI_S15Devilblock_shenpan_3_3_112.webp",
+   "keywords": [
+    "审判"
+   ],
+   "shortName": "审判",
+   "description": "子嗣与子嗣连线上的神格石板天赋效果提升 40% ，-30%自身的烙印天赋效果",
+   "effects": [],
+   "sourceUrl": "https://tlidb.com/cn/Nether_Kings_Divinity_Judgment"
+  },
+  {
+   "id": "contamination",
+   "name": "冥王的神格：侵染",
+   "slug": "Nether_Kings_Divinity_Contamination",
+   "icon": "divinity_contamination.png",
+   "iconUrl": "https://cdn.tlidb.com/UIV2/Common/Icon/UI/Textures/TalentSlate/NoAtlas_112_160/UI_S15Devilblock_qinran_3_3_112.webp",
+   "keywords": [
+    "侵染"
+   ],
+   "shortName": "侵染",
+   "description": "将冥王的神格中全部烙印天赋投影至与其直接相邻的神格石板上，-88% 投影后的天赋效果",
+   "effects": [],
+   "sourceUrl": "https://tlidb.com/cn/Nether_Kings_Divinity_Contamination"
+  },
+  {
+   "id": "banishment",
+   "name": "冥王的神格：放逐",
+   "slug": "Nether_Kings_Divinity_Banishment",
+   "icon": "divinity_banishment.png",
+   "iconUrl": "https://cdn.tlidb.com/UIV2/Common/Icon/UI/Textures/TalentSlate/NoAtlas_112_160/UI_S15Devilblock_fangzhu_3_3_112.webp",
+   "keywords": [
+    "放逐",
+    "效果：破击",
+    "效果：斩击",
+    "效果：影袭",
+    "效果：迸发",
+    "效果：恶兆",
+    "效果：迷沼",
+    "效果：投射",
+    "效果：供养",
+    "效果：纠缠",
+    "效果：不灭"
+   ],
+   "shortName": "放逐",
+   "description": "冥王的权柄专属效果，与自身相邻和不相邻的神格石板数量均至少达到4个时，获得一种特殊的加成效果",
+   "effects": [
+    {
+     "name": "放逐：破击",
+     "lines": [
+      "释放破击技能时，对周围 15 米内的敌人施加瘫痪，破击技能对瘫痪的敌人额外 10% 伤害，对瘫痪效果的加成同样作用于该效果的加成。"
+     ]
+    },
+    {
+     "name": "放逐：斩击",
+     "lines": [
+      "释放核心斩击技能时，每拥有 1% 超过 100% 的斩击几率，+1% 几率触发一次核心斩击技能，并使该次触发的技能额外 +40% 伤害、+40% 技能范围。"
+     ]
+    },
+    {
+     "name": "放逐：影袭",
+     "lines": [
+      "释放攻击位移技能后，额外 +5% 影袭技能伤害，持续 4 秒。",
+      "释放攻击位移技能时，触发 2 次核心影袭技能。"
+     ]
+    },
+    {
+     "name": "放逐：迸发",
+     "lines": [
+      "法术迸发释放的技能额外 +10% 击中伤害。",
+      "法术迸发充能达到上限时，对 25 米内最近的敌人触发核心法术技能，并尝试激活核心法术技能的法术迸发。",
+      "-30% 移动速度"
+     ]
+    },
+    {
+     "name": "放逐：恶兆",
+     "lines": [
+      "周围 15 米内的劲敌至少拥有 4 层恶兆。",
+      "造成持续伤害时，淘汰生命低于 10% 的敌人。",
+      "淘汰劲敌时，失去 1% 最大生命和最大护盾，间隔 0.03 秒"
+     ]
+    },
+    {
+     "name": "放逐：迷沼",
+     "lines": [
+      "敌人每受到 1 个诅咒效果影响，地面技能对其额外 +10% 伤害。"
+     ]
+    },
+    {
+     "name": "放逐：投射",
+     "lines": [
+      "释放攻击直射投射物技能时，获得一层冥王：投射，持续 4 秒，最多叠加 5 层。",
+      "冥王：投射达到上限时，直射投射物永久穿透。",
+      "冥王：投射：额外 +10% 攻击直射投射物伤害，额外 +6% 受到的来自近处敌人的伤害"
+     ]
+    },
+    {
+     "name": "放逐：供养",
+     "lines": [
+      "非回复灵药效果作用于召唤物而不是自身。",
+      "+40% 灵药技能效果。",
+      "受到灵药效果影响的召唤物额外 +15% 伤害。"
+     ]
+    },
+    {
+     "name": "放逐：纠缠",
+     "lines": [
+      "纠缠附着召唤物而不是敌人。",
+      "纠缠释放技能时，距离最近的一个智械召唤物每有 80 点最大生命，额外 +1% 纠缠伤害，最多额外 +130% 纠缠伤害"
+     ]
+    },
+    {
+     "name": "放逐：不灭",
+     "lines": [
+      "受到巨额伤害时，获得等同于最大生命 100% 的临时生命，并在随后的 4 秒内失去 100% 最大生命，该效果有 20 秒间隔。",
+      "该效果处于就绪和触发状态时，额外 +10% 伤害和召唤物伤害。"
+     ]
+    }
+   ],
+   "sourceUrl": "https://tlidb.com/cn/Nether_Kings_Divinity_Banishment"
+  }
+ ],
+ "affixes": [
+  {
+   "id": "divinity.nether-king.90000000",
+   "sourceId": "90000000",
+   "kind": "小型冥王天赋点",
+   "kindKey": "small",
+   "text": "+9% 伤害"
+  },
+  {
+   "id": "divinity.nether-king.90000001",
+   "sourceId": "90000001",
+   "kind": "小型冥王天赋点",
+   "kindKey": "small",
+   "text": "+9% 召唤物伤害"
+  },
+  {
+   "id": "divinity.nether-king.90000002",
+   "sourceId": "90000002",
+   "kind": "小型冥王天赋点",
+   "kindKey": "small",
+   "text": "你与召唤物的攻击和法术附加 7 - 8 点物理伤害"
+  },
+  {
+   "id": "divinity.nether-king.90000003",
+   "sourceId": "90000003",
+   "kind": "小型冥王天赋点",
+   "kindKey": "small",
+   "text": "你与召唤物的攻击和法术附加 6 - 9 点冰冷伤害"
+  },
+  {
+   "id": "divinity.nether-king.90000004",
+   "sourceId": "90000004",
+   "kind": "小型冥王天赋点",
+   "kindKey": "small",
+   "text": "你与召唤物的攻击和法术附加 6 - 9 点火焰伤害"
+  },
+  {
+   "id": "divinity.nether-king.90000005",
+   "sourceId": "90000005",
+   "kind": "小型冥王天赋点",
+   "kindKey": "small",
+   "text": "你与召唤物的攻击和法术附加 1 - 15 点闪电伤害"
+  },
+  {
+   "id": "divinity.nether-king.90000006",
+   "sourceId": "90000006",
+   "kind": "小型冥王天赋点",
+   "kindKey": "small",
+   "text": "你与召唤物的攻击和法术附加 7 - 8 点腐蚀伤害"
+  },
+  {
+   "id": "divinity.nether-king.90000007",
+   "sourceId": "90000007",
+   "kind": "小型冥王天赋点",
+   "kindKey": "small",
+   "text": "+15% 暴击值"
+  },
+  {
+   "id": "divinity.nether-king.90000008",
+   "sourceId": "90000008",
+   "kind": "小型冥王天赋点",
+   "kindKey": "small",
+   "text": "+15% 召唤物暴击值"
+  },
+  {
+   "id": "divinity.nether-king.90000009",
+   "sourceId": "90000009",
+   "kind": "小型冥王天赋点",
+   "kindKey": "small",
+   "text": "+8% 暴击伤害"
+  },
+  {
+   "id": "divinity.nether-king.90000010",
+   "sourceId": "90000010",
+   "kind": "小型冥王天赋点",
+   "kindKey": "small",
+   "text": "+8% 召唤物暴击伤害"
+  },
+  {
+   "id": "divinity.nether-king.90000011",
+   "sourceId": "90000011",
+   "kind": "小型冥王天赋点",
+   "kindKey": "small",
+   "text": "+3% 攻击和施法速度\n+3% 召唤物攻击和施法速度"
+  },
+  {
+   "id": "divinity.nether-king.90000012",
+   "sourceId": "90000012",
+   "kind": "小型冥王天赋点",
+   "kindKey": "small",
+   "text": "+6% 投射物速度\n+6% 召唤物投射物速度"
+  },
+  {
+   "id": "divinity.nether-king.90000013",
+   "sourceId": "90000013",
+   "kind": "小型冥王天赋点",
+   "kindKey": "small",
+   "text": "+9% 技能范围\n+9% 召唤物技能范围"
+  },
+  {
+   "id": "divinity.nether-king.90000014",
+   "sourceId": "90000014",
+   "kind": "小型冥王天赋点",
+   "kindKey": "small",
+   "text": "+360 护甲值"
+  },
+  {
+   "id": "divinity.nether-king.90000015",
+   "sourceId": "90000015",
+   "kind": "小型冥王天赋点",
+   "kindKey": "small",
+   "text": "+360 闪避值"
+  },
+  {
+   "id": "divinity.nether-king.90000016",
+   "sourceId": "90000016",
+   "kind": "小型冥王天赋点",
+   "kindKey": "small",
+   "text": "+4% 冰冷抗性"
+  },
+  {
+   "id": "divinity.nether-king.90000017",
+   "sourceId": "90000017",
+   "kind": "小型冥王天赋点",
+   "kindKey": "small",
+   "text": "+4% 火焰抗性"
+  },
+  {
+   "id": "divinity.nether-king.90000018",
+   "sourceId": "90000018",
+   "kind": "小型冥王天赋点",
+   "kindKey": "small",
+   "text": "+4% 闪电抗性"
+  },
+  {
+   "id": "divinity.nether-king.90000019",
+   "sourceId": "90000019",
+   "kind": "小型冥王天赋点",
+   "kindKey": "small",
+   "text": "+4% 腐蚀抗性"
+  },
+  {
+   "id": "divinity.nether-king.90000050",
+   "sourceId": "90000050",
+   "kind": "中型冥王天赋点",
+   "kindKey": "medium",
+   "text": "+18% 伤害"
+  },
+  {
+   "id": "divinity.nether-king.90000051",
+   "sourceId": "90000051",
+   "kind": "中型冥王天赋点",
+   "kindKey": "medium",
+   "text": "+18% 召唤物伤害"
+  },
+  {
+   "id": "divinity.nether-king.90000052",
+   "sourceId": "90000052",
+   "kind": "中型冥王天赋点",
+   "kindKey": "medium",
+   "text": "你与召唤物的攻击和法术附加 14 - 16 点物理伤害"
+  },
+  {
+   "id": "divinity.nether-king.90000053",
+   "sourceId": "90000053",
+   "kind": "中型冥王天赋点",
+   "kindKey": "medium",
+   "text": "你与召唤物的攻击和法术附加 13 - 17 点冰冷伤害"
+  },
+  {
+   "id": "divinity.nether-king.90000054",
+   "sourceId": "90000054",
+   "kind": "中型冥王天赋点",
+   "kindKey": "medium",
+   "text": "你与召唤物的攻击和法术附加 12 - 18 点火焰伤害"
+  },
+  {
+   "id": "divinity.nether-king.90000055",
+   "sourceId": "90000055",
+   "kind": "中型冥王天赋点",
+   "kindKey": "medium",
+   "text": "你与召唤物的攻击和法术附加 1 - 29 点闪电伤害"
+  },
+  {
+   "id": "divinity.nether-king.90000056",
+   "sourceId": "90000056",
+   "kind": "中型冥王天赋点",
+   "kindKey": "medium",
+   "text": "你与召唤物的攻击和法术附加 14 - 16 点腐蚀伤害"
+  },
+  {
+   "id": "divinity.nether-king.90000057",
+   "sourceId": "90000057",
+   "kind": "中型冥王天赋点",
+   "kindKey": "medium",
+   "text": "+30% 暴击值"
+  },
+  {
+   "id": "divinity.nether-king.90000058",
+   "sourceId": "90000058",
+   "kind": "中型冥王天赋点",
+   "kindKey": "medium",
+   "text": "+30% 召唤物暴击值"
+  },
+  {
+   "id": "divinity.nether-king.90000059",
+   "sourceId": "90000059",
+   "kind": "中型冥王天赋点",
+   "kindKey": "medium",
+   "text": "+15% 暴击伤害"
+  },
+  {
+   "id": "divinity.nether-king.90000060",
+   "sourceId": "90000060",
+   "kind": "中型冥王天赋点",
+   "kindKey": "medium",
+   "text": "+15% 召唤物暴击伤害"
+  },
+  {
+   "id": "divinity.nether-king.90000061",
+   "sourceId": "90000061",
+   "kind": "中型冥王天赋点",
+   "kindKey": "medium",
+   "text": "+6% 攻击和施法速度\n+6% 召唤物攻击和施法速度"
+  },
+  {
+   "id": "divinity.nether-king.90000062",
+   "sourceId": "90000062",
+   "kind": "中型冥王天赋点",
+   "kindKey": "medium",
+   "text": "+12% 投射物速度\n+12% 召唤物投射物速度"
+  },
+  {
+   "id": "divinity.nether-king.90000063",
+   "sourceId": "90000063",
+   "kind": "中型冥王天赋点",
+   "kindKey": "medium",
+   "text": "+18% 技能范围\n+18% 召唤物技能范围"
+  },
+  {
+   "id": "divinity.nether-king.90000064",
+   "sourceId": "90000064",
+   "kind": "中型冥王天赋点",
+   "kindKey": "medium",
+   "text": "+720 护甲值"
+  },
+  {
+   "id": "divinity.nether-king.90000065",
+   "sourceId": "90000065",
+   "kind": "中型冥王天赋点",
+   "kindKey": "medium",
+   "text": "+720 闪避值"
+  },
+  {
+   "id": "divinity.nether-king.90000066",
+   "sourceId": "90000066",
+   "kind": "中型冥王天赋点",
+   "kindKey": "medium",
+   "text": "+7% 冰冷抗性"
+  },
+  {
+   "id": "divinity.nether-king.90000067",
+   "sourceId": "90000067",
+   "kind": "中型冥王天赋点",
+   "kindKey": "medium",
+   "text": "+7% 火焰抗性"
+  },
+  {
+   "id": "divinity.nether-king.90000068",
+   "sourceId": "90000068",
+   "kind": "中型冥王天赋点",
+   "kindKey": "medium",
+   "text": "+7% 闪电抗性"
+  },
+  {
+   "id": "divinity.nether-king.90000069",
+   "sourceId": "90000069",
+   "kind": "中型冥王天赋点",
+   "kindKey": "medium",
+   "text": "+7% 腐蚀抗性"
+  },
+  {
+   "id": "divinity.nether-king.90000100",
+   "sourceId": "90000100",
+   "kind": "传奇中型冥王天赋点",
+   "kindKey": "legendary",
+   "text": "+8% 元素和腐蚀抗性穿透\n召唤物 +8% 元素和腐蚀抗性穿透"
+  },
+  {
+   "id": "divinity.nether-king.90000101",
+   "sourceId": "90000101",
+   "kind": "传奇中型冥王天赋点",
+   "kindKey": "legendary",
+   "text": "+8% 护甲减伤穿透\n召唤物 +8% 护甲减伤穿透"
+  },
+  {
+   "id": "divinity.nether-king.90000102",
+   "sourceId": "90000102",
+   "kind": "传奇中型冥王天赋点",
+   "kindKey": "legendary",
+   "text": "+11% 几率造成双倍伤害\n召唤物 +11% 几率造成双倍伤害"
+  },
+  {
+   "id": "divinity.nether-king.90000106",
+   "sourceId": "90000106",
+   "kind": "传奇中型冥王天赋点",
+   "kindKey": "legendary",
+   "text": "+8% 移动速度"
+  },
+  {
+   "id": "divinity.nether-king.90000107",
+   "sourceId": "90000107",
+   "kind": "传奇中型冥王天赋点",
+   "kindKey": "legendary",
+   "text": "+8% 光环效果"
+  },
+  {
+   "id": "divinity.nether-king.90000108",
+   "sourceId": "90000108",
+   "kind": "传奇中型冥王天赋点",
+   "kindKey": "legendary",
+   "text": "+8% 魔力封印补偿"
+  },
+  {
+   "id": "divinity.nether-king.90000109",
+   "sourceId": "90000109",
+   "kind": "传奇中型冥王天赋点",
+   "kindKey": "legendary",
+   "text": "+11% 战吼技能的效果"
+  },
+  {
+   "id": "divinity.nether-king.90000110",
+   "sourceId": "90000110",
+   "kind": "传奇中型冥王天赋点",
+   "kindKey": "legendary",
+   "text": "+11% 灵药技能效果"
+  },
+  {
+   "id": "divinity.nether-king.90000111",
+   "sourceId": "90000111",
+   "kind": "传奇中型冥王天赋点",
+   "kindKey": "legendary",
+   "text": "+40 力量"
+  },
+  {
+   "id": "divinity.nether-king.90000112",
+   "sourceId": "90000112",
+   "kind": "传奇中型冥王天赋点",
+   "kindKey": "legendary",
+   "text": "+40 敏捷"
+  },
+  {
+   "id": "divinity.nether-king.90000113",
+   "sourceId": "90000113",
+   "kind": "传奇中型冥王天赋点",
+   "kindKey": "legendary",
+   "text": "+40 智慧"
+  },
+  {
+   "id": "divinity.nether-king.90000114",
+   "sourceId": "90000114",
+   "kind": "传奇中型冥王天赋点",
+   "kindKey": "legendary",
+   "text": "对生命造成额外 8% 伤害"
+  },
+  {
+   "id": "divinity.nether-king.90000115",
+   "sourceId": "90000115",
+   "kind": "传奇中型冥王天赋点",
+   "kindKey": "legendary",
+   "text": "+10% 生命返还\n+10% 护盾返还"
+  },
+  {
+   "id": "divinity.nether-king.90000116",
+   "sourceId": "90000116",
+   "kind": "传奇中型冥王天赋点",
+   "kindKey": "legendary",
+   "text": "每秒自然回复 6% 生命"
+  },
+  {
+   "id": "divinity.nether-king.90000117",
+   "sourceId": "90000117",
+   "kind": "传奇中型冥王天赋点",
+   "kindKey": "legendary",
+   "text": "+30% 护盾充能速度"
+  },
+  {
+   "id": "divinity.nether-king.90000118",
+   "sourceId": "90000118",
+   "kind": "传奇中型冥王天赋点",
+   "kindKey": "legendary",
+   "text": "+1 物理技能等级"
+  },
+  {
+   "id": "divinity.nether-king.90000119",
+   "sourceId": "90000119",
+   "kind": "传奇中型冥王天赋点",
+   "kindKey": "legendary",
+   "text": "+1 冰冷技能等级"
+  },
+  {
+   "id": "divinity.nether-king.90000120",
+   "sourceId": "90000120",
+   "kind": "传奇中型冥王天赋点",
+   "kindKey": "legendary",
+   "text": "+1 火焰技能等级"
+  },
+  {
+   "id": "divinity.nether-king.90000121",
+   "sourceId": "90000121",
+   "kind": "传奇中型冥王天赋点",
+   "kindKey": "legendary",
+   "text": "+1 闪电技能等级"
+  },
+  {
+   "id": "divinity.nether-king.90000122",
+   "sourceId": "90000122",
+   "kind": "传奇中型冥王天赋点",
+   "kindKey": "legendary",
+   "text": "+1 腐蚀技能等级"
+  },
+  {
+   "id": "divinity.nether-king.90000123",
+   "sourceId": "90000123",
+   "kind": "传奇中型冥王天赋点",
+   "kindKey": "legendary",
+   "text": "附加 10 - 10 异常基础伤害"
+  },
+  {
+   "id": "divinity.nether-king.90000200",
+   "sourceId": "90000200",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "你与召唤物额外 +12% 伤害"
+  },
+  {
+   "id": "divinity.nether-king.90000201",
+   "sourceId": "90000201",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "你与召唤物对被诅咒的敌人，额外 +12% 伤害"
+  },
+  {
+   "id": "divinity.nether-king.90000202",
+   "sourceId": "90000202",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "你或召唤物对敌人造成伤害时，触发 1 级胆怯诅咒，冷却时间为 0.2 秒"
+  },
+  {
+   "id": "divinity.nether-king.90000203",
+   "sourceId": "90000203",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "你或召唤物对敌人造成伤害时，触发 1 级苦痛纠缠诅咒，冷却时间为 0.2 秒"
+  },
+  {
+   "id": "divinity.nether-king.90000204",
+   "sourceId": "90000204",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "免疫瘫痪与减速"
+  },
+  {
+   "id": "divinity.nether-king.90000205",
+   "sourceId": "90000205",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "免疫致盲与虚弱"
+  },
+  {
+   "id": "divinity.nether-king.90000206",
+   "sourceId": "90000206",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "你和召唤物拥有攻击激进\n+30% 攻击激进效果"
+  },
+  {
+   "id": "divinity.nether-king.90000207",
+   "sourceId": "90000207",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "你和召唤物拥有法术激进\n+30% 法术激进效果"
+  },
+  {
+   "id": "divinity.nether-king.90000208",
+   "sourceId": "90000208",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "+50% 恶兆累计效率"
+  },
+  {
+   "id": "divinity.nether-king.90000209",
+   "sourceId": "90000209",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "+30% 几率造成伤害型异常状态"
+  },
+  {
+   "id": "divinity.nether-king.90000210",
+   "sourceId": "90000210",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "+80 攻击和法术暴击值"
+  },
+  {
+   "id": "divinity.nether-king.90000211",
+   "sourceId": "90000211",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "+30% 冰结效果"
+  },
+  {
+   "id": "divinity.nether-king.90000212",
+   "sourceId": "90000212",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "若最近造成过击中火焰伤害，+50% 加剧效果"
+  },
+  {
+   "id": "divinity.nether-king.90000213",
+   "sourceId": "90000213",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "+30% 麻痹效果\n额外施加 2 层麻痹"
+  },
+  {
+   "id": "divinity.nether-king.90000214",
+   "sourceId": "90000214",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "+32% 恶化伤害"
+  },
+  {
+   "id": "divinity.nether-king.90000215",
+   "sourceId": "90000215",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "审判效果激活时，连线上的神格石板，效果提升系数 +5%"
+  },
+  {
+   "id": "divinity.nether-king.92000001",
+   "sourceId": "92000001",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "侵染效果激活时，对于所有神格石板，投影效果 +12%（神格生效上限：1）"
+  },
+  {
+   "id": "divinity.nether-king.92000002",
+   "sourceId": "92000002",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "侵染效果激活时，对于所有神之谱系，投影效果 +100%（神格生效上限：1）"
+  },
+  {
+   "id": "divinity.nether-king.92000003",
+   "sourceId": "92000003",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "侵染效果激活时，对于所有群星辉陨，投影效果 +50%（神格生效上限：1）"
+  },
+  {
+   "id": "divinity.nether-king.92000004",
+   "sourceId": "92000004",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "侵染效果激活时，对于所有神性一角，投影效果 +30%（神格生效上限：1）"
+  },
+  {
+   "id": "divinity.nether-king.92000005",
+   "sourceId": "92000005",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "侵染效果激活时，对于所有非传奇神格石板，投影效果 +30%（神格生效上限：1）"
+  },
+  {
+   "id": "divinity.nether-king.92000006",
+   "sourceId": "92000006",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "侵染效果激活，且新神的造像存在空缺槽位时，对于所有神格石板，投影效果 +30%（神格生效上限：1） [独裁]"
+  },
+  {
+   "id": "divinity.nether-king.92000007",
+   "sourceId": "92000007",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "侵染效果激活时，对角相邻区域也属于效果范围（神格生效上限：1） [独裁]"
+  },
+  {
+   "id": "divinity.nether-king.92100001",
+   "sourceId": "92100001",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "精密 狂猛获得额外基础效果：+5% 几率造成双倍伤害"
+  },
+  {
+   "id": "divinity.nether-king.92100002",
+   "sourceId": "92100002",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "对近处敌人，额外 +15% 物理伤害"
+  },
+  {
+   "id": "divinity.nether-king.92100003",
+   "sourceId": "92100003",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "每 +1 法术技能等级，+5 法术暴击值，+10% 法术暴击值，最多叠加 10 层"
+  },
+  {
+   "id": "divinity.nether-king.92100004",
+   "sourceId": "92100004",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "每封印 1% 生命，额外 0.14% 法术伤害"
+  },
+  {
+   "id": "divinity.nether-king.92100005",
+   "sourceId": "92100005",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "攻击直射投射物有 14% 几率返回自身"
+  },
+  {
+   "id": "divinity.nether-king.92100006",
+   "sourceId": "92100006",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "-20 暴击值\n投射物暴击时，额外 +16% 伤害"
+  },
+  {
+   "id": "divinity.nether-king.92100007",
+   "sourceId": "92100007",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "每有 +6% 击退距离，额外 +1% 投射物伤害，最多 14 层"
+  },
+  {
+   "id": "divinity.nether-king.92100008",
+   "sourceId": "92100008",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "恶兆获得额外效果：额外 +2% 受到的伤害"
+  },
+  {
+   "id": "divinity.nether-king.92100009",
+   "sourceId": "92100009",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "额外 +8% 加剧效果\n+48 每秒施加加剧值"
+  },
+  {
+   "id": "divinity.nether-king.92100010",
+   "sourceId": "92100010",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "收割时，20% 几率触发 1 级灼热波纹，间隔 2 秒"
+  },
+  {
+   "id": "divinity.nether-king.92100011",
+   "sourceId": "92100011",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "+1 召唤召唤物的技能等级\n额外 +4% 召唤物伤害"
+  },
+  {
+   "id": "divinity.nether-king.92100012",
+   "sourceId": "92100012",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "每拥有一个召唤物，额外 +2% 召唤物伤害，最多 6 层\n+15% 召唤物最大生命"
+  },
+  {
+   "id": "divinity.nether-king.92100013",
+   "sourceId": "92100013",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "最近每次非暴击， +20% 暴击伤害，上限 4 层"
+  },
+  {
+   "id": "divinity.nether-king.92100014",
+   "sourceId": "92100014",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "+1 全部技能等级"
+  },
+  {
+   "id": "divinity.nether-king.92100015",
+   "sourceId": "92100015",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "周围 10 米内的敌人额外 +14% 受到的火焰伤害"
+  },
+  {
+   "id": "divinity.nether-king.92100016",
+   "sourceId": "92100016",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "额外 +14% 最大闪电伤害"
+  },
+  {
+   "id": "divinity.nether-king.92100017",
+   "sourceId": "92100017",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "暴击时，额外 +14% 冰冷伤害"
+  },
+  {
+   "id": "divinity.nether-king.92100018",
+   "sourceId": "92100018",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "攻击和法术格挡率不小于 50% 时，-50% 受到的瘫痪、虚弱、减速效果"
+  },
+  {
+   "id": "divinity.nether-king.92100019",
+   "sourceId": "92100019",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "27% 受到的腐蚀伤害转化为随机一种元素伤害"
+  },
+  {
+   "id": "divinity.nether-king.92100020",
+   "sourceId": "92100020",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "最近每释放一次激发或防护技能，额外 +3% 伤害，上限 +4 次（叠乘）"
+  },
+  {
+   "id": "divinity.nether-king.92100021",
+   "sourceId": "92100021",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "击中时，额外+1%腐蚀伤害，上限 12 层，持续 3 秒"
+  },
+  {
+   "id": "divinity.nether-king.92200001",
+   "sourceId": "92200001",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "放逐效果激活时，每有1个相邻神格石板，获得：\n+3% 光环效果"
+  },
+  {
+   "id": "divinity.nether-king.92200002",
+   "sourceId": "92200002",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "放逐效果激活时，每有1个相邻神格石板，获得：\n+3% 魔力封印补偿"
+  },
+  {
+   "id": "divinity.nether-king.92200101",
+   "sourceId": "92200101",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "放逐效果激活时，每有1个不相邻神格石板，获得：\n额外 +3% 护甲值 （叠乘）"
+  },
+  {
+   "id": "divinity.nether-king.92200102",
+   "sourceId": "92200102",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "放逐效果激活时，每有1个不相邻神格石板，获得：\n额外 +3% 闪避值 （叠乘）"
+  },
+  {
+   "id": "divinity.nether-king.92200103",
+   "sourceId": "92200103",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "放逐效果激活时，每有1个不相邻神格石板，获得：\n额外 +3% 最大护盾 （叠乘）"
+  },
+  {
+   "id": "divinity.nether-king.92200104",
+   "sourceId": "92200104",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "放逐效果激活时，每有1个相邻神格石板，获得：\n+1% 元素抗性上限"
+  },
+  {
+   "id": "divinity.nether-king.92300001",
+   "sourceId": "92300001",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "审判效果激活时，连线上每有1个神格石板，获得：\n你与召唤物额外 +3% 伤害"
+  },
+  {
+   "id": "divinity.nether-king.92300002",
+   "sourceId": "92300002",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "审判效果激活时，连线上每有1个神格石板，获得：\n+3% 光环效果"
+  },
+  {
+   "id": "divinity.nether-king.92300003",
+   "sourceId": "92300003",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "审判效果激活时，连线上每有1个神格石板，获得：\n+3% 魔灵之源效果"
+  },
+  {
+   "id": "divinity.nether-king.92300004",
+   "sourceId": "92300004",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "审判效果激活时，连线上的神性一角和群星辉陨，效果提升系数 +10%"
+  },
+  {
+   "id": "divinity.nether-king.92300005",
+   "sourceId": "92300005",
+   "kind": "至臻冥王天赋点",
+   "kindKey": "pinnacle",
+   "text": "审判效果激活时，连线上的非传奇神格石板，效果提升系数 +10%"
+  }
+ ]
+}

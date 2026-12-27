@@ -1,9 +1,11 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using TorchlightBuild.Core.Calculation;
+using TorchlightBuild.Core.Divinities;
 using TorchlightBuild.Core.Equipment;
 using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Memories;
+using TorchlightBuild.Core.Prisms;
 using TorchlightBuild.Core.Skills;
 using TorchlightBuild.Core.Talents;
 
@@ -424,6 +426,31 @@ public sealed class BuildState : INotifyPropertyChanged
     /// <summary>技能栏主技能选择 / 清空后通知外部（计算页等）刷新可选技能列表。</summary>
     public void NotifySkillsChanged()
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Skills)));
+
+    // ==================== 神格（冥王的神格，神格页） ====================
+
+    private readonly NetherKingDivinityLoadout _divinities = new(NetherKingDivinityDatabase.Default.SlotCount);
+
+    /// <summary>
+    /// 当前安装的冥王神格（每名角色最多 1 枚，完整神格 3 个冥王天赋点孔位）；
+    /// 与神格页共用同一实例，新增 / 移除 / 更换词缀后调用 <see cref="NotifyDivinitiesChanged"/>。
+    /// </summary>
+    public NetherKingDivinityLoadout Divinities => _divinities;
+
+    /// <summary>冥王神格安装状态或孔位词缀变化后通知外部（如「计算」页）刷新。</summary>
+    public void NotifyDivinitiesChanged()
+        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Divinities)));
+
+    // ==================== 异度棱镜（天赋页） ====================
+
+    private readonly PrismLoadout _prisms = new();
+
+    /// <summary>角色携带的异度棱镜 / 逆像（各最多 1 件）及其校准与安装状态，与天赋页加点共享同一实例。</summary>
+    public PrismLoadout Prisms => _prisms;
+
+    /// <summary>异度棱镜选择 / 校准 / 安装 / 移除后通知外部刷新。</summary>
+    public void NotifyPrismsChanged()
+        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Prisms)));
 
     private bool Set<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)
     {

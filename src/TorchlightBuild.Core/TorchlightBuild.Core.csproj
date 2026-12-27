@@ -34,6 +34,10 @@
     <EmbeddedResource Include="Data\vorax_affixes.json" LogicalName="TorchlightBuild.Core.Data.vorax_affixes.json" />
     <!-- 渴瘾装备可缝合传奇装备清单与肢体定义：由 tools/fetch_tlidb_vorax.py 抓取各渴瘾肢体详情页「传奇品质」页签生成 -->
     <EmbeddedResource Include="Data\vorax_stitch_legendaries.json" LogicalName="TorchlightBuild.Core.Data.vorax_stitch_legendaries.json" />
+    <!-- 冥王神格词缀库（116 条冥王天赋点）与三种完整神格：由 tools/fetch_tlidb_nether_kings_divinity.py 抓取 tlidb 生成 -->
+    <EmbeddedResource Include="Data\nether_kings_divinity.json" LogicalName="TorchlightBuild.Core.Data.nether_kings_divinity.json" />
+    <!-- 异度棱镜 / 逆像词缀、范围与规则：由 tools/fetch_tlidb_ethereal_prism.py 抓取 tlidb 生成 -->
+    <EmbeddedResource Include="Data\ethereal_prism.json" LogicalName="TorchlightBuild.Core.Data.ethereal_prism.json" />
   </ItemGroup>
 
 </Project>

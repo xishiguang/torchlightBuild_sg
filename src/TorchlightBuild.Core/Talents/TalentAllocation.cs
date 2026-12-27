@@ -1,3 +1,5 @@
+using TorchlightBuild.Core.Prisms;
+
 namespace TorchlightBuild.Core.Talents;
 
 /// <summary>给天赋节点加点时的判定结果。</summary>
@@ -115,8 +117,11 @@ public sealed class TalentBoardAllocation
         return node.Kind == TalentNodeKind.Medium ? prerequisiteNode.MaxPoints : 1;
     }
 
-    /// <summary>某节点的前置条件是否已满足（中型天赋需前置小型天赋加满，无前置视为已满足）。</summary>
-    public bool IsPrerequisiteActive(TalentTreeNode node)
+    /// <summary>
+    /// 某节点的前置条件是否已满足（中型天赋需前置小型天赋加满，无前置视为已满足）。
+    /// 若异度棱镜传奇词缀提供「无视前置点数要求」，则范围内对应类型的节点直接视为满足。
+    /// </summary>
+    public bool IsPrerequisiteActive(TalentTreeNode node, PrismBoardContext? prism = null)
     {
         ArgumentNullException.ThrowIfNull(node);
         if (node.PrerequisiteId is null)
@@ -124,8 +129,22 @@ public sealed class TalentBoardAllocation
             return true;
         }
 
+        if (prism is not null && prism.IgnoresPrerequisite(node))
+        {
+            return true;
+        }
+
         TalentTreeNode prerequisite = _tree.Nodes[_nodeIndex[node.PrerequisiteId]];
         return _points[_nodeIndex[prerequisite.Id]] >= RequiredPrerequisitePoints(node, prerequisite);
+    }
+
+    /// <summary>
+    /// 节点在异度棱镜加成下的实际上限：基础 <see cref="TalentTreeNode.MaxPoints"/> + 范围内传奇词缀的「额外加点 N 次」。
+    /// </summary>
+    public int EffectiveMaxPoints(TalentTreeNode node, PrismBoardContext? prism = null)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        return node.MaxPoints + (prism?.BonusMaxPoints(node) ?? 0);
     }
 
     /// <summary>指定门槛组当前选中的核心天赋；未选返回 <c>null</c>。</summary>
@@ -143,12 +162,15 @@ public sealed class TalentBoardAllocation
         return _coreSelection[_coreGroupOfNode[index]] == index;
     }
 
-    /// <summary>判断能否给指定节点加 1 点（<paramref name="remainingPoints"/> = 角色剩余可用天赋点）。</summary>
-    public TalentAllocateBlock CanAllocate(string nodeId, int remainingPoints)
+    /// <summary>
+    /// 判断能否给指定节点加 1 点（<paramref name="remainingPoints"/> = 角色剩余可用天赋点）。
+    /// <paramref name="prism"/> 不为空时应用异度棱镜的额外加点上限与无视前置规则。
+    /// </summary>
+    public TalentAllocateBlock CanAllocate(string nodeId, int remainingPoints, PrismBoardContext? prism = null)
     {
         TalentTreeNode node = Node(nodeId);
         int index = _nodeIndex[node.Id];
-        if (_points[index] >= node.MaxPoints)
+        if (_points[index] >= EffectiveMaxPoints(node, prism))
         {
             return TalentAllocateBlock.Maxed;
         }
@@ -163,7 +185,7 @@ public sealed class TalentBoardAllocation
             return TalentAllocateBlock.BoardPoints;
         }
 
-        if (!IsPrerequisiteActive(node))
+        if (!IsPrerequisiteActive(node, prism))
         {
             return TalentAllocateBlock.Prerequisite;
         }
@@ -172,9 +194,9 @@ public sealed class TalentBoardAllocation
     }
 
     /// <summary>给指定节点加 1 点；失败（见 <see cref="CanAllocate"/>）返回 <c>false</c>。</summary>
-    public bool TryAllocate(string nodeId, int remainingPoints)
+    public bool TryAllocate(string nodeId, int remainingPoints, PrismBoardContext? prism = null)
     {
-        if (CanAllocate(nodeId, remainingPoints) != TalentAllocateBlock.None)
+        if (CanAllocate(nodeId, remainingPoints, prism) != TalentAllocateBlock.None)
         {
             return false;
         }
@@ -186,8 +208,52 @@ public sealed class TalentBoardAllocation
         return true;
     }
 
-    /// <summary>判断能否给指定节点减 1 点；不能时通过 <paramref name="reason"/> 返回原因。</summary>
-    public bool CanDeallocate(string nodeId, out string? reason)
+    /// <summary>
+    /// 校验当前加点在给定棱镜规则下是否仍然合法（安装 / 移除 / 更换棱镜后调用）。
+    /// 例如移除「额外加点」后节点点数超过基础上限、移除「无视前置」后传奇中型天赋前置不再满足，
+    /// 这些情况返回 <c>false</c>，由调用方重置天赋板。
+    /// </summary>
+    public bool ValidateWithPrism(PrismBoardContext? prism = null)
+    {
+        for (int i = 0; i < _tree.Nodes.Count; i++)
+        {
+            TalentTreeNode node = _tree.Nodes[i];
+            if (_points[i] <= 0)
+            {
+                continue;
+            }
+
+            if (_points[i] > EffectiveMaxPoints(node, prism))
+            {
+                return false;
+            }
+
+            if (node.PrerequisiteId is not null && !IsPrerequisiteActive(node, prism))
+            {
+                return false;
+            }
+        }
+
+        for (int group = 0; group < _tree.CoreThresholds.Count; group++)
+        {
+            if (_coreSelection[group] >= 0 && _coreSelection[group] < _tree.CoreNodes.Count)
+            {
+                TalentCoreNode core = _tree.CoreNodes[_coreSelection[group]];
+                if (Spent < core.RequiredPoints)
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// 判断能否给指定节点减 1 点；不能时通过 <paramref name="reason"/> 返回原因。
+    /// <paramref name="prism"/> 不为空时，范围内「无视前置点数要求」的后续节点不再阻止前置减点。
+    /// </summary>
+    public bool CanDeallocate(string nodeId, out string? reason, PrismBoardContext? prism = null)
     {
         TalentTreeNode node = Node(nodeId);
         int index = _nodeIndex[node.Id];
@@ -209,6 +275,11 @@ public sealed class TalentBoardAllocation
             }
 
             TalentTreeNode dependent = _tree.Nodes[dependentIndex];
+            if (prism is not null && prism.IgnoresPrerequisite(dependent))
+            {
+                continue;
+            }
+
             int needed = RequiredPrerequisitePoints(dependent, node);
             if (after < needed)
             {
@@ -246,9 +317,9 @@ public sealed class TalentBoardAllocation
     }
 
     /// <summary>给指定节点减 1 点（返还 1 点天赋点）；不合法（见 <see cref="CanDeallocate"/>）返回 <c>false</c>。</summary>
-    public bool TryDeallocate(string nodeId)
+    public bool TryDeallocate(string nodeId, PrismBoardContext? prism = null)
     {
-        if (!CanDeallocate(nodeId, out _))
+        if (!CanDeallocate(nodeId, out _, prism))
         {
             return false;
         }
@@ -428,8 +499,11 @@ public sealed class TalentLoadout
     /// <summary>剩余可用天赋点 = 总天赋点（等级 − 1 + 16）− 已用（不会小于 0）。</summary>
     public int Remaining(int totalPoints) => Math.Max(0, totalPoints - TotalSpent);
 
-    /// <summary>给指定槽位的节点加 1 点（总池 = <paramref name="totalPoints"/>）；失败返回 <c>false</c>。</summary>
-    public bool TryAllocate(int slotNumber, string nodeId, int totalPoints)
+    /// <summary>
+    /// 给指定槽位的节点加 1 点（总池 = <paramref name="totalPoints"/>）；失败返回 <c>false</c>。
+    /// <paramref name="prism"/> 不为空时应用异度棱镜的额外加点 / 无视前置规则。
+    /// </summary>
+    public bool TryAllocate(int slotNumber, string nodeId, int totalPoints, PrismBoardContext? prism = null)
     {
         TalentBoardAllocation? allocation = GetSlot(slotNumber);
         if (allocation is null)
@@ -437,7 +511,7 @@ public sealed class TalentLoadout
             return false;
         }
 
-        if (!allocation.TryAllocate(nodeId, Remaining(totalPoints)))
+        if (!allocation.TryAllocate(nodeId, Remaining(totalPoints), prism))
         {
             return false;
         }
@@ -446,11 +520,18 @@ public sealed class TalentLoadout
         return true;
     }
 
+    /// <summary>指定槽位的加点在给定棱镜规则下是否仍然合法（未装天赋板视为合法）。</summary>
+    public bool IsValidWithPrism(int slotNumber, PrismBoardContext? prism = null)
+    {
+        ValidateSlot(slotNumber);
+        return GetSlot(slotNumber)?.ValidateWithPrism(prism) ?? true;
+    }
+
     /// <summary>给指定槽位的节点减 1 点（返还天赋点）；失败返回 <c>false</c>。</summary>
-    public bool TryDeallocate(int slotNumber, string nodeId)
+    public bool TryDeallocate(int slotNumber, string nodeId, PrismBoardContext? prism = null)
     {
         TalentBoardAllocation? allocation = GetSlot(slotNumber);
-        if (allocation is null || !allocation.TryDeallocate(nodeId))
+        if (allocation is null || !allocation.TryDeallocate(nodeId, prism))
         {
             return false;
         }
