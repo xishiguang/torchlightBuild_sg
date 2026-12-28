@@ -377,9 +377,6 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
     /// <summary>三个英雄追忆中是否有「基础特性新增基础特性槽位」复苏词缀（决定 0 号槽位与按钮是否显示）。</summary>
     public bool HasBaseTraitSlotRevivalAffix => _state.Memories.HasBaseTraitSlotRevivalAffix;
 
-    /// <summary>槽位卡列数：有「基础特性新增基础特性槽位」词缀时显示 4 列，否则仅显示 3 列。</summary>
-    public int MemorySlotColumns => HasBaseTraitSlotRevivalAffix ? 4 : 3;
-
     /// <summary>追忆选择卡片上的槽位范围徽标。</summary>
     public string MemorySlotBadgeText => HasBaseTraitSlotRevivalAffix ? "槽位 0 – 3" : "槽位 1 – 3";
 
@@ -464,7 +461,6 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
     private void NotifyMemoryRevivalVisibility()
     {
         OnPropertyChanged(nameof(HasBaseTraitSlotRevivalAffix));
-        OnPropertyChanged(nameof(MemorySlotColumns));
         OnPropertyChanged(nameof(MemorySlotBadgeText));
         OnPropertyChanged(nameof(MemoryRevivalHint));
         OnPropertyChanged(nameof(IsMemoryRevivalEnabled));

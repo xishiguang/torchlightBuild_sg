@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
 using TorchlightBuild.Core.Memories;
@@ -62,8 +63,20 @@ public sealed class MemorySlotViewModel : ObservableObject
     public bool IsVisible
     {
         get => _isVisible;
-        set => SetProperty(ref _isVisible, value);
+        set
+        {
+            if (SetProperty(ref _isVisible, value))
+            {
+                OnPropertyChanged(nameof(Visibility));
+            }
+        }
     }
+
+    /// <summary>
+    /// 槽位卡可见性：隐藏时使用 <see cref="Visibility.Hidden"/> 而非 Collapsed，
+    /// 始终为 0 号基础特性槽预留位置，避免解锁时其余三个按钮发生位移 / 宽度收缩。
+    /// </summary>
+    public Visibility Visibility => _isVisible ? Visibility.Visible : Visibility.Hidden;
 
     /// <summary>0 号基础特性追忆槽是否已由「基础特性新增基础特性槽位」词缀解锁并安装。</summary>
     public bool IsBaseSlotEnabled

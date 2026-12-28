@@ -194,11 +194,12 @@
             </Setter>
         </Style>
 
-        <!-- 词缀选择器里的候选行 -->
+        <!-- 词缀选择器里的候选行（固定高度，避免复苏词缀文本长短不一造成行高参差） -->
         <Style x:Key="MemoryPickerItemStyle" TargetType="Button">
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Focusable" Value="False" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Height" Value="44" />
             <Setter Property="Margin" Value="0,0,0,4" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -690,12 +691,12 @@
                     ToolTip="{Binding MemoryRevivalHint}" />
         </Grid>
 
-        <!-- 追忆槽位：仅当三个英雄追忆带有「基础特性新增基础特性槽位」词缀时显示 0 号槽；1 / 2 / 3 为 本源的追忆 / 守己的追忆 / 奋进的追忆 -->
+        <!-- 追忆槽位：固定 4 列，0 号基础特性槽平时隐藏但预留位置；仅当三个英雄追忆带有「基础特性新增基础特性槽位」词缀时显示；1 / 2 / 3 为 本源的追忆 / 守己的追忆 / 奋进的追忆 -->
         <ItemsControl Grid.Row="1" ItemsSource="{Binding MemorySlots}" Margin="0,8,0,0"
                       VerticalAlignment="Center">
             <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
-                    <UniformGrid Rows="1" Columns="{Binding DataContext.MemorySlotColumns, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+                    <UniformGrid Rows="1" Columns="4" />
                 </ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
@@ -705,7 +706,7 @@
                             BorderBrush="{Binding CardBorderBrush}"
                             Command="{Binding SelectCommand}"
                             IsEnabled="{Binding IsSelectable}"
-                            Visibility="{Binding IsVisible, Converter={StaticResource BoolToVisibility}}"
+                            Visibility="{Binding Visibility}"
                             Margin="0,0,8,0"
                             ToolTip="{Binding StateText}">
                         <Grid>
@@ -1416,7 +1417,7 @@
                                             <Button Grid.Column="1" Margin="6,0,0,0" Style="{StaticResource MemoryAffixRowStyle}"
                                                     Command="{Binding MemoryEditor.OpenRevivalPickerCommand}"
                                                     IsEnabled="{Binding MemoryEditor.CanSelectRevivalAffix}"
-                                                    ToolTip="{Binding MemoryEditor.RevivalAffixHint}">
+                                                    ToolTip="{Binding MemoryEditor.RevivalAffixToolTip}">
                                                 <Grid>
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="Auto" />
@@ -1503,7 +1504,7 @@
                         <!-- 词缀选择器覆盖层（候选来自当前追忆该词条位的词缀池） -->
                         <Grid Background="#D90F1116"
                               Visibility="{Binding MemoryEditor.IsPickerOpen, Converter={StaticResource BoolToVisibility}}">
-                            <Border Width="470" MaxHeight="360" VerticalAlignment="Center" HorizontalAlignment="Center"
+                            <Border Width="520" MaxHeight="360" VerticalAlignment="Center" HorizontalAlignment="Center"
                                     Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}"
                                     BorderThickness="1" CornerRadius="12" Padding="10,10,10,8">
                                 <Grid>
@@ -1524,7 +1525,9 @@
                                         <ItemsControl ItemsSource="{Binding MemoryEditor.PickerCandidates}">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
-                                                    <Button Style="{StaticResource MemoryPickerItemStyle}" Command="{Binding SelectCommand}">
+                                                    <Button Style="{StaticResource MemoryPickerItemStyle}"
+                                                            Command="{Binding SelectCommand}"
+                                                            ToolTip="{Binding FullText}">
                                                         <Grid>
                                                             <Grid.ColumnDefinitions>
                                                                 <ColumnDefinition Width="Auto" />
@@ -1532,12 +1535,15 @@
                                                                 <ColumnDefinition Width="Auto" />
                                                             </Grid.ColumnDefinitions>
                                                             <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold"
-                                                                       Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
+                                                                       Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center"
+                                                                       MaxWidth="150" TextTrimming="CharacterEllipsis" />
                                                             <TextBlock Grid.Column="1" Text="{Binding SampleText}" FontSize="11.5"
                                                                        Foreground="{StaticResource Brush.TextSecondary}"
-                                                                       Margin="10,0,6,0" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                                                       Margin="10,0,6,0" VerticalAlignment="Center"
+                                                                       TextTrimming="CharacterEllipsis" />
                                                             <TextBlock Grid.Column="2" Text="{Binding Badge}" FontSize="10" FontWeight="SemiBold"
-                                                                       Foreground="{StaticResource Brush.Accent}" VerticalAlignment="Center" />
+                                                                       Foreground="{StaticResource Brush.Accent}" VerticalAlignment="Center"
+                                                                       Margin="6,0,0,0" />
                                                         </Grid>
                                                     </Button>
                                                 </DataTemplate>

@@ -341,6 +341,7 @@ public sealed class MemoryPickerCandidateViewModel
         Name = definition.Name;
         SampleText = definition.TextAt(0);
         Badge = definition.Slot == MemoryAffixSlot.Base ? string.Empty : "T" + definition.TierAt(0).Label;
+        FullText = $"{Name}：{SampleText}";
         SelectCommand = new RelayCommand(() => onPick(definition));
     }
 
@@ -350,6 +351,7 @@ public sealed class MemoryPickerCandidateViewModel
         Name = definition.Name;
         SampleText = definition.EffectText.Replace('\n', ' ');
         Badge = definition.IsHeroSpecific ? "英雄限定" : definition.TierLabel;
+        FullText = $"{Name}（{Badge}）\n{definition.EffectText}";
         SelectCommand = new RelayCommand(() => onPick(definition));
     }
 
@@ -366,8 +368,11 @@ public sealed class MemoryPickerCandidateViewModel
 
     public string Name { get; }
 
-    /// <summary>最优档位下的效果文本（选择后默认按该档上限计）；复苏词缀取完整原文。</summary>
+    /// <summary>最优档位下的效果文本（选择后默认按该档上限计；单行省略显示）。</summary>
     public string SampleText { get; }
+
+    /// <summary>悬停提示的完整文本（含多行原文，弥补单行省略）。</summary>
+    public string FullText { get; }
 
     public string Badge { get; }
 
@@ -449,27 +454,51 @@ public sealed class MemoryEditorViewModel : ObservableObject
     public string RevivalAffixName
     {
         get => _revivalAffixName;
-        private set => SetProperty(ref _revivalAffixName, value);
+        private set
+        {
+            if (SetProperty(ref _revivalAffixName, value))
+            {
+                OnPropertyChanged(nameof(RevivalAffixToolTip));
+            }
+        }
     }
 
     /// <summary>独立可选栏 1：已选追忆复苏词缀效果文本。</summary>
     public string RevivalAffixDetail
     {
         get => _revivalAffixDetail;
-        private set => SetProperty(ref _revivalAffixDetail, value);
+        private set
+        {
+            if (SetProperty(ref _revivalAffixDetail, value))
+            {
+                OnPropertyChanged(nameof(RevivalAffixToolTip));
+            }
+        }
     }
 
     /// <summary>独立可选栏 1：已选追忆复苏词缀徽标（英雄限定 / T0 ~ T3）。</summary>
     public string RevivalAffixBadge
     {
         get => _revivalAffixBadge;
-        private set => SetProperty(ref _revivalAffixBadge, value);
+        private set
+        {
+            if (SetProperty(ref _revivalAffixBadge, value))
+            {
+                OnPropertyChanged(nameof(RevivalAffixToolTip));
+            }
+        }
     }
 
     public bool HasRevivalAffix
     {
         get => _hasRevivalAffix;
-        private set => SetProperty(ref _hasRevivalAffix, value);
+        private set
+        {
+            if (SetProperty(ref _hasRevivalAffix, value))
+            {
+                OnPropertyChanged(nameof(RevivalAffixToolTip));
+            }
+        }
     }
 
     /// <summary>
@@ -486,8 +515,19 @@ public sealed class MemoryEditorViewModel : ObservableObject
     public string RevivalAffixHint
     {
         get => _revivalAffixHint;
-        private set => SetProperty(ref _revivalAffixHint, value);
+        private set
+        {
+            if (SetProperty(ref _revivalAffixHint, value))
+            {
+                OnPropertyChanged(nameof(RevivalAffixToolTip));
+            }
+        }
     }
+
+    /// <summary>独立可选栏 1 的悬停提示：完整效果文本 + 装配规则。</summary>
+    public string RevivalAffixToolTip => HasRevivalAffix
+        ? $"{RevivalAffixName}（{RevivalAffixBadge}）\n{RevivalAffixDetail}\n\n{RevivalAffixHint}"
+        : RevivalAffixHint;
 
     /// <summary>独立可选栏 2：是否开启稀有 / 至臻追忆的「+20% 基础属性加成」。</summary>
     public bool HasBaseAttributeBonus20
