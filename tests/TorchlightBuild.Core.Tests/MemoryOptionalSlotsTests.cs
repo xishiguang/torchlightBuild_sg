@@ -144,6 +144,46 @@ public class MemoryOptionalSlotsTests
     }
 
     [Fact]
+    public void BaseTraitSlotRarityAndKind_FollowRevivalAffixTierDescription()
+    {
+        var loadout = new MemoryLoadout();
+
+        // T1（卓越及以下品质）：允许 稀有 / 卓越，不显示至臻；本源追忆，数值 -60%
+        MemoryRevivalAffixDefinition t1 = Revival.All.First(a => a.Id == "500101600");
+        loadout.SetRevivalAffix(MemoryKind.Origin, t1);
+        Assert.Equal(MemoryRarity.Excellent, loadout.BaseTraitSlotMaxRarity);
+        Assert.Equal(MemoryKind.Origin, loadout.BaseTraitSlotKind);
+        Assert.Equal(MemoryRules.BaseTraitSlotT1ValueScale, loadout.BaseTraitSlotValueScale);
+        Assert.Equal(new[] { MemoryRarity.Rare, MemoryRarity.Excellent }, loadout.AllowedRaritiesForBaseTraitSlot);
+        loadout.SyncBaseTraitMemory(true);
+        Assert.Equal(MemoryKind.Origin, loadout.BaseTraitMemory!.Kind);
+        Assert.Equal(MemoryRules.BaseTraitSlotT1ValueScale, loadout.BaseTraitMemory.BaseAndRandomValueScale);
+        loadout.BaseTraitMemory.SetRarity(MemoryRarity.Excellent);
+        Assert.Equal(40, loadout.BaseTraitMemory.Level);
+
+        // T2（稀有及以下品质）：仅允许 稀有；不显示卓越 / 至臻；守己追忆，数值 -35%
+        MemoryRevivalAffixDefinition t2 = Revival.All.First(a => a.Id == "500101801");
+        loadout.SetRevivalAffix(MemoryKind.Discipline, t2);
+        Assert.Equal(MemoryRarity.Rare, loadout.BaseTraitSlotMaxRarity);
+        Assert.Equal(MemoryKind.Discipline, loadout.BaseTraitSlotKind);
+        Assert.Equal(MemoryRules.BaseTraitSlotT2ValueScale, loadout.BaseTraitSlotValueScale);
+        Assert.Equal(new[] { MemoryRarity.Rare }, loadout.AllowedRaritiesForBaseTraitSlot);
+
+        // 切换到 T2 时自动将 0 号槽钳制为稀有、切换为守己并更新数值倍率
+        loadout.SyncBaseTraitMemory(true);
+        Assert.Equal(MemoryKind.Discipline, loadout.BaseTraitMemory!.Kind);
+        Assert.Equal(MemoryRarity.Rare, loadout.BaseTraitMemory.Rarity);
+        Assert.Equal(30, loadout.BaseTraitMemory.Level);
+        Assert.Equal(MemoryRules.BaseTraitSlotT2ValueScale, loadout.BaseTraitMemory.BaseAndRandomValueScale);
+
+        // 奋进 T2 同理
+        MemoryRevivalAffixDefinition progressT2 = Revival.All.First(a => a.Id == "500101701");
+        loadout.SetRevivalAffix(MemoryKind.Progress, progressT2);
+        Assert.Equal(MemoryRarity.Rare, loadout.BaseTraitSlotMaxRarity);
+        Assert.Equal(MemoryKind.Progress, loadout.BaseTraitSlotKind);
+    }
+
+    [Fact]
     public void BaseAttributeBonus20_OnlyAvailableForRareAndPinnacle()
     {
         Assert.True(MemoryRules.CanHaveBaseAttributeBonus(MemoryRarity.Rare));

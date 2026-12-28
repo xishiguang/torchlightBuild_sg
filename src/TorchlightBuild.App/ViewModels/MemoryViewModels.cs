@@ -10,6 +10,7 @@ namespace TorchlightBuild.App.ViewModels;
 public sealed class MemoryRarityOptionViewModel : ObservableObject
 {
     private bool _isSelected;
+    private bool _isVisible = true;
 
     public MemoryRarityOptionViewModel(MemoryRarity rarity, Action<MemoryRarityOptionViewModel> onSelect)
     {
@@ -33,6 +34,13 @@ public sealed class MemoryRarityOptionViewModel : ObservableObject
     {
         get => _isSelected;
         set => SetProperty(ref _isSelected, value);
+    }
+
+    /// <summary>该稀有度按钮是否显示（0 号基础特性槽按词缀档位隐藏超出上限的稀有度，如 T1 隐藏至臻、T2 隐藏卓越与至臻）。</summary>
+    public bool IsVisible
+    {
+        get => _isVisible;
+        set => SetProperty(ref _isVisible, value);
     }
 
     public ICommand SelectCommand { get; }
@@ -643,6 +651,7 @@ public sealed class MemoryEditorViewModel : ObservableObject
     private string _revivalAffixHint = string.Empty;
     private bool _hasBaseAttributeBonus20;
     private bool _canSelectBaseAttributeBonus;
+    private string _allowedRarityHint = string.Empty;
 
     public MemoryEditorViewModel(Action onChanged)
     {
@@ -678,8 +687,17 @@ public sealed class MemoryEditorViewModel : ObservableObject
     /// <summary>追忆图标。</summary>
     public ImageSource? Icon => AssetImages.MemoryIcon(_definition?.Icon);
 
-    /// <summary>三档稀有度按钮（稀有 / 卓越 / 至臻）。</summary>
+    /// <summary>三档稀有度按钮（稀有 / 卓越 / 至臻；0 号基础特性槽按词缀档位隐藏超出上限的按钮）。</summary>
     public IReadOnlyList<MemoryRarityOptionViewModel> RarityOptions { get; }
+
+    /// <summary>0 号基础特性槽的稀有度上限说明（对应词缀描述；常规槽位为空）。</summary>
+    public string AllowedRarityHint
+    {
+        get => _allowedRarityHint;
+        private set => SetProperty(ref _allowedRarityHint, value);
+    }
+
+    public bool HasAllowedRarityHint => AllowedRarityHint.Length > 0;
 
     /// <summary>五个词条位：基础 1 + 固有 2 + 随机 2。</summary>
     public IReadOnlyList<MemoryAffixSlotViewModel> AffixSlots { get; }
@@ -901,6 +919,14 @@ public sealed class MemoryEditorViewModel : ObservableObject
             RevivalAffixHint = "基础特性追忆槽不可装配追忆复苏词缀（仅三个英雄追忆之一可装配）";
             HasBaseAttributeBonus20 = false;
             CanSelectBaseAttributeBonus = false;
+            AllowedRarityHint = string.Empty;
+            foreach (MemoryRarityOptionViewModel option in RarityOptions)
+            {
+                option.IsVisible = true;
+                option.IsSelected = false;
+            }
+
+            OnPropertyChanged(nameof(HasAllowedRarityHint));
             OnPropertyChanged(nameof(BaseAttributeBonusText));
             OnPropertyChanged(nameof(Level));
             OnPropertyChanged(nameof(LevelText));
@@ -908,11 +934,19 @@ public sealed class MemoryEditorViewModel : ObservableObject
         }
 
         MemoryState memory = _memory;
+        MemoryRarity maxRarity = _kind is null
+            ? _loadout?.BaseTraitSlotMaxRarity ?? MemoryRarity.Pinnacle
+            : MemoryRarity.Pinnacle;
         foreach (MemoryRarityOptionViewModel option in RarityOptions)
         {
-            option.IsSelected = option.Rarity == memory.Rarity;
+            option.IsVisible = option.Rarity <= maxRarity;
+            option.IsSelected = option.IsVisible && option.Rarity == memory.Rarity;
         }
 
+        AllowedRarityHint = _kind is null && _loadout?.BaseTraitSlotAffix is { } sourceAffix
+            ? $"对应「{sourceAffix.TierLabel}」词缀：仅可安装{maxRarity.DisplayName()}及以下品质的{_loadout.BaseTraitSlotKind.ShortName()}追忆；基础 / 随机词缀数值 ×{_loadout.BaseTraitSlotValueScale:0.##}"
+            : string.Empty;
+        OnPropertyChanged(nameof(HasAllowedRarityHint));
         OnPropertyChanged(nameof(Level));
         OnPropertyChanged(nameof(LevelText));
 
@@ -986,7 +1020,13 @@ public sealed class MemoryEditorViewModel : ObservableObject
 
     private void OnRaritySelected(MemoryRarityOptionViewModel option)
     {
-        if (_memory is null)
+        if (_memory is null || !option.IsVisible)
+        {
+            return;
+        }
+
+        // 0 号基础特性槽按词缀档位限制最高稀有度（T1 卓越、T2 稀有）
+        if (_kind is null && option.Rarity > (_loadout?.BaseTraitSlotMaxRarity ?? MemoryRarity.Pinnacle))
         {
             return;
         }

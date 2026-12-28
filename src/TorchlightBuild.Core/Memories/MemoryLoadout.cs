@@ -37,7 +37,11 @@ public sealed class MemoryLoadout
     /// <summary>基础特性追忆（0 号槽）对基础特性的等级加成；未启用时为 0。</summary>
     public int BaseTraitLevelBonus => BaseTraitMemory?.TraitLevelBonus ?? 0;
 
-    /// <summary>启用 / 关闭追忆复苏基础特性追忆槽（本源追忆，基础与随机词缀数值 -60%）。关闭时清空该槽。</summary>
+    /// <summary>
+    /// 启用 / 关闭追忆复苏基础特性追忆槽（0 号槽）。关闭时清空该槽。
+    /// 启用时严格对应「基础特性新增基础特性槽位」词缀描述：追忆种类（本源 / 守己 / 奋进）、
+    /// 最高稀有度（T1 卓越及以下、T2 稀有及以下）与基础 / 随机词缀数值倍率（T1 -60–-55%、T2 -35–-30%）。
+    /// </summary>
     public void SetBaseTraitMemoryEnabled(bool enabled)
     {
         if (!enabled)
@@ -46,12 +50,28 @@ public sealed class MemoryLoadout
             return;
         }
 
+        MemoryKind kind = BaseTraitSlotKind;
+        double scale = BaseTraitSlotValueScale;
+        MemoryRarity maxRarity = BaseTraitSlotMaxRarity;
         if (BaseTraitMemory is null)
         {
-            BaseTraitMemory = new MemoryState(MemoryKind.Origin)
+            BaseTraitMemory = new MemoryState(kind)
             {
-                BaseAndRandomValueScale = MemoryRules.ArtificialMoonValueScale,
+                BaseAndRandomValueScale = scale,
             };
+            return;
+        }
+
+        if (BaseTraitMemory.Kind != kind)
+        {
+            BaseTraitMemory = RebuildBaseTraitMemory(BaseTraitMemory, kind, scale, maxRarity);
+            return;
+        }
+
+        BaseTraitMemory.BaseAndRandomValueScale = scale;
+        if (BaseTraitMemory.Rarity > maxRarity)
+        {
+            BaseTraitMemory.SetRarity(maxRarity);
         }
     }
 
@@ -68,6 +88,70 @@ public sealed class MemoryLoadout
 
     /// <summary>三个英雄追忆中是否存在「基础特性新增基础特性槽位」复苏词缀（决定 0 号槽位是否显示）。</summary>
     public bool HasBaseTraitSlotRevivalAffix => BaseTraitSlotRevivalSource is not null;
+
+    /// <summary>解锁 0 号槽的追忆复苏词缀定义；无则 <c>null</c>。</summary>
+    public MemoryRevivalAffixDefinition? BaseTraitSlotAffix => BaseTraitSlotRevivalSource?.RevivalAffix;
+
+    /// <summary>
+    /// 解析「基础特性新增基础特性槽位」词缀允许安装的最高追忆稀有度：
+    /// T1（卓越及以下）→ <see cref="MemoryRarity.Excellent"/>；T2（稀有及以下）→ <see cref="MemoryRarity.Rare"/>。
+    /// 非槽位词缀返回 <see cref="MemoryRarity.Pinnacle"/>（不施加额外限制）。
+    /// </summary>
+    public static MemoryRarity MaxRarityForBaseTraitSlotAffix(MemoryRevivalAffixDefinition? affix)
+    {
+        if (affix is null || !affix.EffectText.Contains(BaseTraitSlotAffixMarker, StringComparison.Ordinal))
+        {
+            return MemoryRarity.Pinnacle;
+        }
+
+        if (affix.Tier == 2 || affix.EffectText.Contains("稀有及以下品质", StringComparison.Ordinal))
+        {
+            return MemoryRarity.Rare;
+        }
+
+        if (affix.Tier == 1 || affix.EffectText.Contains("卓越及以下品质", StringComparison.Ordinal))
+        {
+            return MemoryRarity.Excellent;
+        }
+
+        return MemoryRarity.Pinnacle;
+    }
+
+    /// <summary>解析词缀内描述的可安装追忆种类（本源 / 守己 / 奋进；无法识别时取本源）。</summary>
+    public static MemoryKind BaseTraitSlotKindFor(MemoryRevivalAffixDefinition? affix)
+    {
+        string text = affix?.EffectText ?? string.Empty;
+        if (text.Contains("守己", StringComparison.Ordinal))
+        {
+            return MemoryKind.Discipline;
+        }
+
+        if (text.Contains("奋进", StringComparison.Ordinal))
+        {
+            return MemoryKind.Progress;
+        }
+
+        return MemoryKind.Origin;
+    }
+
+    /// <summary>解析词缀内描述的基础 / 随机词缀数值倍率：T1 (-60–-55)% → 0.4，T2 (-35–-30)% → 0.65。</summary>
+    public static double ValueScaleForBaseTraitSlotAffix(MemoryRevivalAffixDefinition? affix)
+        => MaxRarityForBaseTraitSlotAffix(affix) == MemoryRarity.Rare
+            ? MemoryRules.BaseTraitSlotT2ValueScale
+            : MemoryRules.BaseTraitSlotT1ValueScale;
+
+    /// <summary>0 号槽当前允许安装的最高稀有度（对应词缀档位；无词缀时不限制）。</summary>
+    public MemoryRarity BaseTraitSlotMaxRarity => MaxRarityForBaseTraitSlotAffix(BaseTraitSlotAffix);
+
+    /// <summary>0 号槽当前允许安装的追忆种类（对应词缀内描述的本源 / 守己 / 奋进）。</summary>
+    public MemoryKind BaseTraitSlotKind => BaseTraitSlotKindFor(BaseTraitSlotAffix);
+
+    /// <summary>0 号槽当前的基础 / 随机词缀数值倍率（对应词缀档位）。</summary>
+    public double BaseTraitSlotValueScale => ValueScaleForBaseTraitSlotAffix(BaseTraitSlotAffix);
+
+    /// <summary>0 号槽可选稀有度列表（由高到低中仅保留不超过词缀上限的档位）。</summary>
+    public IReadOnlyList<MemoryRarity> AllowedRaritiesForBaseTraitSlot
+        => MemoryRarities.All.Where(r => r <= BaseTraitSlotMaxRarity).ToList();
 
     /// <summary>是否允许启用 0 号基础特性槽位：必须有「基础特性新增基础特性槽位」复苏词缀。</summary>
     public bool CanEnableBaseTraitMemory => HasBaseTraitSlotRevivalAffix;
@@ -202,5 +286,44 @@ public sealed class MemoryLoadout
         }
 
         BaseTraitMemory?.ClearAffixes();
+    }
+
+    /// <summary>词缀种类切换时重建 0 号槽追忆，保留已装配词条 / roll / 档位并按新词缀上限钳制稀有度。</summary>
+    private static MemoryState RebuildBaseTraitMemory(MemoryState source, MemoryKind kind, double scale, MemoryRarity maxRarity)
+    {
+        var copy = new MemoryState(kind)
+        {
+            BaseAndRandomValueScale = scale,
+        };
+        copy.SetRarity(source.Rarity > maxRarity ? maxRarity : source.Rarity);
+
+        if (source.BaseAffix is { } baseAffix)
+        {
+            copy.SetBaseAffix(baseAffix.Definition);
+            copy.SetAffixRoll(MemoryAffixSlot.Base, 0, baseAffix.Ratio);
+        }
+
+        for (int i = 0; i < MemoryRules.InherentAffixCount; i++)
+        {
+            if (source.InherentAffixes[i] is { } inherent)
+            {
+                copy.SetInherent(i, inherent.Definition, inherent.TierIndex, inherent.Ratio);
+            }
+        }
+
+        for (int i = 0; i < MemoryRules.RandomAffixCount; i++)
+        {
+            if (source.RandomAffixes[i] is { } random)
+            {
+                copy.SetRandom(i, random.Definition, random.TierIndex, random.Ratio);
+            }
+        }
+
+        if (source.HasBaseAttributeBonus20 && MemoryRules.CanHaveBaseAttributeBonus(copy.Rarity))
+        {
+            copy.SetBaseAttributeBonus20(true);
+        }
+
+        return copy;
     }
 }

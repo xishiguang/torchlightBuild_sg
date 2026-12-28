@@ -1344,12 +1344,19 @@
                                                         Content="{Binding Label}"
                                                         Foreground="{Binding ColorBrush}"
                                                         Command="{Binding SelectCommand}"
-                                                        ToolTip="{Binding ToolTipText}" />
+                                                        ToolTip="{Binding ToolTipText}"
+                                                        Visibility="{Binding IsVisible, Converter={StaticResource BoolToVisibility}}" />
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
-                                    
+
                                 </StackPanel>
+
+                                <!-- 0 号基础特性槽：按词缀档位限制最高稀有度（T1 卓越及以下、T2 稀有及以下） -->
+                                <TextBlock Text="{Binding MemoryEditor.AllowedRarityHint}" FontSize="10.5"
+                                           Foreground="{StaticResource Brush.Accent}" TextWrapping="Wrap"
+                                           Margin="0,6,0,0"
+                                           Visibility="{Binding MemoryEditor.HasAllowedRarityHint, Converter={StaticResource BoolToVisibility}}" />
 
                                 <!-- 追忆等级（只读，由稀有度绑定）+ 特性加成 -->
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,12,0,0">

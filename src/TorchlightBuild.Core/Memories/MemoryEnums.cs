@@ -83,8 +83,14 @@ public static class MemoryRules
     /// <summary>已开放的追忆槽位编号（1 / 2 / 3；0 号槽位为追忆复苏后的基础特性追忆槽）。</summary>
     public static IReadOnlyList<int> OpenSlots { get; } = new[] { 1, 2, 3 };
 
-    /// <summary>[人造月亮] 追忆复苏词条：基础特性追忆槽中基础词条与随机词条数值减少 60%。</summary>
+    /// <summary>[人造月亮] 追忆复苏词条：基础特性追忆槽中基础词条与随机词条数值减少 60%（对应 T1 词缀 -60–-55% 的最差档）。</summary>
     public const double ArtificialMoonValueScale = 0.4;
+
+    /// <summary>「基础特性新增基础特性槽位」T1 词缀：基础与随机词缀数值 (-60–-55)%，最高可装卓越追忆。</summary>
+    public const double BaseTraitSlotT1ValueScale = 0.4;
+
+    /// <summary>「基础特性新增基础特性槽位」T2 词缀：基础与随机词缀数值 (-35–-30)%，最高可装稀有追忆。</summary>
+    public const double BaseTraitSlotT2ValueScale = 0.65;
 
     /// <summary>追忆强化等级带来的特性等级加成：30 级 +1，50 级再 +1（0 ~ 2）。</summary>
     public static int TraitLevelBonusFromLevel(int level)
