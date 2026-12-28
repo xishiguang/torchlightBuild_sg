@@ -944,7 +944,11 @@ public sealed class MemoryEditorViewModel : ObservableObject
         }
 
         AllowedRarityHint = _kind is null && _loadout?.BaseTraitSlotAffix is { } sourceAffix
-            ? $"对应「{sourceAffix.TierLabel}」词缀：仅可安装{maxRarity.DisplayName()}及以下品质的{_loadout.BaseTraitSlotKind.ShortName()}追忆；基础 / 随机词缀数值 ×{_loadout.BaseTraitSlotValueScale:0.##}"
+            ? $"对应「{sourceAffix.TierLabel}」词缀：仅可安装{maxRarity.DisplayName()}及以下品质的{_loadout.BaseTraitSlotKind.ShortName()}追忆；"
+                + $"基础 / 随机词缀数值 ×{_loadout.BaseTraitSlotValueScale:0.##}"
+                + (_loadout.BaseTraitSlotRollValue is { } roll
+                    ? $"（roll {EquipmentAffixRange.FormatNumber(roll)}%）"
+                    : string.Empty)
             : string.Empty;
         OnPropertyChanged(nameof(HasAllowedRarityHint));
         OnPropertyChanged(nameof(Level));

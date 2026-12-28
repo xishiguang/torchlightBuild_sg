@@ -1,4 +1,7 @@
+using TorchlightBuild.Core.Calculation;
+using TorchlightBuild.Core.Equipment;
 using TorchlightBuild.Core.Heroes;
+using TorchlightBuild.Core.Items;
 using TorchlightBuild.Core.Memories;
 using Xunit;
 
@@ -133,7 +136,9 @@ public class MemoryOptionalSlotsTests
         Assert.Same(loadout.Discipline, loadout.BaseTraitSlotRevivalSource);
         loadout.SyncBaseTraitMemory(true);
         Assert.True(loadout.HasBaseTraitMemory);
-        Assert.Equal(MemoryRules.ArtificialMoonValueScale, loadout.BaseTraitMemory!.BaseAndRandomValueScale);
+        // 默认取词缀区间上限满值（-55% → ×0.45），与装备页 roll 默认满值一致
+        Assert.Equal(-55, loadout.BaseTraitSlotRollValue);
+        Assert.Equal(MemoryRules.BaseTraitSlotT1DefaultValueScale, loadout.BaseTraitMemory!.BaseAndRandomValueScale);
 
         // 清除该词缀后自动关闭 0 号槽，基础特性回到默认 1 级
         loadout.SetRevivalAffix(MemoryKind.Discipline, null);
@@ -148,25 +153,25 @@ public class MemoryOptionalSlotsTests
     {
         var loadout = new MemoryLoadout();
 
-        // T1（卓越及以下品质）：允许 稀有 / 卓越，不显示至臻；本源追忆，数值 -60%
+        // T1（卓越及以下品质）：允许 稀有 / 卓越，不显示至臻；本源追忆，默认满值 -55% → ×0.45
         MemoryRevivalAffixDefinition t1 = Revival.All.First(a => a.Id == "500101600");
         loadout.SetRevivalAffix(MemoryKind.Origin, t1);
         Assert.Equal(MemoryRarity.Excellent, loadout.BaseTraitSlotMaxRarity);
         Assert.Equal(MemoryKind.Origin, loadout.BaseTraitSlotKind);
-        Assert.Equal(MemoryRules.BaseTraitSlotT1ValueScale, loadout.BaseTraitSlotValueScale);
+        Assert.Equal(MemoryRules.BaseTraitSlotT1DefaultValueScale, loadout.BaseTraitSlotValueScale);
         Assert.Equal(new[] { MemoryRarity.Rare, MemoryRarity.Excellent }, loadout.AllowedRaritiesForBaseTraitSlot);
         loadout.SyncBaseTraitMemory(true);
         Assert.Equal(MemoryKind.Origin, loadout.BaseTraitMemory!.Kind);
-        Assert.Equal(MemoryRules.BaseTraitSlotT1ValueScale, loadout.BaseTraitMemory.BaseAndRandomValueScale);
+        Assert.Equal(MemoryRules.BaseTraitSlotT1DefaultValueScale, loadout.BaseTraitMemory.BaseAndRandomValueScale);
         loadout.BaseTraitMemory.SetRarity(MemoryRarity.Excellent);
         Assert.Equal(40, loadout.BaseTraitMemory.Level);
 
-        // T2（稀有及以下品质）：仅允许 稀有；不显示卓越 / 至臻；守己追忆，数值 -35%
+        // T2（稀有及以下品质）：仅允许 稀有；不显示卓越 / 至臻；守己追忆，默认满值 -30% → ×0.70
         MemoryRevivalAffixDefinition t2 = Revival.All.First(a => a.Id == "500101801");
         loadout.SetRevivalAffix(MemoryKind.Discipline, t2);
         Assert.Equal(MemoryRarity.Rare, loadout.BaseTraitSlotMaxRarity);
         Assert.Equal(MemoryKind.Discipline, loadout.BaseTraitSlotKind);
-        Assert.Equal(MemoryRules.BaseTraitSlotT2ValueScale, loadout.BaseTraitSlotValueScale);
+        Assert.Equal(MemoryRules.BaseTraitSlotT2DefaultValueScale, loadout.BaseTraitSlotValueScale);
         Assert.Equal(new[] { MemoryRarity.Rare }, loadout.AllowedRaritiesForBaseTraitSlot);
 
         // 切换到 T2 时自动将 0 号槽钳制为稀有、切换为守己并更新数值倍率
@@ -174,7 +179,7 @@ public class MemoryOptionalSlotsTests
         Assert.Equal(MemoryKind.Discipline, loadout.BaseTraitMemory!.Kind);
         Assert.Equal(MemoryRarity.Rare, loadout.BaseTraitMemory.Rarity);
         Assert.Equal(30, loadout.BaseTraitMemory.Level);
-        Assert.Equal(MemoryRules.BaseTraitSlotT2ValueScale, loadout.BaseTraitMemory.BaseAndRandomValueScale);
+        Assert.Equal(MemoryRules.BaseTraitSlotT2DefaultValueScale, loadout.BaseTraitMemory.BaseAndRandomValueScale);
 
         // 奋进 T2 同理
         MemoryRevivalAffixDefinition progressT2 = Revival.All.First(a => a.Id == "500101701");
@@ -316,5 +321,87 @@ public class MemoryOptionalSlotsTests
         BuildImportSummary compatibleSummary = BuildDataTransfer.ImportJson(compatible, json);
         Assert.Same(sideEffect, compatible.Memories.Origin.RevivalAffix);
         Assert.DoesNotContain(compatibleSummary.Warnings, w => w.Contains("万灵药的副作用", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void BaseTraitSlotRoll_RangeOptionsAndDefaultFollowAffixTier()
+    {
+        MemoryRevivalAffixDefinition t1 = Revival.All.First(a => a.Id == "500101600");
+        MemoryRevivalAffixDefinition t2 = Revival.All.First(a => a.Id == "500101801");
+        MemoryRevivalAffixDefinition artificialMoon = Revival.All.First(a => a.Id == "500201200");
+
+        // 与装备页 roll 下拉一致：列出词缀区间内全部整数值，默认取上限满值
+        Assert.Equal(new double[] { -60, -59, -58, -57, -56, -55 }, MemoryLoadout.RollRangeForBaseTraitSlotAffix(t1)!.RollValues());
+        Assert.Equal(new double[] { -35, -34, -33, -32, -31, -30 }, MemoryLoadout.RollRangeForBaseTraitSlotAffix(t2)!.RollValues());
+        Assert.Null(MemoryLoadout.RollRangeForBaseTraitSlotAffix(artificialMoon)); // 固定 -60%，无 roll 区间
+
+        var loadout = new MemoryLoadout();
+        loadout.SetRevivalAffix(MemoryKind.Origin, t1, new[] { -58.0 });
+        Assert.Equal(-58, loadout.BaseTraitSlotRollValue);
+        Assert.Equal(0.42, loadout.BaseTraitSlotValueScale, 6);
+        loadout.SyncBaseTraitMemory(true);
+        Assert.Equal(0.42, loadout.BaseTraitMemory!.BaseAndRandomValueScale, 6);
+
+        // 切换至 T2（区间 -35 ~ -30）：默认上限满值 -30 → ×0.70
+        loadout.SetRevivalAffix(MemoryKind.Discipline, t2);
+        Assert.Equal(-30, loadout.BaseTraitSlotRollValue);
+        Assert.Equal(MemoryRules.BaseTraitSlotT2DefaultValueScale, loadout.BaseTraitSlotValueScale, 6);
+        loadout.SetBaseTraitSlotRollValue(-100); // 越界钳制到下限 -35
+        Assert.Equal(-35, loadout.BaseTraitSlotRollValue);
+        Assert.Equal(MemoryRules.BaseTraitSlotT2ValueScale, loadout.BaseTraitSlotValueScale, 6);
+        Assert.Equal(MemoryRules.BaseTraitSlotT2ValueScale, loadout.BaseTraitMemory!.BaseAndRandomValueScale, 6);
+    }
+
+    [Fact]
+    public void BaseTraitSlotRoll_DirectlyScalesSlot0DisplayAndCalculation()
+    {
+        var loadout = new MemoryLoadout();
+        MemoryRevivalAffixDefinition t1 = Revival.All.First(a => a.Id == "500101600");
+        loadout.SetRevivalAffix(MemoryKind.Origin, t1, new[] { -60.0 });
+        loadout.SyncBaseTraitMemory(true);
+        MemoryState slot0 = loadout.BaseTraitMemory!;
+
+        MemoryAffixDefinition baseAffix = Db[MemoryKind.Origin].BaseAffixes[0];
+        slot0.SetBaseAffix(baseAffix);
+        double full = baseAffix.ValueAt(baseAffix.TierIndexForRarity(slot0.Rarity), 1.0);
+
+        // roll -60% → ×0.40，展示文本、属性汇总与数值汇总同步缩放
+        Assert.Equal(0.40, slot0.BaseAndRandomValueScale, 6);
+        Assert.Equal(full * 0.40, slot0.BaseAffixValue, 6);
+        Assert.Equal(baseAffix.TierAt(baseAffix.TierIndexForRarity(slot0.Rarity)).TextForScaledValue(full * 0.40), slot0.BaseAffixText);
+        Assert.Equal(full * 0.40, MemoryCalculator.Summarize(loadout).Strength, 6);
+        Assert.Contains(MemoryAttributeListBuilder.Build(loadout),
+            l => l.ValueText == $"+{EquipmentAffixRange.FormatNumber(full * 0.40)}");
+
+        // 调整 roll 到 -55% → ×0.45，保留已装配词条与各自 roll，仅数值倍率随 roll 变化
+        loadout.SetBaseTraitSlotRollValue(-55);
+        Assert.Equal(-55, loadout.BaseTraitSlotRollValue);
+        Assert.Equal(0.45, slot0.BaseAndRandomValueScale, 6);
+        Assert.Equal(baseAffix, slot0.BaseAffix?.Definition);
+        Assert.Equal(full * 0.45, slot0.BaseAffixValue, 6);
+        Assert.Equal(baseAffix.TierAt(baseAffix.TierIndexForRarity(slot0.Rarity)).TextForScaledValue(full * 0.45), slot0.BaseAffixText);
+        Assert.Equal(full * 0.45, MemoryCalculator.Summarize(loadout).Strength, 6);
+        Assert.Contains(MemoryAttributeListBuilder.Build(loadout),
+            l => l.ValueText == $"+{EquipmentAffixRange.FormatNumber(full * 0.45)}");
+    }
+
+    [Fact]
+    public void BuildDataTransfer_RoundTripsBaseTraitSlotRoll()
+    {
+        var source = new BuildState();
+        MemoryLoadout sourceLoadout = source.Memories;
+        sourceLoadout.SetRevivalAffix(MemoryKind.Origin, Revival.All.First(a => a.Id == "500101600"), new[] { -57.0 });
+        sourceLoadout.SyncBaseTraitMemory(true);
+        MemoryAffixDefinition baseAffix = Db[MemoryKind.Origin].BaseAffixes[0];
+        sourceLoadout.BaseTraitMemory!.SetBaseAffix(baseAffix);
+
+        string json = BuildDataTransfer.Serialize(source);
+        var target = new BuildState();
+        BuildDataTransfer.ImportJson(target, json);
+
+        Assert.Equal(-57, target.Memories.BaseTraitSlotRollValue);
+        Assert.Equal(0.43, target.Memories.BaseTraitSlotValueScale, 6);
+        Assert.Equal(0.43, target.Memories.BaseTraitMemory!.BaseAndRandomValueScale, 6);
+        Assert.Equal(sourceLoadout.BaseTraitMemory.BaseAffixValue, target.Memories.BaseTraitMemory.BaseAffixValue, 6);
     }
 }

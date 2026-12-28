@@ -89,6 +89,20 @@ public class MemoryRollTests
         Assert.Equal("-40% 受到诅咒效果", curse.TextForValue(-40));
     }
 
+    [Fact]
+    public void TextForScaledValue_ScalesFixedAndRangeValues_LeavesTextOnlyUnchanged()
+    {
+        MemoryAffixTier strength = Origin.BaseAffixes[0].TierAt(1); // +90 力量（卓越固定值）
+        Assert.Equal("+90 力量", strength.TextForScaledValue(90));
+        Assert.Equal("+36 力量", strength.TextForScaledValue(36));
+        Assert.Equal("+40.5 力量", strength.TextForScaledValue(40.5));
+
+        MemoryAffixTier tier = FireMaxResistance.TierAt(0); // +(2-4)% 火焰抗性上限
+        Assert.Equal("+2% 火焰抗性上限", tier.TextForScaledValue(2));
+
+        Assert.Equal("免疫减速", Affix(MemoryAffixSlot.Inherent, "免疫减速").TierAt(0).TextForScaledValue(0.4));
+    }
+
     // ---------- 写回追忆状态 ----------
 
     [Fact]

@@ -2,7 +2,7 @@
 
 《火炬之光：无限》BD 模拟器 —— 配置角色、追忆、装备、技能、天赋、异度棱镜、神格与契灵，实时计算**伤害**与**生存**。
 
-C# / .NET 8 + WPF 桌面应用，纯 MVVM、零第三方 UI 依赖；计算逻辑独立在 `TorchlightBuild.Core`，配 xUnit 单元测试（当前 **894 项**）。
+C# / .NET 8 + WPF 桌面应用，纯 MVVM、零第三方 UI 依赖；计算逻辑独立在 `TorchlightBuild.Core`，配 xUnit 单元测试（当前 **899 项**）。
 
 > **界面受众**：面向玩过《火炬之光：无限》的玩家，直接使用游戏内术语、分类、图标与惯例（硬性规则见 `AGENTS.md` 第 1 节）。
 
@@ -77,7 +77,7 @@ dotnet publish src/TorchlightBuild.App/TorchlightBuild.App.csproj -c Release -r 
 │  │  ├─ PactSpirits/             # 契灵、契约盘节点、命运 / 未定宿命 / 双生激活
 │  │  └─ Data/                    # 内嵌数据（tlidb 抓取，见「数据与抓取工具」）
 │  └─ TorchlightBuild.App/        # WPF 界面（Views / ViewModels / Themes / Services / Assets）
-└─ tests/TorchlightBuild.Core.Tests/  # xUnit 单元测试（894 项）
+└─ tests/TorchlightBuild.Core.Tests/  # xUnit 单元测试（899 项）
 ```
 
 ## 计算口径摘要
