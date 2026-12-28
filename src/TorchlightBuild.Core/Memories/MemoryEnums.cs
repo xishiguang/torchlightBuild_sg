@@ -67,7 +67,7 @@ public static class MemoryRules
     /// <summary>每个追忆的随机词条数量（2 条）。</summary>
     public const int RandomAffixCount = 2;
 
-    /// <summary>稀有及至臻英雄追忆有概率获得的额外「基础属性加成」比例（20%）。</summary>
+    /// <summary>稀有及至臻英雄追忆有概率获得的额外「基础属性加成」比例（20%），直接按 ×1.2 计入该追忆基础（基底）词条数值与展示。</summary>
     public const int BaseAttributeBonusPercent = 20;
 
     /// <summary>可获得「20% 基础属性加成」的追忆稀有度：稀有、至臻（卓越不可获得）。</summary>

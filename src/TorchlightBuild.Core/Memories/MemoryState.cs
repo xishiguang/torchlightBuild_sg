@@ -5,7 +5,7 @@ namespace TorchlightBuild.Core.Memories;
 /// （1 基础词条、2 固有词条、2 随机词条）+ 两个独立可选栏（追忆复苏词缀、稀有/至臻 20% 基础属性加成）。
 /// <para>两个独立可选栏<strong>不占用原本的 5 个词条位</strong>，不计入 <see cref="AllAffixes"/> 与 <see cref="HasAnyAffix"/>；
 /// 追忆复苏词缀最多 1 条且仅作用于英雄追忆，带「英雄特性限定」的仅限对应英雄/基础特性生效并使用；
-/// 20% 基础属性加成仅稀有与至臻追忆有概率获得（卓越不可选）。</para>
+/// 20% 基础属性加成仅稀有与至臻追忆有概率获得（卓越不可选），开启后直接按 ×1.2 计入本件追忆基础（基底）词条的数值与展示。</para>
 /// <para>
 /// 规则（见 AGENTS.md 第 8 节）：追忆等级与稀有度绑定且不可修改 —— 稀有 30 级 / 卓越 40 级 / 至臻 50 级
 /// （默认稀有 30 级）；追忆等级 30 级时该追忆提供的特性等级 +1、50 级再 +1（即稀有 / 卓越 +1、至臻 +2）；
@@ -32,7 +32,20 @@ public sealed class MemoryState
     /// </summary>
     public double BaseAndRandomValueScale { get; set; } = 1.0;
 
-    public double ValueScaleFor(MemoryAffixSlot slot) => slot == MemoryAffixSlot.Inherent ? 1.0 : BaseAndRandomValueScale;
+    /// <summary>
+    /// 稀有 / 至臻追忆「+20% 基础属性加成」对应的基底词条倍率（开启 ×1.2，否则 ×1.0）；
+    /// 直接作用于本件追忆的基础（基底）词条，与复苏 / 0 号槽的 <see cref="BaseAndRandomValueScale"/> 相乘叠加。
+    /// </summary>
+    public double BaseAttributeBonusScale
+        => HasBaseAttributeBonus20 ? 1.0 + MemoryRules.BaseAttributeBonusPercent / 100.0 : 1.0;
+
+    /// <summary>各词条位的最终数值倍率：固有不变，基础词条叠加 +20% 基础属性加成，随机词条仅受复苏倍率影响。</summary>
+    public double ValueScaleFor(MemoryAffixSlot slot) => slot switch
+    {
+        MemoryAffixSlot.Inherent => 1.0,
+        MemoryAffixSlot.Base => BaseAndRandomValueScale * BaseAttributeBonusScale,
+        _ => BaseAndRandomValueScale,
+    };
 
     /// <summary>词条在追忆复苏倍率下的实际有效数值。</summary>
     public double EffectiveAffixValue(MemoryAffixRef affix)
@@ -121,7 +134,8 @@ public sealed class MemoryState
 
     /// <summary>
     /// 独立可选栏 2：稀有 / 至臻追忆有概率获得的「+20% 基础属性加成」（不占用原本 5 个词条位）。
-    /// 仅 <see cref="MemoryRules.CanHaveBaseAttributeBonus"/> 为真的稀有度可开启。
+    /// 仅 <see cref="MemoryRules.CanHaveBaseAttributeBonus"/> 为真的稀有度可开启；
+    /// 开启后直接按 ×1.2 计入本件追忆基础（基底）词条的数值、展示文本与汇总计算（见 <see cref="BaseAttributeBonusScale"/>）。
     /// </summary>
     public bool HasBaseAttributeBonus20 { get; private set; }
 
@@ -420,14 +434,12 @@ public sealed class MemoryState
     }
 
     /// <summary>
-    /// 基础词条在当前稀有度档位下换算出的数值；未装配基础词条时返回 0。
+    /// 基础（基底）词条在当前稀有度档位下换算出的最终数值（含 +20% 基础属性加成与复苏倍率）；未装配时返回 0。
     /// </summary>
-    public double BaseAffixValue => BaseAffix is null
-        ? 0
-        : BaseAffix.Definition.ValueAt(BaseAffix.Definition.TierIndexForRarity(Rarity), BaseAffix.Ratio) * BaseAndRandomValueScale;
+    public double BaseAffixValue => BaseAffix is null ? 0 : EffectiveAffixValue(BaseAffix);
 
-    /// <summary>基础词条在当前稀有度与所选 roll 值下的展示文本（按复苏倍率缩放）；未装配时返回空串。</summary>
-    public string BaseAffixText => BaseAffix is null ? string.Empty : BaseAffix.DisplayTextScaled(BaseAndRandomValueScale);
+    /// <summary>基础（基底）词条在当前稀有度与所选 roll 值下的展示文本（含 +20% 基础属性加成与复苏倍率）；未装配时返回空串。</summary>
+    public string BaseAffixText => BaseAffix is null ? string.Empty : EffectiveAffixDisplayText(BaseAffix);
 
     /// <summary>基础词条在当前稀有度下对应的档位标签（稀有 / 卓越 / 至臻）；未装配时为 null。</summary>
     public string? BaseAffixTierLabel => BaseAffix is null
