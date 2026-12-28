@@ -16,6 +16,26 @@
 - **英雄特性检视约定（2026-12-28 用户确认）**：用户发出 `检视XXX英雄特性` 时，表示需要先检查该英雄特性的当前实现、完整理解其运作机制并给出一份可量化的实现方案。流程：先查 tlidb 对应英雄页 / 相关机制页 / `heroes.json` 与现有代码；把每个节点拆成可计算公式、边界条件与未决问题；能自行查证的先查证，仍无法确定的再询问用户；方案需覆盖该英雄专属的追忆复苏词缀；实现后必须补测试、更新文档并同步记录。**“最近”在本规则库中统一指 4 秒内**（`SeethingSilhouetteTraitCalculator.RecentWindowSeconds = 4.0`）。
 - **Bilibili 视频检索辅助规则（2026-12-28 用户确认，纳入英雄特性检索底层算法）**：当解读 tlidb / 编年史后仍**无法完全理解**英雄特性运作逻辑时，可访问 `bilibili.com`，用英雄简称（如 `枪2`、`狂2`、`月1`、`时空2`）为关键词、**按时间排序**搜索相关介绍视频，从结果中选择**播放量相对最高的不超过 5 个**视频，尝试解读其内容以辅助理解。该手段只是编年史的辅助：如果已经能完全理解，或只是缺少某些核心规则需要确认，仍应**直接询问用户**，不得为了凑视频而浪费算力。
 
+### 1.1 标准验证 BD 模板：`计算模板/全T2月1.json`（2026-12-29 用户确认，硬性规则）
+
+> 用户要求：「把计算模板里的全T2月1.json 写到核心MD规则里，后续各类新功能验证和计划可用这个模板」。
+
+- **定位**：`计算模板/全T2月1.json` 是本仓库**标准基准 BD 模板**（已纳入 git 版本控制，`formatVersion: 1`，通过 `BuildDataTransfer` 导出格式）。后续各类**新功能验证、机制回归检查、未生效词条排查、改动影响面评估与开发计划制定**，默认以该模板作为基准 BD，不要只在空的默认 `BuildState` 上做验证。
+- **模板内容速览**（详细数值以 JSON 文件本身为准）：
+  - 英雄：神谕者·希雅「众神之伟智」（`heroId = Wisdom_of_The_Gods`，俗称月1），Lv.95，已选特性 `1100031 / 1100032 / 1100033`；含追忆与 0 号槽基础特性追忆配置。
+  - 装备：9 件入库、10 个槽位穿戴齐全（全 T2 打造词缀）。
+  - 技能：主技能 0 号位 **五彩魔矢**（`Chromatic_Shot`，Lv.20，辅助：法术集中 / 散射 / 憎恨 / 多重纠缠 / 法术纠缠）；1 号秘源释放、2 号疾速幻影、3 号瞄准、4 号胆怯；被动 4 组光环（精准投射 / 法术增幅 / 能量壁垒 / 冰霜领域，均挂节流 + 光环增幅）。
+  - 天赋：4 个天赋板槽位已选好并加点。
+  - 神格石板 / 契灵：已放置多块神格石板（含部分已选词缀）与 3 只契灵（Starcatcher / Dreamweaver / Iron_Lion，升阶 3）；异度棱镜为空（`prisms: []`）。
+  - 配置项默认勾选状态：聚能祝福 **已勾选 5 层**、坚韧祝福已勾选 4 层、灵动祝福已勾选 4 层、**神赐已开启且本次消耗聚能 5 层**（满层聚能 → 众神之伟智 / 无暇预言相关效果默认能触发）；伤害幸运 / 特别幸运未勾选；怪物冰结已勾选、麻痹未勾选（层数 10）、护甲 27273、抗性 30%；近身作战已勾选。
+- **加载方式**（仓库根目录相对路径 `计算模板/全T2月1.json`）：
+  - **Core 测试 / 计算脚本**（不依赖 UI）：`BuildDataTransfer.ImportJson(state, File.ReadAllText(jsonPath))`。单元测试运行目录在 `bin/...` 下，需向上定位仓库根目录或使用绝对路径；导入后按正常链路触发 `AffixStatCalculator` / `DpsCalculator` 等计算。
+  - **App / ViewModel 层验证（含真实 WPF 窗口冒烟）**：`MainViewModel.ImportFromJson(File.ReadAllText(jsonPath))`（内部调用 `BuildDataTransfer.Import`，并自动 `ReloadFromState` 刷新角色 / 装备 / 技能 / 天赋 / 神格 / 契灵各 VM 与恢复计算页激活态；若单独用 `BuildDataTransfer.ImportJson` 改 `BuildState`，需自行调用对应 VM 的 `ReloadFromState`）。
+- **使用纪律**：
+  - 验证或规划新功能前，先导入模板跑出**改动前基线**（核心 DPS、关键生存指标、相关属性行与词缀明细），改动后用同一模板跑改动后结果对比差异，并解释每个差异来源；涉及特定分支（如幸运、麻痹、非主技能、棱镜、不同英雄特性）时可在导入后的 `BuildState` 内存副本上调整参数再测。
+  - 模板数值随公式迭代会变化，**不要把某次历史 DPS 当成永久固定常数写死断言**；写单元测试断言时优先断言相对关系、区间或显式设定配置后的值。
+  - **未经用户明确要求，不得覆盖或手改 `计算模板/全T2月1.json`**；试验用变体请另存到 `tools/.cache/` 等 gitignored 临时目录。若模板数据引用的技能 / 词缀 ID 未来失效，`BuildDataTransfer` 会跳过并记入 `BuildImportSummary.Warnings`，验证时应检查警告列表不为非预期项。
+
 ## 2. 目录结构
 
 > **本机工作位置（2026-12-27 起）**：所有 TorchlightBuild 相关内容以后只在本机 `D:\Game\GameMaker` 下操作和处理，不再向桌面输出，也不使用旧的 `C:\Users\admin\apps\torchlightBuild_sg` 工作副本。
@@ -28,6 +48,7 @@
 torchlightBuild_sg/
 ├─ AGENTS.md                         # 本文件（开发规则，最高优先级）
 ├─ README.md
+├─ 计算模板/全T2月1.json               # 标准验证 BD 模板（见 1.1 节，新功能验证与计划默认基线）
 ├─ TorchlightBuild.sln
 ├─ docs/                          # 工作档案分类页（分类.md）与每日档案（工作档案/YYYY-MM-DD.md）
 ├─ src/
@@ -826,6 +847,7 @@ dotnet run --project src/TorchlightBuild.App
 - 数值计算只写在 `Core`，界面只做绑定与展示；新增计算必须配单元测试。
 - 修改词条规则、公式、系数、种子数据 → 同步更新 `AGENTS.md` 与本文件提到的测试；`dotnet test` 通过后再提交。
 - 不得把示例 / 占位数值表述为游戏真实数值；不确定的数据要明确标注“占位 / 待校准”。
+- **新功能验证与计划默认基线模板**：使用 `计算模板/全T2月1.json`（导入方式与纪律见 **1.1 节**），先跑改动前基线再对比改动后结果。
 - **界面字体颜色（硬性规则）**：界面基底为黑色，任何文字都必须使用白色 / 浅色字体（`Brush.TextPrimary` = `#ECEFF6` 或 `#FFFFFF`），**禁止默认黑色字体**。尤其是「词缀选择的 roll 值」—— 下拉框选中值（`RollComboBoxStyle` 模板里的 `TextBlock`）与下拉项（`ComboBox.ItemTemplate` 里的 `TextBlock`）都必须显式写 `Foreground="#FFFFFF"`（不要依赖继承，`ContentPresenter` / 自定义 `DataTemplate` 内的 `TextBlock` 不写 `Foreground` 会落到默认黑字，在黑色基底上看不见）。新增任何控件模板 / 下拉框 / 列表项时同样遵守。
 - **中文输入法（硬性规则）**：需要中文输入的搜索框 / 文本框**禁止用 `Text="{Binding ..., UpdateSourceTrigger=PropertyChanged}"` 双向绑定做实时过滤**（WPF + 微软拼音在输入法组合期间会被绑定回写打断，表现无法输入中文或丢字）。统一做法：`TextBox` 不绑 `Text`，在 code-behind 的 `TextChanged` 里把文本推给 ViewModel（如 `CharacterView.HeroQueryBox` → `HeroQuery`），输入法组合交给 `TextBox` 原生处理，只在字符提交后触发过滤。
 
@@ -1546,10 +1568,30 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
   - 切换 roll 时写入 `SetBaseTraitSlotRollValue` → `NotifyMemoriesChanged()`（触发计算页重算）→ 刷新槽位卡、属性汇总、编辑弹窗与提示；按 `source.Kind:affix.Id:min:max` 缓存字段实例，词缀/区间未变时仅回填下拉值并用 `_suppressBaseTraitSlotRollCallback` 防止回调递归。
 - **测试**：`MemoryOptionalSlotsTests` 更新默认满值断言并新增 `BaseTraitSlotRoll_RangeOptionsAndDefaultFollowAffixTier`、`BaseTraitSlotRoll_DirectlyScalesSlot0DisplayAndCalculation`、`BuildDataTransfer_RoundTripsBaseTraitSlotRoll`；`MemoryRollTests` 新增 `TextForScaledValue_ScalesFixedAndRangeValues_LeavesTextOnlyUnchanged`。全量 **899 项**测试通过，App Release 编译 0 警告 0 错误，桌面单文件 exe 已更新。
 
-## 41. 英雄追忆 2 固有 + 2 随机词缀不可同类型（2026-12-29）
+## 41. 计算明细底部来源列表按同类合并展示并支持点击展开（2026-12-28）
+
+- 用户要求：「计算明细调整，同类词缀合并展示，可点击展开明细；比如说普通增伤合并成一个最终数值作为一行，然后可以点击展开查看」。
+- **UI（`CalculatorView.xaml`）**：词缀影响明细弹窗底部原来的平铺来源列表 `DetailContributions` 改为绑定合并分组列表 `DetailContributionGroups`：
+  - 每组默认收起为一行汇总卡片：左侧箭头（`▸` / `▾`）+ 类别名（如「普通增伤」「额外乘区」「固定值」「百分比」等）+ 来源条数 +「点击展开明细 / 点击收起明细」提示；右侧带「同类合并」徽标与合并后的最终数值 `SummaryValueText`（与类别同色加粗大字体）。点击整行按钮执行 `ToggleCommand` 原地展开/收起（不重建 VM，滚动位置与展开状态稳定）。
+  - 展开后下方显示该类别的具体来源词条行（来源 · 槽位 / 档位 | 词缀原文 | 类别徽标 | 单条数值），与原有行样式一致。
+- **分组与合并数值口径（`CalculatorViewModel` + 新增 `DetailContributionGroupViewModel : ObservableObject`）**：
+  - `SetDetailContributions` 按 `KindLabel`（`StatAffixContribution.KindLabel` 或秒伤里指定的 CustomLabel，如普通增伤、元素增伤、额外乘区、双倍几率、速度、穿透、暴击等）保持首次出现顺序分组；「伤害加成」明细传入 `groupLabelOverride: "普通增伤"`，使该页所有普通增伤合并为一行「普通增伤」。
+  - 合并数值计算：`AffixContributionDetailViewModel` 记录 `NumericTotalValue`、`ValueUnit`、`HasNumericTotal`（`FromStatAffix/FromLife/FromMana/FromShield/FromResistance` 为真，`ForSurvivalRow` 配置/汇总行默认无单一可加数值）、`IsMultiplicativeValue`（`Extra` 或 CustomLabel 为「额外乘区」）。全为数值项且为额外乘区类时汇总为参考乘区积 `×Π(1+v/100)`；其余数值项按合计百分点（或固定值数值）显示 `+N%` / `+N`（元素增伤注明百分点合计、各元素分别加成）；配置/汇总类多行组显示 `N 项`（单条组显示该条数值文本）。
+  - **展开状态生命周期**：重新打开弹窗（`IsDetailOpen` false→true）或切换到另一条属性的明细时清空 `_detailContributionGroups` 快照，默认全部收起；弹窗保持打开期间后台重算刷新（`RefreshDetailContent`）时按 `GroupKey` 保留已展开的分组。
+- **验证与测试**：真实 WPF `Window` 挂载 `CalculatorView` 实测：装备 2 条伤害普通增伤后「伤害加成」合并为 1 行「普通增伤」（2 条来源、合计 +144%、默认收起），点击展开渲染正常；弹窗内刷新保持展开、重开弹窗重置收起；「秒伤」明细同样合并为「普通增伤」与「承伤」分组行。全量 **899 项**（含远端追忆可选槽位与 0 号槽 ROLL 测试）测试通过，桌面单文件 exe 已更新。
+
+
+## 42. 修复词缀明细弹窗展开大分组后滚动条功能异常（2026-12-29）
+
+- **现象**：计算页「额外伤害加成」词缀影响明细弹窗展开「额外」分组后，滚动条异常（滚轮 / LineDown 直接整组跳走、PageDown 几乎不动、滚到底也看不到分组下方的来源词条）。
+- **根因**：底部合并分组列表使用 `ListBox`，WPF `ListBox` 默认 `ScrollViewer.CanContentScroll="True"`（按项滚动）且开启虚拟化。折叠时每个分组行高度相近；展开「额外」等含十几~几十条来源的大组后，**单个 ListBoxItem 高度达数千像素**，而按项滚动的 `ExtentHeight / ViewportHeight` 以“组数（条目索引）”为单位计算（实测 4 个分组时 ExtentH=4、ViewportH=1、ScrollableH=3，`VerticalOffset` 只能取 0/1/2/3 整数项索引），无法在一个超高条目内部做像素级滚动，导致滚轮按组跳、PageDown 失效、底部内容不可达。
+- **修复（`CalculatorView.xaml`）**：将底部合并分组列表由 `ListBox`（虚拟化 + ItemContainerStyle）改为 **`ScrollViewer`（`VerticalScrollBarVisibility="Auto"`、`HorizontalScrollBarVisibility="Disabled"`）+ `ItemsControl`**（保留 `AutomationProperties.Name="词缀明细合并分组列表"` 与 `DetailContributionGroups` 绑定、原分组卡片与展开行模板不变），纯像素滚动且高度按真实像素计算，分组卡片总数量级（几十到几百行）一次性布局开销很小。
+- **验证**（按 1.1 节标准模板 `计算模板/全T2月1.json`，真实 WPF `Window` 挂载 `CalculatorView` 实测）：
+  - 修复前：展开「额外」后 `CanContentScroll=True`，`ExtentH=4 / ViewportH=1`，`LineDown×3` 后 `VerticalOffset=1.00`，`PageDown` 后仍为 `1.00`，`ScrollToBottom` 后仍为 `1.00`（无法向下查看展开组内部）。
+  - 修复后：`CanContentScroll=False`，`ExtentH=801.1 / ViewportH=385.2 / ScrollableH=415.9`（单位均为像素），`LineDown×3` 平滑移动 `48px`，`PageDown` 翻页到 `415.9`，任意偏移与 `ScrollToBottom` 均准确到位。全量 **899 项**测试通过，桌面单文件 exe 已更新。
+## 43. 英雄追忆 2 固有 + 2 随机词缀不可同类型（2026-12-29）
 
 - **需求**：英雄追忆的 2 条随机词缀与 2 条固有词缀不会出现两条相同类型词缀（如「冰冷伤害」出现在随机 1 后，随机 2 不会出现）；参考装备页词缀编辑功能设计。
 - **Core**：`MemoryState.IsSameAffixType` 按显示名或归属属性键判定同类型；`FindAffixOccupiedSlotLabel(definition, slot, index)` 在 2 固有 + 2 随机共 4 个槽位内查找除当前槽位自身外的占用标签（「固有 1 / 固有 2 / 随机 1 / 随机 2」），基础词条不参与；`IsAffixSelectedElsewhere` 供 UI 二次校验；`SetInherent` / `SetRandom` 装配同类型词缀时抛 `InvalidOperationException`，同槽位重选 / 换档不受限。`BuildDataTransfer.ApplyMemoryArray` 导入时检测占用冲突并写入警告后跳过，避免旧存档携带重复词缀。
 - **App**：`MemoryPickerCandidateViewModel` 新增 `OccupiedSlotLabel` / `IsDuplicateBlocked` / `CanPick` / `OccupiedBadgeText`（与装备页 `EquipmentAffixCandidateViewModel` 同构），选择命令在禁用时为空操作；`MemoryEditorViewModel.OpenPicker` 传入当前追忆其他槽位占用标签，`OnCandidatePicked` 二次校验；`CharacterView.xaml` 的 `MemoryPickerItemStyle` 增加 `IsEnabled=False` 置暗样式，候选模板新增「已选于{槽位}」红色徽标，选择器标题注明「固有 / 随机不重复同类词缀」。
 - **测试**：`MemoryTests` 新增 `InherentAndRandomAffixes_CannotRepeatSameType`、`BuildDataTransfer_Import_DropsDuplicateMemoryAffixTypes`；WPF 冒烟验证候选徽标 / 禁用与视图布局渲染。全量 **901 项**测试通过，App Release 编译 0 警告 0 错误，桌面单文件 exe 已更新。
-

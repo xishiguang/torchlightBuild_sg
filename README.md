@@ -56,6 +56,7 @@ dotnet publish src/TorchlightBuild.App/TorchlightBuild.App.csproj -c Release -r 
 
 ```
 ├─ AGENTS.md                      # 开发规则与设计约定（计算口径、词条库规则、各机制说明均在此）
+├─ 计算模板/全T2月1.json             # 标准验证 BD 模板（新功能验证、回归与计划基线，见 AGENTS.md 1.1 节）
 ├─ docs/                          # 工作档案：docs/分类.md → docs/工作档案/YYYY-MM-DD.md
 ├─ TorchlightBuild.sln
 ├─ src/
