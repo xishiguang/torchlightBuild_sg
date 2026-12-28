@@ -1,6 +1,7 @@
 using System.Windows.Input;
 using System.Windows.Media;
 using TorchlightBuild.App.Services;
+using TorchlightBuild.Core.Equipment;
 using TorchlightBuild.Core.Memories;
 
 namespace TorchlightBuild.App.ViewModels;
@@ -332,7 +333,7 @@ public sealed class MemoryAffixSlotViewModel : ObservableObject
     }
 }
 
-/// <summary>追忆词条选择器里的一个候选词缀（来自当前追忆该词条位的词缀池，或追忆复苏词缀库）。</summary>
+/// <summary>追忆词条选择器里的一个候选词缀（来自当前追忆该词条位的词缀池；复苏词缀选择器改用 <see cref="RevivalAffixPickOptionViewModel"/>）。</summary>
 public sealed class MemoryPickerCandidateViewModel
 {
     public MemoryPickerCandidateViewModel(MemoryAffixDefinition definition, Action<MemoryAffixDefinition> onPick)
@@ -345,26 +346,8 @@ public sealed class MemoryPickerCandidateViewModel
         SelectCommand = new RelayCommand(() => onPick(definition));
     }
 
-    private MemoryPickerCandidateViewModel(MemoryRevivalAffixDefinition definition, Action<MemoryRevivalAffixDefinition> onPick)
-    {
-        RevivalDefinition = definition;
-        Name = definition.Name;
-        SampleText = definition.EffectText.Replace('\n', ' ');
-        Badge = definition.IsHeroSpecific ? "英雄限定" : definition.TierLabel;
-        FullText = $"{Name}（{Badge}）\n{definition.EffectText}";
-        SelectCommand = new RelayCommand(() => onPick(definition));
-    }
-
-    /// <summary>创建追忆复苏词缀候选（独立可选栏，不占用原本词条位）。</summary>
-    public static MemoryPickerCandidateViewModel FromRevivalAffix(
-        MemoryRevivalAffixDefinition definition, Action<MemoryRevivalAffixDefinition> onPick)
-        => new(definition, onPick);
-
-    /// <summary>原本词条位的追忆词缀定义；复苏词缀候选为 <c>null</c>。</summary>
+    /// <summary>原本词条位的追忆词缀定义。</summary>
     public MemoryAffixDefinition? Definition { get; }
-
-    /// <summary>追忆复苏词缀定义；原本词条位候选为 <c>null</c>。</summary>
-    public MemoryRevivalAffixDefinition? RevivalDefinition { get; }
 
     public string Name { get; }
 
@@ -377,6 +360,257 @@ public sealed class MemoryPickerCandidateViewModel
     public string Badge { get; }
 
     public ICommand SelectCommand { get; }
+}
+
+/// <summary>复苏词缀选择卡中一个波动数值区间的 roll 值下拉项（参考装备词缀 <c>EquipmentAffixRollFieldViewModel</c>）。</summary>
+public sealed class RevivalAffixRollFieldViewModel : ObservableObject
+{
+    private readonly Action _onRollChanged;
+    private MemoryRollOptionViewModel? _selectedOption;
+
+    public RevivalAffixRollFieldViewModel(EquipmentAffixRange range, int rangeIndex, double initialValue, Action onRollChanged)
+    {
+        Range = range;
+        RangeIndex = rangeIndex;
+        _onRollChanged = onRollChanged;
+        Options = range.RollValues()
+            .Select(v => new MemoryRollOptionViewModel(v, EquipmentAffixRange.FormatNumber(v)))
+            .ToList();
+        LabelText = range.ToString();
+        ToolTipText = $"数值区间 {EquipmentAffixRange.FormatNumber(range.Min)} ~ {EquipmentAffixRange.FormatNumber(range.Max)}"
+            + (range.Percent ? "%" : string.Empty)
+            + $" 的 roll 值（默认满值 {EquipmentAffixRange.FormatNumber(range.Max)}）";
+        double target = double.IsFinite(initialValue) ? Math.Clamp(initialValue, range.Min, range.Max) : range.Max;
+        _selectedOption = Options.FirstOrDefault(o => Math.Abs(o.Value - target) < 1e-6) ?? Options.LastOrDefault();
+    }
+
+    public EquipmentAffixRange Range { get; }
+
+    public int RangeIndex { get; }
+
+    public IReadOnlyList<MemoryRollOptionViewModel> Options { get; }
+
+    /// <summary>区间标签（如 <c>98-100</c>、<c>24-25%</c>、<c>-60--55%</c>），便于区分调的是哪一项数值。</summary>
+    public string LabelText { get; }
+
+    public string ToolTipText { get; }
+
+    public double SelectedValue => _selectedOption?.Value ?? Range.Max;
+
+    public MemoryRollOptionViewModel? SelectedOption
+    {
+        get => _selectedOption;
+        set
+        {
+            if (!SetProperty(ref _selectedOption, value))
+            {
+                return;
+            }
+
+            if (value is not null)
+            {
+                _onRollChanged();
+            }
+        }
+    }
+}
+
+/// <summary>
+/// 追忆复苏词缀选择器里的一条候选卡片（参考装备词缀选择 <c>EquipmentAffixPickOptionViewModel</c>）：
+/// 同一类词条的不同 T 阶合并为一张卡，卡上下拉选 T 阶（下拉项展示该 T 阶效果文本），选定 T 阶后右侧可选各波动区间的 roll 值
+/// （默认满值，切换 T 阶时保持原 roll 品质比例），下方实时预览按当前 T 阶与 roll 值渲染的效果文本，点「选择」入槽。
+/// 若打开时该族已是当前追忆所选，自动回填当前档位与当前 roll 值。
+/// </summary>
+public sealed class RevivalAffixPickOptionViewModel : ObservableObject
+{
+    private readonly Action<MemoryRevivalAffixDefinition, IReadOnlyList<double>> _onSelect;
+    private MemoryTierOptionViewModel? _selectedTierOption;
+    private IReadOnlyList<RevivalAffixRollFieldViewModel> _rollFields = Array.Empty<RevivalAffixRollFieldViewModel>();
+
+    public RevivalAffixPickOptionViewModel(
+        MemoryRevivalAffixGroup group,
+        Action<MemoryRevivalAffixDefinition, IReadOnlyList<double>> onSelect,
+        string? initialTierId = null,
+        IReadOnlyList<double>? initialRollValues = null)
+    {
+        Group = group ?? throw new ArgumentNullException(nameof(group));
+        _onSelect = onSelect ?? throw new ArgumentNullException(nameof(onSelect));
+
+        TierOptions = group.Tiers
+            .Select((t, i) => new MemoryTierOptionViewModel(
+                i,
+                $"{t.TierLabel} · {t.EffectText.Replace('\n', ' ')}",
+                $"{t.TierLabel}\n{t.EffectText}"))
+            .ToList();
+
+        int initialIndex = 0;
+        if (!string.IsNullOrEmpty(initialTierId))
+        {
+            int found = group.Tiers.ToList().FindIndex(t => string.Equals(t.Id, initialTierId, StringComparison.Ordinal));
+            if (found >= 0)
+            {
+                initialIndex = found;
+            }
+        }
+
+        _selectedTierOption = TierOptions[initialIndex];
+        _rollFields = BuildRollFields(SelectedTier, initialRollValues);
+
+        SelectCommand = new RelayCommand(() => _onSelect(SelectedTier, CurrentRollValues()));
+    }
+
+    public MemoryRevivalAffixGroup Group { get; }
+
+    public string Name => Group.Name;
+
+    public string TypeBadge => Group.Type;
+
+    public bool IsHeroSpecific => Group.IsHeroSpecific;
+
+    public string HeroLimitation => Group.HeroLimitation;
+
+    /// <summary>T 阶下拉选项（<see cref="MemoryTierOptionViewModel.TierIndex"/> 为组内档位下标）。</summary>
+    public IReadOnlyList<MemoryTierOptionViewModel> TierOptions { get; }
+
+    /// <summary>是否显示 T 阶下拉框：多档词缀显示下拉，单档词缀（特殊随机 T0）显示名称文本。</summary>
+    public bool ShowTierSelector => TierOptions.Count > 1;
+
+    public MemoryTierOptionViewModel? SelectedTierOption
+    {
+        get => _selectedTierOption;
+        set
+        {
+            if (ReferenceEquals(_selectedTierOption, value) || value is null)
+            {
+                return;
+            }
+
+            // 切 T 阶前先用旧档位区间与当前 roll 值记录各区间品质比例（与 MemoryState.SetAffixTier 一致）
+            IReadOnlyList<EquipmentAffixRange> previousRanges = _lastRollRanges ?? Array.Empty<EquipmentAffixRange>();
+            var ratioByIndex = new Dictionary<int, double>();
+            foreach (RevivalAffixRollFieldViewModel field in _rollFields)
+            {
+                if (field.RangeIndex < previousRanges.Count)
+                {
+                    ratioByIndex[field.RangeIndex] = previousRanges[field.RangeIndex].RatioForValue(field.SelectedValue);
+                }
+            }
+
+            if (!SetProperty(ref _selectedTierOption, value))
+            {
+                return;
+            }
+
+            IReadOnlyList<EquipmentAffixRange> newRanges = SelectedTier.Ranges;
+            var nextValues = newRanges.Select(r => r.Max).ToArray();
+            foreach ((int index, double ratio) in ratioByIndex)
+            {
+                if (index < newRanges.Count && newRanges[index].HasRange)
+                {
+                    nextValues[index] = newRanges[index].ValueAt(ratio);
+                }
+            }
+
+            RollFields = BuildRollFields(SelectedTier, nextValues);
+            NotifySelectionChanged();
+        }
+    }
+
+    public MemoryRevivalAffixDefinition SelectedTier
+        => Group.Tiers[Math.Clamp(_selectedTierOption?.TierIndex ?? 0, 0, Group.TierCount - 1)];
+
+    public IReadOnlyList<RevivalAffixRollFieldViewModel> RollFields
+    {
+        get => _rollFields;
+        private set
+        {
+            if (SetProperty(ref _rollFields, value))
+            {
+                OnPropertyChanged(nameof(HasRollFields));
+            }
+        }
+    }
+
+    private IReadOnlyList<EquipmentAffixRange>? _lastRollRanges;
+
+    public bool HasRollFields => RollFields.Count > 0;
+
+    /// <summary>按当前选定 T 阶与 roll 值实时渲染的效果文本（单行预览）。</summary>
+    public string SelectedTierText => SelectedTier.EffectTextForRolls(CurrentRollValues()).Replace('\n', ' ');
+
+    public string MetaText
+    {
+        get
+        {
+            string tierPart = Group.TierCount > 1
+                ? $"{Group.TierCount} 个 T 阶可选（{string.Join(" / ", Group.Tiers.Select(t => t.TierLabel))}）"
+                : $"{SelectedTier.TierLabel} 单档";
+            string rollPart = HasRollFields ? " · 右侧调 roll 值（默认满值）" : " · 无数值区间";
+            string limitPart = IsHeroSpecific ? $" · 仅限 {HeroLimitation}" : string.Empty;
+            return tierPart + rollPart + limitPart;
+        }
+    }
+
+    public string FullToolTip
+    {
+        get
+        {
+            string effect = SelectedTier.EffectTextForRolls(CurrentRollValues());
+            string limit = IsHeroSpecific ? $"\n仅限 {HeroLimitation} 生效并使用" : string.Empty;
+            return $"{Name}（{TypeBadge} · {SelectedTier.TierLabel}）\n{effect}{limit}\n三个英雄追忆中仅一件可装配复苏词缀（最多生效一条）";
+        }
+    }
+
+    public string SelectButtonToolTip => $"按当前选定的 {SelectedTier.TierLabel} 档位与所选 roll 值装配该复苏词缀（自动替换其它追忆上已装的复苏词缀）";
+
+    public ICommand SelectCommand { get; }
+
+    private void NotifySelectionChanged()
+    {
+        OnPropertyChanged(nameof(SelectedTier));
+        OnPropertyChanged(nameof(SelectedTierText));
+        OnPropertyChanged(nameof(MetaText));
+        OnPropertyChanged(nameof(FullToolTip));
+        OnPropertyChanged(nameof(SelectButtonToolTip));
+    }
+
+    private double[] CurrentRollValues()
+    {
+        var values = SelectedTier.Ranges.Select(r => r.Max).ToArray();
+        foreach (RevivalAffixRollFieldViewModel field in RollFields)
+        {
+            if (field.RangeIndex < values.Length)
+            {
+                values[field.RangeIndex] = field.SelectedValue;
+            }
+        }
+
+        return values;
+    }
+
+    private IReadOnlyList<RevivalAffixRollFieldViewModel> BuildRollFields(
+        MemoryRevivalAffixDefinition tier,
+        IReadOnlyList<double>? initialValues)
+    {
+        IReadOnlyList<EquipmentAffixRange> ranges = tier.Ranges;
+        _lastRollRanges = ranges;
+        var fields = new List<RevivalAffixRollFieldViewModel>();
+        for (int i = 0; i < ranges.Count; i++)
+        {
+            EquipmentAffixRange range = ranges[i];
+            if (!range.HasRange)
+            {
+                continue;
+            }
+
+            double initial = initialValues is not null && i < initialValues.Count
+                ? initialValues[i]
+                : range.Max;
+            fields.Add(new RevivalAffixRollFieldViewModel(range, i, initial, NotifySelectionChanged));
+        }
+
+        return fields;
+    }
 }
 
 /// <summary>
@@ -394,7 +628,7 @@ public sealed class MemoryEditorViewModel : ObservableObject
     private bool _isOpen;
     private bool _isPickerOpen;
     private string _pickerTitle = string.Empty;
-    private IReadOnlyList<MemoryPickerCandidateViewModel> _pickerCandidates = Array.Empty<MemoryPickerCandidateViewModel>();
+    private IReadOnlyList<object> _pickerCandidates = Array.Empty<object>();
     private MemoryAffixSlot _pickerSlot;
     private int _pickerIndex;
     private string _heroName = string.Empty;
@@ -593,7 +827,11 @@ public sealed class MemoryEditorViewModel : ObservableObject
         private set => SetProperty(ref _pickerTitle, value);
     }
 
-    public IReadOnlyList<MemoryPickerCandidateViewModel> PickerCandidates
+    /// <summary>
+    /// 词缀选择器候选列表：原本词条位为 <see cref="MemoryPickerCandidateViewModel"/>，
+    /// 追忆复苏词缀为合并 T 阶后的 <see cref="RevivalAffixPickOptionViewModel"/>（视图按类型匹配 DataTemplate）。
+    /// </summary>
+    public IReadOnlyList<object> PickerCandidates
     {
         get => _pickerCandidates;
         private set => SetProperty(ref _pickerCandidates, value);
@@ -696,8 +934,8 @@ public sealed class MemoryEditorViewModel : ObservableObject
         RevivalAffixDetail = revival is null
             ? string.Empty
             : revival.IsHeroSpecific
-                ? $"{revival.EffectText.Replace('\n', ' ')}（限定：{revival.HeroLimitation}）"
-                : revival.EffectText.Replace('\n', ' ');
+                ? $"{memory.RevivalAffixEffectText.Replace('\n', ' ')}（限定：{revival.HeroLimitation}）"
+                : memory.RevivalAffixEffectText.Replace('\n', ' ');
         RevivalAffixBadge = revival is null
             ? string.Empty
             : !revivalUsable
@@ -801,7 +1039,7 @@ public sealed class MemoryEditorViewModel : ObservableObject
         PickerTitle = $"选择词缀 · {_definition.Name} · {slot.SlotLabel}";
         // 按标签过滤：只用词缀库中同时带 { 追忆, 追忆名, 词条位 } 标签的词缀
         PickerCandidates = _definition.Eligible(_pickerSlot)
-            .Select(definition => new MemoryPickerCandidateViewModel(definition, OnCandidatePicked))
+            .Select(definition => (object)new MemoryPickerCandidateViewModel(definition, OnCandidatePicked))
             .ToList();
         IsPickerOpen = true;
     }
@@ -831,7 +1069,10 @@ public sealed class MemoryEditorViewModel : ObservableObject
         _onChanged();
     }
 
-    /// <summary>打开追忆复苏词缀独立可选栏的候选列表（不占用原本词条；仅列当前英雄可用的英雄限定词条）。</summary>
+    /// <summary>
+    /// 打开追忆复苏词缀独立可选栏的候选列表：参考装备词缀选择，同类词条合并不同 T 阶（60 组），
+    /// 卡内可选 T 阶与各区间 roll 值（默认满值），仅列当前英雄可用的英雄限定词条。
+    /// </summary>
     private void OpenRevivalPicker()
     {
         if (_memory is null || !CanSelectRevivalAffix)
@@ -839,21 +1080,18 @@ public sealed class MemoryEditorViewModel : ObservableObject
             return;
         }
 
-        PickerTitle = $"选择追忆复苏词缀 · {_definition?.Name}（三个英雄追忆仅一件可装配，最多生效一条）";
-        IEnumerable<MemoryRevivalAffixDefinition> candidates = MemoryRevivalDatabase.Default.All;
-        if (_heroName.Length > 0)
-        {
-            candidates = candidates.Where(a => !a.IsHeroSpecific
-                || MemoryRevivalRules.IsUsableBy(a, _heroName, _baseTraitName));
-        }
+        PickerTitle = $"选择追忆复苏词缀 · {_definition?.Name}（同类词条已合并 T 阶，可选 roll 值）";
+        string? currentId = _memory.RevivalAffix?.Id;
+        IReadOnlyList<double> currentRolls = _memory.RevivalAffixRollValues;
 
-        PickerCandidates = candidates
-            .Select(a => MemoryPickerCandidateViewModel.FromRevivalAffix(a, OnRevivalCandidatePicked))
+        PickerCandidates = MemoryRevivalDatabase.Default
+            .GroupsForHero(_heroName.Length > 0 ? _heroName : null, _baseTraitName)
+            .Select(g => (object)new RevivalAffixPickOptionViewModel(g, OnRevivalCandidatePicked, currentId, currentRolls))
             .ToList();
         IsPickerOpen = true;
     }
 
-    private void OnRevivalCandidatePicked(MemoryRevivalAffixDefinition definition)
+    private void OnRevivalCandidatePicked(MemoryRevivalAffixDefinition definition, IReadOnlyList<double> rollValues)
     {
         if (_memory is null || !CanSelectRevivalAffix)
         {
@@ -862,11 +1100,11 @@ public sealed class MemoryEditorViewModel : ObservableObject
 
         if (_loadout is not null && _kind is not null)
         {
-            _loadout.SetRevivalAffix(_kind.Value, definition);
+            _loadout.SetRevivalAffix(_kind.Value, definition, rollValues);
         }
         else
         {
-            _memory.SetRevivalAffix(definition);
+            _memory.SetRevivalAffix(definition, rollValues);
         }
 
         IsPickerOpen = false;

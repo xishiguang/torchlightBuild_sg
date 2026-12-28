@@ -1,5 +1,8 @@
+using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 using TorchlightBuild.Core.Affix;
+using TorchlightBuild.Core.Equipment;
 
 namespace TorchlightBuild.Core.Memories;
 
@@ -180,4 +183,120 @@ public sealed record MemoryRevivalAffixDefinition(
 
     /// <summary>是否使用「额外 +N / 额外 N%」写法。</summary>
     public bool IsExtra => AffixTextRules.HasExtraWording(EffectText);
+
+    private static readonly Regex IntervalPattern = new(
+        @"\(\s*([-+]?\d+(?:\.\d+)?)\s*[-–—~]\s*([-+]?\d+(?:\.\d+)?)\s*\)",
+        RegexOptions.CultureInvariant,
+        TimeSpan.FromSeconds(1));
+
+    private IReadOnlyList<EquipmentAffixRange>? _ranges;
+    private (int Start, int Length)[]? _rangeSpans;
+
+    /// <summary>
+    /// 效果文本中的括号数值区间（按出现顺序），支持 tlidb 的 en-dash 写法如 <c>(98–100)</c>、负数区间 <c>(-60–-55)</c>。
+    /// 纯文本 / 固定数值词缀为空列表。
+    /// </summary>
+    public IReadOnlyList<EquipmentAffixRange> Ranges
+    {
+        get
+        {
+            EnsureRangesParsed();
+            return _ranges!;
+        }
+    }
+
+    /// <summary>默认 roll 值（各区间上限，满值）。</summary>
+    public IReadOnlyList<double> DefaultRollValues()
+        => Ranges.Count == 0 ? Array.Empty<double>() : Ranges.Select(r => r.Max).ToArray();
+
+    /// <summary>
+    /// 把一组 roll 值规范化到当前档位区间：数量与 <see cref="Ranges"/> 对齐（对齐固定 / 波动区间），
+    /// 未提供或非有限数取上限满值，超出区间的值钳制到 [Min, Max]。
+    /// </summary>
+    public IReadOnlyList<double> NormalizeRollValues(IReadOnlyList<double>? rollValues)
+    {
+        IReadOnlyList<EquipmentAffixRange> ranges = Ranges;
+        if (ranges.Count == 0)
+        {
+            return Array.Empty<double>();
+        }
+
+        var result = new double[ranges.Count];
+        for (int i = 0; i < ranges.Count; i++)
+        {
+            EquipmentAffixRange range = ranges[i];
+            double value = rollValues is not null && i < rollValues.Count && double.IsFinite(rollValues[i])
+                ? Math.Clamp(rollValues[i], range.Min, range.Max)
+                : range.Max;
+            result[i] = value;
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// 按各区间 roll 值渲染完整效果文本：把每个 <c>(min–max)</c> 段替换为对应 roll 值（去掉括号区间，保留外部 + / % 等符号），
+    /// 未提供或缺位的区间默认取上限满值。例如 <c>+(98–100) 全属性</c> 取 99 → <c>+99 全属性</c>；
+    /// <c>数值(-60–-55)%</c> 取 -58 → <c>数值-58%</c>；无数值区间时原样返回 <see cref="EffectText"/>。
+    /// </summary>
+    public string EffectTextForRolls(IReadOnlyList<double>? rollValues)
+    {
+        EnsureRangesParsed();
+        IReadOnlyList<EquipmentAffixRange> ranges = _ranges!;
+        (int Start, int Length)[] spans = _rangeSpans!;
+        if (ranges.Count == 0 || spans.Length == 0)
+        {
+            return EffectText;
+        }
+
+        string text = EffectText;
+        var sb = new StringBuilder(text.Length + 8);
+        int pos = 0;
+        for (int i = 0; i < spans.Length; i++)
+        {
+            (int start, int length) = spans[i];
+            sb.Append(text, pos, start - pos);
+            EquipmentAffixRange range = ranges[i];
+            double value = rollValues is not null && i < rollValues.Count && double.IsFinite(rollValues[i])
+                ? Math.Clamp(rollValues[i], range.Min, range.Max)
+                : range.Max;
+            sb.Append(EquipmentAffixRange.FormatNumber(value));
+            pos = start + length;
+        }
+
+        sb.Append(text, pos, text.Length - pos);
+        return sb.ToString();
+    }
+
+    private void EnsureRangesParsed()
+    {
+        if (_ranges is not null)
+        {
+            return;
+        }
+
+        string text = EffectText;
+        var ranges = new List<EquipmentAffixRange>();
+        var spans = new List<(int Start, int Length)>();
+        foreach (Match m in IntervalPattern.Matches(text))
+        {
+            if (!double.TryParse(m.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double min)
+                || !double.TryParse(m.Groups[2].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double max))
+            {
+                continue;
+            }
+
+            if (min > max)
+            {
+                (min, max) = (max, min);
+            }
+
+            bool percent = m.Index + m.Length < text.Length && text[m.Index + m.Length] == '%';
+            ranges.Add(new EquipmentAffixRange(min, max, percent));
+            spans.Add((m.Index, m.Length));
+        }
+
+        _ranges = ranges;
+        _rangeSpans = spans.ToArray();
+    }
 }

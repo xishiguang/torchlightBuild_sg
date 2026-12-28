@@ -174,8 +174,9 @@ public sealed class MemoryLoadout
     /// <summary>
     /// 为三个英雄追忆之一设置 / 清空复苏词缀（独立可选栏，不占原本词条）。
     /// 设置时自动清空另外两个槽位的复苏词缀，确保三个英雄追忆中最多只有一件装配复苏词缀。
+    /// <paramref name="rollValues"/> 为各数值区间的 roll 值（未传默认满值）。
     /// </summary>
-    public void SetRevivalAffix(MemoryKind kind, MemoryRevivalAffixDefinition? definition)
+    public void SetRevivalAffix(MemoryKind kind, MemoryRevivalAffixDefinition? definition, IReadOnlyList<double>? rollValues = null)
     {
         MemoryState target = this[kind];
         foreach (MemoryState memory in All)
@@ -186,7 +187,7 @@ public sealed class MemoryLoadout
             }
         }
 
-        target.SetRevivalAffix(definition);
+        target.SetRevivalAffix(definition, rollValues);
     }
 
     /// <summary>已开启「+20% 基础属性加成」独立可选栏的追忆数量（仅稀有 / 至臻可选）。</summary>
