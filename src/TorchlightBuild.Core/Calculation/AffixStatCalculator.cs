@@ -392,7 +392,8 @@ public static class AffixStatCalculator
         DamageLuckState? luck = null,
         double supportProjectileCountBonus = 0,
         IReadOnlyList<StatAffixContribution>? supportProjectileContributions = null,
-        SupportDamageResult? supportDamage = null)
+        SupportDamageResult? supportDamage = null,
+        bool isTangleSkill = false)
     {
         ArgumentNullException.ThrowIfNull(affixList);
 
@@ -410,6 +411,7 @@ public static class AffixStatCalculator
         var blessingRows = new HashSet<CalcAffixStatRow>(synthetic.Keys);
         MergeTraitContributions(synthetic, traitEffects, doubleRawSum);
         int supportExtraCount = MergeSupportExtraDamage(synthetic, supportDamage);
+        List<StatAffixContribution>? tangleDeepenSources = isTangleSkill ? CollectTangleDeepenContributions(affixList) : null;
         bool quadConversion = traitEffects?.HasQuadConversion == true;
         bool critLucky = luck.CritLucky;
 
@@ -425,7 +427,7 @@ public static class AffixStatCalculator
             StatAffixResult computed = CalculateRow(
                 row, segments, strength, intelligence, dexterity,
                 selectedSkill, selectedSkillLevel, doubleChanceContribs, doubleRawSum, additional, weapon, quadConversion, critLucky,
-                supportProjectileCountBonus, supportProjectileContributions, tangle);
+                supportProjectileCountBonus, supportProjectileContributions, tangle, tangleDeepenSources);
             if (blessingRows.Contains(row))
             {
                 computed = computed with
@@ -439,6 +441,14 @@ public static class AffixStatCalculator
                 computed = computed with
                 {
                     FormulaHint = computed.FormulaHint + " 已计入当前主技能辅助技能提供的额外伤害词条（各辅助与词缀独立相乘，并按当前主技能标签过滤适用性；明细中「辅助 · …」项即为辅助贡献）。",
+                };
+            }
+
+            if (row == CalcAffixStatRow.ExtraDamageBonus && tangleDeepenSources is { Count: > 0 })
+            {
+                computed = computed with
+                {
+                    FormulaHint = computed.FormulaHint + " 当前主技能为纠缠技能（被法术纠缠辅助），已计入「纠缠伤害加深」独立乘区（同类加深百分点相加后作为一个乘区 ×(1 + 加深合计% ÷ 100)，仅对纠缠技能生效；下方「纠缠伤害加深」分组合计为加深百分点之和）。",
                 };
             }
 
@@ -850,7 +860,8 @@ public static class AffixStatCalculator
         bool critLucky,
         double supportProjectileCountBonus = 0,
         IReadOnlyList<StatAffixContribution>? supportProjectileContributions = null,
-        TangleSnapshot? tangle = null)
+        TangleSnapshot? tangle = null,
+        IReadOnlyList<StatAffixContribution>? tangleDeepenSources = null)
     {
         return row switch
         {
@@ -926,7 +937,7 @@ public static class AffixStatCalculator
                 row, "伤害加成", segments, MatchCommonPercent, HasPercentDamageText,
                 includeExtra: false, resultName: "总伤害加成",
                 formulaHint: "公式：伤害加成 = 所有通用「伤害」非额外百分比词缀的百分点之和（如「+9% 伤害」「+18% 伤害」，不含特定伤害类型或带「额外」前缀的词缀）。"),
-            CalcAffixStatRow.ExtraDamageBonus => CalcExtraDamageBonusRow(segments, doubleChanceContribs, doubleRawSum, additional),
+            CalcAffixStatRow.ExtraDamageBonus => CalcExtraDamageBonusRow(segments, doubleChanceContribs, doubleRawSum, additional, tangleDeepenSources),
             CalcAffixStatRow.DoubleDamageChance => CalcDoubleDamageChance(doubleChanceContribs, doubleRawSum, quadConversion),
 
             CalcAffixStatRow.CastsPerSecond => CalcCastsPerSecond(segments, selectedSkill, selectedSkillLevel, additional),
@@ -1375,7 +1386,8 @@ public static class AffixStatCalculator
 
     private static StatAffixResult CalcExtraDamageBonusRow(
         SegmentItem[] segments, List<StatAffixContribution> doubleChanceContribs, double doubleRawSum,
-        IReadOnlyList<StatAffixContribution>? additional = null)
+        IReadOnlyList<StatAffixContribution>? additional = null,
+        IReadOnlyList<StatAffixContribution>? tangleDeepenSources = null)
     {
         var contributions = new List<StatAffixContribution>();
         Regex regex = ExtraDamageBonusRegex;
@@ -1413,17 +1425,27 @@ public static class AffixStatCalculator
                 Kind: StatAffixContributionKind.Extra, Value: doubleChance, Multiplier: 1, CustomLabel: "双倍几率"));
         }
 
-        double totalFactor = extraFactor * doubleFactor;
+        // 纠缠伤害加深：同类加深百分点相加后作为一个独立乘区（仅对纠缠技能生效）。
+        // 来源行以 Kind=Percent + CustomLabel=「纠缠伤害加深」加入展示明细，使明细合并分组按合计（+N%）展示并可展开各来源；
+        // 乘区总增益单独乘 deepenFactor 一次，避免把各来源逐条相乘。
+        int deepenSourceCount = tangleDeepenSources?.Count ?? 0;
+        double deepenSum = tangleDeepenSources is { Count: > 0 } ? tangleDeepenSources.Sum(c => c.TotalValue) : 0.0;
+        double deepenFactor = deepenSourceCount > 0 ? Math.Max(0.0, 1.0 + deepenSum / 100.0) : 1.0;
+        if (tangleDeepenSources is { Count: > 0 }) contributions.AddRange(tangleDeepenSources);
+
+        double totalFactor = extraFactor * doubleFactor * deepenFactor;
         double bonus = (totalFactor - 1) * 100;
         if (double.IsNaN(bonus)) bonus = 0;
         string text = Signed(bonus) + "%";
+        string factorSubText = $"额外词缀乘区 ×{Num(extraFactor)} × 双倍几率乘区 ×{Num(doubleFactor)}"
+            + (deepenSourceCount > 0 ? $" × 纠缠伤害加深乘区 ×{Num(deepenFactor)}" : string.Empty);
 
         return new StatAffixResult(
             CalcAffixStatRow.ExtraDamageBonus, "额外伤害加成", text, bonus, 0, bonus, totalFactor,
             "基础乘区", "×1", "无额外词缀与双倍几率时乘区为 ×1",
-            "额外词缀条数", "匹配到的「额外」伤害词缀条数（不含下方双倍几率汇总项）", extraCount + " 条",
-            "乘区总增益", $"额外词缀乘区 ×{Num(extraFactor)} × 双倍几率乘区 ×{Num(doubleFactor)}", text,
-            "合计额外伤害加成", "额外词缀与双倍几率独立相乘折算",
+            "额外词缀条数", "匹配到的「额外」伤害词缀条数（不含下方双倍几率汇总项" + (deepenSourceCount > 0 ? $"与 {deepenSourceCount} 条纠缠伤害加深来源" : string.Empty) + "）", extraCount + " 条",
+            "乘区总增益", factorSubText, text,
+            "合计额外伤害加成", deepenSourceCount > 0 ? "额外词缀、双倍几率与纠缠伤害加深乘区独立相乘折算" : "额外词缀与双倍几率独立相乘折算",
             "公式：总额外伤害加成 = [Π（1 + 各额外词缀% ÷ 100） ×（1 + 有效双倍几率% ÷ 100） − 1] × 100%。统计带「额外」的伤害词缀（含激发/光环技能与普通词缀中的通用/类型「额外 …伤害」，不含暴击伤害、双倍几率词缀本身与召唤物/魔灵词缀）以及「双倍几率」独立乘区（双倍几率百分点相加并封顶 100%，故双倍几率带来的折算增益最大为 +100%）。",
             "当前词缀列表中暂无带「额外」的伤害词缀或双倍几率词缀。",
             contributions);
@@ -2352,7 +2374,8 @@ public static class AffixStatCalculator
     /// 「额外 +15% 元素伤害」作用于火焰 / 冰霜 / 闪电；「额外 +10% 伤害」作用于全部；「额外 +X% 近战伤害」等按所选技能标签判断。
     /// </summary>
     public static ExtraDamageFilterResult ComputeExtraDamageByElement(
-        BuildAffixList list, Skill? selectedSkill, BlessingSnapshot? blessings = null, HeroTraitEffects? traitEffects = null)
+        BuildAffixList list, Skill? selectedSkill, BlessingSnapshot? blessings = null, HeroTraitEffects? traitEffects = null,
+        bool isTangleSkill = false)
     {
         ArgumentNullException.ThrowIfNull(list);
 
@@ -2389,7 +2412,7 @@ public static class AffixStatCalculator
                     continue;
                 }
 
-                if (!ExtraDamageLabelApplies(m.Groups["label"].Value, selectedSkill, isAttack, out bool[] elements))
+                if (!ExtraDamageLabelApplies(m.Groups["label"].Value, selectedSkill, isAttack, out bool[] elements, isTangleSkill))
                 {
                     continue;
                 }
@@ -2458,6 +2481,30 @@ public static class AffixStatCalculator
             }
         }
 
+        // 纠缠伤害加深：独立乘区，对单怪物可附着数量无关（数量只放大「每有 1 个激活纠缠」类词缀）；
+        // 汇总成单条 Extra 贡献加入各元素乘区列表，确保同一独立乘区只叠乘一次（不逐条相乘）。
+        if (isTangleSkill)
+        {
+            List<StatAffixContribution> deepenSources = CollectTangleDeepenContributions(list);
+            double deepenSum = deepenSources.Sum(c => c.TotalValue);
+            if (deepenSources.Count > 0 && Math.Abs(deepenSum) > 1e-9)
+            {
+                double deepenFactor = Math.Max(0.0, 1.0 + deepenSum / 100.0);
+                var deepenSummary = new StatAffixContribution(
+                    SourceTab: "汇总", SourceBadge: "独立乘区", ItemTitle: "纠缠伤害加深",
+                    SlotLabel: $"{deepenSources.Count} 条加深词缀", TierBadge: $"合计 {Signed(deepenSum)}%",
+                    AffixName: "纠缠伤害加深",
+                    Text: $"纠缠伤害加深独立乘区 ×{deepenFactor.ToString("0.##", CultureInfo.InvariantCulture)}（{deepenSources.Count} 条加深词缀百分点相加 {Signed(deepenSum)}%，仅对纠缠技能生效）",
+                    Kind: StatAffixContributionKind.Extra, Value: deepenSum, Multiplier: 1, CustomLabel: "纠缠伤害加深乘区");
+                for (int e = 0; e < BasicFlatElements.Count; e++)
+                {
+                    perElement[e].Add(deepenSummary);
+                }
+
+                all.Add(deepenSummary);
+            }
+        }
+
         var factors = new double[BasicFlatElements.Count];
         for (int e = 0; e < factors.Length; e++)
         {
@@ -2473,7 +2520,7 @@ public static class AffixStatCalculator
     /// 「元素伤害」适用于火 / 冰 / 电；「近战 / 投射物 / 范围 / 引导 / 直射…」等标签类伤害按所选技能的标签判断；
     /// 持续 / 点燃 / 凋零 / 创伤 / 恶化 / 异常等非击中伤害与召唤物 / 魔灵 / 智械 / 哨卫等归属伤害不适用；无法识别的标签保守不计入。
     /// </summary>
-    public static bool ExtraDamageLabelApplies(string label, Skill? skill, bool isAttack, out bool[] elements)
+    public static bool ExtraDamageLabelApplies(string label, Skill? skill, bool isAttack, out bool[] elements, bool isTangleSkill = false)
     {
         bool[] mask = new bool[BasicFlatElements.Count];
         elements = mask;
@@ -2560,7 +2607,7 @@ public static class AffixStatCalculator
             string tag = label.EndsWith("技能伤害", StringComparison.Ordinal)
                 ? label[..^"技能伤害".Length]
                 : label.EndsWith("伤害", StringComparison.Ordinal) ? label[..^"伤害".Length] : string.Empty;
-            if (tag.Length > 0 && skill.HasTag(tag))
+            if (tag.Length > 0 && (skill.HasTag(tag) || (isTangleSkill && tag == TangleResolver.TangleTag)))
             {
                 SetAll();
                 return true;
@@ -2587,6 +2634,38 @@ public static class AffixStatCalculator
     private static readonly Regex TraumaDamageRegex = BuildDamageRowRegex("创伤伤害", "创伤");
     private static readonly Regex GeneralDamagePercentRegex = BuildPercentRegex("伤害");
     private static readonly Regex ExtraDamageBonusRegex = BuildExtraDamageBonusRegex();
+
+    /// <summary>「纠缠伤害加深」自定义分组标签与正则（后缀「加深」不匹配通用伤害正则，需单独识别）。</summary>
+    public const string TangleDeepenCustomLabel = "纠缠伤害加深";
+    private static readonly Regex TangleDeepenRegex = new(
+        @"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*(?<pct>%)\s*(?<label>纠缠伤害加深)(?![\u4e00-\u9fff])",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    /// <summary>
+    /// 收集词缀列表中全部「+N% 纠缠伤害加深」来源贡献（区间取上限、天赋按点数放大、排除召唤物/魔灵）。
+    /// 返回项 <see cref="StatAffixContribution.Kind"/> 为 <see cref="StatAffixContributionKind.Percent"/>、
+    /// <see cref="StatAffixContribution.CustomLabel"/> 为「纠缠伤害加深」，供明细按同一分组求和展示与逐条展开；
+    /// 乘区计算处将各来源 <see cref="StatAffixContribution.TotalValue"/> 相加后只乘一次 (1 + 合计%÷100)。
+    /// </summary>
+    public static List<StatAffixContribution> CollectTangleDeepenContributions(BuildAffixList list)
+    {
+        var result = new List<StatAffixContribution>();
+        if (list is null) return result;
+
+        SegmentItem[] segments = MaterializeSegments(list);
+        foreach (SegmentItem item in segments)
+        {
+            if (!HasPercentDamageText(item.Segment)) continue;
+            foreach (Match m in TangleDeepenRegex.Matches(item.Segment))
+            {
+                if (!TryGetSignedValue(item.Segment, m, out double value) || value == 0) continue;
+                if (IsExcludedClause(item.Segment, m, "召唤物", "魔灵")) continue;
+                result.Add(CreateContribution(item, StatAffixContributionKind.Percent, value) with { CustomLabel = TangleDeepenCustomLabel });
+            }
+        }
+
+        return result;
+    }
     private static readonly Regex CastSpeedPercentRegex = BuildPercentRegex("(?:额外)?" + CastSpeedLabel);
 
     // 「其他」分组：仅匹配通用标签（前后不得紧邻汉字，以排除「坚固魔力封印补偿」「战吼技能冷却回复速度」「地面技能持续时间」等专属词缀）
@@ -3055,7 +3134,7 @@ public static class AffixStatCalculator
     /// 天赋点数照常放大。条件分句按配置判定：含「近处」需 <paramref name="isNearEnemy"/>，含「对被诅咒」需 <paramref name="hasCurseSource"/>。
     /// </summary>
     public static List<StatAffixContribution> CollectTaggedNormalDamageContributions(
-        BuildAffixList list, Skill? selectedSkill, bool isNearEnemy, bool hasCurseSource)
+        BuildAffixList list, Skill? selectedSkill, bool isNearEnemy, bool hasCurseSource, bool isTangleSkill = false)
     {
         var result = new List<StatAffixContribution>();
         if (selectedSkill is null || list is null)
@@ -3101,7 +3180,7 @@ public static class AffixStatCalculator
                 string tag = label.EndsWith("技能伤害", StringComparison.Ordinal)
                     ? label[..^"技能伤害".Length]
                     : label.EndsWith("伤害", StringComparison.Ordinal) ? label[..^"伤害".Length] : string.Empty;
-                if (tag.Length == 0 || !selectedSkill.HasTag(tag))
+                if (tag.Length == 0 || !(selectedSkill.HasTag(tag) || (isTangleSkill && tag == TangleResolver.TangleTag)))
                 {
                     continue;
                 }
@@ -3140,7 +3219,8 @@ public static class AffixStatCalculator
         IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats,
         Skill? selectedSkill,
         bool isNearEnemy,
-        bool hasCurseSource)
+        bool hasCurseSource,
+        bool isTangleSkill = false)
     {
         ArgumentNullException.ThrowIfNull(stats);
 
@@ -3181,7 +3261,7 @@ public static class AffixStatCalculator
 
         if (list is not null)
         {
-            Append(CollectTaggedNormalDamageContributions(list, selectedSkill, isNearEnemy, hasCurseSource));
+            Append(CollectTaggedNormalDamageContributions(list, selectedSkill, isNearEnemy, hasCurseSource, isTangleSkill));
         }
 
         double total = contributions.Sum(c => c.TotalValue);
@@ -3192,7 +3272,7 @@ public static class AffixStatCalculator
             "词缀条数", "匹配的非额外伤害词缀条数（天赋按投入点数放大数值）", contributions.Count + " 条",
             "普通增伤合计", "通用「伤害」+ 法术伤害 + 攻击伤害 + 匹配当前技能标签的普通伤害百分点相加", text,
             "总伤害加成", "非额外伤害百分点直接相加（额外伤害见「额外伤害加成」行）",
-            "公式：伤害加成 = 通用「伤害」非额外% + 「法术伤害」非额外% + 「攻击伤害」非额外% + 匹配当前技能标签的普通伤害（如投射物 / 近战伤害）非额外%，全部百分点直接相加。不含「额外」伤害词缀（计入「额外伤害加成」）；元素专项普通增伤（如火焰 / 冰冷 / 物理伤害加成）在基础点伤加成后点伤中结算，不并入本行。",
+            "公式：伤害加成 = 通用「伤害」非额外% + 「法术伤害」非额外% + 「攻击伤害」非额外% + 匹配当前技能标签的普通伤害（如投射物 / 近战伤害；被法术纠缠辅助的纠缠技能还适配「纠缠伤害」）非额外%，全部百分点直接相加。不含「额外」伤害词缀与「伤害加深」（计入「额外伤害加成」行）；元素专项普通增伤（如火焰 / 冰冷 / 物理伤害加成）在基础点伤加成后点伤中结算，不并入本行。",
             "当前词缀列表中暂无匹配的非额外伤害词缀。",
             contributions);
     }
@@ -3311,12 +3391,12 @@ public static class AffixStatCalculator
         string valueText = Num(tangle.ActiveCount);
         return new StatAffixResult(
             CalcAffixStatRow.TangleCount, "纠缠数量", valueText, tangle.ActiveCount, tangle.CapBonus, 0, 1,
-            "基础纠缠数量上限", $"{tangle.BaseCap} 个", "官方机制：纠缠基础数量上限为 2 个，最大数量上限为 4 个；基础对单附着 1 个",
-            "数量上限加成", "词缀「+N 纠缠数量上限」合计（含哨卫上限转换，天赋按点数放大）", Signed(tangle.CapBonus) + " 个",
-            "对单可附着数", $"基础附着 1 + 额外附着 {tangle.ExtraAttachBonus} = {tangle.AttachLimitPerEnemy} 个（未按总上限截断）", $"{tangle.AttachLimitPerEnemy} 个",
-            "激活纠缠数量", $"min(有效上限 {tangle.Cap}, 对单可附着 {tangle.AttachLimitPerEnemy}) = {tangle.ActiveCount} 个（按满纠缠模拟）",
-            "公式：有效纠缠数量上限 = clamp(2 + Σ「+N 纠缠数量上限」, 0, 4)；对单可附着纠缠数 = 1 + Σ「你可以对敌人附着 N 个额外纠缠」；行值（激活纠缠数量）= min(有效纠缠数量上限, 对单可附着数)。「每有 1 个激活纠缠，…」词缀与辅助（如纠缠聚势）均按该激活纠缠数量放大后计入对应增伤行。",
-            "当前按基础纠缠数量与对单附着计算（无额外数量上限或额外附着词缀）。",
+            "基础怪物附身", $"{TangleResolver.BaseAttachPerEnemy} 个", "默认对单怪物附身 1 个纠缠（点出奇幻莫测「你可以对敌人附着 1 个额外纠缠」后再 +1）",
+            "额外附着合计", "词缀「你可以对敌人附着 N 个额外纠缠」合计（奇幻莫测、项链前缀等）", Signed(tangle.ExtraAttachBonus) + " 个",
+            "怪物可附身数量", $"基础附身 {TangleResolver.BaseAttachPerEnemy} + 额外附着 {tangle.ExtraAttachBonus} = {tangle.AttachLimitPerEnemy} 个（不按数量上限截断）", $"{tangle.AttachLimitPerEnemy} 个",
+            "激活纠缠数量", $"激活纠缠数量 = 怪物可附身的纠缠数量 = {tangle.ActiveCount} 个（纠缠数量上限 {tangle.Cap} 仅作参考，不影响伤害）",
+            "公式：怪物可附身纠缠数 = 基础附身 1 + Σ「你可以对敌人附着 N 个额外纠缠」；激活纠缠数量 = 怪物可附身纠缠数量（默认 1，奇幻莫测等额外附着 +N），纠缠数量上限不影响伤害（不截断激活数）。「每有 1 个激活纠缠，…」词缀与辅助（如纠缠聚势）按该激活纠缠数量放大后计入对应增伤行。明细中「纠缠数量上限」贡献仅展示数量上限词条来源，不参与行值计算。",
+            "当前无额外附着词缀：默认怪物附身 1 个、激活纠缠数量为 1（点出奇幻莫测后变为 2）。",
             contributions,
             ActualValue: tangle.ActiveCount);
     }

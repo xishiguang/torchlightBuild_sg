@@ -131,7 +131,8 @@ public static class DpsCalculator
         SupportDamageResult? supportDamage = null,
         CurseDamageTakenResult? curseTaken = null,
         double galeExtraFactor = 1.0,
-        IReadOnlyList<StatAffixContribution>? galeContributions = null)
+        IReadOnlyList<StatAffixContribution>? galeContributions = null,
+        bool isTangleSkill = false)
     {
         ArgumentNullException.ThrowIfNull(list);
         ArgumentNullException.ThrowIfNull(basicFlat);
@@ -186,7 +187,7 @@ public static class DpsCalculator
         StatAffixResult genericRow = stats[CalcAffixStatRow.DamageBonus];
         StatAffixResult typeRow = stats[isAttack ? CalcAffixStatRow.AttackDamage : CalcAffixStatRow.SpellDamage];
         List<StatAffixContribution> taggedNormalContribs = AffixStatCalculator.CollectTaggedNormalDamageContributions(
-            list, selectedSkill, isNearEnemy, hasCurseSource);
+            list, selectedSkill, isNearEnemy, hasCurseSource, isTangleSkill);
         double taggedNormalSum = taggedNormalContribs.Sum(c => c.TotalValue);
         double genericPct = genericRow.ResultValue + typeRow.FlatTotal + taggedNormalSum;
         var genericContribs = new List<StatAffixContribution>();
@@ -202,7 +203,7 @@ public static class DpsCalculator
         double critExpectation = 1 + (critChance / 100.0) * Math.Max(0, critDamage / 100.0 - 1);
 
         // 额外乘区：按技能类型与元素筛选（含双倍几率、祝福通用额外伤害与英雄特性贡献）
-        AffixStatCalculator.ExtraDamageFilterResult extra = AffixStatCalculator.ComputeExtraDamageByElement(list, selectedSkill, blessings, traitEffects);
+        AffixStatCalculator.ExtraDamageFilterResult extra = AffixStatCalculator.ComputeExtraDamageByElement(list, selectedSkill, blessings, traitEffects, isTangleSkill);
 
         // 技能等级额外增伤：实际等级超过 20 级时按 21~30 级每级 ×1.10、31 级及以上每级 ×1.08 叠乘（该技能与其召唤物同享）
         // 主属性点转化为额外伤害：技能标签包含力量 / 敏捷 / 智慧时，对应属性行最终值每点提供 +0.5% 额外伤害（独立乘入额外乘区）

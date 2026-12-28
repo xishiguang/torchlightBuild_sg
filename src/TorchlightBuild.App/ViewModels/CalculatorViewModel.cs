@@ -295,7 +295,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             LinkedStat(DetailStatKind.Intelligence, "智慧", "#58C6FF", "智慧：基础智慧 + 固定智慧词缀后乘百分比提高"),
             LinkedStat(DetailStatKind.Dexterity, "敏捷", "#58D6A4", "敏捷：基础敏捷 + 固定敏捷词缀后乘百分比提高"),
             LinkedStat(DetailStatKind.DamageBonus, "伤害加成", "#E8C478", MergedDamageBonusToolTip),
-            LinkedStat(DetailStatKind.ExtraDamageBonus, "额外伤害加成", "#E8C478", "额外伤害加成：通用与各类型（法术/攻击/腐蚀等）「额外伤害」词缀独立相乘，并计入当前主技能辅助技能（如法术集中、散射、法术纠缠、纠缠聚势）的额外伤害词条与双倍几率独立乘区（双倍几率上限 100%，折算增益最多 +100%）"),
+            LinkedStat(DetailStatKind.ExtraDamageBonus, "额外伤害加成", "#E8C478", "额外伤害加成：通用与各类型（法术/攻击/腐蚀等）「额外伤害」词缀独立相乘，并计入当前主技能辅助技能（如法术集中、散射、法术纠缠、纠缠聚势）的额外伤害词条、双倍几率独立乘区（双倍几率上限 100%，折算增益最多 +100%）与纠缠技能的「纠缠伤害加深」独立乘区（同类加深百分点相加后作为一个乘区，展开「纠缠伤害加深」分组查看来源）"),
             LinkedStat(DetailStatKind.DoubleDamageChance, "双倍几率", "#E8C478", "双倍几率：双倍伤害几率词缀百分点相加、上限 100%；伤害独立乘区 = 1 + 双倍几率 ÷ 100（最高 ×2），同时计入额外伤害加成"),
             LinkedStat(DetailStatKind.CastsPerSecond, "每秒施法速度", "#7C8CFF", "每秒施法速度 = 所选技能基础施法速度 ×（1 + 提高%）× 额外乘区"),
             LinkedStat(DetailStatKind.CastSpeedBonus, "施法速度加成", "#7C8CFF", "施法速度加成：非额外施法速度与攻击与施法速度百分比合计"),
@@ -2408,14 +2408,30 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     }
 
     private const string MergedDamageBonusToolTip =
-        "伤害加成（已合并法术伤害 / 攻击伤害等非额外增伤）：通用「伤害」非额外% + 法术伤害非额外% + 攻击伤害非额外% + 匹配当前技能标签的普通伤害（如投射物 / 近战伤害）非额外%，百分点直接相加；不含「额外」伤害词缀（见「额外伤害加成」），元素专项普通增伤在基础点伤加成后点伤中结算";
+        "伤害加成（已合并法术伤害 / 攻击伤害等非额外增伤）：通用「伤害」非额外% + 法术伤害非额外% + 攻击伤害非额外% + 匹配当前技能标签的普通伤害（如投射物 / 近战伤害；被法术纠缠辅助的纠缠技能还包含「纠缠伤害」）非额外%，百分点直接相加；不含「额外」伤害词缀与「伤害加深」（见「额外伤害加成」），元素专项普通增伤在基础点伤加成后点伤中结算";
 
     private StatAffixResult BuildMergedDamageBonusResult()
     {
         Skill? selectedSkill = SelectedSkill is { } sel ? SkillDatabase.Default.Find(sel.SkillId) : null;
         bool hasCurseSource = CurseDamageResolver.ResolveHasCurseSource(_lastAffixList, HasActiveCurseSkillInRows());
+        bool isTangleSkill = false;
+        if (selectedSkill is not null && SelectedSkill is { } selVm)
+        {
+            bool hasSpellTangle = false;
+            for (int s = 0; s < 5; s++)
+            {
+                if (TangleResolver.IsSpellTangleSupportId(_state.Skills.GetSupport(false, selVm.RowIndex, s)))
+                {
+                    hasSpellTangle = true;
+                    break;
+                }
+            }
+
+            isTangleSkill = selectedSkill.HasTag(TangleResolver.TangleTag) || hasSpellTangle;
+        }
+
         return AffixStatCalculator.BuildMergedNormalDamageBonusRow(
-            _lastAffixList, _statResults, selectedSkill, _state.IsNearEnemyCombat, hasCurseSource);
+            _lastAffixList, _statResults, selectedSkill, _state.IsNearEnemyCombat, hasCurseSource, isTangleSkill);
     }
 
     private void ApplyStatAffixDetail(StatAffixResult res, string accentHex, string? groupLabelOverride = null)
@@ -2937,7 +2953,9 @@ public sealed class DetailContributionGroupViewModel : ObservableObject
                 SummaryValueText = formatted;
                 SummaryHint = kindLabel == "元素增伤"
                     ? "各元素增伤百分点合计（实际按对应元素分别加成；点击展开查看来源）"
-                    : "同类词缀合计最终数值（点击展开查看每条来源）";
+                    : kindLabel == AffixStatCalculator.TangleDeepenCustomLabel
+                        ? "纠缠伤害加深独立乘区：各来源百分点相加后作为一个乘区 ×(1 + 合计% ÷ 100)，仅对纠缠技能生效（点击展开查看每条来源）"
+                        : "同类词缀合计最终数值（点击展开查看每条来源）";
             }
         }
         else if (items.Count == 1)

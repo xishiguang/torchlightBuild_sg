@@ -115,8 +115,10 @@ public static class CalculatorComputation
         // 当前主技能辅助增伤/投射物数量、诅咒来源判定（只作用于当前主技能或全局条件判定，不把辅助文本塞进全局词缀列表）
         bool hasCurseSource = CurseDamageResolver.ResolveHasCurseSource(list, input.HasActiveCurseSkill);
         TangleSnapshot tangle = TangleResolver.Resolve(list);
+        // 被法术纠缠辅助的技能视为纠缠技能（适配所有「纠缠」增伤；激活纠缠数量 = 怪物可附身数量）
+        bool isTangleSkill = TangleResolver.IsTangleSkill(input.SelectedSkill, resolvedSupports);
         SupportDamageResult supportDamage = SupportDamageResolver.Resolve(
-            resolvedSupports, input.SelectedSkill, hasCurseSource, input.IsNearEnemyCombat, tangle.ActiveCount);
+            resolvedSupports, input.SelectedSkill, hasCurseSource, input.IsNearEnemyCombat, tangle.ActiveCount, isTangleSkill);
 
         // 伤害幸运 / 特别幸运：配置项 + 特性 + 词缀列表 + 当前所选主动技能及其挂载辅助技能文本
         var luckTexts = new List<string>();
@@ -145,7 +147,8 @@ public static class CalculatorComputation
         IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats = AffixStatCalculator.Calculate(
             list, input.Strength, input.Intelligence, input.Dexterity, input.SelectedSkill, selectedSkillLevel,
             blessings, input.Weapon, traitEffects, luck,
-            supportDamage.ProjectileCountBonus, supportDamage.ProjectileCountContributions, supportDamage);
+            supportDamage.ProjectileCountBonus, supportDamage.ProjectileCountContributions, supportDamage,
+            isTangleSkill);
         SurvivalValueResult survival = SurvivalValueCalculator.Calculate(
             stats[CalcAffixStatRow.Armor].ResultValue, resistances, list, life.RoundedMaxLife + shield.RoundedMaxShield,
             blessings, traitEffects.DamageReduction, block);
@@ -199,7 +202,7 @@ public static class CalculatorComputation
             supportDamage,
             CurseDamageResolver.ResolveCurseTaken(list, hasCurseSource),
             ResolveGaleExtraFactor(list, stats, input.SelectedSkill, out List<StatAffixContribution> galeContribs),
-            galeContribs);
+            galeContribs, isTangleSkill);
         // 连续攻击是通用底层概念：平均额外攻击次数 × 连续攻击计数伤害倍率 × 连续攻击攻速 / 自带辅助等统一折进 DPS。
         dps = dps with { TotalDps = dps.TotalDps * multistrike.DamageMultiplier };
 

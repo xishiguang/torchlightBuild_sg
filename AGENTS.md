@@ -1508,9 +1508,9 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
   - **不会重复计入 DPS**：`DpsCalculator` 不读取 `ExtraDamageBonus` 行（额外乘区来自 `ComputeExtraDamageByElement` + `supportDamage.ElementExtraFactors`）。行标签适用性沿用 `SupportDamageResolver` 中的 `ExtraDamageLabelApplies`（按当前主技能过滤，如法术集中的「法术伤害」不对纯攻击技能计入）。
 - **纠缠数量模型（`TangleResolver` + `TangleSnapshot`，Core/Calculation/TangleResolver.cs）**：
   - 官方规则：纠缠基础数量上限为 2、最大数量上限为 4；基础对单附着 1 个，「你可以对敌人附着 N 个额外纠缠」增加对单可附着数，未吸附到敌人的纠缠视为未激活。按满纠缠（已创建至可附着上限）模拟。
-  - 公式：`有效纠缠数量上限 Cap = clamp(2 + Σ「+N 纠缠数量上限」+ 哨卫上限转换, 0, 4)`；`对单可附着数 = 1 + Σ额外附着`；`激活纠缠数 ActiveCount = min(Cap, 对单可附着数)`。
+  - 公式（**已被第 43 节 2026-12-29 用户新口径取代**）：~~`激活纠缠数 ActiveCount = min(Cap, 对单可附着数)`~~ → 现行口径为 `对单可附着数 = 1 + Σ额外附着`，`激活纠缠数 ActiveCount = 对单可附着数`（`Cap = clamp(2 + CapBonus, 0, 4)` 仅作展示，不影响伤害）。
   - 排除「召唤物/魔灵」归属与「每拥有 / 每有 / 等同于」条件分句（避免把「每拥有 +1 哨卫数量上限，+1 纠缠数量上限」误作固定 +1；哨卫转换按词缀中实际「+N 哨卫数量上限」净增量 × 转换倍率另算）；词缀 `TierBadge` 形如 `N/M 点` 时按投入点数放大。
-  - 计算页「其他」分组新增「纠缠数量」行（`CalcAffixStatRow.TangleCount` 枚举末尾、`DetailStatKind.TangleCount`、`LinkedCalcRowMap` 同步），行值显示 `ActiveCount`，4 卡展示基础上限 2、上限加成、对单可附着数、激活纠缠数及来源明细。
+  - 计算页「其他」分组新增「纠缠数量」行（`CalcAffixStatRow.TangleCount` 枚举末尾、`DetailStatKind.TangleCount`、`LinkedCalcRowMap` 同步），行值显示 `ActiveCount`；4 卡内容按第 43 节新口径展示（基础怪物附身 1、额外附着合计、怪物可附身数量、激活纠缠数量，数量上限仅参考）。
 - **「每有 1 个激活纠缠，…」按激活纠缠数放大**：
   - `MaterializeSegments` 中对 `TangleResolver.IsPerActiveTangleSegment(segment)` 的分段乘上 `StackScale = ActiveCount`（`ActiveCount <= 0` 跳过），与祝福 `StackScale` 同链路；因此装备/天赋词缀（如恶意缠绵「每有 1 个激活纠缠，+(150-180) 法术暴击值，暴击时额外 +(18-23)% 伤害」）在「额外伤害加成」「法术暴击率」以及 DPS 的 `ComputeExtraDamageByElement` 与暴击期望中同步按激活纠缠数放大（同来源数值先相加为一个乘区，与祝福层数放大口径一致）。
   - `SupportDamageResolver.Resolve` 新增可选参数 `int activeTangleCount = 1`（默认 1 保持旧调用行为）：含「每有 1 个激活纠缠」的辅助行数值乘 `activeTangleCount` 后作为一个独立乘区计入（纠缠聚势不再只算 1 层），贡献 `TierBadge` 显示 `Lv.X · N 个纠缠`。`CalculatorComputation` 传入 `tangle.ActiveCount`，保证 DPS 与「额外伤害加成」行数值一致。
@@ -1588,3 +1588,37 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
 - **验证**（按 1.1 节标准模板 `计算模板/全T2月1.json`，真实 WPF `Window` 挂载 `CalculatorView` 实测）：
   - 修复前：展开「额外」后 `CanContentScroll=True`，`ExtentH=4 / ViewportH=1`，`LineDown×3` 后 `VerticalOffset=1.00`，`PageDown` 后仍为 `1.00`，`ScrollToBottom` 后仍为 `1.00`（无法向下查看展开组内部）。
   - 修复后：`CanContentScroll=False`，`ExtentH=801.1 / ViewportH=385.2 / ScrollableH=415.9`（单位均为像素），`LineDown×3` 平滑移动 `48px`，`PageDown` 翻页到 `415.9`，任意偏移与 `ScrollToBottom` 均准确到位。全量 **899 项**测试通过，桌面单文件 exe 已更新。
+
+## 43. 纠缠体系增伤与「法术纠缠 → 纠缠技能」核心规则（2026-12-29）
+
+> 用户要求（原文）：「计算明细中目前缺少纠缠体系的增伤，纠缠体系增伤规则如下，这些规则要写到核心里：被法术纠缠辅助的技能视为纠缠技能，他能适配所有“纠缠”增伤，同时他计算伤害的时候要计算怪物附加的纠缠数量，默认怪物附身1，点出奇幻莫测后再+1. 同时激活纠缠数量等于怪物可附身的纠缠数量。 纠缠数量上限不影响伤害」。
+> 本节为纠缠伤害计算的最高优先级口径，覆盖第 34 节中 `ActiveCount = min(Cap, 对单可附着数)` 的旧公式。
+
+### 43.1 纠缠技能判定与「纠缠」标签适配
+
+- **判定**：辅助技能「法术纠缠」（id `Spell_Tangle`，`TangleResolver.SpellTangleSupportId`）辅助的主动技能视为**纠缠技能**（`TangleResolver.IsTangleSkill(skill, resolvedSupports)`；若技能自带「纠缠」标签也算）。`CalculatorComputation.Compute` 对当前所选主技能与其挂载辅助（`resolvedSupports`）计算一次 `isTangleSkill` 并透传到 `AffixStatCalculator.Calculate`、`DpsCalculator.Calculate`、`SupportDamageResolver.Resolve`；`CalculatorViewModel.BuildMergedDamageBonusResult` 按当前所选行辅助槽（`_state.Skills.GetSupport`）计算 `isTangleSkill` 供「伤害加成」合并行展示。
+- **适配所有「纠缠」增伤**（`isTangleSkill = true` 时把「纠缠」视为技能已拥有的标签）：
+  - **「纠缠伤害」普通增伤**（如神格小型天赋 `+9% 纠缠伤害 / +5% 纠缠持续时间`）：`CollectTaggedNormalDamageContributions(..., isTangleSkill)` 匹配标签 `纠缠` → 计入普通增伤池（`DpsCalculator` 的 `genericPct` 与 `genericContribs`，以及计算页「伤害加成」合并行与明细）。非纠缠技能不匹配「纠缠伤害」。
+  - **「额外 …纠缠伤害」额外增伤**（若存在）：`ExtraDamageLabelApplies(label, skill, isAttack, out elements, isTangleSkill)` 在标签提取 `tag == "纠缠"` 且 `isTangleSkill` 时适用（全部元素）；`ExtraDamageLabelApplies` 原有中文标签排除项（受到 / 持续 / 召唤物等）保持不变。
+  - **「纠缠伤害加深」**：见 43.2。
+- **每有 1 个激活纠缠放大**：`MaterializeSegments` 对「每有 1 个激活纠缠，…」分段乘 `StackScale = ActiveCount`，`SupportDamageResolver` 对「纠缠聚势」等含「每有 1 个激活纠缠」的辅助按 `activeTangleCount`（= `tangle.ActiveCount`）放大，二者均使用本节新 `ActiveCount`。
+
+### 43.2 怪物附身、激活纠缠数量与纠缠伤害加深
+
+- **怪物附身与激活纠缠数量（`TangleResolver`）**：
+  - 基础怪物附身 `BaseAttachPerEnemy = 1`（默认对单怪物附身 1 个纠缠）。
+  - `ExtraAttachBonus` = Σ「你可以对敌人附着 N 个额外纠缠」（如知识之神 12 点核心天赋「奇幻莫测」`+1`、项链至臻前缀「你可以对敌人附着 1 个额外纠缠」`+1`；保留召唤物/魔灵与条件分句排除）。
+  - 怪物可附身纠缠数量（对单可附着数）`AttachLimitPerEnemy = max(0, 1 + ExtraAttachBonus)`。默认 1，点出奇幻莫测后为 2（标准模板 `全T2月1.json` 已点奇幻莫测 → 激活纠缠数量 = 2）。
+  - **激活纠缠数量 `ActiveCount = AttachLimitPerEnemy`**（等于怪物可附身的纠缠数量），**不按纠缠数量上限 `Cap` 截断**。
+  - `Cap = clamp(2 + CapBonus, 0, 4)` 与 `CapBonus` 仍在 `TangleSnapshot` 中解析保留，但**仅作信息参考展示，不影响激活纠缠数量、不影响任何伤害**（多堆数量上限不加伤害，压低上限也不减伤害）。「其他 · 纠缠数量」行值 = `ActiveCount`，4 卡改为：基础怪物附身 1 / 额外附着合计 / 怪物可附身数量 / 激活纠缠数量。
+  - **本次未纳入**：未激活（未附着到怪物的）纠缠数量模拟与「似曾相识 / 纠缠同调」等按未激活纠缠增伤的特殊机制（用户本次未指定口径，后续需要时再确认）。
+- **纠缠伤害加深（`+#% 纠缠伤害加深`）——独立乘区**：
+  - 来源：法杖 / 锡杖至臻后缀（T2 如 `+(40-50)%`、`+(80-100)% 纠缠伤害加深`）、项链至臻前缀第二行（`你可以对敌人附着 1 个额外纠缠\n+(20-25)% 纠缠伤害加深`）、传奇装备「旧怨」等。通用伤害正则因负向前瞻不含「伤害加深」，故由专用正则 `TangleDeepenRegex` 解析（区间取上限、天赋按点数放大、排除召唤物/魔灵；走 `MaterializeSegments` 支持「每有 1 个激活纠缠」叠乘）。
+  - 适用与计算：仅对**纠缠技能**生效（非纠缠技能不享受）。各来源加深百分点**相加**后作为一个独立乘区 `deepenFactor = max(0, 1 + Σ加深% ÷ 100)`，**只乘一次**，不逐条相乘，也不并入普通增伤池。
+  - **DPS**：`ComputeExtraDamageByElement(..., isTangleSkill)` 在 `isTangleSkill` 时把加深汇总为单条 `Extra` 汇总贡献（`ItemTitle = "纠缠伤害加深"`）加入各元素乘区列表，`DpsCalculator` 各元素 `extraFactor` 自动乘入该独立乘区一次，并计入秒伤明细来源。
+  - **计算明细（「额外伤害加成」行与弹窗）**：`AffixStatCalculator.Calculate(..., isTangleSkill)` 把 `tangleDeepenSources`（`isTangleSkill` 时的全部加深来源）传给 `CalcExtraDamageBonusRow`：行乘区 = 纯额外词缀乘积 `extraFactor` × 双倍几率 `doubleFactor` × `deepenFactor`；`deepenSources` 以 `Kind = Percent` + `CustomLabel = "纠缠伤害加深"` 逐条放进明细 `Contributions`，使明细弹窗出现独立的 **「纠缠伤害加深」合并分组**（组头显示加深合计 `+N%`），点击展开可查看每一条来源装备/天赋，滚动正常。
+
+### 43.3 测试与验证
+
+- 新增 `tests/TorchlightBuild.Core.Tests/TangleSystemDamageTests.cs` **5 个 `[Fact]`**：法术纠缠赋予纠缠技能身份并适配 `+9% 纠缠伤害`（进普通池与合并行、DPS 按普通池放大）；默认激活 1、奇幻莫测后 2、数量上限 0~4 均不改变激活数与 DPS、每激活纠缠词缀按新激活数放大；纠缠伤害加深作为单乘区（×1.70 而非逐条乘积）仅对纠缠技能进额外行与 DPS（DPS 比值严格 1.70）且不进普通池；`ExtraDamageLabelApplies` 纠缠标签判断；项链双行前缀（额外附着 + 加深）同时解析且多条额外附着叠加正确。
+- 全量 **904 项**测试通过（原 899 + 新增 5），Release 构建 0 警告 0 错误；按标准模板 `计算模板/全T2月1.json` 验证模板默认含法术纠缠（激活纠缠 = 2）且注入 T2 纠缠加深词缀后额外伤害加成明细出现可展开的「纠缠伤害加深」分组、DPS 同步放大。桌面单文件 exe 已更新。
