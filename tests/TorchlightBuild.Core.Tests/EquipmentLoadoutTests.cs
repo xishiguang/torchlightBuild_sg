@@ -944,15 +944,17 @@ public class EquipmentLoadoutTests
     [Fact]
     public void Legendary_Placeholder_Has_No_Roll_And_SetRollValues_Normalizes_Input()
     {
+        // 现有传奇装备的占位文本行均已带候选词缀池（真实词缀可 roll）；纯占位行用自定义定义验证「无候选、不可 roll」的防御路径
         var loadout = new EquipmentLoadout(Db);
-        LegendaryEquipmentDefinition def = LegendaryEquipmentDatabase.Default.Items
-            .First(l => l.Entries.Any(e => e.IsPlaceholder && !e.HasChoiceOptions)
-                && l.Entries.Any(e => e.Affix is { } a && a.T1.HasRange));
+        LegendaryEquipmentDefinition def = BuildPurePlaceholderDefinition();
         EquipmentInstance inst = loadout.AddLegendary(def);
-        int placeholderIdx = def.Entries.ToList().FindIndex(e => e.IsPlaceholder && !e.HasChoiceOptions);
+        int placeholderIdx = 0;
+        Assert.True(def.Entries[placeholderIdx].IsPlaceholder);
+        Assert.False(def.Entries[placeholderIdx].HasChoiceOptions);
         Assert.False(inst.SetLegendaryEntryRoll(placeholderIdx, 0, 1));
         Assert.False(inst.SetLegendaryEntryRollValues(placeholderIdx, new[] { 1.0 }));
         Assert.Empty(inst.LegendaryEntryRollValuesAt(placeholderIdx));
+        Assert.False(inst.SetLegendaryEntryTier(placeholderIdx, LegendaryAffixTier.CorrodedTier));
 
         int affixIdx = Enumerable.Range(0, def.Entries.Count).First(i => def.Entries[i].Affix is { } a && a.T1.HasRange);
         LegendaryAffixTier tier = def.Entries[affixIdx].Affix!.T1;
@@ -1020,12 +1022,125 @@ public class EquipmentLoadoutTests
         Assert.Equal("你拥有 30 级精密 暴虐", copy.LegendaryAffixLines[0]);
         Assert.Equal("你拥有 27 级精密 激进号令", inst.LegendaryAffixLines[0]);
 
-        // 普通占位词条不支持候选选择
-        LegendaryEquipmentDefinition other = LegendaryEquipmentDatabase.Default.Find("bodhi-girdle")!;
-        EquipmentInstance otherInst = loadout.AddLegendary(other);
-        int pureIdx = other.Entries.ToList().FindIndex(e => e.IsPlaceholder && !e.HasChoiceOptions);
-        Assert.False(otherInst.SetLegendaryEntryChoice(pureIdx, 0));
-        Assert.Equal(-1, otherInst.LegendaryEntryChoiceIndexAt(pureIdx));
+        // 无候选池的纯占位词条不支持候选选择；固定词缀同样不支持
+        LegendaryEquipmentDefinition plain = BuildPurePlaceholderDefinition();
+        EquipmentInstance plainInst = loadout.AddLegendary(plain);
+        Assert.False(plainInst.SetLegendaryEntryChoice(0, 0));
+        Assert.Equal(-1, plainInst.LegendaryEntryChoiceIndexAt(0));
+        Assert.False(inst.SetLegendaryEntryChoice(1, 0));
+        Assert.Equal(-1, inst.LegendaryEntryChoiceIndexAt(1));
+    }
+
+    [Fact]
+    public void Pentagram_Placeholder_ChoiceOptions_Are_Selectable_As_Roll()
+    {
+        var loadout = new EquipmentLoadout(Db);
+        LegendaryEquipmentDefinition def = LegendaryEquipmentDatabase.Default.Find("pentagram-astrolabe")!;
+        Assert.Equal(5, def.PlaceholderCount);
+        Assert.Equal(0, def.AffixCount);
+        Assert.Equal(10, def.ChoiceAffixCount);
+        Assert.All(def.Entries, e =>
+        {
+            Assert.True(e.IsPlaceholder);
+            Assert.True(e.HasChoiceOptions);
+            Assert.Equal(2, e.ChoiceOptions.Count);
+        });
+
+        // 5 行占位文本各自独立选择候选；默认选第 0 条候选的 T1 满值（各行元素不同）
+        string[] expectedAttackT1 =
+        {
+            "攻击附加 7 - 9 点物理伤害",
+            "攻击附加 7 - 9 点火焰伤害",
+            "攻击附加 7 - 9 点闪电伤害",
+            "攻击附加 7 - 9 点冰冷伤害",
+            "攻击附加 7 - 9 点腐蚀伤害",
+        };
+        EquipmentInstance inst = loadout.AddLegendary(def);
+        for (int i = 0; i < def.Entries.Count; i++)
+        {
+            Assert.Equal(0, inst.LegendaryEntryChoiceIndexAt(i));
+            Assert.Equal("1", inst.LegendaryEntryTierAt(i));
+            Assert.Equal("T1", inst.LegendaryEntryTierLabelAt(i));
+            Assert.Equal(expectedAttackT1[i], inst.LegendaryAffixLines[i]);
+        }
+
+        // 改选法术候选不影响其它占位行
+        Assert.True(inst.SetLegendaryEntryChoice(0, 1));
+        Assert.Equal(1, inst.LegendaryEntryChoiceIndexAt(0));
+        Assert.Equal("51521411", inst.LegendaryEntryChoiceModifierIdAt(0));
+        Assert.Equal("法术附加 7 - 9 点物理伤害", inst.LegendaryAffixLines[0]);
+        Assert.Equal(0, inst.LegendaryEntryChoiceIndexAt(1));
+        Assert.Equal("攻击附加 7 - 9 点火焰伤害", inst.LegendaryAffixLines[1]);
+
+        // 候选词缀可 roll（两个数值项）：负数 / NaN / 越界 / 非法下标的行为与固定词缀一致
+        Assert.False(inst.SetLegendaryEntryRoll(0, 0, double.NaN));
+        Assert.False(inst.SetLegendaryEntryRoll(0, 2, 1));
+        Assert.False(inst.SetLegendaryEntryChoice(0, -1));
+        Assert.False(inst.SetLegendaryEntryChoice(0, 2));
+        Assert.True(inst.SetLegendaryEntryRoll(0, 0, 6));
+        Assert.Equal("法术附加 6 - 9 点物理伤害", inst.LegendaryAffixLines[0]);
+        Assert.True(inst.SetLegendaryEntryRoll(0, 1, 1));
+        Assert.Equal("法术附加 6 - 7 点物理伤害", inst.LegendaryAffixLines[0]);
+
+        // 切 T0 侵蚀：保留所选候选，roll 重置为 T0 满值
+        Assert.True(inst.SetLegendaryEntryTier(0, LegendaryAffixTier.CorrodedTier));
+        Assert.Equal(1, inst.LegendaryEntryChoiceIndexAt(0));
+        Assert.Equal("T0", inst.LegendaryEntryTierLabelAt(0));
+        Assert.Equal("法术附加 13 - 15 点物理伤害", inst.LegendaryAffixLines[0]);
+        Assert.Equal("T1", inst.LegendaryEntryTierLabelAt(1));
+
+        // 侵蚀档下切换候选：roll 重置为新候选的 T0 满值
+        Assert.True(inst.SetLegendaryEntryChoice(0, 0));
+        Assert.Equal("攻击附加 13 - 15 点物理伤害", inst.LegendaryAffixLines[0]);
+        Assert.True(inst.SetLegendaryEntryRoll(0, 0, 12));
+        Assert.Equal("攻击附加 12 - 15 点物理伤害", inst.LegendaryAffixLines[0]);
+
+        // 副本保留候选选择、档位与 roll，修改副本不影响原实例
+        EquipmentInstance copy = inst.CreateCopy("pentagram-copy");
+        Assert.Equal(0, copy.LegendaryEntryChoiceIndexAt(0));
+        Assert.Equal("T0", copy.LegendaryEntryTierLabelAt(0));
+        Assert.Equal("攻击附加 12 - 15 点物理伤害", copy.LegendaryAffixLines[0]);
+        Assert.True(copy.SetLegendaryEntryChoice(0, 1));
+        Assert.Equal("法术附加 13 - 15 点物理伤害", copy.LegendaryAffixLines[0]);
+        Assert.Equal("攻击附加 12 - 15 点物理伤害", inst.LegendaryAffixLines[0]);
+
+        // 其它装备的候选池互不干扰：达摩束带占位行在固定词缀之间，选第 2 条候选可 roll
+        LegendaryEquipmentDefinition girdle = LegendaryEquipmentDatabase.Default.Find("bodhi-girdle")!;
+        EquipmentInstance girdleInst = loadout.AddLegendary(girdle);
+        int choiceIdx = girdle.Entries.ToList().FindIndex(e => e.HasChoiceOptions);
+        Assert.True(choiceIdx > 0);
+        Assert.True(girdle.Entries[choiceIdx - 1].Affix is not null);
+        Assert.True(girdle.Entries[^1].Affix is not null);
+        Assert.True(girdleInst.SetLegendaryEntryChoice(choiceIdx, 1));
+        Assert.Equal("连携终结技额外 +24% 攻击和施法速度", girdleInst.LegendaryAffixLines[choiceIdx]);
+        Assert.True(girdleInst.SetLegendaryEntryRoll(choiceIdx, 0, 21));
+        Assert.Equal("连携终结技额外 +21% 攻击和施法速度", girdleInst.LegendaryAffixLines[choiceIdx]);
+    }
+
+    /// <summary>
+    /// 取一件带数值词缀的传奇装备，改成「纯占位文本行 + 该装备固定词缀」的自定义定义。
+    /// 现有传奇装备的占位文本行已全部带候选词缀池（真实词缀可 roll），用它验证无候选占位行的防御路径。
+    /// </summary>
+    private static LegendaryEquipmentDefinition BuildPurePlaceholderDefinition()
+    {
+        LegendaryEquipmentDefinition source = LegendaryEquipmentDatabase.Default.Items
+            .First(l => l.Entries.Any(e => e.Affix is { } a && a.T1.HasRange));
+        var entries = new List<LegendaryEquipmentEntry>
+        {
+            new("<随机一条纯占位词缀>"),
+        };
+        entries.AddRange(source.Entries.Where(e => e.Affix is not null));
+        return new LegendaryEquipmentDefinition(
+            source.Id,
+            source.Name,
+            source.Slug,
+            source.TypeId,
+            source.TypeName,
+            source.Category,
+            source.RequiredLevel,
+            source.IconUrl,
+            source.SourceUrl,
+            entries);
     }
 
     [Fact]
