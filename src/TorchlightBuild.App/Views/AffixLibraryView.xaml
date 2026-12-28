@@ -64,7 +64,7 @@
         </Style>
     </UserControl.Resources>
 
-    <!-- 根 Grid 高度绑定外层 ScrollViewer 视口高度：让列表在卡片内部滚动，虚拟化才能只渲染可见行（词缀共 5426 条） -->
+    <!-- 根 Grid 高度绑定外层 ScrollViewer 视口高度：让列表在卡片内部滚动，虚拟化才能只渲染可见行（词缀共 5659 条） -->
     <Grid Height="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType={x:Type ScrollViewer}}}"
           MinHeight="560">
         <Grid.RowDefinitions>
