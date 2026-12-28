@@ -113,7 +113,11 @@ public static class CalculatorComputation
         LifeCalculationResult life = LifeCalculator.Calculate(input.Level, list, traitEffects);
         ShieldCalculationResult shield = ShieldCalculator.Calculate(input.Level, list, traitEffects);
         ManaCalculationResult mana = ManaCalculator.Calculate(input.Level, list);
-        ResistanceCalculationResult resistances = ResistanceCalculator.Calculate(input.Level, list, input.Blessings);
+        double extraResistanceCap = input.HeroTraits is { IsZealotOfWar: true, IsStationary: false }
+            && string.Equals(input.HeroTraits.SelectedRevivalAffixId, ZealotOfWarTraitCalculator.SelfBindingId, StringComparison.Ordinal)
+            ? -ZealotOfWarTraitCalculator.SelfBindingResistanceCapPenaltyPercent
+            : 0;
+        ResistanceCalculationResult resistances = ResistanceCalculator.Calculate(input.Level, list, input.Blessings, extraResistanceCap);
         IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats = AffixStatCalculator.Calculate(
             list, input.Strength, input.Intelligence, input.Dexterity, input.SelectedSkill, selectedSkillLevel,
             input.Blessings, input.Weapon, traitEffects, luck);

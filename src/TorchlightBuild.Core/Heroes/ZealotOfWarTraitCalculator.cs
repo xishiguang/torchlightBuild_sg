@@ -67,6 +67,7 @@ public static class ZealotOfWarTraitCalculator
     public const double RedTemperatureDurationSeconds = 10.0;
     public const double RedTemperatureEffectMultiplier = 2.0;
     public const double OverheatDamageTakenPercent = 4.0;
+    public const double SelfBindingResistanceCapPenaltyPercent = 60.0;
 
     private static readonly double[] BaseAmmoDamage = { 20, 26, 32, 38, 38 };
     private static readonly double[] HeatDamagePerStack = { 1.6, 2.0, 2.3, 2.6, 3.0 };

@@ -341,7 +341,7 @@ public static class ZealotOfWarCalculator
                 values.HasRevival && values.IsStationary ? 30 : 0,
                 "停止移动后", "停止移动后 8 秒：额外 +30% 升温效果、+20% 攻击和法术格挡率、+20% 格挡比例上限；移动时 -60% 元素和腐蚀抗性上限",
                 revivalContribs,
-                "自缚枷锁的停止移动条件按配置项角色状态「停止移动」判定；格挡率 / 格挡比例上限已进入 BlockCalculator 与格挡生存行；移动时抗性上限减益当前仅在明细提示，尚未并入抗性上限行。"),
+                "自缚枷锁的停止移动条件按配置项角色状态「停止移动」判定；格挡率 / 格挡比例上限已进入 BlockCalculator 与格挡生存行；移动时 -60% 元素 / 腐蚀抗性上限已并入抗性上限计算。"),
         };
     }
 

@@ -167,12 +167,14 @@ public class ZealotOfWarTraitTests
         BuildState state = NewState("620021");
         SelectRevivalAffix(state, ZealotOfWarTraitCalculator.SelfBindingId);
         BuildAffixList list = BuildAffixListBuilder.Build(state);
-        HeroTraitSnapshot snapshot = HeroTraitSnapshot.Capture(state)!;
+        HeroTraitSnapshot movingSnapshot = HeroTraitSnapshot.Capture(state)!;
 
-        BlockStats moving = BlockCalculator.Calculate(list, snapshot, isStationary: false);
+        BlockStats moving = BlockCalculator.Calculate(list, movingSnapshot, isStationary: false);
         Assert.Equal(0, moving.AttackBlockChancePercent, 6);
         Assert.Equal(0, moving.SpellBlockChancePercent, 6);
         Assert.Equal(60, moving.BlockRatioCapPercent, 6);
+        CalculatorComputationResult movingResult = Compute(state, LightningShot, list);
+        Assert.Equal(0, movingResult.Resistances.Items[0].Cap, 6);
 
         state.IsStationary = true;
         HeroTraitSnapshot stationarySnapshot = HeroTraitSnapshot.Capture(state)!;
@@ -181,7 +183,11 @@ public class ZealotOfWarTraitTests
         Assert.Equal(20, stationary.SpellBlockChancePercent, 6);
         Assert.Equal(80, stationary.BlockRatioCapPercent, 6);
         Assert.Equal(30, stationary.BlockRatioPercent, 6);
-        ZealotOfWarValues values = ZealotOfWarTraitCalculator.Evaluate(stationarySnapshot, list);
+        CalculatorComputationResult stationaryResult = Compute(state, LightningShot, list);
+        Assert.Equal(60, stationaryResult.Resistances.Items[0].Cap, 6);
+        Assert.Equal(20, stationaryResult.Block!.AttackBlockChancePercent, 6);
+
+        ZealotOfWarValues values = ZealotOfWarTraitCalculator.Evaluate(HeroTraitSnapshot.Capture(state), list);
         Assert.True(values.HasRevival);
         Assert.Equal(30, values.RevivalHeatEffectBonusPercent, 6);
         Assert.True(values.IsStationary);
