@@ -57,7 +57,8 @@ public static class SupportDamageResolver
         IReadOnlyList<(Skill Support, int Level)>? supports,
         Skill? selectedSkill,
         bool hasCurseSource,
-        bool isNearEnemy)
+        bool isNearEnemy,
+        int activeTangleCount = 1)
     {
         if (supports is null || supports.Count == 0 || selectedSkill is null)
         {
@@ -100,9 +101,16 @@ public static class SupportDamageResolver
                     continue;
                 }
 
+                bool perActiveTangle = TangleResolver.IsPerActiveTangleSegment(line);
+                if (perActiveTangle && activeTangleCount <= 0)
+                {
+                    continue;
+                }
+
                 StatAffixContribution MakeContribution(StatAffixContributionKind kind, double value)
                     => new(
-                        "技能", $"辅助 · {support.Name}", "辅助", "辅助效果", $"Lv.{safeLevel}",
+                        "技能", $"辅助 · {support.Name}", "辅助", "辅助效果",
+                        perActiveTangle ? $"Lv.{safeLevel} · {activeTangleCount} 个纠缠" : $"Lv.{safeLevel}",
                         support.Name, line, kind, value, 1);
 
                 foreach (Match m in SupportDamagePercentRegex.Matches(line))
@@ -125,6 +133,7 @@ public static class SupportDamageResolver
                     }
 
                     if (m.Groups["outer"].Value == "-") value = -Math.Abs(value);
+                    if (perActiveTangle) value *= activeTangleCount;
                     if (value == 0) continue;
 
                     if (!AffixStatCalculator.ExtraDamageLabelApplies(label, selectedSkill, isAttack, out bool[] elementMask))

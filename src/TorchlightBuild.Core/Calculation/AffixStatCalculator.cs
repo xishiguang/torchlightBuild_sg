@@ -248,6 +248,9 @@ public enum CalcAffixStatRow
 
     /// <summary>其他 - 投射物弹射次数合计（展示用；弹射对单目标不额外折算多次命中）。</summary>
     ProjectileBounce,
+
+    /// <summary>其他 - 纠缠数量（行值显示当前激活纠缠数量；明细展示数量上限、额外附着与激活纠缠数）。</summary>
+    TangleCount,
 }
 
 /// <summary>统一词缀明细的加成类型（决定弹窗徽标文案、颜色与数值单位）。</summary>
@@ -388,12 +391,14 @@ public static class AffixStatCalculator
         HeroTraitEffects? traitEffects = null,
         DamageLuckState? luck = null,
         double supportProjectileCountBonus = 0,
-        IReadOnlyList<StatAffixContribution>? supportProjectileContributions = null)
+        IReadOnlyList<StatAffixContribution>? supportProjectileContributions = null,
+        SupportDamageResult? supportDamage = null)
     {
         ArgumentNullException.ThrowIfNull(affixList);
 
         luck ??= DamageLuckResolver.Resolve(affixList, traitEffects, configLucky: false, configSuperLucky: false);
         SegmentItem[] segments = MaterializeSegments(affixList, blessings, traitEffects);
+        TangleSnapshot tangle = TangleResolver.Resolve(affixList);
         List<StatAffixContribution> doubleChanceContribs = CollectDoubleDamageChance(segments, out double doubleRawSum);
         if (traitEffects is { DoubleChance.Count: > 0 })
         {
@@ -404,6 +409,7 @@ public static class AffixStatCalculator
         Dictionary<CalcAffixStatRow, List<StatAffixContribution>> synthetic = BuildBlessingBaseContributions(blessings);
         var blessingRows = new HashSet<CalcAffixStatRow>(synthetic.Keys);
         MergeTraitContributions(synthetic, traitEffects, doubleRawSum);
+        int supportExtraCount = MergeSupportExtraDamage(synthetic, supportDamage);
         bool quadConversion = traitEffects?.HasQuadConversion == true;
         bool critLucky = luck.CritLucky;
 
@@ -419,7 +425,7 @@ public static class AffixStatCalculator
             StatAffixResult computed = CalculateRow(
                 row, segments, strength, intelligence, dexterity,
                 selectedSkill, selectedSkillLevel, doubleChanceContribs, doubleRawSum, additional, weapon, quadConversion, critLucky,
-                supportProjectileCountBonus, supportProjectileContributions);
+                supportProjectileCountBonus, supportProjectileContributions, tangle);
             if (blessingRows.Contains(row))
             {
                 computed = computed with
@@ -428,10 +434,61 @@ public static class AffixStatCalculator
                 };
             }
 
+            if (row == CalcAffixStatRow.ExtraDamageBonus && supportExtraCount > 0)
+            {
+                computed = computed with
+                {
+                    FormulaHint = computed.FormulaHint + " 已计入当前主技能辅助技能提供的额外伤害词条（各辅助与词缀独立相乘，并按当前主技能标签过滤适用性；明细中「辅助 · …」项即为辅助贡献）。",
+                };
+            }
+
             result[row] = computed;
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// 把当前主技能辅助的额外伤害贡献（<see cref="SupportDamageResult.ElementExtraContributions"/>）按词条去重后并入「额外伤害加成」合成表。
+    /// 仅作用于展示行 <see cref="CalcAffixStatRow.ExtraDamageBonus"/>，不参与 DPS 计算（DPS 已通过 SupportDamageResult 逐元素叠乘，避免重复）。
+    /// </summary>
+    private static int MergeSupportExtraDamage(
+        Dictionary<CalcAffixStatRow, List<StatAffixContribution>> synthetic,
+        SupportDamageResult? supportDamage)
+    {
+        if (supportDamage is null)
+        {
+            return 0;
+        }
+
+        var merged = new List<StatAffixContribution>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (IReadOnlyList<StatAffixContribution> elementList in supportDamage.ElementExtraContributions)
+        {
+            foreach (StatAffixContribution c in elementList)
+            {
+                if (c.Kind != StatAffixContributionKind.Extra || c.TotalValue == 0) continue;
+                string key = string.Join("|", c.ItemTitle, c.Text, c.TotalValue.ToString("R", CultureInfo.InvariantCulture));
+                if (seen.Add(key))
+                {
+                    merged.Add(c);
+                }
+            }
+        }
+
+        if (merged.Count == 0)
+        {
+            return 0;
+        }
+
+        if (!synthetic.TryGetValue(CalcAffixStatRow.ExtraDamageBonus, out List<StatAffixContribution>? list))
+        {
+            list = new List<StatAffixContribution>();
+            synthetic[CalcAffixStatRow.ExtraDamageBonus] = list;
+        }
+
+        list.AddRange(merged);
+        return merged.Count;
     }
 
     /// <summary>爆裂专用行由 <see cref="BurstSkillCalculator"/> 填充，不在通用词缀计算循环里生成。</summary>
@@ -792,7 +849,8 @@ public static class AffixStatCalculator
         bool quadConversion,
         bool critLucky,
         double supportProjectileCountBonus = 0,
-        IReadOnlyList<StatAffixContribution>? supportProjectileContributions = null)
+        IReadOnlyList<StatAffixContribution>? supportProjectileContributions = null,
+        TangleSnapshot? tangle = null)
     {
         return row switch
         {
@@ -903,6 +961,7 @@ public static class AffixStatCalculator
                 CalcAffixStatRow.ProjectilePenetration, "穿透次数", segments, ProjectilePenetrationRegex),
             CalcAffixStatRow.ProjectileBounce => CalcProjectileStackCountRow(
                 CalcAffixStatRow.ProjectileBounce, "弹射次数", segments, ProjectileBounceRegex),
+            CalcAffixStatRow.TangleCount => CalcTangleCountRow(tangle ?? TangleSnapshot.Empty),
             CalcAffixStatRow.FrostbiteEffect => CalcOtherPercentRow(
                 row, "冰结效果", segments, FrostbiteEffectRegex, HasFrostbiteEffectText, FrostbiteEffectCapRegex, MatchFrostbiteEffect),
             CalcAffixStatRow.FrostbiteValue => CalcFrostbiteValueRow(segments),
@@ -3198,6 +3257,7 @@ public static class AffixStatCalculator
             ? traitEffects?.EffectiveCaps ?? BlessingSegmentEvaluator.ComputeCaps(list)
             : null;
         var result = new List<SegmentItem>();
+        TangleSnapshot tangle = TangleResolver.Resolve(list);
         foreach (BuildAffixGroup group in list.Groups)
         {
             if (BuildAffixListBuilder.IsHeroTraitGroup(group))
@@ -3219,9 +3279,18 @@ public static class AffixStatCalculator
                     if (segment.Length > 0)
                     {
                         int stackScale = 1;
-                        if (caps is not null && !BlessingSegmentEvaluator.TryEvaluate(segment, blessings!, caps, out stackScale))
+                        int blessingScale = 1;
+                        if (caps is not null && !BlessingSegmentEvaluator.TryEvaluate(segment, blessings!, caps, out blessingScale))
                         {
                             continue;
+                        }
+                        if (caps is not null) stackScale = blessingScale;
+
+                        // 「每有 1 个激活纠缠，…」按当前激活纠缠数量放大数值（作为同一独立乘区的层数加成合计，与祝福层数放大口径一致）
+                        if (TangleResolver.IsPerActiveTangleSegment(segment))
+                        {
+                            if (tangle.ActiveCount <= 0) continue;
+                            stackScale *= tangle.ActiveCount;
                         }
 
                         result.Add(new SegmentItem { Segment = segment, Group = group, Line = line, Mult = mult, StackScale = stackScale });
@@ -3231,6 +3300,25 @@ public static class AffixStatCalculator
         }
 
         return result.ToArray();
+    }
+
+    private static StatAffixResult CalcTangleCountRow(TangleSnapshot tangle)
+    {
+        var contributions = new List<StatAffixContribution>();
+        contributions.AddRange(tangle.CapContributions);
+        contributions.AddRange(tangle.AttachContributions);
+
+        string valueText = Num(tangle.ActiveCount);
+        return new StatAffixResult(
+            CalcAffixStatRow.TangleCount, "纠缠数量", valueText, tangle.ActiveCount, tangle.CapBonus, 0, 1,
+            "基础纠缠数量上限", $"{tangle.BaseCap} 个", "官方机制：纠缠基础数量上限为 2 个，最大数量上限为 4 个；基础对单附着 1 个",
+            "数量上限加成", "词缀「+N 纠缠数量上限」合计（含哨卫上限转换，天赋按点数放大）", Signed(tangle.CapBonus) + " 个",
+            "对单可附着数", $"基础附着 1 + 额外附着 {tangle.ExtraAttachBonus} = {tangle.AttachLimitPerEnemy} 个（未按总上限截断）", $"{tangle.AttachLimitPerEnemy} 个",
+            "激活纠缠数量", $"min(有效上限 {tangle.Cap}, 对单可附着 {tangle.AttachLimitPerEnemy}) = {tangle.ActiveCount} 个（按满纠缠模拟）",
+            "公式：有效纠缠数量上限 = clamp(2 + Σ「+N 纠缠数量上限」, 0, 4)；对单可附着纠缠数 = 1 + Σ「你可以对敌人附着 N 个额外纠缠」；行值（激活纠缠数量）= min(有效纠缠数量上限, 对单可附着数)。「每有 1 个激活纠缠，…」词缀与辅助（如纠缠聚势）均按该激活纠缠数量放大后计入对应增伤行。",
+            "当前按基础纠缠数量与对单附着计算（无额外数量上限或额外附着词缀）。",
+            contributions,
+            ActualValue: tangle.ActiveCount);
     }
 
     private static StatAffixContribution CreateContribution(

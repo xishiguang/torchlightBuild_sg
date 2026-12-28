@@ -141,6 +141,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         [DetailStatKind.ProjectileSpeed] = CalcAffixStatRow.ProjectileSpeed,
         [DetailStatKind.ProjectilePenetration] = CalcAffixStatRow.ProjectilePenetration,
         [DetailStatKind.ProjectileBounce] = CalcAffixStatRow.ProjectileBounce,
+        [DetailStatKind.TangleCount] = CalcAffixStatRow.TangleCount,
         [DetailStatKind.FrostbiteEffect] = CalcAffixStatRow.FrostbiteEffect,
         [DetailStatKind.FrostbiteValue] = CalcAffixStatRow.FrostbiteValue,
         [DetailStatKind.ParalysisEffect] = CalcAffixStatRow.ParalysisEffect,
@@ -293,7 +294,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             LinkedStat(DetailStatKind.Intelligence, "智慧", "#58C6FF", "智慧：基础智慧 + 固定智慧词缀后乘百分比提高"),
             LinkedStat(DetailStatKind.Dexterity, "敏捷", "#58D6A4", "敏捷：基础敏捷 + 固定敏捷词缀后乘百分比提高"),
             LinkedStat(DetailStatKind.DamageBonus, "伤害加成", "#E8C478", MergedDamageBonusToolTip),
-            LinkedStat(DetailStatKind.ExtraDamageBonus, "额外伤害加成", "#E8C478", "额外伤害加成：通用与各类型（法术/攻击/腐蚀等）「额外伤害」词缀独立相乘，并计入双倍几率独立乘区（双倍几率上限 100%，折算增益最多 +100%）"),
+            LinkedStat(DetailStatKind.ExtraDamageBonus, "额外伤害加成", "#E8C478", "额外伤害加成：通用与各类型（法术/攻击/腐蚀等）「额外伤害」词缀独立相乘，并计入当前主技能辅助技能（如法术集中、散射、法术纠缠、纠缠聚势）的额外伤害词条与双倍几率独立乘区（双倍几率上限 100%，折算增益最多 +100%）"),
             LinkedStat(DetailStatKind.DoubleDamageChance, "双倍几率", "#E8C478", "双倍几率：双倍伤害几率词缀百分点相加、上限 100%；伤害独立乘区 = 1 + 双倍几率 ÷ 100（最高 ×2），同时计入额外伤害加成"),
             LinkedStat(DetailStatKind.CastsPerSecond, "每秒施法速度", "#7C8CFF", "每秒施法速度 = 所选技能基础施法速度 ×（1 + 提高%）× 额外乘区"),
             LinkedStat(DetailStatKind.CastSpeedBonus, "施法速度加成", "#7C8CFF", "施法速度加成：非额外施法速度与攻击与施法速度百分比合计"),
@@ -431,6 +432,8 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                         "穿透次数：词缀中通用「穿透次数 / 直射投射物穿透次数」合计（天赋按点数放大）；对单目标通常只命中一次，此处展示词缀增量、不额外折算单体多次命中"),
                     LinkedStat(DetailStatKind.ProjectileBounce, "弹射次数", "#B38CFF",
                         "弹射次数：词缀中通用「弹射次数」合计（天赋按点数放大）；弹射目标受游戏机制限制，此处展示词缀增量、不额外折算单体多次命中"),
+                    LinkedStat(DetailStatKind.TangleCount, "纠缠数量", "#58C6FF",
+                        "纠缠数量：行值显示按满纠缠模拟的激活纠缠数量 = min(纠缠数量上限, 1 + 额外附着数)；纠缠数量上限基础 2 个、最大 4 个（含 +N 纠缠数量上限词缀）；「每有 1 个激活纠缠」类词缀与纠缠聚势辅助按该数量放大"),
                     LinkedStat(DetailStatKind.FrostbiteEffect, "冰结效果", "#58C6FF",
                         "冰结效果 = (100% + 通用冰结效果提高%) × 额外乘区，行值显示扣除基础 100% 后的净增益；仅统计通用「冰结效果」词缀，周围友军 / 条件归属文本不计入；实际冰结效果参与冰结增伤乘区（冰结值 ÷ 100 × 实际冰结效果）"),
                     LinkedStat(DetailStatKind.FrostbiteValue, "冰结值", "#4CC2FF",
@@ -1334,6 +1337,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         WindStalkerEye,
         WindStalkerClaw,
         WindStalkerRevival,
+        TangleCount,
     }
 
     private static bool TryGetBaseFlatIndex(DetailStatKind kind, out int index)

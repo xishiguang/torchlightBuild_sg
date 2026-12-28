@@ -114,8 +114,9 @@ public static class CalculatorComputation
 
         // 当前主技能辅助增伤/投射物数量、诅咒来源判定（只作用于当前主技能或全局条件判定，不把辅助文本塞进全局词缀列表）
         bool hasCurseSource = CurseDamageResolver.ResolveHasCurseSource(list, input.HasActiveCurseSkill);
+        TangleSnapshot tangle = TangleResolver.Resolve(list);
         SupportDamageResult supportDamage = SupportDamageResolver.Resolve(
-            resolvedSupports, input.SelectedSkill, hasCurseSource, input.IsNearEnemyCombat);
+            resolvedSupports, input.SelectedSkill, hasCurseSource, input.IsNearEnemyCombat, tangle.ActiveCount);
 
         // 伤害幸运 / 特别幸运：配置项 + 特性 + 词缀列表 + 当前所选主动技能及其挂载辅助技能文本
         var luckTexts = new List<string>();
@@ -144,7 +145,7 @@ public static class CalculatorComputation
         IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats = AffixStatCalculator.Calculate(
             list, input.Strength, input.Intelligence, input.Dexterity, input.SelectedSkill, selectedSkillLevel,
             blessings, input.Weapon, traitEffects, luck,
-            supportDamage.ProjectileCountBonus, supportDamage.ProjectileCountContributions);
+            supportDamage.ProjectileCountBonus, supportDamage.ProjectileCountContributions, supportDamage);
         SurvivalValueResult survival = SurvivalValueCalculator.Calculate(
             stats[CalcAffixStatRow.Armor].ResultValue, resistances, list, life.RoundedMaxLife + shield.RoundedMaxShield,
             blessings, traitEffects.DamageReduction, block);
