@@ -106,7 +106,7 @@ public class SkillShotProfileTests
     [Fact]
     public void Computation_ReadsProjectileCountRow_AndAppliesSkillMode()
     {
-        // 通用「+2 投射物数量」词缀 + 五彩魔矢基础 1 个 = 3 个；明确衰减 80% → 倍率 1.4
+        // 通用「+2 投射物数量」词缀 + 五彩魔矢基础 1 个 + 技能自身 +2 个 = 5 个；明确衰减 80% → 倍率 1 + 4 × 0.2 = 1.8
         BuildAffixList list = ListOf(("戒指", "词缀", "+2 投射物数量"));
         var baseInput = new CalculatorComputationInput(
             list, 1, 1, 0, 0, 0, ChromaticShot.Id, 0, ChromaticShot, 1, null, null,
@@ -117,10 +117,31 @@ public class SkillShotProfileTests
         CalculatorComputationResult one = CalculatorComputation.Compute(baseInput);
         CalculatorComputationResult all = CalculatorComputation.Compute(allInput);
 
-        Assert.Equal(3, all.Shot!.ProjectileCount);
+        Assert.Equal(5, all.Shot!.ProjectileCount);
         Assert.Equal(80, all.Shot.DecayPercent);
-        Assert.Equal(1.4, all.Shot.EffectiveHitFactor, 6);
+        Assert.Equal(1.8, all.Shot.EffectiveHitFactor, 6);
         Assert.Equal(1, one.Shot!.EffectiveHitFactor, 6);
-        Assert.Equal(one.Dps!.TotalDps * 1.4, all.Dps!.TotalDps, 6);
+        Assert.Equal(one.Dps!.TotalDps * 1.8, all.Dps!.TotalDps, 6);
+    }
+
+    [Fact]
+    public void Computation_CountsSkillIntrinsicProjectiles_SoAllProjectilesChangesDps()
+    {
+        // 五彩魔矢 Lv.1：基础发射 1 个 + 该技能 +2 投射物数量 = 3，无需通用 +投射物词缀；明确衰减 80% → 倍率 1.4
+        var baseInput = new CalculatorComputationInput(
+            BuildAffixList.Empty, 1, 1, 0, 0, 0, ChromaticShot.Id, 0, ChromaticShot, 1, null, null,
+            GameConstants.DefaultMonsterArmor, GameConstants.DefaultMonsterResistancePercent,
+            SkillHitMode.OneProjectile, null);
+        var allInput = baseInput with { SkillHitMode = SkillHitMode.AllProjectiles };
+
+        CalculatorComputationResult one = CalculatorComputation.Compute(baseInput);
+        CalculatorComputationResult all = CalculatorComputation.Compute(allInput);
+
+        Assert.Equal(3, one.Shot!.ProjectileCount);
+        Assert.Equal(3, all.Shot!.ProjectileCount);
+        Assert.Equal(1, one.Shot.EffectiveHitFactor, 6);
+        Assert.Equal(1.4, all.Shot.EffectiveHitFactor, 6);
+        Assert.True(one.Dps!.TotalDps > 0);
+        Assert.Equal(one.Dps.TotalDps * 1.4, all.Dps!.TotalDps, 6);
     }
 }

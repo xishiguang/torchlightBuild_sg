@@ -134,12 +134,12 @@ public static class CalculatorComputation
             combinedStats = merged;
         }
 
-        // 投射物数量直接取「其他 · 投射物数量」行的实际数量（技能基础 + 词缀增量，已按上限封顶）
+        // 投射物数量直接取「其他 · 投射物数量」行结算后的实际数量（技能基础 + 技能自身加成 + 通用词缀增量，已按上限 / 固定值封顶）
         StatAffixResult projectileRow = stats[CalcAffixStatRow.ProjectileCount];
-        double baseProjectiles = double.TryParse(projectileRow.BaseValueText, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed)
-            ? parsed
-            : 1;
-        double actualProjectiles = Math.Max(1, baseProjectiles + projectileRow.ResultValue);
+        double actualProjectiles = Math.Max(1, projectileRow.ActualValue
+            ?? (double.TryParse(projectileRow.BaseValueText, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed)
+                ? parsed + projectileRow.ResultValue
+                : 1 + projectileRow.ResultValue));
         SkillShotProfile shot = SkillShotProfileResolver.Resolve(
             input.SelectedSkill, selectedSkillLevel, input.SkillHitMode, actualProjectiles, resolvedSupports);
 
