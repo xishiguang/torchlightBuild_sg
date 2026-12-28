@@ -156,10 +156,12 @@ public sealed class EquipmentViewModel : ObservableObject
         : "传奇装备词缀阶级与 roll 值";
 
     public string LegendaryAffixTierSummaryText => _editingLegendaryInstance is { Legendary: { } leg } inst
-        ? $"共 {leg.Entries.Count} 个词条位（真实词缀 {leg.AffixCount} 条）· 当前档位：{inst.LegendaryTierSummary}"
+        ? $"共 {leg.Entries.Count} 个词条位（固定词缀 {leg.AffixCount} 条" +
+          (leg.ChoiceAffixCount > 0 ? $" · 候选词缀 {leg.ChoiceAffixCount} 条" : string.Empty) +
+          $"）· 当前档位：{inst.LegendaryTierSummary}"
         : string.Empty;
 
-    /// <summary>当前传奇装备每个词条位的档位行（占位文本行不显示下拉框）。</summary>
+    /// <summary>当前传奇装备每个词条位的档位行（占位文本行带候选池时显示档位与候选下拉框，无候选池时只读）。</summary>
     public ObservableCollection<EquipmentLegendaryEntryTierRowViewModel> LegendaryEntryTierRows { get; }
 
     /// <summary>新增渴瘾装备弹窗是否打开。</summary>
@@ -800,7 +802,7 @@ public sealed class EquipmentViewModel : ObservableObject
 
         row.Refresh(inst.LegendaryEntryTierAt(row.EntryIndex), inst.LegendaryEntryRollValuesAt(row.EntryIndex), inst.LegendaryEntryChoiceIndexAt(row.EntryIndex));
         OnPropertyChanged(nameof(LegendaryAffixTierSummaryText));
-        AddStatusText = $"已调整 {inst.DisplayName} 词条 {row.EntryIndex + 1} 随机光环 roll 为 {inst.LegendaryAffixLines[row.EntryIndex]}";
+        AddStatusText = $"已调整 {inst.DisplayName} 词条 {row.EntryIndex + 1} 候选词缀为 {inst.LegendaryAffixLines[row.EntryIndex]}";
         RefreshAll();
     }
 
@@ -1426,7 +1428,9 @@ public sealed class EquipmentLegendaryOptionViewModel
 
     public string RequiredLevelText => Definition.RequiredLevelText;
 
-    public string AffixCountText => $"固定词缀 {Definition.AffixCount} 条 · T1 / T0 可选";
+    public string AffixCountText => $"固定词缀 {Definition.AffixCount} 条"
+        + (Definition.ChoiceAffixCount > 0 ? $" · 候选词缀 {Definition.ChoiceAffixCount} 条" : string.Empty)
+        + " · T1 / T0 可选";
 
     public string AffixSummary => string.Join("\n", Definition.Entries.Select(e =>
         e.Affix is not null ? e.Affix.T1.Text.Replace('\n', ' ').Trim() : e.Placeholder!.Trim()));
@@ -1517,7 +1521,7 @@ public sealed class LegendaryEntryTierOptionViewModel
     public string ToolTip { get; }
 }
 
-/// <summary>传奇装备随机池词条的候选光环选项（如独行者之靴 4 种精密光环）。</summary>
+/// <summary>传奇装备随机池词条的候选词缀选项（如独行者之靴 4 种精密光环、五芒星盘 2 种物理点伤、幻造奇美拉 65 种传奇词缀）。</summary>
 public sealed class LegendaryEntryChoiceOptionViewModel
 {
     public LegendaryEntryChoiceOptionViewModel(int index, string label, string toolTip)
@@ -1534,7 +1538,7 @@ public sealed class LegendaryEntryChoiceOptionViewModel
     public string ToolTip { get; }
 }
 
-/// <summary>传奇装备逐条词缀阶级弹窗中的一行：显示按 roll 渲染的词缀文本、T1/T0 下拉框、候选光环与数值区间 roll 下拉框及预览；纯占位文本只读展示。</summary>
+/// <summary>传奇装备逐条词缀阶级弹窗中的一行：显示按 roll 渲染的词缀文本、T1/T0 下拉框、随机池候选词缀与数值区间 roll 下拉框及预览；无候选池的纯占位文本只读展示。</summary>
 public sealed class EquipmentLegendaryEntryTierRowViewModel : ObservableObject
 {
     private readonly Action<EquipmentLegendaryEntryTierRowViewModel, LegendaryEntryTierOptionViewModel> _onSelected;
@@ -1621,7 +1625,7 @@ public sealed class EquipmentLegendaryEntryTierRowViewModel : ObservableObject
 
     public bool HasRollFields => RollFields.Count > 0;
 
-    /// <summary>随机池候选词缀下拉项（独行者之靴随机精密光环等）；非随机池词条为空。</summary>
+    /// <summary>随机池候选词缀下拉项（独行者之靴随机精密光环、五芒星盘点伤、幻造奇美拉传奇词缀等）；非随机池词条为空。</summary>
     public IReadOnlyList<LegendaryEntryChoiceOptionViewModel> ChoiceOptions
     {
         get => _choiceOptions;

@@ -19,6 +19,8 @@ public sealed class MainViewModel : ObservableObject
     private readonly EquipmentViewModel _equipmentViewModel;
     private readonly SkillViewModel _skillViewModel;
     private readonly TalentViewModel _talentViewModel;
+    private readonly DivinitySlatesViewModel _divinitySlatesViewModel;
+    private readonly PactSpiritViewModel _pactSpiritViewModel;
     private readonly CalculatorViewModel _calculatorViewModel;
     private TabViewModel _selectedTab;
 
@@ -28,6 +30,8 @@ public sealed class MainViewModel : ObservableObject
         _equipmentViewModel = new EquipmentViewModel(_state);
         _skillViewModel = new SkillViewModel(_state);
         _talentViewModel = new TalentViewModel(_state);
+        _divinitySlatesViewModel = new DivinitySlatesViewModel(_state);
+        _pactSpiritViewModel = new PactSpiritViewModel(_state);
 
         LeftTabs = new List<TabViewModel>
         {
@@ -35,8 +39,8 @@ public sealed class MainViewModel : ObservableObject
             CreateTab("equipment", "装备", _equipmentViewModel),
             CreateTab("skill", "技能", _skillViewModel),
             CreateTab("talent", "天赋", _talentViewModel),
-            CreateTab("divinity", "神格", new DivinitySlatesViewModel(_state)),
-            CreateTab("pact-spirit", "契灵", new PactSpiritViewModel(_state)),
+            CreateTab("divinity", "神格", _divinitySlatesViewModel),
+            CreateTab("pact-spirit", "契灵", _pactSpiritViewModel),
             CreateTab("follower", "追随者", new FollowerViewModel()),
             CreateTab("config", "配置项", new ConfigViewModel(_state)),
         };
@@ -193,6 +197,8 @@ public sealed class MainViewModel : ObservableObject
             _equipmentViewModel.ReloadFromState();
             _skillViewModel.ReloadFromState();
             _talentViewModel.ReloadFromState();
+            _divinitySlatesViewModel.ReloadFromState();
+            _pactSpiritViewModel.ReloadFromState();
             _calculatorViewModel.SetTabActive(calculatorWasActive);
         }
 

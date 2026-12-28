@@ -4,9 +4,10 @@ using Xunit;
 namespace TorchlightBuild.Core.Tests;
 
 /// <summary>
-/// 传奇装备库（tlidb 38 个装备类型详情页的「传奇装备」「传奇装备已侵蚀」页签）：
-/// 338 件传奇装备（35 个装备类型）、1437 条传奇词缀（每条含 T1 普通 + T0 侵蚀两档，共 2874 个 modifierId）、47 行占位文本。
-/// 校验数量 / 顺序、字段映射、T1 ↔ T0 配对（侵蚀词缀即对应的 T0 档）、同名多形态、占位文本、查询、JSON 校验。
+/// 传奇装备库（tlidb 38 个装备类型详情页的「传奇装备」「传奇装备已侵蚀」页签，及 24 件含占位文本传奇装备的详情页候选词缀池）：
+/// 338 件传奇装备（35 个装备类型）、1437 条固定传奇词缀（每条含 T1 普通 + T0 侵蚀两档，共 2874 个 modifierId）、
+/// 47 行占位文本（每行均带候选词缀池，去重后 233 条候选传奇词缀，共 466 个 modifierId）。
+/// 校验数量 / 顺序、字段映射、T1 ↔ T0 配对（侵蚀词缀即对应的 T0 档）、同名多形态、占位文本与候选池、查询、JSON 校验。
 /// </summary>
 public class LegendaryEquipmentDatabaseTests
 {
@@ -23,20 +24,28 @@ public class LegendaryEquipmentDatabaseTests
     [Fact]
     public void Database_LoadsAllLegendaryItemsAndAffixes()
     {
-        // 338 件传奇装备（35 个装备类型；灵杖 / 武杖 / 火炮 没有传奇装备）、1437 条词缀（每条两档）、47 行占位文本
+        // 338 件传奇装备（35 个装备类型；灵杖 / 武杖 / 火炮 没有传奇装备）、1437 条固定词缀（每条两档）、47 行占位文本
+        // 占位文本候选池去重后 233 条候选传奇词缀（每条两档，466 个 modifierId）
         Assert.Equal(338, Db.Count);
         Assert.Equal(338, Db.Items.Count);
         Assert.Equal(35, Db.TypeCount);
         Assert.Equal(1437, Db.AffixCount);
         Assert.Equal(1437, Db.AllAffixes.Count);
         Assert.Equal(47, Db.PlaceholderCount);
+        Assert.Equal(233, Db.ChoiceAffixCount);
+        Assert.Equal(233, Db.AllChoiceAffixes.Count);
 
         Assert.Equal(338, Db.Items.Select(i => i.Id).Distinct(StringComparer.Ordinal).Count());
         Assert.Equal(1437, Db.AllAffixes.Select(a => a.Id).Distinct(StringComparer.Ordinal).Count());
-        // T1（普通）与 T0（侵蚀）的 modifierId 全库唯一：1437 × 2 = 2874
+        // T1（普通）与 T0（侵蚀）的 modifierId 全库唯一：1437 × 2 = 2874；候选 233 × 2 = 466
         Assert.Equal(2874, Db.AllAffixes.SelectMany(a => new[] { a.T1.ModifierId, a.T0.ModifierId }).Distinct(StringComparer.Ordinal).Count());
         Assert.Equal(1437, Db.AllAffixes.Select(a => a.T1.ModifierId).Distinct(StringComparer.Ordinal).Count());
         Assert.Equal(1437, Db.AllAffixes.Select(a => a.T0.ModifierId).Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(466, Db.AllChoiceAffixes.SelectMany(a => new[] { a.T1.ModifierId, a.T0.ModifierId }).Distinct(StringComparer.Ordinal).Count());
+        // 固定词缀与候选词缀的 id / modifierId 互不重叠
+        Assert.Empty(Db.AllChoiceAffixes.Select(a => a.Id).Intersect(Db.AllAffixes.Select(a => a.Id), StringComparer.Ordinal));
+        Assert.Empty(Db.AllChoiceAffixes.SelectMany(a => new[] { a.T1.ModifierId, a.T0.ModifierId })
+            .Intersect(Db.AllAffixes.SelectMany(a => new[] { a.T1.ModifierId, a.T0.ModifierId }), StringComparer.Ordinal));
 
         Assert.StartsWith("https://tlidb.com/cn/", Db.Source);
         Assert.NotEmpty(Db.FetchedAt);
@@ -93,6 +102,34 @@ public class LegendaryEquipmentDatabaseTests
             {
                 Assert.StartsWith("<", placeholder);
                 Assert.EndsWith(">", placeholder);
+            });
+
+            // 占位文本行全部带候选词缀池；候选词缀归属本装备、id 格式同固定词缀、两档齐全、可被数据库查询，
+            // 且 ChoiceAffixes 是全部候选按首次出现顺序去重（多行共享同一候选池只算一次）
+            Assert.All(item.Entries.Where(e => e.IsPlaceholder), e =>
+            {
+                Assert.True(e.HasChoiceOptions);
+                Assert.Equal(e.ChoiceOptions.Count, e.ChoiceOptions.Select(c => c.Id).Distinct(StringComparer.Ordinal).Count());
+                Assert.All(e.ChoiceOptions, c => Assert.Contains(c, item.ChoiceAffixes));
+            });
+            Assert.Equal(
+                item.Entries.Where(e => e.IsPlaceholder).SelectMany(e => e.ChoiceOptions).Select(c => c.Id).Distinct(StringComparer.Ordinal),
+                item.ChoiceAffixes.Select(c => c.Id));
+            Assert.Equal(item.ChoiceAffixes.Count, item.ChoiceAffixCount);
+
+            Assert.All(item.ChoiceAffixes, choice =>
+            {
+                Assert.Equal(item.Id, choice.ItemId);
+                Assert.Equal($"legendary.{item.Id}.{choice.T1.ModifierId}", choice.Id);
+                Assert.Equal("T1", choice.T1.TierLabel);
+                Assert.Equal("T0", choice.T0.TierLabel);
+                Assert.False(choice.T1.IsCorroded);
+                Assert.True(choice.T0.IsCorroded);
+                Assert.Same(choice.T0, choice.BestTier);
+                Assert.Equal(new[] { choice.T0, choice.T1 }, choice.Tiers);
+                Assert.Same(choice, Db.FindAffix(choice.Id));
+                Assert.Same(choice, Db.FindAffixByModifierId(choice.T1.ModifierId));
+                Assert.Same(choice, Db.FindAffixByModifierId(choice.T0.ModifierId));
             });
         });
     }
@@ -436,11 +473,79 @@ public class LegendaryEquipmentDatabaseTests
         Assert.False(coreSkill.WordingChanged);
         Assert.Equal(4, enamor.Placeholders.Count(p => p == "<随机一条技能栏位相关词缀>"));
 
-        // 全库：24 件传奇装备带占位文本，共 47 行，30 种不同占位文本
+        // 全库：24 件传奇装备带占位文本，共 47 行，30 种不同占位文本；47 行全部带候选词缀池
         Assert.Equal(24, Db.Items.Count(i => i.PlaceholderCount > 0));
         Assert.Equal(47, Db.Items.Sum(i => i.PlaceholderCount));
         Assert.Equal(30, Db.Items.SelectMany(i => i.Placeholders).Distinct(StringComparer.Ordinal).Count());
         Assert.Equal(338 - 24, Db.Items.Count(i => i.PlaceholderCount == 0));
+        Assert.Equal(47, Db.Items.Sum(i => i.Entries.Count(e => e.IsPlaceholder && e.HasChoiceOptions)));
+        Assert.Equal(24, Db.Items.Count(i => i.Entries.Any(e => e.IsPlaceholder && e.HasChoiceOptions)));
+
+        // 五芒星盘的 5 行占位文本各带 2 条候选（攻击 / 法术点伤），10 条候选全部入库
+        Assert.Equal(10, pentagram.ChoiceAffixCount);
+        Assert.All(pentagram.Entries, e => Assert.Equal(2, e.ChoiceOptions.Count));
+        Assert.Equal(
+            new[] { "legendary.pentagram-astrolabe.51521401", "legendary.pentagram-astrolabe.51521411" },
+            pentagram.Entries[0].ChoiceOptions.Select(c => c.Id));
+        Assert.Equal("攻击附加 (5-7) - (7-9) 点物理伤害", pentagram.Entries[0].ChoiceOptions[0].T1.Text);
+        Assert.Equal("攻击附加 (11-13) - (13-15) 点物理伤害", pentagram.Entries[0].ChoiceOptions[0].T0.Text);
+        Assert.Equal("法术附加 (5-7) - (7-9) 点物理伤害", pentagram.Entries[0].ChoiceOptions[1].T1.Text);
+        Assert.Equal("legendary.pentagram-astrolabe.51521421", pentagram.Entries[1].ChoiceOptions[0].Id);
+        Assert.Same(pentagram.Entries[0].ChoiceOptions[0], Db.FindAffix("legendary.pentagram-astrolabe.51521401"));
+        Assert.Same(pentagram.Entries[0].ChoiceOptions[0], Db.FindAffixByModifierId("51521401"));
+
+        // 多行相同占位文本共享同一候选池：候选定义在数据库内复用同一实例，去重后只计一次
+        LegendaryEquipmentDefinition chimera = Item("illusory-chimera");
+        Assert.Equal(3, chimera.PlaceholderCount);
+        Assert.Equal(3, chimera.AffixCount);
+        Assert.Equal(65, chimera.ChoiceAffixCount);
+        LegendaryEquipmentEntry chimeraFirst = chimera.Entries.First(e => e.IsPlaceholder);
+        Assert.All(chimera.Entries.Where(e => e.IsPlaceholder), e =>
+        {
+            Assert.Equal(65, e.ChoiceOptions.Count);
+            Assert.Same(chimeraFirst.ChoiceOptions[0], e.ChoiceOptions[0]);
+            Assert.Same(chimeraFirst.ChoiceOptions[64], e.ChoiceOptions[64]);
+        });
+
+        // 森罗行迹：3 行相同占位文本 + 1 条固定词缀；详情页 3 张同标题候选卡片按行配对，分别为 2 / 3 / 5 条候选（去重后 10 条）
+        Assert.Equal(10, verdant.ChoiceAffixCount);
+        Assert.Equal(2, verdant.Entries[0].ChoiceOptions.Count);
+        Assert.Equal(3, verdant.Entries[1].ChoiceOptions.Count);
+        Assert.Equal(5, verdant.Entries[2].ChoiceOptions.Count);
+        Assert.Equal(10, verdant.Entries.Take(3).SelectMany(e => e.ChoiceOptions).Select(c => c.Id).Distinct(StringComparer.Ordinal).Count());
+
+        // 泛泛倾心：4 行相同占位文本共享 29 条候选；伪神之蜕：4 行共享 6 条候选
+        Assert.Equal(29, enamor.ChoiceAffixCount);
+        Assert.All(enamor.Entries.Where(e => e.IsPlaceholder), e => Assert.Equal(29, e.ChoiceOptions.Count));
+        LegendaryEquipmentDefinition falseGods = Item("false-gods-skin");
+        Assert.Equal(4, falseGods.PlaceholderCount);
+        Assert.Equal(6, falseGods.ChoiceAffixCount);
+        Assert.All(falseGods.Entries.Where(e => e.IsPlaceholder), e => Assert.Equal(6, e.ChoiceOptions.Count));
+
+        // 悼神：2 组候选池（六神的悼言 6 条、六神及次级神明的悼言 24 条，24 条含前 6 条共享），
+        // 第 3 行「六神的悼言」与第 4 / 5 行「六神及次级神明的悼言」共享同一批候选定义，去重后 24 条
+        LegendaryEquipmentDefinition elegy = Item("pantheons-elegy");
+        Assert.Equal(3, elegy.PlaceholderCount);
+        Assert.Equal(24, elegy.ChoiceAffixCount);
+        Assert.Equal(6, elegy.Entries[3].ChoiceOptions.Count);
+        Assert.Equal(24, elegy.Entries[4].ChoiceOptions.Count);
+        Assert.Equal(24, elegy.Entries[5].ChoiceOptions.Count);
+        Assert.Same(elegy.Entries[3].ChoiceOptions[0], elegy.Entries[4].ChoiceOptions[0]);
+        Assert.Same(elegy.Entries[4].ChoiceOptions[0], elegy.Entries[5].ChoiceOptions[0]);
+        Assert.Same(elegy.Entries[3].ChoiceOptions[5], elegy.Entries[4].ChoiceOptions[5]);
+        Assert.NotSame(elegy.Entries[4].ChoiceOptions[0], elegy.Entries[4].ChoiceOptions[23]);
+        Assert.Equal(24, elegy.Entries[4].ChoiceOptions.Select(c => c.Id).Distinct(StringComparer.Ordinal).Count());
+
+        // 多组不同占位文本的装备：我即是真理 2 组（3 + 2 = 5 条）；前人未抵之境 2 组（7 + 3 = 10 条，其中第 1 组重复 2 行）
+        Assert.Equal(5, truth.ChoiceAffixCount);
+        Assert.Equal(3, truth.Entries[1].ChoiceOptions.Count);
+        Assert.Equal(2, truth.Entries[2].ChoiceOptions.Count);
+        LegendaryEquipmentDefinition reach = Item("realm-beyond-reach");
+        Assert.Equal(10, reach.ChoiceAffixCount);
+        Assert.Equal(7, reach.Entries[1].ChoiceOptions.Count);
+        Assert.Equal(7, reach.Entries[2].ChoiceOptions.Count);
+        Assert.Equal(3, reach.Entries[3].ChoiceOptions.Count);
+        Assert.Same(reach.Entries[1].ChoiceOptions[0], reach.Entries[2].ChoiceOptions[0]);
     }
 
     [Fact]
@@ -822,5 +927,93 @@ public class LegendaryEquipmentDatabaseTests
         // 装备 id 重复
         string duplicateItemId = $$"""{ "items": [ {{Item(affixA)}}, { "id": "x", "name": "另一件", "slug": "Y", "typeId": "dagger", "typeName": "匕首", "category": "单手", "requiredLevel": 30, "entries": [ {{affixB}} ] } ] }""";
         Assert.Contains("传奇装备 id 重复", Assert.Throws<ArgumentException>(() => LegendaryEquipmentDatabase.FromJson(duplicateItemId)).Message);
+    }
+
+    [Fact]
+    public void FromJson_ParsesChoiceOptions_AndSharesIdenticalChoices()
+    {
+        const string choice = """{ "id": "legendary.x.9001", "t1": { "modifierId": "9001", "template": "攻击附加 # - # 点物理伤害", "text": "攻击附加 (5-7) - (7-9) 点物理伤害", "ranges": [ { "min": 5, "max": 7, "percent": false }, { "min": 7, "max": 9, "percent": false } ] }, "t0": { "modifierId": "9000", "template": "攻击附加 # - # 点物理伤害", "text": "攻击附加 (11-13) - (13-15) 点物理伤害", "ranges": [ { "min": 11, "max": 13, "percent": false }, { "min": 13, "max": 15, "percent": false } ] } }""";
+        string json = $$"""
+        { "items": [ { "id": "x", "name": "测试装备", "slug": "X", "typeId": "dagger", "typeName": "匕首", "category": "单手", "requiredLevel": 12,
+            "entries": [
+              { "placeholder": "<随机一条攻击或法术物理点伤>" },
+              { "placeholder": "<随机一条攻击或法术物理点伤>", "choices": [ {{choice}} ] },
+              { "placeholder": "<随机一条攻击或法术物理点伤>", "choices": [ {{choice}} ] }
+            ] } ] }
+        """;
+
+        LegendaryEquipmentDatabase db = LegendaryEquipmentDatabase.FromJson(json);
+        LegendaryEquipmentDefinition item = db.Find("x")!;
+        Assert.Equal(3, item.PlaceholderCount);
+        Assert.Equal(0, item.AffixCount);
+        Assert.Equal(1, item.ChoiceAffixCount);
+        Assert.Equal(1, db.ChoiceAffixCount);
+        Assert.Equal(0, db.AffixCount);
+        Assert.Equal(3, db.PlaceholderCount); // 占位文本行数计入所有占位文本行（含无候选的纯占位行）
+
+        // 第 1 行无候选（纯占位文本），第 2 / 3 行共享同一条候选定义（相同 id 且内容一致 → 复用同一实例）
+        Assert.False(item.Entries[0].HasChoiceOptions);
+        Assert.Empty(item.Entries[0].ChoiceOptions);
+        Assert.True(item.Entries[0].IsPlaceholder);
+        Assert.True(item.Entries[1].HasChoiceOptions);
+        Assert.True(item.Entries[1].IsPlaceholder);
+        Assert.Equal("<随机一条攻击或法术物理点伤>", item.Entries[1].Placeholder);
+        LegendaryAffixDefinition choiceDef = Assert.Single(item.Entries[1].ChoiceOptions);
+        Assert.Same(choiceDef, item.Entries[2].ChoiceOptions[0]);
+        Assert.Same(choiceDef, Assert.Single(item.ChoiceAffixes));
+        Assert.Same(choiceDef, Assert.Single(db.AllChoiceAffixes));
+        Assert.Same(choiceDef, db.FindAffix("legendary.x.9001"));
+        Assert.Same(choiceDef, db.FindAffixByModifierId("9001"));
+        Assert.Same(choiceDef, db.FindAffixByModifierId("9000"));
+        Assert.Equal("x", choiceDef.ItemId);
+        Assert.Equal("9001", choiceDef.T1.ModifierId);
+        Assert.Equal("9000", choiceDef.T0.ModifierId);
+        Assert.Equal(5, choiceDef.T1.Ranges[0].Min);
+        Assert.Equal(9, choiceDef.T1.Ranges[1].Max);
+        Assert.Equal(15, choiceDef.T0.Ranges[1].Max);
+    }
+
+    [Theory]
+    [InlineData("""{ "placeholder": "<随机一条属性词缀>", "choices": [ { "t1": { "modifierId": "1", "template": "#", "text": "t" }, "t0": { "modifierId": "0", "template": "#", "text": "t" } } ] }""", "候选词缀缺少 id")]
+    [InlineData("""{ "placeholder": "<随机一条属性词缀>", "choices": [ { "id": "legendary.x.1", "t1": { "modifierId": "1", "template": "#", "text": "t" } } ] }""", "缺少 choices.t0（侵蚀档）")]
+    [InlineData("""{ "placeholder": "<随机一条属性词缀>", "choices": [ { "id": "legendary.x.1", "t0": { "modifierId": "0", "template": "#", "text": "t" } } ] }""", "缺少 choices.t1（普通档）")]
+    [InlineData("""{ "placeholder": "<随机一条属性词缀>", "choices": [ { "id": "legendary.x.1", "t1": { "template": "#", "text": "t" }, "t0": { "modifierId": "0", "template": "#", "text": "t" } } ] }""", "choices.t1（普通档）")]
+    [InlineData("""{ "placeholder": "<随机一条属性词缀>", "choices": [ { "id": "legendary.x.1", "t1": { "modifierId": "1", "template": "#", "text": "t" }, "t0": { "template": "#", "text": "t" } } ] }""", "choices.t0（侵蚀档）")]
+    [InlineData("""{ "placeholder": "<随机一条属性词缀>", "choices": [ { "id": "legendary.x.1", "t1": { "modifierId": "1", "template": "#", "text": "t", "ranges": [ { "min": 10, "max": 5, "percent": false } ] }, "t0": { "modifierId": "0", "template": "#", "text": "t" } } ] }""", "数值区间不合法")]
+    public void FromJson_RejectsInvalidChoice(string entryJson, string expectedMessage)
+    {
+        string json = $$"""
+        { "items": [ { "id": "x", "name": "测试装备", "slug": "X", "typeId": "dagger", "typeName": "匕首", "category": "单手", "requiredLevel": 30,
+            "entries": [ {{entryJson}} ] } ] }
+        """;
+        InvalidDataException ex = Assert.Throws<InvalidDataException>(() => LegendaryEquipmentDatabase.FromJson(json));
+        Assert.Contains(expectedMessage, ex.Message);
+    }
+
+    [Fact]
+    public void FromJson_RejectsConflictingChoiceDefinitions_AndModifierIdCollisions()
+    {
+        string Item(string entries) => $$"""{ "items": [ { "id": "x", "name": "测试装备", "slug": "X", "typeId": "dagger", "typeName": "匕首", "category": "单手", "requiredLevel": 30, "entries": [ {{entries}} ] } ] }""";
+        const string choiceA = """{ "id": "legendary.x.9001", "t1": { "modifierId": "9001", "template": "#", "text": "t" }, "t0": { "modifierId": "9000", "template": "#", "text": "t" } }""";
+
+        // 相同候选 id 在同一装备的占位行 / 候选池中重复出现但内容不一致 → 拒绝
+        string conflictText = choiceA.Replace("\"text\": \"t\"", "\"text\": \"t2\"", StringComparison.Ordinal);
+        string conflicting = Item($$"""{ "placeholder": "<随机一条属性词缀>", "choices": [ {{choiceA}} ] }, { "placeholder": "<随机一条属性词缀>", "choices": [ {{conflictText}} ] }""");
+        Assert.Contains("重复定义且内容不一致", Assert.Throws<InvalidDataException>(() => LegendaryEquipmentDatabase.FromJson(conflicting)).Message);
+
+        // 候选词缀与固定词缀 modifierId 冲突
+        string fixedAffix = """{ "id": "legendary.x.1", "t1": { "modifierId": "1", "template": "#", "text": "t" }, "t0": { "modifierId": "2", "template": "#", "text": "t" } }""";
+        string collideT1 = """{ "id": "legendary.x.9001", "t1": { "modifierId": "1", "template": "#", "text": "t" }, "t0": { "modifierId": "9000", "template": "#", "text": "t" } }""";
+        string collideT0 = """{ "id": "legendary.x.9001", "t1": { "modifierId": "9001", "template": "#", "text": "t" }, "t0": { "modifierId": "2", "template": "#", "text": "t" } }""";
+        foreach (string choice in new[] { collideT1, collideT0 })
+        {
+            string json = Item($$"""{{fixedAffix}}, { "placeholder": "<随机一条属性词缀>", "choices": [ {{choice}} ] }""");
+            Assert.Contains("modifierId 重复", Assert.Throws<ArgumentException>(() => LegendaryEquipmentDatabase.FromJson(json)).Message);
+        }
+
+        // 不同候选 id 之间 modifierId 冲突（同一 T1）
+        string choiceB = """{ "id": "legendary.x.9002", "t1": { "modifierId": "9001", "template": "#", "text": "t" }, "t0": { "modifierId": "9100", "template": "#", "text": "t" } }""";
+        string crossChoices = Item($$"""{ "placeholder": "<随机一条属性词缀>", "choices": [ {{choiceA}} ] }, { "placeholder": "<随机一条属性词缀>", "choices": [ {{choiceB}} ] }""");
+        Assert.Contains("modifierId 重复", Assert.Throws<ArgumentException>(() => LegendaryEquipmentDatabase.FromJson(crossChoices)).Message);
     }
 }

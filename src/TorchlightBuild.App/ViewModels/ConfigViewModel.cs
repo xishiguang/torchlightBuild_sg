@@ -27,11 +27,14 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
     private string _monsterArmorText;
     private string _monsterResistanceText;
     private string _monsterParalysisStacksText;
+    private string _deflectionStacksText;
+    private string _fortitudeStacksText;
+    private string _manualHeatStacksText;
     private double _paralysisEffectNetPercent;
     private int _focusCap;
     private int _tenacityCap;
     private int _agilityCap;
-    private bool _focusAuto;
+    private bool _focusAuto = true;
     private bool _tenacityAuto;
     private bool _agilityAuto;
     private bool _divineAuto;
@@ -51,17 +54,25 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         _tenacityStacksText = _state.TenacityBlessingStacks.ToString(CultureInfo.InvariantCulture);
         _agilityStacksText = _state.AgilityBlessingStacks.ToString(CultureInfo.InvariantCulture);
 
-        // 神赐默认常驻：本次消耗聚能祝福层数默认取聚能祝福上限（并随上限自动跟随，除非手动调低）
-        _divineAuto = true;
-        if (_state.DivineGiftConsumedFocusStacks != _focusCap)
+        // 神赐默认常驻：本次消耗聚能祝福层数默认取聚能祝福上限（并随上限自动跟随，除非手动调低）；
+        // 若已从模板恢复了非 0 的消耗层数（如手动设的 4 层），保留恢复值不强行覆盖为上限。
+        if (_state.DivineGiftConsumedFocusStacks <= 0)
         {
             _state.DivineGiftConsumedFocusStacks = _focusCap;
+            _divineAuto = true;
+        }
+        else
+        {
+            _divineAuto = _state.DivineGiftConsumedFocusStacks == _focusCap;
         }
 
         _divineStacksText = _state.DivineGiftConsumedFocusStacks.ToString(CultureInfo.InvariantCulture);
         _monsterArmorText = FormatNumber(_state.MonsterArmor);
         _monsterResistanceText = FormatNumber(_state.MonsterResistancePercent);
         _monsterParalysisStacksText = _state.MonsterParalysisStacks.ToString(CultureInfo.InvariantCulture);
+        _deflectionStacksText = _state.DeflectionStacks.ToString(CultureInfo.InvariantCulture);
+        _fortitudeStacksText = _state.FortitudeStacks.ToString(CultureInfo.InvariantCulture);
+        _manualHeatStacksText = FormatNumber(_state.ManualHeatStacks);
         RefreshLuckLock();
         _state.PropertyChanged += OnStateChanged;
     }
@@ -277,6 +288,176 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
     public string AgilityEffectSummary => _state.IsAgilityBlessingEnabled
         ? $"生效：+{FormatNumber(GameConstants.AgilityBlessingSpeedPerStackPercent * _state.AgilityBlessingStacks)}% 攻击和施法速度，额外 +{FormatNumber(GameConstants.AgilityBlessingExtraDamagePerStackPercent * _state.AgilityBlessingStacks)}% 伤害"
         : $"勾选后每层 +{FormatNumber(GameConstants.AgilityBlessingSpeedPerStackPercent)}% 攻击和施法速度、额外 +{FormatNumber(GameConstants.AgilityBlessingExtraDamagePerStackPercent)}% 伤害";
+
+        // ==================== 角色状态（偏斜 / 强硬） ====================
+
+    public string DeflectionStacksText
+    {
+        get => _deflectionStacksText;
+        set
+        {
+            string text = value ?? string.Empty;
+            if (!SetProperty(ref _deflectionStacksText, text))
+            {
+                return;
+            }
+
+            if (TryParseNonNegativeInt(text, out int n))
+            {
+                int clamped = Math.Clamp(n, 0, GameConstants.DeflectionAbsoluteMaxStacks);
+                if (_state.DeflectionStacks != clamped)
+                {
+                    _state.DeflectionStacks = clamped;
+                }
+
+                if (clamped != n)
+                {
+                    _deflectionStacksText = clamped.ToString(CultureInfo.InvariantCulture);
+                    OnPropertyChanged(nameof(DeflectionStacksText));
+                }
+
+                OnPropertyChanged(nameof(DeflectionSummaryText));
+            }
+        }
+    }
+
+    public string FortitudeStacksText
+    {
+        get => _fortitudeStacksText;
+        set
+        {
+            string text = value ?? string.Empty;
+            if (!SetProperty(ref _fortitudeStacksText, text))
+            {
+                return;
+            }
+
+            if (TryParseNonNegativeInt(text, out int n))
+            {
+                int clamped = Math.Clamp(n, 0, 20);
+                if (_state.FortitudeStacks != clamped)
+                {
+                    _state.FortitudeStacks = clamped;
+                }
+
+                if (clamped != n)
+                {
+                    _fortitudeStacksText = clamped.ToString(CultureInfo.InvariantCulture);
+                    OnPropertyChanged(nameof(FortitudeStacksText));
+                }
+
+                OnPropertyChanged(nameof(FortitudeSummaryText));
+            }
+        }
+    }
+
+    // ==================== 英雄独立变量 ====================
+
+    /// <summary>当前英雄 id（无英雄时为空）。</summary>
+    private string SelectedHeroId => _state.HeroTraits?.Hero.Id ?? string.Empty;
+
+    /// <summary>是否显示月1「众神之伟智」的神赐变量。</summary>
+    public bool ShowDivineGiftVariables => string.Equals(SelectedHeroId, "Wisdom_of_The_Gods", StringComparison.Ordinal);
+
+    /// <summary>是否显示枪3「战火狂徒」的热量变量。</summary>
+    public bool ShowHeatVariables => string.Equals(SelectedHeroId, "Zealot_of_War", StringComparison.Ordinal);
+
+    /// <summary>当前英雄是否拥有独立变量。</summary>
+    public bool HasHeroVariables => ShowDivineGiftVariables || ShowHeatVariables;
+
+    /// <summary>当前英雄没有独立变量时显示提示。</summary>
+    public bool ShowNoHeroVariables => !HasHeroVariables;
+
+    /// <summary>当前英雄独立变量区标题。</summary>
+    public string HeroVariablesTitle => _state.HeroTraits is { } selection
+        ? $"英雄独立变量 · {selection.Hero.Name} · {selection.Hero.TraitName}"
+        : "英雄独立变量";
+
+    /// <summary>没有独立变量时的提示。</summary>
+    public string NoHeroVariablesHint => "当前英雄没有可配置的独立变量；变量区按所选英雄自动切换，后续登记的英雄同样在此登记可选变量。";
+
+    /// <summary>配置项·枪3：是否手动覆盖有效升温层数。</summary>
+    public bool EnableManualHeat
+    {
+        get => _state.UseManualHeat;
+        set
+        {
+            if (_state.UseManualHeat == value)
+            {
+                return;
+            }
+
+            _state.UseManualHeat = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(ManualHeatSummaryText));
+        }
+    }
+
+    /// <summary>配置项·枪3：手动有效升温层数（0 ~ 200）。</summary>
+    public string ManualHeatStacksText
+    {
+        get => _manualHeatStacksText;
+        set
+        {
+            _manualHeatStacksText = value;
+            if (double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed))
+            {
+                double clamped = Math.Clamp(parsed, 0, 200);
+                if (Math.Abs(_state.ManualHeatStacks - clamped) > 1e-9)
+                {
+                    _state.ManualHeatStacks = clamped;
+                }
+            }
+
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(ManualHeatSummaryText));
+        }
+    }
+
+    /// <summary>枪3 手动热量变量说明。</summary>
+    public string ManualHeatSummaryText => _state.UseManualHeat
+        ? $"手动覆盖生效：枪3 有效升温层数按 {FormatNumber(_state.ManualHeatStacks)} 层参与 45 / 75 级升温伤害与战火永燃攻速；不改变温度循环 / 红温覆盖率。"
+        : "未启用手动热量：枪3 使用自动温度循环（升温满层 / 红温 / 过热按自动温度循环长期期望计算）。";
+
+    /// <summary>配置项角色状态：是否停止移动（用于自缚枷锁等“停止移动后”条件）。</summary>
+    public bool IsStationary
+    {
+        get => _state.IsStationary;
+        set
+        {
+            if (_state.IsStationary == value)
+            {
+                return;
+            }
+
+            _state.IsStationary = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>配置项：是否处于近处作战（默认勾选；影响「对近处的敌人 +X% …」类条件增伤）。</summary>
+    public bool IsNearEnemyCombat
+    {
+        get => _state.IsNearEnemyCombat;
+        set
+        {
+            if (_state.IsNearEnemyCombat == value)
+            {
+                return;
+            }
+
+            _state.IsNearEnemyCombat = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string DeflectionSummaryText => _state.DeflectionStacks > 0
+        ? $"当前 {_state.DeflectionStacks} 层：受到的击中伤害额外 -{FormatNumber(_state.DeflectionStacks * GameConstants.DeflectionDamageReductionPerStackPercent)}%；受击时消耗全部层数；基础上限 {GameConstants.DeflectionBaseMaxStacks} 层，最大 {GameConstants.DeflectionAbsoluteMaxStacks} 层"
+        : $"每层使受到的击中伤害额外 -{FormatNumber(GameConstants.DeflectionDamageReductionPerStackPercent)}%；受击时消耗全部层数；基础上限 {GameConstants.DeflectionBaseMaxStacks} 层，最大 {GameConstants.DeflectionAbsoluteMaxStacks} 层";
+
+    public string FortitudeSummaryText => _state.FortitudeStacks > 0
+        ? $"当前 {_state.FortitudeStacks} 层：受到的击中伤害额外 -{FormatNumber(_state.FortitudeStacks * GameConstants.FortitudeDamageReductionPerStackPercent)}%；持续 {GameConstants.FortitudeDurationSeconds:0} 秒；基础上限 {GameConstants.FortitudeBaseMaxStacks} 层（装备 / 天赋可提高）"
+        : $"每层使受到的击中伤害额外 -{FormatNumber(GameConstants.FortitudeDamageReductionPerStackPercent)}%，持续 {GameConstants.FortitudeDurationSeconds:0} 秒；基础上限 {GameConstants.FortitudeBaseMaxStacks} 层（装备 / 天赋可提高）";
 
     // ==================== 神赐（英雄特性：众神之伟智） ====================
 
@@ -718,6 +899,7 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         {
             RefreshCaps(applyToStacks: true);
             RefreshLuckLock();
+            NotifyHeroVariablesChanged();
             return;
         }
 
@@ -730,6 +912,56 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
             }
 
             OnPropertyChanged(nameof(DivineGiftSummaryText));
+            OnPropertyChanged(nameof(EnableManualHeat));
+            OnPropertyChanged(nameof(ManualHeatSummaryText));
+
+            // 外部（如 BD 导入配置快照）修改配置项时，同步文本框缓存与勾选框绑定通知，确保已打开的配置页即时刷新
+            FormatInputTexts();
+            _divineAuto = _state.DivineGiftConsumedFocusStacks == _focusCap;
+            OnPropertyChanged(nameof(EnableFocusBlessing));
+            OnPropertyChanged(nameof(EnableTenacityBlessing));
+            OnPropertyChanged(nameof(EnableAgilityBlessing));
+            OnPropertyChanged(nameof(EnableDivineGift));
+            OnPropertyChanged(nameof(EnableDamageLuck));
+            OnPropertyChanged(nameof(EnableDamageSuperLucky));
+            OnPropertyChanged(nameof(IsMonsterFrostbitten));
+            OnPropertyChanged(nameof(MonsterFrostbittenSummaryText));
+            OnPropertyChanged(nameof(IsMonsterParalyzed));
+            OnPropertyChanged(nameof(MonsterParalysisSummaryText));
+            OnPropertyChanged(nameof(IsNearEnemyCombat));
+            OnPropertyChanged(nameof(EffectSummaryText));
+            return;
+        }
+
+        if (e.PropertyName is nameof(BuildState.DeflectionStacks))
+        {
+            string next = _state.DeflectionStacks.ToString(CultureInfo.InvariantCulture);
+            if (!string.Equals(_deflectionStacksText, next, StringComparison.Ordinal))
+            {
+                _deflectionStacksText = next;
+                OnPropertyChanged(nameof(DeflectionStacksText));
+            }
+
+            OnPropertyChanged(nameof(DeflectionSummaryText));
+            return;
+        }
+
+        if (e.PropertyName is nameof(BuildState.IsStationary))
+        {
+            OnPropertyChanged(nameof(IsStationary));
+            return;
+        }
+
+        if (e.PropertyName is nameof(BuildState.FortitudeStacks))
+        {
+            string next = _state.FortitudeStacks.ToString(CultureInfo.InvariantCulture);
+            if (!string.Equals(_fortitudeStacksText, next, StringComparison.Ordinal))
+            {
+                _fortitudeStacksText = next;
+                OnPropertyChanged(nameof(FortitudeStacksText));
+            }
+
+            OnPropertyChanged(nameof(FortitudeSummaryText));
             return;
         }
 
@@ -737,6 +969,18 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         {
             RefreshLuckLock();
         }
+    }
+
+    private void NotifyHeroVariablesChanged()
+    {
+        OnPropertyChanged(nameof(ShowDivineGiftVariables));
+        OnPropertyChanged(nameof(ShowHeatVariables));
+        OnPropertyChanged(nameof(HasHeroVariables));
+        OnPropertyChanged(nameof(ShowNoHeroVariables));
+        OnPropertyChanged(nameof(HeroVariablesTitle));
+        OnPropertyChanged(nameof(NoHeroVariablesHint));
+        OnPropertyChanged(nameof(EnableManualHeat));
+        OnPropertyChanged(nameof(ManualHeatSummaryText));
     }
 
     /// <summary>

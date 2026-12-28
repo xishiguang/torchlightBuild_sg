@@ -213,13 +213,23 @@ public sealed class MemoryLoadout
 
     /// <summary>
     /// 指定英雄追忆是否可以装配复苏词缀：传 <c>null</c>（清空）恒可；
-    /// 装配非空词缀时，仅当当前没有其他槽位已装复苏词缀（或已装的就是该槽位）才可。
+    /// 装配非空词缀时，仅当当前没有其他槽位已装复苏词缀（或已装的就是该槽位）才可；
+    /// 传入英雄与基础特性名时，还要求该词缀对当前英雄可用（英雄限定词条须匹配）。
     /// </summary>
-    public bool CanSetRevivalAffix(MemoryKind kind, MemoryRevivalAffixDefinition? definition)
+    public bool CanSetRevivalAffix(
+        MemoryKind kind,
+        MemoryRevivalAffixDefinition? definition,
+        string? heroName = null,
+        string? baseTraitName = null)
     {
         if (definition is null)
         {
             return true;
+        }
+
+        if (!string.IsNullOrEmpty(heroName) && !MemoryRevivalRules.IsUsableBy(definition, heroName, baseTraitName))
+        {
+            return false;
         }
 
         MemoryState? revived = RevivedMemory;
@@ -227,10 +237,30 @@ public sealed class MemoryLoadout
     }
 
     /// <summary>
+    /// 移除对指定英雄与基础特性不可用的已选复苏词缀（英雄限定词条换英雄 / 导入配置后可能残留），返回被移除的词缀。
+    /// 三个英雄追忆中最多只有一件装有复苏词缀；基础特性追忆槽不可装配复苏词缀。
+    /// </summary>
+    public IReadOnlyList<MemoryRevivalAffixDefinition> RemoveUnusableRevivalAffixes(string? heroName, string? baseTraitName)
+    {
+        var removed = new List<MemoryRevivalAffixDefinition>();
+        foreach (MemoryState memory in All)
+        {
+            if (memory.RevivalAffix is { } affix && !MemoryRevivalRules.IsUsableBy(affix, heroName, baseTraitName))
+            {
+                memory.SetRevivalAffix(null);
+                removed.Add(affix);
+            }
+        }
+
+        return removed;
+    }
+
+    /// <summary>
     /// 为三个英雄追忆之一设置 / 清空复苏词缀（独立可选栏，不占原本词条）。
     /// 设置时自动清空另外两个槽位的复苏词缀，确保三个英雄追忆中最多只有一件装配复苏词缀。
+    /// <paramref name="rollValues"/> 为各数值区间的 roll 值（未传默认满值）。
     /// </summary>
-    public void SetRevivalAffix(MemoryKind kind, MemoryRevivalAffixDefinition? definition)
+    public void SetRevivalAffix(MemoryKind kind, MemoryRevivalAffixDefinition? definition, IReadOnlyList<double>? rollValues = null)
     {
         MemoryState target = this[kind];
         foreach (MemoryState memory in All)
@@ -241,7 +271,7 @@ public sealed class MemoryLoadout
             }
         }
 
-        target.SetRevivalAffix(definition);
+        target.SetRevivalAffix(definition, rollValues);
     }
 
     /// <summary>已开启「+20% 基础属性加成」独立可选栏的追忆数量（仅稀有 / 至臻可选）。</summary>

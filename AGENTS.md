@@ -14,6 +14,7 @@
 - **界面目标用户（硬性规则，2026-12-27 用户确认）**：成品只要求玩过《火炬之光：无限》的玩家能理解。直接使用游戏内术语、图标、分类与惯例（如“神格石板 / 传奇中型天赋 / 神之谱系 / 洗练”），**不要为了“没玩过游戏的人也能看懂”而添加新手教程、白话解释、额外教学布局或降低信息密度**；UI 复杂度与信息组织以懂游戏的玩家为准。
 
 - **英雄特性检视约定（2026-12-28 用户确认）**：用户发出 `检视XXX英雄特性` 时，表示需要先检查该英雄特性的当前实现、完整理解其运作机制并给出一份可量化的实现方案。流程：先查 tlidb 对应英雄页 / 相关机制页 / `heroes.json` 与现有代码；把每个节点拆成可计算公式、边界条件与未决问题；能自行查证的先查证，仍无法确定的再询问用户；方案需覆盖该英雄专属的追忆复苏词缀；实现后必须补测试、更新文档并同步记录。**“最近”在本规则库中统一指 4 秒内**（`SeethingSilhouetteTraitCalculator.RecentWindowSeconds = 4.0`）。
+- **Bilibili 视频检索辅助规则（2026-12-28 用户确认，纳入英雄特性检索底层算法）**：当解读 tlidb / 编年史后仍**无法完全理解**英雄特性运作逻辑时，可访问 `bilibili.com`，用英雄简称（如 `枪2`、`狂2`、`月1`、`时空2`）为关键词、**按时间排序**搜索相关介绍视频，从结果中选择**播放量相对最高的不超过 5 个**视频，尝试解读其内容以辅助理解。该手段只是编年史的辅助：如果已经能完全理解，或只是缺少某些核心规则需要确认，仍应**直接询问用户**，不得为了凑视频而浪费算力。
 
 ## 2. 目录结构
 
@@ -108,7 +109,7 @@ dotnet run --project src/TorchlightBuild.App
 | 契灵 | `PactSpiritView` | 三列对称契约盘卡片整合战斗契灵与命运：每槽位一张卡片，选择契灵后自动点亮专属契约盘 10 个真实节点（外环 1 / 中环 3 / 内环 6，tlidb 图标与效果）；小型命运只替换内环节点，中型命运（含天命 / 双生天命）只替换中环节点，外环永久生效；卡片内置未定宿命槽位 + 固定 5 个额外槽位（最多 3 个中型、不占资格）；顶部汇总区内置「已生效增益」下拉框（三类整合、默认收起明细）；掉落契灵页签只读 69 条数据（见 7.10） |
 | 追随者 | `PlaceholderView` | 占位面板 |
 | 配置项 | `ConfigView` | 配置状态与怪物状态：左卡「**状态**」（聚能 / 坚韧 / 灵动祝福压缩为一行三个选项：勾选 + 名称 + 层数输入 + 「上限 N 层」；勾选后读取词缀列表的「+N X 祝福层数上限」调整上限并默认取最大值）+ **「神赐」区块**（勾选 `EnableDivineGift` 默认常驻；「本次消耗聚能祝福」层数默认取聚能祝福上限并随上限跟随，见 7.4）+ **伤害幸运 / 伤害特别幸运**（roll 2 / 3 次取高折算期望；由特性 / 词缀 / 当前技能授予时自动锁定勾选，见第 15 节），右卡「怪物属性」（怪物护甲默认 27273、怪物抗性默认 30%，压缩为一行；「怪物被冰结」勾选行，默认不勾选，勾选后冰结增伤仅作用于冰霜元素；「怪物被麻痹」勾选行 + 麻痹层数 0 ~ 10 层手动填写，默认 10 层，见第 16 节）；直接写入共享 `BuildState` 并实时作用于计算页 |
-| 词缀库（置右，计算左侧） | `AffixLibraryView` | **只读展示词缀库中登记的全部词缀**（6 个来源共 5343 条：追忆 234 + 通用 13 + 天赋 1014 + 装备 2534 + 高塔序列 111 + 传奇装备 1437，见 8.5），支持关键词搜索（名称 / 来源 / 效果 / 档位 / 标签 / ID，空格分隔多词）；**点击任意词条整行展开 / 收起，显示每个档位的数值 / 天赋点效果 / 高塔序列信息 / 传奇装备两档**（由好到差）；不参与计算 |
+| 词缀库（置右，计算左侧） | `AffixLibraryView` | **只读展示词缀库中登记的全部词缀**（7 个来源共 5659 条：追忆 234 + 通用 13 + 天赋 1014 + 装备 2534 + 高塔序列 111 + 传奇装备 1670（固定 1437 + 随机词缀候选 233）+ 追忆复苏 83，见 8.5），支持关键词搜索（名称 / 来源 / 效果 / 档位 / 标签 / ID，空格分隔多词）；**点击任意词条整行展开 / 收起，显示每个档位的数值 / 天赋点效果 / 高塔序列信息 / 传奇装备两档**（由好到差）；不参与计算 |
 | 计算（置右） | `CalculatorView` | 左侧「词缀列表」按来源页签（角色 / 装备 / 天赋 / 技能 / 神格 / 契灵 / 宿命 / 异度棱镜）→ 实际物品 → 物品上的词条三级展开（`BuildAffixListBuilder`）；右侧：技能选择（显示实际等级 = 面板 + 词缀加成；选择狂人1 时爆裂默认并入该下拉，不再单独列特殊技能）、技能模式（仅投射物技能显示）、计算模式（直击已接入；持续 / 召唤物为占位）、是否显示无关属性；指标分组：核心（秒伤、承伤、移动速度、技能范围）/ 生存（12 项）/ 击中（输出行、速度、暴击、爆裂、穿透等）/ 持续（16 行占位）/ 召唤物（空分组占位）/ 其他（光环效果、魔力封印补偿、技能效果持续时间、冷却回复速度、神赐冷却回复速度、投射物数量、冰结效果 / 冰结值、麻痹效果）；任意指标可点开明细（四卡 + 逐元素表 + 词缀来源贡献）；右上角「导出 / 导入」BD 配置（JSON） |
 
 ### 4.1 视觉主题（暗蓝 / 青绿 / 暖金）
@@ -336,7 +337,7 @@ dotnet run --project src/TorchlightBuild.App
 - 承伤明细弹窗四卡：`有效生命池`（最终生命 + 最终护盾）/ `平均承伤系数`（`D_平均`）/ `平均减伤率`（`SurvivalValuePercent`，副文案注明击中 / 持续平均减伤）/ `承伤（一次性致死伤害）`（`AverageLethalDamage`，四舍五入取整，`+∞` 显示 `∞`）；四卡下方用 **两行五列小方块**（`UniformGrid Columns=5 Rows=2`，第一行 5 类击中、第二行 5 类持续，`SurvivalEhpTiles` / `SurvivalEhpTileViewModel`）展示十类伤害各自的**一击致死线 X_T**，**方块内只显示类型名称与致死伤害数值**（不显示减伤率/公式，悬停 ToolTip 可见结算详情）；下方列表只列关联的护甲、四抗、三类减伤与承伤转换词缀来源（不再重复列十类伤害行）。非承伤明细打开时 `SurvivalEhpTiles` 清空、方块区隐藏（`HasSurvivalEhpTiles`）。
 - **每类伤害有效生命池**（`SurvivalDamageTypeResult.EffectiveLifePool`，`Calculate` 第 4 参传入 `有效生命池 = 最终生命 + 最终护盾`）：`EHP_T = 有效生命池 ÷ D_T`（`D_T` 已含承伤转换分流后的实际承伤，故对原始类型 T 的伤害直接除以 `D_T` 即该类型下的等效生命池）；`D_T ≤ 0` 时记为 `+∞`（界面显示 `∞`），其余四舍五入取整显示。
 
-> 尚未纳入：格挡 / 格挡幸运、几率避免伤害、受伤缓冲、屏障、临时生命、冰结与麻痹之外的异常状态等；护甲减伤穿透与抗性 / 元素穿透已接入。
+> 尚未纳入：格挡幸运 / 额外格挡伤害、几率避免伤害、受伤缓冲、屏障、临时生命、冰结与麻痹之外的异常状态等；护甲减伤穿透与抗性 / 元素穿透已接入。
 
 ### 6.4 代码位置
 
@@ -418,16 +419,16 @@ dotnet run --project src/TorchlightBuild.App
   - `SpecialSkillDefinition` / `SpecialSkillDatabase` / `BurstSkillCalculator`：爆裂作为特殊技能（不占技能栏位），基础等级 20；340% 武器伤害、3 米范围、双持取两把武器平均；标签 攻击 / 近战 / 物理 / 触发 / 范围 / 力量 / 敏捷；每 +1 技能等级额外 +10% 伤害（叠乘）；`SkillLevelResolver` 汇总「全部技能等级」、主动 / 被动 / 辅助类型与匹配标签的「XX技能等级」；超过 20 级部分按 21~30 级每级 ×1.10、31 级起每级 ×1.08 叠乘（沿用同一技能等级体系）。计算页不再单列「特殊技能」下拉：选择狂人1（`SpecialSkillDatabase.ForHero("Anger")`）时爆裂默认并入「选择技能」选项（`CalculatorSkillOptionViewModel.SpecialSkill`，行号 -1、面板等级 20）；选中后输出区增加爆裂技能等级 / 单次期望伤害 / 冷却 / 触发频率 / 范围加成 / DPS / 怒气收支行，主「秒伤」按爆裂 DPS（单次期望伤害 × 触发频率）显示，数值可点击查看特性 / 技能来源（见第 22 节）。
   - `MemoryLoadout.BaseTraitMemory`：追忆复苏后的 0 号基础特性追忆槽（**仅当三个英雄追忆之一带有「基础特性新增基础特性槽位」复苏词缀时显示并启用**，`MemoryLoadout.HasBaseTraitSlotRevivalAffix` / `SyncBaseTraitMemory`；无该词缀时自动关闭，基础特性 1 级）。该槽可为 Origin 追忆，基础词条与随机词条数值按 `MemoryRules.ArtificialMoonValueScale = 0.4` 缩放，固有词条不缩放；其 `TraitLevelBonus` 计入基础特性等级（至臻 50 级 +2 + 固有「英雄特性等级 +2」= +4 → 基础特性 Lv.5，触发人造月亮）。追忆属性汇总 / BD 导出导入均包含该槽。
   - **尚未接入**：爆裂术变体（英雄的多谋）、守己 / 奋进的人造月亮「特殊追忆槽位」、完整怒气时间轴 / 暴气持续时间模拟、爆裂档位硬编码、怪物护甲与抗性减伤后的爆裂最终伤害（当前爆裂 DPS 为快照期望值）。
-  - 测试：`HeroTraitParsingTests`（特性文本不落入通用解析）、`AngerTraitTests`（怒火 6 节点数值、暴气 2 倍、怒气收支、第四追忆基础特性 Lv5、人造月亮、爆裂 340% / 双持平均 / 技能等级叠乘 / BD 导出导入）、`BuildDataTransferTests` 等；当前全量 791 项。
+  - 测试：`HeroTraitParsingTests`（特性文本不落入通用解析）、`AngerTraitTests`（怒火 6 节点数值、暴气 2 倍、怒气收支、第四追忆基础特性 Lv5、人造月亮、爆裂 340% / 双持平均 / 技能等级叠乘 / BD 导出导入）、`BuildDataTransferTests` 等；当前全量 894 项。
 - `BuildState` 新增：`SelectedHeroId`、`HeroTraits`（`HeroTraitSelection?`），以及按追忆查询携带状态 / 特性等级的 `IsMemoryCarried(kind)` / `CarriedMemoryCount` / `MemoryTraitLevelBonusFor(kind)` / `TraitLevelForMemory(kind)`（已移除手动 `HeroTraitRank`）；配置相关新增 `IsDivineGiftEnabled`（默认 `true`，神赐默认常驻）与 `DivineGiftConsumedFocusStacks`（本次神赐消耗聚能祝福层数，下限 0），均变更时发出 `ConfigurationPropertyName`。`CharacterViewModel.LoadHero` 用 `new HeroTraitSelection(hero, level, state.IsMemoryCarried)` 创建选择器后立即调用 `_selection.SelectDefaults()`；界面在选点 / 取消 / 换英雄 / 改等级后调用 `State.NotifyHeroTraitsChanged()`，追忆编辑后调用 `selection.RefreshMemories()`。
-- **英雄特性已开始接入计算**（2026-12-27，详见第 14 节）：新增 `HeroTraitSnapshot`（捕获当前生效特性 / 等级 / 传奇中型天赋数 / 神赐配置）与 `HeroTraitEffectBuilder` / `HeroTraitEffects` 专属解析，`BuildAffixListBuilder` 的「角色 · 特性」分组（`IsHeroTraitGroup`）在所有通用词缀解析中跳过（不再被通用正则误算），特性贡献经 `AffixStatCalculator.MergeTraitContributions` 与 `CalculatorComputation.Compute` 注入护甲 / 闪避 / 护盾 / 额外伤害 / 伤害加成 / 技能范围 / 技能效果持续时间 / 神赐冷却回复速度 / 双倍几率等行。当前已实现流派：**神谕者 希雅 · 众神之伟智**（1100001 ~ 1100033）；狂人 雷恩 · 怒火（310001 ~ 310032）与狂人 雷恩 · 怒影（320001 ~ 320032）也已接入，其余 25 个英雄的特性仍未折算。
+- **英雄特性已开始接入计算**（2026-12-27，详见第 14 节）：新增 `HeroTraitSnapshot`（捕获当前生效特性 / 等级 / 传奇中型天赋数 / 神赐配置）与 `HeroTraitEffectBuilder` / `HeroTraitEffects` 专属解析，`BuildAffixListBuilder` 的「角色 · 特性」分组（`IsHeroTraitGroup`）在所有通用词缀解析中跳过（不再被通用正则误算），特性贡献经 `AffixStatCalculator.MergeTraitContributions` 与 `CalculatorComputation.Compute` 注入护甲 / 闪避 / 护盾 / 额外伤害 / 伤害加成 / 技能范围 / 技能效果持续时间 / 神赐冷却回复速度 / 双倍几率等行。当前已实现流派：**神谕者 希雅 · 众神之伟智**（1100001 ~ 1100033）；狂人 雷恩 · 怒火（310001 ~ 310032）、狂人 雷恩 · 怒影（320001 ~ 320032）、圣枪 卡里诺 · 荣光游侠（600001 ~ 600032）、圣枪 卡里诺 · 至暗掠影（610001 ~ 610032）、圣枪 卡里诺 · 战火狂徒（620001 ~ 620032）与猫眼 艾瑞卡 · 疾风追猎（700001 ~ 700032）也已接入，其余 20 个英雄的特性仍未折算。
 - **狂人2·怒影**（`Seething_Silhouette`，2026-12-28）：新增 `SeethingSilhouetteTraitCalculator` / `SeethingSpiritCalculator` 与 `HeroTraitSnapshot` 扩展字段（已损生命、暴气持续秒数、最近 4 秒获得怒气；复苏词缀 id 从 `MemoryLoadout.RevivedMemory` 采集）。
   - 基础：有效怒气 = 暴气时 2 × 当前怒气；每 5 点有效怒气 +1% 攻击速度（按满 5 点取整）；Lv.5 人造月亮每 5 点有效怒气 +1% 双倍伤害几率；暴气 +20% 移速、+45% 技能范围、额外 +10~34% 伤害；怒气收支按当前快照估算。
   - 45/60/75：献身仪典（缴械、灵体始终存在、灵体额外 +20~40%）、盛怒之下（灵体持续 1/1.5/2 秒、-30% 灵体攻速、无自然耗怒、近战耗怒减半、玩家额外 +40~68%）、歇斯底里（已损生命攻击伤害、受击/耗血回怒）、孕育挥发（灵体施法回怒、双倍伤害翻倍、0.03 秒间隔）、分裂之形（最大生命额外 -15~+5%、每 40 最大生命怒气获取、返还无需击中标记）、斗气化形（最近 4 秒每 25 怒气 +5% 伤害最多 4~8 层、5 秒后解除缴械与 +40% 怒气获取）。
   - **愠怒之灵完全继承玩家本体**：以当前主技能 `DpsResult` 为基础，复制本体的属性 / 武器 / 技能 / 辅助 / 技能等级 / 暴击 / 双倍几率；再应用来源专属乘区（献身灵体增伤、盛怒灵体攻速与覆盖率、玩家自身增伤 / 缴械）。玩家本体、灵体与合计 DPS 均输出为独立行（`SeethingPlayerDps` / `SeethingSpiritDps` / `SeethingTotalDps`），另有覆盖率、灵体攻速与怒气收支行；`CalculatorComputationResult.Seething` 返回结果。
   - 专属追忆复苏：`MemoryLoadout` / `MemoryRevivalDatabase` 的 83 条追忆复苏词缀系统中，狂人·怒影的两条英雄专属词缀 `500200400 目击星坠的荒原`（灵体改为远程攻击投射物技能、+15 怒气/次、+1 投射物 / +1 弹射 / +1 穿透 / +11% 尺寸 / 33% 返回）与 `500200300 先古憎恶`（灵体每次施法消耗 30% 当前生命、触发歇斯底里回怒、2 秒内灵体攻击使玩家受击伤害额外 +3%/次，最多 30%）进入 Seething 计算。三个英雄追忆中最多一件装配且最多生效一条，由追忆编辑弹窗选择；`HeroTraitSnapshot.SelectedRevivalAffixId` 从 `Memories.RevivedMemory?.RevivalAffix?.Id` 采集，BD 导出 / 导入同步 `MemorySlotSnapshot.RevivalAffixId`。其中 `先古憎恶` 的护盾 / 生命返还间隔加成当前仅记录规则，尚未做返还间隔数值模拟；星坠荒原的弹射 / 穿透 / 返回为多目标效果，单目标 DPS 当前仅通过 +1 投射物与攻击频率计入，其余效果在明细中列示。
   - 界面：角色页怒影增加已损生命、暴气已持续、最近 4 秒获得怒气；专属追忆复苏词缀由追忆编辑弹窗选择；计算页显示基础秒伤、怒影玩家 / 灵体 / 合计秒伤、覆盖率与怒气收支；爆裂默认并入选择技能（仅狂人1）。`HeroImplementation` 已标记 `Seething_Silhouette` 为已完成。
-  - 测试：`SeethingSilhouetteTraitTests.cs`（基础双倍怒气、Lv5 人造月亮、献身 / 盛怒、歇斯底里、孕育挥发、分裂之形、斗气化形、星坠荒原、先古憎恶、星坠荒原 + 盛怒、已损生命 DPS 与 BD 导出导入）；`HeroTraitParsingTests` 增加怒影文本不落入通用解析的断言；`HeroImplementationTests` 更新为三特性已完成；当前全量 791 项。
+  - 测试：`SeethingSilhouetteTraitTests.cs`（基础双倍怒气、Lv5 人造月亮、献身 / 盛怒、歇斯底里、孕育挥发、分裂之形、斗气化形、星坠荒原、先古憎恶、星坠荒原 + 盛怒、已损生命 DPS 与 BD 导出导入）；`HeroTraitParsingTests` 增加怒影文本不落入通用解析的断言；`HeroImplementationTests` 更新为七特性已完成；当前全量 894 项。
 
 ### 7.5 角色页界面约定
 
@@ -486,7 +487,7 @@ dotnet run --project src/TorchlightBuild.App
   - 等级下降：`TalentViewModel` 监听 `BuildState.TalentPoints` 调 `TalentLoadout.TrimToTotal`，按全局加点顺序 LIFO 撤回最近投入的点数（核心天赋随门槛不足自动清空），保证状态始终合法。
 - **页面状态**：左侧「总览 + 4 个天赋板槽位」；右侧按当前槽位状态二选一（`ShowPicker` / `ShowBoardTree`）：
   - **空槽位 → 选择界面（1 ~ 4 号槽位样式一致）**：顶部说明 `PickerHeaderText`（1 号槽位「为 1 号天赋板选择「……之神」天赋板（只能从 6 块「……之神」中选择）」；2 ~ 4 号槽位「为 N 号天赋板选择进阶天赋板」）；下方 6 列（`PickerColumns`，`TalentPickerColumnViewModel`，按所属之神分组，列头 = 神头像 + 主题亮色神名）—— **1 号槽位每列只有该「……之神」1 张卡**（`GodBoards`，卡片副标题 `CardSubtitle` =「基础天赋板 · 主要属性」）；**2 ~ 4 号槽位每列 4 张进阶板卡片**（`TalentAdvancedCardStyle`，78 高：圆形徽记头像 + 名称 + 流派标签 + 传承 / 侍者），悬停主题亮色描边；点击装入当前槽位；底部同一条提示「选择任意一个天赋板」（已移除旧版旗幡界面 `TalentBannerButtonStyle`）；
-  - **已选槽位 → 该天赋板的真实天赋树**：顶部为当前天赋板头像（`ActiveAvatarBrush`，也是背景虚化立绘）+「{天赋板名} · 当前天赋板已加 N 点天赋」（`AddedPointsText`）+「重选」（`ReselectCommand`：清空当前槽位天赋板与加点，回到选择界面）+「清空」（`ClearCommand`：仅重置当前天赋板加点、保留天赋板）+ 右侧操作提示「左键节点加点（+1）· 右键节点减 1 点 · 点击顶部核心天赋选择 / 取消」；下方 `Viewbox` 等比缩放 `Canvas 960 × 628`（布局常量 `TalentLayout`）：顶部 0 / 3 / 6 / 9 / 12 / 15 / 18 刻度（`TrackLabels` 白圆点 + 黑数字 30×30，x = 128 + 128 × 列号，y = 124）+ 当前板点数进度光带（`TrackMarkerLeft`）；核心天赋：基础板 12 点组（中心 x = 138 / 488，3 个，间距 74）与 24 点组（中心 x = 488 / 838，3 个），进阶板仅 24 点组 4 个（中心 x = 488，间距 74），图标 64px、顶部 y = 30、门槛金色标签在上方（y = 6，`CoreLabels`）；节点 7 列 × 5 行（圆心 x = 128 + 128 × 列号、y = 180 + 96 × 行，节点直径 64，图标为黑色字形 PNG）；连线 `Line` 端点距节点圆心 32（灰 `#7F8899`，两端都已投点时金色 `#FFE9A3` + 发光）。节点按钮（`TalentNodeButtonStyle`）：左键 `AddCommand` 加 1 点、`MouseBinding RightClick` → `RemoveCommand` 减 1 点；**没有投入点数的节点置灰**（灰色圆盘 `GrayFill #4A5261` / 描边 `GrayStroke #7C8698`、图标 `IconOpacity = 0.55`、`NodeOpacity` 可加 0.85 / 不可加 0.55）；已投点按类型着色（小型白 / 中型蓝紫 `#9393E0` 边 `#3939ED` / 传奇中型金 `#E6D371` 边金）并显示外光环（`AllocatedRing`）；右下角黑暗底金字角标 `BadgeText` **始终显示「已投入 / 可点次数」**（未投入为 `0/3`、`0/1`，已投入 `1/3`、`3/3`）；悬停环写在按钮 `ControlTemplate` 内（`IsMouseOver` 触发器），不使用跨模板 `RelativeSource` 绑定。核心天赋按钮（`TalentCoreButtonStyle`）：达门槛可点选、同组替换、再点一次取消；**未选中的核心天赋一律置灰**（`DisplayIcon` 未选中时取灰度图 `AssetImages.TalentCoreIconGray`，`IconOpacity` 达标未选 0.8 / 未达标 0.45），选中后显示金色 `CoreSelectedRing` + 彩色原图；点击核心天赋经 `TrySelectCore` / `TryDeselectCore` 写入当前槽位。每次加点 / 减点 / 选核心后 `TalentViewModel.RebuildTree()` 重建全部节点 / 连线 / 核心与刻度进度。
+  - **已选槽位 → 该天赋板的真实天赋树**：顶部为当前天赋板头像（`ActiveAvatarBrush`，也是背景虚化立绘）+「{天赋板名} · 当前天赋板已加 N 点天赋」（`AddedPointsText`）+「重选」（`ReselectCommand`：清空当前槽位天赋板与加点，回到选择界面）+「清空」（`ClearCommand`：仅重置当前天赋板加点、保留天赋板）+ 右侧操作提示「左键节点加点（+1）· 右键节点减 1 点 · 点击顶部核心天赋选择 / 取消」；下方 `Viewbox` 等比缩放 `Canvas 960 × 628`（布局常量 `TalentLayout`）：顶部 0 / 3 / 6 / 9 / 12 / 15 / 18 刻度（`TrackLabels` 白圆点 + 黑数字 30×30，x = 128 + 128 × 列号，y = 124）+ 当前板点数进度光带（`TrackMarkerLeft`）；核心天赋：基础板 12 点组（中心 x = 138 / 488，3 个，间距 74）与 24 点组（中心 x = 488 / 838，3 个），进阶板仅 24 点组 4 个（中心 x = 488，间距 74），图标 64px、顶部 y = 30、门槛金色标签在上方（y = 6，`CoreLabels`）；节点 7 列 × 5 行（圆心 x = 128 + 128 × 列号、y = 180 + 96 × 行，节点直径 64，图标为黑色字形 PNG）；连线 `Line` 端点距节点圆心 32（灰 `#7F8949`，两端都已投点时金色 `#FFE9A3` + 发光）。节点按钮（`TalentNodeButtonStyle`）：左键 `AddCommand` 加 1 点、`MouseBinding RightClick` → `RemoveCommand` 减 1 点；**没有投入点数的节点置灰**（灰色圆盘 `GrayFill #4A5261` / 描边 `GrayStroke #7C8698`、图标 `IconOpacity = 0.55`、`NodeOpacity` 可加 0.85 / 不可加 0.55）；已投点按类型着色（小型白 / 中型蓝紫 `#9393E0` 边 `#3939ED` / 传奇中型金 `#E6D371` 边金）并显示外光环（`AllocatedRing`）；右下角黑暗底金字角标 `BadgeText` **始终显示「已投入 / 可点次数」**（未投入为 `0/3`、`0/1`，已投入 `1/3`、`3/3`）；悬停环写在按钮 `ControlTemplate` 内（`IsMouseOver` 触发器），不使用跨模板 `RelativeSource` 绑定。核心天赋按钮（`TalentCoreButtonStyle`）：达门槛可点选、同组替换、再点一次取消；**未选中的核心天赋一律置灰**（`DisplayIcon` 未选中时取灰度图 `AssetImages.TalentCoreIconGray`，`IconOpacity` 达标未选 0.8 / 未达标 0.45），选中后显示金色 `CoreSelectedRing` + 彩色原图；点击核心天赋经 `TrySelectCore` / `TryDeselectCore` 写入当前槽位。每次加点 / 减点 / 选核心后 `TalentViewModel.RebuildTree()` 重建全部节点 / 连线 / 核心与刻度进度。
 - 左侧总览条：「总览」+ 金黄色 `TalentPointsText`（「天赋点 已用/总」，如「天赋点 24/105」，ToolTip 说明公式 等级 − 1 + 16）；4 个槽位（`TalentSlotViewModel`，`TalentSlotButtonStyle`）：未选择时居中显示「+」；已选择时显示该天赋板圆形头像（`Board.AvatarBrush`）+ 名称，边框 / 底色取主题色；当前槽位选中态 = 白色 1.8 描边 + 蓝白外发光（`TalentBoardGlow`）。点击槽位切换高亮：空槽位显示对应选择界面，已选槽位显示其天赋树。（旧版「新神的造像」占位按钮已删除。）
 - 主题配色（`TalentThemePalette`，App 端，按 `Theme` 键取）：巨力 金 `#E3A83F` / 狩猎 绿 `#78BE45` / 知识 蓝 `#4E90EA` / 征战 红 `#D64C3E` / 欺诈 紫 `#B65CDD` / 机械 青 `#3FB4C6`，各带亮色与深色。
 - 根 `Grid` 高度绑定外层 `ScrollViewer.ViewportHeight`（`MinHeight = 560`），整页一张圆角背景卡（`CornerRadius = 14`，深蓝渐变 `#111C30 → #0B1424 → #080E18`）；右侧叠加蓝色径向辉光与（已选后）虚化的天赋板头像立绘（`Opacity = 0.16`，`BlurEffect Radius = 58`，`IsHitTestVisible = False`）。
@@ -509,8 +510,12 @@ dotnet run --project src/TorchlightBuild.App
   - 触发：右侧点「+ 新增」（`Loadout.Add` 后立即 `OpenAffixEditor` 自动打开）或中间卡片点「词缀」。
   - **槽位视图**（`ShowSlotsPanel`）：顶部基础词缀条（当前文本 + T 阶徽标 +「更换基础词缀」），下方左右两列「前缀 N/3」「后缀 N/3」各 3 张槽位卡（`EquipmentAffixSlotEditorRowViewModel`：已填显示词缀文本与 **T 阶下拉框**（黑底白字复用 `EquipSlotComboBoxStyle`，`DisplayText` 如 `T1 · Lv.86`，切换即 `SetPrefixTier`/`SetSuffixTier`）+「更换」+「清空」；空槽显示提示 +「+ 添加前缀/后缀」）。
   - **词缀选择视图**（`IsPickerOpen`）：标题 `PickerTitle` +「返回槽位」；打造词缀显示词缀库筛选胶囊（全部 / 初阶 / 进阶 / 至臻，`LibraryFilters`）+ 搜索框（`OnAffixPickerSearchTextChanged` 经 `TextChanged` 调 `SetSearchQuery`，不绑定 Text，支持空格分隔多关键词匹配模板或各 T 阶文本，搜索词在本次编辑会话内保留避免重开不同步）；词缀卡显示词缀库标签与 T 阶数（`MetaText`），点「选择」写入目标槽位并返回槽位视图；**新选前缀 / 后缀默认使用 T1 词缀**（Core `EquipmentAffixDefinition.DefaultTier`：前缀 / 后缀取 `FindTier("1")`，无 T1 时回退 `BestTier`；基础词缀取唯一档；`EquipmentLoadout.SetPrefix` / `SetSuffix` 不传 `tierLabel` 时也用 `DefaultTier`）。选择卡片展示默认档位数值主行（`DefaultTierBadgeText` + `DefaultTierText` + `DefaultTierMetaText` 蓝框卡）+ 模板行 `TemplateLineText` + **全部 T 阶数值明细**（`TierLines`：`EquipmentAffixTierLineViewModel` 显示 `TierLabel`、`Lv` 与完整 `Text` 数值，默认 T1 行绿色高亮），不再只显示 `#` 模板或截断预览，卡片外层不再挂 ToolTip 以免遮挡数值。
-- **传奇装备逐条词缀阶级与 roll 值**（装备库传奇卡「词缀阶级」或加入装备库后自动打开弹窗 `IsLegendaryAffixTierDialogOpen` / `LegendaryEntryTierRows`）：每条真实词缀除 T1 普通 / T0 侵蚀下拉框外，当前档位含波动区间时显示 **roll 值下拉框组**（复用 `EquipmentAffixRollFieldViewModel` 与 `EquipRollComboBoxStyle`，每个波动区间一项 `LabelText`（如 `19-27%`）+ 下拉框，`RollFields` / `HasRollFields`，白字深底）；默认满值（Max），选 roll 即时调用 `EquipmentInstance.SetLegendaryEntryRoll(entryIndex, rangeIndex, value)`（钳制并吸附到可选 roll 值列表）写回并刷新主文本 `Text`（`LegendaryAffixTier.TextForValues` 把 `(min-max)` 替换为所选 roll，兼容 `(3.0-4.0)` 小数与 `(-20--10)` 负区间）；切换 T1/T0 档位时该词条 roll 重置为新档位满值，纯占位文本无 roll 下拉框。实例以 `_legendaryEntryRollValues` 与 `_legendaryEntryTiers` 平行存储，提供 `LegendaryEntryRollValuesAt` / `SetLegendaryEntryRollValues`，`CreateCopy` / `CopyCraftFrom` 深拷贝保留；`LegendaryAffixLines` 输出按 roll 渲染后的具体数值文本，装备库摘要 / ToolTip、计算页词缀列表与数值计算同步使用所选 roll；BD 导出导入通过 `EquipmentItemSnapshot.LegendaryEntryRolls` 持久化（导入先恢复档位再恢复 roll，旧文件无该字段默认满值）。
-- **独行者之靴随机精密光环 roll 选择**：tlidb `Lone_Walkers_Boots` 底部说明卡给出 `<你拥有随机 20 级精密增伤光环>` 的候选池（T1 4 种固定 20 级：法术增幅 / 暴虐 / 深层苦痛 / 激进号令；T0 为 `你拥有 (25-30) 级精密 …`，modifierId `56440311/21/31/41` 与 `56440310/20/30/40`），存于 `legendary_equipment.json` 该占位 entry 的 `choices`（`id`/`t1`/`t0`，不进入 `Affixes` / 词缀库页，`PlaceholderCount` 仍为 47；`LegendaryEquipmentEntry.ChoiceOptions` / `HasChoiceOptions`）。实例用 `_legendaryEntryChoices` 记录所选候选下标（默认 0 = 法术增幅；`_legendaryEntryTiers` 对该词条也存 `1`/`0`，可选 T1/T0），API：`LegendaryEntryChoiceIndexAt` / `LegendaryEntryChoiceModifierIdAt` / `SetLegendaryEntryChoice`（切候选后数值 roll 重置为该候选当前档位满值）；切换 T1/T0 保留所选光环并把数值 roll 重置为新档位满值，T0 另有 `25-30` 等级 roll 下拉框；`LegendaryAffixLines` 输出所选光环具体文本（如 `你拥有 20 级精密 暴虐`），`BuildAffixList` 中作为「传奇词缀」列出（非「占位文本」）；复制 / `CopyCraftFrom` 深拷贝保留，BD 导出导入通过 `EquipmentItemSnapshot.LegendaryEntryChoiceIds`（存 T1 modifierId）持久化（导入顺序：档位 → 光环候选 → 数值 roll，旧文件无该字段默认第一个候选）。
+- **传奇装备逐条词缀阶级与 roll 值**（装备库传奇卡「词缀阶级」或加入装备库后自动打开弹窗 `IsLegendaryAffixTierDialogOpen` / `LegendaryEntryTierRows`）：每条真实词缀除 T1 普通 / T0 侵蚀下拉框外，当前档位含波动区间时显示 **roll 值下拉框组**（复用 `EquipmentAffixRollFieldViewModel` 与 `EquipRollComboBoxStyle`，每个波动区间一项 `LabelText`（如 `19-27%`）+ 下拉框，`RollFields` / `HasRollFields`，白字深底）；默认满值（Max），选 roll 即时调用 `EquipmentInstance.SetLegendaryEntryRoll(entryIndex, rangeIndex, value)`（钳制并吸附到可选 roll 值列表）写回并刷新主文本 `Text`（`LegendaryAffixTier.TextForValues` 把 `(min-max)` 替换为所选 roll，兼容 `(3.0-4.0)` 小数与 `(-20--10)` 负区间）；切换 T1/T0 档位时该词条 roll 重置为新档位满值；带候选词缀池的占位词条按所选候选显示档位与 roll 下拉框（当前 47 行占位文本全部带候选），仅无候选的纯占位文本无 roll 下拉框。实例以 `_legendaryEntryRollValues` 与 `_legendaryEntryTiers` 平行存储，提供 `LegendaryEntryRollValuesAt` / `SetLegendaryEntryRollValues`，`CreateCopy` / `CopyCraftFrom` 深拷贝保留；`LegendaryAffixLines` 输出按 roll 渲染后的具体数值文本，装备库摘要 / ToolTip、计算页词缀列表与数值计算同步使用所选 roll；BD 导出导入通过 `EquipmentItemSnapshot.LegendaryEntryRolls` 持久化（导入先恢复档位再恢复 roll，旧文件无该字段默认满值）。
+- **传奇装备占位文本候选词缀（全库 47 行占位文本，每行均带候选池）**：
+  - **抓取**（`tools/fetch_tlidb_legendary_equipment.py`）：38 个装备类型页只给出卡片上的固定词缀与占位文本；对 24 件含占位文本的传奇装备再抓取各自详情页（如 `https://tlidb.com/cn/Pentagram_Astrolabe`，缓存在 `tools/.cache/equip/legendary_detail/<slug>.html`）。详情页底部橙色标题（`card-header` style 含 `#ffc130`）的候选卡片：普通卡片为 T1 候选池，标题以「已侵蚀」结尾的为 T0 候选池；两两配对后按卡片标题（占位文本）挂到对应占位 entry 的 `choices`（`[{ id, t1, t0 }, ...]`，`id` = `legendary.{装备 id}.{T1 modifierId}`，两档字段同固定词缀：`modifierId` / `template` / `text` / `ranges`）。同标题多组按出现顺序与占位行一一配对（如森罗行迹 3 行 `2 / 3 / 5` 条），组数少于占位行数时共享第一组（如幻造奇美拉 3 行共享 65 条、泛泛倾心 4 行共享 29 条、伪神之蜕 4 行共享 6 条）；悼神两池 `6` 与 `24` 条共享其中 6 条（同一 `id` 内容必须一致）。全库 24 件装备 / 47 行占位文本 / 35 组候选池 → 去重 **233 条候选传奇词缀**（466 个 modifierId，与固定词缀的 id / modifierId 互不重叠）。脚本 `validate_choice_affixes` 校验同 id 内容一致与 modifierId 不冲突，并在 JSON 顶层写入 `choiceAffixCount`。
+  - **数据模型**：`LegendaryEquipmentEntry.ChoiceOptions` / `HasChoiceOptions`（占位行 `IsPlaceholder` 仍为 true，`Placeholder` 保留原文）；`LegendaryEquipmentDefinition.ChoiceAffixes` / `ChoiceAffixCount`（按占位行顺序去重，多行共享只算一次）；`LegendaryEquipmentDatabase.AllChoiceAffixes` / `ChoiceAffixCount`。候选词缀**不进入 `Affixes` / `AffixCount` / `PlaceholderCount`**（不参与缝合传奇词缀槽），但和固定词缀一起登记到 `FindAffix` / `FindAffixByModifierId` 查询表；`FromJson` 中相同 `id` 的候选词缀跨行 / 跨池复用同一 `LegendaryAffixDefinition` 实例，内容不一致抛 `InvalidDataException`；候选构造校验 `ItemId` 等于所属装备 id。
+  - **词缀库**：`AffixCatalogBuilder.Build` 在固定传奇词缀（1437 条）之后追加全部候选（233 条，下标自 5343 起，与 `AllChoiceAffixes` 同序）；候选条目标签 = `[传奇装备, 装备类型名, 装备名, 随机词缀, ...所属占位文本（多个去重）]`，`Category` = 「装备类型 · 装备名」，两档 `T0 侵蚀 / T1 普通`，效果取 T0；词缀库「传奇装备」来源合计 **1670 条**。
+  - **实例与界面**：占位文本行默认可选候选（`EquipmentLoadout` 的 `_legendaryEntryChoices`，默认下标 0；纯占位行无候选时保持 `-1`）；`LegendaryEntryChoiceIndexAt` / `LegendaryEntryChoiceModifierIdAt`（返回 T1 modifierId）/ `SetLegendaryEntryChoice`（切候选后数值 roll 重置为该候选当前档位满值），占位行同样支持 T1/T0 切换与数值 roll 下拉框（`LegendaryAffixLines` 输出所选候选按档位与 roll 渲染后的文本，`BuildAffixList` 中作为「传奇词缀」而非「占位文本」列出）；复制 / `CopyCraftFrom` 深拷贝保留；BD 导出导入通过 `EquipmentItemSnapshot.LegendaryEntryChoiceIds`（存 T1 modifierId，导入顺序：档位 → 候选 → 数值 roll，旧文件无该字段默认第一个候选）。装备页逐条档位弹窗的候选下拉标签为「候选」（宽 300，ToolTip 显示候选全文；`LegendaryEntryTierRows`）；传奇卡片摘要显示「共 N 个词条位（固定词缀 X 条 · 候选词缀 Y 条）」与「固定词缀 X 条 · 候选词缀 Y 条 · T1 / T0 可选」；装备库 / 词缀库计数自动包含候选。独行者之靴的 `<你拥有随机 20 级精密增伤光环>` 4 种精密光环（`56440311/21/31/41`）是其中一组候选，行为与其它候选一致。
 - **装备图标**：`EquipmentBaseDefinition.IconFileName` / `LegendaryEquipmentDefinition.IconFileName` / `VoraxLimbDefinition.IconFileName` 由 `IconFileNaming.ToPngFileName(IconUrl)` 推导；`AssetImages.EquipmentBaseIcon` / `LegendaryEquipmentIcon` / `VoraxLimbIcon` / `EquipmentIcon(instance)` 从 `Assets/Equipment/Bases|Legendary|Vorax` 加载并缓存。所有图标保留原始宽高比，界面以 `Stretch="Uniform"` 等比缩放，不拉伸；全部 627 条基底、338 条传奇、10 条渴瘾肢体数据的 iconUrl 均已下载覆盖，见 `EquipmentIconMetadataTests`。
 - **界面文案收敛约定**：面向火炬之光玩家，不把编年史抓取来源、设计规则、操作教程以长段文字铺在页面上；这类内容保留在 Core、README / AGENTS 与 tooltip。只保留装备名 / 词缀 / 数值 / 品质 / 状态 / 按钮等玩家选择与识别所需信息。
 - 所有按钮 / 下拉项均为深底浅字（不出现黑底黑字）；Core 规则测试见 `EquipmentLoadoutTests`（含 3 项实例词缀槽位测试）。
@@ -534,7 +539,7 @@ dotnet run --project src/TorchlightBuild.App
   - `TalentViewModel` 每次加点 / 减点 / 重建树取 `ContextForBoard(slot, tree)`；安装 / 移除 / 校准后回调 `OnPrismConfigurationChanged`：若某已加点天赋板在新规则下不合法则 `ResetSlot` 并提示；范围覆盖层 `PrismOverlays`、宿主节点「镜」、逆像映射目标「映」。
   - **逆像范围**：映射目标以 `IsMirrorTarget` 按几何镜像（列 6−列）与源位置是否存在节点判断；映射目标无视前置，并在 ToolTip 说明「无前置需求；映射后的基础效果 -100%」。本工具暂不模拟逆像映射后的天赋数值，逆像的「随机 1~3 个词缀栏被淬亮」与映射后效果未做数值模拟，仅按规则 / 说明展示。
 - **UI**：`Assets/Prisms` 图标由 `AssetImages.PrismIcon` 加载。`TalentView` 左侧 4 个槽位下方新增异度棱镜 / 逆像摘要卡（图标 / 名称 / 状态 +「配置」）；主树 `Canvas` 在连线与节点之间叠 `PrismOverlays` 矩形覆盖层；弹窗 `PrismConfigViewModel`（`Views/TalentView.xaml` 内 `Panel.ZIndex=100`）包含：24 件棱镜 / 1 件逆像选择列表、所选物品基础词缀 / 特殊核心 / 安装说明、当前天赋板 7×5 安装网格（宿主「镜」、范围色、逆像目标「映」、可访问名称）、卸下 / 移除、3 个词缀槽位（校准 / 移除）、校准 3 选 1 / 刷新 1 次 / 取消、还原全部词缀、6 类**词缀图鉴**（完整范围 / 稀有 / 传奇 / 基础 / 异化核心 / 特殊核心）与规则 / 来源。界面遵循深底浅字；节点 / 棱镜选项 / 校准候选 / 安装格均带 `AutomationProperties.Name`，节点额外带 `AutomationId`。
-- **测试**：`tests/TorchlightBuild.Core.Tests/EtherealPrismTests.cs`（数据库计数、形状锚点、物品 / 特殊核心映射、词缀池结构、校准、装载、范围上下文、额外加点、无视前置、逆像映射目标、状态通知）；契灵 / 命运测试见 `PactSpiritTests.cs` / `DestinyTests.cs`；合计 791 项测试。
+- **测试**：`tests/TorchlightBuild.Core.Tests/EtherealPrismTests.cs`（数据库计数、形状锚点、物品 / 特殊核心映射、词缀池结构、校准、装载、范围上下文、额外加点、无视前置、逆像映射目标、状态通知）；契灵 / 命运测试见 `PactSpiritTests.cs` / `DestinyTests.cs`；合计 894 项测试。
 - **接入现状**：天赋节点效果经「天赋」、异度棱镜 / 逆像基础效果与校准词缀经「异度棱镜」进入计算页词缀列表（文本解析链路）；顶部「词缀库」页未收录棱镜 / 逆像词缀；尚未折算为 `AffixLibrary` 可聚合词条；逆像镜像只做到目标 / 前置规则，不模拟映射后的实际数值与淬亮孔位。
 
 ### 7.10 契灵 / 命运（契灵页）
@@ -574,7 +579,7 @@ dotnet run --project src/TorchlightBuild.App
   - 顶部汇总卡片的「已生效增益」区：一个 `ComboBox` 选择 **契灵增益 / 契约盘节点 / 命运增益**（选项显示当前摘要），右侧「展开明细 / 收起明细」按钮控制当前类的列表区域；列表使用 `PactGainGroupTemplate`，固定高度约 150 DIP 内滚动。默认收起明细以压缩页面高度。三类列表内容：**契灵增益**=基础 + 外环（「基础 + 外环永久生效」）、**契约盘节点**=内环 / 中环（被替换节点仍列原效果但标「已被「…」替换」并灰显）、**命运增益**=全部已安装命运（双生未激活标「未激活」；额外槽位 / 未定宿命标「生效（不占资格）」）。页面底部「规则与数据来源」按钮默认收起规则文本与来源。
   - 新增/调整样式：`PactGainComboBoxStyle` / `PactGainComboItemStyle` 为深蓝金边下拉框（显示 `SelectedItem.DisplayText`，下拉项带 Title + Summary）；`PactGainCategoryOptionViewModel` 保存三类选项及各自主摘要。
   - 图片：契灵原图 232×384 → 落地 116×192，命运原图 256×256 → 落地 128×128，节点图标 64×64；界面 `Image` 全部 `Uniform`；脚本不再强制正方形 resize。
-- **测试**：`PactSpiritTests.cs`（183 / 114 / 69、类型 / 稀有度计数、已知条目与节点、三条战斗槽、全部战斗契灵 16 个真实节点 / 166 图标、内环 6 / 中环 3 / 外环 1 分组、掉落契灵无契约盘）；`DestinyTests.cs`（193 / 51 / 42 / 46 / 53 / 1、已知条目、小型→内环 / 中型→中环 / 外环不可替换、空槽与掉落契灵校验、小型 9 / 中型 4（含天命、双生天命）上限与已满替换、双生天命全局激活、未定宿命固定 5 槽位 / 中环外环不可装 / 扩展槽位最多 3 个中型且不占资格 / 小型可占满 5 槽 / 移除连带清除、更换 / 清空契灵清除命运）；`DivinitySlateTests.cs`（6 类 × 6 形状、930 条非传奇天赋与 135 条神格生效上限、27 条新神核心、190 核心 / 141 条上限、新神 36 条只进核心槽、7 传奇效果 / 图标 / 上限 / 形状、3 冥王、24 格棋盘与旋转 / 越界 / 重叠 / 移除）；合计 791 项。
+- **测试**：`PactSpiritTests.cs`（183 / 114 / 69、类型 / 稀有度计数、已知条目与节点、三条战斗槽、全部战斗契灵 16 个真实节点 / 166 图标、内环 6 / 中环 3 / 外环 1 分组、掉落契灵无契约盘）；`DestinyTests.cs`（193 / 51 / 42 / 46 / 53 / 1、已知条目、小型→内环 / 中型→中环 / 外环不可替换、空槽与掉落契灵校验、小型 9 / 中型 4（含天命、双生天命）上限与已满替换、双生天命全局激活、未定宿命固定 5 槽位 / 中环外环不可装 / 扩展槽位最多 3 个中型且不占资格 / 小型可占满 5 槽 / 移除连带清除、更换 / 清空契灵清除命运）；`DivinitySlateTests.cs`（6 类 × 6 形状、930 条非传奇天赋与 135 条神格生效上限、27 条新神核心、190 核心 / 141 条上限、新神 36 条只进核心槽、7 传奇效果 / 图标 / 上限 / 形状、3 冥王、24 格棋盘与旋转 / 越界 / 重叠 / 移除）；合计 894 项。
 - **接入现状**：已生效的契灵基础 / 强化 / 升华 / 外环 / 契约盘节点经计算页「契灵」来源、命运经「宿命」来源进入词缀列表（文本解析链路参与计算）；尚未折算为 `AffixLibrary` 可聚合词条；徽章 / 技能升级等尚未实现。
 
 ### 7.11 神格石板与冥王神格（神格页）
@@ -604,7 +609,7 @@ dotnet run --project src/TorchlightBuild.App
   - 词条编辑弹窗：候选按规则过滤；星星蛾火只有 4 个方向候选；搜索 / 清空 / 上限拦截；候选来自 930 非传奇、190 核心、116 冥王。
   - 新神 36 条只在核心候选池出现（神之谱系第 3 / 4 槽）；非传奇 / 传奇中型候选不再出现新神条目。
   - 复制结算当前不写 `BuildState` / 计算页；`NetherKingDivinityLoadout` 未与棋盘同步；冥王每名角色 1 枚。
-- **测试**：`DivinitySlateTests.cs` 覆盖：6 类 / 6 形状 / 930 非传奇（395 / 285 / 250）/ Extra 27 core / 190 核心（新神 36、141 cap1、49 null、18/136/36 层级）、新神非核心槽拒绝、传奇效果 / 上限 / 形状、规则文本、24 格布局、放置 / 移除 / 大形状、冥王标记 / 缺左下 / 侵染两向 / 放逐两向 / 上限 7、槽位规则（含星星蛾火 1 方向、蛾火燎原等 0 槽、新神只进核心）、`TryReplaceShape`、形状选项预览角度（0 / 90 / 180 / 270 与 `_r1/_r2/_r3`）；新增复制结算测试（星星蛾火按方向 / 无方向；蛾火燎原全相邻 + 核心不可复制 + cap1 传奇中型复制无效；寰空神隙按选中左 / 右方向过滤 + 核心排除 + cap1 无效）；合计 791 项测试。
+- **测试**：`DivinitySlateTests.cs` 覆盖：6 类 / 6 形状 / 930 非传奇（395 / 285 / 250）/ Extra 27 core / 190 核心（新神 36、141 cap1、49 null、18/136/36 层级）、新神非核心槽拒绝、传奇效果 / 上限 / 形状、规则文本、24 格布局、放置 / 移除 / 大形状、冥王标记 / 缺左下 / 侵染两向 / 放逐两向 / 上限 7、槽位规则（含星星蛾火 1 方向、蛾火燎原等 0 槽、新神只进核心）、`TryReplaceShape`、形状选项预览角度（0 / 90 / 180 / 270 与 `_r1/_r2/_r3`）；新增复制结算测试（星星蛾火按方向 / 无方向；蛾火燎原全相邻 + 核心不可复制 + cap1 传奇中型复制无效；寰空神隙按选中左 / 右方向过滤 + 核心排除 + cap1 无效）；合计 894 项测试。
 
 ### 7.12 药香师｜赛琪特性数值与计算规则（计算页）
 
@@ -624,6 +629,104 @@ dotnet run --project src/TorchlightBuild.App
   - **机制型不折算进静态行**：双棘花（收割两次概率）、幽灵花蕊 / 变色藤（承伤转化）、辛味通窍盐（随机预备技能）、石像鬼的犄角（格挡几率与反噬）、野心家香氛 / 不凋花蜜露（仅作为灵药技能效果加成来源参与药材数值缩放）；
   - 面板提供「存在召唤物」「临时生命 / 魔力 %」「最大护盾」三项派生输入与「已计入计算」摘要，改动即触发计算页刷新。
 - **追忆复苏**：追忆复苏词条实际绑定已装备英雄追忆，不属于可直接获得的属性；基础特性槽位规则适用于所有英雄（见第 8 节）。
+
+### 7.13 圣枪｜卡里诺「荣光游侠」（枪1）特性数值与计算规则（计算页）
+
+> 数据来源：[tlidb.com/cn/Ranger_of_Glory](https://tlidb.com/cn/Ranger_of_Glory)、[Magic_Shot](https://tlidb.com/cn/Magic_Shot)、[Special_Ammo](https://tlidb.com/tw/Special_Ammo)；规则以用户确认为准。实现见 `Core/Heroes/RangerOfGloryTraitCalculator.cs`、`Core/Calculation/RangerOfGloryCalculator.cs`、`HeroTraitSnapshot`、`CalculatorComputation`、`CalculatorViewModel`；测试见 `RangerOfGloryTraitTests.cs`、`HeroTraitParsingTests.cs`。
+
+- **基础特性「荣光游侠」（600001）**：投射物技能消耗弹药；每次消耗弹药额外 +35/42/49/56/63% 投射物伤害；+6 初始弹匣容量（用户确认基础为 0，实际总容量 **6 发**）；基础装填 0.6 秒；装填过程中无法使用投射物技能；攻击速度或施法速度加成的最大值的 150% 作用于装填速度；装填过程中 +45% 移动速度；总是尝试自动装填，装填可以打断。Lv.5 人造月亮：+20% 几率装填特殊弹药、+20% 魔术射击持续时间。
+- **45 级「弹药专家」（600011）**：+2 特殊弹药槽位；+30% 几率装填特殊弹药；消耗特殊弹药时额外 +15/23/31/39/47% 该次投射物技能伤害；消耗特殊弹药时 50% 几率获得魔术射击，持续 4 秒，间隔 8 秒。
+- **魔术射击**：期间每次使用 / 触发投射物技能消耗 3 枚弹药（枪1 的 60 级「倾泻」改为消耗弹匣全部弹药）；装填立即完成；若消耗多枚特殊弹药，技能获得对应辅助技能效果。当前计算只展开英雄特性自身数值与「皇家军火库」；特殊弹药辅助技能效果仍属于现有辅助技能体系，不在此处重复展开。
+- **60 级二选一**：倾泻（600021，魔术射击期间消耗全部弹匣；每消耗一枚特殊弹药额外 +5/8/11/14/17% 伤害）；裂风扳机（600022，攻击 / 施法速度增加或减少的 15/19/23/27/31% 作用于特殊弹药装填几率；特殊弹药按槽位顺序装填）。
+- **75 级二选一**：永不停歇（600031，魔术射击期间每消耗一枚特殊弹药延长 0.04/0.05/0.06/0.08/0.1 秒）；有备无患（600032，+1 特殊弹药槽位，该槽位允许安装投射物专属华贵 / 崇高辅助；消耗特殊弹药时额外 +15/20/25/30/35% 该次投射物技能伤害）。
+- **专属追忆复苏「皇家军火库」（500202800）**：每激活一个华贵辅助 +50% 投射物速度（上限 +150%）；每激活一个崇高辅助额外 +10% 投射物伤害（上限 +30%）。统计范围为**全部技能栏已装配**的华贵 / 崇高辅助（主动 + 被动全部辅助槽；用户确认原则上是全部）；只对投射物技能生效。
+- **量化模型**：
+  - 基础/特性最终 DPS = 本体基础秒伤 × 弹药基础额外伤害 ×（特殊弹药 45/75 额外伤害 × 60 倾泻额外伤害）× 皇家军火库额外伤害 × 有效射击覆盖率；非投射物技能不生成专项行。
+  - 特殊弹药装填几率 = 45 级 30% + 基础 Lv.5 人造月亮 20% + 裂风扳机（攻击 / 施法速度加成 × 15~31%），按每枚弹药独立概率、上限 100%。
+  - 装填时间 = 0.6 ÷（1 + 所选技能速度加成 × 150%）；普通射击按「弹匣 6 发 ÷ 攻速 + 装填时间」计算有效射击比例；魔术射击期间装填立即完成。
+  - 魔术射击期望覆盖率：消耗特殊弹药 50% 触发、间隔 8 秒、基础持续 4 秒（Lv.5 人造月亮 +20%）；永不停歇按每枚特殊弹药延长；若有效持续时间 ≥ 8 秒或延长速率 ≥ 1 秒/秒则按 100% 覆盖，否则按 `有效持续时间 ÷ (8 + 期望等待)` 估算。当前为期望模型，不模拟逐次触发时间轴。
+  - 45 与 75 的特殊弹药额外伤害来自两个不同特性，分别叠乘；同一特性内每枚特殊弹药也分别叠乘（用户确认）。倾泻按魔术射击期间每枚特殊弹药分别叠乘。
+  - 有效射击覆盖率 =（1 − 魔术射击覆盖率）× 普通射击可射击比例 + 魔术射击覆盖率；每发特殊弹药期望按普通 / 魔术射击的射击次数加权。
+  - 计算页输出：`枪1·最终秒伤`、`枪1·特性倍率`、`特殊弹药装填几率`、`魔术射击覆盖率`、`装填时间`、`有效射击覆盖率`、`每发特殊弹药期望`、`追忆复苏·皇家军火库`；主行在枪1投射物技能生效时标为「基础秒伤」。
+- **已知边界**：特殊弹药槽内的辅助技能效果未单独展开（沿用现有辅助体系）；魔术射击采用期望覆盖率而非逐次时间轴；未模拟装填被打断 / 手动装填操作；未模拟弹匣内每发弹药的具体排列（按每枚独立概率与槽位顺序规则折算期望）。
+
+### 7.14 圣枪｜卡里诺「至暗掠影」（枪2）特性数值与计算规则（2026-12-28）
+
+> 数据来源：[tlidb.com/cn/Lethal_Flash](https://tlidb.com/cn/Lethal_Flash)、[Deflection](https://tlidb.com/cn/Deflection)、[Fortitude](https://tlidb.com/tw/Fortitude) 与 2026-12-28 用户确认。实现见 `Core/Heroes/LethalFlashTraitCalculator.cs`、`Core/Calculation/LethalFlashCalculator.cs`、`HeroTraitSnapshot`、`CalculatorComputation`、`CalculatorViewModel`；配置项「角色状态」见 `BuildState.DeflectionStacks` / `FortitudeStacks`、`ConfigViewModel`、`ConfigView.xaml`；测试见 `LethalFlashTraitTests.cs`、`HeroTraitParsingTests.cs`。
+
+- **基础特性「至暗掠影」（610001）**：投射物技能消耗弹药；+12 初始弹匣容量（用户确认总容量 **12 发**）；总是自动装填，装填 0.6 秒 / 每次 2 发；装填过程中可释放投射物技能但会打断装填；消耗弹药时额外 +50/57/65/73/82% 伤害；+2 投射物数量。Lv.5 人造月亮：核心技能被 **1 级散射辅助**（+2 投射物数量、额外 +7.4% 伤害，见 `SkillDatabase` 散射 Lv.1）。
+- **45 级二选一**：
+  - 衔尾恶蛇（610011）：投射物达到最大飞行距离后返回自身，再飞 75% 距离，可再次击中路径敌人；投射物伤害额外 -40/37.5/35/32.5/30%。按用户确认，**单体按去程 + 回程各命中一次**（2 次命中），两次都受该额外伤害惩罚。
+  - 绝境迫近（610012）：投射物射程 -70%；远程攻击直射投射物额外 +46/53/60/69/77% 伤害（仅 `攻击 + 远程 + 直射 + 投射物` 标签技能）；释放投射物技能时获得 1 层强硬。
+- **60 级「掠影弹匣」（610021）**：每 1% 投射物速度 +2/2.5/3/3.5/4% 装填速度；每 70% 投射物速度 +1 装填数量；消耗弹药时额外 +5/10/16/21/27% 伤害。投射物速度由 `AffixStatCalculator.CalculateProjectileSpeedPercent(list)` 从词缀列表解析（普通与额外乘区合并为净增益），当前不新增通用行，只在枪2专项行中显示。
+- **75 级二选一**：
+  - 掷地无声（610031）：投射物可向地面弹射，不能对已击中的敌人再次弹射；额外 +28/34/40/47/55% 投射物伤害；弹射后飞行距离固定 9 米；+1 弹射次数。单体不重复命中，因此 DPS 只计额外伤害与弹射次数展示。
+  - 向影而生（610032）：拥有偏斜时额外 +32/38/44/50/56% 投射物伤害；没有偏斜时额外 -24/28/31/34/37% 受到的伤害。
+- **专属追忆复苏「潜入夜色」（500202900）**：+2 偏斜上限；受击时不再消耗偏斜，但偏斜只持续 3 秒；拥有偏斜时额外 +20% 投射物伤害。当前按配置项输入当前偏斜层数判定，不模拟 3 秒逐次时间轴；`DeflectionMaxStacks` 仅作为展示（4 + 2）。
+- **配置项「角色状态」**（2026-12-28 用户确认，不放在角色页）：在配置项左卡新增「偏斜 / 强硬」手动当前层数输入，供所有英雄的防御与枪2特性使用：
+  - 偏斜：每层使受到的击中伤害额外 -6%，基础层数上限 4、最大上限 10；受击消耗全部层数；`DeflectionStacks` 0 ~ 10。
+  - 强硬：每层使受到的击中伤害额外 -5%，持续 10 秒；基础上限 3 层（装备 / 天赋可提高）；`FortitudeStacks` 0 ~ 20。
+  - `HeroTraitSnapshot` 捕获两值；`HeroTraitEffects.DamageReduction` 合并二者减伤；BD 导出导入写入 `CharacterSnapshot`。
+- **自动装填循环模型**：装填时间 = 0.6 ÷（1 + 掠影弹匣装填速度%）；每次装填数量 = 2 + floor(max(0, 投射物速度%) ÷ 70)（需点选掠影弹匣）。若攻击间隔 ≥ 装填时间，有效射击覆盖率 = 100%；否则弹匣打空后按「装填时间 + 该批弹药射击时间」循环，有效射击覆盖率 = 装填数量 ÷（装填数量 + 装填时间 × 攻速）。不设手动装填；不模拟初始 12 发首轮弹匣与射击打断装填的逐次时间轴，按长期稳态计算。
+- **最终倍率**：本体基础秒伤 × 消耗弹药额外伤害 × 掠影弹匣额外伤害 × 衔尾恶蛇（2 次命中 × 每次惩罚）或绝境迫近 × 掷地无声或向影而生 × 潜入夜色 × Lv.5 散射 × 有效射击覆盖率；非投射物技能不生成专项行。
+- **输出行**：`枪2·最终秒伤`、`枪2·特性倍率`、`装填时间`、`每次装填数量`、`有效射击覆盖率`、`投射物速度`、`偏斜·强硬防御`、`追忆复苏·潜入夜色`；主行在枪2投射物技能生效时标为「基础秒伤」。投射物数量 +2（Lv.5 散射再 +2）进入通用「投射物数量」行并影响技能模式「所有投射物」。
+- **已知边界**：特殊弹药辅助与逐次装填打断时间轴未展开；强硬 / 偏斜层数由配置项手动输入；Lv.5 散射按独立虚拟辅助处理（未检测是否已在技能上挂载同名散射辅助）；地面弹射仅计额外伤害与弹射次数，不模拟多目标弹射链。
+
+### 7.15 圣枪｜卡里诺「战火狂徒」（枪3）特性数值、温度循环与格挡生存（2026-12-28）
+
+> 数据来源：[tlidb.com/cn/Zealot_of_War](https://tlidb.com/cn/Zealot_of_War)、[Block](https://tlidb.com/cn/Block)、[Burning_Red](https://tlidb.com/cn/Burning_Red)、[Overheated](https://tlidb.com/cn/Overheated)、当前赛季 TapTap 枪3实测贴（33 / 36 层升温）与 2026-12-28 用户确认。Bilibili 公开视频页/API 仅用于读取公开标题、发布时间、播放量等元数据（搜索页验证码未绕过，未登录账号）；当前赛季机制以编年史和当前 TapTap 实测为准。实现见 `Core/Heroes/ZealotOfWarTraitCalculator.cs`、`Core/Calculation/ZealotOfWarCalculator.cs`、`BlockStats.cs`、`HeroTraitSnapshot`、`CalculatorComputation`、`CalculatorViewModel`、`ConfigViewModel`、`ConfigView.xaml`；测试见 `ZealotOfWarTraitTests.cs`、`HeroTraitParsingTests.cs`、`HeroImplementationTests.cs`。
+
+- **基础特性「战火狂徒」（620001）**：投射物技能消耗弹药；+6 初始弹匣容量；基础装填 0.8 秒；+2 投射物数量；每有 +1 投射物数量或 +1 分裂数量，+3 弹匣容量（技能本身及其所连辅助提供的数量 / 分裂不计入）；额外 +20/26/32/38/38% 伤害；Lv.5 人造月亮 +50% 升温效果。弹匣容量 = `6 + 3 ×（2 基础 + 词缀列表非技能来源的投射物数量 + 分裂数量）`，默认 12 发。
+- **45 级「焚尽荣光」（620011）**：允许空弹射击；有弹药时每消耗 1 发获得 1 层升温；空弹射击期间释放投射物技能获得过热；每层升温额外 +1.6/2/2.3/2.6/3% 投射物技能伤害与 0.1 投射物最大偏转角；过热持续 10 秒强制装填；装填结束失去所有升温与过热。升温满层按当前弹匣容量计（当前赛季 33 / 36 层实测与弹匣容量推导一致）。
+- **60 级二选一**：
+  - 止战之息（620021）：初始不再直接装填弹药、立即满层升温；进入过热后一直维持、不再强制装填；额外 +0/5/10/16/21% 伤害。实现对止战之息假设满层升温 + 持续过热、有效射击 100%；过热期间额外 +4% 受到伤害（编年史 Overheated）计入减伤贡献。
+  - 极端温差（620022）：升温满层后不再过热、改为进入红温；红温持续 10 秒，期间不再获得过热也不装填，升温效果 ×2（编年史 Burning_Red + 当前实测），结束后立即装填；击败劲敌延长 3/4/5/5/5 秒并回复 3% 最大生命和护盾；额外 +0/5/5/10/16% 伤害。当前不模拟击败劲敌延长与回复。
+- **75 级二选一**：
+  - 狂战无止（620031）：每有 +1% 击退距离，额外 +0.2/0.3/0.4/0.5/0.6% 伤害、-0.1 投射物最大偏转角，最多 100 层；击退距离从装备 / 天赋 / 神格 / 追忆等词缀列表解析（`AffixStatCalculator.CalculateKnockbackDistancePercent`）。
+  - 战火永燃（620032）：升温额外效果：每层升温 +0.4% 攻击和施法速度；额外 +0/5/10/16/21% 伤害。攻击速度加成当前作为 DPS 线性因子，不缩短温度循环周期。
+- **专属追忆复苏「自缚枷锁」（500203000）**：停止移动后额外 +30% 升温效果，持续 8 秒；停止移动后 +20% 攻击和法术格挡率、+20% 格挡比例上限，持续 8 秒；移动时 -60% 元素抗性和腐蚀抗性上限。配置项「角色状态」新增「停止移动」复选框（`BuildState.IsStationary`，写入 BD 导出导入 / 快照）；格挡率、格挡比例上限已进入 `BlockCalculator`；移动时 -60% 元素和腐蚀抗性上限已并入抗性上限计算。
+- **温度循环模型（自动长期期望）**：
+  - 止战之息：满层升温等价有效层数 = 弹匣容量 × 升温效果倍率（Lv.5 人造月亮 ×1.5、自缚枷锁静止 ×1.3 叠乘），无红温、无装填停顿，有效射击 100%。
+  - 极端温差：循环 = 弹匣打空时间（弹匣容量 ÷ 基础攻速）+ 红温 10 秒 + 装填 0.8 秒；红温覆盖 = 10 ÷ 周期；升温阶段取平均半层、红温阶段满层且升温效果 ×2，按时间加权得到有效升温层数；有效射击 =（打空 + 红温）÷ 周期。不模拟初始弹匣缺失、逐发时间轴、战火永燃对周期的加速、击败劲敌延长。
+  - 未点 60 级时按满层过热 10 秒 + 0.8 秒强制装填估算。
+  - 最终倍率 = 角色基础秒伤 ×（1 + 基础额外伤害%）×（1 + 60 额外伤害%）×（1 + 45 每层升温伤害% × 有效升温层数）×（1 + 75 战火永燃每层攻速% × 有效升温层数）×（1 + 75 额外伤害%）×（1 + 狂战无止击退伤害%）× 有效射击覆盖率；非投射物技能不产生枪3专项行。
+- **输出行**：`枪3·最终秒伤`、`枪3·特性倍率`、`弹匣容量`、`升温与红温`、`有效射击覆盖率`、`击退距离与狂战无止`、`追忆复苏·自缚枷锁`；枪3投射物生效时主行改名「基础秒伤」。
+- **格挡生存（编年史 Block）**：
+  - 初始格挡率 0%，攻击 / 法术格挡率分别独立判定、各自上限 100%；初始格挡比例 30%，默认上限 60%，最高 80%。
+  - 计算页「生存」新增「格挡」行：显示攻击 / 法术格挡率、格挡比例 / 上限；攻击格挡率 / 法术格挡率 / 攻击和法术格挡率 / 格挡比例 / 格挡比例上限均从词缀列表及当前可用追忆复苏词缀解析；条件「停止移动后」按配置项角色状态判定。
+  - 格挡对「承伤」的近似：物理击中按攻击格挡期望 `1 - 攻击格挡率 × 格挡比例`，元素 / 冰 / 电 / 腐击中按法术格挡期望 `1 - 法术格挡率 × 格挡比例`，持续伤害不受格挡影响；不区分带攻击标签的元素击中，额外格挡伤害未收录。
+- **已知边界**：枪3 温度循环使用长期时间加权近似，未模拟逐次装填打断、初始弹匣、击败劲敌延长与回复；战火永燃攻速不反向缩短周期；自缚枷锁的移动抗性上限 -60% 已并入抗性上限；格挡额外格挡伤害未建模；过热 +4% 承伤作为减伤贡献（负值）进入承伤计算。
+
+### 7.16 猫眼｜艾瑞卡「疾风追猎」（猫1）与通用连续攻击底层（2026-12-28）
+
+> 数据来源：[tlidb.com/cn/Wind_Stalker](https://tlidb.com/cn/Wind_Stalker)、[Multistrike](https://tlidb.com/cn/Multistrike)、[Multistrike_Count](https://tlidb.com/cn/Multistrike_Count)、[Stalker](https://tlidb.com/cn/Stalker)、[Mark](https://tlidb.com/cn/Mark)、[Hunting_Instinct](https://tlidb.com/cn/Hunting_Instinct)、[Cats_Night_Safari](https://tlidb.com/cn/Cats_Night_Safari) 与 2026-12-01 TapTap 连续攻击实测贴。实现见 `Core/Calculation/MultistrikeCalculator.cs`、`Core/Skills/GrantedSupportResolver.cs`、`Core/Heroes/WindStalkerTraitCalculator.cs`、`Core/Calculation/WindStalkerCalculator.cs`；UI 见 `CalculatorViewModel` 的通用「连续攻击」行与猫1专项行；测试见 `MultistrikeTests.cs`、`WindStalkerTraitTests.cs`、`HeroTraitParsingTests.cs`、`HeroImplementationTests.cs`。
+
+- **连续攻击基础规则（所有英雄 / 攻击技能 / 辅助 / 词缀通用，2026-12-28 用户确认）**：
+  - 连续攻击几率初始 0；超过 100% 的部分每 100% 必定额外再攻击一次，不足 100% 按几率追加一次；平均每轮攻击次数 = `1 + 几率/100`；连续攻击中不会再次触发连续攻击；正常消耗技能资源，资源不足 / 移动 / 使用其他非瞬时技能会中断；位移、引导、哨卫释放的技能无法连续攻击。
+  - **最大连续攻击计数** = `ceil(几率/100) + 1 + 最大计数上限加成`；初始计数默认 1，按初始计数加成夹到最大计数；计数按初始计数 → 最大计数循环（初始计数=最大时固定最大计数）。
+  - **连续攻击伤害递增**：第 N 次攻击按 `1 + 有效递增% × (N-1) / 100` 计算；有效递增 = 基础连续攻击伤害递增 ×（1 + 连续攻击伤害额外递增%）。
+  - **连续攻击时默认 +20% 攻击速度**；另解析「连续攻击时，±X% 攻击速度」。
+  - **自带辅助规则**：英雄特性 / 装备 / 传奇装备文本中“自带 / 被 N 级的 XX 辅助”视为已占用同名辅助；玩家不能同时手动连接同名辅助，手动同名辅助无效，不重复叠加（`GrantedSupportResolver` 统一解析，后续打造 / 传奇词缀同入口）。猫1「嬉戏」自带 10 级连续攻击辅助：+110% 几率、伤害递增 27%；手动再挂连续攻击辅助无效。
+  - 通用计算行「连续攻击」显示几率、最大计数、平均每轮攻击次数、伤害倍率与明细来源；连续攻击期望已折入基础秒伤（攻击速度 +20% 与额外攻击次数 / 计数伤害递增）。
+- **猫1 基础特性「疾风追猎」（700001）**：+26% 移动速度；每移动 1 米获得一层追猎；追猎持续期间连续攻击计数不会中断；额外 +0/5/10/15/20% 攻击伤害；Lv.5 人造月亮：追猎持续期间标记 +8 米内所有敌人、+30% 标记效果。追猎：每层连续攻击时额外 +13% 伤害，持续 4 秒，初始上限 3 层；猫眼视界达到最大连续攻击计数时最多 +3 层上限。**自动按满层估算**（基础上限 3；点猫眼视界按满层 6 层；用户确认实战基本可保持满层）。
+- **45 级二选一**：游兴（700011）：移动速度增加或减少的 20/24/28/32/36% 同时作用于额外攻击伤害，最多 +30/36/42/48/54%；嬉戏（700012）：核心技能被 10 级连续攻击辅助，额外 +2/6/12/18/24% 攻击速度。
+- **60 级二选一**：猫眼视界（700021）：达到最大连续攻击计数时 +1 追猎层数上限（最多 +3），额外 -4/2/8/14/20% 伤害；猫爪无影（700022）：达到最大连续攻击计数后 4 秒内连续攻击伤害额外递增 +27/34/41/48/55%。（自动按达到最大计数估算）
+- **75 级二选一**：猫爪连弹（700031）：达到最大连续攻击计数时获得一层追猎；每有 3 层追猎 +1 初始连续攻击计数；额外 -18/-12/-6/0/+6% 伤害；猫猫俯冲（700032）：连续攻击时每有 +1% 移动速度，0.24/0.27/0.3/0.33/0.36% 概率使该次攻击造成相当于最大连续攻击计数的伤害。自动按满层追猎换算初始计数；猫猫俯冲按几率 ×（最大计数伤害因子 − 平均计数伤害因子）折算期望 DPS。
+- **人造月亮标记（Lv.5）**：标记目标闪避 -20%、受到暴击伤害 +10%；+30% 标记效果后 -26% / +13%。用户确认计入 DPS：当前按目标受到暴击伤害 +13% 对暴击期望折算；敌方闪避 -26% 当前无命中 / 敌方闪避模型，仅显示。
+- **专属追忆复苏「猫咪的彻夜游猎」（500203100）**：对劲敌造成伤害时获得一层游兴，间隔 1 秒；拥有 5 层游兴时获得狩猎本能：+1 连续攻击初始计数与最大计数上限，达到最大连续攻击计数的攻击额外 +15% 攻击伤害，持续 30 秒；狩猎本能期间无法获得游兴。自动按 5 秒启动（5 层 × 1 秒间隔）+ 30 秒持续循环，覆盖率 30 / 35 = 85.71%；狩猎本能期间 / 非期间两套连续攻击结果按覆盖率加权。
+- **输出行**：通用「连续攻击」+ 猫1专项 `猫1·最终秒伤`、`猫1·特性倍率`、`追猎`、`游兴 / 嬉戏`、`60 级特性`、`75 级特性`、`追忆复苏·猫咪的彻夜游猎`；猫1 攻击技能生效时主行改名「基础秒伤」。
+- **已知边界**：追猎 / 游兴 / 狩猎本能按长期自动期望（不模拟逐米移动、4 秒追猎衰减、切换目标）；猫猫俯冲按期望折算；标记的敌方闪避减益未并入命中；未实现猫猫灵影 / 哨卫连续攻击等其它英雄特性；连续攻击资源消耗与中断时间轴未展开；游兴按 5 秒启动估算（非 4 秒）。
+
+### 7.17 英雄独立算法区与英雄独立变量配置（2026-12-28）
+
+- **计算页布局（2026-12-28 用户确认）**：左侧计算树只保留常规 / 通用计算（核心、生存、击中、持续、召唤物、其他，以及通用「连续攻击」）；右侧「词缀列表」上方新增「英雄独立算法」卡片，只显示当前选定英雄的专项行，随英雄切换自动刷新；没有专项行的英雄不显示该卡片。
+  - 当前接入：狂人1 爆裂行、狂人2 怒影行、枪1 荣光游侠行、枪2 至暗掠影行、枪3 战火狂徒行、猫1 疾风追猎行、月1 神赐冷却回复速度行；药香师保留既有独立面板。
+  - `CalculatorViewModel.HeroAlgorithmStats` / `HasHeroAlgorithm` / `HeroAlgorithmTitle` 提供右侧数据；右侧卡片复用 `CalcStatLeafTemplate`，行明细仍走统一 `DetailStatKind` / `LinkedCalcRowMap`。
+- **配置项·英雄独立变量**：配置项右列新增「英雄独立变量」卡片，按当前所选英雄只显示该英雄的独立变量，后续新英雄按同一入口扩展；没有独立变量的英雄显示提示。
+  - 月1「众神之伟智」：原「神赐」区块从通用状态区迁入此卡片，显示「神赐生效」勾选框与「本次消耗聚能祝福」输入框；`BuildState.IsDivineGiftEnabled` / `DivineGiftConsumedFocusStacks` 继续共用。
+  - 枪3「战火狂徒」：新增「手动热量」勾选框与「有效升温层数」输入（`BuildState.UseManualHeat` / `ManualHeatStacks`，0 ~ 200，写入 BD 导出导入与 `HeroTraitSnapshot`）；勾选后覆盖自动温度循环的有效升温层数参与 45 / 75 级升温伤害与战火永燃攻速，不改变温度循环 / 红温覆盖率；未勾选保持自动温度循环。
+  - 猫1 追猎 / 游兴等目前按用户确认的自动满层与长期循环计算，暂不提供手动变量；后续若需要按同一英雄独立变量卡片扩展。
+- **验证**：新增枪3 手动热量测试；当前全量 **894 项测试通过**。
 
 ## 8. 追忆（角色页）
 
@@ -652,7 +755,7 @@ dotnet run --project src/TorchlightBuild.App
 - **roll 值**：区间型档位（`tier.HasRange`，如 `+(2-4)% 火焰抗性上限`）可在 `tier.RollValues()` 中选择具体数值 —— 整数区间逐整数列举（2 / 3 / 4），非整数区间 10 等分；固定值（下限 = 上限）与纯文本词缀没有 roll 选择。`tier.RatioForValue(value)` 换算 `ratio`，`MemoryState.SetAffixRoll(slot, index, ratio)` 写回且只改数值 / 展示文本不改档位；`MemoryAffixRef.DisplayText = tier.TextForValue(Value)` 把区间替换为所选值（如 `+3% 火焰抗性上限`，负区间 `(-60--40)%` → `-50%`）；原始区间文本仍保留在 `MemoryAffixRef.Text`（词缀库页用）。界面：编辑弹窗每个词条位在 `HasRoll` 时显示 roll 下拉框（`MemoryAffixSlotViewModel.RollOptions` / `SelectedRoll`），默认上限。
 - `BuildState.Memories` 默认即「三个槽位各一件稀有 30 级追忆」（`MemoryState` 构造默认 `MemoryRarity.Rare`、30 级；因此默认汇总 `TraitLevelFromMemoryLevel = 3`）；应用启动时由 `CharacterViewModel` 调用 `MemoryDefaults.Apply` 把三个开放槽位设为默认 **至臻 50 级**并为没有基础词条的槽位装上各自第一条基础属性（基础词条取至臻档）。修改追忆后调用 `BuildState.NotifyMemoriesChanged()`。
 - 追忆汇总 `MemoryCalculator.Summarize` 已被 `DamageCalculator` / `SurvivalCalculator` 读取，但「计算」页当前**只展示词缀列表，不展示也不计算实际输出与生存**。
-- **两个独立可选栏（不占用原本 5 个词条位，见 8.7）**：每件追忆在角色页编辑弹窗的词条位下方额外显示两条可选栏：①「追忆复苏词缀」（最多 1 条，来自 `MemoryRevivalDatabase`，仅作用于英雄追忆；**三个英雄追忆中仅一件可装配带复苏词缀的英雄追忆**，由 `MemoryLoadout.SetRevivalAffix` / `CanSetRevivalAffix` 保证，另一槽位已装时该栏禁用，基础特性追忆槽不可装配；带「英雄特性限定」的候选按当前英雄与基础特性过滤，仅对应英雄可用）；②「稀有 / 至臻 +20% 基础属性加成」（`MemoryRules.BaseAttributeBonusPercent = 20` / `CanHaveBaseAttributeBonus`，仅稀有、至臻有概率获得，卓越不可选且切换稀有度时自动清除）。两者写入 `MemoryState.RevivalAffix` / `HasBaseAttributeBonus20`，**不计入 `AllAffixes` / `HasAnyAffix` / `MemoryCalculator.Summarize`**，也不被 `ClearAffixes()` 清除；单元测试见 `MemoryOptionalSlotsTests`。
+- **两个独立可选栏（不占用原本 5 个词条位，见 8.7）**：每件追忆在角色页编辑弹窗的词条位下方额外显示两条可选栏：①「追忆复苏词缀」（最多 1 条，来自 `MemoryRevivalDatabase`，仅作用于英雄追忆；**三个英雄追忆中仅一件可装配带复苏词缀的英雄追忆**，由 `MemoryLoadout.SetRevivalAffix` / `CanSetRevivalAffix` 保证，另一槽位已装时该栏禁用，基础特性追忆槽不可装配；带「英雄特性限定」的候选按当前英雄与基础特性过滤（`MemoryRevivalRules.IsUsableBy`，比较时忽略空白与间隔号：`狂人·雷恩` 与 `狂人 雷恩` 视为同一英雄），仅对应英雄可用；切换英雄与导入配置后自动移除不适用于当前英雄的已选复苏词缀）；②「稀有 / 至臻 +20% 基础属性加成」（`MemoryRules.BaseAttributeBonusPercent = 20` / `CanHaveBaseAttributeBonus`，仅稀有、至臻有概率获得，卓越不可选且切换稀有度时自动清除）。两者写入 `MemoryState.RevivalAffix` / `HasBaseAttributeBonus20`，**不计入 `AllAffixes` / `HasAnyAffix` / `MemoryCalculator.Summarize`**，也不被 `ClearAffixes()` 清除；单元测试见 `MemoryOptionalSlotsTests`。
 
 ### 8.4 计算页词缀列表（三级展开）
 
@@ -670,19 +773,19 @@ dotnet run --project src/TorchlightBuild.App
 
 ### 8.5 词缀库页（全部已记录词缀 + 搜索）
 
-- 顶栏右侧「词缀库」页签（位于「计算」左侧）**只读展示** `AffixCatalogBuilder.Build()` 汇总的全部词缀（**7 个来源共 5426 条**），**不参与计算**：
+- 顶栏右侧「词缀库」页签（位于「计算」左侧）**只读展示** `AffixCatalogBuilder.Build()` 汇总的全部词缀（**7 个来源共 5659 条**），**不参与计算**：
   - 追忆词缀库（`MemoryDatabase.Default.Affixes`，234 条）：按追忆 本源 → 守己 → 奋进、词条位 基础 → 固有 → 随机排列；
   - 通用词条库（`AffixLibrary.CreateWithSeedData()`，13 条，**占位示例**）：按加入顺序排列；
   - 天赋词缀库（`TalentAffixLibrary.Default` = `TalentDatabase.Default.Affixes`，1014 条，见 7.7）：按天赋板顺序 → 板内天赋树节点（按列、行）→ 核心天赋排列；
   - 装备词缀库（`EquipmentAffixDatabase.Default`，2534 条，见第 12 节）：按 38 种装备类型顺序 → 前缀 → 后缀 → 基础词缀 → 侵蚀基底；`Category` = 「装备 · 装备类型」，类型标签 = 初阶 / 进阶 / 至臻前缀或后缀 / 基础词缀 / 侵蚀基底；
   - 高塔序列词缀库（`TowerSequenceAffixDatabase.Default`，111 条）：按序列顺序（中阶 → 高阶）→ 序列内页面顺序；展开面板标题为「序列信息」（序列 / 芯片 / 适用武器）；
-  - 传奇装备库（`LegendaryEquipmentDatabase.Default`，1437 条）：按 38 种装备类型顺序 → 传奇装备卡片顺序 → 词缀顺序；`Category` = 「装备类型 · 传奇装备名」，两档 `T0 侵蚀 / T1 普通`（T0 最好）；
+  - 传奇装备库（`LegendaryEquipmentDatabase.Default`，1670 条 = 固定词缀 1437 + 占位文本候选词缀 233）：先按固定词缀顺序（38 种装备类型顺序 → 传奇装备卡片顺序 → 词缀顺序），再按装备顺序追加各装备占位文本行的候选词缀（同装备内按候选池首次出现顺序去重）；`Category` = 「装备类型 · 传奇装备名」，两档 `T0 侵蚀 / T1 普通`（T0 最好）；候选词缀标签额外带 `随机词缀` 与该候选所属占位文本（如 `[传奇装备, 项链, 五芒星盘, 随机词缀, <随机一条攻击或法术物理点伤>]`）；多行共享同一占位文本的装备（幻造奇美拉 / 泛泛倾心 / 伪神之蜕等）只列一次候选；
   - 追忆复苏词缀库（`MemoryRevivalDatabase.Default`，83 条，见 8.7）：按 tlidb 页面顺序追加在最后，**只作用于英雄追忆**，且**三个英雄追忆中仅一件可以装上带复苏词缀的英雄追忆、最多只生效一条**（`MemoryRevivalRules` / `MemoryLoadout.SetRevivalAffix`）；其中带「英雄特性限定」的词条**仅限对应英雄及基础特性生效并使用**。
 - 每条词缀的展示字段（`AffixCatalogEntry`）：来源类别（如「本源的追忆 · 固有词条」「装备 · 法杖」「巨力之神 · 小型天赋」「特殊随机词缀 · 药香师·赛琪|甘草前调」「传奇装备 · 匕首 · 乱影」）、词缀名（额外词条带「额外」标记）、效果（追忆词缀取最好档文本 `TextAt(0)`；通用词条取 t0+ 区间，如「+30-34 力量」「额外 +12-14% 伤害」；天赋词缀取完整效果文本，多行用 `\n`；装备 / 高塔序列 / 传奇装备取最好档或原始文本；追忆复苏词缀取去掉 `[名称]` 后的完整原文）、档位（追忆「40 档（1 最好）」、通用「5 阶（t0+ 最好）」、天赋「上限 3 点 / 上限 1 点」「12 点核心 / 24 点核心」、装备「N 档（T0+ 最好）」或「单档」、高塔序列「序列」、传奇装备「2 档（T0 侵蚀最好）」、追忆复苏 `T0 ~ T3`）；悬停提示 ID / 词缀库 / 类型 / 标签 / 档位。
 - **档位数值展开**：每条 `AffixCatalogEntry.Tiers`（`AffixCatalogTier(Label, Text)`，由好到差）—— 追忆词缀：基础 3 档 `至臻 / 卓越 / 稀有`（如 `+110 力量`）、固有 `T1~T3`（单档为 `T1`）、随机 `T0~T3`；通用词条：`t0+ / t0 / t1 / t2 / t3` 五阶各自区间；天赋词缀：该天赋点去掉整行备注「（神格生效上限：1）」后的 `EffectLines`（单条标「效果」、多条标「词条 1 / 词条 2 …」）；装备词缀：该词缀全部 T 阶（`T0+`、`T0`~`T7` 或基础 / 侵蚀基底的 `T0`~`T2`）；高塔序列：「序列信息」面板；传奇装备：`T0 侵蚀 / T1 普通`；追忆复苏词缀：`EffectLines` 逐行 + 末尾一条「生效规则」（`MemoryRevivalRules.RuleNoteFor`：通用为「仅作用于英雄追忆，最多只生效一条」，英雄限定词条追加「仅限{英雄|基础特性}生效并使用」，标签含「仅限对应英雄及基础特性生效并使用」）。界面每行包装为 `AffixLibraryRowViewModel`（`Rows`、`IsExpanded`、`ToggleCommand`、`Tiers`、`PanelTitle`），点击整行（无边框 `Button`，悬停高亮，左侧 `▸` 箭头展开时转为 `▾`）在行下方展开 `#131722` 面板，逐档显示标签胶囊 + 文本；面板标题（`AffixCatalogEntry.TierPanelTitle`）默认「档位数值（由好到差）」、天赋词缀与追忆复苏词缀为「效果词条」（`AffixCatalogBuilder.TalentTierPanelTitle`）、高塔序列为「序列信息」；搜索条件变化时行重新生成（展开状态重置）。
 - 搜索：`AffixCatalogBuilder.Filter(entries, query)`，不区分大小写；空格分隔多个关键词时要求**全部命中**；命中范围 = 名称 / ID / 词缀库 / 来源 / 类型 / 效果 / 档位 / 标签；关键词为空（或全空白）返回全部。可按词缀库名（如「传奇装备」「高塔序列」「天赋词缀」「追忆复苏」）、类型名（如「核心天赋」）、天赋板名、核心天赋名或效果文本命中；追忆复苏词缀可按「追忆复苏」「英雄追忆」「最多只生效一条」「仅限对应英雄及基础特性生效并使用」「药香师·赛琪」或 modifier-id 命中。
 - 后续词缀导入 `AffixLibrary`（`Add` / `Import`）或追忆词缀库 `MemoryAffixLibrary` 后，词缀库页**自动**显示；新增其他词缀库时在 `AffixCatalogBuilder` 追加来源即可，UI 不改（天赋 / 装备 / 高塔序列 / 传奇装备 / 追忆复苏均按此追加，追忆复苏为第 7 个来源）。
-- 界面：`AffixLibraryViewModel`（`Query` 变化即过滤，`Entries` / `SummaryText`（`共 N 条词缀（追忆 234 · 通用 13 · 天赋 1014 · 装备 2534 · 高塔序列 111 · 传奇装备 1437 · 追忆复苏 83）`；有关键词时显示 `共 N 条 · 匹配 M 条`）/ `IsEmpty` / `EmptyHint`）+ `AffixLibraryView`（页头 + 统计 + 搜索框 + 词缀表，列：来源 / 词缀 / 效果 / 档位）；页头注明追忆复苏词条只作用于英雄追忆、三个英雄追忆中仅一件可装配且最多只生效一条，英雄限定词条仅限对应英雄及基础特性生效并使用。
+- 界面：`AffixLibraryViewModel`（`Query` 变化即过滤，`Entries` / `SummaryText`（`共 N 条词缀（追忆 234 · 通用 13 · 天赋 1014 · 装备 2534 · 高塔序列 111 · 传奇装备 1670 · 追忆复苏 83）`；有关键词时显示 `共 N 条 · 匹配 M 条`）/ `IsEmpty` / `EmptyHint`）+ `AffixLibraryView`（页头 + 统计 + 搜索框 + 词缀表，列：来源 / 词缀 / 效果 / 档位）；页头注明追忆复苏词条只作用于英雄追忆、三个英雄追忆中仅一件可装配且最多只生效一条，英雄限定词条仅限对应英雄及基础特性生效并使用。
 
 ### 8.6 代码位置
 
@@ -705,7 +808,7 @@ dotnet run --project src/TorchlightBuild.App
 
 > 数据来源：[tlidb.com/cn/Memory_Revival](https://tlidb.com/cn/Memory_Revival)（追忆复苏 Affix /83 + 追忆复苏 + 追忆复苏 - 帮助手册）。刷新：`python tools/fetch_tlidb_memory_revival.py`（缓存 `tools/.cache/equip/memory_revival.html`）→ 产出 `Core/Data/memory_revival.json`（内嵌资源）。**规则调整必须同步本节与脚本 `NOTE`。**
 
-- **作用范围与上限（必须遵守）**：83 条追忆复苏词条**只会作用于英雄追忆，最多只生效一条**（`MemoryRevivalRules.TargetScope` / `MaxActiveAffixes = 1`；与帮助手册「角色最多安装一枚已复苏的英雄追忆」一致）；**三个英雄追忆（本源 / 守己 / 奋进）中仅一件可以装上带复苏词缀的英雄追忆**（`MemoryLoadout.RevivedMemory` / `CanSetRevivalAffix` / `SetRevivalAffix`，装配时自动清空其他槽位的复苏词缀；角色页编辑弹窗「复苏」栏在其他槽位已装时禁用）；其中 **37 条带「英雄特性限定：{英雄}|{基础特性}」的词条，仅限对应英雄及基础特性生效并使用**（`MemoryRevivalRules.IsUsableBy` / `RuleNoteFor`，其余 46 条无英雄限定）；同一英雄/基础特性下除这 2 条药香师专属词条外，其余 35 条不可用。已全部加入词缀库页（第 7 个来源「追忆复苏」，见 8.5），每条的标签与展开面板均注明对应规则，只读展示、不参与数值计算。
+- **作用范围与上限（必须遵守）**：83 条追忆复苏词条**只会作用于英雄追忆，最多只生效一条**（`MemoryRevivalRules.TargetScope` / `MaxActiveAffixes = 1`；与帮助手册「角色最多安装一枚已复苏的英雄追忆」一致）；**三个英雄追忆（本源 / 守己 / 奋进）中仅一件可以装上带复苏词缀的英雄追忆**（`MemoryLoadout.RevivedMemory` / `CanSetRevivalAffix` / `SetRevivalAffix`，装配时自动清空其他槽位的复苏词缀；角色页编辑弹窗「复苏」栏在其他槽位已装时禁用）；其中 **37 条带「英雄特性限定：{英雄}|{基础特性}」的词条，仅限对应英雄及基础特性生效并使用**（`MemoryRevivalRules.IsUsableBy` / `RuleNoteFor`，其余 46 条无英雄限定）；名称比较忽略空白与间隔号（词缀写作 `狂人·雷恩`、英雄数据写作 `狂人 雷恩`），基础特性按 `Hero.TraitName` 比较（如「最终之人」）；切换英雄（`CharacterViewModel.LoadHero`）与导入配置（`BuildDataTransfer.Import`）时由 `MemoryLoadout.RemoveUnusableRevivalAffixes` 移除不适用于当前英雄的已选复苏词缀（导入时写入警告）；`HeroTraitSnapshot.SelectedRevivalAffixId` 仅输出对当前英雄可用的复苏词缀；37 条限定覆盖全部 28 个英雄形态（每个形态 1~3 条专属词缀）；同一英雄/基础特性下除这 2 条药香师专属词条外，其余 35 条不可用。已全部加入词缀库页（第 7 个来源「追忆复苏」，见 8.5），每条的标签与展开面板均注明对应规则，只读展示、不参与数值计算。
 - **角色页独立可选栏（不占用原本词条，见 8.3）**：每件追忆的编辑弹窗新增「复苏」与「基础+」两个独立可选栏 —— 复苏栏从 83 条中按当前英雄/基础特性过滤候选、单条选择（三个英雄追忆中仅一件可装配，最多生效一条）；基础+栏用于稀有 / 至臻追忆有概率获得的 `+20% 基础属性加成`（卓越不可选，切换为卓越时自动清除）。两者均不计入原本 5 个词条位与 `MemoryCalculator.Summarize` 汇总，当前只做状态与展示记录，不参与数值计算。
 - **归属规则（必须遵守）**：追忆复苏词条虽然在 tlidb 上属于英雄特性相关内容，但实际绑定**已装备的英雄追忆**，因此**不属于可直接获得的属性**；属性来源判定、可直接获得属性汇总与词缀入库时，不得将其计为英雄特性直接提供的属性。
 - **数量与分类**：共 **83 条** = **复苏词缀 36 条**（10 组 T1~T3 三档 + 3 组基础特性槽位 T1/T2 两档）+ **特殊随机词缀 47 条**（37 条带「英雄特性限定」的英雄专属词缀 + 10 条无英雄限定）。每条含 `id`（modifier-id）、`tier`、`type`、`source`、`lines`（逐行原文）。
@@ -762,7 +865,7 @@ dotnet run --project src/TorchlightBuild.App
 - `SkillDatabase`：`Default` / `FromJson` / `Find` / `ByKind` / `FindByTag`；来源新增 `MagnificentSupportSource` / `NobleSupportSource`；加载时写入 `SupportType` / `GameTags` / `SupportNeeds` / `SupportExcludes` / `BoundSkillId`。
 - 图标：`Skill.IconFileName` 取 `IconUrl` 末段换 `.png`，`tools/fetch_tlidb_skill_icons.py` 生成 695 张 64px PNG 到 `App/Assets/Skills/`。
 - **能量**：主动行辅助槽 `0 / 10 / 15 / 50 / 100`，被动行 `10 / 10 / 15 / 50 / 100`；上限 = 430 + 角色等级。
-- **测试**：`SkillDatabaseTests`（214 / 468 / 55、普通/华贵/崇高计数、737 总数、固定描述 316 个辅助、标签计数、来源）、`SkillSupportRulesTests`（需求/排除组、专属绑定、loadout 拒绝与切换清理）、`SkillLoadoutTests`（类型、同组去重、能量、兼容切换）、`SkillSearchTests` 等；合计 **791 项**。
+- **测试**：`SkillDatabaseTests`（214 / 468 / 55、普通/华贵/崇高计数、737 总数、固定描述 316 个辅助、标签计数、来源）、`SkillSupportRulesTests`（需求/排除组、专属绑定、loadout 拒绝与切换清理）、`SkillLoadoutTests`（类型、同组去重、能量、兼容切换）、`SkillSearchTests` 等；合计 **894 项**。
 
 ## 11. 装备物品库（基础装备与基础词条）
 
@@ -849,7 +952,7 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
 - **Lv / Wt**：前缀 / 后缀每个 T 阶带 tlidb 的 Lv（1 ~ 100，3 条「加剧效果」至臻后缀 T0+ 为 1000）与 Wt（0 ~ 6250；T0+ 恒为 0）；基础词缀 / 侵蚀基底没有该列，`level = weight = 0`。
 - **校验**：`FromJson` 校验装备 id / 名称 / 分类、词缀 id / 模板 / 词缀库（前缀 / 后缀必须为已知词缀库；基础词缀 / 侵蚀基底不得带词缀库）、T 阶标签不重复、modifierId / text 非空、数值项 min ≤ max、level / weight 非负；装备 id / 名称、词缀 id、modifierId 重复抛 `ArgumentException`。
 - **与第 11 节的关系**：基础词缀与 `EquipmentDatabase` 的 `BaseAffixes` 逐条一致（同 id / modifierId / tier / text / ranges）；装备 id / 名称 / 分类 / 顺序与 `EquipmentDatabase.Equipments` 一致。
-- **接入现状**：词缀库 2534 条（前缀 713 / 后缀 684 全 T 阶 + 基础词缀 785 + 侵蚀基底 352）已进入「词缀库」页（装备词缀来源，见 8.5）；装备页打造弹窗支持选择前缀 / 后缀（默认 T1，可按词缀库筛选 / 搜索 / 查看全部 T 阶，选择档位与 roll）并写入装备实例，装备词条进入计算页「装备」来源词缀列表（文本解析链路参与计算）；传奇装备词缀 1437 条单独收录于「词缀库」传奇装备来源并进入计算页（T1 普通 / T0 侵蚀两档）。**尚未完成**：词缀尚未映射到 `StatKeys` / `AffixKind`（未折算为 `AffixLibrary` 可聚合词条）；侵蚀基底与装备赋能尚未接入装备页打造 / 未收录。
+- **接入现状**：词缀库 2534 条（前缀 713 / 后缀 684 全 T 阶 + 基础词缀 785 + 侵蚀基底 352）已进入「词缀库」页（装备词缀来源，见 8.5）；装备页打造弹窗支持选择前缀 / 后缀（默认 T1，可按词缀库筛选 / 搜索 / 查看全部 T 阶，选择档位与 roll）并写入装备实例，装备词条进入计算页「装备」来源词缀列表（文本解析链路参与计算）；传奇装备词缀 1670 条（固定 1437 + 占位文本候选 233）单独收录于「词缀库」传奇装备来源并进入计算页（T1 普通 / T0 侵蚀两档）。**尚未完成**：词缀尚未映射到 `StatKeys` / `AffixKind`（未折算为 `AffixLibrary` 可聚合词条）；侵蚀基底与装备赋能尚未接入装备页打造 / 未收录。
 
 ## 13. 路线图
 
@@ -859,19 +962,19 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
 - [x] 角色页布局与英雄特性数据接入（28 个英雄；四选一 / 树状两套规则与界面；追忆 1 / 2 / 3 与追忆复苏基础特性槽）
 - [x] 基础数值与公式：生命 / 护盾 / 护甲 / 抗性 / 闪避 / 减伤 / 等效生命 / 充能 / 返还 + 三类点伤 / 属性 / 暴击 / 速度 / 移动速度；怪物护甲 / 抗性减伤与护甲 / 抗性 / 元素穿透
 - [x] 计算页：三级展开词缀列表（8 个来源：角色 / 装备 / 天赋 / 技能 / 神格 / 契灵 / 宿命 / 异度棱镜）+ 技能选择（实际等级；狂人1 时含爆裂）/ 技能模式 / 计算模式（直击）/ 无关属性开关 + 核心 / 生存 / 击中 / 其他指标与四卡明细（持续 16 行与召唤物分组仍为占位）
-- [x] 词缀库页签（顶栏右侧，计算左侧）：只读展示 6 个来源共 5343 条（追忆 234 + 通用 13 + 天赋 1014 + 装备 2534 + 高塔序列 111 + 传奇装备 1437），支持关键词搜索与逐词条档位展开
+- [x] 词缀库页签（顶栏右侧，计算左侧）：只读展示 7 个来源共 5659 条（追忆 234 + 通用 13 + 天赋 1014 + 装备 2534 + 高塔序列 111 + 传奇装备 1670 + 追忆复苏 83），支持关键词搜索与逐词条档位展开
 - [x] 技能库 / 技能页：主动 214 / 辅助 468 / 被动 55；主动 5 组 + 被动 4 组、每组 5 个辅助槽；同组去重、辅助兼容筛选、能量上限 430 + 角色等级；主技能与辅助技能等级可调（默认 Lv.20）
 - [x] 技能数值与技能等级接入计算页 / 伤害计算：按实际等级（面板 + 词缀等级，第 17 节）读取技能与辅助文本、点伤 / 倍率；被动激发 / 光环技能效果行进入词缀列表（第 19 节）
 - [x] 天赋页：4 槽位真实天赋树（30 块板）、加点 / 减点 / 核心天赋规则、异度棱镜 / 逆像（24 + 1）配置与范围规则；已加点节点 / 核心天赋与棱镜词缀进入计算页词缀列表
 - [x] 装备：三栏装备页；627 个具体基底（含固有词条）与 38 类基础装备（785 条基础词条）；打造词缀库 2534 条（前缀 713 / 后缀 684 全 T 阶 + 基础 785 + 侵蚀基底 352）；338 件传奇装备（T1 / T0 + roll）；10 个渴瘾肢体与缝合传奇；高塔序列 111 条；文本解析链路进入计算页
 - [x] 神格（24 格棋盘 / 传奇 / 冥王 / 复制结算 / 生效上限）、契灵 / 命运（三槽契约盘 / 未定宿命 / 双生天命）、配置项（祝福 / 神赐 / 怪物 / 伤害幸运与特别幸运 / 麻痹）、BD 导出 / 导入
-- [x] 英雄特性计算：已完成「狂人 雷恩 · 怒火」（`Anger`）与「神谕者 希雅 · 众神之伟智」（`Wisdom_of_The_Gods`）；选择英雄特性弹窗按 `HeroImplementation.ImplementedHeroIds` 显示「已完成 / 未实现」徽标（第 20 节）
+- [x] 英雄特性计算：已完成「狂人 雷恩 · 怒火」（`Anger`）、「圣枪 卡里诺 · 荣光游侠」（`Ranger_of_Glory`）、「圣枪 卡里诺 · 至暗掠影」（`Lethal_Flash`）、「圣枪 卡里诺 · 战火狂徒」（`Zealot_of_War`）、「狂人 雷恩 · 怒影」（`Seething_Silhouette`）与「神谕者 希雅 · 众神之伟智」（`Wisdom_of_The_Gods`）；选择英雄特性弹窗按 `HeroImplementation.ImplementedHeroIds` 显示「已完成 / 未实现」徽标（第 20 节）
 - [x] 新增计算机制：伤害幸运 / 特别幸运 / 暴击幸运、冰结、麻痹（第 16 节）、技能等级额外增伤（第 17 节）、影袭幻影（第 18 节）、光环效果放大光环技能（第 19 节）、投射物霰弹、爆裂（狂人1 时并入选择技能，第 22 节）
-- [ ] 其余 25 个英雄特性的数值计算（完成后在 `HeroImplementation.ImplementedHeroIds` 登记，弹窗自动改为「已完成」）
+- [ ] 其余 20 个英雄特性的数值计算（完成后在 `HeroImplementation.ImplementedHeroIds` 登记，弹窗自动改为「已完成」）
 - [ ] 追随者页签从占位面板变为可用界面（选物品、按标签过滤选词条、选 t 阶、掷值）
 - [ ] 计算模式「持续 / 召唤物」分组与占位行（持续 16 行 `--`、召唤物空分组；`SelectedCalcMode` 当前仅界面字段，不写 `BuildState`）
 - [ ] 技能页节点解锁阈值（0 / 10 / 15 / 50 / 100）与可用性 / 能量联动（当前按参考截图固定为样式状态）
-- [ ] 尚未建模的条件 / 特殊机制：辅助「被辅助技能 ±X% 光环效果」（光环增幅 / 无私 / 自私 / 多则能成 / 律己 / 全神贯注 / 遇强则强 / 人多势众）、独行者之靴「拥有 20 级精密 XX 光环」不生成效果行、条件型光环效果与暴虐叠层；异度棱镜条件幻影伤害、乱影匕首攻速触发、冥王「放逐：影袭」、冲锋战吼、幽灵蜂范围；召唤物 DPS（技能等级超 20 级因子已备好未消费）、掉落技能自带等级按词缀等价近似；爆裂术变体（多谋）、追忆复苏其余 82 条复苏词缀与守己 / 奋进人造月亮槽、完整怒气时间轴 / 暴气持续时间、爆裂最终伤害未过怪物护甲 / 抗性；格挡 / 格挡幸运、几率避免伤害、受伤缓冲、屏障、临时生命、冰结与麻痹之外的异常状态、契灵徽章 / 技能升级
+- [ ] 尚未建模的条件 / 特殊机制：独行者之靴「拥有 20 级精密 XX 光环」不生成效果行、条件型光环效果与暴虐叠层；异度棱镜条件幻影伤害、乱影匕首攻速触发、冥王「放逐：影袭」、冲锋战吼、幽灵蜂范围；召唤物 DPS（技能等级超 20 级因子已备好未消费）、掉落技能自带等级按词缀等价近似；爆裂术变体（多谋）、追忆复苏其余 82 条复苏词缀与守己 / 奋进人造月亮槽、完整怒气时间轴 / 暴气持续时间、爆裂最终伤害未过怪物护甲 / 抗性；格挡幸运 / 额外格挡伤害、几率避免伤害、受伤缓冲、屏障、临时生命、冰结与麻痹之外的异常状态、契灵徽章 / 技能升级
 - [ ] 模型迁移：装备 / 天赋 / 神格 / 契灵等词缀统一折算为 `RolledAffix` / `AffixLibrary` 聚合词条（`StatKeys` / `AffixKind`），用 `AffixTotals.Apply` 替换文本解析与 `BuildState` 直接输入；通用词条库 13 条示例数据待替换
 - [ ] 校准：怪物护甲逐级表（当前 1 级 0 → 90 级 27273 线性插值占位）、各技能逐技能公式（含持续 / 召唤物）；逆像映射后的实际数值与淬亮孔位
 
@@ -886,12 +989,12 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
   - 切换 `SelectedSkill` 立即更新行可见性并在后台刷新「基础点伤」与「每秒施法速度」（修复切技能不更新每秒施法速度的问题），不弹全屏 Loading。
   - **ComboBox 循环防护**：`ApplyComputationResult` 在 `SkillOptions` 内容（SkillId/RowIndex/Level）未变时不得重赋 `SkillOptions`，并把选中项映射回原列表中的已有实例（仅引用变化时才触发 `OnPropertyChanged(nameof(SelectedSkill))`）；`SelectedSkill` setter 忽略非空选项下的瞬态 `null` 回写。否则 TwoWay `SelectedItem` 会因 ItemsSource 实例替换不断回写 null/新项，造成每 ~40ms 一次的自维持重算循环与 Loading 不灭。
 - **明细与画刷**：`OpenDetail` 未打开时依赖 `IsDetailOpen` setter 单次刷新（禁止重复调两次 `RefreshDetailContent`）；非生存值明细及时清空 `SurvivalEhpTiles`；明细来源列表使用自带虚拟化的 `ListBox`（`VirtualizingPanel.IsVirtualizing="True"`、`VirtualizationMode="Standard"`、透明容器模板、`AutomationProperties.Name="词缀明细来源列表"`），不要包在无限高度的非虚拟化 `ItemsControl` 里；**每条词缀来源压缩为一行**（`CalculatorView.xaml` 的 `ListBox.ItemTemplate`：来源 · 槽位（`SourceText` + `SlotText`，左）→ 词缀文本（`Text`，星号列、`TextWrapping="NoWrap"` + `TextTrimming="CharacterEllipsis"` 超长省略，悬停 ToolTip 看全文）→ 类型徽标（`KindLabel`）→ 数值（`ContributionText`，右）），所有明细弹窗共用该模板；颜色画刷统一走冻结缓存 `SharedBrushCache`。
-- **纯函数重载与测试**：`AffixStatCalculator.Calculate(BuildAffixList, strength, intelligence, dexterity, skill, level)` 与 `BasicFlatDamageCalculator.Calculate(list, skill, level, AttackWeaponSnapshot?)` 供后台与测试复用；回归测试见 `tests/TorchlightBuild.Core.Tests/CalculatorOptimizationTests.cs`（与旧正则参考实现全库档位逐一比对、缓存失效、纯重载与原重载等价），当前全量测试合计 791 项（Debug / Release 均通过）。
+- **纯函数重载与测试**：`AffixStatCalculator.Calculate(BuildAffixList, strength, intelligence, dexterity, skill, level)` 与 `BasicFlatDamageCalculator.Calculate(list, skill, level, AttackWeaponSnapshot?)` 供后台与测试复用；回归测试见 `tests/TorchlightBuild.Core.Tests/CalculatorOptimizationTests.cs`（与旧正则参考实现全库档位逐一比对、缓存失效、纯重载与原重载等价），当前全量测试合计 894 项（Debug / Release 均通过）。
 
 ## 配置项页签与祝福 / 怪物减伤计算规则（2026-12-27）
 
 - **页签与界面**：`LeftTabs` 末尾 `CreateTab("config", "配置项", new ConfigViewModel(_state))`；`Themes/Templates.xaml` 注册 `ConfigViewModel → ConfigView`；`Controls.xaml` `MainTabContentTemplate` 按 `Key="config"` 切换 `Icon.Config`（滑杆图标定义在 `Art.xaml`）。两栏列宽 `1.25* : 20 : 1*`：**左卡「状态」**（原「自身祝福」改名）——三种祝福压缩为**一行三个选项**（`Grid` 三等分列，每列一行 `CheckBox` + 名称 + `TextBox`（`ConfigNumberBoxStyle` 宽 46）+ 「层」，下方小字 `FocusCapText` / `TenacityCapText` / `AgilityCapText`「上限 N 层」），其下为一行生效汇总 `EffectSummaryText`（已勾选祝福各自效果，用 ` · ` 连接；未勾选时说明保持原样汇总）与规则说明；**右卡「怪物属性」**——怪物护甲与怪物抗性压缩为**一行**（`怪物护甲 [84] 减伤 50%   怪物抗性 [54] % 四系共用`，简述 `MonsterArmorShortText` / `MonsterResistanceShortText`，完整说明 `MonsterArmorSummaryText` / `MonsterResistanceSummaryText` 放 ToolTip 与下方提示行），其下新增「怪物被冰结」勾选行（`IsMonsterFrostbitten`，`MonsterFrostbittenSummaryText` 说明生效口径），再下方为默认值说明与计算口径提示。深底主题复用 `CardStyle`、`InputBoxStyle`、`Brush.PanelInset` 等。
-- **祝福层数上限读取词缀列表（`ConfigViewModel`）**：上限 = `BlessingSegmentEvaluator.ComputeCaps(BuildAffixListBuilder.Build(_state))`（基础 4 层 + 词缀列表「+N X 祝福层数上限」合计 × 天赋点数；词缀列表即计算页右栏的 `BuildAffixList`，含已装备装备 / 天赋 / 追忆 / 技能等），再经 `HeroTraitEffectBuilder.AdjustBlessingCaps` 按「公正预言」修正（见第 14 节）。**勾选祝福时**重新读取词缀列表计算上限，并把层数**默认设为最大值（上限）**（写入 `BuildState.XBlessingStacks`）；**手动输入超过上限时立即收敛到上限并回写文本**；层数等于上限时记为「自动」，词缀列表变化（`ConfigViewModel` 订阅 `BuildState` 的 `Memories` / `HeroTraits` / `Equipment` / `Talents` / `Skills` 变更）重新计算上限：自动状态的祝福跟随新上限，手动调低的层数保持不变、仅在上限变低时收敛到上限。上限与提示（`FocusStacksToolTip` 等：`0 ~ 上限 N 层；上限 = 基础 4 层 + 词缀合计 ±M`）随上限刷新；`FormatInputTexts()` 在输入框失焦时把非法 / 空文本恢复为标准值。
+- **祝福层数上限读取词缀列表（`ConfigViewModel`）**：上限 = `BlessingSegmentEvaluator.ComputeCaps(BuildAffixListBuilder.Build(_state))`（基础 4 层 + 词缀列表「+N X 祝福层数上限」（含「+N 所有/全部祝福层数上限」三类同加）合计 × 天赋点数；词缀列表即计算页右栏的 `BuildAffixList`，含已装备装备 / 天赋 / 追忆 / 技能等），再经 `HeroTraitEffectBuilder.AdjustBlessingCaps` 按「公正预言」修正（见第 14 节）。**勾选祝福时**重新读取词缀列表计算上限，并把层数**默认设为最大值（上限）**（写入 `BuildState.XBlessingStacks`）；**手动输入超过上限时立即收敛到上限并回写文本**；层数等于上限时记为「自动」，词缀列表变化（`ConfigViewModel` 订阅 `BuildState` 的 `Memories` / `HeroTraits` / `Equipment` / `Talents` / `Skills` 变更）重新计算上限：自动状态的祝福跟随新上限，手动调低的层数保持不变、仅在上限变低时收敛到上限。`CalculatorComputation.Compute` 内聚能祝福只要勾选即强制取 `EffectiveCaps.Focus`（经 `AdjustBlessingCaps` 修正后的最大层数）参与增伤与满层判定，不依赖快照里可能过期的 `FocusBlessingStacks`；`MaterializeSegments` 同时跳过 `IncludeInCalculation=false` 的行。上限与提示（`FocusStacksToolTip` 等：`0 ~ 上限 N 层；上限 = 基础 4 层 + 词缀合计 ±M`）随上限刷新；`FormatInputTexts()` 在输入框失焦时把非法 / 空文本恢复为标准值。
 - **「神赐」区块（`ConfigView` 左卡「状态」内，三种祝福下方 / 生效汇总上方）**：`CheckBox IsChecked="{Binding EnableDivineGift}"`（默认勾选 = 神赐常驻，不按冷却折算覆盖率，仅以 `IsDivineGiftEnabled` 开关是否生效）+「本次消耗聚能祝福」输入框（`DivineGiftStacksText` → `BuildState.DivineGiftConsumedFocusStacks`，默认取聚能祝福上限并随上限跟随 `_divineAuto`，手动输入不超过上限、超过则收敛回写，上限变化时自动态或超限时跟随）+ `DivineGiftCapText`（「默认取聚能祝福上限 N 层」）+ `DivineGiftSummaryText`（未启用 / 常驻生效 + 消耗层数 + 是否达到满层 + 说明轮回 / 告别按消耗层数叠层）。数值口径见第 14 节。
 - **BuildState 配置属性与标脏**：`IsFocusBlessingEnabled` / `FocusBlessingStacks`、`IsTenacityBlessingEnabled` / `TenacityBlessingStacks`、`IsAgilityBlessingEnabled` / `AgilityBlessingStacks`（默认全未勾选、层数 0，层数下限 0），`IsDivineGiftEnabled`（默认 `true`）/ `DivineGiftConsumedFocusStacks`（默认 0，下限 0），`IsDamageLuckyEnabled` / `IsDamageSuperLuckyEnabled`（伤害幸运 / 伤害特别幸运，默认 `false`，见第 15 节），`MonsterArmor`（默认 `GameConstants.DefaultMonsterArmor = 27273`，负数归 0、NaN/∞ 回退默认）、`MonsterResistancePercent`（默认 `DefaultMonsterResistancePercent = 30`，允许负值，NaN/∞ 回退默认）、`IsMonsterFrostbitten`（默认 `false`，勾选后启用冰结增伤）、`IsMonsterParalyzed`（默认 `false`，勾选后启用麻痹增伤）、`MonsterParalysisStacks`（默认 `GameConstants.DefaultParalysisStacks = 10`，setter 夹在 1–10 层）。任一变更除自身 `PropertyChanged` 外额外发出聚合 `BuildState.ConfigurationPropertyName`（`"Configuration"`）。
 - **必须同步 `CalculatorViewModel.OnStateChanged` 白名单**：计算页标脏按 `PropertyName` 白名单过滤（`Memories`/`HeroTraits`/`Equipment`/`Talents`/`Level`/`Skills`/`ConfigurationPropertyName`）；今后给 `BuildState` 新增影响计算的独立属性时，要么走聚合通知并把常量加入该白名单，要么把属性名加入白名单，否则在配置页修改后不会标脏重算。
@@ -903,14 +1006,14 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
 - **计算页输出组两行常显指标**：「怪物护甲减伤」（`物理% / 非物理%`，色 `#D6A85A`）与「怪物抗性（穿透后）」（穿透后抗性均值，色 `#C478F2`）走 `DetailStatKind.MonsterArmorReduction` / `MonsterResistance` + `MonsterMitigationResult`（不占 `CalcAffixStatRow` 24 行枚举），不受「显示无关属性」开关影响；点击查看四卡明细与穿透来源（共享穿透来源列表按 key 去重）；5 行基础点伤明细 `DetailFormulaHint` 末尾追加对怪承伤参考。
 - **后台快照与兼容性**：`CalculatorComputationInput` 末尾新增可选 `Blessings`（`BlessingSnapshot.Capture(state)`）/`MonsterArmor`/`MonsterResistancePercent`，`AffixStatCalculator.Calculate` 与 `SurvivalValueCalculator.Calculate` 的祝福参数均为可选默认 `null`，后台 `Compute` 纯函数内完成祝福与怪物结算。
 - **离屏 WPF 验证经验**：不要对未 `Show()` 的 `MainWindow` 做 Measure/Arrange 后渲染（模板/ItemsControl 容器不展开会截出空白且 `ActualWidth=0`）；改为直接 `new ConfigView { DataContext = ... }` / `new CalculatorView { DataContext = ... }` 放进带尺寸与 `Brush.Background` 背景的 `ScrollViewer`（让明细弹窗 ViewportHeight 绑定生效）做 Measure/Arrange/Render。主流程用同步方法 + `Pump(ms)`（`DispatcherFrame` 用 `DispatcherPriority.Input` 结束，避免无限动画导致 Background 优先级饥饿），不要在 `async await` 续体里再嵌套 `DispatcherFrame`（会递归泵帧卡死）；WinExe 无控制台时不要设 `Console.OutputEncoding`，结果写 `result.log` 并配 45s 看门狗。临时工程放在仓库外 `_tmp` 并把 App `Assets` 的 png/ico 作为 `<Resource Link="assets\...">` 链入（否则 `pack://application:,,,/Assets/AppIcon.ico` 找不到资源）。
-- 测试：`tests/TorchlightBuild.Core.Tests/ConfigurationTabTests.cs`，合并后当前全量测试 **791 项**（Debug / Release 均通过）。
+- 测试：`tests/TorchlightBuild.Core.Tests/ConfigurationTabTests.cs`，合并后当前全量测试 **894 项**（Debug / Release 均通过）。
 - **选择技能右侧「计算模式」下拉（仅样式）**：在计算页「选择技能」卡片内改为左右两列（左 `*` 选择技能，右 `172` 计算模式，左间距 10），复用 `CalcSkillComboBoxStyle`；选项 `CalcModeOptions` = 直击 / 持续 / 召唤物（`CalcModeOption(DisplayName)` 记录并重写 `ToString()`，以兼容样式模板里的 `SelectedItem.DisplayName`），`SelectedCalcMode` 默认「直击」**只改 VM 本地字段并通知 UI，不写 `BuildState`、不置 `_isDirty`、不调 `ScheduleRefresh`、不影响输出可见性**（后续接入计算时再改）。
-- **计算页左侧六个平级分类**：`CalculatorViewModel.CalculationGroups` 顺序固定为 **核心 / 生存 / 击中 / 持续 / 召唤物 / 其他**（原「输出」分组更名为「击中」）。核心（4 项，依次为 秒伤 / 承伤 / 移动速度 / 技能范围）、生存（12 项）在构造时固定；核心「移动速度」行与明细结果卡显示为「移动速度百分比（X.X米/秒）」（`CalculatorViewModel.FormatMoveSpeedDisplay`，如 `100%（6.5米/秒）`；百分比 = 最终速度 ÷ 基础 6.5 米/秒 × 100%，最多两位小数；米/秒保留 1 位小数）；击中分组 `_hitGroup` 在构造末尾（`_otherOutputStats` 等字段初始化之后）以 `BuildHitItems()` 创建，`UpdateOutputGroupVisibility` 只调 `_hitGroup.UpdateItems(...)` 原地更新子项，分组顺序与折叠状态保持不变。**持续** 16 行为占位行（基础凋零 / 基础点燃 / 基础创伤 / 物理持续点伤 / 火焰持续点伤 / 闪电持续点伤 / 冰霜持续点伤 / 腐蚀持续点伤 / 每秒收割计算 / 收割时间 / 收割冷却 / 加剧效果 / 额外加剧效果 / 创伤层数上限 / 点燃层数上限 / 凋零层数上限）；**召唤物** 暂为空（展开显示 `CalculatorStatGroupViewModel.EmptyHint`）；**其他** 9 行已全部接入计算并通过 `LinkedStat` / `LinkedCalcRowMap` 打开四卡明细（光环效果 / 魔力封印补偿 / 技能效果持续时间 / 冷却回复速度 / 神赐冷却回复速度 / 投射物数量 / 冰结效果 / 冰结值 / 麻痹效果，对应 `CalcAffixStatRow` 新增 9 个枚举，总数 27 → 36）：其中「神赐冷却回复速度」（`CalcAffixStatRow.DivineGiftCooldownRecoverySpeed`，2026-12-27 新增，来自英雄特性「轮回预言」额外 +50% 与「公正预言」额外 -25% ~ -5%，神赐默认常驻、不按冷却折算覆盖率）同属 `(100% + 普通提高%) × Π(1 + 额外%)` 型行（行值 = 实际 − 100%，无普通词缀时为额外乘区净增益，可为负）；其余 4 个通用行 = `(100% + 通用普通提高%) × Π(1 + 额外% ÷ 100)`，数据中声明「上限为 N%」时封顶，**行值 = 实际效果 − 100%**（如 +50% 与额外 +50% → 实际 225%，行值 `125%`）；投射物数量 = `clamp(所选技能基础投射物数量 + 通用「+N 投射物数量」词缀合计, 基础数量, 上限)`，**行值 = 实际数量 − 技能基础数量**，基础数量从所选技能描述「基础发射 / 基础分叉出 / 连续发射 / 基础向 N 个目标发射投射物」解析（未解析到或未选技能按 1），上限取词缀/技能文本「投射物数量上限为 N」「投射物数量固定为 N」的最小值。五行仅匹配通用标签（正则前后不得紧邻汉字，排除专属光环 / 封印补偿 / 地面 / 战吼 / 位移 / 召唤物归属与条件、几率文本），区间取上限并乘天赋点数。占位行仍由 `PlaceholderStat(name, accentHex)` 创建，仅用于「持续」16 行与「召唤物」空分组。
-- **核心「秒伤」行（原「输出」行改名）**：公式 `秒伤 = Σ 各元素 [ 基础点伤 × 速度 ×（1 + 普通增伤% ÷ 100）× 额外乘区 × 承伤系数 × 冰结增伤（仅冰霜，勾选配置项「怪物被冰结」时生效）× 暴击期望 ]`（`DpsCalculator.Calculate`，纯函数，结果挂在 `CalculatorComputationResult.Dps`）。逐元素口径：① 基础点伤 = `BasicFlatElementResult.FinalValue`（只累加 > 0 的元素），元素专项普通增伤（如「+30% 火焰伤害」「+25% 物理伤害」，`ElementIncreasePercent` / `BonusAppliedReferenceValue`，转化时来源 + 目标元素双加成）已乘入对应元素；② 速度：攻击技能 = `AttackSpeed` 行（每秒攻击速度，武器基础攻速）、法术技能 = `CastsPerSecond` 行（每秒施法速度，技能面板施法速度）；③ 普通增伤% = 通用「伤害」普通%（`DamageBonus` 行）+ 技能类型普通增伤合计（`AttackDamage` / `SpellDamage` 行的 `FlatTotal`，不含额外词缀）；④ 额外乘区 = `AffixStatCalculator.ComputeExtraDamageByElement` 按技能类型与元素筛选后的「额外 …伤害」词缀 × 双倍几率独立乘区（`ExtraDamageFilterResult`：通用「伤害 / 击中伤害」全部适用；「攻击伤害」仅攻击技能、「法术伤害」仅法术技能；「物理 / 火焰 / 冰冷（冰霜）/ 闪电 / 腐蚀伤害」仅对应元素；「元素伤害」火 / 冰 / 电；「近战 / 投射物 / 范围 / 引导 / 直射…」等标签类按所选技能标签 `HasTag` 判断；持续 / 点燃 / 凋零 / 创伤 / 恶化 / 异常与召唤物 / 魔灵 / 智械 / 幻影 / 哨卫 / 宠物归属不适用；其余无法识别的标签保守不计入；已勾选祝福的通用额外伤害作用于全部元素）；⑤ 承伤系数 = `MonsterMitigationResult.DamageTakenFactors[i]`（物理 = 1 − 穿透后物理护甲减伤%；非物理 =（1 − 穿透后非物理护甲减伤%）×（1 − 穿透后该系抗性%））；⑥ 暴击期望 = `1 + 暴击率 ×（暴击伤害% ÷ 100 − 1）`，攻击技能取 `AttackCritChance` / `AttackCritDamage`，法术技能取 `SpellCritChance` / `SpellCritDamage`。行值：已选择技能时用 `DpsCalculator.FormatDps` 格式化（小于 10 万显示带千分位的整数，如 `12,345`；10 万（100,000）及以上显示 `X.XX万`，如 `12.35万`；1 亿（10⁸）及以上显示 `X.XX亿`，如 `1.23亿`；1 万亿（10¹²）及以上显示 `X.XX万亿`，如 `1.23万亿`；万 / 亿 / 万亿均四舍五入保留两位小数，进位到 10000.00 时自动改用更大单位，如 99,999,999 → `1.00亿`；非正数 / NaN 显示 `0`，+∞ 显示 `∞`），未选择技能显示 `--`；秒伤明细的结果卡、逐元素表与 ToolTip 以及 `FormulaHint` 中的秒伤数值同样使用该格式；点击行打开明细弹窗：四卡 = 基础点伤合计 / 速度 / 普通增伤乘区 / 秒伤（**秒伤明细四卡只显示指标名与数值，不再显示卡下说明副文案**：`DetailBaseFormulaText` / `DetailFlatSubText` / `DetailPercentSubText` / `DetailResultSubText` 在 `ApplyDpsDetail` 中置空，其它指标明细仍沿用原副文案），下方逐元素表（`DpsElementRows`：元素 / 基础点伤 / 元素增伤 / 额外乘区 / 承伤系数 / 秒伤，ToolTip 给出完整连乘式），来源列表汇总普通增伤、元素专项增伤、额外乘区、双倍几率、速度、暴击、穿透词缀与配置项怪物护甲 / 抗性（勾选「怪物被冰结」时追加冰结增伤条目与冰结值 / 冰结效果词缀来源）。
-- **「技能模式」与霰弹衰减（`SkillShotProfile` / `SkillShotProfileResolver`）**：计算页「选择技能」与「计算模式」之间新增第三列「技能模式」（`SkillModeOptions` = 1 个投射物 / 所有投射物，默认 1 个投射物），仅投射物技能（`HasTag("投射物")`）可见（`IsProjectileSkill` + `BoolToVisibility`），切换触发 `ScheduleRefresh`；切到非投射物技能时重置默认。`CalculatorComputationInput` 新增 `SkillHitMode` 与 `SelectedSkillSupports`（当前主动技能行 5 个辅助技能与等级，仅用于霰弹解析，不并入全局词缀总览）；投射物数量直接取 `stats[CalcAffixStatRow.ProjectileCount]` 的 `BaseValueText + ResultValue`（多次击中次数默认 1，不单独解析多次击中文本）。衰减口径：同一次释放下第 1 个投射物 100% 伤害，第 2、3、4… 个投射物各造成 `(100 − 衰减系数)%`（固定比例，不逐次累乘）；所选技能或辅助技能明确声明「霰弹效应衰减系数为 N%」「拥有霰弹效应，系数为 N%」时按声明值，否则投射物技能默认衰减 70%（后续每发 30% 伤害）；辅助「±N% 霰弹效应中后续效果的基础伤害系数」按百分点调整衰减。`SkillHitMode.AllProjectiles` 时 `DpsCalculator.Calculate` 将逐元素单投射物秒伤乘 `EffectiveHitFactor = 1 + (投射物数量 − 1) × 后续伤害比例`，`OneProjectile` 保持原公式；秒伤明细标题、结果卡副文本、逐元素 ToolTip、公式提示与来源列表展示霰弹信息（不新增计算行）。
-- 测试：`tests/TorchlightBuild.Core.Tests/SkillShotProfileTests.cs`（明确衰减、默认 70%、单投射物、非投射物、秒伤倍率联动、投射物数量行联动）、`tests/TorchlightBuild.Core.Tests/FrostbiteCalculationTests.cs`（最终冰结值、默认 120 / 突破 200 封顶、条件与归属排除、冰结效果净增益、`FrostbiteSnapshot` 公式、开关下仅冰霜元素乘冰结增伤、与霰弹倍率叠加），当前全量测试 **791 项**（Debug 通过；含第 14 节英雄特性 11 项）。
+- **计算页左侧六个平级分类**：`CalculatorViewModel.CalculationGroups` 顺序固定为 **核心 / 生存 / 击中 / 持续 / 召唤物 / 其他**（原「输出」分组更名为「击中」）。核心（4 项，依次为 秒伤 / 承伤 / 移动速度 / 技能范围）、生存（12 项）在构造时固定；核心「移动速度」行与明细结果卡显示为「移动速度百分比（X.X米/秒）」（`CalculatorViewModel.FormatMoveSpeedDisplay`，如 `100%（6.5米/秒）`；百分比 = 最终速度 ÷ 基础 6.5 米/秒 × 100%，最多两位小数；米/秒保留 1 位小数）；击中分组 `_hitGroup` 在构造末尾（`_otherOutputStats` 等字段初始化之后）以 `BuildHitItems()` 创建，`UpdateOutputGroupVisibility` 只调 `_hitGroup.UpdateItems(...)` 原地更新子项，分组顺序与折叠状态保持不变。**持续** 16 行为占位行（基础凋零 / 基础点燃 / 基础创伤 / 物理持续点伤 / 火焰持续点伤 / 闪电持续点伤 / 冰霜持续点伤 / 腐蚀持续点伤 / 每秒收割计算 / 收割时间 / 收割冷却 / 加剧效果 / 额外加剧效果 / 创伤层数上限 / 点燃层数上限 / 凋零层数上限）；**召唤物** 暂为空（展开显示 `CalculatorStatGroupViewModel.EmptyHint`）；**其他** 9 行已全部接入计算并通过 `LinkedStat` / `LinkedCalcRowMap` 打开四卡明细（光环效果 / 魔力封印补偿 / 技能效果持续时间 / 冷却回复速度 / 神赐冷却回复速度 / 投射物数量 / 冰结效果 / 冰结值 / 麻痹效果，对应 `CalcAffixStatRow` 新增 9 个枚举，总数 27 → 36）：其中「神赐冷却回复速度」（`CalcAffixStatRow.DivineGiftCooldownRecoverySpeed`，2026-12-27 新增，来自英雄特性「轮回预言」额外 +50% 与「公正预言」额外 -25% ~ -5%，神赐默认常驻、不按冷却折算覆盖率）同属 `(100% + 普通提高%) × Π(1 + 额外%)` 型行（行值 = 实际 − 100%，无普通词缀时为额外乘区净增益，可为负）；其余 4 个通用行 = `(100% + 通用普通提高%) × Π(1 + 额外% ÷ 100)`，数据中声明「上限为 N%」时封顶，**行值 = 实际效果 − 100%**（如 +50% 与额外 +50% → 实际 225%，行值 `125%`）；投射物数量 = `clamp(技能基础投射物数量 + 通用「+N 投射物数量」词缀合计, 技能基础数量, 上限)`，**行值 = 实际数量 − 技能基础数量**，技能基础数量 = 技能描述「基础发射 / 基础分叉出 / 连续发射 / 基础向 N 个目标发射投射物」解析值（未解析到或未选技能按 1）+ 技能自身无条件「该技能 +N 投射物数量」（条件 / 每点 / 上限行不计入；如箭雨 +14 → 15、五彩魔矢 +2 → 3），上限取词缀/技能文本「投射物数量上限为 N」「投射物数量固定为 N」以及「不受投射物数量加成影响 / 投射物数量不会增加」（此时按技能基础数量封顶）的最小值；`StatAffixResult.ActualValue` 保存封顶后的实际投射物数量，供霰弹 / 怒影等下游直接读取（不再用 基础 + 行值 重算，避免封顶 / 固定值失真）。五行仅匹配通用标签（正则前后不得紧邻汉字，排除专属光环 / 封印补偿 / 地面 / 战吼 / 位移 / 召唤物归属与条件、几率文本），区间取上限并乘天赋点数。占位行仍由 `PlaceholderStat(name, accentHex)` 创建，仅用于「持续」16 行与「召唤物」空分组。
+- **核心「秒伤」行（原「输出」行改名）**：公式 `秒伤 = Σ 各元素 [ 基础点伤 × 速度 ×（1 + 普通增伤% ÷ 100）× 额外乘区 × 承伤系数 × 冰结增伤（仅冰霜，勾选配置项「怪物被冰结」时生效）× 暴击期望 ]`（`DpsCalculator.Calculate`，纯函数，结果挂在 `CalculatorComputationResult.Dps`）。逐元素口径：① 基础点伤 = `BasicFlatElementResult.FinalValue`（只累加 > 0 的元素），元素专项普通增伤（如「+30% 火焰伤害」「+25% 物理伤害」，`ElementIncreasePercent` / `BonusAppliedReferenceValue`，转化时来源 + 目标元素双加成）已乘入对应元素；② 速度：攻击技能 = `AttackSpeed` 行（每秒攻击速度，武器基础攻速）、法术技能 = `CastsPerSecond` 行（每秒施法速度，技能面板施法速度）；③ 普通增伤% = 通用「伤害」普通%（`DamageBonus` 行）+ 技能类型普通增伤合计（`AttackDamage` / `SpellDamage` 行的 `FlatTotal`，不含额外词缀）+ 所选技能标签匹配的普通标签伤害（`CollectTaggedNormalDamageContributions`，如投射物伤害）+ 当前主技能辅助的普通伤害提高；主属性额外伤害乘区 = 按技能「力量 / 敏捷 / 智慧」标签累加对应 `stats` 属性行 `ResultValue`（基础输入 + 词缀行值）× 0.5% 形成的独立额外乘区，乘入 `extraFactor` 并作为「主属性点转化」贡献展示（魔力封印补偿、异常伤害、穿透/弹射次数均不计入击中 DPS）；④ 额外乘区 = `AffixStatCalculator.ComputeExtraDamageByElement` 按技能类型与元素筛选后的「额外 …伤害」词缀 × 双倍几率独立乘区（`ExtraDamageFilterResult`：通用「伤害 / 击中伤害」全部适用；「攻击伤害」仅攻击技能、「法术伤害」仅法术技能；「物理 / 火焰 / 冰冷（冰霜）/ 闪电 / 腐蚀伤害」仅对应元素；「元素伤害」火 / 冰 / 电；「近战 / 投射物 / 范围 / 引导 / 直射…」等标签类按所选技能标签 `HasTag` 判断；持续 / 点燃 / 凋零 / 创伤 / 恶化 / 异常与召唤物 / 魔灵 / 智械 / 幻影 / 哨卫 / 宠物归属不适用；其余无法识别的标签保守不计入；已勾选祝福的通用额外伤害作用于全部元素）；⑤ 承伤系数 = `MonsterMitigationResult.DamageTakenFactors[i]`（物理 = 1 − 穿透后物理护甲减伤%；非物理 =（1 − 穿透后非物理护甲减伤%）×（1 − 穿透后该系抗性%））；⑥ 暴击期望 = `1 + 暴击率 ×（暴击伤害% ÷ 100 − 1）`，攻击技能取 `AttackCritChance` / `AttackCritDamage`，法术技能取 `SpellCritChance` / `SpellCritDamage`。行值：已选择技能时用 `DpsCalculator.FormatDps` 格式化（小于 10 万显示带千分位的整数，如 `12,345`；10 万（100,000）及以上显示 `X.XX万`，如 `12.35万`；1 亿（10⁸）及以上显示 `X.XX亿`，如 `1.23亿`；1 万亿（10¹²）及以上显示 `X.XX万亿`，如 `1.23万亿`；万 / 亿 / 万亿均四舍五入保留两位小数，进位到 10000.00 时自动改用更大单位，如 99,999,999 → `1.00亿`；非正数 / NaN 显示 `0`，+∞ 显示 `∞`），未选择技能显示 `--`；秒伤明细的结果卡、逐元素表与 ToolTip 以及 `FormulaHint` 中的秒伤数值同样使用该格式；点击行打开明细弹窗：四卡 = 基础点伤合计 / 速度 / 普通增伤乘区 / 秒伤（**秒伤明细四卡只显示指标名与数值，不再显示卡下说明副文案**：`DetailBaseFormulaText` / `DetailFlatSubText` / `DetailPercentSubText` / `DetailResultSubText` 在 `ApplyDpsDetail` 中置空，其它指标明细仍沿用原副文案），下方逐元素表（`DpsElementRows`：元素 / 基础点伤 / 元素增伤 / 额外乘区 / 承伤系数 / 秒伤，ToolTip 给出完整连乘式），来源列表汇总普通增伤、元素专项增伤、额外乘区、双倍几率、速度、暴击、穿透词缀与配置项怪物护甲 / 抗性（勾选「怪物被冰结」时追加冰结增伤条目与冰结值 / 冰结效果词缀来源）。秒伤明细顶部公式提示 `DetailFormulaHint` 只保留一行总式（不拼 `dps.FormulaHint` 的长篇规则与数值；爆裂分支也只写「爆裂 DPS = 爆裂单次期望伤害 × 触发频率」），下方来源列表只写来源（物品 / 槽位 + 词缀原文或简短来源说明 + 右侧贡献值），不再在描述列写冰结 / 麻痹 / 技能等级 / 影袭的计算公式（2026-12-28 用户要求）。
+- **「技能模式」与霰弹衰减（`SkillShotProfile` / `SkillShotProfileResolver`）**：计算页「选择技能」与「计算模式」之间新增第三列「技能模式」（`SkillModeOptions` = 1 个投射物 / 所有投射物，默认 1 个投射物），仅投射物技能（`HasTag("投射物")`）可见（`IsProjectileSkill` + `BoolToVisibility`），切换触发 `ScheduleRefresh`；切到非投射物技能时重置默认。`CalculatorComputationInput` 新增 `SkillHitMode` 与 `SelectedSkillSupports`（当前主动技能行 5 个辅助技能与等级，仅用于霰弹解析，不并入全局词缀总览）；投射物数量直接取 `stats[CalcAffixStatRow.ProjectileCount].ActualValue`（= 技能基础发射 + 技能自身「该技能 +N 投射物数量」+ 通用「+N 投射物数量」词缀，按上限 / 固定值 / 不受加成影响封顶；多次击中次数默认 1，不单独解析多次击中文本）。衰减口径：同一次释放下第 1 个投射物 100% 伤害，第 2、3、4… 个投射物各造成 `(100 − 衰减系数)%`（固定比例，不逐次累乘）；所选技能或辅助技能明确声明「霰弹效应衰减系数为 N%」「拥有霰弹效应，系数为 N%」时按声明值，否则投射物技能默认衰减 70%（后续每发 30% 伤害）；辅助「±N% 霰弹效应中后续效果的基础伤害系数」按百分点调整衰减。`SkillHitMode.AllProjectiles` 时 `DpsCalculator.Calculate` 将逐元素单投射物秒伤乘 `EffectiveHitFactor = 1 + (投射物数量 − 1) × 后续伤害比例`，`OneProjectile` 保持原公式；实际投射物数量为 1 时两种模式结果相同，公式提示会注明「当前实际投射物数量为 1，所有投射物模式与 1 个投射物结果相同」；秒伤明细标题、结果卡副文本、逐元素 ToolTip、公式提示与来源列表展示霰弹信息（不新增计算行）。
+- 测试：`tests/TorchlightBuild.Core.Tests/SkillShotProfileTests.cs`（明确衰减、默认 70%、单投射物、非投射物、秒伤倍率联动、投射物数量行联动、技能自身投射物加成联动）、`tests/TorchlightBuild.Core.Tests/OtherCalculationRowsTests.cs`（投射物数量：技能自身「该技能 +N 投射物数量」并入基础、实际值封顶 / 固定 / 不受加成影响）、`tests/TorchlightBuild.Core.Tests/FrostbiteCalculationTests.cs`（最终冰结值、默认 120 / 突破 200 封顶、条件与归属排除、冰结效果净增益、`FrostbiteSnapshot` 公式、开关下仅冰霜元素乘冰结增伤、与霰弹倍率叠加），当前全量测试 **894 项**（Debug 通过；含第 14 节英雄特性 11 项）。
 - **秒伤新增三行（`CalcAffixStatRow` 24 → 27 行）**：`AttackSpeed` 每秒攻击速度 = 武器基础攻击速度（所选武器固有「N 攻击速度」，武器1 为空取武器2）×（1 + 武器局部「该装备攻击速度」% ÷ 100，只作用于所选武器）×（1 + 全局「攻击速度」「攻击与施法速度」普通提高% ÷ 100）× Π（1 + 额外攻击速度% ÷ 100），未装备武器基础按 0 计（`BaseValueText` 为纯数字，供 `DpsCalculator` 读取基础攻速）；`AttackCritChance` 攻击暴击率 = `clamp((武器固有「N 暴击值」+ 固定攻击 / 通用暴击值) ×（1 + 攻击 / 通用暴击值提高%）× 额外 ÷ 100, 0, 100)%`（装备固有「N 暴击值」行不计入固定值，避免与武器基础暴击值重复）；`AttackCritDamage` 攻击暴击伤害 =（150% + 攻击 / 通用暴击伤害百分点）× Π（1 + 额外暴击伤害%），排除「减免」与法术专属暴击伤害。`AffixStatCalculator.Calculate` 新增可选参数 `AttackWeaponSnapshot? weapon`（`BuildState` 重载自动取 `SelectAttackWeapon`；`CalculatorComputation` 传入 `input.Weapon`），灵动祝福的「攻击和施法速度」同时计入 `AttackSpeed`。`SpellCritChance` 同样跳过装备固有「N 暴击值」行（武器暴击值只属于攻击暴击）。**击中分组可见性**：`每秒攻击速度`、`攻击暴击率`、`攻击暴击伤害` 仅在攻击技能（或未选技能 / 勾选显示无关属性）时显示；`法术暴击率`、`法术暴击伤害` 仅在法术技能（或未选技能 / 勾选显示无关属性）时显示；`SkillSelectionHint` 说明当前隐藏了哪类暴击行。
-- 测试：`tests/TorchlightBuild.Core.Tests/DpsCalculatorTests.cs`（秒伤主公式、攻击 / 法术技能、元素专项增伤与转化、逐元素承伤、额外伤害筛选、双倍几率、新增三行），当前全量测试 **791 项**（Debug 通过）。
+- 测试：`tests/TorchlightBuild.Core.Tests/DpsCalculatorTests.cs`（秒伤主公式、攻击 / 法术技能、元素专项增伤与转化、逐元素承伤、额外伤害筛选、双倍几率、新增三行），当前全量测试 **894 项**（Debug 通过）。
 
 ---
 
@@ -1060,7 +1163,7 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
 ### 14.4 测试
 
 - `tests/TorchlightBuild.Core.Tests/HeroTraitEffectsTests.cs`（12 项）：神赐默认值与配置通知；默认特性不再泄漏进通用正则；根节点满层条件；真知预言传奇天赋计数与档位封顶；启示预言三祝福条件与服务端行忽略；公正预言上限转移与冷却惩罚；庇护预言层数相等条件与防御值三分拆（护甲 / 闪避 / 护盾）；惩戒预言层数相等条件、授予伤害幸运（`GrantsDamageLucky`、锁定勾选、roll 2 次）与最大伤害额外（额外乘区不再含伤害幸运折算）；轮回 / 告别按消耗叠层、无暇叠层 +1 与持续时间、神赐关闭行为；告别双倍溢出四倍期望（含无告别 / 未溢出对照）；根节点 Lv.5 人造月亮技能范围与无暇 +1；根节点满层额外增伤在无暇预言下多叠 1 层（Lv.1 40% / ×1.4、Lv.5 104% / ×2.04，未满层或关闭神赐不触发）。
-- `AffixStatCalculatorTests.ReturnsAll36Rows_WithEmptyContributionsWhenListEmpty`（36 行）；`ShieldCalculatorTests.ExtraShieldPercent_MultipliesIndependently_NotInPercentTotal` 已按「额外 +15% 防御值进额外乘区」更新。全量测试 **791 项**（Debug 全部通过，`dotnet build` 0 警告 0 错误）。
+- `AffixStatCalculatorTests.ReturnsAllNonSpecialRows_WithEmptyContributionsWhenListEmpty`（非 Special 行数动态统计，当前 39 行）；`ShieldCalculatorTests.ExtraShieldPercent_MultipliesIndependently_NotInPercentTotal` 已按「额外 +15% 防御值进额外乘区」更新。全量测试 **894 项**（Debug 全部通过，`dotnet build` 0 警告 0 错误）。
 
 ## 15. 伤害幸运 / 伤害特别幸运 / 暴击幸运（2026-12-27）
 
@@ -1084,7 +1187,7 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
 ### 15.2 测试
 
 - `tests/TorchlightBuild.Core.Tests/DamageLuckTests.cs`（10 项）：期望与暴击幸运公式；配置项驱动基础点伤改为 roll 2 / roll 3 期望（面板 + 附加点伤 + 来源行文案 + 公式提示）；元素限定幸运；特别幸运覆盖普通幸运与纯召唤物忽略；条件型特别幸运（仅挂词缀未生效 / 外部幸运生效 / 手动幸运生效 / 手动特别幸运 roll 3）；暴击幸运折算与复合行分句；武器基础与攻击附加点伤幸运期望；排除文本；`CalculatorComputation` 端到端传入配置项；`BuildState` 配置开关默认值与通知。
-- `HeroTraitEffectsTests.Punishment_EqualityCondition_GrantsDamageLuckyAndAddsMaxDamageExtra` 已按「惩戒预言授予幸运状态、不再直接折算额外乘区」更新；当前全量测试 **791 项**（Debug 全部通过，`dotnet build` 0 警告 0 错误）。
+- `HeroTraitEffectsTests.Punishment_EqualityCondition_GrantsDamageLuckyAndAddsMaxDamageExtra` 已按「惩戒预言授予幸运状态、不再直接折算额外乘区」更新；当前全量测试 **894 项**（Debug 全部通过，`dotnet build` 0 警告 0 错误）。
 
 ## 16. 麻痹机制（2026-12-27）
 
@@ -1099,7 +1202,7 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
 ### 16.2 测试
 
 - `tests/TorchlightBuild.Core.Tests/ParalysisTests.cs`（5 项）：`ParalysisSnapshot` 公式 / 10 层封顶 / 未勾选 ×1；`ParalysisEffect` 行净增益与额外乘区、区间取上限；条件 / 技能 / 范围 / 受击文本排除；端到端 `CalculatorComputation`（物理 + 闪电双元素）仅闪电乘麻痹因子、层数缩放、总秒伤增量、快照与公式提示；`BuildState` 默认值 / 层数夹取 / 配置通知。
-- `AffixStatCalculatorTests.ReturnsAll36Rows_WithEmptyContributionsWhenListEmpty` 已更新为 36 行；全量测试 **791 项**（Debug 全部通过，`dotnet build` 0 警告 0 错误）。
+- `AffixStatCalculatorTests.ReturnsAllNonSpecialRows_WithEmptyContributionsWhenListEmpty` 已改为动态统计非 Special 行数（新增投射物速度/穿透/弹射后不再硬编码 36）；全量测试 **894 项**（Debug 全部通过，`dotnet build` 0 警告 0 错误）。
 
 ## 17. 技能等级额外增伤（2026-12-27）
 
@@ -1107,7 +1210,7 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
 
 - **技能等级来源**：实际等级 = 技能页所选面板等级（`SkillLoadout`：默认 20；主动收录 1–21、辅助 / 被动 1–40）+ 词缀列表（装备 / 天赋 / 追忆 / 技能 / 神格 / 契灵 / 宿命 / 异度棱镜；跳过英雄特性组）中匹配该技能的「+N XX技能等级」合计（保留正负号，区间取上限，天赋节点按 `TierBadge`「N/M 点」放大 N 倍）；实际等级夹在 1 ~ `GameConstants.MaxEffectiveSkillLevel = 100`。
 - **识别规则**（`Core/Calculation/SkillLevelBonus.cs`）：整段（按 `\n` 与「 / 」拆分）匹配 `+N 类别技能等级`、`+(a-b) 类别技能等级`、`(-a--b) 类别技能等级`；带条件 / 说明前缀的词缀行（「每 +1 法术技能等级，…」「没有护盾时，-5 光环技能等级」「如果最近…」「满魔时，每封印…」等）不匹配整行；「对应元素的技能等级」等未知类别忽略。
-- **类别匹配**（`SkillLevelResolver.Matches`）：`全部` 匹配所有技能；`主动 / 被动 / 辅助` 按 `Skill.Kind`；`攻击 / 法术 / 火焰 / 冰冷 / 闪电 / 物理 / 腐蚀 / 投射物 / 近战 / 激发 / 贯注 / 防护 / 位移 / 持续 / 射线 / 地面 / 光环 / 魔灵 / 智械 / 召唤` 按技能 `Tags`；`核心` = 非辅助且带「基础技能 / 强化技能 / 终极技能」标签；`召唤召唤物的` = 非辅助且带「召唤」标签或 `MinionSkills` 非空；`攻击投射物 / 法术投射物 / 直射投射物` = 对应标签 +「投射物」组合。
+- **类别匹配**（`SkillLevelResolver.Matches`）：`全部` 匹配所有技能；`主动 / 被动 / 辅助` 按 `Skill.Kind`；`攻击 / 法术 / 火焰 / 冰冷 / 闪电 / 物理 / 腐蚀 / 投射物 / 近战 / 激发 / 贯注 / 防护 / 位移 / 持续 / 射线 / 地面 / 光环 / 魔灵 / 智械 / 召唤` 按技能 `Tags`；`核心` = 主动技能且位于主动第 1 栏（`isCoreSkill`，官方「核心技能」定义，见 29 节；不再按魔灵基础/强化/终极标签判定）；`召唤召唤物的` = 非辅助且带「召唤」标签或 `MinionSkills` 非空；`攻击投射物 / 法术投射物 / 直射投射物` = 对应标签 +「投射物」组合。
 - **数据取值**：`DataLevel = clamp(实际等级, 1, Skill.MaxLevel)`。基础伤害与词缀效果按数据等级取（主动收录 1–21 级，21 级伤害倍率与 20 级相同 → 超过 20 级基础伤害与召唤物基础伤害不再变化）；`CalculatorComputation.Compute` 计算一次 `SkillLevelResolver.CollectSources(list)` 后，把选中的主动技能与挂载辅助技能分别 `Resolve` 出实际等级，传给 `BasicFlatDamageCalculator` / `AffixStatCalculator` / `SkillShotProfileResolver` / `DamageLuckResolver`（`TextAt` 内部夹到收录上限）。`BuildAffixListBuilder.BuildSkillGroups` 按实际等级取激发 / 光环技能文本（技能组在其余分组构建完成后插入到天赋之后、神格之前）。
 - **额外增伤**：实际等级超过 20 时逐级叠乘：21–30 级每级 ×1.10，31 级及以上每级 ×1.08；`SkillLevelResolver.ExtraDamageFactorFor(level) = 1.10^min(max(level−20, 0), 10) × 1.08^max(level−30, 0)`（常量 `GameConstants.SkillLevelBaseCap = 20`、`SkillLevelTier1Max = 30`、`SkillLevelTier1ExtraPerLevel = 0.10`、`SkillLevelTier2ExtraPerLevel = 0.08`）。独立乘区作用于当前所选技能的全部元素秒伤（`DpsCalculator` 新增可选参数 `skillLevels`，逐元素乘 `skillLevelFactor`），代表该技能及其召唤的召唤物同享（召唤物 DPS 计算仍为占位）。
 - **接入与展示**：`DpsResult.SkillLevel` 保存 `SkillLevelSnapshot`（`SkillName / BaseLevel / BonusLevel / EffectiveLevel / DataLevel / Tier1Levels / Tier2Levels / ExtraDamageFactor / Sources`，`Describe()` 输出等级与叠乘说明），`DpsCalculator` 公式提示追加「技能等级：实际 Lv.X（面板 Lv.A + 词缀 N 级）…」。`DamageLuckResolver.CollectExtraTextLines(state, list)` 按实际等级取技能与辅助文本。计算页技能下拉显示「实际 Lv.X = 面板 Lv.A + N 级」；秒伤行 ToolTip、秒伤明细结果副文本、逐元素 ToolTip 显示额外增伤倍率；来源列表新增技能等级加成来源与「实际等级与额外增伤」汇总条目。
@@ -1116,7 +1219,7 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
 ### 17.2 测试
 
 - `tests/TorchlightBuild.Core.Tests/SkillLevelBonusTests.cs`（6 项）：额外增伤公式逐级叠乘（21 / 25 / 30 / 31 / 35 与两段级数）；技能标签匹配、区间取上限、来源累加（跃击 31 级、烈焰挥舞 29 级、狂猛 23 级）；天赋点数放大与条件文本 / 未知类别排除、复合词缀辅助等级；负加成与等级夹取（1 ~ 100）；端到端 `CalculatorComputation`（五彩魔矢面板 20 + 词缀 +5 → 25 级：数据按 21 级取、基础点伤与 21 级一致、秒伤 ×1.10^5、公式提示）；被动光环「狂猛」按实际等级取 25 级文本。
-- 全量测试 **713→733→739→743→791 项**（Debug 全部通过，`dotnet build` 0 警告 0 错误）。
+- 全量测试 **713→733→739→743→894 项**（Debug 全部通过，`dotnet build` 0 警告 0 错误）。
 
 ## 18. 影袭 · 幻影（2026-12-27）
 
@@ -1139,7 +1242,7 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
 ### 18.2 测试
 
 - `tests/TorchlightBuild.Core.Tests/PhantomTests.cs`（6 项）：0 幻影仅本体与非影袭技能返回 `None`；固定数量相加（含多行装备词缀、双空格、负额外伤害、条件 / 范围 / 攻速行排除）与同目标衰减（N=4 → E=1.9，D=1.33 → ×3.527）；概率期望（仅 33% +3 → 0.528 等效命中、固定 2 + 33% +4 → g(3.32)）；辅助惑影重重 +2 与凋零刺击满 5 层（+1 幻影、×1.03^5 腐蚀）；端到端 `CalculatorComputation`（雷光刺击 +2 幻影 / +40% 幻影伤害 → 倍率 2.82、非影袭跃击不变、公式提示）；凋零刺击满层仅腐蚀元素吃 ×1.03^5、全部元素吃幻影 ×2。
-- 全量测试 **733→739→743→791 项**（Debug 全部通过，`dotnet build` 0 警告 0 错误）。
+- 全量测试 **733→739→743→894 项**（Debug 全部通过，`dotnet build` 0 警告 0 错误）。
 
 ## 19. 光环效果对光环技能的加成（2026-12-27）
 
@@ -1153,7 +1256,7 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
 - **展示**：光环技能分组副标题追加 `· 实际光环效果 103%（效果数值 ×1.03）`；词缀总览与来源明细显示放大后的效果数值。
 - **接入**（`Core/Calculation/AuraEffectBonus.cs`）：`AuraEffectModifier`、`AuraEffectBonus.CollectSpecific / SumForSkill / ResolveActualPercent / ResolveFactor / ScaleText`；`AffixStatCalculator.CalculateAuraEffect`；`BuildAffixListBuilder.BuildSkillGroups` 以「不含技能组的词缀列表」为 basis 读取通用与专属光环效果，逐个光环技能计算实际光环效果并缩放效果行。未新增计算行。
 - **未建模（已知边界）**：
-  - 辅助技能「光环增幅 / 无私 / 自私 / 多则能成 / 律己 / 全神贯注 / 遇强则强 / 人多势众」的 `被辅助技能 ±X% 光环效果` 不进入词缀列表（挂在主动技能上、不作用于被动光环），暂未接入；
+  - 辅助技能「光环增幅 / 无私 / 自私 / 多则能成 / 律己 / 全神贯注 / 遇强则强 / 人多势众」的 `被辅助技能 ±X% 光环效果` 已接入：`SupportDamageResolver.ResolveAuraSupportEffect` 只读取挂在该光环槽位的辅助，普通并入 `specificPercent`、额外独立乘区放大该光环自身（见 29 节；条件型光环辅助如多则能成 / 遇强则强 / 人多势众当前按词面数值直接计入，不做层数/敌我条件折算）；
   - 传奇「独行者之靴」的 `你拥有 20 级精密 XX 光环` 不生成光环技能效果行（未解析为技能），不享受；
   - 条件性光环效果行（`周围至少有 1 个敌人时， +30% 光环效果`、`每 +1% 魔力封印补偿, +1% 光环效果`、`被 (3-4) 个或以上的光环影响时，+(38-45)% 光环效果` 等）沿用原口径不计入通用 / 专属光环效果；
   - 暴虐「每层增益使该技能额外 2.5% 光环效果」为叠层条件且数据标注不受光环效果影响，不建模。
@@ -1161,21 +1264,21 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
 ### 19.2 测试
 
 - `tests/TorchlightBuild.Core.Tests/AuraEffectBonusTests.cs`（4 项）：`ScaleText` 缩放百分比 / 固定值并保留条件参数与空格、跳过「不受光环效果影响 / 光环效果」行、系数 1 不改写；`CollectSpecific` 收集专属词缀（区间上限、天赋点数放大、负值、跳过通用与条件、仅匹配完整技能名）且通用行仍只统计通用词缀；`ResolveActualPercent`（通用 +50% 与额外 +50% → 225%；再叠加专属 +120% → (100+50+120)×1.5 = 405%）；端到端 `BuildAffixListBuilder`（宿命 +3% 光环效果 → 武器增幅 / 激进号令 `+35%` 变 `+36.05%`、`+25% 召唤物侵略性（不受光环效果影响）` 原样、副标题含 `实际光环效果 103%` 与 `×1.03`、额外伤害加成词缀贡献 36.05）。
-- 全量测试 **739→743→791 项**（Debug 全部通过，`dotnet build` 0 警告 0 错误）。
+- 全量测试 **739→743→894 项**（Debug 全部通过，`dotnet build` 0 警告 0 错误）。
 
 ## 20. 英雄特性实现状态标记（2026-12-27）
 
 ### 20.1 口径
 
-- 需求：选择英雄特性弹窗里，给所有特性打上实现状态标记——目前「狂人 雷恩 · 怒火」（`Anger`，狂人1）、「狂人 雷恩 · 怒影」（`Seething_Silhouette`，狂人2）与「神谕者 希雅 · 众神之伟智」（`Wisdom_of_The_Gods`）标记为「已完成」，其余 25 个英雄特性全部标记为「未实现」。
-- 判定集中在新文件 `Core/Heroes/HeroImplementation.cs`：`ImplementedHeroIds`（`IReadOnlySet<string>`，精确 Ordinal 匹配）= `Anger`、`Wisdom_of_The_Gods`；`IsImplemented(string? heroId)`（null / 空 / 未知 id 均 false，区分大小写）、`IsImplemented(Hero)`、`LabelFor(Hero)`（`已完成` / `未实现`）。后续某英雄特性做完计算，把 id 加入集合即可自动变为「已完成」，无需改界面。
+- 需求：选择英雄特性弹窗里，给所有特性打上实现状态标记——目前「狂人 雷恩 · 怒火」（`Anger`，狂人1）、「圣枪 卡里诺 · 荣光游侠」（`Ranger_of_Glory`，枪1）、「圣枪 卡里诺 · 至暗掠影」（`Lethal_Flash`，枪2）、「圣枪 卡里诺 · 战火狂徒」（`Zealot_of_War`，枪3）、「猫眼 艾瑞卡 · 疾风追猎」（`Wind_Stalker`，猫1）、「狂人 雷恩 · 怒影」（`Seething_Silhouette`，狂人2）与「神谕者 希雅 · 众神之伟智」（`Wisdom_of_The_Gods`）标记为「已完成」，其余 22 个英雄特性全部标记为「未实现」。
+- 判定集中在新文件 `Core/Heroes/HeroImplementation.cs`：`ImplementedHeroIds`（`IReadOnlySet<string>`，精确 Ordinal 匹配）= `Anger`、`Lethal_Flash`、`Ranger_of_Glory`、`Seething_Silhouette`、`Wind_Stalker`、`Wisdom_of_The_Gods`、`Zealot_of_War`；`IsImplemented(string? heroId)`（null / 空 / 未知 id 均 false，区分大小写）、`IsImplemented(Hero)`、`LabelFor(Hero)`（`已完成` / `未实现`）。后续某英雄特性做完计算，把 id 加入集合即可自动变为「已完成」，无需改界面。
 - 界面：`HeroOptionViewModel` 新增 `IsImplemented` / `ImplementationLabel`；选择英雄特性弹窗卡片标题（如「狂 1」「月 I」）右侧加状态小徽标——已完成为绿色（`Brush.Success` + 深绿底 `#153326`），未实现为灰色（`Brush.TextMuted` + 灰底 `#1C2635`）；卡片 ToolTip 追加 `· {已完成 / 未实现}`。当前选中的 ✔ 角标不变，与状态徽标互不影响。
 - 仅在选择英雄特性处体现；角色页特性详情、节点图、计算等其它区域不做标记。
 
 ### 20.2 测试
 
-- `tests/TorchlightBuild.Core.Tests/HeroImplementationTests.cs`（3 项）：已实现集合恰为 `Anger`、`Seething_Silhouette` 与 `Wisdom_of_The_Gods` 且都存在、三者标签为「已完成」；其余 25 个英雄全部「未实现」；null / 空 / 未知 id / 大小写不同（`anger`）均为未实现。
-- 全量测试 **739→743→791 项**（Debug 全部通过，`dotnet build` 0 警告 0 错误）。
+- `tests/TorchlightBuild.Core.Tests/HeroImplementationTests.cs`（3 项）：已实现集合恰为 `Anger`、`Lethal_Flash`、`Ranger_of_Glory`、`Seething_Silhouette`、`Wind_Stalker`、`Wisdom_of_The_Gods` 与 `Zealot_of_War` 且都存在、七者标签为「已完成」；其余 21 个英雄全部「未实现」；null / 空 / 未知 id / 大小写不同（`anger`）均为未实现。
+- 全量测试 **739→743→894 项**（Debug 全部通过，`dotnet build` 0 警告 0 错误）。
 
 ## 21. 「每有 1 层祝福」类条件词缀统一结算（2026-12-27）
 
@@ -1195,7 +1298,7 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
 ### 21.2 测试
 
 - `tests/TorchlightBuild.Core.Tests/BlessingPerStackAffixTests.cs`（6 项）：用户示例 `每有 1 层聚能祝福，额外 +(13-14)% 冰冷伤害` 5 层 → 冰冷额外 ×1.70（含聚能基础 ×1.25）、0 层跳过、未勾选原样 +14%；附加点伤 `(7-8) - (9-10)` 5 层 → 8.5 × 5 = 42.5 且 0 层 / 未勾选行为；`+(15-20)% 火焰伤害，最多叠加 6 层` 5 层 / 10 层截断 6 层 / 0 层，`+(4-6)% 元素伤害` 3 层 → 火冰电各 +15%；抗性 `1.5% 元素抗性和腐蚀抗性，最多叠加 18 层` 4 层 +6 / 30 层截断 +27 / 0 层 / 未勾选 +1.5；`伤害穿透 1% 元素抗性` 4 层 → 火冰电各穿透 4%、0 层 0、未勾选 1%；`每有1层灵动祝福， -24% 暴击值，最多叠加 4 次` 5 层截断 −96%。
-- 全量测试 **791 项**（Debug / Release 全部通过，`dotnet build` 0 警告 0 错误）。
+- 全量测试 **894 项**（Debug / Release 全部通过，`dotnet build` 0 警告 0 错误）。
 
 ## 22. 计算页：爆裂并入「选择技能」（仅狂人1，2026-12-28）
 
@@ -1213,10 +1316,219 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
 - `AngerTraitTests.Burst_AvailableInSkillSelection_OnlyForAngerHero`：`SpecialSkillDatabase.ForHero("Anger")` 返回爆裂，默认英雄 / null 为空。
 - `AngerTraitTests.CalculatorComputation_BurstSelectedAsSkill_ComputesBurstWithSkillLevelBonus`：以爆裂作为 `SelectedSkill` 传入完整计算（狂人1 + +5 攻击技能等级），`result.Burst.SkillLevel = 25`、技能等级乘区 ×1.10^5、单次期望 / 触发频率 / DPS > 0、`BurstSkillLevel` 行 = 25。
 - `BuildDataTransfer_RoundTrips_AngerRage_AndFourthMemory` 去掉已删除的特殊技能字段断言。
-- 全量测试 **791 项**；合并远端（追忆复苏 / 药香师特性等）后全量 **791 项**（Debug / Release 全部通过，`dotnet build` 0 警告 0 错误）。
+- 全量测试 **894 项**；合并远端（追忆复苏 / 药香师特性等）后全量 **894 项**（Debug / Release 全部通过，`dotnet build` 0 警告 0 错误）。
 
 ## 全局 ToolTip 悬浮延迟（2026-12-28）
 
 - 全应用 ToolTip 默认弹出延迟由 WPF 默认 **1000ms** 改为 **500ms**：`App` 构造函数中 `ToolTipService.InitialShowDelayProperty.OverrideMetadata(typeof(FrameworkElement), new FrameworkPropertyMetadata(App.ToolTipInitialShowDelayMs))`（`App.ToolTipInitialShowDelayMs = 500`），对所有未显式设置的「挂 ToolTip 的元素」生效。
 - `ToolTipService.InitialShowDelay` 由 `PopupControlService.BeginShowToolTip → GetInitialShowDelay(owner)` 按**挂着 ToolTip 的元素**读取，在 `ToolTip` 样式里设置附加属性无效：`SkillView.xaml` 本地 ToolTip 样式里原先的 `InitialShowDelay=250` / `ShowDuration=60000` 两个无效 setter 已删除（技能页提示现走全局 500ms）。天赋页显式写在元素上的 `InitialShowDelay`（180 / 200 / 250ms）仍优先于全局默认值。
 - 其余默认值不变：`BetweenShowDelay = 100ms`（上一个提示收起后 100ms 内移到另一带提示控件立即显示）、`ShowDuration = int.MaxValue`（鼠标不移开一直显示）。
+
+## 23. 传奇装备「随机一条词缀」候选池抓取、入词缀库与可选（2026-12-28）
+
+### 23.1 口径与实现
+
+- **需求**：传奇卡片上的「随机一条 XX 词缀」「<随机…>」等占位文本不是真实词缀，真实候选在各传奇装备的 tlidb 详情页（如 `https://tlidb.com/cn/Pentagram_Astrolabe`）底部橙色标题的候选卡片中；要求脚本抓取这些候选词条并进入词缀库，同时让传奇装备上的占位行可以选择这些词条（不再是只读占位文本）。
+- **抓取**（`tools/fetch_tlidb_legendary_equipment.py`）：24 件含占位文本的传奇装备详情页（离线缓存 `tools/.cache/equip/legendary_detail/<slug>.html`）解析 `DETAIL_CARD_RE` 卡片，只取 `card-header` 属性含 `#ffc130` 的候选卡片；标题以「已侵蚀」结尾为 T0 池、否则为 T1 池，`parse_detail_choice_groups` 解析 `tierParent` 下每个直接子条目为一条候选，普通 / 侵蚀两两配对并要求组数、标题、条数一致；`attach_placeholder_choices` 按标题与占位行配对（多组按序一一配对，组少则共享第一组）写入 `choices`；`validate_choice_affixes` 校验同 `id` 定义一致、候选 modifierId 不与固定词缀 / 其它候选冲突。`--offline` 重生成 `src/TorchlightBuild.Core/Data/legendary_equipment.json`：47 行占位文本全部带 `choices`，去重后 233 条候选 / 466 个 modifierId，顶层 `choiceAffixCount = 233`。
+- **数据模型**：`LegendaryEquipmentEntry.ChoiceOptions` / `HasChoiceOptions`；`LegendaryEquipmentDefinition.ChoiceAffixes` / `ChoiceAffixCount`（首次出现顺序去重）；`LegendaryEquipmentDatabase.AllChoiceAffixes` / `ChoiceAffixCount`；固定与候选词缀统一登记查询表（`FindAffix` / `FindAffixByModifierId`）；`FromJson` 的 `choiceCache` 让相同 `id` 候选复用同一实例，内容不一致报错；`SameTier` 比较 modifierId / template / text / ranges。
+- **词缀库**：`AffixCatalogBuilder` 新增 `LegendaryChoicePoolTag = "随机词缀"` 与 `FromLegendaryChoiceAffix`，固定传奇词缀之后追加全部候选（233 条，下标 5343 起）；候选条目 `Tags = [传奇装备, 装备类型, 装备名, 随机词缀, ...所属占位文本]`、`Category` = 「类型 · 装备名」、`EffectText` = T0 文本、两档 `T0 侵蚀 / T1 普通`。词缀库总数 5426 → **5659**（传奇装备 1437 → **1670**）。
+- **装备页与数据流**：占位行候选可经 `SetLegendaryEntryChoice` 选择，支持 T1/T0 与数值 roll，`LegendaryEntryChoiceModifierIdAt` 返回 T1 modifierId；BD 导出导入沿用 `legendaryEntryChoiceIds`；`EquipmentView.xaml` 逐条档位弹窗候选下拉标签「光环」→「候选」、宽 235 → 300、加 ToolTip 与自定义 `ItemTemplate`（`CharacterEllipsis`）；`EquipmentViewModel` 摘要 / 计数文案把「候选光环」改为通用「候选词缀」，`LegendaryAffixTierSummaryText` 显示「共 N 个词条位（固定词缀 X 条 · 候选词缀 Y 条）· 当前档位…」。
+- **数据注意**：五芒星盘第 3 / 4 组占位文本与候选用词在 tlidb 原始页面互换（「冰冷点伤」占位下 T1 / T0 文本写「闪电伤害」，「闪电点伤」占位下写「冰冷伤害」），按页面原文保留、不做猜测修正。
+
+### 23.2 测试
+
+- `AffixCatalogTests` 更新总数 / 段落 / 字段 / 关键词过滤断言：总 5659 条、传奇 1670（固定 1437 + 候选 233）；候选段自下标 5343 起与 `AllChoiceAffixes` 同序，首条 `legendary.throat-slasher.51270731`、末条 `legendary.pantheons-elegy.55534361`；五芒星盘 10 条、幻造奇美拉 65 条（同 Category 合计 68 = 3 固定 + 65 候选）；额外标记固定 220 + 候选 46 = 266；关键词「传奇装备 魔灵之源」11 条、「随机一条传奇词缀」65 条、「巨力之神」33 条（含候选悼言）等。
+- `LegendaryEquipmentDatabaseTests`：新增候选总数 / 去重 / 与固定词缀互不重叠断言、每条占位行 `HasChoiceOptions` 与逐候选两档 / 查询断言；五芒星盘 5 行各 2 候选、幻造奇美拉 3 行共享 65 条（同一实例）、森罗行迹 3 行 2 / 3 / 5 条去重 10、泛泛倾心 4 行共享 29、伪神之蜕 4 行共享 6、悼神 6 与 24 条池共享 6 条、我即是真理 5、前人未抵之境 10；新增 `FromJson_ParsesChoiceOptions_AndSharesIdenticalChoices`、`FromJson_RejectsInvalidChoice`（6 组非法候选数据）、`FromJson_RejectsConflictingChoiceDefinitions_AndModifierIdCollisions`。
+- `EquipmentLoadoutTests`：`Legendary_Placeholder_Has_No_Roll_And_SetRollValues_Normalizes_Input` 改用带纯占位行的自定义定义验证无候选占位不可 roll / 切档（现有 47 行占位均已带候选）；`LoneWalkers_RandomPrecisionAura_Options_Are_Selectable_As_Roll` 末尾改为验证无候选占位与固定词缀不可选候选；新增 `Pentagram_Placeholder_ChoiceOptions_Are_Selectable_As_Roll`（5 行独立候选、默认 T1 满值、切候选、roll / 非法参数、切 T0 保留候选重置 roll、侵蚀下切候选、副本独立、达摩束带占位位于固定词缀之间仍可选候选并 roll）。
+- 全量测试 **816 项**（Debug 全部通过，`dotnet build` 0 警告 0 错误）。
+
+## 24. 追忆复苏英雄特性限定匹配修复（2026-12-28）
+
+- **问题**：追忆复苏 37 条英雄限定词缀的规则已存在，但实际不可用：
+  1. 词缀限定写作「狂人·雷恩|怒火」（间隔号），英雄数据 `Hero.Name` 为「狂人 雷恩」（空格），`MemoryRevivalRules.IsUsableBy` 严格比较全部失配，启用过滤后 37 条会被全部过滤掉；
+  2. `MemoryEditor.SetHeroContext` 只在 `ReloadFromState`（导入配置）调用，初始加载与切换英雄的 `LoadHero` 未调用，`_heroName` 常为空，复苏词缀下拉会列出全部 83 条（含其他英雄专属词条）。
+- **修复**：
+  - `MemoryRevivalRules.IsUsableBy` 比较前归一化名称（去掉空白与 `· / • / ・ / ‧`）；基础特性按 `Hero.TraitName` 比较（「最终之人」即 `TraitName`，基础特性节点名是「我即最终之人」）。
+  - `CharacterViewModel.LoadHero` 在切换英雄后调用 `MemoryEditor.SetHeroContext(...)`，并调用 `MemoryLoadout.RemoveUnusableRevivalAffixes(hero.Name, hero.TraitName)` 移除不适用于新英雄的已选复苏词缀（有移除时刷新槽位 / 编辑器并通知计算）。
+  - `MemoryLoadout.CanSetRevivalAffix` 增加可选 `heroName / baseTraitName` 参数（传入时校验可用性）；新增 `RemoveUnusableRevivalAffixes`（返回被移除的词缀）。
+  - `HeroTraitSnapshot.FromState` 的 `SelectedRevivalAffixId` 仅在所选复苏词缀对当前英雄可用时输出（防止不匹配词缀进入怒影等专属计算）。
+  - `BuildDataTransfer.Import` 在恢复追忆后调用 `RemoveUnusableRevivalAffixes`，移除的词缀写入导入警告。
+  - `MemoryEditorViewModel.Refresh` 在残留不适用词缀时徽标显示「不适用当前英雄」并提示不生效；候选列表按当前英雄 / 基础特性过滤。
+- **测试**：`MemoryOptionalSlotsTests` 新增 `HeroLimitedRevivalAffixes_MatchRealHeroNames`（37 条限定覆盖全部 28 个真实英雄形态、间隔号 / 空格等价）、`SwitchingHero_RemovesRevivalAffixThatOnlyWorksForOtherHero`、`HeroTraitSnapshot_OnlyExposesRevivalAffixUsableByCurrentHero`、`ImportJson_RemovesRevivalAffixNotUsableByImportedHero`；全量 **816 项**（Debug / Release 通过），`dotnet build` 0 警告 0 错误。
+
+## 25. 词缀库未实现词缀清单文档（2026-12-28）
+
+- **文件**：仓库根目录 `未实现词缀清单.md`（与 `README.md` 同级，`README.md` 功能现状 / 词缀库行 / 待办段已加入链接与说明）。
+- **口径**：以词缀库 `AffixCatalogBuilder.Build()` 的 5659 条条目为全集，逐条单独放入 `BuildAffixList` 运行 `CalculatorComputation.Compute`（对比除 `AffixList` 外的完整结果 JSON）及 `SkillLevelResolver.Resolve` / `BlessingSegmentEvaluator.ComputeCaps`，累计 63 组计算上下文（2026-12-28 首次清单时为两轮 50 组）（多技能标签 / 局部武器 / 双持 / 祝福 / 幸运 / 冻伤 / 麻痹 / 怪物护甲抗性 / 特殊技能爆裂 / 怒火怒影荣光游侠药香师众神之伟智特性快照等）均无任何变化才判为「未参与」。按整条判定（多行词缀任一行生效即算参与）。
+- **结果**（2026-12-28 词条未生效修复后 63 组上下文重测，详见第 29 节与 `未实现词缀清单.md`）：未参与 **1863 条**（参与 3796 条，较旧清单 2091 净减少 228 条未参与项、0 条回退）：追忆 96/234、通用词条 3/13（`AffixLibrary.CreateWithSeedData` 种子演示数据）、天赋 320/1014、装备 715/2534（局部「该装备」词缀需在武器快照 `LocalLines` 中测试）、高塔序列 50/111（文本部分可解析但未接入自动词缀列表）、传奇装备 632/1670（固定 515/1437 + 随机候选 117/233）、追忆复苏 47/83（含 19 条英雄限定；其余英雄限定已通过专属开关或部分文本参与）。
+- **已排除的特殊实现复苏词条**：6 条「基础特性新增基础特性槽位」（`memory_revival.500101600/601/700/701/800/801`，经 `MemoryLoadout.BaseTraitSlotRevivalSource` 解锁 0 号槽；槽位数值缩放固定 `ArtificialMoonValueScale = 0.4` 未按词条区间 roll）；「先古憎恶」「目击星坠的荒原」「皇家军火库」3 条经 `HeroTraitSnapshot.SelectedRevivalAffixId` 进入专属计算（已用与单测一致的完整特性快照验证开启前后 `Compute` 输出不同）。
+- 本次仅新增/修改文档，未改代码与测试（全量测试仍为 816 项）。
+
+## 26. 追忆复苏选择器合并同类 T 阶与可选 roll 值（2026-12-28）
+
+- **需求**：追忆复苏词缀选择时参考装备词缀选择（`EquipmentAffixPickOptionViewModel`），把同类词条的不同 T 阶合并成一张候选卡，卡内选 T 阶并可选 roll 值。
+- **分组口径（Core）**：
+  - `MemoryRevivalAffixGroup`（`Core/Memories/MemoryRevivalAffixGroup.cs`）：「复苏词缀」按 `Type + "|" + id[..^1]`（modifier-id 去末位前缀）归族；「特殊随机词缀」各只有 T0 单档，按 `Type + "|" + id` 各自成组。不能按「数字替换为 # 的模板文本」分组——部分非区间固定数跨档不同（如麻痹 5 层 vs 1 层、腐蚀恶化 20% vs 15%/10%）会把同族拆散。
+  - `MemoryRevivalDatabase.Groups` 共 **60 组** = 复苏词缀 13 组（10 组 T1~T3 + 本源/奋进/守己「基础特性新增基础特性槽位」3 组 T1~T2，三者因 id 前缀不同互不混并）+ 特殊随机词缀 47 组；组内按 `Tier` 升序（由好到差），第 0 档默认选中；`GroupsForHero(heroName, baseTraitName)` 按英雄限定过滤组（同组各档 HeroLimitation 一致）。
+  - 词缀库（`AffixCatalog`）仍按 83 条原始定义收录，不受影响。
+- **区间解析与 roll 渲染（Core）**：
+  - `MemoryRevivalAffixDefinition` 新增 `Ranges`（正则 `\(...\)` 支持 en-dash `–`、`-`、`~`，含负数区间如 `(-60–-55)`，解析为 `EquipmentAffixRange` 并按括号后是否紧跟 `%` 标记 `Percent`）、`DefaultRollValues()`、`NormalizeRollValues(rollValues)`（对齐区间数、越界钳制到 [Min,Max]、非有限数/缺位取上限）、`EffectTextForRolls(rollValues)`（把整段 `(min–max)` 替换为所选数值，保留外部 `+` / `%`，未传默认满值）。注意原有 `MemoryAffixTier` 的区间正则只认 `[-~]` 不认 en-dash，故未直接复用其解析。
+- **状态与导入导出（Core）**：
+  - `MemoryState.RevivalAffix` 仍存词缀库中对应 T 阶的规范定义（`Id` 为该档 modifierId，`EffectText` 保留原始区间文本，因此 `SelectedRevivalAffixId` 专属开关、`BaseTraitSlotRevivalSource` 槽位解锁逻辑不变）；新增 `RevivalAffixRollValues`（对齐 `Ranges`）、`RevivalAffixEffectText`（按 roll 渲染）、`SetRevivalAffix(definition, rollValues = null)`（默认满值）与 `SetRevivalAffixRoll(rangeIndex, value)`；清空时同步清空 roll 值。
+  - `MemoryLoadout.SetRevivalAffix` 增加可选 `rollValues` 参数（传空词缀清槽逻辑不变）；`MemorySlotSnapshot` 新增 `RevivalRollValues`（`List<double>?`），`BuildDataTransfer` 导出/导入保留 roll 值，旧配置无该字段时默认满值。
+  - 不改 0 号槽数值缩放口径：仍固定 `ArtificialMoonValueScale = 0.4`（-60%），不随「基础特性新增基础特性槽位」的 roll 区间变化；也不改变复苏词缀进入 `BuildAffixList` / 计算的现有范围。
+- **界面与 ViewModel（App）**：
+  - 新增 `RevivalAffixPickOptionViewModel`（含 `RevivalAffixTierOption` 复用 `MemoryTierOptionViewModel`、roll 项 `RevivalAffixRollFieldViewModel` + `MemoryRollOptionViewModel`）：多档显示 T 阶下拉（`Label` = `T1 · 单行效果文本`，下拉项 `TextWrapping="Wrap"` 展示全文），单档特殊随机显示括号名 `Name`；波动区间右侧各出一个 roll 下拉（默认满值，切 T 阶时按原区间品质比例 `RatioForValue`/`ValueAt` 映射到新档，注意必须在更新 `_selectedTierOption` 前先取旧档区间计算比例）；下方 `SelectedTierText` 实时预览 roll 后效果，`MetaText` 显示档位数 / 英雄限定；「选择」按钮按当前 T 阶 + roll 值入槽。重开选择器时若某组包含当前已选 `Id`，自动回填该档位与当前 roll 值。
+  - `MemoryEditorViewModel.PickerCandidates` 改为 `IReadOnlyList<object>`：`CharacterView.xaml` 的 `ItemsControl` 去掉单一 `ItemTemplate`，改在 `ItemsControl.Resources` 放两个按 `DataType` 区分的 `DataTemplate`（`MemoryPickerCandidateViewModel` 原单行按钮模板、`RevivalAffixPickOptionViewModel` 族卡片模板）。选择器弹层宽 520→670、MaxHeight 360→520（父弹窗宽 700）；新增 `RevivalTierComboBoxStyle`（闭合单行省略，弹层项换行）。已选行 `RevivalAffixDetail` 改用 `memory.RevivalAffixEffectText`（roll 后文本），徽标仍显示 T 阶 / 英雄限定。
+- **测试**：新增 `MemoryRevivalTierMergeRollTests` 8 项（60 组构成与 83 条全覆盖、槽位三族不混并与英雄限定保留、`GroupsForHero` 英雄过滤与名称归一化、en-dash / 负数 / 多区间 roll 渲染与钳制、`MemoryState` roll 存取与清空、`SelectedRevivalAffixId` 与槽位解锁不受影响、BD 导入导出保留档位与 roll 且旧 JSON 默认满值）。全量 **835 项**（Debug / Release 通过），`dotnet build` 0 警告 0 错误。
+
+## 27. 计算页四系抗性行显示上限溢出量（2026-12-28）
+
+- **口径**：溢出量 = `max(0, BaseValue + ValueTotal − Cap)`（`ValueTotal` 为词缀抗性合计，`Cap` 为当前抗性上限 `clamp(60 + 抗性上限合计, 0, 90)`，溢出部分不生效）；仅在严格溢出时显示（界面阈值 `> 1e-6` 避免浮点尾差）。
+- **Core**：`ResistanceItemResult` 新增只读计算属性 `OverflowValue`（非位置参数，不改动构造签名）。
+- **App（`CalculatorViewModel`）**：四行 `ValueText` 溢出时为 `{Effective}% / {Cap}%（溢出 +{Overflow}%）`，未溢出保持 `{Effective}% / {Cap}%`；溢出时 `ToolTipText` 改为显示未封顶合计 / 当前上限 / 已溢出量说明，明细弹窗 `DetailResultSubText` 同步显示「未封顶合计 X%，已溢出上限 +Y%（溢出部分不生效）」；新增 `_resistanceTipNames` 保存各系提示名称。
+- **测试**：`ResistanceCalculatorTests` 新增 3 项（低于/等于上限为 0、默认与提高后上限的溢出及负向词缀抵消、四系独立计算），全量 **857 项**（合并远端 854 项基线后，Debug / Release 通过），全解 Release 编译 0 警告 0 错误。
+
+## 28. 神格形状改为弹窗图形卡片选择（2026-12-28）
+
+- **需求**：神格 tab 选择神格形状时不再使用下拉选项，改为弹框展示实际形状来选择。
+- **入口与弹窗（App）**：
+  - `DivinitySlatesView.xaml` 右侧「形状」ComboBox 替换为 `OpenShapePickerCommand` 按钮（`DivinityShapePickerButton`），按钮内显示当前形状的旋转图标缩略、`SelectedShape.DisplayText` 与「选择图形 ▾」。
+  - 根 Grid 末尾新增覆盖层弹窗（`IsShapePickerOpen`，`Panel.ZIndex=20`，避免被操作弹窗/词条弹窗遮挡），标题为「选择神格形状 · {大类}」，副标题含当前子类型与候选数；`WrapPanel` 排布 200×196 形状卡片（`DivShapeCardButtonStyle`，鼠标悬停金边、`IsSelected` 时亮金边高亮并显示「当前」徽标），右上角「关闭」按钮。
+  - 每张卡片内容：① `104×104` Canvas 上的格子轮廓示意图（`DivinityShapePreviewTileViewModel`：`Left/Top/Size/Fill/Stroke/DashArray`，通过 `ItemsControl.ItemContainerStyle` 给 `ContentPresenter` 设 `Canvas.Left/Top`，避免默认容器包裹导致定位失效；色块填充取边框色 62% 与深色混合提亮）；② 固定 38×38 容器内的旋转石板图标（`Width=28 Height=38`，旋转后不压文字）；③ 格数与旋转角度、包围盒范围文本。**点击卡片立即执行 `SelectedShape = card.Option`、关闭弹窗并刷新右侧详情与棋盘预览**（沿用本应用词缀候选单击即选惯例）。
+- **示意图细节（Core 几何未改）**：`DivinityShapeOptionCardViewModel` 按 `shape.Cells` 包围盒（`RowCount × ColumnCount`）居中排布方块，步长 `min(28, 100/maxSide)` 使 1 格、6 格直线到 8 格异形比例一致；审判（`IsJudgmentShape`）额外把第 4 个未占用的 `JudgmentMarkedCells` 相对位置画成紫色虚线空框（3 实格 + 1 虚格），直观看出「四选三缺哪一角」。非传奇图标按 `_r` 前缀匹配基础 `DivinitySlateBaseShape.Icon`（或 `type.Icon`），传奇/冥王用各自石板图标。
+- **交互守卫**：弹窗打开时 `BeginSlateDrag` 返回 false；`ClearBoard` 同时关闭形状弹窗；`ShapeOptions` 与 `SelectedShape` 保留（级联重建、默认审判「缺左下」、详情与放置逻辑不变）。单测仍 857 项（改动均在 App 层），已通过 STA 临时宿主渲染冒烟与截图核验。
+
+## 29. 未生效词条修复：核心技能槽位、辅助增伤、诅咒承伤、投射物与配置持久化（2026-12-28）
+
+依据桌面报告《全T2月1-未生效词条检查报告.md》对模板「全T2月1」（神谕者·希雅众神之伟智、主技能五彩魔矢、第 5 槽胆怯、4 光环挂节流+光环增幅，修复前 DPS `378,571.03`）逐项修复，口径均经用户确认：
+
+- **核心技能槽位判定（`SkillLevelResolver.Matches/Resolve`）**：新增可选参数 `bool isCoreSkill = false`；「核心」= `isCoreSkill && skill.Kind == SkillKind.Active`（官方 Wiki《技能栏位》：第 1 个技能栏装备的主技能为核心技能），不再使用魔灵「基础技能/强化技能/终极技能」标签。调用点按主动第 1 栏（`SelectedSkillRowIndex == 0` / `row == 0`）传入：`CalculatorComputation`、`BuildAffixList.BuildSkillGroups`、`CalculatorViewModel` 技能选项。
+- **辅助增伤与投射物数量（`SupportDamageResolver.cs`，新增）**：作用域隔离——只解析**当前选中主技能**挂载的辅助（等级经 `SkillLevelResolver.Resolve` 得有效等级，含 `+4 辅助技能等级` 等），`TextAt(effectiveLevel)` 读取数值；不写入全局 `BuildAffixList`，避免污染其他技能行或被光环效果二次放大。
+  - 跳过空行/冒号结尾/`无法辅助`/`该技能只能`/`被辅助技能以`（形态说明）/`失去该` 行；条件行含「对被诅咒」需 `hasCurseSource`、含「近处」需 `isNearEnemy`。
+  - `被辅助技能 … % 伤害`（标签如法术/投射物等）经 `ExtraDamageLabelApplies` 判定适用元素，排除暴击伤害/双倍伤害/召唤物/魔灵/持续/受到；`ExtraKeywordMatcher.IsExtra` 分额外（各辅助独立 `Π(1+v/100)` 乘区，按 5 元素数组 `ElementExtraFactors` 传给 DpsCalculator 与 `extra.Factors` 相乘）与普通（累加 `ElementNormalPercents` 并入普通增伤乘区）。
+  - `被辅助技能 +N 投射物数量`（排除穿透/分裂/上限/固定/不受）汇总为 `ProjectileCountBonus` 与贡献，由 `AffixStatCalculator.Calculate(supportProjectileCountBonus, supportProjectileContributions)` 并入 `ProjectileCount` 行统一受上限/固定/不受加成约束（不影响枪3弹匣与光环放大）。
+- **光环辅助效果（`SupportDamageResolver.ResolveAuraSupportEffect`）**：仅对被动光环槽位，汇总该槽辅助文本中 `被辅助技能 …% 光环效果`（含 Lv.21+ 无加号写法），含「额外」二字乘入 `ExtraFactor`，否则累加 `NormalPercent`；`BuildAffixList.BuildSkillGroups` 对该光环以 `(100+通用普通+专属普通+supportNormal)×通用额外×supportExtra` 计算实际光环效果并缩放本行效果文本，副标题追加「含光环辅助效果」。光环辅助自身不会作为独立分组出现在词缀列表。
+- **诅咒判定、诅咒技能入列表与承伤（`CurseDamageResolver.cs`，新增）**：
+  - 「敌人已被诅咒」`ResolveHasCurseSource(list, hasActiveCurseSkill)`：① 主动 5 栏装配带「诅咒」标签技能（`CalculatorViewModel.HasActiveCurseSkillInRows()` → `CalculatorComputationInput.HasActiveCurseSkill`）；或 ② 词缀列表存在 `SourceBadge == "诅咒"` 分组（诅咒技能效果行已入列表）或文本匹配「施加…诅咒 / 触发…诅咒」（排除「对被诅咒」「受到诅咒」「无法/免疫/抵抗」）。
+  - `BuildAffixList.BuildSkillGroups` 改为 3 个 pass：0 激发主动（徽标「激发」）、1 光环被动（徽标「光环」）、2 诅咒主动（徽标「诅咒」，主题色 `CurseAccentHex = #C478F2`），等级同样走 `SkillLevelResolver`（诅咒技能不享受光环效果放大）。非激发非诅咒主动技能仍不列入。
+  - `CurseDamageResolver.ResolveCurseTaken`：仅在 `hasCurseSource` 时解析诅咒分组内 `被诅咒的敌人/目标…额外 ±X%…`（如胆怯）作为**独立承伤乘区** `Π(1+v/100)`（贡献 `CustomLabel="诅咒承伤"`，进 DpsCalculator 穿透/承伤来源列表与 `takenFactor` 相乘；不做持续时间/冷却覆盖率折减）。幽怨等「对被诅咒…额外伤害」辅助与词缀在同一 `hasCurseSource` 下生效。
+- **普通标签增伤与投射物暴击作用域（`AffixStatCalculator` / `DpsCalculator`）**：
+  - `CollectTaggedNormalDamageContributions` 补充非额外 `% …伤害` 中标签与 `selectedSkill.HasTag(tag)` 匹配的普通伤害（如 `投射物伤害`），排除 9 个基础标签（`NonTaggedNormalDamageLabels`）及持续/召唤/受到/暴击等；门控「近处」/「对被诅咒」/转化/穿透；计入 `genericPct`。
+  - 暴击四函数新增 `Skill? selectedSkill = null`：仅当 `IsProjectileSkillOfKind(selectedSkill, isAttack)`（带「投射物」标签且攻击/法术类型匹配）时把 `投射物暴击值`/`投射物暴击伤害` 分别并入法术或攻击暴击行，避免两行同时虚增。
+- **近处作战开关（配置项）**：`BuildState.IsNearEnemyCombat`（默认 `true`）→ `ConfigViewModel` 与 `ConfigView.xaml`「近处作战」CheckBox（位于「停止移动」下方）；传入 `CalculatorComputationInput.IsNearEnemyCombat` → 控制天赋「对近处的敌人 +60% 投射物伤害」等近处词缀与辅助。
+- **投射物速度 / 穿透 / 弹射面板行与狂风转换**：
+  - `CalcAffixStatRow` 末尾新增 `ProjectileSpeed`、`ProjectilePenetration`、`ProjectileBounce`（「其他」分组投射物数量之后，`LinkedStat` / `LinkedCalcRowMap` / `DetailStatKind` 已同步，全量测试用非 Special 行动态计数）；`MatcherRegexFor` 补三行正则。
+  - 投射物速度行 `ResultValue` = 净增益 `(100+普通合计)×额外乘区 − 100`；穿透/弹射为 Flat 次数展示行，**不折算单体多次命中 DPS**。
+  - **狂风**（神射手核心天赋，`CalculatorComputation.ResolveGaleExtraFactor`）：投射物技能时汇总 `对投射物速度加成的 X%` 比例 `ratio`，以速度行 `ResultValue` × `ratio/100` 作为投射物额外伤害（`1 + extraPercent/100`，贡献 `CustomLabel = "狂风（速度×N%）"`）乘入各元素额外乘区；非投射物技能不生效。
+- **配置随 BD JSON 导入导出（`BuildDataTransfer`）**：`BuildDataSnapshot` 根级新增可空 `ConfigurationSnapshot? Configuration`（16 个可空字段 `bool?/int?/double?`，含近处作战、三祝福开关、聚能/灵动/坚韧层数、神赐开关与消耗层数、伤害幸运/特别幸运、冰结/麻痹开关与摘要等；不含已在 `CharacterSnapshot` 的停止移动/偏斜等）。`Capture` 填充；`Import` 在第 6 步 `Notify*Changed()` 之前调 `ApplyConfigurationSnapshot` 逐字段 `HasValue` 恢复（旧 JSON `Configuration` 为 null 时不改现有配置，也不会被后续 `RefreshCaps` 覆盖）。`ConfigViewModel.OnStateChanged` 的 `ConfigurationPropertyName` 分支末尾调用 `FormatInputTexts()` 并通知所有配置显示属性（含 `IsNearEnemyCombat`），且构造函数仅在 `DivineGiftConsumedFocusStacks <= 0` 时置为满层并开启自动，否则保留导入的非满层值。
+- **本次暂缓（未建模）**：奇幻莫测/法术纠缠的完整形态与多目标吸附模拟（辅助词面无条件额外伤害已计入；纠缠数量上限/激活纠缠与「每有 1 个激活纠缠」放大已建模，见第 34 节）、迅法幻身残影爆炸、蓝耗与魔力封印模型（因此节流魔力封印补偿与独辟蹊径魔力倍率仍只展示/不计 DPS；独辟蹊径 `+4 辅助技能等级` 已通过有效等级生效）、穿透/弹射对单体 DPS 的多次命中折算。
+- **测试**：新增 `tests/TorchlightBuild.Core.Tests/AffixScopeFixTests.cs`（14 个 `[Fact]`：核心仅第 1 栏、投射物普通伤害与 3/3 放大及非投射物不吃、近处开关、投射物暴击作用域、辅助随等级与 +4 辅助等级提升、散射投射物数量与封顶、幽怨诅咒门控、光环增幅只放大本行光环、诅咒来源判定、胆怯入列表与承伤、速度/穿透/弹射汇总、狂风转换、配置 JSON 往返与旧 JSON 保留、真实模板 `计算模板/全T2月1.json` 回归）；`SkillLevelBonusTests` 核心槽断言更新；`BuildAffixListTests` 非激发改非激发非诅咒、光环辅助断言更新为放大后 `+38.5%`。全量 **894 项**（Debug / Release 全部通过）。
+
+## 30. 主属性转额外伤害、聚能满层计算与宠物/神格/棱镜快照（2026-12-28）
+
+用户在「全T2月1」复核后拍板的 8 条口径中，2/3/4/5 为确认现状（魔力封印补偿只显示、异常伤害不计击中 DPS、穿透/弹射只显示、烈焰充能火额外伤害不加纯物理五彩魔矢 DPS），其余落实如下：
+
+- **主属性点转额外伤害（`DpsCalculator.Calculate`）**：读取 `stats` 中 `Strength / Intelligence / Dexterity` 三行 `ResultValue`（基础属性输入 + 词缀合计后的最终属性值），只累加所选技能标签含 `力量` / `敏捷` / `智慧` 的属性点，按每点 `GameConstants.DamageBonusPerAttributePoint`（0.5%）计算额外伤害乘区 `attributeExtraFactor = 1 + 0.005 × 主属性点合计`，独立乘入各元素 `extraFactor`，并加入元素 `ExtraContributions` 与「主属性点转化」合成贡献（`Kind=Extra, CustomLabel="主属性额外"`），`FormulaHint` 同步说明。此前主 DPS 漏乘属性乘区（仅旧 `DamageCalculator` 与 `BurstSkillCalculator` 有），修复后属性词缀真正提升主技能 DPS（全T2月1 默认配置 DPS 由约 `5414.76 万` 升至约 `1.62 亿`）。
+- **聚能祝福默认按最大层数（`CalculatorComputation.Compute` / `ComputeCaps` / `ConfigViewModel`）**：`Compute` 先算 `rawCaps = ComputeCaps(list)` 与 `effectiveCaps = AdjustBlessingCaps(rawCaps, input.HeroTraits)`，勾选聚能时以 `blessings with { FocusStacks = max(0, effectiveCaps.Focus) }` 覆盖快照层数，并统一传给 `HeroTraitEffectBuilder.Build(snapshot, rawCaps, blessings)`、基础点伤、抗性、护盾、生存、附加行、`DpsCalculator` 等全部下游（局部变量 `blessings` 替换原 `input.Blessings`）。`ConfigViewModel._focusAuto` 初始默认 `true`。`CapAffixPattern` 支持 `+N 所有/全部祝福层数上限`（三种祝福同时加）。
+- **宠物（契灵）词条去重与升阶替换（`BuildPactSpiritGroups` / `PactSpiritSlot.AscensionRank`）**：删除无数值的类别摘要 `Overview` 行；外环节点与 `EnhancementModifiers`（进攻强化）为同一效果不再重复计入；`AscensionRank`（`int`，0~3，默认 3 满阶）控制升阶奖励——`rank>=1` 用 `AscensionRewards[0]` 替换基础外环文本（如 `+5%`→`+7%`，`rank=0` 用 `OuterNode` 基础版），`rank>=2` 追加 `AscensionRewards[1]`，`rank>=3` 追加 `AscensionRewards[2]`。内环 6 / 中环 3 未被命运替换节点与已安装命运（`SourceTab=契灵` / `宿命`）照旧进入 `BuildAffixList` 并参与计算。`AffixStatCalculator.MaterializeSegments` 增加 `!line.IncludeInCalculation` 过滤，与专项计算器一致。
+- **BD JSON 补齐神格棋盘、契灵/宿命、异度棱镜导入导出（`BuildDataTransfer`）**：此前快照只导出装备/技能/天赋板/配置，导致导入后神格石板丢失（例如石板上的聚能祝福层数上限只剩天赋板 1 条）、契灵与棱镜丢失。现新增 3 个可空根字段（`null` = 旧模板或缺字段，不改动现有对应数据；非 `null` 含空列表 = 清空后恢复）：
+  - `List<DivinityPlacedSlateSnapshot>? DivinitySlates`：石板类型/名称/图标、`ShapeId/ShapeName/ShapeCells`（`DivinitySlateShape` 公开构造支持旋转形状完整还原，优先 `DivinitySlateDatabase.FindShape`）、锚点、EffectLines/Cap/CategoryId 与全部 `Selections`（`DivinityAffixReference` 构造器改为 `internal`，按存档字段原样重建）。Import 经 `Board.TryPlace` 放置后用旧→新 `InstanceId` 映射 `SetSelection` 恢复，避免新实例序号变化丢选择。
+  - `List<PactSpiritSlotSnapshot>? PactSpirits`：槽位号、`PactSpiritId`、`AscensionRank`、未定宿命、节点命运（`NodeIndex + DestinyId`）与扩展槽位命运（0 基 `ExtraIndex + DestinyId`）。恢复顺序：`Clear()` → `SetBattle` → `InstallUndeterminedFate`（先建 5 扩展槽）→ `InstallNodeDestiny` → `InstallExtraDestiny`。
+  - `List<PrismInstanceSnapshot>? Prisms`：`IsInverse / DefinitionId / IsInstalled / BoardSlotNumber / NodeId / Column / Row / AffixIds`；恢复在天赋导入之后，先 `Remove` 清旧实例再 `Select`、按 `(PrismAffixSlot)i` 写校准词缀、`Install` 回原位，失败记 warning。三类均补发对应 `Notify*Changed()`。
+- **测试**：新增 `tests/TorchlightBuild.Core.Tests/AttributeAndLoadoutFixTests.cs`（11 个 `[Fact]`：主属性额外倍率与非主属性排除、魔力封印/异常伤害不计 DPS、穿透弹射只显示、火额外对纯物理与火法术差异验证、聚能默认满层与 3 条上限 = 7、所有祝福上限、辅助 5 乘区精确 2.623725 与诅咒门控及 +2 投射物、宠物去重/升阶档位/DPS 增益、宠物与三类宿命 JSON 往返保 DPS、3 块石板聚能上限往返保持 7 及棱镜往返）；`ConfigurationTabTests` 聚能预期更新为满 4 层 20%。全量 **894 项**（Debug / Release 全部通过）。
+
+## 31. 词缀列表补全神格/契灵与导出全部生效词条 Excel（2026-12-28）
+
+- **词缀列表补全神格 / 契灵**：
+  - `BuildAffixListBuilder.BuildDivinityGroups` / `BuildPactSpiritGroups` 不再因已放置石板未选词条（`lines.Count == 0`）或契灵无词条而跳过该分组；空组补 `IsEmpty=true` 占位行（`未选择`），副标题展示「已生效 N 条」，保证计算页右侧词缀列表始终能看到神格、契灵页签及对应石板/契灵卡片。
+  - `DivinitySlatesViewModel` 新增 `ReloadFromState()`：按 `Board.Placements` 与 `_state.DivinitySlates.GetSelections` 重建私有 `_affixSelections` 缓存（经 `ChoiceFromReference` 支持普通/核心/额外天赋、冥王词缀、复制方向），关闭残留弹窗并刷新棋盘。`BuildAffixResolution()` 只把 VM 已管理的石板缓存写回 state，避免未在神格页编辑过的石板（如刚导入恢复的）被空缓存覆盖为 `null`。
+  - `PactSpiritViewModel` 新增 `ReloadFromState()`（复用 `RefreshAfterLoadoutChanged`）；`MainViewModel.ImportSnapshot` 在 `finally` 中补调神格、契灵两个 VM 的 `ReloadFromState()`（二者均不订阅 `_state.PropertyChanged`），保证导入 BD JSON 后神格、契灵页面与词缀列表同步刷新。
+- **导出所有生效词条为 Excel（计算页右侧词缀列表右上角「导出 Excel」按钮，`ExportEffectiveAffixesCommand`）**：
+  - 弹出 `SaveFileDialog`（默认桌面，文件名 `生效词条_yyyyMMdd_HHmmss.xlsx`），调用 `EffectiveAffixExporter.WriteToFile(_state, path, SelectedSkillMode.DisplayName)`，完成后弹窗提示全部/选择/默认词条数量与保存路径。
+  - 工作簿共 4 张表：`全部词条`、`选择的词条`、`默认词条`（11 列：序号、词条类别、来源页签、来源标签、物品 / 来源、位置说明、词缀槽位、档位 / 等级、词条名称、词条内容、通用词缀解析），以及 `配置与技能选择`（导出时间、英雄/等级/三围基础输入、主技能与输出模式、石板/契灵/棱镜概况、祝福与怪物配置、主动/被动技能栏与辅助槽搭配等）。
+  - 词条口径：跳过 `IsEmpty` 与空白文本并按键去重。默认词条 = 装备固有/基础/传奇固定词缀、追忆固有词缀、英雄基础特性、传奇石板自带效果（`石板效果`）、契灵契约盘默认节点与升阶奖励、棱镜基础效果；选择词条 = 天赋加点与核心天赋、装备前缀/后缀、追忆基础与随机词缀、已点亮特性、激发/光环/诅咒技能效果、主技能与辅助技能效果、神格所选/复制词缀、已安装宿命、棱镜校准词缀。辅助技能效果只作用于当前主技能、不在全局 `BuildAffixList` 中，导出时额外按当前主技能行解析实际等级后追加主技能自身（含「该技能」行）与 5 个辅助槽效果。
+  - **零依赖 `.xlsx` 写入（`Core/Export/SimpleXlsxWriter.cs`）**：不引第三方 NuGet，直接用 `ZipArchive` 写 OpenXML 包部件（`[Content_Types].xml`、rels、`docProps`、`xl/workbook.xml`、`xl/_rels/workbook.xml.rels`、`xl/styles.xml`、`xl/worksheets/sheetN.xml`）。单元格统一用 `t="inlineStr"` 内联字符串，支持 XML 转义、控制字符剔除与超长截断、工作表名清洗去重、表头加粗浅蓝底与自动筛选、首行冻结、正文自动换行细边框与自适应列宽。
+- **测试**：新增 `tests/TorchlightBuild.Core.Tests/EffectiveAffixExportTests.cs`（3 个 `[Fact]` + 1 个 `[Theory]` 2 组数据，共 5 个测试用例：未选词条石板仍显示神格组、默认/选择词条分类口径、含神格/契灵/宿命/技能词条导出工作簿且 Zip 部件均可 XML 解析、内联字符串特殊字符往返与控制字符清洗）。全量 **894 项**（Debug / Release 全部通过）。
+
+## 32. 导出全部词条（含不生效词条）与生效状态标注（2026-12-28）
+
+- 用户调整导出需求：「导出所有词条；不生效的也要导出」。`EffectiveAffixExporter` 在原先 `BuildAffixList` 非空词条基础上，补充导出本次模拟中已配置但未生效、先前被过滤掉的词条，并用「生效状态」（`生效` / `不生效`）与「生效说明 / 不生效原因」两列标明，可在 Excel 按状态筛选。
+- **主表列扩展为 13 列**：`序号、词条类别、生效状态、来源页签、来源标签、物品 / 来源、位置说明、词缀槽位、档位 / 等级、词条名称、词条内容、通用词缀解析、生效说明 / 不生效原因`。工作表仍保持 4 张：`全部词条`、`选择的词条`、`默认词条`（均含生效与不生效行）、`配置与技能选择`（补充全部/生效/不生效/选择/默认五类词条统计）。
+- **补充的不生效词条来源（仅本次模拟已配置范围，不导出全游戏未选词缀库）**：
+  - 英雄特性：`HeroTraits.Hero.Traits` 中未激活分支，原因取 `HeroTraitSelection.GetState`（互斥未选中/未点亮、角色等级不足、前置未点亮、特性点不足、未携带对应追忆）。
+  - 天赋：已选天赋板（`Talents.GetSlot(1..4)` 非空）中 `PointsOf == 0` 的节点（`0/上限 点`）与未选中核心天赋。
+  - 神格：复制结算 `Manual/Copied` 中 `!effect.IsEffective`（超神格生效上限等，`effect.IneffectiveReason` 原样写入）；石板复制方向选择作为「复制方向」行导出并注明非属性加成；旧版独立冥王神格实例 `state.Divinities.Installed` 的非空孔位词缀（未接入石板棋盘词缀池）。
+  - 契灵：被命运替换的原内/中环节点（原因注明替换它的命运名）；未达到升阶档位未解锁的升阶奖励；`rank >= 1` 时被一阶升阶奖励替换的基础外环节点（升阶替换不重复叠加）。这三类归「默认词条」。
+  - 宿命：`InstalledDestinies` 中 `!installed.IsActive` 的命运（双生天命只装 1 个时，原因注明需 2 个同名与当前已装数量）。
+  - 异度棱镜 / 逆像：已 `Select` 但 `!IsInstalled` 的棱镜，其 `FullBaseEffectText` 基础效果与全部已校准词缀（分别归默认/选择）。
+  - 技能与辅助：当前计算主技能自身全部效果行与其 5 个辅助标 `生效`；其他主动/被动栏中未进 `BuildAffixList` 的非激发/非光环/非诅咒技能自身效果标 `不生效`（原因：非当前主技能 / 非光环被动）；所有非主技能行挂载的辅助槽效果也全部导出并标 `不生效`（辅助只作用于所属技能，不对当前主技能生效）。
+- **交互与统计**：`EffectiveAffixExportSummary` 扩展 `EffectiveCount` / `IneffectiveCount`（带默认值兼容旧构造）；`CalculatorViewModel` 默认文件名改为 `全部词条_yyyyMMdd_HHmmss.xlsx`，完成弹窗展示总数、生效/不生效数与选择/默认数；按钮 ToolTip 同步说明含不生效词条。
+- **测试**：`EffectiveAffixExportTests` 新增 `ExportWorkbook_IncludesIneffectiveEntries_WithStatusAndReasonColumns`（覆盖未点亮特性、0 点天赋与未选核心、被替换契灵节点、未解锁升阶奖励、未激活双生命运、未安装棱镜基础与校准、非主技能及其辅助不生效、选择/默认表均含不生效行、统计自洽）。全量 **894 项**（Debug / Release 全部通过）。
+
+## 33. 计算页法术伤害 / 攻击伤害等非额外伤害合并进「伤害加成」（2026-12-28）
+
+- 用户要求：「计算页中，法术伤害，攻击伤害这类非额外伤害统一合并到伤害加成中」。
+- **UI 展示调整（`CalculatorViewModel` / `CalculatorView.xaml`）**：「击中」分组不再单独显示「法术伤害」「攻击伤害」两行（移除 `_spellDamageStat` / `_attackDamageStat` 字段及 `DetailStatKind.SpellDamage` / `AttackDamage` 与 `LinkedCalcRowMap` 映射），只保留一个「伤害加成」行。无论是否勾选「显示无关属性」都不再单独出现这两行；攻击/法术的暴击与攻速行仍按技能类型与无关属性开关正常显隐。技能选择下拉框、「显示无关属性」开关与 `SkillSelectionHint` 的提示文案同步更新。
+- **合并行口径（Core 纯函数 `AffixStatCalculator.BuildMergedNormalDamageBonusRow`）**：
+  - `伤害加成 = 通用「伤害」非额外%（原 DamageBonus 行） + 法术伤害非额外%（SpellDamage 的 Percent 贡献 / FlatTotal） + 攻击伤害非额外%（AttackDamage 的 Percent 贡献 / FlatTotal） + 匹配当前所选技能标签的普通伤害非额外%（`CollectTaggedNormalDamageContributions`，如投射物伤害 / 近战伤害）`，全部百分点直接相加，并按贡献键去重。
+  - 不含带「额外」的伤害词缀（仍归「额外伤害加成」行）；元素专项普通增伤（如火焰/冰冷/物理伤害加成）与 DpsCalculator 一致仍在基础点伤加成后点伤中结算，不并入本行。未选主技能时仍合并通用 + 法术 + 攻击普通伤害，仅不含技能标签专属普通增伤。
+  - 点击「伤害加成」行的明细弹窗复用该合并 `StatAffixResult`（4 卡：基础 0% / 词缀条数 / 普通增伤合计 / 总伤害加成，来源列表只列 Percent 贡献来源，不写额外公式），行 Tooltip 注明合并口径与当前合计值。
+- **DPS 计算不变**：`CalcAffixStatRow.DamageBonus`、`SpellDamage`、`AttackDamage` 原始行语义及 `DpsCalculator` 普通增伤公式均未修改，秒伤数值不受本次展示合并影响。
+- **测试**：新增 `MergedDamageBonusTests.cs` 2 个 `[Fact]`（合并通用+法术+攻击+匹配投射物标签普通增伤且排除额外与元素专项/未匹配标签、原始行口径不变；未选技能时合并通用+法术+攻击普通增伤）。全量 **894 项**（Debug / Release 全部通过）。
+
+## 34. 额外伤害加成并入辅助词条与纠缠数量建模（2026-12-28）
+
+- 用户反馈：「额外伤害加成没有计算辅助技能，如法术集中，散射，纠缠词条和纠缠数量」。此前辅助额外伤害只在 DPS 中叠乘（`SupportDamageResolver.ElementExtraFactors`），未显示到计算页「额外伤害加成」行；「纠缠聚势」等按激活纠缠加成的词条只按 1 个计，纠缠数量上限也未建模。
+- **辅助额外词条并入「额外伤害加成」行（仅展示，不影响 DPS）**：
+  - `AffixStatCalculator.Calculate` 末尾新增可选参数 `SupportDamageResult? supportDamage = null`；`CalculatorComputation.Compute` 把已按实际等级解析的 `supportDamage` 传入。
+  - 私有 `MergeSupportExtraDamage` 把 `ElementExtraContributions` 中所有 `Extra` 贡献按 `(ItemTitle, Text, TotalValue)` 去重后并入 `synthetic[CalcAffixStatRow.ExtraDamageBonus]`（作为 `additional` 传入 `CalcExtraDamageBonusRow` 参与 `ProductFactor` 叠乘）；行 `FormulaHint` 在有辅助贡献时追加辅助说明，明细来源 `ItemTitle` 为 `辅助 · 法术集中` / `辅助 · 散射` / `辅助 · 法术纠缠` 等。
+  - **不会重复计入 DPS**：`DpsCalculator` 不读取 `ExtraDamageBonus` 行（额外乘区来自 `ComputeExtraDamageByElement` + `supportDamage.ElementExtraFactors`）。行标签适用性沿用 `SupportDamageResolver` 中的 `ExtraDamageLabelApplies`（按当前主技能过滤，如法术集中的「法术伤害」不对纯攻击技能计入）。
+- **纠缠数量模型（`TangleResolver` + `TangleSnapshot`，Core/Calculation/TangleResolver.cs）**：
+  - 官方规则：纠缠基础数量上限为 2、最大数量上限为 4；基础对单附着 1 个，「你可以对敌人附着 N 个额外纠缠」增加对单可附着数，未吸附到敌人的纠缠视为未激活。按满纠缠（已创建至可附着上限）模拟。
+  - 公式：`有效纠缠数量上限 Cap = clamp(2 + Σ「+N 纠缠数量上限」+ 哨卫上限转换, 0, 4)`；`对单可附着数 = 1 + Σ额外附着`；`激活纠缠数 ActiveCount = min(Cap, 对单可附着数)`。
+  - 排除「召唤物/魔灵」归属与「每拥有 / 每有 / 等同于」条件分句（避免把「每拥有 +1 哨卫数量上限，+1 纠缠数量上限」误作固定 +1；哨卫转换按词缀中实际「+N 哨卫数量上限」净增量 × 转换倍率另算）；词缀 `TierBadge` 形如 `N/M 点` 时按投入点数放大。
+  - 计算页「其他」分组新增「纠缠数量」行（`CalcAffixStatRow.TangleCount` 枚举末尾、`DetailStatKind.TangleCount`、`LinkedCalcRowMap` 同步），行值显示 `ActiveCount`，4 卡展示基础上限 2、上限加成、对单可附着数、激活纠缠数及来源明细。
+- **「每有 1 个激活纠缠，…」按激活纠缠数放大**：
+  - `MaterializeSegments` 中对 `TangleResolver.IsPerActiveTangleSegment(segment)` 的分段乘上 `StackScale = ActiveCount`（`ActiveCount <= 0` 跳过），与祝福 `StackScale` 同链路；因此装备/天赋词缀（如恶意缠绵「每有 1 个激活纠缠，+(150-180) 法术暴击值，暴击时额外 +(18-23)% 伤害」）在「额外伤害加成」「法术暴击率」以及 DPS 的 `ComputeExtraDamageByElement` 与暴击期望中同步按激活纠缠数放大（同来源数值先相加为一个乘区，与祝福层数放大口径一致）。
+  - `SupportDamageResolver.Resolve` 新增可选参数 `int activeTangleCount = 1`（默认 1 保持旧调用行为）：含「每有 1 个激活纠缠」的辅助行数值乘 `activeTangleCount` 后作为一个独立乘区计入（纠缠聚势不再只算 1 层），贡献 `TierBadge` 显示 `Lv.X · N 个纠缠`。`CalculatorComputation` 传入 `tangle.ActiveCount`，保证 DPS 与「额外伤害加成」行数值一致。
+- **测试**：新增 `tests/TorchlightBuild.Core.Tests/SupportTangleExtraDamageTests.cs` 3 个 `[Fact]`（法术集中/散射/法术纠缠/多重纠缠并入额外伤害加成行 124.25% 且 DPS 仍为 ×2.2425 不重复计算；纠缠上限封顶 4、额外附着与激活数计算、每激活纠缠词缀暴击值与额外伤害同步放大、哨卫转换不误判；纠缠聚势按 3 个激活纠缠放大为 30% 且同时进 DPS 辅助贡献与额外伤害加成行）。全量 **894 项**（Debug / Release 全部通过）。
+
+## 35. 神格页「已装备词条 · 展开明细」卡片内直接编辑神格（2026-12-28）
+
+- 用户要求：「神格tab调整，可以在展开的神格词条明细里对神格进行编辑」。
+- 在神格页左侧「已装备词条」点击「展开明细 ▾」后，展开面板顶部显示 `AffixSummaryHintText` 操作提示；每块石板卡片（`DivAffixSummaryGroupTemplate`）右上角新增「编辑词条 ▾ / 收起编辑 ▴」与「移除」按钮，卡片下方在绑定 `IsEditorOpen` 的内联编辑区中直接编辑，无需回到棋盘找石板点击弹窗。
+- **内联编辑能力（与原棋盘点击弹窗能力对齐并增强）**：
+  - 槽位芯片横排切换（显示槽位 Label 与当前已选摘要，高亮当前槽位），切换后下方候选列表即时刷新；当前槽位支持搜索过滤（`SearchText` 只在本分组 VM 内重算 `Candidates`，不触发 `RefreshAffixSummary`，输入框不丢焦点）与「清空槽位」（只清当前槽位并同步 `_state.DivinitySlates.SetSelection`）。
+  - 候选列表点击词条按钮即安装到当前槽位（复用与弹窗一致的候选源 `BuildCandidatesForRule`：普通/核心/冥王天赋、复制方向规则，按主技能/规则过滤与搜索；安装前同样做 `CountChoice` + `Cap` 神格生效上限校验，超限时在卡片 `Message` 红字提示且不写入）。安装后通过 `RefreshBoardCells` 同步刷新上方只读词条明细（含复制与上限状态）与棋盘，并向 `BuildState.DivinitySlates` 即时持久化与触发 `NotifyDivinitySlatesChanged()`（计算页与秒伤同步刷新）。
+  - 内联编辑区内保留「大窗口编辑」按钮（复用抽取出的 `OpenAffixEditorForPlacement` 打开原 1020px 侧边槽位大弹窗），方便习惯大窗口搜索的用户。
+  - 审判石板卡片下方直接显示「缺左上 / 缺右上 / 缺左下 / 缺右下」按钮（`BuildJudgmentOptionsForPlacement` + `SetSummaryJudgmentMissingIndex`），点击即调整审判缺口位置。
+  - 没有可编辑槽位的纯效果石板隐藏「编辑词条」按钮，但仍可直接「移除」。
+- **状态保留（`DivinityEquippedSlateGroupViewModel` 改为 `ObservableObject`）**：`DivinityEquippedSlateGroupViewModel` 持有 `PlacementId`、`Slots`、`ActiveSlot`、`IsEditorOpen`、`SearchText`、`Candidates`、`Message`、`JudgmentOptions` 与命令回调；`RefreshAffixSummary()` 重建分组 VM 前按 `PlacementId` 快照旧卡片的 `IsEditorOpen / ActiveSlot.Index / SearchText / Message`，重建后恢复，保证安装/清空词条后内联编辑器不收起、搜索词不丢。`ReloadFromState()` 清空 `_affixSummaryGroups` 旧状态后重建。
+- 验证：App 编译 0 警告 0 错误；临时驱动脚本（`tools/.cache/`，未入库）实测非传奇石板放置 → 展开明细卡片内联编辑器 → 安装候选（state 同步且编辑器保持展开）→ 搜索过滤不重建卡片 VM → 清空指定槽位不影响其他槽位且同步 state → 移除石板清理棋盘与 state，全部通过；Core 全量 **894 项**测试不受影响。
+
+## 36. 修复展开神格词条明细时 XamlParseException 崩溃（2026-12-28）
+
+- 现象：导入模板后切换到神格页（或展开明细渲染卡片时）程序直接崩溃退出。Windows 事件日志 `.NET Runtime` 捕获到未处理异常 `System.Windows.Markup.XamlParseException`：`无法找到名为“DivSummarySlotChipStyle”的资源`。
+- 根因：WPF `StaticResource` 在模板实例化时按资源字典声明顺序查找本层资源（只找声明在它之前的本地 key）。第 35 节把 `DivSummarySlotChipStyle`（以及 `DivAffixPickButtonStyle`、`DivJudgmentOptionButtonStyle`）放在 `DivAffixSummaryGroupTemplate` **之后**，编译 BAML 不报错，运行到 Measure/Arrange 展开 DataTemplate 时才抛异常。
+- 修复：将 `DivAffixPickItemStyle`、`DivAffixPickButtonStyle`、`DivSlotListItemStyle`、`DivSummarySlotChipStyle`、`DivJudgmentOptionButtonStyle` 五个本地样式统一前移到 `DivAffixSummaryGroupTemplate` 之前（`InputBoxStyle`、`Brush.TextMuted` 来自 App 级 `Themes/*.xaml` 合并字典，不受本地顺序限制）。全库扫描其余 DataTemplate 本地引用无同类问题。
+- 验证：用真实 WPF `Window` + `DivinitySlatesView` + App 主题合并字典对 `DivAffixSummaryGroupTemplate` 做 `Show()` / `UpdateLayout()` / Dispatcher Render 渲染冒烟（非传奇石板与审判石板均 `IsEditorOpen=true`），确认不再抛异常；全量 **894 项**测试通过，桌面单文件 exe 已更新。
+
+## 37. 神格展开明细「编辑词条」改为弹出词条编辑弹窗（2026-12-28）
+
+- 用户调整：「神格页展开详情的编辑词条功能，要和左侧神格盘中的一样都是弹出框后编辑」。第 35 节的卡片内联编辑器（槽位芯片、搜索框、内嵌候选列表）整体移除。
+- 卡片（`DivAffixSummaryGroupTemplate`）右上角保留「编辑词条」按钮（绑定 `EditAffixesCommand`），点击直接调用 `OpenAffixEditorForPlacement(placement)` 打开与左侧棋盘「编辑词条」完全一致的 1020px 词条编辑弹窗（`IsAffixEditorOpen`：左侧槽位列表 + 搜索 + 右侧候选列表，支持清空槽位、点击候选安装、`Cap` 上限校验与实时同步 state / 计算页）。「移除」按钮与审判石板缺口位置按钮保留在卡片上。
+- `DivinityEquippedSlateGroupViewModel` 简化为纯展示卡片 VM（`Title/Subtitle/Icon/Lines/EmptyText/CanEditAffixes/EditAffixesCommand/RemovePlacementCommand/JudgmentOptions`），不再持有内联编辑状态；清理不再使用的 `DivSummarySlotChipStyle` 与 `InstallSummaryAffix` / `ClearSummarySlot`；`RefreshAffixSummary()` 无需再保留内联编辑快照。`BuildCandidatesForRule` 继续供弹窗候选列表复用。
+- 验证：真实 WPF `Window` 挂载 `DivinitySlatesView`（含 App 主题合并字典）→ `IsAffixSummaryExpanded=true` 渲染卡片 → 执行 `EditAffixesCommand` 断言 `IsAffixEditorOpen=true` 且 `IsActionModalOpen=false` → 在弹窗内执行 `InstallAffixCommand` 安装候选并刷新布局渲染，全部通过；全量 **894 项**测试通过，桌面单文件 exe 已更新。
+
+## 38. 主窗口默认启动最大化（2026-12-28）
+
+- `MainWindow.xaml` 增加 `WindowState="Maximized"`：程序打开即最大化铺满桌面工作区，保留系统标题栏（最小化/最大化/关闭按钮）与任务栏。原 `Width="1340" Height="840"` 作为还原尺寸保留（取消最大化后恢复 1340×840 居中）。
+
+## 39. 词条导出排除未加点天赋与未点亮特性（2026-12-28）
+
+- 用户要求：「导出词缀列表的时候，不需要导出未加点，未点亮的天赋和特性」。
+- `EffectiveAffixExporter` 移除 `AppendUnselectedHeroTraits` / `AppendUnselectedTalents`（及 `DescribeTraitState` 辅助方法）调用与实现：不再把 `HeroTraitSelection` 未点亮的互斥/等级不足/追忆未满足等特性分支、已选天赋板中 `PointsOf == 0` 的未加点节点以及未选中的核心天赋作为「不生效」行写入工作簿。
+- 天赋板中的已加点节点、核心天赋与已点亮英雄特性仍照常经 `BuildAffixList` 导出；其他不生效词条（契灵被替换节点与未解锁升阶奖励、未激活双生命运、未安装棱镜基础与校准、非主技能与其他技能辅助、神格超上限无效词条与复制方向、旧版独立冥王词缀）继续导出并标 `不生效`。
+- 同步更新「配置与技能选择」表统计说明与计算页「导出 Excel」按钮 ToolTip。`EffectiveAffixExportTests.ExportWorkbook_IncludesIneffectiveEntries_WithStatusAndReasonColumns`更新断言：给天赋板 1 个小型节点加点后断言已加点节点在导出中，而 0 点节点、未选核心天赋、未点亮特性分支均不在导出中，其他不生效来源断言保留。全量 **894 项**测试通过。
+

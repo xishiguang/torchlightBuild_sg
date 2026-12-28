@@ -246,6 +246,7 @@ public class ConfigurationTabTests
         Assert.NotNull(result.MonsterMitigation);
         Assert.Equal(10000, result.MonsterMitigation!.MonsterArmor);
         Assert.Equal(45, result.MonsterMitigation.MonsterResistancePercent);
-        Assert.Equal(15.0, result.StatResults[CalcAffixStatRow.ExtraDamageBonus].ResultValue, 6);
+        // 聚能祝福开启后默认按最大层数（基础 4 层）计算，而非快照中的 3 层
+        Assert.Equal(20.0, result.StatResults[CalcAffixStatRow.ExtraDamageBonus].ResultValue, 6);
     }
 }

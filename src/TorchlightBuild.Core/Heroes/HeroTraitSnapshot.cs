@@ -1,3 +1,5 @@
+using TorchlightBuild.Core.Memories;
+using TorchlightBuild.Core.Skills;
 using TorchlightBuild.Core.Talents;
 
 namespace TorchlightBuild.Core.Heroes;
@@ -50,6 +52,35 @@ public sealed record HeroTraitSnapshot(
     public bool IsAnger => string.Equals(HeroId, "Anger", StringComparison.Ordinal);
 
     public bool IsSeethingSilhouette => string.Equals(HeroId, "Seething_Silhouette", StringComparison.Ordinal);
+
+    public bool IsRangerOfGlory => string.Equals(HeroId, "Ranger_of_Glory", StringComparison.Ordinal);
+
+    public bool IsLethalFlash => string.Equals(HeroId, "Lethal_Flash", StringComparison.Ordinal);
+
+    public bool IsZealotOfWar => string.Equals(HeroId, "Zealot_of_War", StringComparison.Ordinal);
+
+    public bool IsWindStalker => string.Equals(HeroId, "Wind_Stalker", StringComparison.Ordinal);
+
+    /// <summary>配置项：当前偏斜层数（通用防御状态）。</summary>
+    public int DeflectionStacks { get; init; }
+
+    /// <summary>配置项：当前强硬层数（通用防御状态）。</summary>
+    public int FortitudeStacks { get; init; }
+
+    /// <summary>配置项：是否停止移动（供自缚枷锁等条件使用）。</summary>
+    public bool IsStationary { get; init; }
+
+    /// <summary>配置项·英雄独立变量（枪3）：是否手动覆盖有效升温层数。</summary>
+    public bool UseManualHeat { get; init; }
+
+    /// <summary>配置项·英雄独立变量（枪3）：手动有效升温层数。</summary>
+    public double ManualHeatStacks { get; init; }
+
+    /// <summary>枪1：当前全部技能栏已装配的华贵辅助数量（包含主动 / 被动栏全部辅助槽）。</summary>
+    public int MagnificentSupportCount { get; init; }
+
+    /// <summary>枪1：当前全部技能栏已装配的崇高辅助数量（包含主动 / 被动栏全部辅助槽）。</summary>
+    public int NobleSupportCount { get; init; }
 
     public bool IsSage => string.Equals(HeroId, SageTraitCalculator.HeroId, StringComparison.Ordinal);
 
@@ -108,6 +139,37 @@ public sealed record HeroTraitSnapshot(
 
         Hero hero = selection.Hero;
         int baseRank = hero.BaseTrait is { } baseTrait ? state.TraitRankFor(baseTrait) : 1;
+        // 追忆复苏词缀若带「英雄特性限定」，只对限定英雄及基础特性生效（其余情况不进入计算）
+        MemoryRevivalAffixDefinition? revival = state.Memories.RevivedMemory?.RevivalAffix;
+        bool revivalUsable = revival is not null && MemoryRevivalRules.IsUsableBy(revival, hero.Name, hero.TraitName);
+
+        int nobleSupportCount = 0;
+        int magnificentSupportCount = 0;
+        for (int pass = 0; pass < 2; pass++)
+        {
+            bool isPassive = pass == 1;
+            int rowCount = isPassive ? SkillLoadout.PassiveRowCount : SkillLoadout.ActiveRowCount;
+            for (int row = 0; row < rowCount; row++)
+            {
+                for (int slot = 0; slot < SkillLoadout.SupportSlotCount; slot++)
+                {
+                    string? supportId = state.Skills.GetSupport(isPassive, row, slot);
+                    if (string.IsNullOrEmpty(supportId) || SkillDatabase.Default.Find(supportId) is not { Kind: SkillKind.Support } support)
+                    {
+                        continue;
+                    }
+
+                    if (support.IsNobleSupport)
+                    {
+                        nobleSupportCount++;
+                    }
+                    else if (support.IsMagnificentSupport)
+                    {
+                        magnificentSupportCount++;
+                    }
+                }
+            }
+        }
 
         return new HeroTraitSnapshot(
             $"英雄特性 · {hero.DisplayName}",
@@ -126,7 +188,14 @@ public sealed record HeroTraitSnapshot(
             MissingLifePercent = state.MissingLifePercent,
             BerserkElapsedSeconds = state.BerserkElapsedSeconds,
             RecentRageGained = state.RecentRageGained,
-            SelectedRevivalAffixId = state.Memories.RevivedMemory?.RevivalAffix?.Id ?? string.Empty,
+            SelectedRevivalAffixId = revivalUsable ? revival!.Id : string.Empty,
+            DeflectionStacks = state.DeflectionStacks,
+            FortitudeStacks = state.FortitudeStacks,
+            IsStationary = state.IsStationary,
+            UseManualHeat = state.UseManualHeat,
+            ManualHeatStacks = state.ManualHeatStacks,
+            MagnificentSupportCount = magnificentSupportCount,
+            NobleSupportCount = nobleSupportCount,
             Sage = string.Equals(hero.Id, SageTraitCalculator.HeroId, StringComparison.Ordinal)
                 ? SageTraitSnapshot.Capture(state)
                 : null,

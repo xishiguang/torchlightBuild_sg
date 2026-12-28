@@ -125,7 +125,13 @@ public static class DpsCalculator
         HeroTraitEffects? traitEffects = null,
         ParalysisSnapshot? paralysis = null,
         SkillLevelSnapshot? skillLevels = null,
-        PhantomSnapshot? phantoms = null)
+        PhantomSnapshot? phantoms = null,
+        bool isNearEnemy = true,
+        bool hasCurseSource = false,
+        SupportDamageResult? supportDamage = null,
+        CurseDamageTakenResult? curseTaken = null,
+        double galeExtraFactor = 1.0,
+        IReadOnlyList<StatAffixContribution>? galeContributions = null)
     {
         ArgumentNullException.ThrowIfNull(list);
         ArgumentNullException.ThrowIfNull(basicFlat);
@@ -176,12 +182,17 @@ public static class DpsCalculator
         double speedExtra = speedRow.ExtraFactor;
 
         // 普通增伤% = 通用「伤害」普通%（伤害加成行）+ 技能类型普通增伤合计（攻击伤害 / 法术伤害行的普通增伤合计）
+        // + 按所选技能标签匹配的普通标签伤害（如投射物技能的普通「投射物伤害」）
         StatAffixResult genericRow = stats[CalcAffixStatRow.DamageBonus];
         StatAffixResult typeRow = stats[isAttack ? CalcAffixStatRow.AttackDamage : CalcAffixStatRow.SpellDamage];
-        double genericPct = genericRow.ResultValue + typeRow.FlatTotal;
+        List<StatAffixContribution> taggedNormalContribs = AffixStatCalculator.CollectTaggedNormalDamageContributions(
+            list, selectedSkill, isNearEnemy, hasCurseSource);
+        double taggedNormalSum = taggedNormalContribs.Sum(c => c.TotalValue);
+        double genericPct = genericRow.ResultValue + typeRow.FlatTotal + taggedNormalSum;
         var genericContribs = new List<StatAffixContribution>();
         genericContribs.AddRange(genericRow.Contributions.Where(c => c.Kind == StatAffixContributionKind.Percent));
         genericContribs.AddRange(typeRow.Contributions.Where(c => c.Kind == StatAffixContributionKind.Percent));
+        genericContribs.AddRange(taggedNormalContribs);
 
         // 暴击：攻击技能取攻击暴击率 / 攻击暴击伤害；法术技能取法术暴击率 / 法术暴击伤害
         StatAffixResult critChanceRow = stats[isAttack ? CalcAffixStatRow.AttackCritChance : CalcAffixStatRow.SpellCritChance];
@@ -194,6 +205,39 @@ public static class DpsCalculator
         AffixStatCalculator.ExtraDamageFilterResult extra = AffixStatCalculator.ComputeExtraDamageByElement(list, selectedSkill, blessings, traitEffects);
 
         // 技能等级额外增伤：实际等级超过 20 级时按 21~30 级每级 ×1.10、31 级及以上每级 ×1.08 叠乘（该技能与其召唤物同享）
+        // 主属性点转化为额外伤害：技能标签包含力量 / 敏捷 / 智慧时，对应属性行最终值每点提供 +0.5% 额外伤害（独立乘入额外乘区）
+        double attrStrength = stats.TryGetValue(CalcAffixStatRow.Strength, out StatAffixResult? strStat) ? Math.Max(0, strStat.ResultValue) : 0;
+        double attrDexterity = stats.TryGetValue(CalcAffixStatRow.Dexterity, out StatAffixResult? dexStat) ? Math.Max(0, dexStat.ResultValue) : 0;
+        double attrIntelligence = stats.TryGetValue(CalcAffixStatRow.Intelligence, out StatAffixResult? intStat) ? Math.Max(0, intStat.ResultValue) : 0;
+        double mainAttrPoints = 0;
+        var mainAttrParts = new List<string>();
+        if (selectedSkill.HasTag("力量") && attrStrength > 0)
+        {
+            mainAttrPoints += attrStrength;
+            mainAttrParts.Add($"力量 {FormatNum(attrStrength)}");
+        }
+
+        if (selectedSkill.HasTag("敏捷") && attrDexterity > 0)
+        {
+            mainAttrPoints += attrDexterity;
+            mainAttrParts.Add($"敏捷 {FormatNum(attrDexterity)}");
+        }
+
+        if (selectedSkill.HasTag("智慧") && attrIntelligence > 0)
+        {
+            mainAttrPoints += attrIntelligence;
+            mainAttrParts.Add($"智慧 {FormatNum(attrIntelligence)}");
+        }
+
+        double attributeExtraFactor = 1.0 + GameConstants.DamageBonusPerAttributePoint * mainAttrPoints;
+        double attributeExtraPercent = (attributeExtraFactor - 1.0) * 100.0;
+        var attributeContrib = attributeExtraFactor > 1.0
+            ? new StatAffixContribution(
+                "汇总", "主属性点转化", "属性", "额外伤害", string.Empty, "主属性额外伤害",
+                $"技能主属性（{string.Join(" + ", mainAttrParts)}）合计 {FormatNum(mainAttrPoints)} 点 × 0.5%",
+                StatAffixContributionKind.Extra, attributeExtraPercent, 1, "主属性额外")
+            : null;
+
         double skillLevelFactor = skillLevels?.ExtraDamageFactor ?? 1.0;
         // 影袭 · 幻影：本体 1 次 + 幻影部分（同目标第 1 个 100%、其余 ×0.30，幻影伤害额外乘区）；对全部元素生效。
         // 凋零刺击满层增益仅作用于该技能的腐蚀元素。
@@ -207,10 +251,16 @@ public static class DpsCalculator
                 continue;
             }
 
-            double extraFactor = i < extra.Factors.Count ? extra.Factors[i] : 1.0;
-            double takenFactor = monster is not null && i < monster.DamageTakenFactors.Count
-                ? Math.Max(0, monster.DamageTakenFactors[i])
+            double supportExtra = supportDamage is not null && i < supportDamage.ElementExtraFactors.Length
+                ? supportDamage.ElementExtraFactors[i]
                 : 1.0;
+            double supportNormalPct = supportDamage is not null && i < supportDamage.ElementNormalPercents.Length
+                ? supportDamage.ElementNormalPercents[i]
+                : 0.0;
+            double extraFactor = (i < extra.Factors.Count ? extra.Factors[i] : 1.0) * supportExtra * galeExtraFactor * attributeExtraFactor;
+            double takenFactor = (monster is not null && i < monster.DamageTakenFactors.Count
+                ? Math.Max(0, monster.DamageTakenFactors[i])
+                : 1.0) * (curseTaken?.TakenFactor ?? 1.0);
             double baseWithElementBonus = Math.Max(0, el.BonusAppliedReferenceValue);
             double frostbiteFactor = el.Index == BasicFlatElements.Cold && frostbite is { IsActive: true }
                 ? frostbite.Factor
@@ -221,16 +271,37 @@ public static class DpsCalculator
             double selfBuffFactor = el.Index == BasicFlatElements.Erosion && phantoms is { HasSelfBuff: true }
                 ? phantoms.SelfBuffCorrosionFactor
                 : 1.0;
-            double dpsSingle = baseWithElementBonus * speed * (1 + genericPct / 100.0) * extraFactor * takenFactor * frostbiteFactor * paralysisFactor * critExpectation * skillLevelFactor * phantomFactor * selfBuffFactor;
+            double dpsSingle = baseWithElementBonus * speed * (1 + (genericPct + supportNormalPct) / 100.0) * extraFactor * takenFactor * frostbiteFactor * paralysisFactor * critExpectation * skillLevelFactor * phantomFactor * selfBuffFactor;
             if (double.IsNaN(dpsSingle) || double.IsInfinity(dpsSingle) || dpsSingle < 0)
             {
                 dpsSingle = 0;
             }
 
             double dps = dpsSingle * effectiveHit;
-            IReadOnlyList<StatAffixContribution> elementExtras = i < extra.ElementContributions.Count
+            var elementExtraList = new List<StatAffixContribution>(i < extra.ElementContributions.Count
                 ? extra.ElementContributions[i]
-                : Array.Empty<StatAffixContribution>();
+                : Array.Empty<StatAffixContribution>());
+            if (supportDamage is not null)
+            {
+                if (i < supportDamage.ElementExtraContributions.Count)
+                {
+                    elementExtraList.AddRange(supportDamage.ElementExtraContributions[i]);
+                }
+                if (i < supportDamage.ElementNormalContributions.Count)
+                {
+                    elementExtraList.AddRange(supportDamage.ElementNormalContributions[i]);
+                }
+            }
+            if (Math.Abs(galeExtraFactor - 1.0) > 1e-9 && galeContributions is { Count: > 0 })
+            {
+                elementExtraList.AddRange(galeContributions);
+            }
+            if (attributeContrib is not null)
+            {
+                elementExtraList.Add(attributeContrib);
+            }
+
+            IReadOnlyList<StatAffixContribution> elementExtras = elementExtraList;
             elements.Add(new DpsElementResult(
                 el.Index,
                 el.Name,
@@ -275,6 +346,10 @@ public static class DpsCalculator
                 penetration.AddRange(listPen);
             }
         }
+        if (curseTaken is { HasCurseSource: true, Contributions.Count: > 0 })
+        {
+            penetration.AddRange(curseTaken.Contributions);
+        }
 
         string kindText = isAttack ? "攻击技能" : "法术技能";
         string speedText = FormatNum(speed);
@@ -304,6 +379,21 @@ public static class DpsCalculator
                 : string.Empty)
             + (phantoms is { IsPhantomSkill: true, HasAnyEffect: true } ph
                 ? $"，影袭幻影：{ph.Describe()}"
+                : string.Empty)
+            + (Math.Abs(taggedNormalSum) > 1e-9
+                ? $"，标签普通增伤（投射物伤害等）合计 {FormatSigned(taggedNormalSum)}% 已计入普通增伤"
+                : string.Empty)
+            + (supportDamage is not null && supportDamage.ElementExtraContributions.Any(l => l.Count > 0)
+                ? $"，已计入当前主技能辅助额外增伤乘区（各辅助独立相乘，逐元素见来源明细）"
+                : string.Empty)
+            + (curseTaken is { HasCurseSource: true } ct
+                ? $"，敌人已被诅咒（自带诅咒来源）：诅咒承伤额外乘区 ×{FormatNum(ct.TakenFactor)}"
+                : string.Empty)
+            + (Math.Abs(galeExtraFactor - 1.0) > 1e-9
+                ? $"，狂风：投射物速度加成按比例转为投射物额外伤害乘区 ×{FormatNum(galeExtraFactor)}"
+                : string.Empty)
+            + (attributeContrib is not null
+                ? $"，主属性额外伤害：技能主属性合计 {FormatNum(mainAttrPoints)} 点 × 0.5% = 额外 +{FormatNum(attributeExtraPercent)}%（独立乘区 ×{FormatNum(attributeExtraFactor)}）"
                 : string.Empty)
             + $"，秒伤 = {FormatDps(totalDps)}。";
 

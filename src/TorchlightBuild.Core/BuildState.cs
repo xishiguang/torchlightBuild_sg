@@ -329,6 +329,12 @@ public sealed class BuildState : INotifyPropertyChanged
     private bool _isMonsterFrostbitten;
     private bool _isMonsterParalyzed;
     private int _monsterParalysisStacks = GameConstants.DefaultParalysisStacks;
+    private int _deflectionStacks;
+    private int _fortitudeStacks;
+    private bool _isStationary;
+    private bool _isNearEnemyCombat = true;
+    private bool _useManualHeat;
+    private double _manualHeatStacks;
 
     /// <summary>配置项（自身祝福 / 怪物属性）任一变更时额外发出的聚合 PropertyChanged 属性名，供计算页统一标脏。</summary>
     public const string ConfigurationPropertyName = "Configuration";
@@ -440,6 +446,50 @@ public sealed class BuildState : INotifyPropertyChanged
         _selectedCalculatorSkillId = nextId;
         _selectedCalculatorSkillRow = nextRow;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(SelectedCalculatorSkillPropertyName));
+    }
+
+    // ==================== 配置项：角色状态（偏斜 / 强硬） ====================
+
+    /// <summary>当前偏斜层数（配置项输入，默认 0，按编年史最大上限 10 层夹取；每层使受到的击中伤害额外 -6%）。</summary>
+    public int DeflectionStacks
+    {
+        get => _deflectionStacks;
+        set { if (Set(ref _deflectionStacks, Math.Clamp(value, 0, GameConstants.DeflectionAbsoluteMaxStacks))) OnConfigurationChanged(); }
+    }
+
+    /// <summary>当前强硬层数（配置项输入，默认 0；每层使受到的击中伤害额外 -5%，持续 10 秒；基础上限 3 层，装备 / 天赋可提高）。</summary>
+    public int FortitudeStacks
+    {
+        get => _fortitudeStacks;
+        set { if (Set(ref _fortitudeStacks, Math.Clamp(value, 0, 20))) OnConfigurationChanged(); }
+    }
+
+    /// <summary>是否处于停止移动状态（配置项角色状态；供自缚枷锁等“停止移动后”条件使用）。</summary>
+    public bool IsStationary
+    {
+        get => _isStationary;
+        set { if (Set(ref _isStationary, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>配置项：是否处于近处作战（默认勾选；影响「对近处的敌人…」类条件增伤词缀）。</summary>
+    public bool IsNearEnemyCombat
+    {
+        get => _isNearEnemyCombat;
+        set { if (Set(ref _isNearEnemyCombat, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>配置项·英雄独立变量（枪3）：是否使用手动有效升温层数覆盖自动温度循环。</summary>
+    public bool UseManualHeat
+    {
+        get => _useManualHeat;
+        set { if (Set(ref _useManualHeat, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>配置项·英雄独立变量（枪3）：手动有效升温层数（0 ~ 200）。</summary>
+    public double ManualHeatStacks
+    {
+        get => _manualHeatStacks;
+        set { if (Set(ref _manualHeatStacks, Math.Clamp(value, 0, 200))) OnConfigurationChanged(); }
     }
 
     // ==================== 配置项：怪物属性 ====================

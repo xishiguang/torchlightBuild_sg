@@ -52,7 +52,19 @@ public sealed record ResistanceItemResult(
     double CapBonus,
     double Cap,
     double EffectiveValue,
-    IReadOnlyList<ResistanceContribution> Contributions);
+    IReadOnlyList<ResistanceContribution> Contributions)
+{
+    /// <summary>超出当前抗性上限的溢出值（百分点）：max(0, 基础抗性 + 词缀抗性合计 − 当前抗性上限)，不溢出为 0。</summary>
+    public double OverflowValue
+    {
+        get
+        {
+            double raw = BaseValue + ValueTotal;
+            double overflow = raw - Cap;
+            return double.IsNaN(overflow) || overflow <= 0 ? 0 : overflow;
+        }
+    }
+}
 
 /// <summary>四种抗性一次计算的结果。</summary>
 public sealed record ResistanceCalculationResult(
@@ -103,7 +115,7 @@ public static class ResistanceCalculator
     /// <paramref name="blessings"/> 为祝福快照（可选）：勾选对应祝福时，「每有 1 层 X 祝福，…抗性」类词缀按当前层数放大
     /// （带上限时取 min(层数, 上限)），0 层 / 阈值不满足的分段跳过；<c>null</c> 或未勾选时按原文本常驻计一次。
     /// </summary>
-    public static ResistanceCalculationResult Calculate(int level, BuildAffixList affixList, BlessingSnapshot? blessings = null)
+    public static ResistanceCalculationResult Calculate(int level, BuildAffixList affixList, BlessingSnapshot? blessings = null, double extraCapPercent = 0)
     {
         ArgumentNullException.ThrowIfNull(affixList);
 
@@ -176,18 +188,18 @@ public static class ResistanceCalculator
         }
 
         return new ResistanceCalculationResult(
-            BuildItem(ResistanceElement.Fire, "火焰抗性", valueLists[ResistanceElement.Fire]),
-            BuildItem(ResistanceElement.Lightning, "闪电抗性", valueLists[ResistanceElement.Lightning]),
-            BuildItem(ResistanceElement.Cold, "冰霜抗性", valueLists[ResistanceElement.Cold]),
-            BuildItem(ResistanceElement.Erosion, "腐蚀抗性", valueLists[ResistanceElement.Erosion]));
+            BuildItem(ResistanceElement.Fire, "火焰抗性", valueLists[ResistanceElement.Fire], extraCapPercent),
+            BuildItem(ResistanceElement.Lightning, "闪电抗性", valueLists[ResistanceElement.Lightning], extraCapPercent),
+            BuildItem(ResistanceElement.Cold, "冰霜抗性", valueLists[ResistanceElement.Cold], extraCapPercent),
+            BuildItem(ResistanceElement.Erosion, "腐蚀抗性", valueLists[ResistanceElement.Erosion], extraCapPercent));
     }
 
-    private static ResistanceItemResult BuildItem(ResistanceElement element, string name, List<ResistanceContribution> contributions)
+    private static ResistanceItemResult BuildItem(ResistanceElement element, string name, List<ResistanceContribution> contributions, double extraCapPercent = 0)
     {
         double baseValue = 0;
         double valueTotal = contributions.Where(c => c.Kind == ResistanceContributionKind.Value).Sum(c => c.TotalValue);
         double capBonus = contributions.Where(c => c.Kind == ResistanceContributionKind.Cap).Sum(c => c.TotalValue);
-        double cap = Math.Clamp(DefaultCapPercent + capBonus, 0, MaxCapPercent);
+        double cap = Math.Clamp(DefaultCapPercent + capBonus + extraCapPercent, 0, MaxCapPercent);
         double effective = Math.Min(baseValue + valueTotal, cap);
         if (double.IsNaN(effective))
         {

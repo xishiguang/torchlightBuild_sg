@@ -250,7 +250,7 @@ public static class DamageLuckResolver
         IReadOnlyList<SkillLevelBonusSource> sources = SkillLevelResolver.CollectSources(list);
         var texts = new List<string>();
         int row = state.SelectedCalculatorSkillRow;
-        int level = SkillLevelResolver.Resolve(skill, state.Skills.GetSkillLevel(isPassive: false, row), allSources: sources).EffectiveLevel;
+        int level = SkillLevelResolver.Resolve(skill, state.Skills.GetSkillLevel(isPassive: false, row), allSources: sources, isCoreSkill: row == 0).EffectiveLevel;
         texts.Add(skill.TextAt(level));
         for (int slot = 0; slot < SkillLoadout.SupportSlotCount; slot++)
         {

@@ -247,8 +247,9 @@ public sealed class LegendaryAffixDefinition
 }
 
 /// <summary>
-/// 传奇装备卡片上的一行：一条真实词缀（<see cref="Affix"/>，带 T1 普通与 T0 侵蚀两档），
-/// 或一行占位文本（<see cref="Placeholder"/>，如「&lt;随机一条属性词缀&gt;」——tlidb 没有给出 modifierId，不能单独作为词缀）。
+/// 传奇装备卡片上的一行：一条固定词缀（<see cref="Affix"/>，带 T1 普通与 T0 侵蚀两档），
+/// 或一行占位文本（<see cref="Placeholder"/>，如「&lt;随机一条属性词缀&gt;」——tlidb 卡片页没有给出 modifierId，
+/// 其真实数值从该传奇装备详情页底部候选词缀池抓取到 <see cref="ChoiceOptions"/>，可从中选择实际词缀）。
 /// </summary>
 public sealed class LegendaryEquipmentEntry
 {
@@ -284,15 +285,16 @@ public sealed class LegendaryEquipmentEntry
     public string? Placeholder { get; }
 
     /// <summary>
-    /// 占位文本可选择的候选词缀池（来自 tlidb 词条说明卡，如独行者之靴 4 种 20 级精密光环）；
-    /// 不进入装备固定词缀 <see cref="LegendaryEquipmentDefinition.Affixes"/> 与词缀库页。普通占位文本为空列表。
+    /// 占位文本可选择的候选词缀池（来自 tlidb 传奇装备详情页底部橙色标题的候选卡片，如五芒星盘的 5 组攻击或法术点伤、
+    /// 独行者之靴 4 种 20 级精密光环）；不进入装备固定词缀 <see cref="LegendaryEquipmentDefinition.Affixes"/>，
+    /// 但会作为候选词缀进入词缀库页与数据库查询。普通占位文本为空列表。
     /// </summary>
     public IReadOnlyList<LegendaryAffixDefinition> ChoiceOptions { get; } = Array.Empty<LegendaryAffixDefinition>();
 
     /// <summary>是否带可选候选词缀池。</summary>
     public bool HasChoiceOptions => ChoiceOptions.Count > 0;
 
-    /// <summary>是否是占位文本行（没有固定 modifierId，不进入词缀库页）。</summary>
+    /// <summary>是否是占位文本行（自身没有固定 modifierId；带候选池时可选 <see cref="ChoiceOptions"/> 中的词缀）。</summary>
     public bool IsPlaceholder => Affix is null;
 
     public override string ToString() => Affix is not null ? Affix.ToString() : Placeholder!;
@@ -355,6 +357,14 @@ public sealed class LegendaryEquipmentDefinition
             {
                 throw new ArgumentException($"词缀 {entry.Affix.Id} 属于传奇装备 {entry.Affix.ItemId}，不能放入 {id}。", nameof(entries));
             }
+
+            foreach (LegendaryAffixDefinition choice in entry.ChoiceOptions)
+            {
+                if (!string.Equals(choice.ItemId, id, StringComparison.Ordinal))
+                {
+                    throw new ArgumentException($"候选词缀 {choice.Id} 属于传奇装备 {choice.ItemId}，不能放入 {id}。", nameof(entries));
+                }
+            }
         }
 
         Id = id;
@@ -371,6 +381,21 @@ public sealed class LegendaryEquipmentDefinition
             entries.Where(e => e.Affix is not null).Select(e => e.Affix!).ToList());
         Placeholders = new ReadOnlyCollection<string>(
             entries.Where(e => e.Placeholder is not null).Select(e => e.Placeholder!).ToList());
+        // 候选词缀按装备内首次出现顺序去重（多行相同占位文本共享同一候选池，或如悼神两组池共享部分候选词缀）
+        var choiceAffixes = new List<LegendaryAffixDefinition>();
+        var seenChoiceIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (LegendaryEquipmentEntry entry in entries)
+        {
+            foreach (LegendaryAffixDefinition choice in entry.ChoiceOptions)
+            {
+                if (seenChoiceIds.Add(choice.Id))
+                {
+                    choiceAffixes.Add(choice);
+                }
+            }
+        }
+
+        ChoiceAffixes = new ReadOnlyCollection<LegendaryAffixDefinition>(choiceAffixes);
     }
 
     /// <summary>唯一 id：英文 slug 的 kebab-case（如 <c>imploration-dagger</c>；同名多张卡片追加 <c>-2</c> / <c>-3</c>，如 <c>unholy-prayer-2</c>）。</summary>
@@ -413,11 +438,20 @@ public sealed class LegendaryEquipmentDefinition
     /// <summary>全部真实词缀（按页面顺序；每条带 T1 普通档与 T0 侵蚀档）。</summary>
     public IReadOnlyList<LegendaryAffixDefinition> Affixes { get; }
 
-    /// <summary>全部占位文本（按页面顺序，如「&lt;随机一条属性词缀&gt;」；没有 modifierId，不进入词缀库页）。</summary>
+    /// <summary>全部占位文本（按页面顺序，如「&lt;随机一条属性词缀&gt;」；自身没有 modifierId，实际词缀在 <see cref="ChoiceAffixes"/> 候选池中）。</summary>
     public IReadOnlyList<string> Placeholders { get; }
 
-    /// <summary>词缀条数。</summary>
+    /// <summary>
+    /// 该装备全部占位文本行的候选词缀池（按占位行顺序 → 候选顺序去重；多行相同占位文本共享的候选只算一次）。
+    /// 属于真实传奇词缀（带 T1 / T0 两档），进入词缀库页与数据库查询，但不属于固定词缀 <see cref="Affixes"/>（不可用于缝合传奇词缀槽）。
+    /// </summary>
+    public IReadOnlyList<LegendaryAffixDefinition> ChoiceAffixes { get; }
+
+    /// <summary>固定词缀条数。</summary>
     public int AffixCount => Affixes.Count;
+
+    /// <summary>候选词缀条数（占位文本行可选池去重后的总数）。</summary>
+    public int ChoiceAffixCount => ChoiceAffixes.Count;
 
     /// <summary>占位文本行数。</summary>
     public int PlaceholderCount => Placeholders.Count;

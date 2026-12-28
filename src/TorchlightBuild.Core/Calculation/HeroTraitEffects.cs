@@ -36,7 +36,8 @@ public sealed class HeroTraitEffects
         IReadOnlyList<StatAffixContribution>? damageReduction = null,
         IReadOnlyList<StatAffixContribution>? attackSpeedPercent = null,
         IReadOnlyList<StatAffixContribution>? attackDamageExtra = null,
-        IReadOnlyList<StatAffixContribution>? maxLifeExtra = null)
+        IReadOnlyList<StatAffixContribution>? maxLifeExtra = null,
+        IReadOnlyList<StatAffixContribution>? projectileCountBonus = null)
     {
         EffectiveCaps = effectiveCaps;
         GenericExtraDamage = genericExtraDamage;
@@ -58,6 +59,7 @@ public sealed class HeroTraitEffects
         AttackSpeedPercent = attackSpeedPercent ?? Array.Empty<StatAffixContribution>();
         AttackDamageExtra = attackDamageExtra ?? Array.Empty<StatAffixContribution>();
         MaxLifeExtra = maxLifeExtra ?? Array.Empty<StatAffixContribution>();
+        ProjectileCountBonus = projectileCountBonus ?? Array.Empty<StatAffixContribution>();
     }
 
     /// <summary>考虑「公正预言」后的三种祝福有效层数上限（聚能上限取三种上限加成的最大值）。</summary>
@@ -116,6 +118,9 @@ public sealed class HeroTraitEffects
 
     /// <summary>最大生命额外乘区贡献：狂人2·怒影分裂之形的最大生命增减。</summary>
     public IReadOnlyList<StatAffixContribution> MaxLifeExtra { get; }
+
+    /// <summary>投射物数量固定加成贡献：枪2至暗掠影基础 +2 与人造月亮散射 +2。</summary>
+    public IReadOnlyList<StatAffixContribution> ProjectileCountBonus { get; }
 
     /// <summary>是否持有「每 1% 溢出的双倍伤害几率，有 1% 几率转而造成四倍伤害」（告别预言）。</summary>
     public bool HasQuadConversion => _quadFactory is not null;
@@ -250,6 +255,7 @@ public static class HeroTraitEffectBuilder
         IReadOnlyList<StatAffixContribution> attackSpeed = None;
         IReadOnlyList<StatAffixContribution> attackDamageExtra = None;
         IReadOnlyList<StatAffixContribution> maxLifeExtra = None;
+        IReadOnlyList<StatAffixContribution> projectileCount = None;
 
         if (snapshot.IsAnger)
         {
@@ -313,6 +319,65 @@ public static class HeroTraitEffectBuilder
             if (SeethingSilhouetteTraitCalculator.BuildMaxLifeExtraContribution(snapshot) is { } maxLife)
             {
                 maxLifeExtra = new[] { maxLife };
+            }
+        }
+
+        // 配置项「角色状态」：偏斜 / 强硬对任何英雄都提供通用减伤；枪2 另按特性 / 追忆复苏判定。
+        if (snapshot.DeflectionStacks > 0)
+        {
+            double value = snapshot.DeflectionStacks * GameConstants.DeflectionDamageReductionPerStackPercent;
+            reduction.Add(new StatAffixContribution(
+                "配置项", "角色状态", "角色状态", "配置项", $"{snapshot.DeflectionStacks} 层", "偏斜",
+                $"每层使受到的击中伤害额外 -{GameConstants.DeflectionDamageReductionPerStackPercent:0.##}% × {snapshot.DeflectionStacks} 层 = -{value:0.##}%；受击时消耗全部偏斜层数",
+                StatAffixContributionKind.Reduction, value, 1, CustomLabel: "偏斜减伤"));
+        }
+
+        if (snapshot.FortitudeStacks > 0)
+        {
+            double value = snapshot.FortitudeStacks * GameConstants.FortitudeDamageReductionPerStackPercent;
+            reduction.Add(new StatAffixContribution(
+                "配置项", "角色状态", "角色状态", "配置项", $"{snapshot.FortitudeStacks} 层", "强硬",
+                $"每层使受到的击中伤害额外 -{GameConstants.FortitudeDamageReductionPerStackPercent:0.##}% × {snapshot.FortitudeStacks} 层 = -{value:0.##}%；持续 10 秒",
+                StatAffixContributionKind.Reduction, value, 1, CustomLabel: "强硬减伤"));
+        }
+
+        if (snapshot.IsLethalFlash)
+        {
+            Dictionary<CalcAffixStatRow, List<StatAffixContribution>> lethalContributions =
+                LethalFlashTraitCalculator.BuildContributions(snapshot);
+            if (lethalContributions.TryGetValue(CalcAffixStatRow.ProjectileCount, out List<StatAffixContribution>? lethalProjectiles))
+            {
+                projectileCount = lethalProjectiles;
+            }
+
+            if (lethalContributions.TryGetValue(CalcAffixStatRow.DamageReduction, out List<StatAffixContribution>? lethalReduction))
+            {
+                reduction.AddRange(lethalReduction);
+            }
+        }
+
+        if (snapshot.IsZealotOfWar)
+        {
+            Dictionary<CalcAffixStatRow, List<StatAffixContribution>> zealotContributions =
+                ZealotOfWarTraitCalculator.BuildContributions(snapshot);
+            if (zealotContributions.TryGetValue(CalcAffixStatRow.ProjectileCount, out List<StatAffixContribution>? zealotProjectiles))
+            {
+                projectileCount = zealotProjectiles;
+            }
+
+            if (zealotContributions.TryGetValue(CalcAffixStatRow.DamageReduction, out List<StatAffixContribution>? zealotReduction))
+            {
+                reduction.AddRange(zealotReduction);
+            }
+        }
+
+        if (snapshot.IsWindStalker)
+        {
+            Dictionary<CalcAffixStatRow, List<StatAffixContribution>> catContributions =
+                WindStalkerTraitCalculator.BuildContributions(snapshot);
+            if (catContributions.TryGetValue(CalcAffixStatRow.MoveSpeed, out List<StatAffixContribution>? catMove))
+            {
+                moveSpeed = catMove;
             }
         }
 
@@ -613,7 +678,8 @@ public static class HeroTraitEffectBuilder
             damageReduction: reduction,
             attackSpeedPercent: attackSpeed,
             attackDamageExtra: attackDamageExtra,
-            maxLifeExtra: maxLifeExtra);
+            maxLifeExtra: maxLifeExtra,
+            projectileCountBonus: projectileCount);
     }
 
     private static bool HasActiveTrait(HeroTraitSnapshot snapshot, string traitId)
