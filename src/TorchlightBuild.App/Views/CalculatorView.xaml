@@ -557,12 +557,35 @@
                         <Border Width="4" Height="16" CornerRadius="2" Background="{StaticResource Brush.Accent}" VerticalAlignment="Center" />
                         <TextBlock Text="词缀列表" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextPrimary}" Margin="8,0,0,0" VerticalAlignment="Center" />
                     </StackPanel>
-                    <Border HorizontalAlignment="Right" VerticalAlignment="Center"
-                            Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1"
-                            CornerRadius="4" Padding="10,4">
-                        <TextBlock Text="{Binding SummaryText}" FontSize="11.5" FontWeight="SemiBold"
-                                   Foreground="{StaticResource Brush.TextSecondary}" />
-                    </Border>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Button Content="导出 Excel" Padding="10,3" Margin="0,0,8,0" FontSize="11.5" FontWeight="SemiBold"
+                                Cursor="Hand" Foreground="{StaticResource Brush.TextPrimary}"
+                                Background="#22324A" BorderBrush="{StaticResource Brush.Accent}" BorderThickness="1"
+                                Command="{Binding ExportEffectiveAffixesCommand}"
+                                ToolTip="导出本次模拟所有选择的词条与默认词条为 Excel（含 全部词条 / 选择的词条 / 默认词条 / 配置与技能选择 4 个工作表）">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border x:Name="ExportBtnBd" Background="{TemplateBinding Background}"
+                                            BorderBrush="{TemplateBinding BorderBrush}"
+                                            BorderThickness="{TemplateBinding BorderThickness}"
+                                            CornerRadius="4" Padding="{TemplateBinding Padding}">
+                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="ExportBtnBd" Property="Background" Value="#2E4568" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
+                        <Border VerticalAlignment="Center"
+                                Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1"
+                                CornerRadius="4" Padding="10,4">
+                            <TextBlock Text="{Binding SummaryText}" FontSize="11.5" FontWeight="SemiBold"
+                                       Foreground="{StaticResource Brush.TextSecondary}" />
+                        </Border>
+                    </StackPanel>
                 </Grid>
 
                 <!-- 空状态提示（没有任何已选词缀时） -->

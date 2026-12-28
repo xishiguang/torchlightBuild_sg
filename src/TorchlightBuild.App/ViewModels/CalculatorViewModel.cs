@@ -1,10 +1,14 @@
 using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Globalization;
+using System.IO;
+using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
+using Microsoft.Win32;
 using TorchlightBuild.Core;
 using TorchlightBuild.Core.Calculation;
+using TorchlightBuild.Core.Export;
 using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Items;
 using TorchlightBuild.Core.Skills;
@@ -205,6 +209,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         _state = state;
         _detailAccentBrush = ToBrush(LifeAccentHex);
         CloseDetailCommand = new RelayCommand(() => IsDetailOpen = false);
+        ExportEffectiveAffixesCommand = new RelayCommand(ExportEffectiveAffixes);
         _lifeStat = new CalculatorStatValueViewModel(
             "生命",
             LifeAccentHex,
@@ -1006,6 +1011,46 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     }
 
     public ICommand CloseDetailCommand { get; }
+
+    /// <summary>「词缀列表」右上角「导出 Excel」按钮：导出本次模拟所有选择的词条与默认词条（含神格 / 契灵 / 宿命 / 主技能与辅助）。</summary>
+    public ICommand ExportEffectiveAffixesCommand { get; }
+
+    /// <summary>把当前模拟的生效词条写入指定 .xlsx 文件（供按钮与自动化调用）。</summary>
+    public EffectiveAffixExportSummary ExportEffectiveAffixesToFile(string filePath)
+        => EffectiveAffixExporter.WriteToFile(_state, filePath, SelectedSkillMode.DisplayName);
+
+    private void ExportEffectiveAffixes()
+    {
+        string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+        var dialog = new SaveFileDialog
+        {
+            Title = "导出所有生效词条（Excel）",
+            FileName = $"生效词条_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx",
+            Filter = "Excel 工作簿 (*.xlsx)|*.xlsx|所有文件 (*.*)|*.*",
+            DefaultExt = ".xlsx",
+            AddExtension = true,
+            OverwritePrompt = true,
+            InitialDirectory = Directory.Exists(desktop) ? desktop : null,
+        };
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
+
+        try
+        {
+            EffectiveAffixExportSummary summary = ExportEffectiveAffixesToFile(dialog.FileName);
+            MessageBox.Show(
+                $"导出成功！\n\n共导出 {summary.AllCount} 条词条（选择词条 {summary.SelectedCount} 条、默认词条 {summary.DefaultCount} 条），并附「配置与技能选择」表。\n\n文件：{dialog.FileName}",
+                "导出词条 Excel",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
+        {
+            MessageBox.Show($"导出失败：{ex.Message}", "导出词条 Excel", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
 
     /// <summary>生命 / 魔力来源明细弹窗是否打开。</summary>
     public bool IsDetailOpen

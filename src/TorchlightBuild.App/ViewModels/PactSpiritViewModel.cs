@@ -1162,6 +1162,9 @@ public sealed class PactSpiritViewModel : ObservableObject
         }
     }
 
+    /// <summary>导入配置后调用：把共享 <see cref="PactSpiritLoadout"/> 的最新契灵 / 命运状态刷新到各槽位卡片与汇总显示。</summary>
+    public void ReloadFromState() => RefreshAfterLoadoutChanged();
+
     private void RefreshAfterLoadoutChanged()
     {
         CloseNodeEditor();

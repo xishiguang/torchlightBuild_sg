@@ -1234,10 +1234,15 @@ public sealed class DivinitySlatesViewModel : ObservableObject
 
     private DivinityBoardAffixResolution BuildAffixResolution()
     {
-        // 把页面词条选择镜像到共享的 BuildState，供「计算」页汇总神格词缀
+        // 把页面词条选择镜像到共享的 BuildState，供「计算」页汇总神格词缀；
+        // 仅同步页面已管理的石板（导入后未在页面初始化 _affixSelections 的石板保留 state 中的选择，避免空列表覆盖）
         foreach (DivinityPlacedSlate placement in Board.Placements)
         {
-            List<DivinityAffixChoiceViewModel?> choices = GetSelections(placement.InstanceId);
+            if (!_affixSelections.TryGetValue(placement.InstanceId, out List<DivinityAffixChoiceViewModel?>? choices))
+            {
+                continue;
+            }
+
             for (int i = 0; i < choices.Count; i++)
             {
                 _state.DivinitySlates.SetSelection(placement.InstanceId, i, choices[i]?.ToReference());
@@ -1245,6 +1250,79 @@ public sealed class DivinitySlatesViewModel : ObservableObject
         }
 
         return _state.DivinitySlates.Resolve();
+    }
+
+    /// <summary>导入配置或外部修改共享状态后调用：从 <see cref="BuildState.DivinitySlates"/> 重建页面词条选择缓存与棋盘显示。</summary>
+    public void ReloadFromState()
+    {
+        _isAffixEditorOpen = false;
+        _editingPlacement = null;
+        _affixSlots = Array.Empty<DivinitySlateAffixSlotViewModel>();
+        _activeAffixSlot = null;
+        _affixCandidates = Array.Empty<DivinityAffixChoiceViewModel>();
+        _isActionModalOpen = false;
+        _actionPlacement = null;
+        _actionAffixLines = Array.Empty<DivinityAffixLineViewModel>();
+        IsShapePickerOpen = false;
+        ActionMessage = string.Empty;
+
+        var talentLookup = _database.NonLegendaryTalents
+            .Concat(_database.ExtraTalents)
+            .Concat(_database.CoreTalents)
+            .GroupBy(t => t.Id, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+
+        _affixSelections.Clear();
+        foreach (DivinityPlacedSlate placement in Board.Placements)
+        {
+            List<DivinityAffixReference?> references = _state.DivinitySlates.GetSelections(placement.InstanceId);
+            int count = Math.Max(RulesFor(placement).Count, references.Count);
+            var list = new List<DivinityAffixChoiceViewModel?>(count);
+            for (int i = 0; i < count; i++)
+            {
+                list.Add(i < references.Count ? ChoiceFromReference(references[i], talentLookup) : null);
+            }
+
+            _affixSelections[placement.InstanceId] = list;
+        }
+
+        OnPropertyChanged(nameof(IsAffixEditorOpen));
+        OnPropertyChanged(nameof(IsActionModalOpen));
+        OnPropertyChanged(nameof(AffixSlots));
+        OnPropertyChanged(nameof(ActiveAffixSlot));
+        OnPropertyChanged(nameof(AffixCandidates));
+        OnPropertyChanged(nameof(ActionAffixLines));
+        OnPropertyChanged(nameof(HasActionAffixLines));
+        RefreshBoardCells();
+        StatusText = Board.PlacementCount > 0 ? $"已同步棋盘上的 {Board.PlacementCount} 块石板及其词条。" : "棋盘当前为空。";
+    }
+
+    private DivinityAffixChoiceViewModel? ChoiceFromReference(
+        DivinityAffixReference? reference,
+        IReadOnlyDictionary<string, DivinitySlateTalentDefinition> talentLookup)
+    {
+        if (reference is null)
+        {
+            return null;
+        }
+
+        if (reference.CopyDirection is { } direction)
+        {
+            return new DivinityAffixChoiceViewModel(
+                direction,
+                string.IsNullOrWhiteSpace(reference.SourceLabel) ? "复制方向" : reference.SourceLabel,
+                reference.Text);
+        }
+
+        if (reference.IsNetherKing)
+        {
+            NetherKingDivinityAffixDefinition? nether = _netherDatabase.FindAffix(reference.Id);
+            return nether is not null ? new DivinityAffixChoiceViewModel(nether) : null;
+        }
+
+        return talentLookup.TryGetValue(reference.Id, out DivinitySlateTalentDefinition? talent)
+            ? new DivinityAffixChoiceViewModel(talent)
+            : null;
     }
 
     private void NotifyBoardChanged() => _state.NotifyDivinitySlatesChanged();

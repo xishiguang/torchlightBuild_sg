@@ -623,16 +623,17 @@ public static class BuildAffixListBuilder
                 }
             }
 
+            // 已放置的石板即使尚未选满词条也始终保留分组（空位展示），确保「计算」页词缀列表出现「神格」页签
             if (lines.Count == 0)
             {
-                continue;
+                lines.Add(new BuildAffixLine("词条", string.Empty, "未选择", string.Empty, IsEmpty: true));
             }
 
             yield return new BuildAffixGroup(
                 SourceTab: DivinitySourceTab,
                 SourceBadge: "神格石板",
                 ItemTitle: placement.DisplayName,
-                ItemSubtitle: $"{placement.Kind.ShortName()} · {placement.Shape.Name}",
+                ItemSubtitle: $"{placement.Kind.ShortName()} · {placement.Shape.Name} · 已生效 {lines.Count(l => !l.IsEmpty)} 条",
                 AccentHex: DivinityAccentHex,
                 Lines: lines);
         }
@@ -715,14 +716,14 @@ public static class BuildAffixListBuilder
 
             if (lines.Count == 0)
             {
-                continue;
+                lines.Add(new BuildAffixLine("词条", string.Empty, "未选择", string.Empty, IsEmpty: true));
             }
 
             yield return new BuildAffixGroup(
                 SourceTab: PactSpiritSourceTab,
                 SourceBadge: slot.DisplayName,
                 ItemTitle: $"{slot.DisplayName} · {definition.Name}",
-                ItemSubtitle: $"契灵契约盘与升阶词条（升阶档位 {rank}/3）",
+                ItemSubtitle: $"契灵契约盘与升阶词条（升阶档位 {rank}/3） · 生效 {lines.Count(l => !l.IsEmpty)} 条",
                 AccentHex: PactSpiritAccentHex,
                 Lines: lines);
         }
