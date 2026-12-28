@@ -741,6 +741,9 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         _currentHero = hero;
         _state.SelectedHeroId = hero.Id;
 
+        // 英雄限定的追忆复苏词缀仅对限定英雄及基础特性生效：切换英雄后移除不适用的已选复苏词缀
+        bool revivalRemoved = _state.Memories.RemoveUnusableRevivalAffixes(hero.Name, hero.TraitName).Count > 0;
+
         _selection = new HeroTraitSelection(hero, _state.Level, _state.IsMemoryCarried);
         _selection.SelectDefaults(); // 英雄特性默认选择第一个（普通英雄每组第一个 / 树状特性按顺序补满点数）
         _focusedTrait = hero.BaseTrait;
@@ -782,6 +785,15 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(MechanicHint));
         OnPropertyChanged(nameof(TraitInteractionHint));
         NotifyMemoryRevivalVisibility();
+
+        // 追忆复苏候选过滤与「不适用当前英雄」提示改用当前英雄与基础特性
+        MemoryEditor.SetHeroContext(_currentHero.Name, _currentHero.TraitName);
+        if (revivalRemoved)
+        {
+            _state.NotifyMemoriesChanged();
+            RefreshMemorySlots();
+            MemoryEditor.Refresh();
+        }
     }
 
     private void BuildGroups()

@@ -1,3 +1,4 @@
+using System.Text;
 using TorchlightBuild.Core.Affix;
 
 namespace TorchlightBuild.Core.Memories;
@@ -37,6 +38,8 @@ public static class MemoryRevivalRules
     /// <summary>
     /// 判定该追忆复苏词缀在指定英雄与基础特性下是否可生效并使用。
     /// 无「英雄特性限定」时所有英雄均可使用；有限定时须英雄与基础特性同时匹配。
+    /// 名称比较忽略空白与间隔号：tlidb 词缀写作「狂人·雷恩」，英雄数据写作「狂人 雷恩」，
+    /// 两者视为同一英雄（基础特性名按 <see cref="TorchlightBuild.Core.Heroes.Hero.TraitName"/> 比较，如「最终之人」）。
     /// </summary>
     public static bool IsUsableBy(MemoryRevivalAffixDefinition definition, string? hero, string? baseTrait)
     {
@@ -51,8 +54,31 @@ public static class MemoryRevivalRules
         string requiredHero = separator >= 0 ? limitation[..separator] : limitation;
         string requiredTrait = separator >= 0 ? limitation[(separator + 1)..] : string.Empty;
 
-        return string.Equals(requiredHero, hero, StringComparison.Ordinal)
-            && (requiredTrait.Length == 0 || string.Equals(requiredTrait, baseTrait, StringComparison.Ordinal));
+        return string.Equals(NormalizeName(requiredHero), NormalizeName(hero), StringComparison.Ordinal)
+            && (requiredTrait.Length == 0
+                || string.Equals(NormalizeName(requiredTrait), NormalizeName(baseTrait), StringComparison.Ordinal));
+    }
+
+    /// <summary>名称归一化：去掉空白与间隔号（· / • / ・ / ‧），仅用于英雄与特性名的等值比较。</summary>
+    private static string NormalizeName(string? name)
+    {
+        if (string.IsNullOrEmpty(name))
+        {
+            return string.Empty;
+        }
+
+        var builder = new StringBuilder(name.Length);
+        foreach (char ch in name)
+        {
+            if (char.IsWhiteSpace(ch) || ch is '·' or '•' or '・' or '‧')
+            {
+                continue;
+            }
+
+            builder.Append(ch);
+        }
+
+        return builder.ToString();
     }
 }
 

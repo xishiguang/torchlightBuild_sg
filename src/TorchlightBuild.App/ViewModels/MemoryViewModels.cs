@@ -689,6 +689,9 @@ public sealed class MemoryEditorViewModel : ObservableObject
         HasTraitLevelBonus = total > 0;
 
         MemoryRevivalAffixDefinition? revival = memory.RevivalAffix;
+        bool revivalUsable = revival is null
+            || _heroName.Length == 0
+            || MemoryRevivalRules.IsUsableBy(revival, _heroName, _baseTraitName);
         RevivalAffixName = revival?.Name ?? "未选择";
         RevivalAffixDetail = revival is null
             ? string.Empty
@@ -697,16 +700,20 @@ public sealed class MemoryEditorViewModel : ObservableObject
                 : revival.EffectText.Replace('\n', ' ');
         RevivalAffixBadge = revival is null
             ? string.Empty
-            : revival.IsHeroSpecific ? "英雄限定" : revival.TierLabel;
+            : !revivalUsable
+                ? "不适用当前英雄"
+                : revival.IsHeroSpecific ? "英雄限定" : revival.TierLabel;
         HasRevivalAffix = revival is not null;
         CanSelectRevivalAffix = _loadout is not null && _kind is not null
-            && _loadout.CanSetRevivalAffix(_kind.Value, revival);
+            && _loadout.CanSetRevivalAffix(_kind.Value, revivalUsable ? revival : null, _heroName, _baseTraitName);
         MemoryState? revivedElsewhere = _loadout?.RevivedMemory;
         RevivalAffixHint = _kind is null
             ? "基础特性追忆槽不可装配追忆复苏词缀（仅三个英雄追忆之一可装配）"
-            : _loadout is not null && !CanSelectRevivalAffix && revivedElsewhere is not null
-                ? $"三个英雄追忆中仅一件可装配复苏词缀；当前已由「{revivedElsewhere.Kind.DisplayName()}」装配"
-                : "三个英雄追忆中仅一件可装配复苏词缀（最多生效一条）；英雄限定词条仅限对应英雄及基础特性生效并使用";
+            : !revivalUsable
+                ? $"当前英雄「{_heroName} · {_baseTraitName}」不满足该词缀限定（仅限 {revival!.HeroLimitation}），不生效；请重新选择"
+                : _loadout is not null && !CanSelectRevivalAffix && revivedElsewhere is not null
+                    ? $"三个英雄追忆中仅一件可装配复苏词缀；当前已由「{revivedElsewhere.Kind.DisplayName()}」装配"
+                    : "三个英雄追忆中仅一件可装配复苏词缀（最多生效一条）；英雄限定词条仅限对应英雄及基础特性生效并使用";
         CanSelectBaseAttributeBonus = MemoryRules.CanHaveBaseAttributeBonus(memory.Rarity);
         HasBaseAttributeBonus20 = memory.HasBaseAttributeBonus20;
         OnPropertyChanged(nameof(BaseAttributeBonusText));

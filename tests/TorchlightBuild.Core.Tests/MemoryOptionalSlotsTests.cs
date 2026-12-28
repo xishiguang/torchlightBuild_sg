@@ -1,3 +1,4 @@
+using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Memories;
 using Xunit;
 
@@ -163,5 +164,117 @@ public class MemoryOptionalSlotsTests
         memory.SetRarity(MemoryRarity.Rare);
         memory.SetBaseAttributeBonus20(true);
         Assert.True(memory.HasBaseAttributeBonus20);
+    }
+
+    [Fact]
+    public void HeroLimitedRevivalAffixes_MatchRealHeroNames()
+    {
+        // 词缀限定写作「药香师·赛琪|甘草前调」，英雄数据写作「药香师 赛琪」：空白与间隔号视为等价
+        MemoryRevivalAffixDefinition sideEffect = Revival.All.First(a => a.Name == "万灵药的副作用");
+        Assert.True(MemoryRevivalRules.IsUsableBy(sideEffect, "药香师 赛琪", "甘草前调"));
+        Assert.True(MemoryRevivalRules.IsUsableBy(sideEffect, "药香师·赛琪", "甘草前调"));
+        Assert.False(MemoryRevivalRules.IsUsableBy(sideEffect, "药香师 赛琪", "冰结之心"));
+        Assert.False(MemoryRevivalRules.IsUsableBy(sideEffect, "狂人 雷恩", "怒火"));
+
+        // 37 条英雄限定词缀：每条都能匹配到唯一一个真实英雄形态（按 Hero.Name + Hero.TraitName），
+        // 且 28 个英雄形态每个至少有 1 条专属词缀（不会因为名称写法差异被全部过滤）
+        IReadOnlyList<MemoryRevivalAffixDefinition> restricted = Revival.All.Where(a => a.IsHeroSpecific).ToList();
+        Assert.Equal(37, restricted.Count);
+
+        int matched = 0;
+        foreach (Hero hero in HeroDatabase.Default.Heroes)
+        {
+            IReadOnlyList<MemoryRevivalAffixDefinition> usable = restricted
+                .Where(a => MemoryRevivalRules.IsUsableBy(a, hero.Name, hero.TraitName))
+                .ToList();
+            Assert.True(usable.Count > 0, $"{hero.Name} · {hero.TraitName} 没有可用的英雄限定词缀");
+            string expectedLimitation = $"{hero.Name}|{hero.TraitName}".Replace(" ", "·");
+            Assert.All(usable, a => Assert.Equal(expectedLimitation, a.HeroLimitation));
+            matched += usable.Count;
+        }
+
+        Assert.Equal(restricted.Count, matched);
+    }
+
+    [Fact]
+    public void SwitchingHero_RemovesRevivalAffixThatOnlyWorksForOtherHero()
+    {
+        var loadout = new MemoryLoadout();
+        MemoryRevivalAffixDefinition sideEffect = Revival.All.First(a => a.Name == "万灵药的副作用");
+        loadout.SetRevivalAffix(MemoryKind.Origin, sideEffect);
+
+        Assert.True(loadout.CanSetRevivalAffix(MemoryKind.Origin, sideEffect, "药香师 赛琪", "甘草前调"));
+        Assert.False(loadout.CanSetRevivalAffix(MemoryKind.Discipline, sideEffect, "药香师 赛琪", "甘草前调")); // 仅一件可装配
+        Assert.False(loadout.CanSetRevivalAffix(MemoryKind.Discipline, sideEffect, "狂人 雷恩", "怒火")); // 英雄不匹配
+
+        // 当前英雄可用：保留
+        Assert.Empty(loadout.RemoveUnusableRevivalAffixes("药香师 赛琪", "甘草前调"));
+        Assert.Same(sideEffect, loadout.Origin.RevivalAffix);
+
+        // 换到其他英雄：移除并返回被移除的词缀
+        IReadOnlyList<MemoryRevivalAffixDefinition> removed = loadout.RemoveUnusableRevivalAffixes("狂人 雷恩", "怒火");
+        Assert.Equal(new[] { sideEffect }, removed);
+        Assert.Null(loadout.Origin.RevivalAffix);
+        Assert.Null(loadout.RevivedMemory);
+        Assert.Empty(loadout.SelectedRevivalAffixes);
+    }
+
+    [Fact]
+    public void HeroTraitSnapshot_OnlyExposesRevivalAffixUsableByCurrentHero()
+    {
+        MemoryRevivalAffixDefinition sideEffect = Revival.All.First(a => a.Name == "万灵药的副作用");
+        var state = new BuildState { SelectedHeroId = "Anger", Level = 90 };
+        Hero anger = HeroDatabase.Default.Find("Anger")!;
+        var selection = new HeroTraitSelection(anger, state.Level, state.IsMemoryCarried);
+        selection.SelectDefaults();
+        state.HeroTraits = selection;
+        state.Memories.SetRevivalAffix(MemoryKind.Origin, sideEffect);
+
+        // 药香师专属词缀对狂人·怒火不生效
+        Assert.Equal(string.Empty, HeroTraitSnapshot.Capture(state)!.SelectedRevivalAffixId);
+
+        // 切到药香师·甘草前调后可生效
+        Hero sage = HeroDatabase.Default.Find("Licorice_Note")!;
+        state.SelectedHeroId = sage.Id;
+        var sageSelection = new HeroTraitSelection(sage, state.Level, state.IsMemoryCarried);
+        sageSelection.SelectDefaults();
+        state.HeroTraits = sageSelection;
+        Assert.Equal(sideEffect.Id, HeroTraitSnapshot.Capture(state)!.SelectedRevivalAffixId);
+    }
+
+    [Fact]
+    public void ImportJson_RemovesRevivalAffixNotUsableByImportedHero()
+    {
+        MemoryRevivalAffixDefinition sideEffect = Revival.All.First(a => a.Name == "万灵药的副作用");
+        var source = new BuildState { SelectedHeroId = "Anger", Level = 90 };
+        Hero anger = HeroDatabase.Default.Find("Anger")!;
+        var selection = new HeroTraitSelection(anger, source.Level, source.IsMemoryCarried);
+        selection.SelectDefaults();
+        source.HeroTraits = selection;
+        source.Memories.SetRevivalAffix(MemoryKind.Origin, sideEffect);
+
+        string json = BuildDataTransfer.Serialize(source);
+
+        var target = new BuildState();
+        BuildImportSummary summary = BuildDataTransfer.ImportJson(target, json);
+
+        Assert.Null(target.Memories.Origin.RevivalAffix);
+        Assert.Null(target.Memories.RevivedMemory);
+        Assert.Contains(summary.Warnings, w => w.Contains("万灵药的副作用", StringComparison.Ordinal)
+            && w.Contains("不可用", StringComparison.Ordinal)
+            && w.Contains("已移除", StringComparison.Ordinal));
+
+        // 英雄匹配时保留该词缀
+        source.SelectedHeroId = "Licorice_Note";
+        Hero sage = HeroDatabase.Default.Find("Licorice_Note")!;
+        var sageSelection = new HeroTraitSelection(sage, source.Level, source.IsMemoryCarried);
+        sageSelection.SelectDefaults();
+        source.HeroTraits = sageSelection;
+        json = BuildDataTransfer.Serialize(source);
+
+        var compatible = new BuildState();
+        BuildImportSummary compatibleSummary = BuildDataTransfer.ImportJson(compatible, json);
+        Assert.Same(sideEffect, compatible.Memories.Origin.RevivalAffix);
+        Assert.DoesNotContain(compatibleSummary.Warnings, w => w.Contains("万灵药的副作用", StringComparison.Ordinal));
     }
 }

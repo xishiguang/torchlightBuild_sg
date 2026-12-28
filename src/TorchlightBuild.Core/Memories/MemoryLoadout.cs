@@ -129,17 +129,46 @@ public sealed class MemoryLoadout
 
     /// <summary>
     /// 指定英雄追忆是否可以装配复苏词缀：传 <c>null</c>（清空）恒可；
-    /// 装配非空词缀时，仅当当前没有其他槽位已装复苏词缀（或已装的就是该槽位）才可。
+    /// 装配非空词缀时，仅当当前没有其他槽位已装复苏词缀（或已装的就是该槽位）才可；
+    /// 传入英雄与基础特性名时，还要求该词缀对当前英雄可用（英雄限定词条须匹配）。
     /// </summary>
-    public bool CanSetRevivalAffix(MemoryKind kind, MemoryRevivalAffixDefinition? definition)
+    public bool CanSetRevivalAffix(
+        MemoryKind kind,
+        MemoryRevivalAffixDefinition? definition,
+        string? heroName = null,
+        string? baseTraitName = null)
     {
         if (definition is null)
         {
             return true;
         }
 
+        if (!string.IsNullOrEmpty(heroName) && !MemoryRevivalRules.IsUsableBy(definition, heroName, baseTraitName))
+        {
+            return false;
+        }
+
         MemoryState? revived = RevivedMemory;
         return revived is null || revived.Kind == kind;
+    }
+
+    /// <summary>
+    /// 移除对指定英雄与基础特性不可用的已选复苏词缀（英雄限定词条换英雄 / 导入配置后可能残留），返回被移除的词缀。
+    /// 三个英雄追忆中最多只有一件装有复苏词缀；基础特性追忆槽不可装配复苏词缀。
+    /// </summary>
+    public IReadOnlyList<MemoryRevivalAffixDefinition> RemoveUnusableRevivalAffixes(string? heroName, string? baseTraitName)
+    {
+        var removed = new List<MemoryRevivalAffixDefinition>();
+        foreach (MemoryState memory in All)
+        {
+            if (memory.RevivalAffix is { } affix && !MemoryRevivalRules.IsUsableBy(affix, heroName, baseTraitName))
+            {
+                memory.SetRevivalAffix(null);
+                removed.Add(affix);
+            }
+        }
+
+        return removed;
     }
 
     /// <summary>
