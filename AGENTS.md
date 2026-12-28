@@ -1520,3 +1520,7 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
 - `DivinityEquippedSlateGroupViewModel` 简化为纯展示卡片 VM（`Title/Subtitle/Icon/Lines/EmptyText/CanEditAffixes/EditAffixesCommand/RemovePlacementCommand/JudgmentOptions`），不再持有内联编辑状态；清理不再使用的 `DivSummarySlotChipStyle` 与 `InstallSummaryAffix` / `ClearSummarySlot`；`RefreshAffixSummary()` 无需再保留内联编辑快照。`BuildCandidatesForRule` 继续供弹窗候选列表复用。
 - 验证：真实 WPF `Window` 挂载 `DivinitySlatesView`（含 App 主题合并字典）→ `IsAffixSummaryExpanded=true` 渲染卡片 → 执行 `EditAffixesCommand` 断言 `IsAffixEditorOpen=true` 且 `IsActionModalOpen=false` → 在弹窗内执行 `InstallAffixCommand` 安装候选并刷新布局渲染，全部通过；全量 **894 项**测试通过，桌面单文件 exe 已更新。
 
+## 38. 主窗口默认启动最大化（2026-12-28）
+
+- `MainWindow.xaml` 增加 `WindowState="Maximized"`：程序打开即最大化铺满桌面工作区，保留系统标题栏（最小化/最大化/关闭按钮）与任务栏。原 `Width="1340" Height="840"` 作为还原尺寸保留（取消最大化后恢复 1340×840 居中）。
+
