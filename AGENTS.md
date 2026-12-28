@@ -597,7 +597,7 @@ dotnet run --project src/TorchlightBuild.App
 
 ### 7.12 药香师｜赛琪特性数值与计算规则（计算页）
 
-> 数值来源：[tlidb.com/cn/Licorice_Note](https://tlidb.com/cn/Licorice_Note)（已内嵌于 `Data/heroes.json` 的 1~5 级文本）；规则以用户确认为准。实现见 `Core/Heroes/SageTraitRules.cs`、`App/ViewModels/SageTraitPanelViewModel.cs`、`App/Views/CalculatorView.xaml`，测试见 `SageTraitRulesTests.cs`。
+> 数值来源：[tlidb.com/cn/Licorice_Note](https://tlidb.com/cn/Licorice_Note)（已内嵌于 `Data/heroes.json` 的 1~5 级文本）；规则以用户确认为准。实现见 `Core/Heroes/SageTraitRules.cs`（`SageTraitSnapshot` / `SageTraitCalculator.CalculateFromSnapshot` / `BuildContributions`）、`Core/Calculation/HeroTraitEffects.cs`、`Core/Calculation/SurvivalValueCalculator.cs`、`App/ViewModels/SageTraitPanelViewModel.cs`、`App/Views/CalculatorView.xaml`；测试见 `SageTraitRulesTests.cs`、`SageTraitCalculationTests.cs`。
 
 - **生效前置**：基础特性「甘草前调」（`1800001`）需技能页**第 2 主动技能栏位**（行号 1）配置带「灵药」标签的主动技能，否则该特性与全部药香药材不生效；
 - **药材互斥**：伤害药材（锐叶草 / 双棘花 / 弥散孢子）、防御药材（韧苔 / 幽灵花蕊 / 变色藤）、辛味通窍盐功能药材（荚果壳 / 剑兰叶片 / 风滚草种籽）、复调甘草酊特殊药材（妖精的眼泪 / 雷龙的鳞片 / 石像鬼的犄角）**各选一项、同类互斥**；`SageTraitLoadout` 以四个单值枚举强制互斥；
@@ -607,6 +607,11 @@ dotnet run --project src/TorchlightBuild.App
   - **不受加成**：辛味通窍盐功能药材的充能进度、复调甘草酊及其三种特殊药材效果；
 - **辛味通窍盐**（`1800011`，45 级）：随机预备间隔 8/7/6/5/4 秒，激发 / 诅咒技能加成 200%~320%（上限分别 +40%~+160% / +30%~+110%）；**仅作用于该特性随机预备的那一个技能**，安装多个带「激发 / 诅咒」标签技能时同一时间仅 1 个受加成；
 - **60 级互斥**：「长生不老药」（`1800021`）与「野心家香氛」（`1800022`）互斥，由 `HeroTraitSelection` 同需求等级组互斥保证；
+- **接入核心计算**（`SageTraitSnapshot` 随 `HeroTraitSnapshot.Capture` 采集，由 `HeroTraitEffectBuilder` 合并进 `HeroTraitEffects`，与 UI 面板共用 `SageTraitCalculator.CalculateCore` 同一套数值）：
+  - **核心输出 / 额外伤害加成**：甘草前调 · 锐叶草（暴击时额外伤害，受灵药技能效果加成）、弥散孢子（敌人额外受到的伤害，按单层计；受灵药技能效果加成）、长生不老药（按临时生命 / 魔力每 5% 一档折算，有上限）、复调甘草酊 · 妖精的眼泪（按最大护盾每 400 折算，有上限；不受灵药技能效果影响）、雷龙的鳞片（Lv.2 起额外增伤；不受灵药技能效果影响）；
+  - **生存 - 减伤 / 生存值**：甘草前调 · 韧苔（按「存在任意召唤物」勾选开关生效，计算值受灵药技能效果加成且封顶 -60%，经 `HeroTraitEffects.DamageReduction` 同时进入「减伤」行与 `SurvivalValueCalculator` 的通用承伤乘区）；
+  - **机制型不折算进静态行**：双棘花（收割两次概率）、幽灵花蕊 / 变色藤（承伤转化）、辛味通窍盐（随机预备技能）、石像鬼的犄角（格挡几率与反噬）、野心家香氛 / 不凋花蜜露（仅作为灵药技能效果加成来源参与药材数值缩放）；
+  - 面板提供「存在召唤物」「临时生命 / 魔力 %」「最大护盾」三项派生输入与「已计入计算」摘要，改动即触发计算页刷新。
 - **追忆复苏**：追忆复苏词条实际绑定已装备英雄追忆，不属于可直接获得的属性；基础特性槽位规则适用于所有英雄（见第 8 节）。
 
 ## 8. 追忆（角色页）
@@ -650,7 +655,7 @@ dotnet run --project src/TorchlightBuild.App
 - `CalculatorViewModel` 订阅各页数据源变化后置脏，**仅当选中「计算」页时**才重建并计算（后台纯快照 `CalculatorComputation.Compute`，结果回 UI 线程一次性应用）；重建后保留页签与物品的展开 / 折叠状态（按 `TabLabel` 与 `(TabLabel, ItemTitle)` 记忆），所有节点默认展开。
 - 界面（`CalculatorView`）：左侧两层嵌套的自定义 `Expander`（`AffixTabExpanderStyle` / `AffixItemExpanderStyle`，箭头折叠朝右、展开转向下）——第一级显示「页签 + 页签名 + 该页签统计」，第二级显示稀有度色条 + 物品名 + 副标题 + 词缀数，第三级为词条行（来源徽标 / 档位徽标 / 说明）；右侧为技能选择（实际等级；狂人1 时含爆裂）、计算模式与指标分组，任意指标可点开明细弹窗（四卡 + 逐元素表 + 词缀来源贡献）；各计算机制口径见第 14 ~ 19 节与 README。
 - 后续页签接入物品模型时，在 `BuildAffixListBuilder` 为每个物品追加一个 `BuildAffixGroup`（`SourceTab` 填对应页签名）即可，一级页签分组与 UI 自动展开；`CalculatorViewModel.OnStateChanged` 同步订阅新增的 `BuildState` 变化通知。
-- **药香师特性面板**（见 7.12）：「计算」页右栏在选中 `Licorice_Note` 时显示「药香师 · 甘草前调特性计算」卡片，提供四类药材互斥下拉框、其他灵药技能效果与最大魔力提高输入、生效前置状态、灵药技能效果加成来源与逐特性 / 逐药材数值明细；由 `SageTraitPanelViewModel` 订阅 `BuildState.SageTraits` 与 `BuildState` 变化实时刷新。
+- **药香师特性面板**（见 7.12）：「计算」页右栏在选中 `Licorice_Note` 时显示「药香师 · 甘草前调特性计算」卡片，提供四类药材互斥下拉框、其他灵药技能效果 / 最大魔力提高 / 存在召唤物 / 临时生命魔力 % / 最大护盾输入、生效前置状态、灵药技能效果加成来源、「已计入计算」摘要与逐特性 / 逐药材数值明细；由 `SageTraitPanelViewModel` 订阅 `BuildState.SageTraits` 与 `BuildState` 变化实时刷新。
 
 ### 8.5 词缀库页（全部已记录词缀 + 搜索）
 

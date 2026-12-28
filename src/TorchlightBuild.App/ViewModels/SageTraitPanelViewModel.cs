@@ -1,5 +1,7 @@
 using System.Globalization;
+using System.Text;
 using TorchlightBuild.Core;
+using TorchlightBuild.Core.Calculation;
 using TorchlightBuild.Core.Heroes;
 
 namespace TorchlightBuild.App.ViewModels;
@@ -39,6 +41,10 @@ public sealed class SageTraitPanelViewModel : ObservableObject
     private SageSpecialHerb _selectedSpecialHerb = SageSpecialHerb.None;
     private string _extraElixirEffectBonusText = "0";
     private string _maxManaIncreasedText = "0";
+    private bool _hasSummon = true;
+    private string _temporaryResourceText = "0";
+    private string _maxShieldText = "0";
+    private string _calculationSummaryText = string.Empty;
 
     public SageTraitPanelViewModel(BuildState state)
     {
@@ -115,6 +121,13 @@ public sealed class SageTraitPanelViewModel : ObservableObject
         private set => SetProperty(ref _lines, value);
     }
 
+    /// <summary>已并入核心输出 / 额外伤害 / 减伤行的药香师数值摘要。</summary>
+    public string CalculationSummaryText
+    {
+        get => _calculationSummaryText;
+        private set => SetProperty(ref _calculationSummaryText, value);
+    }
+
     public SageDamageHerb SelectedDamageHerb
     {
         get => _selectedDamageHerb;
@@ -174,7 +187,7 @@ public sealed class SageTraitPanelViewModel : ObservableObject
         {
             if (SetProperty(ref _extraElixirEffectBonusText, value))
             {
-                _state.SageTraits.ExtraElixirEffectBonusPercent = ParsePercent(value);
+                _state.SageTraits.ExtraElixirEffectBonusPercent = ParseNonNegative(value);
                 _state.NotifySageTraitsChanged();
             }
         }
@@ -187,7 +200,46 @@ public sealed class SageTraitPanelViewModel : ObservableObject
         {
             if (SetProperty(ref _maxManaIncreasedText, value))
             {
-                _state.SageTraits.MaxManaIncreasedPercent = ParsePercent(value);
+                _state.SageTraits.MaxManaIncreasedPercent = ParseNonNegative(value);
+                _state.NotifySageTraitsChanged();
+            }
+        }
+    }
+
+    public bool HasSummon
+    {
+        get => _hasSummon;
+        set
+        {
+            if (SetProperty(ref _hasSummon, value))
+            {
+                _state.SageTraits.HasSummon = value;
+                _state.NotifySageTraitsChanged();
+            }
+        }
+    }
+
+    public string TemporaryResourceText
+    {
+        get => _temporaryResourceText;
+        set
+        {
+            if (SetProperty(ref _temporaryResourceText, value))
+            {
+                _state.SageTraits.TemporaryResourcePercent = ParseNonNegative(value);
+                _state.NotifySageTraitsChanged();
+            }
+        }
+    }
+
+    public string MaxShieldText
+    {
+        get => _maxShieldText;
+        set
+        {
+            if (SetProperty(ref _maxShieldText, value))
+            {
+                _state.SageTraits.MaxShield = ParseNonNegative(value);
                 _state.NotifySageTraitsChanged();
             }
         }
@@ -205,6 +257,7 @@ public sealed class SageTraitPanelViewModel : ObservableObject
             ElixirBonusSourceText = string.Empty;
             PreparableHint = string.Empty;
             Lines = Array.Empty<SageTraitLineViewModel>();
+            CalculationSummaryText = string.Empty;
             return;
         }
 
@@ -232,9 +285,48 @@ public sealed class SageTraitPanelViewModel : ObservableObject
         SetProperty(ref _selectedSpecialHerb, loadout.SpecialHerb, nameof(SelectedSpecialHerb));
         SetProperty(ref _extraElixirEffectBonusText, Format(loadout.ExtraElixirEffectBonusPercent), nameof(ExtraElixirEffectBonusText));
         SetProperty(ref _maxManaIncreasedText, Format(loadout.MaxManaIncreasedPercent), nameof(MaxManaIncreasedText));
+        SetProperty(ref _hasSummon, loadout.HasSummon, nameof(HasSummon));
+        SetProperty(ref _temporaryResourceText, Format(loadout.TemporaryResourcePercent), nameof(TemporaryResourceText));
+        SetProperty(ref _maxShieldText, Format(loadout.MaxShield), nameof(MaxShieldText));
+
+        CalculationSummaryText = BuildCalculationSummary();
     }
 
-    private static double ParsePercent(string text)
+    private string BuildCalculationSummary()
+    {
+        if (HeroTraitSnapshot.Capture(_state) is not { } snapshot)
+        {
+            return string.Empty;
+        }
+
+        Dictionary<CalcAffixStatRow, List<StatAffixContribution>> contributions =
+            SageTraitCalculator.BuildContributions(snapshot);
+        if (contributions.Count == 0)
+        {
+            return "当前没有已计入核心输出 / 额外伤害 / 减伤行的药香师数值（机制型词条见下方明细）";
+        }
+
+        var parts = new List<string>();
+        if (contributions.TryGetValue(CalcAffixStatRow.CoreOutput, out List<StatAffixContribution>? damage)
+            && damage.Count > 0)
+        {
+            double extra = damage.Sum(c => c.TotalValue);
+            parts.Add($"核心输出 / 额外伤害 +{Format(extra)}%（{string.Join("、", damage.Select(c => $"{c.AffixName} +{Format(c.TotalValue)}%"))}）");
+        }
+
+        if (contributions.TryGetValue(CalcAffixStatRow.DamageReduction, out List<StatAffixContribution>? reduction)
+            && reduction.Count > 0)
+        {
+            double rate = (1 - reduction.Aggregate(1.0, (acc, c) => acc * (1 - c.TotalValue / 100.0))) * 100.0;
+            parts.Add($"减伤 {Format(rate)}%（{string.Join("、", reduction.Select(c => $"{c.AffixName} -{Format(c.TotalValue)}%"))}）");
+        }
+
+        return parts.Count == 0
+            ? "当前没有已计入核心输出 / 额外伤害 / 减伤行的药香师数值（机制型词条见下方明细）"
+            : "已计入计算：" + string.Join(" · ", parts);
+    }
+
+    private static double ParseNonNegative(string text)
         => double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) && v > 0 ? v : 0;
 
     private static string Format(double value)

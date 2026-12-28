@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using TorchlightBuild.Core.Calculation;
 using TorchlightBuild.Core.Skills;
 
 namespace TorchlightBuild.Core.Heroes;
@@ -91,6 +92,9 @@ public sealed class SageTraitLoadout : INotifyPropertyChanged
     private SageSpecialHerb _specialHerb = SageSpecialHerb.FairyTear;
     private double _extraElixirEffectBonusPercent;
     private double _maxManaIncreasedPercent;
+    private bool _hasSummon = true;
+    private double _temporaryResourcePercent;
+    private double _maxShield;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -136,6 +140,27 @@ public sealed class SageTraitLoadout : INotifyPropertyChanged
         set => Set(ref _maxManaIncreasedPercent, Math.Max(0, value));
     }
 
+    /// <summary>是否存在任意召唤物（韧苔生效条件）；默认按存在召唤物计，可在面板取消。</summary>
+    public bool HasSummon
+    {
+        get => _hasSummon;
+        set => Set(ref _hasSummon, value);
+    }
+
+    /// <summary>临时生命 / 临时魔力相当于基础最大生命 / 魔力的百分比（长生不老药增伤折算输入）；默认 0。</summary>
+    public double TemporaryResourcePercent
+    {
+        get => _temporaryResourcePercent;
+        set => Set(ref _temporaryResourcePercent, Math.Max(0, value));
+    }
+
+    /// <summary>当前最大护盾值（复调甘草酊 · 妖精的眼泪按每 400 最大护盾折算增伤）；默认 0。</summary>
+    public double MaxShield
+    {
+        get => _maxShield;
+        set => Set(ref _maxShield, Math.Max(0, value));
+    }
+
     private void Set<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)
     {
         if (EqualityComparer<T>.Default.Equals(field, value))
@@ -173,6 +198,50 @@ public sealed record SageTraitResult(
     /// <summary>无药香师或未计算时的空结果。</summary>
     public static SageTraitResult NotApplicable { get; } = new(
         false, 0, false, string.Empty, 0, Array.Empty<string>(), 0, Array.Empty<SageTraitResultLine>());
+}
+
+/// <summary>
+/// 药香师特性的不可变输入快照（与 <see cref="HeroTraitSnapshot"/> 一同在 UI 线程采集，供后台计算线程使用）。
+/// 包含药材三选一、额外灵药技能效果、最大魔力提高、召唤物 / 临时资源 / 最大护盾等派生输入，以及第二主动技能栏位状态。
+/// </summary>
+public sealed record SageTraitSnapshot(
+    SageDamageHerb DamageHerb,
+    SageDefenseHerb DefenseHerb,
+    SageUtilityHerb UtilityHerb,
+    SageSpecialHerb SpecialHerb,
+    double ExtraElixirEffectBonusPercent,
+    double MaxManaIncreasedPercent,
+    double LifeIncreasedPercent,
+    bool HasSummon,
+    double TemporaryResourcePercent,
+    double MaxShield,
+    bool SecondActiveSlotHasElixir,
+    int PreparableSkillCount)
+{
+    /// <summary>从当前共享状态采集快照。</summary>
+    public static SageTraitSnapshot Capture(BuildState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        SageTraitLoadout loadout = state.SageTraits;
+        return new SageTraitSnapshot(
+            loadout.DamageHerb,
+            loadout.DefenseHerb,
+            loadout.UtilityHerb,
+            loadout.SpecialHerb,
+            loadout.ExtraElixirEffectBonusPercent,
+            loadout.MaxManaIncreasedPercent,
+            state.LifeIncreasedPercent,
+            loadout.HasSummon,
+            loadout.TemporaryResourcePercent,
+            loadout.MaxShield,
+            SageTraitCalculator.HasElixirSkillInActiveSlot(state.Skills, SageTraitCalculator.SecondActiveSlotRow),
+            SageTraitCalculator.CountPreparableSkills(state.Skills));
+    }
+
+    /// <summary>无药香师配置时的空快照。</summary>
+    public static SageTraitSnapshot NotApplicable { get; } = new(
+        SageDamageHerb.None, SageDefenseHerb.None, SageUtilityHerb.None, SageSpecialHerb.None,
+        0, 0, 0, false, 0, 0, false, 0);
 }
 
 /// <summary>
@@ -250,9 +319,31 @@ public static class SageTraitCalculator
             return SageTraitResult.NotApplicable;
         }
 
-        SageTraitLoadout loadout = state.SageTraits;
-        int baseRank = RankOf(rankResolver, selection, "1800001");
-        bool secondSlotHasElixir = HasElixirSkillInActiveSlot(state.Skills, SecondActiveSlotRow);
+        return CalculateCore(
+            SageTraitSnapshot.Capture(state),
+            id =>
+            {
+                HeroTrait? trait = selection.Hero.FindTrait(id);
+                return trait is not null && selection.IsActive(trait) ? rankResolver(trait) : 0;
+            });
+    }
+
+    /// <summary>
+    /// 按不可变特性快照计算药香师数值（供后台计算线程与 <see cref="HeroTraitEffectBuilder"/> 调用，与 UI 面板共用同一套规则）。
+    /// </summary>
+    public static SageTraitResult CalculateFromSnapshot(HeroTraitSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        return snapshot.IsSage && snapshot.Sage is { } sage
+            ? CalculateCore(sage, snapshot.RankOf)
+            : SageTraitResult.NotApplicable;
+    }
+
+    private static SageTraitResult CalculateCore(SageTraitSnapshot sage, Func<string, int> rankOf)
+    {
+        SageTraitSnapshot loadout = sage;
+        int baseRank = rankOf("1800001");
+        bool secondSlotHasElixir = sage.SecondActiveSlotHasElixir;
         bool baseActive = baseRank > 0 && secondSlotHasElixir;
 
         string statusText = baseRank == 0
@@ -271,7 +362,7 @@ public static class SageTraitCalculator
             sources.Add($"甘草前调 Lv.{baseRank} · 人造月亮 +{ArtificialMoonElixirEffect}%");
         }
 
-        int ambitionRank = RankOf(rankResolver, selection, "1800022");
+        int ambitionRank = rankOf("1800022");
         if (ambitionRank > 0)
         {
             double amount = ValueAt(AmbitionElixirEffect, ambitionRank);
@@ -279,10 +370,10 @@ public static class SageTraitCalculator
             sources.Add($"野心家香氛 Lv.{ambitionRank} · 常驻视为 +{Format(amount)}% 灵药技能效果");
         }
 
-        int dewRank = RankOf(rankResolver, selection, "1800031");
+        int dewRank = rankOf("1800031");
         if (dewRank > 0)
         {
-            double sourcePercent = Math.Max(state.LifeIncreasedPercent, loadout.MaxManaIncreasedPercent);
+            double sourcePercent = Math.Max(sage.LifeIncreasedPercent, loadout.MaxManaIncreasedPercent);
             double raw = sourcePercent * ValueAt(ImmortalityDewRatioPercent, dewRank) / 100.0;
             double capped = Math.Min(raw, ValueAt(ImmortalityDewCap, dewRank));
             if (capped > 0)
@@ -299,7 +390,7 @@ public static class SageTraitCalculator
         }
 
         double elixirFactor = 1 + elixirBonus / 100.0;
-        int preparable = CountPreparableSkills(state.Skills);
+        int preparable = sage.PreparableSkillCount;
         var lines = new List<SageTraitResultLine>();
 
         // 2. 甘草前调（1800001）——仅第二主动技能栏配置灵药技能时生效
@@ -377,7 +468,7 @@ public static class SageTraitCalculator
         }
 
         // 3. 辛味通窍盐（1800011）
-        int saltRank = RankOf(rankResolver, selection, "1800011");
+        int saltRank = rankOf("1800011");
         if (saltRank > 0)
         {
             const string trait = "辛味通窍盐";
@@ -423,7 +514,7 @@ public static class SageTraitCalculator
         }
 
         // 4. 长生不老药（1800021）——与野心家香氛互斥
-        int longevityRank = RankOf(rankResolver, selection, "1800021");
+        int longevityRank = rankOf("1800021");
         if (longevityRank > 0)
         {
             double cap = ValueAt(ElixirOfLifeCapPercent, longevityRank);
@@ -452,15 +543,15 @@ public static class SageTraitCalculator
         {
             double ratio = ValueAt(ImmortalityDewRatioPercent, dewRank);
             double cap = ValueAt(ImmortalityDewCap, dewRank);
-            double sourcePercent = Math.Max(state.LifeIncreasedPercent, loadout.MaxManaIncreasedPercent);
+            double sourcePercent = Math.Max(sage.LifeIncreasedPercent, loadout.MaxManaIncreasedPercent);
             double actual = Math.Min(sourcePercent * ratio / 100.0, cap);
             lines.Add(new SageTraitResultLine("75 级", "不凋花蜜露", dewRank, "加成来源", "最大生命 / 魔力加成折算",
                 $"{Format(ratio)}%（上限 +{Format(cap)}%）→ +{Format(actual)}% 灵药技能效果",
-                $"按最大生命提高 {Format(state.LifeIncreasedPercent)}% / 最大魔力提高 {Format(loadout.MaxManaIncreasedPercent)}% 取较大值折算", false));
+                $"按最大生命提高 {Format(sage.LifeIncreasedPercent)}% / 最大魔力提高 {Format(loadout.MaxManaIncreasedPercent)}% 取较大值折算", false));
         }
 
         // 7. 复调甘草酊（1800032）——特殊药材不受灵药技能效果影响
-        int tinctureRank = RankOf(rankResolver, selection, "1800032");
+        int tinctureRank = rankOf("1800032");
         if (tinctureRank > 0)
         {
             const string trait = "复调甘草酊";
@@ -507,6 +598,125 @@ public static class SageTraitCalculator
             ElixirBonusSources: sources,
             PreparableSkillCount: preparable,
             Lines: lines);
+    }
+
+    /// <summary>
+    /// 汇总药香师特性中可落入现有计算模型的数值贡献：
+    /// 伤害药材（锐叶草 / 弥散孢子）、长生不老药临时资源增伤、复调甘草酊特殊药材增伤（妖精的眼泪 / 雷龙的鳞片）
+    /// 进入「核心 - 输出」与「输出 - 额外伤害加成」；韧苔进入「生存 - 减伤」。
+    /// 双棘花（收割概率）、幽灵花蕊 / 变色藤（承伤转化）、辛味通窍盐（预备技能）、石像鬼的犄角（格挡几率）
+    /// 属机制型词条，仍在面板展示，不折算进静态属性行。
+    /// </summary>
+    public static Dictionary<CalcAffixStatRow, List<StatAffixContribution>> BuildContributions(HeroTraitSnapshot snapshot)
+    {
+        var map = new Dictionary<CalcAffixStatRow, List<StatAffixContribution>>();
+        SageTraitResult result = CalculateFromSnapshot(snapshot);
+        if (!result.IsSageHero || snapshot.Sage is not { } sage)
+        {
+            return map;
+        }
+
+        string itemTitle = $"英雄特性 · {snapshot.HeroName} · {snapshot.TraitName}";
+        double elixirFactor = 1 + result.ElixirEffectBonusPercent / 100.0;
+        var damage = new List<StatAffixContribution>();
+        var reduction = new List<StatAffixContribution>();
+
+        // 甘草前调 · 伤害 / 防御药材（需第二主动技能栏位配置灵药技能，且受灵药技能效果加成）
+        if (result.BaseTraitActive)
+        {
+            int baseRank = Math.Clamp(result.BaseTraitRank, 1, 5);
+            string slot = "基础";
+            string tier = $"Lv.{baseRank}";
+
+            if (sage.DamageHerb == SageDamageHerb.SharpLeaf)
+            {
+                double baseValue = ValueAt(SharpLeafDamage, baseRank);
+                double finalValue = baseValue * elixirFactor;
+                damage.Add(new StatAffixContribution(
+                    "角色", itemTitle, "特性", slot, tier, "甘草前调 · 锐叶草",
+                    $"暴击时额外 +{Format(baseValue)}% 伤害 × 灵药技能效果系数 {Format(elixirFactor)}（+{Format(result.ElixirEffectBonusPercent)}%）= 额外 +{Format(finalValue)}%（暴击时）",
+                    StatAffixContributionKind.Extra, finalValue, 1, "药香药材"));
+            }
+            else if (sage.DamageHerb == SageDamageHerb.DiffuseSpore)
+            {
+                double baseValue = ValueAt(DiffuseSporeVulnerability, baseRank);
+                double finalValue = baseValue * elixirFactor;
+                damage.Add(new StatAffixContribution(
+                    "角色", itemTitle, "特性", slot, tier, "甘草前调 · 弥散孢子",
+                    $"敌人额外受到的伤害 +{Format(baseValue)}% × 灵药技能效果系数 {Format(elixirFactor)} = +{Format(finalValue)}%（单层，最多 2 层，持续 8 秒）",
+                    StatAffixContributionKind.Extra, finalValue, 1, "药香药材"));
+            }
+
+            if (sage.DefenseHerb == SageDefenseHerb.ToughMoss && sage.HasSummon)
+            {
+                double baseValue = ValueAt(ToughMossReduction, baseRank);
+                double finalValue = Math.Min(60, baseValue * elixirFactor);
+                reduction.Add(new StatAffixContribution(
+                    "角色", itemTitle, "特性", slot, tier, "甘草前调 · 韧苔",
+                    $"存在任意召唤物时额外 -{Format(baseValue)}% 受到的伤害 × 灵药技能效果系数 {Format(elixirFactor)} = -{Format(finalValue)}%（上限 -60%）",
+                    StatAffixContributionKind.Reduction, finalValue, 1, "韧苔减伤"));
+            }
+        }
+
+        // 长生不老药（1800021）：每 5% 临时生命 / 魔力额外 +N% 伤害，上限 +M%
+        int longevityRank = snapshot.RankOf("1800021");
+        if (longevityRank > 0 && sage.TemporaryResourcePercent > 0)
+        {
+            int steps = (int)Math.Floor(sage.TemporaryResourcePercent / 5.0);
+            double perStep = ValueAt(ElixirOfLifeDamagePerStep, longevityRank);
+            double cap = ValueAt(ElixirOfLifeDamageCap, longevityRank);
+            double value = Math.Min(steps * perStep, cap);
+            if (value > 0)
+            {
+                damage.Add(new StatAffixContribution(
+                    "角色", itemTitle, "特性", "60 级", $"Lv.{longevityRank}", "长生不老药 · 临时资源增伤",
+                    $"临时生命 / 魔力 {Format(sage.TemporaryResourcePercent)}% → {steps} 个 5% 档 × 每档额外 +{Format(perStep)}% 伤害 = 额外 +{Format(value)}%（上限 +{Format(cap)}%）",
+                    StatAffixContributionKind.Extra, value, 1, "临时资源增伤"));
+            }
+        }
+
+        // 复调甘草酊（1800032）：特殊药材不受灵药技能效果影响
+        int tinctureRank = snapshot.RankOf("1800032");
+        if (tinctureRank > 0)
+        {
+            if (sage.SpecialHerb == SageSpecialHerb.FairyTear && sage.MaxShield > 0)
+            {
+                double per400 = ValueAt(FairyTearDamagePer400, tinctureRank);
+                double cap = ValueAt(FairyTearDamageCap, tinctureRank);
+                double value = Math.Min(sage.MaxShield / 400.0 * per400, cap);
+                if (value > 0)
+                {
+                    damage.Add(new StatAffixContribution(
+                        "角色", itemTitle, "特性", "75 级", $"Lv.{tinctureRank}", "复调甘草酊 · 妖精的眼泪",
+                        $"最大护盾 {Format(sage.MaxShield)} ÷ 400 × 每 400 护盾额外 +{Format(per400)}% 伤害 = 额外 +{Format(value)}%（上限 +{Format(cap)}%，不受灵药技能效果影响）",
+                        StatAffixContributionKind.Extra, value, 1, "特殊药材"));
+                }
+            }
+            else if (sage.SpecialHerb == SageSpecialHerb.DragonScale)
+            {
+                double extra = ValueAt(DragonScaleExtraDamage, tinctureRank);
+                if (extra > 0)
+                {
+                    damage.Add(new StatAffixContribution(
+                        "角色", itemTitle, "特性", "75 级", $"Lv.{tinctureRank}", "复调甘草酊 · 雷龙的鳞片",
+                        $"击败敌人触发爆炸，额外 +{Format(extra)}% 伤害（不受灵药技能效果影响）",
+                        StatAffixContributionKind.Extra, extra, 1, "特殊药材"));
+                }
+            }
+        }
+
+        if (damage.Count > 0)
+        {
+            map[CalcAffixStatRow.CoreOutput] = new List<StatAffixContribution>(damage);
+            map[CalcAffixStatRow.ExtraDamageBonus] = new List<StatAffixContribution>(damage);
+        }
+
+        if (reduction.Count > 0)
+        {
+            map[CalcAffixStatRow.DamageReduction] = reduction;
+        }
+
+        return map;
     }
 
     /// <summary>判断指定主动技能栏位是否配置了带「灵药」标签的主动技能。</summary>

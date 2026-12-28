@@ -37,6 +37,11 @@ public sealed record HeroTraitSnapshot(
 
     public bool IsAnger => string.Equals(HeroId, "Anger", StringComparison.Ordinal);
 
+    public bool IsSage => string.Equals(HeroId, SageTraitCalculator.HeroId, StringComparison.Ordinal);
+
+    /// <summary>药香师专属配置与技能栏位快照（非药香师为 <c>null</c>）。</summary>
+    public SageTraitSnapshot? Sage { get; init; }
+
     public int RankOf(string traitId)
     {
         foreach (ActiveHeroTrait entry in ActiveTraits)
@@ -104,6 +109,9 @@ public sealed record HeroTraitSnapshot(
             BaseTraitRank = baseRank,
             Rage = state.Rage,
             IsBerserk = state.IsBerserk,
+            Sage = string.Equals(hero.Id, SageTraitCalculator.HeroId, StringComparison.Ordinal)
+                ? SageTraitSnapshot.Capture(state)
+                : null,
         };
     }
 }

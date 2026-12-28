@@ -110,7 +110,8 @@ public static class CalculatorComputation
             list, input.Strength, input.Intelligence, input.Dexterity, input.SelectedSkill, selectedSkillLevel,
             input.Blessings, input.Weapon, traitEffects, luck);
         SurvivalValueResult survival = SurvivalValueCalculator.Calculate(
-            stats[CalcAffixStatRow.Armor].ResultValue, resistances, list, life.RoundedMaxLife + shield.RoundedMaxShield, input.Blessings);
+            stats[CalcAffixStatRow.Armor].ResultValue, resistances, list, life.RoundedMaxLife + shield.RoundedMaxShield,
+            input.Blessings, traitEffects.DamageReduction);
         MonsterMitigationResult monster = MonsterMitigationCalculator.Calculate(
             list, input.MonsterArmor, input.MonsterResistancePercent, input.Blessings);
 

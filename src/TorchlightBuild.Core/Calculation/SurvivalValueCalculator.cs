@@ -146,7 +146,8 @@ public static class SurvivalValueCalculator
         ResistanceCalculationResult resistances,
         BuildAffixList affixList,
         double effectiveLifePool = 0,
-        BlessingSnapshot? blessings = null)
+        BlessingSnapshot? blessings = null,
+        IReadOnlyList<StatAffixContribution>? traitReduction = null)
     {
         ArgumentNullException.ThrowIfNull(resistances);
         ArgumentNullException.ThrowIfNull(affixList);
@@ -250,6 +251,17 @@ public static class SurvivalValueCalculator
                 "配置项", "自身祝福", "祝福", "坚韧祝福", $"{blessings.TenacityStacks} 层", "坚韧祝福",
                 $"每层额外 -{GameConstants.TenacityBlessingDamageReductionPerStackPercent}% 受到的伤害（叠乘）× {blessings.TenacityStacks} 层，承伤系数 0.96^{blessings.TenacityStacks}",
                 StatAffixContributionKind.Reduction, blessings.TenacityDamageReductionPercent, 1, CustomLabel: "祝福"));
+        }
+
+        // 英雄特性提供的通用减伤（如药香师「甘草前调 · 韧苔」）：独立乘区并入 mAll
+        if (traitReduction is { Count: > 0 })
+        {
+            foreach (StatAffixContribution c in traitReduction)
+            {
+                mAll *= Math.Max(0.0, 1.0 - c.TotalValue / 100.0);
+            }
+
+            reductionContributions.AddRange(traitReduction);
         }
 
         var results = new List<SurvivalDamageTypeResult>();

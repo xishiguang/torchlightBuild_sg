@@ -398,6 +398,7 @@ public static class AffixStatCalculator
         Add(map, CalcAffixStatRow.SkillRange, traits.SkillRangePercent);
         Add(map, CalcAffixStatRow.SkillEffectDuration, traits.SkillEffectDurationPercent);
         Add(map, CalcAffixStatRow.DivineGiftCooldownRecoverySpeed, traits.DivineGiftCooldownRecoveryExtra);
+        Add(map, CalcAffixStatRow.DamageReduction, traits.DamageReduction);
     }
 
     /// <summary>构造已勾选祝福的基础效果合成贡献（供对应计算行并入普通百分比 / 额外乘区 / 减伤乘区）。</summary>

@@ -464,6 +464,38 @@
                             </StackPanel>
                         </Grid>
 
+                        <!-- 派生输入：召唤物存在（韧苔）/ 临时资源（长生不老药）/ 最大护盾（妖精的眼泪） -->
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="10" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="10" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                <TextBlock Text="韧苔前置" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" Margin="0,0,0,3" />
+                                <CheckBox IsChecked="{Binding SagePanel.HasSummon, Mode=TwoWay}" Cursor="Hand"
+                                          ToolTip="韧苔「存在任意召唤物时」生效；按当前是否拥有召唤物勾选">
+                                    <TextBlock Text="存在召唤物" FontSize="12" Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
+                                </CheckBox>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="临时生命 / 魔力 %（长生不老药）" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" Margin="0,0,0,3" />
+                                <TextBox Text="{Binding SagePanel.TemporaryResourceText, Mode=TwoWay}"
+                                         Background="{StaticResource Brush.InputBackground}" Foreground="{StaticResource Brush.TextPrimary}"
+                                         BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" Padding="8,5" FontSize="12.5" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="4">
+                                <TextBlock Text="最大护盾（妖精的眼泪）" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" Margin="0,0,0,3" />
+                                <TextBox Text="{Binding SagePanel.MaxShieldText, Mode=TwoWay}"
+                                         Background="{StaticResource Brush.InputBackground}" Foreground="{StaticResource Brush.TextPrimary}"
+                                         BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" Padding="8,5" FontSize="12.5" />
+                            </StackPanel>
+                        </Grid>
+
+                        <TextBlock Text="{Binding SagePanel.CalculationSummaryText}" FontSize="11.5" FontWeight="SemiBold"
+                                   Foreground="{StaticResource Brush.Teal}" TextWrapping="Wrap" Margin="0,0,0,6" />
                         <TextBlock Text="{Binding SagePanel.PreparableHint}" FontSize="11.5" Foreground="{StaticResource Brush.Accent}"
                                    TextWrapping="Wrap" Margin="0,0,0,8" />
 
