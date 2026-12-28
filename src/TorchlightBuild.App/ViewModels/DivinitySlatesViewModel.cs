@@ -7,7 +7,7 @@ namespace TorchlightBuild.App.ViewModels;
 
 /// <summary>
 /// 「神格摆放」：24 格【新神的造像】棋盘。
-/// 选择区为「大类 → 天赋 / 种类 / 类型 → 形状」级联下拉；放置后可点击棋盘石板移除或编辑词条。
+/// 选择区为「大类 → 天赋 / 种类 / 类型」级联下拉，形状改为点击按钮弹出图形卡片（格子示意图 + 旋转图标）选择；放置后可点击棋盘石板移除或编辑词条。
 /// 神格词条数据来自 DivinitySlateDatabase（非传奇 / 核心天赋）与 NetherKingDivinityDatabase（冥王 116 条）。
 /// </summary>
 public sealed class DivinitySlatesViewModel : ObservableObject
@@ -62,6 +62,9 @@ public sealed class DivinitySlatesViewModel : ObservableObject
     private bool _isAffixSummaryExpanded;
     private IReadOnlyList<DivinityEquippedSlateGroupViewModel> _affixSummaryGroups = Array.Empty<DivinityEquippedSlateGroupViewModel>();
     private string _affixSummaryEmptyText = "尚未装备神格石板。";
+
+    private bool _isShapePickerOpen;
+    private IReadOnlyList<DivinityShapeOptionCardViewModel> _shapeCards = Array.Empty<DivinityShapeOptionCardViewModel>();
 
     private bool _isActionModalOpen;
     private DivinityPlacedSlate? _actionPlacement;
@@ -119,6 +122,8 @@ public sealed class DivinitySlatesViewModel : ObservableObject
         OpenAffixEditorCommand = new RelayCommand(OpenAffixEditor, () => ActionCanEditAffixes);
         CloseAffixEditorCommand = new RelayCommand(CloseAffixEditor);
         ClearActiveAffixSlotCommand = new RelayCommand(ClearActiveAffixSlot);
+        OpenShapePickerCommand = new RelayCommand(OpenShapePicker);
+        CloseShapePickerCommand = new RelayCommand(CloseShapePicker);
         InstallAffixCommand = new RelayCommand(parameter =>
         {
             if (parameter is DivinityAffixChoiceViewModel choice)
@@ -188,11 +193,35 @@ public sealed class DivinitySlatesViewModel : ObservableObject
 
             if (SetProperty(ref _selectedShape, value))
             {
+                RefreshShapeCardSelection();
                 RebuildSelectedInfo();
                 RefreshBoardCells();
             }
         }
     }
+
+    /// <summary>形状选择弹窗是否打开（点击形状按钮弹出图形卡片列表，替代原下拉框）。</summary>
+    public bool IsShapePickerOpen
+    {
+        get => _isShapePickerOpen;
+        private set => SetProperty(ref _isShapePickerOpen, value);
+    }
+
+    /// <summary>弹窗内的形状卡片（含格子示意图与石板图标）。</summary>
+    public IReadOnlyList<DivinityShapeOptionCardViewModel> ShapeCards
+    {
+        get => _shapeCards;
+        private set => SetProperty(ref _shapeCards, value);
+    }
+
+    public string ShapePickerTitle => $"选择神格形状 · {_selectedCategory.DisplayText}";
+
+    public string ShapePickerSubtitle =>
+        $"{(_selectedSubtype is null ? string.Empty : _selectedSubtype.DisplayText + " · ")}共 {ShapeCards.Count} 种形状可选";
+
+    public RelayCommand OpenShapePickerCommand { get; }
+
+    public RelayCommand CloseShapePickerCommand { get; }
 
     public string SubtypeLabel => _selectedCategory.Value switch
     {
@@ -575,6 +604,88 @@ public sealed class DivinitySlatesViewModel : ObservableObject
         _selectedShape = options.Count > defaultIndex ? options[defaultIndex] : options.FirstOrDefault();
         OnPropertyChanged(nameof(ShapeOptions));
         OnPropertyChanged(nameof(SelectedShape));
+        RebuildShapeCards();
+        OnPropertyChanged(nameof(ShapePickerTitle));
+        OnPropertyChanged(nameof(ShapePickerSubtitle));
+    }
+
+    private void RebuildShapeCards()
+    {
+        Brush tileBackground = DivinitySlatePalette.EmptyBackground;
+        Brush tileBorder = DivinitySlatePalette.EmptyBorder;
+        ImageSource? typeIcon = null;
+
+        switch (_selectedCategory.Value)
+        {
+            case DivinitySlateKind.NonLegendary when _selectedSubtype?.Value is DivinitySlateTypeDefinition type:
+                tileBackground = DivinitySlatePalette.BackgroundBrush(DivinitySlateKind.NonLegendary, type.Id);
+                tileBorder = DivinitySlatePalette.BorderBrush(DivinitySlateKind.NonLegendary, type.Id);
+                typeIcon = AssetImages.DivinitySlateIcon(type.Icon);
+                break;
+            case DivinitySlateKind.Legendary when _selectedSubtype?.Value is DivinityLegendarySlateDefinition slate:
+                tileBackground = DivinitySlatePalette.BackgroundBrush(DivinitySlateKind.Legendary, "legendary");
+                tileBorder = DivinitySlatePalette.BorderBrush(DivinitySlateKind.Legendary, "legendary");
+                typeIcon = AssetImages.DivinitySlateIcon(slate.Icon);
+                break;
+            case DivinitySlateKind.NetherKing when _selectedSubtype?.Value is DivinityNetherKingTypeSummary summary:
+                tileBackground = DivinitySlatePalette.BackgroundBrush(DivinitySlateKind.NetherKing, summary.Id);
+                tileBorder = DivinitySlatePalette.BorderBrush(DivinitySlateKind.NetherKing, summary.Id);
+                typeIcon = AssetImages.DivinityIcon(summary.Icon);
+                break;
+        }
+
+        var cards = new List<DivinityShapeOptionCardViewModel>(_shapeOptions.Count);
+        foreach (DivinitySelectOptionViewModel option in _shapeOptions)
+        {
+            if (option.Value is not DivinitySlateShape shape)
+            {
+                continue;
+            }
+
+            ImageSource? icon = typeIcon;
+            if (_selectedCategory.Value is DivinitySlateKind.NonLegendary
+                && _selectedSubtype?.Value is DivinitySlateTypeDefinition type
+                && type.Shapes.FirstOrDefault(s =>
+                    s.ShapeId == shape.Id || shape.Id.StartsWith(s.ShapeId + "_r", StringComparison.Ordinal)) is DivinitySlateBaseShape baseShape
+                && !string.IsNullOrEmpty(baseShape.Icon))
+            {
+                icon = AssetImages.DivinitySlateIcon(baseShape.Icon);
+            }
+
+            cards.Add(new DivinityShapeOptionCardViewModel(
+                option, shape, icon, tileBackground, tileBorder, ChooseShapeCard));
+        }
+
+        ShapeCards = cards;
+        RefreshShapeCardSelection();
+    }
+
+    private void RefreshShapeCardSelection()
+    {
+        foreach (DivinityShapeOptionCardViewModel card in ShapeCards)
+        {
+            card.IsSelected = ReferenceEquals(card.Option, _selectedShape);
+        }
+    }
+
+    private void OpenShapePicker()
+    {
+        if (_shapeOptions.Count == 0)
+        {
+            return;
+        }
+
+        IsShapePickerOpen = true;
+        RefreshShapeCardSelection();
+    }
+
+    private void CloseShapePicker() => IsShapePickerOpen = false;
+
+    private void ChooseShapeCard(DivinitySelectOptionViewModel option)
+    {
+        SelectedShape = option;
+        IsShapePickerOpen = false;
+        StatusText = $"已选择形状：{option.DisplayText}（点击棋盘黑色空格放置）。";
     }
 
     private void RebuildSelectedInfo()
@@ -701,7 +812,7 @@ public sealed class DivinitySlatesViewModel : ObservableObject
     /// <summary>鼠标按住已放置石板时进入拖动；空格的点击仍交给原有放置逻辑。</summary>
     public bool BeginSlateDrag(int row, int column)
     {
-        if (_isActionModalOpen || _isAffixEditorOpen)
+        if (_isActionModalOpen || _isAffixEditorOpen || _isShapePickerOpen)
         {
             return false;
         }
@@ -1077,6 +1188,7 @@ public sealed class DivinitySlatesViewModel : ObservableObject
         _actionPlacement = null;
         _isAffixEditorOpen = false;
         _editingPlacement = null;
+        IsShapePickerOpen = false;
         StatusText = "棋盘已清空。";
         OnPropertyChanged(nameof(IsActionModalOpen));
         OnPropertyChanged(nameof(IsAffixEditorOpen));

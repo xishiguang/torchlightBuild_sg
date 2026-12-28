@@ -1376,3 +1376,13 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
 - **Core**：`ResistanceItemResult` 新增只读计算属性 `OverflowValue`（非位置参数，不改动构造签名）。
 - **App（`CalculatorViewModel`）**：四行 `ValueText` 溢出时为 `{Effective}% / {Cap}%（溢出 +{Overflow}%）`，未溢出保持 `{Effective}% / {Cap}%`；溢出时 `ToolTipText` 改为显示未封顶合计 / 当前上限 / 已溢出量说明，明细弹窗 `DetailResultSubText` 同步显示「未封顶合计 X%，已溢出上限 +Y%（溢出部分不生效）」；新增 `_resistanceTipNames` 保存各系提示名称。
 - **测试**：`ResistanceCalculatorTests` 新增 3 项（低于/等于上限为 0、默认与提高后上限的溢出及负向词缀抵消、四系独立计算），全量 **857 项**（合并远端 854 项基线后，Debug / Release 通过），全解 Release 编译 0 警告 0 错误。
+
+## 28. 神格形状改为弹窗图形卡片选择（2026-12-28）
+
+- **需求**：神格 tab 选择神格形状时不再使用下拉选项，改为弹框展示实际形状来选择。
+- **入口与弹窗（App）**：
+  - `DivinitySlatesView.xaml` 右侧「形状」ComboBox 替换为 `OpenShapePickerCommand` 按钮（`DivinityShapePickerButton`），按钮内显示当前形状的旋转图标缩略、`SelectedShape.DisplayText` 与「选择图形 ▾」。
+  - 根 Grid 末尾新增覆盖层弹窗（`IsShapePickerOpen`，`Panel.ZIndex=20`，避免被操作弹窗/词条弹窗遮挡），标题为「选择神格形状 · {大类}」，副标题含当前子类型与候选数；`WrapPanel` 排布 200×196 形状卡片（`DivShapeCardButtonStyle`，鼠标悬停金边、`IsSelected` 时亮金边高亮并显示「当前」徽标），右上角「关闭」按钮。
+  - 每张卡片内容：① `104×104` Canvas 上的格子轮廓示意图（`DivinityShapePreviewTileViewModel`：`Left/Top/Size/Fill/Stroke/DashArray`，通过 `ItemsControl.ItemContainerStyle` 给 `ContentPresenter` 设 `Canvas.Left/Top`，避免默认容器包裹导致定位失效；色块填充取边框色 62% 与深色混合提亮）；② 固定 38×38 容器内的旋转石板图标（`Width=28 Height=38`，旋转后不压文字）；③ 格数与旋转角度、包围盒范围文本。**点击卡片立即执行 `SelectedShape = card.Option`、关闭弹窗并刷新右侧详情与棋盘预览**（沿用本应用词缀候选单击即选惯例）。
+- **示意图细节（Core 几何未改）**：`DivinityShapeOptionCardViewModel` 按 `shape.Cells` 包围盒（`RowCount × ColumnCount`）居中排布方块，步长 `min(28, 100/maxSide)` 使 1 格、6 格直线到 8 格异形比例一致；审判（`IsJudgmentShape`）额外把第 4 个未占用的 `JudgmentMarkedCells` 相对位置画成紫色虚线空框（3 实格 + 1 虚格），直观看出「四选三缺哪一角」。非传奇图标按 `_r` 前缀匹配基础 `DivinitySlateBaseShape.Icon`（或 `type.Icon`），传奇/冥王用各自石板图标。
+- **交互守卫**：弹窗打开时 `BeginSlateDrag` 返回 false；`ClearBoard` 同时关闭形状弹窗；`ShapeOptions` 与 `SelectedShape` 保留（级联重建、默认审判「缺左下」、详情与放置逻辑不变）。单测仍 857 项（改动均在 App 层），已通过 STA 临时宿主渲染冒烟与截图核验。

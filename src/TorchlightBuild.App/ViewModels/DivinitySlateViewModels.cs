@@ -25,6 +25,156 @@ public sealed class DivinitySelectOptionViewModel
     public override string ToString() => DisplayText;
 }
 
+/// <summary>形状示意图中的一个方块（实线=实际占用格；虚线=审判不占用的标记格），位置基于 104×104 画布居中。</summary>
+public sealed class DivinityShapePreviewTileViewModel
+{
+    public DivinityShapePreviewTileViewModel(
+        double left, double top, double size, Brush background, Brush borderBrush, bool isGhost)
+    {
+        Left = left;
+        Top = top;
+        Size = size;
+        Background = background;
+        BorderBrush = borderBrush;
+        IsGhost = isGhost;
+        StrokeThickness = isGhost ? 1.2 : 1.4;
+        DashArray = isGhost ? "2.5,2.5" : string.Empty;
+    }
+
+    public double Left { get; }
+
+    public double Top { get; }
+
+    public double Size { get; }
+
+    public Brush Background { get; }
+
+    public Brush BorderBrush { get; }
+
+    public bool IsGhost { get; }
+
+    public double StrokeThickness { get; }
+
+    public string DashArray { get; }
+}
+
+/// <summary>形状选择弹窗中的一张形状卡片：格子轮廓示意图 + 旋转后的石板图标，点击即选用。</summary>
+public sealed class DivinityShapeOptionCardViewModel : ObservableObject
+{
+    public const double CanvasSize = 104.0;
+
+    private readonly Action<DivinitySelectOptionViewModel> _onSelect;
+    private bool _isSelected;
+
+    private static Brush SolidTileFill(Brush border, Brush fallback)
+    {
+        if (border is SolidColorBrush sc)
+        {
+            Color c = sc.Color;
+            const double k = 0.62;
+            Color mixed = Color.FromRgb(
+                (byte)(c.R * k + 0x14 * (1 - k)),
+                (byte)(c.G * k + 0x1C * (1 - k)),
+                (byte)(c.B * k + 0x2B * (1 - k)));
+            var brush = new SolidColorBrush(mixed);
+            brush.Freeze();
+            return brush;
+        }
+
+        return fallback;
+    }
+
+    public DivinityShapeOptionCardViewModel(
+        DivinitySelectOptionViewModel option,
+        DivinitySlateShape shape,
+        ImageSource? icon,
+        Brush tileBackground,
+        Brush tileBorder,
+        Action<DivinitySelectOptionViewModel> onSelect)
+    {
+        Option = option;
+        Shape = shape;
+        Icon = icon;
+        _onSelect = onSelect;
+
+        Title = option.DisplayText;
+        MetaText = shape.RotationDegrees > 0
+            ? $"{shape.CellCount} 格 · {shape.RotationDegrees}°"
+            : $"{shape.CellCount} 格 · 0°";
+        SubMetaText = $"{shape.RowCount}×{shape.ColumnCount} 范围";
+
+        // 示意图把包围盒（含审判四角间距）居中放在固定画布上，形状之间比例一致。
+        double maxSide = Math.Max(1, Math.Max(shape.RowCount, shape.ColumnCount));
+        double pitch = Math.Min(28.0, 100.0 / maxSide);
+        double size = Math.Max(9.0, pitch - 4.5);
+        double spanWidth = shape.ColumnCount * pitch - 4.5;
+        double spanHeight = shape.RowCount * pitch - 4.5;
+        double offsetX = (CanvasSize - spanWidth) / 2.0;
+        double offsetY = (CanvasSize - spanHeight) / 2.0;
+
+        var occupied = new HashSet<DivinityBoardCell>(shape.Cells);
+        var tiles = new List<DivinityShapePreviewTileViewModel>(shape.Cells.Count + 1);
+        foreach (DivinityBoardCell cell in shape.Cells)
+        {
+            tiles.Add(new DivinityShapePreviewTileViewModel(
+                offsetX + cell.Column * pitch,
+                offsetY + cell.Row * pitch,
+                size,
+                SolidTileFill(tileBorder, tileBackground),
+                tileBorder,
+                isGhost: false));
+        }
+
+        // 审判：四选三时把未占用的第 4 个标记位画成虚线空框，直观看出「缺哪一角」。
+        if (DivinityNetherSlateShapes.IsJudgmentShape(shape.Id))
+        {
+            foreach (DivinityBoardCell marked in DivinityNetherSlateShapes.JudgmentMarkedCells)
+            {
+                var rel = new DivinityBoardCell(
+                    marked.Row - DivinityNetherSlateShapes.JudgmentAnchor.Row,
+                    marked.Column - DivinityNetherSlateShapes.JudgmentAnchor.Column);
+                if (!occupied.Contains(rel))
+                {
+                    tiles.Add(new DivinityShapePreviewTileViewModel(
+                        offsetX + rel.Column * pitch,
+                        offsetY + rel.Row * pitch,
+                        size,
+                        DivinitySlatePalette.EmptyBackground,
+                        DivinitySlatePalette.JudgmentMarkerBorder,
+                        isGhost: true));
+                }
+            }
+        }
+
+        Tiles = tiles;
+        SelectCommand = new RelayCommand(() => _onSelect(Option));
+    }
+
+    public DivinitySelectOptionViewModel Option { get; }
+
+    public DivinitySlateShape Shape { get; }
+
+    public string Title { get; }
+
+    public string MetaText { get; }
+
+    public string SubMetaText { get; }
+
+    public ImageSource? Icon { get; }
+
+    public double IconRotation => Shape.RotationDegrees;
+
+    public IReadOnlyList<DivinityShapePreviewTileViewModel> Tiles { get; }
+
+    public RelayCommand SelectCommand { get; }
+
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set => SetProperty(ref _isSelected, value);
+    }
+}
+
 /// <summary>神格词缀候选项 / 已选项的统一包装（普通神格天赋、核心天赋或冥王天赋点）。</summary>
 public sealed class DivinityAffixChoiceViewModel
 {
