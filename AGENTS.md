@@ -1492,3 +1492,17 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
   - `MaterializeSegments` 中对 `TangleResolver.IsPerActiveTangleSegment(segment)` 的分段乘上 `StackScale = ActiveCount`（`ActiveCount <= 0` 跳过），与祝福 `StackScale` 同链路；因此装备/天赋词缀（如恶意缠绵「每有 1 个激活纠缠，+(150-180) 法术暴击值，暴击时额外 +(18-23)% 伤害」）在「额外伤害加成」「法术暴击率」以及 DPS 的 `ComputeExtraDamageByElement` 与暴击期望中同步按激活纠缠数放大（同来源数值先相加为一个乘区，与祝福层数放大口径一致）。
   - `SupportDamageResolver.Resolve` 新增可选参数 `int activeTangleCount = 1`（默认 1 保持旧调用行为）：含「每有 1 个激活纠缠」的辅助行数值乘 `activeTangleCount` 后作为一个独立乘区计入（纠缠聚势不再只算 1 层），贡献 `TierBadge` 显示 `Lv.X · N 个纠缠`。`CalculatorComputation` 传入 `tangle.ActiveCount`，保证 DPS 与「额外伤害加成」行数值一致。
 - **测试**：新增 `tests/TorchlightBuild.Core.Tests/SupportTangleExtraDamageTests.cs` 3 个 `[Fact]`（法术集中/散射/法术纠缠/多重纠缠并入额外伤害加成行 124.25% 且 DPS 仍为 ×2.2425 不重复计算；纠缠上限封顶 4、额外附着与激活数计算、每激活纠缠词缀暴击值与额外伤害同步放大、哨卫转换不误判；纠缠聚势按 3 个激活纠缠放大为 30% 且同时进 DPS 辅助贡献与额外伤害加成行）。全量 **894 项**（Debug / Release 全部通过）。
+
+## 35. 神格页「已装备词条 · 展开明细」卡片内直接编辑神格（2026-12-28）
+
+- 用户要求：「神格tab调整，可以在展开的神格词条明细里对神格进行编辑」。
+- 在神格页左侧「已装备词条」点击「展开明细 ▾」后，展开面板顶部显示 `AffixSummaryHintText` 操作提示；每块石板卡片（`DivAffixSummaryGroupTemplate`）右上角新增「编辑词条 ▾ / 收起编辑 ▴」与「移除」按钮，卡片下方在绑定 `IsEditorOpen` 的内联编辑区中直接编辑，无需回到棋盘找石板点击弹窗。
+- **内联编辑能力（与原棋盘点击弹窗能力对齐并增强）**：
+  - 槽位芯片横排切换（显示槽位 Label 与当前已选摘要，高亮当前槽位），切换后下方候选列表即时刷新；当前槽位支持搜索过滤（`SearchText` 只在本分组 VM 内重算 `Candidates`，不触发 `RefreshAffixSummary`，输入框不丢焦点）与「清空槽位」（只清当前槽位并同步 `_state.DivinitySlates.SetSelection`）。
+  - 候选列表点击词条按钮即安装到当前槽位（复用与弹窗一致的候选源 `BuildCandidatesForRule`：普通/核心/冥王天赋、复制方向规则，按主技能/规则过滤与搜索；安装前同样做 `CountChoice` + `Cap` 神格生效上限校验，超限时在卡片 `Message` 红字提示且不写入）。安装后通过 `RefreshBoardCells` 同步刷新上方只读词条明细（含复制与上限状态）与棋盘，并向 `BuildState.DivinitySlates` 即时持久化与触发 `NotifyDivinitySlatesChanged()`（计算页与秒伤同步刷新）。
+  - 内联编辑区内保留「大窗口编辑」按钮（复用抽取出的 `OpenAffixEditorForPlacement` 打开原 1020px 侧边槽位大弹窗），方便习惯大窗口搜索的用户。
+  - 审判石板卡片下方直接显示「缺左上 / 缺右上 / 缺左下 / 缺右下」按钮（`BuildJudgmentOptionsForPlacement` + `SetSummaryJudgmentMissingIndex`），点击即调整审判缺口位置。
+  - 没有可编辑槽位的纯效果石板隐藏「编辑词条」按钮，但仍可直接「移除」。
+- **状态保留（`DivinityEquippedSlateGroupViewModel` 改为 `ObservableObject`）**：`DivinityEquippedSlateGroupViewModel` 持有 `PlacementId`、`Slots`、`ActiveSlot`、`IsEditorOpen`、`SearchText`、`Candidates`、`Message`、`JudgmentOptions` 与命令回调；`RefreshAffixSummary()` 重建分组 VM 前按 `PlacementId` 快照旧卡片的 `IsEditorOpen / ActiveSlot.Index / SearchText / Message`，重建后恢复，保证安装/清空词条后内联编辑器不收起、搜索词不丢。`ReloadFromState()` 清空 `_affixSummaryGroups` 旧状态后重建。
+- 验证：App 编译 0 警告 0 错误；临时驱动脚本（`tools/.cache/`，未入库）实测非传奇石板放置 → 展开明细卡片内联编辑器 → 安装候选（state 同步且编辑器保持展开）→ 搜索过滤不重建卡片 VM → 清空指定槽位不影响其他槽位且同步 state → 移除石板清理棋盘与 state，全部通过；Core 全量 **894 项**测试不受影响。
+
