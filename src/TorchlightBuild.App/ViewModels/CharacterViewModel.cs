@@ -144,8 +144,14 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
     /// <summary>共享的构建状态（角色等级经 <see cref="LevelText"/> 校验后写入 <see cref="BuildState.Level"/>）。</summary>
     public BuildState State => _state;
 
-    /// <summary>当前英雄是否为狂人·雷恩「怒火」（显示怒气 / 暴气控件）。</summary>
+    /// <summary>当前英雄是否为狂人·雷恩「怒火」。</summary>
     public bool IsAngerHero => string.Equals(_currentHero.Id, "Anger", StringComparison.Ordinal);
+
+    /// <summary>当前英雄是否为狂人·雷恩「怒影」。</summary>
+    public bool IsSeethingSilhouetteHero => string.Equals(_currentHero.Id, "Seething_Silhouette", StringComparison.Ordinal);
+
+    /// <summary>狂人两系特性共享怒气 / 暴气控件。</summary>
+    public bool IsRageHero => IsAngerHero || IsSeethingSilhouetteHero;
 
     /// <summary>当前怒气值（0 ~ 100）。</summary>
     public double Rage
@@ -181,6 +187,54 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
     }
 
     public string BerserkStateText => _state.IsBerserk ? "暴气中" : "未暴气";
+
+    /// <summary>狂人2·怒影：当前已损生命百分比（0 ~ 99）。</summary>
+    public double MissingLifePercent
+    {
+        get => _state.MissingLifePercent;
+        set
+        {
+            if (Math.Abs(_state.MissingLifePercent - value) < 1e-9)
+            {
+                return;
+            }
+
+            _state.MissingLifePercent = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>狂人2·怒影：本次暴气已持续秒数。</summary>
+    public double BerserkElapsedSeconds
+    {
+        get => _state.BerserkElapsedSeconds;
+        set
+        {
+            if (Math.Abs(_state.BerserkElapsedSeconds - value) < 1e-9)
+            {
+                return;
+            }
+
+            _state.BerserkElapsedSeconds = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>狂人2·怒影：最近 4 秒内获得的怒气。</summary>
+    public double RecentRageGained
+    {
+        get => _state.RecentRageGained;
+        set
+        {
+            if (Math.Abs(_state.RecentRageGained - value) < 1e-9)
+            {
+                return;
+            }
+
+            _state.RecentRageGained = value;
+            OnPropertyChanged();
+        }
+    }
 
     /// <summary>
     /// 角色等级输入文本：仅接受 1 ~ 100 的整数；超出范围或非数字时重置为 90（<see cref="BuildState.DefaultCharacterLevel"/>），
@@ -580,6 +634,24 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
             return;
         }
 
+        if (e.PropertyName == nameof(BuildState.MissingLifePercent))
+        {
+            OnPropertyChanged(nameof(MissingLifePercent));
+            return;
+        }
+
+        if (e.PropertyName == nameof(BuildState.BerserkElapsedSeconds))
+        {
+            OnPropertyChanged(nameof(BerserkElapsedSeconds));
+            return;
+        }
+
+        if (e.PropertyName == nameof(BuildState.RecentRageGained))
+        {
+            OnPropertyChanged(nameof(RecentRageGained));
+            return;
+        }
+
         if (e.PropertyName != nameof(BuildState.Level))
         {
             return;
@@ -638,9 +710,14 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(MechanicBadge));
         OnPropertyChanged(nameof(MechanicHint));
         OnPropertyChanged(nameof(IsAngerHero));
+        OnPropertyChanged(nameof(IsSeethingSilhouetteHero));
+        OnPropertyChanged(nameof(IsRageHero));
         OnPropertyChanged(nameof(Rage));
         OnPropertyChanged(nameof(IsBerserk));
         OnPropertyChanged(nameof(BerserkStateText));
+        OnPropertyChanged(nameof(MissingLifePercent));
+        OnPropertyChanged(nameof(BerserkElapsedSeconds));
+        OnPropertyChanged(nameof(RecentRageGained));
         NotifyMemoryRevivalVisibility();
 
         RefreshMemorySlots();
@@ -679,6 +756,14 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
 
         _state.HeroTraits = _selection;
         OnPropertyChanged(nameof(IsAngerHero));
+        OnPropertyChanged(nameof(IsSeethingSilhouetteHero));
+        OnPropertyChanged(nameof(IsRageHero));
+        OnPropertyChanged(nameof(Rage));
+        OnPropertyChanged(nameof(IsBerserk));
+        OnPropertyChanged(nameof(BerserkStateText));
+        OnPropertyChanged(nameof(MissingLifePercent));
+        OnPropertyChanged(nameof(BerserkElapsedSeconds));
+        OnPropertyChanged(nameof(RecentRageGained));
         RefreshTraitViews();
 
         foreach (HeroOptionViewModel option in Heroes)

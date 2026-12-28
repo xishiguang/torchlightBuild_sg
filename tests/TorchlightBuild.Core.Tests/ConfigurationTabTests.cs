@@ -34,7 +34,7 @@ public class ConfigurationTabTests
         BuildAffixList list = ListOf("每有 1 层聚能祝福，额外 +3% 法术伤害", "拥有坚韧祝福时，额外 +8% 伤害");
         var withNull = AffixStatCalculator.Calculate(list, 0, 0, 0, blessings: null);
         var withDisabledSnapshot = AffixStatCalculator.Calculate(list, 0, 0, 0, blessings: BlessingSnapshot.Capture(state));
-        foreach (CalcAffixStatRow row in Enum.GetValues<CalcAffixStatRow>().Where(r => !AffixStatCalculator.IsBurstStatRow(r)))
+        foreach (CalcAffixStatRow row in Enum.GetValues<CalcAffixStatRow>().Where(r => !AffixStatCalculator.IsSpecialStatRow(r)))
         {
             Assert.Equal(withNull[row].ResultValue, withDisabledSnapshot[row].ResultValue, 9);
             Assert.Equal(withNull[row].Contributions.Count, withDisabledSnapshot[row].Contributions.Count);

@@ -39,6 +39,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private SurvivalValueResult? _lastSurvivalValue;
     private DpsResult? _lastDps;
     private BurstSkillCalculationResult? _lastBurst;
+    private SeethingSpiritCalculationResult? _lastSeething;
     private bool _isDetailOpen;
     private string _detailTitle = string.Empty;
     private Brush _detailAccentBrush = new SolidColorBrush(Colors.Transparent);
@@ -85,6 +86,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private BuildAffixList _lastAffixList = BuildAffixList.Empty;
     private readonly IReadOnlyList<CalculatorStatValueViewModel> _otherOutputStats;
     private readonly List<CalculatorStatValueViewModel> _burstStats = new();
+    private readonly List<CalculatorStatValueViewModel> _seethingStats = new();
     private readonly Dictionary<DetailStatKind, CalculatorStatValueViewModel> _linkedStatVms = new();
     private IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> _statResults = new Dictionary<CalcAffixStatRow, StatAffixResult>();
 
@@ -132,6 +134,12 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         [DetailStatKind.BurstDps] = CalcAffixStatRow.BurstDps,
         [DetailStatKind.BurstArea] = CalcAffixStatRow.BurstArea,
         [DetailStatKind.BurstRageFlow] = CalcAffixStatRow.BurstRageFlow,
+        [DetailStatKind.SeethingPlayerDps] = CalcAffixStatRow.SeethingPlayerDps,
+        [DetailStatKind.SeethingSpiritDps] = CalcAffixStatRow.SeethingSpiritDps,
+        [DetailStatKind.SeethingTotalDps] = CalcAffixStatRow.SeethingTotalDps,
+        [DetailStatKind.SeethingSpiritUptime] = CalcAffixStatRow.SeethingSpiritUptime,
+        [DetailStatKind.SeethingSpiritAttackSpeed] = CalcAffixStatRow.SeethingSpiritAttackSpeed,
+        [DetailStatKind.SeethingRageFlow] = CalcAffixStatRow.SeethingRageFlow,
     };
     private IReadOnlyList<CalculatorSkillOptionViewModel> _skillOptions = Array.Empty<CalculatorSkillOptionViewModel>();
     private CalculatorSkillOptionViewModel? _selectedSkill;
@@ -250,6 +258,12 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         _burstStats.Add(LinkedStat(DetailStatKind.BurstDps, "爆裂 DPS", "#F5BE55", "爆裂 DPS = 爆裂单次期望伤害 × 爆裂触发频率"));
         _burstStats.Add(LinkedStat(DetailStatKind.BurstArea, "爆裂范围加成", "#58C6FF", "爆裂基础范围 3 米；暴怒原罪额外 +200% 爆裂范围"));
         _burstStats.Add(LinkedStat(DetailStatKind.BurstRageFlow, "爆裂怒气收支", "#E8A33D", "暴气状态下基础特性每秒消耗 15 点怒气；义愤填膺改为每秒生成 18~40 点怒气，同时爆裂每次消耗 8~4 点怒气"));
+        _seethingStats.Add(LinkedStat(DetailStatKind.SeethingPlayerDps, "怒影·玩家秒伤", "#F27A4A", "怒影玩家本体最终 DPS（含盛怒玩家增伤 / 献身缴械 / 斗气化形解除缴械）"));
+        _seethingStats.Add(LinkedStat(DetailStatKind.SeethingSpiritDps, "愠怒之灵秒伤", "#E8A33D", "愠怒之灵复制玩家本体后的最终 DPS（含献身灵体增伤 / 盛怒灵体攻速与覆盖率）"));
+        _seethingStats.Add(LinkedStat(DetailStatKind.SeethingTotalDps, "怒影·合计秒伤", "#F5BE55", "玩家自身 DPS + 愠怒之灵 DPS"));
+        _seethingStats.Add(LinkedStat(DetailStatKind.SeethingSpiritUptime, "愠怒之灵覆盖率", "#58D6A4", "献身仪典暴气期间 100%；盛怒之下按灵体持续时间与主技能攻速折算"));
+        _seethingStats.Add(LinkedStat(DetailStatKind.SeethingSpiritAttackSpeed, "愠怒之灵攻速", "#7C8CFF", "完全继承玩家本体攻击速度；盛怒之下额外 -30%"));
+        _seethingStats.Add(LinkedStat(DetailStatKind.SeethingRageFlow, "怒影怒气收支", "#E8A33D", "按当前快照估算的怒气获得 / 消耗 / 净值；不模拟暴气进入退出时间轴"));
         _attackSpeedStat = LinkedStat(DetailStatKind.AttackSpeed, "每秒攻击速度", "#7C8CFF", "每秒攻击速度 = 武器基础攻击速度（武器1 固有「攻击速度」，为空取武器2）×（1 + 攻击速度提高%）× 额外乘区（攻击技能用）");
         _attackCritChanceStat = LinkedStat(DetailStatKind.AttackCritChance, "攻击暴击率", "#F2C94C", "攻击暴击率：由（武器固有暴击值 + 固定攻击/通用暴击值）×（1+暴击值提高%）÷ 100 换算（上限 100%）");
         _attackCritDamageStat = LinkedStat(DetailStatKind.AttackCritDamage, "攻击暴击伤害", "#F2994A", "攻击暴击伤害：基础 150% + 攻击/通用暴击伤害词缀百分点");
@@ -821,6 +835,11 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             items.AddRange(_burstStats);
         }
 
+        if (_lastSeething is not null)
+        {
+            items.AddRange(_seethingStats);
+        }
+
         return items;
     }
 
@@ -1095,6 +1114,12 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         BurstDps,
         BurstArea,
         BurstRageFlow,
+        SeethingPlayerDps,
+        SeethingSpiritDps,
+        SeethingTotalDps,
+        SeethingSpiritUptime,
+        SeethingSpiritAttackSpeed,
+        SeethingRageFlow,
     }
 
     private static bool TryGetBaseFlatIndex(DetailStatKind kind, out int index)
@@ -1138,6 +1163,9 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             or nameof(BuildState.HeroTraits)
             or nameof(BuildState.Rage)
             or nameof(BuildState.IsBerserk)
+            or nameof(BuildState.MissingLifePercent)
+            or nameof(BuildState.BerserkElapsedSeconds)
+            or nameof(BuildState.RecentRageGained)
             or nameof(BuildState.Equipment)
             or nameof(BuildState.Talents)
             or nameof(BuildState.Level)
@@ -1232,6 +1260,8 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         _lastMonsterMitigation = result.MonsterMitigation;
         _lastDps = result.Dps;
         _lastBurst = result.Burst;
+        _lastSeething = result.Seething;
+        _dpsStat.SetName(result.Seething is not null ? "基础秒伤" : "秒伤");
         _statResults = result.StatResults;
         _specialDamage = result.SpecialDamage;
 
@@ -2429,7 +2459,19 @@ public sealed class CalculatorStatValueViewModel : ObservableObject
 
     public string AccentHexValue { get; }
 
-    public string Name { get; }
+    public string Name { get; private set; }
+
+    /// <summary>动态修改行名（怒影生效时把通用「秒伤」标为「基础秒伤」，避免与玩家 / 灵体 / 合计行混淆）。</summary>
+    public void SetName(string name)
+    {
+        if (string.Equals(Name, name, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        Name = name;
+        OnPropertyChanged(nameof(Name));
+    }
 
     public string ValueText
     {

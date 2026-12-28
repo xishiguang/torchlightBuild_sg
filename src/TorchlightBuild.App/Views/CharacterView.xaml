@@ -823,6 +823,7 @@
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
@@ -843,7 +844,7 @@
                         </StackPanel>
 
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"
-                                    Visibility="{Binding IsAngerHero, Converter={StaticResource BoolToVisibility}}">
+                                    Visibility="{Binding IsRageHero, Converter={StaticResource BoolToVisibility}}">
                             <TextBlock Text="怒气" FontSize="11.5" Foreground="{StaticResource Brush.TextSecondary}" VerticalAlignment="Center" Margin="0,0,7,0" />
                             <TextBox Style="{StaticResource LevelBoxStyle}" Width="52" Height="26"
                                      Text="{Binding Rage, UpdateSourceTrigger=PropertyChanged}"
@@ -855,8 +856,32 @@
                         </StackPanel>
                     </Grid>
 
+                    <!-- 狂人2·怒影：已损生命 / 暴气已持续 / 最近 4 秒获得怒气 -->
+                    <StackPanel Grid.Row="1" Margin="0,8,0,0"
+                                Visibility="{Binding IsSeethingSilhouetteHero, Converter={StaticResource BoolToVisibility}}">
+                        <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="已损生命" FontSize="11.5" Foreground="{StaticResource Brush.TextSecondary}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <TextBox Style="{StaticResource LevelBoxStyle}" Width="48" Height="26"
+                                     Text="{Binding MissingLifePercent, UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTip="当前已损生命百分比（0 ~ 99）；用于歇斯底里按已损生命提高攻击伤害" VerticalAlignment="Center"
+                                     AutomationProperties.Name="已损生命百分比输入框" />
+                            <TextBlock Text="%" FontSize="11.5" Foreground="{StaticResource Brush.TextSecondary}" VerticalAlignment="Center" Margin="3,0,14,0" />
+                            <TextBlock Text="暴气已持续" FontSize="11.5" Foreground="{StaticResource Brush.TextSecondary}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <TextBox Style="{StaticResource LevelBoxStyle}" Width="48" Height="26"
+                                     Text="{Binding BerserkElapsedSeconds, UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTip="本次暴气已持续秒数；斗气化形维持 5 秒后不再被缴械并获得 +40% 怒气获取" VerticalAlignment="Center"
+                                     AutomationProperties.Name="暴气持续秒数输入框" />
+                            <TextBlock Text="秒" FontSize="11.5" Foreground="{StaticResource Brush.TextSecondary}" VerticalAlignment="Center" Margin="3,0,14,0" />
+                            <TextBlock Text="最近4秒获得怒气" FontSize="11.5" Foreground="{StaticResource Brush.TextSecondary}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <TextBox Style="{StaticResource LevelBoxStyle}" Width="54" Height="26"
+                                     Text="{Binding RecentRageGained, UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTip="最近 4 秒内获得的怒气；斗气化形每 25 点折算 1 层（最多 4~8 层），每层额外 +5% 伤害" VerticalAlignment="Center"
+                                     AutomationProperties.Name="最近四秒获得怒气输入框" />
+                        </WrapPanel>
+                    </StackPanel>
+
                     <!-- 特性内容 -->
-                    <Grid Grid.Row="1" Margin="0,10,0,0">
+                    <Grid Grid.Row="2" Margin="0,10,0,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="14" />

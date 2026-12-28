@@ -49,6 +49,9 @@ public static class BuildDataTransfer
         snapshot.Character.SelectedTraitIds = state.HeroTraits?.SelectedTraitIds.ToList() ?? new List<string>();
         snapshot.Character.Rage = state.Rage;
         snapshot.Character.IsBerserk = state.IsBerserk;
+        snapshot.Character.MissingLifePercent = state.MissingLifePercent;
+        snapshot.Character.BerserkElapsedSeconds = state.BerserkElapsedSeconds;
+        snapshot.Character.RecentRageGained = state.RecentRageGained;
         foreach (MemoryState memory in state.Memories.All)
         {
             snapshot.Character.Memories.Add(ToMemorySlotSnapshot(memory));
@@ -254,6 +257,7 @@ public static class BuildDataTransfer
         foreach (MemoryState memory in state.Memories.All)
         {
             memory.ClearAffixes();
+            memory.SetRevivalAffix(null);
             memory.SetRarity(MemoryRarity.Rare);
         }
 
@@ -278,6 +282,9 @@ public static class BuildDataTransfer
         state.SelectedHeroId = hero.Id;
         state.Rage = snapshot.Character.Rage;
         state.IsBerserk = snapshot.Character.IsBerserk;
+        state.MissingLifePercent = snapshot.Character.MissingLifePercent;
+        state.BerserkElapsedSeconds = snapshot.Character.BerserkElapsedSeconds;
+        state.RecentRageGained = snapshot.Character.RecentRageGained;
 
         // 追忆（1 / 2 / 3 号槽 + 追忆复苏基础特性追忆 0 号槽）
         foreach (MemorySlotSnapshot memoryDto in snapshot.Character.Memories)
@@ -764,6 +771,7 @@ public static class BuildDataTransfer
             BaseRatio = memory.BaseAffix?.Ratio,
             Inherent = ExportAffixArray(memory.InherentAffixes, MemoryRules.InherentAffixCount),
             Random = ExportAffixArray(memory.RandomAffixes, MemoryRules.RandomAffixCount),
+            RevivalAffixId = memory.RevivalAffix?.Id,
         };
 
     private static void ApplyMemorySlot(
@@ -798,6 +806,19 @@ public static class BuildDataTransfer
 
         ApplyMemoryArray(memory, MemoryAffixSlot.Inherent, memoryDto.Inherent, memoryAffixes, warnings, memory.Kind);
         ApplyMemoryArray(memory, MemoryAffixSlot.Random, memoryDto.Random, memoryAffixes, warnings, memory.Kind);
+
+        if (!string.IsNullOrWhiteSpace(memoryDto.RevivalAffixId))
+        {
+            MemoryRevivalAffixDefinition? revival = MemoryRevivalDatabase.Default.Find(memoryDto.RevivalAffixId);
+            if (revival is null)
+            {
+                warnings.Add($"追忆「{label}」未找到复苏词缀 {memoryDto.RevivalAffixId}，已跳过。");
+            }
+            else
+            {
+                memory.SetRevivalAffix(revival);
+            }
+        }
     }
 
     private static void ApplyMemoryArray(
@@ -914,6 +935,15 @@ public sealed class CharacterSnapshot
 
     /// <summary>是否处于暴气状态（默认 true）。</summary>
     public bool IsBerserk { get; set; } = true;
+
+    /// <summary>狂人2·怒影：当前已损生命百分比（0 ~ 99）。</summary>
+    public double MissingLifePercent { get; set; }
+
+    /// <summary>狂人2·怒影：本次暴气已持续秒数。</summary>
+    public double BerserkElapsedSeconds { get; set; }
+
+    /// <summary>狂人2·怒影：最近 4 秒内获得的怒气。</summary>
+    public double RecentRageGained { get; set; }
 }
 
 public sealed class MemorySlotSnapshot
@@ -924,6 +954,9 @@ public sealed class MemorySlotSnapshot
     public double? BaseRatio { get; set; }
     public List<MemoryAffixEntrySnapshot?>? Inherent { get; set; }
     public List<MemoryAffixEntrySnapshot?>? Random { get; set; }
+
+    /// <summary>该追忆装配的追忆复苏词缀 id；空表示未装配。</summary>
+    public string? RevivalAffixId { get; set; }
 }
 
 public sealed class MemoryAffixEntrySnapshot

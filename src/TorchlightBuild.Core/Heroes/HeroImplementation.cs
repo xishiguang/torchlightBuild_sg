@@ -19,6 +19,7 @@ public static class HeroImplementation
     public static IReadOnlySet<string> ImplementedHeroIds { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
         "Anger",              // 狂人 雷恩 · 怒火（狂人1）
+        "Seething_Silhouette", // 狂人 雷恩 · 怒影（狂人2）
         "Wisdom_of_The_Gods", // 神谕者 希雅 · 众神之伟智
     };
 

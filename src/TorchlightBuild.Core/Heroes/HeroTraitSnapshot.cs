@@ -35,7 +35,21 @@ public sealed record HeroTraitSnapshot(
     /// <summary>是否处于暴气状态。</summary>
     public bool IsBerserk { get; init; } = true;
 
+    /// <summary>狂人2·怒影：当前已损生命百分比（0 ~ 99）。</summary>
+    public double MissingLifePercent { get; init; }
+
+    /// <summary>狂人2·怒影：本次暴气已持续秒数。</summary>
+    public double BerserkElapsedSeconds { get; init; }
+
+    /// <summary>狂人2·怒影：最近 4 秒内获得的怒气。</summary>
+    public double RecentRageGained { get; init; }
+
+    /// <summary>当前已选中的追忆复苏词缀 id（三个英雄追忆中最多一条）；供怒影专属复苏词缀判定。</summary>
+    public string SelectedRevivalAffixId { get; init; } = string.Empty;
+
     public bool IsAnger => string.Equals(HeroId, "Anger", StringComparison.Ordinal);
+
+    public bool IsSeethingSilhouette => string.Equals(HeroId, "Seething_Silhouette", StringComparison.Ordinal);
 
     public bool IsSage => string.Equals(HeroId, SageTraitCalculator.HeroId, StringComparison.Ordinal);
 
@@ -109,6 +123,10 @@ public sealed record HeroTraitSnapshot(
             BaseTraitRank = baseRank,
             Rage = state.Rage,
             IsBerserk = state.IsBerserk,
+            MissingLifePercent = state.MissingLifePercent,
+            BerserkElapsedSeconds = state.BerserkElapsedSeconds,
+            RecentRageGained = state.RecentRageGained,
+            SelectedRevivalAffixId = state.Memories.RevivedMemory?.RevivalAffix?.Id ?? string.Empty,
             Sage = string.Equals(hero.Id, SageTraitCalculator.HeroId, StringComparison.Ordinal)
                 ? SageTraitSnapshot.Capture(state)
                 : null,

@@ -35,7 +35,7 @@ public class AffixStatCalculatorTests
         Assert.Equal(36, results.Count);
         foreach (CalcAffixStatRow row in Enum.GetValues<CalcAffixStatRow>())
         {
-            if (AffixStatCalculator.IsBurstStatRow(row))
+            if (AffixStatCalculator.IsSpecialStatRow(row))
             {
                 continue;
             }
