@@ -31,6 +31,9 @@ public sealed class PactSpiritSlot
     /// <summary>当前装备的战斗契灵；空槽位为 <c>null</c>。</summary>
     public PactSpiritDefinition? PactSpirit { get; internal set; }
 
+    /// <summary>契灵升阶档位（0~3，默认 3 满阶）：0 只取基础外环/进攻强化；1 用升阶奖励第 1 条替换基础外环；2/3 依次追加第 2、3 条升阶奖励。</summary>
+    public int AscensionRank { get; set; } = 3;
+
     public bool IsEmpty => PactSpirit is null;
 
     public string DisplayName => "槽位 " + (Index + 1);

@@ -205,6 +205,39 @@ public static class DpsCalculator
         AffixStatCalculator.ExtraDamageFilterResult extra = AffixStatCalculator.ComputeExtraDamageByElement(list, selectedSkill, blessings, traitEffects);
 
         // 技能等级额外增伤：实际等级超过 20 级时按 21~30 级每级 ×1.10、31 级及以上每级 ×1.08 叠乘（该技能与其召唤物同享）
+        // 主属性点转化为额外伤害：技能标签包含力量 / 敏捷 / 智慧时，对应属性行最终值每点提供 +0.5% 额外伤害（独立乘入额外乘区）
+        double attrStrength = stats.TryGetValue(CalcAffixStatRow.Strength, out StatAffixResult? strStat) ? Math.Max(0, strStat.ResultValue) : 0;
+        double attrDexterity = stats.TryGetValue(CalcAffixStatRow.Dexterity, out StatAffixResult? dexStat) ? Math.Max(0, dexStat.ResultValue) : 0;
+        double attrIntelligence = stats.TryGetValue(CalcAffixStatRow.Intelligence, out StatAffixResult? intStat) ? Math.Max(0, intStat.ResultValue) : 0;
+        double mainAttrPoints = 0;
+        var mainAttrParts = new List<string>();
+        if (selectedSkill.HasTag("力量") && attrStrength > 0)
+        {
+            mainAttrPoints += attrStrength;
+            mainAttrParts.Add($"力量 {FormatNum(attrStrength)}");
+        }
+
+        if (selectedSkill.HasTag("敏捷") && attrDexterity > 0)
+        {
+            mainAttrPoints += attrDexterity;
+            mainAttrParts.Add($"敏捷 {FormatNum(attrDexterity)}");
+        }
+
+        if (selectedSkill.HasTag("智慧") && attrIntelligence > 0)
+        {
+            mainAttrPoints += attrIntelligence;
+            mainAttrParts.Add($"智慧 {FormatNum(attrIntelligence)}");
+        }
+
+        double attributeExtraFactor = 1.0 + GameConstants.DamageBonusPerAttributePoint * mainAttrPoints;
+        double attributeExtraPercent = (attributeExtraFactor - 1.0) * 100.0;
+        var attributeContrib = attributeExtraFactor > 1.0
+            ? new StatAffixContribution(
+                "汇总", "主属性点转化", "属性", "额外伤害", string.Empty, "主属性额外伤害",
+                $"技能主属性（{string.Join(" + ", mainAttrParts)}）合计 {FormatNum(mainAttrPoints)} 点 × 0.5%",
+                StatAffixContributionKind.Extra, attributeExtraPercent, 1, "主属性额外")
+            : null;
+
         double skillLevelFactor = skillLevels?.ExtraDamageFactor ?? 1.0;
         // 影袭 · 幻影：本体 1 次 + 幻影部分（同目标第 1 个 100%、其余 ×0.30，幻影伤害额外乘区）；对全部元素生效。
         // 凋零刺击满层增益仅作用于该技能的腐蚀元素。
@@ -224,7 +257,7 @@ public static class DpsCalculator
             double supportNormalPct = supportDamage is not null && i < supportDamage.ElementNormalPercents.Length
                 ? supportDamage.ElementNormalPercents[i]
                 : 0.0;
-            double extraFactor = (i < extra.Factors.Count ? extra.Factors[i] : 1.0) * supportExtra * galeExtraFactor;
+            double extraFactor = (i < extra.Factors.Count ? extra.Factors[i] : 1.0) * supportExtra * galeExtraFactor * attributeExtraFactor;
             double takenFactor = (monster is not null && i < monster.DamageTakenFactors.Count
                 ? Math.Max(0, monster.DamageTakenFactors[i])
                 : 1.0) * (curseTaken?.TakenFactor ?? 1.0);
@@ -262,6 +295,10 @@ public static class DpsCalculator
             if (Math.Abs(galeExtraFactor - 1.0) > 1e-9 && galeContributions is { Count: > 0 })
             {
                 elementExtraList.AddRange(galeContributions);
+            }
+            if (attributeContrib is not null)
+            {
+                elementExtraList.Add(attributeContrib);
             }
 
             IReadOnlyList<StatAffixContribution> elementExtras = elementExtraList;
@@ -354,6 +391,9 @@ public static class DpsCalculator
                 : string.Empty)
             + (Math.Abs(galeExtraFactor - 1.0) > 1e-9
                 ? $"，狂风：投射物速度加成按比例转为投射物额外伤害乘区 ×{FormatNum(galeExtraFactor)}"
+                : string.Empty)
+            + (attributeContrib is not null
+                ? $"，主属性额外伤害：技能主属性合计 {FormatNum(mainAttrPoints)} 点 × 0.5% = 额外 +{FormatNum(attributeExtraPercent)}%（独立乘区 ×{FormatNum(attributeExtraFactor)}）"
                 : string.Empty)
             + $"，秒伤 = {FormatDps(totalDps)}。";
 

@@ -24,7 +24,7 @@ public static class BlessingSegmentEvaluator
     private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(1);
 
     private static readonly Regex CapAffixPattern = new(
-        @"(?<![\d.])" + NumAlternation + @"\s*层?\s*(?<kind>聚能|坚韧|灵动)\s*祝福层数上限",
+        @"(?<![\d.])" + NumAlternation + @"\s*层?\s*(?<kind>聚能|坚韧|灵动|所有|全部)\s*祝福层数上限",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     private static readonly Regex PerStackPattern = new(
@@ -84,6 +84,12 @@ public static class BlessingSegmentEvaluator
                             case "聚能": focus += delta; break;
                             case "坚韧": tenacity += delta; break;
                             case "灵动": agility += delta; break;
+                            case "所有":
+                            case "全部":
+                                focus += delta;
+                                tenacity += delta;
+                                agility += delta;
+                                break;
                         }
                     }
                 }

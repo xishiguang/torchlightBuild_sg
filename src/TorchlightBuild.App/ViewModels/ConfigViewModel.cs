@@ -34,7 +34,7 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
     private int _focusCap;
     private int _tenacityCap;
     private int _agilityCap;
-    private bool _focusAuto;
+    private bool _focusAuto = true;
     private bool _tenacityAuto;
     private bool _agilityAuto;
     private bool _divineAuto;

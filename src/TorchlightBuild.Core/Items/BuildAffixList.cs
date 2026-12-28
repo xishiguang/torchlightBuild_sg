@@ -659,7 +659,10 @@ public static class BuildAffixListBuilder
 
     // ==================== 契灵 / 宿命 ====================
 
-    /// <summary>契灵基础效果、外环永久节点与尚未被命运替换的内环/中环节点。</summary>
+    /// <summary>
+    /// 契灵（宠物）生效词条：外环/进攻强化（按升阶档位取基础或升阶替换值）、已解锁升阶奖励、未被命运替换的内环/中环节点。
+    /// 外环节点与进攻强化为同一效果不重复计入；Overview 只是类别摘要（无数值），不作为词条行加入；已安装命运由 <see cref="BuildDestinyGroups"/> 另行计入。
+    /// </summary>
     private static IEnumerable<BuildAffixGroup> BuildPactSpiritGroups(BuildState state)
     {
         foreach (PactSpiritSlot slot in state.PactSpiritLoadout.BattleSlots)
@@ -670,21 +673,34 @@ public static class BuildAffixListBuilder
                 continue;
             }
 
+            int rank = Math.Clamp(slot.AscensionRank, 0, 3);
             var lines = new List<BuildAffixLine>();
-            AddPactLines(lines, "基础", definition.Name, definition.Overview);
-            foreach (string modifier in definition.EnhancementModifiers)
-            {
-                AddPactLines(lines, "强化", definition.Name, modifier);
-            }
 
-            foreach (string reward in definition.AscensionRewards)
+            // 升阶奖励第 1 条是基础外环/进攻强化的升阶替换版（如 +5%→+7%），取升阶版时不重复叠加基础版
+            if (rank >= 1 && definition.AscensionRewards.Count >= 1)
             {
-                AddPactLines(lines, "升华", definition.Name, reward);
+                AddPactLines(lines, "外环 · 升阶进攻强化", definition.Name, definition.AscensionRewards[0]);
             }
-
-            if (definition.OuterNode is { } outerNode)
+            else if (definition.OuterNode is { } outerNode)
             {
                 AddPactLines(lines, "外环 · " + outerNode.Name, outerNode.Name, outerNode.EffectLines);
+            }
+            else
+            {
+                foreach (string modifier in definition.EnhancementModifiers)
+                {
+                    AddPactLines(lines, "强化", definition.Name, modifier);
+                }
+            }
+
+            if (rank >= 2 && definition.AscensionRewards.Count >= 2)
+            {
+                AddPactLines(lines, "升阶奖励 · 二阶", definition.Name, definition.AscensionRewards[1]);
+            }
+
+            if (rank >= 3 && definition.AscensionRewards.Count >= 3)
+            {
+                AddPactLines(lines, "升阶奖励 · 三阶", definition.Name, definition.AscensionRewards[2]);
             }
 
             foreach (PactContractNodeDefinition node in definition.GainNodes.Where(n => n.IsInnerNode || n.IsMiddleNode))
@@ -706,7 +722,7 @@ public static class BuildAffixListBuilder
                 SourceTab: PactSpiritSourceTab,
                 SourceBadge: slot.DisplayName,
                 ItemTitle: $"{slot.DisplayName} · {definition.Name}",
-                ItemSubtitle: "契灵基础 + 外环 + 契约盘节点",
+                ItemSubtitle: $"契灵契约盘与升阶词条（升阶档位 {rank}/3）",
                 AccentHex: PactSpiritAccentHex,
                 Lines: lines);
         }

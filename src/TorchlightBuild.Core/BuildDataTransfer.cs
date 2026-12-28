@@ -2,7 +2,10 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using TorchlightBuild.Core.Equipment;
+using TorchlightBuild.Core.Divinities;
 using TorchlightBuild.Core.Heroes;
+using TorchlightBuild.Core.PactSpirits;
+using TorchlightBuild.Core.Prisms;
 using TorchlightBuild.Core.Memories;
 using TorchlightBuild.Core.Skills;
 using TorchlightBuild.Core.Talents;
@@ -184,6 +187,89 @@ public static class BuildDataTransfer
             }
 
             snapshot.Talents.Slots.Add(slotDto);
+        }
+
+        // ---------- 神格棋盘（已放置石板、旋转后形状、词条选择含复制方向） ----------
+        snapshot.DivinitySlates = new List<DivinityPlacedSlateSnapshot>();
+        foreach (DivinityPlacedSlate placement in state.DivinitySlates.Board.Placements)
+        {
+            List<DivinityAffixReference?> selections = state.DivinitySlates.GetSelections(placement.InstanceId);
+            snapshot.DivinitySlates.Add(new DivinityPlacedSlateSnapshot
+            {
+                InstanceId = placement.InstanceId,
+                Kind = placement.Kind,
+                SlateId = placement.SlateId,
+                DisplayName = placement.DisplayName,
+                Icon = placement.Icon,
+                ShapeId = placement.Shape.Id,
+                ShapeName = placement.Shape.Name,
+                ShapeCells = placement.Shape.Cells.ToList(),
+                AnchorRow = placement.AnchorRow,
+                AnchorColumn = placement.AnchorColumn,
+                EffectLines = placement.EffectLines.ToList(),
+                EffectCap = placement.EffectCap,
+                CategoryId = placement.CategoryId,
+                Selections = selections.Select(r => r is null ? null : new DivinityAffixReferenceSnapshot
+                {
+                    Id = r.Id,
+                    Text = r.Text,
+                    TalentKind = r.TalentKind,
+                    NetherKind = r.NetherKind,
+                    Cap = r.Cap,
+                    CoreLevel = r.CoreLevel,
+                    CopyDirection = r.CopyDirection,
+                    SourceLabel = r.SourceLabel,
+                }).ToList(),
+            });
+        }
+
+        // ---------- 契灵（宠物）槽位、升阶档位与宿命安装 ----------
+        snapshot.PactSpirits = new List<PactSpiritSlotSnapshot>();
+        foreach (PactSpiritSlot slot in state.PactSpiritLoadout.BattleSlots)
+        {
+            var slotDto = new PactSpiritSlotSnapshot
+            {
+                SlotIndex = slot.Index,
+                PactSpiritId = slot.PactSpirit?.Id,
+                AscensionRank = Math.Clamp(slot.AscensionRank, 0, 3),
+                UndeterminedFateId = slot.UndeterminedFate?.Id,
+            };
+            foreach (KeyValuePair<int, DestinyDefinition> kv in slot.NodeDestinies)
+            {
+                slotDto.NodeDestinies.Add(new PactSpiritNodeDestinySnapshot { NodeIndex = kv.Key, DestinyId = kv.Value.Id });
+            }
+
+            for (int k = 0; k < slot.ExtraFateSlots.Count; k++)
+            {
+                if (slot.ExtraFateSlots[k] is { } extra)
+                {
+                    slotDto.ExtraDestinies.Add(new PactSpiritExtraDestinySnapshot { ExtraIndex = k, DestinyId = extra.Id });
+                }
+            }
+
+            snapshot.PactSpirits.Add(slotDto);
+        }
+
+        // ---------- 异度棱镜 / 逆像（含校准孔位与安装位置） ----------
+        snapshot.Prisms = new List<PrismInstanceSnapshot>();
+        foreach (bool inverse in new[] { false, true })
+        {
+            if (state.Prisms.Get(inverse) is not { } inst)
+            {
+                continue;
+            }
+
+            snapshot.Prisms.Add(new PrismInstanceSnapshot
+            {
+                IsInverse = inverse,
+                DefinitionId = inst.Definition.Id,
+                IsInstalled = inst.IsInstalled,
+                BoardSlotNumber = inst.BoardSlotNumber,
+                NodeId = inst.NodeId,
+                PrismColumn = inst.PrismColumn,
+                PrismRow = inst.PrismRow,
+                AffixIds = inst.AffixSlots.Select(a => a?.Id).ToList(),
+            });
         }
 
         return snapshot;
@@ -624,6 +710,132 @@ public static class BuildDataTransfer
             }
         }
 
+        // ==================== 5.3 神格棋盘 / 契灵与宿命 / 异度棱镜（旧 JSON 无字段时按原逻辑处理） ====================
+        if (snapshot.DivinitySlates is not null)
+        {
+            state.DivinitySlates.Clear();
+            foreach (DivinityPlacedSlateSnapshot dto in snapshot.DivinitySlates)
+            {
+                DivinitySlateShape? shape = DivinitySlateDatabase.Default.FindShape(dto.ShapeId);
+                if (shape is null && dto.ShapeCells.Count > 0 && !string.IsNullOrWhiteSpace(dto.ShapeId))
+                {
+                    shape = new DivinitySlateShape(dto.ShapeId, string.IsNullOrWhiteSpace(dto.ShapeName) ? dto.ShapeId : dto.ShapeName, dto.ShapeCells);
+                }
+
+                if (shape is null)
+                {
+                    warnings.Add($"神格石板「{dto.DisplayName}」形状缺失，已跳过。");
+                    continue;
+                }
+
+                var request = new DivinitySlatePlacementRequest
+                {
+                    Kind = dto.Kind,
+                    SlateId = dto.SlateId,
+                    DisplayName = dto.DisplayName,
+                    Icon = dto.Icon,
+                    Shape = shape,
+                    EffectLines = dto.EffectLines,
+                    EffectCap = dto.EffectCap,
+                    CategoryId = dto.CategoryId,
+                };
+                if (!state.DivinitySlates.Board.TryPlace(request, dto.AnchorRow, dto.AnchorColumn, out DivinityPlacedSlate? placed, out string? placeReason)
+                    || placed is null)
+                {
+                    warnings.Add($"神格石板「{dto.DisplayName}」摆放失败：{placeReason}");
+                    continue;
+                }
+
+                for (int i = 0; i < dto.Selections.Count; i++)
+                {
+                    DivinityAffixReferenceSnapshot? r = dto.Selections[i];
+                    state.DivinitySlates.SetSelection(
+                        placed.InstanceId,
+                        i,
+                        r is null ? null : new DivinityAffixReference(r.Id, r.Text, r.TalentKind, r.NetherKind, r.Cap, r.CoreLevel, r.CopyDirection, r.SourceLabel));
+                }
+            }
+        }
+
+        if (snapshot.PactSpirits is not null)
+        {
+            state.PactSpiritLoadout.Clear();
+            PactSpiritDatabase pactDb = PactSpiritDatabase.Default;
+            DestinyDatabase destinyDb = DestinyDatabase.Default;
+            foreach (PactSpiritSlotSnapshot dto in snapshot.PactSpirits)
+            {
+                int slotIndex = dto.SlotIndex is >= 0 and < PactSpiritLoadout.MaxBattleSlots
+                    ? dto.SlotIndex
+                    : snapshot.PactSpirits.IndexOf(dto);
+                if (slotIndex < 0 || slotIndex >= PactSpiritLoadout.MaxBattleSlots)
+                {
+                    continue;
+                }
+
+                if (string.IsNullOrWhiteSpace(dto.PactSpiritId) || pactDb.Find(dto.PactSpiritId) is not { IsBattle: true } spirit)
+                {
+                    continue;
+                }
+
+                state.PactSpiritLoadout.SetBattle(slotIndex, spirit);
+                PactSpiritSlot slot = state.PactSpiritLoadout.BattleSlots[slotIndex];
+                slot.AscensionRank = Math.Clamp(dto.AscensionRank, 0, 3);
+
+                if (!string.IsNullOrWhiteSpace(dto.UndeterminedFateId) && destinyDb.Find(dto.UndeterminedFateId) is { } undetermined)
+                {
+                    state.PactSpiritLoadout.InstallUndeterminedFate(slotIndex, undetermined, out _);
+                }
+
+                foreach (PactSpiritNodeDestinySnapshot nd in dto.NodeDestinies)
+                {
+                    if (destinyDb.Find(nd.DestinyId) is { } destiny)
+                    {
+                        state.PactSpiritLoadout.InstallNodeDestiny(slotIndex, nd.NodeIndex, destiny, out _);
+                    }
+                }
+
+                foreach (PactSpiritExtraDestinySnapshot ed in dto.ExtraDestinies)
+                {
+                    if (destinyDb.Find(ed.DestinyId) is { } extraDestiny)
+                    {
+                        state.PactSpiritLoadout.InstallExtraDestiny(slotIndex, ed.ExtraIndex, extraDestiny, out _);
+                    }
+                }
+            }
+        }
+
+        if (snapshot.Prisms is not null)
+        {
+            PrismDatabase prismDb = PrismDatabase.Default;
+            foreach (PrismInstanceSnapshot dto in snapshot.Prisms)
+            {
+                state.Prisms.Remove(dto.IsInverse);
+                if (prismDb.FindPrism(dto.DefinitionId) is not { } prismDef || prismDef.IsInverse != dto.IsInverse)
+                {
+                    warnings.Add($"未找到棱镜定义「{dto.DefinitionId}」，已跳过。");
+                    continue;
+                }
+
+                state.Prisms.Select(dto.IsInverse, prismDef);
+                for (int i = 0; i < dto.AffixIds.Count && i < 3; i++)
+                {
+                    string? affixId = dto.AffixIds[i];
+                    if (!string.IsNullOrWhiteSpace(affixId) && prismDb.FindAffix(affixId) is { } affix)
+                    {
+                        state.Prisms.SetAffix(dto.IsInverse, (PrismAffixSlot)i, affix);
+                    }
+                }
+
+                if (dto.IsInstalled && dto.BoardSlotNumber is { } boardNo && !string.IsNullOrWhiteSpace(dto.NodeId))
+                {
+                    if (!state.Prisms.Install(dto.IsInverse, boardNo, dto.NodeId, dto.PrismColumn, dto.PrismRow))
+                    {
+                        warnings.Add($"棱镜「{prismDef.Name}」安装到天赋板 {boardNo} 失败（原位置可能已被其他棱镜占用）。");
+                    }
+                }
+            }
+        }
+
         // ==================== 5.5 配置项快照（旧 JSON 缺失时保持当前默认值，不覆盖） ====================
         ApplyConfigurationSnapshot(state, snapshot.Configuration);
 
@@ -633,9 +845,19 @@ public static class BuildDataTransfer
         state.NotifyEquipmentChanged();
         state.NotifySkillsChanged();
         state.NotifyTalentsChanged();
-        if (prismChanged || snapshot.Talents.Slots.Count > 0)
+        if (prismChanged || snapshot.Talents.Slots.Count > 0 || snapshot.Prisms is not null)
         {
             state.NotifyPrismsChanged();
+        }
+
+        if (snapshot.DivinitySlates is not null)
+        {
+            state.NotifyDivinitySlatesChanged();
+        }
+
+        if (snapshot.PactSpirits is not null)
+        {
+            state.NotifyPactSpiritLoadoutChanged();
         }
 
         int skillRowsWithMain = Enumerable.Range(0, SkillLoadout.ActiveRowCount).Count(r => state.Skills.GetSkill(false, r) is not null)
@@ -985,6 +1207,81 @@ public sealed class BuildDataSnapshot
 
     /// <summary>配置页战斗状态（祝福勾选与层数、神赐消耗聚能层数、冻伤/麻痹/幸运、近处作战等）；旧模板无此字段时导入不改动配置。</summary>
     public ConfigurationSnapshot? Configuration { get; set; }
+
+    /// <summary>神格棋盘已放置石板与词条选择；为 null（旧模板）时不改动当前棋盘，非 null（含空列表）时清空后恢复。</summary>
+    public List<DivinityPlacedSlateSnapshot>? DivinitySlates { get; set; }
+
+    /// <summary>契灵（宠物）3 个战斗槽位、升阶档位与宿命安装；为 null 时不改动当前契灵，非 null 时清空后恢复。</summary>
+    public List<PactSpiritSlotSnapshot>? PactSpirits { get; set; }
+
+    /// <summary>异度棱镜 / 逆像实例与校准词缀；为 null 时保持原有导入行为（卸下棱镜），非 null 时恢复。</summary>
+    public List<PrismInstanceSnapshot>? Prisms { get; set; }
+}
+
+public sealed class DivinityPlacedSlateSnapshot
+{
+    public string InstanceId { get; set; } = string.Empty;
+    public DivinitySlateKind Kind { get; set; }
+    public string SlateId { get; set; } = string.Empty;
+    public string DisplayName { get; set; } = string.Empty;
+    public string Icon { get; set; } = string.Empty;
+    public string ShapeId { get; set; } = string.Empty;
+    public string ShapeName { get; set; } = string.Empty;
+    public List<DivinityBoardCell> ShapeCells { get; set; } = new();
+    public int AnchorRow { get; set; }
+    public int AnchorColumn { get; set; }
+    public List<string> EffectLines { get; set; } = new();
+    public int? EffectCap { get; set; }
+    public string CategoryId { get; set; } = string.Empty;
+    public List<DivinityAffixReferenceSnapshot?> Selections { get; set; } = new();
+}
+
+public sealed class DivinityAffixReferenceSnapshot
+{
+    public string Id { get; set; } = string.Empty;
+    public string Text { get; set; } = string.Empty;
+    public DivinitySlateTalentKind? TalentKind { get; set; }
+    public NetherKingDivinityAffixKind? NetherKind { get; set; }
+    public int? Cap { get; set; }
+    public int? CoreLevel { get; set; }
+    public DivinityCopyDirection? CopyDirection { get; set; }
+    public string SourceLabel { get; set; } = string.Empty;
+}
+
+public sealed class PactSpiritSlotSnapshot
+{
+    public int SlotIndex { get; set; }
+    public string? PactSpiritId { get; set; }
+    public int AscensionRank { get; set; } = 3;
+    public string? UndeterminedFateId { get; set; }
+    public List<PactSpiritNodeDestinySnapshot> NodeDestinies { get; set; } = new();
+    public List<PactSpiritExtraDestinySnapshot> ExtraDestinies { get; set; } = new();
+}
+
+public sealed class PactSpiritNodeDestinySnapshot
+{
+    public int NodeIndex { get; set; }
+    public string DestinyId { get; set; } = string.Empty;
+}
+
+public sealed class PactSpiritExtraDestinySnapshot
+{
+    /// <summary>扩展命运槽位索引（0 基，对应 ExtraFateSlots 下标）。</summary>
+    public int ExtraIndex { get; set; }
+
+    public string DestinyId { get; set; } = string.Empty;
+}
+
+public sealed class PrismInstanceSnapshot
+{
+    public bool IsInverse { get; set; }
+    public string DefinitionId { get; set; } = string.Empty;
+    public bool IsInstalled { get; set; }
+    public int? BoardSlotNumber { get; set; }
+    public string? NodeId { get; set; }
+    public int PrismColumn { get; set; }
+    public int PrismRow { get; set; }
+    public List<string?> AffixIds { get; set; } = new();
 }
 
 /// <summary>

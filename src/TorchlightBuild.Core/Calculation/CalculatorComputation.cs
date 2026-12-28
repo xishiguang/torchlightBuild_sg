@@ -72,7 +72,17 @@ public static class CalculatorComputation
         ArgumentNullException.ThrowIfNull(input);
 
         BuildAffixList list = input.AffixList;
-        HeroTraitEffects traitEffects = HeroTraitEffectBuilder.Build(input.HeroTraits, list, input.Blessings);
+        // 聚能祝福层数默认按有效层数上限计算（基础 4 + 全部「聚能祝福层数上限」词缀，含公正预言上限转移修正）；
+        // 勾选聚能祝福后即使快照中存有旧层数，也按最大层数参与增伤与满层判定。
+        BlessingCaps rawBlessingCaps = BlessingSegmentEvaluator.ComputeCaps(list);
+        BlessingCaps effectiveBlessingCaps = HeroTraitEffectBuilder.AdjustBlessingCaps(rawBlessingCaps, input.HeroTraits);
+        BlessingSnapshot? blessings = input.Blessings;
+        if (blessings is { IsFocusEnabled: true })
+        {
+            blessings = blessings with { FocusStacks = Math.Max(0, effectiveBlessingCaps.Focus) };
+        }
+
+        HeroTraitEffects traitEffects = HeroTraitEffectBuilder.Build(input.HeroTraits, rawBlessingCaps, blessings);
 
         // 技能等级：面板等级 + 词缀列表中的「+N XX技能等级」加成；超过 20 级的部分提供额外增伤乘区。
         // 辅助技能同样读取词缀等级加成（辅助技能效果数值随等级提升）。
@@ -122,7 +132,7 @@ public static class CalculatorComputation
         DamageLuckState luck = DamageLuckResolver.Resolve(
             list, traitEffects, input.IsDamageLuckyEnabled, input.IsDamageSuperLuckyEnabled, luckTexts);
         BasicFlatDamageResult basicFlat = BasicFlatDamageCalculator.Calculate(
-            list, input.SelectedSkill, selectedSkillLevel, input.Weapon, luck, blessings: input.Blessings, traitEffects: traitEffects);
+            list, input.SelectedSkill, selectedSkillLevel, input.Weapon, luck, blessings: blessings, traitEffects: traitEffects);
         LifeCalculationResult life = LifeCalculator.Calculate(input.Level, list, traitEffects);
         ShieldCalculationResult shield = ShieldCalculator.Calculate(input.Level, list, traitEffects);
         ManaCalculationResult mana = ManaCalculator.Calculate(input.Level, list);
@@ -130,16 +140,16 @@ public static class CalculatorComputation
             && string.Equals(input.HeroTraits.SelectedRevivalAffixId, ZealotOfWarTraitCalculator.SelfBindingId, StringComparison.Ordinal)
             ? -ZealotOfWarTraitCalculator.SelfBindingResistanceCapPenaltyPercent
             : 0;
-        ResistanceCalculationResult resistances = ResistanceCalculator.Calculate(input.Level, list, input.Blessings, extraResistanceCap);
+        ResistanceCalculationResult resistances = ResistanceCalculator.Calculate(input.Level, list, blessings, extraResistanceCap);
         IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats = AffixStatCalculator.Calculate(
             list, input.Strength, input.Intelligence, input.Dexterity, input.SelectedSkill, selectedSkillLevel,
-            input.Blessings, input.Weapon, traitEffects, luck,
+            blessings, input.Weapon, traitEffects, luck,
             supportDamage.ProjectileCountBonus, supportDamage.ProjectileCountContributions);
         SurvivalValueResult survival = SurvivalValueCalculator.Calculate(
             stats[CalcAffixStatRow.Armor].ResultValue, resistances, list, life.RoundedMaxLife + shield.RoundedMaxShield,
-            input.Blessings, traitEffects.DamageReduction, block);
+            blessings, traitEffects.DamageReduction, block);
         MonsterMitigationResult monster = MonsterMitigationCalculator.Calculate(
-            list, input.MonsterArmor, input.MonsterResistancePercent, input.Blessings);
+            list, input.MonsterArmor, input.MonsterResistancePercent, blessings);
 
         // 格挡生存行：由 BlockCalculator 填充，并参与 SurvivalValue 的击中承伤因子。
         var combinedStats = new Dictionary<CalcAffixStatRow, StatAffixResult>(stats)
@@ -151,7 +161,7 @@ public static class CalculatorComputation
         {
             burst = BurstSkillCalculator.Calculate(
                 list, specialSkill, input.HeroTraits, input.Level, input.SelectedSkill,
-                input.Weapon, input.OffhandWeapon, stats, luck, input.Blessings);
+                input.Weapon, input.OffhandWeapon, stats, luck, blessings);
             var merged = new Dictionary<CalcAffixStatRow, StatAffixResult>(stats);
             foreach ((CalcAffixStatRow row, StatAffixResult value) in burst.Rows)
             {
@@ -171,7 +181,7 @@ public static class CalculatorComputation
             input.SelectedSkill, selectedSkillLevel, input.SkillHitMode, actualProjectiles, resolvedSupports);
 
         DpsResult dps = DpsCalculator.Calculate(
-            list, input.SelectedSkill, selectedSkillLevel, input.Weapon, basicFlat, stats, monster, input.Blessings, shot,
+            list, input.SelectedSkill, selectedSkillLevel, input.Weapon, basicFlat, stats, monster, blessings, shot,
             FrostbiteSnapshot.Build(
                 input.IsMonsterFrostbitten,
                 stats[CalcAffixStatRow.FrostbiteValue].ResultValue,

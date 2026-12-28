@@ -7,7 +7,7 @@ namespace TorchlightBuild.Core.Divinities;
 /// </summary>
 public sealed class DivinityAffixReference
 {
-    private DivinityAffixReference(
+    internal DivinityAffixReference(
         string id,
         string text,
         DivinitySlateTalentKind? talentKind,
