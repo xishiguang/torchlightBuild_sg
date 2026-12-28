@@ -138,6 +138,12 @@ public static class ZealotOfWarCalculator
             hasOverheat = true;
         }
 
+        if (snapshot.UseManualHeat)
+        {
+            // 英雄独立变量：手动有效升温层数覆盖自动循环（不改变温度循环 / 覆盖率）。
+            effectiveHeat = Math.Max(0, snapshot.ManualHeatStacks);
+        }
+
         double heatDamagePerStack = values.HasHeat
             ? ZealotOfWarTraitCalculator.HeatDamagePercentAtRank(snapshot.RankOf(ZealotOfWarTraitCalculator.BurnGloryId))
             : 0;
@@ -211,7 +217,7 @@ public static class ZealotOfWarCalculator
         string multiplierText = "×" + Num(multiplier);
         string magazineText = Num(values.MagazineCapacity) + " 发";
         string heatText = values.HasHeat
-            ? $"有效 {Num(effectiveHeat)} 层 / 上限 {Num(heatMax)} 层{(hasRed ? $" / 红温覆盖 {Num(redUptime * 100)}%" : hasOverheat ? " / 过热" : string.Empty)}"
+            ? $"有效 {Num(effectiveHeat)} 层{(snapshot.UseManualHeat ? "（手动）" : string.Empty)} / 上限 {Num(heatMax)} 层{(hasRed ? $" / 红温覆盖 {Num(redUptime * 100)}%" : hasOverheat ? " / 过热" : string.Empty)}"
             : "无升温";
         string fireText = Num(fireUptime * 100.0) + "%";
         string knockbackText = Signed(values.KnockbackDistancePercent) + "% → 伤害 +" + Num(knockbackBonus) + "%";

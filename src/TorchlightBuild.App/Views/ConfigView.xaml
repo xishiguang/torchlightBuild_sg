@@ -7,6 +7,7 @@
              d:DesignHeight="640" d:DesignWidth="1180">
 
     <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
         <Style x:Key="ConfigNumberBoxStyle" TargetType="TextBox" BasedOn="{StaticResource InputBoxStyle}">
             <Setter Property="Width" Value="108" />
             <Setter Property="Padding" Value="8,5" />
@@ -128,30 +129,6 @@
                         </Grid>
                     </Border>
 
-                    <!-- 神赐：默认常驻（特性「众神之伟智」：神赐消耗聚能祝福层数驱动满层额外伤害 / 轮回·告别叠层 / 人造月亮） -->
-                    <Border Style="{StaticResource BlessingBlockStyle}" Margin="0,0,0,12">
-                        <StackPanel>
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <CheckBox IsChecked="{Binding EnableDivineGift, Mode=TwoWay}"
-                                          Cursor="Hand" VerticalAlignment="Center"
-                                          AutomationProperties.Name="神赐生效勾选"
-                                          ToolTip="默认常驻：勾选后按本次神赐消耗的聚能祝福层数计算神赐相关特性增益" />
-                                <TextBlock Text="神赐" FontSize="14" FontWeight="SemiBold"
-                                           Foreground="{StaticResource Brush.TextPrimary}" Margin="8,0,0,0" VerticalAlignment="Center" />
-                                <TextBlock Text="本次消耗聚能祝福" FontSize="13" Foreground="{StaticResource Brush.TextSecondary}" Margin="16,0,0,0" VerticalAlignment="Center" />
-                                <TextBox Style="{StaticResource ConfigNumberBoxStyle}" Width="46" Padding="2,4" Margin="10,0,0,0"
-                                         Text="{Binding DivineGiftStacksText, UpdateSourceTrigger=PropertyChanged}"
-                                         LostFocus="OnConfigInputLostFocus"
-                                         AutomationProperties.Name="神赐消耗聚能祝福层数输入框"
-                                         ToolTip="神赐会消耗所有聚能祝福：默认取聚能祝福上限层数（自动跟随上限）；可手动调低，输入超过上限时按上限计。实际消耗层数 = min(输入值, 当前聚能祝福层数)，未勾选聚能祝福时按 0 层计" />
-                                <TextBlock Text="层" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}" Margin="4,0,0,0" VerticalAlignment="Center" />
-                                <TextBlock Text="{Binding DivineGiftCapText}" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" Margin="12,0,0,0" VerticalAlignment="Center" />
-                            </StackPanel>
-                            <TextBlock Text="{Binding DivineGiftSummaryText}" FontSize="12" Foreground="{StaticResource Brush.TextSecondary}"
-                                       TextWrapping="Wrap" Margin="0,8,0,0" />
-                        </StackPanel>
-                    </Border>
-
                     <!-- 伤害幸运 / 伤害特别幸运：roll 2 次 / 3 次取高期望；外部来源（特性 / 词缀 / 当前技能）授予时锁定勾选 -->
                     <Border Style="{StaticResource BlessingBlockStyle}" Margin="0,0,0,12">
                         <Grid>
@@ -248,7 +225,71 @@
             </Border>
 
             <!-- 右：怪物属性（压缩为一行） -->
-            <Border Grid.Column="2" Style="{StaticResource CardStyle}" Padding="20,18">
+            <StackPanel Grid.Column="2">
+                <!-- 英雄独立变量：按当前选择英雄显示，目前月1神赐 / 枪3热量；后续登记英雄在此扩展 -->
+                <Border Style="{StaticResource CardStyle}" Padding="20,16" Margin="0,0,0,14">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,10">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border Width="4" Height="15" CornerRadius="2" Background="{StaticResource Brush.Teal}" Margin="0,0,9,0" />
+                                <TextBlock Text="{Binding HeroVariablesTitle}" FontSize="16" FontWeight="Bold"
+                                           Foreground="{StaticResource Brush.TitleGold}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Text="{Binding NoHeroVariablesHint}" FontSize="12" Foreground="{StaticResource Brush.TextMuted}"
+                                   TextWrapping="Wrap" Margin="0,0,0,8"
+                                   Visibility="{Binding ShowNoHeroVariables, Converter={StaticResource BoolToVisibility}}" />
+                                <Border Background="{StaticResource Brush.PanelInset}" BorderBrush="{StaticResource Brush.Border}"
+                                        BorderThickness="1" CornerRadius="5" Padding="14,12" Margin="0,0,0,12"
+                                        Visibility="{Binding ShowDivineGiftVariables, Converter={StaticResource BoolToVisibility}}">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <CheckBox IsChecked="{Binding EnableDivineGift, Mode=TwoWay}"
+                                                      Cursor="Hand" VerticalAlignment="Center"
+                                                      AutomationProperties.Name="神赐生效勾选"
+                                                      ToolTip="默认常驻：勾选后按本次神赐消耗的聚能祝福层数计算神赐相关特性增益" />
+                                            <TextBlock Text="神赐" FontSize="14" FontWeight="SemiBold"
+                                                       Foreground="{StaticResource Brush.TextPrimary}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                            <TextBlock Text="本次消耗聚能祝福" FontSize="13" Foreground="{StaticResource Brush.TextSecondary}" Margin="16,0,0,0" VerticalAlignment="Center" />
+                                            <TextBox Style="{StaticResource ConfigNumberBoxStyle}" Width="46" Padding="2,4" Margin="10,0,0,0"
+                                                     Text="{Binding DivineGiftStacksText, UpdateSourceTrigger=PropertyChanged}"
+                                                     LostFocus="OnConfigInputLostFocus"
+                                                     AutomationProperties.Name="神赐消耗聚能祝福层数输入框"
+                                                     ToolTip="神赐会消耗所有聚能祝福：默认取聚能祝福上限层数（自动跟随上限）；可手动调低，输入超过上限时按上限计。实际消耗层数 = min(输入值, 当前聚能祝福层数)，未勾选聚能祝福时按 0 层计" />
+                                            <TextBlock Text="层" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}" Margin="4,0,0,0" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding DivineGiftCapText}" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" Margin="12,0,0,0" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding DivineGiftSummaryText}" FontSize="12" Foreground="{StaticResource Brush.TextSecondary}"
+                                                   TextWrapping="Wrap" Margin="0,8,0,0" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Background="{StaticResource Brush.PanelInset}" BorderBrush="{StaticResource Brush.Border}"
+                                        BorderThickness="1" CornerRadius="5" Padding="14,12" Margin="0,0,0,12"
+                                        Visibility="{Binding ShowHeatVariables, Converter={StaticResource BoolToVisibility}}">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <CheckBox IsChecked="{Binding EnableManualHeat, Mode=TwoWay}"
+                                                      Cursor="Hand" VerticalAlignment="Center"
+                                                      AutomationProperties.Name="枪3手动热量勾选"
+                                                      ToolTip="勾选后用下方有效升温层数覆盖枪3自动温度循环的升温层数；不改变温度循环 / 红温覆盖率。" />
+                                            <TextBlock Text="手动热量" FontSize="14" FontWeight="SemiBold"
+                                                       Foreground="{StaticResource Brush.TextPrimary}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                            <TextBlock Text="有效升温层数" FontSize="13" Foreground="{StaticResource Brush.TextSecondary}" Margin="16,0,0,0" VerticalAlignment="Center" />
+                                            <TextBox Style="{StaticResource ConfigNumberBoxStyle}" Width="66" Padding="2,4" Margin="10,0,0,0"
+                                                     Text="{Binding ManualHeatStacksText, UpdateSourceTrigger=PropertyChanged}"
+                                                     LostFocus="OnConfigInputLostFocus"
+                                                     AutomationProperties.Name="枪3手动热量层数输入框"
+                                                     ToolTip="手动有效升温层数（0 ~ 200）；仅在勾选「手动热量」后生效" />
+                                            <TextBlock Text="层" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}" Margin="4,0,0,0" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding ManualHeatSummaryText}" FontSize="12" Foreground="{StaticResource Brush.TextSecondary}"
+                                                   TextWrapping="Wrap" Margin="0,8,0,0" />
+                                    </StackPanel>
+                                </Border>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource CardStyle}" Padding="20,18">
                 <StackPanel>
                     <Grid Margin="0,0,0,14">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -348,7 +389,8 @@
                     </Border>
 
                 </StackPanel>
-            </Border>
+                </Border>
+            </StackPanel>
         </Grid>
     </Grid>
 </UserControl>

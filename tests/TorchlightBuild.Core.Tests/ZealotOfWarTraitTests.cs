@@ -224,4 +224,17 @@ public class ZealotOfWarTraitTests
         Assert.Empty(zealot.Rows);
         Assert.False(result.StatResults.ContainsKey(CalcAffixStatRow.ZealotFinalDps));
     }
+
+    [Fact]
+    public void ManualHeat_OverridesEffectiveHeatForConfigurationVariable()
+    {
+        BuildState state = NewState();
+        state.UseManualHeat = true;
+        state.ManualHeatStacks = 50;
+        CalculatorComputationResult result = Compute(state, LightningShot);
+        ZealotOfWarCalculationResult zealot = result.Zealot!;
+
+        Assert.Equal(50, zealot.EffectiveHeatStacks, 6);
+        Assert.Contains("手动", result.StatResults[CalcAffixStatRow.ZealotHeat].ValueText);
+    }
 }

@@ -29,6 +29,7 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
     private string _monsterParalysisStacksText;
     private string _deflectionStacksText;
     private string _fortitudeStacksText;
+    private string _manualHeatStacksText;
     private double _paralysisEffectNetPercent;
     private int _focusCap;
     private int _tenacityCap;
@@ -66,6 +67,7 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         _monsterParalysisStacksText = _state.MonsterParalysisStacks.ToString(CultureInfo.InvariantCulture);
         _deflectionStacksText = _state.DeflectionStacks.ToString(CultureInfo.InvariantCulture);
         _fortitudeStacksText = _state.FortitudeStacks.ToString(CultureInfo.InvariantCulture);
+        _manualHeatStacksText = FormatNumber(_state.ManualHeatStacks);
         RefreshLuckLock();
         _state.PropertyChanged += OnStateChanged;
     }
@@ -343,6 +345,74 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
             }
         }
     }
+
+    // ==================== 英雄独立变量 ====================
+
+    /// <summary>当前英雄 id（无英雄时为空）。</summary>
+    private string SelectedHeroId => _state.HeroTraits?.Hero.Id ?? string.Empty;
+
+    /// <summary>是否显示月1「众神之伟智」的神赐变量。</summary>
+    public bool ShowDivineGiftVariables => string.Equals(SelectedHeroId, "Wisdom_of_The_Gods", StringComparison.Ordinal);
+
+    /// <summary>是否显示枪3「战火狂徒」的热量变量。</summary>
+    public bool ShowHeatVariables => string.Equals(SelectedHeroId, "Zealot_of_War", StringComparison.Ordinal);
+
+    /// <summary>当前英雄是否拥有独立变量。</summary>
+    public bool HasHeroVariables => ShowDivineGiftVariables || ShowHeatVariables;
+
+    /// <summary>当前英雄没有独立变量时显示提示。</summary>
+    public bool ShowNoHeroVariables => !HasHeroVariables;
+
+    /// <summary>当前英雄独立变量区标题。</summary>
+    public string HeroVariablesTitle => _state.HeroTraits is { } selection
+        ? $"英雄独立变量 · {selection.Hero.Name} · {selection.Hero.TraitName}"
+        : "英雄独立变量";
+
+    /// <summary>没有独立变量时的提示。</summary>
+    public string NoHeroVariablesHint => "当前英雄没有可配置的独立变量；变量区按所选英雄自动切换，后续登记的英雄同样在此登记可选变量。";
+
+    /// <summary>配置项·枪3：是否手动覆盖有效升温层数。</summary>
+    public bool EnableManualHeat
+    {
+        get => _state.UseManualHeat;
+        set
+        {
+            if (_state.UseManualHeat == value)
+            {
+                return;
+            }
+
+            _state.UseManualHeat = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(ManualHeatSummaryText));
+        }
+    }
+
+    /// <summary>配置项·枪3：手动有效升温层数（0 ~ 200）。</summary>
+    public string ManualHeatStacksText
+    {
+        get => _manualHeatStacksText;
+        set
+        {
+            _manualHeatStacksText = value;
+            if (double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed))
+            {
+                double clamped = Math.Clamp(parsed, 0, 200);
+                if (Math.Abs(_state.ManualHeatStacks - clamped) > 1e-9)
+                {
+                    _state.ManualHeatStacks = clamped;
+                }
+            }
+
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(ManualHeatSummaryText));
+        }
+    }
+
+    /// <summary>枪3 手动热量变量说明。</summary>
+    public string ManualHeatSummaryText => _state.UseManualHeat
+        ? $"手动覆盖生效：枪3 有效升温层数按 {FormatNumber(_state.ManualHeatStacks)} 层参与 45 / 75 级升温伤害与战火永燃攻速；不改变温度循环 / 红温覆盖率。"
+        : "未启用手动热量：枪3 使用自动温度循环（升温满层 / 红温 / 过热按自动温度循环长期期望计算）。";
 
     /// <summary>配置项角色状态：是否停止移动（用于自缚枷锁等“停止移动后”条件）。</summary>
     public bool IsStationary
@@ -808,6 +878,7 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         {
             RefreshCaps(applyToStacks: true);
             RefreshLuckLock();
+            NotifyHeroVariablesChanged();
             return;
         }
 
@@ -820,6 +891,8 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
             }
 
             OnPropertyChanged(nameof(DivineGiftSummaryText));
+            OnPropertyChanged(nameof(EnableManualHeat));
+            OnPropertyChanged(nameof(ManualHeatSummaryText));
             return;
         }
 
@@ -859,6 +932,18 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         {
             RefreshLuckLock();
         }
+    }
+
+    private void NotifyHeroVariablesChanged()
+    {
+        OnPropertyChanged(nameof(ShowDivineGiftVariables));
+        OnPropertyChanged(nameof(ShowHeatVariables));
+        OnPropertyChanged(nameof(HasHeroVariables));
+        OnPropertyChanged(nameof(ShowNoHeroVariables));
+        OnPropertyChanged(nameof(HeroVariablesTitle));
+        OnPropertyChanged(nameof(NoHeroVariablesHint));
+        OnPropertyChanged(nameof(EnableManualHeat));
+        OnPropertyChanged(nameof(ManualHeatSummaryText));
     }
 
     /// <summary>

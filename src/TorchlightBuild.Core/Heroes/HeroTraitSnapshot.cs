@@ -70,6 +70,12 @@ public sealed record HeroTraitSnapshot(
     /// <summary>配置项：是否停止移动（供自缚枷锁等条件使用）。</summary>
     public bool IsStationary { get; init; }
 
+    /// <summary>配置项·英雄独立变量（枪3）：是否手动覆盖有效升温层数。</summary>
+    public bool UseManualHeat { get; init; }
+
+    /// <summary>配置项·英雄独立变量（枪3）：手动有效升温层数。</summary>
+    public double ManualHeatStacks { get; init; }
+
     /// <summary>枪1：当前全部技能栏已装配的华贵辅助数量（包含主动 / 被动栏全部辅助槽）。</summary>
     public int MagnificentSupportCount { get; init; }
 
@@ -186,6 +192,8 @@ public sealed record HeroTraitSnapshot(
             DeflectionStacks = state.DeflectionStacks,
             FortitudeStacks = state.FortitudeStacks,
             IsStationary = state.IsStationary,
+            UseManualHeat = state.UseManualHeat,
+            ManualHeatStacks = state.ManualHeatStacks,
             MagnificentSupportCount = magnificentSupportCount,
             NobleSupportCount = nobleSupportCount,
             Sage = string.Equals(hero.Id, SageTraitCalculator.HeroId, StringComparison.Ordinal)
