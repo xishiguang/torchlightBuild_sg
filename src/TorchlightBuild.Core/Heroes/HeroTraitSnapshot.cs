@@ -1,4 +1,5 @@
 using TorchlightBuild.Core.Memories;
+using TorchlightBuild.Core.Skills;
 using TorchlightBuild.Core.Talents;
 
 namespace TorchlightBuild.Core.Heroes;
@@ -51,6 +52,14 @@ public sealed record HeroTraitSnapshot(
     public bool IsAnger => string.Equals(HeroId, "Anger", StringComparison.Ordinal);
 
     public bool IsSeethingSilhouette => string.Equals(HeroId, "Seething_Silhouette", StringComparison.Ordinal);
+
+    public bool IsRangerOfGlory => string.Equals(HeroId, "Ranger_of_Glory", StringComparison.Ordinal);
+
+    /// <summary>枪1：当前全部技能栏已装配的华贵辅助数量（包含主动 / 被动栏全部辅助槽）。</summary>
+    public int MagnificentSupportCount { get; init; }
+
+    /// <summary>枪1：当前全部技能栏已装配的崇高辅助数量（包含主动 / 被动栏全部辅助槽）。</summary>
+    public int NobleSupportCount { get; init; }
 
     public bool IsSage => string.Equals(HeroId, SageTraitCalculator.HeroId, StringComparison.Ordinal);
 
@@ -113,6 +122,34 @@ public sealed record HeroTraitSnapshot(
         MemoryRevivalAffixDefinition? revival = state.Memories.RevivedMemory?.RevivalAffix;
         bool revivalUsable = revival is not null && MemoryRevivalRules.IsUsableBy(revival, hero.Name, hero.TraitName);
 
+        int nobleSupportCount = 0;
+        int magnificentSupportCount = 0;
+        for (int pass = 0; pass < 2; pass++)
+        {
+            bool isPassive = pass == 1;
+            int rowCount = isPassive ? SkillLoadout.PassiveRowCount : SkillLoadout.ActiveRowCount;
+            for (int row = 0; row < rowCount; row++)
+            {
+                for (int slot = 0; slot < SkillLoadout.SupportSlotCount; slot++)
+                {
+                    string? supportId = state.Skills.GetSupport(isPassive, row, slot);
+                    if (string.IsNullOrEmpty(supportId) || SkillDatabase.Default.Find(supportId) is not { Kind: SkillKind.Support } support)
+                    {
+                        continue;
+                    }
+
+                    if (support.IsNobleSupport)
+                    {
+                        nobleSupportCount++;
+                    }
+                    else if (support.IsMagnificentSupport)
+                    {
+                        magnificentSupportCount++;
+                    }
+                }
+            }
+        }
+
         return new HeroTraitSnapshot(
             $"英雄特性 · {hero.DisplayName}",
             active,
@@ -131,6 +168,8 @@ public sealed record HeroTraitSnapshot(
             BerserkElapsedSeconds = state.BerserkElapsedSeconds,
             RecentRageGained = state.RecentRageGained,
             SelectedRevivalAffixId = revivalUsable ? revival!.Id : string.Empty,
+            MagnificentSupportCount = magnificentSupportCount,
+            NobleSupportCount = nobleSupportCount,
             Sage = string.Equals(hero.Id, SageTraitCalculator.HeroId, StringComparison.Ordinal)
                 ? SageTraitSnapshot.Capture(state)
                 : null,

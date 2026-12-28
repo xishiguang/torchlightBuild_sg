@@ -67,4 +67,30 @@ public class HeroTraitParsingTests
             c => c.CustomLabel == "献身仪典" && c.Value == -30);
         Assert.DoesNotContain(stats[CalcAffixStatRow.MoveSpeed].Contributions, c => c.Value > 1000);
     }
+
+    [Fact]
+    public void RangerOfGlory_Trait_Text_OnlyUses_Intended_Contributions()
+    {
+        var state = new BuildState { SelectedHeroId = "Ranger_of_Glory" };
+        Hero hero = HeroDatabase.Default.Find("Ranger_of_Glory")!;
+        var selection = new HeroTraitSelection(hero, 90, state.IsMemoryCarried);
+        selection.SelectDefaults();
+        state.HeroTraits = selection;
+
+        BuildAffixList list = BuildAffixListBuilder.Build(state);
+        BuildAffixGroup traitGroup = Assert.Single(list.Groups, g => g.SourceBadge == "特性");
+        Assert.Contains(traitGroup.Lines, l => l.Text.Contains("初始弹匣容量", StringComparison.Ordinal));
+        Assert.All(traitGroup.Lines, l => Assert.False(l.IncludeInCalculation));
+
+        IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats =
+            AffixStatCalculator.Calculate(state, list);
+
+        // 枪1 的特性文本不能被通用正则误算成伤害 / 攻速 / 范围；专项行由 RangerOfGloryCalculator 填充。
+        Assert.DoesNotContain(stats[CalcAffixStatRow.DamageBonus].Contributions,
+            c => c.ItemTitle.Contains("英雄特性 · 圣枪", StringComparison.Ordinal));
+        Assert.DoesNotContain(stats[CalcAffixStatRow.AttackSpeed].Contributions,
+            c => c.ItemTitle.Contains("英雄特性 · 圣枪", StringComparison.Ordinal));
+        Assert.DoesNotContain(stats[CalcAffixStatRow.SkillRange].Contributions,
+            c => c.ItemTitle.Contains("英雄特性 · 圣枪", StringComparison.Ordinal));
+    }
 }
