@@ -311,33 +311,6 @@
             </Setter>
         </Style>
 
-        <Style x:Key="DivSummarySlotChipStyle" TargetType="ListBoxItem">
-            <Setter Property="Focusable" Value="False" />
-            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-            <Setter Property="Margin" Value="0,0,5,5" />
-            <Setter Property="Padding" Value="0" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ListBoxItem">
-                        <Border x:Name="Bd" Background="#101825" BorderBrush="#2B374B" BorderThickness="1"
-                                CornerRadius="5" Padding="8,4">
-                            <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="#B99A57" />
-                            </Trigger>
-                            <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="#E8C26A" />
-                                <Setter TargetName="Bd" Property="Background" Value="#223047" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
         <Style x:Key="DivJudgmentOptionButtonStyle" TargetType="Button" BasedOn="{StaticResource DivSmallButtonStyle}">
             <Setter Property="Padding" Value="14,6" />
             <Setter Property="Margin" Value="0,0,6,6" />
@@ -370,13 +343,13 @@
                                        TextWrapping="Wrap" Margin="0,2,0,0" />
                         </StackPanel>
                         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top">
-                            <Button Content="{Binding EditorToggleText}" Style="{StaticResource DivSmallButtonStyle}"
-                                    Padding="8,2" FontSize="10.5" Margin="0,0,6,0"
-                                    Command="{Binding ToggleEditorCommand}"
+                            <Button Content="编辑词条" Style="{StaticResource DivSmallButtonStyle}"
+                                    Padding="10,3" FontSize="10.5" Margin="0,0,6,0"
+                                    Command="{Binding EditAffixesCommand}"
                                     Visibility="{Binding CanEditAffixes, Converter={StaticResource BoolToVisibility}}"
-                                    ToolTip="在当前词条明细内展开槽位编辑器，直接更换或清空词缀" />
+                                    ToolTip="打开与左侧棋盘一致的词条编辑弹窗" />
                             <Button Content="移除" Style="{StaticResource DivSmallButtonStyle}"
-                                    Padding="8,2" FontSize="10.5"
+                                    Padding="10,3" FontSize="10.5"
                                     Command="{Binding RemovePlacementCommand}"
                                     ToolTip="从棋盘移除这块神格石板" />
                         </StackPanel>
@@ -399,110 +372,7 @@
                         </TextBlock.Style>
                     </TextBlock>
 
-                    <!-- 卡片内联编辑器：直接在展开的神格词条明细里编辑 -->
-                    <Border Background="#0B121D" BorderBrush="#B99A57" BorderThickness="1" CornerRadius="6"
-                            Padding="8,7" Margin="0,8,0,2"
-                            Visibility="{Binding IsEditorOpen, Converter={StaticResource BoolToVisibility}}">
-                        <StackPanel>
-                            <TextBlock Text="点击槽位切换，点击下方候选词条直接安装；当前槽位可搜索与清空"
-                                       FontSize="9.5" Foreground="#8C96AB" Margin="0,0,0,6" />
-
-                            <ListBox ItemsSource="{Binding Slots}" SelectedItem="{Binding ActiveSlot, Mode=TwoWay}"
-                                     ItemContainerStyle="{StaticResource DivSummarySlotChipStyle}"
-                                     Background="Transparent" BorderThickness="0" Padding="0"
-                                     Focusable="False"
-                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                     ScrollViewer.VerticalScrollBarVisibility="Disabled">
-                                <ListBox.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <WrapPanel Orientation="Horizontal" />
-                                    </ItemsPanelTemplate>
-                                </ListBox.ItemsPanel>
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate>
-                                        <StackPanel>
-                                            <TextBlock Text="{Binding Label}" FontSize="10.5" FontWeight="SemiBold" Foreground="#ECEFF6" />
-                                            <TextBlock Text="{Binding SelectedText}" FontSize="9.5" Foreground="#B9C3D6"
-                                                       MaxWidth="155" TextTrimming="CharacterEllipsis" Margin="0,1,0,0" />
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
-
-                            <Grid Margin="0,3,0,5">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,6,0">
-                                    <TextBlock FontSize="10.5" FontWeight="SemiBold" Foreground="#ECEFF6">
-                                        <Run Text="{Binding ActiveSlotLabel, Mode=OneWay}" />
-                                        <Run Text="{Binding ActiveSlotHint, Mode=OneWay}" FontWeight="Normal" Foreground="#8C96AB" FontSize="9.5" />
-                                    </TextBlock>
-                                </StackPanel>
-                                <TextBox Grid.Column="1" Width="170" Height="27" Padding="7,3" Margin="0,0,6,0"
-                                         VerticalAlignment="Center" FontSize="11"
-                                         Style="{StaticResource InputBoxStyle}"
-                                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
-                                         ToolTip="搜索词条 / 来源 / 分类 / id"
-                                         AutomationProperties.Name="明细内联搜索词条" />
-                                <Button Grid.Column="2" Content="清空槽位" Style="{StaticResource DivSmallButtonStyle}"
-                                        Padding="8,2" FontSize="10.5" VerticalAlignment="Center"
-                                        Command="{Binding ClearActiveSlotCommand}" />
-                            </Grid>
-
-                            <ListBox ItemsSource="{Binding Candidates}" MaxHeight="180"
-                                     Background="Transparent" BorderThickness="0"
-                                     VirtualizingPanel.IsVirtualizing="True"
-                                     VirtualizingPanel.VirtualizationMode="Recycling"
-                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                     ScrollViewer.VerticalScrollBarVisibility="Auto">
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate>
-                                        <Button Style="{StaticResource DivAffixPickButtonStyle}" Padding="8,5" Margin="0,0,0,4"
-                                                Command="{Binding DataContext.InstallCandidateCommand, RelativeSource={RelativeSource AncestorType={x:Type ListBox}}}"
-                                                CommandParameter="{Binding}">
-                                            <StackPanel>
-                                                <WrapPanel Orientation="Horizontal">
-                                                    <Border Background="#1E2A3D" CornerRadius="4" Padding="5,0" Margin="0,0,5,0">
-                                                        <TextBlock Text="{Binding KindLabel}" FontSize="9" Foreground="#E8C26A" />
-                                                    </Border>
-                                                    <Border Background="#2A1F2E" CornerRadius="4" Padding="5,0" Margin="0,0,5,0"
-                                                            Visibility="{Binding HasCap, Converter={StaticResource BoolToVisibility}}">
-                                                        <TextBlock Text="{Binding CapText}" FontSize="9" Foreground="#FFB3B3" />
-                                                    </Border>
-                                                    <TextBlock Text="{Binding SourceLabel}" FontSize="9" Foreground="#8C96AB" />
-                                                </WrapPanel>
-                                                <TextBlock Text="{Binding Text}" FontSize="10.5" Foreground="#D5DCE8"
-                                                           TextWrapping="Wrap" Margin="0,3,0,0" />
-                                            </StackPanel>
-                                        </Button>
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
-
-                            <TextBlock Text="没有匹配的候选词条（可更换搜索词或切换上方槽位）" FontSize="10" Foreground="#8C96AB"
-                                       Margin="0,2,0,2"
-                                       Visibility="{Binding HasNoCandidates, Converter={StaticResource BoolToVisibility}}" />
-
-                            <Grid Margin="0,2,0,0">
-                                <TextBlock Text="{Binding Message}" FontSize="10" Foreground="#FF9A9A"
-                                           TextWrapping="Wrap" Margin="0,0,90,0" />
-                                <TextBlock Text="{Binding CandidateCountText}" FontSize="9.5" Foreground="#8C96AB"
-                                           HorizontalAlignment="Right" VerticalAlignment="Top" />
-                            </Grid>
-
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,4,0,0">
-                                <Button Content="大窗口编辑" Style="{StaticResource DivSmallButtonStyle}"
-                                        Padding="8,2" FontSize="10"
-                                        Command="{Binding OpenModalEditorCommand}"
-                                        ToolTip="打开侧边槽位列表的大窗口词条编辑弹窗" />
-                            </StackPanel>
-                        </StackPanel>
-                    </Border>
-
-                    <!-- 审判石板：展开编辑时也可直接调整缺口位置 -->
+                    <!-- 审判石板：可直接调整缺口位置 -->
                     <StackPanel Margin="0,6,0,0"
                                 Visibility="{Binding CanAdjustJudgment, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock Text="审判缺口位置（点击调整）：" FontSize="9.5" Foreground="#C9D4E8" Margin="0,0,0,3" />

@@ -386,22 +386,9 @@ public sealed class DivinityAffixLineViewModel
     public bool IsIneffective { get; }
 }
 
-/// <summary>“已装备词条”明细中的一块石板；展开明细后可直接在卡片内切换槽位、搜索并安装 / 清空词条、移除石板或调整审判位置。</summary>
-public sealed class DivinityEquippedSlateGroupViewModel : ObservableObject
+/// <summary>“已装备词条”明细中的一块石板；点击「编辑词条」打开与棋盘一致的词条编辑弹窗。</summary>
+public sealed class DivinityEquippedSlateGroupViewModel
 {
-    private readonly IReadOnlyList<DivinitySlateAffixSlotRule> _rules;
-    private readonly Func<DivinityPlacedSlate, DivinitySlateAffixSlotRule, string, IReadOnlyList<DivinityAffixChoiceViewModel>> _candidateProvider;
-    private readonly Func<DivinityEquippedSlateGroupViewModel, int, DivinityAffixChoiceViewModel, string?> _onInstall;
-    private readonly Action<DivinityEquippedSlateGroupViewModel, int> _onClearSlot;
-    private readonly Action<DivinityEquippedSlateGroupViewModel> _onRemove;
-    private readonly Action<DivinityEquippedSlateGroupViewModel> _onOpenModalEditor;
-
-    private bool _isEditorOpen;
-    private DivinitySlateAffixSlotViewModel? _activeSlot;
-    private string _searchText;
-    private IReadOnlyList<DivinityAffixChoiceViewModel> _candidates = Array.Empty<DivinityAffixChoiceViewModel>();
-    private string _message;
-
     public DivinityEquippedSlateGroupViewModel(
         string title,
         string subtitle,
@@ -409,18 +396,10 @@ public sealed class DivinityEquippedSlateGroupViewModel : ObservableObject
         IReadOnlyList<DivinityAffixLineViewModel> lines,
         string emptyText,
         DivinityPlacedSlate placement,
-        IReadOnlyList<DivinitySlateAffixSlotRule> rules,
-        IReadOnlyList<DivinityAffixChoiceViewModel?> selections,
-        Func<DivinityPlacedSlate, DivinitySlateAffixSlotRule, string, IReadOnlyList<DivinityAffixChoiceViewModel>> candidateProvider,
-        Func<DivinityEquippedSlateGroupViewModel, int, DivinityAffixChoiceViewModel, string?> onInstall,
-        Action<DivinityEquippedSlateGroupViewModel, int> onClearSlot,
+        bool canEditAffixes,
+        Action<DivinityEquippedSlateGroupViewModel> onEditAffixes,
         Action<DivinityEquippedSlateGroupViewModel> onRemove,
-        Action<DivinityEquippedSlateGroupViewModel> onOpenModalEditor,
-        IReadOnlyList<DivinityJudgmentPositionOptionViewModel> judgmentOptions,
-        bool initialEditorOpen = false,
-        int? initialActiveSlotIndex = null,
-        string initialSearchText = "",
-        string initialMessage = "")
+        IReadOnlyList<DivinityJudgmentPositionOptionViewModel> judgmentOptions)
     {
         Title = title;
         Subtitle = subtitle;
@@ -428,53 +407,10 @@ public sealed class DivinityEquippedSlateGroupViewModel : ObservableObject
         Lines = lines;
         EmptyText = emptyText;
         Placement = placement;
-        _rules = rules ?? Array.Empty<DivinitySlateAffixSlotRule>();
-        _candidateProvider = candidateProvider;
-        _onInstall = onInstall;
-        _onClearSlot = onClearSlot;
-        _onRemove = onRemove;
-        _onOpenModalEditor = onOpenModalEditor;
-        JudgmentOptions = judgmentOptions ?? Array.Empty<DivinityJudgmentPositionOptionViewModel>();
-
-        var slots = new List<DivinitySlateAffixSlotViewModel>(_rules.Count);
-        for (int i = 0; i < _rules.Count; i++)
-        {
-            var slot = new DivinitySlateAffixSlotViewModel(_rules[i].Index, _rules[i].Label, _rules[i].Hint);
-            slot.SetChoice(i < selections.Count ? selections[i] : null);
-            slots.Add(slot);
-        }
-
-        Slots = slots;
-        _isEditorOpen = initialEditorOpen && CanEditAffixes;
-        _activeSlot = Slots.FirstOrDefault(s => initialActiveSlotIndex is int idx && s.Index == idx)
-            ?? Slots.FirstOrDefault();
-        _searchText = initialSearchText ?? string.Empty;
-        _message = initialMessage ?? string.Empty;
-
-        ToggleEditorCommand = new RelayCommand(() => IsEditorOpen = !IsEditorOpen);
-        ClearActiveSlotCommand = new RelayCommand(
-            () =>
-            {
-                if (ActiveSlot is null) return;
-                Message = string.Empty;
-                _onClearSlot(this, ActiveSlot.Index);
-            },
-            () => ActiveSlot?.HasSelection == true);
-        InstallCandidateCommand = new RelayCommand(
-            param =>
-            {
-                if (param is DivinityAffixChoiceViewModel choice && ActiveSlot is not null)
-                {
-                    Message = _onInstall(this, ActiveSlot.Index, choice) ?? string.Empty;
-                }
-            });
-        RemovePlacementCommand = new RelayCommand(() => _onRemove(this));
-        OpenModalEditorCommand = new RelayCommand(() => _onOpenModalEditor(this));
-
-        if (_isEditorOpen)
-        {
-            ReloadCandidates();
-        }
+        CanEditAffixes = canEditAffixes;
+        JudgmentOptions = judgmentOptions;
+        EditAffixesCommand = new RelayCommand(() => onEditAffixes(this));
+        RemovePlacementCommand = new RelayCommand(() => onRemove(this));
     }
 
     public string PlacementId => Placement.InstanceId;
@@ -495,118 +431,15 @@ public sealed class DivinityEquippedSlateGroupViewModel : ObservableObject
 
     public bool ShowEmptyText => Lines.Count == 0;
 
-    public bool CanEditAffixes => _rules.Count > 0;
+    public bool CanEditAffixes { get; }
 
     public bool CanAdjustJudgment => JudgmentOptions.Count > 0;
 
     public IReadOnlyList<DivinityJudgmentPositionOptionViewModel> JudgmentOptions { get; }
 
-    public IReadOnlyList<DivinitySlateAffixSlotViewModel> Slots { get; }
-
-    public DivinitySlateAffixSlotViewModel? ActiveSlot
-    {
-        get => _activeSlot;
-        set
-        {
-            if (SetProperty(ref _activeSlot, value))
-            {
-                OnPropertyChanged(nameof(ActiveSlotLabel));
-                OnPropertyChanged(nameof(ActiveSlotHint));
-                ClearActiveSlotCommand.RaiseCanExecuteChanged();
-                ReloadCandidates();
-            }
-        }
-    }
-
-    public string ActiveSlotLabel => ActiveSlot?.Label ?? string.Empty;
-
-    public string ActiveSlotHint => ActiveSlot?.Hint ?? string.Empty;
-
-    public bool IsEditorOpen
-    {
-        get => _isEditorOpen;
-        set
-        {
-            if (!CanEditAffixes && value)
-            {
-                return;
-            }
-
-            if (SetProperty(ref _isEditorOpen, value))
-            {
-                OnPropertyChanged(nameof(EditorToggleText));
-                if (value)
-                {
-                    ActiveSlot ??= Slots.FirstOrDefault();
-                    ReloadCandidates();
-                }
-                else
-                {
-                    Candidates = Array.Empty<DivinityAffixChoiceViewModel>();
-                    Message = string.Empty;
-                }
-            }
-        }
-    }
-
-    public string EditorToggleText => IsEditorOpen ? "收起编辑 ▴" : "编辑词条 ▾";
-
-    public string SearchText
-    {
-        get => _searchText;
-        set
-        {
-            if (SetProperty(ref _searchText, value ?? string.Empty))
-            {
-                ReloadCandidates();
-            }
-        }
-    }
-
-    public IReadOnlyList<DivinityAffixChoiceViewModel> Candidates
-    {
-        get => _candidates;
-        private set
-        {
-            if (SetProperty(ref _candidates, value))
-            {
-                OnPropertyChanged(nameof(CandidateCountText));
-                OnPropertyChanged(nameof(HasNoCandidates));
-            }
-        }
-    }
-
-    public string CandidateCountText => $"显示 {Candidates.Count} 条候选";
-
-    public bool HasNoCandidates => IsEditorOpen && Candidates.Count == 0;
-
-    public string Message
-    {
-        get => _message;
-        private set => SetProperty(ref _message, value);
-    }
-
-    public RelayCommand ToggleEditorCommand { get; }
-
-    public RelayCommand ClearActiveSlotCommand { get; }
-
-    public RelayCommand InstallCandidateCommand { get; }
+    public RelayCommand EditAffixesCommand { get; }
 
     public RelayCommand RemovePlacementCommand { get; }
-
-    public RelayCommand OpenModalEditorCommand { get; }
-
-    private void ReloadCandidates()
-    {
-        if (!_isEditorOpen || ActiveSlot is null || ActiveSlot.Index < 0 || ActiveSlot.Index >= _rules.Count)
-        {
-            Candidates = Array.Empty<DivinityAffixChoiceViewModel>();
-            return;
-        }
-
-        Candidates = _candidateProvider(Placement, _rules[ActiveSlot.Index], SearchText.Trim());
-        OnPropertyChanged(nameof(HasNoCandidates));
-    }
 }
 
 

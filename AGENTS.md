@@ -1513,3 +1513,10 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
 - 修复：将 `DivAffixPickItemStyle`、`DivAffixPickButtonStyle`、`DivSlotListItemStyle`、`DivSummarySlotChipStyle`、`DivJudgmentOptionButtonStyle` 五个本地样式统一前移到 `DivAffixSummaryGroupTemplate` 之前（`InputBoxStyle`、`Brush.TextMuted` 来自 App 级 `Themes/*.xaml` 合并字典，不受本地顺序限制）。全库扫描其余 DataTemplate 本地引用无同类问题。
 - 验证：用真实 WPF `Window` + `DivinitySlatesView` + App 主题合并字典对 `DivAffixSummaryGroupTemplate` 做 `Show()` / `UpdateLayout()` / Dispatcher Render 渲染冒烟（非传奇石板与审判石板均 `IsEditorOpen=true`），确认不再抛异常；全量 **894 项**测试通过，桌面单文件 exe 已更新。
 
+## 37. 神格展开明细「编辑词条」改为弹出词条编辑弹窗（2026-12-28）
+
+- 用户调整：「神格页展开详情的编辑词条功能，要和左侧神格盘中的一样都是弹出框后编辑」。第 35 节的卡片内联编辑器（槽位芯片、搜索框、内嵌候选列表）整体移除。
+- 卡片（`DivAffixSummaryGroupTemplate`）右上角保留「编辑词条」按钮（绑定 `EditAffixesCommand`），点击直接调用 `OpenAffixEditorForPlacement(placement)` 打开与左侧棋盘「编辑词条」完全一致的 1020px 词条编辑弹窗（`IsAffixEditorOpen`：左侧槽位列表 + 搜索 + 右侧候选列表，支持清空槽位、点击候选安装、`Cap` 上限校验与实时同步 state / 计算页）。「移除」按钮与审判石板缺口位置按钮保留在卡片上。
+- `DivinityEquippedSlateGroupViewModel` 简化为纯展示卡片 VM（`Title/Subtitle/Icon/Lines/EmptyText/CanEditAffixes/EditAffixesCommand/RemovePlacementCommand/JudgmentOptions`），不再持有内联编辑状态；清理不再使用的 `DivSummarySlotChipStyle` 与 `InstallSummaryAffix` / `ClearSummarySlot`；`RefreshAffixSummary()` 无需再保留内联编辑快照。`BuildCandidatesForRule` 继续供弹窗候选列表复用。
+- 验证：真实 WPF `Window` 挂载 `DivinitySlatesView`（含 App 主题合并字典）→ `IsAffixSummaryExpanded=true` 渲染卡片 → 执行 `EditAffixesCommand` 断言 `IsAffixEditorOpen=true` 且 `IsActionModalOpen=false` → 在弹窗内执行 `InstallAffixCommand` 安装候选并刷新布局渲染，全部通过；全量 **894 项**测试通过，桌面单文件 exe 已更新。
+

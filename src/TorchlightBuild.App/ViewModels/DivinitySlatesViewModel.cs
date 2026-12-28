@@ -398,7 +398,7 @@ public sealed class DivinitySlatesViewModel : ObservableObject
 
     public string AffixSummaryEmptyText => _affixSummaryEmptyText;
 
-    public string AffixSummaryHintText => "展开明细后可在每块石板卡片内点击「编辑词条」直接更换 / 清空槽位、调整审判缺口或移除石板。含复制效果：核心天赋不可复制；复制后达到神格生效上限的词条仍显示，但标记为已复制但无效。";
+    public string AffixSummaryHintText => "点击卡片右上角「编辑词条」会弹出与左侧棋盘一致的词条编辑弹窗进行修改。含复制效果：核心天赋不可复制；复制后达到神格生效上限的词条仍显示，但标记为已复制但无效。";
 
     // ==================== 词条编辑弹窗 ====================
 
@@ -1389,14 +1389,6 @@ public sealed class DivinitySlatesViewModel : ObservableObject
 
     private void RefreshAffixSummary()
     {
-        // 保留展开明细中各卡片内联编辑器的状态（展开状态、当前槽位、搜索词、提示信息），避免安装/清空后输入框焦点或编辑面板被重置
-        var previousState = new Dictionary<string, (bool Open, int? SlotIndex, string Search, string Message)>(StringComparer.Ordinal);
-        foreach (DivinityEquippedSlateGroupViewModel oldGroup in _affixSummaryGroups)
-        {
-            previousState[oldGroup.PlacementId] = (
-                oldGroup.IsEditorOpen, oldGroup.ActiveSlot?.Index, oldGroup.SearchText, oldGroup.Message);
-        }
-
         DivinityBoardAffixResolution resolution = BuildAffixResolution();
         string filter = _selectedAffixSummaryCategory.Key;
         var groups = new List<DivinityEquippedSlateGroupViewModel>();
@@ -1438,7 +1430,6 @@ public sealed class DivinitySlatesViewModel : ObservableObject
                 lines = allLines;
             }
 
-            previousState.TryGetValue(placement.InstanceId, out (bool Open, int? SlotIndex, string Search, string Message) prev);
             groups.Add(new DivinityEquippedSlateGroupViewModel(
                 placement.DisplayName,
                 $"{placement.Kind.ShortName()} · {placement.Shape.Name}",
@@ -1446,18 +1437,10 @@ public sealed class DivinitySlatesViewModel : ObservableObject
                 lines,
                 lines.Count > 0 ? string.Empty : AffixEmptyTextForPlacement(placement),
                 placement,
-                RulesFor(placement),
-                GetSelections(placement.InstanceId),
-                BuildCandidatesForRule,
-                InstallSummaryAffix,
-                ClearSummarySlot,
-                RemoveSummaryPlacement,
+                RulesFor(placement).Count > 0,
                 group => OpenAffixEditorForPlacement(group.Placement),
-                BuildJudgmentOptionsForPlacement(placement),
-                initialEditorOpen: prev.Open,
-                initialActiveSlotIndex: prev.SlotIndex,
-                initialSearchText: prev.Search ?? string.Empty,
-                initialMessage: prev.Message ?? string.Empty));
+                RemoveSummaryPlacement,
+                BuildJudgmentOptionsForPlacement(placement)));
         }
 
         _affixSummaryGroups = groups;
@@ -1468,60 +1451,6 @@ public sealed class DivinitySlatesViewModel : ObservableObject
         OnPropertyChanged(nameof(HasAffixSummaryGroups));
         OnPropertyChanged(nameof(AffixSummaryEmptyText));
         OnPropertyChanged(nameof(AffixSummaryHintText));
-    }
-
-    /// <summary>在「已装备词条」展开明细中直接安装一个词条到指定石板槽位；返回 null 表示成功，否则返回不生效原因。</summary>
-    private string? InstallSummaryAffix(DivinityEquippedSlateGroupViewModel group, int slotIndex, DivinityAffixChoiceViewModel candidate)
-    {
-        DivinityPlacedSlate placement = group.Placement;
-        IReadOnlyList<DivinitySlateAffixSlotRule> rules = RulesFor(placement);
-        if (slotIndex < 0 || slotIndex >= rules.Count)
-        {
-            return "词缀槽位无效。";
-        }
-
-        int otherCount = CountChoice(candidate.Id, placement.InstanceId, slotIndex);
-        if (candidate.Cap is int cap && otherCount >= cap)
-        {
-            return $"「{candidate.Text}」已达到{choiceCapText(candidate)}，无法继续安装。";
-        }
-
-        List<DivinityAffixChoiceViewModel?> selections = GetSelections(placement.InstanceId);
-        while (selections.Count <= slotIndex)
-        {
-            selections.Add(null);
-        }
-
-        selections[slotIndex] = candidate;
-        _state.DivinitySlates.SetSelection(placement.InstanceId, slotIndex, candidate.ToReference());
-
-        RefreshBoardCells();
-        NotifyBoardChanged();
-        StatusText = $"已为「{placement.DisplayName}」安装词条。";
-        return null;
-    }
-
-    private void ClearSummarySlot(DivinityEquippedSlateGroupViewModel group, int slotIndex)
-    {
-        DivinityPlacedSlate placement = group.Placement;
-        IReadOnlyList<DivinitySlateAffixSlotRule> rules = RulesFor(placement);
-        if (slotIndex < 0 || slotIndex >= rules.Count)
-        {
-            return;
-        }
-
-        List<DivinityAffixChoiceViewModel?> selections = GetSelections(placement.InstanceId);
-        while (selections.Count <= slotIndex)
-        {
-            selections.Add(null);
-        }
-
-        selections[slotIndex] = null;
-        _state.DivinitySlates.SetSelection(placement.InstanceId, slotIndex, null);
-
-        RefreshBoardCells();
-        NotifyBoardChanged();
-        StatusText = $"已清空「{placement.DisplayName}」的「{rules[slotIndex].Label}」槽位。";
     }
 
     private void RemoveSummaryPlacement(DivinityEquippedSlateGroupViewModel group)
