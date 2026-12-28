@@ -1542,5 +1542,5 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
   - `SetDetailContributions` 按 `KindLabel`（`StatAffixContribution.KindLabel` 或秒伤里指定的 CustomLabel，如普通增伤、元素增伤、额外乘区、双倍几率、速度、穿透、暴击等）保持首次出现顺序分组；「伤害加成」明细传入 `groupLabelOverride: "普通增伤"`，使该页所有普通增伤合并为一行「普通增伤」。
   - 合并数值计算：`AffixContributionDetailViewModel` 记录 `NumericTotalValue`、`ValueUnit`、`HasNumericTotal`（`FromStatAffix/FromLife/FromMana/FromShield/FromResistance` 为真，`ForSurvivalRow` 配置/汇总行默认无单一可加数值）、`IsMultiplicativeValue`（`Extra` 或 CustomLabel 为「额外乘区」）。全为数值项且为额外乘区类时汇总为参考乘区积 `×Π(1+v/100)`；其余数值项按合计百分点（或固定值数值）显示 `+N%` / `+N`（元素增伤注明百分点合计、各元素分别加成）；配置/汇总类多行组显示 `N 项`（单条组显示该条数值文本）。
   - **展开状态生命周期**：重新打开弹窗（`IsDetailOpen` false→true）或切换到另一条属性的明细时清空 `_detailContributionGroups` 快照，默认全部收起；弹窗保持打开期间后台重算刷新（`RefreshDetailContent`）时按 `GroupKey` 保留已展开的分组。
-- **验证与测试**：真实 WPF `Window` 挂载 `CalculatorView` 实测：装备 2 条伤害普通增伤后「伤害加成」合并为 1 行「普通增伤」（2 条来源、合计 +144%、默认收起），点击展开渲染正常；弹窗内刷新保持展开、重开弹窗重置收起；「秒伤」明细同样合并为「普通增伤」与「承伤」分组行。全量 **894 项** Core 测试通过，桌面单文件 exe 已更新。
+- **验证与测试**：真实 WPF `Window` 挂载 `CalculatorView` 实测：装备 2 条伤害普通增伤后「伤害加成」合并为 1 行「普通增伤」（2 条来源、合计 +144%、默认收起），点击展开渲染正常；弹窗内刷新保持展开、重开弹窗重置收起；「秒伤」明细同样合并为「普通增伤」与「承伤」分组行。全量 **895 项**（含远端合并新增追忆可选槽位测试）Core 测试通过，桌面单文件 exe 已更新。
 
