@@ -52,7 +52,8 @@ public sealed record CalculatorComputationResult(
     MonsterMitigationResult? MonsterMitigation = null,
     DpsResult? Dps = null,
     SkillShotProfile? Shot = null,
-    BurstSkillCalculationResult? Burst = null);
+    BurstSkillCalculationResult? Burst = null,
+    SeethingSpiritCalculationResult? Seething = null);
 
 /// <summary>组合各专项计算器的一次性纯函数入口（供「计算」页后台任务调用）。</summary>
 public static class CalculatorComputation
@@ -98,7 +99,7 @@ public static class CalculatorComputation
             list, traitEffects, input.IsDamageLuckyEnabled, input.IsDamageSuperLuckyEnabled, luckTexts);
         BasicFlatDamageResult basicFlat = BasicFlatDamageCalculator.Calculate(
             list, input.SelectedSkill, selectedSkillLevel, input.Weapon, luck);
-        LifeCalculationResult life = LifeCalculator.Calculate(input.Level, list);
+        LifeCalculationResult life = LifeCalculator.Calculate(input.Level, list, traitEffects);
         ShieldCalculationResult shield = ShieldCalculator.Calculate(input.Level, list, traitEffects);
         ManaCalculationResult mana = ManaCalculator.Calculate(input.Level, list);
         ResistanceCalculationResult resistances = ResistanceCalculator.Calculate(input.Level, list);
@@ -113,7 +114,7 @@ public static class CalculatorComputation
         // 其行补入 StatResults，供 UI 显示；主技能基础点伤 / 生存 / DPS 仍使用原有 stats。
         IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> combinedStats = stats;
         BurstSkillCalculationResult? burst = null;
-        if (input.SpecialSkill is { } specialSkill)
+        if (input.SpecialSkill is { } specialSkill && (input.HeroTraits is null || input.HeroTraits.IsAnger))
         {
             burst = BurstSkillCalculator.Calculate(
                 list, specialSkill, input.HeroTraits, input.Level, input.SelectedSkill,
@@ -149,6 +150,22 @@ public static class CalculatorComputation
                 100 + stats[CalcAffixStatRow.ParalysisEffect].ResultValue),
             skillLevels);
 
+        SeethingSpiritCalculationResult? seething = null;
+        if (input.HeroTraits?.IsSeethingSilhouette == true)
+        {
+            seething = SeethingSpiritCalculator.Calculate(
+                input.HeroTraits, dps, stats, input.SelectedSkill, selectedSkillLevel,
+                input.SkillHitMode, actualProjectiles, resolvedSupports,
+                life.RoundedMaxLife, shield.RoundedMaxShield, shot);
+            var mergedSeething = new Dictionary<CalcAffixStatRow, StatAffixResult>(combinedStats);
+            foreach ((CalcAffixStatRow row, StatAffixResult value) in seething.Rows)
+            {
+                mergedSeething[row] = value;
+            }
+
+            combinedStats = mergedSeething;
+        }
+
         return new CalculatorComputationResult(
             list,
             OutputRowVisibility.DetectSpecialDamage(list),
@@ -165,6 +182,7 @@ public static class CalculatorComputation
             monster,
             dps,
             shot,
-            burst);
+            burst,
+            seething);
     }
 }

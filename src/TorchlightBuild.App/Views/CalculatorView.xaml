@@ -511,6 +511,7 @@
                                     </StackPanel>
                                     <ComboBox ItemsSource="{Binding SpecialSkillOptions}" SelectedItem="{Binding SelectedSpecialSkill, Mode=TwoWay}"
                                               Style="{StaticResource CalcSkillComboBoxStyle}"
+                                              IsEnabled="{Binding IsSpecialSkillAvailable}"
                                               AutomationProperties.Name="特殊技能下拉框"
                                               ToolTip="爆裂：基础 Lv.20 · 340% 武器伤害（双持平均）· 标签：攻击/近战/物理/触发/范围/力量/敏捷；不占技能栏位，每 +1 技能等级额外 +10% 伤害" />
                                 </StackPanel>

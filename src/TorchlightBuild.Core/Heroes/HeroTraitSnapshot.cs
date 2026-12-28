@@ -35,7 +35,21 @@ public sealed record HeroTraitSnapshot(
     /// <summary>是否处于暴气状态。</summary>
     public bool IsBerserk { get; init; } = true;
 
+    /// <summary>狂人2·怒影：当前已损生命百分比（0 ~ 99）。</summary>
+    public double MissingLifePercent { get; init; }
+
+    /// <summary>狂人2·怒影：本次暴气已持续秒数。</summary>
+    public double BerserkElapsedSeconds { get; init; }
+
+    /// <summary>狂人2·怒影：最近 4 秒内获得的怒气。</summary>
+    public double RecentRageGained { get; init; }
+
+    /// <summary>英雄专属追忆复苏词缀 id；空字符串表示未启用。</summary>
+    public string SelectedRevivalAffixId { get; init; } = string.Empty;
+
     public bool IsAnger => string.Equals(HeroId, "Anger", StringComparison.Ordinal);
+
+    public bool IsSeethingSilhouette => string.Equals(HeroId, "Seething_Silhouette", StringComparison.Ordinal);
 
     public int RankOf(string traitId)
     {
@@ -104,6 +118,10 @@ public sealed record HeroTraitSnapshot(
             BaseTraitRank = baseRank,
             Rage = state.Rage,
             IsBerserk = state.IsBerserk,
+            MissingLifePercent = state.MissingLifePercent,
+            BerserkElapsedSeconds = state.BerserkElapsedSeconds,
+            RecentRageGained = state.RecentRageGained,
+            SelectedRevivalAffixId = state.SelectedRevivalAffixId,
         };
     }
 }

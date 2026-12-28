@@ -50,6 +50,10 @@ public static class BuildDataTransfer
         snapshot.Character.Rage = state.Rage;
         snapshot.Character.IsBerserk = state.IsBerserk;
         snapshot.Character.SelectedSpecialSkillId = state.SelectedSpecialSkillId;
+        snapshot.Character.MissingLifePercent = state.MissingLifePercent;
+        snapshot.Character.BerserkElapsedSeconds = state.BerserkElapsedSeconds;
+        snapshot.Character.RecentRageGained = state.RecentRageGained;
+        snapshot.Character.SelectedRevivalAffixId = state.SelectedRevivalAffixId;
         foreach (MemoryState memory in state.Memories.All)
         {
             snapshot.Character.Memories.Add(ToMemorySlotSnapshot(memory));
@@ -280,6 +284,10 @@ public static class BuildDataTransfer
         state.Rage = snapshot.Character.Rage;
         state.IsBerserk = snapshot.Character.IsBerserk;
         state.SelectedSpecialSkillId = SpecialSkillDatabase.Find(snapshot.Character.SelectedSpecialSkillId)?.Id ?? string.Empty;
+        state.MissingLifePercent = snapshot.Character.MissingLifePercent;
+        state.BerserkElapsedSeconds = snapshot.Character.BerserkElapsedSeconds;
+        state.RecentRageGained = snapshot.Character.RecentRageGained;
+        state.SelectedRevivalAffixId = snapshot.Character.SelectedRevivalAffixId;
 
         // 追忆（1 / 2 / 3 号槽 + 追忆复苏基础特性追忆 0 号槽）
         foreach (MemorySlotSnapshot memoryDto in snapshot.Character.Memories)
@@ -919,6 +927,18 @@ public sealed class CharacterSnapshot
 
     /// <summary>计算页当前选择的特殊技能 id（空字符串表示未选择）。</summary>
     public string SelectedSpecialSkillId { get; set; } = string.Empty;
+
+    /// <summary>狂人2·怒影：当前已损生命百分比（0 ~ 99）。</summary>
+    public double MissingLifePercent { get; set; }
+
+    /// <summary>狂人2·怒影：本次暴气已持续秒数。</summary>
+    public double BerserkElapsedSeconds { get; set; }
+
+    /// <summary>狂人2·怒影：最近 4 秒内获得的怒气。</summary>
+    public double RecentRageGained { get; set; }
+
+    /// <summary>英雄专属追忆复苏词缀 id。</summary>
+    public string SelectedRevivalAffixId { get; set; } = string.Empty;
 }
 
 public sealed class MemorySlotSnapshot

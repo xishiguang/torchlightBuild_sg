@@ -31,7 +31,10 @@ public sealed class HeroTraitEffects
         string? damageSuperLuckySource = null,
         IReadOnlyList<StatAffixContribution>? moveSpeedPercent = null,
         IReadOnlyList<StatAffixContribution>? attackCritChancePercent = null,
-        IReadOnlyList<StatAffixContribution>? spellCritChancePercent = null)
+        IReadOnlyList<StatAffixContribution>? spellCritChancePercent = null,
+        IReadOnlyList<StatAffixContribution>? attackSpeedPercent = null,
+        IReadOnlyList<StatAffixContribution>? attackDamageExtra = null,
+        IReadOnlyList<StatAffixContribution>? maxLifeExtra = null)
     {
         EffectiveCaps = effectiveCaps;
         GenericExtraDamage = genericExtraDamage;
@@ -49,6 +52,9 @@ public sealed class HeroTraitEffects
         MoveSpeedPercent = moveSpeedPercent ?? Array.Empty<StatAffixContribution>();
         AttackCritChancePercent = attackCritChancePercent ?? Array.Empty<StatAffixContribution>();
         SpellCritChancePercent = spellCritChancePercent ?? Array.Empty<StatAffixContribution>();
+        AttackSpeedPercent = attackSpeedPercent ?? Array.Empty<StatAffixContribution>();
+        AttackDamageExtra = attackDamageExtra ?? Array.Empty<StatAffixContribution>();
+        MaxLifeExtra = maxLifeExtra ?? Array.Empty<StatAffixContribution>();
     }
 
     /// <summary>考虑「公正预言」后的三种祝福有效层数上限（聚能上限取三种上限加成的最大值）。</summary>
@@ -86,6 +92,15 @@ public sealed class HeroTraitEffects
 
     /// <summary>法术暴击值提高贡献：狂人·怒火 怒不可遏的每点怒气暴击值。</summary>
     public IReadOnlyList<StatAffixContribution> SpellCritChancePercent { get; }
+
+    /// <summary>攻击速度（普通百分比）贡献：狂人2·怒影基础特性每点怒气提供的攻击速度。</summary>
+    public IReadOnlyList<StatAffixContribution> AttackSpeedPercent { get; }
+
+    /// <summary>额外攻击伤害（额外乘区）贡献：狂人2·怒影歇斯底里按已损生命提供的攻击伤害。</summary>
+    public IReadOnlyList<StatAffixContribution> AttackDamageExtra { get; }
+
+    /// <summary>最大生命额外乘区贡献：狂人2·怒影分裂之形的最大生命增减。</summary>
+    public IReadOnlyList<StatAffixContribution> MaxLifeExtra { get; }
 
     /// <summary>技能范围（普通百分比）贡献：人造月亮。</summary>
     public IReadOnlyList<StatAffixContribution> SkillRangePercent { get; }
@@ -224,6 +239,9 @@ public static class HeroTraitEffectBuilder
         IReadOnlyList<StatAffixContribution> moveSpeed = None;
         IReadOnlyList<StatAffixContribution> attackCrit = None;
         IReadOnlyList<StatAffixContribution> spellCrit = None;
+        IReadOnlyList<StatAffixContribution> attackSpeed = None;
+        IReadOnlyList<StatAffixContribution> attackDamageExtra = None;
+        IReadOnlyList<StatAffixContribution> maxLifeExtra = None;
 
         if (snapshot.IsAnger)
         {
@@ -247,6 +265,46 @@ public static class HeroTraitEffectBuilder
             if (angerContributions.TryGetValue(CalcAffixStatRow.SpellCritChance, out List<StatAffixContribution>? angerSpellCrit))
             {
                 spellCrit = angerSpellCrit;
+            }
+        }
+
+        if (snapshot.IsSeethingSilhouette)
+        {
+            Dictionary<CalcAffixStatRow, List<StatAffixContribution>> seethingContributions =
+                SeethingSilhouetteTraitCalculator.BuildContributions(snapshot);
+            if (seethingContributions.TryGetValue(CalcAffixStatRow.CoreOutput, out List<StatAffixContribution>? seethingDamage))
+            {
+                genericExtra.AddRange(seethingDamage);
+            }
+
+            if (seethingContributions.TryGetValue(CalcAffixStatRow.AttackSpeed, out List<StatAffixContribution>? seethingAttackSpeed))
+            {
+                attackSpeed = seethingAttackSpeed;
+            }
+
+            if (seethingContributions.TryGetValue(CalcAffixStatRow.AttackDamage, out List<StatAffixContribution>? seethingAttackDamage))
+            {
+                attackDamageExtra = seethingAttackDamage;
+            }
+
+            if (seethingContributions.TryGetValue(CalcAffixStatRow.DoubleDamageChance, out List<StatAffixContribution>? seethingDoubleChance))
+            {
+                doubleChance.AddRange(seethingDoubleChance);
+            }
+
+            if (seethingContributions.TryGetValue(CalcAffixStatRow.MoveSpeed, out List<StatAffixContribution>? seethingMoveSpeed))
+            {
+                moveSpeed = seethingMoveSpeed;
+            }
+
+            if (seethingContributions.TryGetValue(CalcAffixStatRow.SkillRange, out List<StatAffixContribution>? seethingSkillRange))
+            {
+                skillRange.AddRange(seethingSkillRange);
+            }
+
+            if (SeethingSilhouetteTraitCalculator.BuildMaxLifeExtraContribution(snapshot) is { } maxLife)
+            {
+                maxLifeExtra = new[] { maxLife };
             }
         }
 
@@ -519,7 +577,10 @@ public static class HeroTraitEffectBuilder
             damageLuckySource,
             moveSpeedPercent: moveSpeed,
             attackCritChancePercent: attackCrit,
-            spellCritChancePercent: spellCrit);
+            spellCritChancePercent: spellCrit,
+            attackSpeedPercent: attackSpeed,
+            attackDamageExtra: attackDamageExtra,
+            maxLifeExtra: maxLifeExtra);
     }
 
     private static bool HasActiveTrait(HeroTraitSnapshot snapshot, string traitId)

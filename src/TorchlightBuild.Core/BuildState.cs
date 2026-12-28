@@ -68,6 +68,10 @@ public sealed class BuildState : INotifyPropertyChanged
     private double _rage = BaseMaxRage;
     private bool _isBerserk = true;
     private string _selectedSpecialSkillId = string.Empty;
+    private double _missingLifePercent;
+    private double _berserkElapsedSeconds;
+    private double _recentRageGained;
+    private string _selectedRevivalAffixId = string.Empty;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -522,7 +526,7 @@ public sealed class BuildState : INotifyPropertyChanged
     /// <summary>狂人怒气上限的基础值（初始上限 100；后续装备 / 天赋加成预留扩展）。</summary>
     public const double BaseMaxRage = 100;
 
-    /// <summary>当前怒气（0 ~ <see cref="BaseMaxRage"/>，仅狂人·怒火相关计算使用）。</summary>
+    /// <summary>当前怒气（0 ~ <see cref="BaseMaxRage"/>，狂人两系特性共用）。</summary>
     public double Rage
     {
         get => _rage;
@@ -535,7 +539,7 @@ public sealed class BuildState : INotifyPropertyChanged
         }
     }
 
-    /// <summary>是否处于暴气状态（与怒气值分别输入；暴气会令怒气提供的伤害 / 移速 / 暴击值收益翻倍）。</summary>
+    /// <summary>是否处于暴气状态（与怒气值分别输入；狂人两系共用，具体收益由各自特性计算器解释）。</summary>
     public bool IsBerserk
     {
         get => _isBerserk;
@@ -547,6 +551,52 @@ public sealed class BuildState : INotifyPropertyChanged
     {
         get => _selectedSpecialSkillId;
         set => Set(ref _selectedSpecialSkillId, value ?? string.Empty);
+    }
+
+    /// <summary>狂人2·怒影：当前已损生命百分比（0 ~ 99，用于歇斯底里等规则）。</summary>
+    public double MissingLifePercent
+    {
+        get => _missingLifePercent;
+        set
+        {
+            double normalized = double.IsNaN(value) || double.IsInfinity(value)
+                ? 0
+                : Math.Clamp(value, 0, 99);
+            Set(ref _missingLifePercent, normalized);
+        }
+    }
+
+    /// <summary>狂人2·怒影：本次暴气已持续秒数（用于斗气化形 5 秒后解除缴械）。</summary>
+    public double BerserkElapsedSeconds
+    {
+        get => _berserkElapsedSeconds;
+        set
+        {
+            double normalized = double.IsNaN(value) || double.IsInfinity(value)
+                ? 0
+                : Math.Clamp(value, 0, 999);
+            Set(ref _berserkElapsedSeconds, normalized);
+        }
+    }
+
+    /// <summary>狂人2·怒影：最近 4 秒内获得的怒气（用于斗气化形层数）。</summary>
+    public double RecentRageGained
+    {
+        get => _recentRageGained;
+        set
+        {
+            double normalized = double.IsNaN(value) || double.IsInfinity(value)
+                ? 0
+                : Math.Clamp(value, 0, 9999);
+            Set(ref _recentRageGained, normalized);
+        }
+    }
+
+    /// <summary>英雄专属追忆复苏词缀 id；空字符串表示未启用。当前用于狂人2·怒影。</summary>
+    public string SelectedRevivalAffixId
+    {
+        get => _selectedRevivalAffixId;
+        set => Set(ref _selectedRevivalAffixId, value ?? string.Empty);
     }
 
     /// <summary>捕获英雄特性 / 怒气 / 暴气的不可变快照，供后台计算线程使用。</summary>

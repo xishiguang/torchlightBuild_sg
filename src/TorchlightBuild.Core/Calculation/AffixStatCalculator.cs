@@ -137,6 +137,24 @@ public enum CalcAffixStatRow
 
     /// <summary>输出 - 爆裂怒气收支（由 BurstSkillCalculator 填充）。</summary>
     BurstRageFlow,
+
+    /// <summary>输出 - 狂人2·怒影：玩家自身最终 DPS（缴械 / 斗气化形 / 盛怒玩家增伤后）。</summary>
+    SeethingPlayerDps,
+
+    /// <summary>输出 - 狂人2·怒影：愠怒之灵 DPS。</summary>
+    SeethingSpiritDps,
+
+    /// <summary>输出 - 狂人2·怒影：玩家 + 灵体合计 DPS。</summary>
+    SeethingTotalDps,
+
+    /// <summary>输出 - 狂人2·怒影：愠怒之灵覆盖率（%）。</summary>
+    SeethingSpiritUptime,
+
+    /// <summary>输出 - 狂人2·怒影：愠怒之灵攻击速度（次/秒）。</summary>
+    SeethingSpiritAttackSpeed,
+
+    /// <summary>输出 - 狂人2·怒影：怒气收支（获得 / 消耗 / 净值每秒）。</summary>
+    SeethingRageFlow,
 }
 
 /// <summary>统一词缀明细的加成类型（决定弹窗徽标文案、颜色与数值单位）。</summary>
@@ -296,7 +314,7 @@ public static class AffixStatCalculator
         var result = new Dictionary<CalcAffixStatRow, StatAffixResult>();
         foreach (CalcAffixStatRow row in Enum.GetValues<CalcAffixStatRow>())
         {
-            if (IsBurstStatRow(row))
+            if (IsSpecialStatRow(row))
             {
                 continue;
             }
@@ -328,6 +346,19 @@ public static class AffixStatCalculator
             or CalcAffixStatRow.BurstDps
             or CalcAffixStatRow.BurstArea
             or CalcAffixStatRow.BurstRageFlow;
+
+    /// <summary>狂人2·怒影专用行由 <see cref="SeethingSpiritCalculator"/> 填充，不在通用词缀计算循环里生成。</summary>
+    public static bool IsSeethingStatRow(CalcAffixStatRow row)
+        => row is CalcAffixStatRow.SeethingPlayerDps
+            or CalcAffixStatRow.SeethingSpiritDps
+            or CalcAffixStatRow.SeethingTotalDps
+            or CalcAffixStatRow.SeethingSpiritUptime
+            or CalcAffixStatRow.SeethingSpiritAttackSpeed
+            or CalcAffixStatRow.SeethingRageFlow;
+
+    /// <summary>所有由专项计算器填充、不由通用词缀循环生成的行。</summary>
+    public static bool IsSpecialStatRow(CalcAffixStatRow row)
+        => IsBurstStatRow(row) || IsSeethingStatRow(row);
 
     /// <summary>供配置页摘要快速读取「麻痹效果」行结果（仅解析该行，不做整表计算）；不叠加祝福 / 特性合成贡献。</summary>
     public static StatAffixResult CalculateParalysisEffect(BuildAffixList affixList)
@@ -380,6 +411,8 @@ public static class AffixStatCalculator
         Add(map, CalcAffixStatRow.Armor, traits.DefenseValueExtra);
         Add(map, CalcAffixStatRow.Evasion, traits.DefenseValueExtra);
         Add(map, CalcAffixStatRow.MoveSpeed, traits.MoveSpeedPercent);
+        Add(map, CalcAffixStatRow.AttackSpeed, traits.AttackSpeedPercent);
+        Add(map, CalcAffixStatRow.AttackDamage, traits.AttackDamageExtra);
         Add(map, CalcAffixStatRow.AttackCritChance, traits.AttackCritChancePercent);
         Add(map, CalcAffixStatRow.SpellCritChance, traits.SpellCritChancePercent);
         Add(map, CalcAffixStatRow.SkillRange, traits.SkillRangePercent);
@@ -545,7 +578,8 @@ public static class AffixStatCalculator
             CalcAffixStatRow.AttackDamage => CalcDamageBonusRow(
                 row, "攻击伤害", segments, MatchCommonPercent, HasAttackDamageText,
                 includeBaseKeyword: null,
-                formulaHint: "公式：综合增伤% = [(1 + 普通增伤% ÷ 100) × Π（1 + 额外增伤% ÷ 100） − 1] × 100%。仅统计标签为「攻击伤害」的词缀。"),
+                formulaHint: "公式：综合增伤% = [(1 + 普通增伤% ÷ 100) × Π（1 + 额外增伤% ÷ 100） − 1] × 100%。仅统计标签为「攻击伤害」的词缀。",
+                additional: additional),
             CalcAffixStatRow.WitherDamage => CalcDamageBonusRow(
                 row, "凋零伤害", segments, MatchCommonPercent, HasWitherText,
                 includeBaseKeyword: "凋零",
@@ -755,7 +789,7 @@ public static class AffixStatCalculator
 
     private static StatAffixResult CalcDamageBonusRow(
         CalcAffixStatRow row, string name, SegmentItem[] segments, SegmentMatcher matcher, Func<string, bool> prefilter,
-        string? includeBaseKeyword, string formulaHint)
+        string? includeBaseKeyword, string formulaHint, IReadOnlyList<StatAffixContribution>? additional = null)
     {
         var contributions = new List<StatAffixContribution>();
         double baseMeanSum = 0;
@@ -793,6 +827,11 @@ public static class AffixStatCalculator
 
                 contributions.Add(CreateContribution(item, isExtra ? StatAffixContributionKind.Extra : StatAffixContributionKind.Percent, value));
             }
+        }
+
+        if (additional is { Count: > 0 })
+        {
+            contributions.AddRange(additional);
         }
 
         AccumulateKinds(contributions, out _, out double incSum, out double extraFactor, out int extraCount);
@@ -1909,6 +1948,20 @@ public static class AffixStatCalculator
             }
 
             foreach (StatAffixContribution c in traitExtras)
+            {
+                for (int e = 0; e < BasicFlatElements.Count; e++)
+                {
+                    perElement[e].Add(c);
+                }
+
+                all.Add(c);
+            }
+        }
+
+        // 「额外 +X% 攻击伤害」类特性贡献只在攻击技能上作为额外乘区；例如怒影·歇斯底里的已损生命攻击伤害。
+        if (traitEffects is not null && isAttack && traitEffects.AttackDamageExtra.Count > 0)
+        {
+            foreach (StatAffixContribution c in traitEffects.AttackDamageExtra)
             {
                 for (int e = 0; e < BasicFlatElements.Count; e++)
                 {

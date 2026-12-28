@@ -40,4 +40,31 @@ public class HeroTraitParsingTests
         Assert.Empty(stats[CalcAffixStatRow.SkillRange].Contributions);
         Assert.Empty(stats[CalcAffixStatRow.DamageBonus].Contributions);
     }
+
+    [Fact]
+    public void SeethingSilhouette_Trait_Text_OnlyUses_Intended_Contributions()
+    {
+        var state = new BuildState { SelectedHeroId = "Seething_Silhouette", Rage = 50, IsBerserk = true };
+        Hero hero = HeroDatabase.Default.Find("Seething_Silhouette")!;
+        var selection = new HeroTraitSelection(hero, 90, state.IsMemoryCarried);
+        selection.SelectDefaults();
+        state.HeroTraits = selection;
+
+        BuildAffixList list = BuildAffixListBuilder.Build(state);
+        BuildAffixGroup traitGroup = Assert.Single(list.Groups, g => g.SourceBadge == "特性");
+        Assert.Contains(traitGroup.Lines, l => l.Text.Contains("愠怒之灵", StringComparison.Ordinal));
+        Assert.All(traitGroup.Lines, l => Assert.False(l.IncludeInCalculation));
+
+        IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats =
+            AffixStatCalculator.Calculate(state, list);
+
+        // 50 怒气、暴气：有效怒气 100 → 每 5 点 +1% 攻速 = +20%；基础暴气额外 +10%；献身移速 -30%。
+        Assert.Contains(stats[CalcAffixStatRow.AttackSpeed].Contributions,
+            c => c.CustomLabel == "怒气攻速" && c.Value == 20);
+        Assert.Contains(stats[CalcAffixStatRow.CoreOutput].Contributions,
+            c => c.CustomLabel == "暴气增伤" && c.Value == 10);
+        Assert.Contains(stats[CalcAffixStatRow.MoveSpeed].Contributions,
+            c => c.CustomLabel == "献身仪典" && c.Value == -30);
+        Assert.DoesNotContain(stats[CalcAffixStatRow.MoveSpeed].Contributions, c => c.Value > 1000);
+    }
 }
