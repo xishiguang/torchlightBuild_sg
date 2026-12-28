@@ -1136,6 +1136,14 @@ public static class BuildDataTransfer
                 continue;
             }
 
+            // 同一追忆的 2 条固有 + 2 条随机词缀不可出现两条同类型词缀（基础词条不参与）
+            string? occupied = memory.FindAffixOccupiedSlotLabel(def, slotType, i);
+            if (occupied is not null)
+            {
+                warnings.Add($"追忆「{kind.DisplayName()}」{slotType.ShortLabel()}第 {i + 1} 槽词缀「{def.Name}」与{occupied}同类型，已跳过。");
+                continue;
+            }
+
             if (slotType == MemoryAffixSlot.Inherent)
             {
                 memory.SetInherent(i, def, entry.TierIndex, entry.Ratio);

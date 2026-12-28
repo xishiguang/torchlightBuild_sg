@@ -344,14 +344,25 @@ public sealed class MemoryAffixSlotViewModel : ObservableObject
 /// <summary>追忆词条选择器里的一个候选词缀（来自当前追忆该词条位的词缀池；复苏词缀选择器改用 <see cref="RevivalAffixPickOptionViewModel"/>）。</summary>
 public sealed class MemoryPickerCandidateViewModel
 {
-    public MemoryPickerCandidateViewModel(MemoryAffixDefinition definition, Action<MemoryAffixDefinition> onPick)
+    public MemoryPickerCandidateViewModel(
+        MemoryAffixDefinition definition,
+        Action<MemoryAffixDefinition> onPick,
+        string? occupiedSlotLabel = null)
     {
         Definition = definition;
         Name = definition.Name;
         SampleText = definition.TextAt(0);
         Badge = definition.Slot == MemoryAffixSlot.Base ? string.Empty : "T" + definition.TierAt(0).Label;
-        FullText = $"{Name}：{SampleText}";
-        SelectCommand = new RelayCommand(() => onPick(definition));
+        OccupiedSlotLabel = occupiedSlotLabel;
+        FullText = $"{Name}：{SampleText}"
+            + (IsDuplicateBlocked ? $"\n不可重复选择：同类型词缀已选于{OccupiedSlotLabel}" : string.Empty);
+        SelectCommand = new RelayCommand(() =>
+        {
+            if (CanPick)
+            {
+                onPick(definition);
+            }
+        });
     }
 
     /// <summary>原本词条位的追忆词缀定义。</summary>
@@ -366,6 +377,18 @@ public sealed class MemoryPickerCandidateViewModel
     public string FullText { get; }
 
     public string Badge { get; }
+
+    /// <summary>该词缀类型已被当前追忆其他固有 / 随机槽位占用的槽位标签（如「固有 1」「随机 2」）。</summary>
+    public string? OccupiedSlotLabel { get; }
+
+    /// <summary>已被其他槽位选用：同一追忆的 2 固有 + 2 随机不可出现两条相同类型词缀，卡片不可重复选入。</summary>
+    public bool IsDuplicateBlocked => OccupiedSlotLabel is not null;
+
+    /// <summary>是否允许选入当前槽位。</summary>
+    public bool CanPick => !IsDuplicateBlocked;
+
+    /// <summary>占用徽标文案，例如「已选于随机 1」。</summary>
+    public string OccupiedBadgeText => OccupiedSlotLabel is null ? string.Empty : $"已选于{OccupiedSlotLabel}";
 
     public ICommand SelectCommand { get; }
 }
@@ -1080,17 +1103,20 @@ public sealed class MemoryEditorViewModel : ObservableObject
 
         _pickerSlot = slot.Slot;
         _pickerIndex = slot.Index;
-        PickerTitle = $"选择词缀 · {_definition.Name} · {slot.SlotLabel}";
-        // 按标签过滤：只用词缀库中同时带 { 追忆, 追忆名, 词条位 } 标签的词缀
+        PickerTitle = $"选择词缀 · {_definition.Name} · {slot.SlotLabel}（固有 / 随机不重复同类词缀）";
+        // 按标签过滤：只用词缀库中同时带 { 追忆, 追忆名, 词条位 } 标签的词缀；
+        // 与装备页词缀选择一致，已被当前追忆其他固有 / 随机槽位占用的同类型词缀标记「已选于…」并禁用。
         PickerCandidates = _definition.Eligible(_pickerSlot)
-            .Select(definition => (object)new MemoryPickerCandidateViewModel(definition, OnCandidatePicked))
+            .Select(definition => (object)new MemoryPickerCandidateViewModel(
+                definition, OnCandidatePicked,
+                _memory.FindAffixOccupiedSlotLabel(definition, _pickerSlot, _pickerIndex)))
             .ToList();
         IsPickerOpen = true;
     }
 
     private void OnCandidatePicked(MemoryAffixDefinition definition)
     {
-        if (_memory is null)
+        if (_memory is null || _memory.IsAffixSelectedElsewhere(definition, _pickerSlot, _pickerIndex))
         {
             return;
         }
