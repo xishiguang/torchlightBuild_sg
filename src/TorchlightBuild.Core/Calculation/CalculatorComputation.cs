@@ -53,7 +53,8 @@ public sealed record CalculatorComputationResult(
     DpsResult? Dps = null,
     SkillShotProfile? Shot = null,
     BurstSkillCalculationResult? Burst = null,
-    SeethingSpiritCalculationResult? Seething = null);
+    SeethingSpiritCalculationResult? Seething = null,
+    RangerOfGloryCalculationResult? Ranger = null);
 
 /// <summary>组合各专项计算器的一次性纯函数入口（供「计算」页后台任务调用）。</summary>
 public static class CalculatorComputation
@@ -158,6 +159,7 @@ public static class CalculatorComputation
             phantoms);
 
         SeethingSpiritCalculationResult? seething = null;
+        RangerOfGloryCalculationResult? ranger = null;
         if (input.HeroTraits?.IsSeethingSilhouette == true)
         {
             seething = SeethingSpiritCalculator.Calculate(
@@ -171,6 +173,21 @@ public static class CalculatorComputation
             }
 
             combinedStats = mergedSeething;
+        }
+
+        if (input.HeroTraits?.IsRangerOfGlory == true)
+        {
+            ranger = RangerOfGloryCalculator.Calculate(input.HeroTraits, dps, input.SelectedSkill);
+            if (ranger.Rows.Count > 0)
+            {
+                var mergedRanger = new Dictionary<CalcAffixStatRow, StatAffixResult>(combinedStats);
+                foreach ((CalcAffixStatRow row, StatAffixResult value) in ranger.Rows)
+                {
+                    mergedRanger[row] = value;
+                }
+
+                combinedStats = mergedRanger;
+            }
         }
 
         return new CalculatorComputationResult(
@@ -190,6 +207,7 @@ public static class CalculatorComputation
             dps,
             shot,
             burst,
-            seething);
+            seething,
+            ranger);
     }
 }

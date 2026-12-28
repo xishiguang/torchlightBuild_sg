@@ -155,6 +155,30 @@ public enum CalcAffixStatRow
 
     /// <summary>输出 - 狂人2·怒影：怒气收支（获得 / 消耗 / 净值每秒）。</summary>
     SeethingRageFlow,
+
+    /// <summary>输出 - 枪1·荣光游侠：最终秒伤（含特性倍率与装填 / 魔术射击覆盖率）。</summary>
+    RangerFinalDps,
+
+    /// <summary>输出 - 枪1·荣光游侠：英雄特性总伤害倍率（乘区）。</summary>
+    RangerDamageMultiplier,
+
+    /// <summary>输出 - 枪1·荣光游侠：特殊弹药装填几率（%）。</summary>
+    RangerSpecialAmmoChance,
+
+    /// <summary>输出 - 枪1·荣光游侠：魔术射击期望覆盖率（%）。</summary>
+    RangerMagicShotUptime,
+
+    /// <summary>输出 - 枪1·荣光游侠：基础装填时间（秒）。</summary>
+    RangerReloadTime,
+
+    /// <summary>输出 - 枪1·荣光游侠：有效射击覆盖率（%，含装填停顿与魔术射击立即装填）。</summary>
+    RangerFireUptime,
+
+    /// <summary>输出 - 枪1·荣光游侠：每发投射物技能消耗的特殊弹药期望数量。</summary>
+    RangerSpecialAmmoPerShot,
+
+    /// <summary>输出 - 枪1·荣光游侠：追忆复苏「皇家军火库」的投射物速度 / 额外伤害汇总。</summary>
+    RangerRevival,
 }
 
 /// <summary>统一词缀明细的加成类型（决定弹窗徽标文案、颜色与数值单位）。</summary>
@@ -356,9 +380,20 @@ public static class AffixStatCalculator
             or CalcAffixStatRow.SeethingSpiritAttackSpeed
             or CalcAffixStatRow.SeethingRageFlow;
 
+    /// <summary>枪1·荣光游侠专用行由 <see cref="RangerOfGloryCalculator"/> 填充，不在通用词缀计算循环里生成。</summary>
+    public static bool IsRangerStatRow(CalcAffixStatRow row)
+        => row is CalcAffixStatRow.RangerFinalDps
+            or CalcAffixStatRow.RangerDamageMultiplier
+            or CalcAffixStatRow.RangerSpecialAmmoChance
+            or CalcAffixStatRow.RangerMagicShotUptime
+            or CalcAffixStatRow.RangerReloadTime
+            or CalcAffixStatRow.RangerFireUptime
+            or CalcAffixStatRow.RangerSpecialAmmoPerShot
+            or CalcAffixStatRow.RangerRevival;
+
     /// <summary>所有由专项计算器填充、不由通用词缀循环生成的行。</summary>
     public static bool IsSpecialStatRow(CalcAffixStatRow row)
-        => IsBurstStatRow(row) || IsSeethingStatRow(row);
+        => IsBurstStatRow(row) || IsSeethingStatRow(row) || IsRangerStatRow(row);
 
     /// <summary>供配置页摘要快速读取「麻痹效果」行结果（仅解析该行，不做整表计算）；不叠加祝福 / 特性合成贡献。</summary>
     public static StatAffixResult CalculateParalysisEffect(BuildAffixList affixList)

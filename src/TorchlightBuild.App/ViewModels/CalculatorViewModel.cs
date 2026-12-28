@@ -40,6 +40,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private DpsResult? _lastDps;
     private BurstSkillCalculationResult? _lastBurst;
     private SeethingSpiritCalculationResult? _lastSeething;
+    private RangerOfGloryCalculationResult? _lastRanger;
     private bool _isDetailOpen;
     private string _detailTitle = string.Empty;
     private Brush _detailAccentBrush = new SolidColorBrush(Colors.Transparent);
@@ -87,6 +88,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private readonly IReadOnlyList<CalculatorStatValueViewModel> _otherOutputStats;
     private readonly List<CalculatorStatValueViewModel> _burstStats = new();
     private readonly List<CalculatorStatValueViewModel> _seethingStats = new();
+    private readonly List<CalculatorStatValueViewModel> _rangerStats = new();
     private readonly Dictionary<DetailStatKind, CalculatorStatValueViewModel> _linkedStatVms = new();
     private IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> _statResults = new Dictionary<CalcAffixStatRow, StatAffixResult>();
 
@@ -140,6 +142,14 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         [DetailStatKind.SeethingSpiritUptime] = CalcAffixStatRow.SeethingSpiritUptime,
         [DetailStatKind.SeethingSpiritAttackSpeed] = CalcAffixStatRow.SeethingSpiritAttackSpeed,
         [DetailStatKind.SeethingRageFlow] = CalcAffixStatRow.SeethingRageFlow,
+        [DetailStatKind.RangerFinalDps] = CalcAffixStatRow.RangerFinalDps,
+        [DetailStatKind.RangerDamageMultiplier] = CalcAffixStatRow.RangerDamageMultiplier,
+        [DetailStatKind.RangerSpecialAmmoChance] = CalcAffixStatRow.RangerSpecialAmmoChance,
+        [DetailStatKind.RangerMagicShotUptime] = CalcAffixStatRow.RangerMagicShotUptime,
+        [DetailStatKind.RangerReloadTime] = CalcAffixStatRow.RangerReloadTime,
+        [DetailStatKind.RangerFireUptime] = CalcAffixStatRow.RangerFireUptime,
+        [DetailStatKind.RangerSpecialAmmoPerShot] = CalcAffixStatRow.RangerSpecialAmmoPerShot,
+        [DetailStatKind.RangerRevival] = CalcAffixStatRow.RangerRevival,
     };
     private IReadOnlyList<CalculatorSkillOptionViewModel> _skillOptions = Array.Empty<CalculatorSkillOptionViewModel>();
     private CalculatorSkillOptionViewModel? _selectedSkill;
@@ -264,6 +274,14 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         _seethingStats.Add(LinkedStat(DetailStatKind.SeethingSpiritUptime, "愠怒之灵覆盖率", "#58D6A4", "献身仪典暴气期间 100%；盛怒之下按灵体持续时间与主技能攻速折算"));
         _seethingStats.Add(LinkedStat(DetailStatKind.SeethingSpiritAttackSpeed, "愠怒之灵攻速", "#7C8CFF", "完全继承玩家本体攻击速度；盛怒之下额外 -30%"));
         _seethingStats.Add(LinkedStat(DetailStatKind.SeethingRageFlow, "怒影怒气收支", "#E8A33D", "按当前快照估算的怒气获得 / 消耗 / 净值；不模拟暴气进入退出时间轴"));
+        _rangerStats.Add(LinkedStat(DetailStatKind.RangerFinalDps, "枪1·最终秒伤", "#F27A4A", "枪1最终秒伤：本体基础秒伤 × 弹药增伤 × 特殊弹药增伤 × 皇家军火库 × 有效射击覆盖率"));
+        _rangerStats.Add(LinkedStat(DetailStatKind.RangerDamageMultiplier, "枪1·特性倍率", "#F5BE55", "弹药基础额外伤害、45/75 特殊弹药额外伤害、60 倾泻每枚特殊弹药额外伤害、皇家军火库与有效射击覆盖率的乘积"));
+        _rangerStats.Add(LinkedStat(DetailStatKind.RangerSpecialAmmoChance, "特殊弹药装填几率", "#58D6A4", "45 级 +30%、Lv.5 人造月亮 +20%、裂风扳机按攻击 / 施法速度加成的 15~31% 折算；上限 100%"));
+        _rangerStats.Add(LinkedStat(DetailStatKind.RangerMagicShotUptime, "魔术射击覆盖率", "#58D6A4", "45 级消耗特殊弹药 50% 触发，间隔 8 秒，持续 4 秒（Lv.5 人造月亮 +20%）；永不停歇每枚特殊弹药延长"));
+        _rangerStats.Add(LinkedStat(DetailStatKind.RangerReloadTime, "装填时间", "#58C6FF", "基础 0.6 秒 ÷（1 + 攻击 / 施法速度加成 × 150%）；魔术射击期间装填立即完成"));
+        _rangerStats.Add(LinkedStat(DetailStatKind.RangerFireUptime, "有效射击覆盖率", "#7C8CFF", "普通射击装填停顿 + 魔术射击期间 100% 射击"));
+        _rangerStats.Add(LinkedStat(DetailStatKind.RangerSpecialAmmoPerShot, "每发特殊弹药期望", "#E8A33D", "普通射击 1 枚弹药/次、魔术射击 3 枚/次（倾泻时全部弹匣 6 枚），按特殊弹药装填几率折算"));
+        _rangerStats.Add(LinkedStat(DetailStatKind.RangerRevival, "追忆复苏·皇家军火库", "#F5BE55", "每激活一个华贵辅助 +50% 投射物速度（上限 150%），每激活一个崇高辅助额外 +10% 投射物伤害（上限 30%）"));
         _attackSpeedStat = LinkedStat(DetailStatKind.AttackSpeed, "每秒攻击速度", "#7C8CFF", "每秒攻击速度 = 武器基础攻击速度（武器1 固有「攻击速度」，为空取武器2）×（1 + 攻击速度提高%）× 额外乘区（攻击技能用）");
         _attackCritChanceStat = LinkedStat(DetailStatKind.AttackCritChance, "攻击暴击率", "#F2C94C", "攻击暴击率：由（武器固有暴击值 + 固定攻击/通用暴击值）×（1+暴击值提高%）÷ 100 换算（上限 100%）");
         _attackCritDamageStat = LinkedStat(DetailStatKind.AttackCritDamage, "攻击暴击伤害", "#F2994A", "攻击暴击伤害：基础 150% + 攻击/通用暴击伤害词缀百分点");
@@ -840,6 +858,11 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             items.AddRange(_seethingStats);
         }
 
+        if (_lastRanger is { IsProjectileSkill: true })
+        {
+            items.AddRange(_rangerStats);
+        }
+
         return items;
     }
 
@@ -1120,6 +1143,14 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         SeethingSpiritUptime,
         SeethingSpiritAttackSpeed,
         SeethingRageFlow,
+        RangerFinalDps,
+        RangerDamageMultiplier,
+        RangerSpecialAmmoChance,
+        RangerMagicShotUptime,
+        RangerReloadTime,
+        RangerFireUptime,
+        RangerSpecialAmmoPerShot,
+        RangerRevival,
     }
 
     private static bool TryGetBaseFlatIndex(DetailStatKind kind, out int index)
@@ -1261,7 +1292,8 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         _lastDps = result.Dps;
         _lastBurst = result.Burst;
         _lastSeething = result.Seething;
-        _dpsStat.SetName(result.Seething is not null ? "基础秒伤" : "秒伤");
+        _lastRanger = result.Ranger;
+        _dpsStat.SetName(result.Seething is not null || result.Ranger is { IsProjectileSkill: true } ? "基础秒伤" : "秒伤");
         _statResults = result.StatResults;
         _specialDamage = result.SpecialDamage;
 
