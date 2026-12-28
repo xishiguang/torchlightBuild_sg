@@ -1579,3 +1579,12 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
   - **展开状态生命周期**：重新打开弹窗（`IsDetailOpen` false→true）或切换到另一条属性的明细时清空 `_detailContributionGroups` 快照，默认全部收起；弹窗保持打开期间后台重算刷新（`RefreshDetailContent`）时按 `GroupKey` 保留已展开的分组。
 - **验证与测试**：真实 WPF `Window` 挂载 `CalculatorView` 实测：装备 2 条伤害普通增伤后「伤害加成」合并为 1 行「普通增伤」（2 条来源、合计 +144%、默认收起），点击展开渲染正常；弹窗内刷新保持展开、重开弹窗重置收起；「秒伤」明细同样合并为「普通增伤」与「承伤」分组行。全量 **899 项**（含远端追忆可选槽位与 0 号槽 ROLL 测试）测试通过，桌面单文件 exe 已更新。
 
+
+## 42. 修复词缀明细弹窗展开大分组后滚动条功能异常（2026-12-29）
+
+- **现象**：计算页「额外伤害加成」词缀影响明细弹窗展开「额外」分组后，滚动条异常（滚轮 / LineDown 直接整组跳走、PageDown 几乎不动、滚到底也看不到分组下方的来源词条）。
+- **根因**：底部合并分组列表使用 `ListBox`，WPF `ListBox` 默认 `ScrollViewer.CanContentScroll="True"`（按项滚动）且开启虚拟化。折叠时每个分组行高度相近；展开「额外」等含十几~几十条来源的大组后，**单个 ListBoxItem 高度达数千像素**，而按项滚动的 `ExtentHeight / ViewportHeight` 以“组数（条目索引）”为单位计算（实测 4 个分组时 ExtentH=4、ViewportH=1、ScrollableH=3，`VerticalOffset` 只能取 0/1/2/3 整数项索引），无法在一个超高条目内部做像素级滚动，导致滚轮按组跳、PageDown 失效、底部内容不可达。
+- **修复（`CalculatorView.xaml`）**：将底部合并分组列表由 `ListBox`（虚拟化 + ItemContainerStyle）改为 **`ScrollViewer`（`VerticalScrollBarVisibility="Auto"`、`HorizontalScrollBarVisibility="Disabled"`）+ `ItemsControl`**（保留 `AutomationProperties.Name="词缀明细合并分组列表"` 与 `DetailContributionGroups` 绑定、原分组卡片与展开行模板不变），纯像素滚动且高度按真实像素计算，分组卡片总数量级（几十到几百行）一次性布局开销很小。
+- **验证**（按 1.1 节标准模板 `计算模板/全T2月1.json`，真实 WPF `Window` 挂载 `CalculatorView` 实测）：
+  - 修复前：展开「额外」后 `CanContentScroll=True`，`ExtentH=4 / ViewportH=1`，`LineDown×3` 后 `VerticalOffset=1.00`，`PageDown` 后仍为 `1.00`，`ScrollToBottom` 后仍为 `1.00`（无法向下查看展开组内部）。
+  - 修复后：`CanContentScroll=False`，`ExtentH=801.1 / ViewportH=385.2 / ScrollableH=415.9`（单位均为像素），`LineDown×3` 平滑移动 `48px`，`PageDown` 翻页到 `415.9`，任意偏移与 `ScrollToBottom` 均准确到位。全量 **899 项**测试通过，桌面单文件 exe 已更新。

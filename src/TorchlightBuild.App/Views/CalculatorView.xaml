@@ -1037,36 +1037,16 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- 同类词缀合并列表：每组一行显示合并最终数值，点击展开查看具体来源词条（虚拟化 + 独立滚动） -->
+                    <!-- 同类词缀合并列表：每组一行显示合并最终数值，点击展开查看具体来源词条。
+                         使用 ScrollViewer + ItemsControl 纯像素滚动（不用 ListBox 默认的 CanContentScroll 按项滚动）：
+                         展开某一大组后单个分组卡片高度远超视口，按项滚动只能整组跳转、PageDown 与滚到底都会失效。 -->
                     <Grid Grid.Row="3">
-                        <ListBox ItemsSource="{Binding DetailContributionGroups}"
-                                 Background="Transparent" BorderThickness="0" Padding="0"
-                                 Foreground="{StaticResource Brush.TextPrimary}"
-                                 HorizontalContentAlignment="Stretch"
-                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                 VirtualizingPanel.IsVirtualizing="True"
-                                 VirtualizingPanel.VirtualizationMode="Standard"
-                                 AutomationProperties.Name="词缀明细合并分组列表">
-                            <ListBox.ItemContainerStyle>
-                                <Style TargetType="ListBoxItem">
-                                    <Setter Property="Background" Value="Transparent" />
-                                    <Setter Property="BorderThickness" Value="0" />
-                                    <Setter Property="Padding" Value="0" />
-                                    <Setter Property="Margin" Value="0" />
-                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                    <Setter Property="Focusable" Value="False" />
-                                    <Setter Property="Template">
-                                        <Setter.Value>
-                                            <ControlTemplate TargetType="ListBoxItem">
-                                                <Border Background="Transparent" Padding="{TemplateBinding Padding}">
-                                                    <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" />
-                                                </Border>
-                                            </ControlTemplate>
-                                        </Setter.Value>
-                                    </Setter>
-                                </Style>
-                            </ListBox.ItemContainerStyle>
-                            <ListBox.ItemTemplate>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled"
+                                      Focusable="False"
+                                      AutomationProperties.Name="词缀明细合并分组列表">
+                            <ItemsControl ItemsSource="{Binding DetailContributionGroups}">
+                                <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Border Background="#131722" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1"
                                             CornerRadius="5" Margin="0,0,4,6">
@@ -1154,8 +1134,9 @@
                                         </StackPanel>
                                     </Border>
                                 </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
                         <Border Style="{StaticResource CardStyle}" VerticalAlignment="Top" Padding="16,14"
                                 Visibility="{Binding HasNoDetailContributions, Converter={StaticResource BoolToVisibility}}">
                             <TextBlock Text="{Binding DetailEmptyHint}"
