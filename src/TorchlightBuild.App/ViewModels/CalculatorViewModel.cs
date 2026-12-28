@@ -1190,7 +1190,10 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     public bool HasDetailContributionGroups => DetailContributionGroups.Count > 0;
 
     /// <summary>把平铺的来源词条按类别（KindLabel）合并为分组行；保留刷新前已展开的分组键。</summary>
-    private void SetDetailContributions(IEnumerable<AffixContributionDetailViewModel> source, string? overrideGroupLabel = null)
+    private void SetDetailContributions(
+        IEnumerable<AffixContributionDetailViewModel> source,
+        string? overrideGroupLabel = null,
+        IReadOnlyDictionary<string, (string ValueText, string Hint)>? groupSummaryOverrides = null)
     {
         var items = source.ToList();
         DetailContributions = items;
@@ -1205,7 +1208,8 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 g.Key,
                 g.First().KindBrush,
                 g.ToList(),
-                initialExpanded: expandedKeys.Contains(g.Key)))
+                initialExpanded: expandedKeys.Contains(g.Key),
+                summaryOverrides: groupSummaryOverrides))
             .ToList();
         DetailContributionGroups = groups;
     }
@@ -1831,32 +1835,47 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             }
         }
 
+        // 同类合并分组标签（2026-12-29 用户指定合并口径）：
+        // 双倍几率 + 技能等级 → 额外乘区；原「百分比」（暴击来源）→ 暴击（合并行显示暴击增伤）；
+        // 承伤 + 穿透 → 对怪物额外；冰结增伤 + 冰结值 → 冰结增伤；普通/额外速度 → 施法速度（合并行显示最终速度）。
+        const string extraGroupLabel = "额外乘区";
+        const string critGroupLabel = "暴击";
+        const string monsterGroupLabel = "对怪物额外";
+        const string frostbiteGroupLabel = "冰结增伤";
+        string speedGroupLabel = dps.SpeedKind;
+        var summaryOverrides = new Dictionary<string, (string ValueText, string Hint)>(StringComparer.Ordinal);
+
         foreach (StatAffixContribution c in dps.ExtraContributions)
         {
-            Add(AffixContributionDetailViewModel.FromStatAffix(c with { CustomLabel = "额外乘区" }, brushHexOverride: "#C478F2"));
+            Add(AffixContributionDetailViewModel.FromStatAffix(c with { CustomLabel = extraGroupLabel }, brushHexOverride: "#C478F2"));
         }
 
-        if (_statResults.TryGetValue(CalcAffixStatRow.DoubleDamageChance, out StatAffixResult? doubleRow) && doubleRow.ResultValue > 0)
+        double doubleChanceFactor = 1.0;
+        if (_statResults.TryGetValue(CalcAffixStatRow.DoubleDamageChance, out StatAffixResult? doubleRow))
         {
-            foreach (StatAffixContribution c in doubleRow.Contributions)
+            if (doubleRow.ResultValue > 0)
             {
-                Add(AffixContributionDetailViewModel.FromStatAffix(c with { CustomLabel = "双倍几率" }, brushHexOverride: "#E8C478"));
+                doubleChanceFactor = 1 + Math.Clamp(doubleRow.ResultValue, 0, 100) / 100.0;
+                foreach (StatAffixContribution c in doubleRow.Contributions)
+                {
+                    Add(AffixContributionDetailViewModel.FromStatAffix(c with { CustomLabel = extraGroupLabel }, brushHexOverride: "#C478F2"));
+                }
             }
         }
 
         foreach (StatAffixContribution c in dps.SpeedContributions)
         {
-            Add(AffixContributionDetailViewModel.FromStatAffix(c with { CustomLabel = dps.SpeedKind }, brushHexOverride: "#7C8CFF"));
+            Add(AffixContributionDetailViewModel.FromStatAffix(c with { CustomLabel = speedGroupLabel }, brushHexOverride: "#7C8CFF"));
         }
 
         foreach (StatAffixContribution c in dps.CritContributions)
         {
-            Add(AffixContributionDetailViewModel.FromStatAffix(c, brushHexOverride: "#F2C94C"));
+            Add(AffixContributionDetailViewModel.FromStatAffix(c with { CustomLabel = critGroupLabel }, brushHexOverride: "#F2C94C"));
         }
 
         foreach (StatAffixContribution c in dps.PenetrationContributions)
         {
-            Add(AffixContributionDetailViewModel.FromStatAffix(c with { CustomLabel = "穿透" }, brushHexOverride: "#58C6FF"));
+            Add(AffixContributionDetailViewModel.FromStatAffix(c with { CustomLabel = monsterGroupLabel }, brushHexOverride: "#58C6FF"));
         }
 
         if (_lastMonsterMitigation is { } mm)
@@ -1864,11 +1883,11 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             items.Add(AffixContributionDetailViewModel.ForSurvivalRow(
                 "配置项", "怪物护甲", $"护甲 {FormatNumber(mm.MonsterArmor)}", "配置", "#D6A85A",
                 "配置项怪物护甲",
-                $"物理 ×{mm.PhysicalTakenFactor.ToString("0.###", CultureInfo.InvariantCulture)} / 非物理 ×{Math.Max(0, 1 - mm.NonPhysicalArmorReductionPercent / 100.0).ToString("0.###", CultureInfo.InvariantCulture)}", "承伤"));
+                $"物理 ×{mm.PhysicalTakenFactor.ToString("0.###", CultureInfo.InvariantCulture)} / 非物理 ×{Math.Max(0, 1 - mm.NonPhysicalArmorReductionPercent / 100.0).ToString("0.###", CultureInfo.InvariantCulture)}", monsterGroupLabel));
             items.Add(AffixContributionDetailViewModel.ForSurvivalRow(
                 "配置项", "怪物抗性", $"抗性 {FormatNumber(mm.MonsterResistancePercent)}%", "配置", "#C478F2",
                 "配置项怪物抗性（四系共用）",
-                FormatFourPercent(mm.EffectiveResistancePercents), "承伤"));
+                FormatFourPercent(mm.EffectiveResistancePercents), monsterGroupLabel));
         }
 
         if (dps.Shot is { UsesAllProjectiles: true } shotProfile)
@@ -1880,18 +1899,23 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 $"×{shotProfile.EffectiveHitFactor.ToString("0.###", CultureInfo.InvariantCulture)}", "霰弹衰减"));
         }
 
+        string? frostbiteSummaryText = null;
+        string? frostbiteSummaryHint = null;
         if (dps.Frostbite is { IsActive: true } frostbite)
         {
             items.Add(AffixContributionDetailViewModel.ForSurvivalRow(
                 "配置项", "冰结增伤", $"冰结值 {FormatNumber(frostbite.Value)} 点",
                 $"额外 +{FormatNumber(frostbite.ExtraDamagePercent)}%", "#4CC2FF",
                 "配置项勾选「怪物被冰结」",
-                $"×{FormatNumber(frostbite.Factor)}", "冰结增伤"));
+                $"×{FormatNumber(frostbite.Factor)}", frostbiteGroupLabel));
+            frostbiteSummaryText = "×" + FormatNumber(frostbite.Factor);
+            frostbiteSummaryHint = $"冰结增伤与冰结值已合并：冰结值 {FormatNumber(frostbite.Value)} 点 ÷ 100 × 实际冰结效果 {FormatNumber(frostbite.EffectPercent)}% = 额外 +{FormatNumber(frostbite.ExtraDamagePercent)}% 受到冰冷伤害（乘区 ×{FormatNumber(frostbite.Factor)}，仅冰霜元素；点击展开查看冰结值来源）";
+
             if (_statResults.TryGetValue(CalcAffixStatRow.FrostbiteValue, out StatAffixResult? frostbiteValueRow))
             {
                 foreach (StatAffixContribution c in frostbiteValueRow.Contributions)
                 {
-                    Add(AffixContributionDetailViewModel.FromStatAffix(c with { CustomLabel = "冰结值" }, brushHexOverride: "#4CC2FF"));
+                    Add(AffixContributionDetailViewModel.FromStatAffix(c with { CustomLabel = frostbiteGroupLabel }, brushHexOverride: "#4CC2FF"));
                 }
             }
 
@@ -1899,7 +1923,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             {
                 foreach (StatAffixContribution c in frostbiteEffectRow.Contributions)
                 {
-                    Add(AffixContributionDetailViewModel.FromStatAffix(c with { CustomLabel = "冰结效果" }, brushHexOverride: "#58C6FF"));
+                    Add(AffixContributionDetailViewModel.FromStatAffix(c with { CustomLabel = frostbiteGroupLabel }, brushHexOverride: "#58C6FF"));
                 }
             }
         }
@@ -1932,7 +1956,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                     "#7C8CFF",
                     src.Text,
                     $"{FormatSigned(src.TotalValue)} 级",
-                    "技能等级"));
+                    extraGroupLabel));
             }
 
             if (skillLevel.HasBonus || skillLevel.HasExtraDamage)
@@ -1944,9 +1968,9 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                     $"实际 Lv.{skillLevel.EffectiveLevel}",
                     $"面板 Lv.{skillLevel.BaseLevel}（数据按 Lv.{skillLevel.DataLevel} 取）",
                     "#7C8CFF",
-                    "上方技能等级来源汇总",
+                    "上方技能等级来源汇总（等级提升带来的额外增伤）",
                     factorText,
-                    "技能等级"));
+                    extraGroupLabel));
             }
         }
 
@@ -2026,7 +2050,43 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             }
         }
 
-        SetDetailContributions(items);
+        // 各合并分组行右侧汇总值（按用户口径显示参考乘积 / 暴击增伤 / 怪物承伤系数 / 冰结乘区 / 最终速度）
+        double extraRefFactor = dps.ExtraContributions
+            .Aggregate(1.0, (acc, c) => acc * (1 + c.TotalValue / 100.0));
+        double skillLevelFactor = dps.SkillLevel is { HasExtraDamage: true } slExtra ? slExtra.ExtraDamageFactor : 1.0;
+        double mergedExtraRefFactor = extraRefFactor * doubleChanceFactor * skillLevelFactor;
+        summaryOverrides[extraGroupLabel] = (
+            "×" + mergedExtraRefFactor.ToString("0.###", CultureInfo.InvariantCulture),
+            $"额外乘区参考乘积（已并入双倍几率乘区 ×{doubleChanceFactor.ToString("0.###", CultureInfo.InvariantCulture)} 与技能等级额外增伤 ×{skillLevelFactor.ToString("0.####", CultureInfo.InvariantCulture)}；各元素实际按适用乘区结算，点击展开查看每条来源）");
+
+        double critBonusPercent = (dps.CritExpectation - 1.0) * 100.0;
+        summaryOverrides[critGroupLabel] = (
+            FormatSigned(critBonusPercent) + "%",
+            $"暴击合并增伤：暴击率 {FormatNumber(dps.CritChancePercent)}%、暴击伤害 {FormatNumber(dps.CritDamagePercent)}% → 暴击期望 ×{dps.CritExpectation.ToString("0.###", CultureInfo.InvariantCulture)}，相对不暴击提升 {FormatSigned(critBonusPercent)}% 伤害（不再把暴击值%与暴击伤害%直接相加）");
+
+        if (dps.Elements.Count > 0)
+        {
+            double minTaken = dps.Elements.Min(e => e.TakenFactor);
+            double maxTaken = dps.Elements.Max(e => e.TakenFactor);
+            string takenText = Math.Abs(maxTaken - minTaken) < 1e-6
+                ? "×" + minTaken.ToString("0.###", CultureInfo.InvariantCulture)
+                : $"×{minTaken.ToString("0.###", CultureInfo.InvariantCulture)}~{maxTaken.ToString("0.###", CultureInfo.InvariantCulture)}";
+            string perEl = string.Join("，", dps.Elements.Select(e => $"{e.Name} ×{e.TakenFactor.ToString("0.###", CultureInfo.InvariantCulture)}"));
+            summaryOverrides[monsterGroupLabel] = (
+                "对怪承伤 " + takenText,
+                $"承伤与穿透已合并：穿透抗性与护甲降低怪物减伤，与怪物承伤/护甲/抗性共同决定对各元素怪物的伤害收益。当前各元素承伤系数：{perEl}（点击展开查看穿透词缀与护甲/抗性来源）");
+        }
+
+        if (frostbiteSummaryText is not null && frostbiteSummaryHint is not null)
+        {
+            summaryOverrides[frostbiteGroupLabel] = (frostbiteSummaryText, frostbiteSummaryHint);
+        }
+
+        summaryOverrides[speedGroupLabel] = (
+            $"{FormatNumber(dps.Speed)} 次/秒",
+            $"最终{dps.SpeedKind}（已合并普通与额外速度词缀）：基础 {FormatNumber(dps.SpeedBase)} ×（1 + 普通提高 {FormatNumber(dps.SpeedIncreasePercent)}% ÷ 100）× 额外乘区 {dps.SpeedExtraFactor.ToString("0.###", CultureInfo.InvariantCulture)} = {FormatNumber(dps.Speed)} 次/秒（点击展开查看每条速度词缀）");
+
+        SetDetailContributions(items, groupSummaryOverrides: summaryOverrides);
     }
 
     private void RefreshDetailContent()
@@ -2927,7 +2987,8 @@ public sealed class DetailContributionGroupViewModel : ObservableObject
         string kindLabel,
         Brush kindBrush,
         IReadOnlyList<AffixContributionDetailViewModel> items,
-        bool initialExpanded = false)
+        bool initialExpanded = false,
+        IReadOnlyDictionary<string, (string ValueText, string Hint)>? summaryOverrides = null)
     {
         GroupKey = kindLabel;
         KindLabel = kindLabel;
@@ -2937,7 +2998,12 @@ public sealed class DetailContributionGroupViewModel : ObservableObject
         ToggleCommand = new RelayCommand(() => IsExpanded = !IsExpanded);
 
         CountText = $"共 {items.Count} 条来源";
-        if (items.Count > 0 && items.All(i => i.HasNumericTotal))
+        if (summaryOverrides is not null && summaryOverrides.TryGetValue(kindLabel, out var summaryOverride))
+        {
+            SummaryValueText = summaryOverride.ValueText;
+            SummaryHint = summaryOverride.Hint;
+        }
+        else if (items.Count > 0 && items.All(i => i.HasNumericTotal))
         {
             if (items.All(i => i.IsMultiplicativeValue) && items.All(i => i.NumericTotalValue > -100))
             {
