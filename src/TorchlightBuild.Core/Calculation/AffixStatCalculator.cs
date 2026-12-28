@@ -221,6 +221,24 @@ public enum CalcAffixStatRow
     ZealotKnockback,
     /// <summary>输出 - 枪3·战火狂徒：专属追忆复苏「自缚枷锁」。</summary>
     ZealotRevival,
+
+    /// <summary>输出 - 通用连续攻击（所有攻击技能 / 辅助 / 词缀 / 英雄特性共用）。</summary>
+    Multistrike,
+
+    /// <summary>输出 - 猫1·疾风追猎：最终秒伤。</summary>
+    WindStalkerFinalDps,
+    /// <summary>输出 - 猫1·疾风追猎：特性倍率。</summary>
+    WindStalkerDamageMultiplier,
+    /// <summary>输出 - 猫1·疾风追猎：追猎。</summary>
+    WindStalkerStalker,
+    /// <summary>输出 - 猫1·疾风追猎：游兴 / 嬉戏。</summary>
+    WindStalkerMerry,
+    /// <summary>输出 - 猫1·疾风追猎：60 级特性。</summary>
+    WindStalkerEye,
+    /// <summary>输出 - 猫1·疾风追猎：75 级特性。</summary>
+    WindStalkerClaw,
+    /// <summary>输出 - 猫1·疾风追猎：专属追忆复苏。</summary>
+    WindStalkerRevival,
 }
 
 /// <summary>统一词缀明细的加成类型（决定弹窗徽标文案、颜色与数值单位）。</summary>
@@ -454,9 +472,18 @@ public static class AffixStatCalculator
             or CalcAffixStatRow.ZealotKnockback
             or CalcAffixStatRow.ZealotRevival;
 
+    public static bool IsWindStalkerStatRow(CalcAffixStatRow row)
+        => row is CalcAffixStatRow.WindStalkerFinalDps
+            or CalcAffixStatRow.WindStalkerDamageMultiplier
+            or CalcAffixStatRow.WindStalkerStalker
+            or CalcAffixStatRow.WindStalkerMerry
+            or CalcAffixStatRow.WindStalkerEye
+            or CalcAffixStatRow.WindStalkerClaw
+            or CalcAffixStatRow.WindStalkerRevival;
+
     /// <summary>所有由专项计算器填充、不由通用词缀循环生成的行。</summary>
     public static bool IsSpecialStatRow(CalcAffixStatRow row)
-        => IsBurstStatRow(row) || IsSeethingStatRow(row) || IsRangerStatRow(row) || IsLethalFlashStatRow(row) || IsZealotStatRow(row) || row == CalcAffixStatRow.Block;
+        => IsBurstStatRow(row) || IsSeethingStatRow(row) || IsRangerStatRow(row) || IsLethalFlashStatRow(row) || IsZealotStatRow(row) || IsWindStalkerStatRow(row) || row is CalcAffixStatRow.Block or CalcAffixStatRow.Multistrike;
 
     /// <summary>
     /// 枪3 弹匣容量换算：统计词缀列表中非「技能」来源的 +投射物数量 与 +投射物分裂数量/次数；

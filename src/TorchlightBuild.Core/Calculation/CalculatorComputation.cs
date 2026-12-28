@@ -58,6 +58,8 @@ public sealed record CalculatorComputationResult(
     RangerOfGloryCalculationResult? Ranger = null,
     LethalFlashCalculationResult? LethalFlash = null,
     ZealotOfWarCalculationResult? Zealot = null,
+    MultistrikeResult? Multistrike = null,
+    WindStalkerCalculationResult? WindStalker = null,
     BlockStats? Block = null);
 
 /// <summary>组合各专项计算器的一次性纯函数入口（供「计算」页后台任务调用）。</summary>
@@ -89,6 +91,9 @@ public static class CalculatorComputation
                 resolvedSupports.Add((support, effective));
             }
         }
+
+        MultistrikeResult multistrike = MultistrikeCalculator.Calculate(
+            list, input.SelectedSkill, selectedSkillLevel, resolvedSupports, input.HeroTraits);
 
         // 影袭 · 幻影：初始幻影数量 0；从词缀列表、已挂载辅助技能与所选技能自身文本解析幻影数量 / 额外幻影伤害，
         // 并按同目标第 1 个 100%、其余每个 -70%（×0.30）折算单目标总倍率（概率来源按期望值计）。
@@ -169,11 +174,14 @@ public static class CalculatorComputation
                 100 + stats[CalcAffixStatRow.ParalysisEffect].ResultValue),
             skillLevels,
             phantoms);
+        // 连续攻击是通用底层概念：平均额外攻击次数 × 连续攻击计数伤害倍率 × 连续攻击攻速 / 自带辅助等统一折进 DPS。
+        dps = dps with { TotalDps = dps.TotalDps * multistrike.DamageMultiplier };
 
         SeethingSpiritCalculationResult? seething = null;
         RangerOfGloryCalculationResult? ranger = null;
         LethalFlashCalculationResult? lethalFlash = null;
         ZealotOfWarCalculationResult? zealot = null;
+        WindStalkerCalculationResult? windStalker = null;
         if (input.HeroTraits?.IsSeethingSilhouette == true)
         {
             seething = SeethingSpiritCalculator.Calculate(
@@ -234,6 +242,30 @@ public static class CalculatorComputation
             }
         }
 
+        if (input.HeroTraits?.IsWindStalker == true)
+        {
+            windStalker = WindStalkerCalculator.Calculate(input.HeroTraits, dps, stats, multistrike, input.SelectedSkill);
+            if (windStalker.Rows.Count > 0)
+            {
+                var mergedWind = new Dictionary<CalcAffixStatRow, StatAffixResult>(combinedStats);
+                foreach ((CalcAffixStatRow row, StatAffixResult value) in windStalker.Rows)
+                {
+                    mergedWind[row] = value;
+                }
+
+                combinedStats = mergedWind;
+            }
+        }
+
+        if (multistrike.IsEligible)
+        {
+            var mergedMultistrike = new Dictionary<CalcAffixStatRow, StatAffixResult>(combinedStats)
+            {
+                [CalcAffixStatRow.Multistrike] = MultistrikeCalculator.BuildRow(multistrike),
+            };
+            combinedStats = mergedMultistrike;
+        }
+
         return new CalculatorComputationResult(
             list,
             OutputRowVisibility.DetectSpecialDamage(list),
@@ -255,6 +287,8 @@ public static class CalculatorComputation
             ranger,
             lethalFlash,
             zealot,
+            multistrike,
+            windStalker,
             block);
     }
 }

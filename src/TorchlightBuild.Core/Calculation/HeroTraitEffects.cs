@@ -371,6 +371,16 @@ public static class HeroTraitEffectBuilder
             }
         }
 
+        if (snapshot.IsWindStalker)
+        {
+            Dictionary<CalcAffixStatRow, List<StatAffixContribution>> catContributions =
+                WindStalkerTraitCalculator.BuildContributions(snapshot);
+            if (catContributions.TryGetValue(CalcAffixStatRow.MoveSpeed, out List<StatAffixContribution>? catMove))
+            {
+                moveSpeed = catMove;
+            }
+        }
+
         // 药香师｜赛琪：甘草前调药材 / 长生不老药 / 复调甘草酊的数值贡献并入核心输出、额外伤害与通用减伤
         if (snapshot.IsSage)
         {

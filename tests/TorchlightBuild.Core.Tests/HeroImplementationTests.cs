@@ -6,11 +6,11 @@ namespace TorchlightBuild.Core.Tests;
 public class HeroImplementationTests
 {
     [Fact]
-    public void Anger_Ranger_LethalFlash_Zealot_Seething_And_WisdomOfTheGods_Are_Marked_Implemented()
+    public void Anger_Ranger_LethalFlash_Zealot_WindStalker_Seething_And_WisdomOfTheGods_Are_Marked_Implemented()
     {
         HeroDatabase db = HeroDatabase.Default;
 
-        Assert.Equal(new[] { "Anger", "Lethal_Flash", "Ranger_of_Glory", "Seething_Silhouette", "Wisdom_of_The_Gods", "Zealot_of_War" }, HeroImplementation.ImplementedHeroIds.OrderBy(id => id, StringComparer.Ordinal));
+        Assert.Equal(new[] { "Anger", "Lethal_Flash", "Ranger_of_Glory", "Seething_Silhouette", "Wind_Stalker", "Wisdom_of_The_Gods", "Zealot_of_War" }, HeroImplementation.ImplementedHeroIds.OrderBy(id => id, StringComparer.Ordinal));
         foreach (string id in HeroImplementation.ImplementedHeroIds)
         {
             Assert.NotNull(db.Find(id));
@@ -32,6 +32,10 @@ public class HeroImplementationTests
         Assert.True(HeroImplementation.IsImplemented(zealot));
         Assert.Equal("已完成", HeroImplementation.LabelFor(zealot));
 
+        Hero windStalker = db.Find("Wind_Stalker")!;
+        Assert.True(HeroImplementation.IsImplemented(windStalker));
+        Assert.Equal("已完成", HeroImplementation.LabelFor(windStalker));
+
         Hero seething = db.Find("Seething_Silhouette")!;
         Assert.True(HeroImplementation.IsImplemented(seething));
         Assert.Equal("已完成", HeroImplementation.LabelFor(seething));
@@ -48,8 +52,8 @@ public class HeroImplementationTests
 
         List<Hero> others = db.Heroes.Where(h => !HeroImplementation.IsImplemented(h)).ToList();
 
-        Assert.Equal(22, others.Count);
-        Assert.DoesNotContain(others, h => h.Id is "Anger" or "Lethal_Flash" or "Ranger_of_Glory" or "Seething_Silhouette" or "Wisdom_of_The_Gods" or "Zealot_of_War");
+        Assert.Equal(21, others.Count);
+        Assert.DoesNotContain(others, h => h.Id is "Anger" or "Lethal_Flash" or "Ranger_of_Glory" or "Seething_Silhouette" or "Wind_Stalker" or "Wisdom_of_The_Gods" or "Zealot_of_War");
         Assert.All(others, h => Assert.Equal("未实现", HeroImplementation.LabelFor(h)));
     }
 

@@ -43,6 +43,8 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private RangerOfGloryCalculationResult? _lastRanger;
     private LethalFlashCalculationResult? _lastLethalFlash;
     private ZealotOfWarCalculationResult? _lastZealot;
+    private MultistrikeResult? _lastMultistrike;
+    private WindStalkerCalculationResult? _lastWindStalker;
     private bool _isDetailOpen;
     private string _detailTitle = string.Empty;
     private Brush _detailAccentBrush = new SolidColorBrush(Colors.Transparent);
@@ -93,6 +95,8 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private readonly List<CalculatorStatValueViewModel> _rangerStats = new();
     private readonly List<CalculatorStatValueViewModel> _lethalFlashStats = new();
     private readonly List<CalculatorStatValueViewModel> _zealotStats = new();
+    private readonly List<CalculatorStatValueViewModel> _windStalkerStats = new();
+    private CalculatorStatValueViewModel? _multistrikeStat;
     private readonly Dictionary<DetailStatKind, CalculatorStatValueViewModel> _linkedStatVms = new();
     private IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> _statResults = new Dictionary<CalcAffixStatRow, StatAffixResult>();
 
@@ -170,6 +174,14 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         [DetailStatKind.ZealotFireUptime] = CalcAffixStatRow.ZealotFireUptime,
         [DetailStatKind.ZealotKnockback] = CalcAffixStatRow.ZealotKnockback,
         [DetailStatKind.ZealotRevival] = CalcAffixStatRow.ZealotRevival,
+        [DetailStatKind.Multistrike] = CalcAffixStatRow.Multistrike,
+        [DetailStatKind.WindStalkerFinalDps] = CalcAffixStatRow.WindStalkerFinalDps,
+        [DetailStatKind.WindStalkerDamageMultiplier] = CalcAffixStatRow.WindStalkerDamageMultiplier,
+        [DetailStatKind.WindStalkerStalker] = CalcAffixStatRow.WindStalkerStalker,
+        [DetailStatKind.WindStalkerMerry] = CalcAffixStatRow.WindStalkerMerry,
+        [DetailStatKind.WindStalkerEye] = CalcAffixStatRow.WindStalkerEye,
+        [DetailStatKind.WindStalkerClaw] = CalcAffixStatRow.WindStalkerClaw,
+        [DetailStatKind.WindStalkerRevival] = CalcAffixStatRow.WindStalkerRevival,
     };
     private IReadOnlyList<CalculatorSkillOptionViewModel> _skillOptions = Array.Empty<CalculatorSkillOptionViewModel>();
     private CalculatorSkillOptionViewModel? _selectedSkill;
@@ -317,6 +329,14 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         _zealotStats.Add(LinkedStat(DetailStatKind.ZealotFireUptime, "有效射击覆盖率", "#58D6A4", "止战之息 100%；极端温差按满层红温 10 秒 → 装填 0.8 秒的长期循环估算"));
         _zealotStats.Add(LinkedStat(DetailStatKind.ZealotKnockback, "击退距离与狂战无止", "#58D6A4", "击退距离从装备 / 天赋 / 神格 / 追忆词缀解析；每 1% 击退距离 +0.2~0.6% 伤害（最多 100 层）"));
         _zealotStats.Add(LinkedStat(DetailStatKind.ZealotRevival, "追忆复苏·自缚枷锁", "#F5BE55", "停止移动后 8 秒：额外 +30% 升温效果、+20% 攻击和法术格挡率、+20% 格挡比例上限；移动时 -60% 元素和腐蚀抗性上限"));
+        _multistrikeStat = LinkedStat(DetailStatKind.Multistrike, "连续攻击", "#F27A4A", "连续攻击是所有攻击技能 / 辅助 / 词缀 / 英雄特性共用的底层概念：几率、最大计数、伤害递增与额外递增、连续攻击时默认 +20% 攻速；自带辅助与手动同名辅助不叠加");
+        _windStalkerStats.Add(LinkedStat(DetailStatKind.WindStalkerFinalDps, "猫1·最终秒伤", "#F27A4A", "猫1最终秒伤：已含连续攻击期望的基础秒伤 × 猫1 特性倍率"));
+        _windStalkerStats.Add(LinkedStat(DetailStatKind.WindStalkerDamageMultiplier, "猫1·特性倍率", "#F5BE55", "基础攻击伤害、游兴 / 嬉戏、追猎、猫眼视界 / 猫爪无影、猫爪连弹 / 猫猫俯冲与人造月亮标记的乘积"));
+        _windStalkerStats.Add(LinkedStat(DetailStatKind.WindStalkerStalker, "追猎", "#58D6A4", "每层追猎连续攻击时额外 +13% 伤害；持续 4 秒，基础上限 3 层，猫眼视界最多 +3；自动按满层估算"));
+        _windStalkerStats.Add(LinkedStat(DetailStatKind.WindStalkerMerry, "游兴 / 嬉戏", "#58C6FF", "游兴把移动速度净增减按比例转为额外攻击伤害（上限）；嬉戏自带 10 级连续攻击辅助并额外增加攻速"));
+        _windStalkerStats.Add(LinkedStat(DetailStatKind.WindStalkerEye, "60 级特性", "#F5BE55", "猫眼视界：达到最大连续攻击计数时追猎上限最多 +3；猫爪无影：达到最大计数后 4 秒内连续攻击伤害额外递增"));
+        _windStalkerStats.Add(LinkedStat(DetailStatKind.WindStalkerClaw, "75 级特性", "#F5BE55", "猫爪连弹：每 3 层追猎 +1 初始连续攻击计数；猫猫俯冲：按移动速度概率使该次攻击按最大连续攻击计数结算"));
+        _windStalkerStats.Add(LinkedStat(DetailStatKind.WindStalkerRevival, "追忆复苏·猫咪的彻夜游猎", "#F5BE55", "对劲敌造成伤害获得游兴（间隔 1 秒），5 层获得 30 秒狩猎本能：+1 初始与最大连续攻击计数，最大计数攻击额外 +15% 攻击伤害"));
         _attackSpeedStat = LinkedStat(DetailStatKind.AttackSpeed, "每秒攻击速度", "#7C8CFF", "每秒攻击速度 = 武器基础攻击速度（武器1 固有「攻击速度」，为空取武器2）×（1 + 攻击速度提高%）× 额外乘区（攻击技能用）");
         _attackCritChanceStat = LinkedStat(DetailStatKind.AttackCritChance, "攻击暴击率", "#F2C94C", "攻击暴击率：由（武器固有暴击值 + 固定攻击/通用暴击值）×（1+暴击值提高%）÷ 100 换算（上限 100%）");
         _attackCritDamageStat = LinkedStat(DetailStatKind.AttackCritDamage, "攻击暴击伤害", "#F2994A", "攻击暴击伤害：基础 150% + 攻击/通用暴击伤害词缀百分点");
@@ -910,6 +930,16 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             items.AddRange(_zealotStats);
         }
 
+        if (_lastWindStalker is { IsAttackSkill: true })
+        {
+            items.AddRange(_windStalkerStats);
+        }
+
+        if (_lastMultistrike is { IsEligible: true } && _multistrikeStat is not null)
+        {
+            items.Add(_multistrikeStat);
+        }
+
         return items;
     }
 
@@ -1214,6 +1244,14 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         ZealotFireUptime,
         ZealotKnockback,
         ZealotRevival,
+        Multistrike,
+        WindStalkerFinalDps,
+        WindStalkerDamageMultiplier,
+        WindStalkerStalker,
+        WindStalkerMerry,
+        WindStalkerEye,
+        WindStalkerClaw,
+        WindStalkerRevival,
     }
 
     private static bool TryGetBaseFlatIndex(DetailStatKind kind, out int index)
@@ -1358,7 +1396,9 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         _lastRanger = result.Ranger;
         _lastLethalFlash = result.LethalFlash;
         _lastZealot = result.Zealot;
-        _dpsStat.SetName(result.Seething is not null || result.Ranger is { IsProjectileSkill: true } || result.LethalFlash is { IsProjectileSkill: true } || result.Zealot is { IsProjectileSkill: true } ? "基础秒伤" : "秒伤");
+        _lastMultistrike = result.Multistrike;
+        _lastWindStalker = result.WindStalker;
+        _dpsStat.SetName(result.Seething is not null || result.Ranger is { IsProjectileSkill: true } || result.LethalFlash is { IsProjectileSkill: true } || result.Zealot is { IsProjectileSkill: true } || result.WindStalker is { IsAttackSkill: true } ? "基础秒伤" : "秒伤");
         _statResults = result.StatResults;
         _specialDamage = result.SpecialDamage;
 

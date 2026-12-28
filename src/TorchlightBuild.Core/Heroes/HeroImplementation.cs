@@ -22,6 +22,7 @@ public static class HeroImplementation
         "Ranger_of_Glory",    // 圣枪 卡里诺 · 荣光游侠（枪1）
         "Lethal_Flash",       // 圣枪 卡里诺 · 至暗掠影（枪2）
         "Zealot_of_War",      // 圣枪 卡里诺 · 战火狂徒（枪3）
+        "Wind_Stalker",       // 猫眼 艾瑞卡 · 疾风追猎（猫1）
         "Seething_Silhouette", // 狂人 雷恩 · 怒影（狂人2）
         "Wisdom_of_The_Gods", // 神谕者 希雅 · 众神之伟智
     };

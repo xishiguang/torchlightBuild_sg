@@ -59,6 +59,8 @@ public sealed record HeroTraitSnapshot(
 
     public bool IsZealotOfWar => string.Equals(HeroId, "Zealot_of_War", StringComparison.Ordinal);
 
+    public bool IsWindStalker => string.Equals(HeroId, "Wind_Stalker", StringComparison.Ordinal);
+
     /// <summary>配置项：当前偏斜层数（通用防御状态）。</summary>
     public int DeflectionStacks { get; init; }
 

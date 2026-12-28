@@ -141,4 +141,27 @@ public class HeroTraitParsingTests
         Assert.DoesNotContain(stats[CalcAffixStatRow.AttackSpeed].Contributions,
             c => c.ItemTitle.Contains("英雄特性 · 圣枪", StringComparison.Ordinal));
     }
+
+    [Fact]
+    public void WindStalker_Trait_Text_OnlyUses_Intended_Contributions()
+    {
+        var state = new BuildState { SelectedHeroId = "Wind_Stalker" };
+        Hero hero = HeroDatabase.Default.Find("Wind_Stalker")!;
+        var selection = new HeroTraitSelection(hero, 90, state.IsMemoryCarried);
+        selection.SelectDefaults();
+        state.HeroTraits = selection;
+
+        BuildAffixList list = BuildAffixListBuilder.Build(state);
+        BuildAffixGroup traitGroup = Assert.Single(list.Groups, g => g.SourceBadge == "特性");
+        Assert.Contains(traitGroup.Lines, l => l.Text.Contains("每移动 1 米，获得一层追猎", StringComparison.Ordinal));
+        Assert.All(traitGroup.Lines, l => Assert.False(l.IncludeInCalculation));
+
+        IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats =
+            AffixStatCalculator.Calculate(state, list);
+
+        Assert.DoesNotContain(stats[CalcAffixStatRow.DamageBonus].Contributions,
+            c => c.ItemTitle.Contains("英雄特性 · 猫眼", StringComparison.Ordinal));
+        Assert.DoesNotContain(stats[CalcAffixStatRow.AttackSpeed].Contributions,
+            c => c.ItemTitle.Contains("英雄特性 · 猫眼", StringComparison.Ordinal));
+    }
 }
