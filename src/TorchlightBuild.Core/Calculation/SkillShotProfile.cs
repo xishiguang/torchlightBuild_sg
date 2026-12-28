@@ -144,6 +144,9 @@ public static class SkillShotProfileResolver
             + "多次击中次数为默认 1，投射物数量直接取计算页「投射物数量」行的实际数量。"
             + $" 当前：{selectedSkill.Name}（Lv.{selectedSkillLevel}）、{modeLabel(mode)}、实际投射物 {FormatNum(count)}、衰减 {FormatNum(decayPercent)}%"
             + $"（后续每发 {FormatNum(subsequent * 100)}%）、有效命中倍率 {FormatNum(effective)}。"
+            + (mode == SkillHitMode.AllProjectiles && count <= 1
+                ? " 当前实际投射物数量为 1，所有投射物模式与 1 个投射物结果相同。"
+                : string.Empty)
             + $" 来源：{sourceText}";
 
         return new SkillShotProfile(

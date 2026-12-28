@@ -262,7 +262,8 @@ public sealed record StatAffixResult(
     string ResultSubText,
     string FormulaHint,
     string EmptyHint,
-    IReadOnlyList<StatAffixContribution> Contributions);
+    IReadOnlyList<StatAffixContribution> Contributions,
+    double? ActualValue = null);
 
 /// <summary>
 /// 计算页词缀关联计算器：为计算树中其余各行匹配「词缀列表」（<see cref="BuildAffixList"/>）中的相关词条，
@@ -1226,8 +1227,9 @@ public static class AffixStatCalculator
     }
 
     /// <summary>
-    /// 投射物数量：继承所选技能的基础投射物数量，累加通用「+N 投射物数量」词缀，按数据中的「上限为 N / 固定为 N」封顶；
-    /// 行值 = 实际投射物数量 − 技能基础投射物数量（只展示词缀增量）。
+    /// 投射物数量：基础投射物数量 = 技能描述的基础发射数量 + 技能自身无条件「该技能 +N 投射物数量」；
+    /// 再累加通用「+N 投射物数量」词缀，按数据中的「上限为 N / 固定为 N / 不受投射物数量加成影响」封顶；
+    /// 行值 = 实际投射物数量 − 技能基础投射物数量（只展示词缀增量），实际数量写入 <see cref="StatAffixResult.ActualValue"/>。
     /// </summary>
     private static StatAffixResult CalcProjectileCountRow(
         SegmentItem[] segments, Skill? selectedSkill, int selectedSkillLevel)
@@ -1266,6 +1268,26 @@ public static class AffixStatCalculator
                 }
             }
 
+            // 技能自身无条件「该技能 +N 投射物数量」计入基础投射物数量（条件 / 每点 / 受击 / 上限等文本不计入）
+            var intrinsicLines = new List<string>();
+            double intrinsic = 0;
+            foreach (string line in skillText.Split('\n'))
+            {
+                Match intrinsicMatch = SkillIntrinsicProjectilePattern.Match(line);
+                if (intrinsicMatch.Success
+                    && double.TryParse(intrinsicMatch.Groups["n"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double intrinsicValue))
+                {
+                    intrinsic += intrinsicValue;
+                    intrinsicLines.Add(line.Trim());
+                }
+            }
+
+            if (intrinsic > 0)
+            {
+                baseCount += intrinsic;
+                baseSource += " + " + string.Join(" + ", intrinsicLines);
+            }
+
             foreach (string line in skillText.Split('\n'))
             {
                 Match fixedMatch = SkillFixedProjectilePattern.Match(line);
@@ -1275,6 +1297,13 @@ public static class AffixStatCalculator
                     capSource = $"「{selectedSkill.Name}」· {line.Trim()}";
                     break;
                 }
+            }
+
+            // 「该技能发射的投射物不受投射物数量加成影响」「投射物数量不会增加」：通用「+N 投射物数量」不生效，按技能基础数量封顶
+            if (cap is null && SkillNoProjectileBonusPattern.IsMatch(skillText))
+            {
+                cap = baseCount;
+                capSource = $"「{selectedSkill.Name}」· 投射物数量不受加成影响";
             }
         }
 
@@ -1302,10 +1331,12 @@ public static class AffixStatCalculator
         double added = Math.Max(0, actual - baseCount);
 
         string formulaHint =
-            "公式：实际投射物数量 = clamp(所选技能基础投射物数量 + 通用「+N 投射物数量」词缀合计, 基础数量, 上限)；" +
+            "公式：实际投射物数量 = clamp(技能基础投射物数量 + 通用「+N 投射物数量」词缀合计, 基础数量, 上限)；" +
+            "技能基础投射物数量 = 技能描述的基础发射数量 + 技能自身无条件「该技能 +N 投射物数量」。" +
             "行值 = 实际投射物数量 − 技能基础投射物数量（只显示词缀带来的增量）。" +
-            "只统计通用「+N 投射物数量」（区间取上限并乘天赋点数），不计入「分裂数量」「穿透次数」「技能等级」与条件 / 几率 / 专属归属文本；" +
-            "若词缀列表或所选技能中出现「投射物数量上限为 N」「投射物数量固定为 N」则按 N 封顶。";
+            "通用词缀只统计通用「+N 投射物数量」（区间取上限并乘天赋点数），不计入「分裂数量」「穿透次数」「技能等级」与条件 / 几率 / 专属归属文本；" +
+            "若词缀列表或所选技能中出现「投射物数量上限为 N」「投射物数量固定为 N」则按 N 封顶；" +
+            "技能声明「不受投射物数量加成影响 / 投射物数量不会增加」时通用词缀不生效（按技能基础数量封顶）。";
 
         return new StatAffixResult(
             CalcAffixStatRow.ProjectileCount, "投射物数量", Num(added), added, flat, added, 1,
@@ -1316,7 +1347,8 @@ public static class AffixStatCalculator
             $"行值 = 实际数量 − 基础 {Num(baseCount)}" + (capped ? $"（已按上限 {Num(cap!.Value)} 封顶）" : string.Empty),
             formulaHint,
             "当前词缀列表中暂无通用「+N 投射物数量」词缀（行值显示 0）。",
-            contributions);
+            contributions,
+            ActualValue: actual);
     }
 
     /// <summary>
@@ -2180,6 +2212,16 @@ public static class AffixStatCalculator
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
     private static readonly Regex SkillFixedProjectilePattern = new(
         @"投射物数量固定为\s*(?<n>\d+)",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    /// <summary>技能自身无条件加成行，如「该技能 +2 投射物数量」「该技能 +14 投射物数量」。</summary>
+    private static readonly Regex SkillIntrinsicProjectilePattern = new(
+        @"^\s*该技能\s*[+＋]\s*(?<n>\d+)\s*投射物数量\s*[。；;]?\s*$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    /// <summary>技能声明投射物数量不受加成影响：如「该技能发射的投射物不受投射物数量加成影响」「该技能投射物数量不受加成影响」「投射物数量不会增加」。</summary>
+    private static readonly Regex SkillNoProjectileBonusPattern = new(
+        @"(?:投射物|投射物数量)不受(?:投射物数量)?加成影响|投射物数量不会增加",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     private static Regex MatcherRegexFor(CalcAffixStatRow row)
