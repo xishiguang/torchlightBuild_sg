@@ -2,7 +2,7 @@
 
 《火炬之光：无限》BD 模拟器 —— 配置角色、追忆、装备、技能、天赋、异度棱镜、神格与契灵，实时计算**伤害**与**生存**。
 
-C# / .NET 8 + WPF 桌面应用，纯 MVVM、零第三方 UI 依赖；计算逻辑独立在 `TorchlightBuild.Core`，配 xUnit 单元测试（当前 **854 项**）。
+C# / .NET 8 + WPF 桌面应用，纯 MVVM、零第三方 UI 依赖；计算逻辑独立在 `TorchlightBuild.Core`，配 xUnit 单元测试（当前 **857 项**）。
 
 > **界面受众**：面向玩过《火炬之光：无限》的玩家，直接使用游戏内术语、分类、图标与惯例（硬性规则见 `AGENTS.md` 第 1 节）。
 
@@ -77,7 +77,7 @@ dotnet publish src/TorchlightBuild.App/TorchlightBuild.App.csproj -c Release -r 
 │  │  ├─ PactSpirits/             # 契灵、契约盘节点、命运 / 未定宿命 / 双生激活
 │  │  └─ Data/                    # 内嵌数据（tlidb 抓取，见「数据与抓取工具」）
 │  └─ TorchlightBuild.App/        # WPF 界面（Views / ViewModels / Themes / Services / Assets）
-└─ tests/TorchlightBuild.Core.Tests/  # xUnit 单元测试（854 项）
+└─ tests/TorchlightBuild.Core.Tests/  # xUnit 单元测试（857 项）
 ```
 
 ## 计算口径摘要
@@ -107,7 +107,7 @@ dotnet publish src/TorchlightBuild.App/TorchlightBuild.App.csproj -c Release -r 
 
 - 最大生命 = `(50 + 13 × (等级 − 1) + 额外生命) × (1 + 生命提高%)`；最大护盾 = `额外护盾 × (1 + 护盾提高%)`；护盾未受伤 2 秒后每秒回复 20%。
 - 护甲减伤率 = `护甲 ÷ (0.9 × 护甲 + 3000 + 300 × Min(敌人等级, 90))`，上限 80%，非物理伤害只生效 60%。
-- 抗性基础 0，上限默认 60%（可由「抗性上限提高」升至最高 90%）。
+- 抗性基础 0，上限默认 60%（可由「抗性上限提高」升至最高 90%）；计算页四系抗性行显示「有效抗性 / 当前上限」，未封顶抗性合计超过当前上限时追加显示「（溢出 +N%）」，悬停提示与明细弹窗同步给出溢出量。
 - 闪避值 = `2 × (等级 − 1) + 额外闪避值`；闪避率 = `1 − 敌人命中 × 1.15 ÷ (敌人命中 + 0.5 × 闪避值^0.75)`，上限 75%；法术伤害的闪避值额外降低 40%。
 - 等效生命分物理击中 / 元素法术 / 持续伤害三条口径，见 `AGENTS.md` 6.3。
 

@@ -52,7 +52,19 @@ public sealed record ResistanceItemResult(
     double CapBonus,
     double Cap,
     double EffectiveValue,
-    IReadOnlyList<ResistanceContribution> Contributions);
+    IReadOnlyList<ResistanceContribution> Contributions)
+{
+    /// <summary>超出当前抗性上限的溢出值（百分点）：max(0, 基础抗性 + 词缀抗性合计 − 当前抗性上限)，不溢出为 0。</summary>
+    public double OverflowValue
+    {
+        get
+        {
+            double raw = BaseValue + ValueTotal;
+            double overflow = raw - Cap;
+            return double.IsNaN(overflow) || overflow <= 0 ? 0 : overflow;
+        }
+    }
+}
 
 /// <summary>四种抗性一次计算的结果。</summary>
 public sealed record ResistanceCalculationResult(

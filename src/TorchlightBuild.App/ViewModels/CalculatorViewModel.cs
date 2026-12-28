@@ -32,6 +32,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private readonly CalculatorStatValueViewModel _shieldStat;
     private readonly CalculatorStatValueViewModel _manaStat;
     private readonly CalculatorStatValueViewModel[] _resistanceStats;
+    private readonly string[] _resistanceTipNames;
     private LifeCalculationResult? _lastLife;
     private ShieldCalculationResult? _lastShield;
     private ManaCalculationResult? _lastMana;
@@ -229,6 +230,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         };
         DetailStatKind[] resKinds = { DetailStatKind.FireResistance, DetailStatKind.LightningResistance, DetailStatKind.ColdResistance, DetailStatKind.ErosionResistance };
         _resistanceStats = new CalculatorStatValueViewModel[4];
+        _resistanceTipNames = resDefs.Select(d => d.TipName).ToArray();
         for (int i = 0; i < 4; i++)
         {
             var kind = resKinds[i];
@@ -237,7 +239,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 resDefs[i].Accent,
                 valueText: "--",
                 isClickable: true,
-                toolTipText: $"{resDefs[i].TipName}：基础抗性 0，默认上限 60%（抗性上限词缀最高提升至 90%）；数值为「有效抗性 / 当前上限」，点击查看明细",
+                toolTipText: $"{resDefs[i].TipName}：基础抗性 0，默认上限 60%（抗性上限词缀最高提升至 90%）；数值为「有效抗性 / 当前上限」，超过当前上限时追加显示「溢出 +N%」（溢出部分不生效），点击查看明细",
                 onClick: () => OpenDetail(kind));
         }
 
@@ -1416,7 +1418,13 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         for (int i = 0; i < 4; i++)
         {
             ResistanceItemResult r = result.Resistances.Items[i];
-            _resistanceStats[i].ValueText = $"{FormatNumber(r.EffectiveValue)}% / {FormatNumber(r.Cap)}%";
+            bool hasOverflow = r.OverflowValue > 1e-6;
+            _resistanceStats[i].ValueText = hasOverflow
+                ? $"{FormatNumber(r.EffectiveValue)}% / {FormatNumber(r.Cap)}%（溢出 +{FormatNumber(r.OverflowValue)}%）"
+                : $"{FormatNumber(r.EffectiveValue)}% / {FormatNumber(r.Cap)}%";
+            _resistanceStats[i].ToolTipText = hasOverflow
+                ? $"{_resistanceTipNames[i]}：未封顶抗性合计 {FormatNumber(r.BaseValue + r.ValueTotal)}%，当前上限 {FormatNumber(r.Cap)}%，有效抗性被封顶，已溢出 +{FormatNumber(r.OverflowValue)}%（溢出部分不提供额外减伤）；点击查看明细"
+                : $"{_resistanceTipNames[i]}：基础抗性 0，默认上限 60%（抗性上限词缀最高提升至 90%）；数值为「有效抗性 / 当前上限」，点击查看明细";
         }
 
         foreach ((DetailStatKind kind, CalcAffixStatRow calcRow) in LinkedCalcRowMap)
@@ -2030,7 +2038,9 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         DetailPercentSubText = $"基础 60% {(res.CapBonus >= 0 ? "+" : string.Empty)}{FormatNumber(res.CapBonus)}%（最高 90%）";
         DetailResultLabel = $"有效{res.Name}";
         DetailResultText = $"{FormatNumber(res.EffectiveValue)}%";
-        DetailResultSubText = "受当前抗性上限限制";
+        DetailResultSubText = res.OverflowValue > 1e-6
+            ? $"未封顶合计 {FormatNumber(res.BaseValue + res.ValueTotal)}%，已溢出上限 +{FormatNumber(res.OverflowValue)}%（溢出部分不生效）"
+            : "受当前抗性上限限制";
         DetailFormulaHint = "公式：抗性上限 = min(60% + 抗性上限词缀合计, 90%)；有效抗性 = min(基础抗性 0 + 词缀抗性合计, 当前抗性上限)。标有「上限」徽标的词缀仅提高上限。";
         DetailEmptyHint = $"当前词缀列表中暂无影响{res.Name}的词缀（如「+20% 火焰抗性」「+15% 元素抗性」「+2% 抗性上限」）。";
         DetailContributions = res.Contributions.Select(AffixContributionDetailViewModel.FromResistance).ToList();

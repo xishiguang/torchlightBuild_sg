@@ -1369,3 +1369,10 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
   - 新增 `RevivalAffixPickOptionViewModel`（含 `RevivalAffixTierOption` 复用 `MemoryTierOptionViewModel`、roll 项 `RevivalAffixRollFieldViewModel` + `MemoryRollOptionViewModel`）：多档显示 T 阶下拉（`Label` = `T1 · 单行效果文本`，下拉项 `TextWrapping="Wrap"` 展示全文），单档特殊随机显示括号名 `Name`；波动区间右侧各出一个 roll 下拉（默认满值，切 T 阶时按原区间品质比例 `RatioForValue`/`ValueAt` 映射到新档，注意必须在更新 `_selectedTierOption` 前先取旧档区间计算比例）；下方 `SelectedTierText` 实时预览 roll 后效果，`MetaText` 显示档位数 / 英雄限定；「选择」按钮按当前 T 阶 + roll 值入槽。重开选择器时若某组包含当前已选 `Id`，自动回填该档位与当前 roll 值。
   - `MemoryEditorViewModel.PickerCandidates` 改为 `IReadOnlyList<object>`：`CharacterView.xaml` 的 `ItemsControl` 去掉单一 `ItemTemplate`，改在 `ItemsControl.Resources` 放两个按 `DataType` 区分的 `DataTemplate`（`MemoryPickerCandidateViewModel` 原单行按钮模板、`RevivalAffixPickOptionViewModel` 族卡片模板）。选择器弹层宽 520→670、MaxHeight 360→520（父弹窗宽 700）；新增 `RevivalTierComboBoxStyle`（闭合单行省略，弹层项换行）。已选行 `RevivalAffixDetail` 改用 `memory.RevivalAffixEffectText`（roll 后文本），徽标仍显示 T 阶 / 英雄限定。
 - **测试**：新增 `MemoryRevivalTierMergeRollTests` 8 项（60 组构成与 83 条全覆盖、槽位三族不混并与英雄限定保留、`GroupsForHero` 英雄过滤与名称归一化、en-dash / 负数 / 多区间 roll 渲染与钳制、`MemoryState` roll 存取与清空、`SelectedRevivalAffixId` 与槽位解锁不受影响、BD 导入导出保留档位与 roll 且旧 JSON 默认满值）。全量 **835 项**（Debug / Release 通过），`dotnet build` 0 警告 0 错误。
+
+## 27. 计算页四系抗性行显示上限溢出量（2026-12-28）
+
+- **口径**：溢出量 = `max(0, BaseValue + ValueTotal − Cap)`（`ValueTotal` 为词缀抗性合计，`Cap` 为当前抗性上限 `clamp(60 + 抗性上限合计, 0, 90)`，溢出部分不生效）；仅在严格溢出时显示（界面阈值 `> 1e-6` 避免浮点尾差）。
+- **Core**：`ResistanceItemResult` 新增只读计算属性 `OverflowValue`（非位置参数，不改动构造签名）。
+- **App（`CalculatorViewModel`）**：四行 `ValueText` 溢出时为 `{Effective}% / {Cap}%（溢出 +{Overflow}%）`，未溢出保持 `{Effective}% / {Cap}%`；溢出时 `ToolTipText` 改为显示未封顶合计 / 当前上限 / 已溢出量说明，明细弹窗 `DetailResultSubText` 同步显示「未封顶合计 X%，已溢出上限 +Y%（溢出部分不生效）」；新增 `_resistanceTipNames` 保存各系提示名称。
+- **测试**：`ResistanceCalculatorTests` 新增 3 项（低于/等于上限为 0、默认与提高后上限的溢出及负向词缀抵消、四系独立计算），全量 **857 项**（合并远端 854 项基线后，Debug / Release 通过），全解 Release 编译 0 警告 0 错误。
