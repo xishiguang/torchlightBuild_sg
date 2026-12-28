@@ -1,0 +1,1056 @@
+{
+  "formatVersion": 1,
+  "appVersion": "0.1.0",
+  "exportedAt": "2026-12-28 21:31:41",
+  "character": {
+    "heroId": "Wisdom_of_The_Gods",
+    "level": 95,
+    "selectedTraitIds": [
+      "1100033",
+      "1100031",
+      "1100032"
+    ],
+    "memories": [
+      {
+        "kind": 1,
+        "rarity": "Excellent",
+        "baseAffixId": "memory.origin.base.intelligence",
+        "baseRatio": 1,
+        "inherent": [
+          {
+            "affixId": "memory.origin.inherent.projectile-speed",
+            "tierIndex": 0,
+            "ratio": 1
+          },
+          null
+        ],
+        "random": [
+          {
+            "affixId": "memory.origin.random.spell-crit-damage",
+            "tierIndex": 0,
+            "ratio": 1
+          },
+          null
+        ],
+        "revivalAffixId": null
+      },
+      {
+        "kind": 2,
+        "rarity": "Excellent",
+        "baseAffixId": "memory.discipline.base.max-energy-shield",
+        "baseRatio": 1,
+        "inherent": [
+          null,
+          {
+            "affixId": "memory.discipline.inherent.projectile-speed",
+            "tierIndex": 0,
+            "ratio": 1
+          }
+        ],
+        "random": [
+          null,
+          {
+            "affixId": "memory.discipline.random.spell-crit-damage",
+            "tierIndex": 0,
+            "ratio": 1
+          }
+        ],
+        "revivalAffixId": null
+      },
+      {
+        "kind": 3,
+        "rarity": "Excellent",
+        "baseAffixId": "memory.progress.base.cast-speed",
+        "baseRatio": 1,
+        "inherent": [
+          {
+            "affixId": "memory.progress.inherent.projectile-speed",
+            "tierIndex": 0,
+            "ratio": 1
+          },
+          null
+        ],
+        "random": [
+          {
+            "affixId": "memory.progress.random.spell-crit-damage",
+            "tierIndex": 0,
+            "ratio": 1
+          },
+          null
+        ],
+        "revivalAffixId": null
+      }
+    ],
+    "baseTraitMemory": null,
+    "rage": 100,
+    "isBerserk": true,
+    "missingLifePercent": 0,
+    "berserkElapsedSeconds": 0,
+    "recentRageGained": 0
+  },
+  "equipment": {
+    "library": [
+      {
+        "key": "e1",
+        "kind": "normal",
+        "typeId": "tin-staff",
+        "baseId": "first-mans-scepter",
+        "itemLevel": 82,
+        "legendaryEntryTiers": [],
+        "legendaryEntryRolls": [],
+        "legendaryEntryChoiceIds": [],
+        "stitchedLegendaryId": null,
+        "stitchedLegendaryTier": null,
+        "remarkName": null,
+        "affixes": [
+          {
+            "category": "Prefix",
+            "slot": 0,
+            "affixId": "equipment.tin-staff.prefix.106120180",
+            "tier": "2",
+            "rollValues": [
+              78,
+              104
+            ]
+          },
+          {
+            "category": "Prefix",
+            "slot": 1,
+            "affixId": "equipment.tin-staff.prefix.140120680",
+            "tier": "2",
+            "rollValues": [
+              3
+            ]
+          },
+          {
+            "category": "Prefix",
+            "slot": 2,
+            "affixId": "equipment.tin-staff.prefix.140120580",
+            "tier": "2",
+            "rollValues": [
+              151
+            ]
+          },
+          {
+            "category": "Suffix",
+            "slot": 0,
+            "affixId": "equipment.tin-staff.suffix.140120880",
+            "tier": "2",
+            "rollValues": [
+              252
+            ]
+          },
+          {
+            "category": "Suffix",
+            "slot": 1,
+            "affixId": "equipment.tin-staff.suffix.140120380",
+            "tier": "2",
+            "rollValues": [
+              151
+            ]
+          },
+          {
+            "category": "Suffix",
+            "slot": 2,
+            "affixId": "equipment.tin-staff.suffix.110120180",
+            "tier": "2",
+            "rollValues": [
+              50,
+              50
+            ]
+          }
+        ]
+      },
+      {
+        "key": "e2",
+        "kind": "normal",
+        "typeId": "int-helmet",
+        "baseId": "long-night-sorcerers-mask",
+        "itemLevel": 82,
+        "legendaryEntryTiers": [],
+        "legendaryEntryRolls": [],
+        "legendaryEntryChoiceIds": [],
+        "stitchedLegendaryId": null,
+        "stitchedLegendaryTier": null,
+        "remarkName": null,
+        "affixes": [
+          {
+            "category": "Prefix",
+            "slot": 0,
+            "affixId": "equipment.int-helmet.prefix.140720180",
+            "tier": "2",
+            "rollValues": [
+              50
+            ]
+          },
+          {
+            "category": "Prefix",
+            "slot": 1,
+            "affixId": "equipment.int-helmet.prefix.105720080",
+            "tier": "2",
+            "rollValues": [
+              238
+            ]
+          },
+          {
+            "category": "Prefix",
+            "slot": 2,
+            "affixId": "equipment.int-helmet.prefix.109720080",
+            "tier": "2",
+            "rollValues": [
+              42
+            ]
+          },
+          {
+            "category": "Suffix",
+            "slot": 0,
+            "affixId": "equipment.int-helmet.suffix.110720080",
+            "tier": "2",
+            "rollValues": [
+              86
+            ]
+          },
+          {
+            "category": "Suffix",
+            "slot": 1,
+            "affixId": "equipment.int-helmet.suffix.108720080",
+            "tier": "2",
+            "rollValues": [
+              19
+            ]
+          },
+          {
+            "category": "Suffix",
+            "slot": 2,
+            "affixId": "equipment.int-helmet.suffix.108720180",
+            "tier": "2",
+            "rollValues": [
+              19
+            ]
+          }
+        ]
+      },
+      {
+        "key": "e3",
+        "kind": "normal",
+        "typeId": "int-chest-armor",
+        "baseId": "long-night-sorcerers-robe",
+        "itemLevel": 82,
+        "legendaryEntryTiers": [],
+        "legendaryEntryRolls": [],
+        "legendaryEntryChoiceIds": [],
+        "stitchedLegendaryId": null,
+        "stitchedLegendaryTier": null,
+        "remarkName": null,
+        "affixes": [
+          {
+            "category": "Prefix",
+            "slot": 0,
+            "affixId": "equipment.int-chest-armor.prefix.109620080",
+            "tier": "2",
+            "rollValues": [
+              42
+            ]
+          },
+          {
+            "category": "Prefix",
+            "slot": 1,
+            "affixId": "equipment.int-chest-armor.prefix.105620080",
+            "tier": "2",
+            "rollValues": [
+              280
+            ]
+          },
+          {
+            "category": "Prefix",
+            "slot": 2,
+            "affixId": "equipment.int-chest-armor.prefix.105620180",
+            "tier": "2",
+            "rollValues": [
+              46
+            ]
+          },
+          {
+            "category": "Suffix",
+            "slot": 0,
+            "affixId": "equipment.int-chest-armor.suffix.140620380",
+            "tier": "2",
+            "rollValues": [
+              43
+            ]
+          },
+          {
+            "category": "Suffix",
+            "slot": 1,
+            "affixId": "equipment.int-chest-armor.suffix.108620280",
+            "tier": "2",
+            "rollValues": [
+              19
+            ]
+          },
+          {
+            "category": "Suffix",
+            "slot": 2,
+            "affixId": "equipment.int-chest-armor.suffix.108620380",
+            "tier": "2",
+            "rollValues": [
+              19
+            ]
+          }
+        ]
+      },
+      {
+        "key": "e4",
+        "kind": "normal",
+        "typeId": "int-gloves",
+        "baseId": "long-night-sorcerers-wristband",
+        "itemLevel": 82,
+        "legendaryEntryTiers": [],
+        "legendaryEntryRolls": [],
+        "legendaryEntryChoiceIds": [],
+        "stitchedLegendaryId": null,
+        "stitchedLegendaryTier": null,
+        "remarkName": null,
+        "affixes": [
+          {
+            "category": "Prefix",
+            "slot": 0,
+            "affixId": "equipment.int-gloves.prefix.105420080",
+            "tier": "2",
+            "rollValues": [
+              238
+            ]
+          },
+          {
+            "category": "Prefix",
+            "slot": 1,
+            "affixId": "equipment.int-gloves.prefix.140420080",
+            "tier": "2",
+            "rollValues": [
+              50
+            ]
+          },
+          {
+            "category": "Prefix",
+            "slot": 2,
+            "affixId": "equipment.int-gloves.prefix.105420180",
+            "tier": "2",
+            "rollValues": [
+              46
+            ]
+          },
+          {
+            "category": "Suffix",
+            "slot": 0,
+            "affixId": "equipment.int-gloves.suffix.110420180",
+            "tier": "2",
+            "rollValues": [
+              43
+            ]
+          },
+          {
+            "category": "Suffix",
+            "slot": 1,
+            "affixId": "equipment.int-gloves.suffix.108420380",
+            "tier": "2",
+            "rollValues": [
+              19
+            ]
+          },
+          {
+            "category": "Suffix",
+            "slot": 2,
+            "affixId": "equipment.int-gloves.suffix.108420280",
+            "tier": "2",
+            "rollValues": [
+              19
+            ]
+          }
+        ]
+      },
+      {
+        "key": "e5",
+        "kind": "normal",
+        "typeId": "int-boots",
+        "baseId": "long-night-sorcerers-boots",
+        "itemLevel": 82,
+        "legendaryEntryTiers": [],
+        "legendaryEntryRolls": [],
+        "legendaryEntryChoiceIds": [],
+        "stitchedLegendaryId": null,
+        "stitchedLegendaryTier": null,
+        "remarkName": null,
+        "affixes": [
+          {
+            "category": "Prefix",
+            "slot": 1,
+            "affixId": "equipment.int-boots.prefix.140520280",
+            "tier": "2",
+            "rollValues": [
+              32
+            ]
+          },
+          {
+            "category": "Prefix",
+            "slot": 2,
+            "affixId": "equipment.int-boots.prefix.140520080",
+            "tier": "2",
+            "rollValues": [
+              50
+            ]
+          },
+          {
+            "category": "Suffix",
+            "slot": 0,
+            "affixId": "equipment.int-boots.suffix.108520080",
+            "tier": "2",
+            "rollValues": [
+              19
+            ]
+          },
+          {
+            "category": "Suffix",
+            "slot": 1,
+            "affixId": "equipment.int-boots.suffix.108520180",
+            "tier": "2",
+            "rollValues": [
+              19
+            ]
+          },
+          {
+            "category": "Suffix",
+            "slot": 2,
+            "affixId": "equipment.int-boots.suffix.108520280",
+            "tier": "2",
+            "rollValues": [
+              19
+            ]
+          }
+        ]
+      },
+      {
+        "key": "e6",
+        "kind": "legendary",
+        "typeId": "i-am-truth",
+        "baseId": "tortoiseshell-amulet",
+        "itemLevel": 58,
+        "legendaryEntryTiers": [
+          "1",
+          "1",
+          "1"
+        ],
+        "legendaryEntryRolls": [
+          [
+            5
+          ],
+          [
+            99
+          ],
+          [
+            40
+          ]
+        ],
+        "legendaryEntryChoiceIds": [
+          null,
+          "51520841",
+          "51520861"
+        ],
+        "stitchedLegendaryId": null,
+        "stitchedLegendaryTier": null,
+        "remarkName": null,
+        "affixes": []
+      },
+      {
+        "key": "e7",
+        "kind": "normal",
+        "typeId": "ring",
+        "baseId": "perishing-inferno-flame-ring",
+        "itemLevel": 82,
+        "legendaryEntryTiers": [],
+        "legendaryEntryRolls": [],
+        "legendaryEntryChoiceIds": [],
+        "stitchedLegendaryId": null,
+        "stitchedLegendaryTier": null,
+        "remarkName": null,
+        "affixes": [
+          {
+            "category": "Prefix",
+            "slot": 0,
+            "affixId": "equipment.ring.prefix.105210280",
+            "tier": "2",
+            "rollValues": [
+              245
+            ]
+          },
+          {
+            "category": "Prefix",
+            "slot": 1,
+            "affixId": "equipment.ring.prefix.109210280",
+            "tier": "2",
+            "rollValues": [
+              42
+            ]
+          },
+          {
+            "category": "Prefix",
+            "slot": 2,
+            "affixId": "equipment.ring.prefix.106210480",
+            "tier": "2",
+            "rollValues": [
+              28,
+              34
+            ]
+          },
+          {
+            "category": "Suffix",
+            "slot": 0,
+            "affixId": "equipment.ring.suffix.108210080",
+            "tier": "2",
+            "rollValues": [
+              19
+            ]
+          },
+          {
+            "category": "Suffix",
+            "slot": 1,
+            "affixId": "equipment.ring.suffix.108210180",
+            "tier": "2",
+            "rollValues": [
+              19
+            ]
+          },
+          {
+            "category": "Suffix",
+            "slot": 2,
+            "affixId": "equipment.ring.suffix.108210280",
+            "tier": "2",
+            "rollValues": [
+              19
+            ]
+          }
+        ]
+      },
+      {
+        "key": "e8",
+        "kind": "normal",
+        "typeId": "ring",
+        "baseId": "eternal-sleep-ice-ring",
+        "itemLevel": 82,
+        "legendaryEntryTiers": [],
+        "legendaryEntryRolls": [],
+        "legendaryEntryChoiceIds": [],
+        "stitchedLegendaryId": null,
+        "stitchedLegendaryTier": null,
+        "remarkName": null,
+        "affixes": [
+          {
+            "category": "Prefix",
+            "slot": 0,
+            "affixId": "equipment.ring.prefix.106210480",
+            "tier": "2",
+            "rollValues": [
+              28,
+              34
+            ]
+          },
+          {
+            "category": "Prefix",
+            "slot": 1,
+            "affixId": "equipment.ring.prefix.109210280",
+            "tier": "2",
+            "rollValues": [
+              42
+            ]
+          },
+          {
+            "category": "Prefix",
+            "slot": 2,
+            "affixId": "equipment.ring.prefix.105210280",
+            "tier": "2",
+            "rollValues": [
+              245
+            ]
+          },
+          {
+            "category": "Suffix",
+            "slot": 0,
+            "affixId": "equipment.ring.suffix.108210380",
+            "tier": "2",
+            "rollValues": [
+              19
+            ]
+          },
+          {
+            "category": "Suffix",
+            "slot": 1,
+            "affixId": "equipment.ring.suffix.108210280",
+            "tier": "2",
+            "rollValues": [
+              19
+            ]
+          },
+          {
+            "category": "Suffix",
+            "slot": 2,
+            "affixId": "equipment.ring.suffix.108210180",
+            "tier": "2",
+            "rollValues": [
+              19
+            ]
+          }
+        ]
+      },
+      {
+        "key": "e9",
+        "kind": "normal",
+        "typeId": "belt",
+        "baseId": "elder-sage-girdle",
+        "itemLevel": 82,
+        "legendaryEntryTiers": [],
+        "legendaryEntryRolls": [],
+        "legendaryEntryChoiceIds": [],
+        "stitchedLegendaryId": null,
+        "stitchedLegendaryTier": null,
+        "remarkName": null,
+        "affixes": [
+          {
+            "category": "Prefix",
+            "slot": 0,
+            "affixId": "equipment.belt.prefix.109230280",
+            "tier": "2",
+            "rollValues": [
+              42
+            ]
+          },
+          {
+            "category": "Prefix",
+            "slot": 1,
+            "affixId": "equipment.belt.prefix.140230380",
+            "tier": "2",
+            "rollValues": [
+              50
+            ]
+          },
+          {
+            "category": "Prefix",
+            "slot": 2,
+            "affixId": "equipment.belt.prefix.105230280",
+            "tier": "2",
+            "rollValues": [
+              245
+            ]
+          },
+          {
+            "category": "Suffix",
+            "slot": 0,
+            "affixId": "equipment.belt.suffix.108230080",
+            "tier": "2",
+            "rollValues": [
+              19
+            ]
+          },
+          {
+            "category": "Suffix",
+            "slot": 1,
+            "affixId": "equipment.belt.suffix.108230180",
+            "tier": "2",
+            "rollValues": [
+              19
+            ]
+          },
+          {
+            "category": "Suffix",
+            "slot": 2,
+            "affixId": "equipment.belt.suffix.108230280",
+            "tier": "2",
+            "rollValues": [
+              19
+            ]
+          }
+        ]
+      }
+    ],
+    "equipped": [
+      "e1",
+      null,
+      "e2",
+      "e3",
+      "e4",
+      "e5",
+      "e6",
+      "e7",
+      "e8",
+      "e9"
+    ]
+  },
+  "skills": {
+    "rows": [
+      {
+        "isPassive": false,
+        "row": 0,
+        "skillId": "Chromatic_Shot",
+        "level": 20,
+        "supports": [
+          {
+            "skillId": "Spell_Concentration",
+            "level": 20
+          },
+          {
+            "skillId": "Multiple_Projectiles",
+            "level": 20
+          },
+          {
+            "skillId": "Grudge",
+            "level": 20
+          },
+          {
+            "skillId": "Manifold_Entanglement",
+            "level": 20
+          },
+          {
+            "skillId": "Spell_Tangle",
+            "level": 20
+          }
+        ]
+      },
+      {
+        "isPassive": false,
+        "row": 1,
+        "skillId": "Secret_Origin_Unleash",
+        "level": 20,
+        "supports": [
+          {
+            "skillId": "Mass_Effect",
+            "level": 20
+          },
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      {
+        "isPassive": false,
+        "row": 2,
+        "skillId": "Speed_Phantom",
+        "level": 20,
+        "supports": [
+          {
+            "skillId": "Quick_Mobility",
+            "level": 20
+          },
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      {
+        "isPassive": false,
+        "row": 3,
+        "skillId": "Aim",
+        "level": 20,
+        "supports": [
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      {
+        "isPassive": false,
+        "row": 4,
+        "skillId": "Timid",
+        "level": 20,
+        "supports": [
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      {
+        "isPassive": true,
+        "row": 0,
+        "skillId": "Precise_Projectiles",
+        "level": 20,
+        "supports": [
+          {
+            "skillId": "Restrain",
+            "level": 20
+          },
+          {
+            "skillId": "Aura_Amplification",
+            "level": 20
+          },
+          null,
+          null,
+          null
+        ]
+      },
+      {
+        "isPassive": true,
+        "row": 1,
+        "skillId": "Spell_Amplification",
+        "level": 20,
+        "supports": [
+          {
+            "skillId": "Restrain",
+            "level": 20
+          },
+          {
+            "skillId": "Aura_Amplification",
+            "level": 20
+          },
+          null,
+          null,
+          null
+        ]
+      },
+      {
+        "isPassive": true,
+        "row": 2,
+        "skillId": "Energy_Fortress",
+        "level": 20,
+        "supports": [
+          {
+            "skillId": "Restrain",
+            "level": 20
+          },
+          {
+            "skillId": "Aura_Amplification",
+            "level": 20
+          },
+          null,
+          null,
+          null
+        ]
+      },
+      {
+        "isPassive": true,
+        "row": 3,
+        "skillId": "Charged_Flames",
+        "level": 20,
+        "supports": [
+          {
+            "skillId": "Restrain",
+            "level": 20
+          },
+          {
+            "skillId": "Aura_Amplification",
+            "level": 20
+          },
+          null,
+          null,
+          null
+        ]
+      }
+    ]
+  },
+  "talents": {
+    "slots": [
+      {
+        "slotNumber": 1,
+        "boardId": "Goddess_of_Knowledge",
+        "nodes": [
+          {
+            "nodeId": "n-0-2",
+            "points": 3
+          },
+          {
+            "nodeId": "n-1-1",
+            "points": 3
+          },
+          {
+            "nodeId": "n-2-1",
+            "points": 3
+          },
+          {
+            "nodeId": "n-2-4",
+            "points": 3
+          },
+          {
+            "nodeId": "n-3-4",
+            "points": 3
+          },
+          {
+            "nodeId": "n-5-1",
+            "points": 3
+          },
+          {
+            "nodeId": "n-5-3",
+            "points": 3
+          },
+          {
+            "nodeId": "n-6-1",
+            "points": 1
+          },
+          {
+            "nodeId": "n-6-3",
+            "points": 1
+          }
+        ],
+        "coreIds": [
+          "c-12-2"
+        ]
+      },
+      {
+        "slotNumber": 2,
+        "boardId": "Prophet",
+        "nodes": [
+          {
+            "nodeId": "n-0-2",
+            "points": 3
+          },
+          {
+            "nodeId": "n-1-1",
+            "points": 3
+          },
+          {
+            "nodeId": "n-1-2",
+            "points": 3
+          },
+          {
+            "nodeId": "n-2-1",
+            "points": 3
+          },
+          {
+            "nodeId": "n-3-1",
+            "points": 1
+          },
+          {
+            "nodeId": "n-4-0",
+            "points": 3
+          },
+          {
+            "nodeId": "n-5-0",
+            "points": 3
+          },
+          {
+            "nodeId": "n-5-4",
+            "points": 3
+          },
+          {
+            "nodeId": "n-6-0",
+            "points": 1
+          },
+          {
+            "nodeId": "n-6-4",
+            "points": 1
+          }
+        ],
+        "coreIds": [
+          "c-24-1"
+        ]
+      },
+      {
+        "slotNumber": 3,
+        "boardId": "Lich",
+        "nodes": [
+          {
+            "nodeId": "n-0-2",
+            "points": 3
+          },
+          {
+            "nodeId": "n-1-2",
+            "points": 3
+          },
+          {
+            "nodeId": "n-2-0",
+            "points": 3
+          },
+          {
+            "nodeId": "n-3-0",
+            "points": 3
+          },
+          {
+            "nodeId": "n-4-0",
+            "points": 3
+          },
+          {
+            "nodeId": "n-4-4",
+            "points": 3
+          },
+          {
+            "nodeId": "n-5-0",
+            "points": 3
+          },
+          {
+            "nodeId": "n-5-4",
+            "points": 3
+          },
+          {
+            "nodeId": "n-6-0",
+            "points": 1
+          },
+          {
+            "nodeId": "n-6-4",
+            "points": 1
+          }
+        ],
+        "coreIds": [
+          "c-24-2"
+        ]
+      },
+      {
+        "slotNumber": 4,
+        "boardId": "Marksman",
+        "nodes": [
+          {
+            "nodeId": "n-0-0",
+            "points": 3
+          },
+          {
+            "nodeId": "n-1-0",
+            "points": 3
+          },
+          {
+            "nodeId": "n-2-0",
+            "points": 3
+          },
+          {
+            "nodeId": "n-2-2",
+            "points": 3
+          },
+          {
+            "nodeId": "n-3-0",
+            "points": 3
+          },
+          {
+            "nodeId": "n-3-1",
+            "points": 3
+          },
+          {
+            "nodeId": "n-3-2",
+            "points": 3
+          },
+          {
+            "nodeId": "n-4-0",
+            "points": 1
+          },
+          {
+            "nodeId": "n-4-1",
+            "points": 1
+          },
+          {
+            "nodeId": "n-5-1",
+            "points": 3
+          },
+          {
+            "nodeId": "n-6-1",
+            "points": 1
+          },
+          {
+            "nodeId": "n-6-2",
+            "points": 1
+          }
+        ],
+        "coreIds": [
+          "c-24-0"
+        ]
+      }
+    ]
+  }
+}
