@@ -752,6 +752,7 @@ dotnet run --project src/TorchlightBuild.App
   - 守己的追忆：最大生命 `257 / 330 / 403`；最大魔力 `140 / 180 / 220`；最大护盾 `408 / 525 / 642`；护甲值 `3700 / 4320 / 5280`；闪避值 `3700 / 4320 / 5280`；
   - 奋进的追忆：召唤物攻击速度 `28% / 36% / 44%`；召唤物施法速度 `28% / 36% / 44%`；攻击速度 `28% / 36% / 44%`；施法速度 `28% / 36% / 44%`；移动速度 `19% / 25% / 30%`。
 - 固有词条档位 T1 ~ T3，随机词条档位 T0 ~ T3；界面选择时默认取最好档（下标 0）与满值品质（`ratio = 1`）。
+- **同类型互斥**：同一追忆的 2 条固有词缀与 2 条随机词缀（共 4 个词条位）不会出现两条相同类型（同名或同属性键）词缀，如「冰冷伤害」出现在随机 1 后随机 2 不可再选；基础词条（1 条）不参与该互斥。核心层为 `MemoryState.IsSameAffixType` / `FindAffixOccupiedSlotLabel` / `IsAffixSelectedElsewhere`，`SetInherent` / `SetRandom` 冲突时抛异常，`BuildDataTransfer` 导入时跳过重复项并记录警告；界面候选按装备页样式显示「已选于{槽位}」红色徽标并禁用点击（见第 41 节）。
 - **roll 值**：区间型档位（`tier.HasRange`，如 `+(2-4)% 火焰抗性上限`）可在 `tier.RollValues()` 中选择具体数值 —— 整数区间逐整数列举（2 / 3 / 4），非整数区间 10 等分；固定值（下限 = 上限）与纯文本词缀没有 roll 选择。`tier.RatioForValue(value)` 换算 `ratio`，`MemoryState.SetAffixRoll(slot, index, ratio)` 写回且只改数值 / 展示文本不改档位；`MemoryAffixRef.DisplayText = tier.TextForValue(Value)` 把区间替换为所选值（如 `+3% 火焰抗性上限`，负区间 `(-60--40)%` → `-50%`）；原始区间文本仍保留在 `MemoryAffixRef.Text`（词缀库页用）。界面：编辑弹窗每个词条位在 `HasRoll` 时显示 roll 下拉框（`MemoryAffixSlotViewModel.RollOptions` / `SelectedRoll`），默认上限。
 - `BuildState.Memories` 默认即「三个槽位各一件稀有 30 级追忆」（`MemoryState` 构造默认 `MemoryRarity.Rare`、30 级；因此默认汇总 `TraitLevelFromMemoryLevel = 3`）；应用启动时由 `CharacterViewModel` 调用 `MemoryDefaults.Apply` 把三个开放槽位设为默认 **至臻 50 级**并为没有基础词条的槽位装上各自第一条基础属性（基础词条取至臻档）。修改追忆后调用 `BuildState.NotifyMemoriesChanged()`。
 - 追忆汇总 `MemoryCalculator.Summarize` 已被 `DamageCalculator` / `SurvivalCalculator` 读取，但「计算」页当前**只展示词缀列表，不展示也不计算实际输出与生存**。
@@ -1544,4 +1545,11 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
   - `CharacterViewModel.BaseTraitSlotRollFields` 复用 `RevivalAffixRollFieldViewModel`（与 `EquipmentAffixRollFieldViewModel` 同构：区间标签 `-60--55%` + `range.RollValues()` 全部整数 roll 下拉 + 默认满值 ToolTip），在「追忆选择」标题行与 0 号槽编辑弹窗内各放一处 `ItemsControl`；`BaseTraitSlotRollHint` 显示区间、当前 roll、实际倍率与减少百分比。
   - 切换 roll 时写入 `SetBaseTraitSlotRollValue` → `NotifyMemoriesChanged()`（触发计算页重算）→ 刷新槽位卡、属性汇总、编辑弹窗与提示；按 `source.Kind:affix.Id:min:max` 缓存字段实例，词缀/区间未变时仅回填下拉值并用 `_suppressBaseTraitSlotRollCallback` 防止回调递归。
 - **测试**：`MemoryOptionalSlotsTests` 更新默认满值断言并新增 `BaseTraitSlotRoll_RangeOptionsAndDefaultFollowAffixTier`、`BaseTraitSlotRoll_DirectlyScalesSlot0DisplayAndCalculation`、`BuildDataTransfer_RoundTripsBaseTraitSlotRoll`；`MemoryRollTests` 新增 `TextForScaledValue_ScalesFixedAndRangeValues_LeavesTextOnlyUnchanged`。全量 **899 项**测试通过，App Release 编译 0 警告 0 错误，桌面单文件 exe 已更新。
+
+## 41. 英雄追忆 2 固有 + 2 随机词缀不可同类型（2026-12-29）
+
+- **需求**：英雄追忆的 2 条随机词缀与 2 条固有词缀不会出现两条相同类型词缀（如「冰冷伤害」出现在随机 1 后，随机 2 不会出现）；参考装备页词缀编辑功能设计。
+- **Core**：`MemoryState.IsSameAffixType` 按显示名或归属属性键判定同类型；`FindAffixOccupiedSlotLabel(definition, slot, index)` 在 2 固有 + 2 随机共 4 个槽位内查找除当前槽位自身外的占用标签（「固有 1 / 固有 2 / 随机 1 / 随机 2」），基础词条不参与；`IsAffixSelectedElsewhere` 供 UI 二次校验；`SetInherent` / `SetRandom` 装配同类型词缀时抛 `InvalidOperationException`，同槽位重选 / 换档不受限。`BuildDataTransfer.ApplyMemoryArray` 导入时检测占用冲突并写入警告后跳过，避免旧存档携带重复词缀。
+- **App**：`MemoryPickerCandidateViewModel` 新增 `OccupiedSlotLabel` / `IsDuplicateBlocked` / `CanPick` / `OccupiedBadgeText`（与装备页 `EquipmentAffixCandidateViewModel` 同构），选择命令在禁用时为空操作；`MemoryEditorViewModel.OpenPicker` 传入当前追忆其他槽位占用标签，`OnCandidatePicked` 二次校验；`CharacterView.xaml` 的 `MemoryPickerItemStyle` 增加 `IsEnabled=False` 置暗样式，候选模板新增「已选于{槽位}」红色徽标，选择器标题注明「固有 / 随机不重复同类词缀」。
+- **测试**：`MemoryTests` 新增 `InherentAndRandomAffixes_CannotRepeatSameType`、`BuildDataTransfer_Import_DropsDuplicateMemoryAffixTypes`；WPF 冒烟验证候选徽标 / 禁用与视图布局渲染。全量 **901 项**测试通过，App Release 编译 0 警告 0 错误，桌面单文件 exe 已更新。
 

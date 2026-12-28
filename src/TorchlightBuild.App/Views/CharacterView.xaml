@@ -218,6 +218,12 @@
                                 <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brush.Accent}" />
                                 <Setter TargetName="Bd" Property="Background" Value="{StaticResource Brush.Hover}" />
                             </Trigger>
+                            <!-- 同类型词缀已选于当前追忆其他槽位：与装备页词缀候选一致置暗且不可点选 -->
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Background" Value="#1A121A" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#7A3D50" />
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.82" />
+                            </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -1675,15 +1681,17 @@
                                                   Focusable="False">
                                         <ItemsControl ItemsSource="{Binding MemoryEditor.PickerCandidates}">
                                             <ItemsControl.Resources>
-                                                <!-- 原本词条位候选：单行点击入槽 -->
+                                                <!-- 原本词条位候选：单行点击入槽；同类型词缀已占用时显示「已选于…」并禁用 -->
                                                 <DataTemplate DataType="{x:Type viewModels:MemoryPickerCandidateViewModel}">
                                                     <Button Style="{StaticResource MemoryPickerItemStyle}"
                                                             Command="{Binding SelectCommand}"
+                                                            IsEnabled="{Binding CanPick}"
                                                             ToolTip="{Binding FullText}">
                                                         <Grid>
                                                             <Grid.ColumnDefinitions>
                                                                 <ColumnDefinition Width="Auto" />
                                                                 <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
                                                                 <ColumnDefinition Width="Auto" />
                                                             </Grid.ColumnDefinitions>
                                                             <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold"
@@ -1696,6 +1704,13 @@
                                                             <TextBlock Grid.Column="2" Text="{Binding Badge}" FontSize="10" FontWeight="SemiBold"
                                                                        Foreground="{StaticResource Brush.Accent}" VerticalAlignment="Center"
                                                                        Margin="6,0,0,0" />
+                                                            <Border Grid.Column="3" Background="#3A1824" BorderBrush="#8C4258"
+                                                                    BorderThickness="1" CornerRadius="6" Padding="6,1"
+                                                                    Margin="8,0,0,0" VerticalAlignment="Center"
+                                                                    Visibility="{Binding IsDuplicateBlocked, Converter={StaticResource BoolToVisibility}}">
+                                                                <TextBlock Text="{Binding OccupiedBadgeText}" FontSize="10.5"
+                                                                           FontWeight="SemiBold" Foreground="#FF9EB0" />
+                                                            </Border>
                                                         </Grid>
                                                     </Button>
                                                 </DataTemplate>
