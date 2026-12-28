@@ -178,11 +178,13 @@ public class RangerOfGloryTraitTests
     {
         BuildState state = NewState();
         Skill noble = SkillDatabase.Default.SupportSkills.First(s => s.IsNobleSupport);
+        Skill noble2 = SkillDatabase.Default.SupportSkills.Last(s => s.IsNobleSupport);
         Skill magnificent = SkillDatabase.Default.SupportSkills.First(s => s.IsMagnificentSupport);
         state.Skills.SetSupport(false, 0, 0, noble.Id);
         state.Skills.SetSupport(false, 0, 1, magnificent.Id);
+        state.Skills.SetSupport(true, 0, 0, noble2.Id);
         HeroTraitSnapshot captured = HeroTraitSnapshot.Capture(state)!;
-        Assert.Equal(1, captured.NobleSupportCount);
+        Assert.Equal(2, captured.NobleSupportCount);
         Assert.Equal(1, captured.MagnificentSupportCount);
 
         SelectRevivalAffix(state, RangerOfGloryTraitCalculator.RoyalArsenalId);
@@ -190,7 +192,7 @@ public class RangerOfGloryTraitTests
         RangerOfGloryValues values = RangerOfGloryTraitCalculator.Evaluate(snapshot);
         Assert.True(values.HasRoyalArsenal);
         Assert.Equal(50, values.RoyalArsenalProjectileSpeedPercent);
-        Assert.Equal(10, values.RoyalArsenalProjectileDamagePercent);
+        Assert.Equal(20, values.RoyalArsenalProjectileDamagePercent);
 
         RangerOfGloryValues capped = RangerOfGloryTraitCalculator.Evaluate(snapshot with
         {
