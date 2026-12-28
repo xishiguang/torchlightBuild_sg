@@ -1506,3 +1506,10 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
 - **状态保留（`DivinityEquippedSlateGroupViewModel` 改为 `ObservableObject`）**：`DivinityEquippedSlateGroupViewModel` 持有 `PlacementId`、`Slots`、`ActiveSlot`、`IsEditorOpen`、`SearchText`、`Candidates`、`Message`、`JudgmentOptions` 与命令回调；`RefreshAffixSummary()` 重建分组 VM 前按 `PlacementId` 快照旧卡片的 `IsEditorOpen / ActiveSlot.Index / SearchText / Message`，重建后恢复，保证安装/清空词条后内联编辑器不收起、搜索词不丢。`ReloadFromState()` 清空 `_affixSummaryGroups` 旧状态后重建。
 - 验证：App 编译 0 警告 0 错误；临时驱动脚本（`tools/.cache/`，未入库）实测非传奇石板放置 → 展开明细卡片内联编辑器 → 安装候选（state 同步且编辑器保持展开）→ 搜索过滤不重建卡片 VM → 清空指定槽位不影响其他槽位且同步 state → 移除石板清理棋盘与 state，全部通过；Core 全量 **894 项**测试不受影响。
 
+## 36. 修复展开神格词条明细时 XamlParseException 崩溃（2026-12-28）
+
+- 现象：导入模板后切换到神格页（或展开明细渲染卡片时）程序直接崩溃退出。Windows 事件日志 `.NET Runtime` 捕获到未处理异常 `System.Windows.Markup.XamlParseException`：`无法找到名为“DivSummarySlotChipStyle”的资源`。
+- 根因：WPF `StaticResource` 在模板实例化时按资源字典声明顺序查找本层资源（只找声明在它之前的本地 key）。第 35 节把 `DivSummarySlotChipStyle`（以及 `DivAffixPickButtonStyle`、`DivJudgmentOptionButtonStyle`）放在 `DivAffixSummaryGroupTemplate` **之后**，编译 BAML 不报错，运行到 Measure/Arrange 展开 DataTemplate 时才抛异常。
+- 修复：将 `DivAffixPickItemStyle`、`DivAffixPickButtonStyle`、`DivSlotListItemStyle`、`DivSummarySlotChipStyle`、`DivJudgmentOptionButtonStyle` 五个本地样式统一前移到 `DivAffixSummaryGroupTemplate` 之前（`InputBoxStyle`、`Brush.TextMuted` 来自 App 级 `Themes/*.xaml` 合并字典，不受本地顺序限制）。全库扫描其余 DataTemplate 本地引用无同类问题。
+- 验证：用真实 WPF `Window` + `DivinitySlatesView` + App 主题合并字典对 `DivAffixSummaryGroupTemplate` 做 `Show()` / `UpdateLayout()` / Dispatcher Render 渲染冒烟（非传奇石板与审判石板均 `IsEditorOpen=true`），确认不再抛异常；全量 **894 项**测试通过，桌面单文件 exe 已更新。
+
