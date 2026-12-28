@@ -3,9 +3,12 @@ using System.Xml.Linq;
 using TorchlightBuild.Core;
 using TorchlightBuild.Core.Divinities;
 using TorchlightBuild.Core.Export;
+using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Items;
 using TorchlightBuild.Core.PactSpirits;
+using TorchlightBuild.Core.Prisms;
 using TorchlightBuild.Core.Skills;
+using TorchlightBuild.Core.Talents;
 using Xunit;
 
 namespace TorchlightBuild.Core.Tests;
@@ -165,6 +168,114 @@ public class EffectiveAffixExportTests
                 File.Delete(path);
             }
         }
+    }
+
+    [Fact]
+    public void ExportWorkbook_IncludesIneffectiveEntries_WithStatusAndReasonColumns()
+    {
+        var state = new BuildState();
+
+        // 英雄：选择一名有多分支特性的英雄，未点亮分支应作为不生效导出
+        Hero hero = HeroDatabase.Default.Heroes.First(h => !h.IsTree && h.Traits.Count(t => !t.IsBase) > 1);
+        state.HeroTraits = new HeroTraitSelection(hero, state.Level, state.IsMemoryCarried);
+
+        // 天赋：装入 1 块天赋板但不投入点数 → 节点与核心均不生效
+        TalentBoard board = TalentDatabase.Default.Find("God_of_Might")!;
+        state.Talents.SetBoard(1, board);
+
+        // 契灵：升阶档位设为 0，并在一个内环节点安装小型命运、在一个中环节点安装双生天命（仅 1 个未激活）
+        PactSpiritDefinition spirit = PactSpiritDatabase.Default.Battle
+            .First(d => d.AscensionRewards.Count >= 3 && d.GainNodes.Any(n => n.IsInnerNode) && d.GainNodes.Any(n => n.IsMiddleNode));
+        state.PactSpiritLoadout.SetBattle(0, spirit);
+        PactSpiritSlot spiritSlot = state.PactSpiritLoadout.BattleSlots[0];
+        spiritSlot.AscensionRank = 0;
+
+        PactContractNodeDefinition innerNode = spirit.GainNodes.First(n => n.IsInnerNode);
+        PactContractNodeDefinition middleNode = spirit.GainNodes.First(n => n.IsMiddleNode);
+        DestinyDefinition smallDestiny = DestinyDatabase.Default.All
+            .First(d => d.SlotGroup == DestinySlotGroup.Small && !d.IsUndetermined);
+        Assert.True(state.PactSpiritLoadout.InstallNodeDestiny(0, innerNode.Index, smallDestiny, out string? smallReason), smallReason);
+
+        DestinyDefinition dualKismet = DestinyDatabase.Default.All.First(d => d.IsDualKismet);
+        Assert.True(state.PactSpiritLoadout.InstallNodeDestiny(0, middleNode.Index, dualKismet, out string? dualReason), dualReason);
+
+        // 棱镜：只选择并校准，不安装到天赋板
+        PrismDefinition prismDef = PrismDatabase.Default.EtherealPrisms.First(d => !string.IsNullOrWhiteSpace(d.FullBaseEffectText));
+        state.Prisms.Select(false, prismDef);
+        PrismAffixDefinition? rareAffix = PrismDatabase.Default.RareAffixes.FirstOrDefault(a => a.IsCompatibleWith(PrismAffixSlot.Rare));
+        Assert.NotNull(rareAffix);
+        Assert.True(state.Prisms.SetAffix(false, PrismAffixSlot.Rare, rareAffix));
+
+        // 技能：第 1 栏主技能、第 2 栏放一个非激发/非诅咒的其他主动技能并挂兼容辅助
+        Skill mainSkill = SkillDatabase.Default.ActiveSkills.First(s => !s.HasTag("激发") && !s.HasTag("诅咒"));
+        Skill otherSkill = SkillDatabase.Default.ActiveSkills.First(s =>
+            s.Id != mainSkill.Id && !s.HasTag("激发") && !s.HasTag("诅咒"));
+        state.Skills.SetSkill(false, 0, mainSkill.Id);
+        state.Skills.SetSkill(false, 1, otherSkill.Id);
+        foreach (Skill candidate in SkillDatabase.Default.SupportSkills)
+        {
+            try
+            {
+                state.Skills.SetSupport(false, 1, 0, candidate.Id);
+                break;
+            }
+            catch (ArgumentException)
+            {
+                // 换下一个兼容该技能的辅助
+            }
+        }
+        Assert.NotNull(state.Skills.GetSupport(false, 1, 0));
+        state.SetSelectedCalculatorSkill(mainSkill.Id, 0);
+
+        IReadOnlyList<XlsxSheet> sheets = EffectiveAffixExporter.BuildWorkbookSheets(state, out EffectiveAffixExportSummary summary, "测试模式");
+
+        Assert.Equal(4, sheets.Count);
+        XlsxSheet all = sheets[0];
+        XlsxSheet selected = sheets[1];
+        XlsxSheet defaults = sheets[2];
+
+        Assert.Equal(13, all.Columns.Count);
+        int statusCol = all.Columns.ToList().IndexOf("生效状态");
+        Assert.Equal(2, statusCol);
+        Assert.Contains("生效说明 / 不生效原因", all.Columns);
+
+        Assert.Equal(summary.AllCount, all.Rows.Count);
+        Assert.Equal(summary.AllCount, summary.SelectedCount + summary.DefaultCount);
+        Assert.Equal(summary.AllCount, summary.EffectiveCount + summary.IneffectiveCount);
+        Assert.True(summary.EffectiveCount > 0);
+        Assert.True(summary.IneffectiveCount > 0);
+
+        foreach (IReadOnlyList<string> row in all.Rows)
+        {
+            Assert.Equal(13, row.Count);
+            Assert.True(row[statusCol] is "生效" or "不生效");
+        }
+
+        bool HasRow(Func<string[], bool> predicate) => all.Rows.Any(r => predicate(r.ToArray()));
+
+        // 未点亮英雄特性
+        Assert.True(HasRow(r => r[2] == "不生效" && r[4] == "特性"), "未点亮英雄特性应标为不生效");
+        // 已选天赋板 0 点节点与未选核心天赋
+        Assert.True(HasRow(r => r[2] == "不生效" && r[3] == "天赋" && r[8].StartsWith("0/", StringComparison.Ordinal) && r[12].Contains("未投入天赋点")), "0 点天赋节点应标为不生效");
+        Assert.True(HasRow(r => r[2] == "不生效" && r[7] == "核心天赋" && r[12].Contains("未选择该核心天赋")), "未选核心天赋应标为不生效");
+        // 契灵：被命运替换的原节点 + 未达升阶档位奖励
+        Assert.True(HasRow(r => r[2] == "不生效" && r[3] == "契灵" && r[12].Contains("已被命运") && r[12].Contains(smallDestiny.Name)), "被命运替换的原节点应标为不生效");
+        Assert.True(HasRow(r => r[2] == "不生效" && r[3] == "契灵" && r[12].Contains("未解锁") && r[7].Contains("升阶")), "未解锁升阶奖励应标为不生效");
+        // 未激活双生命运
+        Assert.True(HasRow(r => r[2] == "不生效" && r[3] == "宿命" && r[12].Contains("双生天命需安装 2 个")), "未激活双生命运应标为不生效");
+        // 未安装棱镜：基础效果与校准词缀均不生效
+        Assert.True(HasRow(r => r[2] == "不生效" && r[3] == "异度棱镜" && r[7] == "基础效果" && r[12].Contains("未安装")), "未安装棱镜基础效果应标为不生效");
+        Assert.True(HasRow(r => r[2] == "不生效" && r[3] == "异度棱镜" && r[7] == "校准 2"), "未安装棱镜校准词缀应标为不生效");
+        // 非当前主技能自身与其辅助：不生效；主技能自身：生效
+        Assert.True(HasRow(r => r[2] == "不生效" && r[4] == "其他主动技能" && r[5].Contains(otherSkill.Name)), "其他主动技能应标为不生效");
+        Assert.True(HasRow(r => r[2] == "不生效" && r[4] == "其他技能辅助" && r[5].Contains(otherSkill.Name) && r[12].Contains("辅助只作用于所属技能")), "其他技能的辅助应标为不生效");
+        Assert.True(HasRow(r => r[2] == "生效" && r[4] == "主技能自身" && r[5].Contains(mainSkill.Name)), "主技能自身应标为生效");
+
+        // 选择表与默认表中也都包含不生效行（可按生效状态筛选）
+        Assert.Contains(selected.Rows, r => r[2] == "不生效");
+        Assert.Contains(defaults.Rows, r => r[2] == "不生效");
+        Assert.All(selected.Rows, r => Assert.Equal("选择词条", r[1]));
+        Assert.All(defaults.Rows, r => Assert.Equal("默认词条", r[1]));
     }
 
     [Theory]

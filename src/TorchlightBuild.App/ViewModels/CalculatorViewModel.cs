@@ -1012,10 +1012,10 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
 
     public ICommand CloseDetailCommand { get; }
 
-    /// <summary>「词缀列表」右上角「导出 Excel」按钮：导出本次模拟所有选择的词条与默认词条（含神格 / 契灵 / 宿命 / 主技能与辅助）。</summary>
+    /// <summary>「词缀列表」右上角「导出 Excel」按钮：导出本次模拟所有词条（含不生效词条，含选择 / 默认分类与生效状态列）。</summary>
     public ICommand ExportEffectiveAffixesCommand { get; }
 
-    /// <summary>把当前模拟的生效词条写入指定 .xlsx 文件（供按钮与自动化调用）。</summary>
+    /// <summary>把当前模拟的全部词条（含不生效）写入指定 .xlsx 文件（供按钮与自动化调用）。</summary>
     public EffectiveAffixExportSummary ExportEffectiveAffixesToFile(string filePath)
         => EffectiveAffixExporter.WriteToFile(_state, filePath, SelectedSkillMode.DisplayName);
 
@@ -1024,8 +1024,8 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
         var dialog = new SaveFileDialog
         {
-            Title = "导出所有生效词条（Excel）",
-            FileName = $"生效词条_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx",
+            Title = "导出所有词条（含不生效词条）（Excel）",
+            FileName = $"全部词条_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx",
             Filter = "Excel 工作簿 (*.xlsx)|*.xlsx|所有文件 (*.*)|*.*",
             DefaultExt = ".xlsx",
             AddExtension = true,
@@ -1041,7 +1041,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         {
             EffectiveAffixExportSummary summary = ExportEffectiveAffixesToFile(dialog.FileName);
             MessageBox.Show(
-                $"导出成功！\n\n共导出 {summary.AllCount} 条词条（选择词条 {summary.SelectedCount} 条、默认词条 {summary.DefaultCount} 条），并附「配置与技能选择」表。\n\n文件：{dialog.FileName}",
+                $"导出成功！\n\n共导出 {summary.AllCount} 条词条（生效 {summary.EffectiveCount} 条、不生效 {summary.IneffectiveCount} 条；其中选择词条 {summary.SelectedCount} 条、默认词条 {summary.DefaultCount} 条）。\n可在 Excel「生效状态」列筛选，并附「配置与技能选择」表。\n\n文件：{dialog.FileName}",
                 "导出词条 Excel",
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
