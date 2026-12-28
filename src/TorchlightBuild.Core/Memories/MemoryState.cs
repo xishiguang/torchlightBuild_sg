@@ -2,7 +2,10 @@ namespace TorchlightBuild.Core.Memories;
 
 /// <summary>
 /// 一个槽位上的追忆实例：种类（= 槽位）+ 稀有度 + 已选词条
-/// （1 基础词条、2 固有词条、2 随机词条）。
+/// （1 基础词条、2 固有词条、2 随机词条）+ 两个独立可选栏（追忆复苏词缀、稀有/至臻 20% 基础属性加成）。
+/// <para>两个独立可选栏<strong>不占用原本的 5 个词条位</strong>，不计入 <see cref="AllAffixes"/> 与 <see cref="HasAnyAffix"/>；
+/// 追忆复苏词缀最多 1 条且仅作用于英雄追忆，带「英雄特性限定」的仅限对应英雄/基础特性生效并使用；
+/// 20% 基础属性加成仅稀有与至臻追忆有概率获得（卓越不可选）。</para>
 /// <para>
 /// 规则（见 AGENTS.md 第 8 节）：追忆等级与稀有度绑定且不可修改 —— 稀有 30 级 / 卓越 40 级 / 至臻 50 级
 /// （默认稀有 30 级）；追忆等级 30 级时该追忆提供的特性等级 +1、50 级再 +1（即稀有 / 卓越 +1、至臻 +2）；
@@ -98,7 +101,19 @@ public sealed class MemoryState
     /// <summary>随机词条（2 条，按槽位先后）。</summary>
     public IReadOnlyList<MemoryAffixRef?> RandomAffixes => _random;
 
-    /// <summary>是否装配了任意一条词条。</summary>
+    /// <summary>
+    /// 独立可选栏 1：追忆复苏词缀（最多 1 条；不占用原本 5 个词条位）。
+    /// 仅作用于英雄追忆，最多只生效一条；带「英雄特性限定」的仅限对应英雄与基础特性生效并使用。
+    /// </summary>
+    public MemoryRevivalAffixDefinition? RevivalAffix { get; private set; }
+
+    /// <summary>
+    /// 独立可选栏 2：稀有 / 至臻追忆有概率获得的「+20% 基础属性加成」（不占用原本 5 个词条位）。
+    /// 仅 <see cref="MemoryRules.CanHaveBaseAttributeBonus"/> 为真的稀有度可开启。
+    /// </summary>
+    public bool HasBaseAttributeBonus20 { get; private set; }
+
+    /// <summary>是否装配了任意一条原本词条（不含两个独立可选栏）。</summary>
     public bool HasAnyAffix => BaseAffix is not null || _inherent.Any(a => a is not null) || _random.Any(a => a is not null);
 
     /// <summary>已选的全部非空词缀（基础 → 固有 → 随机）。</summary>
@@ -129,11 +144,35 @@ public sealed class MemoryState
         }
     }
 
-    /// <summary>设置稀有度：等级随稀有度自动变为绑定等级（稀有 30 / 卓越 40 / 至臻 50），并同步基础词条档位。</summary>
+    /// <summary>
+    /// 设置稀有度：等级随稀有度自动变为绑定等级（稀有 30 / 卓越 40 / 至臻 50），并同步基础词条档位；
+    /// 切换到卓越（不可获得 20% 基础属性加成）时自动清除该可选栏。
+    /// </summary>
     public void SetRarity(MemoryRarity rarity)
     {
         Rarity = rarity;
+        if (!MemoryRules.CanHaveBaseAttributeBonus(rarity))
+        {
+            HasBaseAttributeBonus20 = false;
+        }
+
         SyncBaseTier();
+    }
+
+    /// <summary>设置 / 清空追忆复苏词缀可选栏（传 <c>null</c> 清空；不占用原本词条位，最多 1 条）。</summary>
+    public void SetRevivalAffix(MemoryRevivalAffixDefinition? definition)
+        => RevivalAffix = definition;
+
+    /// <summary>设置 / 清空「+20% 基础属性加成」可选栏（不占用原本词条位；仅稀有 / 至臻可选）。</summary>
+    public void SetBaseAttributeBonus20(bool enabled)
+    {
+        if (enabled && !MemoryRules.CanHaveBaseAttributeBonus(Rarity))
+        {
+            throw new InvalidOperationException(
+                $"{Rarity.DisplayName()}追忆不可获得 {MemoryRules.BaseAttributeBonusPercent}% 基础属性加成（仅稀有 / 至臻可选）。");
+        }
+
+        HasBaseAttributeBonus20 = enabled;
     }
 
     /// <summary>装配 / 清空基础词条（传 <c>null</c> 清空）。基础词条的档位由追忆稀有度决定（稀有 / 卓越 / 至臻）。</summary>
@@ -267,7 +306,7 @@ public sealed class MemoryState
         }
     }
 
-    /// <summary>清空全部词条（保留稀有度与等级）。</summary>
+    /// <summary>清空原本 5 个词条位（保留稀有度、等级与两个独立可选栏）。</summary>
     public void ClearAffixes()
     {
         BaseAffix = null;

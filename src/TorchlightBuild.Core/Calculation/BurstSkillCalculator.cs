@@ -47,7 +47,8 @@ public static class BurstSkillCalculator
         AttackWeaponSnapshot? mainWeapon,
         AttackWeaponSnapshot? offhandWeapon,
         IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats,
-        DamageLuckState? damageLuck = null)
+        DamageLuckState? damageLuck = null,
+        BlessingSnapshot? blessings = null)
     {
         ArgumentNullException.ThrowIfNull(affixList);
         ArgumentNullException.ThrowIfNull(definition);
@@ -61,7 +62,7 @@ public static class BurstSkillCalculator
         double skillLevelMultiplier = levelSnapshot.ExtraDamageFactor;
 
         BasicFlatDamageResult flat = BasicFlatDamageCalculator.Calculate(
-            affixList, skillView, definition.BaseLevel, mainWeapon, damageLuck, offhandWeapon);
+            affixList, skillView, definition.BaseLevel, mainWeapon, damageLuck, offhandWeapon, blessings);
         double baseFlat = flat.Elements.Sum(e => e.BonusAppliedReferenceValue);
 
         double attributePoints = Math.Max(0, stats[CalcAffixStatRow.Strength].ResultValue)

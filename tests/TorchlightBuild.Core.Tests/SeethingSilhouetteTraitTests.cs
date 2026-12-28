@@ -42,6 +42,13 @@ public class SeethingSilhouetteTraitTests
         baseMemory.SetInherent(0, traitLevel, 0);
     }
 
+    private static void SelectRevivalAffix(BuildState state, string affixId)
+    {
+        MemoryRevivalAffixDefinition? definition = MemoryRevivalDatabase.Default.Find(affixId);
+        Assert.NotNull(definition);
+        state.Memories.SetRevivalAffix(MemoryKind.Origin, definition);
+    }
+
     private static Skill FlameSlash => SkillDatabase.Default.Find("Flame_Slash")!;
 
     private static Skill LightningStar => SkillDatabase.Default.Find("Lightning_Star")!;
@@ -236,7 +243,7 @@ public class SeethingSilhouetteTraitTests
     public void StarfallWasteland_RequiresRangedProjectile_AndAddsRangedRage()
     {
         BuildState state = NewState(rage: 100, berserk: true);
-        state.SelectedRevivalAffixId = SeethingSilhouetteTraitCalculator.StarfallWastelandId;
+        SelectRevivalAffix(state, SeethingSilhouetteTraitCalculator.StarfallWastelandId);
         SeethingSilhouetteValues values = SeethingSilhouetteTraitCalculator.Evaluate(HeroTraitSnapshot.Capture(state));
         Assert.True(values.HasStarfallWasteland);
         Assert.False(SeethingSilhouetteTraitCalculator.IsSpiritSkillEligible(FlameSlash, starfallWasteland: true));
@@ -266,7 +273,7 @@ public class SeethingSilhouetteTraitTests
         source.MissingLifePercent = 33;
         source.BerserkElapsedSeconds = 6;
         source.RecentRageGained = 80;
-        source.SelectedRevivalAffixId = SeethingSilhouetteTraitCalculator.StarfallWastelandId;
+        SelectRevivalAffix(source, SeethingSilhouetteTraitCalculator.StarfallWastelandId);
 
         string json = BuildDataTransfer.Serialize(source);
         var target = new BuildState();
@@ -277,7 +284,7 @@ public class SeethingSilhouetteTraitTests
         Assert.Equal(33, target.MissingLifePercent);
         Assert.Equal(6, target.BerserkElapsedSeconds);
         Assert.Equal(80, target.RecentRageGained);
-        Assert.Equal(SeethingSilhouetteTraitCalculator.StarfallWastelandId, target.SelectedRevivalAffixId);
+        Assert.Equal(SeethingSilhouetteTraitCalculator.StarfallWastelandId, target.Memories.RevivedMemory?.RevivalAffix?.Id);
         HeroTraitSnapshot snapshot = HeroTraitSnapshot.Capture(target)!;
         Assert.True(snapshot.IsSeethingSilhouette);
         Assert.Equal(SeethingSilhouetteTraitCalculator.StarfallWastelandId, snapshot.SelectedRevivalAffixId);
@@ -291,7 +298,7 @@ public class SeethingSilhouetteTraitTests
         CalculatorComputationResult baseResult = Compute(baseline, FlameSlash);
 
         BuildState ancient = NewState(rage: 100, berserk: true);
-        ancient.SelectedRevivalAffixId = SeethingSilhouetteTraitCalculator.AncientHatredId;
+        SelectRevivalAffix(ancient, SeethingSilhouetteTraitCalculator.AncientHatredId);
         SeethingSilhouetteValues values = SeethingSilhouetteTraitCalculator.Evaluate(HeroTraitSnapshot.Capture(ancient));
         Assert.True(values.HasAncientHatred);
         Assert.False(values.HasStarfallWasteland);
@@ -307,7 +314,7 @@ public class SeethingSilhouetteTraitTests
     public void StarfallWasteland_WithOnslaught_SupportsRangedSpiritUptime()
     {
         BuildState state = NewState(rage: 100, berserk: true, selectedTraitId: SeethingSilhouetteTraitCalculator.OnslaughtId);
-        state.SelectedRevivalAffixId = SeethingSilhouetteTraitCalculator.StarfallWastelandId;
+        SelectRevivalAffix(state, SeethingSilhouetteTraitCalculator.StarfallWastelandId);
         CalculatorComputationResult result = Compute(state, LightningStar);
         SeethingSpiritCalculationResult seething = Assert.IsType<SeethingSpiritCalculationResult>(result.Seething);
 

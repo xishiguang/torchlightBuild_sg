@@ -194,11 +194,12 @@
             </Setter>
         </Style>
 
-        <!-- 词缀选择器里的候选行 -->
+        <!-- 词缀选择器里的候选行（固定高度，避免复苏词缀文本长短不一造成行高参差） -->
         <Style x:Key="MemoryPickerItemStyle" TargetType="Button">
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Focusable" Value="False" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Height" Value="44" />
             <Setter Property="Margin" Value="0,0,0,4" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -679,17 +680,18 @@
             <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                 <TextBlock Text="追忆选择" Style="{StaticResource CardTitleStyle}" VerticalAlignment="Center" />
                 <Border Background="{StaticResource Brush.AccentSoft}" CornerRadius="5" Padding="7,2" Margin="10,0,0,0" VerticalAlignment="Center">
-                    <TextBlock Text="槽位 0 – 3" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource Brush.Accent}" />
+                    <TextBlock Text="{Binding MemorySlotBadgeText}" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource Brush.Accent}" />
                 </Border>
             </StackPanel>
             <Button Grid.Column="1" Content="{Binding MemoryRevivalButtonText}"
                     Style="{StaticResource MemoryDoneButtonStyle}"
                     Command="{Binding ToggleMemoryRevivalCommand}"
                     FontSize="10.5" Padding="10,3" Margin="8,0,0,0"
-                    ToolTip="追忆复苏：启用后 0 号槽可安装第四个追忆（人造月亮：本源，基础/随机词缀数值 -60%）" />
+                    Visibility="{Binding HasBaseTraitSlotRevivalAffix, Converter={StaticResource BoolToVisibility}}"
+                    ToolTip="{Binding MemoryRevivalHint}" />
         </Grid>
 
-        <!-- 四个追忆槽位：0 锁定；1 / 2 / 3 为 本源的追忆 / 守己的追忆 / 奋进的追忆 -->
+        <!-- 追忆槽位：固定 4 列，0 号基础特性槽平时隐藏但预留位置；仅当三个英雄追忆带有「基础特性新增基础特性槽位」词缀时显示；1 / 2 / 3 为 本源的追忆 / 守己的追忆 / 奋进的追忆 -->
         <ItemsControl Grid.Row="1" ItemsSource="{Binding MemorySlots}" Margin="0,8,0,0"
                       VerticalAlignment="Center">
             <ItemsControl.ItemsPanel>
@@ -704,6 +706,7 @@
                             BorderBrush="{Binding CardBorderBrush}"
                             Command="{Binding SelectCommand}"
                             IsEnabled="{Binding IsSelectable}"
+                            Visibility="{Binding Visibility}"
                             Margin="0,0,8,0"
                             ToolTip="{Binding StateText}">
                         <Grid>
@@ -853,7 +856,7 @@
                         </StackPanel>
                     </Grid>
 
-                    <!-- 狂人2·怒影：已损生命 / 暴气持续 / 最近 4 秒获得怒气 / 专属复苏词缀 -->
+                    <!-- 狂人2·怒影：已损生命 / 暴气已持续 / 最近 4 秒获得怒气 -->
                     <StackPanel Grid.Row="1" Margin="0,8,0,0"
                                 Visibility="{Binding IsSeethingSilhouetteHero, Converter={StaticResource BoolToVisibility}}">
                         <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -874,16 +877,6 @@
                                      Text="{Binding RecentRageGained, UpdateSourceTrigger=PropertyChanged}"
                                      ToolTip="最近 4 秒内获得的怒气；斗气化形每 25 点折算 1 层（最多 4~8 层），每层额外 +5% 伤害" VerticalAlignment="Center"
                                      AutomationProperties.Name="最近四秒获得怒气输入框" />
-                            <CheckBox IsChecked="{Binding IsStarfallWastelandEnabled, Mode=TwoWay}" Margin="16,0,0,0"
-                                      VerticalAlignment="Center" Cursor="Hand"
-                                      ToolTip="追忆复苏专属词缀：目击星坠的荒原（狂人·怒影）；开启后愠怒之灵只使用远程攻击投射物技能（引导 / 抛射除外），远程技能 +15 怒气并附加投射物词缀">
-                                <TextBlock Text="复苏：目击星坠的荒原" FontSize="11.5" Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
-                            </CheckBox>
-                            <CheckBox IsChecked="{Binding IsAncientHatredEnabled, Mode=TwoWay}" Margin="12,0,0,0"
-                                      VerticalAlignment="Center" Cursor="Hand"
-                                      ToolTip="追忆复苏专属词缀：先古憎恶（狂人·怒影）；灵体每次使用技能消耗 30% 当前生命，触发歇斯底里回怒，并使玩家受击伤害额外提高（2 秒内每次 +3%，上限 30%）">
-                                <TextBlock Text="复苏：先古憎恶" FontSize="11.5" Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
-                            </CheckBox>
                         </WrapPanel>
                     </StackPanel>
 
@@ -1181,8 +1174,35 @@
                                                                             Background="{Binding PortraitBrush}"
                                                                             BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" />
                                                                     <StackPanel Grid.Column="1" Margin="9,0,0,0" VerticalAlignment="Center">
-                                                                        <TextBlock Text="{Binding CardTitle}" FontSize="13.5" FontWeight="Bold"
-                                                                                   Foreground="{StaticResource Brush.TextPrimary}" />
+                                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                                            <TextBlock Text="{Binding CardTitle}" FontSize="13.5" FontWeight="Bold"
+                                                                                       Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
+                                                                            <!-- 实现状态徽标：已实现 = 绿色「已完成」，未实现 = 灰色「未实现」 -->
+                                                                            <Border CornerRadius="3" Padding="4,1" Margin="5,0,0,0" VerticalAlignment="Center">
+                                                                                <Border.Style>
+                                                                                    <Style TargetType="Border">
+                                                                                        <Setter Property="Background" Value="#1C2635" />
+                                                                                        <Style.Triggers>
+                                                                                            <DataTrigger Binding="{Binding IsImplemented}" Value="True">
+                                                                                                <Setter Property="Background" Value="#153326" />
+                                                                                            </DataTrigger>
+                                                                                        </Style.Triggers>
+                                                                                    </Style>
+                                                                                </Border.Style>
+                                                                                <TextBlock Text="{Binding ImplementationLabel}" FontSize="9" FontWeight="SemiBold">
+                                                                                    <TextBlock.Style>
+                                                                                        <Style TargetType="TextBlock">
+                                                                                            <Setter Property="Foreground" Value="{StaticResource Brush.TextMuted}" />
+                                                                                            <Style.Triggers>
+                                                                                                <DataTrigger Binding="{Binding IsImplemented}" Value="True">
+                                                                                                    <Setter Property="Foreground" Value="{StaticResource Brush.Success}" />
+                                                                                                </DataTrigger>
+                                                                                            </Style.Triggers>
+                                                                                        </Style>
+                                                                                    </TextBlock.Style>
+                                                                                </TextBlock>
+                                                                            </Border>
+                                                                        </StackPanel>
                                                                         <TextBlock Text="{Binding TraitName}" FontSize="11" Margin="0,2,0,0"
                                                                                    Foreground="{StaticResource Brush.Accent}"
                                                                                    TextTrimming="CharacterEllipsis" />
@@ -1402,14 +1422,114 @@
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
 
-                                
+                                <!-- 两个独立可选栏（均不占用原本 5 个词条位） -->
+                                <Border Margin="0,10,0,0" BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,1,0,0" Padding="0,8,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="额外可选栏（不占用原本词条）" FontSize="11" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource Brush.TextSecondary}" Margin="0,0,0,5" />
+
+                                        <!-- 可选栏 1：追忆复苏词缀（最多 1 条、最多生效一条；英雄限定词条仅对应英雄/基础特性可用） -->
+                                        <Grid Margin="0,0,0,5">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border Background="#263148" CornerRadius="5" Padding="6,3" VerticalAlignment="Center" MinWidth="46">
+                                                <TextBlock Text="复苏" FontSize="10.5" FontWeight="SemiBold"
+                                                           Foreground="{StaticResource Brush.TextPrimary}" HorizontalAlignment="Center" />
+                                            </Border>
+                                            <Button Grid.Column="1" Margin="6,0,0,0" Style="{StaticResource MemoryAffixRowStyle}"
+                                                    Command="{Binding MemoryEditor.OpenRevivalPickerCommand}"
+                                                    IsEnabled="{Binding MemoryEditor.CanSelectRevivalAffix}"
+                                                    ToolTip="{Binding MemoryEditor.RevivalAffixToolTip}">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="{Binding MemoryEditor.RevivalAffixName}" FontSize="12" MaxWidth="140"
+                                                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="FontWeight" Value="SemiBold" />
+                                                                <Setter Property="Foreground" Value="{StaticResource Brush.TextPrimary}" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding MemoryEditor.HasRevivalAffix}" Value="False">
+                                                                        <Setter Property="FontWeight" Value="Normal" />
+                                                                        <Setter Property="Foreground" Value="{StaticResource Brush.TextMuted}" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                    <TextBlock Grid.Column="1" Text="{Binding MemoryEditor.RevivalAffixDetail}" FontSize="11"
+                                                               Foreground="{StaticResource Brush.TextSecondary}"
+                                                               VerticalAlignment="Center" Margin="8,0,4,0"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                    <Border Grid.Column="2" Background="{StaticResource Brush.AccentSoft}" CornerRadius="4"
+                                                            Padding="5,1" VerticalAlignment="Center"
+                                                            Visibility="{Binding MemoryEditor.HasRevivalAffix, Converter={StaticResource BoolToVisibility}}">
+                                                        <TextBlock Text="{Binding MemoryEditor.RevivalAffixBadge}" FontSize="10" FontWeight="SemiBold"
+                                                                   Foreground="{StaticResource Brush.Accent}" />
+                                                    </Border>
+                                                </Grid>
+                                            </Button>
+                                            <Button Grid.Column="2" Content="×"
+                                                    Style="{StaticResource MemoryClearButtonStyle}"
+                                                    Command="{Binding MemoryEditor.ClearRevivalAffixCommand}"
+                                                    Visibility="{Binding MemoryEditor.HasRevivalAffix, Converter={StaticResource BoolToVisibility}}"
+                                                    ToolTip="清空追忆复苏词缀" />
+                                        </Grid>
+
+                                        <!-- 可选栏 2：稀有 / 至臻英雄追忆有概率获得的 +20% 基础属性加成（不占用原本词条） -->
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border Background="#263148" CornerRadius="5" Padding="6,3" VerticalAlignment="Center" MinWidth="46">
+                                                <TextBlock Text="基础+" FontSize="10.5" FontWeight="SemiBold"
+                                                           Foreground="{StaticResource Brush.TextPrimary}" HorizontalAlignment="Center" />
+                                            </Border>
+                                            <Button Grid.Column="1" Margin="6,0,0,0" Style="{StaticResource MemoryAffixRowStyle}"
+                                                    Command="{Binding MemoryEditor.ToggleBaseAttributeBonusCommand}"
+                                                    IsEnabled="{Binding MemoryEditor.CanSelectBaseAttributeBonus}"
+                                                    ToolTip="{Binding MemoryEditor.BaseAttributeBonusText}">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="+20% 基础属性加成" FontSize="12" FontWeight="SemiBold"
+                                                               Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding MemoryEditor.BaseAttributeBonusText}" FontSize="11"
+                                                               Foreground="{StaticResource Brush.TextSecondary}"
+                                                               VerticalAlignment="Center" Margin="8,0,4,0"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                    <Border Grid.Column="2" Background="{StaticResource Brush.AccentSoft}" CornerRadius="4"
+                                                            Padding="5,1" VerticalAlignment="Center"
+                                                            Visibility="{Binding MemoryEditor.HasBaseAttributeBonus20, Converter={StaticResource BoolToVisibility}}">
+                                                        <TextBlock Text="已获得" FontSize="10" FontWeight="SemiBold"
+                                                                   Foreground="{StaticResource Brush.Accent}" />
+                                                    </Border>
+                                                </Grid>
+                                            </Button>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+
+                                <TextBlock Margin="0,4,0,0" FontSize="10.5" Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap"
+                                           Text="点击词条位选择词缀（按标签过滤）；多档固有词缀可在右侧下拉选择 T1 ~ T3 档位；区间型词缀可在右侧选择 roll 值（如 +(2-4)% → 2 / 3 / 4），默认取上限。下方两个额外可选栏均不占用原本词条：三个英雄追忆中仅一件可装配追忆复苏词缀（最多生效一条，英雄限定词条仅对应英雄可用）；+20% 基础属性加成仅稀有 / 至臻追忆可选。" />
                             </StackPanel>
                         </ScrollViewer>
 
                         <!-- 词缀选择器覆盖层（候选来自当前追忆该词条位的词缀池） -->
                         <Grid Background="#D90F1116"
                               Visibility="{Binding MemoryEditor.IsPickerOpen, Converter={StaticResource BoolToVisibility}}">
-                            <Border Width="470" MaxHeight="360" VerticalAlignment="Center" HorizontalAlignment="Center"
+                            <Border Width="520" MaxHeight="360" VerticalAlignment="Center" HorizontalAlignment="Center"
                                     Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}"
                                     BorderThickness="1" CornerRadius="12" Padding="10,10,10,8">
                                 <Grid>
@@ -1430,7 +1550,9 @@
                                         <ItemsControl ItemsSource="{Binding MemoryEditor.PickerCandidates}">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
-                                                    <Button Style="{StaticResource MemoryPickerItemStyle}" Command="{Binding SelectCommand}">
+                                                    <Button Style="{StaticResource MemoryPickerItemStyle}"
+                                                            Command="{Binding SelectCommand}"
+                                                            ToolTip="{Binding FullText}">
                                                         <Grid>
                                                             <Grid.ColumnDefinitions>
                                                                 <ColumnDefinition Width="Auto" />
@@ -1438,12 +1560,15 @@
                                                                 <ColumnDefinition Width="Auto" />
                                                             </Grid.ColumnDefinitions>
                                                             <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold"
-                                                                       Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
+                                                                       Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center"
+                                                                       MaxWidth="150" TextTrimming="CharacterEllipsis" />
                                                             <TextBlock Grid.Column="1" Text="{Binding SampleText}" FontSize="11.5"
                                                                        Foreground="{StaticResource Brush.TextSecondary}"
-                                                                       Margin="10,0,6,0" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                                                       Margin="10,0,6,0" VerticalAlignment="Center"
+                                                                       TextTrimming="CharacterEllipsis" />
                                                             <TextBlock Grid.Column="2" Text="{Binding Badge}" FontSize="10" FontWeight="SemiBold"
-                                                                       Foreground="{StaticResource Brush.Accent}" VerticalAlignment="Center" />
+                                                                       Foreground="{StaticResource Brush.Accent}" VerticalAlignment="Center"
+                                                                       Margin="6,0,0,0" />
                                                         </Grid>
                                                     </Button>
                                                 </DataTemplate>

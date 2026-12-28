@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
 using TorchlightBuild.Core.Memories;
@@ -27,6 +28,7 @@ public sealed class MemorySlotViewModel : ObservableObject
     private readonly bool _isBaseTraitSlot;
     private readonly string? _titleOverride;
     private bool _isBaseSlotEnabled;
+    private bool _isVisible = true;
 
     public MemorySlotViewModel(
         int index,
@@ -57,7 +59,26 @@ public sealed class MemorySlotViewModel : ObservableObject
     /// <summary>是否为 0 号基础特性追忆槽。</summary>
     public bool IsBaseTraitSlot => _isBaseTraitSlot;
 
-    /// <summary>0 号基础特性追忆槽是否已由追忆复苏解锁。</summary>
+    /// <summary>该槽位卡是否显示：0 号槽仅在三个英雄追忆带有「基础特性新增基础特性槽位」复苏词缀时显示。</summary>
+    public bool IsVisible
+    {
+        get => _isVisible;
+        set
+        {
+            if (SetProperty(ref _isVisible, value))
+            {
+                OnPropertyChanged(nameof(Visibility));
+            }
+        }
+    }
+
+    /// <summary>
+    /// 槽位卡可见性：隐藏时使用 <see cref="Visibility.Hidden"/> 而非 Collapsed，
+    /// 始终为 0 号基础特性槽预留位置，避免解锁时其余三个按钮发生位移 / 宽度收缩。
+    /// </summary>
+    public Visibility Visibility => _isVisible ? Visibility.Visible : Visibility.Hidden;
+
+    /// <summary>0 号基础特性追忆槽是否已由「基础特性新增基础特性槽位」词缀解锁并安装。</summary>
     public bool IsBaseSlotEnabled
     {
         get => _isBaseSlotEnabled;

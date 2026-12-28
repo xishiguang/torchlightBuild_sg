@@ -83,6 +83,10 @@ public static class CalculatorComputation
             }
         }
 
+        // 影袭 · 幻影：初始幻影数量 0；从词缀列表、已挂载辅助技能与所选技能自身文本解析幻影数量 / 额外幻影伤害，
+        // 并按同目标第 1 个 100%、其余每个 -70%（×0.30）折算单目标总倍率（概率来源按期望值计）。
+        PhantomSnapshot phantoms = PhantomResolver.Resolve(input.SelectedSkill, selectedSkillLevel, list, resolvedSupports);
+
         // 伤害幸运 / 特别幸运：配置项 + 特性 + 词缀列表 + 当前所选主动技能及其挂载辅助技能文本
         var luckTexts = new List<string>();
         if (input.SelectedSkill is { } selectedSkill)
@@ -98,27 +102,29 @@ public static class CalculatorComputation
         DamageLuckState luck = DamageLuckResolver.Resolve(
             list, traitEffects, input.IsDamageLuckyEnabled, input.IsDamageSuperLuckyEnabled, luckTexts);
         BasicFlatDamageResult basicFlat = BasicFlatDamageCalculator.Calculate(
-            list, input.SelectedSkill, selectedSkillLevel, input.Weapon, luck);
+            list, input.SelectedSkill, selectedSkillLevel, input.Weapon, luck, blessings: input.Blessings, traitEffects: traitEffects);
         LifeCalculationResult life = LifeCalculator.Calculate(input.Level, list, traitEffects);
         ShieldCalculationResult shield = ShieldCalculator.Calculate(input.Level, list, traitEffects);
         ManaCalculationResult mana = ManaCalculator.Calculate(input.Level, list);
-        ResistanceCalculationResult resistances = ResistanceCalculator.Calculate(input.Level, list);
+        ResistanceCalculationResult resistances = ResistanceCalculator.Calculate(input.Level, list, input.Blessings);
         IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats = AffixStatCalculator.Calculate(
             list, input.Strength, input.Intelligence, input.Dexterity, input.SelectedSkill, selectedSkillLevel,
             input.Blessings, input.Weapon, traitEffects, luck);
         SurvivalValueResult survival = SurvivalValueCalculator.Calculate(
-            stats[CalcAffixStatRow.Armor].ResultValue, resistances, list, life.RoundedMaxLife + shield.RoundedMaxShield, input.Blessings);
-        MonsterMitigationResult monster = MonsterMitigationCalculator.Calculate(list, input.MonsterArmor, input.MonsterResistancePercent);
+            stats[CalcAffixStatRow.Armor].ResultValue, resistances, list, life.RoundedMaxLife + shield.RoundedMaxShield,
+            input.Blessings, traitEffects.DamageReduction);
+        MonsterMitigationResult monster = MonsterMitigationCalculator.Calculate(
+            list, input.MonsterArmor, input.MonsterResistancePercent, input.Blessings);
 
         // 特殊技能（爆裂）：不占技能栏位，但可在计算页独立选择一个作为计算目标。
         // 其行补入 StatResults，供 UI 显示；主技能基础点伤 / 生存 / DPS 仍使用原有 stats。
         IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> combinedStats = stats;
         BurstSkillCalculationResult? burst = null;
-        if (input.SpecialSkill is { } specialSkill && (input.HeroTraits is null || input.HeroTraits.IsAnger))
+        if (input.SpecialSkill is { } specialSkill)
         {
             burst = BurstSkillCalculator.Calculate(
                 list, specialSkill, input.HeroTraits, input.Level, input.SelectedSkill,
-                input.Weapon, input.OffhandWeapon, stats, luck);
+                input.Weapon, input.OffhandWeapon, stats, luck, input.Blessings);
             var merged = new Dictionary<CalcAffixStatRow, StatAffixResult>(stats);
             foreach ((CalcAffixStatRow row, StatAffixResult value) in burst.Rows)
             {
@@ -148,7 +154,8 @@ public static class CalculatorComputation
                 input.IsMonsterParalyzed,
                 input.MonsterParalysisStacks,
                 100 + stats[CalcAffixStatRow.ParalysisEffect].ResultValue),
-            skillLevels);
+            skillLevels,
+            phantoms);
 
         SeethingSpiritCalculationResult? seething = null;
         if (input.HeroTraits?.IsSeethingSilhouette == true)

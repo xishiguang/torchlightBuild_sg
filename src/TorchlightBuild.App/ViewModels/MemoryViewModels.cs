@@ -332,7 +332,7 @@ public sealed class MemoryAffixSlotViewModel : ObservableObject
     }
 }
 
-/// <summary>追忆词条选择器里的一个候选词缀（来自当前追忆该词条位的词缀池，按标签过滤）。</summary>
+/// <summary>追忆词条选择器里的一个候选词缀（来自当前追忆该词条位的词缀池，或追忆复苏词缀库）。</summary>
 public sealed class MemoryPickerCandidateViewModel
 {
     public MemoryPickerCandidateViewModel(MemoryAffixDefinition definition, Action<MemoryAffixDefinition> onPick)
@@ -341,15 +341,38 @@ public sealed class MemoryPickerCandidateViewModel
         Name = definition.Name;
         SampleText = definition.TextAt(0);
         Badge = definition.Slot == MemoryAffixSlot.Base ? string.Empty : "T" + definition.TierAt(0).Label;
+        FullText = $"{Name}：{SampleText}";
         SelectCommand = new RelayCommand(() => onPick(definition));
     }
 
-    public MemoryAffixDefinition Definition { get; }
+    private MemoryPickerCandidateViewModel(MemoryRevivalAffixDefinition definition, Action<MemoryRevivalAffixDefinition> onPick)
+    {
+        RevivalDefinition = definition;
+        Name = definition.Name;
+        SampleText = definition.EffectText.Replace('\n', ' ');
+        Badge = definition.IsHeroSpecific ? "英雄限定" : definition.TierLabel;
+        FullText = $"{Name}（{Badge}）\n{definition.EffectText}";
+        SelectCommand = new RelayCommand(() => onPick(definition));
+    }
+
+    /// <summary>创建追忆复苏词缀候选（独立可选栏，不占用原本词条位）。</summary>
+    public static MemoryPickerCandidateViewModel FromRevivalAffix(
+        MemoryRevivalAffixDefinition definition, Action<MemoryRevivalAffixDefinition> onPick)
+        => new(definition, onPick);
+
+    /// <summary>原本词条位的追忆词缀定义；复苏词缀候选为 <c>null</c>。</summary>
+    public MemoryAffixDefinition? Definition { get; }
+
+    /// <summary>追忆复苏词缀定义；原本词条位候选为 <c>null</c>。</summary>
+    public MemoryRevivalAffixDefinition? RevivalDefinition { get; }
 
     public string Name { get; }
 
-    /// <summary>最优档位下的效果文本（选择后默认按该档上限计）。</summary>
+    /// <summary>最优档位下的效果文本（选择后默认按该档上限计；单行省略显示）。</summary>
     public string SampleText { get; }
+
+    /// <summary>悬停提示的完整文本（含多行原文，弥补单行省略）。</summary>
+    public string FullText { get; }
 
     public string Badge { get; }
 
@@ -366,14 +389,26 @@ public sealed class MemoryEditorViewModel : ObservableObject
 
     private MemoryState? _memory;
     private MemoryDefinition? _definition;
+    private MemoryLoadout? _loadout;
+    private MemoryKind? _kind;
     private bool _isOpen;
     private bool _isPickerOpen;
     private string _pickerTitle = string.Empty;
     private IReadOnlyList<MemoryPickerCandidateViewModel> _pickerCandidates = Array.Empty<MemoryPickerCandidateViewModel>();
     private MemoryAffixSlot _pickerSlot;
     private int _pickerIndex;
+    private string _heroName = string.Empty;
+    private string _baseTraitName = string.Empty;
     private string _traitBonusText = string.Empty;
     private bool _hasTraitLevelBonus;
+    private string _revivalAffixName = "未选择";
+    private string _revivalAffixDetail = string.Empty;
+    private string _revivalAffixBadge = string.Empty;
+    private bool _hasRevivalAffix;
+    private bool _canSelectRevivalAffix = true;
+    private string _revivalAffixHint = string.Empty;
+    private bool _hasBaseAttributeBonus20;
+    private bool _canSelectBaseAttributeBonus;
 
     public MemoryEditorViewModel(Action onChanged)
     {
@@ -393,7 +428,13 @@ public sealed class MemoryEditorViewModel : ObservableObject
         }
 
         AffixSlots = affixSlots;
-        ClosePickerCommand = new RelayCommand(() => IsPickerOpen = false);
+        ClosePickerCommand = new RelayCommand(() =>
+        {
+            IsPickerOpen = false;
+        });
+        OpenRevivalPickerCommand = new RelayCommand(OpenRevivalPicker);
+        ClearRevivalAffixCommand = new RelayCommand(OnClearRevivalAffix);
+        ToggleBaseAttributeBonusCommand = new RelayCommand(OnToggleBaseAttributeBonus);
         CloseCommand = new RelayCommand(Close);
     }
 
@@ -408,6 +449,110 @@ public sealed class MemoryEditorViewModel : ObservableObject
 
     /// <summary>五个词条位：基础 1 + 固有 2 + 随机 2。</summary>
     public IReadOnlyList<MemoryAffixSlotViewModel> AffixSlots { get; }
+
+    /// <summary>独立可选栏 1：已选追忆复苏词缀名称（不占用原本词条位，最多 1 条）。</summary>
+    public string RevivalAffixName
+    {
+        get => _revivalAffixName;
+        private set
+        {
+            if (SetProperty(ref _revivalAffixName, value))
+            {
+                OnPropertyChanged(nameof(RevivalAffixToolTip));
+            }
+        }
+    }
+
+    /// <summary>独立可选栏 1：已选追忆复苏词缀效果文本。</summary>
+    public string RevivalAffixDetail
+    {
+        get => _revivalAffixDetail;
+        private set
+        {
+            if (SetProperty(ref _revivalAffixDetail, value))
+            {
+                OnPropertyChanged(nameof(RevivalAffixToolTip));
+            }
+        }
+    }
+
+    /// <summary>独立可选栏 1：已选追忆复苏词缀徽标（英雄限定 / T0 ~ T3）。</summary>
+    public string RevivalAffixBadge
+    {
+        get => _revivalAffixBadge;
+        private set
+        {
+            if (SetProperty(ref _revivalAffixBadge, value))
+            {
+                OnPropertyChanged(nameof(RevivalAffixToolTip));
+            }
+        }
+    }
+
+    public bool HasRevivalAffix
+    {
+        get => _hasRevivalAffix;
+        private set
+        {
+            if (SetProperty(ref _hasRevivalAffix, value))
+            {
+                OnPropertyChanged(nameof(RevivalAffixToolTip));
+            }
+        }
+    }
+
+    /// <summary>
+    /// 独立可选栏 1 是否可选：三个英雄追忆中仅一件可以装上带复苏词缀的英雄追忆；
+    /// 若另外两件之一已装配，当前槽位不可再选（基础特性追忆槽同样不可装配）。
+    /// </summary>
+    public bool CanSelectRevivalAffix
+    {
+        get => _canSelectRevivalAffix;
+        private set => SetProperty(ref _canSelectRevivalAffix, value);
+    }
+
+    /// <summary>独立可选栏 1 的规则说明 / 禁用提示。</summary>
+    public string RevivalAffixHint
+    {
+        get => _revivalAffixHint;
+        private set
+        {
+            if (SetProperty(ref _revivalAffixHint, value))
+            {
+                OnPropertyChanged(nameof(RevivalAffixToolTip));
+            }
+        }
+    }
+
+    /// <summary>独立可选栏 1 的悬停提示：完整效果文本 + 装配规则。</summary>
+    public string RevivalAffixToolTip => HasRevivalAffix
+        ? $"{RevivalAffixName}（{RevivalAffixBadge}）\n{RevivalAffixDetail}\n\n{RevivalAffixHint}"
+        : RevivalAffixHint;
+
+    /// <summary>独立可选栏 2：是否开启稀有 / 至臻追忆的「+20% 基础属性加成」。</summary>
+    public bool HasBaseAttributeBonus20
+    {
+        get => _hasBaseAttributeBonus20;
+        private set => SetProperty(ref _hasBaseAttributeBonus20, value);
+    }
+
+    /// <summary>独立可选栏 2 是否可选（仅稀有 / 至臻可选，卓越不可选）。</summary>
+    public bool CanSelectBaseAttributeBonus
+    {
+        get => _canSelectBaseAttributeBonus;
+        private set => SetProperty(ref _canSelectBaseAttributeBonus, value);
+    }
+
+    /// <summary>独立可选栏 2 的说明文案。</summary>
+    public string BaseAttributeBonusText => CanSelectBaseAttributeBonus
+        ? $"稀有 / 至臻追忆有概率获得 +{MemoryRules.BaseAttributeBonusPercent}% 基础属性加成（不占用原本词条）"
+        : "卓越追忆不可获得 +20% 基础属性加成（仅稀有 / 至臻）";
+
+    public ICommand OpenRevivalPickerCommand { get; }
+
+    public ICommand ClearRevivalAffixCommand { get; }
+
+    public ICommand ToggleBaseAttributeBonusCommand { get; }
 
     /// <summary>追忆等级：由稀有度决定（稀有 30 / 卓越 40 / 至臻 50），只读不可修改。</summary>
     public int Level => _memory?.Level ?? MemoryRarity.Rare.MaxLevel();
@@ -459,11 +604,23 @@ public sealed class MemoryEditorViewModel : ObservableObject
     /// <summary>关闭编辑弹窗（保留已做的修改）。</summary>
     public ICommand CloseCommand { get; }
 
-    /// <summary>切换到指定追忆（槽位 0 传入 null，面板隐藏/置空）。</summary>
-    public void Load(MemoryState? memory, MemoryDefinition? definition)
+    /// <summary>设置当前英雄与基础特性，用于按「英雄特性限定」过滤追忆复苏词缀候选。</summary>
+    public void SetHeroContext(string heroName, string baseTraitName)
+    {
+        _heroName = heroName;
+        _baseTraitName = baseTraitName;
+    }
+
+    /// <summary>
+    /// 切换到指定追忆（槽位 0 传入 null，面板隐藏/置空）。
+    /// 传入 <paramref name="loadout"/> 与 <paramref name="kind"/> 后启用「三个英雄追忆中仅一件可装配复苏词缀」约束。
+    /// </summary>
+    public void Load(MemoryState? memory, MemoryDefinition? definition, MemoryLoadout? loadout = null, MemoryKind? kind = null)
     {
         _memory = memory;
         _definition = definition;
+        _loadout = loadout;
+        _kind = kind;
         IsPickerOpen = false;
         Refresh();
     }
@@ -498,6 +655,15 @@ public sealed class MemoryEditorViewModel : ObservableObject
         {
             TraitBonusText = string.Empty;
             HasTraitLevelBonus = false;
+            RevivalAffixName = "未选择";
+            RevivalAffixDetail = string.Empty;
+            RevivalAffixBadge = string.Empty;
+            HasRevivalAffix = false;
+            CanSelectRevivalAffix = false;
+            RevivalAffixHint = "基础特性追忆槽不可装配追忆复苏词缀（仅三个英雄追忆之一可装配）";
+            HasBaseAttributeBonus20 = false;
+            CanSelectBaseAttributeBonus = false;
+            OnPropertyChanged(nameof(BaseAttributeBonusText));
             OnPropertyChanged(nameof(Level));
             OnPropertyChanged(nameof(LevelText));
             return;
@@ -521,6 +687,29 @@ public sealed class MemoryEditorViewModel : ObservableObject
                 ? $"对应特性等级 +{total}（追忆等级 {memory.Level} 级 +{fromLevel}、词条 +{fromAffix}）"
                 : $"对应特性等级 +{total}（追忆等级 {memory.Level} 级 +{fromLevel}）";
         HasTraitLevelBonus = total > 0;
+
+        MemoryRevivalAffixDefinition? revival = memory.RevivalAffix;
+        RevivalAffixName = revival?.Name ?? "未选择";
+        RevivalAffixDetail = revival is null
+            ? string.Empty
+            : revival.IsHeroSpecific
+                ? $"{revival.EffectText.Replace('\n', ' ')}（限定：{revival.HeroLimitation}）"
+                : revival.EffectText.Replace('\n', ' ');
+        RevivalAffixBadge = revival is null
+            ? string.Empty
+            : revival.IsHeroSpecific ? "英雄限定" : revival.TierLabel;
+        HasRevivalAffix = revival is not null;
+        CanSelectRevivalAffix = _loadout is not null && _kind is not null
+            && _loadout.CanSetRevivalAffix(_kind.Value, revival);
+        MemoryState? revivedElsewhere = _loadout?.RevivedMemory;
+        RevivalAffixHint = _kind is null
+            ? "基础特性追忆槽不可装配追忆复苏词缀（仅三个英雄追忆之一可装配）"
+            : _loadout is not null && !CanSelectRevivalAffix && revivedElsewhere is not null
+                ? $"三个英雄追忆中仅一件可装配复苏词缀；当前已由「{revivedElsewhere.Kind.DisplayName()}」装配"
+                : "三个英雄追忆中仅一件可装配复苏词缀（最多生效一条）；英雄限定词条仅限对应英雄及基础特性生效并使用";
+        CanSelectBaseAttributeBonus = MemoryRules.CanHaveBaseAttributeBonus(memory.Rarity);
+        HasBaseAttributeBonus20 = memory.HasBaseAttributeBonus20;
+        OnPropertyChanged(nameof(BaseAttributeBonusText));
 
         foreach (MemoryAffixSlotViewModel slot in AffixSlots)
         {
@@ -631,6 +820,81 @@ public sealed class MemoryEditorViewModel : ObservableObject
         }
 
         _memory.SetAffix(slot.Slot, slot.Index, null);
+        Refresh();
+        _onChanged();
+    }
+
+    /// <summary>打开追忆复苏词缀独立可选栏的候选列表（不占用原本词条；仅列当前英雄可用的英雄限定词条）。</summary>
+    private void OpenRevivalPicker()
+    {
+        if (_memory is null || !CanSelectRevivalAffix)
+        {
+            return;
+        }
+
+        PickerTitle = $"选择追忆复苏词缀 · {_definition?.Name}（三个英雄追忆仅一件可装配，最多生效一条）";
+        IEnumerable<MemoryRevivalAffixDefinition> candidates = MemoryRevivalDatabase.Default.All;
+        if (_heroName.Length > 0)
+        {
+            candidates = candidates.Where(a => !a.IsHeroSpecific
+                || MemoryRevivalRules.IsUsableBy(a, _heroName, _baseTraitName));
+        }
+
+        PickerCandidates = candidates
+            .Select(a => MemoryPickerCandidateViewModel.FromRevivalAffix(a, OnRevivalCandidatePicked))
+            .ToList();
+        IsPickerOpen = true;
+    }
+
+    private void OnRevivalCandidatePicked(MemoryRevivalAffixDefinition definition)
+    {
+        if (_memory is null || !CanSelectRevivalAffix)
+        {
+            return;
+        }
+
+        if (_loadout is not null && _kind is not null)
+        {
+            _loadout.SetRevivalAffix(_kind.Value, definition);
+        }
+        else
+        {
+            _memory.SetRevivalAffix(definition);
+        }
+
+        IsPickerOpen = false;
+        Refresh();
+        _onChanged();
+    }
+
+    private void OnClearRevivalAffix()
+    {
+        if (_memory?.RevivalAffix is null)
+        {
+            return;
+        }
+
+        if (_loadout is not null && _kind is not null)
+        {
+            _loadout.SetRevivalAffix(_kind.Value, null);
+        }
+        else
+        {
+            _memory.SetRevivalAffix(null);
+        }
+
+        Refresh();
+        _onChanged();
+    }
+
+    private void OnToggleBaseAttributeBonus()
+    {
+        if (_memory is null || !CanSelectBaseAttributeBonus)
+        {
+            return;
+        }
+
+        _memory.SetBaseAttributeBonus20(!_memory.HasBaseAttributeBonus20);
         Refresh();
         _onChanged();
     }

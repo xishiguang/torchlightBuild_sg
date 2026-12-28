@@ -3,8 +3,8 @@ using TorchlightBuild.Core.Items;
 namespace TorchlightBuild.App.ViewModels;
 
 /// <summary>
-/// 「词缀库」页：展示词缀库中登记的全部词缀（追忆词缀 + 通用词条库 + 天赋词缀 + 装备词缀 + 高塔序列词缀 + 传奇装备词缀），并支持关键词搜索。
-/// 只读展示，不参与任何数值计算。
+/// 「词缀库」页：展示词缀库中登记的全部词缀（追忆词缀 + 通用词条库 + 天赋词缀 + 装备词缀 + 高塔序列词缀 + 传奇装备词缀 + 追忆复苏词缀），并支持关键词搜索。
+/// 只读展示，不参与任何数值计算；追忆复苏词条仅作用于英雄追忆，三个英雄追忆中仅一件可装配且最多只生效一条。
 /// </summary>
 public sealed class AffixLibraryViewModel : ObservableObject
 {
@@ -88,7 +88,8 @@ public sealed class AffixLibraryViewModel : ObservableObject
             int equipmentCount = _all.Count(e => e.Library == AffixCatalogBuilder.EquipmentLibraryLabel);
             int towerSequenceCount = _all.Count(e => e.Library == AffixCatalogBuilder.TowerSequenceLibraryLabel);
             int legendaryCount = _all.Count(e => e.Library == AffixCatalogBuilder.LegendaryLibraryLabel);
-            SummaryText = $"共 {_all.Count} 条词缀（追忆 {memoryCount} · 通用 {generalCount} · 天赋 {talentCount} · 装备 {equipmentCount} · 高塔序列 {towerSequenceCount} · 传奇装备 {legendaryCount}）";
+            int revivalCount = _all.Count(e => e.Library == AffixCatalogBuilder.MemoryRevivalLibraryLabel);
+            SummaryText = $"共 {_all.Count} 条词缀（追忆 {memoryCount} · 通用 {generalCount} · 天赋 {talentCount} · 装备 {equipmentCount} · 高塔序列 {towerSequenceCount} · 传奇装备 {legendaryCount} · 追忆复苏 {revivalCount}）";
         }
         else
         {

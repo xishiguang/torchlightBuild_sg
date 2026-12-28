@@ -80,8 +80,8 @@ public static class SeethingSilhouetteTraitCalculator
     public const string SplitFormId = "320031";
     public const string RageInfusionId = "320032";
 
-    public const string StarfallWastelandId = "Starfall_Wasteland";
-    public const string AncientHatredId = "Ancient_Hatred";
+    public const string StarfallWastelandId = "500200400";
+    public const string AncientHatredId = "500200300";
 
     /// <summary>“最近”在本规则库中的统一时间窗口（秒）。</summary>
     public const double RecentWindowSeconds = 4.0;

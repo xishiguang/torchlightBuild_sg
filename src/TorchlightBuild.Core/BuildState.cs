@@ -67,11 +67,9 @@ public sealed class BuildState : INotifyPropertyChanged
     private HeroTraitSelection? _heroTraits;
     private double _rage = BaseMaxRage;
     private bool _isBerserk = true;
-    private string _selectedSpecialSkillId = string.Empty;
     private double _missingLifePercent;
     private double _berserkElapsedSeconds;
     private double _recentRageGained;
-    private string _selectedRevivalAffixId = string.Empty;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -539,18 +537,11 @@ public sealed class BuildState : INotifyPropertyChanged
         }
     }
 
-    /// <summary>是否处于暴气状态（与怒气值分别输入；狂人两系共用，具体收益由各自特性计算器解释）。</summary>
+    /// <summary>是否处于暴气状态（与怒气值分别输入；暴气会令怒气提供的伤害 / 移速 / 暴击值收益翻倍）。</summary>
     public bool IsBerserk
     {
         get => _isBerserk;
         set => Set(ref _isBerserk, value);
-    }
-
-    /// <summary>计算页当前选择的特殊技能 id（不占技能栏位）；空字符串表示未选择。</summary>
-    public string SelectedSpecialSkillId
-    {
-        get => _selectedSpecialSkillId;
-        set => Set(ref _selectedSpecialSkillId, value ?? string.Empty);
     }
 
     /// <summary>狂人2·怒影：当前已损生命百分比（0 ~ 99，用于歇斯底里等规则）。</summary>
@@ -590,13 +581,6 @@ public sealed class BuildState : INotifyPropertyChanged
                 : Math.Clamp(value, 0, 9999);
             Set(ref _recentRageGained, normalized);
         }
-    }
-
-    /// <summary>英雄专属追忆复苏词缀 id；空字符串表示未启用。当前用于狂人2·怒影。</summary>
-    public string SelectedRevivalAffixId
-    {
-        get => _selectedRevivalAffixId;
-        set => Set(ref _selectedRevivalAffixId, value ?? string.Empty);
     }
 
     /// <summary>捕获英雄特性 / 怒气 / 暴气的不可变快照，供后台计算线程使用。</summary>
@@ -659,6 +643,20 @@ public sealed class BuildState : INotifyPropertyChanged
     /// <summary>追忆装配发生变化后，通知外部（计算页、特性展示等）刷新。</summary>
     public void NotifyMemoriesChanged()
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Memories)));
+
+    // ==================== 药香师特性（药材选择与计算规则） ====================
+
+    private readonly SageTraitLoadout _sageTraits = new();
+
+    /// <summary>
+    /// 药香师｜赛琪的药材选择与额外灵药技能效果来源（仅在选中 <see cref="SageTraitCalculator.HeroId"/> 时参与计算）。
+    /// 伤害 / 防御 / 功能 / 特殊药材各自为单一枚举值，天然满足「各选一项、同类互斥」。
+    /// </summary>
+    public SageTraitLoadout SageTraits => _sageTraits;
+
+    /// <summary>药香师药材或额外加成发生变化后，通知「计算」页刷新。</summary>
+    public void NotifySageTraitsChanged()
+        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SageTraits)));
 
     // ==================== 装备（装备页） ====================
 

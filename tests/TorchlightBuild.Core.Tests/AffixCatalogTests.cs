@@ -7,7 +7,7 @@ using Xunit;
 
 namespace TorchlightBuild.Core.Tests;
 
-/// <summary>校验「词缀库」页的词缀总览：六个词缀库（追忆 / 通用 / 天赋 / 装备 / 高塔序列 / 传奇装备）全部登记、字段映射与关键词搜索。</summary>
+/// <summary>校验「词缀库」页的词缀总览：七个词缀库（追忆 / 通用 / 天赋 / 装备 / 高塔序列 / 传奇装备 / 追忆复苏）全部登记、字段映射与关键词搜索。</summary>
 public class AffixCatalogTests
 {
     private static readonly MemoryDatabase Db = MemoryDatabase.Default;
@@ -16,6 +16,7 @@ public class AffixCatalogTests
     private static readonly EquipmentAffixDatabase EquipmentAffixes = EquipmentAffixDatabase.Default;
     private static readonly TowerSequenceAffixDatabase TowerSequences = TowerSequenceAffixDatabase.Default;
     private static readonly LegendaryEquipmentDatabase Legendary = LegendaryEquipmentDatabase.Default;
+    private static readonly MemoryRevivalDatabase Revival = MemoryRevivalDatabase.Default;
     private static readonly IReadOnlyList<AffixCatalogEntry> All = AffixCatalogBuilder.Build();
 
     private static AffixCatalogEntry ById(string id) => All.Single(e => e.Id == id);
@@ -23,10 +24,10 @@ public class AffixCatalogTests
     [Fact]
     public void Build_ListsEveryAffixFromAllLibraries()
     {
-        // 追忆词缀库 234 条 + 通用词条库 13 条 + 天赋词缀库 1014 条 + 装备词缀库 2534 条 + 武器高塔序列词缀库 111 条 + 传奇装备词缀 1437 条
-        Assert.Equal(Db.Affixes.Count + General.Count + Talent.Count + EquipmentAffixes.AffixCount + TowerSequences.AffixCount + Legendary.AffixCount, All.Count);
-        Assert.Equal(247 + 1014 + 2534 + 111 + 1437, All.Count);
-        Assert.Equal(5343, All.Count);
+        // 追忆词缀库 234 条 + 通用词条库 13 条 + 天赋词缀库 1014 条 + 装备词缀库 2534 条 + 武器高塔序列词缀库 111 条 + 传奇装备词缀 1437 条 + 追忆复苏词缀 83 条
+        Assert.Equal(Db.Affixes.Count + General.Count + Talent.Count + EquipmentAffixes.AffixCount + TowerSequences.AffixCount + Legendary.AffixCount + Revival.Count, All.Count);
+        Assert.Equal(247 + 1014 + 2534 + 111 + 1437 + 83, All.Count);
+        Assert.Equal(5426, All.Count);
 
         Assert.Equal(Db.Affixes.Count, All.Count(e => e.Library == AffixCatalogBuilder.MemoryLibraryLabel));
         Assert.Equal(General.Count, All.Count(e => e.Library == AffixCatalogBuilder.GeneralLibraryLabel));
@@ -34,12 +35,14 @@ public class AffixCatalogTests
         Assert.Equal(EquipmentAffixes.AffixCount, All.Count(e => e.Library == AffixCatalogBuilder.EquipmentLibraryLabel));
         Assert.Equal(TowerSequences.AffixCount, All.Count(e => e.Library == AffixCatalogBuilder.TowerSequenceLibraryLabel));
         Assert.Equal(Legendary.AffixCount, All.Count(e => e.Library == AffixCatalogBuilder.LegendaryLibraryLabel));
+        Assert.Equal(Revival.Count, All.Count(e => e.Library == AffixCatalogBuilder.MemoryRevivalLibraryLabel));
         Assert.Equal(234, All.Count(e => e.Library == AffixCatalogBuilder.MemoryLibraryLabel));
         Assert.Equal(13, All.Count(e => e.Library == AffixCatalogBuilder.GeneralLibraryLabel));
         Assert.Equal(1014, All.Count(e => e.Library == AffixCatalogBuilder.TalentLibraryLabel));
         Assert.Equal(2534, All.Count(e => e.Library == AffixCatalogBuilder.EquipmentLibraryLabel));
         Assert.Equal(111, All.Count(e => e.Library == AffixCatalogBuilder.TowerSequenceLibraryLabel));
         Assert.Equal(1437, All.Count(e => e.Library == AffixCatalogBuilder.LegendaryLibraryLabel));
+        Assert.Equal(83, All.Count(e => e.Library == AffixCatalogBuilder.MemoryRevivalLibraryLabel));
 
         // 全部条目 id 唯一、展示字段不为空
         Assert.Equal(All.Count, All.Select(e => e.Id).Distinct(StringComparer.Ordinal).Count());
@@ -99,20 +102,20 @@ public class AffixCatalogTests
     [Fact]
     public void Build_AppendsLegendaryAffixesAfterTowerSequence()
     {
-        // 最后 1437 条为传奇装备词缀（与传奇装备库同顺序：38 个装备类型顺序 → 页面内卡片顺序 → 卡片上的词缀顺序）
+        // 高塔序列之后 1437 条为传奇装备词缀（与传奇装备库同顺序：38 个装备类型顺序 → 页面内卡片顺序 → 卡片上的词缀顺序）
         const int start = 247 + 1014 + 2534 + 111;
         Assert.Equal(3906, start);
         Assert.Equal(
             Legendary.AllAffixes.Select(a => a.Id),
-            All.Skip(start).Select(e => e.Id));
-        Assert.All(All.Skip(start), e => Assert.Equal(AffixCatalogBuilder.LegendaryLibraryLabel, e.Library));
-        Assert.Equal(1437, All.Count - start);
+            All.Skip(start).Take(Legendary.AffixCount).Select(e => e.Id));
+        Assert.All(All.Skip(start).Take(Legendary.AffixCount), e => Assert.Equal(AffixCatalogBuilder.LegendaryLibraryLabel, e.Library));
+        Assert.Equal(1437, All.Skip(start).Take(Legendary.AffixCount).Count());
 
         // 第一条 = 爪「不落之月」第 1 条词缀；最后一条 = 腰带「悼神」的最后一条词缀
         Assert.Equal("legendary.eternal-moon.51270311", All[start].Id);
-        Assert.Equal("legendary.pantheons-elegy.51534331", All[^1].Id);
+        Assert.Equal("legendary.pantheons-elegy.51534331", All[start + Legendary.AffixCount - 1].Id);
         Assert.Equal("爪 · 不落之月", All[start].Category);
-        Assert.Equal("腰带 · 悼神", All[^1].Category);
+        Assert.Equal("腰带 · 悼神", All[start + Legendary.AffixCount - 1].Category);
 
         // 占位文本（如「<随机一条属性词缀>」）不进入词缀库页：项链「五芒星盘」没有词缀条目
         Assert.DoesNotContain(All, e => e.Library == AffixCatalogBuilder.LegendaryLibraryLabel && e.Category == "项链 · 五芒星盘");
@@ -254,13 +257,17 @@ public class AffixCatalogTests
         Assert.Equal(72, AffixCatalogBuilder.Filter(All, "传奇装备 暴击").Count);
         Assert.Equal(135, AffixCatalogBuilder.Filter(All, "传奇装备 最大生命").Count);
 
-        // 「侵蚀」会同时命中装备词缀库的「侵蚀基底」（352 条）与项链基础词缀「邪恶侵蚀诅咒」（1 条）；传奇装备词缀 1437 条只是其中一部分
+        // 「侵蚀」会同时命中装备词缀库的「侵蚀基底」（352 条）、项链基础词缀「邪恶侵蚀诅咒」（1 条）
+        // 与追忆复苏词缀「[甜痛] 拥有 20 级精密 侵蚀贯注增益」（1 条）；传奇装备词缀 1437 条只是其中一部分
         IReadOnlyList<AffixCatalogEntry> corrosion = AffixCatalogBuilder.Filter(All, "侵蚀");
-        Assert.Equal(1437 + 353, corrosion.Count);
+        Assert.Equal(1437 + 353 + 1, corrosion.Count);
         Assert.Equal(1437, corrosion.Count(e => e.Library == AffixCatalogBuilder.LegendaryLibraryLabel));
         Assert.Equal(352 + 1, corrosion.Count(e => e.Library == AffixCatalogBuilder.EquipmentLibraryLabel));
+        Assert.Equal(1, corrosion.Count(e => e.Library == AffixCatalogBuilder.MemoryRevivalLibraryLabel));
         Assert.All(corrosion, e => Assert.True(
-            e.Library == AffixCatalogBuilder.LegendaryLibraryLabel || e.Library == AffixCatalogBuilder.EquipmentLibraryLabel));
+            e.Library == AffixCatalogBuilder.LegendaryLibraryLabel
+            || e.Library == AffixCatalogBuilder.EquipmentLibraryLabel
+            || e.Library == AffixCatalogBuilder.MemoryRevivalLibraryLabel));
     }
 
     [Fact]
@@ -805,5 +812,76 @@ public class AffixCatalogTests
         Assert.NotEmpty(filtered);
         Assert.True(filtered.Count < entries.Count);
         Assert.Equal(All.Count, entries.Count);
+    }
+
+    [Fact]
+    public void MemoryRevival_ListsAll83AffixesAtEndWithScopeAndLimit()
+    {
+        const int start = 247 + 1014 + 2534 + 111 + 1437;
+        Assert.Equal(3906 + 1437, start);
+        Assert.Equal(Revival.All.Select(a => $"memory_revival.{a.Id}"), All.Skip(start).Select(e => e.Id));
+        Assert.All(Revival.All.Select((definition, index) => (definition, entry: All[start + index])), pair =>
+        {
+            Assert.Equal($"memory_revival.{pair.definition.Id}", pair.entry.Id);
+            Assert.Equal(AffixCatalogBuilder.MemoryRevivalLibraryLabel, pair.entry.Library);
+            Assert.Equal(AffixCatalogBuilder.TalentTierPanelTitle, pair.entry.TierPanelTitle);
+            Assert.Contains(MemoryRevivalRules.TargetScope, pair.entry.Tags);
+            Assert.Contains(MemoryRevivalRules.ScopeAndLimitNote, pair.entry.Tags);
+            Assert.Equal(MemoryRevivalRules.RuleNoteFor(pair.definition), pair.entry.Tiers[^1].Text);
+            if (pair.definition.IsHeroSpecific)
+            {
+                Assert.Contains(MemoryRevivalRules.HeroLimitedNote, pair.entry.Tags);
+                Assert.Contains(pair.definition.HeroLimitation, pair.entry.Tags);
+                Assert.Contains("生效并使用", pair.entry.Tiers[^1].Text);
+            }
+            else
+            {
+                Assert.DoesNotContain(MemoryRevivalRules.HeroLimitedNote, pair.entry.Tags);
+            }
+        });
+        Assert.Equal(1, MemoryRevivalRules.MaxActiveAffixes);
+        Assert.Equal(1, MemoryRevivalRules.MaxInstalledRevivedMemories);
+        Assert.Equal(36, Revival.RevivalAffixes.Count);
+        Assert.Equal(47, Revival.SpecialRandomAffixes.Count);
+        Assert.Equal(37, Revival.All.Count(a => a.IsHeroSpecific));
+    }
+
+    [Fact]
+    public void MemoryRevival_HeroSpecificAndSageAffixesAreSearchable()
+    {
+        MemoryRevivalAffixDefinition sideEffect = Assert.Single(
+            Revival.All, a => a.Name == "万灵药的副作用");
+        Assert.Equal("药香师·赛琪|甘草前调", sideEffect.HeroLimitation);
+        Assert.Contains("-50% 灵药技能效果", sideEffect.EffectText);
+
+        MemoryRevivalAffixDefinition copybook = Assert.Single(
+            Revival.All, a => a.Name == "基础药理学抄本");
+        Assert.Equal("药香师·赛琪|甘草前调", copybook.HeroLimitation);
+        Assert.Contains("额外 +80% 基础药香瓶附加的药材效果", copybook.EffectText);
+
+        Assert.Equal(2, AffixCatalogBuilder.Filter(All, "药香师·赛琪").Count);
+        Assert.Equal(83, AffixCatalogBuilder.Filter(All, "最多只生效一条").Count);
+        Assert.Equal(83, AffixCatalogBuilder.Filter(All, MemoryRevivalRules.TargetScope)
+            .Count(e => e.Library == AffixCatalogBuilder.MemoryRevivalLibraryLabel));
+    }
+
+    [Fact]
+    public void MemoryRevival_HeroLimitedAffixesOnlyUsableByMatchingHeroAndTrait()
+    {
+        MemoryRevivalAffixDefinition sideEffect = Assert.Single(
+            Revival.All, a => a.Name == "万灵药的副作用");
+        Assert.True(MemoryRevivalRules.IsUsableBy(sideEffect, "药香师·赛琪", "甘草前调"));
+        Assert.False(MemoryRevivalRules.IsUsableBy(sideEffect, "药香师·赛琪", "辛味通窍盐"));
+        Assert.False(MemoryRevivalRules.IsUsableBy(sideEffect, "狂人·雷恩", "怒火"));
+        Assert.Contains("仅限药香师·赛琪|甘草前调生效并使用", MemoryRevivalRules.RuleNoteFor(sideEffect));
+
+        MemoryRevivalAffixDefinition unrestricted = Assert.Single(
+            Revival.All, a => a.Name == "人造月亮：本源");
+        Assert.True(MemoryRevivalRules.IsUsableBy(unrestricted, "药香师·赛琪", "甘草前调"));
+        Assert.Equal(MemoryRevivalRules.ScopeAndLimitNote, MemoryRevivalRules.RuleNoteFor(unrestricted));
+
+        Assert.Equal(37, AffixCatalogBuilder.Filter(All, MemoryRevivalRules.HeroLimitedNote).Count);
+        Assert.Equal(35, Revival.All.Count(a =>
+            !MemoryRevivalRules.IsUsableBy(a, "药香师·赛琪", "甘草前调")));
     }
 }

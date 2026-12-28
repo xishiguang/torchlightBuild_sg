@@ -44,12 +44,17 @@ public sealed record HeroTraitSnapshot(
     /// <summary>狂人2·怒影：最近 4 秒内获得的怒气。</summary>
     public double RecentRageGained { get; init; }
 
-    /// <summary>英雄专属追忆复苏词缀 id；空字符串表示未启用。</summary>
+    /// <summary>当前已选中的追忆复苏词缀 id（三个英雄追忆中最多一条）；供怒影专属复苏词缀判定。</summary>
     public string SelectedRevivalAffixId { get; init; } = string.Empty;
 
     public bool IsAnger => string.Equals(HeroId, "Anger", StringComparison.Ordinal);
 
     public bool IsSeethingSilhouette => string.Equals(HeroId, "Seething_Silhouette", StringComparison.Ordinal);
+
+    public bool IsSage => string.Equals(HeroId, SageTraitCalculator.HeroId, StringComparison.Ordinal);
+
+    /// <summary>药香师专属配置与技能栏位快照（非药香师为 <c>null</c>）。</summary>
+    public SageTraitSnapshot? Sage { get; init; }
 
     public int RankOf(string traitId)
     {
@@ -121,7 +126,10 @@ public sealed record HeroTraitSnapshot(
             MissingLifePercent = state.MissingLifePercent,
             BerserkElapsedSeconds = state.BerserkElapsedSeconds,
             RecentRageGained = state.RecentRageGained,
-            SelectedRevivalAffixId = state.SelectedRevivalAffixId,
+            SelectedRevivalAffixId = state.Memories.RevivedMemory?.RevivalAffix?.Id ?? string.Empty,
+            Sage = string.Equals(hero.Id, SageTraitCalculator.HeroId, StringComparison.Ordinal)
+                ? SageTraitSnapshot.Capture(state)
+                : null,
         };
     }
 }

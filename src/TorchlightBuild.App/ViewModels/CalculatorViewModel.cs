@@ -27,6 +27,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private const string MoveSpeedToolTip = "移动速度 = 基础 6.5 米/秒 ×（1 + 移动速度提高%）× 额外乘区；行值显示为「移动速度百分比（米/秒）」：百分比 = 最终速度 ÷ 6.5 × 100%（100% 即基础速度 6.5 米/秒）";
 
     private readonly BuildState _state;
+    public SageTraitPanelViewModel SagePanel { get; }
     private readonly CalculatorStatValueViewModel _lifeStat;
     private readonly CalculatorStatValueViewModel _shieldStat;
     private readonly CalculatorStatValueViewModel _manaStat;
@@ -154,16 +155,6 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     public CalculatorViewModel(BuildState state)
     {
         _state = state;
-        var specialOptions = new List<CalculatorSpecialSkillOptionViewModel>
-        {
-            new(null, "无", null),
-        };
-        foreach (SpecialSkillDefinition special in SpecialSkillDatabase.All)
-        {
-            specialOptions.Add(new CalculatorSpecialSkillOptionViewModel(special.Id, special.Name, special));
-        }
-
-        SpecialSkillOptions = specialOptions;
         _detailAccentBrush = ToBrush(LifeAccentHex);
         CloseDetailCommand = new RelayCommand(() => IsDetailOpen = false);
         _lifeStat = new CalculatorStatValueViewModel(
@@ -365,6 +356,10 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         };
         CalcRootSummary = $"{CalculationGroups.Count} 个分类 · {CalculationGroups.Sum(g => g.Items.Count)} 项指标";
 
+        // 药香师特性数值与计算规则面板（仅在当期英雄为药香师时显示）
+        SagePanel = new SageTraitPanelViewModel(_state);
+        _state.SageTraits.PropertyChanged += OnSageTraitsChanged;
+
         // 性能优化：不在构造时全量计算词缀，等首次切换到「计算」页签时再按需计算
         _state.PropertyChanged += OnStateChanged;
     }
@@ -485,16 +480,22 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
 
             // 2. 在 UI 线程采集不可变快照（只读文本/数值，不跑正则扫描；BuildAffixListBuilder 为纯字符串汇总）
             BuildAffixList list = BuildAffixListBuilder.Build(_state);
-            (IReadOnlyList<CalculatorSkillOptionViewModel> options, CalculatorSkillOptionViewModel? selected) = ResolveSkillSelection(list);
+            HeroTraitSnapshot? heroTraits = HeroTraitSnapshot.Capture(_state);
+            (IReadOnlyList<CalculatorSkillOptionViewModel> options, CalculatorSkillOptionViewModel? selected) =
+                ResolveSkillSelection(list, heroTraits?.HeroId ?? _state.SelectedHeroId);
             // 记录当前所选技能，供幸运来源识别（当前主动技能及其挂载辅助技能文本）与配置页锁定刷新
             _state.SetSelectedCalculatorSkill(selected?.SkillId, selected?.RowIndex ?? -1);
-            Skill? skill = selected is not null ? SkillDatabase.Default.Find(selected.SkillId) : null;
-            int skillLevel = skill is not null ? _state.Skills.GetSkillLevel(false, selected!.RowIndex) : 0;
+            SpecialSkillDefinition? specialSkill = selected?.SpecialSkill;
+            Skill? skill = selected is null
+                ? null
+                : specialSkill is not null ? specialSkill.ToSkillView() : SkillDatabase.Default.Find(selected.SkillId);
+            int skillLevel = selected is null
+                ? 0
+                : specialSkill is not null ? specialSkill.BaseLevel : _state.Skills.GetSkillLevel(false, selected.RowIndex);
             (AttackWeaponSnapshot? weapon, AttackWeaponSnapshot? offhandWeapon) = AttackWeaponSnapshot.CaptureDualWield(_state.Equipment);
-            SpecialSkillDefinition? specialSkill = SpecialSkillDatabase.Find(_state.SelectedSpecialSkillId);
 
             var supports = new List<(Skill Support, int Level)>();
-            if (selected is not null)
+            if (selected is not null && specialSkill is null)
             {
                 for (int slot = 0; slot < SkillLoadout.SupportSlotCount; slot++)
                 {
@@ -524,7 +525,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 _isProjectileSkill ? _selectedSkillMode.Mode : SkillHitMode.OneProjectile,
                 supports,
                 _state.IsMonsterFrostbitten,
-                HeroTraitSnapshot.Capture(_state),
+                heroTraits,
                 _state.IsDamageLuckyEnabled,
                 _state.IsDamageSuperLuckyEnabled,
                 _state.IsMonsterParalyzed,
@@ -659,44 +660,6 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
 
     public bool HasSelectedSkill => SelectedSkill is not null;
 
-    /// <summary>特殊技能选项（不占技能栏位；当前包含「无」与「爆裂」）。</summary>
-    public IReadOnlyList<CalculatorSpecialSkillOptionViewModel> SpecialSkillOptions { get; }
-
-    /// <summary>特殊技能目前只对狂人1·怒火开放（爆裂）。</summary>
-    public bool IsSpecialSkillAvailable => string.Equals(_state.HeroTraits?.Hero.Id, "Anger", StringComparison.Ordinal);
-
-    /// <summary>当前选择的特殊技能；与 <see cref="BuildState.SelectedSpecialSkillId"/> 双向同步。</summary>
-    public CalculatorSpecialSkillOptionViewModel? SelectedSpecialSkill
-    {
-        get
-        {
-            if (!IsSpecialSkillAvailable)
-            {
-                return SpecialSkillOptions[0];
-            }
-
-            string id = _state.SelectedSpecialSkillId;
-            return SpecialSkillOptions.FirstOrDefault(o => string.Equals(o.SkillId ?? string.Empty, id, StringComparison.Ordinal))
-                ?? SpecialSkillOptions[0];
-        }
-        set
-        {
-            if (!IsSpecialSkillAvailable)
-            {
-                return;
-            }
-
-            string next = value?.SkillId ?? string.Empty;
-            if (string.Equals(_state.SelectedSpecialSkillId, next, StringComparison.Ordinal))
-            {
-                return;
-            }
-
-            _state.SelectedSpecialSkillId = next;
-            OnPropertyChanged();
-        }
-    }
-
     /// <summary>「计算模式」下拉选项：直击 / 持续 / 召唤物（目前仅界面样式与本地选择状态，不影响计算）。</summary>
     public IReadOnlyList<CalcModeOption> CalcModeOptions { get; } = new CalcModeOption[]
     {
@@ -763,7 +726,8 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         private set => SetProperty(ref _skillSelectionHint, value);
     }
 
-    private (IReadOnlyList<CalculatorSkillOptionViewModel> Options, CalculatorSkillOptionViewModel? Selected) ResolveSkillSelection(BuildAffixList affixList)
+    private (IReadOnlyList<CalculatorSkillOptionViewModel> Options, CalculatorSkillOptionViewModel? Selected) ResolveSkillSelection(
+        BuildAffixList affixList, string? heroId)
     {
         string? prevId = SelectedSkill?.SkillId;
         int? prevRow = SelectedSkill?.RowIndex;
@@ -783,6 +747,16 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             SkillLevelSnapshot levelInfo = SkillLevelResolver.Resolve(skill, baseLevel, allSources: levelSources);
             list.Add(new CalculatorSkillOptionViewModel(
                 id, row, skill.Name, levelInfo.EffectiveLevel, isAttack, kindText, levelInfo.BaseLevel, levelInfo.BonusLevel));
+        }
+
+        // 爆裂等英雄特性特殊技能：选择狂人1（Anger）时默认并入「选择技能」选项，不再单独列「特殊技能」下拉。
+        foreach (SpecialSkillDefinition special in SpecialSkillDatabase.ForHero(heroId))
+        {
+            Skill view = special.ToSkillView();
+            SkillLevelSnapshot levelInfo = SkillLevelResolver.Resolve(view, special.BaseLevel, allSources: levelSources);
+            list.Add(new CalculatorSkillOptionViewModel(
+                special.Id, -1, special.Name, levelInfo.EffectiveLevel, OutputRowVisibility.IsAttackSkill(view),
+                "特殊技能", levelInfo.BaseLevel, levelInfo.BonusLevel, special));
         }
 
         CalculatorSkillOptionViewModel? next =
@@ -1075,6 +1049,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         _state.PropertyChanged -= OnStateChanged;
+        _state.SageTraits.PropertyChanged -= OnSageTraitsChanged;
         _isTabActive = false;
         CancelPendingRefresh();
     }
@@ -1177,36 +1152,31 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         }
     }
 
+    private void OnSageTraitsChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        SagePanel.Refresh();
+    }
+
     private void OnStateChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(BuildState.Memories)
             or nameof(BuildState.HeroTraits)
             or nameof(BuildState.Rage)
             or nameof(BuildState.IsBerserk)
-            or nameof(BuildState.SelectedSpecialSkillId)
             or nameof(BuildState.MissingLifePercent)
             or nameof(BuildState.BerserkElapsedSeconds)
             or nameof(BuildState.RecentRageGained)
-            or nameof(BuildState.SelectedRevivalAffixId)
             or nameof(BuildState.Equipment)
             or nameof(BuildState.Talents)
             or nameof(BuildState.Level)
             or nameof(BuildState.Skills)
+            or nameof(BuildState.SageTraits)
             or nameof(BuildState.DivinitySlates)
             or nameof(BuildState.PactSpiritLoadout)
             or nameof(BuildState.Prisms)
             or BuildState.ConfigurationPropertyName)
         {
-            if (e.PropertyName == nameof(BuildState.SelectedSpecialSkillId))
-            {
-                OnPropertyChanged(nameof(SelectedSpecialSkill));
-            }
-            else if (e.PropertyName == nameof(BuildState.HeroTraits))
-            {
-                OnPropertyChanged(nameof(IsSpecialSkillAvailable));
-                OnPropertyChanged(nameof(SelectedSpecialSkill));
-            }
-
+            SagePanel.Refresh();
             // 始终先记脏；在计算页时按去抖合并调度后台重算，不在计算页则等切回时统一算一次
             _isDirty = true;
             OnPropertyChanged(nameof(HasPendingChanges));
@@ -1361,6 +1331,15 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     /// <summary>核心「秒伤」行：已选择技能时显示四舍五入整数（如 12,345），未选择技能时显示 "--"。</summary>
     private void ApplyDpsRow(DpsResult? dps)
     {
+        // 爆裂并入「选择技能」后：选中爆裂时主「秒伤」显示爆裂 DPS（单次期望伤害 × 触发频率），
+        // 不再使用通用直接攻击 DPS（通用 DpsCalculator 仍为爆裂计算基础点伤 / 技能等级等）。
+        if (SelectedSkill?.IsSpecialSkill == true && _lastBurst is { } burstSelected)
+        {
+            _dpsStat.ValueText = DpsCalculator.FormatDps(burstSelected.ExpectedDps);
+            _dpsStat.ToolTipText = $"爆裂 DPS = 爆裂单次期望伤害 {FormatNumber(burstSelected.ExpectedHit)} × 触发频率 {FormatNumber(burstSelected.TriggerRate)} 次/秒（爆裂冷却 {FormatNumber(burstSelected.CooldownSeconds)} 秒，仅暴气状态下由攻击命中触发）；点击查看明细";
+            return;
+        }
+
         if (dps is null || !dps.HasSkill)
         {
             _dpsStat.ValueText = "--";
@@ -1382,7 +1361,63 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         string skillLevelNote = dps.SkillLevel is { } sl && (sl.HasBonus || sl.HasExtraDamage)
             ? $" × 技能等级额外增伤（{sl.Describe()}）"
             : string.Empty;
-        _dpsStat.ToolTipText = $"秒伤 = Σ 各元素 [ 基础点伤 × {dps.SpeedKind} {FormatNumber(dps.Speed)} 次/秒 ×（1 + 普通增伤 {FormatSigned(dps.GenericIncreasePercent)}% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 ×{dps.CritExpectation.ToString("0.###", CultureInfo.InvariantCulture)} ]{shotNote}{frostbiteNote}{paralysisNote}{skillLevelNote}（{dps.SkillName} · {kind}）；点击查看明细";
+        string phantomNote = dps.Phantom is { IsPhantomSkill: true, HasAnyEffect: true } ph
+            ? $" × 影袭幻影（{ph.DescribeShort()}）"
+            : string.Empty;
+        _dpsStat.ToolTipText = $"秒伤 = Σ 各元素 [ 基础点伤 × {dps.SpeedKind} {FormatNumber(dps.Speed)} 次/秒 ×（1 + 普通增伤 {FormatSigned(dps.GenericIncreasePercent)}% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 ×{dps.CritExpectation.ToString("0.###", CultureInfo.InvariantCulture)} ]{shotNote}{frostbiteNote}{paralysisNote}{skillLevelNote}{phantomNote}（{dps.SkillName} · {kind}）；点击查看明细";
+    }
+
+    /// <summary>选中爆裂（狂人1 特殊技能）时的秒伤明细：四卡 = 爆裂基础伤害 / 触发频率 / 单次伤害乘区 / 秒伤。</summary>
+    private void ApplyBurstDpsDetail(BurstSkillCalculationResult burst)
+    {
+        DetailTitle = "秒伤 · 计算明细（爆裂 · 特殊技能）";
+        DetailBaseLabel = "爆裂基础伤害";
+        DetailBaseValueText = FormatNumber(burst.BaseFlatDamage);
+        DetailBaseFormulaText = string.Empty;
+        DetailFlatLabel = "触发频率";
+        DetailFlatTotalText = $"{FormatNumber(burst.TriggerRate)} 次/秒";
+        DetailFlatSubText = string.Empty;
+        double totalMultiplier = burst.BaseFlatDamage > 1e-9 ? burst.ExpectedHit / burst.BaseFlatDamage : 0;
+        DetailPercentLabel = "单次伤害乘区";
+        DetailPercentTotalText = totalMultiplier > 0
+            ? "×" + totalMultiplier.ToString("0.###", CultureInfo.InvariantCulture)
+            : "×1";
+        DetailPercentSubText = string.Empty;
+        DetailResultLabel = "秒伤";
+        DetailResultText = DpsCalculator.FormatDps(burst.ExpectedDps);
+        DetailResultSubText = string.Empty;
+        DetailFormulaHint = $"公式：爆裂 DPS = 爆裂单次期望伤害 × 触发频率。单次期望伤害 = 340% 武器伤害（双持取两把武器平均）× 属性 ×{burst.AttributeMultiplier.ToString("0.###", CultureInfo.InvariantCulture)} × 通用 {burst.GenericDamageMultiplier.ToString("0.###", CultureInfo.InvariantCulture)} × 攻击 {burst.AttackDamageMultiplier.ToString("0.###", CultureInfo.InvariantCulture)} × 特性 {burst.TraitDamageMultiplier.ToString("0.###", CultureInfo.InvariantCulture)} × 技能等级 {burst.SkillLevelMultiplier.ToString("0.###", CultureInfo.InvariantCulture)} × 暴击期望（暴击率 {FormatNumber(burst.CritChancePercent)}%、暴击伤害 {FormatNumber(burst.CritDamagePercent)}%）= {FormatNumber(burst.ExpectedHit)}；触发频率 = min(攻击速度, 1 ÷ 爆裂冷却 {FormatNumber(burst.CooldownSeconds)} 秒) = {FormatNumber(burst.TriggerRate)} 次/秒（仅在暴气状态下由攻击命中触发）→ DPS = {DpsCalculator.FormatDps(burst.ExpectedDps)}。";
+        DetailEmptyHint = burst.TriggerRate <= 0
+            ? "当前爆裂触发频率为 0（未暴气、没有武器攻击速度或主技能不是攻击技能）；爆裂需要在「角色」页勾选暴气并在「装备」页配置武器。"
+            : "爆裂当前可触发：DPS = 单次期望伤害 × 触发频率。";
+        DpsElementRows = Array.Empty<DpsElementRowViewModel>();
+
+        var items = new List<AffixContributionDetailViewModel>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        CalcAffixStatRow[] rows =
+        {
+            CalcAffixStatRow.BurstSkillLevel, CalcAffixStatRow.BurstDamage, CalcAffixStatRow.BurstCooldown,
+            CalcAffixStatRow.BurstArea, CalcAffixStatRow.BurstRageFlow,
+        };
+        foreach (CalcAffixStatRow row in rows)
+        {
+            if (!_statResults.TryGetValue(row, out StatAffixResult? rowResult))
+            {
+                continue;
+            }
+
+            foreach (StatAffixContribution contribution in rowResult.Contributions)
+            {
+                AffixContributionDetailViewModel vm = AffixContributionDetailViewModel.FromStatAffix(contribution);
+                string key = vm.SourceText + "|" + vm.SlotText + "|" + vm.AffixName + "|" + vm.Text + "|" + vm.ContributionText;
+                if (seen.Add(key))
+                {
+                    items.Add(vm);
+                }
+            }
+        }
+
+        DetailContributions = items;
     }
 
     /// <summary>
@@ -1393,21 +1428,28 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     {
         DetailAccentBrush = ToBrush(DpsAccentHex);
 
+        // 爆裂（特殊技能）选中时：秒伤明细按爆裂口径（单次期望伤害 × 触发频率）展示。
+        if (SelectedSkill?.IsSpecialSkill == true && _lastBurst is { } burstSelected)
+        {
+            ApplyBurstDpsDetail(burstSelected);
+            return;
+        }
+
         if (dps is null || !dps.HasSkill)
         {
             DetailTitle = "秒伤 · 计算明细";
             DetailBaseLabel = "基础点伤合计";
             DetailBaseValueText = "0";
-            DetailBaseFormulaText = "未选择技能";
+            DetailBaseFormulaText = string.Empty;
             DetailFlatLabel = "速度";
             DetailFlatTotalText = "0 次/秒";
-            DetailFlatSubText = "未选择技能";
+            DetailFlatSubText = string.Empty;
             DetailPercentLabel = "普通增伤乘区";
             DetailPercentTotalText = "×1";
-            DetailPercentSubText = "未选择技能";
+            DetailPercentSubText = string.Empty;
             DetailResultLabel = "秒伤";
             DetailResultText = "--";
-            DetailResultSubText = "未选择技能";
+            DetailResultSubText = string.Empty;
             DetailFormulaHint = dps?.FormulaHint ?? "公式：秒伤 = Σ 各元素 [ 基础点伤 × 速度 ×（1 + 普通增伤% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 ]。";
             DetailEmptyHint = dps?.EmptyHint ?? "未选择技能：请在上方「选择技能」中选择技能栏已配置的主动技能。";
             DpsElementRows = Array.Empty<DpsElementRowViewModel>();
@@ -1424,33 +1466,20 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         DetailTitle = $"秒伤 · 计算明细（{dps.SkillName} · {(isAttack ? "攻击技能" : "法术技能")}{modeSuffix}）";
         DetailBaseLabel = "基础点伤合计";
         DetailBaseValueText = FormatNumber(dps.BaseFlatTotal);
-        DetailBaseFormulaText = $"各元素基础点伤合计（含技能面板倍率与转化）；含元素专项增伤后 {FormatNumber(dps.BaseFlatWithElementBonusTotal)}";
 
         DetailFlatLabel = "速度";
         DetailFlatTotalText = $"{FormatNumber(dps.Speed)} 次/秒";
-        DetailFlatSubText = isAttack
-            ? $"每秒攻击速度 = 武器基础攻击速度 {FormatNumber(dps.SpeedBase)} ×（1 + 提高 {FormatSigned(dps.SpeedIncreasePercent)}%）× 额外 ×{dps.SpeedExtraFactor.ToString("0.###", CultureInfo.InvariantCulture)}"
-            : $"每秒施法速度 = 技能面板施法速度 {FormatNumber(dps.SpeedBase)} ×（1 + 提高 {FormatSigned(dps.SpeedIncreasePercent)}%）× 额外 ×{dps.SpeedExtraFactor.ToString("0.###", CultureInfo.InvariantCulture)}";
 
         DetailPercentLabel = "普通增伤乘区";
         DetailPercentTotalText = genericMultText;
-        DetailPercentSubText = $"通用「伤害」+ {(isAttack ? "攻击伤害" : "法术伤害")}普通增伤合计 {FormatSigned(dps.GenericIncreasePercent)}%；元素专项增伤与额外乘区见下表；暴击期望 {critMultText}（暴击率 {FormatNumber(dps.CritChancePercent)}%，暴击伤害 {FormatNumber(dps.CritDamagePercent)}%）";
+        // 秒伤明细：四卡只显示指标名与数值，不再显示下方说明文案（2026-12-27 用户要求删除）
+        DetailBaseFormulaText = string.Empty;
+        DetailFlatSubText = string.Empty;
+        DetailPercentSubText = string.Empty;
+        DetailResultSubText = string.Empty;
 
-        string shotSummary = dps.Shot is { UsesAllProjectiles: true } shot
-            ? $"；技能模式「所有投射物」：实际投射物 {FormatNumber(shot.ProjectileCount)} 个、霰弹衰减 {FormatNumber(shot.DecayPercent)}%（后续每发 {FormatNumber(shot.SubsequentDamageFactor * 100)}% 伤害）、有效命中倍率 ×{shot.EffectiveHitFactor.ToString("0.###", CultureInfo.InvariantCulture)}"
-            : string.Empty;
         DetailResultLabel = "秒伤";
         DetailResultText = DpsCalculator.FormatDps(dps.TotalDps);
-        string frostbiteSummary = dps.Frostbite is { IsActive: true } frost
-            ? $"；冰结增伤（仅冰霜元素）：冰结值 {FormatNumber(frost.Value)} 点 ÷ 100 × 实际冰结效果 {FormatNumber(frost.EffectPercent)}% = 额外 +{FormatNumber(frost.ExtraDamagePercent)}% 受到冰冷伤害（乘区 ×{FormatNumber(frost.Factor)}）"
-            : string.Empty;
-        string paralysisSummary = dps.Paralysis is { IsActive: true } para
-            ? $"；麻痹增伤（仅闪电元素）：{para.Stacks} 层 × 每层 {FormatNumber(para.PerStackPercent)}%（基础 5% × 实际麻痹效果 {FormatNumber(para.EffectPercent)}%）= 额外 +{FormatNumber(para.ExtraDamagePercent)}% 受到闪电伤害（乘区 ×{FormatNumber(para.Factor)}）"
-            : string.Empty;
-        string skillLevelSummary = dps.SkillLevel is { } levelInfo && (levelInfo.HasBonus || levelInfo.HasExtraDamage)
-            ? $"；技能等级额外增伤（该技能及其召唤的召唤物同享）：{levelInfo.Describe()}"
-            : string.Empty;
-        DetailResultSubText = "Σ 各元素 DPS（小于 10 万显示整数；10 万及以上显示 X.XX万，1 亿及以上 X.XX亿，1 万亿及以上 X.XX万亿，保留两位小数）" + shotSummary + frostbiteSummary + paralysisSummary + skillLevelSummary;
         DetailFormulaHint = dps.FormulaHint
             + (dps.Shot is { UsesAllProjectiles: true } ? " " + dps.Shot.FormulaHint : string.Empty);
         DetailEmptyHint = dps.EmptyHint;
@@ -1472,7 +1501,13 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             string skillLevelFactorText = dps.SkillLevel is { HasExtraDamage: true } levelSnap
                 ? $" × 技能等级额外增伤 {levelSnap.ExtraDamageFactor.ToString("0.####", CultureInfo.InvariantCulture)}"
                 : string.Empty;
-            string tip = $"{el.Name}：基础点伤 {FormatNumber(el.BaseFlat)} ×（1 + 元素专项增伤 {FormatSigned(el.ElementBonusPercent)}%）= {FormatNumber(el.BaseFlatWithElementBonus)}；× 速度 {FormatNumber(dps.Speed)} 次/秒 × 普通增伤 {genericMultText} × 额外乘区 {extraText} × 承伤系数 {takenText}{frostbiteText}{paralysisText} × 暴击期望 {critMultText}{shotFactorText}{skillLevelFactorText} = {DpsCalculator.FormatDps(el.Dps)}"
+            string phantomFactorText = el.PhantomFactor != 1
+                ? $" × 影袭幻影倍率 {el.PhantomFactor.ToString("0.####", CultureInfo.InvariantCulture)}（本体 1 次 + 幻影同目标等效命中）"
+                : string.Empty;
+            string selfBuffFactorText = el.SelfBuffFactor != 1
+                ? $" × 凋零刺击满层增益 {el.SelfBuffFactor.ToString("0.####", CultureInfo.InvariantCulture)}（仅腐蚀元素）"
+                : string.Empty;
+            string tip = $"{el.Name}：基础点伤 {FormatNumber(el.BaseFlat)} ×（1 + 元素专项增伤 {FormatSigned(el.ElementBonusPercent)}%）= {FormatNumber(el.BaseFlatWithElementBonus)}；× 速度 {FormatNumber(dps.Speed)} 次/秒 × 普通增伤 {genericMultText} × 额外乘区 {extraText} × 承伤系数 {takenText}{frostbiteText}{paralysisText} × 暴击期望 {critMultText}{shotFactorText}{skillLevelFactorText}{phantomFactorText}{selfBuffFactorText} = {DpsCalculator.FormatDps(el.Dps)}"
                 + (dps.Shot is { UsesAllProjectiles: true } ? $"（单投射物 {DpsCalculator.FormatDps(el.SingleProjectileDps)}）" : string.Empty);
             rows.Add(new DpsElementRowViewModel(
                 el.Name,
@@ -1639,6 +1674,89 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                     skillLevel.Describe() + "；技能等级超过 20 级后基础伤害与召唤物基础伤害不再变化，额外增伤作用于该技能及其召唤的召唤物（独立叠乘乘区）",
                     factorText,
                     "技能等级"));
+            }
+        }
+
+        if (dps.Phantom is { IsPhantomSkill: true } phantom)
+        {
+            foreach (PhantomSource src in phantom.Sources)
+            {
+                string sourceDesc;
+                string rightText;
+                string kindLabel;
+                if (src.Kind == PhantomSourceKind.ProcCount)
+                {
+                    sourceDesc = $"使用影袭技能时 {FormatNumber(src.ProbabilityPercent)}% 几率 {FormatSigned(src.Value)} 幻影数量，按期望值折算 +{FormatNumber(src.CountContribution)} 个";
+                    rightText = $"期望 +{FormatNumber(src.CountContribution)} 个";
+                    kindLabel = "幻影数量期望";
+                }
+                else if (src.Kind == PhantomSourceKind.ExtraDamage)
+                {
+                    double srcFactor = 1 + src.ExtraDamagePercent / 100.0;
+                    sourceDesc = $"额外 {FormatSigned(src.ExtraDamagePercent)}% 幻影伤害（独立额外乘区，仅作用于幻影、不影响本体）";
+                    rightText = "×" + srcFactor.ToString("0.####", CultureInfo.InvariantCulture);
+                    kindLabel = "额外幻影伤害";
+                }
+                else
+                {
+                    sourceDesc = src.Multiplier > 1
+                        ? $"幻影数量 {FormatSigned(src.Value)} 个 × {src.Multiplier} 点 = {FormatSigned(src.CountContribution)} 个"
+                        : $"幻影数量 {FormatSigned(src.Value)} 个";
+                    rightText = $"{FormatSigned(src.CountContribution)} 个";
+                    kindLabel = "幻影数量";
+                }
+
+                items.Add(AffixContributionDetailViewModel.ForSurvivalRow(
+                    src.SourceTab,
+                    "影袭 · 幻影",
+                    $"{src.SlotLabel} · {src.Text}",
+                    src.TierBadge,
+                    "#A78BFA",
+                    sourceDesc,
+                    rightText,
+                    kindLabel));
+            }
+
+            if (phantom.HasAnyEffect)
+            {
+                string countText = phantom.ExpectedProcPhantomCount > 1e-9
+                    ? $"幻影期望 {FormatNumber(phantom.ExpectedPhantomCount)} 个（固定 {phantom.DeterministicPhantomCount} + 概率期望 {FormatNumber(phantom.ExpectedProcPhantomCount)}）"
+                    : $"幻影 {phantom.DeterministicPhantomCount} 个";
+                items.Add(AffixContributionDetailViewModel.ForSurvivalRow(
+                    "影袭",
+                    "影袭幻影倍率",
+                    countText,
+                    $"同目标等效命中 {phantom.EffectivePhantomHits.ToString("0.###", CultureInfo.InvariantCulture)} 次",
+                    "#A78BFA",
+                    phantom.Describe() + "；公式：单目标总倍率 = 本体 1 + 幻影伤害倍率 × 同目标等效命中次数（第 1 个幻影 100%，其余每个 ×0.30）",
+                    "×" + phantom.SingleTargetFactor.ToString("0.####", CultureInfo.InvariantCulture),
+                    "影袭幻影"));
+            }
+            else
+            {
+                items.Add(AffixContributionDetailViewModel.ForSurvivalRow(
+                    "影袭",
+                    "影袭幻影",
+                    "幻影数量 0",
+                    "初始 0",
+                    "#A78BFA",
+                    "初始幻影数量为 0，当前词缀 / 辅助未提供幻影：仅本体 1 次完整伤害",
+                    "×1",
+                    "影袭幻影"));
+            }
+
+            if (phantom.HasSelfBuff)
+            {
+                string perLayerFactor = (1 + phantom.SelfBuffCorrosionExtraPercentPerStack / 100.0).ToString("0.####", CultureInfo.InvariantCulture);
+                items.Add(AffixContributionDetailViewModel.ForSurvivalRow(
+                    "技能",
+                    "凋零刺击 · 满层增益",
+                    $"满 {phantom.SelfBuffStacks} 层",
+                    $"每层 +{FormatNumber(phantom.SelfBuffCorrosionExtraPercentPerStack)}%",
+                    "#A78BFA",
+                    $"凋零刺击默认按满 {phantom.SelfBuffStacks} 层增益：每层使该技能腐蚀伤害额外 +{FormatNumber(phantom.SelfBuffCorrosionExtraPercentPerStack)}%（叠乘），×{perLayerFactor}^{phantom.SelfBuffStacks} = ×{phantom.SelfBuffCorrosionFactor.ToString("0.####", CultureInfo.InvariantCulture)}，仅作用于腐蚀元素",
+                    "×" + phantom.SelfBuffCorrosionFactor.ToString("0.####", CultureInfo.InvariantCulture),
+                    "满层增益"));
             }
         }
 
@@ -2175,7 +2293,7 @@ public sealed class CalculatorSkillOptionViewModel
 {
     public CalculatorSkillOptionViewModel(
         string skillId, int rowIndex, string name, int level, bool isAttack, string kindText,
-        int baseLevel = 0, int bonusLevel = 0)
+        int baseLevel = 0, int bonusLevel = 0, SpecialSkillDefinition? specialSkill = null)
     {
         SkillId = skillId;
         RowIndex = rowIndex;
@@ -2185,13 +2303,16 @@ public sealed class CalculatorSkillOptionViewModel
         BonusLevel = bonusLevel;
         IsAttack = isAttack;
         KindText = kindText;
+        SpecialSkill = specialSkill;
+        string position = specialSkill is not null ? "怒火" : $"{rowIndex + 1}号位";
         DisplayName = bonusLevel != 0
-            ? $"{name}（{kindText} · 实际 Lv.{level} = 面板 Lv.{BaseLevel} {(bonusLevel > 0 ? "+" : "-")} {Math.Abs(bonusLevel)} · {rowIndex + 1}号位）"
-            : $"{name}（{kindText} · Lv.{level} · {rowIndex + 1}号位）";
+            ? $"{name}（{kindText} · 实际 Lv.{level} = 面板 Lv.{BaseLevel} {(bonusLevel > 0 ? "+" : "-")} {Math.Abs(bonusLevel)} · {position}）"
+            : $"{name}（{kindText} · Lv.{level} · {position}）";
     }
 
     public string SkillId { get; }
 
+    /// <summary>主动技能行号；特殊技能（爆裂）为 -1（不占技能栏位）。</summary>
     public int RowIndex { get; }
 
     public string Name { get; }
@@ -2199,7 +2320,7 @@ public sealed class CalculatorSkillOptionViewModel
     /// <summary>技能实际等级（面板等级 + 词缀「+N XX技能等级」加成）。</summary>
     public int Level { get; }
 
-    /// <summary>技能面板等级（技能页所选等级）。</summary>
+    /// <summary>技能面板等级（技能页所选等级；爆裂为 20）。</summary>
     public int BaseLevel { get; }
 
     /// <summary>词缀提供的技能等级加成合计（可正可负）。</summary>
@@ -2208,6 +2329,11 @@ public sealed class CalculatorSkillOptionViewModel
     public bool IsAttack { get; }
 
     public string KindText { get; }
+
+    /// <summary>英雄特性特殊技能定义（爆裂）；普通技能为 null。</summary>
+    public SpecialSkillDefinition? SpecialSkill { get; }
+
+    public bool IsSpecialSkill => SpecialSkill is not null;
 
     public string DisplayName { get; }
 
@@ -2335,7 +2461,7 @@ public sealed class CalculatorStatValueViewModel : ObservableObject
 
     public string Name { get; private set; }
 
-    /// <summary>动态修改行名（如怒影生效时把通用「秒伤」标为「基础秒伤」，避免与玩家 / 灵体 / 合计行混淆）。</summary>
+    /// <summary>动态修改行名（怒影生效时把通用「秒伤」标为「基础秒伤」，避免与玩家 / 灵体 / 合计行混淆）。</summary>
     public void SetName(string name)
     {
         if (string.Equals(Name, name, StringComparison.Ordinal))
@@ -2474,27 +2600,6 @@ public sealed class AffixContributionDetailViewModel
         => (value > 0 ? "+" : string.Empty) + value.ToString("0.##", CultureInfo.InvariantCulture);
 
     private static Brush ToBrush(string hex) => SharedBrushCache.Get(hex);
-}
-
-/// <summary>计算页「特殊技能」下拉选项。</summary>
-public sealed class CalculatorSpecialSkillOptionViewModel
-{
-    public CalculatorSpecialSkillOptionViewModel(string? skillId, string name, SpecialSkillDefinition? definition)
-    {
-        SkillId = skillId;
-        Name = name;
-        Definition = definition;
-    }
-
-    public string? SkillId { get; }
-
-    public string Name { get; }
-
-    public string DisplayName => Name;
-
-    public SpecialSkillDefinition? Definition { get; }
-
-    public override string ToString() => Name;
 }
 
 internal static class SharedBrushCache

@@ -46,6 +46,7 @@ public static class StatKeys
 
     // 召唤物 / 英雄特性 / 资源
     public const string TraitLevel = "英雄特性等级";
+    public const string ElixirSkillEffect = "灵药技能效果";
     public const string MinionDamage = "召唤物伤害";
     public const string MinionAttackSpeed = "召唤物攻击速度";
     public const string MinionCastSpeed = "召唤物施法速度";

@@ -127,7 +127,7 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         MemoryEditor = new MemoryEditorViewModel(OnMemoryEdited);
         _selectedMemorySlot = (int)MemoryKind.Origin;
         RefreshMemorySlots();
-        MemoryEditor.Load(_state.Memories.Origin, _memoryDb[MemoryKind.Origin]);
+        MemoryEditor.Load(_state.Memories.Origin, _memoryDb[MemoryKind.Origin], _state.Memories, MemoryKind.Origin);
 
         OpenHeroPickerCommand = new RelayCommand(OpenHeroPicker);
         CloseHeroPickerCommand = new RelayCommand(CloseHeroPicker);
@@ -232,48 +232,6 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
             }
 
             _state.RecentRageGained = value;
-            OnPropertyChanged();
-        }
-    }
-
-    /// <summary>狂人2·怒影专属追忆复苏词缀：目击星坠的荒原。</summary>
-    public bool IsStarfallWastelandEnabled
-    {
-        get => string.Equals(_state.SelectedRevivalAffixId, SeethingSilhouetteTraitCalculator.StarfallWastelandId, StringComparison.Ordinal);
-        set
-        {
-            string next = value
-                ? SeethingSilhouetteTraitCalculator.StarfallWastelandId
-                : string.Equals(_state.SelectedRevivalAffixId, SeethingSilhouetteTraitCalculator.StarfallWastelandId, StringComparison.Ordinal)
-                    ? string.Empty
-                    : _state.SelectedRevivalAffixId;
-            if (string.Equals(_state.SelectedRevivalAffixId, next, StringComparison.Ordinal))
-            {
-                return;
-            }
-
-            _state.SelectedRevivalAffixId = next;
-            OnPropertyChanged();
-        }
-    }
-
-    /// <summary>狂人2·怒影专属追忆复苏词缀：先古憎恶。</summary>
-    public bool IsAncientHatredEnabled
-    {
-        get => string.Equals(_state.SelectedRevivalAffixId, SeethingSilhouetteTraitCalculator.AncientHatredId, StringComparison.Ordinal);
-        set
-        {
-            string next = value
-                ? SeethingSilhouetteTraitCalculator.AncientHatredId
-                : string.Equals(_state.SelectedRevivalAffixId, SeethingSilhouetteTraitCalculator.AncientHatredId, StringComparison.Ordinal)
-                    ? string.Empty
-                    : _state.SelectedRevivalAffixId;
-            if (string.Equals(_state.SelectedRevivalAffixId, next, StringComparison.Ordinal))
-            {
-                return;
-            }
-
-            _state.SelectedRevivalAffixId = next;
             OnPropertyChanged();
         }
     }
@@ -466,8 +424,20 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
     /// <summary>追忆槽位 0 / 1 / 2 / 3（槽位 0 为追忆复苏基础特性追忆槽）。</summary>
     public IReadOnlyList<MemorySlotViewModel> MemorySlots { get; }
 
-    /// <summary>是否已启用追忆复苏（[人造月亮：本源]）：启用后 0 号槽可安装第四个追忆。</summary>
-    public bool IsMemoryRevivalEnabled => _state.Memories.HasBaseTraitMemory;
+    /// <summary>是否已启用追忆复苏（三个英雄追忆带有「基础特性新增基础特性槽位」词缀且 0 号槽已安装追忆）。</summary>
+    public bool IsMemoryRevivalEnabled
+        => _state.Memories.HasBaseTraitMemory && _state.Memories.HasBaseTraitSlotRevivalAffix;
+
+    /// <summary>三个英雄追忆中是否有「基础特性新增基础特性槽位」复苏词缀（决定 0 号槽位与按钮是否显示）。</summary>
+    public bool HasBaseTraitSlotRevivalAffix => _state.Memories.HasBaseTraitSlotRevivalAffix;
+
+    /// <summary>追忆选择卡片上的槽位范围徽标。</summary>
+    public string MemorySlotBadgeText => HasBaseTraitSlotRevivalAffix ? "槽位 0 – 3" : "槽位 1 – 3";
+
+    /// <summary>0 号槽位与追忆复苏按钮的规则提示。</summary>
+    public string MemoryRevivalHint => HasBaseTraitSlotRevivalAffix
+        ? $"已由「{_state.Memories.BaseTraitSlotRevivalSource?.Kind.DisplayName()}」上的「基础特性新增基础特性槽位」词缀解锁 0 号槽；基础特性等级随该槽追忆变化"
+        : "仅当三个英雄追忆（本源 / 守己 / 奋进）之一带有「基础特性新增基础特性槽位」复苏词缀时显示 0 号槽；无该词缀时基础特性默认 1 级";
 
     public string MemoryRevivalButtonText => IsMemoryRevivalEnabled ? "追忆复苏 ✓" : "追忆复苏";
 
@@ -517,12 +487,12 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            MemoryEditor.Load(baseMemory, _memoryDb[MemoryKind.Origin]);
+            MemoryEditor.Load(baseMemory, _memoryDb[MemoryKind.Origin], _state.Memories, null);
         }
         else
         {
             MemoryKind kind = (MemoryKind)slot.Index;
-            MemoryEditor.Load(_state.Memories[kind], _memoryDb[kind]);
+            MemoryEditor.Load(_state.Memories[kind], _memoryDb[kind], _state.Memories, kind);
         }
 
         MemoryEditor.Open();
@@ -532,10 +502,23 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
 
     private void OnMemoryEdited()
     {
+        // 三个英雄追忆上的「基础特性新增基础特性槽位」词缀决定 0 号槽是否显示；失去该词缀时自动关闭 0 号槽
+        _state.Memories.SyncBaseTraitMemory(_state.Memories.HasBaseTraitMemory);
         _state.NotifyMemoriesChanged();
         _selection.RefreshMemories(); // 追忆携带状态变化 → 树状点数 / 非树状分组激活与等级同步
+        NotifyMemoryRevivalVisibility();
         RefreshMemorySlots();
+        MemoryEditor.Refresh();
         RefreshTraitViews();
+    }
+
+    private void NotifyMemoryRevivalVisibility()
+    {
+        OnPropertyChanged(nameof(HasBaseTraitSlotRevivalAffix));
+        OnPropertyChanged(nameof(MemorySlotBadgeText));
+        OnPropertyChanged(nameof(MemoryRevivalHint));
+        OnPropertyChanged(nameof(IsMemoryRevivalEnabled));
+        OnPropertyChanged(nameof(MemoryRevivalButtonText));
     }
 
     private void RefreshMemorySlots()
@@ -543,9 +526,10 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         foreach (MemorySlotViewModel slot in MemorySlots)
         {
             slot.IsSelected = slot.Index == _selectedMemorySlot;
+            slot.IsVisible = slot.Index != 0 || HasBaseTraitSlotRevivalAffix;
             if (slot.Index == 0)
             {
-                bool enabled = _state.Memories.BaseTraitMemory is not null;
+                bool enabled = HasBaseTraitSlotRevivalAffix && _state.Memories.HasBaseTraitMemory;
                 slot.IsBaseSlotEnabled = enabled;
                 slot.Refresh(enabled ? _state.Memories.BaseTraitMemory : null);
             }
@@ -558,10 +542,9 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
 
     private void ToggleMemoryRevival()
     {
-        _state.Memories.SetBaseTraitMemoryEnabled(!_state.Memories.HasBaseTraitMemory);
+        _state.Memories.SyncBaseTraitMemory(!_state.Memories.HasBaseTraitMemory);
         _state.NotifyMemoriesChanged();
-        OnPropertyChanged(nameof(IsMemoryRevivalEnabled));
-        OnPropertyChanged(nameof(MemoryRevivalButtonText));
+        NotifyMemoryRevivalVisibility();
         if (_selectedMemorySlot == 0 && !_state.Memories.HasBaseTraitMemory)
         {
             _selectedMemorySlot = (int)MemoryKind.Origin;
@@ -571,7 +554,7 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         RefreshSideSummary();
         RefreshTraitViews();
         MemoryKind kind = _selectedMemorySlot is >= 1 and <= 3 ? (MemoryKind)_selectedMemorySlot : MemoryKind.Origin;
-        MemoryEditor.Load(_state.Memories[kind], _memoryDb[kind]);
+        MemoryEditor.Load(_state.Memories[kind], _memoryDb[kind], _state.Memories, kind);
     }
 
     /// <summary>
@@ -668,13 +651,6 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
             return;
         }
 
-        if (e.PropertyName == nameof(BuildState.SelectedRevivalAffixId))
-        {
-            OnPropertyChanged(nameof(IsStarfallWastelandEnabled));
-            OnPropertyChanged(nameof(IsAncientHatredEnabled));
-            return;
-        }
-
         if (e.PropertyName != nameof(BuildState.Level))
         {
             return;
@@ -691,6 +667,7 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
     public void ReloadFromState()
     {
         IsHeroPickerOpen = false;
+        _state.Memories.SyncBaseTraitMemory(_state.Memories.HasBaseTraitMemory);
         Hero hero = _database.Find(_state.SelectedHeroId)
             ?? _database.Find(BuildState.DefaultHeroId)
             ?? _database.Heroes[0];
@@ -740,23 +717,21 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(MissingLifePercent));
         OnPropertyChanged(nameof(BerserkElapsedSeconds));
         OnPropertyChanged(nameof(RecentRageGained));
-        OnPropertyChanged(nameof(IsStarfallWastelandEnabled));
-        OnPropertyChanged(nameof(IsAncientHatredEnabled));
-        OnPropertyChanged(nameof(IsMemoryRevivalEnabled));
-        OnPropertyChanged(nameof(MemoryRevivalButtonText));
+        NotifyMemoryRevivalVisibility();
 
         RefreshMemorySlots();
+        MemoryEditor.SetHeroContext(_currentHero.Name, _currentHero.TraitName);
         if (_selectedMemorySlot == 0)
         {
             if (_state.Memories.BaseTraitMemory is { } baseMemory)
             {
-                MemoryEditor.Load(baseMemory, _memoryDb[MemoryKind.Origin]);
+                MemoryEditor.Load(baseMemory, _memoryDb[MemoryKind.Origin], _state.Memories, null);
             }
         }
         else
         {
             MemoryKind kind = _selectedMemorySlot is >= 1 and <= 3 ? (MemoryKind)_selectedMemorySlot : MemoryKind.Origin;
-            MemoryEditor.Load(_state.Memories[kind], _memoryDb[kind]);
+            MemoryEditor.Load(_state.Memories[kind], _memoryDb[kind], _state.Memories, kind);
         }
     }
 
@@ -782,11 +757,12 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsAngerHero));
         OnPropertyChanged(nameof(IsSeethingSilhouetteHero));
         OnPropertyChanged(nameof(IsRageHero));
+        OnPropertyChanged(nameof(Rage));
+        OnPropertyChanged(nameof(IsBerserk));
+        OnPropertyChanged(nameof(BerserkStateText));
         OnPropertyChanged(nameof(MissingLifePercent));
         OnPropertyChanged(nameof(BerserkElapsedSeconds));
         OnPropertyChanged(nameof(RecentRageGained));
-        OnPropertyChanged(nameof(IsStarfallWastelandEnabled));
-        OnPropertyChanged(nameof(IsAncientHatredEnabled));
         RefreshTraitViews();
 
         foreach (HeroOptionViewModel option in Heroes)
@@ -804,6 +780,7 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(MechanicBadge));
         OnPropertyChanged(nameof(MechanicHint));
         OnPropertyChanged(nameof(TraitInteractionHint));
+        NotifyMemoryRevivalVisibility();
     }
 
     private void BuildGroups()

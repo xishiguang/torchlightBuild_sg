@@ -7,7 +7,8 @@ namespace TorchlightBuild.Core.Calculation;
 
 /// <summary>
 /// 英雄特性专属解析后的贡献快照（纯值，可跨线程传递）。
-/// 当前实现「神谕者 希雅 · 众神之伟智」特性树（1100001 ~ 1100033）；
+/// 当前实现「神谕者 希雅 · 众神之伟智」特性树（1100001 ~ 1100033）、
+/// 「狂人·雷恩 · 怒火」与「药香师·赛琪 · 甘草前调」特性数值；
 /// 特性文本不再进入通用词缀正则（由 <see cref="AffixStatCalculator.MaterializeSegments"/> 跳过「角色 · 特性」分组），
 /// 而由 <see cref="HeroTraitEffectBuilder"/> 按节点与当前特性等级精确折算。
 /// </summary>
@@ -32,6 +33,7 @@ public sealed class HeroTraitEffects
         IReadOnlyList<StatAffixContribution>? moveSpeedPercent = null,
         IReadOnlyList<StatAffixContribution>? attackCritChancePercent = null,
         IReadOnlyList<StatAffixContribution>? spellCritChancePercent = null,
+        IReadOnlyList<StatAffixContribution>? damageReduction = null,
         IReadOnlyList<StatAffixContribution>? attackSpeedPercent = null,
         IReadOnlyList<StatAffixContribution>? attackDamageExtra = null,
         IReadOnlyList<StatAffixContribution>? maxLifeExtra = null)
@@ -52,6 +54,7 @@ public sealed class HeroTraitEffects
         MoveSpeedPercent = moveSpeedPercent ?? Array.Empty<StatAffixContribution>();
         AttackCritChancePercent = attackCritChancePercent ?? Array.Empty<StatAffixContribution>();
         SpellCritChancePercent = spellCritChancePercent ?? Array.Empty<StatAffixContribution>();
+        DamageReduction = damageReduction ?? Array.Empty<StatAffixContribution>();
         AttackSpeedPercent = attackSpeedPercent ?? Array.Empty<StatAffixContribution>();
         AttackDamageExtra = attackDamageExtra ?? Array.Empty<StatAffixContribution>();
         MaxLifeExtra = maxLifeExtra ?? Array.Empty<StatAffixContribution>();
@@ -93,15 +96,6 @@ public sealed class HeroTraitEffects
     /// <summary>法术暴击值提高贡献：狂人·怒火 怒不可遏的每点怒气暴击值。</summary>
     public IReadOnlyList<StatAffixContribution> SpellCritChancePercent { get; }
 
-    /// <summary>攻击速度（普通百分比）贡献：狂人2·怒影基础特性每点怒气提供的攻击速度。</summary>
-    public IReadOnlyList<StatAffixContribution> AttackSpeedPercent { get; }
-
-    /// <summary>额外攻击伤害（额外乘区）贡献：狂人2·怒影歇斯底里按已损生命提供的攻击伤害。</summary>
-    public IReadOnlyList<StatAffixContribution> AttackDamageExtra { get; }
-
-    /// <summary>最大生命额外乘区贡献：狂人2·怒影分裂之形的最大生命增减。</summary>
-    public IReadOnlyList<StatAffixContribution> MaxLifeExtra { get; }
-
     /// <summary>技能范围（普通百分比）贡献：人造月亮。</summary>
     public IReadOnlyList<StatAffixContribution> SkillRangePercent { get; }
 
@@ -110,6 +104,18 @@ public sealed class HeroTraitEffects
 
     /// <summary>神赐冷却回复速度（额外乘区）贡献：轮回预言 +50%、公正预言 -N%。</summary>
     public IReadOnlyList<StatAffixContribution> DivineGiftCooldownRecoveryExtra { get; }
+
+    /// <summary>通用减伤贡献：药香师「甘草前调 · 韧苔」（存在召唤物时额外减少受到的伤害）。</summary>
+    public IReadOnlyList<StatAffixContribution> DamageReduction { get; }
+
+    /// <summary>攻击速度（普通百分比）贡献：狂人2·怒影基础特性每 5 点有效怒气提供的攻击速度。</summary>
+    public IReadOnlyList<StatAffixContribution> AttackSpeedPercent { get; }
+
+    /// <summary>额外攻击伤害（额外乘区）贡献：狂人2·怒影歇斯底里按已损生命提供的攻击伤害。</summary>
+    public IReadOnlyList<StatAffixContribution> AttackDamageExtra { get; }
+
+    /// <summary>最大生命额外乘区贡献：狂人2·怒影分裂之形的最大生命增减。</summary>
+    public IReadOnlyList<StatAffixContribution> MaxLifeExtra { get; }
 
     /// <summary>是否持有「每 1% 溢出的双倍伤害几率，有 1% 几率转而造成四倍伤害」（告别预言）。</summary>
     public bool HasQuadConversion => _quadFactory is not null;
@@ -158,7 +164,8 @@ public sealed class HeroTraitEffects
 /// 1100023 惩戒预言：灵动层数 = 聚能层数时，授予伤害幸运（roll 2 次取高，见 <see cref="DamageLuckResolver"/>）+ 每层额外 +N% 最大伤害。
 /// 1100031 轮回预言：额外 +50% 神赐冷却回复速度；神赐每消耗一层聚能额外 +N% 伤害（最多叠加 5 层）。
 /// 1100032 告别预言：神赐每消耗一层聚能 +N% 双倍伤害几率（最多 8 次）；溢出双倍几率按 1% → 1% 几率转四倍伤害。
-/// 1100033 无暇预言：神赐增益额外叠加一次（+1 叠层上限）；技能效果持续时间 ±N%。
+/// 1100033 无暇预言：神赐增益额外叠加一次（+1 叠层上限：轮回 / 告别 / 人造月亮叠层上限各 +1，且满层神赐的额外增伤
+/// 可多叠 1 层、每层数值与根节点当前档位一致）；技能效果持续时间 ±N%。
 /// </para>
 /// </summary>
 public static class HeroTraitEffectBuilder
@@ -236,6 +243,7 @@ public static class HeroTraitEffectBuilder
         var skillRange = new List<StatAffixContribution>();
         var duration = new List<StatAffixContribution>();
         var cooldown = new List<StatAffixContribution>();
+        var reduction = new List<StatAffixContribution>();
         IReadOnlyList<StatAffixContribution> moveSpeed = None;
         IReadOnlyList<StatAffixContribution> attackCrit = None;
         IReadOnlyList<StatAffixContribution> spellCrit = None;
@@ -308,6 +316,22 @@ public static class HeroTraitEffectBuilder
             }
         }
 
+        // 药香师｜赛琪：甘草前调药材 / 长生不老药 / 复调甘草酊的数值贡献并入核心输出、额外伤害与通用减伤
+        if (snapshot.IsSage)
+        {
+            Dictionary<CalcAffixStatRow, List<StatAffixContribution>> sageContributions =
+                SageTraitCalculator.BuildContributions(snapshot);
+            if (sageContributions.TryGetValue(CalcAffixStatRow.CoreOutput, out List<StatAffixContribution>? sageDamage))
+            {
+                genericExtra.AddRange(sageDamage);
+            }
+
+            if (sageContributions.TryGetValue(CalcAffixStatRow.DamageReduction, out List<StatAffixContribution>? sageReduction))
+            {
+                reduction.AddRange(sageReduction);
+            }
+        }
+
         // 无暇预言：神赐获得的增益可以额外叠加一次（叠层上限 +1）；技能效果持续时间 ±N%
         int extraStack = 0;
         if (byId.TryGetValue(TraitFlawless, out ActiveHeroTrait? flawless))
@@ -357,10 +381,18 @@ public static class HeroTraitEffectBuilder
                     double? per = ExtractNumber(line, @"额外\s*([+-]?\d+(?:\.\d+)?)\s*%\s*伤害");
                     if (per is { } p && divineEnabled && caps.Focus > 0 && consumed >= caps.Focus)
                     {
+                        // 无暇预言「神赐获得的增益可以额外叠加一次」：满层神赐的额外增伤属于神赐增益，
+                        // 可额外多叠 extraStack 层，每层数值与众神之伟智基础特性当前档位一致（Lv.1 20% ~ Lv.5 52%）。
+                        // 同源叠层先相加再作为单一额外乘区（与轮回预言叠层口径一致），而非两个独立乘区。
+                        int stacks = 1 + extraStack;
+                        double total = p * stacks;
+                        string explanation = extraStack > 0
+                            ? $"神赐消耗满层聚能祝福（{consumed} / {caps.Focus} 层）→ 每层额外 +{Num(p)}% 伤害 × {stacks} 层（1 层基础 + {extraStack} 层来自无暇预言「神赐增益额外叠加一次」，每层数值与众神之伟智基础特性一致）= 额外 +{Num(total)}%"
+                            : $"神赐消耗满层聚能祝福（{consumed} / {caps.Focus} 层）→ 额外 +{Num(p)}% 伤害";
                         genericExtra.Add(Make(
                             snapshot, root,
-                            $"神赐消耗满层聚能祝福（{consumed} / {caps.Focus} 层）→ 额外 +{Num(p)}% 伤害",
-                            p, StatAffixContributionKind.Extra, "神赐"));
+                            explanation,
+                            total, StatAffixContributionKind.Extra, "神赐"));
                     }
                 }
 
@@ -578,6 +610,7 @@ public static class HeroTraitEffectBuilder
             moveSpeedPercent: moveSpeed,
             attackCritChancePercent: attackCrit,
             spellCritChancePercent: spellCrit,
+            damageReduction: reduction,
             attackSpeedPercent: attackSpeed,
             attackDamageExtra: attackDamageExtra,
             maxLifeExtra: maxLifeExtra);
