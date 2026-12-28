@@ -19,8 +19,8 @@
             <Setter Property="Padding" Value="12,9" />
             <Setter Property="MaxWidth" Value="440" />
             <Setter Property="HasDropShadow" Value="True" />
-            <Setter Property="ToolTipService.InitialShowDelay" Value="250" />
-            <Setter Property="ToolTipService.ShowDuration" Value="60000" />
+            <!-- 悬浮延迟与停留时长由 ToolTipService 从「挂 ToolTip 的元素」读取，写在这里的附加属性不生效：
+                 全局延迟见 App 构造函数（500ms），ShowDuration 默认 int.MaxValue（鼠标不移开就一直显示）。 -->
         </Style>
         <DataTemplate DataType="{x:Type vm:SkillTooltipViewModel}">
             <StackPanel>
