@@ -259,9 +259,10 @@ public static class BuildAffixListBuilder
                 : $" · 特性等级 +{memory.TraitLevelBonus}";
         }
 
-        if (isBaseTraitSlot)
+        if (isBaseTraitSlot && memory.BaseAndRandomValueScale < 1.0 - 1e-9)
         {
-            subtitle += " · 复苏 -60%";
+            double reduction = (1.0 - memory.BaseAndRandomValueScale) * 100.0;
+            subtitle += $" · 复苏 -{reduction.ToString("0.##", CultureInfo.InvariantCulture)}%";
         }
 
         var lines = new List<BuildAffixLine>(5);
@@ -291,7 +292,7 @@ public static class BuildAffixListBuilder
         return new BuildAffixGroup(
             SourceTab: MemorySourceTab,
             SourceBadge: "追忆",
-            ItemTitle: isBaseTraitSlot ? "追忆 0 · 基础特性追忆（人造月亮：本源）" : $"追忆 {memory.Slot} · {memory.Kind.DisplayName()}",
+            ItemTitle: isBaseTraitSlot ? $"追忆 0 · 基础特性追忆（{memory.Kind.ShortName()}）" : $"追忆 {memory.Slot} · {memory.Kind.DisplayName()}",
             ItemSubtitle: subtitle,
             AccentHex: memory.Rarity.ColorHex(),
             Lines: lines);

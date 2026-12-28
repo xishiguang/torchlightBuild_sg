@@ -1,3 +1,5 @@
+using TorchlightBuild.Core.Equipment;
+
 namespace TorchlightBuild.Core.Memories;
 
 /// <summary>
@@ -40,7 +42,8 @@ public sealed class MemoryLoadout
     /// <summary>
     /// 启用 / 关闭追忆复苏基础特性追忆槽（0 号槽）。关闭时清空该槽。
     /// 启用时严格对应「基础特性新增基础特性槽位」词缀描述：追忆种类（本源 / 守己 / 奋进）、
-    /// 最高稀有度（T1 卓越及以下、T2 稀有及以下）与基础 / 随机词缀数值倍率（T1 -60–-55%、T2 -35–-30%）。
+    /// 最高稀有度（T1 卓越及以下、T2 稀有及以下）与基础 / 随机词缀数值倍率
+    /// （由词缀 roll 值决定：T1 -60–-55% → ×0.40~0.45、T2 -35–-30% → ×0.65~0.70，默认满值）。
     /// </summary>
     public void SetBaseTraitMemoryEnabled(bool enabled)
     {
@@ -134,11 +137,61 @@ public sealed class MemoryLoadout
         return MemoryKind.Origin;
     }
 
-    /// <summary>解析词缀内描述的基础 / 随机词缀数值倍率：T1 (-60–-55)% → 0.4，T2 (-35–-30)% → 0.65。</summary>
-    public static double ValueScaleForBaseTraitSlotAffix(MemoryRevivalAffixDefinition? affix)
-        => MaxRarityForBaseTraitSlotAffix(affix) == MemoryRarity.Rare
+    /// <summary>
+    /// 解析「基础特性新增基础特性槽位」词缀内数值减免 roll 区间在 <see cref="MemoryRevivalAffixDefinition.Ranges"/> 中的下标
+    /// （如 T1 <c>(-60–-55)%</c>、T2 <c>(-35–-30)%</c>）；无区间（如人造月亮固定 -60% 的特殊随机词缀）时返回 -1。
+    /// </summary>
+    public static int RollRangeIndexForBaseTraitSlotAffix(MemoryRevivalAffixDefinition? affix)
+    {
+        if (affix is null || !affix.EffectText.Contains(BaseTraitSlotAffixMarker, StringComparison.Ordinal))
+        {
+            return -1;
+        }
+
+        for (int i = 0; i < affix.Ranges.Count; i++)
+        {
+            if (affix.Ranges[i].Percent && affix.Ranges[i].Min < 0)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>
+    /// 解析「基础特性新增基础特性槽位」词缀内描述的数值减免 roll 区间（如 T1 <c>(-60–-55)%</c>、T2 <c>(-35–-30)%</c>）。
+    /// 无区间时为 <c>null</c>。
+    /// </summary>
+    public static EquipmentAffixRange? RollRangeForBaseTraitSlotAffix(MemoryRevivalAffixDefinition? affix)
+    {
+        int index = RollRangeIndexForBaseTraitSlotAffix(affix);
+        return index >= 0 ? affix!.Ranges[index] : null;
+    }
+
+    /// <summary>
+    /// 解析词缀内描述的基础 / 随机词缀数值倍率：按所选 roll 值换算（T1 <c>(-60–-55)%</c> → 0.4 ~ 0.45，
+    /// T2 <c>(-35–-30)%</c> → 0.65 ~ 0.70）；未提供 roll 时取区间上限满值（T1 -55 → 0.45 / T2 -30 → 0.70）。
+    /// 无区间（兼容 legacy 直接启用 0 号槽）时按档位下限取 T1 0.4 / T2 0.65。
+    /// </summary>
+    public static double ValueScaleForBaseTraitSlotAffix(
+        MemoryRevivalAffixDefinition? affix,
+        IReadOnlyList<double>? rollValues = null)
+    {
+        int rangeIndex = RollRangeIndexForBaseTraitSlotAffix(affix);
+        if (rangeIndex >= 0)
+        {
+            EquipmentAffixRange range = affix!.Ranges[rangeIndex];
+            double roll = rollValues is not null && rangeIndex < rollValues.Count && double.IsFinite(rollValues[rangeIndex])
+                ? rollValues[rangeIndex]
+                : range.Max;
+            return MemoryRules.ValueScaleFromRollPercent(Math.Clamp(roll, range.Min, range.Max));
+        }
+
+        return MaxRarityForBaseTraitSlotAffix(affix) == MemoryRarity.Rare
             ? MemoryRules.BaseTraitSlotT2ValueScale
             : MemoryRules.BaseTraitSlotT1ValueScale;
+    }
 
     /// <summary>0 号槽当前允许安装的最高稀有度（对应词缀档位；无词缀时不限制）。</summary>
     public MemoryRarity BaseTraitSlotMaxRarity => MaxRarityForBaseTraitSlotAffix(BaseTraitSlotAffix);
@@ -146,8 +199,51 @@ public sealed class MemoryLoadout
     /// <summary>0 号槽当前允许安装的追忆种类（对应词缀内描述的本源 / 守己 / 奋进）。</summary>
     public MemoryKind BaseTraitSlotKind => BaseTraitSlotKindFor(BaseTraitSlotAffix);
 
-    /// <summary>0 号槽当前的基础 / 随机词缀数值倍率（对应词缀档位）。</summary>
-    public double BaseTraitSlotValueScale => ValueScaleForBaseTraitSlotAffix(BaseTraitSlotAffix);
+    /// <summary>解锁 0 号槽词缀当前的数值减免 roll 区间（如 -60 ~ -55）；无数值区间时为 <c>null</c>。</summary>
+    public EquipmentAffixRange? BaseTraitSlotRollRange => RollRangeForBaseTraitSlotAffix(BaseTraitSlotAffix);
+
+    /// <summary>解锁 0 号槽词缀当前 roll 区间下标；无数值区间时为 -1。</summary>
+    public int BaseTraitSlotRollRangeIndex => RollRangeIndexForBaseTraitSlotAffix(BaseTraitSlotAffix);
+
+    /// <summary>解锁 0 号槽词缀当前所选的 roll 百分比（如 -55）；无数值区间时为 <c>null</c>。</summary>
+    public double? BaseTraitSlotRollValue
+    {
+        get
+        {
+            int rangeIndex = BaseTraitSlotRollRangeIndex;
+            if (rangeIndex < 0)
+            {
+                return null;
+            }
+
+            EquipmentAffixRange range = BaseTraitSlotAffix!.Ranges[rangeIndex];
+            IReadOnlyList<double> rolls = BaseTraitSlotRevivalSource?.RevivalAffixRollValues ?? Array.Empty<double>();
+            return rangeIndex < rolls.Count && double.IsFinite(rolls[rangeIndex])
+                ? Math.Clamp(rolls[rangeIndex], range.Min, range.Max)
+                : range.Max;
+        }
+    }
+
+    /// <summary>0 号槽当前的基础 / 随机词缀数值倍率（由解锁词缀的 roll 值直接决定，默认满值）。</summary>
+    public double BaseTraitSlotValueScale
+        => ValueScaleForBaseTraitSlotAffix(BaseTraitSlotAffix, BaseTraitSlotRevivalSource?.RevivalAffixRollValues);
+
+    /// <summary>调整解锁 0 号槽复苏词缀的 roll 值并同步 0 号槽数值倍率（保留已装配词条与各自 roll）。</summary>
+    public void SetBaseTraitSlotRollValue(double rollValue)
+    {
+        int rangeIndex = BaseTraitSlotRollRangeIndex;
+        if (BaseTraitSlotRevivalSource is null || rangeIndex < 0)
+        {
+            return;
+        }
+
+        EquipmentAffixRange range = BaseTraitSlotAffix!.Ranges[rangeIndex];
+        BaseTraitSlotRevivalSource.SetRevivalAffixRoll(rangeIndex, Math.Clamp(rollValue, range.Min, range.Max));
+        if (BaseTraitMemory is not null)
+        {
+            SetBaseTraitMemoryEnabled(true);
+        }
+    }
 
     /// <summary>0 号槽可选稀有度列表（由高到低中仅保留不超过词缀上限的档位）。</summary>
     public IReadOnlyList<MemoryRarity> AllowedRaritiesForBaseTraitSlot

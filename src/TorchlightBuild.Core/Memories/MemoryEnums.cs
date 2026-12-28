@@ -86,11 +86,21 @@ public static class MemoryRules
     /// <summary>[人造月亮] 追忆复苏词条：基础特性追忆槽中基础词条与随机词条数值减少 60%（对应 T1 词缀 -60–-55% 的最差档）。</summary>
     public const double ArtificialMoonValueScale = 0.4;
 
-    /// <summary>「基础特性新增基础特性槽位」T1 词缀：基础与随机词缀数值 (-60–-55)%，最高可装卓越追忆。</summary>
+    /// <summary>「基础特性新增基础特性槽位」T1 词缀区间 (-60–-55)% 的下限档（-60% → ×0.4）；最高可装卓越追忆。</summary>
     public const double BaseTraitSlotT1ValueScale = 0.4;
 
-    /// <summary>「基础特性新增基础特性槽位」T2 词缀：基础与随机词缀数值 (-35–-30)%，最高可装稀有追忆。</summary>
+    /// <summary>「基础特性新增基础特性槽位」T1 词缀默认满值档（-55% → ×0.45）；最高可装卓越追忆。</summary>
+    public const double BaseTraitSlotT1DefaultValueScale = 0.45;
+
+    /// <summary>「基础特性新增基础特性槽位」T2 词缀区间 (-35–-30)% 的下限档（-35% → ×0.65）；最高可装稀有追忆。</summary>
     public const double BaseTraitSlotT2ValueScale = 0.65;
+
+    /// <summary>「基础特性新增基础特性槽位」T2 词缀默认满值档（-30% → ×0.70）；最高可装稀有追忆。</summary>
+    public const double BaseTraitSlotT2DefaultValueScale = 0.70;
+
+    /// <summary>把「基础属性与随机词缀数值 (-N)%」的 roll 百分比换算为实际数值倍率（如 -60 → 0.4、-55 → 0.45、-30 → 0.7）。</summary>
+    public static double ValueScaleFromRollPercent(double rollPercent)
+        => Math.Round(1.0 + rollPercent / 100.0, 4);
 
     /// <summary>追忆强化等级带来的特性等级加成：30 级 +1，50 级再 +1（0 ~ 2）。</summary>
     public static int TraitLevelBonusFromLevel(int level)

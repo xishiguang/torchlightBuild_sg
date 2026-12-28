@@ -5,6 +5,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using TorchlightBuild.App.Services;
 using TorchlightBuild.Core;
+using TorchlightBuild.Core.Equipment;
 using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Memories;
 
@@ -101,6 +102,9 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
     private double _treeCanvasWidth = TreeCanvasDefaultWidth;
     private double _treeCanvasHeight = 320;
     private int _selectedMemorySlot;
+    private IReadOnlyList<RevivalAffixRollFieldViewModel> _baseTraitSlotRollFields = Array.Empty<RevivalAffixRollFieldViewModel>();
+    private string? _baseTraitSlotRollKey;
+    private bool _suppressBaseTraitSlotRollCallback;
 
     public CharacterViewModel(BuildState state, HeroDatabase database)
     {
@@ -436,8 +440,40 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
 
     /// <summary>0 号槽位与追忆复苏按钮的规则提示。</summary>
     public string MemoryRevivalHint => HasBaseTraitSlotRevivalAffix
-        ? $"已由「{_state.Memories.BaseTraitSlotRevivalSource?.Kind.DisplayName()}」上的「基础特性新增基础特性槽位」{_state.Memories.BaseTraitSlotAffix?.TierLabel} 词缀解锁 0 号槽：仅可安装{_state.Memories.BaseTraitSlotMaxRarity.DisplayName()}及以下品质的{_state.Memories.BaseTraitSlotKind.ShortName()}追忆；基础特性等级随该槽追忆变化"
+        ? $"已由「{_state.Memories.BaseTraitSlotRevivalSource?.Kind.DisplayName()}」上的「基础特性新增基础特性槽位」{_state.Memories.BaseTraitSlotAffix?.TierLabel} 词缀解锁 0 号槽：仅可安装{_state.Memories.BaseTraitSlotMaxRarity.DisplayName()}及以下品质的{_state.Memories.BaseTraitSlotKind.ShortName()}追忆；基础特性等级随该槽追忆变化；0 号槽 ROLL 值见右侧下拉"
         : "仅当三个英雄追忆（本源 / 守己 / 奋进）之一带有「基础特性新增基础特性槽位」复苏词缀时显示 0 号槽；无该词缀时基础特性默认 1 级";
+
+    /// <summary>
+    /// 0 号槽解锁词缀的 roll 值选择项（参考装备页词缀编辑 <c>EquipmentAffixRollFieldViewModel</c>）：
+    /// 区间标签 + 全部可选整数 roll 下拉，默认满值；调整后同步 0 号槽显示、追忆属性汇总与计算。
+    /// </summary>
+    public IReadOnlyList<RevivalAffixRollFieldViewModel> BaseTraitSlotRollFields
+    {
+        get => _baseTraitSlotRollFields;
+        private set => SetProperty(ref _baseTraitSlotRollFields, value);
+    }
+
+    /// <summary>是否有可选择的 0 号槽 roll 值。</summary>
+    public bool HasBaseTraitSlotRollFields => BaseTraitSlotRollFields.Count > 0;
+
+    /// <summary>0 号槽 roll 值的规则与实际生效倍率说明。</summary>
+    public string BaseTraitSlotRollHint
+    {
+        get
+        {
+            EquipmentAffixRange? range = _state.Memories.BaseTraitSlotRollRange;
+            double? roll = _state.Memories.BaseTraitSlotRollValue;
+            if (range is null || roll is null)
+            {
+                return string.Empty;
+            }
+
+            double scale = _state.Memories.BaseTraitSlotValueScale;
+            return $"「{_state.Memories.BaseTraitSlotAffix?.TierLabel}」「基础特性新增基础特性槽位」词缀区间 "
+                + $"{EquipmentAffixRange.FormatNumber(range.Min)}% ~ {EquipmentAffixRange.FormatNumber(range.Max)}%（默认满值 {EquipmentAffixRange.FormatNumber(range.Max)}）；"
+                + $"当前 roll {EquipmentAffixRange.FormatNumber(roll.Value)}%，0 号槽基础与随机词缀数值 ×{scale:0.##}（减少 {((1.0 - scale) * 100.0):0.##}%），直接作用于显示与计算";
+        }
+    }
 
     public string MemoryRevivalButtonText => IsMemoryRevivalEnabled ? "追忆复苏 ✓" : "追忆复苏";
 
@@ -521,6 +557,75 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(MemoryRevivalHint));
         OnPropertyChanged(nameof(IsMemoryRevivalEnabled));
         OnPropertyChanged(nameof(MemoryRevivalButtonText));
+        RefreshBaseTraitSlotRollFields();
+    }
+
+    /// <summary>
+    /// 按解锁 0 号槽复苏词缀的 roll 区间重建 roll 下拉（参考装备页词缀编辑）；
+    /// 词缀与区间未变时仅回填当前 roll 值，避免重复创建控件与回调递归。
+    /// </summary>
+    private void RefreshBaseTraitSlotRollFields()
+    {
+        EquipmentAffixRange? range = _state.Memories.BaseTraitSlotRollRange;
+        MemoryState? source = _state.Memories.BaseTraitSlotRevivalSource;
+        string? key = range is null || source is null
+            ? null
+            : $"{source.Kind}:{_state.Memories.BaseTraitSlotAffix?.Id}:{range.Min}:{range.Max}";
+
+        if (range is null || key is null)
+        {
+            if (BaseTraitSlotRollFields.Count > 0)
+            {
+                BaseTraitSlotRollFields = Array.Empty<RevivalAffixRollFieldViewModel>();
+                _baseTraitSlotRollKey = null;
+                OnPropertyChanged(nameof(HasBaseTraitSlotRollFields));
+            }
+        }
+        else if (key != _baseTraitSlotRollKey || BaseTraitSlotRollFields.Count != 1)
+        {
+            double initial = Math.Clamp(_state.Memories.BaseTraitSlotRollValue ?? range.Max, range.Min, range.Max);
+            BaseTraitSlotRollFields = new[]
+            {
+                new RevivalAffixRollFieldViewModel(
+                    range,
+                    _state.Memories.BaseTraitSlotRollRangeIndex,
+                    initial,
+                    OnBaseTraitSlotRollChanged),
+            };
+            _baseTraitSlotRollKey = key;
+            OnPropertyChanged(nameof(HasBaseTraitSlotRollFields));
+        }
+        else
+        {
+            // 外部变更（导入配置 / 切换 T 阶）回填下拉选中项，不触发回调
+            RevivalAffixRollFieldViewModel field = BaseTraitSlotRollFields[0];
+            double target = Math.Clamp(_state.Memories.BaseTraitSlotRollValue ?? range.Max, range.Min, range.Max);
+            MemoryRollOptionViewModel? match = field.Options.FirstOrDefault(o => Math.Abs(o.Value - target) < 1e-6);
+            if (match is not null && !ReferenceEquals(field.SelectedOption, match))
+            {
+                _suppressBaseTraitSlotRollCallback = true;
+                field.SelectedOption = match;
+                _suppressBaseTraitSlotRollCallback = false;
+            }
+        }
+
+        OnPropertyChanged(nameof(BaseTraitSlotRollHint));
+    }
+
+    /// <summary>0 号槽 roll 下拉变更：写入复苏词缀 roll 并同步 0 号槽倍率、显示、属性汇总与计算。</summary>
+    private void OnBaseTraitSlotRollChanged()
+    {
+        if (_suppressBaseTraitSlotRollCallback || BaseTraitSlotRollFields.Count == 0)
+        {
+            return;
+        }
+
+        _state.Memories.SetBaseTraitSlotRollValue(BaseTraitSlotRollFields[0].SelectedValue);
+        _state.NotifyMemoriesChanged();
+        RefreshMemorySlots();
+        RefreshSideSummary();
+        MemoryEditor.Refresh();
+        NotifyMemoryRevivalVisibility();
     }
 
     private void RefreshMemorySlots()

@@ -1376,7 +1376,7 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
 - **状态与导入导出（Core）**：
   - `MemoryState.RevivalAffix` 仍存词缀库中对应 T 阶的规范定义（`Id` 为该档 modifierId，`EffectText` 保留原始区间文本，因此 `SelectedRevivalAffixId` 专属开关、`BaseTraitSlotRevivalSource` 槽位解锁逻辑不变）；新增 `RevivalAffixRollValues`（对齐 `Ranges`）、`RevivalAffixEffectText`（按 roll 渲染）、`SetRevivalAffix(definition, rollValues = null)`（默认满值）与 `SetRevivalAffixRoll(rangeIndex, value)`；清空时同步清空 roll 值。
   - `MemoryLoadout.SetRevivalAffix` 增加可选 `rollValues` 参数（传空词缀清槽逻辑不变）；`MemorySlotSnapshot` 新增 `RevivalRollValues`（`List<double>?`），`BuildDataTransfer` 导出/导入保留 roll 值，旧配置无该字段时默认满值。
-  - 不改 0 号槽数值缩放口径：仍固定 `ArtificialMoonValueScale = 0.4`（-60%），不随「基础特性新增基础特性槽位」的 roll 区间变化；也不改变复苏词缀进入 `BuildAffixList` / 计算的现有范围。
+  - 0 号槽数值缩放口径见第 40 节：已由固定 `ArtificialMoonValueScale = 0.4` 改为随「基础特性新增基础特性槽位」词缀 roll 区间变化（默认满值 -55% → ×0.45）；复苏词缀进入 `BuildAffixList` / 计算的现有范围不变。
 - **界面与 ViewModel（App）**：
   - 新增 `RevivalAffixPickOptionViewModel`（含 `RevivalAffixTierOption` 复用 `MemoryTierOptionViewModel`、roll 项 `RevivalAffixRollFieldViewModel` + `MemoryRollOptionViewModel`）：多档显示 T 阶下拉（`Label` = `T1 · 单行效果文本`，下拉项 `TextWrapping="Wrap"` 展示全文），单档特殊随机显示括号名 `Name`；波动区间右侧各出一个 roll 下拉（默认满值，切 T 阶时按原区间品质比例 `RatioForValue`/`ValueAt` 映射到新档，注意必须在更新 `_selectedTierOption` 前先取旧档区间计算比例）；下方 `SelectedTierText` 实时预览 roll 后效果，`MetaText` 显示档位数 / 英雄限定；「选择」按钮按当前 T 阶 + roll 值入槽。重开选择器时若某组包含当前已选 `Id`，自动回填该档位与当前 roll 值。
   - `MemoryEditorViewModel.PickerCandidates` 改为 `IReadOnlyList<object>`：`CharacterView.xaml` 的 `ItemsControl` 去掉单一 `ItemTemplate`，改在 `ItemsControl.Resources` 放两个按 `DataType` 区分的 `DataTemplate`（`MemoryPickerCandidateViewModel` 原单行按钮模板、`RevivalAffixPickOptionViewModel` 族卡片模板）。选择器弹层宽 520→670、MaxHeight 360→520（父弹窗宽 700）；新增 `RevivalTierComboBoxStyle`（闭合单行省略，弹层项换行）。已选行 `RevivalAffixDetail` 改用 `memory.RevivalAffixEffectText`（roll 后文本），徽标仍显示 T 阶 / 英雄限定。
@@ -1532,7 +1532,20 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
 - 天赋板中的已加点节点、核心天赋与已点亮英雄特性仍照常经 `BuildAffixList` 导出；其他不生效词条（契灵被替换节点与未解锁升阶奖励、未激活双生命运、未安装棱镜基础与校准、非主技能与其他技能辅助、神格超上限无效词条与复制方向、旧版独立冥王词缀）继续导出并标 `不生效`。
 - 同步更新「配置与技能选择」表统计说明与计算页「导出 Excel」按钮 ToolTip。`EffectiveAffixExportTests.ExportWorkbook_IncludesIneffectiveEntries_WithStatusAndReasonColumns`更新断言：给天赋板 1 个小型节点加点后断言已加点节点在导出中，而 0 点节点、未选核心天赋、未点亮特性分支均不在导出中，其他不生效来源断言保留。全量 **894 项**测试通过。
 
-## 40. 计算明细底部来源列表按同类合并展示并支持点击展开（2026-12-28）
+## 40. 0 号槽 ROLL 值按词缀区间选择并直接作用于显示与计算（2026-12-28）
+
+- **需求**：0 号基础特性追忆槽的数值受「基础特性新增基础特性槽位」复苏词缀 roll 值影响，区间已在词缀文本中（T1 本源/奋进/守己 `(-60–-55)%`，T2 `(-35–-30)%`）；需添加 ROLL 值选项，直接参考装备页词缀编辑功能设计，作用于 0 号槽英雄追忆属性显示与计算。
+- **Core**：
+  - `MemoryLoadout.RollRangeIndexForBaseTraitSlotAffix` / `RollRangeForBaseTraitSlotAffix` 从 `MemoryRevivalAffixDefinition.Ranges` 解析负数百分比区间（`EquipmentAffixRange`），`BaseTraitSlotRollRangeIndex` / `BaseTraitSlotRollRange` / `BaseTraitSlotRollValue` 暴露当前档位、区间与 roll 值；人造月亮「基础特性新增特殊追忆槽位」为固定 -60%，无区间，不显示 roll 下拉。
+  - `ValueScaleForBaseTraitSlotAffix(affix, rollValues)` 按 `MemoryRules.ValueScaleFromRollPercent(roll)`（= `1 + roll/100`）换算数值倍率：T1 -60→×0.40、-55→×0.45；T2 -35→×0.65、-30→×0.70；默认取区间上限满值（与装备页及复苏选择器默认满值一致）。无区间时兼容 legacy 直接启用（T1 0.4 / T2 0.65）。
+  - `SetBaseTraitSlotRollValue` 写入对应区间下标的 `RevivalAffixRollValues` 并同步 `BaseTraitMemory.BaseAndRandomValueScale`（保留已装配词条与各自 roll）；`MemoryState.EffectiveAffixValue` / `BaseAffixText` / `EffectiveAffixDisplayText` 与 `MemoryCalculator` / `MemoryAttributeListBuilder` / `BuildAffixListBuilder` 均使用该倍率，故 roll 直接同步 0 号槽显示（含词条行、属性汇总、导出副标题）与计算。
+  - `MemoryRules` 新增 `BaseTraitSlotT1DefaultValueScale = 0.45` / `BaseTraitSlotT2DefaultValueScale = 0.70`，原 `BaseTraitSlotT1ValueScale = 0.4` / `T2ValueScale = 0.65` 表示区间下限档。
+- **App（参考装备页词缀编辑）**：
+  - `CharacterViewModel.BaseTraitSlotRollFields` 复用 `RevivalAffixRollFieldViewModel`（与 `EquipmentAffixRollFieldViewModel` 同构：区间标签 `-60--55%` + `range.RollValues()` 全部整数 roll 下拉 + 默认满值 ToolTip），在「追忆选择」标题行与 0 号槽编辑弹窗内各放一处 `ItemsControl`；`BaseTraitSlotRollHint` 显示区间、当前 roll、实际倍率与减少百分比。
+  - 切换 roll 时写入 `SetBaseTraitSlotRollValue` → `NotifyMemoriesChanged()`（触发计算页重算）→ 刷新槽位卡、属性汇总、编辑弹窗与提示；按 `source.Kind:affix.Id:min:max` 缓存字段实例，词缀/区间未变时仅回填下拉值并用 `_suppressBaseTraitSlotRollCallback` 防止回调递归。
+- **测试**：`MemoryOptionalSlotsTests` 更新默认满值断言并新增 `BaseTraitSlotRoll_RangeOptionsAndDefaultFollowAffixTier`、`BaseTraitSlotRoll_DirectlyScalesSlot0DisplayAndCalculation`、`BuildDataTransfer_RoundTripsBaseTraitSlotRoll`；`MemoryRollTests` 新增 `TextForScaledValue_ScalesFixedAndRangeValues_LeavesTextOnlyUnchanged`。全量 **899 项**测试通过，App Release 编译 0 警告 0 错误，桌面单文件 exe 已更新。
+
+## 41. 计算明细底部来源列表按同类合并展示并支持点击展开（2026-12-28）
 
 - 用户要求：「计算明细调整，同类词缀合并展示，可点击展开明细；比如说普通增伤合并成一个最终数值作为一行，然后可以点击展开查看」。
 - **UI（`CalculatorView.xaml`）**：词缀影响明细弹窗底部原来的平铺来源列表 `DetailContributions` 改为绑定合并分组列表 `DetailContributionGroups`：
@@ -1542,5 +1555,5 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
   - `SetDetailContributions` 按 `KindLabel`（`StatAffixContribution.KindLabel` 或秒伤里指定的 CustomLabel，如普通增伤、元素增伤、额外乘区、双倍几率、速度、穿透、暴击等）保持首次出现顺序分组；「伤害加成」明细传入 `groupLabelOverride: "普通增伤"`，使该页所有普通增伤合并为一行「普通增伤」。
   - 合并数值计算：`AffixContributionDetailViewModel` 记录 `NumericTotalValue`、`ValueUnit`、`HasNumericTotal`（`FromStatAffix/FromLife/FromMana/FromShield/FromResistance` 为真，`ForSurvivalRow` 配置/汇总行默认无单一可加数值）、`IsMultiplicativeValue`（`Extra` 或 CustomLabel 为「额外乘区」）。全为数值项且为额外乘区类时汇总为参考乘区积 `×Π(1+v/100)`；其余数值项按合计百分点（或固定值数值）显示 `+N%` / `+N`（元素增伤注明百分点合计、各元素分别加成）；配置/汇总类多行组显示 `N 项`（单条组显示该条数值文本）。
   - **展开状态生命周期**：重新打开弹窗（`IsDetailOpen` false→true）或切换到另一条属性的明细时清空 `_detailContributionGroups` 快照，默认全部收起；弹窗保持打开期间后台重算刷新（`RefreshDetailContent`）时按 `GroupKey` 保留已展开的分组。
-- **验证与测试**：真实 WPF `Window` 挂载 `CalculatorView` 实测：装备 2 条伤害普通增伤后「伤害加成」合并为 1 行「普通增伤」（2 条来源、合计 +144%、默认收起），点击展开渲染正常；弹窗内刷新保持展开、重开弹窗重置收起；「秒伤」明细同样合并为「普通增伤」与「承伤」分组行。全量 **895 项**（含远端合并新增追忆可选槽位测试）Core 测试通过，桌面单文件 exe 已更新。
+- **验证与测试**：真实 WPF `Window` 挂载 `CalculatorView` 实测：装备 2 条伤害普通增伤后「伤害加成」合并为 1 行「普通增伤」（2 条来源、合计 +144%、默认收起），点击展开渲染正常；弹窗内刷新保持展开、重开弹窗重置收起；「秒伤」明细同样合并为「普通增伤」与「承伤」分组行。全量 **899 项**（含远端追忆可选槽位与 0 号槽 ROLL 测试）测试通过，桌面单文件 exe 已更新。
 
