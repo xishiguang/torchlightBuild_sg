@@ -534,6 +534,24 @@
                     </StackPanel>
                 </Border>
 
+                <!-- 英雄独立算法：仅当前选定英雄专属，与左侧常规词缀 / 通用计算区分 -->
+                <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14" Padding="14,12"
+                        Visibility="{Binding HasHeroAlgorithm, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,10">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border Width="4" Height="16" CornerRadius="2" Background="{StaticResource Brush.Teal}" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding HeroAlgorithmTitle}" FontSize="14.5" FontWeight="SemiBold"
+                                           Foreground="{StaticResource Brush.TextPrimary}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <TextBlock Text="仅当前英雄专属" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}"
+                                       HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding HeroAlgorithmStats}"
+                                      ItemTemplate="{StaticResource CalcStatLeafTemplate}" />
+                    </StackPanel>
+                </Border>
+
                 <Grid Margin="2,0,2,10">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Border Width="4" Height="16" CornerRadius="2" Background="{StaticResource Brush.Accent}" VerticalAlignment="Center" />

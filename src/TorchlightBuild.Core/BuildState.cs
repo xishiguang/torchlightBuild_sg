@@ -332,6 +332,8 @@ public sealed class BuildState : INotifyPropertyChanged
     private int _deflectionStacks;
     private int _fortitudeStacks;
     private bool _isStationary;
+    private bool _useManualHeat;
+    private double _manualHeatStacks;
 
     /// <summary>配置项（自身祝福 / 怪物属性）任一变更时额外发出的聚合 PropertyChanged 属性名，供计算页统一标脏。</summary>
     public const string ConfigurationPropertyName = "Configuration";
@@ -466,6 +468,20 @@ public sealed class BuildState : INotifyPropertyChanged
     {
         get => _isStationary;
         set { if (Set(ref _isStationary, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>配置项·英雄独立变量（枪3）：是否使用手动有效升温层数覆盖自动温度循环。</summary>
+    public bool UseManualHeat
+    {
+        get => _useManualHeat;
+        set { if (Set(ref _useManualHeat, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>配置项·英雄独立变量（枪3）：手动有效升温层数（0 ~ 200）。</summary>
+    public double ManualHeatStacks
+    {
+        get => _manualHeatStacks;
+        set { if (Set(ref _manualHeatStacks, Math.Clamp(value, 0, 200))) OnConfigurationChanged(); }
     }
 
     // ==================== 配置项：怪物属性 ====================

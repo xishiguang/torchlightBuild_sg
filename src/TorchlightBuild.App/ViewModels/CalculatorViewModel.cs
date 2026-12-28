@@ -96,7 +96,9 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private readonly List<CalculatorStatValueViewModel> _lethalFlashStats = new();
     private readonly List<CalculatorStatValueViewModel> _zealotStats = new();
     private readonly List<CalculatorStatValueViewModel> _windStalkerStats = new();
+    private readonly List<CalculatorStatValueViewModel> _wisdomStats = new();
     private CalculatorStatValueViewModel? _multistrikeStat;
+    private IReadOnlyList<CalculatorStatValueViewModel> _heroAlgorithmStats = Array.Empty<CalculatorStatValueViewModel>();
     private readonly Dictionary<DetailStatKind, CalculatorStatValueViewModel> _linkedStatVms = new();
     private IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> _statResults = new Dictionary<CalcAffixStatRow, StatAffixResult>();
 
@@ -330,6 +332,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         _zealotStats.Add(LinkedStat(DetailStatKind.ZealotKnockback, "击退距离与狂战无止", "#58D6A4", "击退距离从装备 / 天赋 / 神格 / 追忆词缀解析；每 1% 击退距离 +0.2~0.6% 伤害（最多 100 层）"));
         _zealotStats.Add(LinkedStat(DetailStatKind.ZealotRevival, "追忆复苏·自缚枷锁", "#F5BE55", "停止移动后 8 秒：额外 +30% 升温效果、+20% 攻击和法术格挡率、+20% 格挡比例上限；移动时 -60% 元素和腐蚀抗性上限"));
         _multistrikeStat = LinkedStat(DetailStatKind.Multistrike, "连续攻击", "#F27A4A", "连续攻击是所有攻击技能 / 辅助 / 词缀 / 英雄特性共用的底层概念：几率、最大计数、伤害递增与额外递增、连续攻击时默认 +20% 攻速；自带辅助与手动同名辅助不叠加");
+        _wisdomStats.Add(LinkedStat(DetailStatKind.DivineGiftCooldownRecoverySpeed, "神赐冷却回复速度", "#58C6FF", "月1「众神之伟智」独立算法：神赐冷却回复速度 = (100% + 普通提高%) × 额外乘区；来自英雄特性「轮回预言」（额外 +50%）与「公正预言」（额外 -25% ~ -5%），神赐默认常驻、不按冷却折算覆盖率"));
         _windStalkerStats.Add(LinkedStat(DetailStatKind.WindStalkerFinalDps, "猫1·最终秒伤", "#F27A4A", "猫1最终秒伤：已含连续攻击期望的基础秒伤 × 猫1 特性倍率"));
         _windStalkerStats.Add(LinkedStat(DetailStatKind.WindStalkerDamageMultiplier, "猫1·特性倍率", "#F5BE55", "基础攻击伤害、游兴 / 嬉戏、追猎、猫眼视界 / 猫爪无影、猫爪连弹 / 猫猫俯冲与人造月亮标记的乘积"));
         _windStalkerStats.Add(LinkedStat(DetailStatKind.WindStalkerStalker, "追猎", "#58D6A4", "每层追猎连续攻击时额外 +13% 伤害；持续 4 秒，基础上限 3 层，猫眼视界最多 +3；自动按满层估算"));
@@ -416,8 +419,6 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                         "技能效果持续时间 = (100% + 通用技能效果持续时间提高%) × 额外乘区，行值显示扣除基础 100% 后的净增益；仅统计通用词缀，地面 / 战吼 / 异常状态等专项持续时间不计入"),
                     LinkedStat(DetailStatKind.CooldownRecoverySpeed, "冷却回复速度", "#58C6FF",
                         "冷却回复速度 = (100% + 通用冷却回复速度提高%) × 额外乘区，行值显示扣除基础 100% 后的净增益；仅统计通用词缀，位移 / 战吼 / 召唤物等专项冷却回复速度不计入"),
-                    LinkedStat(DetailStatKind.DivineGiftCooldownRecoverySpeed, "神赐冷却回复速度", "#58C6FF",
-                        "神赐冷却回复速度 = (100% + 普通提高%) × 额外乘区，行值显示扣除基础 100% 后的净增益；来自英雄特性「轮回预言」（额外 +50%）与「公正预言」（额外 -25% ~ -5%），神赐默认常驻、不按冷却折算覆盖率"),
                     LinkedStat(DetailStatKind.ProjectileCount, "投射物数量", "#E8C478",
                         "投射物数量 = 所选技能基础投射物数量 + 通用「+N 投射物数量」词缀合计（有上限 / 固定为声明时封顶）；行值显示词缀带来的增量，不含技能基础数量"),
                     LinkedStat(DetailStatKind.FrostbiteEffect, "冰结效果", "#58C6FF",
@@ -862,6 +863,49 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     /// → 每秒施法速度 → 每秒攻击速度（攻击技能或未选技能 / 显示无关属性时）→ 施法速度加成 / 额外施法速度加成
     /// → 攻击暴击率 / 攻击暴击伤害（攻击技能或未选技能 / 显示无关属性时）→ 法术暴击率 / 法术暴击伤害（法术技能或未选技能 / 显示无关属性时）。
     /// </summary>
+    /// <summary>右侧「英雄独立算法」区的行（仅当前英雄专属）。</summary>
+    public IReadOnlyList<CalculatorStatValueViewModel> HeroAlgorithmStats
+    {
+        get => _heroAlgorithmStats;
+        private set
+        {
+            if (ReferenceEquals(_heroAlgorithmStats, value))
+            {
+                return;
+            }
+
+            _heroAlgorithmStats = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasHeroAlgorithm));
+        }
+    }
+
+    /// <summary>当前英雄是否有右侧独立算法行。</summary>
+    public bool HasHeroAlgorithm => _heroAlgorithmStats.Count > 0;
+
+    /// <summary>右侧英雄独立算法区标题。</summary>
+    public string HeroAlgorithmTitle => _state.HeroTraits is { } selection
+        ? $"英雄独立算法 · {selection.Hero.Name} · {selection.Hero.TraitName}"
+        : "英雄独立算法";
+
+    /// <summary>构建右侧英雄专属算法行；常规词缀 / 通用计算仍留在左侧。</summary>
+    private IReadOnlyList<CalculatorStatValueViewModel> BuildHeroAlgorithmStats()
+    {
+        var items = new List<CalculatorStatValueViewModel>();
+        if (_lastBurst is not null) items.AddRange(_burstStats);
+        if (_lastSeething is not null) items.AddRange(_seethingStats);
+        if (_lastRanger is { IsProjectileSkill: true }) items.AddRange(_rangerStats);
+        if (_lastLethalFlash is { IsProjectileSkill: true }) items.AddRange(_lethalFlashStats);
+        if (_lastZealot is { IsProjectileSkill: true }) items.AddRange(_zealotStats);
+        if (_lastWindStalker is { IsAttackSkill: true }) items.AddRange(_windStalkerStats);
+        if (string.Equals(_state.HeroTraits?.Hero.Id, "Wisdom_of_The_Gods", StringComparison.Ordinal))
+        {
+            items.AddRange(_wisdomStats);
+        }
+
+        return items;
+    }
+
     private IReadOnlyList<CalculatorStatValueViewModel> BuildHitItems()
     {
         bool showIrrelevant = IsShowingIrrelevantStats;
@@ -903,36 +947,6 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         {
             items.Add(_spellCritChanceStat);
             items.Add(_spellCritDamageStat);
-        }
-
-        if (_lastBurst is not null)
-        {
-            items.AddRange(_burstStats);
-        }
-
-        if (_lastSeething is not null)
-        {
-            items.AddRange(_seethingStats);
-        }
-
-        if (_lastRanger is { IsProjectileSkill: true })
-        {
-            items.AddRange(_rangerStats);
-        }
-
-        if (_lastLethalFlash is { IsProjectileSkill: true })
-        {
-            items.AddRange(_lethalFlashStats);
-        }
-
-        if (_lastZealot is { IsProjectileSkill: true })
-        {
-            items.AddRange(_zealotStats);
-        }
-
-        if (_lastWindStalker is { IsAttackSkill: true })
-        {
-            items.AddRange(_windStalkerStats);
         }
 
         if (_lastMultistrike is { IsEligible: true } && _multistrikeStat is not null)
@@ -1401,6 +1415,8 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         _dpsStat.SetName(result.Seething is not null || result.Ranger is { IsProjectileSkill: true } || result.LethalFlash is { IsProjectileSkill: true } || result.Zealot is { IsProjectileSkill: true } || result.WindStalker is { IsAttackSkill: true } ? "基础秒伤" : "秒伤");
         _statResults = result.StatResults;
         _specialDamage = result.SpecialDamage;
+        HeroAlgorithmStats = BuildHeroAlgorithmStats();
+        OnPropertyChanged(nameof(HeroAlgorithmTitle));
 
         AffixList = list;
         Tabs = list.Tabs

@@ -55,6 +55,8 @@ public static class BuildDataTransfer
         snapshot.Character.DeflectionStacks = state.DeflectionStacks;
         snapshot.Character.FortitudeStacks = state.FortitudeStacks;
         snapshot.Character.IsStationary = state.IsStationary;
+        snapshot.Character.UseManualHeat = state.UseManualHeat;
+        snapshot.Character.ManualHeatStacks = state.ManualHeatStacks;
         foreach (MemoryState memory in state.Memories.All)
         {
             snapshot.Character.Memories.Add(ToMemorySlotSnapshot(memory));
@@ -291,6 +293,8 @@ public static class BuildDataTransfer
         state.DeflectionStacks = snapshot.Character.DeflectionStacks;
         state.FortitudeStacks = snapshot.Character.FortitudeStacks;
         state.IsStationary = snapshot.Character.IsStationary;
+        state.UseManualHeat = snapshot.Character.UseManualHeat;
+        state.ManualHeatStacks = snapshot.Character.ManualHeatStacks;
 
         // 追忆（1 / 2 / 3 号槽 + 追忆复苏基础特性追忆 0 号槽）
         foreach (MemorySlotSnapshot memoryDto in snapshot.Character.Memories)
@@ -966,6 +970,12 @@ public sealed class CharacterSnapshot
 
     /// <summary>配置项：是否停止移动。</summary>
     public bool IsStationary { get; set; }
+
+    /// <summary>配置项·英雄独立变量：是否手动覆盖枪3有效升温层数。</summary>
+    public bool UseManualHeat { get; set; }
+
+    /// <summary>配置项·英雄独立变量：手动有效升温层数。</summary>
+    public double ManualHeatStacks { get; set; }
 }
 
 public sealed class MemorySlotSnapshot
