@@ -1524,3 +1524,10 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
 
 - `MainWindow.xaml` 增加 `WindowState="Maximized"`：程序打开即最大化铺满桌面工作区，保留系统标题栏（最小化/最大化/关闭按钮）与任务栏。原 `Width="1340" Height="840"` 作为还原尺寸保留（取消最大化后恢复 1340×840 居中）。
 
+## 39. 词条导出排除未加点天赋与未点亮特性（2026-12-28）
+
+- 用户要求：「导出词缀列表的时候，不需要导出未加点，未点亮的天赋和特性」。
+- `EffectiveAffixExporter` 移除 `AppendUnselectedHeroTraits` / `AppendUnselectedTalents`（及 `DescribeTraitState` 辅助方法）调用与实现：不再把 `HeroTraitSelection` 未点亮的互斥/等级不足/追忆未满足等特性分支、已选天赋板中 `PointsOf == 0` 的未加点节点以及未选中的核心天赋作为「不生效」行写入工作簿。
+- 天赋板中的已加点节点、核心天赋与已点亮英雄特性仍照常经 `BuildAffixList` 导出；其他不生效词条（契灵被替换节点与未解锁升阶奖励、未激活双生命运、未安装棱镜基础与校准、非主技能与其他技能辅助、神格超上限无效词条与复制方向、旧版独立冥王词缀）继续导出并标 `不生效`。
+- 同步更新「配置与技能选择」表统计说明与计算页「导出 Excel」按钮 ToolTip。`EffectiveAffixExportTests.ExportWorkbook_IncludesIneffectiveEntries_WithStatusAndReasonColumns`更新断言：给天赋板 1 个小型节点加点后断言已加点节点在导出中，而 0 点节点、未选核心天赋、未点亮特性分支均不在导出中，其他不生效来源断言保留。全量 **894 项**测试通过。
+

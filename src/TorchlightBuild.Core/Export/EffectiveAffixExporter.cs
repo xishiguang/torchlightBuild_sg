@@ -32,7 +32,7 @@ public sealed record EffectiveAffixExportSummary(
 /// 「计算」页导出所有词条（含不生效词条）到 Excel 的数据构建器（纯函数，不依赖 WPF，便于单元测试）。
 /// 词条来源 = <see cref="BuildAffixListBuilder.Build(BuildState)"/> 的全部非空词条（含装备 / 天赋 / 追忆 / 英雄特性 / 技能 / 神格 / 契灵 / 宿命 / 异度棱镜），
 /// 并额外补充本次模拟中已配置但因各种原因未生效、先前未导出的词条：
-/// 未点亮英雄特性、已选天赋板未加点节点与未选核心天赋、神格复制超上限无效词条与复制方向说明、
+/// 神格复制超上限无效词条与复制方向说明、
 /// 被命运替换的契灵原节点与未达升阶档位的升阶奖励、未激活双生命运、已选未安装棱镜的基础与校准词缀、
 /// 非当前主技能的其他主动/被动技能自身效果与其辅助槽效果（辅助只作用于所属技能），以及旧版独立冥王神格实例词缀。
 /// 每条词条用「生效状态」（生效 / 不生效）与「生效说明 / 不生效原因」两列标明，便于在 Excel 中筛选。
@@ -89,8 +89,6 @@ public static class EffectiveAffixExporter
         }
 
         // 2. 本次模拟已配置但不生效 / 先前未列入词缀总览的词条
-        AppendUnselectedHeroTraits(state, entries, seen);
-        AppendUnselectedTalents(state, entries, seen);
         AppendDivinityIneffective(state, entries, seen);
         AppendPactSpiritIneffective(state, entries, seen);
         AppendInactiveDestinies(state, entries, seen);
@@ -161,93 +159,6 @@ public static class EffectiveAffixExporter
     }
 
     // ==================== 不生效词条补充 ====================
-
-    private static void AppendUnselectedHeroTraits(BuildState state, List<Entry> entries, HashSet<string> seen)
-    {
-        HeroTraitSelection? selection = state.HeroTraits;
-        if (selection is null)
-        {
-            return;
-        }
-
-        foreach (HeroTrait trait in selection.Hero.Traits)
-        {
-            if (selection.IsActive(trait))
-            {
-                continue;
-            }
-
-            int rank = state.TraitRankFor(trait);
-            string text = string.Join("\n", trait.LinesAt(rank));
-            if (string.IsNullOrWhiteSpace(text))
-            {
-                continue;
-            }
-
-            string reason = DescribeTraitState(selection.GetState(trait), trait, selection);
-            TryAdd(entries, seen, new Entry(
-                CategorySelectedText, StatusIneffectiveText, "角色", "特性",
-                $"英雄特性 · {selection.Hero.DisplayName}（未点亮/未选择）",
-                $"未点亮 / 未选择的特性分支 · {reason}",
-                trait.IsBase ? "基础" : $"{trait.RequiredLevel} 级", $"Lv.{rank}", trait.Name, text,
-                "否", reason));
-        }
-    }
-
-    private static string DescribeTraitState(HeroTraitState state, HeroTrait trait, HeroTraitSelection selection)
-        => state switch
-        {
-            HeroTraitState.Available => trait.IsBase || !selection.Hero.IsTree
-                ? "同组互斥未选中（未激活）"
-                : "满足解锁条件但未点亮",
-            HeroTraitState.LevelLocked => $"角色等级不足（需求等级 {trait.RequiredLevel}，当前 {selection.CharacterLevel} 级）",
-            HeroTraitState.PrerequisiteLocked => "前置特性尚未点亮",
-            HeroTraitState.PointsExhausted => "特性天赋点不足（已用完）",
-            HeroTraitState.MemoryLocked => "未携带对应追忆，该需求等级组尚未激活",
-            _ => "未点亮 / 未选择",
-        };
-
-    private static void AppendUnselectedTalents(BuildState state, List<Entry> entries, HashSet<string> seen)
-    {
-        for (int slotNumber = 1; slotNumber <= TalentRules.SlotCount; slotNumber++)
-        {
-            if (state.Talents.GetSlot(slotNumber) is not { } allocation)
-            {
-                continue;
-            }
-
-            string sourceBadge = $"天赋板 {slotNumber}";
-            string itemTitle = $"天赋板 {slotNumber} · {allocation.Board.Name}";
-            foreach (TalentTreeNode node in allocation.Tree.Nodes)
-            {
-                int points = allocation.PointsOf(node.Id);
-                if (points > 0 || string.IsNullOrWhiteSpace(node.Description))
-                {
-                    continue;
-                }
-
-                TryAdd(entries, seen, new Entry(
-                    CategorySelectedText, StatusIneffectiveText, "天赋", sourceBadge, itemTitle,
-                    "已选天赋板中未加点的节点（不生效）",
-                    TalentTreeRules.KindName(node.Kind), $"0/{node.MaxPoints} 点", node.Name, node.Description,
-                    "否", "未投入天赋点（0 点）"));
-            }
-
-            foreach (TalentCoreNode core in allocation.Tree.CoreNodes)
-            {
-                if (allocation.IsCoreSelected(core.Id) || string.IsNullOrWhiteSpace(core.Description))
-                {
-                    continue;
-                }
-
-                TryAdd(entries, seen, new Entry(
-                    CategorySelectedText, StatusIneffectiveText, "天赋", sourceBadge, itemTitle,
-                    "已选天赋板中未选中的核心天赋（不生效）",
-                    "核心天赋", $"{core.RequiredPoints} 门槛", core.Name, core.Description,
-                    "否", "未选择该核心天赋（未激活）"));
-            }
-        }
-    }
 
     private static void AppendDivinityIneffective(BuildState state, List<Entry> entries, HashSet<string> seen)
     {
@@ -625,7 +536,7 @@ public static class EffectiveAffixExporter
 
         Add("词条统计", "全部导出词条数（含不生效）", summary.AllCount, "不含空槽位占位行");
         Add("词条统计", "生效词条数", summary.EffectiveCount, "可在「生效状态」列筛选");
-        Add("词条统计", "不生效词条数", summary.IneffectiveCount, "未点亮/未加点/被替换/未解锁/超上限/未安装/非主技能等作用域外词条");
+        Add("词条统计", "不生效词条数", summary.IneffectiveCount, "被替换/未解锁/超上限/未激活宿命/未安装/非主技能等作用域外词条");
         Add("词条统计", "选择词条数", summary.SelectedCount);
         Add("词条统计", "默认词条数", summary.DefaultCount);
         Add("词条统计", "词缀列表非空词条数（不含主技能/辅助及不生效补充行）", list.AffixCount);

@@ -175,13 +175,18 @@ public class EffectiveAffixExportTests
     {
         var state = new BuildState();
 
-        // 英雄：选择一名有多分支特性的英雄，未点亮分支应作为不生效导出
+        // 英雄：选择一名有多分支特性的英雄（未点亮分支不应导出）
         Hero hero = HeroDatabase.Default.Heroes.First(h => !h.IsTree && h.Traits.Count(t => !t.IsBase) > 1);
         state.HeroTraits = new HeroTraitSelection(hero, state.Level, state.IsMemoryCarried);
 
-        // 天赋：装入 1 块天赋板但不投入点数 → 节点与核心均不生效
+        // 天赋：装入 1 块天赋板，只给 1 个普通节点加点；其余未加点节点与未选核心天赋不应导出
         TalentBoard board = TalentDatabase.Default.Find("God_of_Might")!;
         state.Talents.SetBoard(1, board);
+        TalentBoardAllocation alloc = state.Talents.GetSlot(1)!;
+        TalentTreeNode? allocNode = alloc.Tree.Nodes
+            .Where(n => n.Kind == TalentNodeKind.Small && n.MaxPoints >= 3)
+            .FirstOrDefault(n => state.Talents.TryAllocate(1, n.Id, 32));
+        Assert.NotNull(allocNode);
 
         // 契灵：升阶档位设为 0，并在一个内环节点安装小型命运、在一个中环节点安装双生天命（仅 1 个未激活）
         PactSpiritDefinition spirit = PactSpiritDatabase.Default.Battle
@@ -253,11 +258,13 @@ public class EffectiveAffixExportTests
 
         bool HasRow(Func<string[], bool> predicate) => all.Rows.Any(r => predicate(r.ToArray()));
 
-        // 未点亮英雄特性
-        Assert.True(HasRow(r => r[2] == "不生效" && r[4] == "特性"), "未点亮英雄特性应标为不生效");
-        // 已选天赋板 0 点节点与未选核心天赋
-        Assert.True(HasRow(r => r[2] == "不生效" && r[3] == "天赋" && r[8].StartsWith("0/", StringComparison.Ordinal) && r[12].Contains("未投入天赋点")), "0 点天赋节点应标为不生效");
-        Assert.True(HasRow(r => r[2] == "不生效" && r[7] == "核心天赋" && r[12].Contains("未选择该核心天赋")), "未选核心天赋应标为不生效");
+        // 未点亮英雄特性不导出（已点亮的特性仍照常导出）
+        Assert.False(HasRow(r => r[2] == "不生效" && r[4] == "特性"), "未点亮英雄特性不应出现在导出中");
+        Assert.False(all.Rows.Any(r => r[5].Contains("未点亮/未选择")), "未点亮特性分组不应出现");
+        // 已选天赋板中 0 点未加点节点与未选核心天赋不导出，但已加点节点正常导出
+        Assert.False(HasRow(r => r[3] == "天赋" && r[8].StartsWith("0/", StringComparison.Ordinal)), "0 点未加点天赋节点不应出现在导出中");
+        Assert.False(all.Rows.Any(r => r[12].Contains("未投入天赋点") || r[12].Contains("未选择该核心天赋")), "不应包含未加点天赋或未选核心天赋");
+        Assert.True(HasRow(r => r[3] == "天赋" && r[9] == allocNode!.Name), "已加点天赋节点应正常导出");
         // 契灵：被命运替换的原节点 + 未达升阶档位奖励
         Assert.True(HasRow(r => r[2] == "不生效" && r[3] == "契灵" && r[12].Contains("已被命运") && r[12].Contains(smallDestiny.Name)), "被命运替换的原节点应标为不生效");
         Assert.True(HasRow(r => r[2] == "不生效" && r[3] == "契灵" && r[12].Contains("未解锁") && r[7].Contains("升阶")), "未解锁升阶奖励应标为不生效");
