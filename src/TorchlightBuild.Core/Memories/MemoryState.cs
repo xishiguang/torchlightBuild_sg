@@ -101,11 +101,22 @@ public sealed class MemoryState
     /// <summary>随机词条（2 条，按槽位先后）。</summary>
     public IReadOnlyList<MemoryAffixRef?> RandomAffixes => _random;
 
+    private IReadOnlyList<double> _revivalAffixRollValues = Array.Empty<double>();
+
     /// <summary>
-    /// 独立可选栏 1：追忆复苏词缀（最多 1 条；不占用原本 5 个词条位）。
+    /// 独立可选栏 1：追忆复苏词缀（最多 1 条；不占用原本 5 个词条位），始终为词缀库中对应 T 阶的规范定义（保留原始区间文本）。
     /// 仅作用于英雄追忆，最多只生效一条；带「英雄特性限定」的仅限对应英雄与基础特性生效并使用。
     /// </summary>
     public MemoryRevivalAffixDefinition? RevivalAffix { get; private set; }
+
+    /// <summary>
+    /// 当前复苏词缀各数值区间的 roll 值（与 <see cref="MemoryRevivalAffixDefinition.Ranges"/> 对齐；未装配或无数值区间时为空列表）。
+    /// 默认满值（各区间上限）。
+    /// </summary>
+    public IReadOnlyList<double> RevivalAffixRollValues => _revivalAffixRollValues;
+
+    /// <summary>当前复苏词缀按所选 roll 值渲染的效果文本（未装配时为空串）。</summary>
+    public string RevivalAffixEffectText => RevivalAffix?.EffectTextForRolls(_revivalAffixRollValues) ?? string.Empty;
 
     /// <summary>
     /// 独立可选栏 2：稀有 / 至臻追忆有概率获得的「+20% 基础属性加成」（不占用原本 5 个词条位）。
@@ -159,9 +170,27 @@ public sealed class MemoryState
         SyncBaseTier();
     }
 
-    /// <summary>设置 / 清空追忆复苏词缀可选栏（传 <c>null</c> 清空；不占用原本词条位，最多 1 条）。</summary>
-    public void SetRevivalAffix(MemoryRevivalAffixDefinition? definition)
-        => RevivalAffix = definition;
+    /// <summary>
+    /// 设置 / 清空追忆复苏词缀可选栏（传 <c>null</c> 清空并清空 roll 值；不占用原本词条位，最多 1 条）。
+    /// <paramref name="rollValues"/> 为各数值区间的 roll 值，未传或缺位时默认取该区间上限满值，越界自动钳制。
+    /// </summary>
+    public void SetRevivalAffix(MemoryRevivalAffixDefinition? definition, IReadOnlyList<double>? rollValues = null)
+    {
+        RevivalAffix = definition;
+        _revivalAffixRollValues = definition is null ? Array.Empty<double>() : definition.NormalizeRollValues(rollValues);
+    }
+
+    /// <summary>调整当前复苏词缀第 <paramref name="rangeIndex"/> 个数值区间的 roll 值（越界忽略；钳制到该区间范围）。</summary>
+    public void SetRevivalAffixRoll(int rangeIndex, double value)
+    {
+        if (RevivalAffix is null || rangeIndex < 0 || rangeIndex >= RevivalAffix.Ranges.Count)
+        {
+            return;
+        }
+
+        _revivalAffixRollValues = RevivalAffix.NormalizeRollValues(
+            _revivalAffixRollValues.Select((v, i) => i == rangeIndex ? value : v).ToArray());
+    }
 
     /// <summary>设置 / 清空「+20% 基础属性加成」可选栏（不占用原本词条位；仅稀有 / 至臻可选）。</summary>
     public void SetBaseAttributeBonus20(bool enabled)

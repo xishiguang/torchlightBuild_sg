@@ -1306,3 +1306,21 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
 - **结果**：未参与 **2091 条**（参与 3568 条）：追忆 114/234、通用词条 3/13（`AffixLibrary.CreateWithSeedData` 种子演示数据）、天赋 375/1014、装备 819/2534、高塔序列 53/111（高塔序列文本虽部分可解析但未接入自动词缀列表）、传奇装备 680/1670（固定 559/1437 + 随机候选 121/233）、追忆复苏 47/83（含 19 条英雄限定；其余 18 条英雄限定已通过专属开关或部分文本参与）。
 - **已排除的特殊实现复苏词条**：6 条「基础特性新增基础特性槽位」（`memory_revival.500101600/601/700/701/800/801`，经 `MemoryLoadout.BaseTraitSlotRevivalSource` 解锁 0 号槽；槽位数值缩放固定 `ArtificialMoonValueScale = 0.4` 未按词条区间 roll）；「先古憎恶」「目击星坠的荒原」「皇家军火库」3 条经 `HeroTraitSnapshot.SelectedRevivalAffixId` 进入专属计算（已用与单测一致的完整特性快照验证开启前后 `Compute` 输出不同）。
 - 本次仅新增/修改文档，未改代码与测试（全量测试仍为 816 项）。
+
+## 26. 追忆复苏选择器合并同类 T 阶与可选 roll 值（2026-12-28）
+
+- **需求**：追忆复苏词缀选择时参考装备词缀选择（`EquipmentAffixPickOptionViewModel`），把同类词条的不同 T 阶合并成一张候选卡，卡内选 T 阶并可选 roll 值。
+- **分组口径（Core）**：
+  - `MemoryRevivalAffixGroup`（`Core/Memories/MemoryRevivalAffixGroup.cs`）：「复苏词缀」按 `Type + "|" + id[..^1]`（modifier-id 去末位前缀）归族；「特殊随机词缀」各只有 T0 单档，按 `Type + "|" + id` 各自成组。不能按「数字替换为 # 的模板文本」分组——部分非区间固定数跨档不同（如麻痹 5 层 vs 1 层、腐蚀恶化 20% vs 15%/10%）会把同族拆散。
+  - `MemoryRevivalDatabase.Groups` 共 **60 组** = 复苏词缀 13 组（10 组 T1~T3 + 本源/奋进/守己「基础特性新增基础特性槽位」3 组 T1~T2，三者因 id 前缀不同互不混并）+ 特殊随机词缀 47 组；组内按 `Tier` 升序（由好到差），第 0 档默认选中；`GroupsForHero(heroName, baseTraitName)` 按英雄限定过滤组（同组各档 HeroLimitation 一致）。
+  - 词缀库（`AffixCatalog`）仍按 83 条原始定义收录，不受影响。
+- **区间解析与 roll 渲染（Core）**：
+  - `MemoryRevivalAffixDefinition` 新增 `Ranges`（正则 `\(...\)` 支持 en-dash `–`、`-`、`~`，含负数区间如 `(-60–-55)`，解析为 `EquipmentAffixRange` 并按括号后是否紧跟 `%` 标记 `Percent`）、`DefaultRollValues()`、`NormalizeRollValues(rollValues)`（对齐区间数、越界钳制到 [Min,Max]、非有限数/缺位取上限）、`EffectTextForRolls(rollValues)`（把整段 `(min–max)` 替换为所选数值，保留外部 `+` / `%`，未传默认满值）。注意原有 `MemoryAffixTier` 的区间正则只认 `[-~]` 不认 en-dash，故未直接复用其解析。
+- **状态与导入导出（Core）**：
+  - `MemoryState.RevivalAffix` 仍存词缀库中对应 T 阶的规范定义（`Id` 为该档 modifierId，`EffectText` 保留原始区间文本，因此 `SelectedRevivalAffixId` 专属开关、`BaseTraitSlotRevivalSource` 槽位解锁逻辑不变）；新增 `RevivalAffixRollValues`（对齐 `Ranges`）、`RevivalAffixEffectText`（按 roll 渲染）、`SetRevivalAffix(definition, rollValues = null)`（默认满值）与 `SetRevivalAffixRoll(rangeIndex, value)`；清空时同步清空 roll 值。
+  - `MemoryLoadout.SetRevivalAffix` 增加可选 `rollValues` 参数（传空词缀清槽逻辑不变）；`MemorySlotSnapshot` 新增 `RevivalRollValues`（`List<double>?`），`BuildDataTransfer` 导出/导入保留 roll 值，旧配置无该字段时默认满值。
+  - 不改 0 号槽数值缩放口径：仍固定 `ArtificialMoonValueScale = 0.4`（-60%），不随「基础特性新增基础特性槽位」的 roll 区间变化；也不改变复苏词缀进入 `BuildAffixList` / 计算的现有范围。
+- **界面与 ViewModel（App）**：
+  - 新增 `RevivalAffixPickOptionViewModel`（含 `RevivalAffixTierOption` 复用 `MemoryTierOptionViewModel`、roll 项 `RevivalAffixRollFieldViewModel` + `MemoryRollOptionViewModel`）：多档显示 T 阶下拉（`Label` = `T1 · 单行效果文本`，下拉项 `TextWrapping="Wrap"` 展示全文），单档特殊随机显示括号名 `Name`；波动区间右侧各出一个 roll 下拉（默认满值，切 T 阶时按原区间品质比例 `RatioForValue`/`ValueAt` 映射到新档，注意必须在更新 `_selectedTierOption` 前先取旧档区间计算比例）；下方 `SelectedTierText` 实时预览 roll 后效果，`MetaText` 显示档位数 / 英雄限定；「选择」按钮按当前 T 阶 + roll 值入槽。重开选择器时若某组包含当前已选 `Id`，自动回填该档位与当前 roll 值。
+  - `MemoryEditorViewModel.PickerCandidates` 改为 `IReadOnlyList<object>`：`CharacterView.xaml` 的 `ItemsControl` 去掉单一 `ItemTemplate`，改在 `ItemsControl.Resources` 放两个按 `DataType` 区分的 `DataTemplate`（`MemoryPickerCandidateViewModel` 原单行按钮模板、`RevivalAffixPickOptionViewModel` 族卡片模板）。选择器弹层宽 520→670、MaxHeight 360→520（父弹窗宽 700）；新增 `RevivalTierComboBoxStyle`（闭合单行省略，弹层项换行）。已选行 `RevivalAffixDetail` 改用 `memory.RevivalAffixEffectText`（roll 后文本），徽标仍显示 T 阶 / 英雄限定。
+- **测试**：新增 `MemoryRevivalTierMergeRollTests` 8 项（60 组构成与 83 条全覆盖、槽位三族不混并与英雄限定保留、`GroupsForHero` 英雄过滤与名称归一化、en-dash / 负数 / 多区间 roll 渲染与钳制、`MemoryState` roll 存取与清空、`SelectedRevivalAffixId` 与槽位解锁不受影响、BD 导入导出保留档位与 roll 且旧 JSON 默认满值）。全量 **835 项**（Debug / Release 通过），`dotnet build` 0 警告 0 错误。

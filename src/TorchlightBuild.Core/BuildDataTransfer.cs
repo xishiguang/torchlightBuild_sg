@@ -782,6 +782,7 @@ public static class BuildDataTransfer
             Inherent = ExportAffixArray(memory.InherentAffixes, MemoryRules.InherentAffixCount),
             Random = ExportAffixArray(memory.RandomAffixes, MemoryRules.RandomAffixCount),
             RevivalAffixId = memory.RevivalAffix?.Id,
+            RevivalRollValues = memory.RevivalAffix is null ? null : memory.RevivalAffixRollValues.ToList(),
         };
 
     private static void ApplyMemorySlot(
@@ -826,7 +827,7 @@ public static class BuildDataTransfer
             }
             else
             {
-                memory.SetRevivalAffix(revival);
+                memory.SetRevivalAffix(revival, memoryDto.RevivalRollValues);
             }
         }
     }
@@ -971,8 +972,11 @@ public sealed class MemorySlotSnapshot
     public List<MemoryAffixEntrySnapshot?>? Inherent { get; set; }
     public List<MemoryAffixEntrySnapshot?>? Random { get; set; }
 
-    /// <summary>该追忆装配的追忆复苏词缀 id；空表示未装配。</summary>
+    /// <summary>该追忆装配的追忆复苏词缀 id（对应具体 T 阶的 modifierId）；空表示未装配。</summary>
     public string? RevivalAffixId { get; set; }
+
+    /// <summary>复苏词缀各数值区间的 roll 值（与区间顺序对齐；为空时默认满值）。</summary>
+    public List<double>? RevivalRollValues { get; set; }
 }
 
 public sealed class MemoryAffixEntrySnapshot

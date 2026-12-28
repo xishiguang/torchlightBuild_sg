@@ -42,6 +42,7 @@ public sealed class MemoryRevivalDatabase
 
         RevivalAffixes = all.Where(item => item.Type == "复苏词缀").ToList();
         SpecialRandomAffixes = all.Where(item => item.Type == "特殊随机词缀").ToList();
+        Groups = MemoryRevivalAffixGroup.BuildGroups(all);
 
         _byId = new Dictionary<string, MemoryRevivalAffixDefinition>(StringComparer.Ordinal);
         foreach (MemoryRevivalAffixDefinition item in all)
@@ -62,6 +63,21 @@ public sealed class MemoryRevivalDatabase
 
     /// <summary>特殊随机词缀（47 条）。</summary>
     public IReadOnlyList<MemoryRevivalAffixDefinition> SpecialRandomAffixes { get; }
+
+    /// <summary>
+    /// 合并同类不同 T 阶后的词缀组（供角色页复苏词缀选择器使用，参考装备词缀族）：
+    /// 60 组 = 复苏词缀 13 组（10 组 T1~T3 + 本源 / 奋进 / 守己基础特性槽位 3 组 T1~T2）+ 特殊随机词缀 47 组（单档 T0）。
+    /// </summary>
+    public IReadOnlyList<MemoryRevivalAffixGroup> Groups { get; }
+
+    /// <summary>
+    /// 取指定英雄与基础特性可选的复苏词缀组（英雄限定词条仅对对应英雄 / 基础特性可用；同组各档位限定一致）。
+    /// <paramref name="heroName"/> 为空时返回全部组。
+    /// </summary>
+    public IReadOnlyList<MemoryRevivalAffixGroup> GroupsForHero(string? heroName, string? baseTraitName)
+        => string.IsNullOrEmpty(heroName)
+            ? Groups
+            : Groups.Where(g => MemoryRevivalRules.IsUsableBy(g.BestTier, heroName, baseTraitName)).ToList();
 
     /// <summary>帮助手册各标签页正文。</summary>
     public IReadOnlyList<HelpTextSection> HelpTexts { get; }
