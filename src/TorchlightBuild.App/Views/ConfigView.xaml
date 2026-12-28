@@ -193,6 +193,50 @@
                         </Grid>
                     </Border>
 
+                    <!-- 角色状态：偏斜 / 强硬（通用防御状态；后续在此继续补充） -->
+                    <Border Style="{StaticResource BlessingBlockStyle}" Margin="0">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,10">
+                                <Border Width="4" Height="15" CornerRadius="2" Background="{StaticResource Brush.Teal}" Margin="0,0,9,0" />
+                                <TextBlock Text="角色状态" FontSize="15" FontWeight="Bold" Foreground="{StaticResource Brush.TitleGold}" VerticalAlignment="Center" />
+                                <TextBlock Text="通用防御状态（编年史 Deflection / Fortitude）" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" Margin="12,0,0,0" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="14" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="偏斜" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
+                                        <TextBox Style="{StaticResource ConfigNumberBoxStyle}" Width="46" Padding="2,4" Margin="10,0,0,0"
+                                                 Text="{Binding DeflectionStacksText, UpdateSourceTrigger=PropertyChanged}"
+                                                 LostFocus="OnConfigInputLostFocus"
+                                                 AutomationProperties.Name="偏斜层数输入框"
+                                                 ToolTip="当前偏斜层数：每层使受到的击中伤害额外 -6%；基础层数上限 4、最大上限 10；受击时消耗全部偏斜层数" />
+                                        <TextBlock Text="层" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}" Margin="4,0,0,0" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding DeflectionSummaryText}" FontSize="11.5" Foreground="{StaticResource Brush.TextSecondary}"
+                                               TextWrapping="Wrap" Margin="0,6,0,0" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="强硬" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
+                                        <TextBox Style="{StaticResource ConfigNumberBoxStyle}" Width="46" Padding="2,4" Margin="10,0,0,0"
+                                                 Text="{Binding FortitudeStacksText, UpdateSourceTrigger=PropertyChanged}"
+                                                 LostFocus="OnConfigInputLostFocus"
+                                                 AutomationProperties.Name="强硬层数输入框"
+                                                 ToolTip="当前强硬层数：每层使受到的击中伤害额外 -5%，持续 10 秒；基础上限 3 层（装备 / 天赋可提高）" />
+                                        <TextBlock Text="层" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}" Margin="4,0,0,0" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding FortitudeSummaryText}" FontSize="11.5" Foreground="{StaticResource Brush.TextSecondary}"
+                                               TextWrapping="Wrap" Margin="0,6,0,0" />
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
                     <TextBlock Text="{Binding EffectSummaryText}" FontSize="12" Foreground="{StaticResource Brush.TextSecondary}"
                                TextWrapping="Wrap" Margin="2,12,2,0" />
                 </StackPanel>

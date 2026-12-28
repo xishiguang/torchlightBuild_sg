@@ -52,6 +52,8 @@ public static class BuildDataTransfer
         snapshot.Character.MissingLifePercent = state.MissingLifePercent;
         snapshot.Character.BerserkElapsedSeconds = state.BerserkElapsedSeconds;
         snapshot.Character.RecentRageGained = state.RecentRageGained;
+        snapshot.Character.DeflectionStacks = state.DeflectionStacks;
+        snapshot.Character.FortitudeStacks = state.FortitudeStacks;
         foreach (MemoryState memory in state.Memories.All)
         {
             snapshot.Character.Memories.Add(ToMemorySlotSnapshot(memory));
@@ -285,6 +287,8 @@ public static class BuildDataTransfer
         state.MissingLifePercent = snapshot.Character.MissingLifePercent;
         state.BerserkElapsedSeconds = snapshot.Character.BerserkElapsedSeconds;
         state.RecentRageGained = snapshot.Character.RecentRageGained;
+        state.DeflectionStacks = snapshot.Character.DeflectionStacks;
+        state.FortitudeStacks = snapshot.Character.FortitudeStacks;
 
         // 追忆（1 / 2 / 3 号槽 + 追忆复苏基础特性追忆 0 号槽）
         foreach (MemorySlotSnapshot memoryDto in snapshot.Character.Memories)
@@ -944,6 +948,12 @@ public sealed class CharacterSnapshot
 
     /// <summary>狂人2·怒影：最近 4 秒内获得的怒气。</summary>
     public double RecentRageGained { get; set; }
+
+    /// <summary>配置项：当前偏斜层数。</summary>
+    public int DeflectionStacks { get; set; }
+
+    /// <summary>配置项：当前强硬层数。</summary>
+    public int FortitudeStacks { get; set; }
 }
 
 public sealed class MemorySlotSnapshot

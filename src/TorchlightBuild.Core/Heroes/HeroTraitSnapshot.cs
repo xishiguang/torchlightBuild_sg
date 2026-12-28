@@ -54,6 +54,14 @@ public sealed record HeroTraitSnapshot(
 
     public bool IsRangerOfGlory => string.Equals(HeroId, "Ranger_of_Glory", StringComparison.Ordinal);
 
+    public bool IsLethalFlash => string.Equals(HeroId, "Lethal_Flash", StringComparison.Ordinal);
+
+    /// <summary>配置项：当前偏斜层数（通用防御状态）。</summary>
+    public int DeflectionStacks { get; init; }
+
+    /// <summary>配置项：当前强硬层数（通用防御状态）。</summary>
+    public int FortitudeStacks { get; init; }
+
     /// <summary>枪1：当前全部技能栏已装配的华贵辅助数量（包含主动 / 被动栏全部辅助槽）。</summary>
     public int MagnificentSupportCount { get; init; }
 
@@ -164,6 +172,8 @@ public sealed record HeroTraitSnapshot(
             BerserkElapsedSeconds = state.BerserkElapsedSeconds,
             RecentRageGained = state.RecentRageGained,
             SelectedRevivalAffixId = state.Memories.RevivedMemory?.RevivalAffix?.Id ?? string.Empty,
+            DeflectionStacks = state.DeflectionStacks,
+            FortitudeStacks = state.FortitudeStacks,
             MagnificentSupportCount = magnificentSupportCount,
             NobleSupportCount = nobleSupportCount,
             Sage = string.Equals(hero.Id, SageTraitCalculator.HeroId, StringComparison.Ordinal)

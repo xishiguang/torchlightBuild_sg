@@ -179,6 +179,30 @@ public enum CalcAffixStatRow
 
     /// <summary>输出 - 枪1·荣光游侠：追忆复苏「皇家军火库」的投射物速度 / 额外伤害汇总。</summary>
     RangerRevival,
+
+    /// <summary>输出 - 枪2·至暗掠影：最终秒伤（含弹药 / 特性倍率、装填与覆写状态）。</summary>
+    LethalFlashFinalDps,
+
+    /// <summary>输出 - 枪2·至暗掠影：英雄特性总伤害倍率（乘区）。</summary>
+    LethalFlashDamageMultiplier,
+
+    /// <summary>输出 - 枪2·至暗掠影：基础装填时间（秒，按投射物速度换算后）。</summary>
+    LethalFlashReloadTime,
+
+    /// <summary>输出 - 枪2·至暗掠影：每次装填的弹药数量。</summary>
+    LethalFlashReloadCount,
+
+    /// <summary>输出 - 枪2·至暗掠影：有效射击覆盖率（%，含自动装填循环）。</summary>
+    LethalFlashFireUptime,
+
+    /// <summary>输出 - 枪2·至暗掠影：词缀列表投射物速度净增益（%，供掠影弹匣换算）。</summary>
+    LethalFlashProjectileSpeed,
+
+    /// <summary>输出 - 枪2·至暗掠影（可泛用）：偏斜 / 强硬 / 向影而生减伤汇总。</summary>
+    LethalFlashDefense,
+
+    /// <summary>输出 - 枪2·至暗掠影：专属追忆复苏「潜入夜色」。</summary>
+    LethalFlashRevival,
 }
 
 /// <summary>统一词缀明细的加成类型（决定弹窗徽标文案、颜色与数值单位）。</summary>
@@ -392,9 +416,52 @@ public static class AffixStatCalculator
             or CalcAffixStatRow.RangerSpecialAmmoPerShot
             or CalcAffixStatRow.RangerRevival;
 
+    /// <summary>枪2·至暗掠影专用行由 <see cref="LethalFlashCalculator"/> 填充，不在通用词缀计算循环里生成。</summary>
+    public static bool IsLethalFlashStatRow(CalcAffixStatRow row)
+        => row is CalcAffixStatRow.LethalFlashFinalDps
+            or CalcAffixStatRow.LethalFlashDamageMultiplier
+            or CalcAffixStatRow.LethalFlashReloadTime
+            or CalcAffixStatRow.LethalFlashReloadCount
+            or CalcAffixStatRow.LethalFlashFireUptime
+            or CalcAffixStatRow.LethalFlashProjectileSpeed
+            or CalcAffixStatRow.LethalFlashDefense
+            or CalcAffixStatRow.LethalFlashRevival;
+
     /// <summary>所有由专项计算器填充、不由通用词缀循环生成的行。</summary>
     public static bool IsSpecialStatRow(CalcAffixStatRow row)
-        => IsBurstStatRow(row) || IsSeethingStatRow(row) || IsRangerStatRow(row);
+        => IsBurstStatRow(row) || IsSeethingStatRow(row) || IsRangerStatRow(row) || IsLethalFlashStatRow(row);
+
+    /// <summary>
+    /// 解析词缀列表中的投射物速度净增益（%）：(100 + 普通提高合计) × Π(1 + 额外提高%) − 100；
+    /// 供枪2「掠影弹匣」的装填速度 / 装填数量换算使用；不新增展示行。
+    /// </summary>
+    public static double CalculateProjectileSpeedPercent(BuildAffixList affixList)
+    {
+        ArgumentNullException.ThrowIfNull(affixList);
+        SegmentItem[] segments = MaterializeSegments(affixList, blessings: null, traitEffects: null);
+        var contributions = new List<StatAffixContribution>();
+        foreach (SegmentItem item in segments)
+        {
+            if (!item.Segment.Contains("投射物速度", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            foreach (Match m in ProjectileSpeedRegex.Matches(item.Segment))
+            {
+                if (!MatchGenericOtherStat(item.Segment, m, out double value, out bool isExtra) || value == 0)
+                {
+                    continue;
+                }
+
+                contributions.Add(CreateContribution(
+                    item, isExtra ? StatAffixContributionKind.Extra : StatAffixContributionKind.Percent, value));
+            }
+        }
+
+        AccumulateKinds(contributions, out _, out double pct, out double extraFactor, out _);
+        return (100 + pct) * extraFactor - 100;
+    }
 
     /// <summary>供配置页摘要快速读取「麻痹效果」行结果（仅解析该行，不做整表计算）；不叠加祝福 / 特性合成贡献。</summary>
     public static StatAffixResult CalculateParalysisEffect(BuildAffixList affixList)
@@ -468,6 +535,7 @@ public static class AffixStatCalculator
         Add(map, CalcAffixStatRow.SkillEffectDuration, traits.SkillEffectDurationPercent);
         Add(map, CalcAffixStatRow.DivineGiftCooldownRecoverySpeed, traits.DivineGiftCooldownRecoveryExtra);
         Add(map, CalcAffixStatRow.DamageReduction, traits.DamageReduction);
+        Add(map, CalcAffixStatRow.ProjectileCount, traits.ProjectileCountBonus);
     }
 
     /// <summary>构造已勾选祝福的基础效果合成贡献（供对应计算行并入普通百分比 / 额外乘区 / 减伤乘区）。</summary>
@@ -680,7 +748,7 @@ public static class AffixStatCalculator
                 row, "冷却回复速度", segments, CooldownRecoverySpeedRegex, HasCooldownRecoverySpeedText, CooldownRecoverySpeedCapRegex),
             CalcAffixStatRow.DivineGiftCooldownRecoverySpeed => CalcOtherPercentRow(
                 row, "神赐冷却回复速度", segments, DivineGiftCooldownRecoverySpeedRegex, HasDivineGiftCooldownRecoverySpeedText, DivineGiftCooldownRecoverySpeedCapRegex, additional: additional),
-            CalcAffixStatRow.ProjectileCount => CalcProjectileCountRow(segments, selectedSkill, selectedSkillLevel),
+            CalcAffixStatRow.ProjectileCount => CalcProjectileCountRow(segments, selectedSkill, selectedSkillLevel, additional),
             CalcAffixStatRow.FrostbiteEffect => CalcOtherPercentRow(
                 row, "冰结效果", segments, FrostbiteEffectRegex, HasFrostbiteEffectText, FrostbiteEffectCapRegex, MatchFrostbiteEffect),
             CalcAffixStatRow.FrostbiteValue => CalcFrostbiteValueRow(segments),
@@ -1232,7 +1300,8 @@ public static class AffixStatCalculator
     /// 行值 = 实际投射物数量 − 技能基础投射物数量（只展示词缀增量），实际数量写入 <see cref="StatAffixResult.ActualValue"/>。
     /// </summary>
     private static StatAffixResult CalcProjectileCountRow(
-        SegmentItem[] segments, Skill? selectedSkill, int selectedSkillLevel)
+        SegmentItem[] segments, Skill? selectedSkill, int selectedSkillLevel,
+        IReadOnlyList<StatAffixContribution>? additional = null)
     {
         var contributions = new List<StatAffixContribution>();
         foreach (SegmentItem item in segments)
@@ -1247,6 +1316,11 @@ public static class AffixStatCalculator
 
                 contributions.Add(CreateContribution(item, StatAffixContributionKind.Flat, value));
             }
+        }
+
+        if (additional is { Count: > 0 })
+        {
+            contributions.AddRange(additional.Where(c => c.Kind == StatAffixContributionKind.Flat));
         }
 
         double baseCount = 1;
@@ -1693,6 +1767,11 @@ public static class AffixStatCalculator
         @"^\s*(?<v>\d+(?:\.\d+)?)\s*暴击值\s*$", RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     // 「该装备攻击速度」（武器局部）/「攻击速度」/「攻击与施法速度」/「攻击和施法速度」百分比
+    /// <summary>投射物速度百分比：兼容「+12% 投射物速度」「额外 +20% 攻击直射投射物速度」等写法。</summary>
+    private static readonly Regex ProjectileSpeedRegex = new(
+        @"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*(?<pct>%)\s*(?<label>(?:[\u4e00-\u9fff]{0,8})?投射物速度)(?![\u4e00-\u9fff])",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
     private static readonly Regex AttackSpeedPercentRegex = new(
         @"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*(?<pct>%)\s*(?<label>该装备攻击速度|攻击[与和]施法速度|攻击速度)(?![\u4e00-\u9fff])",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);

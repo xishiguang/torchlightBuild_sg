@@ -167,6 +167,18 @@ public static class GameConstants
     /// <summary>返还间隔基础值：0.5 秒（生命返还与护盾返还的间隔独立）。</summary>
     public const double RegainIntervalSeconds = 0.5;
 
+    // ---------- 配置项：角色状态 · 偏斜 / 强硬（2026-12-28 用户确认，编年史 Deflection / Fortitude） ----------
+
+    /// <summary>偏斜：每层使受到的击中伤害额外降低 6%；基础层数上限 4，最大上限 10。</summary>
+    public const double DeflectionDamageReductionPerStackPercent = 6.0;
+    public const int DeflectionBaseMaxStacks = 4;
+    public const int DeflectionAbsoluteMaxStacks = 10;
+
+    /// <summary>强硬：每层使受到的击中伤害额外降低 5%，持续 10 秒；基础层数上限 3。</summary>
+    public const double FortitudeDamageReductionPerStackPercent = 5.0;
+    public const int FortitudeBaseMaxStacks = 3;
+    public const double FortitudeDurationSeconds = 10.0;
+
     // ---------- 配置项：伤害幸运 / 伤害特别幸运（2026-12-27 用户口径） ----------
 
     /// <summary>伤害幸运：伤害随机值 roll 两次取较高值 → 均匀分布区间 [下限, 上限] 期望 = 下限 + 2/3 × (上限 − 下限)。</summary>

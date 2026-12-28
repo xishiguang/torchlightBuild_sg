@@ -27,6 +27,8 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
     private string _monsterArmorText;
     private string _monsterResistanceText;
     private string _monsterParalysisStacksText;
+    private string _deflectionStacksText;
+    private string _fortitudeStacksText;
     private double _paralysisEffectNetPercent;
     private int _focusCap;
     private int _tenacityCap;
@@ -62,6 +64,8 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         _monsterArmorText = FormatNumber(_state.MonsterArmor);
         _monsterResistanceText = FormatNumber(_state.MonsterResistancePercent);
         _monsterParalysisStacksText = _state.MonsterParalysisStacks.ToString(CultureInfo.InvariantCulture);
+        _deflectionStacksText = _state.DeflectionStacks.ToString(CultureInfo.InvariantCulture);
+        _fortitudeStacksText = _state.FortitudeStacks.ToString(CultureInfo.InvariantCulture);
         RefreshLuckLock();
         _state.PropertyChanged += OnStateChanged;
     }
@@ -277,6 +281,76 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
     public string AgilityEffectSummary => _state.IsAgilityBlessingEnabled
         ? $"生效：+{FormatNumber(GameConstants.AgilityBlessingSpeedPerStackPercent * _state.AgilityBlessingStacks)}% 攻击和施法速度，额外 +{FormatNumber(GameConstants.AgilityBlessingExtraDamagePerStackPercent * _state.AgilityBlessingStacks)}% 伤害"
         : $"勾选后每层 +{FormatNumber(GameConstants.AgilityBlessingSpeedPerStackPercent)}% 攻击和施法速度、额外 +{FormatNumber(GameConstants.AgilityBlessingExtraDamagePerStackPercent)}% 伤害";
+
+        // ==================== 角色状态（偏斜 / 强硬） ====================
+
+    public string DeflectionStacksText
+    {
+        get => _deflectionStacksText;
+        set
+        {
+            string text = value ?? string.Empty;
+            if (!SetProperty(ref _deflectionStacksText, text))
+            {
+                return;
+            }
+
+            if (TryParseNonNegativeInt(text, out int n))
+            {
+                int clamped = Math.Clamp(n, 0, GameConstants.DeflectionAbsoluteMaxStacks);
+                if (_state.DeflectionStacks != clamped)
+                {
+                    _state.DeflectionStacks = clamped;
+                }
+
+                if (clamped != n)
+                {
+                    _deflectionStacksText = clamped.ToString(CultureInfo.InvariantCulture);
+                    OnPropertyChanged(nameof(DeflectionStacksText));
+                }
+
+                OnPropertyChanged(nameof(DeflectionSummaryText));
+            }
+        }
+    }
+
+    public string FortitudeStacksText
+    {
+        get => _fortitudeStacksText;
+        set
+        {
+            string text = value ?? string.Empty;
+            if (!SetProperty(ref _fortitudeStacksText, text))
+            {
+                return;
+            }
+
+            if (TryParseNonNegativeInt(text, out int n))
+            {
+                int clamped = Math.Clamp(n, 0, 20);
+                if (_state.FortitudeStacks != clamped)
+                {
+                    _state.FortitudeStacks = clamped;
+                }
+
+                if (clamped != n)
+                {
+                    _fortitudeStacksText = clamped.ToString(CultureInfo.InvariantCulture);
+                    OnPropertyChanged(nameof(FortitudeStacksText));
+                }
+
+                OnPropertyChanged(nameof(FortitudeSummaryText));
+            }
+        }
+    }
+
+    public string DeflectionSummaryText => _state.DeflectionStacks > 0
+        ? $"当前 {_state.DeflectionStacks} 层：受到的击中伤害额外 -{FormatNumber(_state.DeflectionStacks * GameConstants.DeflectionDamageReductionPerStackPercent)}%；受击时消耗全部层数；基础上限 {GameConstants.DeflectionBaseMaxStacks} 层，最大 {GameConstants.DeflectionAbsoluteMaxStacks} 层"
+        : $"每层使受到的击中伤害额外 -{FormatNumber(GameConstants.DeflectionDamageReductionPerStackPercent)}%；受击时消耗全部层数；基础上限 {GameConstants.DeflectionBaseMaxStacks} 层，最大 {GameConstants.DeflectionAbsoluteMaxStacks} 层";
+
+    public string FortitudeSummaryText => _state.FortitudeStacks > 0
+        ? $"当前 {_state.FortitudeStacks} 层：受到的击中伤害额外 -{FormatNumber(_state.FortitudeStacks * GameConstants.FortitudeDamageReductionPerStackPercent)}%；持续 {GameConstants.FortitudeDurationSeconds:0} 秒；基础上限 {GameConstants.FortitudeBaseMaxStacks} 层（装备 / 天赋可提高）"
+        : $"每层使受到的击中伤害额外 -{FormatNumber(GameConstants.FortitudeDamageReductionPerStackPercent)}%，持续 {GameConstants.FortitudeDurationSeconds:0} 秒；基础上限 {GameConstants.FortitudeBaseMaxStacks} 层（装备 / 天赋可提高）";
 
     // ==================== 神赐（英雄特性：众神之伟智） ====================
 
@@ -730,6 +804,32 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
             }
 
             OnPropertyChanged(nameof(DivineGiftSummaryText));
+            return;
+        }
+
+        if (e.PropertyName is nameof(BuildState.DeflectionStacks))
+        {
+            string next = _state.DeflectionStacks.ToString(CultureInfo.InvariantCulture);
+            if (!string.Equals(_deflectionStacksText, next, StringComparison.Ordinal))
+            {
+                _deflectionStacksText = next;
+                OnPropertyChanged(nameof(DeflectionStacksText));
+            }
+
+            OnPropertyChanged(nameof(DeflectionSummaryText));
+            return;
+        }
+
+        if (e.PropertyName is nameof(BuildState.FortitudeStacks))
+        {
+            string next = _state.FortitudeStacks.ToString(CultureInfo.InvariantCulture);
+            if (!string.Equals(_fortitudeStacksText, next, StringComparison.Ordinal))
+            {
+                _fortitudeStacksText = next;
+                OnPropertyChanged(nameof(FortitudeStacksText));
+            }
+
+            OnPropertyChanged(nameof(FortitudeSummaryText));
             return;
         }
 

@@ -41,6 +41,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private BurstSkillCalculationResult? _lastBurst;
     private SeethingSpiritCalculationResult? _lastSeething;
     private RangerOfGloryCalculationResult? _lastRanger;
+    private LethalFlashCalculationResult? _lastLethalFlash;
     private bool _isDetailOpen;
     private string _detailTitle = string.Empty;
     private Brush _detailAccentBrush = new SolidColorBrush(Colors.Transparent);
@@ -89,6 +90,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private readonly List<CalculatorStatValueViewModel> _burstStats = new();
     private readonly List<CalculatorStatValueViewModel> _seethingStats = new();
     private readonly List<CalculatorStatValueViewModel> _rangerStats = new();
+    private readonly List<CalculatorStatValueViewModel> _lethalFlashStats = new();
     private readonly Dictionary<DetailStatKind, CalculatorStatValueViewModel> _linkedStatVms = new();
     private IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> _statResults = new Dictionary<CalcAffixStatRow, StatAffixResult>();
 
@@ -150,6 +152,14 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         [DetailStatKind.RangerFireUptime] = CalcAffixStatRow.RangerFireUptime,
         [DetailStatKind.RangerSpecialAmmoPerShot] = CalcAffixStatRow.RangerSpecialAmmoPerShot,
         [DetailStatKind.RangerRevival] = CalcAffixStatRow.RangerRevival,
+        [DetailStatKind.LethalFlashFinalDps] = CalcAffixStatRow.LethalFlashFinalDps,
+        [DetailStatKind.LethalFlashDamageMultiplier] = CalcAffixStatRow.LethalFlashDamageMultiplier,
+        [DetailStatKind.LethalFlashReloadTime] = CalcAffixStatRow.LethalFlashReloadTime,
+        [DetailStatKind.LethalFlashReloadCount] = CalcAffixStatRow.LethalFlashReloadCount,
+        [DetailStatKind.LethalFlashFireUptime] = CalcAffixStatRow.LethalFlashFireUptime,
+        [DetailStatKind.LethalFlashProjectileSpeed] = CalcAffixStatRow.LethalFlashProjectileSpeed,
+        [DetailStatKind.LethalFlashDefense] = CalcAffixStatRow.LethalFlashDefense,
+        [DetailStatKind.LethalFlashRevival] = CalcAffixStatRow.LethalFlashRevival,
     };
     private IReadOnlyList<CalculatorSkillOptionViewModel> _skillOptions = Array.Empty<CalculatorSkillOptionViewModel>();
     private CalculatorSkillOptionViewModel? _selectedSkill;
@@ -282,6 +292,14 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         _rangerStats.Add(LinkedStat(DetailStatKind.RangerFireUptime, "有效射击覆盖率", "#7C8CFF", "普通射击装填停顿 + 魔术射击期间 100% 射击"));
         _rangerStats.Add(LinkedStat(DetailStatKind.RangerSpecialAmmoPerShot, "每发特殊弹药期望", "#E8A33D", "普通射击 1 枚弹药/次、魔术射击 3 枚/次（倾泻时全部弹匣 6 枚），按特殊弹药装填几率折算"));
         _rangerStats.Add(LinkedStat(DetailStatKind.RangerRevival, "追忆复苏·皇家军火库", "#F5BE55", "每激活一个华贵辅助 +50% 投射物速度（上限 150%），每激活一个崇高辅助额外 +10% 投射物伤害（上限 30%）"));
+        _lethalFlashStats.Add(LinkedStat(DetailStatKind.LethalFlashFinalDps, "枪2·最终秒伤", "#F27A4A", "枪2最终秒伤：本体基础秒伤 × 特性倍率 × 自动装填循环有效射击覆盖率"));
+        _lethalFlashStats.Add(LinkedStat(DetailStatKind.LethalFlashDamageMultiplier, "枪2·特性倍率", "#F5BE55", "消耗弹药、掠影弹匣、衔尾恶蛇 / 绝境迫近、掷地无声 / 向影而生、潜入夜色与 Lv5 散射的乘区"));
+        _lethalFlashStats.Add(LinkedStat(DetailStatKind.LethalFlashReloadTime, "装填时间", "#58C6FF", "0.6 秒 ÷（1 + 掠影弹匣按投射物速度换算的装填速度）；射击会打断装填，始终自动装填"));
+        _lethalFlashStats.Add(LinkedStat(DetailStatKind.LethalFlashReloadCount, "每次装填数量", "#7C8CFF", "基础 2 发 + 掠影弹匣每 70% 投射物速度 +1 发"));
+        _lethalFlashStats.Add(LinkedStat(DetailStatKind.LethalFlashFireUptime, "有效射击覆盖率", "#58D6A4", "自动装填循环：攻击间隔足够则 100%，否则按 装填数量 ÷（装填数量 + 装填时间 × 攻速）折算"));
+        _lethalFlashStats.Add(LinkedStat(DetailStatKind.LethalFlashProjectileSpeed, "投射物速度", "#58D6A4", "词缀列表投射物速度净增益（含普通与额外乘区），供掠影弹匣换算"));
+        _lethalFlashStats.Add(LinkedStat(DetailStatKind.LethalFlashDefense, "偏斜·强硬防御", "#58C6FF", "偏斜每层 -6% 击中伤害、强硬每层 -5% 持续 10 秒，向影而生无偏斜时额外 -X% 受到伤害"));
+        _lethalFlashStats.Add(LinkedStat(DetailStatKind.LethalFlashRevival, "追忆复苏·潜入夜色", "#F5BE55", "偏斜上限 +2；受击不再消耗偏斜但只持续 3 秒；拥有偏斜时额外 +20% 投射物伤害"));
         _attackSpeedStat = LinkedStat(DetailStatKind.AttackSpeed, "每秒攻击速度", "#7C8CFF", "每秒攻击速度 = 武器基础攻击速度（武器1 固有「攻击速度」，为空取武器2）×（1 + 攻击速度提高%）× 额外乘区（攻击技能用）");
         _attackCritChanceStat = LinkedStat(DetailStatKind.AttackCritChance, "攻击暴击率", "#F2C94C", "攻击暴击率：由（武器固有暴击值 + 固定攻击/通用暴击值）×（1+暴击值提高%）÷ 100 换算（上限 100%）");
         _attackCritDamageStat = LinkedStat(DetailStatKind.AttackCritDamage, "攻击暴击伤害", "#F2994A", "攻击暴击伤害：基础 150% + 攻击/通用暴击伤害词缀百分点");
@@ -863,6 +881,11 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             items.AddRange(_rangerStats);
         }
 
+        if (_lastLethalFlash is { IsProjectileSkill: true })
+        {
+            items.AddRange(_lethalFlashStats);
+        }
+
         return items;
     }
 
@@ -1151,6 +1174,14 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         RangerFireUptime,
         RangerSpecialAmmoPerShot,
         RangerRevival,
+        LethalFlashFinalDps,
+        LethalFlashDamageMultiplier,
+        LethalFlashReloadTime,
+        LethalFlashReloadCount,
+        LethalFlashFireUptime,
+        LethalFlashProjectileSpeed,
+        LethalFlashDefense,
+        LethalFlashRevival,
     }
 
     private static bool TryGetBaseFlatIndex(DetailStatKind kind, out int index)
@@ -1293,7 +1324,8 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         _lastBurst = result.Burst;
         _lastSeething = result.Seething;
         _lastRanger = result.Ranger;
-        _dpsStat.SetName(result.Seething is not null || result.Ranger is { IsProjectileSkill: true } ? "基础秒伤" : "秒伤");
+        _lastLethalFlash = result.LethalFlash;
+        _dpsStat.SetName(result.Seething is not null || result.Ranger is { IsProjectileSkill: true } || result.LethalFlash is { IsProjectileSkill: true } ? "基础秒伤" : "秒伤");
         _statResults = result.StatResults;
         _specialDamage = result.SpecialDamage;
 

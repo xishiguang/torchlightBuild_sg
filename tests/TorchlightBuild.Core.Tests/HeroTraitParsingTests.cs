@@ -93,4 +93,29 @@ public class HeroTraitParsingTests
         Assert.DoesNotContain(stats[CalcAffixStatRow.SkillRange].Contributions,
             c => c.ItemTitle.Contains("英雄特性 · 圣枪", StringComparison.Ordinal));
     }
+
+    [Fact]
+    public void LethalFlash_Trait_Text_OnlyUses_Intended_Contributions()
+    {
+        var state = new BuildState { SelectedHeroId = "Lethal_Flash" };
+        Hero hero = HeroDatabase.Default.Find("Lethal_Flash")!;
+        var selection = new HeroTraitSelection(hero, 90, state.IsMemoryCarried);
+        selection.SelectDefaults();
+        state.HeroTraits = selection;
+
+        BuildAffixList list = BuildAffixListBuilder.Build(state);
+        BuildAffixGroup traitGroup = Assert.Single(list.Groups, g => g.SourceBadge == "特性");
+        Assert.Contains(traitGroup.Lines, l => l.Text.Contains("初始弹匣容量", StringComparison.Ordinal));
+        Assert.All(traitGroup.Lines, l => Assert.False(l.IncludeInCalculation));
+
+        IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats =
+            AffixStatCalculator.Calculate(state, list);
+
+        Assert.DoesNotContain(stats[CalcAffixStatRow.DamageBonus].Contributions,
+            c => c.ItemTitle.Contains("英雄特性 · 圣枪", StringComparison.Ordinal));
+        Assert.DoesNotContain(stats[CalcAffixStatRow.AttackSpeed].Contributions,
+            c => c.ItemTitle.Contains("英雄特性 · 圣枪", StringComparison.Ordinal));
+        Assert.DoesNotContain(stats[CalcAffixStatRow.SkillRange].Contributions,
+            c => c.ItemTitle.Contains("英雄特性 · 圣枪", StringComparison.Ordinal));
+    }
 }

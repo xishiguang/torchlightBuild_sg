@@ -6,11 +6,11 @@ namespace TorchlightBuild.Core.Tests;
 public class HeroImplementationTests
 {
     [Fact]
-    public void Anger_Ranger_Seething_And_WisdomOfTheGods_Are_Marked_Implemented()
+    public void Anger_Ranger_LethalFlash_Seething_And_WisdomOfTheGods_Are_Marked_Implemented()
     {
         HeroDatabase db = HeroDatabase.Default;
 
-        Assert.Equal(new[] { "Anger", "Ranger_of_Glory", "Seething_Silhouette", "Wisdom_of_The_Gods" }, HeroImplementation.ImplementedHeroIds.OrderBy(id => id, StringComparer.Ordinal));
+        Assert.Equal(new[] { "Anger", "Lethal_Flash", "Ranger_of_Glory", "Seething_Silhouette", "Wisdom_of_The_Gods" }, HeroImplementation.ImplementedHeroIds.OrderBy(id => id, StringComparer.Ordinal));
         foreach (string id in HeroImplementation.ImplementedHeroIds)
         {
             Assert.NotNull(db.Find(id));
@@ -23,6 +23,10 @@ public class HeroImplementationTests
         Hero ranger = db.Find("Ranger_of_Glory")!;
         Assert.True(HeroImplementation.IsImplemented(ranger));
         Assert.Equal("已完成", HeroImplementation.LabelFor(ranger));
+
+        Hero lethal = db.Find("Lethal_Flash")!;
+        Assert.True(HeroImplementation.IsImplemented(lethal));
+        Assert.Equal("已完成", HeroImplementation.LabelFor(lethal));
 
         Hero seething = db.Find("Seething_Silhouette")!;
         Assert.True(HeroImplementation.IsImplemented(seething));
@@ -40,8 +44,8 @@ public class HeroImplementationTests
 
         List<Hero> others = db.Heroes.Where(h => !HeroImplementation.IsImplemented(h)).ToList();
 
-        Assert.Equal(24, others.Count);
-        Assert.DoesNotContain(others, h => h.Id is "Anger" or "Ranger_of_Glory" or "Seething_Silhouette" or "Wisdom_of_The_Gods");
+        Assert.Equal(23, others.Count);
+        Assert.DoesNotContain(others, h => h.Id is "Anger" or "Lethal_Flash" or "Ranger_of_Glory" or "Seething_Silhouette" or "Wisdom_of_The_Gods");
         Assert.All(others, h => Assert.Equal("未实现", HeroImplementation.LabelFor(h)));
     }
 

@@ -54,7 +54,8 @@ public sealed record CalculatorComputationResult(
     SkillShotProfile? Shot = null,
     BurstSkillCalculationResult? Burst = null,
     SeethingSpiritCalculationResult? Seething = null,
-    RangerOfGloryCalculationResult? Ranger = null);
+    RangerOfGloryCalculationResult? Ranger = null,
+    LethalFlashCalculationResult? LethalFlash = null);
 
 /// <summary>组合各专项计算器的一次性纯函数入口（供「计算」页后台任务调用）。</summary>
 public static class CalculatorComputation
@@ -160,6 +161,7 @@ public static class CalculatorComputation
 
         SeethingSpiritCalculationResult? seething = null;
         RangerOfGloryCalculationResult? ranger = null;
+        LethalFlashCalculationResult? lethalFlash = null;
         if (input.HeroTraits?.IsSeethingSilhouette == true)
         {
             seething = SeethingSpiritCalculator.Calculate(
@@ -190,6 +192,21 @@ public static class CalculatorComputation
             }
         }
 
+        if (input.HeroTraits?.IsLethalFlash == true)
+        {
+            lethalFlash = LethalFlashCalculator.Calculate(input.HeroTraits, dps, input.SelectedSkill, list);
+            if (lethalFlash.Rows.Count > 0)
+            {
+                var mergedLethal = new Dictionary<CalcAffixStatRow, StatAffixResult>(combinedStats);
+                foreach ((CalcAffixStatRow row, StatAffixResult value) in lethalFlash.Rows)
+                {
+                    mergedLethal[row] = value;
+                }
+
+                combinedStats = mergedLethal;
+            }
+        }
+
         return new CalculatorComputationResult(
             list,
             OutputRowVisibility.DetectSpecialDamage(list),
@@ -208,6 +225,7 @@ public static class CalculatorComputation
             shot,
             burst,
             seething,
-            ranger);
+            ranger,
+            lethalFlash);
     }
 }
