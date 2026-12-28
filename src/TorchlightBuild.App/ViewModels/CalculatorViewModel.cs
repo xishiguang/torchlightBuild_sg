@@ -67,6 +67,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private string _detailResultSubText = "四舍五入取整";
     private string _detailEmptyHint = string.Empty;
     private IReadOnlyList<AffixContributionDetailViewModel> _detailContributions = Array.Empty<AffixContributionDetailViewModel>();
+    private IReadOnlyList<DetailContributionGroupViewModel> _detailContributionGroups = Array.Empty<DetailContributionGroupViewModel>();
     private IReadOnlyList<DpsElementRowViewModel> _dpsElementRows = Array.Empty<DpsElementRowViewModel>();
     private BuildAffixList _affixList = BuildAffixList.Empty;
     private IReadOnlyList<AffixTabViewModel> _tabs = Array.Empty<AffixTabViewModel>();
@@ -1055,6 +1056,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         {
             if (SetProperty(ref _isDetailOpen, value) && value)
             {
+                _detailContributionGroups = Array.Empty<DetailContributionGroupViewModel>();
                 RefreshDetailContent();
             }
         }
@@ -1171,6 +1173,42 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     }
 
     public bool HasNoDetailContributions => DetailContributions.Count == 0;
+
+    /// <summary>计算明细底部列表：按同类（KindLabel）合并后的分组行，每组显示合并数值并支持点击展开来源明细。</summary>
+    public IReadOnlyList<DetailContributionGroupViewModel> DetailContributionGroups
+    {
+        get => _detailContributionGroups;
+        private set
+        {
+            if (SetProperty(ref _detailContributionGroups, value))
+            {
+                OnPropertyChanged(nameof(HasDetailContributionGroups));
+            }
+        }
+    }
+
+    public bool HasDetailContributionGroups => DetailContributionGroups.Count > 0;
+
+    /// <summary>把平铺的来源词条按类别（KindLabel）合并为分组行；保留刷新前已展开的分组键。</summary>
+    private void SetDetailContributions(IEnumerable<AffixContributionDetailViewModel> source, string? overrideGroupLabel = null)
+    {
+        var items = source.ToList();
+        DetailContributions = items;
+        var expandedKeys = new HashSet<string>(
+            _detailContributionGroups.Where(g => g.IsExpanded).Select(g => g.GroupKey),
+            StringComparer.Ordinal);
+
+        var groups = items
+            .GroupBy(i => overrideGroupLabel
+                ?? (string.IsNullOrWhiteSpace(i.KindLabel) ? "词缀" : i.KindLabel), StringComparer.Ordinal)
+            .Select(g => new DetailContributionGroupViewModel(
+                g.Key,
+                g.First().KindBrush,
+                g.ToList(),
+                initialExpanded: expandedKeys.Contains(g.Key)))
+            .ToList();
+        DetailContributionGroups = groups;
+    }
 
     /// <summary>秒伤明细专属：逐元素秒伤行（元素 / 基础点伤 / 元素增伤 / 额外乘区 / 承伤系数 / 秒伤）；仅打开「秒伤」明细时非空。</summary>
     public IReadOnlyList<DpsElementRowViewModel> DpsElementRows
@@ -1362,10 +1400,11 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         _openDetailKind = kind;
         if (!IsDetailOpen)
         {
-            IsDetailOpen = true; // IsDetailOpen setter 在打开时执行一次 RefreshDetailContent
+            IsDetailOpen = true; // IsDetailOpen setter 在打开时执行一次 RefreshDetailContent（默认全收起）
         }
         else
         {
+            _detailContributionGroups = Array.Empty<DetailContributionGroupViewModel>();
             RefreshDetailContent();
         }
     }
@@ -1654,7 +1693,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             }
         }
 
-        DetailContributions = items;
+        SetDetailContributions(items);
     }
 
     /// <summary>
@@ -1690,7 +1729,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             DetailFormulaHint = "公式：秒伤 = Σ 各元素 [ 基础点伤 × 速度 ×（1 + 普通增伤% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 ]。";
             DetailEmptyHint = dps?.EmptyHint ?? "未选择技能：请在上方「选择技能」中选择技能栏已配置的主动技能。";
             DpsElementRows = Array.Empty<DpsElementRowViewModel>();
-            DetailContributions = Array.Empty<AffixContributionDetailViewModel>();
+            SetDetailContributions(Array.Empty<AffixContributionDetailViewModel>());
             return;
         }
 
@@ -1987,7 +2026,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             }
         }
 
-        DetailContributions = items;
+        SetDetailContributions(items);
     }
 
     private void RefreshDetailContent()
@@ -2029,7 +2068,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             DetailResultText = life.RoundedMaxLife.ToString(CultureInfo.InvariantCulture);
             DetailFormulaHint = "公式：最终生命 = 基础值合计 ×（1 + 百分比合计 ÷ 100）×（1 + 额外合计 ÷ 100）。基础值合计 = 基础生命 + 固定生命词缀；普通最大生命% 相加，「额外 +N% 最大生命」独立相乘；天赋树节点按已投入点数放大。";
             DetailEmptyHint = "当前词缀列表中暂无影响最大生命的词缀（如「+257 最大生命」「+8% 最大生命」）。";
-            DetailContributions = life.Contributions.Select(AffixContributionDetailViewModel.FromLife).ToList();
+            SetDetailContributions(life.Contributions.Select(AffixContributionDetailViewModel.FromLife));
         }
         else if (_openDetailKind == DetailStatKind.Shield && _lastShield is { } shield)
         {
@@ -2049,7 +2088,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             DetailResultSubText = "四舍五入取整";
             DetailFormulaHint = "公式：最终护盾 = 基础值合计 ×（1 + 百分比合计 ÷ 100）×（1 + 额外合计 ÷ 100）。基础值合计 = 基础护盾 0 + 全局固定护盾 + 各装备自身护盾（每件装备先按自身「该装备护盾」固定值与百分比结算）；百分比合计计入普通最大护盾% 与防御值%，「该装备护盾%」只作用于当前装备基础值、不进入百分比合计；「额外 +N% 最大护盾」计入额外合计独立相乘。";
             DetailEmptyHint = "当前词缀列表中暂无影响护盾的词缀（如「+180 最大护盾」「+8% 最大护盾」「+50 该装备护盾」「+10% 防御值」）。";
-            DetailContributions = shield.Contributions.Select(AffixContributionDetailViewModel.FromShield).ToList();
+            SetDetailContributions(shield.Contributions.Select(AffixContributionDetailViewModel.FromShield));
         }
         else if (_openDetailKind == DetailStatKind.Mana && _lastMana is { } mana)
         {
@@ -2068,7 +2107,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             DetailResultText = mana.RoundedMaxMana.ToString(CultureInfo.InvariantCulture);
             DetailFormulaHint = "公式：最终魔力 = 基础值合计 ×（1 + 百分比合计 ÷ 100）×（1 + 额外合计 ÷ 100）。基础值合计 = 基础魔力 + 固定魔力词缀；普通最大魔力% 相加，「额外 +N% 最大魔力」独立相乘；天赋树节点按已投入点数放大。";
             DetailEmptyHint = "当前词缀列表中暂无影响最大魔力的词缀（如「+180 最大魔力」「+8% 最大魔力」）。";
-            DetailContributions = mana.Contributions.Select(AffixContributionDetailViewModel.FromMana).ToList();
+            SetDetailContributions(mana.Contributions.Select(AffixContributionDetailViewModel.FromMana));
         }
         else if (_openDetailKind == DetailStatKind.SurvivalValue && _lastSurvivalValue is { } sv)
         {
@@ -2085,7 +2124,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         }
         else if (_openDetailKind == DetailStatKind.DamageBonus)
         {
-            ApplyStatAffixDetail(BuildMergedDamageBonusResult(), _linkedStatVms[_openDetailKind].AccentHexValue);
+            ApplyStatAffixDetail(BuildMergedDamageBonusResult(), _linkedStatVms[_openDetailKind].AccentHexValue, groupLabelOverride: "普通增伤");
         }
         else if (LinkedCalcRowMap.TryGetValue(_openDetailKind, out CalcAffixStatRow calcRow)
             && _statResults.TryGetValue(calcRow, out StatAffixResult? statResult))
@@ -2129,7 +2168,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             : "受当前抗性上限限制";
         DetailFormulaHint = "公式：抗性上限 = min(60% + 抗性上限词缀合计, 90%)；有效抗性 = min(基础抗性 0 + 词缀抗性合计, 当前抗性上限)。标有「上限」徽标的词缀仅提高上限。";
         DetailEmptyHint = $"当前词缀列表中暂无影响{res.Name}的词缀（如「+20% 火焰抗性」「+15% 元素抗性」「+2% 抗性上限」）。";
-        DetailContributions = res.Contributions.Select(AffixContributionDetailViewModel.FromResistance).ToList();
+        SetDetailContributions(res.Contributions.Select(AffixContributionDetailViewModel.FromResistance));
     }
 
 
@@ -2202,7 +2241,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             AddOnce(AffixContributionDetailViewModel.FromStatAffix(c, brushHexOverride: "#E8C478"));
         }
 
-        DetailContributions = items;
+        SetDetailContributions(items);
     }
 
     private void ApplyBasicFlatDamageDetail(BasicFlatDamageResult res, BasicFlatElementResult el)
@@ -2243,7 +2282,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 row.SourceTab, row.ItemTitle, row.SlotLabel, "来源", el.AccentHex, row.Text, row.RightText, row.KindLabel));
         }
         items.AddRange(el.Contributions.Select(c => AffixContributionDetailViewModel.FromStatAffix(c)));
-        DetailContributions = items;
+        SetDetailContributions(items);
     }
 
     private void ApplyMonsterMitigationRows(MonsterMitigationResult? mm)
@@ -2326,7 +2365,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             }
         }
 
-        DetailContributions = items;
+        SetDetailContributions(items);
     }
 
     private static double NonPhysArmorOnlyFactor(MonsterMitigationResult mm)
@@ -2379,7 +2418,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             _lastAffixList, _statResults, selectedSkill, _state.IsNearEnemyCombat, hasCurseSource);
     }
 
-    private void ApplyStatAffixDetail(StatAffixResult res, string accentHex)
+    private void ApplyStatAffixDetail(StatAffixResult res, string accentHex, string? groupLabelOverride = null)
     {
         DetailTitle = $"{res.Name} · 词缀影响明细";
         DetailAccentBrush = ToBrush(accentHex);
@@ -2404,7 +2443,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
 
         DetailFormulaHint = res.FormulaHint;
         DetailEmptyHint = res.EmptyHint;
-        DetailContributions = res.Contributions.Select(c => AffixContributionDetailViewModel.FromStatAffix(c)).ToList();
+        SetDetailContributions(res.Contributions.Select(c => AffixContributionDetailViewModel.FromStatAffix(c)), groupLabelOverride);
     }
 
     /// <summary>移动速度行 / 明细结果卡的显示格式：移动速度百分比（X.X米/秒），如 <c>100%（6.5米/秒）</c>、<c>120%（7.8米/秒）</c>；百分比 = 最终速度 ÷ 基础 6.5 米/秒 × 100%。</summary>
@@ -2774,7 +2813,9 @@ public sealed class AffixContributionDetailViewModel
         double value,
         double totalValue,
         int multiplier,
-        string? kindBrushHex = null)
+        string? kindBrushHex = null,
+        bool hasNumericTotal = true,
+        bool isMultiplicative = false)
     {
         SourceText = $"{sourceTab} · {itemTitle}";
         SlotText = string.IsNullOrEmpty(tierBadge) ? slotLabel : $"{slotLabel} · {tierBadge}";
@@ -2787,7 +2828,19 @@ public sealed class AffixContributionDetailViewModel
         ContributionText = multiplier > 1
             ? $"{signValue} × {multiplier} 点 = {FormatSigned(totalValue)}{unit}"
             : signValue;
+        NumericTotalValue = totalValue;
+        ValueUnit = isPercent ? "%" : string.Empty;
+        HasNumericTotal = hasNumericTotal;
+        IsMultiplicativeValue = isMultiplicative;
     }
+
+    public double NumericTotalValue { get; }
+
+    public string ValueUnit { get; }
+
+    public bool HasNumericTotal { get; }
+
+    public bool IsMultiplicativeValue { get; }
 
     public static AffixContributionDetailViewModel FromLife(LifeAffixContribution c)
         => new(c.SourceTab, c.ItemTitle, c.SlotLabel, c.TierBadge, c.AffixName, c.Text,
@@ -2807,14 +2860,17 @@ public sealed class AffixContributionDetailViewModel
     public static AffixContributionDetailViewModel FromStatAffix(StatAffixContribution c, string? brushHexOverride = null)
         => new(c.SourceTab, c.ItemTitle, c.SlotLabel, c.TierBadge, c.AffixName, c.Text,
             c.KindLabel, c.IsPercent, c.Value, c.TotalValue, c.Multiplier,
-            brushHexOverride ?? c.KindBrushHex);
+            brushHexOverride ?? c.KindBrushHex, hasNumericTotal: true,
+            isMultiplicative: c.Kind == StatAffixContributionKind.Extra
+                || string.Equals(c.CustomLabel, "额外乘区", StringComparison.Ordinal));
 
     public static AffixContributionDetailViewModel ForSurvivalRow(
         string sourceTab, string itemTitle, string slotText, string tagText,
         string kindBrushHex, string description, string rightText, string kindLabel = "减伤率")
     {
         var vm = new AffixContributionDetailViewModel(sourceTab, itemTitle, slotText, tagText,
-            itemTitle, description, kindLabel, isPercent: true, value: 0, totalValue: 0, multiplier: 1, kindBrushHex);
+            itemTitle, description, kindLabel, isPercent: true, value: 0, totalValue: 0, multiplier: 1, kindBrushHex,
+            hasNumericTotal: false);
         vm.OverrideTexts(rightText);
         return vm;
     }
@@ -2844,6 +2900,90 @@ public sealed class AffixContributionDetailViewModel
         => (value > 0 ? "+" : string.Empty) + value.ToString("0.##", CultureInfo.InvariantCulture);
 
     private static Brush ToBrush(string hex) => SharedBrushCache.Get(hex);
+}
+
+/// <summary>计算明细中的同类词缀合并分组：默认收起，显示合并最终数值；点击后展开查看该类别下每一条来源词缀。</summary>
+public sealed class DetailContributionGroupViewModel : ObservableObject
+{
+    private bool _isExpanded;
+
+    public DetailContributionGroupViewModel(
+        string kindLabel,
+        Brush kindBrush,
+        IReadOnlyList<AffixContributionDetailViewModel> items,
+        bool initialExpanded = false)
+    {
+        GroupKey = kindLabel;
+        KindLabel = kindLabel;
+        KindBrush = kindBrush;
+        Items = items;
+        _isExpanded = initialExpanded;
+        ToggleCommand = new RelayCommand(() => IsExpanded = !IsExpanded);
+
+        CountText = $"共 {items.Count} 条来源";
+        if (items.Count > 0 && items.All(i => i.HasNumericTotal))
+        {
+            if (items.All(i => i.IsMultiplicativeValue) && items.All(i => i.NumericTotalValue > -100))
+            {
+                double factor = items.Aggregate(1.0, (acc, i) => acc * (1.0 + i.NumericTotalValue / 100.0));
+                SummaryValueText = "×" + factor.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+                SummaryHint = "合并额外乘区参考积（各元素按实际适用乘区结算；点击展开查看来源）";
+            }
+            else
+            {
+                double sum = items.Sum(i => i.NumericTotalValue);
+                string unit = items.All(i => i.ValueUnit == "%") ? "%" : string.Empty;
+                string formatted = (sum > 0 ? "+" : string.Empty) + sum.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + unit;
+                SummaryValueText = formatted;
+                SummaryHint = kindLabel == "元素增伤"
+                    ? "各元素增伤百分点合计（实际按对应元素分别加成；点击展开查看来源）"
+                    : "同类词缀合计最终数值（点击展开查看每条来源）";
+            }
+        }
+        else if (items.Count == 1)
+        {
+            SummaryValueText = items[0].ContributionText;
+            SummaryHint = "点击展开查看该项说明与数值";
+        }
+        else
+        {
+            SummaryValueText = $"{items.Count} 项";
+            SummaryHint = "点击展开查看各项来源与数值";
+        }
+    }
+
+    public string GroupKey { get; }
+
+    public string KindLabel { get; }
+
+    public Brush KindBrush { get; }
+
+    public IReadOnlyList<AffixContributionDetailViewModel> Items { get; }
+
+    public string CountText { get; }
+
+    public string SummaryValueText { get; }
+
+    public string SummaryHint { get; }
+
+    public bool IsExpanded
+    {
+        get => _isExpanded;
+        set
+        {
+            if (SetProperty(ref _isExpanded, value))
+            {
+                OnPropertyChanged(nameof(ExpandArrowText));
+                OnPropertyChanged(nameof(ActionHintText));
+            }
+        }
+    }
+
+    public string ExpandArrowText => IsExpanded ? "▾" : "▸";
+
+    public string ActionHintText => IsExpanded ? "点击收起明细" : "点击展开明细";
+
+    public RelayCommand ToggleCommand { get; }
 }
 
 internal static class SharedBrushCache

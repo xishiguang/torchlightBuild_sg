@@ -1037,16 +1037,16 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- 来源词缀列表（ListBox 自带虚拟化 + 独立滚动，避免外层 ScrollViewer 无限高度下一次性实例化全部明细行） -->
+                    <!-- 同类词缀合并列表：每组一行显示合并最终数值，点击展开查看具体来源词条（虚拟化 + 独立滚动） -->
                     <Grid Grid.Row="3">
-                        <ListBox ItemsSource="{Binding DetailContributions}"
+                        <ListBox ItemsSource="{Binding DetailContributionGroups}"
                                  Background="Transparent" BorderThickness="0" Padding="0"
                                  Foreground="{StaticResource Brush.TextPrimary}"
                                  HorizontalContentAlignment="Stretch"
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                  VirtualizingPanel.IsVirtualizing="True"
                                  VirtualizingPanel.VirtualizationMode="Standard"
-                                 AutomationProperties.Name="词缀明细来源列表">
+                                 AutomationProperties.Name="词缀明细合并分组列表">
                             <ListBox.ItemContainerStyle>
                                 <Style TargetType="ListBoxItem">
                                     <Setter Property="Background" Value="Transparent" />
@@ -1054,6 +1054,7 @@
                                     <Setter Property="Padding" Value="0" />
                                     <Setter Property="Margin" Value="0" />
                                     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                    <Setter Property="Focusable" Value="False" />
                                     <Setter Property="Template">
                                         <Setter.Value>
                                             <ControlTemplate TargetType="ListBoxItem">
@@ -1067,31 +1068,90 @@
                             </ListBox.ItemContainerStyle>
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <!-- 词缀来源压缩为一行：来源 · 槽位 | 词缀文本（超长省略，悬停看全文）| 类型徽标 | 数值 -->
                                     <Border Background="#131722" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1"
-                                            CornerRadius="4" Padding="10,6" Margin="0,0,4,4"
-                                            ToolTip="{Binding Text}">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding SourceText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
-                                                <TextBlock Text="{Binding SlotText}" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" Margin="8,0,0,0" VerticalAlignment="Center" />
-                                            </StackPanel>
-                                            <TextBlock Grid.Column="1" Text="{Binding Text}" FontSize="12" Foreground="{StaticResource Brush.TextSecondary}"
-                                                       VerticalAlignment="Center" Margin="12,0,0,0"
-                                                       TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-                                            <Border Grid.Column="2" CornerRadius="4" Padding="6,1" Margin="10,0,8,0" VerticalAlignment="Center"
-                                                    Background="#1E2433" BorderBrush="{Binding KindBrush}" BorderThickness="1">
-                                                <TextBlock Text="{Binding KindLabel}" FontSize="10.5" FontWeight="SemiBold" Foreground="{Binding KindBrush}" />
+                                            CornerRadius="5" Margin="0,0,4,6">
+                                        <StackPanel>
+                                            <!-- 分组汇总行：点击切换展开/收起 -->
+                                            <Button Command="{Binding ToggleCommand}" Cursor="Hand"
+                                                    Background="Transparent" BorderThickness="0"
+                                                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                                    ToolTip="{Binding SummaryHint}"
+                                                    AutomationProperties.Name="{Binding KindLabel}">
+                                                <Button.Template>
+                                                    <ControlTemplate TargetType="Button">
+                                                        <Border x:Name="HeaderBd" Background="Transparent" CornerRadius="5" Padding="12,9">
+                                                            <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="HeaderBd" Property="Background" Value="#1A2436" />
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Button.Template>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding ExpandArrowText}" FontSize="14" Foreground="{Binding KindBrush}"
+                                                                   Width="18" VerticalAlignment="Center" />
+                                                        <TextBlock Text="{Binding KindLabel}" FontSize="14" FontWeight="Bold"
+                                                                   Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
+                                                        <TextBlock Text="{Binding CountText}" FontSize="11.5"
+                                                                   Foreground="{StaticResource Brush.TextMuted}" Margin="10,0,0,0" VerticalAlignment="Center" />
+                                                        <TextBlock Text="{Binding ActionHintText}" FontSize="11"
+                                                                   Foreground="{StaticResource Brush.TextMuted}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                    <Border Grid.Column="1" CornerRadius="4" Padding="7,2" Margin="10,0,12,0" VerticalAlignment="Center"
+                                                            Background="#1E2433" BorderBrush="{Binding KindBrush}" BorderThickness="1">
+                                                        <TextBlock Text="同类合并" FontSize="10.5" FontWeight="SemiBold" Foreground="{Binding KindBrush}" />
+                                                    </Border>
+                                                    <TextBlock Grid.Column="2" Text="{Binding SummaryValueText}" FontSize="16" FontWeight="Bold"
+                                                               FontFamily="{StaticResource Font.Numeric}" Foreground="{Binding KindBrush}"
+                                                               VerticalAlignment="Center" MinWidth="80" TextAlignment="Right" />
+                                                </Grid>
+                                            </Button>
+
+                                            <!-- 展开后的具体来源词缀明细 -->
+                                            <Border BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,1,0,0"
+                                                    Padding="10,8" Margin="0,0,0,2"
+                                                    Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVisibility}}">
+                                                <ItemsControl ItemsSource="{Binding Items}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Border Background="#0E1622" BorderBrush="#243044" BorderThickness="1"
+                                                                    CornerRadius="4" Padding="10,6" Margin="0,0,0,4"
+                                                                    ToolTip="{Binding Text}">
+                                                                <Grid>
+                                                                    <Grid.ColumnDefinitions>
+                                                                        <ColumnDefinition Width="Auto" />
+                                                                        <ColumnDefinition Width="*" />
+                                                                        <ColumnDefinition Width="Auto" />
+                                                                        <ColumnDefinition Width="Auto" />
+                                                                    </Grid.ColumnDefinitions>
+                                                                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                                                        <TextBlock Text="{Binding SourceText}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
+                                                                        <TextBlock Text="{Binding SlotText}" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                                                    </StackPanel>
+                                                                    <TextBlock Grid.Column="1" Text="{Binding Text}" FontSize="12" Foreground="{StaticResource Brush.TextSecondary}"
+                                                                               VerticalAlignment="Center" Margin="12,0,0,0"
+                                                                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                                                    <Border Grid.Column="2" CornerRadius="4" Padding="6,1" Margin="10,0,8,0" VerticalAlignment="Center"
+                                                                            Background="#1E2433" BorderBrush="{Binding KindBrush}" BorderThickness="1">
+                                                                        <TextBlock Text="{Binding KindLabel}" FontSize="10.5" FontWeight="SemiBold" Foreground="{Binding KindBrush}" />
+                                                                    </Border>
+                                                                    <TextBlock Grid.Column="3" Text="{Binding ContributionText}" FontSize="13" FontWeight="Bold"
+                                                                               FontFamily="{StaticResource Font.Numeric}" Foreground="{Binding KindBrush}" VerticalAlignment="Center" />
+                                                                </Grid>
+                                                            </Border>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
                                             </Border>
-                                            <TextBlock Grid.Column="3" Text="{Binding ContributionText}" FontSize="13.5" FontWeight="Bold"
-                                                       FontFamily="{StaticResource Font.Numeric}" Foreground="{Binding KindBrush}" VerticalAlignment="Center" />
-                                        </Grid>
+                                        </StackPanel>
                                     </Border>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>

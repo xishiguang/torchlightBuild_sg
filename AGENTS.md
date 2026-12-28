@@ -1531,3 +1531,15 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
 - 天赋板中的已加点节点、核心天赋与已点亮英雄特性仍照常经 `BuildAffixList` 导出；其他不生效词条（契灵被替换节点与未解锁升阶奖励、未激活双生命运、未安装棱镜基础与校准、非主技能与其他技能辅助、神格超上限无效词条与复制方向、旧版独立冥王词缀）继续导出并标 `不生效`。
 - 同步更新「配置与技能选择」表统计说明与计算页「导出 Excel」按钮 ToolTip。`EffectiveAffixExportTests.ExportWorkbook_IncludesIneffectiveEntries_WithStatusAndReasonColumns`更新断言：给天赋板 1 个小型节点加点后断言已加点节点在导出中，而 0 点节点、未选核心天赋、未点亮特性分支均不在导出中，其他不生效来源断言保留。全量 **894 项**测试通过。
 
+## 40. 计算明细底部来源列表按同类合并展示并支持点击展开（2026-12-28）
+
+- 用户要求：「计算明细调整，同类词缀合并展示，可点击展开明细；比如说普通增伤合并成一个最终数值作为一行，然后可以点击展开查看」。
+- **UI（`CalculatorView.xaml`）**：词缀影响明细弹窗底部原来的平铺来源列表 `DetailContributions` 改为绑定合并分组列表 `DetailContributionGroups`：
+  - 每组默认收起为一行汇总卡片：左侧箭头（`▸` / `▾`）+ 类别名（如「普通增伤」「额外乘区」「固定值」「百分比」等）+ 来源条数 +「点击展开明细 / 点击收起明细」提示；右侧带「同类合并」徽标与合并后的最终数值 `SummaryValueText`（与类别同色加粗大字体）。点击整行按钮执行 `ToggleCommand` 原地展开/收起（不重建 VM，滚动位置与展开状态稳定）。
+  - 展开后下方显示该类别的具体来源词条行（来源 · 槽位 / 档位 | 词缀原文 | 类别徽标 | 单条数值），与原有行样式一致。
+- **分组与合并数值口径（`CalculatorViewModel` + 新增 `DetailContributionGroupViewModel : ObservableObject`）**：
+  - `SetDetailContributions` 按 `KindLabel`（`StatAffixContribution.KindLabel` 或秒伤里指定的 CustomLabel，如普通增伤、元素增伤、额外乘区、双倍几率、速度、穿透、暴击等）保持首次出现顺序分组；「伤害加成」明细传入 `groupLabelOverride: "普通增伤"`，使该页所有普通增伤合并为一行「普通增伤」。
+  - 合并数值计算：`AffixContributionDetailViewModel` 记录 `NumericTotalValue`、`ValueUnit`、`HasNumericTotal`（`FromStatAffix/FromLife/FromMana/FromShield/FromResistance` 为真，`ForSurvivalRow` 配置/汇总行默认无单一可加数值）、`IsMultiplicativeValue`（`Extra` 或 CustomLabel 为「额外乘区」）。全为数值项且为额外乘区类时汇总为参考乘区积 `×Π(1+v/100)`；其余数值项按合计百分点（或固定值数值）显示 `+N%` / `+N`（元素增伤注明百分点合计、各元素分别加成）；配置/汇总类多行组显示 `N 项`（单条组显示该条数值文本）。
+  - **展开状态生命周期**：重新打开弹窗（`IsDetailOpen` false→true）或切换到另一条属性的明细时清空 `_detailContributionGroups` 快照，默认全部收起；弹窗保持打开期间后台重算刷新（`RefreshDetailContent`）时按 `GroupKey` 保留已展开的分组。
+- **验证与测试**：真实 WPF `Window` 挂载 `CalculatorView` 实测：装备 2 条伤害普通增伤后「伤害加成」合并为 1 行「普通增伤」（2 条来源、合计 +144%、默认收起），点击展开渲染正常；弹窗内刷新保持展开、重开弹窗重置收起；「秒伤」明细同样合并为「普通增伤」与「承伤」分组行。全量 **894 项** Core 测试通过，桌面单文件 exe 已更新。
+
