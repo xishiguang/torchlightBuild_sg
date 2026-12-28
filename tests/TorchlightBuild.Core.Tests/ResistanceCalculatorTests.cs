@@ -125,4 +125,48 @@ public class ResistanceCalculatorTests
         Assert.Equal(66, result.Fire.Cap);
         Assert.Equal(8, result.Fire.EffectiveValue);
     }
+
+    [Fact]
+    public void OverflowValue_IsZeroWhenBelowOrEqualToCap()
+    {
+        ResistanceCalculationResult empty = ResistanceCalculator.Calculate(90, BuildAffixList.Empty);
+        Assert.All(empty.Items, item => Assert.Equal(0, item.OverflowValue));
+
+        var belowOrAtCap = Calc("+50% 火焰抗性", "+60% 闪电抗性");
+        Assert.Equal(0, belowOrAtCap.Fire.OverflowValue);
+        Assert.Equal(0, belowOrAtCap.Lightning.OverflowValue);
+    }
+
+    [Fact]
+    public void OverflowValue_ReportsExcessAboveCurrentCap()
+    {
+        var overDefaultCap = Calc("+80% 火焰抗性");
+        Assert.Equal(60, overDefaultCap.Fire.Cap);
+        Assert.Equal(60, overDefaultCap.Fire.EffectiveValue);
+        Assert.Equal(20, overDefaultCap.Fire.OverflowValue);
+        Assert.Equal(0, overDefaultCap.Cold.OverflowValue);
+
+        // 抗性上限提高后，按提高后的当前上限重新计算溢出量
+        var raisedCap = Calc("+80% 火焰抗性", "+10% 火焰抗性上限");
+        Assert.Equal(70, raisedCap.Fire.Cap);
+        Assert.Equal(70, raisedCap.Fire.EffectiveValue);
+        Assert.Equal(10, raisedCap.Fire.OverflowValue);
+
+        // 负抗性词缀会抵消溢出，不单独按正向词缀算
+        var offset = Calc("+90% 火焰抗性", "-20% 火焰抗性");
+        Assert.Equal(70, offset.Fire.ValueTotal);
+        Assert.Equal(10, offset.Fire.OverflowValue);
+    }
+
+    [Fact]
+    public void OverflowValue_AppliesIndependentlyToEachElement()
+    {
+        var result = Calc("+100% 所有抗性", "+12% 元素和腐蚀抗性上限");
+        Assert.All(result.Items, item =>
+        {
+            Assert.Equal(72, item.Cap);
+            Assert.Equal(72, item.EffectiveValue);
+            Assert.Equal(28, item.OverflowValue);
+        });
+    }
 }
