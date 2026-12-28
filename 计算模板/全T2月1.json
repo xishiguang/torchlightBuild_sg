@@ -1,14 +1,14 @@
 {
   "formatVersion": 1,
   "appVersion": "0.1.0",
-  "exportedAt": "2026-12-28 21:31:41",
+  "exportedAt": "2026-12-28 23:06:15",
   "character": {
     "heroId": "Wisdom_of_The_Gods",
     "level": 95,
     "selectedTraitIds": [
-      "1100033",
       "1100031",
-      "1100032"
+      "1100032",
+      "1100033"
     ],
     "memories": [
       {
@@ -32,7 +32,8 @@
           },
           null
         ],
-        "revivalAffixId": null
+        "revivalAffixId": null,
+        "revivalRollValues": null
       },
       {
         "kind": 2,
@@ -55,7 +56,8 @@
             "ratio": 1
           }
         ],
-        "revivalAffixId": null
+        "revivalAffixId": null,
+        "revivalRollValues": null
       },
       {
         "kind": 3,
@@ -78,7 +80,8 @@
           },
           null
         ],
-        "revivalAffixId": null
+        "revivalAffixId": null,
+        "revivalRollValues": null
       }
     ],
     "baseTraitMemory": null,
@@ -86,7 +89,12 @@
     "isBerserk": true,
     "missingLifePercent": 0,
     "berserkElapsedSeconds": 0,
-    "recentRageGained": 0
+    "recentRageGained": 0,
+    "deflectionStacks": 0,
+    "fortitudeStacks": 0,
+    "isStationary": false,
+    "useManualHeat": false,
+    "manualHeatStacks": 0
   },
   "equipment": {
     "library": [
@@ -831,7 +839,7 @@
       {
         "isPassive": true,
         "row": 3,
-        "skillId": "Charged_Flames",
+        "skillId": "Frigid_Domain",
         "level": 20,
         "supports": [
           {
@@ -1052,5 +1060,344 @@
         ]
       }
     ]
-  }
+  },
+  "configuration": {
+    "isFocusBlessingEnabled": true,
+    "focusBlessingStacks": 5,
+    "isTenacityBlessingEnabled": true,
+    "tenacityBlessingStacks": 4,
+    "isAgilityBlessingEnabled": true,
+    "agilityBlessingStacks": 4,
+    "isDivineGiftEnabled": true,
+    "divineGiftConsumedFocusStacks": 5,
+    "isDamageLuckyEnabled": false,
+    "isDamageSuperLuckyEnabled": false,
+    "isMonsterFrostbitten": true,
+    "isMonsterParalyzed": false,
+    "monsterParalysisStacks": 10,
+    "monsterArmor": 27273,
+    "monsterResistancePercent": 30,
+    "isNearEnemyCombat": true
+  },
+  "divinitySlates": [
+    {
+      "instanceId": "slate1",
+      "kind": 0,
+      "slateId": "knowledge",
+      "displayName": "知识之神的神格",
+      "icon": "slate_knowledge_O1.png",
+      "shapeId": "O1",
+      "shapeName": "O 型（方）",
+      "shapeCells": [
+        {
+          "row": 0,
+          "column": 0
+        },
+        {
+          "row": 0,
+          "column": 1
+        },
+        {
+          "row": 1,
+          "column": 0
+        },
+        {
+          "row": 1,
+          "column": 1
+        }
+      ],
+      "anchorRow": 0,
+      "anchorColumn": 2,
+      "effectLines": [
+        "占 4 格 · O 型（方）（O1）",
+        "对应天赋页：知识之神（智慧）",
+        "天赋池：小型 70 / 中型 45 / 传奇中型 50",
+        "最高 5 条天赋词缀；放置后点击棋盘石板编辑词条。"
+      ],
+      "effectCap": null,
+      "categoryId": "knowledge",
+      "selections": [
+        {
+          "id": "divinity.slate.30070400",
+          "text": "+1 聚能祝福层数上限",
+          "talentKind": 2,
+          "netherKind": null,
+          "cap": 1,
+          "coreLevel": null,
+          "copyDirection": null,
+          "sourceLabel": "知识之神"
+        },
+        {
+          "id": "divinity.slate.31050200",
+          "text": "消耗法术迸发时，获得 1 层聚能祝福\n纠缠释放技能时，获得 1 层聚能祝福",
+          "talentKind": 2,
+          "netherKind": null,
+          "cap": 1,
+          "coreLevel": null,
+          "copyDirection": null,
+          "sourceLabel": "魔导师"
+        },
+        {
+          "id": "divinity.slate.31070400",
+          "text": "造成法术伤害时，施加软弱",
+          "talentKind": 2,
+          "netherKind": null,
+          "cap": 1,
+          "coreLevel": null,
+          "copyDirection": null,
+          "sourceLabel": "魔导师"
+        },
+        {
+          "id": "divinity.slate.32070200",
+          "text": "+1 聚能祝福层数上限\n拥有聚能祝福时，每秒自然回复 0.4% 魔力",
+          "talentKind": 2,
+          "netherKind": null,
+          "cap": 1,
+          "coreLevel": null,
+          "copyDirection": null,
+          "sourceLabel": "秘术师"
+        },
+        null
+      ]
+    },
+    {
+      "instanceId": "slate2",
+      "kind": 0,
+      "slateId": "knowledge",
+      "displayName": "知识之神的神格",
+      "icon": "slate_knowledge_O1.png",
+      "shapeId": "O1",
+      "shapeName": "O 型（方）",
+      "shapeCells": [
+        {
+          "row": 0,
+          "column": 0
+        },
+        {
+          "row": 0,
+          "column": 1
+        },
+        {
+          "row": 1,
+          "column": 0
+        },
+        {
+          "row": 1,
+          "column": 1
+        }
+      ],
+      "anchorRow": 2,
+      "anchorColumn": 2,
+      "effectLines": [
+        "占 4 格 · O 型（方）（O1）",
+        "对应天赋页：知识之神（智慧）",
+        "天赋池：小型 70 / 中型 45 / 传奇中型 50",
+        "最高 5 条天赋词缀；放置后点击棋盘石板编辑词条。"
+      ],
+      "effectCap": null,
+      "categoryId": "knowledge",
+      "selections": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "instanceId": "slate3",
+      "kind": 0,
+      "slateId": "knowledge",
+      "displayName": "知识之神的神格",
+      "icon": "slate_knowledge_O1.png",
+      "shapeId": "O1",
+      "shapeName": "O 型（方）",
+      "shapeCells": [
+        {
+          "row": 0,
+          "column": 0
+        },
+        {
+          "row": 0,
+          "column": 1
+        },
+        {
+          "row": 1,
+          "column": 0
+        },
+        {
+          "row": 1,
+          "column": 1
+        }
+      ],
+      "anchorRow": 4,
+      "anchorColumn": 2,
+      "effectLines": [
+        "占 4 格 · O 型（方）（O1）",
+        "对应天赋页：知识之神（智慧）",
+        "天赋池：小型 70 / 中型 45 / 传奇中型 50",
+        "最高 5 条天赋词缀；放置后点击棋盘石板编辑词条。"
+      ],
+      "effectCap": null,
+      "categoryId": "knowledge",
+      "selections": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "instanceId": "slate4",
+      "kind": 0,
+      "slateId": "knowledge",
+      "displayName": "知识之神的神格",
+      "icon": "slate_knowledge_O1.png",
+      "shapeId": "O1",
+      "shapeName": "O 型（方）",
+      "shapeCells": [
+        {
+          "row": 0,
+          "column": 0
+        },
+        {
+          "row": 0,
+          "column": 1
+        },
+        {
+          "row": 1,
+          "column": 0
+        },
+        {
+          "row": 1,
+          "column": 1
+        }
+      ],
+      "anchorRow": 2,
+      "anchorColumn": 0,
+      "effectLines": [
+        "占 4 格 · O 型（方）（O1）",
+        "对应天赋页：知识之神（智慧）",
+        "天赋池：小型 70 / 中型 45 / 传奇中型 50",
+        "最高 5 条天赋词缀；放置后点击棋盘石板编辑词条。"
+      ],
+      "effectCap": null,
+      "categoryId": "knowledge",
+      "selections": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "instanceId": "slate5",
+      "kind": 0,
+      "slateId": "knowledge",
+      "displayName": "知识之神的神格",
+      "icon": "slate_knowledge_O1.png",
+      "shapeId": "O1",
+      "shapeName": "O 型（方）",
+      "shapeCells": [
+        {
+          "row": 0,
+          "column": 0
+        },
+        {
+          "row": 0,
+          "column": 1
+        },
+        {
+          "row": 1,
+          "column": 0
+        },
+        {
+          "row": 1,
+          "column": 1
+        }
+      ],
+      "anchorRow": 2,
+      "anchorColumn": 4,
+      "effectLines": [
+        "占 4 格 · O 型（方）（O1）",
+        "对应天赋页：知识之神（智慧）",
+        "天赋池：小型 70 / 中型 45 / 传奇中型 50",
+        "最高 5 条天赋词缀；放置后点击棋盘石板编辑词条。"
+      ],
+      "effectCap": null,
+      "categoryId": "knowledge",
+      "selections": [
+        {
+          "id": "divinity.slate.30070200",
+          "text": "+1 法术技能等级",
+          "talentKind": 2,
+          "netherKind": null,
+          "cap": null,
+          "coreLevel": null,
+          "copyDirection": null,
+          "sourceLabel": "知识之神"
+        },
+        {
+          "id": "divinity.slate.33070300",
+          "text": "+1 火焰技能等级",
+          "talentKind": 2,
+          "netherKind": null,
+          "cap": null,
+          "coreLevel": null,
+          "copyDirection": null,
+          "sourceLabel": "元素师"
+        },
+        {
+          "id": "divinity.slate.33070400",
+          "text": "+1 闪电技能等级",
+          "talentKind": 2,
+          "netherKind": null,
+          "cap": null,
+          "coreLevel": null,
+          "copyDirection": null,
+          "sourceLabel": "元素师"
+        },
+        {
+          "id": "divinity.slate.33070500",
+          "text": "+1 冰冷技能等级",
+          "talentKind": 2,
+          "netherKind": null,
+          "cap": null,
+          "coreLevel": null,
+          "copyDirection": null,
+          "sourceLabel": "元素师"
+        },
+        null
+      ]
+    }
+  ],
+  "pactSpirits": [
+    {
+      "slotIndex": 0,
+      "pactSpiritId": "Starcatcher",
+      "ascensionRank": 3,
+      "undeterminedFateId": null,
+      "nodeDestinies": [],
+      "extraDestinies": []
+    },
+    {
+      "slotIndex": 1,
+      "pactSpiritId": "Dreamweaver",
+      "ascensionRank": 3,
+      "undeterminedFateId": null,
+      "nodeDestinies": [],
+      "extraDestinies": []
+    },
+    {
+      "slotIndex": 2,
+      "pactSpiritId": "Iron_Lion",
+      "ascensionRank": 3,
+      "undeterminedFateId": null,
+      "nodeDestinies": [],
+      "extraDestinies": []
+    }
+  ],
+  "prisms": []
 }
