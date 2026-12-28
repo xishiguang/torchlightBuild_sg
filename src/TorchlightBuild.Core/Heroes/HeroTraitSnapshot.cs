@@ -1,3 +1,4 @@
+using TorchlightBuild.Core.Memories;
 using TorchlightBuild.Core.Skills;
 using TorchlightBuild.Core.Talents;
 
@@ -125,6 +126,9 @@ public sealed record HeroTraitSnapshot(
 
         Hero hero = selection.Hero;
         int baseRank = hero.BaseTrait is { } baseTrait ? state.TraitRankFor(baseTrait) : 1;
+        // 追忆复苏词缀若带「英雄特性限定」，只对限定英雄及基础特性生效（其余情况不进入计算）
+        MemoryRevivalAffixDefinition? revival = state.Memories.RevivedMemory?.RevivalAffix;
+        bool revivalUsable = revival is not null && MemoryRevivalRules.IsUsableBy(revival, hero.Name, hero.TraitName);
 
         int nobleSupportCount = 0;
         int magnificentSupportCount = 0;
@@ -171,7 +175,7 @@ public sealed record HeroTraitSnapshot(
             MissingLifePercent = state.MissingLifePercent,
             BerserkElapsedSeconds = state.BerserkElapsedSeconds,
             RecentRageGained = state.RecentRageGained,
-            SelectedRevivalAffixId = state.Memories.RevivedMemory?.RevivalAffix?.Id ?? string.Empty,
+            SelectedRevivalAffixId = revivalUsable ? revival!.Id : string.Empty,
             DeflectionStacks = state.DeflectionStacks,
             FortitudeStacks = state.FortitudeStacks,
             MagnificentSupportCount = magnificentSupportCount,

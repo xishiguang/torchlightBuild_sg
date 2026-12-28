@@ -309,6 +309,12 @@ public static class BuildDataTransfer
             ApplyMemorySlot(state.Memories.BaseTraitMemory!, baseTraitDto, memoryAffixes, warnings, "基础特性追忆");
         }
 
+        // 英雄限定的追忆复苏词缀仅对限定英雄及基础特性生效：导入后移除不适用于当前英雄的已选复苏词缀
+        foreach (MemoryRevivalAffixDefinition removedRevival in state.Memories.RemoveUnusableRevivalAffixes(hero.Name, hero.TraitName))
+        {
+            warnings.Add($"追忆复苏词缀「{removedRevival.Name}」仅限 {removedRevival.HeroLimitation} 生效，当前英雄「{hero.Name} · {hero.TraitName}」不可用，已移除。");
+        }
+
         // 特性选择（新实例不含默认点亮，按快照顺序补齐前置后点亮）
         var traitSelection = new HeroTraitSelection(hero, state.Level, state.IsMemoryCarried);
         var desiredTraitIds = new HashSet<string>(snapshot.Character.SelectedTraitIds.Where(id => !string.IsNullOrWhiteSpace(id)), StringComparer.Ordinal);
