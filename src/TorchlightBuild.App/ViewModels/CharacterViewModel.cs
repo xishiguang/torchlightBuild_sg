@@ -448,8 +448,9 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
 
     private void OnMemoryEdited()
     {
-        // 三个英雄追忆上的「基础特性新增基础特性槽位」词缀决定 0 号槽是否显示；失去该词缀时自动关闭 0 号槽
-        _state.Memories.SyncBaseTraitMemory(_state.Memories.HasBaseTraitMemory);
+        // 三个英雄追忆上的「基础特性新增基础特性槽位」词缀决定 0 号槽是否显示并启用：
+        // 装上该词缀即自动开放 0 号槽（可直接放入 / 编辑对应英雄追忆），失去该词缀即自动关闭并清空
+        _state.Memories.SyncBaseTraitMemory(_state.Memories.HasBaseTraitSlotRevivalAffix);
         _state.NotifyMemoriesChanged();
         _selection.RefreshMemories(); // 追忆携带状态变化 → 树状点数 / 非树状分组激活与等级同步
         NotifyMemoryRevivalVisibility();
@@ -595,7 +596,7 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
     public void ReloadFromState()
     {
         IsHeroPickerOpen = false;
-        _state.Memories.SyncBaseTraitMemory(_state.Memories.HasBaseTraitMemory);
+        _state.Memories.SyncBaseTraitMemory(_state.Memories.HasBaseTraitSlotRevivalAffix);
         Hero hero = _database.Find(_state.SelectedHeroId)
             ?? _database.Find(BuildState.DefaultHeroId)
             ?? _database.Heroes[0];
