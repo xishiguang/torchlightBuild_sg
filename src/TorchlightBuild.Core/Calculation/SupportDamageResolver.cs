@@ -58,7 +58,8 @@ public static class SupportDamageResolver
         Skill? selectedSkill,
         bool hasCurseSource,
         bool isNearEnemy,
-        int activeTangleCount = 1)
+        int activeTangleCount = 1,
+        bool isTangleSkill = false)
     {
         if (supports is null || supports.Count == 0 || selectedSkill is null)
         {
@@ -136,7 +137,7 @@ public static class SupportDamageResolver
                     if (perActiveTangle) value *= activeTangleCount;
                     if (value == 0) continue;
 
-                    if (!AffixStatCalculator.ExtraDamageLabelApplies(label, selectedSkill, isAttack, out bool[] elementMask))
+                    if (!AffixStatCalculator.ExtraDamageLabelApplies(label, selectedSkill, isAttack, out bool[] elementMask, isTangleSkill))
                     {
                         continue;
                     }

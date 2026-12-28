@@ -1,18 +1,21 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using TorchlightBuild.Core.Items;
+using TorchlightBuild.Core.Skills;
 
 namespace TorchlightBuild.Core.Calculation;
 
 /// <summary>
-/// 当前模拟的法术纠缠数量快照：数量上限（基础 2、最大 4）、对单可附着数与按满纠缠模拟的激活纠缠数量。
+/// 当前模拟的法术纠缠数量快照：数量上限（基础 2、最大 4，仅作信息展示）、对单可附着数与激活纠缠数量。
+/// 口径（2026-12-29 用户确认）：默认怪物附身 1 个纠缠，点出「奇幻莫测」等额外附着词缀再 +N；
+/// 激活纠缠数量 = 怪物可附身的纠缠数量 = 对单可附着数（1 + 额外附着合计），纠缠数量上限不影响伤害。
 /// </summary>
-/// <param name="BaseCap">基础纠缠数量上限（官方机制为 2）。</param>
-/// <param name="CapBonus">词缀带来的纠缠数量上限净增量（含哨卫数量上限转换）。</param>
-/// <param name="Cap">有效纠缠数量上限（clamp(2 + 增量, 0, 4)，最大数量上限 4）。</param>
-/// <param name="ExtraAttachBonus">词缀「你可以对敌人附着 N 个额外纠缠」的额外附着数合计。</param>
-/// <param name="AttachLimitPerEnemy">对单可附着纠缠数（基础附着 1 + 额外附着合计，未按数量上限截断）。</param>
-/// <param name="ActiveCount">激活纠缠数量 = min(有效纠缠数量上限, 对单可附着数)，按满纠缠创建状态模拟。</param>
+/// <param name="BaseCap">基础纠缠数量上限（官方机制为 2，仅作信息展示，不影响伤害）。</param>
+/// <param name="CapBonus">词缀带来的纠缠数量上限净增量（含哨卫数量上限转换，仅作信息展示）。</param>
+/// <param name="Cap">有效纠缠数量上限（clamp(2 + 增量, 0, 4)，最大数量上限 4；仅作信息展示，不影响伤害）。</param>
+/// <param name="ExtraAttachBonus">词缀「你可以对敌人附着 N 个额外纠缠」的额外附着数合计（如奇幻莫测 +1）。</param>
+/// <param name="AttachLimitPerEnemy">对单可附着纠缠数（基础怪物附身 1 + 额外附着合计，即怪物可附身的纠缠数量）。</param>
+/// <param name="ActiveCount">激活纠缠数量 = 怪物可附身的纠缠数量 = 对单可附着数（不按纠缠数量上限截断）。</param>
 /// <param name="CapContributions">数量上限相关来源贡献明细。</param>
 /// <param name="AttachContributions">额外附着相关来源贡献明细。</param>
 public sealed record TangleSnapshot(
@@ -34,9 +37,31 @@ public sealed record TangleSnapshot(
 /// </summary>
 public static class TangleResolver
 {
-    /// <summary>官方机制：纠缠基础数量上限为 2，最大数量上限为 4。</summary>
+    /// <summary>官方机制：纠缠基础数量上限为 2，最大数量上限为 4（仅展示，不影响伤害）。</summary>
     public const int BaseMaxCap = 2;
     public const int AbsoluteMaxCap = 4;
+
+    /// <summary>基础怪物附身纠缠数（默认对单怪物附着 1 个纠缠）。</summary>
+    public const int BaseAttachPerEnemy = 1;
+
+    /// <summary>辅助技能「法术纠缠」的 id：被其辅助的技能视为纠缠技能，适配所有「纠缠」增伤。</summary>
+    public const string SpellTangleSupportId = "Spell_Tangle";
+
+    /// <summary>「纠缠」标签文本。</summary>
+    public const string TangleTag = "纠缠";
+
+    public static bool IsSpellTangleSupportId(string? supportId)
+        => string.Equals(supportId, SpellTangleSupportId, StringComparison.Ordinal);
+
+    public static bool IsSpellTangleSupport(Skill support)
+        => support is not null && IsSpellTangleSupportId(support.Id);
+
+    public static bool HasSpellTangleSupport(IEnumerable<(Skill Support, int Level)>? supports)
+        => supports is not null && supports.Any(s => IsSpellTangleSupport(s.Support));
+
+    /// <summary>是否为纠缠技能：技能自带「纠缠」标签，或被「法术纠缠」（Spell_Tangle）辅助。</summary>
+    public static bool IsTangleSkill(Skill? skill, IEnumerable<(Skill Support, int Level)>? supports)
+        => skill is not null && (skill.HasTag(TangleTag) || HasSpellTangleSupport(supports));
 
     private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(1);
 
@@ -153,8 +178,9 @@ public static class TangleResolver
         int capBonus = (int)Math.Round(capContribs.Sum(c => c.TotalValue), MidpointRounding.AwayFromZero);
         int cap = Math.Clamp(BaseMaxCap + capBonus, 0, AbsoluteMaxCap);
         int extraAttach = (int)Math.Round(attachContribs.Sum(c => c.TotalValue), MidpointRounding.AwayFromZero);
-        int attachLimit = Math.Max(0, 1 + extraAttach);
-        int active = Math.Min(cap, attachLimit);
+        int attachLimit = Math.Max(0, BaseAttachPerEnemy + extraAttach);
+        // 用户口径（2026-12-29）：激活纠缠数量 = 怪物可附身的纠缠数量（默认 1，奇幻莫测等额外附着 +N）；纠缠数量上限不影响伤害。
+        int active = attachLimit;
 
         return new TangleSnapshot(BaseMaxCap, capBonus, cap, extraAttach, attachLimit, active, capContribs, attachContribs);
     }
