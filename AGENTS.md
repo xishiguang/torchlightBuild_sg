@@ -1275,3 +1275,11 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
   - `BuildDataTransfer.Import` 在恢复追忆后调用 `RemoveUnusableRevivalAffixes`，移除的词缀写入导入警告。
   - `MemoryEditorViewModel.Refresh` 在残留不适用词缀时徽标显示「不适用当前英雄」并提示不生效；候选列表按当前英雄 / 基础特性过滤。
 - **测试**：`MemoryOptionalSlotsTests` 新增 `HeroLimitedRevivalAffixes_MatchRealHeroNames`（37 条限定覆盖全部 28 个真实英雄形态、间隔号 / 空格等价）、`SwitchingHero_RemovesRevivalAffixThatOnlyWorksForOtherHero`、`HeroTraitSnapshot_OnlyExposesRevivalAffixUsableByCurrentHero`、`ImportJson_RemovesRevivalAffixNotUsableByImportedHero`；全量 **816 项**（Debug / Release 通过），`dotnet build` 0 警告 0 错误。
+
+## 25. 词缀库未实现词缀清单文档（2026-12-28）
+
+- **文件**：仓库根目录 `未实现词缀清单.md`（与 `README.md` 同级，`README.md` 功能现状 / 词缀库行 / 待办段已加入链接与说明）。
+- **口径**：以词缀库 `AffixCatalogBuilder.Build()` 的 5659 条条目为全集，逐条单独放入 `BuildAffixList` 运行 `CalculatorComputation.Compute`（对比除 `AffixList` 外的完整结果 JSON）及 `SkillLevelResolver.CollectSources` / `BlessingSegmentEvaluator.ComputeCaps`，两轮累计 50 组计算上下文（多技能标签 / 局部武器 / 双持 / 祝福 / 幸运 / 冻伤 / 麻痹 / 怪物护甲抗性 / 特殊技能爆裂 / 怒火怒影荣光游侠药香师众神之伟智特性快照等）均无任何变化才判为「未参与」。按整条判定（多行词缀任一行生效即算参与）。
+- **结果**：未参与 **2091 条**（参与 3568 条）：追忆 114/234、通用词条 3/13（`AffixLibrary.CreateWithSeedData` 种子演示数据）、天赋 375/1014、装备 819/2534、高塔序列 53/111（高塔序列文本虽部分可解析但未接入自动词缀列表）、传奇装备 680/1670（固定 559/1437 + 随机候选 121/233）、追忆复苏 47/83（含 19 条英雄限定；其余 18 条英雄限定已通过专属开关或部分文本参与）。
+- **已排除的特殊实现复苏词条**：6 条「基础特性新增基础特性槽位」（`memory_revival.500101600/601/700/701/800/801`，经 `MemoryLoadout.BaseTraitSlotRevivalSource` 解锁 0 号槽；槽位数值缩放固定 `ArtificialMoonValueScale = 0.4` 未按词条区间 roll）；「先古憎恶」「目击星坠的荒原」「皇家军火库」3 条经 `HeroTraitSnapshot.SelectedRevivalAffixId` 进入专属计算（已用与单测一致的完整特性快照验证开启前后 `Compute` 输出不同）。
+- 本次仅新增/修改文档，未改代码与测试（全量测试仍为 816 项）。
