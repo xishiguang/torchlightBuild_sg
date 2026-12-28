@@ -1578,7 +1578,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         DetailResultLabel = "秒伤";
         DetailResultText = DpsCalculator.FormatDps(burst.ExpectedDps);
         DetailResultSubText = string.Empty;
-        DetailFormulaHint = $"公式：爆裂 DPS = 爆裂单次期望伤害 × 触发频率。单次期望伤害 = 340% 武器伤害（双持取两把武器平均）× 属性 ×{burst.AttributeMultiplier.ToString("0.###", CultureInfo.InvariantCulture)} × 通用 {burst.GenericDamageMultiplier.ToString("0.###", CultureInfo.InvariantCulture)} × 攻击 {burst.AttackDamageMultiplier.ToString("0.###", CultureInfo.InvariantCulture)} × 特性 {burst.TraitDamageMultiplier.ToString("0.###", CultureInfo.InvariantCulture)} × 技能等级 {burst.SkillLevelMultiplier.ToString("0.###", CultureInfo.InvariantCulture)} × 暴击期望（暴击率 {FormatNumber(burst.CritChancePercent)}%、暴击伤害 {FormatNumber(burst.CritDamagePercent)}%）= {FormatNumber(burst.ExpectedHit)}；触发频率 = min(攻击速度, 1 ÷ 爆裂冷却 {FormatNumber(burst.CooldownSeconds)} 秒) = {FormatNumber(burst.TriggerRate)} 次/秒（仅在暴气状态下由攻击命中触发）→ DPS = {DpsCalculator.FormatDps(burst.ExpectedDps)}。";
+        DetailFormulaHint = "公式：爆裂 DPS = 爆裂单次期望伤害 × 触发频率。";
         DetailEmptyHint = burst.TriggerRate <= 0
             ? "当前爆裂触发频率为 0（未暴气、没有武器攻击速度或主技能不是攻击技能）；爆裂需要在「角色」页勾选暴气并在「装备」页配置武器。"
             : "爆裂当前可触发：DPS = 单次期望伤害 × 触发频率。";
@@ -1642,7 +1642,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             DetailResultLabel = "秒伤";
             DetailResultText = "--";
             DetailResultSubText = string.Empty;
-            DetailFormulaHint = dps?.FormulaHint ?? "公式：秒伤 = Σ 各元素 [ 基础点伤 × 速度 ×（1 + 普通增伤% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 ]。";
+            DetailFormulaHint = "公式：秒伤 = Σ 各元素 [ 基础点伤 × 速度 ×（1 + 普通增伤% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 ]。";
             DetailEmptyHint = dps?.EmptyHint ?? "未选择技能：请在上方「选择技能」中选择技能栏已配置的主动技能。";
             DpsElementRows = Array.Empty<DpsElementRowViewModel>();
             DetailContributions = Array.Empty<AffixContributionDetailViewModel>();
@@ -1672,8 +1672,8 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
 
         DetailResultLabel = "秒伤";
         DetailResultText = DpsCalculator.FormatDps(dps.TotalDps);
-        DetailFormulaHint = dps.FormulaHint
-            + (dps.Shot is { UsesAllProjectiles: true } ? " " + dps.Shot.FormulaHint : string.Empty);
+        // 公式只保留一行总式，具体加成看下方来源列表（2026-12-28 用户要求：公式简化、只写来源）
+        DetailFormulaHint = "公式：秒伤 = Σ 各元素 [ 基础点伤 × 速度 ×（1 + 普通增伤% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 ]。";
         DetailEmptyHint = dps.EmptyHint;
 
         string shotFactorText = dps.Shot is { UsesAllProjectiles: true }
@@ -1779,12 +1779,12 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         {
             items.Add(AffixContributionDetailViewModel.ForSurvivalRow(
                 "配置项", "怪物护甲", $"护甲 {FormatNumber(mm.MonsterArmor)}", "配置", "#D6A85A",
-                $"配置项怪物护甲产生的原始护甲减伤 {FormatNumber(mm.RawArmorReductionPercent)}%（上限 80%），穿透后 物理 {FormatNumber(mm.PhysicalArmorReductionPercent)}% / 非物理 {FormatNumber(mm.NonPhysicalArmorReductionPercent)}%",
-                $"物理 ×{mm.PhysicalTakenFactor.ToString("0.###", CultureInfo.InvariantCulture)} / 非物理 ×{Math.Max(0, 1 - mm.NonPhysicalArmorReductionPercent / 100.0).ToString("0.###", CultureInfo.InvariantCulture)}", "配置"));
+                "配置项怪物护甲",
+                $"物理 ×{mm.PhysicalTakenFactor.ToString("0.###", CultureInfo.InvariantCulture)} / 非物理 ×{Math.Max(0, 1 - mm.NonPhysicalArmorReductionPercent / 100.0).ToString("0.###", CultureInfo.InvariantCulture)}", "承伤"));
             items.Add(AffixContributionDetailViewModel.ForSurvivalRow(
                 "配置项", "怪物抗性", $"抗性 {FormatNumber(mm.MonsterResistancePercent)}%", "配置", "#C478F2",
-                "配置项怪物抗性（火 / 冰 / 电 / 腐共用基准）扣除对应抗性穿透后的有效抗性",
-                FormatFourPercent(mm.EffectiveResistancePercents), "配置"));
+                "配置项怪物抗性（四系共用）",
+                FormatFourPercent(mm.EffectiveResistancePercents), "承伤"));
         }
 
         if (dps.Shot is { UsesAllProjectiles: true } shotProfile)
@@ -1801,7 +1801,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             items.Add(AffixContributionDetailViewModel.ForSurvivalRow(
                 "配置项", "冰结增伤", $"冰结值 {FormatNumber(frostbite.Value)} 点",
                 $"额外 +{FormatNumber(frostbite.ExtraDamagePercent)}%", "#4CC2FF",
-                $"冰结增伤 = 冰结值 {FormatNumber(frostbite.Value)} 点 ÷ 100 × 实际冰结效果 {FormatNumber(frostbite.EffectPercent)}% = 额外 +{FormatNumber(frostbite.ExtraDamagePercent)}% 受到冰冷伤害（独立额外乘区，仅作用于冰霜元素 ×{FormatNumber(frostbite.Factor)}）",
+                "配置项勾选「怪物被冰结」",
                 $"×{FormatNumber(frostbite.Factor)}", "冰结增伤"));
             if (_statResults.TryGetValue(CalcAffixStatRow.FrostbiteValue, out StatAffixResult? frostbiteValueRow))
             {
@@ -1825,7 +1825,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             items.Add(AffixContributionDetailViewModel.ForSurvivalRow(
                 "配置项", "麻痹增伤", $"麻痹 {paralysis.Stacks} 层",
                 $"额外 +{FormatNumber(paralysis.ExtraDamagePercent)}%", "#E8C34A",
-                $"麻痹增伤 = {paralysis.Stacks} 层 × 每层 {FormatNumber(paralysis.PerStackPercent)}%（基础 {FormatNumber(GameConstants.ParalysisExtraLightningDamagePercentPerStack)}% × 实际麻痹效果 {FormatNumber(paralysis.EffectPercent)}%）= 额外 +{FormatNumber(paralysis.ExtraDamagePercent)}% 受到闪电伤害（独立额外乘区，仅作用于闪电元素 ×{FormatNumber(paralysis.Factor)}）",
+                "配置项勾选「怪物被麻痹」",
                 $"×{FormatNumber(paralysis.Factor)}", "麻痹增伤"));
             if (_statResults.TryGetValue(CalcAffixStatRow.ParalysisEffect, out StatAffixResult? paralysisEffectRow))
             {
@@ -1840,16 +1840,13 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         {
             foreach (SkillLevelBonusSource src in skillLevel.Sources)
             {
-                string sourceDesc = src.Multiplier > 1
-                    ? $"{src.Category}技能等级 {FormatSigned(src.Value)} 级 × {src.Multiplier} 点 = {FormatSigned(src.TotalValue)} 级"
-                    : $"{src.Category}技能等级 {FormatSigned(src.Value)} 级";
                 items.Add(AffixContributionDetailViewModel.ForSurvivalRow(
                     src.SourceTab,
-                    "技能等级加成",
-                    $"{src.SlotLabel} · {src.Text}",
+                    src.ItemTitle,
+                    src.SlotLabel,
                     src.TierBadge,
                     "#7C8CFF",
-                    sourceDesc,
+                    src.Text,
                     $"{FormatSigned(src.TotalValue)} 级",
                     "技能等级"));
             }
@@ -1859,11 +1856,11 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 string factorText = "×" + skillLevel.ExtraDamageFactor.ToString("0.####", CultureInfo.InvariantCulture);
                 items.Add(AffixContributionDetailViewModel.ForSurvivalRow(
                     "技能等级",
-                    "实际等级与额外增伤",
+                    "技能等级加成汇总",
                     $"实际 Lv.{skillLevel.EffectiveLevel}",
                     $"面板 Lv.{skillLevel.BaseLevel}（数据按 Lv.{skillLevel.DataLevel} 取）",
                     "#7C8CFF",
-                    skillLevel.Describe() + "；技能等级超过 20 级后基础伤害与召唤物基础伤害不再变化，额外增伤作用于该技能及其召唤的召唤物（独立叠乘乘区）",
+                    "上方技能等级来源汇总",
                     factorText,
                     "技能等级"));
             }
@@ -1873,38 +1870,32 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         {
             foreach (PhantomSource src in phantom.Sources)
             {
-                string sourceDesc;
                 string rightText;
                 string kindLabel;
                 if (src.Kind == PhantomSourceKind.ProcCount)
                 {
-                    sourceDesc = $"使用影袭技能时 {FormatNumber(src.ProbabilityPercent)}% 几率 {FormatSigned(src.Value)} 幻影数量，按期望值折算 +{FormatNumber(src.CountContribution)} 个";
                     rightText = $"期望 +{FormatNumber(src.CountContribution)} 个";
                     kindLabel = "幻影数量期望";
                 }
                 else if (src.Kind == PhantomSourceKind.ExtraDamage)
                 {
                     double srcFactor = 1 + src.ExtraDamagePercent / 100.0;
-                    sourceDesc = $"额外 {FormatSigned(src.ExtraDamagePercent)}% 幻影伤害（独立额外乘区，仅作用于幻影、不影响本体）";
                     rightText = "×" + srcFactor.ToString("0.####", CultureInfo.InvariantCulture);
                     kindLabel = "额外幻影伤害";
                 }
                 else
                 {
-                    sourceDesc = src.Multiplier > 1
-                        ? $"幻影数量 {FormatSigned(src.Value)} 个 × {src.Multiplier} 点 = {FormatSigned(src.CountContribution)} 个"
-                        : $"幻影数量 {FormatSigned(src.Value)} 个";
                     rightText = $"{FormatSigned(src.CountContribution)} 个";
                     kindLabel = "幻影数量";
                 }
 
                 items.Add(AffixContributionDetailViewModel.ForSurvivalRow(
                     src.SourceTab,
-                    "影袭 · 幻影",
-                    $"{src.SlotLabel} · {src.Text}",
+                    src.ItemTitle,
+                    src.SlotLabel,
                     src.TierBadge,
                     "#A78BFA",
-                    sourceDesc,
+                    src.Text,
                     rightText,
                     kindLabel));
             }
@@ -1920,7 +1911,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                     countText,
                     $"同目标等效命中 {phantom.EffectivePhantomHits.ToString("0.###", CultureInfo.InvariantCulture)} 次",
                     "#A78BFA",
-                    phantom.Describe() + "；公式：单目标总倍率 = 本体 1 + 幻影伤害倍率 × 同目标等效命中次数（第 1 个幻影 100%，其余每个 ×0.30）",
+                    "上方幻影来源汇总",
                     "×" + phantom.SingleTargetFactor.ToString("0.####", CultureInfo.InvariantCulture),
                     "影袭幻影"));
             }
@@ -1932,21 +1923,20 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                     "幻影数量 0",
                     "初始 0",
                     "#A78BFA",
-                    "初始幻影数量为 0，当前词缀 / 辅助未提供幻影：仅本体 1 次完整伤害",
+                    "技能「影袭」（未附加幻影来源）",
                     "×1",
                     "影袭幻影"));
             }
 
             if (phantom.HasSelfBuff)
             {
-                string perLayerFactor = (1 + phantom.SelfBuffCorrosionExtraPercentPerStack / 100.0).ToString("0.####", CultureInfo.InvariantCulture);
                 items.Add(AffixContributionDetailViewModel.ForSurvivalRow(
                     "技能",
-                    "凋零刺击 · 满层增益",
+                    "凋零刺击",
                     $"满 {phantom.SelfBuffStacks} 层",
                     $"每层 +{FormatNumber(phantom.SelfBuffCorrosionExtraPercentPerStack)}%",
                     "#A78BFA",
-                    $"凋零刺击默认按满 {phantom.SelfBuffStacks} 层增益：每层使该技能腐蚀伤害额外 +{FormatNumber(phantom.SelfBuffCorrosionExtraPercentPerStack)}%（叠乘），×{perLayerFactor}^{phantom.SelfBuffStacks} = ×{phantom.SelfBuffCorrosionFactor.ToString("0.####", CultureInfo.InvariantCulture)}，仅作用于腐蚀元素",
+                    "技能「凋零刺击」满层增益（默认满层）",
                     "×" + phantom.SelfBuffCorrosionFactor.ToString("0.####", CultureInfo.InvariantCulture),
                     "满层增益"));
             }
