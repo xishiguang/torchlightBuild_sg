@@ -73,8 +73,6 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private string _summaryText = string.Empty;
     private bool _isCalcRootExpanded = true;
     private readonly CalculatorStatValueViewModel _dpsStat;
-    private readonly CalculatorStatValueViewModel _attackDamageStat;
-    private readonly CalculatorStatValueViewModel _spellDamageStat;
     private readonly CalculatorStatValueViewModel _witherDamageStat;
     private readonly CalculatorStatValueViewModel _igniteDamageStat;
     private readonly CalculatorStatValueViewModel _traumaDamageStat;
@@ -117,8 +115,6 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         [DetailStatKind.DamageReduction] = CalcAffixStatRow.DamageReduction,
         [DetailStatKind.HitDamageReduction] = CalcAffixStatRow.HitDamageReduction,
         [DetailStatKind.DotDamageReduction] = CalcAffixStatRow.DotDamageReduction,
-        [DetailStatKind.SpellDamage] = CalcAffixStatRow.SpellDamage,
-        [DetailStatKind.AttackDamage] = CalcAffixStatRow.AttackDamage,
         [DetailStatKind.WitherDamage] = CalcAffixStatRow.WitherDamage,
         [DetailStatKind.IgniteDamage] = CalcAffixStatRow.IgniteDamage,
         [DetailStatKind.TraumaDamage] = CalcAffixStatRow.TraumaDamage,
@@ -261,8 +257,6 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             toolTipText: "秒伤 = Σ 各元素 [ 基础点伤 × 速度 ×（1 + 普通增伤% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 ]；点击查看明细",
             onClick: () => OpenDetail(DetailStatKind.Dps));
 
-        _attackDamageStat = LinkedStat(DetailStatKind.AttackDamage, "攻击伤害", "#F27A4A", "攻击伤害：按「攻击伤害」普通与额外增伤词缀汇总综合增益（由所选技能类型决定是否显示）");
-        _spellDamageStat = LinkedStat(DetailStatKind.SpellDamage, "法术伤害", "#7C8CFF", "法术伤害：按「法术伤害」普通与额外增伤词缀汇总综合增益（由所选技能类型决定是否显示）");
         _witherDamageStat = LinkedStat(DetailStatKind.WitherDamage, "凋零伤害", "#C478F2", "凋零伤害：汇总「凋零伤害」增伤并关联基础凋零点伤词缀（身上具备基础凋零伤害词缀时显示，或勾选无关属性）");
         _igniteDamageStat = LinkedStat(DetailStatKind.IgniteDamage, "点燃伤害", "#FF7A45", "点燃伤害：汇总「点燃伤害」增伤并关联基础点燃点伤词缀（身上具备基础点燃伤害词缀时显示，或勾选无关属性）");
         _traumaDamageStat = LinkedStat(DetailStatKind.TraumaDamage, "创伤伤害", "#D64545", "创伤伤害：汇总「创伤伤害」增伤并关联基础创伤点伤词缀（身上具备基础创伤伤害词缀时显示，或勾选无关属性）");
@@ -298,7 +292,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             LinkedStat(DetailStatKind.Strength, "力量", "#E5484D", "力量：基础力量 + 固定力量词缀后乘百分比提高"),
             LinkedStat(DetailStatKind.Intelligence, "智慧", "#58C6FF", "智慧：基础智慧 + 固定智慧词缀后乘百分比提高"),
             LinkedStat(DetailStatKind.Dexterity, "敏捷", "#58D6A4", "敏捷：基础敏捷 + 固定敏捷词缀后乘百分比提高"),
-            LinkedStat(DetailStatKind.DamageBonus, "伤害加成", "#E8C478", "伤害加成：通用「伤害」非额外百分比词缀合计"),
+            LinkedStat(DetailStatKind.DamageBonus, "伤害加成", "#E8C478", MergedDamageBonusToolTip),
             LinkedStat(DetailStatKind.ExtraDamageBonus, "额外伤害加成", "#E8C478", "额外伤害加成：通用与各类型（法术/攻击/腐蚀等）「额外伤害」词缀独立相乘，并计入双倍几率独立乘区（双倍几率上限 100%，折算增益最多 +100%）"),
             LinkedStat(DetailStatKind.DoubleDamageChance, "双倍几率", "#E8C478", "双倍几率：双倍伤害几率词缀百分点相加、上限 100%；伤害独立乘区 = 1 + 双倍几率 ÷ 100（最高 ×2），同时计入额外伤害加成"),
             LinkedStat(DetailStatKind.CastsPerSecond, "每秒施法速度", "#7C8CFF", "每秒施法速度 = 所选技能基础施法速度 ×（1 + 提高%）× 额外乘区"),
@@ -818,7 +812,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         private set => SetProperty(ref _isProjectileSkill, value);
     }
 
-    /// <summary>是否显示无关属性（勾选后显示另一类型的攻击/法术伤害行，以及无基础词缀的凋零/点燃/创伤伤害行；仅做显示过滤，不重算数值）。</summary>
+    /// <summary>是否显示无关属性（勾选后显示另一类型的攻击/法术暴击与攻速行，以及无基础词缀的凋零/点燃/创伤伤害行；仅做显示过滤，不重算数值）。</summary>
     public bool IsShowingIrrelevantStats
     {
         get => _isShowingIrrelevantStats;
@@ -894,7 +888,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
 
     /// <summary>
     /// 「击中」分组的子项列表（按当前技能类型、基础点伤结果与「显示无关属性」开关决定显示哪些行）：
-    /// 基础点伤 5 行（非 0 才显示）→ 法术 / 攻击伤害 → 凋零 / 点燃 / 创伤伤害 → 怪物护甲减伤 / 怪物抗性 → 力量 / 智慧 / 敏捷 / 伤害加成 / 额外伤害加成 / 双倍几率
+    /// 基础点伤 5 行（非 0 才显示）→ 凋零 / 点燃 / 创伤伤害 → 怪物护甲减伤 / 怪物抗性 → 力量 / 智慧 / 敏捷 / 伤害加成（已合并法术/攻击伤害等非额外增伤） / 额外伤害加成 / 双倍几率
     /// → 每秒施法速度 → 每秒攻击速度（攻击技能或未选技能 / 显示无关属性时）→ 施法速度加成 / 额外施法速度加成
     /// → 攻击暴击率 / 攻击暴击伤害（攻击技能或未选技能 / 显示无关属性时）→ 法术暴击率 / 法术暴击伤害（法术技能或未选技能 / 显示无关属性时）。
     /// </summary>
@@ -963,8 +957,6 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             }
         }
 
-        if (showSpell) items.Add(_spellDamageStat);
-        if (showAttack) items.Add(_attackDamageStat);
         if (showWither) items.Add(_witherDamageStat);
         if (showIgnite) items.Add(_igniteDamageStat);
         if (showTrauma) items.Add(_traumaDamageStat);
@@ -1002,10 +994,10 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         _hitGroup.UpdateItems(BuildHitItems());
 
         SkillSelectionHint = SelectedSkill is { } sel
-            ? $"当前技能：{sel.Name}（{sel.KindText}）→ {(sel.IsAttack ? "显示攻击伤害与攻击暴击行（隐藏法术暴击行）" : "显示法术伤害与法术暴击行（隐藏攻击暴击行）")}{(showIrrelevant ? "；已显示全部无关属性" : string.Empty)}"
+            ? $"当前技能：{sel.Name}（{sel.KindText}）→ {(sel.IsAttack ? "法术/攻击等非额外伤害已合并进伤害加成；显示攻击速度与攻击暴击行（隐藏法术暴击行）" : "法术/攻击等非额外伤害已合并进伤害加成；显示法术暴击行（隐藏攻击速度/攻击暴击行）")}{(showIrrelevant ? "；已显示全部无关属性" : string.Empty)}"
             : SkillOptions.Count == 0
-                ? "技能栏暂无主动技能（可先在「技能」页配置）；未选择技能时显示攻击与法术伤害行"
-                : "未选择技能，显示攻击与法术伤害行";
+                ? "技能栏暂无主动技能（可先在「技能」页配置）；法术/攻击等非额外伤害已合并进伤害加成"
+                : "未选择技能（法术/攻击等非额外伤害已合并进伤害加成）";
 
         CalcRootSummary = $"{CalculationGroups.Count} 个分类 · {CalculationGroups.Sum(g => g.Items.Count)} 项指标";
     }
@@ -1262,8 +1254,6 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         DamageReduction,
         HitDamageReduction,
         DotDamageReduction,
-        SpellDamage,
-        AttackDamage,
         WitherDamage,
         IgniteDamage,
         TraumaDamage,
@@ -1526,6 +1516,12 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 _linkedStatVms[kind].ValueText = rowResult.ValueText;
             }
         }
+
+        // 「伤害加成」行：合并通用「伤害」、法术伤害、攻击伤害及匹配当前技能标签的非额外普通伤害，直接显示合计百分点
+        StatAffixResult mergedDamageBonus = BuildMergedDamageBonusResult();
+        var damageBonusVm = _linkedStatVms[DetailStatKind.DamageBonus];
+        damageBonusVm.ValueText = mergedDamageBonus.ValueText;
+        damageBonusVm.ToolTipText = MergedDamageBonusToolTip + "；当前合计 " + mergedDamageBonus.ValueText + "，点击查看各来源词缀明细";
 
         int enemyLevel = result.EnemyLevel;
 
@@ -2083,6 +2079,10 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         {
             ApplyMonsterMitigationDetail(mm, armorRow: _openDetailKind == DetailStatKind.MonsterArmorReduction);
         }
+        else if (_openDetailKind == DetailStatKind.DamageBonus)
+        {
+            ApplyStatAffixDetail(BuildMergedDamageBonusResult(), _linkedStatVms[_openDetailKind].AccentHexValue);
+        }
         else if (LinkedCalcRowMap.TryGetValue(_openDetailKind, out CalcAffixStatRow calcRow)
             && _statResults.TryGetValue(calcRow, out StatAffixResult? statResult))
         {
@@ -2362,6 +2362,17 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
 
         subText = "火 / 冰 / 电 / 腐 各自的非物理承伤倍率（含非物理护甲减伤与抗性）";
         return string.Join("/", four.Select(v => v.ToString("0.##", CultureInfo.InvariantCulture)));
+    }
+
+    private const string MergedDamageBonusToolTip =
+        "伤害加成（已合并法术伤害 / 攻击伤害等非额外增伤）：通用「伤害」非额外% + 法术伤害非额外% + 攻击伤害非额外% + 匹配当前技能标签的普通伤害（如投射物 / 近战伤害）非额外%，百分点直接相加；不含「额外」伤害词缀（见「额外伤害加成」），元素专项普通增伤在基础点伤加成后点伤中结算";
+
+    private StatAffixResult BuildMergedDamageBonusResult()
+    {
+        Skill? selectedSkill = SelectedSkill is { } sel ? SkillDatabase.Default.Find(sel.SkillId) : null;
+        bool hasCurseSource = CurseDamageResolver.ResolveHasCurseSource(_lastAffixList, HasActiveCurseSkillInRows());
+        return AffixStatCalculator.BuildMergedNormalDamageBonusRow(
+            _lastAffixList, _statResults, selectedSkill, _state.IsNearEnemyCombat, hasCurseSource);
     }
 
     private void ApplyStatAffixDetail(StatAffixResult res, string accentHex)

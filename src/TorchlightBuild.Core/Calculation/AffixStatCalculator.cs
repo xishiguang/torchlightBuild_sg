@@ -3070,6 +3070,74 @@ public static class AffixStatCalculator
         return result;
     }
 
+    /// <summary>
+    /// 计算页「伤害加成」合并行：把非额外的普通伤害增伤统一合并到「伤害加成」一行展示 ——
+    /// 通用「伤害」非额外% + 「法术伤害」非额外% + 「攻击伤害」非额外% + 匹配所选技能标签的普通伤害非额外%（如投射物 / 近战伤害），
+    /// 全部按百分点直接相加（与 <see cref="DpsCalculator"/> 普通增伤池的加法口径一致，不含「额外」词缀与元素专项普通增伤）。
+    /// 仅用于「计算」页行值与明细弹窗展示；原始 <see cref="CalcAffixStatRow.DamageBonus"/> / SpellDamage / AttackDamage 行及 DPS 计算口径保持不变。
+    /// </summary>
+    public static StatAffixResult BuildMergedNormalDamageBonusRow(
+        BuildAffixList list,
+        IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats,
+        Skill? selectedSkill,
+        bool isNearEnemy,
+        bool hasCurseSource)
+    {
+        ArgumentNullException.ThrowIfNull(stats);
+
+        var contributions = new List<StatAffixContribution>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        void Append(IEnumerable<StatAffixContribution> source)
+        {
+            foreach (StatAffixContribution c in source)
+            {
+                if (c.Kind != StatAffixContributionKind.Percent)
+                {
+                    continue;
+                }
+
+                string key = string.Join("|", c.SourceTab, c.ItemTitle, c.SlotLabel, c.Text,
+                    c.Value.ToString("R", CultureInfo.InvariantCulture), c.Multiplier.ToString(CultureInfo.InvariantCulture));
+                if (seen.Add(key))
+                {
+                    contributions.Add(c);
+                }
+            }
+        }
+
+        if (stats.TryGetValue(CalcAffixStatRow.DamageBonus, out StatAffixResult? genericRow))
+        {
+            Append(genericRow.Contributions);
+        }
+
+        if (stats.TryGetValue(CalcAffixStatRow.SpellDamage, out StatAffixResult? spellRow))
+        {
+            Append(spellRow.Contributions);
+        }
+
+        if (stats.TryGetValue(CalcAffixStatRow.AttackDamage, out StatAffixResult? attackRow))
+        {
+            Append(attackRow.Contributions);
+        }
+
+        if (list is not null)
+        {
+            Append(CollectTaggedNormalDamageContributions(list, selectedSkill, isNearEnemy, hasCurseSource));
+        }
+
+        double total = contributions.Sum(c => c.TotalValue);
+        string text = Signed(total) + "%";
+        return new StatAffixResult(
+            CalcAffixStatRow.DamageBonus, "伤害加成", text, total, 0, total, 1,
+            "基础加成", "0%", "无词缀时基础加成为 0%",
+            "词缀条数", "匹配的非额外伤害词缀条数（天赋按投入点数放大数值）", contributions.Count + " 条",
+            "普通增伤合计", "通用「伤害」+ 法术伤害 + 攻击伤害 + 匹配当前技能标签的普通伤害百分点相加", text,
+            "总伤害加成", "非额外伤害百分点直接相加（额外伤害见「额外伤害加成」行）",
+            "公式：伤害加成 = 通用「伤害」非额外% + 「法术伤害」非额外% + 「攻击伤害」非额外% + 匹配当前技能标签的普通伤害（如投射物 / 近战伤害）非额外%，全部百分点直接相加。不含「额外」伤害词缀（计入「额外伤害加成」）；元素专项普通增伤（如火焰 / 冰冷 / 物理伤害加成）在基础点伤加成后点伤中结算，不并入本行。",
+            "当前词缀列表中暂无匹配的非额外伤害词缀。",
+            contributions);
+    }
+
     private static double ProductFactor(IEnumerable<StatAffixContribution> extras)
     {
         double factor = 1.0;
