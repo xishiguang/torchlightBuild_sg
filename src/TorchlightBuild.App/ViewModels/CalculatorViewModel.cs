@@ -42,6 +42,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private SeethingSpiritCalculationResult? _lastSeething;
     private RangerOfGloryCalculationResult? _lastRanger;
     private LethalFlashCalculationResult? _lastLethalFlash;
+    private ZealotOfWarCalculationResult? _lastZealot;
     private bool _isDetailOpen;
     private string _detailTitle = string.Empty;
     private Brush _detailAccentBrush = new SolidColorBrush(Colors.Transparent);
@@ -91,6 +92,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private readonly List<CalculatorStatValueViewModel> _seethingStats = new();
     private readonly List<CalculatorStatValueViewModel> _rangerStats = new();
     private readonly List<CalculatorStatValueViewModel> _lethalFlashStats = new();
+    private readonly List<CalculatorStatValueViewModel> _zealotStats = new();
     private readonly Dictionary<DetailStatKind, CalculatorStatValueViewModel> _linkedStatVms = new();
     private IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> _statResults = new Dictionary<CalcAffixStatRow, StatAffixResult>();
 
@@ -100,6 +102,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         [DetailStatKind.SkillRange] = CalcAffixStatRow.SkillRange,
         [DetailStatKind.Armor] = CalcAffixStatRow.Armor,
         [DetailStatKind.Evasion] = CalcAffixStatRow.Evasion,
+        [DetailStatKind.Block] = CalcAffixStatRow.Block,
         [DetailStatKind.DamageReduction] = CalcAffixStatRow.DamageReduction,
         [DetailStatKind.HitDamageReduction] = CalcAffixStatRow.HitDamageReduction,
         [DetailStatKind.DotDamageReduction] = CalcAffixStatRow.DotDamageReduction,
@@ -160,6 +163,13 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         [DetailStatKind.LethalFlashProjectileSpeed] = CalcAffixStatRow.LethalFlashProjectileSpeed,
         [DetailStatKind.LethalFlashDefense] = CalcAffixStatRow.LethalFlashDefense,
         [DetailStatKind.LethalFlashRevival] = CalcAffixStatRow.LethalFlashRevival,
+        [DetailStatKind.ZealotFinalDps] = CalcAffixStatRow.ZealotFinalDps,
+        [DetailStatKind.ZealotDamageMultiplier] = CalcAffixStatRow.ZealotDamageMultiplier,
+        [DetailStatKind.ZealotMagazineCapacity] = CalcAffixStatRow.ZealotMagazineCapacity,
+        [DetailStatKind.ZealotHeat] = CalcAffixStatRow.ZealotHeat,
+        [DetailStatKind.ZealotFireUptime] = CalcAffixStatRow.ZealotFireUptime,
+        [DetailStatKind.ZealotKnockback] = CalcAffixStatRow.ZealotKnockback,
+        [DetailStatKind.ZealotRevival] = CalcAffixStatRow.ZealotRevival,
     };
     private IReadOnlyList<CalculatorSkillOptionViewModel> _skillOptions = Array.Empty<CalculatorSkillOptionViewModel>();
     private CalculatorSkillOptionViewModel? _selectedSkill;
@@ -300,6 +310,13 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         _lethalFlashStats.Add(LinkedStat(DetailStatKind.LethalFlashProjectileSpeed, "投射物速度", "#58D6A4", "词缀列表投射物速度净增益（含普通与额外乘区），供掠影弹匣换算"));
         _lethalFlashStats.Add(LinkedStat(DetailStatKind.LethalFlashDefense, "偏斜·强硬防御", "#58C6FF", "偏斜每层 -6% 击中伤害、强硬每层 -5% 持续 10 秒，向影而生无偏斜时额外 -X% 受到伤害"));
         _lethalFlashStats.Add(LinkedStat(DetailStatKind.LethalFlashRevival, "追忆复苏·潜入夜色", "#F5BE55", "偏斜上限 +2；受击不再消耗偏斜但只持续 3 秒；拥有偏斜时额外 +20% 投射物伤害"));
+        _zealotStats.Add(LinkedStat(DetailStatKind.ZealotFinalDps, "枪3·最终秒伤", "#F27A4A", "枪3最终秒伤：本体基础秒伤 × 特性倍率（弹匣容量 / 升温 / 温度循环 / 击退 / 自缚枷锁）"));
+        _zealotStats.Add(LinkedStat(DetailStatKind.ZealotDamageMultiplier, "枪3·特性倍率", "#F5BE55", "基础额外伤害、45 升温、60 止战之息 / 极端温差、75 狂战无止 / 战火永燃、红温 / 过热与有效射击覆盖率的乘积"));
+        _zealotStats.Add(LinkedStat(DetailStatKind.ZealotMagazineCapacity, "弹匣容量", "#58C6FF", "6 + 3 ×（基础 +2 投射物 + 词缀列表非技能来源的投射物与分裂数量）；技能自身及所连辅助不计入"));
+        _zealotStats.Add(LinkedStat(DetailStatKind.ZealotHeat, "升温与红温", "#F27A4A", "升温满层 = 当前弹匣容量；45 每层升温按数值提供投射物伤害；Lv.5 人造月亮与自缚枷锁提高升温效果；极端温差红温期间升温效果 ×2"));
+        _zealotStats.Add(LinkedStat(DetailStatKind.ZealotFireUptime, "有效射击覆盖率", "#58D6A4", "止战之息 100%；极端温差按满层红温 10 秒 → 装填 0.8 秒的长期循环估算"));
+        _zealotStats.Add(LinkedStat(DetailStatKind.ZealotKnockback, "击退距离与狂战无止", "#58D6A4", "击退距离从装备 / 天赋 / 神格 / 追忆词缀解析；每 1% 击退距离 +0.2~0.6% 伤害（最多 100 层）"));
+        _zealotStats.Add(LinkedStat(DetailStatKind.ZealotRevival, "追忆复苏·自缚枷锁", "#F5BE55", "停止移动后 8 秒：额外 +30% 升温效果、+20% 攻击和法术格挡率、+20% 格挡比例上限；移动时 -60% 元素和腐蚀抗性上限"));
         _attackSpeedStat = LinkedStat(DetailStatKind.AttackSpeed, "每秒攻击速度", "#7C8CFF", "每秒攻击速度 = 武器基础攻击速度（武器1 固有「攻击速度」，为空取武器2）×（1 + 攻击速度提高%）× 额外乘区（攻击技能用）");
         _attackCritChanceStat = LinkedStat(DetailStatKind.AttackCritChance, "攻击暴击率", "#F2C94C", "攻击暴击率：由（武器固有暴击值 + 固定攻击/通用暴击值）×（1+暴击值提高%）÷ 100 换算（上限 100%）");
         _attackCritDamageStat = LinkedStat(DetailStatKind.AttackCritDamage, "攻击暴击伤害", "#F2994A", "攻击暴击伤害：基础 150% + 攻击/通用暴击伤害词缀百分点");
@@ -333,6 +350,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                     _manaStat,
                     LinkedStat(DetailStatKind.Armor, "护甲", "#D6A85A", "护甲：基础值 0，计入护甲值、该装备护甲值、护甲和闪避值与防御值词缀"),
                     LinkedStat(DetailStatKind.Evasion, "闪避", "#58D6A4", "闪避：基础值 0，计入闪避值、该装备闪避值、护甲和闪避值与防御值词缀"),
+                    LinkedStat(DetailStatKind.Block, "格挡", "#58C6FF", "格挡：攻击 / 法术格挡率分别判定，格挡率上限 100%；格挡比例默认 30%，上限默认 60%、最高 80%；按格挡率 × 格挡比例折算击中承伤（持续伤害不受格挡影响）"),
                     LinkedStat(DetailStatKind.DamageReduction, "减伤", "#58D6A4", "减伤：通用「受到的伤害」负向词缀按乘区折算"),
                     LinkedStat(DetailStatKind.HitDamageReduction, "击中减伤", "#58C6FF", "击中减伤：受到的元素/物理/攻击/法术等类型伤害负向词缀按乘区折算"),
                     LinkedStat(DetailStatKind.DotDamageReduction, "持续减伤", "#58C6FF", "持续减伤：「受到的持续伤害」负向词缀按乘区折算"),
@@ -567,7 +585,8 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 _state.IsMonsterParalyzed,
                 _state.MonsterParalysisStacks,
                 OffhandWeapon: offhandWeapon,
-                SpecialSkill: specialSkill);
+                SpecialSkill: specialSkill,
+                IsStationary: _state.IsStationary);
 
             // 3. 后台线程执行纯函数计算（不触碰 BuildState / Loadout 等可变对象），UI 线程保持响应
             CalculatorComputationResult result = await Task.Run(() => CalculatorComputation.Compute(input), cts.Token).ConfigureAwait(true);
@@ -886,6 +905,11 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             items.AddRange(_lethalFlashStats);
         }
 
+        if (_lastZealot is { IsProjectileSkill: true })
+        {
+            items.AddRange(_zealotStats);
+        }
+
         return items;
     }
 
@@ -1115,6 +1139,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         SurvivalValue,
         Armor,
         Evasion,
+        Block,
         DamageReduction,
         HitDamageReduction,
         DotDamageReduction,
@@ -1182,6 +1207,13 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         LethalFlashProjectileSpeed,
         LethalFlashDefense,
         LethalFlashRevival,
+        ZealotFinalDps,
+        ZealotDamageMultiplier,
+        ZealotMagazineCapacity,
+        ZealotHeat,
+        ZealotFireUptime,
+        ZealotKnockback,
+        ZealotRevival,
     }
 
     private static bool TryGetBaseFlatIndex(DetailStatKind kind, out int index)
@@ -1325,7 +1357,8 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         _lastSeething = result.Seething;
         _lastRanger = result.Ranger;
         _lastLethalFlash = result.LethalFlash;
-        _dpsStat.SetName(result.Seething is not null || result.Ranger is { IsProjectileSkill: true } || result.LethalFlash is { IsProjectileSkill: true } ? "基础秒伤" : "秒伤");
+        _lastZealot = result.Zealot;
+        _dpsStat.SetName(result.Seething is not null || result.Ranger is { IsProjectileSkill: true } || result.LethalFlash is { IsProjectileSkill: true } || result.Zealot is { IsProjectileSkill: true } ? "基础秒伤" : "秒伤");
         _statResults = result.StatResults;
         _specialDamage = result.SpecialDamage;
 

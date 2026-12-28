@@ -234,6 +234,11 @@
                                                TextWrapping="Wrap" Margin="0,6,0,0" />
                                 </StackPanel>
                             </Grid>
+                            <CheckBox IsChecked="{Binding IsStationary, Mode=TwoWay}" Margin="0,10,0,0"
+                                      Content="停止移动（自缚枷锁等“停止移动后”条件生效；移动时触发移动减益）"
+                                      FontSize="12" Foreground="{StaticResource Brush.TextSecondary}"
+                                      ToolTip="配置项角色状态：勾选表示角色当前停止移动；用于枪3自缚枷锁“停止移动后”的升温效果 / 格挡加成判定"
+                                      AutomationProperties.Name="停止移动复选框" />
                         </StackPanel>
                     </Border>
 

@@ -147,7 +147,8 @@ public static class SurvivalValueCalculator
         BuildAffixList affixList,
         double effectiveLifePool = 0,
         BlessingSnapshot? blessings = null,
-        IReadOnlyList<StatAffixContribution>? traitReduction = null)
+        IReadOnlyList<StatAffixContribution>? traitReduction = null,
+        BlockStats? block = null)
     {
         ArgumentNullException.ThrowIfNull(resistances);
         ArgumentNullException.ThrowIfNull(affixList);
@@ -264,13 +265,16 @@ public static class SurvivalValueCalculator
             reductionContributions.AddRange(traitReduction);
         }
 
+        double attackBlockFactor = block?.AttackDamageFactor ?? 1.0;
+        double spellBlockFactor = block?.SpellDamageFactor ?? 1.0;
         var results = new List<SurvivalDamageTypeResult>();
         foreach (SurvivalDamageForm form in new[] { SurvivalDamageForm.Hit, SurvivalDamageForm.Dot })
         {
             foreach (SurvivalDamageElement source in Enum.GetValues<SurvivalDamageElement>())
             {
                 results.Add(EvaluateType(source, form, remainRatio[source], flows[source],
-                    armorPhysPct / 100.0, armorNonPhysPct / 100.0, resPct, mAll, mHit, mDot, effectiveLifePool));
+                    armorPhysPct / 100.0, armorNonPhysPct / 100.0, resPct, mAll, mHit, mDot, effectiveLifePool,
+                    attackBlockFactor, spellBlockFactor));
             }
         }
 
@@ -296,7 +300,9 @@ public static class SurvivalValueCalculator
         double mAll,
         double mHit,
         double mDot,
-        double effectiveLifePool)
+        double effectiveLifePool,
+        double attackBlockFactor,
+        double spellBlockFactor)
     {
         string srcName = FullTypeName(source, form);
         string formName = form == SurvivalDamageForm.Hit ? "击中" : "持续";
@@ -307,6 +313,11 @@ public static class SurvivalValueCalculator
             double baseFactor = e == SurvivalDamageElement.Physical
                 ? (form == SurvivalDamageForm.Hit ? 1.0 - armorPhys : 1.0)
                 : (form == SurvivalDamageForm.Hit ? (1.0 - armorNonPhys) * (1.0 - resPct[e] / 100.0) : 1.0 - resPct[e] / 100.0);
+            if (form == SurvivalDamageForm.Hit)
+            {
+                baseFactor *= e == SurvivalDamageElement.Physical ? attackBlockFactor : spellBlockFactor;
+            }
+
             return baseFactor * mAll * formFactor;
         }
 

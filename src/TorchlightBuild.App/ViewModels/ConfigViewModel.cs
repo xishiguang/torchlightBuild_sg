@@ -344,6 +344,22 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>配置项角色状态：是否停止移动（用于自缚枷锁等“停止移动后”条件）。</summary>
+    public bool IsStationary
+    {
+        get => _state.IsStationary;
+        set
+        {
+            if (_state.IsStationary == value)
+            {
+                return;
+            }
+
+            _state.IsStationary = value;
+            OnPropertyChanged();
+        }
+    }
+
     public string DeflectionSummaryText => _state.DeflectionStacks > 0
         ? $"当前 {_state.DeflectionStacks} 层：受到的击中伤害额外 -{FormatNumber(_state.DeflectionStacks * GameConstants.DeflectionDamageReductionPerStackPercent)}%；受击时消耗全部层数；基础上限 {GameConstants.DeflectionBaseMaxStacks} 层，最大 {GameConstants.DeflectionAbsoluteMaxStacks} 层"
         : $"每层使受到的击中伤害额外 -{FormatNumber(GameConstants.DeflectionDamageReductionPerStackPercent)}%；受击时消耗全部层数；基础上限 {GameConstants.DeflectionBaseMaxStacks} 层，最大 {GameConstants.DeflectionAbsoluteMaxStacks} 层";
@@ -817,6 +833,12 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
             }
 
             OnPropertyChanged(nameof(DeflectionSummaryText));
+            return;
+        }
+
+        if (e.PropertyName is nameof(BuildState.IsStationary))
+        {
+            OnPropertyChanged(nameof(IsStationary));
             return;
         }
 

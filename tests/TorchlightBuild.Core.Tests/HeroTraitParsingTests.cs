@@ -118,4 +118,27 @@ public class HeroTraitParsingTests
         Assert.DoesNotContain(stats[CalcAffixStatRow.SkillRange].Contributions,
             c => c.ItemTitle.Contains("英雄特性 · 圣枪", StringComparison.Ordinal));
     }
+
+    [Fact]
+    public void ZealotOfWar_Trait_Text_OnlyUses_Intended_Contributions()
+    {
+        var state = new BuildState { SelectedHeroId = "Zealot_of_War" };
+        Hero hero = HeroDatabase.Default.Find("Zealot_of_War")!;
+        var selection = new HeroTraitSelection(hero, 90, state.IsMemoryCarried);
+        selection.SelectDefaults();
+        state.HeroTraits = selection;
+
+        BuildAffixList list = BuildAffixListBuilder.Build(state);
+        BuildAffixGroup traitGroup = Assert.Single(list.Groups, g => g.SourceBadge == "特性");
+        Assert.Contains(traitGroup.Lines, l => l.Text.Contains("基础装填时间为 0.8 秒", StringComparison.Ordinal));
+        Assert.All(traitGroup.Lines, l => Assert.False(l.IncludeInCalculation));
+
+        IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats =
+            AffixStatCalculator.Calculate(state, list);
+
+        Assert.DoesNotContain(stats[CalcAffixStatRow.DamageBonus].Contributions,
+            c => c.ItemTitle.Contains("英雄特性 · 圣枪", StringComparison.Ordinal));
+        Assert.DoesNotContain(stats[CalcAffixStatRow.AttackSpeed].Contributions,
+            c => c.ItemTitle.Contains("英雄特性 · 圣枪", StringComparison.Ordinal));
+    }
 }

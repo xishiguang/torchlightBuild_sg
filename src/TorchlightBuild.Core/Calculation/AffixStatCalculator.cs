@@ -203,6 +203,24 @@ public enum CalcAffixStatRow
 
     /// <summary>输出 - 枪2·至暗掠影：专属追忆复苏「潜入夜色」。</summary>
     LethalFlashRevival,
+
+    /// <summary>生存 - 格挡（攻击 / 法术格挡率、格挡比例与上限；由 BlockCalculator 填充）。</summary>
+    Block,
+
+    /// <summary>输出 - 枪3·战火狂徒：最终秒伤。</summary>
+    ZealotFinalDps,
+    /// <summary>输出 - 枪3·战火狂徒：特性倍率。</summary>
+    ZealotDamageMultiplier,
+    /// <summary>输出 - 枪3·战火狂徒：弹匣容量。</summary>
+    ZealotMagazineCapacity,
+    /// <summary>输出 - 枪3·战火狂徒：升温与红温。</summary>
+    ZealotHeat,
+    /// <summary>输出 - 枪3·战火狂徒：有效射击覆盖率。</summary>
+    ZealotFireUptime,
+    /// <summary>输出 - 枪3·战火狂徒：击退距离与狂战无止。</summary>
+    ZealotKnockback,
+    /// <summary>输出 - 枪3·战火狂徒：专属追忆复苏「自缚枷锁」。</summary>
+    ZealotRevival,
 }
 
 /// <summary>统一词缀明细的加成类型（决定弹窗徽标文案、颜色与数值单位）。</summary>
@@ -427,9 +445,99 @@ public static class AffixStatCalculator
             or CalcAffixStatRow.LethalFlashDefense
             or CalcAffixStatRow.LethalFlashRevival;
 
+    public static bool IsZealotStatRow(CalcAffixStatRow row)
+        => row is CalcAffixStatRow.ZealotFinalDps
+            or CalcAffixStatRow.ZealotDamageMultiplier
+            or CalcAffixStatRow.ZealotMagazineCapacity
+            or CalcAffixStatRow.ZealotHeat
+            or CalcAffixStatRow.ZealotFireUptime
+            or CalcAffixStatRow.ZealotKnockback
+            or CalcAffixStatRow.ZealotRevival;
+
     /// <summary>所有由专项计算器填充、不由通用词缀循环生成的行。</summary>
     public static bool IsSpecialStatRow(CalcAffixStatRow row)
-        => IsBurstStatRow(row) || IsSeethingStatRow(row) || IsRangerStatRow(row) || IsLethalFlashStatRow(row);
+        => IsBurstStatRow(row) || IsSeethingStatRow(row) || IsRangerStatRow(row) || IsLethalFlashStatRow(row) || IsZealotStatRow(row) || row == CalcAffixStatRow.Block;
+
+    /// <summary>
+    /// 枪3 弹匣容量换算：统计词缀列表中非「技能」来源的 +投射物数量 与 +投射物分裂数量/次数；
+    /// 技能本身与其连接的辅助技能不在此列表口径内；基础特性自带的 +2 由枪3计算器另行加入。
+    /// </summary>
+    public static (double ProjectileCount, double SplitCount) CalculateMagazineCapacityBonuses(BuildAffixList affixList)
+    {
+        ArgumentNullException.ThrowIfNull(affixList);
+        SegmentItem[] segments = MaterializeSegments(affixList, blessings: null, traitEffects: null);
+        double projectileCount = 0;
+        double splitCount = 0;
+        foreach (SegmentItem item in segments)
+        {
+            if (string.Equals(item.Group.SourceTab, "技能", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (HasProjectileCountText(item.Segment))
+            {
+                foreach (Match m in ProjectileCountRegex.Matches(item.Segment))
+                {
+                    if (MatchGenericProjectileCount(item.Segment, m, out double value, out _) && value != 0)
+                    {
+                        projectileCount += value * item.Mult;
+                    }
+                }
+            }
+
+            if (item.Segment.Contains("投射物分裂", StringComparison.Ordinal))
+            {
+                foreach (Match m in ProjectileSplitRegex.Matches(item.Segment))
+                {
+                    if (item.Segment.Contains("每", StringComparison.Ordinal)
+                        || item.Segment.Contains("该技能", StringComparison.Ordinal)
+                        || item.Segment.Contains("被辅助技能", StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    string txt = m.Groups["hi"].Success ? m.Groups["hi"].Value : m.Groups["num"].Value;
+                    if (double.TryParse(txt, NumberStyles.Float, CultureInfo.InvariantCulture, out double value) && value != 0)
+                    {
+                        double signed = m.Groups["outer"].Success && m.Groups["outer"].Value == "-" ? -Math.Abs(value) : value;
+                        splitCount += signed * item.Mult;
+                    }
+                }
+            }
+        }
+
+        return (projectileCount, splitCount);
+    }
+
+    /// <summary>解析词缀列表中的击退距离净增益（%）；条件“每…”与转换说明不计入。</summary>
+    public static double CalculateKnockbackDistancePercent(BuildAffixList affixList)
+    {
+        ArgumentNullException.ThrowIfNull(affixList);
+        SegmentItem[] segments = MaterializeSegments(affixList, blessings: null, traitEffects: null);
+        var contributions = new List<StatAffixContribution>();
+        foreach (SegmentItem item in segments)
+        {
+            if (!item.Segment.Contains("击退距离", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            foreach (Match m in KnockbackDistanceRegex.Matches(item.Segment))
+            {
+                if (!MatchGenericOtherStat(item.Segment, m, out double value, out bool isExtra) || value == 0)
+                {
+                    continue;
+                }
+
+                contributions.Add(CreateContribution(
+                    item, isExtra ? StatAffixContributionKind.Extra : StatAffixContributionKind.Percent, value));
+            }
+        }
+
+        AccumulateKinds(contributions, out _, out double pct, out double extraFactor, out _);
+        return (100 + pct) * extraFactor - 100;
+    }
 
     /// <summary>
     /// 解析词缀列表中的投射物速度净增益（%）：(100 + 普通提高合计) × Π(1 + 额外提高%) − 100；
@@ -1770,6 +1878,16 @@ public static class AffixStatCalculator
     /// <summary>投射物速度百分比：兼容「+12% 投射物速度」「额外 +20% 攻击直射投射物速度」等写法。</summary>
     private static readonly Regex ProjectileSpeedRegex = new(
         @"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*(?<pct>%)\s*(?<label>(?:[\u4e00-\u9fff]{0,8})?投射物速度)(?![\u4e00-\u9fff])",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    /// <summary>投射物分裂数量 / 次数：用于枪3弹匣容量换算。</summary>
+    private static readonly Regex ProjectileSplitRegex = new(
+        @"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*(?<label>(?:抛射)?投射物分裂(?:数量|次数))(?!上限|固定|不受|[\u4e00-\u9fff])",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    /// <summary>击退距离百分比：用于枪3「狂战无止」换算。</summary>
+    private static readonly Regex KnockbackDistanceRegex = new(
+        @"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*(?<pct>%)\s*(?<label>(?:[\u4e00-\u9fff]{0,8})?击退距离)(?![\u4e00-\u9fff])",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     private static readonly Regex AttackSpeedPercentRegex = new(

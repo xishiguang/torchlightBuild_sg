@@ -54,6 +54,7 @@ public static class BuildDataTransfer
         snapshot.Character.RecentRageGained = state.RecentRageGained;
         snapshot.Character.DeflectionStacks = state.DeflectionStacks;
         snapshot.Character.FortitudeStacks = state.FortitudeStacks;
+        snapshot.Character.IsStationary = state.IsStationary;
         foreach (MemoryState memory in state.Memories.All)
         {
             snapshot.Character.Memories.Add(ToMemorySlotSnapshot(memory));
@@ -289,6 +290,7 @@ public static class BuildDataTransfer
         state.RecentRageGained = snapshot.Character.RecentRageGained;
         state.DeflectionStacks = snapshot.Character.DeflectionStacks;
         state.FortitudeStacks = snapshot.Character.FortitudeStacks;
+        state.IsStationary = snapshot.Character.IsStationary;
 
         // 追忆（1 / 2 / 3 号槽 + 追忆复苏基础特性追忆 0 号槽）
         foreach (MemorySlotSnapshot memoryDto in snapshot.Character.Memories)
@@ -960,6 +962,9 @@ public sealed class CharacterSnapshot
 
     /// <summary>配置项：当前强硬层数。</summary>
     public int FortitudeStacks { get; set; }
+
+    /// <summary>配置项：是否停止移动。</summary>
+    public bool IsStationary { get; set; }
 }
 
 public sealed class MemorySlotSnapshot

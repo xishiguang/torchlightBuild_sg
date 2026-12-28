@@ -331,6 +331,7 @@ public sealed class BuildState : INotifyPropertyChanged
     private int _monsterParalysisStacks = GameConstants.DefaultParalysisStacks;
     private int _deflectionStacks;
     private int _fortitudeStacks;
+    private bool _isStationary;
 
     /// <summary>配置项（自身祝福 / 怪物属性）任一变更时额外发出的聚合 PropertyChanged 属性名，供计算页统一标脏。</summary>
     public const string ConfigurationPropertyName = "Configuration";
@@ -458,6 +459,13 @@ public sealed class BuildState : INotifyPropertyChanged
     {
         get => _fortitudeStacks;
         set { if (Set(ref _fortitudeStacks, Math.Clamp(value, 0, 20))) OnConfigurationChanged(); }
+    }
+
+    /// <summary>是否处于停止移动状态（配置项角色状态；供自缚枷锁等“停止移动后”条件使用）。</summary>
+    public bool IsStationary
+    {
+        get => _isStationary;
+        set { if (Set(ref _isStationary, value)) OnConfigurationChanged(); }
     }
 
     // ==================== 配置项：怪物属性 ====================

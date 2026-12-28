@@ -33,7 +33,8 @@ public sealed record CalculatorComputationInput(
     bool IsMonsterParalyzed = false,
     int MonsterParalysisStacks = GameConstants.DefaultParalysisStacks,
     AttackWeaponSnapshot? OffhandWeapon = null,
-    SpecialSkillDefinition? SpecialSkill = null);
+    SpecialSkillDefinition? SpecialSkill = null,
+    bool IsStationary = false);
 
 /// <summary>「计算」页一轮全量计算的纯结果包（不含任何 WPF 对象，可安全跨线程传递）。</summary>
 public sealed record CalculatorComputationResult(
@@ -55,7 +56,9 @@ public sealed record CalculatorComputationResult(
     BurstSkillCalculationResult? Burst = null,
     SeethingSpiritCalculationResult? Seething = null,
     RangerOfGloryCalculationResult? Ranger = null,
-    LethalFlashCalculationResult? LethalFlash = null);
+    LethalFlashCalculationResult? LethalFlash = null,
+    ZealotOfWarCalculationResult? Zealot = null,
+    BlockStats? Block = null);
 
 /// <summary>组合各专项计算器的一次性纯函数入口（供「计算」页后台任务调用）。</summary>
 public static class CalculatorComputation
@@ -74,6 +77,8 @@ public static class CalculatorComputation
             ? SkillLevelResolver.Resolve(levelSkill, input.SelectedSkillLevel, allSources: levelSources)
             : null;
         int selectedSkillLevel = skillLevels?.EffectiveLevel ?? input.SelectedSkillLevel;
+
+        BlockStats block = BlockCalculator.Calculate(list, input.HeroTraits, input.IsStationary);
 
         var resolvedSupports = new List<(Skill Support, int Level)>();
         if (input.SelectedSkillSupports is { } inputSupports)
@@ -114,13 +119,15 @@ public static class CalculatorComputation
             input.Blessings, input.Weapon, traitEffects, luck);
         SurvivalValueResult survival = SurvivalValueCalculator.Calculate(
             stats[CalcAffixStatRow.Armor].ResultValue, resistances, list, life.RoundedMaxLife + shield.RoundedMaxShield,
-            input.Blessings, traitEffects.DamageReduction);
+            input.Blessings, traitEffects.DamageReduction, block);
         MonsterMitigationResult monster = MonsterMitigationCalculator.Calculate(
             list, input.MonsterArmor, input.MonsterResistancePercent, input.Blessings);
 
-        // 特殊技能（爆裂）：不占技能栏位，但可在计算页独立选择一个作为计算目标。
-        // 其行补入 StatResults，供 UI 显示；主技能基础点伤 / 生存 / DPS 仍使用原有 stats。
-        IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> combinedStats = stats;
+        // 格挡生存行：由 BlockCalculator 填充，并参与 SurvivalValue 的击中承伤因子。
+        var combinedStats = new Dictionary<CalcAffixStatRow, StatAffixResult>(stats)
+        {
+            [CalcAffixStatRow.Block] = BlockCalculator.BuildRow(block),
+        };
         BurstSkillCalculationResult? burst = null;
         if (input.SpecialSkill is { } specialSkill)
         {
@@ -162,6 +169,7 @@ public static class CalculatorComputation
         SeethingSpiritCalculationResult? seething = null;
         RangerOfGloryCalculationResult? ranger = null;
         LethalFlashCalculationResult? lethalFlash = null;
+        ZealotOfWarCalculationResult? zealot = null;
         if (input.HeroTraits?.IsSeethingSilhouette == true)
         {
             seething = SeethingSpiritCalculator.Calculate(
@@ -207,6 +215,21 @@ public static class CalculatorComputation
             }
         }
 
+        if (input.HeroTraits?.IsZealotOfWar == true)
+        {
+            zealot = ZealotOfWarCalculator.Calculate(input.HeroTraits, dps, input.SelectedSkill, list);
+            if (zealot.Rows.Count > 0)
+            {
+                var mergedZealot = new Dictionary<CalcAffixStatRow, StatAffixResult>(combinedStats);
+                foreach ((CalcAffixStatRow row, StatAffixResult value) in zealot.Rows)
+                {
+                    mergedZealot[row] = value;
+                }
+
+                combinedStats = mergedZealot;
+            }
+        }
+
         return new CalculatorComputationResult(
             list,
             OutputRowVisibility.DetectSpecialDamage(list),
@@ -226,6 +249,8 @@ public static class CalculatorComputation
             burst,
             seething,
             ranger,
-            lethalFlash);
+            lethalFlash,
+            zealot,
+            block);
     }
 }
