@@ -92,11 +92,11 @@ public sealed class MemorySlotViewModel : ObservableObject
         }
     }
 
-    /// <summary>该槽位的追忆定义（槽位 0 为 null）。</summary>
-    public MemoryDefinition? Definition { get; }
+    /// <summary>该槽位的追忆定义（槽位 0 随「基础特性新增基础特性槽位」词缀描述切换）。</summary>
+    public MemoryDefinition? Definition { get; private set; }
 
-    /// <summary>追忆图标（Assets/Memories 下的 PNG；槽位 0 为 null）。</summary>
-    public ImageSource? Icon { get; }
+    /// <summary>追忆图标（Assets/Memories 下的 PNG）。</summary>
+    public ImageSource? Icon { get; private set; }
 
     public bool HasIcon => Icon is not null;
 
@@ -148,6 +148,19 @@ public sealed class MemorySlotViewModel : ObservableObject
     }
 
     public ICommand SelectCommand { get; }
+
+    /// <summary>切换 0 号基础特性槽对应的追忆种类（本源 / 守己 / 奋进）与图标。</summary>
+    public void SetDefinition(MemoryDefinition? definition, ImageSource? icon)
+    {
+        Definition = definition;
+        Icon = icon;
+        OnPropertyChanged(nameof(Definition));
+        OnPropertyChanged(nameof(Icon));
+        OnPropertyChanged(nameof(HasIcon));
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(IsSelectable));
+        OnPropertyChanged(nameof(IsLocked));
+    }
 
     /// <summary>按当前追忆状态刷新状态文案（稀有度、等级、特性等级加成）与稀有度配色。</summary>
     public void Refresh(MemoryState? memory)

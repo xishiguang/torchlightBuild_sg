@@ -436,7 +436,7 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
 
     /// <summary>0 号槽位与追忆复苏按钮的规则提示。</summary>
     public string MemoryRevivalHint => HasBaseTraitSlotRevivalAffix
-        ? $"已由「{_state.Memories.BaseTraitSlotRevivalSource?.Kind.DisplayName()}」上的「基础特性新增基础特性槽位」词缀解锁 0 号槽；基础特性等级随该槽追忆变化"
+        ? $"已由「{_state.Memories.BaseTraitSlotRevivalSource?.Kind.DisplayName()}」上的「基础特性新增基础特性槽位」{_state.Memories.BaseTraitSlotAffix?.TierLabel} 词缀解锁 0 号槽：仅可安装{_state.Memories.BaseTraitSlotMaxRarity.DisplayName()}及以下品质的{_state.Memories.BaseTraitSlotKind.ShortName()}追忆；基础特性等级随该槽追忆变化"
         : "仅当三个英雄追忆（本源 / 守己 / 奋进）之一带有「基础特性新增基础特性槽位」复苏词缀时显示 0 号槽；无该词缀时基础特性默认 1 级";
 
     public string MemoryRevivalButtonText => IsMemoryRevivalEnabled ? "追忆复苏 ✓" : "追忆复苏";
@@ -487,7 +487,8 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            MemoryEditor.Load(baseMemory, _memoryDb[MemoryKind.Origin], _state.Memories, null);
+            MemoryKind baseKind = _state.Memories.BaseTraitSlotKind;
+            MemoryEditor.Load(baseMemory, _memoryDb[baseKind], _state.Memories, null);
         }
         else
         {
@@ -530,6 +531,9 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
             slot.IsVisible = slot.Index != 0 || HasBaseTraitSlotRevivalAffix;
             if (slot.Index == 0)
             {
+                MemoryKind baseKind = _state.Memories.BaseTraitSlotKind;
+                MemoryDefinition? baseDefinition = _memoryDb[baseKind];
+                slot.SetDefinition(baseDefinition, AssetImages.MemoryIcon(baseDefinition?.Icon));
                 bool enabled = HasBaseTraitSlotRevivalAffix && _state.Memories.HasBaseTraitMemory;
                 slot.IsBaseSlotEnabled = enabled;
                 slot.Refresh(enabled ? _state.Memories.BaseTraitMemory : null);
@@ -554,8 +558,16 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         RefreshMemorySlots();
         RefreshSideSummary();
         RefreshTraitViews();
-        MemoryKind kind = _selectedMemorySlot is >= 1 and <= 3 ? (MemoryKind)_selectedMemorySlot : MemoryKind.Origin;
-        MemoryEditor.Load(_state.Memories[kind], _memoryDb[kind], _state.Memories, kind);
+        if (_selectedMemorySlot == 0 && _state.Memories.BaseTraitMemory is { } baseMemory)
+        {
+            MemoryKind baseKind = _state.Memories.BaseTraitSlotKind;
+            MemoryEditor.Load(baseMemory, _memoryDb[baseKind], _state.Memories, null);
+        }
+        else
+        {
+            MemoryKind kind = _selectedMemorySlot is >= 1 and <= 3 ? (MemoryKind)_selectedMemorySlot : MemoryKind.Origin;
+            MemoryEditor.Load(_state.Memories[kind], _memoryDb[kind], _state.Memories, kind);
+        }
     }
 
     /// <summary>
@@ -726,7 +738,8 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         {
             if (_state.Memories.BaseTraitMemory is { } baseMemory)
             {
-                MemoryEditor.Load(baseMemory, _memoryDb[MemoryKind.Origin], _state.Memories, null);
+                MemoryKind baseKind = _state.Memories.BaseTraitSlotKind;
+            MemoryEditor.Load(baseMemory, _memoryDb[baseKind], _state.Memories, null);
             }
         }
         else
