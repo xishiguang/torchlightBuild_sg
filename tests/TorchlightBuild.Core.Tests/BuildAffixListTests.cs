@@ -525,9 +525,10 @@ public class BuildAffixListTests
     public void Build_Skills_ListsOnlyEquippedInspirationAndAuraSkills_AtCurrentLevel()
     {
         var state = new BuildState();
-        Skill nonInspiration = SkillDatabase.Default.ActiveSkills.First(s => !s.HasTag("激发"));
+        Skill nonInspiration = SkillDatabase.Default.ActiveSkills.First(s => !s.HasTag("激发") && !s.HasTag("诅咒"));
         Skill nonAuraPassive = SkillDatabase.Default.PassiveSkills.First(s => !s.HasTag("光环"));
-        Skill auraSupport = SkillDatabase.Default.SupportSkills.First(s => s.HasTag("光环"));
+        // 装备光环增幅（+10% 普通光环效果）：既验证光环辅助不单独列出，也验证其放大本行光环
+        Skill auraSupport = SkillDatabase.Default.SupportSkills.First(s => s.Id == "Aura_Amplification");
 
         state.Skills.SetSkill(false, 0, "Bulls_Rage"); // 公牛之怒：激发
         state.Skills.SetSkillLevel(false, 0, 15);
@@ -559,7 +560,8 @@ public class BuildAffixListTests
         BuildAffixGroup aura = skillGroups[1];
         Assert.Equal("Lv.20", aura.Lines[0].TierBadge);
         Assert.Contains("被动栏第 1 槽", aura.ItemSubtitle);
-        Assert.Contains(aura.Lines, l => l.Text.Contains("额外 +35% 物理伤害"));
+        Assert.Contains(aura.Lines, l => l.Text.Contains("额外 +38.5% 物理伤害")); // 35% × 1.1（光环增幅 Lv.20 +10% 光环效果）
+        Assert.Contains("含光环辅助效果", aura.ItemSubtitle);
 
         BuildAffixTab skillTab = Assert.Single(list.Tabs, t => t.TabLabel == "技能");
         Assert.Equal(2, skillTab.ItemCount);

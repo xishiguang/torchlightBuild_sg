@@ -57,6 +57,25 @@ public static class BuildDataTransfer
         snapshot.Character.IsStationary = state.IsStationary;
         snapshot.Character.UseManualHeat = state.UseManualHeat;
         snapshot.Character.ManualHeatStacks = state.ManualHeatStacks;
+        snapshot.Configuration = new ConfigurationSnapshot
+        {
+            IsFocusBlessingEnabled = state.IsFocusBlessingEnabled,
+            FocusBlessingStacks = state.FocusBlessingStacks,
+            IsTenacityBlessingEnabled = state.IsTenacityBlessingEnabled,
+            TenacityBlessingStacks = state.TenacityBlessingStacks,
+            IsAgilityBlessingEnabled = state.IsAgilityBlessingEnabled,
+            AgilityBlessingStacks = state.AgilityBlessingStacks,
+            IsDivineGiftEnabled = state.IsDivineGiftEnabled,
+            DivineGiftConsumedFocusStacks = state.DivineGiftConsumedFocusStacks,
+            IsDamageLuckyEnabled = state.IsDamageLuckyEnabled,
+            IsDamageSuperLuckyEnabled = state.IsDamageSuperLuckyEnabled,
+            IsMonsterFrostbitten = state.IsMonsterFrostbitten,
+            IsMonsterParalyzed = state.IsMonsterParalyzed,
+            MonsterParalysisStacks = state.MonsterParalysisStacks,
+            MonsterArmor = state.MonsterArmor,
+            MonsterResistancePercent = state.MonsterResistancePercent,
+            IsNearEnemyCombat = state.IsNearEnemyCombat,
+        };
         foreach (MemoryState memory in state.Memories.All)
         {
             snapshot.Character.Memories.Add(ToMemorySlotSnapshot(memory));
@@ -605,6 +624,9 @@ public static class BuildDataTransfer
             }
         }
 
+        // ==================== 5.5 配置项快照（旧 JSON 缺失时保持当前默认值，不覆盖） ====================
+        ApplyConfigurationSnapshot(state, snapshot.Configuration);
+
         // ==================== 6. 通知全部订阅者 ====================
         state.NotifyMemoriesChanged();
         state.NotifyHeroTraitsChanged();
@@ -628,6 +650,31 @@ public static class BuildDataTransfer
             hero,
             state.Level,
             warnings);
+    }
+
+    private static void ApplyConfigurationSnapshot(BuildState state, ConfigurationSnapshot? cfg)
+    {
+        if (cfg is null)
+        {
+            return;
+        }
+
+        if (cfg.IsFocusBlessingEnabled.HasValue) state.IsFocusBlessingEnabled = cfg.IsFocusBlessingEnabled.Value;
+        if (cfg.FocusBlessingStacks.HasValue) state.FocusBlessingStacks = cfg.FocusBlessingStacks.Value;
+        if (cfg.IsTenacityBlessingEnabled.HasValue) state.IsTenacityBlessingEnabled = cfg.IsTenacityBlessingEnabled.Value;
+        if (cfg.TenacityBlessingStacks.HasValue) state.TenacityBlessingStacks = cfg.TenacityBlessingStacks.Value;
+        if (cfg.IsAgilityBlessingEnabled.HasValue) state.IsAgilityBlessingEnabled = cfg.IsAgilityBlessingEnabled.Value;
+        if (cfg.AgilityBlessingStacks.HasValue) state.AgilityBlessingStacks = cfg.AgilityBlessingStacks.Value;
+        if (cfg.IsDivineGiftEnabled.HasValue) state.IsDivineGiftEnabled = cfg.IsDivineGiftEnabled.Value;
+        if (cfg.DivineGiftConsumedFocusStacks.HasValue) state.DivineGiftConsumedFocusStacks = cfg.DivineGiftConsumedFocusStacks.Value;
+        if (cfg.IsDamageLuckyEnabled.HasValue) state.IsDamageLuckyEnabled = cfg.IsDamageLuckyEnabled.Value;
+        if (cfg.IsDamageSuperLuckyEnabled.HasValue) state.IsDamageSuperLuckyEnabled = cfg.IsDamageSuperLuckyEnabled.Value;
+        if (cfg.IsMonsterFrostbitten.HasValue) state.IsMonsterFrostbitten = cfg.IsMonsterFrostbitten.Value;
+        if (cfg.IsMonsterParalyzed.HasValue) state.IsMonsterParalyzed = cfg.IsMonsterParalyzed.Value;
+        if (cfg.MonsterParalysisStacks.HasValue) state.MonsterParalysisStacks = cfg.MonsterParalysisStacks.Value;
+        if (cfg.MonsterArmor.HasValue) state.MonsterArmor = cfg.MonsterArmor.Value;
+        if (cfg.MonsterResistancePercent.HasValue) state.MonsterResistancePercent = cfg.MonsterResistancePercent.Value;
+        if (cfg.IsNearEnemyCombat.HasValue) state.IsNearEnemyCombat = cfg.IsNearEnemyCombat.Value;
     }
 
     private static EquipmentInstance? CreateEquipmentInstance(
@@ -935,6 +982,32 @@ public sealed class BuildDataSnapshot
     public EquipmentSnapshot Equipment { get; set; } = new();
     public SkillSnapshot Skills { get; set; } = new();
     public TalentSnapshot Talents { get; set; } = new();
+
+    /// <summary>配置页战斗状态（祝福勾选与层数、神赐消耗聚能层数、冻伤/麻痹/幸运、近处作战等）；旧模板无此字段时导入不改动配置。</summary>
+    public ConfigurationSnapshot? Configuration { get; set; }
+}
+
+/// <summary>
+/// 配置页状态快照：字段全部可空，便于 JSON 只提供部分字段时按字段增量恢复；为 null 的字段不写入 BuildState。
+/// </summary>
+public sealed class ConfigurationSnapshot
+{
+    public bool? IsFocusBlessingEnabled { get; set; }
+    public int? FocusBlessingStacks { get; set; }
+    public bool? IsTenacityBlessingEnabled { get; set; }
+    public int? TenacityBlessingStacks { get; set; }
+    public bool? IsAgilityBlessingEnabled { get; set; }
+    public int? AgilityBlessingStacks { get; set; }
+    public bool? IsDivineGiftEnabled { get; set; }
+    public int? DivineGiftConsumedFocusStacks { get; set; }
+    public bool? IsDamageLuckyEnabled { get; set; }
+    public bool? IsDamageSuperLuckyEnabled { get; set; }
+    public bool? IsMonsterFrostbitten { get; set; }
+    public bool? IsMonsterParalyzed { get; set; }
+    public int? MonsterParalysisStacks { get; set; }
+    public double? MonsterArmor { get; set; }
+    public double? MonsterResistancePercent { get; set; }
+    public bool? IsNearEnemyCombat { get; set; }
 }
 
 public sealed class CharacterSnapshot

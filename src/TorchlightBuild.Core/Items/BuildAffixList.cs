@@ -110,6 +110,7 @@ public static class BuildAffixListBuilder
     private const string TraitAccentHex = "#F6D58E";
     private const string InspirationAccentHex = "#E8C478";
     private const string AuraAccentHex = "#58C6FF";
+    private const string CurseAccentHex = "#C478F2";
     private const string TalentAccentHex = "#B38CFF";
     private const string DivinityAccentHex = "#C478F2";
     private const string PactSpiritAccentHex = "#58C6FF";
@@ -442,7 +443,10 @@ public static class BuildAffixListBuilder
     /// 每个技能一个分组（徽标为「激发」/「光环」，名称为技能名），按该槽位当前**实际技能等级**（面板等级 + 词缀列表中的「+N XX技能等级」加成）取 <see cref="Skill.TextAt"/> 的效果行
     /// （跳过末尾为「：」的引导标题行、抓取错位的重复消耗文本行及「失去该…效果」条件说明），每条效果带 <c>Lv.等级</c> 徽标；
     /// 光环技能的效果数值再按**实际光环效果**（通用光环效果 + 仅作用于该技能的专属光环效果，见 <see cref="AuraEffectBonus"/>）放大后写入文本（后续全部计算自动生效），
-    /// 含「光环效果 / 不受光环效果影响」的行原样保留；激发技能不享受光环效果；普通主动/被动技能与辅助槽技能不列入。
+    /// 含「光环效果 / 不受光环效果影响」的行原样保留；激发技能不享受光环效果；
+    /// 光环行挂载的辅助技能（如光环增幅「被辅助技能 +X% 光环效果」）只放大该光环自身的实际光环效果；
+    /// 主动栏带「诅咒」标签的诅咒技能（如胆怯）按实际等级列出效果行（徽标「诅咒」），供诅咒来源判定与诅咒承伤结算；
+    /// 其余普通主动/被动技能与辅助槽技能不列入全局词缀列表（当前主技能的辅助增伤与投射物数量由 SupportDamageResolver 按作用域单独接入）。
     /// </summary>
     private static IEnumerable<BuildAffixGroup> BuildSkillGroups(BuildState state, BuildAffixList skillLevelBasis)
     {
@@ -450,13 +454,13 @@ public static class BuildAffixListBuilder
         IReadOnlyList<SkillLevelBonusSource> levelSources = SkillLevelResolver.CollectSources(skillLevelBasis);
         StatAffixResult genericAuraEffect = AffixStatCalculator.CalculateAuraEffect(skillLevelBasis);
         IReadOnlyList<AuraEffectModifier> specificAuraEffects = AuraEffectBonus.CollectSpecific(skillLevelBasis);
-        for (int pass = 0; pass < 2; pass++)
+        for (int pass = 0; pass < 3; pass++)
         {
             bool isPassive = pass == 1;
             int rowCount = isPassive ? SkillLoadout.PassiveRowCount : SkillLoadout.ActiveRowCount;
-            string tag = isPassive ? "光环" : "激发";
+            string tag = pass switch { 1 => "光环", 2 => "诅咒", _ => "激发" };
             string kindLabel = isPassive ? "被动" : "主动";
-            string accent = isPassive ? AuraAccentHex : InspirationAccentHex;
+            string accent = pass switch { 1 => AuraAccentHex, 2 => CurseAccentHex, _ => InspirationAccentHex };
 
             for (int row = 0; row < rowCount; row++)
             {
@@ -467,19 +471,23 @@ public static class BuildAffixListBuilder
                 }
 
                 int baseLevel = loadout.GetSkillLevel(isPassive, row);
-                int level = SkillLevelResolver.Resolve(skill, baseLevel, allSources: levelSources).EffectiveLevel;
+                int level = SkillLevelResolver.Resolve(skill, baseLevel, allSources: levelSources,
+                    isCoreSkill: !isPassive && row == 0).EffectiveLevel;
                 List<string> effectLines = skill.TextAt(level)
                     .Split('\n')
                     .Select(l => l.Trim())
                     .Where(IsSkillAffixEffectLine)
                     .ToList();
 
-                // 光环技能：实际光环效果 = (100 + 通用普通 + 专属普通) × 通用额外乘区；激发技能不享受光环效果
+                // 光环技能：实际光环效果 = (100 + 通用普通 + 专属普通 + 光环辅助普通) × 通用额外乘区 × 光环辅助额外乘区；激发/诅咒技能不享受光环效果
                 double auraActualPercent = 100;
+                double supportNormalAura = 0;
+                double supportExtraAura = 1.0;
                 if (isPassive)
                 {
-                    double specificPercent = AuraEffectBonus.SumForSkill(specificAuraEffects, skill.Name);
-                    auraActualPercent = AuraEffectBonus.ResolveActualPercent(genericAuraEffect, specificPercent);
+                    (supportNormalAura, supportExtraAura) = SupportDamageResolver.ResolveAuraSupportEffect(loadout, row, levelSources);
+                    double specificPercent = AuraEffectBonus.SumForSkill(specificAuraEffects, skill.Name) + supportNormalAura;
+                    auraActualPercent = Math.Max(0, AuraEffectBonus.ResolveActualPercent(genericAuraEffect, specificPercent) * supportExtraAura);
                 }
 
                 double auraFactor = auraActualPercent / 100.0;
@@ -499,6 +507,10 @@ public static class BuildAffixListBuilder
                 if (isPassive && Math.Abs(auraActualPercent - 100.0) > 1e-9)
                 {
                     subtitle += $" · 实际光环效果 {FormatAuraNumber(auraActualPercent)}%（效果数值 ×{FormatAuraNumber(auraFactor)}）";
+                }
+                if (isPassive && (Math.Abs(supportNormalAura) > 1e-9 || Math.Abs(supportExtraAura - 1.0) > 1e-9))
+                {
+                    subtitle += $" · 含光环辅助效果（普通 +{FormatAuraNumber(supportNormalAura)}%）";
                 }
 
                 yield return new BuildAffixGroup(

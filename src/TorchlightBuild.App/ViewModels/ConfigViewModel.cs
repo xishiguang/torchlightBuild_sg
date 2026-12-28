@@ -54,11 +54,16 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         _tenacityStacksText = _state.TenacityBlessingStacks.ToString(CultureInfo.InvariantCulture);
         _agilityStacksText = _state.AgilityBlessingStacks.ToString(CultureInfo.InvariantCulture);
 
-        // 神赐默认常驻：本次消耗聚能祝福层数默认取聚能祝福上限（并随上限自动跟随，除非手动调低）
-        _divineAuto = true;
-        if (_state.DivineGiftConsumedFocusStacks != _focusCap)
+        // 神赐默认常驻：本次消耗聚能祝福层数默认取聚能祝福上限（并随上限自动跟随，除非手动调低）；
+        // 若已从模板恢复了非 0 的消耗层数（如手动设的 4 层），保留恢复值不强行覆盖为上限。
+        if (_state.DivineGiftConsumedFocusStacks <= 0)
         {
             _state.DivineGiftConsumedFocusStacks = _focusCap;
+            _divineAuto = true;
+        }
+        else
+        {
+            _divineAuto = _state.DivineGiftConsumedFocusStacks == _focusCap;
         }
 
         _divineStacksText = _state.DivineGiftConsumedFocusStacks.ToString(CultureInfo.InvariantCulture);
@@ -426,6 +431,22 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
             }
 
             _state.IsStationary = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>配置项：是否处于近处作战（默认勾选；影响「对近处的敌人 +X% …」类条件增伤）。</summary>
+    public bool IsNearEnemyCombat
+    {
+        get => _state.IsNearEnemyCombat;
+        set
+        {
+            if (_state.IsNearEnemyCombat == value)
+            {
+                return;
+            }
+
+            _state.IsNearEnemyCombat = value;
             OnPropertyChanged();
         }
     }
@@ -893,6 +914,22 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(DivineGiftSummaryText));
             OnPropertyChanged(nameof(EnableManualHeat));
             OnPropertyChanged(nameof(ManualHeatSummaryText));
+
+            // 外部（如 BD 导入配置快照）修改配置项时，同步文本框缓存与勾选框绑定通知，确保已打开的配置页即时刷新
+            FormatInputTexts();
+            _divineAuto = _state.DivineGiftConsumedFocusStacks == _focusCap;
+            OnPropertyChanged(nameof(EnableFocusBlessing));
+            OnPropertyChanged(nameof(EnableTenacityBlessing));
+            OnPropertyChanged(nameof(EnableAgilityBlessing));
+            OnPropertyChanged(nameof(EnableDivineGift));
+            OnPropertyChanged(nameof(EnableDamageLuck));
+            OnPropertyChanged(nameof(EnableDamageSuperLucky));
+            OnPropertyChanged(nameof(IsMonsterFrostbitten));
+            OnPropertyChanged(nameof(MonsterFrostbittenSummaryText));
+            OnPropertyChanged(nameof(IsMonsterParalyzed));
+            OnPropertyChanged(nameof(MonsterParalysisSummaryText));
+            OnPropertyChanged(nameof(IsNearEnemyCombat));
+            OnPropertyChanged(nameof(EffectSummaryText));
             return;
         }
 

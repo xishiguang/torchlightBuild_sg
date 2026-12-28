@@ -138,6 +138,9 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         [DetailStatKind.CooldownRecoverySpeed] = CalcAffixStatRow.CooldownRecoverySpeed,
         [DetailStatKind.DivineGiftCooldownRecoverySpeed] = CalcAffixStatRow.DivineGiftCooldownRecoverySpeed,
         [DetailStatKind.ProjectileCount] = CalcAffixStatRow.ProjectileCount,
+        [DetailStatKind.ProjectileSpeed] = CalcAffixStatRow.ProjectileSpeed,
+        [DetailStatKind.ProjectilePenetration] = CalcAffixStatRow.ProjectilePenetration,
+        [DetailStatKind.ProjectileBounce] = CalcAffixStatRow.ProjectileBounce,
         [DetailStatKind.FrostbiteEffect] = CalcAffixStatRow.FrostbiteEffect,
         [DetailStatKind.FrostbiteValue] = CalcAffixStatRow.FrostbiteValue,
         [DetailStatKind.ParalysisEffect] = CalcAffixStatRow.ParalysisEffect,
@@ -422,7 +425,13 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                     LinkedStat(DetailStatKind.CooldownRecoverySpeed, "冷却回复速度", "#58C6FF",
                         "冷却回复速度 = (100% + 通用冷却回复速度提高%) × 额外乘区，行值显示扣除基础 100% 后的净增益；仅统计通用词缀，位移 / 战吼 / 召唤物等专项冷却回复速度不计入"),
                     LinkedStat(DetailStatKind.ProjectileCount, "投射物数量", "#E8C478",
-                        "投射物数量 = 所选技能基础投射物数量 + 通用「+N 投射物数量」词缀合计（有上限 / 固定为声明时封顶）；行值显示词缀带来的增量，不含技能基础数量"),
+                        "投射物数量 = 所选技能基础投射物数量 + 通用「+N 投射物数量」词缀 + 当前主技能辅助（如散射）「被辅助技能 +N 投射物数量」合计（有上限 / 固定为声明时封顶）；行值显示词缀与辅助带来的增量，不含技能基础数量"),
+                    LinkedStat(DetailStatKind.ProjectileSpeed, "投射物速度", "#58D6A4",
+                        "投射物速度净增益 = (100 + 通用普通投射物速度提高%) × 额外乘区 − 100；投射物速度本身不直接提升伤害，核心天赋「狂风」可把其加成的 60% 转为投射物额外伤害，枪1/枪2 另有专属转换"),
+                    LinkedStat(DetailStatKind.ProjectilePenetration, "穿透次数", "#58C6FF",
+                        "穿透次数：词缀中通用「穿透次数 / 直射投射物穿透次数」合计（天赋按点数放大）；对单目标通常只命中一次，此处展示词缀增量、不额外折算单体多次命中"),
+                    LinkedStat(DetailStatKind.ProjectileBounce, "弹射次数", "#B38CFF",
+                        "弹射次数：词缀中通用「弹射次数」合计（天赋按点数放大）；弹射目标受游戏机制限制，此处展示词缀增量、不额外折算单体多次命中"),
                     LinkedStat(DetailStatKind.FrostbiteEffect, "冰结效果", "#58C6FF",
                         "冰结效果 = (100% + 通用冰结效果提高%) × 额外乘区，行值显示扣除基础 100% 后的净增益；仅统计通用「冰结效果」词缀，周围友军 / 条件归属文本不计入；实际冰结效果参与冰结增伤乘区（冰结值 ÷ 100 × 实际冰结效果）"),
                     LinkedStat(DetailStatKind.FrostbiteValue, "冰结值", "#4CC2FF",
@@ -609,7 +618,9 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 _state.MonsterParalysisStacks,
                 OffhandWeapon: offhandWeapon,
                 SpecialSkill: specialSkill,
-                IsStationary: _state.IsStationary);
+                IsStationary: _state.IsStationary,
+                IsNearEnemyCombat: _state.IsNearEnemyCombat,
+                HasActiveCurseSkill: HasActiveCurseSkillInRows());
 
             // 3. 后台线程执行纯函数计算（不触碰 BuildState / Loadout 等可变对象），UI 线程保持响应
             CalculatorComputationResult result = await Task.Run(() => CalculatorComputation.Compute(input), cts.Token).ConfigureAwait(true);
@@ -648,6 +659,23 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 IsLoading = false;
             }
         }
+    }
+
+    /// <summary>5 个主动技能栏中是否装配了带「诅咒」标签的技能（如胆怯），用于诅咒来源自动判定（在 UI 线程采集快照时调用）。</summary>
+    private bool HasActiveCurseSkillInRows()
+    {
+        for (int row = 0; row < SkillLoadout.ActiveRowCount; row++)
+        {
+            string? skillId = _state.Skills.GetSkill(isPassive: false, row);
+            if (skillId is not null
+                && SkillDatabase.Default.Find(skillId) is { } skill
+                && skill.HasTag("诅咒"))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private CalculatorStatValueViewModel LinkedStat(DetailStatKind kind, string name, string accentHex, string toolTip)
@@ -822,7 +850,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             bool isAttack = OutputRowVisibility.IsAttackSkill(skill);
             string kindText = isAttack ? "攻击" : skill.HasTag("法术") ? "法术" : "其他";
             int baseLevel = _state.Skills.GetSkillLevel(isPassive: false, row);
-            SkillLevelSnapshot levelInfo = SkillLevelResolver.Resolve(skill, baseLevel, allSources: levelSources);
+            SkillLevelSnapshot levelInfo = SkillLevelResolver.Resolve(skill, baseLevel, allSources: levelSources, isCoreSkill: row == 0);
             list.Add(new CalculatorSkillOptionViewModel(
                 id, row, skill.Name, levelInfo.EffectiveLevel, isAttack, kindText, levelInfo.BaseLevel, levelInfo.BonusLevel));
         }
@@ -1221,6 +1249,9 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         CooldownRecoverySpeed,
         DivineGiftCooldownRecoverySpeed,
         ProjectileCount,
+        ProjectileSpeed,
+        ProjectilePenetration,
+        ProjectileBounce,
         FrostbiteEffect,
         FrostbiteValue,
         ParalysisEffect,

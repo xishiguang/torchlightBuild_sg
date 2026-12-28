@@ -34,7 +34,9 @@ public sealed record CalculatorComputationInput(
     int MonsterParalysisStacks = GameConstants.DefaultParalysisStacks,
     AttackWeaponSnapshot? OffhandWeapon = null,
     SpecialSkillDefinition? SpecialSkill = null,
-    bool IsStationary = false);
+    bool IsStationary = false,
+    bool IsNearEnemyCombat = true,
+    bool HasActiveCurseSkill = false);
 
 /// <summary>「计算」页一轮全量计算的纯结果包（不含任何 WPF 对象，可安全跨线程传递）。</summary>
 public sealed record CalculatorComputationResult(
@@ -76,7 +78,8 @@ public static class CalculatorComputation
         // 辅助技能同样读取词缀等级加成（辅助技能效果数值随等级提升）。
         IReadOnlyList<SkillLevelBonusSource> levelSources = SkillLevelResolver.CollectSources(list);
         SkillLevelSnapshot? skillLevels = input.SelectedSkill is { } levelSkill
-            ? SkillLevelResolver.Resolve(levelSkill, input.SelectedSkillLevel, allSources: levelSources)
+            ? SkillLevelResolver.Resolve(levelSkill, input.SelectedSkillLevel, allSources: levelSources,
+                isCoreSkill: input.SelectedSkillRowIndex == 0)
             : null;
         int selectedSkillLevel = skillLevels?.EffectiveLevel ?? input.SelectedSkillLevel;
 
@@ -98,6 +101,11 @@ public static class CalculatorComputation
         // 影袭 · 幻影：初始幻影数量 0；从词缀列表、已挂载辅助技能与所选技能自身文本解析幻影数量 / 额外幻影伤害，
         // 并按同目标第 1 个 100%、其余每个 -70%（×0.30）折算单目标总倍率（概率来源按期望值计）。
         PhantomSnapshot phantoms = PhantomResolver.Resolve(input.SelectedSkill, selectedSkillLevel, list, resolvedSupports);
+
+        // 当前主技能辅助增伤/投射物数量、诅咒来源判定（只作用于当前主技能或全局条件判定，不把辅助文本塞进全局词缀列表）
+        bool hasCurseSource = CurseDamageResolver.ResolveHasCurseSource(list, input.HasActiveCurseSkill);
+        SupportDamageResult supportDamage = SupportDamageResolver.Resolve(
+            resolvedSupports, input.SelectedSkill, hasCurseSource, input.IsNearEnemyCombat);
 
         // 伤害幸运 / 特别幸运：配置项 + 特性 + 词缀列表 + 当前所选主动技能及其挂载辅助技能文本
         var luckTexts = new List<string>();
@@ -125,7 +133,8 @@ public static class CalculatorComputation
         ResistanceCalculationResult resistances = ResistanceCalculator.Calculate(input.Level, list, input.Blessings, extraResistanceCap);
         IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats = AffixStatCalculator.Calculate(
             list, input.Strength, input.Intelligence, input.Dexterity, input.SelectedSkill, selectedSkillLevel,
-            input.Blessings, input.Weapon, traitEffects, luck);
+            input.Blessings, input.Weapon, traitEffects, luck,
+            supportDamage.ProjectileCountBonus, supportDamage.ProjectileCountContributions);
         SurvivalValueResult survival = SurvivalValueCalculator.Calculate(
             stats[CalcAffixStatRow.Armor].ResultValue, resistances, list, life.RoundedMaxLife + shield.RoundedMaxShield,
             input.Blessings, traitEffects.DamageReduction, block);
@@ -173,7 +182,13 @@ public static class CalculatorComputation
                 input.MonsterParalysisStacks,
                 100 + stats[CalcAffixStatRow.ParalysisEffect].ResultValue),
             skillLevels,
-            phantoms);
+            phantoms,
+            input.IsNearEnemyCombat,
+            hasCurseSource,
+            supportDamage,
+            CurseDamageResolver.ResolveCurseTaken(list, hasCurseSource),
+            ResolveGaleExtraFactor(list, stats, input.SelectedSkill, out List<StatAffixContribution> galeContribs),
+            galeContribs);
         // 连续攻击是通用底层概念：平均额外攻击次数 × 连续攻击计数伤害倍率 × 连续攻击攻速 / 自带辅助等统一折进 DPS。
         dps = dps with { TotalDps = dps.TotalDps * multistrike.DamageMultiplier };
 
@@ -290,5 +305,63 @@ public static class CalculatorComputation
             multistrike,
             windStalker,
             block);
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex GaleRatioRegex = new(
+        @"对投射物速度加成的\s*(?<n>\d+(?:\.\d+)?)\s*%",
+        System.Text.RegularExpressions.RegexOptions.Compiled | System.Text.RegularExpressions.RegexOptions.CultureInvariant,
+        System.TimeSpan.FromSeconds(1));
+
+    /// <summary>
+    /// 核心天赋「狂风」：对投射物速度加成的 N% 同样作用于对投射物伤害的额外加成。
+    /// 仅投射物技能生效；投射物速度净增益% × N% 作为独立额外乘区（1 + 额外% ÷ 100）乘入投射物伤害。
+    /// </summary>
+    private static double ResolveGaleExtraFactor(
+        BuildAffixList list,
+        IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats,
+        Skill? selectedSkill,
+        out List<StatAffixContribution> contributions)
+    {
+        contributions = new List<StatAffixContribution>();
+        if (selectedSkill is null || !selectedSkill.HasTag("投射物"))
+        {
+            return 1.0;
+        }
+
+        double ratio = 0;
+        BuildAffixLine? sourceLine = null;
+        BuildAffixGroup? sourceGroup = null;
+        foreach (BuildAffixGroup group in list.Groups)
+        {
+            if (BuildAffixListBuilder.IsHeroTraitGroup(group)) continue;
+            foreach (BuildAffixLine line in group.Lines)
+            {
+                if (line.IsEmpty || !line.Text.Contains("投射物速度加成的", StringComparison.Ordinal)) continue;
+                foreach (System.Text.RegularExpressions.Match m in GaleRatioRegex.Matches(line.Text))
+                {
+                    if (double.TryParse(m.Groups["n"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double r) && r > 0)
+                    {
+                        ratio += r;
+                        sourceLine = line;
+                        sourceGroup = group;
+                    }
+                }
+            }
+        }
+
+        if (ratio <= 0 || sourceLine is null || sourceGroup is null)
+        {
+            return 1.0;
+        }
+
+        double speedNet = stats.TryGetValue(CalcAffixStatRow.ProjectileSpeed, out StatAffixResult? speedRow) ? speedRow.ResultValue : 0;
+        double extraPercent = speedNet * ratio / 100.0;
+        if (Math.Abs(extraPercent) < 1e-9) return 1.0;
+        double factor = Math.Max(0, 1 + extraPercent / 100.0);
+        contributions.Add(new StatAffixContribution(
+            sourceGroup.SourceTab, sourceGroup.ItemTitle, sourceGroup.SourceBadge, sourceLine.SlotLabel, sourceLine.TierBadge,
+            sourceLine.Name, sourceLine.Text, StatAffixContributionKind.Extra,
+            Math.Round(extraPercent, 4, MidpointRounding.AwayFromZero), 1, CustomLabel: $"狂风（速度×{ratio:0.#}%）"));
+        return factor;
     }
 }

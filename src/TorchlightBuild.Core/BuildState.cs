@@ -332,6 +332,7 @@ public sealed class BuildState : INotifyPropertyChanged
     private int _deflectionStacks;
     private int _fortitudeStacks;
     private bool _isStationary;
+    private bool _isNearEnemyCombat = true;
     private bool _useManualHeat;
     private double _manualHeatStacks;
 
@@ -468,6 +469,13 @@ public sealed class BuildState : INotifyPropertyChanged
     {
         get => _isStationary;
         set { if (Set(ref _isStationary, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>配置项：是否处于近处作战（默认勾选；影响「对近处的敌人…」类条件增伤词缀）。</summary>
+    public bool IsNearEnemyCombat
+    {
+        get => _isNearEnemyCombat;
+        set { if (Set(ref _isNearEnemyCombat, value)) OnConfigurationChanged(); }
     }
 
     /// <summary>配置项·英雄独立变量（枪3）：是否使用手动有效升温层数覆盖自动温度循环。</summary>

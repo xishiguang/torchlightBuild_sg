@@ -82,7 +82,7 @@ public sealed record SkillLevelSnapshot(
 ///   <item>整行匹配「数值 + 类别 + 技能等级」，带条件 / 说明的文本行（如「每 +1 法术技能等级，…」「没有护盾时，-5 光环技能等级」）不计入。</item>
 ///   <item>区间取上限（与项目其他词缀解析一致），保留正负号；天赋节点按已投入点数放大。</item>
 ///   <item>类别匹配：主动 / 被动 / 辅助按技能类型；攻击 / 法术 / 元素 / 投射物 / 近战等按技能标签；
-///     「核心」匹配基础技能 / 强化技能 / 终极技能标签；「召唤召唤物的」匹配含「召唤」标签或有召唤物技能的非辅助技能；
+///     「核心」匹配主动第 1 技能栏技能（官方「核心技能」定义：第 1 个主动技能栏中的主动技能；由调用方通过 <c>isCoreSkill</c> 传入槽位信息）；「召唤召唤物的」匹配含「召唤」标签或有召唤物技能的非辅助技能；
 ///     「攻击投射物 / 法术投射物 / 直射投射物」为组合标签。</item>
 ///   <item>「角色 · 英雄特性」分组由 <see cref="HeroTraitEffectBuilder"/> 专属解析，这里跳过。</item>
 /// </list>
@@ -172,11 +172,17 @@ public static class SkillLevelResolver
     /// <summary>
     /// 计算某技能的实际等级与额外增伤：实际等级 = 面板等级 + 匹配该技能的「+N XX技能等级」合计（保留正负号）。
     /// </summary>
+    /// <param name="skill">要解析的技能。</param>
+    /// <param name="baseLevel">面板基础等级。</param>
+    /// <param name="list">词缀列表（allSources 为空时从中收集等级加成）。</param>
+    /// <param name="allSources">预先收集的等级加成来源。</param>
+    /// <param name="isCoreSkill">该技能是否位于主动第 1 技能栏（核心技能槽位）；缺省 false 时「核心技能等级」词缀不匹配。</param>
     public static SkillLevelSnapshot Resolve(
         Skill skill,
         int baseLevel,
         BuildAffixList? list = null,
-        IReadOnlyList<SkillLevelBonusSource>? allSources = null)
+        IReadOnlyList<SkillLevelBonusSource>? allSources = null,
+        bool isCoreSkill = false)
     {
         ArgumentNullException.ThrowIfNull(skill);
         int baseClamped = Math.Max(1, baseLevel);
@@ -186,7 +192,7 @@ public static class SkillLevelResolver
         double total = 0;
         foreach (SkillLevelBonusSource src in pool)
         {
-            if (!Matches(skill, src.Category))
+            if (!Matches(skill, src.Category, isCoreSkill))
             {
                 continue;
             }
@@ -236,7 +242,7 @@ public static class SkillLevelResolver
     }
 
     /// <summary>判断某技能是否匹配「N 类别技能等级」词缀类别。</summary>
-    public static bool Matches(Skill skill, string category)
+    public static bool Matches(Skill skill, string category, bool isCoreSkill = false)
     {
         ArgumentNullException.ThrowIfNull(skill);
         if (string.IsNullOrEmpty(category))
@@ -255,8 +261,8 @@ public static class SkillLevelResolver
             case "辅助":
                 return skill.Kind == SkillKind.Support;
             case "核心":
-                return skill.Kind != SkillKind.Support
-                    && (skill.HasTag("基础技能") || skill.HasTag("强化技能") || skill.HasTag("终极技能"));
+                // 官方定义（tlidb 技能栏位）：第 1 个主动技能栏中装备的主技能称为核心技能（非魔灵三阶段标签）
+                return isCoreSkill && skill.Kind == SkillKind.Active;
             case "召唤召唤物的":
                 return skill.Kind != SkillKind.Support
                     && (skill.HasTag("召唤") || skill.MinionSkills.Count > 0);

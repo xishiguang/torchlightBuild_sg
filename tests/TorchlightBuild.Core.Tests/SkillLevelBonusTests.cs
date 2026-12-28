@@ -76,15 +76,25 @@ public class SkillLevelBonusTests
         Assert.Equal(4, leap.Sources.Count);
         Assert.Equal(4, leap.Sources.Single(s => s.Category == "近战").TotalValue, 9);
 
-        // 烈焰挥舞（基础技能 / 法术 / 火焰）：主动 +2、法术 +3、火焰 +1、全部 +1、核心 +2 = +9 → 29 级
+        // 核心技能 = 主动第 1 栏槽位（官方定义），与魔灵「基础技能」标签无关：
+        // 烈焰挥舞（基础技能标签但非核心槽位）：主动 +2、法术 +3、火焰 +1、全部 +1 = +7 → 27 级，核心 +2 不计入
         SkillLevelSnapshot blaze = SkillLevelResolver.Resolve(BlazingDance, 20, list);
-        Assert.Equal(9, blaze.BonusLevel);
-        Assert.Equal(29, blaze.EffectiveLevel);
-        Assert.Equal(9, blaze.Tier1Levels);
+        Assert.Equal(7, blaze.BonusLevel);
+        Assert.Equal(27, blaze.EffectiveLevel);
+        Assert.Equal(7, blaze.Tier1Levels);
         Assert.Equal(0, blaze.Tier2Levels);
-        Assert.Equal(Math.Pow(1.10, 9), blaze.ExtraDamageFactor, 9);
-        Assert.Contains(blaze.Sources, s => s.Category == "核心");
+        Assert.Equal(Math.Pow(1.10, 7), blaze.ExtraDamageFactor, 9);
+        Assert.DoesNotContain(blaze.Sources, s => s.Category == "核心");
         Assert.DoesNotContain(blaze.Sources, s => s.Category == "攻击");
+
+        // 位于主动第 1 栏（isCoreSkill: true）的主动技能才吃「+N 核心技能等级」
+        SkillLevelSnapshot blazeCore = SkillLevelResolver.Resolve(BlazingDance, 20, list, isCoreSkill: true);
+        Assert.Equal(9, blazeCore.BonusLevel);
+        Assert.Equal(29, blazeCore.EffectiveLevel);
+        Assert.Contains(blazeCore.Sources, s => s.Category == "核心");
+        SkillLevelSnapshot leapCore = SkillLevelResolver.Resolve(LeapAttack, 20, list, isCoreSkill: true);
+        Assert.Equal(13, leapCore.BonusLevel);
+        Assert.Equal(33, leapCore.EffectiveLevel);
 
         // 光环被动「狂猛」（被动 / 光环 / 近战）：全部 +1、近战区间取高 +4、被动 -2 = +3 → 23 级
         SkillLevelSnapshot fearless = SkillLevelResolver.Resolve(Fearless, 20, list);
