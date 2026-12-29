@@ -42,6 +42,10 @@ public sealed class EquipmentViewModel : ObservableObject
     private string _addStatusText = string.Empty;
     private bool _isAffixEditorOpen;
     private EquipmentAffixEditorViewModel? _affixEditor;
+    private bool _isRemarkDialogOpen;
+    private EquipmentInstance? _editingRemarkInstance;
+    private string _remarkDialogInput = string.Empty;
+    private string _remarkDialogErrorText = string.Empty;
 
     public EquipmentViewModel()
         : this(EquipmentDatabase.Default, EquipmentBaseDatabase.Default, LegendaryEquipmentDatabase.Default)
@@ -111,6 +115,9 @@ public sealed class EquipmentViewModel : ObservableObject
         CloseVoraxDialogCommand = new RelayCommand(() => IsVoraxDialogOpen = false);
         ConfirmVoraxCommand = new RelayCommand(ConfirmVorax, () => _selectedVoraxLimb is not null);
         CloseAffixEditorCommand = new RelayCommand(CloseAffixEditor);
+        SaveRemarkDialogCommand = new RelayCommand(SaveRemarkDialog);
+        ClearRemarkDialogCommand = new RelayCommand(ClearRemarkDialog);
+        CloseRemarkDialogCommand = new RelayCommand(CloseRemarkDialog);
         ToggleExpandAllLibraryCommand = new RelayCommand(ToggleExpandAllLibrary);
         RefreshAll();
     }
@@ -289,6 +296,19 @@ public sealed class EquipmentViewModel : ObservableObject
 
     public RelayCommand CloseAffixEditorCommand { get; }
 
+    /// <summary>装备备注名弹窗是否打开（装备库卡片「备注」按钮触发）。</summary>
+    public bool IsRemarkDialogOpen
+    {
+        get => _isRemarkDialogOpen;
+        private set => SetProperty(ref _isRemarkDialogOpen, value);
+    }
+
+    public RelayCommand SaveRemarkDialogCommand { get; }
+
+    public RelayCommand ClearRemarkDialogCommand { get; }
+
+    public RelayCommand CloseRemarkDialogCommand { get; }
+
     /// <summary>打开装备库 / 已穿戴装备的词缀编辑窗口（在草稿副本上修改，保存后才写回原实例）。</summary>
     public void OpenAffixEditor(EquipmentInstance instance)
     {
@@ -354,6 +374,118 @@ public sealed class EquipmentViewModel : ObservableObject
         {
             IsAffixEditorOpen = false;
         }
+    }
+
+    /// <summary>当前正在编辑备注名的装备实例。</summary>
+    public EquipmentInstance? EditingRemarkInstance => _editingRemarkInstance;
+
+    /// <summary>备注名弹窗标题。</summary>
+    public string RemarkDialogTitle => _editingRemarkInstance is { } inst
+        ? $"{inst.DisplayName} · 备注名"
+        : "装备备注名";
+
+    /// <summary>备注名弹窗中的装备原名提示。</summary>
+    public string RemarkDialogOriginalNameText => _editingRemarkInstance is { } inst
+        ? $"装备原名：{inst.DefaultDisplayName}"
+        : string.Empty;
+
+    /// <summary>备注名弹窗输入框文本（最多 <see cref="EquipmentInstance.MaxRemarkNameLength"/> 字，清空保存即恢复原名）。</summary>
+    public string RemarkDialogInput
+    {
+        get => _remarkDialogInput;
+        set
+        {
+            if (SetProperty(ref _remarkDialogInput, value ?? string.Empty))
+            {
+                OnPropertyChanged(nameof(ShowClearRemarkDialog));
+            }
+        }
+    }
+
+    /// <summary>备注名最大长度（绑定弹窗输入框 MaxLength）。</summary>
+    public int MaxRemarkLength => EquipmentInstance.MaxRemarkNameLength;
+
+    /// <summary>备注名保存失败提示（非法字符等）。</summary>
+    public string RemarkDialogErrorText
+    {
+        get => _remarkDialogErrorText;
+        private set
+        {
+            if (SetProperty(ref _remarkDialogErrorText, value))
+            {
+                OnPropertyChanged(nameof(HasRemarkDialogError));
+            }
+        }
+    }
+
+    public bool HasRemarkDialogError => RemarkDialogErrorText.Length > 0;
+
+    /// <summary>弹窗「清除」按钮可见性：已有备注名或输入框有内容时显示。</summary>
+    public bool ShowClearRemarkDialog => _editingRemarkInstance?.HasRemarkName == true
+        || !string.IsNullOrWhiteSpace(_remarkDialogInput);
+
+    /// <summary>打开指定装备的备注名弹窗（装备库卡片「备注」按钮调用）。</summary>
+    public void OpenRemarkDialog(EquipmentInstance instance)
+    {
+        ArgumentNullException.ThrowIfNull(instance);
+        _editingRemarkInstance = instance;
+        RemarkDialogInput = instance.RemarkName ?? string.Empty;
+        RemarkDialogErrorText = string.Empty;
+        OnPropertyChanged(nameof(EditingRemarkInstance));
+        OnPropertyChanged(nameof(RemarkDialogTitle));
+        OnPropertyChanged(nameof(RemarkDialogOriginalNameText));
+        OnPropertyChanged(nameof(ShowClearRemarkDialog));
+        IsRemarkDialogOpen = true;
+    }
+
+    private void CloseRemarkDialog()
+    {
+        IsRemarkDialogOpen = false;
+        _editingRemarkInstance = null;
+        RemarkDialogErrorText = string.Empty;
+        OnPropertyChanged(nameof(EditingRemarkInstance));
+    }
+
+    private void SaveRemarkDialog() => ApplyRemarkDialog(RemarkDialogInput);
+
+    private void ClearRemarkDialog()
+    {
+        RemarkDialogInput = string.Empty;
+        ApplyRemarkDialog(null);
+    }
+
+    private void ApplyRemarkDialog(string? remark)
+    {
+        EquipmentInstance? instance = _editingRemarkInstance;
+        if (instance is null)
+        {
+            return;
+        }
+
+        try
+        {
+            instance.SetRemarkName(remark);
+        }
+        catch (ArgumentException ex)
+        {
+            string message = ex.Message;
+            int suffix = message.IndexOf(" (Parameter", StringComparison.Ordinal);
+            if (suffix > 0)
+            {
+                message = message[..suffix];
+            }
+
+            RemarkDialogErrorText = $"备注名未保存：{message}";
+            return;
+        }
+
+        IsRemarkDialogOpen = false;
+        _editingRemarkInstance = null;
+        RemarkDialogErrorText = string.Empty;
+        AddStatusText = instance.HasRemarkName
+            ? $"已设置备注名：{instance.DisplayName}（原名：{instance.DefaultDisplayName}）"
+            : $"已清除备注名：{instance.DefaultDisplayName}";
+        RefreshAll();
     }
 
     public EquipmentLoadout Loadout { get; }
@@ -852,6 +984,8 @@ public sealed class EquipmentViewModel : ObservableObject
         IsLegendaryAffixTierDialogOpen = false;
         IsVoraxDialogOpen = false;
         IsAffixEditorOpen = false;
+        IsRemarkDialogOpen = false;
+        _editingRemarkInstance = null;
         RefreshAll();
         AddStatusText = $"已载入装备库 {Loadout.Library.Count} 件，已穿戴 {Loadout.EquippedCount} 件。";
     }
@@ -902,30 +1036,7 @@ public sealed class EquipmentViewModel : ObservableObject
                     AddStatusText = $"已从装备库移除：{item.Name}";
                     RefreshAll();
                 },
-                onRemarkChanged: (item, remark) =>
-                {
-                    try
-                    {
-                        item.Instance.SetRemarkName(remark);
-                    }
-                    catch (ArgumentException ex)
-                    {
-                        string message = ex.Message;
-                        int suffix = message.IndexOf(" (Parameter", StringComparison.Ordinal);
-                        if (suffix > 0)
-                        {
-                            message = message[..suffix];
-                        }
-
-                        AddStatusText = $"备注名未保存：{message}";
-                        return;
-                    }
-
-                    AddStatusText = item.Instance.HasRemarkName
-                        ? $"已设置备注名：{item.Instance.DisplayName}（原名：{item.Instance.DefaultDisplayName}）"
-                        : $"已清除备注名：{item.Instance.DefaultDisplayName}";
-                    RefreshAll();
-                },
+                onOpenRemarkDialog: item => OpenRemarkDialog(item.Instance),
                 isExpanded: !_libraryCollapsed.TryGetValue(instance.InstanceId, out bool collapsed) || !collapsed,
                 onExpandedChanged: (item, expanded) =>
                 {
@@ -1094,13 +1205,11 @@ public sealed class EquipmentSlotRowViewModel : ObservableObject
     }
 }
 
-/// <summary>中间「装备库」的一张物品卡片：可展开（显示品质 / 类型 / 物品等级胶囊、词缀计数与词缀摘要）或收起（只显示名称与三个功能按钮）。</summary>
+/// <summary>中间「装备库」的一张物品卡片：可展开（显示品质 / 类型 / 物品等级胶囊、词缀计数与词缀摘要）或收起（只显示名称与四个功能按钮）。</summary>
 public sealed class EquipmentLibraryItemViewModel : ObservableObject
 {
     private readonly Action<EquipmentLibraryItemViewModel, bool>? _onExpandedChanged;
-    private readonly Action<EquipmentLibraryItemViewModel, string?> _onRemarkChanged;
     private bool _isExpanded;
-    private string _remarkInput;
 
     public EquipmentLibraryItemViewModel(
         EquipmentInstance instance,
@@ -1110,29 +1219,22 @@ public sealed class EquipmentLibraryItemViewModel : ObservableObject
         Action<EquipmentLibraryItemViewModel> onRemove,
         bool isExpanded = true,
         Action<EquipmentLibraryItemViewModel, bool>? onExpandedChanged = null,
-        Action<EquipmentLibraryItemViewModel, string?>? onRemarkChanged = null)
+        Action<EquipmentLibraryItemViewModel>? onOpenRemarkDialog = null)
     {
         Instance = instance;
         _isExpanded = isExpanded;
         _onExpandedChanged = onExpandedChanged;
-        _onRemarkChanged = onRemarkChanged ?? ((_, _) => { });
-        _remarkInput = instance.RemarkName ?? string.Empty;
         EditAffixCommand = new RelayCommand(() => onEditAffix(this));
         EditLegendaryTiersCommand = new RelayCommand(() => onEditLegendaryTiers(this));
         EquipCommand = new RelayCommand(() => onEquip(this));
         RemoveCommand = new RelayCommand(() => onRemove(this));
         ToggleExpandCommand = new RelayCommand(() => IsExpanded = !IsExpanded);
-        SaveRemarkCommand = new RelayCommand(() => _onRemarkChanged(this, RemarkInput));
-        ClearRemarkCommand = new RelayCommand(() =>
-        {
-            RemarkInput = string.Empty;
-            _onRemarkChanged(this, null);
-        });
+        OpenRemarkDialogCommand = new RelayCommand(() => onOpenRemarkDialog?.Invoke(this));
     }
 
     public EquipmentInstance Instance { get; }
 
-    /// <summary>卡片是否展开：true = 显示完整详情（胶囊、词缀计数、词缀摘要、备注名输入与底部按钮行）；false = 收起，只显示名称与三个功能按钮。</summary>
+    /// <summary>卡片是否展开：true = 显示完整详情（胶囊、词缀计数、词缀摘要与底部按钮行）；false = 收起，只显示名称与四个功能按钮。</summary>
     public bool IsExpanded
     {
         get => _isExpanded;
@@ -1157,22 +1259,6 @@ public sealed class EquipmentLibraryItemViewModel : ObservableObject
 
     public string Name => Instance.DisplayName;
 
-    /// <summary>备注名输入框文本（保存后写入 <see cref="EquipmentInstance.SetRemarkName"/>，清空保存即恢复原名）。</summary>
-    public string RemarkInput
-    {
-        get => _remarkInput;
-        set
-        {
-            if (SetProperty(ref _remarkInput, value ?? string.Empty))
-            {
-                OnPropertyChanged(nameof(ShowClearRemark));
-            }
-        }
-    }
-
-    /// <summary>备注名最大长度（绑定输入框 MaxLength）。</summary>
-    public int MaxRemarkLength => EquipmentInstance.MaxRemarkNameLength;
-
     /// <summary>是否已设置备注名（名称旁显示原名提示）。</summary>
     public bool HasRemarkName => Instance.HasRemarkName;
 
@@ -1180,13 +1266,6 @@ public sealed class EquipmentLibraryItemViewModel : ObservableObject
     public string OriginalNameText => $"原：{Instance.DefaultDisplayName}";
 
     public bool ShowOriginalName => IsExpanded && Instance.HasRemarkName;
-
-    /// <summary>「清除」按钮可见性：已有备注名或输入框有内容时显示。</summary>
-    public bool ShowClearRemark => Instance.HasRemarkName || !string.IsNullOrWhiteSpace(_remarkInput);
-
-    public RelayCommand SaveRemarkCommand { get; }
-
-    public RelayCommand ClearRemarkCommand { get; }
 
     public string NameColorHex => Instance.Rarity.ColorHex();
 
@@ -1231,6 +1310,9 @@ public sealed class EquipmentLibraryItemViewModel : ObservableObject
     public RelayCommand EditAffixCommand { get; }
 
     public RelayCommand EditLegendaryTiersCommand { get; }
+
+    /// <summary>打开备注名弹窗（在「词缀 / 词缀阶级」按钮右侧）。</summary>
+    public RelayCommand OpenRemarkDialogCommand { get; }
 
     public RelayCommand EquipCommand { get; }
 

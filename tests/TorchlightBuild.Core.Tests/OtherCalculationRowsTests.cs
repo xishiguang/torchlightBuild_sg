@@ -88,7 +88,7 @@ public class OtherCalculationRowsTests
 
         StatAffixResult result = One(CalcAffixStatRow.ProjectileCount, list, skill, 1);
         Assert.Equal("5", result.BaseValueText); // 基础发射 2 + 技能自身「该技能 +3 投射物数量」= 5
-        Assert.Equal("4", result.ValueText);     // 5 + 2 + 2 = 9，行值显示通用词缀增量 4
+        Assert.Equal("9", result.ValueText);     // 5 + 2 + 2 = 9，行值显示实际投射物总数（含技能基础）
         Assert.Equal(9, result.ActualValue);
         Assert.Equal(2, result.Contributions.Count);
 
@@ -96,36 +96,36 @@ public class OtherCalculationRowsTests
             "+2 投射物数量", "+2 投射物数量", "+2 投射物数量",
             "投射物数量上限为 5");
         StatAffixResult cappedResult = One(CalcAffixStatRow.ProjectileCount, capped, skill, 1);
-        Assert.Equal("0", cappedResult.ValueText);   // 5 + 6 → 封顶 5，无增量
+        Assert.Equal("5", cappedResult.ValueText);   // 5 + 6 → 封顶 5，行值显示 5
         Assert.Equal(5, cappedResult.ActualValue);
 
         StatAffixResult fixedResult = One(CalcAffixStatRow.ProjectileCount, ListOf("+2 投射物数量", "投射物数量固定为 1"), skill, 1);
-        Assert.Equal("0", fixedResult.ValueText);
+        Assert.Equal("1", fixedResult.ValueText);
         Assert.Equal(1, fixedResult.ActualValue);
     }
 
     [Fact]
     public void ProjectileCount_CountsRealSkillIntrinsicBonus_AndNoBonusDeclaration()
     {
-        // 箭雨 Lv.1：基础发射 1 + 该技能 +14 投射物数量 = 15（无通用词缀时行值为 0）
+        // 箭雨 Lv.1：基础发射 1 + 该技能 +14 投射物数量 = 15（无通用词缀时行值也显示 15）
         Skill rain = SkillDatabase.Default.Find("Rain_of_Arrows")!;
         StatAffixResult rainRow = One(CalcAffixStatRow.ProjectileCount, BuildAffixList.Empty, rain, 1);
         Assert.Equal("15", rainRow.BaseValueText);
-        Assert.Equal("0", rainRow.ValueText);
+        Assert.Equal("15", rainRow.ValueText);
         Assert.Equal(15, rainRow.ActualValue);
 
         // 五彩魔矢 Lv.1：基础发射 1 + 该技能 +2 = 3；通用 +2 后实际 5
         Skill chromatic = SkillDatabase.Default.Find("Chromatic_Shot")!;
-        Assert.Equal(3, One(CalcAffixStatRow.ProjectileCount, BuildAffixList.Empty, chromatic, 1).ActualValue);
+        Assert.Equal("3", One(CalcAffixStatRow.ProjectileCount, BuildAffixList.Empty, chromatic, 1).ValueText);
         StatAffixResult chromaticPlus = One(CalcAffixStatRow.ProjectileCount, ListOf("+2 投射物数量"), chromatic, 1);
-        Assert.Equal("2", chromaticPlus.ValueText);
+        Assert.Equal("5", chromaticPlus.ValueText);
         Assert.Equal(5, chromaticPlus.ActualValue);
 
         // 飞箭英灵：基础发射三个投射物 = 3，且「不受投射物数量加成影响」→ 通用 +2 不生效
         Skill arrows = SkillDatabase.Default.Find("Arrow_Einherjar")!;
         StatAffixResult arrowsRow = One(CalcAffixStatRow.ProjectileCount, ListOf("+2 投射物数量"), arrows, 1);
         Assert.Equal("3", arrowsRow.BaseValueText);
-        Assert.Equal("0", arrowsRow.ValueText);
+        Assert.Equal("3", arrowsRow.ValueText);
         Assert.Equal(3, arrowsRow.ActualValue);
 
         // 碎冰刺击：基础发射 2 个投射物，条件 +1 不计入，且「投射物数量不受加成影响」
@@ -178,7 +178,7 @@ public class OtherCalculationRowsTests
         Assert.NotEmpty(list.Groups.Single(g => g.SourceTab == "异度棱镜").Lines);
 
         IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> results = AffixStatCalculator.Calculate(state, list);
-        Assert.Equal("2", results[CalcAffixStatRow.ProjectileCount].ValueText); // 来自神格「一箭三雕」
+        Assert.Equal("3", results[CalcAffixStatRow.ProjectileCount].ValueText); // 默认技能基础 1 + 神格「一箭三雕」2
         Assert.Equal("3%", results[CalcAffixStatRow.AuraEffect].ValueText);     // 宿命区间上限 3%
     }
 }

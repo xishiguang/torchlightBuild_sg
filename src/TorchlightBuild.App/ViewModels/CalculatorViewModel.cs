@@ -116,6 +116,9 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         [DetailStatKind.DamageReduction] = CalcAffixStatRow.DamageReduction,
         [DetailStatKind.HitDamageReduction] = CalcAffixStatRow.HitDamageReduction,
         [DetailStatKind.DotDamageReduction] = CalcAffixStatRow.DotDamageReduction,
+        [DetailStatKind.LifeRegenPerSecond] = CalcAffixStatRow.LifeRegenPerSecond,
+        [DetailStatKind.ManaRegenPerSecond] = CalcAffixStatRow.ManaRegenPerSecond,
+        [DetailStatKind.ShieldRegenPerSecond] = CalcAffixStatRow.ShieldRegenPerSecond,
         [DetailStatKind.WitherDamage] = CalcAffixStatRow.WitherDamage,
         [DetailStatKind.IgniteDamage] = CalcAffixStatRow.IgniteDamage,
         [DetailStatKind.TraumaDamage] = CalcAffixStatRow.TraumaDamage,
@@ -295,7 +298,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             LinkedStat(DetailStatKind.Intelligence, "智慧", "#58C6FF", "智慧：基础智慧 + 固定智慧词缀后乘百分比提高"),
             LinkedStat(DetailStatKind.Dexterity, "敏捷", "#58D6A4", "敏捷：基础敏捷 + 固定敏捷词缀后乘百分比提高"),
             LinkedStat(DetailStatKind.DamageBonus, "伤害加成", "#E8C478", MergedDamageBonusToolTip),
-            LinkedStat(DetailStatKind.ExtraDamageBonus, "额外伤害加成", "#E8C478", "额外伤害加成：通用与各类型（法术/攻击/腐蚀等）「额外伤害」词缀独立相乘，并计入当前主技能辅助技能（如法术集中、散射、法术纠缠、纠缠聚势）的额外伤害词条、双倍几率独立乘区（双倍几率上限 100%，折算增益最多 +100%）与纠缠技能的「纠缠伤害加深」独立乘区（同类加深百分点相加后作为一个乘区，展开「纠缠伤害加深」分组查看来源）"),
+            LinkedStat(DetailStatKind.ExtraDamageBonus, "额外伤害加成", "#E8C478", "额外伤害加成：通用与各类型（法术/攻击/腐蚀等）「额外伤害」词缀独立相乘，并计入当前主技能辅助技能（如法术集中、散射、法术纠缠、纠缠聚势）的额外伤害词条、双倍几率独立乘区（双倍几率上限 100%，折算增益最多 +100%）、纠缠技能的「纠缠伤害加深」独立乘区（同类加深百分点相加后作为一个乘区，展开「纠缠伤害加深」分组查看来源）以及「纠缠同调」按（纠缠数量上限 − 可附身纠缠数量）× 40% 提供的独立额外乘区"),
             LinkedStat(DetailStatKind.DoubleDamageChance, "双倍几率", "#E8C478", "双倍几率：双倍伤害几率词缀百分点相加、上限 100%；伤害独立乘区 = 1 + 双倍几率 ÷ 100（最高 ×2），同时计入额外伤害加成"),
             LinkedStat(DetailStatKind.CastsPerSecond, "每秒施法速度", "#7C8CFF", "每秒施法速度 = 所选技能基础施法速度 ×（1 + 提高%）× 额外乘区"),
             LinkedStat(DetailStatKind.CastSpeedBonus, "施法速度加成", "#7C8CFF", "施法速度加成：非额外施法速度与攻击与施法速度百分比合计"),
@@ -377,6 +380,12 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                     _lifeStat,
                     _shieldStat,
                     _manaStat,
+                    LinkedStat(DetailStatKind.LifeRegenPerSecond, "每秒生命回复", LifeAccentHex,
+                        "每秒生命回复 = 所有每秒自然回复 + 所有每秒自然回复百分比 × 生命最大值 + (生命返还(封顶 30%) × 生命最大值 × 80% × 1 ÷ 生命返还间隔) + 灵药技能每秒生命回复；返还基础 0%、间隔 0.5 秒；点击查看明细"),
+                    LinkedStat(DetailStatKind.ManaRegenPerSecond, "每秒魔力回复", ManaAccentHex,
+                        "每秒魔力回复 = (角色基础魔力回复 7 + 1.75% 最大魔力 + 所有每秒自然回复魔力词条) × (1 + 魔力自然回复速度) + 灵药技能每秒魔力回复；点击查看明细"),
+                    LinkedStat(DetailStatKind.ShieldRegenPerSecond, "每秒护盾回复", ShieldAccentHex,
+                        "每秒护盾回复 = 20% 基础护盾充能 × (1 + 护盾充能速度) + (护盾返还(封顶 30%) × 护盾最大值 × 80% × 1 ÷ 护盾返还间隔)；点击查看明细"),
                     LinkedStat(DetailStatKind.Armor, "护甲", "#D6A85A", "护甲：基础值 0，计入护甲值、该装备护甲值、护甲和闪避值与防御值词缀"),
                     LinkedStat(DetailStatKind.Evasion, "闪避", "#58D6A4", "闪避：基础值 0，计入闪避值、该装备闪避值、护甲和闪避值与防御值词缀"),
                     LinkedStat(DetailStatKind.Block, "格挡", "#58C6FF", "格挡：攻击 / 法术格挡率分别判定，格挡率上限 100%；格挡比例默认 30%，上限默认 60%、最高 80%；按格挡率 × 格挡比例折算击中承伤（持续伤害不受格挡影响）"),
@@ -426,15 +435,15 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                     LinkedStat(DetailStatKind.CooldownRecoverySpeed, "冷却回复速度", "#58C6FF",
                         "冷却回复速度 = (100% + 通用冷却回复速度提高%) × 额外乘区，行值显示扣除基础 100% 后的净增益；仅统计通用词缀，位移 / 战吼 / 召唤物等专项冷却回复速度不计入"),
                     LinkedStat(DetailStatKind.ProjectileCount, "投射物数量", "#E8C478",
-                        "投射物数量 = 所选技能基础投射物数量 + 通用「+N 投射物数量」词缀 + 当前主技能辅助（如散射）「被辅助技能 +N 投射物数量」合计（有上限 / 固定为声明时封顶）；行值显示词缀与辅助带来的增量，不含技能基础数量"),
+                        "投射物数量 = 所选技能基础投射物数量（含技能自身「该技能 +N 投射物数量」）+ 通用「+N 投射物数量」词缀 + 当前主技能辅助（如散射）「被辅助技能 +N 投射物数量」合计（有上限 / 固定为声明时封顶）；行值显示实际投射物总数，包含技能与辅助技能本身的数量"),
                     LinkedStat(DetailStatKind.ProjectileSpeed, "投射物速度", "#58D6A4",
-                        "投射物速度净增益 = (100 + 通用普通投射物速度提高%) × 额外乘区 − 100；投射物速度本身不直接提升伤害，核心天赋「狂风」可把其加成的 60% 转为投射物额外伤害，枪1/枪2 另有专属转换"),
+                        "投射物速度净增益 = (100 + 通用普通投射物速度提高%) × 额外乘区 − 100；投射物速度本身不直接提升伤害，核心天赋「狂风」把角色本身普通投射物速度（含光环，不计额外投射速度与被辅助技能带来的速度）的 60% 转为投射物额外伤害，枪1/枪2 另有专属转换"),
                     LinkedStat(DetailStatKind.ProjectilePenetration, "穿透次数", "#58C6FF",
                         "穿透次数：词缀中通用「穿透次数 / 直射投射物穿透次数」合计（天赋按点数放大）；对单目标通常只命中一次，此处展示词缀增量、不额外折算单体多次命中"),
                     LinkedStat(DetailStatKind.ProjectileBounce, "弹射次数", "#B38CFF",
                         "弹射次数：词缀中通用「弹射次数」合计（天赋按点数放大）；弹射目标受游戏机制限制，此处展示词缀增量、不额外折算单体多次命中"),
                     LinkedStat(DetailStatKind.TangleCount, "纠缠数量", "#58C6FF",
-                        "纠缠数量：行值显示按满纠缠模拟的激活纠缠数量 = min(纠缠数量上限, 1 + 额外附着数)；纠缠数量上限基础 2 个、最大 4 个（含 +N 纠缠数量上限词缀）；「每有 1 个激活纠缠」类词缀与纠缠聚势辅助按该数量放大"),
+                        "纠缠数量：行值显示敌人最大附身/激活纠缠数量 = 1 + 额外附着数（默认 1，核心天赋「奇幻莫测」后 2，不按数量上限截断）；纠缠技能伤害按该数量乘算（奇幻莫测后翻倍），「每有 1 个激活纠缠」类词缀按该数量放大；纠缠数量上限基础 2、最大 4，拥有「纠缠同调」时按（上限 − 可附身数量）× 40% 额外增伤"),
                     LinkedStat(DetailStatKind.FrostbiteEffect, "冰结效果", "#58C6FF",
                         "冰结效果 = (100% + 通用冰结效果提高%) × 额外乘区，行值显示扣除基础 100% 后的净增益；仅统计通用「冰结效果」词缀，周围友军 / 条件归属文本不计入；实际冰结效果参与冰结增伤乘区（冰结值 ÷ 100 × 实际冰结效果）"),
                     LinkedStat(DetailStatKind.FrostbiteValue, "冰结值", "#4CC2FF",
@@ -596,6 +605,26 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 }
             }
 
+            var elixirSkills = new List<ElixirRegenSkillSnapshot>();
+            for (int row = 0; row < SkillLoadout.ActiveRowCount; row++)
+            {
+                string? elixirId = _state.Skills.GetSkill(isPassive: false, row);
+                if (elixirId is null)
+                {
+                    continue;
+                }
+
+                if (SkillDatabase.Default.Find(elixirId) is { } activeSkill
+                    && activeSkill.HasTag(SageTraitCalculator.ElixirTag)
+                    && activeSkill.HasTag("回复"))
+                {
+                    elixirSkills.Add(new ElixirRegenSkillSnapshot(
+                        activeSkill.Id, activeSkill.Name,
+                        _state.Skills.GetSkillLevel(isPassive: false, row),
+                        activeSkill.TextAt(_state.Skills.GetSkillLevel(isPassive: false, row))));
+                }
+            }
+
             var input = new CalculatorComputationInput(
                 list,
                 _state.Level,
@@ -623,7 +652,8 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 SpecialSkill: specialSkill,
                 IsStationary: _state.IsStationary,
                 IsNearEnemyCombat: _state.IsNearEnemyCombat,
-                HasActiveCurseSkill: HasActiveCurseSkillInRows());
+                HasActiveCurseSkill: HasActiveCurseSkillInRows(),
+                ElixirSkills: elixirSkills);
 
             // 3. 后台线程执行纯函数计算（不触碰 BuildState / Loadout 等可变对象），UI 线程保持响应
             CalculatorComputationResult result = await Task.Run(() => CalculatorComputation.Compute(input), cts.Token).ConfigureAwait(true);
@@ -1299,6 +1329,9 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         DamageReduction,
         HitDamageReduction,
         DotDamageReduction,
+        LifeRegenPerSecond,
+        ManaRegenPerSecond,
+        ShieldRegenPerSecond,
         WitherDamage,
         IgniteDamage,
         TraumaDamage,

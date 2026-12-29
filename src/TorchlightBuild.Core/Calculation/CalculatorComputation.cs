@@ -36,7 +36,8 @@ public sealed record CalculatorComputationInput(
     SpecialSkillDefinition? SpecialSkill = null,
     bool IsStationary = false,
     bool IsNearEnemyCombat = true,
-    bool HasActiveCurseSkill = false);
+    bool HasActiveCurseSkill = false,
+    IReadOnlyList<ElixirRegenSkillSnapshot>? ElixirSkills = null);
 
 /// <summary>「计算」页一轮全量计算的纯结果包（不含任何 WPF 对象，可安全跨线程传递）。</summary>
 public sealed record CalculatorComputationResult(
@@ -115,7 +116,9 @@ public static class CalculatorComputation
         // 当前主技能辅助增伤/投射物数量、诅咒来源判定（只作用于当前主技能或全局条件判定，不把辅助文本塞进全局词缀列表）
         bool hasCurseSource = CurseDamageResolver.ResolveHasCurseSource(list, input.HasActiveCurseSkill);
         TangleSnapshot tangle = TangleResolver.Resolve(list);
-        // 被法术纠缠辅助的技能视为纠缠技能（适配所有「纠缠」增伤；激活纠缠数量 = 怪物可附身数量）
+        // 纠缠同调：拥有该状态时按（纠缠数量上限 − 敌人最大可附身数量）× 40% 提供额外伤害
+        StatAffixContribution? tangleHarmony = TangleResolver.ResolveHarmonyContribution(list, tangle);
+        // 被法术纠缠辅助的技能视为纠缠技能（适配所有「纠缠」增伤；伤害按敌人最大附身数量乘算）
         bool isTangleSkill = TangleResolver.IsTangleSkill(input.SelectedSkill, resolvedSupports);
         SupportDamageResult supportDamage = SupportDamageResolver.Resolve(
             resolvedSupports, input.SelectedSkill, hasCurseSource, input.IsNearEnemyCombat, tangle.ActiveCount, isTangleSkill);
@@ -156,10 +159,34 @@ public static class CalculatorComputation
             list, input.MonsterArmor, input.MonsterResistancePercent, blessings);
 
         // 格挡生存行：由 BlockCalculator 填充，并参与 SurvivalValue 的击中承伤因子。
+        var elixirSkillsForRecovery = new List<ElixirRegenSkillSnapshot>();
+        if (input.ElixirSkills is { Count: > 0 })
+        {
+            foreach (ElixirRegenSkillSnapshot candidate in input.ElixirSkills)
+            {
+                Skill? elixirSkill = SkillDatabase.Default.Find(candidate.SkillId);
+                if (elixirSkill is null || !elixirSkill.HasTag("回复"))
+                {
+                    continue;
+                }
+
+                int effectiveLevel = SkillLevelResolver.Resolve(elixirSkill, candidate.Level, allSources: levelSources).EffectiveLevel;
+                elixirSkillsForRecovery.Add(candidate with { Level = effectiveLevel, Text = elixirSkill.TextAt(effectiveLevel) });
+            }
+        }
+
+        RecoveryCalculationResult recovery = RecoveryCalculator.Calculate(
+            list, life.RoundedMaxLife, mana.RoundedMaxMana, shield.RoundedMaxShield,
+            blessings, traitEffects, input.HeroTraits, elixirSkillsForRecovery);
+
         var combinedStats = new Dictionary<CalcAffixStatRow, StatAffixResult>(stats)
         {
             [CalcAffixStatRow.Block] = BlockCalculator.BuildRow(block),
         };
+        foreach ((CalcAffixStatRow key, StatAffixResult value) in recovery.ToRowMap())
+        {
+            combinedStats[key] = value;
+        }
         BurstSkillCalculationResult? burst = null;
         if (input.SpecialSkill is { } specialSkill)
         {
@@ -175,12 +202,9 @@ public static class CalculatorComputation
             combinedStats = merged;
         }
 
-        // 投射物数量直接取「其他 · 投射物数量」行结算后的实际数量（技能基础 + 技能自身加成 + 通用词缀增量，已按上限 / 固定值封顶）
+        // 投射物数量直接取「其他 · 投射物数量」行结算后的实际数量（技能基础 + 技能自身加成 + 辅助技能投射物数量 + 通用词缀增量，已按上限 / 固定值封顶）
         StatAffixResult projectileRow = stats[CalcAffixStatRow.ProjectileCount];
-        double actualProjectiles = Math.Max(1, projectileRow.ActualValue
-            ?? (double.TryParse(projectileRow.BaseValueText, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed)
-                ? parsed + projectileRow.ResultValue
-                : 1 + projectileRow.ResultValue));
+        double actualProjectiles = Math.Max(1, projectileRow.ActualValue ?? projectileRow.ResultValue);
         SkillShotProfile shot = SkillShotProfileResolver.Resolve(
             input.SelectedSkill, selectedSkillLevel, input.SkillHitMode, actualProjectiles, resolvedSupports);
 
@@ -201,8 +225,8 @@ public static class CalculatorComputation
             hasCurseSource,
             supportDamage,
             CurseDamageResolver.ResolveCurseTaken(list, hasCurseSource),
-            ResolveGaleExtraFactor(list, stats, input.SelectedSkill, out List<StatAffixContribution> galeContribs),
-            galeContribs, isTangleSkill);
+            ResolveGaleExtraFactor(list, blessings, traitEffects, input.SelectedSkill, out List<StatAffixContribution> galeContribs),
+            galeContribs, isTangleSkill, tangle.AttachLimitPerEnemy, tangleHarmony);
         // 连续攻击是通用底层概念：平均额外攻击次数 × 连续攻击计数伤害倍率 × 连续攻击攻速 / 自带辅助等统一折进 DPS。
         dps = dps with { TotalDps = dps.TotalDps * multistrike.DamageMultiplier };
 
@@ -327,12 +351,14 @@ public static class CalculatorComputation
         System.TimeSpan.FromSeconds(1));
 
     /// <summary>
-    /// 核心天赋「狂风」：对投射物速度加成的 N% 同样作用于对投射物伤害的额外加成。
-    /// 仅投射物技能生效；投射物速度净增益% × N% 作为独立额外乘区（1 + 额外% ÷ 100）乘入投射物伤害。
+    /// 核心天赋「狂风」：角色本身投射物速度加成的 N%（词缀 60%）转为对投射物伤害的额外加成。
+    /// 仅投射物技能生效；只取角色本身普通投射物速度（含光环提供的速度，排除额外投射物速度与辅助技能带来的速度）
+    /// × N% 作为独立额外乘区（1 + 额外% ÷ 100）乘入投射物伤害。
     /// </summary>
     private static double ResolveGaleExtraFactor(
         BuildAffixList list,
-        IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats,
+        BlessingSnapshot? blessings,
+        HeroTraitEffects traitEffects,
         Skill? selectedSkill,
         out List<StatAffixContribution> contributions)
     {
@@ -368,14 +394,14 @@ public static class CalculatorComputation
             return 1.0;
         }
 
-        double speedNet = stats.TryGetValue(CalcAffixStatRow.ProjectileSpeed, out StatAffixResult? speedRow) ? speedRow.ResultValue : 0;
-        double extraPercent = speedNet * ratio / 100.0;
+        double baseSpeedPercent = AffixStatCalculator.CalculateGaleProjectileSpeedPercent(list, blessings, traitEffects);
+        double extraPercent = baseSpeedPercent * ratio / 100.0;
         if (Math.Abs(extraPercent) < 1e-9) return 1.0;
         double factor = Math.Max(0, 1 + extraPercent / 100.0);
         contributions.Add(new StatAffixContribution(
             sourceGroup.SourceTab, sourceGroup.ItemTitle, sourceGroup.SourceBadge, sourceLine.SlotLabel, sourceLine.TierBadge,
             sourceLine.Name, sourceLine.Text, StatAffixContributionKind.Extra,
-            Math.Round(extraPercent, 4, MidpointRounding.AwayFromZero), 1, CustomLabel: $"狂风（速度×{ratio:0.#}%）"));
+            Math.Round(extraPercent, 4, MidpointRounding.AwayFromZero), 1, CustomLabel: $"狂风（角色速度×{ratio:0.#}%）"));
         return factor;
     }
 }

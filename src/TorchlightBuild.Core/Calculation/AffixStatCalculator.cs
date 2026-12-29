@@ -33,6 +33,15 @@ public enum CalcAffixStatRow
     /// <summary>生存 - 持续减伤（受到的持续伤害负向词缀按乘区折算）。</summary>
     DotDamageReduction,
 
+    /// <summary>生存 - 每秒生命回复（由 RecoveryCalculator 填充）。</summary>
+    LifeRegenPerSecond,
+
+    /// <summary>生存 - 每秒魔力回复（由 RecoveryCalculator 填充）。</summary>
+    ManaRegenPerSecond,
+
+    /// <summary>生存 - 每秒护盾回复（由 RecoveryCalculator 填充）。</summary>
+    ShieldRegenPerSecond,
+
     /// <summary>输出 - 法术伤害（「法术伤害」普通 + 额外增伤的综合增益%）。</summary>
     SpellDamage,
 
@@ -411,7 +420,16 @@ public static class AffixStatCalculator
         var blessingRows = new HashSet<CalcAffixStatRow>(synthetic.Keys);
         MergeTraitContributions(synthetic, traitEffects, doubleRawSum);
         int supportExtraCount = MergeSupportExtraDamage(synthetic, supportDamage);
+        // 「淘汰」词条理论收益：100 / (100 − N) − 1 直接折算为通用额外增伤，作用于「额外伤害加成」与「输出」行
+        List<StatAffixContribution> eliminationContribs = EliminationCalculator.CollectContributions(segments);
+        if (eliminationContribs.Count > 0)
+        {
+            AddSyntheticContributions(synthetic, CalcAffixStatRow.ExtraDamageBonus, eliminationContribs);
+            AddSyntheticContributions(synthetic, CalcAffixStatRow.CoreOutput, eliminationContribs);
+        }
+
         List<StatAffixContribution>? tangleDeepenSources = isTangleSkill ? CollectTangleDeepenContributions(affixList) : null;
+        StatAffixContribution? tangleHarmony = TangleResolver.ResolveHarmonyContribution(affixList, tangle);
         bool quadConversion = traitEffects?.HasQuadConversion == true;
         bool critLucky = luck.CritLucky;
 
@@ -427,7 +445,7 @@ public static class AffixStatCalculator
             StatAffixResult computed = CalculateRow(
                 row, segments, strength, intelligence, dexterity,
                 selectedSkill, selectedSkillLevel, doubleChanceContribs, doubleRawSum, additional, weapon, quadConversion, critLucky,
-                supportProjectileCountBonus, supportProjectileContributions, tangle, tangleDeepenSources);
+                supportProjectileCountBonus, supportProjectileContributions, tangle, tangleDeepenSources, tangleHarmony);
             if (blessingRows.Contains(row))
             {
                 computed = computed with
@@ -452,10 +470,41 @@ public static class AffixStatCalculator
                 };
             }
 
+            if (row == CalcAffixStatRow.ExtraDamageBonus && tangleHarmony is not null)
+            {
+                computed = computed with
+                {
+                    FormulaHint = computed.FormulaHint + $" 已拥有「纠缠同调」：按（纠缠数量上限 {tangle.Cap} − 敌人可附身纠缠数量 {tangle.AttachLimitPerEnemy}）× 40% = 额外 +{Num(tangleHarmony.TotalValue)}% 计入独立额外乘区。",
+                };
+            }
+
+            if (row == CalcAffixStatRow.ExtraDamageBonus && eliminationContribs.Count > 0)
+            {
+                computed = computed with
+                {
+                    FormulaHint = computed.FormulaHint + " 已计入「淘汰」词条的理论收益：淘汰生命低于 N% 的敌人折算为 100 / (100 − N) − 1 的额外增伤百分点（区间取上限；召唤物 / 魔灵 / 智械等归属不计入；每条淘汰按独立额外乘区相乘）。",
+                };
+            }
+
             result[row] = computed;
         }
 
         return result;
+    }
+
+    /// <summary>把额外合成贡献追加到指定计算行（已存在时复用列表，避免覆盖同行的祝福 / 特性贡献）。</summary>
+    private static void AddSyntheticContributions(
+        Dictionary<CalcAffixStatRow, List<StatAffixContribution>> synthetic,
+        CalcAffixStatRow row,
+        IReadOnlyList<StatAffixContribution> contributions)
+    {
+        if (!synthetic.TryGetValue(row, out List<StatAffixContribution>? list))
+        {
+            list = new List<StatAffixContribution>();
+            synthetic[row] = list;
+        }
+
+        list.AddRange(contributions);
     }
 
     /// <summary>
@@ -562,7 +611,10 @@ public static class AffixStatCalculator
 
     /// <summary>所有由专项计算器填充、不由通用词缀循环生成的行。</summary>
     public static bool IsSpecialStatRow(CalcAffixStatRow row)
-        => IsBurstStatRow(row) || IsSeethingStatRow(row) || IsRangerStatRow(row) || IsLethalFlashStatRow(row) || IsZealotStatRow(row) || IsWindStalkerStatRow(row) || row is CalcAffixStatRow.Block or CalcAffixStatRow.Multistrike;
+        => IsBurstStatRow(row) || IsSeethingStatRow(row) || IsRangerStatRow(row) || IsLethalFlashStatRow(row)
+           || IsZealotStatRow(row) || IsWindStalkerStatRow(row)
+           || row is CalcAffixStatRow.Block or CalcAffixStatRow.Multistrike
+               or CalcAffixStatRow.LifeRegenPerSecond or CalcAffixStatRow.ManaRegenPerSecond or CalcAffixStatRow.ShieldRegenPerSecond;
 
     /// <summary>
     /// 枪3 弹匣容量换算：统计词缀列表中非「技能」来源的 +投射物数量 与 +投射物分裂数量/次数；
@@ -676,6 +728,42 @@ public static class AffixStatCalculator
         AccumulateKinds(contributions, out _, out double pct, out double extraFactor, out _);
         return (100 + pct) * extraFactor - 100;
     }
+
+    /// <summary>
+    /// 核心天赋「狂风」专属投射物速度口径：只统计角色本身的普通投射物速度提高百分点
+    /// （装备 / 天赋 / 追忆 / 契灵 / 光环提供的速度均计入），**排除额外投射物速度与辅助技能带来的投射物速度**。
+    /// 供 <see cref="Calculation.CalculatorComputation.ResolveGaleExtraFactor"/> 按 60% 转为投射物额外伤害。
+    /// </summary>
+    public static double CalculateGaleProjectileSpeedPercent(
+        BuildAffixList affixList, BlessingSnapshot? blessings = null, HeroTraitEffects? traitEffects = null)
+    {
+        ArgumentNullException.ThrowIfNull(affixList);
+        SegmentItem[] segments = MaterializeSegments(affixList, blessings, traitEffects);
+        double pct = 0;
+        foreach (SegmentItem item in segments)
+        {
+            if (!item.Segment.Contains("投射物速度", StringComparison.Ordinal)) continue;
+            // 排除挂载辅助技能带来的速度；被动光环技能（如「精准投射」）提供的速度属于角色本身，保留
+            if (IsSupportSkillSource(item.Group)) continue;
+            foreach (Match m in ProjectileSpeedRegex.Matches(item.Segment))
+            {
+                if (!MatchGenericOtherStat(item.Segment, m, out double value, out bool isExtra)
+                    || isExtra || value == 0)
+                {
+                    continue;
+                }
+
+                pct += value * item.StackScale * item.Mult;
+            }
+        }
+
+        return double.IsNaN(pct) || double.IsInfinity(pct) ? 0 : pct;
+    }
+
+    /// <summary>是否为挂载在主技能上的辅助技能词缀来源（区别于被动光环技能）。</summary>
+    private static bool IsSupportSkillSource(BuildAffixGroup group)
+        => string.Equals(group.SourceBadge, "辅助", StringComparison.Ordinal)
+            || group.ItemTitle.StartsWith("辅助 ·", StringComparison.Ordinal);
 
     /// <summary>供配置页摘要快速读取「麻痹效果」行结果（仅解析该行，不做整表计算）；不叠加祝福 / 特性合成贡献。</summary>
     public static StatAffixResult CalculateParalysisEffect(BuildAffixList affixList)
@@ -861,7 +949,8 @@ public static class AffixStatCalculator
         double supportProjectileCountBonus = 0,
         IReadOnlyList<StatAffixContribution>? supportProjectileContributions = null,
         TangleSnapshot? tangle = null,
-        IReadOnlyList<StatAffixContribution>? tangleDeepenSources = null)
+        IReadOnlyList<StatAffixContribution>? tangleDeepenSources = null,
+        StatAffixContribution? tangleHarmonyContribution = null)
     {
         return row switch
         {
@@ -937,7 +1026,7 @@ public static class AffixStatCalculator
                 row, "伤害加成", segments, MatchCommonPercent, HasPercentDamageText,
                 includeExtra: false, resultName: "总伤害加成",
                 formulaHint: "公式：伤害加成 = 所有通用「伤害」非额外百分比词缀的百分点之和（如「+9% 伤害」「+18% 伤害」，不含特定伤害类型或带「额外」前缀的词缀）。"),
-            CalcAffixStatRow.ExtraDamageBonus => CalcExtraDamageBonusRow(segments, doubleChanceContribs, doubleRawSum, additional, tangleDeepenSources),
+            CalcAffixStatRow.ExtraDamageBonus => CalcExtraDamageBonusRow(segments, doubleChanceContribs, doubleRawSum, additional, tangleDeepenSources, tangleHarmonyContribution),
             CalcAffixStatRow.DoubleDamageChance => CalcDoubleDamageChance(doubleChanceContribs, doubleRawSum, quadConversion),
 
             CalcAffixStatRow.CastsPerSecond => CalcCastsPerSecond(segments, selectedSkill, selectedSkillLevel, additional),
@@ -1387,7 +1476,8 @@ public static class AffixStatCalculator
     private static StatAffixResult CalcExtraDamageBonusRow(
         SegmentItem[] segments, List<StatAffixContribution> doubleChanceContribs, double doubleRawSum,
         IReadOnlyList<StatAffixContribution>? additional = null,
-        IReadOnlyList<StatAffixContribution>? tangleDeepenSources = null)
+        IReadOnlyList<StatAffixContribution>? tangleDeepenSources = null,
+        StatAffixContribution? tangleHarmonyContribution = null)
     {
         var contributions = new List<StatAffixContribution>();
         Regex regex = ExtraDamageBonusRegex;
@@ -1433,20 +1523,31 @@ public static class AffixStatCalculator
         double deepenFactor = deepenSourceCount > 0 ? Math.Max(0.0, 1.0 + deepenSum / 100.0) : 1.0;
         if (tangleDeepenSources is { Count: > 0 }) contributions.AddRange(tangleDeepenSources);
 
-        double totalFactor = extraFactor * doubleFactor * deepenFactor;
+        // 纠缠同调：拥有「纠缠同调」时按（上限 − 可附身）× 40% 提供独立额外伤害乘区
+        double harmonyPercent = tangleHarmonyContribution is { TotalValue: > 0 } ? tangleHarmonyContribution.TotalValue : 0.0;
+        double harmonyFactor = harmonyPercent > 0 ? Math.Max(0.0, 1.0 + harmonyPercent / 100.0) : 1.0;
+        if (tangleHarmonyContribution is not null) contributions.Add(tangleHarmonyContribution);
+
+        double totalFactor = extraFactor * doubleFactor * deepenFactor * harmonyFactor;
         double bonus = (totalFactor - 1) * 100;
         if (double.IsNaN(bonus)) bonus = 0;
         string text = Signed(bonus) + "%";
         string factorSubText = $"额外词缀乘区 ×{Num(extraFactor)} × 双倍几率乘区 ×{Num(doubleFactor)}"
-            + (deepenSourceCount > 0 ? $" × 纠缠伤害加深乘区 ×{Num(deepenFactor)}" : string.Empty);
+            + (deepenSourceCount > 0 ? $" × 纠缠伤害加深乘区 ×{Num(deepenFactor)}" : string.Empty)
+            + (harmonyPercent > 0 ? $" × 纠缠同调乘区 ×{Num(harmonyFactor)}" : string.Empty);
 
         return new StatAffixResult(
             CalcAffixStatRow.ExtraDamageBonus, "额外伤害加成", text, bonus, 0, bonus, totalFactor,
             "基础乘区", "×1", "无额外词缀与双倍几率时乘区为 ×1",
             "额外词缀条数", "匹配到的「额外」伤害词缀条数（不含下方双倍几率汇总项" + (deepenSourceCount > 0 ? $"与 {deepenSourceCount} 条纠缠伤害加深来源" : string.Empty) + "）", extraCount + " 条",
             "乘区总增益", factorSubText, text,
-            "合计额外伤害加成", deepenSourceCount > 0 ? "额外词缀、双倍几率与纠缠伤害加深乘区独立相乘折算" : "额外词缀与双倍几率独立相乘折算",
-            "公式：总额外伤害加成 = [Π（1 + 各额外词缀% ÷ 100） ×（1 + 有效双倍几率% ÷ 100） − 1] × 100%。统计带「额外」的伤害词缀（含激发/光环技能与普通词缀中的通用/类型「额外 …伤害」，不含暴击伤害、双倍几率词缀本身与召唤物/魔灵词缀）以及「双倍几率」独立乘区（双倍几率百分点相加并封顶 100%，故双倍几率带来的折算增益最大为 +100%）。",
+            "合计额外伤害加成",
+            (deepenSourceCount > 0 ? "额外词缀、双倍几率与纠缠伤害加深" : "额外词缀与双倍几率")
+                + (harmonyPercent > 0 ? "、纠缠同调" : string.Empty) + "乘区独立相乘折算",
+            "公式：总额外伤害加成 = [Π（1 + 各额外词缀% ÷ 100） ×（1 + 有效双倍几率% ÷ 100）"
+                + (deepenSourceCount > 0 ? " ×（1 + 纠缠伤害加深合计% ÷ 100）" : string.Empty)
+                + (harmonyPercent > 0 ? " ×（1 + 纠缠同调额外% ÷ 100）" : string.Empty)
+                + " − 1] × 100%。统计带「额外」的伤害词缀（含激发/光环技能与普通词缀中的通用/类型「额外 …伤害」，不含暴击伤害、双倍几率词缀本身与召唤物/魔灵词缀）以及「双倍几率」独立乘区（双倍几率百分点相加并封顶 100%，故双倍几率带来的折算增益最大为 +100%）；「纠缠同调」按（纠缠数量上限 − 可附身纠缠数量）× 40% 提供额外伤害乘区。",
             "当前词缀列表中暂无带「额外」的伤害词缀或双倍几率词缀。",
             contributions);
     }
@@ -1531,8 +1632,9 @@ public static class AffixStatCalculator
 
     /// <summary>
     /// 投射物数量：基础投射物数量 = 技能描述的基础发射数量 + 技能自身无条件「该技能 +N 投射物数量」；
-    /// 再累加通用「+N 投射物数量」词缀，按数据中的「上限为 N / 固定为 N / 不受投射物数量加成影响」封顶；
-    /// 行值 = 实际投射物数量 − 技能基础投射物数量（只展示词缀增量），实际数量写入 <see cref="StatAffixResult.ActualValue"/>。
+    /// 再累加通用「+N 投射物数量」词缀与当前主技能辅助「被辅助技能 +N 投射物数量」，
+    /// 按数据中的「上限为 N / 固定为 N / 不受投射物数量加成影响」封顶；
+    /// 行值显示**实际投射物总数**（含技能基础、技能自身与辅助技能本身提供的数量及词缀增量），同时写入 <see cref="StatAffixResult.ActualValue"/>。
     /// </summary>
     private static StatAffixResult CalcProjectileCountRow(
         SegmentItem[] segments, Skill? selectedSkill, int selectedSkillLevel,
@@ -1650,25 +1752,26 @@ public static class AffixStatCalculator
         double actual = Math.Max(baseCount, baseCount + flat);
         bool capped = cap is { } limit && actual > limit;
         if (capped) actual = cap!.Value;
-        double added = Math.Max(0, actual - baseCount);
+        // 行显示值 = 实际投射物总数（含技能基础、技能自身与辅助技能本身的投射物数量 + 通用词缀），不再扣减技能基础数量
+        double display = actual;
 
         string formulaHint =
-            "公式：实际投射物数量 = clamp(技能基础投射物数量 + 通用「+N 投射物数量」词缀合计, 基础数量, 上限)；" +
+            "公式：实际投射物数量 = clamp(技能基础投射物数量 + 通用「+N 投射物数量」词缀合计 + 当前主技能辅助「被辅助技能 +N 投射物数量」合计, 基础数量, 上限)；" +
             "技能基础投射物数量 = 技能描述的基础发射数量 + 技能自身无条件「该技能 +N 投射物数量」。" +
-            "行值 = 实际投射物数量 − 技能基础投射物数量（只显示词缀带来的增量）。" +
+            "行值直接显示实际投射物总数（含技能基础、技能自身与辅助技能本身提供的数量，不只显示词缀增量）。" +
             "通用词缀只统计通用「+N 投射物数量」（区间取上限并乘天赋点数），不计入「分裂数量」「穿透次数」「技能等级」与条件 / 几率 / 专属归属文本；" +
             "若词缀列表或所选技能中出现「投射物数量上限为 N」「投射物数量固定为 N」则按 N 封顶；" +
-            "技能声明「不受投射物数量加成影响 / 投射物数量不会增加」时通用词缀不生效（按技能基础数量封顶）。";
+            "技能声明「不受投射物数量加成影响 / 投射物数量不会增加」时通用词缀与辅助数量不生效（按技能基础数量封顶）。";
 
         return new StatAffixResult(
-            CalcAffixStatRow.ProjectileCount, "投射物数量", Num(added), added, flat, added, 1,
+            CalcAffixStatRow.ProjectileCount, "投射物数量", Num(display), display, flat, display, 1,
             "技能基础投射物数量", Num(baseCount), baseSource,
             "固定加成合计", "通用「+N 投射物数量」词缀 + 当前主技能辅助投射物数量相加", Signed(flat),
             "数量上限", cap is null ? "无上限声明" : $"来源：{capSource}", cap is null ? "无" : Num(cap.Value),
             "实际投射物数量",
-            $"行值 = 实际数量 − 基础 {Num(baseCount)}" + (capped ? $"（已按上限 {Num(cap!.Value)} 封顶）" : string.Empty),
+            $"行值 = 技能基础 {Num(baseCount)} + 词缀与辅助增量 {Signed(flat)} = 实际 {Num(display)}" + (capped ? $"（已按上限 {Num(cap!.Value)} 封顶）" : string.Empty),
             formulaHint,
-            "当前词缀列表中暂无通用「+N 投射物数量」词缀（行值显示 0）。",
+            "当前仅显示技能基础投射物数量（无通用词缀与辅助投射物数量增量）。",
             contributions,
             ActualValue: actual);
     }
@@ -2479,6 +2582,17 @@ public static class AffixStatCalculator
 
                 all.Add(c);
             }
+        }
+
+        // 「淘汰」词条理论收益（100 / (100 − N) − 1）：通用额外增伤，作用于全部 5 个元素
+        foreach (StatAffixContribution c in EliminationCalculator.CollectContributions(segments))
+        {
+            for (int e = 0; e < BasicFlatElements.Count; e++)
+            {
+                perElement[e].Add(c);
+            }
+
+            all.Add(c);
         }
 
         // 纠缠伤害加深：独立乘区，对单怪物可附着数量无关（数量只放大「每有 1 个激活纠缠」类词缀）；
@@ -3319,7 +3433,7 @@ public static class AffixStatCalculator
         extraCount = ec;
     }
 
-    private sealed class SegmentItem
+    internal sealed class SegmentItem
     {
         public required string Segment { get; init; }
         public required BuildAffixGroup Group { get; init; }
@@ -3330,7 +3444,7 @@ public static class AffixStatCalculator
 
     /// <summary>一次把词缀列表拆成扁平分段数组并预计算天赋点数放大倍数，供全部计算行复用；勾选祝福时按层数判定条件并放大每层词缀。
     /// 「角色 · 英雄特性」分组由 <see cref="HeroTraitEffectBuilder"/> 专属解析，这里跳过其文本行，避免特性条件文本被通用正则当作常驻词缀。</summary>
-    private static SegmentItem[] MaterializeSegments(
+    internal static SegmentItem[] MaterializeSegments(
         BuildAffixList list, BlessingSnapshot? blessings = null, HeroTraitEffects? traitEffects = null)
     {
         BlessingCaps? caps = blessings is { HasAnyEnabled: true }
@@ -3391,12 +3505,12 @@ public static class AffixStatCalculator
         string valueText = Num(tangle.ActiveCount);
         return new StatAffixResult(
             CalcAffixStatRow.TangleCount, "纠缠数量", valueText, tangle.ActiveCount, tangle.CapBonus, 0, 1,
-            "基础怪物附身", $"{TangleResolver.BaseAttachPerEnemy} 个", "默认对单怪物附身 1 个纠缠（点出奇幻莫测「你可以对敌人附着 1 个额外纠缠」后再 +1）",
+            "基础怪物附身", $"{TangleResolver.BaseAttachPerEnemy} 个", "默认对单怪物附身 1 个纠缠（点出奇幻莫测「你可以对敌人附着 1 个额外纠缠」后再 +1）；纠缠技能伤害按敌人最大附身数量乘算",
             "额外附着合计", "词缀「你可以对敌人附着 N 个额外纠缠」合计（奇幻莫测、项链前缀等）", Signed(tangle.ExtraAttachBonus) + " 个",
-            "怪物可附身数量", $"基础附身 {TangleResolver.BaseAttachPerEnemy} + 额外附着 {tangle.ExtraAttachBonus} = {tangle.AttachLimitPerEnemy} 个（不按数量上限截断）", $"{tangle.AttachLimitPerEnemy} 个",
-            "激活纠缠数量", $"激活纠缠数量 = 怪物可附身的纠缠数量 = {tangle.ActiveCount} 个（纠缠数量上限 {tangle.Cap} 仅作参考，不影响伤害）",
-            "公式：怪物可附身纠缠数 = 基础附身 1 + Σ「你可以对敌人附着 N 个额外纠缠」；激活纠缠数量 = 怪物可附身纠缠数量（默认 1，奇幻莫测等额外附着 +N），纠缠数量上限不影响伤害（不截断激活数）。「每有 1 个激活纠缠，…」词缀与辅助（如纠缠聚势）按该激活纠缠数量放大后计入对应增伤行。明细中「纠缠数量上限」贡献仅展示数量上限词条来源，不参与行值计算。",
-            "当前无额外附着词缀：默认怪物附身 1 个、激活纠缠数量为 1（点出奇幻莫测后变为 2）。",
+            "怪物可附身数量", $"基础附身 {TangleResolver.BaseAttachPerEnemy} + 额外附着 {tangle.ExtraAttachBonus} = {tangle.AttachLimitPerEnemy} 个（即敌人最大附身数量，不按数量上限截断）", $"{tangle.AttachLimitPerEnemy} 个",
+            "激活纠缠数量", $"激活纠缠数量 = 敌人最大附身数量 = {tangle.ActiveCount} 个；纠缠数量上限 {tangle.Cap} 用于「纠缠同调」按（上限 − 可附身）× 40% 额外增伤",
+            "公式：敌人最大附身数量 = 基础附身 1 + Σ「你可以对敌人附着 N 个额外纠缠」；默认 1，点出奇幻莫测后为 2，纠缠技能伤害按该数量乘算（点奇幻莫测后翻倍）。激活纠缠数量 = 敌人最大附身数量（不按数量上限截断），「每有 1 个激活纠缠，…」词缀与辅助按该数量放大。纠缠数量上限 Cap = clamp(2 + 上限增量, 0, 4)，拥有「纠缠同调」时按（Cap − 敌人最大附身数量）× 40% 提供额外伤害乘区（默认 2 − 1 = 40%，点奇幻莫测后 2 − 2 = 0%）。",
+            "当前无额外附着词缀：默认怪物附身 1 个、激活纠缠数量为 1（点出奇幻莫测后变为 2，纠缠技能伤害翻倍）。",
             contributions,
             ActualValue: tangle.ActiveCount);
     }

@@ -159,13 +159,28 @@ public static class GameConstants
     /// <summary>怪物命中值上限（90 级及以上）。</summary>
     public const double MaxEnemyHitRating = 680;
 
-    // ---------- 返还 ----------
+    // ---------- 自然回复 / 返还 ----------
+
+    /// <summary>英雄初始每秒自然回复魔力（帮助手册：7 魔力/秒）。</summary>
+    public const double BaseManaRegenPerSecond = 7.0;
+
+    /// <summary>英雄初始每秒自然回复魔力百分比（帮助手册：1.75% 最大魔力/秒）。</summary>
+    public const double BaseManaRegenPercentPerSecond = 1.75;
 
     /// <summary>生命返还 / 护盾返还的上限：30%。</summary>
     public const double RegainCapRatio = 0.30;
 
     /// <summary>返还间隔基础值：0.5 秒（生命返还与护盾返还的间隔独立）。</summary>
     public const double RegainIntervalSeconds = 0.5;
+
+    /// <summary>返还折算时「已损失生命 / 护盾」按最大值的 80% 估算（2026-12-30 用户确认口径）。</summary>
+    public const double RegainLostPoolRatio = 0.80;
+
+    /// <summary>返还间隔下限（秒）：避免「额外 -N% 返还间隔」叠乘后导致除零。</summary>
+    public const double MinRegainIntervalSeconds = 0.05;
+
+    /// <summary>「先古憎恶」复苏词缀把护盾返还间隔加成同步到生命返还间隔时的减益上限：65%。</summary>
+    public const double AncientHatredLifeRegainIntervalReductionCapPercent = 65.0;
 
     // ---------- 配置项：角色状态 · 偏斜 / 强硬（2026-12-28 用户确认，编年史 Deflection / Fortitude） ----------
 

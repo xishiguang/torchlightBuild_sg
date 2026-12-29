@@ -132,7 +132,9 @@ public static class DpsCalculator
         CurseDamageTakenResult? curseTaken = null,
         double galeExtraFactor = 1.0,
         IReadOnlyList<StatAffixContribution>? galeContributions = null,
-        bool isTangleSkill = false)
+        bool isTangleSkill = false,
+        int tangleAttachCount = 1,
+        StatAffixContribution? tangleHarmonyContribution = null)
     {
         ArgumentNullException.ThrowIfNull(list);
         ArgumentNullException.ThrowIfNull(basicFlat);
@@ -243,6 +245,24 @@ public static class DpsCalculator
         // 影袭 · 幻影：本体 1 次 + 幻影部分（同目标第 1 个 100%、其余 ×0.30，幻影伤害额外乘区）；对全部元素生效。
         // 凋零刺击满层增益仅作用于该技能的腐蚀元素。
         double phantomFactor = phantoms?.SingleTargetFactor ?? 1.0;
+
+        // 纠缠附身数量：仅纠缠技能生效，按敌人最大附身数量乘算伤害（默认 1，核心天赋「奇幻莫测」后 2 → 翻倍）
+        double tangleAttachFactor = isTangleSkill ? Math.Max(1, tangleAttachCount) : 1.0;
+        StatAffixContribution? tangleAttachContrib = tangleAttachFactor > 1.0
+            ? new StatAffixContribution(
+                SourceTab: "汇总", ItemTitle: "纠缠附身数量", SourceBadge: "纠缠",
+                SlotLabel: "敌人最大附身数量", TierBadge: $"{tangleAttachCount} 个",
+                AffixName: "纠缠附身数量",
+                Text: $"纠缠技能伤害 × 敌人最大附身数量 {tangleAttachCount} = ×{FormatNum(tangleAttachFactor)}",
+                Kind: StatAffixContributionKind.Extra, Value: (tangleAttachFactor - 1.0) * 100.0, Multiplier: 1,
+                CustomLabel: "纠缠附身数量")
+            : null;
+
+        // 纠缠同调：拥有「纠缠同调」时按 (纠缠数量上限 − 可附身纠缠数量) × 40% 提供独立额外伤害乘区
+        double harmonyFactor = tangleHarmonyContribution is { TotalValue: > 0 }
+            ? Math.Max(0, 1 + tangleHarmonyContribution.TotalValue / 100.0)
+            : 1.0;
+
         var elements = new List<DpsElementResult>(BasicFlatElements.Count);
         for (int i = 0; i < basicFlat.Elements.Count; i++)
         {
@@ -258,7 +278,7 @@ public static class DpsCalculator
             double supportNormalPct = supportDamage is not null && i < supportDamage.ElementNormalPercents.Length
                 ? supportDamage.ElementNormalPercents[i]
                 : 0.0;
-            double extraFactor = (i < extra.Factors.Count ? extra.Factors[i] : 1.0) * supportExtra * galeExtraFactor * attributeExtraFactor;
+            double extraFactor = (i < extra.Factors.Count ? extra.Factors[i] : 1.0) * supportExtra * galeExtraFactor * harmonyFactor * attributeExtraFactor;
             double takenFactor = (monster is not null && i < monster.DamageTakenFactors.Count
                 ? Math.Max(0, monster.DamageTakenFactors[i])
                 : 1.0) * (curseTaken?.TakenFactor ?? 1.0);
@@ -272,7 +292,7 @@ public static class DpsCalculator
             double selfBuffFactor = el.Index == BasicFlatElements.Erosion && phantoms is { HasSelfBuff: true }
                 ? phantoms.SelfBuffCorrosionFactor
                 : 1.0;
-            double dpsSingle = baseWithElementBonus * speed * (1 + (genericPct + supportNormalPct) / 100.0) * extraFactor * takenFactor * frostbiteFactor * paralysisFactor * critExpectation * skillLevelFactor * phantomFactor * selfBuffFactor;
+            double dpsSingle = baseWithElementBonus * speed * (1 + (genericPct + supportNormalPct) / 100.0) * extraFactor * takenFactor * frostbiteFactor * paralysisFactor * critExpectation * skillLevelFactor * phantomFactor * selfBuffFactor * tangleAttachFactor;
             if (double.IsNaN(dpsSingle) || double.IsInfinity(dpsSingle) || dpsSingle < 0)
             {
                 dpsSingle = 0;
@@ -300,6 +320,14 @@ public static class DpsCalculator
             if (attributeContrib is not null)
             {
                 elementExtraList.Add(attributeContrib);
+            }
+            if (tangleAttachContrib is not null)
+            {
+                elementExtraList.Add(tangleAttachContrib);
+            }
+            if (tangleHarmonyContribution is not null)
+            {
+                elementExtraList.Add(tangleHarmonyContribution);
             }
 
             IReadOnlyList<StatAffixContribution> elementExtras = elementExtraList;
@@ -391,10 +419,16 @@ public static class DpsCalculator
                 ? $"，敌人已被诅咒（自带诅咒来源）：诅咒承伤额外乘区 ×{FormatNum(ct.TakenFactor)}"
                 : string.Empty)
             + (Math.Abs(galeExtraFactor - 1.0) > 1e-9
-                ? $"，狂风：投射物速度加成按比例转为投射物额外伤害乘区 ×{FormatNum(galeExtraFactor)}"
+                ? $"，狂风：角色本身普通投射物速度（含光环，不计额外投射速度与被辅助技能带来的速度）按 60% 转为投射物额外伤害乘区 ×{FormatNum(galeExtraFactor)}"
                 : string.Empty)
             + (attributeContrib is not null
                 ? $"，主属性额外伤害：技能主属性合计 {FormatNum(mainAttrPoints)} 点 × 0.5% = 额外 +{FormatNum(attributeExtraPercent)}%（独立乘区 ×{FormatNum(attributeExtraFactor)}）"
+                : string.Empty)
+            + (tangleAttachFactor > 1.0
+                ? $"，纠缠附身数量：纠缠技能伤害按敌人最大附身数量 {tangleAttachCount} 乘算 ×{FormatNum(tangleAttachFactor)}"
+                : string.Empty)
+            + (harmonyFactor > 1.0 && tangleHarmonyContribution is not null
+                ? $"，纠缠同调：{tangleHarmonyContribution.Text}（独立额外乘区 ×{FormatNum(harmonyFactor)}）"
                 : string.Empty)
             + $"，秒伤 = {FormatDps(totalDps)}。";
 

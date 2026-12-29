@@ -299,6 +299,7 @@ dotnet run --project src/TorchlightBuild.App
 - 护盾是防御属性，**受击时先于生命结算**；有效生命池 = 最大生命 + 最大护盾。
 - 护盾充能：未受伤害 **2 秒**后开始（不含受伤缓冲）；每秒充能 **20% 最大护盾**；最大护盾为 0 或已满时不能充能。当前只输出延迟与每秒充能量，不模拟计时。
 - 返还：击中时立即返还已损失生命 / 护盾的一部分；生命返还与护盾返还上限均为 **30%**（`LifeRegainCap = 最大生命 × 30%`、`ShieldRegainCap = 最大护盾 × 30%`），间隔 **0.5 秒**且两者独立；不模拟实际回收量（取决于击中伤害）。
+- **每秒回复三行**：计算页「生存」分组在生命 / 护盾 / 魔力之后新增「每秒生命回复」「每秒魔力回复」「每秒护盾回复」，公式、词缀范围、常数与验证见第 46 节（`RecoveryCalculator`）。
 
 **护甲**
 - 作用于击中、间接和反射伤害（当前 EHP 只按击中归类）；玩家初始 0，下限 0。
@@ -524,8 +525,8 @@ dotnet run --project src/TorchlightBuild.App
 - **左侧 1/3「已装备」**：10 张圆角行卡（`UniformGrid Rows="10" Columns="1"` 平分高度），每张卡内为槽位标签 pill + `ComboBox`；下拉框与下拉项使用 `EquipGearSlotComboBoxStyle`：22×32 装备图标（`Stretch=Uniform` 保持源图比例）、品质色名称、副标题「未装备」或「品质 · 类型」。槽位标签独立显示（武器1 / 武器2 / 头盔 / 胸甲 / 手套 / 鞋子 / 项链 / 戒指1 / 戒指2 / 腰带），选中项仍写入 `EquipmentLoadout`（`Equip` / `Unequip`），刷新时 `_isRefreshing` 防重入；页面不再显示穿戴规则说明。选项 = 「无」+ 当前槽位已装备实例 + 装备库中分类兼容该槽位的实例。
 - **中间 1/3「装备库」**：`LibraryItems` 卡片（40×57 装备图标 + 名称 / 品质 / 类型 / 物品等级胶囊 + 实例序号 + 基础 / 前缀 / 后缀词缀摘要），底部按钮「移除」（`Loadout.Remove`）、「词缀」（`OpenAffixEditor` 打开词缀编辑弹窗）与「装备」（`Loadout.EquipAuto`：优先第一个兼容空槽，满则替换第一个兼容槽）；空库仅显示「装备库为空」，不显示操作说明。
 - **右侧 1/3「装备打造」**：三个大按钮「新增打造装备」（基底 / 类型选择弹窗，卡片带图标）、「新增传奇装备」（传奇装备卡片带图标，选择后进入词缀阶级弹窗）与「新增渴瘾装备」（肢体卡片带图标）；`AddStatusText` 仅在发生操作反馈时显示，初始为空。弹窗内不再堆叠流程 / 保存规则等长段文字。
-- **装备库卡片展开 / 收起**：每张卡片默认展开，头部左侧的箭头按钮（`LibraryExpandToggleStyle`，`ToggleExpandCommand` 切换 `IsExpanded` / `IsCollapsed`，箭头随 `IsExpanded` 旋转 90°）可单独收起。**收起后卡片只保留一行**：箭头 + 装备名称 + 三个功能按钮（「移除」、打造装备「词缀」/ 传奇装备「词缀阶级」、金色「装备」）；分类胶囊、实例序号、词缀阶级胶囊、`前缀/后缀` 胶囊、词缀摘要与底部按钮全部隐藏（`Visibility` 绑定 `IsExpanded`）。装备库标题行右侧按钮 `LibraryExpandAllText`（有任一展开时显示「全部收起」，全部收起时显示「全部展开」）/ `ToggleExpandAllLibraryCommand` 一键切换全部卡片。收起状态按 `InstanceId` 记在 `EquipmentViewModel._libraryCollapsed`，`RefreshAll`（装备 / 移除 / 卸下等）后保持；从装备库移除该实例时清掉记录。
-- **装备备注名**：`EquipmentInstance` 新增 `RemarkName` / `HasRemarkName` / `SetRemarkName(string?)`（去首尾空白，空串 / `null` 清除；最多 `MaxRemarkNameLength = 20` 字符，超长或含换行 / 控制字符抛 `ArgumentException`）、`DefaultDisplayName`（原名，不含备注）；`DisplayName` **优先返回备注名**，未设置时返回 `DefaultDisplayName`。因此装备库卡片名称、已装备槽位下拉文本与 ToolTip、状态栏提示、词缀编辑 / 词缀阶级弹窗标题、词缀总览分组标题（`BuildAffixListBuilder` 的 `{槽位} · {DisplayName}`，武器局部词缀匹配同样以该名为准）与计算明细的来源都优先显示备注名，并在 ToolTip / 弹窗标题里附「原名：…」提示。备注名在 `CreateCopy` / `CopyCraftFrom`（保存草稿）中保留；导出 / 导入快照的 `EquipmentItemSnapshot.RemarkName` 同步保存，导入时非法备注名忽略并给出警告。编辑入口在装备库**展开**卡片的词缀摘要下方：一行「备注 [输入框（MaxLength 20，回车保存）] [保存] [清除]」（`RemarkInput` / `SaveRemarkCommand` / `ClearRemarkCommand` / `ShowClearRemark`），保存后走 `RefreshAll` 并保留各卡片展开 / 收起状态；设置了备注名的卡片在名称旁显示 `原：{原名}`（仅展开时）。收起卡片仍只显示备注名（无备注时为原名）与三个功能按钮。
+- **装备库卡片展开 / 收起**：每张卡片默认展开，头部左侧的箭头按钮（`LibraryExpandToggleStyle`，`ToggleExpandCommand` 切换 `IsExpanded` / `IsCollapsed`，箭头随 `IsExpanded` 旋转 90°）可单独收起。**收起后卡片只保留一行**：箭头 + 装备名称 + 四个功能按钮（「移除」、打造装备「词缀」/ 传奇装备「词缀阶级」、「备注」、金色「装备」）；分类胶囊、实例序号、词缀阶级胶囊、`前缀/后缀` 胶囊、词缀摘要与底部按钮行全部隐藏（`Visibility` 绑定 `IsExpanded`）。装备库标题行右侧按钮 `LibraryExpandAllText`（有任一展开时显示「全部收起」，全部收起时显示「全部展开」）/ `ToggleExpandAllLibraryCommand` 一键切换全部卡片。收起状态按 `InstanceId` 记在 `EquipmentViewModel._libraryCollapsed`，`RefreshAll`（装备 / 移除 / 卸下等）后保持；从装备库移除该实例时清掉记录。
+- **装备备注名**：`EquipmentInstance` 新增 `RemarkName` / `HasRemarkName` / `SetRemarkName(string?)`（去首尾空白，空串 / `null` 清除；最多 `MaxRemarkNameLength = 20` 字符，超长或含换行 / 控制字符抛 `ArgumentException`）、`DefaultDisplayName`（原名，不含备注）；`DisplayName` **优先返回备注名**，未设置时返回 `DefaultDisplayName`。因此装备库卡片名称、已装备槽位下拉文本与 ToolTip、状态栏提示、词缀编辑 / 词缀阶级弹窗标题、词缀总览分组标题（`BuildAffixListBuilder` 的 `{槽位} · {DisplayName}`，武器局部词缀匹配同样以该名为准）与计算明细的来源都优先显示备注名，并在 ToolTip / 弹窗标题里附「原名：…」提示。备注名在 `CreateCopy` / `CopyCraftFrom`（保存草稿）中保留；导出 / 导入快照的 `EquipmentItemSnapshot.RemarkName` 同步保存，导入时非法备注名忽略并给出警告。编辑入口在装备库卡片的「词缀 / 词缀阶级」按钮右侧新增「备注」按钮（`OpenRemarkDialogCommand`，展开 / 收起卡片均可点击），点击后弹出备注名弹窗（`IsRemarkDialogOpen` / `RemarkDialogTitle` / `RemarkDialogOriginalNameText` / `RemarkDialogInput` / `MaxRemarkLength` / `RemarkDialogErrorText` / `ShowClearRemarkDialog`，输入框 MaxLength 20、打开自动聚焦、回车保存、Esc / 取消关闭、「清除」直接恢复原名）；保存后走 `RefreshAll` 并保留各卡片展开 / 收起状态；设置了备注名的卡片在名称旁显示 `原：{原名}`（仅展开时）。收起卡片仍只显示备注名（无备注时为原名）与四个功能按钮。
 - **装备词缀库接入（`EquipmentAffixDatabase` / `equipment_affixes.json`，38 类装备词缀库）**：每件装备实例（`EquipmentInstance`）固定为 **基础词缀 1 条（装备底子自带 `BaseAffix`，默认取该装备 `AffixSet.BaseAffixes[0]`，可 `SetBaseAffix` 更换为该池内其他基础词缀）+ 3 个前缀槽（`Prefixes` 长度恒 3）+ 3 个后缀槽（`Suffixes` 长度恒 3）**；`SetPrefix(i, affix, tierLabel?)` / `SetSuffix` / `ClearPrefix` / `ClearSuffix` / `SetPrefixTier` / `SetSuffixTier` 均校验词缀必须属于该装备自身词缀库（`AffixSet`）且类别匹配（前缀不能放后缀、不能跨装备类型词缀池、槽位下标 0~2），`EquipmentAffixChoice` 保存所选词缀族 `Affix` 与当前 T 阶 `Tier`；实例在装备库与已装备槽位间移动时词缀保留。装备词缀暂未折算为 `AffixLibrary` 词条（顶部「词缀库」页签仍只展示追忆词缀 + 通用词条库）。
 - **词缀编辑弹窗**（`EquipmentView` 根外层 `Grid` 上 `Panel.ZIndex = 70` 的遮罩层，`EquipmentViewModel.IsAffixEditorOpen` / `AffixEditor` / `CloseAffixEditorCommand`；VM 在 `EquipmentAffixEditorViewModel.cs`）：
   - 触发：右侧点「+ 新增」（`Loadout.Add` 后立即 `OpenAffixEditor` 自动打开）或中间卡片点「词缀」。
@@ -1430,7 +1431,7 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
 - **辅助增伤与投射物数量（`SupportDamageResolver.cs`，新增）**：作用域隔离——只解析**当前选中主技能**挂载的辅助（等级经 `SkillLevelResolver.Resolve` 得有效等级，含 `+4 辅助技能等级` 等），`TextAt(effectiveLevel)` 读取数值；不写入全局 `BuildAffixList`，避免污染其他技能行或被光环效果二次放大。
   - 跳过空行/冒号结尾/`无法辅助`/`该技能只能`/`被辅助技能以`（形态说明）/`失去该` 行；条件行含「对被诅咒」需 `hasCurseSource`、含「近处」需 `isNearEnemy`。
   - `被辅助技能 … % 伤害`（标签如法术/投射物等）经 `ExtraDamageLabelApplies` 判定适用元素，排除暴击伤害/双倍伤害/召唤物/魔灵/持续/受到；`ExtraKeywordMatcher.IsExtra` 分额外（各辅助独立 `Π(1+v/100)` 乘区，按 5 元素数组 `ElementExtraFactors` 传给 DpsCalculator 与 `extra.Factors` 相乘）与普通（累加 `ElementNormalPercents` 并入普通增伤乘区）。
-  - `被辅助技能 +N 投射物数量`（排除穿透/分裂/上限/固定/不受）汇总为 `ProjectileCountBonus` 与贡献，由 `AffixStatCalculator.Calculate(supportProjectileCountBonus, supportProjectileContributions)` 并入 `ProjectileCount` 行统一受上限/固定/不受加成约束（不影响枪3弹匣与光环放大）。
+  - `被辅助技能 +N 投射物数量`（排除穿透/分裂/上限/固定/不受）汇总为 `ProjectileCountBonus` 与贡献，由 `AffixStatCalculator.Calculate(supportProjectileCountBonus, supportProjectileContributions)` 并入 `ProjectileCount` 行统一受上限/固定/不受加成约束（不影响枪3弹匣与光环放大）。**投射物数量行显示值 = 实际投射物总数**（技能描述基础发射数 + 技能自身无条件「该技能 +N 投射物数量」+ 辅助技能「被辅助技能 +N 投射物数量」+ 通用词缀，按上限封顶），不再扣减技能基础数量；`CalculatorComputation` 的 `actualProjectiles` 取该行 `ActualValue`（回退时直接用 `ResultValue`）。
 - **光环辅助效果（`SupportDamageResolver.ResolveAuraSupportEffect`）**：仅对被动光环槽位，汇总该槽辅助文本中 `被辅助技能 …% 光环效果`（含 Lv.21+ 无加号写法），含「额外」二字乘入 `ExtraFactor`，否则累加 `NormalPercent`；`BuildAffixList.BuildSkillGroups` 对该光环以 `(100+通用普通+专属普通+supportNormal)×通用额外×supportExtra` 计算实际光环效果并缩放本行效果文本，副标题追加「含光环辅助效果」。光环辅助自身不会作为独立分组出现在词缀列表。
 - **诅咒判定、诅咒技能入列表与承伤（`CurseDamageResolver.cs`，新增）**：
   - 「敌人已被诅咒」`ResolveHasCurseSource(list, hasActiveCurseSkill)`：① 主动 5 栏装配带「诅咒」标签技能（`CalculatorViewModel.HasActiveCurseSkillInRows()` → `CalculatorComputationInput.HasActiveCurseSkill`）；或 ② 词缀列表存在 `SourceBadge == "诅咒"` 分组（诅咒技能效果行已入列表）或文本匹配「施加…诅咒 / 触发…诅咒」（排除「对被诅咒」「受到诅咒」「无法/免疫/抵抗」）。
@@ -1443,7 +1444,7 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
 - **投射物速度 / 穿透 / 弹射面板行与狂风转换**：
   - `CalcAffixStatRow` 末尾新增 `ProjectileSpeed`、`ProjectilePenetration`、`ProjectileBounce`（「其他」分组投射物数量之后，`LinkedStat` / `LinkedCalcRowMap` / `DetailStatKind` 已同步，全量测试用非 Special 行动态计数）；`MatcherRegexFor` 补三行正则。
   - 投射物速度行 `ResultValue` = 净增益 `(100+普通合计)×额外乘区 − 100`；穿透/弹射为 Flat 次数展示行，**不折算单体多次命中 DPS**。
-  - **狂风**（神射手核心天赋，`CalculatorComputation.ResolveGaleExtraFactor`）：投射物技能时汇总 `对投射物速度加成的 X%` 比例 `ratio`，以速度行 `ResultValue` × `ratio/100` 作为投射物额外伤害（`1 + extraPercent/100`，贡献 `CustomLabel = "狂风（速度×N%）"`）乘入各元素额外乘区；非投射物技能不生效。
+  - **狂风**（神射手核心天赋，`CalculatorComputation.ResolveGaleExtraFactor`）：投射物技能时汇总 `对投射物速度加成的 60%` 比例 `ratio`，以 **`AffixStatCalculator.CalculateGaleProjectileSpeedPercent` 解析的角色本身普通投射物速度百分点**（含装备 / 天赋 / 追忆 / 契灵与光环提供的速度，如「精准投射」+11.25%；**排除「额外投射物速度」与挂载辅助技能带来的投射物速度**，并按 `StackScale × Mult` 计入天赋点数）× `ratio/100` 作为投射物额外伤害（`1 + extraPercent/100`，贡献 `CustomLabel = "狂风（角色速度×N%）"`）乘入各元素额外乘区；非投射物技能不生效。面板「投射物速度」行仍展示含额外乘区的净增益，但不作为狂风输入。
 - **配置随 BD JSON 导入导出（`BuildDataTransfer`）**：`BuildDataSnapshot` 根级新增可空 `ConfigurationSnapshot? Configuration`（16 个可空字段 `bool?/int?/double?`，含近处作战、三祝福开关、聚能/灵动/坚韧层数、神赐开关与消耗层数、伤害幸运/特别幸运、冰结/麻痹开关与摘要等；不含已在 `CharacterSnapshot` 的停止移动/偏斜等）。`Capture` 填充；`Import` 在第 6 步 `Notify*Changed()` 之前调 `ApplyConfigurationSnapshot` 逐字段 `HasValue` 恢复（旧 JSON `Configuration` 为 null 时不改现有配置，也不会被后续 `RefreshCaps` 覆盖）。`ConfigViewModel.OnStateChanged` 的 `ConfigurationPropertyName` 分支末尾调用 `FormatInputTexts()` 并通知所有配置显示属性（含 `IsNearEnemyCombat`），且构造函数仅在 `DivineGiftConsumedFocusStacks <= 0` 时置为满层并开启自动，否则保留导入的非满层值。
 - **本次暂缓（未建模）**：奇幻莫测/法术纠缠的完整形态与多目标吸附模拟（辅助词面无条件额外伤害已计入；纠缠数量上限/激活纠缠与「每有 1 个激活纠缠」放大已建模，见第 34 节）、迅法幻身残影爆炸、蓝耗与魔力封印模型（因此节流魔力封印补偿与独辟蹊径魔力倍率仍只展示/不计 DPS；独辟蹊径 `+4 辅助技能等级` 已通过有效等级生效）、穿透/弹射对单体 DPS 的多次命中折算。
 - **测试**：新增 `tests/TorchlightBuild.Core.Tests/AffixScopeFixTests.cs`（14 个 `[Fact]`：核心仅第 1 栏、投射物普通伤害与 3/3 放大及非投射物不吃、近处开关、投射物暴击作用域、辅助随等级与 +4 辅助等级提升、散射投射物数量与封顶、幽怨诅咒门控、光环增幅只放大本行光环、诅咒来源判定、胆怯入列表与承伤、速度/穿透/弹射汇总、狂风转换、配置 JSON 往返与旧 JSON 保留、真实模板 `计算模板/全T2月1.json` 回归）；`SkillLevelBonusTests` 核心槽断言更新；`BuildAffixListTests` 非激发改非激发非诅咒、光环辅助断言更新为放大后 `+38.5%`。全量 **894 项**（Debug / Release 全部通过）。
@@ -1601,6 +1602,7 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
 
 > 用户要求（原文）：「计算明细中目前缺少纠缠体系的增伤，纠缠体系增伤规则如下，这些规则要写到核心里：被法术纠缠辅助的技能视为纠缠技能，他能适配所有“纠缠”增伤，同时他计算伤害的时候要计算怪物附加的纠缠数量，默认怪物附身1，点出奇幻莫测后再+1. 同时激活纠缠数量等于怪物可附身的纠缠数量。 纠缠数量上限不影响伤害」。
 > 本节为纠缠伤害计算的最高优先级口径，覆盖第 34 节中 `ActiveCount = min(Cap, 对单可附着数)` 的旧公式。
+> **2026-12-29 追加口径（覆盖本节 44.2 中「上限不影响伤害」与「未纳入纠缠同调」的旧表述）**：① 默认 1 个附身纠缠、核心天赋「奇幻莫测」点亮后 2 个，纠缠技能伤害按敌人最大附身数量乘算（点奇幻莫测后翻倍）；② 拥有「纠缠同调」时除「额外 +25% 法术伤害」外，再按（纠缠数量上限 − 可附身纠缠数量）× 40% 额外增伤（默认上限 2、可附身 1 → +40%）。
 
 ### 44.1 纠缠技能判定与「纠缠」标签适配
 
@@ -1617,9 +1619,10 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
   - 基础怪物附身 `BaseAttachPerEnemy = 1`（默认对单怪物附身 1 个纠缠）。
   - `ExtraAttachBonus` = Σ「你可以对敌人附着 N 个额外纠缠」（如知识之神 12 点核心天赋「奇幻莫测」`+1`、项链至臻前缀「你可以对敌人附着 1 个额外纠缠」`+1`；保留召唤物/魔灵与条件分句排除）。
   - 怪物可附身纠缠数量（对单可附着数）`AttachLimitPerEnemy = max(0, 1 + ExtraAttachBonus)`。默认 1，点出奇幻莫测后为 2（标准模板 `全T2月1.json` 已点奇幻莫测 → 激活纠缠数量 = 2）。
-  - **激活纠缠数量 `ActiveCount = AttachLimitPerEnemy`**（等于怪物可附身的纠缠数量），**不按纠缠数量上限 `Cap` 截断**。
-  - `Cap = clamp(2 + CapBonus, 0, 4)` 与 `CapBonus` 仍在 `TangleSnapshot` 中解析保留，但**仅作信息参考展示，不影响激活纠缠数量、不影响任何伤害**（多堆数量上限不加伤害，压低上限也不减伤害）。「其他 · 纠缠数量」行值 = `ActiveCount`，4 卡改为：基础怪物附身 1 / 额外附着合计 / 怪物可附身数量 / 激活纠缠数量。
-  - **本次未纳入**：未激活（未附着到怪物的）纠缠数量模拟与「似曾相识 / 纠缠同调」等按未激活纠缠增伤的特殊机制（用户本次未指定口径，后续需要时再确认）。
+  - **激活纠缠数量 `ActiveCount = AttachLimitPerEnemy`**（等于敌人最大附身数量），**不按纠缠数量上限 `Cap` 截断**。
+  - **纠缠技能伤害按敌人最大附身数量乘算**（`DpsCalculator.Calculate(..., isTangleSkill, tangleAttachCount: tangle.AttachLimitPerEnemy)`）：默认附身 1 → ×1，核心天赋「奇幻莫测」/ 项链前缀等额外附着 +1 后附身 2 → 纠缠技能整体伤害 ×2；非纠缠技能不受该乘算影响。「每有 1 个激活纠缠，…」类词缀与辅助仍按 `ActiveCount` 独立放大，与附身乘算叠乘。
+  - **纠缠同调机制（`TangleResolver.HasTangleHarmony` / `ResolveHarmonyContribution`）**：词缀列表含「拥有纠缠同调」（知识之神核心天赋「似曾相识」/ 同名神格石板核心）时，除该行自带的「额外 +25% 法术伤害」外，再按 **`(纠缠数量上限 Cap − 敌人最大可附身数量 AttachLimitPerEnemy) × 40%`** 提供独立额外伤害乘区（`1 + percent/100`），同时计入面板「额外伤害加成」行与秒伤明细（贡献 `CustomLabel = "纠缠同调"`）。基础 `Cap = 2`、可附身 1 → 额外 +40%；点出奇幻莫测后可附身 2 → +0%；上限 +2（Cap = 4）、可附身 1 → +120%。`Cap = clamp(2 + CapBonus, 0, 4)`（含哨卫上限转换），仅决定同调剩余空位，不改变附身数量。
+  - 「其他 · 纠缠数量」行值 = `ActiveCount`，4 卡为：基础怪物附身 1 / 额外附着合计 / 怪物可附身数量 / 激活纠缠数量（附同调上限说明）。
 - **纠缠伤害加深（`+#% 纠缠伤害加深`）——独立乘区**：
   - 来源：法杖 / 锡杖至臻后缀（T2 如 `+(40-50)%`、`+(80-100)% 纠缠伤害加深`）、项链至臻前缀第二行（`你可以对敌人附着 1 个额外纠缠\n+(20-25)% 纠缠伤害加深`）、传奇装备「旧怨」等。通用伤害正则因负向前瞻不含「伤害加深」，故由专用正则 `TangleDeepenRegex` 解析（区间取上限、天赋按点数放大、排除召唤物/魔灵；走 `MaterializeSegments` 支持「每有 1 个激活纠缠」叠乘）。
   - 适用与计算：仅对**纠缠技能**生效（非纠缠技能不享受）。各来源加深百分点**相加**后作为一个独立乘区 `deepenFactor = max(0, 1 + Σ加深% ÷ 100)`，**只乘一次**，不逐条相乘，也不并入普通增伤池。
@@ -1630,6 +1633,7 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
 
 - 新增 `tests/TorchlightBuild.Core.Tests/TangleSystemDamageTests.cs` **5 个 `[Fact]`**：法术纠缠赋予纠缠技能身份并适配 `+9% 纠缠伤害`（进普通池与合并行、DPS 按普通池放大）；默认激活 1、奇幻莫测后 2、数量上限 0~4 均不改变激活数与 DPS、每激活纠缠词缀按新激活数放大；纠缠伤害加深作为单乘区（×1.70 而非逐条乘积）仅对纠缠技能进额外行与 DPS（DPS 比值严格 1.70）且不进普通池；`ExtraDamageLabelApplies` 纠缠标签判断；项链双行前缀（额外附着 + 加深）同时解析且多条额外附着叠加正确。
 - 全量 **906 项**测试通过（合并远端追忆改动后 901 + 本节新增 5），Release 构建 0 警告 0 错误；按标准模板 `计算模板/全T2月1.json` 验证模板默认含法术纠缠（激活纠缠 = 2）且注入 T2 纠缠加深词缀后额外伤害加成明细出现可展开的「纠缠伤害加深」分组、DPS 同步放大。桌面单文件 exe 已更新。
+- **2026-12-29 追加验证（覆盖上文「上限不影响伤害」旧断言）**：`TangleSystemDamageTests` 新增 `TangleSkillDamage_MultipliesByEnemyMaxAttachCount_FantasticFableDoublesDamage` 与 `TangleHarmony_GrantsFortyPercentPerUnusedAttachSlot_IndependentMultiplier`；`AffixScopeFixTests` 新增 `GaleTalent_ExcludesExtraAndSupportSpeed_ButKeepsAuraSpeed` 并更新投射物数量行显示断言（`OtherCalculationRowsTests` 同步），全量 **909 项**测试通过。按标准模板 `计算模板/全T2月1.json` 改动前后基线对比：投射物数量行 **4 → 7**（技能基础 3 + 散射辅助 2 + 契灵 2）、投射物速度 +268.25% 与狂风 ×2.61 **不变**（模板无额外 / 辅助投射物速度，光环「精准投射」+11.25% 计入）、纠缠附身数量 ×1 → ×2 → 秒伤 **4.89亿 → 9.77亿**（模板未点「似曾相识」，同调不生效）。Release 构建 0 警告 0 错误，桌面单文件 exe 已更新。
 
 
 ## 45. 秒伤明细弹窗合并分组口径调整（2026-12-29）
@@ -1645,3 +1649,53 @@ tlidb 打造页的两张表把同一词缀的各个 T 阶按顺序逐行列出�
   5. **速度组**（`dps.SpeedKind`：法术为「施法速度」、攻击为「攻击速度」）：普通速度%与额外速度词缀均归入该组（`CustomLabel = dps.SpeedKind`），组头汇总改为显示**最终速度** `dps.Speed 次/秒`（提示给出基础速度 ×(1+普通提高%)×额外乘区 = 最终速度）。
 - **通用支撑**：`SetDetailContributions` 与 `DetailContributionGroupViewModel` 新增可选参数 `groupSummaryOverrides`（按组名覆盖 `SummaryValueText` 与 `SummaryHint`），未传入时完全走原有自动合计/参考积逻辑，不影响其他属性明细弹窗。
 - **验证**：导入标准模板 `计算模板/全T2月1.json` 实测打开「秒伤」明细，分组由 11 个收敛为 7 个：`普通增伤 +810.5%`、`元素增伤 +214%`、`额外乘区 ×997.529（28 条）`、`施法速度 5.59 次/秒`、`暴击 +125.43%`、`对怪物额外 对怪承伤 ×0.806`、`冰结增伤 ×1.81`；全量测试通过，桌面单文件 exe 已更新。
+
+
+## 46. 生命 / 魔力 / 护盾每秒回复机制（2026-12-30）
+
+> 用户要求（原文）：「生命,魔力,护盾回复机制实现 / 增加计算页, 生存菜单下增加每秒生命回复,每秒魔力回复,每秒护盾回复 三行 / 需要注意的是主要影响词条是 每秒基础回复,每秒百分比回复,自然恢复回复速度,返还,灵药技能回复 / 还返机制说明, 返还最大值为30%封顶, 基础为0% 默认间隔0.5秒 返还的时候已损失护盾和生命按照最大生命和护盾的80%来计算」。
+
+### 46.1 三行公式（最高优先级口径）
+
+- **每秒生命回复**（`CalcAffixStatRow.LifeRegenPerSecond`）：
+  `所有每秒自然回复（固定值） + 所有每秒自然回复百分比 × 生命最大值 + min(生命返还合计, 30%) × 生命最大值 × 80% × (1 ÷ 生命返还间隔) + 灵药技能每秒生命回复`。
+  - 「生命自然回复速度」按用户给定公式**不乘入**生命回复总值，仅在明细贡献里标注「生命自然回复速度（当前口径未乘入）」供核对。
+  - 基础生命自然回复为 0、生命返还基础 0%。
+- **每秒魔力回复**（`CalcAffixStatRow.ManaRegenPerSecond`）：
+  `(角色基础魔力回复速度 + 所有每秒自然回复魔力词条) × (1 + 魔力自然回复速度) × 额外魔力自然回复速度乘区 + 灵药技能每秒魔力回复`。
+  - 角色基础魔力回复速度经 tlidb 帮助手册确认为 **`7 魔力/秒 + 1.75% 最大魔力/秒`**（`GameConstants.BaseManaRegenPerSecond` / `BaseManaRegenPercentPerSecond`），在明细四卡「角色基础魔力回复」展示。
+  - 「所有每秒自然回复魔力词条」同时计入固定值（`每秒自然回复 N 魔力`、`N 魔力每秒自然回复`）与百分比（`每秒自然回复 N% 魔力`，按最大魔力折算），再加上「额外 +N% 魔力自然回复速度」独立乘区；灵药技能每秒魔力回复**不乘**回复速度乘区。
+- **每秒护盾回复**（`CalcAffixStatRow.ShieldRegenPerSecond`）：
+  `20% 基础护盾充能 × (1 + 护盾充能速度) × 额外护盾充能速度乘区 ÷ 护盾充能间隔缩短系数 + min(护盾返还合计, 30%) × 护盾最大值 × 80% × (1 ÷ 护盾返还间隔)`。
+  - 基础护盾充能 = `20% × 最大护盾`（`GameConstants.ShieldRechargePercentPerSecond`，未受伤 2 秒后开始）；最大护盾为 0 时无法充能。
+  - 「额外 +N% 护盾充能速度」独立相乘；「额外 -N% 护盾充能间隔」按 `间隔 ÷ 0.5` 缩短比例提高每秒充能，不作用于护盾返还间隔。
+
+### 46.2 常数、口径与词缀范围（`RecoveryCalculator` / `GameConstants`）
+
+- 常数：`RegainCapRatio = 0.30`（返还封顶 30%）、`RegainIntervalSeconds = 0.5`（基础返还间隔，生命与护盾独立）、`RegainLostPoolRatio = 0.80`（已损失生命 / 护盾按最大值的 80% 估算）、`MinRegainIntervalSeconds = 0.05`（下限防止除零）、`AncientHatredLifeRegainIntervalReductionCapPercent = 65.0`。
+- 走 `AffixStatCalculator.MaterializeSegments` 预处理（天赋点数 `Mult`、祝福层数 `StackScale` 与条件开关由 `BlessingSegmentEvaluator` 统一判定），再按 `/` 拆分并列子段分别解析：
+  - 自然回复：`每秒自然回复 N 生命 / N% 生命 / N 魔力 / N% 魔力 / 最大生命和最大魔力`、`N 生命或魔力每秒自然回复`（光环写法）；放行无条件行与「拥有聚能祝福时，每秒自然回复…」「每有 1 层坚韧祝福，每秒自然回复…」，速率层只做开关放行，避免祝福层数二次放大。
+  - 返还：`+(23-25)% 生命返还`、`+(23-25)% 护盾返还`、`+(16-17)% 生命返还与护盾返还`；排除「返还间隔 / 返还量 / 转换为持续回复」机制描述、召唤物与条件行。
+  - 返还间隔：`额外 -N% 返还间隔`（生命与护盾均生效）、`额外 -N% 生命返还间隔`、`额外 -N% 护盾返还间隔`，各来源相乘。怒影专属追忆复苏「先古憎恶」把护盾返还间隔的额外加成同步作用于生命返还间隔，减益封顶 -65%。
+  - 自然回复 / 充能速度：`生命自然回复速度`（仅展示）、`魔力自然回复速度`（普通相加、额外独立乘区）、`护盾充能速度`（普通相加、额外独立乘区）；额外 `护盾充能间隔` 只影响充能部分。
+  - 灵药技能回复：从计算页主动技能栏采集同时带「灵药」与「回复」标签的技能（`CalculatorViewModel.RunRefreshAsync` → `ElixirRegenSkillSnapshot`），经 `CalculatorComputation.Compute` 用 `SkillLevelResolver.Resolve` 解析有效等级与文本后交给 `RecoveryCalculator`；匹配「在 N 秒内回复 X 生命 / X% 最大生命 / X 魔力 / X% 最大魔力」折算为每秒。药香师（`SageTraitCalculator.ElixirEffectBonusPercent`）时按灵药技能效果系数缩放。
+- 条件排除：移动时、受到持续伤害时、击败时、召唤物 / 魔灵等归属或触发类文本不计入；祝福条件行按配置项开关与层数生效。
+- 结果接入：`CalcAffixStatRow` 新增三项并列入 `AffixStatCalculator.IsSpecialStatRow`，由 `RecoveryCalculator.Calculate` 构造 `StatAffixResult`，经 `CalculatorComputation.Compute` 合并进 `StatResults`；`CalculatorViewModel` 的生存分组在「生命 / 护盾 / 魔力」之后、「护甲」之前插入三行，`LinkedStat` / `LinkedCalcRowMap` / `DetailStatKind` 同步，点击可复用现有四卡 + 词缀来源明细弹窗。
+
+### 46.3 测试与标准模板验证
+
+- 新增 `tests/TorchlightBuild.Core.Tests/RecoveryCalculatorTests.cs` **8 个 `[Fact]`**：空词缀游戏基础值；自然回复固定 / 百分比 / 光环 / 天赋点数；条件与召唤物排除且祝福条件生效；返还 30% 封顶 + 80% 已损池 + 默认 / 修改间隔；护盾充能速度与充能间隔乘算；灵药技能按时长折算与药香师加成；标准模板三行有限值与祝福来源；**`CalculatorComputation.Compute` 全链路 `StatResults` 三行集成断言**。
+- 标准模板 `计算模板/全T2月1.json` 改动前基线不受影响，改动后通过 `CalculatorComputation.Compute` 验证：最大生命 1959 / 最大魔力 510 / 最大护盾 6289 → `每秒生命回复 0`、`每秒魔力回复 17.965`（`7 + 1.75%×510 + 聚能祝福 0.4%×510`）、`每秒护盾回复 1257.8`（`20%×6289`）。
+- 真实 WPF `Window` 挂载 `CalculatorView` + `MainViewModel.ImportFromJson` 加载标准模板冒烟：生存分组按「生命 / 护盾 / 魔力 → 每秒生命回复 0/秒 → 每秒魔力回复 17.97/秒 → 每秒护盾回复 1257.8/秒 → 护甲」显示，点击「每秒魔力回复」打开明细弹窗（标题「每秒魔力回复 · 词缀影响明细」，四卡 `角色基础魔力回复 15.93` / `每秒自然回复魔力词条 2.04` / `魔力自然回复速度乘区 ×1` / `每秒魔力回复 17.97/秒`，含聚能祝福 1 条来源），窗口渲染无异常。
+- 全量 **917 项**测试通过（本功能前 909 → 新增 7 项单测 + 1 项集成测试），Debug / Release `dotnet build TorchlightBuild.sln` 均 0 警告 0 错误；按第 3 节命令发布压缩单文件 `TorchlightBuild.App.exe`（`artifacts/publish`）。
+
+
+## 47. 淘汰机制理论收益折算（2026-12-30）
+
+> 用户要求（原文）：「淘汰机制实现, 淘汰机制的计算为直接把淘汰词条的理论收益加入额外增伤中 例如淘汰生命低于 18%的目标 则计算为 100/(100-18)-1=0.2195121951; 计算淘汰增加21.9%额外伤害」
+
+- **核心公式**（`EliminationCalculator.GainPercentForThreshold`）：淘汰生命低于 `N%` 的敌人 → 理论额外增伤百分点 = `[100 / (100 − N) − 1] × 100`；`N = 18` → `+21.9512195122%`（展示为 `+21.95%`），`N ≤ 0` 或 `N ≥ 100` 返回 0。
+- **词缀识别**（`EliminationCalculator.EliminationThresholdRegex`）：匹配「淘汰 … 生命(值)?低于 N% 的敌人」，兼容「攻击击中时 / 造成伤害时 / 击中时 / 暴击可以 / 如果最近格挡过 / 造成持续伤害时」等触发前缀与「淘汰 12 米内生命值低于 15%」等范围修饰；括号区间 `(min-max)%` 按全库口径取上限（如 `(5-7)%` 取 7%）；无生命阈值的「有 N% 概率淘汰 10 米内非劲敌」「淘汰劲敌时，失去…」不匹配。
+- **排除范围**：整句含「召唤物 / 魔灵 / 智械 / 幻影 / 哨卫 / 宠物」等非自身伤害归属时不计入（如「智械召唤物造成伤害时，淘汰生命值低于 (18-22)% 的敌人」）。复用 `AffixStatCalculator.MaterializeSegments`（天赋点数 `Mult`、祝福层数 `StackScale` 与条件判定同口径）。
+- **接入**：每条淘汰收益作为 `StatAffixContributionKind.Extra`、`CustomLabel = "淘汰增伤"` 的独立额外乘区，注入 `AffixStatCalculator.Calculate` 的「额外伤害加成」与「输出」行（并附公式提示），以及 `ComputeExtraDamageByElement` 的全部 5 元素额外乘区（秒伤同步放大）。多条淘汰按独立乘区相乘，不取最大值。
+- **验证**：新增 `tests/TorchlightBuild.Core.Tests/EliminationCalculatorTests.cs` **8 个 `[Fact]`**：理论公式、核心天赋 / 装备区间 / 击中写法解析、召唤物与无阈值机制排除、天赋点数与祝福层数放大、额外伤害加成与输出行、多来源相乘、按元素额外乘区与标准模板 `CalculatorComputation.Compute` 全链路 DPS 比值严格等于 `1 + 21.9512%`。全量 **925 项**测试通过，Debug / Release 构建 0 警告 0 错误。

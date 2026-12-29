@@ -152,8 +152,8 @@ public sealed class AffixScopeFixTests
         var allProjNoSupport = Compute(empty, chromatic, supports: null, hitMode: SkillHitMode.AllProjectiles);
 
         StatAffixResult projRow = oneProj.StatResults[CalcAffixStatRow.ProjectileCount];
-        Assert.Equal(2, oneProj.StatResults[CalcAffixStatRow.ProjectileCount].ResultValue, 6);
-        Assert.Equal(5, projRow.ActualValue); // 五彩魔矢基础 3 + 散射 2 = 5
+        Assert.Equal(5, projRow.ResultValue, 6); // 行值显示实际总数：五彩魔矢基础 3 + 散射辅助 2 = 5
+        Assert.Equal(5, projRow.ActualValue);
         Assert.True(allProj.Shot!.ProjectileCount > allProjNoSupport.Shot!.ProjectileCount);
         Assert.True(allProj.Dps!.TotalDps > allProjNoSupport.Dps!.TotalDps);
 
@@ -272,6 +272,42 @@ public sealed class AffixScopeFixTests
         Assert.Equal(baseDps, speedOnlyDps, 6);
         // 有狂风时：速度 +50% × 60% = 额外 +30% 投射物伤害
         Assert.Equal(speedOnlyDps * 1.30, galeDps, 4);
+    }
+
+    [Fact]
+    public void GaleTalent_ExcludesExtraAndSupportSpeed_ButKeepsAuraSpeed()
+    {
+        const string galeText = "对投射物速度加成的 60% 同样作用于对投射物伤害的额外加成";
+        Skill chromatic = Skill("Chromatic_Shot");
+
+        // 角色本身普通速度 50 + 光环「精准投射」11.25；额外投射速度 40 与辅助技能速度 30 不计入狂风
+        var groups = new[]
+        {
+            new BuildAffixGroup("装备", "", "武器1", "", "#FFFFFF", new[]
+            {
+                new BuildAffixLine("前缀 1", "T1", "测试", "+50% 投射物速度", IsEmpty: false),
+                new BuildAffixLine("前缀 2", "T1", "测试", "额外 +40% 投射物速度", IsEmpty: false),
+                new BuildAffixLine("前缀 3", "T1", "测试", galeText, IsEmpty: false),
+            }),
+            new BuildAffixGroup("技能", "光环", "精准投射", "", "#FFFFFF", new[]
+            {
+                new BuildAffixLine("效果 3", "", "精准投射", "+11.25% 投射物速度", IsEmpty: false),
+            }),
+            new BuildAffixGroup("技能", "辅助", "辅助 · 疾风助力", "", "#FFFFFF", new[]
+            {
+                new BuildAffixLine("辅助效果", "", "疾风助力", "被辅助技能 +30% 投射物速度", IsEmpty: false),
+            }),
+        };
+        BuildAffixList list = new(groups, Array.Empty<BuildAffixTab>(), 1, 5, 0);
+
+        Assert.Equal(61.25, AffixStatCalculator.CalculateGaleProjectileSpeedPercent(list), 6);
+        // 面板速度行仍按净增益展示（含额外速度、排除被辅助技能专属），但狂风只取角色本身普通速度
+        CalculatorComputationResult result = Compute(list, chromatic);
+        Assert.Equal((100 + 61.25) * 1.4 - 100, result.StatResults[CalcAffixStatRow.ProjectileSpeed].ResultValue, 6);
+        BuildAffixList galeOnly = new(
+            new[] { groups[0] with { Lines = new[] { groups[0].Lines[2] } } }, Array.Empty<BuildAffixTab>(), 1, 1, 0);
+        double baseDps = Compute(galeOnly, chromatic).Dps!.TotalDps;
+        Assert.Equal(baseDps * (1 + 61.25 * 0.60 / 100.0), result.Dps!.TotalDps, 4);
     }
 
     // ==================== 7. 配置状态随 JSON 导入导出 ====================
