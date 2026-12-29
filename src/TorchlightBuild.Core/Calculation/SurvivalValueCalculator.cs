@@ -117,7 +117,7 @@ public static class SurvivalValueCalculator
     public const double ResistanceCapPercent = 90.0;
 
     public const string FormulaHint =
-        "承伤（一次性受到多少伤害时角色会死亡）= 十类一击致死线的平均值 =（X1 + … + X10）÷ 10。每类伤害的一击致死线 X_T = 有效生命池（最终生命 + 最终护盾）÷ 该类承伤系数 D_T：怪物一次性造成 X_T 点该类型（减伤前）伤害时，承受 X_T × D_T = 有效生命池，角色死亡；D_T ≤ 0（完全免疫）时 X_T = ∞。十类 = 物理 / 火焰 / 冰霜 / 闪电 / 腐蚀 × 击中 / 持续，D 为经承伤转换分流后的承伤系数：未转换部分按原类型减伤，转换部分按目标元素类型的护甲/抗性减伤（保留原击中/持续形式）。护甲减伤率 = 护甲 ÷ (0.9×护甲 + 30000)（敌人等级 90）：物理击中直接取值并封顶 80%，非物理伤害先乘 60% 再封顶 80%；抗性减伤 = Min(90%, 对应抗性合计)（持续伤害不吃护甲，物理伤害不吃抗性）。减少伤害 / 减少击中伤害 / 减少持续伤害各自按 Π(1 − 减伤词缀%÷100) 独立相乘。只计带「受到」的承伤转换，同类源转换比例相加（>100% 等比缩放），随机元素均分火/冰/电，转换一次不连锁。等效平均减伤率 = 1 −（D1 + … + D10）÷ 10，受到怪物十类伤害的平均值 =（D1 + … + D10）÷ 10 × 100%。明细上方以两行五列小方块列出十类伤害各自的一击致死线 X_T，下方列表为关联词缀来源。";
+        "承伤（一次性受到多少伤害时角色会死亡）= 十类一击致死线的平均值 =（X1 + … + X10）÷ 10。每类伤害的一击致死线 X_T = 有效生命池（最终生命 + 最终护盾）÷ 该类承伤系数 D_T：怪物一次性造成 X_T 点该类型（减伤前）伤害时，承受 X_T × D_T = 有效生命池，角色死亡；D_T ≤ 0（完全免疫）时 X_T = ∞。十类 = 物理 / 火焰 / 冰霜 / 闪电 / 腐蚀 × 击中 / 持续，D 为经承伤转换分流后的承伤系数：未转换部分按原类型减伤，转换部分按目标元素类型的护甲/抗性减伤（保留原击中/持续形式）。护甲减伤率 = 护甲 ÷ (0.9×护甲 + 30000)（敌人等级 90）：物理击中直接取值并封顶 80%，非物理伤害先乘 60% 再封顶 80%；抗性减伤 = Min(90%, 对应抗性合计)（持续伤害不吃护甲，物理伤害不吃抗性）。减少伤害 / 减少击中伤害 / 减少持续伤害各自按 Π(1 − 减伤词缀%÷100) 独立相乘；格挡近似：物理击中按 1 − 攻击格挡率 × 格挡比例、元素击中按 1 − 法术格挡率 × 格挡比例折算期望承伤，持续伤害不吃格挡。只计带「受到」的承伤转换，同类源转换比例相加（>100% 等比缩放），随机元素均分火/冰/电，转换一次不连锁。等效平均减伤率 = 1 −（D1 + … + D10）÷ 10，受到怪物十类伤害的平均值 =（D1 + … + D10）÷ 10 × 100%。明细上方以两行五列小方块列出十类伤害各自的一击致死线 X_T，下方列表为关联词缀来源。";
 
     private const string NumAlternation =
         @"(?:\(\s*(?<lo>[+-]?\d+(?:\.\d+)?)\s*[-~]\s*(?<hi>[+-]?\d+(?:\.\d+)?)\s*\)|(?<num>[+-]?\d+(?:\.\d+)?))";
@@ -146,7 +146,10 @@ public static class SurvivalValueCalculator
         ResistanceCalculationResult resistances,
         BuildAffixList affixList,
         double effectiveLifePool = 0,
-        BlessingSnapshot? blessings = null)
+        BlessingSnapshot? blessings = null,
+        IReadOnlyList<StatAffixContribution>? traitReduction = null,
+        BlockStats? block = null,
+        StatusDamageProfile? statuses = null)
     {
         ArgumentNullException.ThrowIfNull(resistances);
         ArgumentNullException.ThrowIfNull(affixList);
@@ -179,7 +182,7 @@ public static class SurvivalValueCalculator
         {
             foreach (BuildAffixLine line in group.Lines)
             {
-                if (line.IsEmpty || string.IsNullOrWhiteSpace(line.Text))
+                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.Text))
                 {
                     continue;
                 }
@@ -252,13 +255,51 @@ public static class SurvivalValueCalculator
                 StatAffixContributionKind.Reduction, blessings.TenacityDamageReductionPercent, 1, CustomLabel: "祝福"));
         }
 
+        // 英雄特性提供的通用减伤（如药香师「甘草前调 · 韧苔」）：独立乘区并入 mAll
+        if (traitReduction is { Count: > 0 })
+        {
+            foreach (StatAffixContribution c in traitReduction)
+            {
+                mAll *= Math.Max(0.0, 1.0 - c.TotalValue / 100.0);
+            }
+
+            reductionContributions.AddRange(traitReduction);
+        }
+
+        // 角色防御类状态（刚猛 -3% 受到伤害、迷踪 25% 几率避免伤害、屏障吸收 50% 击中伤害）：独立承伤乘区
+        if (statuses is not null && (Math.Abs(statuses.AllTakenFactor - 1.0) > 1e-9 || Math.Abs(statuses.HitTakenFactor - 1.0) > 1e-9))
+        {
+            double allReduction = (1.0 - statuses.AllTakenFactor) * 100.0;
+            double hitReduction = (1.0 - statuses.HitTakenFactor) * 100.0;
+            mAll *= statuses.AllTakenFactor;
+            mHit *= statuses.HitTakenFactor;
+            if (allReduction > 1e-9)
+            {
+                reductionContributions.Add(new StatAffixContribution(
+                    "配置项", "角色状态", "状态", "刚猛 / 迷踪", "满层", "角色状态减伤",
+                    $"刚猛额外 -{GameConstants.FerocityDamageTakenReductionPercent}% 受到伤害与迷踪满值 {GameConstants.BlurAvoidDamagePerPointPercent * GameConstants.BlurMaxPoints}% 几率避免伤害折算承伤系数 ×{statuses.AllTakenFactor.ToString("0.####", CultureInfo.InvariantCulture)}",
+                    StatAffixContributionKind.Reduction, allReduction, 1, CustomLabel: "状态"));
+            }
+
+            if (hitReduction > 1e-9)
+            {
+                reductionContributions.Add(new StatAffixContribution(
+                    "配置项", "角色状态", "状态", StatusSnapshot.Barrier, "满层", StatusSnapshot.Barrier,
+                    $"屏障吸收受到击中伤害（基础 {GameConstants.BarrierHitDamageAbsorptionPercent}% × 实际吸收效果），承伤系数 ×{statuses.HitTakenFactor.ToString("0.####", CultureInfo.InvariantCulture)}",
+                    StatAffixContributionKind.Reduction, hitReduction, 1, CustomLabel: "状态"));
+            }
+        }
+
+        double attackBlockFactor = block?.AttackDamageFactor ?? 1.0;
+        double spellBlockFactor = block?.SpellDamageFactor ?? 1.0;
         var results = new List<SurvivalDamageTypeResult>();
         foreach (SurvivalDamageForm form in new[] { SurvivalDamageForm.Hit, SurvivalDamageForm.Dot })
         {
             foreach (SurvivalDamageElement source in Enum.GetValues<SurvivalDamageElement>())
             {
                 results.Add(EvaluateType(source, form, remainRatio[source], flows[source],
-                    armorPhysPct / 100.0, armorNonPhysPct / 100.0, resPct, mAll, mHit, mDot, effectiveLifePool));
+                    armorPhysPct / 100.0, armorNonPhysPct / 100.0, resPct, mAll, mHit, mDot, effectiveLifePool,
+                    attackBlockFactor, spellBlockFactor));
             }
         }
 
@@ -284,7 +325,9 @@ public static class SurvivalValueCalculator
         double mAll,
         double mHit,
         double mDot,
-        double effectiveLifePool)
+        double effectiveLifePool,
+        double attackBlockFactor,
+        double spellBlockFactor)
     {
         string srcName = FullTypeName(source, form);
         string formName = form == SurvivalDamageForm.Hit ? "击中" : "持续";
@@ -295,6 +338,11 @@ public static class SurvivalValueCalculator
             double baseFactor = e == SurvivalDamageElement.Physical
                 ? (form == SurvivalDamageForm.Hit ? 1.0 - armorPhys : 1.0)
                 : (form == SurvivalDamageForm.Hit ? (1.0 - armorNonPhys) * (1.0 - resPct[e] / 100.0) : 1.0 - resPct[e] / 100.0);
+            if (form == SurvivalDamageForm.Hit)
+            {
+                baseFactor *= e == SurvivalDamageElement.Physical ? attackBlockFactor : spellBlockFactor;
+            }
+
             return baseFactor * mAll * formFactor;
         }
 

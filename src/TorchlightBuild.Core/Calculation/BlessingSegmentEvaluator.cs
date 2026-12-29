@@ -12,6 +12,9 @@ namespace TorchlightBuild.Core.Calculation;
 ///   <item>「拥有 / 具有 X 祝福时」（无数值限定）→ 当前层数 ≥ 1 才生效。</item>
 ///   <item>「X 祝福达到上限 / 处于层数上限」→ 当前层数 ≥ 该祝福有效层数上限（基础 4 + 词缀层数上限合计）才生效。</item>
 /// </list>
+/// 除 <see cref="AffixStatCalculator"/> 外，基础点伤（<see cref="BasicFlatDamageCalculator"/>）、抗性（<see cref="ResistanceCalculator"/>）
+/// 与穿透（<see cref="MonsterMitigationCalculator"/>）等自行遍历词缀文本的解析器同样调用 <see cref="ResolveCaps"/> + <see cref="TryEvaluate"/>，
+/// 保证「每有 1 层 X 祝福，…」类词缀在所有输出项中一致地按层数放大 / 截断 / 0 层跳过。
 /// </summary>
 public static class BlessingSegmentEvaluator
 {
@@ -21,7 +24,7 @@ public static class BlessingSegmentEvaluator
     private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(1);
 
     private static readonly Regex CapAffixPattern = new(
-        @"(?<![\d.])" + NumAlternation + @"\s*层?\s*(?<kind>聚能|坚韧|灵动)\s*祝福层数上限",
+        @"(?<![\d.])" + NumAlternation + @"\s*层?\s*(?<kind>聚能|坚韧|灵动|所有|全部)\s*祝福层数上限",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     private static readonly Regex PerStackPattern = new(
@@ -51,7 +54,7 @@ public static class BlessingSegmentEvaluator
         {
             foreach (BuildAffixLine line in group.Lines)
             {
-                if (line.IsEmpty || string.IsNullOrWhiteSpace(line.Text))
+                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.Text))
                 {
                     continue;
                 }
@@ -81,6 +84,12 @@ public static class BlessingSegmentEvaluator
                             case "聚能": focus += delta; break;
                             case "坚韧": tenacity += delta; break;
                             case "灵动": agility += delta; break;
+                            case "所有":
+                            case "全部":
+                                focus += delta;
+                                tenacity += delta;
+                                agility += delta;
+                                break;
                         }
                     }
                 }
@@ -92,6 +101,15 @@ public static class BlessingSegmentEvaluator
             Math.Max(0, GameConstants.BaseBlessingMaxStacks + tenacity),
             Math.Max(0, GameConstants.BaseBlessingMaxStacks + agility));
     }
+
+    /// <summary>
+    /// 供各词缀文本解析器复用：勾选任意祝福时返回有效层数上限（优先使用英雄特性修正后的上限，如公正预言的聚能上限转移），
+    /// 未勾选任何祝福时返回 <c>null</c>（不做条件过滤与层数放大，词缀文本原样常驻计一次）。
+    /// </summary>
+    public static BlessingCaps? ResolveCaps(BuildAffixList list, BlessingSnapshot? blessings, HeroTraitEffects? traitEffects = null)
+        => blessings is { HasAnyEnabled: true }
+            ? traitEffects?.EffectiveCaps ?? ComputeCaps(list)
+            : null;
 
     /// <summary>判断一个分段在祝福层数配置下是否参与计算；参与时输出 <paramref name="stackScale"/>（每 1 层词缀的层数放大倍数）。</summary>
     public static bool TryEvaluate(string segment, BlessingSnapshot blessings, BlessingCaps caps, out int stackScale)

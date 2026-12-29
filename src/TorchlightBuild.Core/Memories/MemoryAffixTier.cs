@@ -66,6 +66,16 @@ public sealed class MemoryAffixTier
             _rangeSpans = Array.Empty<(int Start, int Length)>();
             _minTextLength = 0;
             _fallbackMinIndex = -1;
+            int fixedIndex = -1;
+            int fixedLength = 0;
+            if (HasNumeric)
+            {
+                string valueText = FormatNumber(Min!.Value);
+                fixedIndex = FindStandaloneNumber(Text, valueText);
+                fixedLength = fixedIndex >= 0 ? valueText.Length : 0;
+            }
+
+            _fixedValueSpan = (fixedIndex, fixedLength);
         }
     }
 
@@ -77,6 +87,7 @@ public sealed class MemoryAffixTier
     private readonly (int Start, int Length)[] _rangeSpans;
     private readonly int _minTextLength;
     private readonly int _fallbackMinIndex;
+    private readonly (int Start, int Length) _fixedValueSpan;
 
     /// <summary>tlidb 原始档位标签：基础属性为 1~40（1 最好），固有词缀为 1~3（1 最好），随机词缀为 0~3（0 最好）。</summary>
     public string Label { get; }
@@ -196,6 +207,57 @@ public sealed class MemoryAffixTier
             ? Text
             : string.Concat(Text.AsSpan(0, _fallbackMinIndex), rolled, Text.AsSpan(_fallbackMinIndex + _minTextLength));
     }
+
+    /// <summary>
+    /// 按追忆复苏等倍率缩放后的展示文本：区间型与 <see cref="TextForValue"/> 一致；
+    /// 固定数值词缀（如 <c>+110 力量</c>）也把文本中的固定数值替换为缩放后的数值，保证展示与计算一致；
+    /// 纯文本词缀原样返回。
+    /// </summary>
+    public string TextForScaledValue(double value)
+    {
+        if (!HasNumeric)
+        {
+            return Text;
+        }
+
+        if (HasRange)
+        {
+            return TextForValue(value);
+        }
+
+        string rolled = FormatNumber(value);
+        return _fixedValueSpan.Start < 0
+            ? Text
+            : string.Concat(Text.AsSpan(0, _fixedValueSpan.Start), rolled, Text.AsSpan(_fixedValueSpan.Start + _fixedValueSpan.Length));
+    }
+
+    /// <summary>在文本中定位独立的数值片段（前后不紧跟数字或小数点），避免误匹配数字子串。</summary>
+    private static int FindStandaloneNumber(string text, string token)
+    {
+        int start = 0;
+        while (start <= text.Length - token.Length)
+        {
+            int index = text.IndexOf(token, start, StringComparison.Ordinal);
+            if (index < 0)
+            {
+                return -1;
+            }
+
+            bool beforeOk = index == 0 || !IsNumericChar(text[index - 1]);
+            int after = index + token.Length;
+            bool afterOk = after >= text.Length || !IsNumericChar(text[after]);
+            if (beforeOk && afterOk)
+            {
+                return index;
+            }
+
+            start = index + 1;
+        }
+
+        return -1;
+    }
+
+    private static bool IsNumericChar(char ch) => char.IsDigit(ch) || ch == '.';
 
     /// <summary>数值的展示格式：整数不带小数点，其余去掉多余尾零（最多 3 位小数）。</summary>
     public static string FormatNumber(double value)

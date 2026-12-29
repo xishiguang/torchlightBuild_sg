@@ -65,6 +65,11 @@ public sealed class BuildState : INotifyPropertyChanged
     // ---------- 英雄与特性 ----------
     private string _selectedHeroId = DefaultHeroId;
     private HeroTraitSelection? _heroTraits;
+    private double _rage = BaseMaxRage;
+    private bool _isBerserk = true;
+    private double _missingLifePercent;
+    private double _berserkElapsedSeconds;
+    private double _recentRageGained;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -321,9 +326,29 @@ public sealed class BuildState : INotifyPropertyChanged
     private int _selectedCalculatorSkillRow = -1;
     private double _monsterArmor = GameConstants.DefaultMonsterArmor;
     private double _monsterResistancePercent = GameConstants.DefaultMonsterResistancePercent;
+    private double _spellBurstTriggersPerSecond = GameConstants.DefaultSpellBurstTriggersPerSecond;
     private bool _isMonsterFrostbitten;
     private bool _isMonsterParalyzed;
     private int _monsterParalysisStacks = GameConstants.DefaultParalysisStacks;
+    private int _deflectionStacks;
+    private int _fortitudeStacks;
+    private bool _isStationary;
+    private bool _isNearEnemyCombat = true;
+    private bool _monsterParalysisControl;
+    private bool _monsterFrail;
+    private bool _monsterFireInfiltration;
+    private bool _monsterLightningInfiltration;
+    private bool _monsterColdInfiltration;
+    private bool _characterSpellAggression;
+    private bool _characterAttackAggression;
+    private bool _characterFerocity;
+    private bool _characterProfane;
+    private bool _characterTorment;
+    private bool _characterFightingWill;
+    private bool _characterBlur;
+    private bool _characterBarrier;
+    private bool _useManualHeat;
+    private double _manualHeatStacks;
 
     /// <summary>配置项（自身祝福 / 怪物属性）任一变更时额外发出的聚合 PropertyChanged 属性名，供计算页统一标脏。</summary>
     public const string ConfigurationPropertyName = "Configuration";
@@ -437,6 +462,143 @@ public sealed class BuildState : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(SelectedCalculatorSkillPropertyName));
     }
 
+    // ==================== 配置项：角色状态（偏斜 / 强硬） ====================
+
+    /// <summary>当前偏斜层数（配置项输入，默认 0，按编年史最大上限 10 层夹取；每层使受到的击中伤害额外 -6%）。</summary>
+    public int DeflectionStacks
+    {
+        get => _deflectionStacks;
+        set { if (Set(ref _deflectionStacks, Math.Clamp(value, 0, GameConstants.DeflectionAbsoluteMaxStacks))) OnConfigurationChanged(); }
+    }
+
+    /// <summary>当前强硬层数（配置项输入，默认 0；每层使受到的击中伤害额外 -5%，持续 10 秒；基础上限 3 层，装备 / 天赋可提高）。</summary>
+    public int FortitudeStacks
+    {
+        get => _fortitudeStacks;
+        set { if (Set(ref _fortitudeStacks, Math.Clamp(value, 0, 20))) OnConfigurationChanged(); }
+    }
+
+    /// <summary>是否处于停止移动状态（配置项角色状态；供自缚枷锁等“停止移动后”条件使用）。</summary>
+    public bool IsStationary
+    {
+        get => _isStationary;
+        set { if (Set(ref _isStationary, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>配置项：是否处于近处作战（默认勾选；影响「对近处的敌人…」类条件增伤词缀）。</summary>
+    public bool IsNearEnemyCombat
+    {
+        get => _isNearEnemyCombat;
+        set { if (Set(ref _isNearEnemyCombat, value)) OnConfigurationChanged(); }
+    }
+
+    // ==================== 配置项：编年史状态（怪物 5 类 / 角色 8 类，默认满层） ====================
+
+    /// <summary>怪物是否拥有「瘫痪」（控制类状态）：受到的伤害增加 15% × 实际瘫痪效果（含控制类状态效果）。</summary>
+    public bool IsMonsterParalysisControl
+    {
+        get => _monsterParalysisControl;
+        set { if (Set(ref _monsterParalysisControl, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>怪物是否拥有「软弱」：受到的法术伤害额外提高 15% × 实际软弱效果。</summary>
+    public bool IsMonsterFrail
+    {
+        get => _monsterFrail;
+        set { if (Set(ref _monsterFrail, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>怪物是否拥有「火焰渗透」：受到的火焰伤害额外提高 13% × 实际火焰渗透效果。</summary>
+    public bool IsMonsterFireInfiltration
+    {
+        get => _monsterFireInfiltration;
+        set { if (Set(ref _monsterFireInfiltration, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>怪物是否拥有「闪电渗透」：受到的闪电伤害额外提高 13% × 实际闪电渗透效果。</summary>
+    public bool IsMonsterLightningInfiltration
+    {
+        get => _monsterLightningInfiltration;
+        set { if (Set(ref _monsterLightningInfiltration, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>怪物是否拥有「冰冷渗透」：受到的冰冷伤害额外提高 13% × 实际冰冷渗透效果。</summary>
+    public bool IsMonsterColdInfiltration
+    {
+        get => _monsterColdInfiltration;
+        set { if (Set(ref _monsterColdInfiltration, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>角色是否拥有「法术激进」：施法速度与法术伤害额外提高 7% × 实际法术激进效果。</summary>
+    public bool IsCharacterSpellAggression
+    {
+        get => _characterSpellAggression;
+        set { if (Set(ref _characterSpellAggression, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>角色是否拥有「攻击激进」：攻击速度与攻击伤害额外提高 5% × 实际攻击激进效果，移动速度提高 10%。</summary>
+    public bool IsCharacterAttackAggression
+    {
+        get => _characterAttackAggression;
+        set { if (Set(ref _characterAttackAggression, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>角色是否拥有「刚猛」：额外 +10% 物理伤害、额外 -3% 受到的伤害 × 实际刚猛效果。</summary>
+    public bool IsCharacterFerocity
+    {
+        get => _characterFerocity;
+        set { if (Set(ref _characterFerocity, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>角色是否拥有「邪祟」：腐蚀伤害额外提高 7% × 实际邪祟效果（凋零与恶化持续时间亦额外提高 7%）。</summary>
+    public bool IsCharacterProfane
+    {
+        get => _characterProfane;
+        set { if (Set(ref _characterProfane, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>角色是否拥有「折磨」（默认满层 3 层）：每层使造成的持续伤害额外提高 5% × 实际折磨效果。</summary>
+    public bool IsCharacterTorment
+    {
+        get => _characterTorment;
+        set { if (Set(ref _characterTorment, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>角色是否拥有「战意」（默认满值 100 点）：每点 +2% 暴击值 × 实际战意效果。</summary>
+    public bool IsCharacterFightingWill
+    {
+        get => _characterFightingWill;
+        set { if (Set(ref _characterFightingWill, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>角色是否拥有「迷踪」（默认满值 100 点）：每点 +0.25% 几率避免伤害 × 实际迷踪效果。</summary>
+    public bool IsCharacterBlur
+    {
+        get => _characterBlur;
+        set { if (Set(ref _characterBlur, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>角色是否拥有「屏障」：吸收相当于最大生命与最大护盾之和 20% 的防御罩，吸收受到击中伤害的 50%。</summary>
+    public bool IsCharacterBarrier
+    {
+        get => _characterBarrier;
+        set { if (Set(ref _characterBarrier, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>配置项·英雄独立变量（枪3）：是否使用手动有效升温层数覆盖自动温度循环。</summary>
+    public bool UseManualHeat
+    {
+        get => _useManualHeat;
+        set { if (Set(ref _useManualHeat, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>配置项·英雄独立变量（枪3）：手动有效升温层数（0 ~ 200）。</summary>
+    public double ManualHeatStacks
+    {
+        get => _manualHeatStacks;
+        set { if (Set(ref _manualHeatStacks, Math.Clamp(value, 0, 200))) OnConfigurationChanged(); }
+    }
+
     // ==================== 配置项：怪物属性 ====================
 
     /// <summary>怪物护甲（配置项输入，默认 27273，下限 0，非有限值回退默认）。</summary>
@@ -451,6 +613,19 @@ public sealed class BuildState : INotifyPropertyChanged
     {
         get => _monsterResistancePercent;
         set { if (Set(ref _monsterResistancePercent, double.IsNaN(value) || double.IsInfinity(value) ? GameConstants.DefaultMonsterResistancePercent : value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>配置项「每秒迸发触发次数」（0.5 ~ 30 次/秒，默认 0.5；非有限值回退默认，超界钳制）。</summary>
+    public double SpellBurstTriggersPerSecond
+    {
+        get => _spellBurstTriggersPerSecond;
+        set
+        {
+            double clamped = double.IsNaN(value) || double.IsInfinity(value)
+                ? GameConstants.DefaultSpellBurstTriggersPerSecond
+                : Math.Clamp(value, GameConstants.MinSpellBurstTriggersPerSecond, GameConstants.MaxSpellBurstTriggersPerSecond);
+            if (Set(ref _spellBurstTriggersPerSecond, clamped)) OnConfigurationChanged();
+        }
     }
 
     /// <summary>
@@ -516,6 +691,71 @@ public sealed class BuildState : INotifyPropertyChanged
     public void NotifyHeroTraitsChanged()
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HeroTraits)));
 
+    /// <summary>狂人怒气上限的基础值（初始上限 100；后续装备 / 天赋加成预留扩展）。</summary>
+    public const double BaseMaxRage = 100;
+
+    /// <summary>当前怒气（0 ~ <see cref="BaseMaxRage"/>，狂人两系特性共用）。</summary>
+    public double Rage
+    {
+        get => _rage;
+        set
+        {
+            double normalized = double.IsNaN(value) || double.IsInfinity(value)
+                ? BaseMaxRage
+                : Math.Clamp(value, 0, BaseMaxRage);
+            Set(ref _rage, normalized);
+        }
+    }
+
+    /// <summary>是否处于暴气状态（与怒气值分别输入；暴气会令怒气提供的伤害 / 移速 / 暴击值收益翻倍）。</summary>
+    public bool IsBerserk
+    {
+        get => _isBerserk;
+        set => Set(ref _isBerserk, value);
+    }
+
+    /// <summary>狂人2·怒影：当前已损生命百分比（0 ~ 99，用于歇斯底里等规则）。</summary>
+    public double MissingLifePercent
+    {
+        get => _missingLifePercent;
+        set
+        {
+            double normalized = double.IsNaN(value) || double.IsInfinity(value)
+                ? 0
+                : Math.Clamp(value, 0, 99);
+            Set(ref _missingLifePercent, normalized);
+        }
+    }
+
+    /// <summary>狂人2·怒影：本次暴气已持续秒数（用于斗气化形 5 秒后解除缴械）。</summary>
+    public double BerserkElapsedSeconds
+    {
+        get => _berserkElapsedSeconds;
+        set
+        {
+            double normalized = double.IsNaN(value) || double.IsInfinity(value)
+                ? 0
+                : Math.Clamp(value, 0, 999);
+            Set(ref _berserkElapsedSeconds, normalized);
+        }
+    }
+
+    /// <summary>狂人2·怒影：最近 4 秒内获得的怒气（用于斗气化形层数）。</summary>
+    public double RecentRageGained
+    {
+        get => _recentRageGained;
+        set
+        {
+            double normalized = double.IsNaN(value) || double.IsInfinity(value)
+                ? 0
+                : Math.Clamp(value, 0, 9999);
+            Set(ref _recentRageGained, normalized);
+        }
+    }
+
+    /// <summary>捕获英雄特性 / 怒气 / 暴气的不可变快照，供后台计算线程使用。</summary>
+    public HeroTraitSnapshot? CaptureHeroTraitSnapshot() => HeroTraitSnapshot.Capture(this);
+
     // ==================== 追忆（槽位 1 / 2 / 3） ====================
 
     private readonly MemoryLoadout _memories = new();
@@ -554,6 +794,12 @@ public sealed class BuildState : INotifyPropertyChanged
     {
         ArgumentNullException.ThrowIfNull(trait);
 
+        if (trait.IsBase)
+        {
+            int baseMax = Math.Max(1, trait.MaxTier);
+            return Math.Clamp(1 + _memories.BaseTraitLevelBonus, 1, baseMax);
+        }
+
         MemoryKind? kind = _heroTraits?.Hero.MemoryKindForTrait(trait);
         if (kind is null || !IsMemoryCarried(kind.Value))
         {
@@ -567,6 +813,20 @@ public sealed class BuildState : INotifyPropertyChanged
     /// <summary>追忆装配发生变化后，通知外部（计算页、特性展示等）刷新。</summary>
     public void NotifyMemoriesChanged()
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Memories)));
+
+    // ==================== 药香师特性（药材选择与计算规则） ====================
+
+    private readonly SageTraitLoadout _sageTraits = new();
+
+    /// <summary>
+    /// 药香师｜赛琪的药材选择与额外灵药技能效果来源（仅在选中 <see cref="SageTraitCalculator.HeroId"/> 时参与计算）。
+    /// 伤害 / 防御 / 功能 / 特殊药材各自为单一枚举值，天然满足「各选一项、同类互斥」。
+    /// </summary>
+    public SageTraitLoadout SageTraits => _sageTraits;
+
+    /// <summary>药香师药材或额外加成发生变化后，通知「计算」页刷新。</summary>
+    public void NotifySageTraitsChanged()
+        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SageTraits)));
 
     // ==================== 装备（装备页） ====================
 

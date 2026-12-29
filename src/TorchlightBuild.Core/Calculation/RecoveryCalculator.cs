@@ -1,0 +1,606 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using TorchlightBuild.Core.Heroes;
+using TorchlightBuild.Core.Items;
+
+namespace TorchlightBuild.Core.Calculation;
+
+/// <summary>一条参与「灵药技能每秒回复」折算的已装配主动灵药技能快照（不可变，供后台计算线程使用）。</summary>
+public sealed record ElixirRegenSkillSnapshot(
+    string SkillId,
+    string SkillName,
+    int Level,
+    string Text);
+
+/// <summary>
+/// 生命 / 魔力 / 护盾每秒自然回复的一次计算结果。三行均以 <see cref="StatAffixResult"/> 形式回填到计算页词缀关联结果，
+/// 因此点击任意行都可查看四卡与逐条词缀来源明细。
+/// </summary>
+public sealed record RecoveryCalculationResult(
+    StatAffixResult LifeRegenPerSecond,
+    StatAffixResult ManaRegenPerSecond,
+    StatAffixResult ShieldRegenPerSecond,
+    double LifeRegainPercent,
+    double LifeRegainIntervalSeconds,
+    double ShieldRegainPercent,
+    double ShieldRegainIntervalSeconds,
+    double ManaNaturalRegenSpeedPercent,
+    double ShieldChargeSpeedPercent)
+{
+    /// <summary>按计算行键取结果（供 <c>CalculatorComputation</c> 合并）。</summary>
+    public IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> ToRowMap() => new Dictionary<CalcAffixStatRow, StatAffixResult>
+    {
+        [CalcAffixStatRow.LifeRegenPerSecond] = LifeRegenPerSecond,
+        [CalcAffixStatRow.ManaRegenPerSecond] = ManaRegenPerSecond,
+        [CalcAffixStatRow.ShieldRegenPerSecond] = ShieldRegenPerSecond,
+    };
+}
+
+/// <summary>
+/// 生命 / 魔力 / 护盾每秒回复计算（计算页「生存」分组三行，2026-12-30 用户口径）：
+/// <list type="bullet">
+///   <item>每秒生命回复 = 所有每秒自然回复（基础）+ 所有每秒自然回复百分比 × 生命最大值
+///     + min(生命返还合计, 30%) × 生命最大值 × 80% × (1 ÷ 生命返还间隔) + 灵药技能每秒生命回复。</item>
+///   <item>每秒魔力回复 =（角色基础魔力回复（7 + 1.75% × 最大魔力）+ 所有每秒自然回复魔力词条）× (1 + 魔力自然回复速度)
+///     + 灵药技能每秒魔力回复；每秒自然回复魔力词条含固定值与百分比（百分比按最大魔力折算）。</item>
+///   <item>每秒护盾回复 = 20% 基础护盾充能 × (1 + 护盾充能速度)
+///     + min(护盾返还合计, 30%) × 护盾最大值 × 80% × (1 ÷ 护盾返还间隔)。</item>
+///   <item>返还基础 0%、上限 30%、基础间隔 0.5 秒（生命 / 护盾独立）；返还时已损失生命 / 护盾统一按最大值的 80% 估算。</item>
+///   <item>只统计无条件数值行与可由配置项判定的祝福条件行；召唤物 / 触发 / 移动 / 受击等条件型回复暂不计入。</item>
+/// </list>
+/// </summary>
+public static class RecoveryCalculator
+{
+    private const string NumAlternation =
+        @"(?:\(\s*(?<lo>[+-]?\d+(?:\.\d+)?)\s*[-~–—]\s*(?<hi>[+-]?\d+(?:\.\d+)?)\s*\)|(?<num>[+-]?\d+(?:\.\d+)?))";
+
+    private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(1);
+
+    private static readonly Regex NaturalRegenRegex = new(
+        @"每秒自然回复\s*" + NumAlternation + @"\s*(?<pct>%?)\s*(?<target>最大生命和最大魔力|生命和魔力|最大生命|最大魔力|生命|魔力)(?!值|回复|速度|返还)",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    private static readonly Regex AuraNaturalRegenRegex = new(
+        @"(?<num>\d+(?:\.\d+)?)\s*(?<target>生命|魔力)每秒自然回复",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    private static readonly Regex RegainRegex = new(
+        @"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*%\s*(?<target>生命返还(?:与|和)护盾返还|生命返还|护盾返还)(?!间隔|量|转换)",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    private static readonly Regex RegainIntervalRegex = new(
+        @"额外\s*" + NumAlternation + @"\s*%\s*(?<scope>生命返还间隔|护盾返还间隔|返还间隔)",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    private static readonly Regex RegenSpeedRegex = new(
+        NumAlternation + @"\s*%\s*(?<label>生命自然回复速度|魔力自然回复速度|护盾充能速度)",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    private static readonly Regex ShieldChargeIntervalRegex = new(
+        @"额外\s*" + NumAlternation + @"\s*%\s*护盾充能间隔",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    private static readonly Regex ElixirRegenRegex = new(
+        @"在?\s*(?<sec>\d+(?:\.\d+)?)\s*秒内回复\s*" + NumAlternation + @"\s*(?<pct>%?)\s*(?<target>最大生命和最大魔力|生命和魔力|最大生命|最大魔力|生命|魔力)",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    private static readonly string[] ConditionalMarkers =
+    {
+        "时，", "时,", "如果", "若", "至少", "拥有", "每有", "只装备", "最近", "连携", "[领主]", "击败", "受到", "移动时", "释放", "进入", "生命值未满",
+    };
+
+    /// <summary>按不可变输入计算三行每秒回复（供 <see cref="CalculatorComputation"/> 调用）。</summary>
+    public static RecoveryCalculationResult Calculate(
+        BuildAffixList affixList,
+        double maxLife,
+        double maxMana,
+        double maxShield,
+        BlessingSnapshot? blessings = null,
+        HeroTraitEffects? traitEffects = null,
+        HeroTraitSnapshot? heroTraits = null,
+        IReadOnlyList<ElixirRegenSkillSnapshot>? elixirSkills = null)
+    {
+        ArgumentNullException.ThrowIfNull(affixList);
+        maxLife = NonNegative(maxLife);
+        maxMana = NonNegative(maxMana);
+        maxShield = NonNegative(maxShield);
+
+        var collect = new Collected();
+        AffixStatCalculator.SegmentItem[] segments = AffixStatCalculator.MaterializeSegments(affixList, blessings, traitEffects);
+        bool ancientHatred = heroTraits?.IsSeethingSilhouette == true
+            && string.Equals(heroTraits.SelectedRevivalAffixId, SeethingSilhouetteTraitCalculator.AncientHatredId, StringComparison.Ordinal);
+
+        foreach (AffixStatCalculator.SegmentItem item in segments)
+        {
+            foreach (string sub in SplitSubSegments(item.Segment))
+            {
+                CollectNaturalRegen(sub, item, blessings, collect);
+                CollectRegain(sub, item, collect);
+                CollectRegainInterval(sub, item, ancientHatred, collect);
+                CollectSpeed(sub, item, collect);
+                CollectShieldChargeInterval(sub, item, collect);
+            }
+        }
+
+        CollectElixirSkills(elixirSkills, heroTraits, maxLife, maxMana, collect);
+
+        // ---------- 每秒生命回复 ----------
+        double lifeFlatPerSecond = collect.LifeFlatRegen;
+        double lifePercentPerSecond = collect.LifePercentRegen / 100.0 * maxLife;
+        double lifeRegainPercent = Math.Min(collect.LifeRegainRawPercent, GameConstants.RegainCapRatio * 100.0);
+        double lifeInterval = ResolveInterval(collect.LifeRegainIntervalFactor, ancientHatred);
+        double lifeRegainPerSecond = lifeRegainPercent / 100.0 * maxLife
+            * GameConstants.RegainLostPoolRatio * (1.0 / lifeInterval);
+        double lifeTotal = lifeFlatPerSecond + lifePercentPerSecond + lifeRegainPerSecond + collect.ElixirLifePerSecond;
+
+        StatAffixResult lifeRow = new(
+            Row: CalcAffixStatRow.LifeRegenPerSecond,
+            Name: "每秒生命回复",
+            ValueText: Num(lifeTotal) + "/秒",
+            ResultValue: lifeTotal,
+            FlatTotal: lifeFlatPerSecond,
+            PercentTotal: collect.LifePercentRegen,
+            ExtraFactor: 1,
+            BaseLabel: "每秒基础回复",
+            BaseValueText: Num(lifeFlatPerSecond),
+            BaseFormulaText: "词缀「每秒自然回复 N 生命」合计（基础生命自然回复为 0）",
+            FlatLabel: "每秒百分比回复",
+            FlatSubText: $"每秒自然回复百分比合计 {Signed(collect.LifePercentRegen)}% × 生命最大值 {Num(maxLife)}",
+            FlatTotalText: Num(lifePercentPerSecond),
+            PercentLabel: "生命返还折算",
+            PercentSubText: $"返还 {Num(lifeRegainPercent)}%（封顶 30%、基础 0%）× 已损比例 80% × 生命最大值 {Num(maxLife)} ÷ 间隔 {Num(lifeInterval)} 秒",
+            PercentTotalText: Num(lifeRegainPerSecond),
+            ResultLabel: "每秒生命回复",
+            ResultSubText: $"含灵药技能每秒生命回复 {Num(collect.ElixirLifePerSecond)}/秒",
+            FormulaHint: "公式：每秒生命回复 = 所有每秒自然回复 + 所有每秒自然回复百分比 × 生命最大值 + (生命返还(封顶 30%) × 生命最大值 × 80% × 1 ÷ 生命返还间隔) + 灵药技能每秒生命回复。返还基础 0%、基础间隔 0.5 秒；已损失生命统一按最大生命的 80% 估算；「生命自然回复速度」按当前口径未乘入。",
+            EmptyHint: "当前词缀列表中暂无每秒自然回复生命、生命返还或灵药技能生命回复（基础生命自然回复为 0，返还基础 0%）。",
+            Contributions: collect.LifeContributions);
+
+        // ---------- 每秒魔力回复 ----------
+        double baseManaPerSecond = GameConstants.BaseManaRegenPerSecond
+            + maxMana * GameConstants.BaseManaRegenPercentPerSecond / 100.0;
+        double manaFlatPerSecond = collect.ManaFlatRegen;
+        double manaPercentPerSecond = collect.ManaPercentRegen / 100.0 * maxMana;
+        double manaNaturalPerSecond = manaFlatPerSecond + manaPercentPerSecond;
+        double manaSpeedFactor = ResolveSpeedFactor(collect.ManaNaturalSpeedNormalPercent, collect.ManaNaturalSpeedExtraFactor);
+        double manaTotal = (baseManaPerSecond + manaNaturalPerSecond) * manaSpeedFactor + collect.ElixirManaPerSecond;
+
+        StatAffixResult manaRow = new(
+            Row: CalcAffixStatRow.ManaRegenPerSecond,
+            Name: "每秒魔力回复",
+            ValueText: Num(manaTotal) + "/秒",
+            ResultValue: manaTotal,
+            FlatTotal: baseManaPerSecond,
+            PercentTotal: manaNaturalPerSecond,
+            ExtraFactor: manaSpeedFactor,
+            BaseLabel: "角色基础魔力回复",
+            BaseValueText: Num(baseManaPerSecond),
+            BaseFormulaText: $"7 + 1.75% × 最大魔力 {Num(maxMana)}（帮助手册口径）",
+            FlatLabel: "每秒自然回复魔力词条",
+            FlatSubText: $"固定值 {Num(manaFlatPerSecond)} + 百分比 {Signed(collect.ManaPercentRegen)}% × 最大魔力 {Num(maxMana)}",
+            FlatTotalText: Num(manaNaturalPerSecond),
+            PercentLabel: "魔力自然回复速度乘区",
+            PercentSubText: $"普通 {Signed(collect.ManaNaturalSpeedNormalPercent)}% + 额外乘区 ×{Num(collect.ManaNaturalSpeedExtraFactor)}；灵药技能每秒魔力回复 {Num(collect.ElixirManaPerSecond)}/秒",
+            PercentTotalText: "×" + Num(manaSpeedFactor),
+            ResultLabel: "每秒魔力回复",
+            ResultSubText: "(角色基础魔力回复 + 每秒自然回复魔力词条) × (1 + 魔力自然回复速度) + 灵药技能每秒魔力回复",
+            FormulaHint: "公式：每秒魔力回复 = (人物角色基础魔力回复速度 + 所有每秒自然回复魔力词条) × (1 + 魔力自然回复速度) + 灵药技能每秒魔力回复。角色基础魔力回复速度 = 7 魔力/秒 + 1.75% 最大魔力/秒；每秒自然回复魔力词条同时计入固定值与百分比（按最大魔力折算）。",
+            EmptyHint: "角色基础魔力回复恒生效（7 + 1.75% 最大魔力）；当前暂无额外回复词条。",
+            Contributions: collect.ManaContributions);
+
+        // ---------- 每秒护盾回复 ----------
+        double baseShieldCharge = maxShield * GameConstants.ShieldRechargePercentPerSecond / 100.0;
+        double shieldChargeIntervalFactor = ResolveInterval(collect.ShieldChargeIntervalFactor, ancientHatred: false);
+        double shieldChargeFactor = ResolveSpeedFactor(collect.ShieldChargeSpeedNormalPercent, collect.ShieldChargeSpeedExtraFactor)
+            / Math.Max(0.05, shieldChargeIntervalFactor / GameConstants.RegainIntervalSeconds);
+        double shieldChargePerSecond = baseShieldCharge * shieldChargeFactor;
+        double shieldRegainPercent = Math.Min(collect.ShieldRegainRawPercent, GameConstants.RegainCapRatio * 100.0);
+        double shieldInterval = ResolveInterval(collect.ShieldRegainIntervalFactor, ancientHatred: false);
+        double shieldRegainPerSecond = shieldRegainPercent / 100.0 * maxShield
+            * GameConstants.RegainLostPoolRatio * (1.0 / shieldInterval);
+        double shieldTotal = shieldChargePerSecond + shieldRegainPerSecond;
+
+        StatAffixResult shieldRow = new(
+            Row: CalcAffixStatRow.ShieldRegenPerSecond,
+            Name: "每秒护盾回复",
+            ValueText: Num(shieldTotal) + "/秒",
+            ResultValue: shieldTotal,
+            FlatTotal: baseShieldCharge,
+            PercentTotal: collect.ShieldChargeSpeedNormalPercent,
+            ExtraFactor: shieldChargeFactor,
+            BaseLabel: "基础护盾充能",
+            BaseValueText: Num(baseShieldCharge),
+            BaseFormulaText: $"20% × 最大护盾 {Num(maxShield)}（未受伤害 2 秒后开始充能）",
+            FlatLabel: "护盾充能速度",
+            FlatSubText: $"普通 {Signed(collect.ShieldChargeSpeedNormalPercent)}% / 额外乘区 ×{Num(collect.ShieldChargeSpeedExtraFactor)} / 充能间隔系数 ×{Num(shieldChargeIntervalFactor / GameConstants.RegainIntervalSeconds)}",
+            FlatTotalText: "×" + Num(shieldChargeFactor),
+            PercentLabel: "护盾返还折算",
+            PercentSubText: $"返还 {Num(shieldRegainPercent)}%（封顶 30%、基础 0%）× 已损比例 80% × 护盾最大值 {Num(maxShield)} ÷ 间隔 {Num(shieldInterval)} 秒",
+            PercentTotalText: Num(shieldRegainPerSecond),
+            ResultLabel: "每秒护盾回复",
+            ResultSubText: "20% 基础护盾充能 × (1 + 护盾充能速度) + 护盾返还折算；最大护盾为 0 时无法充能",
+            FormulaHint: "公式：每秒护盾回复 = 20% 基础护盾充能 × (1 + 护盾充能速度) + (护盾返还(封顶 30%) × 护盾最大值 × 80% × 1 ÷ 护盾返还间隔)。「额外 +N% 护盾充能速度」独立相乘，「额外 -N% 护盾充能间隔」按间隔缩短比例提高每秒充能；返还基础 0%、基础间隔 0.5 秒，已损失护盾按最大护盾的 80% 估算。",
+            EmptyHint: "当前最大护盾为 0 且无护盾充能速度 / 护盾返还词缀；最大护盾为 0 时无法获得护盾充能。",
+            Contributions: collect.ShieldContributions);
+
+        return new RecoveryCalculationResult(
+            lifeRow, manaRow, shieldRow,
+            lifeRegainPercent, lifeInterval,
+            shieldRegainPercent, shieldInterval,
+            collect.ManaNaturalSpeedNormalPercent,
+            collect.ShieldChargeSpeedNormalPercent);
+    }
+
+    private static IEnumerable<string> SplitSubSegments(string segment)
+        => segment.Split(new[] { " / " }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    private static void CollectNaturalRegen(
+        string sub,
+        AffixStatCalculator.SegmentItem item,
+        BlessingSnapshot? blessings,
+        Collected collect)
+    {
+        int scale = NaturalRegenSegmentScale(sub, blessings);
+        if (scale <= 0)
+        {
+            return;
+        }
+
+        void Add(string target, double value, bool isPercent, string label)
+        {
+            double total = value * item.Mult * item.StackScale * scale;
+            if (Math.Abs(total) < 1e-9)
+            {
+                return;
+            }
+
+            bool affectsLife = target.Contains("生命", StringComparison.Ordinal);
+            bool affectsMana = target.Contains("魔力", StringComparison.Ordinal);
+            if (affectsLife)
+            {
+                if (isPercent) collect.LifePercentRegen += total; else collect.LifeFlatRegen += total;
+                collect.LifeContributions.Add(Make(item, isPercent ? StatAffixContributionKind.Percent : StatAffixContributionKind.Flat, value * scale, label));
+            }
+
+            if (affectsMana)
+            {
+                if (isPercent) collect.ManaPercentRegen += total; else collect.ManaFlatRegen += total;
+                collect.ManaContributions.Add(Make(item, isPercent ? StatAffixContributionKind.Percent : StatAffixContributionKind.Flat, value * scale, label));
+            }
+        }
+
+        foreach (Match m in NaturalRegenRegex.Matches(sub))
+        {
+            if (!TryReadValue(m, out double value))
+            {
+                continue;
+            }
+
+            Add(m.Groups["target"].Value, value, m.Groups["pct"].Value == "%", m.Groups["pct"].Value == "%" ? "每秒百分比回复" : "每秒基础回复");
+        }
+
+        foreach (Match m in AuraNaturalRegenRegex.Matches(sub))
+        {
+            if (double.TryParse(m.Groups["num"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double value))
+            {
+                Add(m.Groups["target"].Value, value, isPercent: false, "每秒基础回复");
+            }
+        }
+    }
+
+    private static int NaturalRegenSegmentScale(string sub, BlessingSnapshot? blessings)
+    {
+        if (sub.StartsWith("每秒自然回复", StringComparison.Ordinal) || AuraNaturalRegenRegex.IsMatch(sub))
+        {
+            return 1;
+        }
+
+        // 祝福层数条件由 BlessingSegmentEvaluator 在 MaterializeSegments 中统一判定并按层数放大（StackScale），这里只做开关放行
+        if (sub.StartsWith("拥有聚能祝福时，每秒自然回复", StringComparison.Ordinal))
+        {
+            return blessings is { IsFocusEnabled: true } ? 1 : 0;
+        }
+
+        if (sub.StartsWith("每有 1 层坚韧祝福，每秒自然回复", StringComparison.Ordinal))
+        {
+            return blessings is { IsTenacityEnabled: true } ? 1 : 0;
+        }
+
+        return 0;
+    }
+
+    private static void CollectRegain(string sub, AffixStatCalculator.SegmentItem item, Collected collect)
+    {
+        // 「生命返还与护盾返还转换为持续回复」属于机制转换描述，不能当作返还比例计入
+        if (IsConditional(sub)
+            || sub.Contains("召唤物", StringComparison.Ordinal)
+            || sub.Contains("转换为持续回复", StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        foreach (Match m in RegainRegex.Matches(sub))
+        {
+            if (!TryReadValue(m, out double value))
+            {
+                continue;
+            }
+
+            string before = sub[..m.Index].TrimEnd();
+            if (before.EndsWith("召唤物", StringComparison.Ordinal) || before.EndsWith("召唤物的", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (m.Groups["outer"].Value == "-")
+            {
+                value = -Math.Abs(value);
+            }
+
+            double total = value * item.Mult * item.StackScale;
+            string target = m.Groups["target"].Value;
+            if (target.StartsWith("生命返还", StringComparison.Ordinal))
+            {
+                collect.LifeRegainRawPercent += total;
+                collect.LifeContributions.Add(Make(item, StatAffixContributionKind.Percent, value, "生命返还"));
+            }
+
+            if (target.Contains("护盾返还", StringComparison.Ordinal))
+            {
+                collect.ShieldRegainRawPercent += total;
+                collect.ShieldContributions.Add(Make(item, StatAffixContributionKind.Percent, value, "护盾返还"));
+            }
+        }
+    }
+
+    private static void CollectRegainInterval(
+        string sub,
+        AffixStatCalculator.SegmentItem item,
+        bool ancientHatred,
+        Collected collect)
+    {
+        if (IsConditional(sub))
+        {
+            return;
+        }
+
+        foreach (Match m in RegainIntervalRegex.Matches(sub))
+        {
+            if (!TryReadValue(m, out double value))
+            {
+                continue;
+            }
+
+            double factor = Math.Max(0.05, 1.0 + value / 100.0);
+            string scope = m.Groups["scope"].Value;
+            bool affectsLife = scope is "返还间隔" or "生命返还间隔";
+            bool affectsShield = scope is "返还间隔" or "护盾返还间隔";
+            if (affectsLife)
+            {
+                collect.LifeRegainIntervalFactor *= factor;
+                collect.LifeContributions.Add(Make(item, StatAffixContributionKind.Percent, value, "生命返还间隔"));
+            }
+
+            if (affectsShield)
+            {
+                collect.ShieldRegainIntervalFactor *= factor;
+                collect.ShieldContributions.Add(Make(item, StatAffixContributionKind.Percent, value, "护盾返还间隔"));
+            }
+
+            // 「先古憎恶」：对护盾返还间隔的额外加成同步作用于生命返还间隔（上限 -65%）
+            if (ancientHatred && scope == "护盾返还间隔")
+            {
+                collect.LifeRegainIntervalFactor *= factor;
+                collect.LifeContributions.Add(Make(item, StatAffixContributionKind.Percent, value, "先古憎恶·生命返还间隔"));
+            }
+        }
+    }
+
+    private static void CollectSpeed(string sub, AffixStatCalculator.SegmentItem item, Collected collect)
+    {
+        foreach (Match m in RegenSpeedRegex.Matches(sub))
+        {
+            string before = sub[..m.Index].TrimEnd();
+            if (before.EndsWith("召唤物", StringComparison.Ordinal)
+                || before.EndsWith("召唤物的", StringComparison.Ordinal)
+                || before.EndsWith("魔灵", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (!TryReadValue(m, out double value))
+            {
+                continue;
+            }
+
+            double total = value * item.Mult * item.StackScale;
+            bool isExtra = ExtraKeywordMatcher.IsExtra(sub, m);
+            string label = m.Groups["label"].Value;
+            switch (label)
+            {
+                case "生命自然回复速度":
+                    // 按用户给定公式，生命自然回复速度不乘入三行数值；仅保留在明细中便于核对
+                    collect.LifeContributions.Add(Make(item,
+                        isExtra ? StatAffixContributionKind.Extra : StatAffixContributionKind.Percent,
+                        value, "生命自然回复速度（当前口径未乘入）"));
+                    break;
+                case "魔力自然回复速度":
+                    if (isExtra) collect.ManaNaturalSpeedExtraFactor *= Math.Max(0, 1.0 + total / 100.0);
+                    else collect.ManaNaturalSpeedNormalPercent += total;
+                    collect.ManaContributions.Add(Make(item,
+                        isExtra ? StatAffixContributionKind.Extra : StatAffixContributionKind.Percent,
+                        value, "魔力自然回复速度"));
+                    break;
+                case "护盾充能速度":
+                    if (isExtra) collect.ShieldChargeSpeedExtraFactor *= Math.Max(0, 1.0 + total / 100.0);
+                    else collect.ShieldChargeSpeedNormalPercent += total;
+                    collect.ShieldContributions.Add(Make(item,
+                        isExtra ? StatAffixContributionKind.Extra : StatAffixContributionKind.Percent,
+                        value, "护盾充能速度"));
+                    break;
+            }
+        }
+    }
+
+    private static void CollectShieldChargeInterval(string sub, AffixStatCalculator.SegmentItem item, Collected collect)
+    {
+        if (IsConditional(sub))
+        {
+            return;
+        }
+
+        foreach (Match m in ShieldChargeIntervalRegex.Matches(sub))
+        {
+            if (!TryReadValue(m, out double value))
+            {
+                continue;
+            }
+
+            collect.ShieldChargeIntervalFactor *= Math.Max(0.05, 1.0 + value / 100.0);
+            collect.ShieldContributions.Add(Make(item, StatAffixContributionKind.Percent, value, "护盾充能间隔"));
+        }
+    }
+
+    private static void CollectElixirSkills(
+        IReadOnlyList<ElixirRegenSkillSnapshot>? elixirSkills,
+        HeroTraitSnapshot? heroTraits,
+        double maxLife,
+        double maxMana,
+        Collected collect)
+    {
+        if (elixirSkills is null || elixirSkills.Count == 0)
+        {
+            return;
+        }
+
+        double elixirFactor = 1.0;
+        if (heroTraits?.IsSage == true)
+        {
+            elixirFactor += SageTraitCalculator.CalculateFromSnapshot(heroTraits).ElixirEffectBonusPercent / 100.0;
+        }
+
+        foreach (ElixirRegenSkillSnapshot skill in elixirSkills)
+        {
+            foreach (string rawLine in skill.Text.Split('\n'))
+            {
+                string line = rawLine.Trim();
+                foreach (Match m in ElixirRegenRegex.Matches(line))
+                {
+                    if (!double.TryParse(m.Groups["sec"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double seconds)
+                        || seconds <= 0 || !TryReadValue(m, out double value))
+                    {
+                        continue;
+                    }
+
+                    bool isPercent = m.Groups["pct"].Value == "%";
+                    string target = m.Groups["target"].Value;
+                    bool affectsLife = target.Contains("生命", StringComparison.Ordinal);
+                    bool affectsMana = target.Contains("魔力", StringComparison.Ordinal);
+                    double perSecond = value / seconds * elixirFactor;
+                    string effectText = line + (heroTraits?.IsSage == true
+                        ? $"（灵药技能效果系数 ×{Num(elixirFactor)}）"
+                        : string.Empty);
+
+                    if (affectsLife)
+                    {
+                        double lifePerSecond = perSecond * (isPercent ? maxLife / 100.0 : 1.0);
+                        collect.ElixirLifePerSecond += lifePerSecond;
+                        collect.LifeContributions.Add(new StatAffixContribution(
+                            "技能", $"主动技能 · {skill.SkillName}", "灵药", "回复效果", $"Lv.{skill.Level}",
+                            skill.SkillName, effectText, StatAffixContributionKind.Flat, lifePerSecond, 1, "灵药技能/秒"));
+                    }
+
+                    if (affectsMana)
+                    {
+                        double manaPerSecond = perSecond * (isPercent ? maxMana / 100.0 : 1.0);
+                        collect.ElixirManaPerSecond += manaPerSecond;
+                        collect.ManaContributions.Add(new StatAffixContribution(
+                            "技能", $"主动技能 · {skill.SkillName}", "灵药", "回复效果", $"Lv.{skill.Level}",
+                            skill.SkillName, effectText, StatAffixContributionKind.Flat, manaPerSecond, 1, "灵药技能/秒"));
+                    }
+                }
+            }
+        }
+    }
+
+    private static StatAffixContribution Make(
+        AffixStatCalculator.SegmentItem item,
+        StatAffixContributionKind kind,
+        double value,
+        string label)
+        => new(
+            item.Group.SourceTab, item.Group.ItemTitle, item.Group.SourceBadge,
+            item.Line.SlotLabel, item.Line.TierBadge, item.Line.Name, item.Line.Text,
+            kind, value, item.Mult * item.StackScale, label);
+
+    private static bool IsConditional(string sub)
+    {
+        foreach (string marker in ConditionalMarkers)
+        {
+            if (sub.Contains(marker, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool TryReadValue(Match m, out double value)
+    {
+        string text = m.Groups["hi"].Success ? m.Groups["hi"].Value
+            : m.Groups["num"].Success ? m.Groups["num"].Value : string.Empty;
+        if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value)
+            && !double.IsNaN(value) && !double.IsInfinity(value))
+        {
+            return true;
+        }
+
+        value = 0;
+        return false;
+    }
+
+    private static double ResolveInterval(double factor, bool ancientHatred)
+    {
+        double minFactor = ancientHatred
+            ? 1.0 - GameConstants.AncientHatredLifeRegainIntervalReductionCapPercent / 100.0
+            : GameConstants.MinRegainIntervalSeconds / GameConstants.RegainIntervalSeconds;
+        double effectiveFactor = Math.Max(minFactor, factor);
+        return Math.Max(GameConstants.MinRegainIntervalSeconds, GameConstants.RegainIntervalSeconds * effectiveFactor);
+    }
+
+    private static double ResolveSpeedFactor(double normalPercent, double extraFactor)
+        => Math.Max(0, 1.0 + normalPercent / 100.0) * Math.Max(0, extraFactor);
+
+    private static double NonNegative(double value) => double.IsNaN(value) || value < 0 ? 0 : value;
+
+    private static string Num(double value)
+    {
+        if (Math.Abs(value) < 1e-9) value = 0;
+        return value.ToString("0.##", CultureInfo.InvariantCulture);
+    }
+
+    private static string Signed(double value) => (value > 1e-9 ? "+" : string.Empty) + Num(value);
+
+    private sealed class Collected
+    {
+        public double LifeFlatRegen;
+        public double LifePercentRegen;
+        public double ManaFlatRegen;
+        public double ManaPercentRegen;
+        public double LifeRegainRawPercent;
+        public double ShieldRegainRawPercent;
+        public double LifeRegainIntervalFactor = 1.0;
+        public double ShieldRegainIntervalFactor = 1.0;
+        public double ManaNaturalSpeedNormalPercent;
+        public double ManaNaturalSpeedExtraFactor = 1.0;
+        public double ShieldChargeSpeedNormalPercent;
+        public double ShieldChargeSpeedExtraFactor = 1.0;
+        public double ShieldChargeIntervalFactor = 1.0;
+        public double ElixirLifePerSecond;
+        public double ElixirManaPerSecond;
+        public List<StatAffixContribution> LifeContributions { get; } = new();
+        public List<StatAffixContribution> ManaContributions { get; } = new();
+        public List<StatAffixContribution> ShieldContributions { get; } = new();
+    }
+}

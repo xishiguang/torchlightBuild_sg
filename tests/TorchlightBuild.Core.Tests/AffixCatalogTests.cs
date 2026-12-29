@@ -7,15 +7,15 @@ using Xunit;
 
 namespace TorchlightBuild.Core.Tests;
 
-/// <summary>校验「词缀库」页的词缀总览：六个词缀库（追忆 / 通用 / 天赋 / 装备 / 高塔序列 / 传奇装备）全部登记、字段映射与关键词搜索。</summary>
+/// <summary>校验「词缀库」页的词缀总览：六个真实来源词缀库（追忆 / 天赋 / 装备 / 高塔序列 / 传奇装备（固定词缀 + 占位文本候选词缀）/ 追忆复苏）全部登记、字段映射与关键词搜索；不收录无来源的通用占位词条。</summary>
 public class AffixCatalogTests
 {
     private static readonly MemoryDatabase Db = MemoryDatabase.Default;
-    private static readonly AffixLibrary General = AffixLibrary.CreateWithSeedData();
     private static readonly TalentAffixLibrary Talent = TalentAffixLibrary.Default;
     private static readonly EquipmentAffixDatabase EquipmentAffixes = EquipmentAffixDatabase.Default;
     private static readonly TowerSequenceAffixDatabase TowerSequences = TowerSequenceAffixDatabase.Default;
     private static readonly LegendaryEquipmentDatabase Legendary = LegendaryEquipmentDatabase.Default;
+    private static readonly MemoryRevivalDatabase Revival = MemoryRevivalDatabase.Default;
     private static readonly IReadOnlyList<AffixCatalogEntry> All = AffixCatalogBuilder.Build();
 
     private static AffixCatalogEntry ById(string id) => All.Single(e => e.Id == id);
@@ -23,23 +23,26 @@ public class AffixCatalogTests
     [Fact]
     public void Build_ListsEveryAffixFromAllLibraries()
     {
-        // 追忆词缀库 234 条 + 通用词条库 13 条 + 天赋词缀库 1014 条 + 装备词缀库 2534 条 + 武器高塔序列词缀库 111 条 + 传奇装备词缀 1437 条
-        Assert.Equal(Db.Affixes.Count + General.Count + Talent.Count + EquipmentAffixes.AffixCount + TowerSequences.AffixCount + Legendary.AffixCount, All.Count);
-        Assert.Equal(247 + 1014 + 2534 + 111 + 1437, All.Count);
-        Assert.Equal(5343, All.Count);
+        // 追忆词缀库 234 条 + 天赋词缀库 1014 条 + 装备词缀库 2534 条 + 武器高塔序列词缀库 111 条
+        // + 传奇装备词缀 1670 条（固定词缀 1437 + 占位文本候选词缀 233）+ 追忆复苏词缀 83 条
+        Assert.Equal(Db.Affixes.Count + Talent.Count + EquipmentAffixes.AffixCount + TowerSequences.AffixCount + Legendary.AffixCount + Legendary.ChoiceAffixCount + Revival.Count, All.Count);
+        Assert.Equal(234 + 1014 + 2534 + 111 + 1437 + 233 + 83, All.Count);
+        Assert.Equal(5646, All.Count);
 
         Assert.Equal(Db.Affixes.Count, All.Count(e => e.Library == AffixCatalogBuilder.MemoryLibraryLabel));
-        Assert.Equal(General.Count, All.Count(e => e.Library == AffixCatalogBuilder.GeneralLibraryLabel));
         Assert.Equal(Talent.Count, All.Count(e => e.Library == AffixCatalogBuilder.TalentLibraryLabel));
         Assert.Equal(EquipmentAffixes.AffixCount, All.Count(e => e.Library == AffixCatalogBuilder.EquipmentLibraryLabel));
         Assert.Equal(TowerSequences.AffixCount, All.Count(e => e.Library == AffixCatalogBuilder.TowerSequenceLibraryLabel));
-        Assert.Equal(Legendary.AffixCount, All.Count(e => e.Library == AffixCatalogBuilder.LegendaryLibraryLabel));
+        Assert.Equal(Legendary.AffixCount + Legendary.ChoiceAffixCount, All.Count(e => e.Library == AffixCatalogBuilder.LegendaryLibraryLabel));
+        Assert.Equal(Revival.Count, All.Count(e => e.Library == AffixCatalogBuilder.MemoryRevivalLibraryLabel));
         Assert.Equal(234, All.Count(e => e.Library == AffixCatalogBuilder.MemoryLibraryLabel));
-        Assert.Equal(13, All.Count(e => e.Library == AffixCatalogBuilder.GeneralLibraryLabel));
         Assert.Equal(1014, All.Count(e => e.Library == AffixCatalogBuilder.TalentLibraryLabel));
         Assert.Equal(2534, All.Count(e => e.Library == AffixCatalogBuilder.EquipmentLibraryLabel));
         Assert.Equal(111, All.Count(e => e.Library == AffixCatalogBuilder.TowerSequenceLibraryLabel));
-        Assert.Equal(1437, All.Count(e => e.Library == AffixCatalogBuilder.LegendaryLibraryLabel));
+        Assert.Equal(1670, All.Count(e => e.Library == AffixCatalogBuilder.LegendaryLibraryLabel));
+        Assert.Equal(1437, All.Count(e => e.Library == AffixCatalogBuilder.LegendaryLibraryLabel && !e.Tags.Contains(AffixCatalogBuilder.LegendaryChoicePoolTag)));
+        Assert.Equal(233, All.Count(e => e.Library == AffixCatalogBuilder.LegendaryLibraryLabel && e.Tags.Contains(AffixCatalogBuilder.LegendaryChoicePoolTag)));
+        Assert.Equal(83, All.Count(e => e.Library == AffixCatalogBuilder.MemoryRevivalLibraryLabel));
 
         // 全部条目 id 唯一、展示字段不为空
         Assert.Equal(All.Count, All.Select(e => e.Id).Distinct(StringComparer.Ordinal).Count());
@@ -55,13 +58,13 @@ public class AffixCatalogTests
     }
 
     [Fact]
-    public void Build_AppendsTalentAffixesAfterMemoryAndGeneral()
+    public void Build_AppendsTalentAffixesAfterMemory()
     {
-        // 前 247 条 = 追忆 234 + 通用 13；随后 1014 条为天赋词缀（与天赋词缀库同顺序）
+        // 前 234 条为追忆词缀；随后 1014 条为天赋词缀（与天赋词缀库同顺序）
         Assert.Equal(
             Talent.All.Select(a => a.Id),
-            All.Skip(247).Take(Talent.Count).Select(e => e.Id));
-        Assert.All(All.Skip(247).Take(Talent.Count), e => Assert.Equal(AffixCatalogBuilder.TalentLibraryLabel, e.Library));
+            All.Skip(234).Take(Talent.Count).Select(e => e.Id));
+        Assert.All(All.Skip(234).Take(Talent.Count), e => Assert.Equal(AffixCatalogBuilder.TalentLibraryLabel, e.Library));
     }
 
     [Fact]
@@ -70,21 +73,21 @@ public class AffixCatalogTests
         // 天赋词缀之后 2534 条为装备词缀（与装备词缀库同顺序：38 种装备类型 → 前缀 → 后缀 → 基础词缀 → 侵蚀基底）
         Assert.Equal(
             EquipmentAffixes.AllAffixes.Select(a => a.Id),
-            All.Skip(247 + Talent.Count).Take(EquipmentAffixes.AffixCount).Select(e => e.Id));
-        Assert.All(All.Skip(247 + Talent.Count).Take(EquipmentAffixes.AffixCount),
+            All.Skip(234 + Talent.Count).Take(EquipmentAffixes.AffixCount).Select(e => e.Id));
+        Assert.All(All.Skip(234 + Talent.Count).Take(EquipmentAffixes.AffixCount),
             e => Assert.Equal(AffixCatalogBuilder.EquipmentLibraryLabel, e.Library));
 
         // 第一条 = 爪 初阶前缀「最大魔力」；装备词缀最后一条 = 腰带 侵蚀基底
-        Assert.Equal("equipment.claw.prefix.106010080", All[247 + Talent.Count].Id);
-        Assert.Equal("equipment.belt.corrosion.60062319", All[247 + Talent.Count + EquipmentAffixes.AffixCount - 1].Id);
+        Assert.Equal("equipment.claw.prefix.106010080", All[234 + Talent.Count].Id);
+        Assert.Equal("equipment.belt.corrosion.60062319", All[234 + Talent.Count + EquipmentAffixes.AffixCount - 1].Id);
     }
 
     [Fact]
     public void Build_AppendsTowerSequenceAffixesAfterEquipment()
     {
         // 装备词缀之后 111 条为武器高塔序列词缀（与高塔序列词缀库同顺序：中阶序列 → 高阶序列，序列内按页面顺序）
-        const int start = 247 + 1014 + 2534;
-        Assert.Equal(3795, start);
+        const int start = 234 + 1014 + 2534;
+        Assert.Equal(3782, start);
         Assert.Equal(
             TowerSequences.AllAffixes.Select(a => a.Id),
             All.Skip(start).Take(TowerSequences.AffixCount).Select(e => e.Id));
@@ -99,24 +102,43 @@ public class AffixCatalogTests
     [Fact]
     public void Build_AppendsLegendaryAffixesAfterTowerSequence()
     {
-        // 最后 1437 条为传奇装备词缀（与传奇装备库同顺序：38 个装备类型顺序 → 页面内卡片顺序 → 卡片上的词缀顺序）
-        const int start = 247 + 1014 + 2534 + 111;
-        Assert.Equal(3906, start);
+        // 高塔序列之后：先 1437 条固定传奇词缀（与传奇装备库同顺序：38 个装备类型顺序 → 页面内卡片顺序 → 卡片上的词缀顺序），
+        // 再 233 条占位文本候选词缀（按装备顺序 → 装备内候选去重顺序）
+        const int start = 234 + 1014 + 2534 + 111;
+        Assert.Equal(3893, start);
         Assert.Equal(
             Legendary.AllAffixes.Select(a => a.Id),
-            All.Skip(start).Select(e => e.Id));
-        Assert.All(All.Skip(start), e => Assert.Equal(AffixCatalogBuilder.LegendaryLibraryLabel, e.Library));
-        Assert.Equal(1437, All.Count - start);
+            All.Skip(start).Take(Legendary.AffixCount).Select(e => e.Id));
+        Assert.All(All.Skip(start).Take(Legendary.AffixCount), e =>
+        {
+            Assert.Equal(AffixCatalogBuilder.LegendaryLibraryLabel, e.Library);
+            Assert.DoesNotContain(AffixCatalogBuilder.LegendaryChoicePoolTag, e.Tags);
+        });
+        Assert.Equal(1437, All.Skip(start).Take(Legendary.AffixCount).Count());
 
-        // 第一条 = 爪「不落之月」第 1 条词缀；最后一条 = 腰带「悼神」的最后一条词缀
+        // 第一条 = 爪「不落之月」第 1 条词缀；最后一条固定词缀 = 腰带「悼神」的最后一条固定词缀
         Assert.Equal("legendary.eternal-moon.51270311", All[start].Id);
-        Assert.Equal("legendary.pantheons-elegy.51534331", All[^1].Id);
+        Assert.Equal("legendary.pantheons-elegy.51534331", All[start + Legendary.AffixCount - 1].Id);
         Assert.Equal("爪 · 不落之月", All[start].Category);
-        Assert.Equal("腰带 · 悼神", All[^1].Category);
+        Assert.Equal("腰带 · 悼神", All[start + Legendary.AffixCount - 1].Category);
 
-        // 占位文本（如「<随机一条属性词缀>」）不进入词缀库页：项链「五芒星盘」没有词缀条目
-        Assert.DoesNotContain(All, e => e.Library == AffixCatalogBuilder.LegendaryLibraryLabel && e.Category == "项链 · 五芒星盘");
-        Assert.DoesNotContain(All, e => e.Library == AffixCatalogBuilder.LegendaryLibraryLabel && e.Id.Contains("pentagram-astrolabe", StringComparison.Ordinal));
+        // 候选词缀段（开始下标 5330）：与传奇装备库 AllChoiceAffixes 同顺序；第一条 = 刎颈之刻候选，最后一条 = 悼神「炼金术士的悼言」
+        const int choiceStart = start + 1437;
+        Assert.Equal(5330, choiceStart);
+        Assert.Equal(
+            Legendary.AllChoiceAffixes.Select(a => a.Id),
+            All.Skip(choiceStart).Take(Legendary.ChoiceAffixCount).Select(e => e.Id));
+        Assert.All(All.Skip(choiceStart).Take(Legendary.ChoiceAffixCount), e =>
+        {
+            Assert.Equal(AffixCatalogBuilder.LegendaryLibraryLabel, e.Library);
+            Assert.Contains(AffixCatalogBuilder.LegendaryChoicePoolTag, e.Tags);
+        });
+        Assert.Equal(233, All.Skip(choiceStart).Take(Legendary.ChoiceAffixCount).Count());
+        Assert.Equal("legendary.throat-slasher.51270731", All[choiceStart].Id);
+        Assert.Equal("legendary.pantheons-elegy.55534361", All[choiceStart + Legendary.ChoiceAffixCount - 1].Id);
+
+        // 占位文本行（如「<随机一条攻击或法术物理点伤>」）的候选词缀已入词缀库：五芒星盘 5 组 × 2 条 = 10 条
+        Assert.Equal(10, All.Count(e => e.Library == AffixCatalogBuilder.LegendaryLibraryLabel && e.Category == "项链 · 五芒星盘"));
     }
 
     [Fact]
@@ -141,8 +163,9 @@ public class AffixCatalogTests
         Assert.Equal(AffixCatalogBuilder.DefaultTierPanelTitle, physical.TierPanelTitle);
         Assert.Equal("档位数值（由好到差）", physical.TierPanelTitle);
 
-        // 全部传奇装备词缀：两档（T0 侵蚀 / T1）、效果 = 侵蚀档文本、来源列以装备类型开头
-        Assert.All(All.Where(e => e.Library == AffixCatalogBuilder.LegendaryLibraryLabel), e =>
+        // 全部固定传奇词缀：两档（T0 侵蚀 / T1）、效果 = 侵蚀档文本、来源列以装备类型开头、标签固定 3 个
+        Assert.All(All.Where(e => e.Library == AffixCatalogBuilder.LegendaryLibraryLabel
+            && !e.Tags.Contains(AffixCatalogBuilder.LegendaryChoicePoolTag)), e =>
         {
             Assert.Equal(new[] { "T0 侵蚀", "T1" }, e.Tiers.Select(t => t.Label));
             Assert.Equal(e.EffectText, e.Tiers[0].Text);
@@ -152,6 +175,40 @@ public class AffixCatalogTests
             Assert.Equal(e.Category, $"{e.Tags[1]} · {e.Tags[2]}");
             Assert.Equal(AffixCatalogBuilder.DefaultTierPanelTitle, e.TierPanelTitle);
         });
+
+        // 候选传奇词缀：同样两档，标签 = 传奇装备 · 类型 · 装备名 · 随机词缀 · 所属占位文本
+        Assert.All(All.Where(e => e.Library == AffixCatalogBuilder.LegendaryLibraryLabel
+            && e.Tags.Contains(AffixCatalogBuilder.LegendaryChoicePoolTag)), e =>
+        {
+            Assert.Equal(new[] { "T0 侵蚀", "T1" }, e.Tiers.Select(t => t.Label));
+            Assert.Equal(e.EffectText, e.Tiers[0].Text);
+            Assert.Equal("2 档（T0 侵蚀最好）", e.TierText);
+            Assert.True(e.Tags.Count >= 5);
+            Assert.Equal(AffixCatalogBuilder.LegendaryLibraryLabel, e.Tags[0]);
+            Assert.Equal(e.Category, $"{e.Tags[1]} · {e.Tags[2]}");
+            Assert.Equal(AffixCatalogBuilder.LegendaryChoicePoolTag, e.Tags[3]);
+            Assert.All(e.Tags.Skip(4), tag => Assert.True(tag.StartsWith('<') && tag.EndsWith('>')));
+            Assert.Equal(AffixCatalogBuilder.DefaultTierPanelTitle, e.TierPanelTitle);
+        });
+
+        // 五芒星盘候选词缀：攻击 / 法术物理点伤（T1 → T0），标签带上所属占位文本
+        AffixCatalogEntry pentagramPhysical = ById("legendary.pentagram-astrolabe.51521401");
+        Assert.Equal("攻击附加 # - # 点物理伤害", pentagramPhysical.Name);
+        Assert.Equal("项链 · 五芒星盘", pentagramPhysical.Category);
+        Assert.Equal("攻击附加 (11-13) - (13-15) 点物理伤害", pentagramPhysical.EffectText);
+        Assert.Equal("攻击附加 (5-7) - (7-9) 点物理伤害", pentagramPhysical.Tiers[1].Text);
+        Assert.Equal(new[] { "传奇装备", "项链", "五芒星盘", "随机词缀", "<随机一条攻击或法术物理点伤>" }, pentagramPhysical.Tags);
+        AffixCatalogEntry pentagramSpell = ById("legendary.pentagram-astrolabe.51521411");
+        Assert.Equal("法术附加 # - # 点物理伤害", pentagramSpell.Name);
+        Assert.Equal("法术附加 (5-7) - (7-9) 点物理伤害", pentagramSpell.Tiers[1].Text);
+
+        // 多行相同占位文本共享候选池的装备：幻造奇美拉 3 行相同占位文本只列 65 条候选（不重复），另有 3 条固定词缀
+        Assert.Equal(68, All.Count(e => e.Library == AffixCatalogBuilder.LegendaryLibraryLabel && e.Category == "力量鞋子 · 幻造奇美拉"));
+        Assert.Equal(65, All.Count(e => e.Library == AffixCatalogBuilder.LegendaryLibraryLabel
+            && e.Category == "力量鞋子 · 幻造奇美拉" && e.Tags.Contains(AffixCatalogBuilder.LegendaryChoicePoolTag)));
+        Assert.All(All.Where(e => e.Library == AffixCatalogBuilder.LegendaryLibraryLabel
+                && e.Category == "力量鞋子 · 幻造奇美拉" && e.Tags.Contains(AffixCatalogBuilder.LegendaryChoicePoolTag)),
+            e => Assert.Equal(new[] { "传奇装备", "力量鞋子", "幻造奇美拉", "随机词缀", "<随机一条传奇词缀>" }, e.Tags));
 
         // 侵蚀后文案变化 + 额外词条：智慧胸甲「恶劫」第 4 条 T1「额外 -25% 恶化持续时间」→ T0 多一行「+(15-30)% 恶化伤害」
         AffixCatalogEntry blight = ById("legendary.blight.80935301");
@@ -195,8 +252,12 @@ public class AffixCatalogTests
         Assert.StartsWith("[合力]", severed.EffectText);
         Assert.Equal("额外 +(20-35)% 主手武器伤害", severed.Tiers[1].Text);
 
-        // 额外标记总数：传奇装备词缀里 220 条（T0 / T1 任一档含「额外 +N / 额外 N%」写法）
-        Assert.Equal(220, All.Count(e => e.Library == AffixCatalogBuilder.LegendaryLibraryLabel && e.IsExtra));
+        // 额外标记总数：固定传奇词缀 220 条 + 候选传奇词缀 46 条（T0 / T1 任一档含「额外 +N / 额外 N%」写法）
+        Assert.Equal(220, All.Count(e => e.Library == AffixCatalogBuilder.LegendaryLibraryLabel
+            && !e.Tags.Contains(AffixCatalogBuilder.LegendaryChoicePoolTag) && e.IsExtra));
+        Assert.Equal(46, All.Count(e => e.Library == AffixCatalogBuilder.LegendaryLibraryLabel
+            && e.Tags.Contains(AffixCatalogBuilder.LegendaryChoicePoolTag) && e.IsExtra));
+        Assert.Equal(266, All.Count(e => e.Library == AffixCatalogBuilder.LegendaryLibraryLabel && e.IsExtra));
         Assert.False(ById("legendary.silent-aria.51341081").IsExtra);   // 暴击无法造成额外伤害
         Assert.False(ById("legendary.malevolent-hand.52431641").IsExtra); // 你可以施加 1 个额外诅咒
     }
@@ -204,10 +265,12 @@ public class AffixCatalogTests
     [Fact]
     public void Filter_ByLegendaryKeywords_MatchesLibraryTypeItemNameAndTier()
     {
-        // 词缀库名「传奇装备」：全部 1437 条传奇装备词缀
+        // 词缀库名「传奇装备」：全部 1670 条（固定词缀 1437 + 占位文本候选词缀 233）
         IReadOnlyList<AffixCatalogEntry> legendary = AffixCatalogBuilder.Filter(All, "传奇装备");
-        Assert.Equal(Legendary.AffixCount, legendary.Count);
-        Assert.Equal(1437, legendary.Count);
+        Assert.Equal(Legendary.AffixCount + Legendary.ChoiceAffixCount, legendary.Count);
+        Assert.Equal(1670, legendary.Count);
+        Assert.Equal(1437, legendary.Count(e => !e.Tags.Contains(AffixCatalogBuilder.LegendaryChoicePoolTag)));
+        Assert.Equal(233, legendary.Count(e => e.Tags.Contains(AffixCatalogBuilder.LegendaryChoicePoolTag)));
         Assert.All(legendary, e => Assert.Equal(AffixCatalogBuilder.LegendaryLibraryLabel, e.Library));
 
         // 装备类型名：「传奇装备 匕首」22 条（匕首 4 件传奇装备的全部词缀）；「传奇装备 法杖」33 条；「力量盾牌 传奇装备」22 条
@@ -238,29 +301,44 @@ public class AffixCatalogTests
         Assert.Equal(5, AffixCatalogBuilder.Filter(All, "传奇装备 求告匕首").Count);
         Assert.Equal(5, AffixCatalogBuilder.Filter(All, "legendary.imploration-dagger").Count);
 
-        // 档位文本命中：T0 侵蚀（侵蚀词缀）命中全部 1437 条传奇装备词缀
-        Assert.Equal(1437, AffixCatalogBuilder.Filter(All, "传奇装备 T0 侵蚀").Count);
-        Assert.Equal(1437, AffixCatalogBuilder.Filter(All, "侵蚀 传奇装备").Count);
-        Assert.Equal(1437, AffixCatalogBuilder.Filter(All, "2 档 传奇装备").Count);
+        // 档位文本命中：T0 侵蚀（侵蚀词缀）命中全部 1670 条传奇装备词缀（固定 + 候选）
+        Assert.Equal(1670, AffixCatalogBuilder.Filter(All, "传奇装备 T0 侵蚀").Count);
+        Assert.Equal(1670, AffixCatalogBuilder.Filter(All, "侵蚀 传奇装备").Count);
+        Assert.Equal(1670, AffixCatalogBuilder.Filter(All, "2 档 传奇装备").Count);
 
-        // 效果文本（侵蚀档 T0）命中：魔灵之源 只命中 智慧鞋子「森罗行迹」的 1 条；「传奇装备 额外」238 条（含文本里出现「额外」的普通词条）
+        // 效果文本（侵蚀档 T0）命中：「传奇装备 魔灵之源」命中智慧鞋子「森罗行迹」的固定词缀 1 条 + 3 行占位文本的候选池 10 条 = 11 条
         IReadOnlyList<AffixCatalogEntry> wraith = AffixCatalogBuilder.Filter(All, "传奇装备 魔灵之源");
-        AffixCatalogEntry verdant = Assert.Single(wraith);
-        Assert.Equal("legendary.verdant-steps.514439111", verdant.Id);
+        Assert.Equal(11, wraith.Count);
+        AffixCatalogEntry verdant = Assert.Single(wraith, e => e.Id == "legendary.verdant-steps.514439111");
         Assert.Equal("智慧鞋子 · 森罗行迹", verdant.Category);
         Assert.Equal("自身每受 1 个魔灵之源影响，+(12-15)% 移动速度", verdant.EffectText);
         Assert.Equal("自身每受 1 个魔灵之源影响，+(10-12)% 移动速度", verdant.Tiers[1].Text);
-        Assert.Equal(238, AffixCatalogBuilder.Filter(All, "传奇装备 额外").Count);
-        Assert.Equal(72, AffixCatalogBuilder.Filter(All, "传奇装备 暴击").Count);
-        Assert.Equal(135, AffixCatalogBuilder.Filter(All, "传奇装备 最大生命").Count);
+        Assert.Equal(10, wraith.Count(e => e.Tags.Contains(AffixCatalogBuilder.LegendaryChoicePoolTag)));
+        Assert.All(wraith.Where(e => e.Tags.Contains(AffixCatalogBuilder.LegendaryChoicePoolTag)),
+            e => Assert.Equal("智慧鞋子 · 森罗行迹", e.Category));
+        // 效果文本 / 标签命中（含占位文本标签）：额外 292 条、暴击 91 条、最大生命 144 条
+        Assert.Equal(292, AffixCatalogBuilder.Filter(All, "传奇装备 额外").Count);
+        Assert.Equal(91, AffixCatalogBuilder.Filter(All, "传奇装备 暴击").Count);
+        Assert.Equal(144, AffixCatalogBuilder.Filter(All, "传奇装备 最大生命").Count);
 
-        // 「侵蚀」会同时命中装备词缀库的「侵蚀基底」（352 条）与项链基础词缀「邪恶侵蚀诅咒」（1 条）；传奇装备词缀 1437 条只是其中一部分
+        // 按占位文本标签搜索：随机一条传奇词缀 = 幻造奇美拉 65 条候选；五芒星盘 = 10 条候选
+        IReadOnlyList<AffixCatalogEntry> chimeraPool = AffixCatalogBuilder.Filter(All, "随机一条传奇词缀");
+        Assert.Equal(65, chimeraPool.Count);
+        Assert.All(chimeraPool, e => Assert.Equal("力量鞋子 · 幻造奇美拉", e.Category));
+        Assert.Equal(10, AffixCatalogBuilder.Filter(All, "五芒星盘").Count);
+        Assert.Equal(233, AffixCatalogBuilder.Filter(All, "随机词缀").Count(e => e.Library == AffixCatalogBuilder.LegendaryLibraryLabel));
+
+        // 「侵蚀」会同时命中装备词缀库的「侵蚀基底」（352 条）、项链基础词缀「邪恶侵蚀诅咒」（1 条）、
+        // 追忆复苏词缀「[甜痛] 拥有 20 级精密 侵蚀贯注增益」（1 条）与传奇装备固定 + 候选词缀 1670 条
         IReadOnlyList<AffixCatalogEntry> corrosion = AffixCatalogBuilder.Filter(All, "侵蚀");
-        Assert.Equal(1437 + 353, corrosion.Count);
-        Assert.Equal(1437, corrosion.Count(e => e.Library == AffixCatalogBuilder.LegendaryLibraryLabel));
+        Assert.Equal(1670 + 353 + 1, corrosion.Count);
+        Assert.Equal(1670, corrosion.Count(e => e.Library == AffixCatalogBuilder.LegendaryLibraryLabel));
         Assert.Equal(352 + 1, corrosion.Count(e => e.Library == AffixCatalogBuilder.EquipmentLibraryLabel));
+        Assert.Equal(1, corrosion.Count(e => e.Library == AffixCatalogBuilder.MemoryRevivalLibraryLabel));
         Assert.All(corrosion, e => Assert.True(
-            e.Library == AffixCatalogBuilder.LegendaryLibraryLabel || e.Library == AffixCatalogBuilder.EquipmentLibraryLabel));
+            e.Library == AffixCatalogBuilder.LegendaryLibraryLabel
+            || e.Library == AffixCatalogBuilder.EquipmentLibraryLabel
+            || e.Library == AffixCatalogBuilder.MemoryRevivalLibraryLabel));
     }
 
     [Fact]
@@ -449,9 +527,8 @@ public class AffixCatalogTests
         Assert.Equal(new[] { "词条 1", "词条 2", "词条 3" }, heavy.Tiers.Select(t => t.Label));
         Assert.Equal(new[] { "-10% 攻击速度", "额外 +30% 攻击伤害", "额外 +30% 攻击造成的异常伤害" }, heavy.Tiers.Select(t => t.Text));
 
-        // 追忆 / 通用词条的展开面板标题保持「档位数值（由好到差）」
+        // 追忆词缀的展开面板标题保持「档位数值（由好到差）」
         Assert.Equal(AffixCatalogBuilder.DefaultTierPanelTitle, ById("memory.origin.base.strength").TierPanelTitle);
-        Assert.Equal(AffixCatalogBuilder.DefaultTierPanelTitle, ById("equip.strength").TierPanelTitle);
     }
 
     [Fact]
@@ -494,29 +571,14 @@ public class AffixCatalogTests
     }
 
     [Fact]
-    public void Build_MapsGeneralAffixFields()
+    public void Build_ExcludesUnsourcedGeneralSeedAffixes()
     {
-        // 固定值：t0+ 区间 30-34 力量
-        AffixCatalogEntry strength = ById("equip.strength");
-        Assert.Equal("力量", strength.Name);
-        Assert.Equal(AffixCatalogBuilder.GeneralLibraryLabel, strength.Library);
-        Assert.Equal("装备", strength.Category);
-        Assert.False(strength.IsExtra);
-        Assert.Equal("+30-34 力量", strength.EffectText);
-        Assert.Equal("5 阶（t0+ 最好）", strength.TierText);
-
-        // 百分比 + 装备位置标签
-        AffixCatalogEntry staff = ById("equip.staff.spell-damage.percent");
-        Assert.Equal("装备 · 法杖", staff.Category);
-        Assert.Equal("+26-30% 法术伤害", staff.EffectText);
-
-        // 额外词条带「额外」前缀并标记 IsExtra
-        AffixCatalogEntry extra = ById("reminiscence.extra-damage.percent");
-        Assert.True(extra.IsExtra);
-        Assert.Equal("额外", extra.KindLabel);
-        Assert.Equal("追忆", extra.Category);
-        Assert.Equal("额外 +12-14% 伤害", extra.EffectText);
-        Assert.Equal("普通", strength.KindLabel);
+        // AffixSeedData 中的 13 条占位示例词条没有真实来源（特性 / 装备 / 天赋 / 契灵 / 神格），不得出现在词缀库页
+        AffixLibrary seed = AffixLibrary.CreateWithSeedData();
+        Assert.Equal(13, seed.Count);
+        Assert.DoesNotContain(All, e => seed.All.Any(s => s.Id == e.Id));
+        Assert.Empty(AffixCatalogBuilder.Filter(All, "通用词条"));
+        Assert.Equal(0, All.Count(e => e.TierText == "5 阶（t0+ 最好）"));
     }
 
     [Fact]
@@ -542,16 +604,13 @@ public class AffixCatalogTests
         Assert.Equal(78, origin.Count);
         Assert.All(origin, e => Assert.StartsWith("本源的追忆 · ", e.Category));
 
-        // 档位文本命中（不区分大小写）：t0+ 命中通用词条库 13 条 + 装备词缀库中最好档为 T0+ 的 1396 条
+        // 档位文本命中（不区分大小写）：t0+ 命中装备词缀库中最好档为 T0+ 的 1396 条
         IReadOnlyList<AffixCatalogEntry> t0Plus = AffixCatalogBuilder.Filter(All, "t0+");
-        Assert.Equal(General.Count + 1396, t0Plus.Count);
-        Assert.Equal(General.Count, t0Plus.Count(e => e.Library == AffixCatalogBuilder.GeneralLibraryLabel));
-        Assert.Equal(1396, t0Plus.Count(e => e.Library == AffixCatalogBuilder.EquipmentLibraryLabel));
-        Assert.All(t0Plus, e => Assert.True(
-            e.Library == AffixCatalogBuilder.GeneralLibraryLabel || e.Library == AffixCatalogBuilder.EquipmentLibraryLabel));
+        Assert.Equal(1396, t0Plus.Count);
+        Assert.All(t0Plus, e => Assert.Equal(AffixCatalogBuilder.EquipmentLibraryLabel, e.Library));
 
-        // 词缀库名命中：通用词条 13 条
-        Assert.Equal(General.Count, AffixCatalogBuilder.Filter(All, "通用词条").Count);
+        // 已删除无来源的通用词条库
+        Assert.Empty(AffixCatalogBuilder.Filter(All, "通用词条"));
     }
 
     [Fact]
@@ -592,13 +651,21 @@ public class AffixCatalogTests
         Assert.Equal(455, AffixCatalogBuilder.Filter(All, "进阶词缀").Count);
         Assert.Equal(422, AffixCatalogBuilder.Filter(All, "至臻词缀").Count);
 
-        // 基础词缀 785 / 侵蚀基底 352（另：传奇装备 力量手套「原初灾烬」文本含「基础词缀」1 条）
+        // 基础词缀 785 / 侵蚀基底 352（另：传奇装备 力量手套「原初灾烬」固定词缀 1 条 + 前人未抵之境「随机一条项链灾烬基础词缀」7 条候选标签）
         IReadOnlyList<AffixCatalogEntry> baseAffixes = AffixCatalogBuilder.Filter(All, "基础词缀");
-        Assert.Equal(785 + 1, baseAffixes.Count);
+        Assert.Equal(785 + 1 + 7, baseAffixes.Count);
         Assert.Equal(785, baseAffixes.Count(e => e.Library == AffixCatalogBuilder.EquipmentLibraryLabel));
         Assert.All(baseAffixes.Where(e => e.Library == AffixCatalogBuilder.EquipmentLibraryLabel), e => Assert.EndsWith("基础词缀", e.Category));
-        AffixCatalogEntry baseLegendary = Assert.Single(baseAffixes, e => e.Library == AffixCatalogBuilder.LegendaryLibraryLabel);
+        Assert.Equal(8, baseAffixes.Count(e => e.Library == AffixCatalogBuilder.LegendaryLibraryLabel));
+        AffixCatalogEntry baseLegendary = Assert.Single(baseAffixes, e => e.Library == AffixCatalogBuilder.LegendaryLibraryLabel
+            && !e.Tags.Contains(AffixCatalogBuilder.LegendaryChoicePoolTag));
         Assert.Equal("legendary.first-aember.51435821", baseLegendary.Id);
+        Assert.All(baseAffixes.Where(e => e.Library == AffixCatalogBuilder.LegendaryLibraryLabel
+            && e.Tags.Contains(AffixCatalogBuilder.LegendaryChoicePoolTag)), e =>
+        {
+            Assert.Equal("项链 · 前人未抵之境", e.Category);
+            Assert.Contains("<随机一条项链灾烬基础词缀>", e.Tags);
+        });
         Assert.Equal(352, AffixCatalogBuilder.Filter(All, "侵蚀基底").Count);
 
         // 多关键词组合：装备类型 + 类别 + 效果词（初阶前缀「最大生命」与进阶前缀「#% 最大生命」各 1 条）
@@ -615,10 +682,9 @@ public class AffixCatalogTests
             Assert.Contains("最大生命", e.SearchText);
         });
 
-        // 「装备」同时命中通用词条库（装备标签）与装备词缀库，但不会命中追忆词缀
+        // 「装备」命中装备词缀库，但不会命中追忆词缀
         IReadOnlyList<AffixCatalogEntry> equipKeyword = AffixCatalogBuilder.Filter(All, "装备");
         Assert.Contains(equipKeyword, e => e.Library == AffixCatalogBuilder.EquipmentLibraryLabel);
-        Assert.Contains(equipKeyword, e => e.Library == AffixCatalogBuilder.GeneralLibraryLabel);
         Assert.DoesNotContain(equipKeyword, e => e.Library == AffixCatalogBuilder.MemoryLibraryLabel);
     }
 
@@ -674,16 +740,22 @@ public class AffixCatalogTests
         Assert.Equal(Talent.Count, talent.Count);
         Assert.All(talent, e => Assert.Equal(AffixCatalogBuilder.TalentLibraryLabel, e.Library));
 
-        // 「天赋」命中全部 1014 条天赋词缀 + 通用词条库中标签为「天赋」的 2 条占位示例词条
+        // 「天赋」命中全部 1014 条天赋词缀（不再包含 2 条通用占位示例词条）
         IReadOnlyList<AffixCatalogEntry> talentKeyword = AffixCatalogBuilder.Filter(All, "天赋");
-        Assert.Equal(Talent.Count + 2, talentKeyword.Count);
+        Assert.Equal(Talent.Count, talentKeyword.Count);
         Assert.Equal(Talent.Count, talentKeyword.Count(e => e.Library == AffixCatalogBuilder.TalentLibraryLabel));
-        Assert.Equal(2, talentKeyword.Count(e => e.Library == AffixCatalogBuilder.GeneralLibraryLabel));
 
-        // 天赋板名：巨力之神 26 节点 + 6 核心 = 32 条
+        // 天赋板名：巨力之神 26 节点 + 6 核心 = 32 条；另命中传奇候选词缀「巨力之神的悼言」1 条（腰带 · 悼神）
         IReadOnlyList<AffixCatalogEntry> might = AffixCatalogBuilder.Filter(All, "巨力之神");
-        Assert.Equal(32, might.Count);
-        Assert.All(might, e => Assert.StartsWith("巨力之神 · ", e.Category));
+        Assert.Equal(33, might.Count);
+        Assert.Equal(32, might.Count(e => e.Library == AffixCatalogBuilder.TalentLibraryLabel));
+        Assert.All(might.Where(e => e.Library == AffixCatalogBuilder.TalentLibraryLabel), e => Assert.StartsWith("巨力之神 · ", e.Category));
+        AffixCatalogEntry mightElegy = Assert.Single(might, e => e.Library == AffixCatalogBuilder.LegendaryLibraryLabel);
+        Assert.Equal("legendary.pantheons-elegy.52534311", mightElegy.Id);
+        Assert.Equal("巨力之神的悼言\n额外 +(15-20)% 技能范围", mightElegy.EffectText);
+        Assert.Equal("腰带 · 悼神", mightElegy.Category);
+        Assert.Contains("<随机六神的悼言>", mightElegy.Tags);
+        Assert.Contains("<随机六神及次级神明的悼言>", mightElegy.Tags);
 
         // 节点类型：核心天赋 132 条；小型天赋 395 条（「中型天赋」还会命中「传奇中型天赋」，共 487 条）
         Assert.Equal(132, AffixCatalogBuilder.Filter(All, "核心天赋").Count);
@@ -698,10 +770,10 @@ public class AffixCatalogTests
         Assert.All(eliminate.Where(e => e.Library == AffixCatalogBuilder.TalentLibraryLabel),
             e => Assert.Equal(AffixCatalogBuilder.TalentLibraryLabel, e.Library));
 
-        // 多关键词组合：天赋板 + 效果词
+        // 多关键词组合：天赋板 + 效果词（巨力之神的悼言不带暴击，不命中）
         IReadOnlyList<AffixCatalogEntry> mightCrit = AffixCatalogBuilder.Filter(All, "巨力之神 暴击");
         Assert.NotEmpty(mightCrit);
-        Assert.True(mightCrit.Count < might.Count);
+        Assert.True(mightCrit.Count < might.Count(e => e.Library == AffixCatalogBuilder.TalentLibraryLabel));
         Assert.All(mightCrit, e =>
         {
             Assert.Equal(AffixCatalogBuilder.TalentLibraryLabel, e.Library);
@@ -743,7 +815,7 @@ public class AffixCatalogTests
     [Fact]
     public void Build_IncludesEveryTierForEachAffix()
     {
-        // 追忆：基础 3 档（至臻 / 卓越 / 稀有）、固有 3 档（T1~T3，单档为 T1）、随机 4 档（T0~T3）；通用：5 阶（t0+ ~ t3）
+        // 追忆：基础 3 档（至臻 / 卓越 / 稀有）、固有 3 档（T1~T3，单档为 T1）、随机 4 档（T0~T3）
         Assert.All(All, entry =>
         {
             Assert.NotEmpty(entry.Tiers);
@@ -775,29 +847,6 @@ public class AffixCatalogTests
     }
 
     [Fact]
-    public void Build_GeneralAffixTiersUseEachTierRange()
-    {
-        AffixDefinition definition = General.All.Single(a => a.Id == "equip.strength");
-        AffixCatalogEntry entry = ById("equip.strength");
-
-        Assert.Equal(5, entry.Tiers.Count);
-        Assert.Equal(new[] { "t0+", "t0", "t1", "t2", "t3" }, entry.Tiers.Select(t => t.Label));
-        Assert.Equal(entry.EffectText, entry.Tiers[0].Text);
-        Assert.Equal("+30-34 力量", entry.Tiers[0].Text);
-
-        for (int i = 0; i < AffixTiers.All.Count; i++)
-        {
-            AffixRange range = definition.RangeOf(AffixTiers.All[i]);
-            Assert.Equal($"+{range.Min}-{range.Max} 力量", entry.Tiers[i].Text);
-        }
-
-        // 额外词条每档都带「额外」前缀与百分比单位
-        AffixCatalogEntry extra = ById("reminiscence.extra-damage.percent");
-        AffixRange extraRange = General.All.Single(a => a.Id == "reminiscence.extra-damage.percent").RangeOf(AffixTier.T3);
-        Assert.Equal($"额外 +{extraRange.Min}-{extraRange.Max}% 伤害", extra.Tiers[^1].Text);
-    }
-
-    [Fact]
     public void Filter_DoesNotModifySourceList()
     {
         var entries = All.ToList();
@@ -805,5 +854,76 @@ public class AffixCatalogTests
         Assert.NotEmpty(filtered);
         Assert.True(filtered.Count < entries.Count);
         Assert.Equal(All.Count, entries.Count);
+    }
+
+    [Fact]
+    public void MemoryRevival_ListsAll83AffixesAtEndWithScopeAndLimit()
+    {
+        const int start = 234 + 1014 + 2534 + 111 + 1437 + 233;
+        Assert.Equal(3893 + 1437 + 233, start);
+        Assert.Equal(Revival.All.Select(a => $"memory_revival.{a.Id}"), All.Skip(start).Select(e => e.Id));
+        Assert.All(Revival.All.Select((definition, index) => (definition, entry: All[start + index])), pair =>
+        {
+            Assert.Equal($"memory_revival.{pair.definition.Id}", pair.entry.Id);
+            Assert.Equal(AffixCatalogBuilder.MemoryRevivalLibraryLabel, pair.entry.Library);
+            Assert.Equal(AffixCatalogBuilder.TalentTierPanelTitle, pair.entry.TierPanelTitle);
+            Assert.Contains(MemoryRevivalRules.TargetScope, pair.entry.Tags);
+            Assert.Contains(MemoryRevivalRules.ScopeAndLimitNote, pair.entry.Tags);
+            Assert.Equal(MemoryRevivalRules.RuleNoteFor(pair.definition), pair.entry.Tiers[^1].Text);
+            if (pair.definition.IsHeroSpecific)
+            {
+                Assert.Contains(MemoryRevivalRules.HeroLimitedNote, pair.entry.Tags);
+                Assert.Contains(pair.definition.HeroLimitation, pair.entry.Tags);
+                Assert.Contains("生效并使用", pair.entry.Tiers[^1].Text);
+            }
+            else
+            {
+                Assert.DoesNotContain(MemoryRevivalRules.HeroLimitedNote, pair.entry.Tags);
+            }
+        });
+        Assert.Equal(1, MemoryRevivalRules.MaxActiveAffixes);
+        Assert.Equal(1, MemoryRevivalRules.MaxInstalledRevivedMemories);
+        Assert.Equal(36, Revival.RevivalAffixes.Count);
+        Assert.Equal(47, Revival.SpecialRandomAffixes.Count);
+        Assert.Equal(37, Revival.All.Count(a => a.IsHeroSpecific));
+    }
+
+    [Fact]
+    public void MemoryRevival_HeroSpecificAndSageAffixesAreSearchable()
+    {
+        MemoryRevivalAffixDefinition sideEffect = Assert.Single(
+            Revival.All, a => a.Name == "万灵药的副作用");
+        Assert.Equal("药香师·赛琪|甘草前调", sideEffect.HeroLimitation);
+        Assert.Contains("-50% 灵药技能效果", sideEffect.EffectText);
+
+        MemoryRevivalAffixDefinition copybook = Assert.Single(
+            Revival.All, a => a.Name == "基础药理学抄本");
+        Assert.Equal("药香师·赛琪|甘草前调", copybook.HeroLimitation);
+        Assert.Contains("额外 +80% 基础药香瓶附加的药材效果", copybook.EffectText);
+
+        Assert.Equal(2, AffixCatalogBuilder.Filter(All, "药香师·赛琪").Count);
+        Assert.Equal(83, AffixCatalogBuilder.Filter(All, "最多只生效一条").Count);
+        Assert.Equal(83, AffixCatalogBuilder.Filter(All, MemoryRevivalRules.TargetScope)
+            .Count(e => e.Library == AffixCatalogBuilder.MemoryRevivalLibraryLabel));
+    }
+
+    [Fact]
+    public void MemoryRevival_HeroLimitedAffixesOnlyUsableByMatchingHeroAndTrait()
+    {
+        MemoryRevivalAffixDefinition sideEffect = Assert.Single(
+            Revival.All, a => a.Name == "万灵药的副作用");
+        Assert.True(MemoryRevivalRules.IsUsableBy(sideEffect, "药香师·赛琪", "甘草前调"));
+        Assert.False(MemoryRevivalRules.IsUsableBy(sideEffect, "药香师·赛琪", "辛味通窍盐"));
+        Assert.False(MemoryRevivalRules.IsUsableBy(sideEffect, "狂人·雷恩", "怒火"));
+        Assert.Contains("仅限药香师·赛琪|甘草前调生效并使用", MemoryRevivalRules.RuleNoteFor(sideEffect));
+
+        MemoryRevivalAffixDefinition unrestricted = Assert.Single(
+            Revival.All, a => a.Name == "人造月亮：本源");
+        Assert.True(MemoryRevivalRules.IsUsableBy(unrestricted, "药香师·赛琪", "甘草前调"));
+        Assert.Equal(MemoryRevivalRules.ScopeAndLimitNote, MemoryRevivalRules.RuleNoteFor(unrestricted));
+
+        Assert.Equal(37, AffixCatalogBuilder.Filter(All, MemoryRevivalRules.HeroLimitedNote).Count);
+        Assert.Equal(35, Revival.All.Count(a =>
+            !MemoryRevivalRules.IsUsableBy(a, "药香师·赛琪", "甘草前调")));
     }
 }

@@ -2,11 +2,15 @@ namespace TorchlightBuild.Core.Memories;
 
 /// <summary>
 /// 一个槽位上的追忆实例：种类（= 槽位）+ 稀有度 + 已选词条
-/// （1 基础词条、2 固有词条、2 随机词条）。
+/// （1 基础词条、2 固有词条、2 随机词条）+ 两个独立可选栏（追忆复苏词缀、稀有/至臻 20% 基础属性加成）。
+/// <para>两个独立可选栏<strong>不占用原本的 5 个词条位</strong>，不计入 <see cref="AllAffixes"/> 与 <see cref="HasAnyAffix"/>；
+/// 追忆复苏词缀最多 1 条且仅作用于英雄追忆，带「英雄特性限定」的仅限对应英雄/基础特性生效并使用；
+/// 20% 基础属性加成仅稀有与至臻追忆有概率获得（卓越不可选），开启后直接按 ×1.2 计入本件追忆基础（基底）词条的数值与展示。</para>
 /// <para>
 /// 规则（见 AGENTS.md 第 8 节）：追忆等级与稀有度绑定且不可修改 —— 稀有 30 级 / 卓越 40 级 / 至臻 50 级
 /// （默认稀有 30 级）；追忆等级 30 级时该追忆提供的特性等级 +1、50 级再 +1（即稀有 / 卓越 +1、至臻 +2）；
-/// 基础词条数值随追忆稀有度变化（三档：稀有 / 卓越 / 至臻，对应追忆等级 30 / 40 / 50）。
+/// 基础词条数值随追忆稀有度变化（三档：稀有 / 卓越 / 至臻，对应追忆等级 30 / 40 / 50）；
+/// 同一追忆的 2 条固有词缀与 2 条随机词缀不会出现两条相同类型（同名 / 同属性键）词缀，基础词条不参与该互斥。
 /// </para>
 /// </summary>
 public sealed class MemoryState
@@ -21,6 +25,41 @@ public sealed class MemoryState
 
     /// <summary>追忆种类（Origin / Discipline / Progress），对应槽位 1 / 2 / 3。</summary>
     public MemoryKind Kind { get; }
+
+    /// <summary>
+    /// 追忆复苏 / 基础特性槽的基础词条与随机词条数值倍率（默认 1；[人造月亮] 槽位为 0.4，即 -60%）。
+    /// 固有词条不受该倍率影响（保留「英雄特性等级 +2」等固有词缀的完整数值）。
+    /// </summary>
+    public double BaseAndRandomValueScale { get; set; } = 1.0;
+
+    /// <summary>
+    /// 稀有 / 至臻追忆「+20% 基础属性加成」对应的基底词条倍率（开启 ×1.2，否则 ×1.0）；
+    /// 直接作用于本件追忆的基础（基底）词条，与复苏 / 0 号槽的 <see cref="BaseAndRandomValueScale"/> 相乘叠加。
+    /// </summary>
+    public double BaseAttributeBonusScale
+        => HasBaseAttributeBonus20 ? 1.0 + MemoryRules.BaseAttributeBonusPercent / 100.0 : 1.0;
+
+    /// <summary>各词条位的最终数值倍率：固有不变，基础词条叠加 +20% 基础属性加成，随机词条仅受复苏倍率影响。</summary>
+    public double ValueScaleFor(MemoryAffixSlot slot) => slot switch
+    {
+        MemoryAffixSlot.Inherent => 1.0,
+        MemoryAffixSlot.Base => BaseAndRandomValueScale * BaseAttributeBonusScale,
+        _ => BaseAndRandomValueScale,
+    };
+
+    /// <summary>词条在追忆复苏倍率下的实际有效数值。</summary>
+    public double EffectiveAffixValue(MemoryAffixRef affix)
+    {
+        ArgumentNullException.ThrowIfNull(affix);
+        double raw = affix.Definition.Slot == MemoryAffixSlot.Base
+            ? affix.Definition.ValueAt(affix.Definition.TierIndexForRarity(Rarity), affix.Ratio)
+            : affix.Value;
+        return raw * ValueScaleFor(affix.Definition.Slot);
+    }
+
+    /// <summary>词条在追忆复苏倍率下的展示文本。</summary>
+    public string EffectiveAffixDisplayText(MemoryAffixRef affix)
+        => affix.DisplayTextScaled(ValueScaleFor(affix.Definition.Slot));
 
     /// <summary>槽位编号：1 / 2 / 3。</summary>
     public int Slot => (int)Kind;
@@ -51,9 +90,10 @@ public sealed class MemoryState
                     continue;
                 }
 
-                total += definition.Slot == MemoryAffixSlot.Base
+                double raw = definition.Slot == MemoryAffixSlot.Base
                     ? definition.ValueAt(definition.TierIndexForRarity(Rarity), affix.Ratio)
                     : affix.Value;
+                total += raw * ValueScaleFor(definition.Slot);
             }
 
             return (int)Math.Round(total, MidpointRounding.AwayFromZero);
@@ -75,7 +115,31 @@ public sealed class MemoryState
     /// <summary>随机词条（2 条，按槽位先后）。</summary>
     public IReadOnlyList<MemoryAffixRef?> RandomAffixes => _random;
 
-    /// <summary>是否装配了任意一条词条。</summary>
+    private IReadOnlyList<double> _revivalAffixRollValues = Array.Empty<double>();
+
+    /// <summary>
+    /// 独立可选栏 1：追忆复苏词缀（最多 1 条；不占用原本 5 个词条位），始终为词缀库中对应 T 阶的规范定义（保留原始区间文本）。
+    /// 仅作用于英雄追忆，最多只生效一条；带「英雄特性限定」的仅限对应英雄与基础特性生效并使用。
+    /// </summary>
+    public MemoryRevivalAffixDefinition? RevivalAffix { get; private set; }
+
+    /// <summary>
+    /// 当前复苏词缀各数值区间的 roll 值（与 <see cref="MemoryRevivalAffixDefinition.Ranges"/> 对齐；未装配或无数值区间时为空列表）。
+    /// 默认满值（各区间上限）。
+    /// </summary>
+    public IReadOnlyList<double> RevivalAffixRollValues => _revivalAffixRollValues;
+
+    /// <summary>当前复苏词缀按所选 roll 值渲染的效果文本（未装配时为空串）。</summary>
+    public string RevivalAffixEffectText => RevivalAffix?.EffectTextForRolls(_revivalAffixRollValues) ?? string.Empty;
+
+    /// <summary>
+    /// 独立可选栏 2：稀有 / 至臻追忆有概率获得的「+20% 基础属性加成」（不占用原本 5 个词条位）。
+    /// 仅 <see cref="MemoryRules.CanHaveBaseAttributeBonus"/> 为真的稀有度可开启；
+    /// 开启后直接按 ×1.2 计入本件追忆基础（基底）词条的数值、展示文本与汇总计算（见 <see cref="BaseAttributeBonusScale"/>）。
+    /// </summary>
+    public bool HasBaseAttributeBonus20 { get; private set; }
+
+    /// <summary>是否装配了任意一条原本词条（不含两个独立可选栏）。</summary>
     public bool HasAnyAffix => BaseAffix is not null || _inherent.Any(a => a is not null) || _random.Any(a => a is not null);
 
     /// <summary>已选的全部非空词缀（基础 → 固有 → 随机）。</summary>
@@ -106,11 +170,53 @@ public sealed class MemoryState
         }
     }
 
-    /// <summary>设置稀有度：等级随稀有度自动变为绑定等级（稀有 30 / 卓越 40 / 至臻 50），并同步基础词条档位。</summary>
+    /// <summary>
+    /// 设置稀有度：等级随稀有度自动变为绑定等级（稀有 30 / 卓越 40 / 至臻 50），并同步基础词条档位；
+    /// 切换到卓越（不可获得 20% 基础属性加成）时自动清除该可选栏。
+    /// </summary>
     public void SetRarity(MemoryRarity rarity)
     {
         Rarity = rarity;
+        if (!MemoryRules.CanHaveBaseAttributeBonus(rarity))
+        {
+            HasBaseAttributeBonus20 = false;
+        }
+
         SyncBaseTier();
+    }
+
+    /// <summary>
+    /// 设置 / 清空追忆复苏词缀可选栏（传 <c>null</c> 清空并清空 roll 值；不占用原本词条位，最多 1 条）。
+    /// <paramref name="rollValues"/> 为各数值区间的 roll 值，未传或缺位时默认取该区间上限满值，越界自动钳制。
+    /// </summary>
+    public void SetRevivalAffix(MemoryRevivalAffixDefinition? definition, IReadOnlyList<double>? rollValues = null)
+    {
+        RevivalAffix = definition;
+        _revivalAffixRollValues = definition is null ? Array.Empty<double>() : definition.NormalizeRollValues(rollValues);
+    }
+
+    /// <summary>调整当前复苏词缀第 <paramref name="rangeIndex"/> 个数值区间的 roll 值（越界忽略；钳制到该区间范围）。</summary>
+    public void SetRevivalAffixRoll(int rangeIndex, double value)
+    {
+        if (RevivalAffix is null || rangeIndex < 0 || rangeIndex >= RevivalAffix.Ranges.Count)
+        {
+            return;
+        }
+
+        _revivalAffixRollValues = RevivalAffix.NormalizeRollValues(
+            _revivalAffixRollValues.Select((v, i) => i == rangeIndex ? value : v).ToArray());
+    }
+
+    /// <summary>设置 / 清空「+20% 基础属性加成」可选栏（不占用原本词条位；仅稀有 / 至臻可选）。</summary>
+    public void SetBaseAttributeBonus20(bool enabled)
+    {
+        if (enabled && !MemoryRules.CanHaveBaseAttributeBonus(Rarity))
+        {
+            throw new InvalidOperationException(
+                $"{Rarity.DisplayName()}追忆不可获得 {MemoryRules.BaseAttributeBonusPercent}% 基础属性加成（仅稀有 / 至臻可选）。");
+        }
+
+        HasBaseAttributeBonus20 = enabled;
     }
 
     /// <summary>装配 / 清空基础词条（传 <c>null</c> 清空）。基础词条的档位由追忆稀有度决定（稀有 / 卓越 / 至臻）。</summary>
@@ -130,13 +236,88 @@ public sealed class MemoryState
         BaseAffix = new MemoryAffixRef(definition, definition.TierIndexForRarity(Rarity));
     }
 
-    /// <summary>装配 / 清空一条固有词条（<paramref name="index"/> 为 0 或 1；传 <c>null</c> 清空）。</summary>
-    public void SetInherent(int index, MemoryAffixDefinition? definition, int tierIndex = 0, double ratio = MemoryAffixRef.DefaultRatio)
-        => _inherent[ValidateIndex(index, MemoryRules.InherentAffixCount)] = CreateRef(definition, MemoryAffixSlot.Inherent, tierIndex, ratio);
+    /// <summary>
+    /// 判断两条追忆词缀是否属于同一类型：显示名相同（或归属属性键相同）。
+    /// 用于「同一追忆的 2 条固有词缀与 2 条随机词缀不会出现两条相同类型词缀」约束。
+    /// </summary>
+    public static bool IsSameAffixType(MemoryAffixDefinition a, MemoryAffixDefinition b)
+        => string.Equals(a.Name, b.Name, StringComparison.Ordinal)
+           || string.Equals(a.Stat, b.Stat, StringComparison.Ordinal);
 
-    /// <summary>装配 / 清空一条随机词条（<paramref name="index"/> 为 0 或 1；传 <c>null</c> 清空）。</summary>
+    /// <summary>
+    /// 查找指定词缀已被当前追忆其他固有 / 随机槽位占用的槽位标签（如「固有 1」「随机 2」）；未被占用返回 <c>null</c>。
+    /// 仅 2 固有 + 2 随机共 4 个词条位参与互斥；基础词条（1 条）不参与。
+    /// <paramref name="slot"/> + <paramref name="index"/> 指定的当前槽位自身会被排除，允许原槽位重选或换档。
+    /// </summary>
+    public string? FindAffixOccupiedSlotLabel(MemoryAffixDefinition? definition, MemoryAffixSlot slot, int index)
+    {
+        if (definition is null || slot == MemoryAffixSlot.Base)
+        {
+            return null;
+        }
+
+        for (int i = 0; i < _inherent.Length; i++)
+        {
+            if (slot == MemoryAffixSlot.Inherent && i == index)
+            {
+                continue;
+            }
+
+            if (_inherent[i] is { } inherent && IsSameAffixType(inherent.Definition, definition))
+            {
+                return $"固有 {i + 1}";
+            }
+        }
+
+        for (int i = 0; i < _random.Length; i++)
+        {
+            if (slot == MemoryAffixSlot.Random && i == index)
+            {
+                continue;
+            }
+
+            if (_random[i] is { } random && IsSameAffixType(random.Definition, definition))
+            {
+                return $"随机 {i + 1}";
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>指定词缀是否已被当前追忆其他固有 / 随机槽位选用（同类型不可重复）。</summary>
+    public bool IsAffixSelectedElsewhere(MemoryAffixDefinition? definition, MemoryAffixSlot slot, int index)
+        => FindAffixOccupiedSlotLabel(definition, slot, index) is not null;
+
+    /// <summary>装配 / 清空一条固有词条（<paramref name="index"/> 为 0 或 1；传 <c>null</c> 清空）。同类型词缀不可与其他固有 / 随机槽位重复。</summary>
+    public void SetInherent(int index, MemoryAffixDefinition? definition, int tierIndex = 0, double ratio = MemoryAffixRef.DefaultRatio)
+    {
+        int target = ValidateIndex(index, MemoryRules.InherentAffixCount);
+        MemoryAffixRef? candidate = CreateRef(definition, MemoryAffixSlot.Inherent, tierIndex, ratio);
+        string? occupied = FindAffixOccupiedSlotLabel(candidate?.Definition, MemoryAffixSlot.Inherent, target);
+        if (occupied is not null)
+        {
+            throw new InvalidOperationException(
+                $"追忆的 2 条固有词缀与 2 条随机词缀不可出现两条相同类型词缀：「{definition!.Name}」已选于{occupied}。");
+        }
+
+        _inherent[target] = candidate;
+    }
+
+    /// <summary>装配 / 清空一条随机词条（<paramref name="index"/> 为 0 或 1；传 <c>null</c> 清空）。同类型词缀不可与其他固有 / 随机槽位重复。</summary>
     public void SetRandom(int index, MemoryAffixDefinition? definition, int tierIndex = 0, double ratio = MemoryAffixRef.DefaultRatio)
-        => _random[ValidateIndex(index, MemoryRules.RandomAffixCount)] = CreateRef(definition, MemoryAffixSlot.Random, tierIndex, ratio);
+    {
+        int target = ValidateIndex(index, MemoryRules.RandomAffixCount);
+        MemoryAffixRef? candidate = CreateRef(definition, MemoryAffixSlot.Random, tierIndex, ratio);
+        string? occupied = FindAffixOccupiedSlotLabel(candidate?.Definition, MemoryAffixSlot.Random, target);
+        if (occupied is not null)
+        {
+            throw new InvalidOperationException(
+                $"追忆的 2 条固有词缀与 2 条随机词缀不可出现两条相同类型词缀：「{definition!.Name}」已选于{occupied}。");
+        }
+
+        _random[target] = candidate;
+    }
 
     /// <summary>按词条位与序号取词条（基础只有序号 0）。</summary>
     public MemoryAffixRef? GetAffix(MemoryAffixSlot slot, int index) => slot switch
@@ -244,7 +425,7 @@ public sealed class MemoryState
         }
     }
 
-    /// <summary>清空全部词条（保留稀有度与等级）。</summary>
+    /// <summary>清空原本 5 个词条位（保留稀有度、等级与两个独立可选栏）。</summary>
     public void ClearAffixes()
     {
         BaseAffix = null;
@@ -253,14 +434,12 @@ public sealed class MemoryState
     }
 
     /// <summary>
-    /// 基础词条在当前稀有度档位下换算出的数值；未装配基础词条时返回 0。
+    /// 基础（基底）词条在当前稀有度档位下换算出的最终数值（含 +20% 基础属性加成与复苏倍率）；未装配时返回 0。
     /// </summary>
-    public double BaseAffixValue => BaseAffix is null
-        ? 0
-        : BaseAffix.Definition.ValueAt(BaseAffix.Definition.TierIndexForRarity(Rarity), BaseAffix.Ratio);
+    public double BaseAffixValue => BaseAffix is null ? 0 : EffectiveAffixValue(BaseAffix);
 
-    /// <summary>基础词条在当前稀有度与所选 roll 值下的展示文本；未装配时返回空串。</summary>
-    public string BaseAffixText => BaseAffix?.DisplayText ?? string.Empty;
+    /// <summary>基础（基底）词条在当前稀有度与所选 roll 值下的展示文本（含 +20% 基础属性加成与复苏倍率）；未装配时返回空串。</summary>
+    public string BaseAffixText => BaseAffix is null ? string.Empty : EffectiveAffixDisplayText(BaseAffix);
 
     /// <summary>基础词条在当前稀有度下对应的档位标签（稀有 / 卓越 / 至臻）；未装配时为 null。</summary>
     public string? BaseAffixTierLabel => BaseAffix is null

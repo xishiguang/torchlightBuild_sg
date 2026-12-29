@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Items;
 
 namespace TorchlightBuild.Core.Calculation;
@@ -90,10 +91,13 @@ public static class LifeCalculator
     public static LifeCalculationResult Calculate(BuildState state)
     {
         ArgumentNullException.ThrowIfNull(state);
-        return Calculate(state.Level, BuildAffixListBuilder.Build(state));
+        BuildAffixList list = BuildAffixListBuilder.Build(state);
+        HeroTraitEffects traits = HeroTraitEffectBuilder.Build(
+            HeroTraitSnapshot.Capture(state), list, BlessingSnapshot.Capture(state));
+        return Calculate(state.Level, list, traits);
     }
 
-    public static LifeCalculationResult Calculate(int level, BuildAffixList affixList)
+    public static LifeCalculationResult Calculate(int level, BuildAffixList affixList, HeroTraitEffects? traitEffects = null)
     {
         ArgumentNullException.ThrowIfNull(affixList);
 
@@ -109,7 +113,7 @@ public static class LifeCalculator
 
             foreach (BuildAffixLine line in group.Lines)
             {
-                if (line.IsEmpty || string.IsNullOrWhiteSpace(line.Text))
+                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.Text))
                 {
                     continue;
                 }
@@ -144,6 +148,16 @@ public static class LifeCalculator
                             Multiplier: multiplier));
                     }
                 }
+            }
+        }
+
+        if (traitEffects is not null)
+        {
+            foreach (StatAffixContribution extra in traitEffects.MaxLifeExtra)
+            {
+                contributions.Add(new LifeAffixContribution(
+                    extra.SourceTab, extra.ItemTitle, extra.SourceBadge, extra.SlotLabel, extra.TierBadge,
+                    extra.AffixName, extra.Text, LifeAffixKind.Extra, extra.Value, extra.Multiplier));
             }
         }
 

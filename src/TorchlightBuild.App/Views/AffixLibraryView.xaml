@@ -64,7 +64,7 @@
         </Style>
     </UserControl.Resources>
 
-    <!-- 根 Grid 高度绑定外层 ScrollViewer 视口高度：让列表在卡片内部滚动，虚拟化才能只渲染可见行（词缀共 5343 条） -->
+    <!-- 根 Grid 高度绑定外层 ScrollViewer 视口高度：让列表在卡片内部滚动，虚拟化才能只渲染可见行（词缀共 5659 条） -->
     <Grid Height="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType={x:Type ScrollViewer}}}"
           MinHeight="560">
         <Grid.RowDefinitions>
@@ -81,6 +81,8 @@
             </Grid.ColumnDefinitions>
             <StackPanel Grid.Column="0" Margin="0,0,16,0">
                 <TextBlock Text="词缀库" Style="{StaticResource PageTitleStyle}" />
+                <TextBlock Text="词缀库中登记的全部词缀（追忆词缀 + 通用词条库 + 天赋词缀 + 装备词缀 + 高塔序列词缀 + 传奇装备词缀 + 追忆复苏词缀），仅展示；追忆复苏词条只作用于英雄追忆，三个英雄追忆中仅一件可装配且最多只生效一条，其中带「英雄特性限定」的词条仅限对应英雄及基础特性生效并使用；可按名称、来源、效果、档位、标签或 ID 搜索，点击词条可展开查看档位数值 / 效果词条 / 序列信息 / 侵蚀档位。"
+                           Style="{StaticResource PageSubtitleStyle}" />
                 <StackPanel Orientation="Horizontal" Margin="0,9,0,0">
                     <Path Data="{StaticResource Icon.Diamond}" Width="8" Height="8" Stretch="Uniform"
                           Fill="{StaticResource Brush.Accent}" VerticalAlignment="Center" />

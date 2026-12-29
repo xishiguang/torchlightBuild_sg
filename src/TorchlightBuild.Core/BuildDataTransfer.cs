@@ -2,7 +2,10 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using TorchlightBuild.Core.Equipment;
+using TorchlightBuild.Core.Divinities;
 using TorchlightBuild.Core.Heroes;
+using TorchlightBuild.Core.PactSpirits;
+using TorchlightBuild.Core.Prisms;
 using TorchlightBuild.Core.Memories;
 using TorchlightBuild.Core.Skills;
 using TorchlightBuild.Core.Talents;
@@ -47,17 +50,57 @@ public static class BuildDataTransfer
         snapshot.Character.HeroId = state.SelectedHeroId;
         snapshot.Character.Level = state.Level;
         snapshot.Character.SelectedTraitIds = state.HeroTraits?.SelectedTraitIds.ToList() ?? new List<string>();
+        snapshot.Character.Rage = state.Rage;
+        snapshot.Character.IsBerserk = state.IsBerserk;
+        snapshot.Character.MissingLifePercent = state.MissingLifePercent;
+        snapshot.Character.BerserkElapsedSeconds = state.BerserkElapsedSeconds;
+        snapshot.Character.RecentRageGained = state.RecentRageGained;
+        snapshot.Character.DeflectionStacks = state.DeflectionStacks;
+        snapshot.Character.FortitudeStacks = state.FortitudeStacks;
+        snapshot.Character.IsStationary = state.IsStationary;
+        snapshot.Character.UseManualHeat = state.UseManualHeat;
+        snapshot.Character.ManualHeatStacks = state.ManualHeatStacks;
+        snapshot.Configuration = new ConfigurationSnapshot
+        {
+            IsFocusBlessingEnabled = state.IsFocusBlessingEnabled,
+            FocusBlessingStacks = state.FocusBlessingStacks,
+            IsTenacityBlessingEnabled = state.IsTenacityBlessingEnabled,
+            TenacityBlessingStacks = state.TenacityBlessingStacks,
+            IsAgilityBlessingEnabled = state.IsAgilityBlessingEnabled,
+            AgilityBlessingStacks = state.AgilityBlessingStacks,
+            IsDivineGiftEnabled = state.IsDivineGiftEnabled,
+            DivineGiftConsumedFocusStacks = state.DivineGiftConsumedFocusStacks,
+            IsDamageLuckyEnabled = state.IsDamageLuckyEnabled,
+            IsDamageSuperLuckyEnabled = state.IsDamageSuperLuckyEnabled,
+            IsMonsterFrostbitten = state.IsMonsterFrostbitten,
+            IsMonsterParalyzed = state.IsMonsterParalyzed,
+            MonsterParalysisStacks = state.MonsterParalysisStacks,
+            MonsterArmor = state.MonsterArmor,
+            MonsterResistancePercent = state.MonsterResistancePercent,
+            SpellBurstTriggersPerSecond = state.SpellBurstTriggersPerSecond,
+            IsNearEnemyCombat = state.IsNearEnemyCombat,
+            IsMonsterParalysisControl = state.IsMonsterParalysisControl,
+            IsMonsterFrail = state.IsMonsterFrail,
+            IsMonsterFireInfiltration = state.IsMonsterFireInfiltration,
+            IsMonsterLightningInfiltration = state.IsMonsterLightningInfiltration,
+            IsMonsterColdInfiltration = state.IsMonsterColdInfiltration,
+            IsCharacterSpellAggression = state.IsCharacterSpellAggression,
+            IsCharacterAttackAggression = state.IsCharacterAttackAggression,
+            IsCharacterFerocity = state.IsCharacterFerocity,
+            IsCharacterProfane = state.IsCharacterProfane,
+            IsCharacterTorment = state.IsCharacterTorment,
+            IsCharacterFightingWill = state.IsCharacterFightingWill,
+            IsCharacterBlur = state.IsCharacterBlur,
+            IsCharacterBarrier = state.IsCharacterBarrier,
+        };
         foreach (MemoryState memory in state.Memories.All)
         {
-            snapshot.Character.Memories.Add(new MemorySlotSnapshot
-            {
-                Kind = (int)memory.Kind,
-                Rarity = memory.Rarity.ToString(),
-                BaseAffixId = memory.BaseAffix?.Definition.Id,
-                BaseRatio = memory.BaseAffix?.Ratio,
-                Inherent = ExportAffixArray(memory.InherentAffixes, MemoryRules.InherentAffixCount),
-                Random = ExportAffixArray(memory.RandomAffixes, MemoryRules.RandomAffixCount),
-            });
+            snapshot.Character.Memories.Add(ToMemorySlotSnapshot(memory));
+        }
+
+        if (state.Memories.BaseTraitMemory is { } baseTraitMemory)
+        {
+            snapshot.Character.BaseTraitMemory = ToMemorySlotSnapshot(baseTraitMemory);
         }
 
         // ---------- 装备（装备库全部实例 + 10 个已穿戴槽位引用） ----------
@@ -160,6 +203,89 @@ public static class BuildDataTransfer
             snapshot.Talents.Slots.Add(slotDto);
         }
 
+        // ---------- 神格棋盘（已放置石板、旋转后形状、词条选择含复制方向） ----------
+        snapshot.DivinitySlates = new List<DivinityPlacedSlateSnapshot>();
+        foreach (DivinityPlacedSlate placement in state.DivinitySlates.Board.Placements)
+        {
+            List<DivinityAffixReference?> selections = state.DivinitySlates.GetSelections(placement.InstanceId);
+            snapshot.DivinitySlates.Add(new DivinityPlacedSlateSnapshot
+            {
+                InstanceId = placement.InstanceId,
+                Kind = placement.Kind,
+                SlateId = placement.SlateId,
+                DisplayName = placement.DisplayName,
+                Icon = placement.Icon,
+                ShapeId = placement.Shape.Id,
+                ShapeName = placement.Shape.Name,
+                ShapeCells = placement.Shape.Cells.ToList(),
+                AnchorRow = placement.AnchorRow,
+                AnchorColumn = placement.AnchorColumn,
+                EffectLines = placement.EffectLines.ToList(),
+                EffectCap = placement.EffectCap,
+                CategoryId = placement.CategoryId,
+                Selections = selections.Select(r => r is null ? null : new DivinityAffixReferenceSnapshot
+                {
+                    Id = r.Id,
+                    Text = r.Text,
+                    TalentKind = r.TalentKind,
+                    NetherKind = r.NetherKind,
+                    Cap = r.Cap,
+                    CoreLevel = r.CoreLevel,
+                    CopyDirection = r.CopyDirection,
+                    SourceLabel = r.SourceLabel,
+                }).ToList(),
+            });
+        }
+
+        // ---------- 契灵（宠物）槽位、升阶档位与宿命安装 ----------
+        snapshot.PactSpirits = new List<PactSpiritSlotSnapshot>();
+        foreach (PactSpiritSlot slot in state.PactSpiritLoadout.BattleSlots)
+        {
+            var slotDto = new PactSpiritSlotSnapshot
+            {
+                SlotIndex = slot.Index,
+                PactSpiritId = slot.PactSpirit?.Id,
+                AscensionRank = Math.Clamp(slot.AscensionRank, 0, 3),
+                UndeterminedFateId = slot.UndeterminedFate?.Id,
+            };
+            foreach (KeyValuePair<int, DestinyDefinition> kv in slot.NodeDestinies)
+            {
+                slotDto.NodeDestinies.Add(new PactSpiritNodeDestinySnapshot { NodeIndex = kv.Key, DestinyId = kv.Value.Id });
+            }
+
+            for (int k = 0; k < slot.ExtraFateSlots.Count; k++)
+            {
+                if (slot.ExtraFateSlots[k] is { } extra)
+                {
+                    slotDto.ExtraDestinies.Add(new PactSpiritExtraDestinySnapshot { ExtraIndex = k, DestinyId = extra.Id });
+                }
+            }
+
+            snapshot.PactSpirits.Add(slotDto);
+        }
+
+        // ---------- 异度棱镜 / 逆像（含校准孔位与安装位置） ----------
+        snapshot.Prisms = new List<PrismInstanceSnapshot>();
+        foreach (bool inverse in new[] { false, true })
+        {
+            if (state.Prisms.Get(inverse) is not { } inst)
+            {
+                continue;
+            }
+
+            snapshot.Prisms.Add(new PrismInstanceSnapshot
+            {
+                IsInverse = inverse,
+                DefinitionId = inst.Definition.Id,
+                IsInstalled = inst.IsInstalled,
+                BoardSlotNumber = inst.BoardSlotNumber,
+                NodeId = inst.NodeId,
+                PrismColumn = inst.PrismColumn,
+                PrismRow = inst.PrismRow,
+                AffixIds = inst.AffixSlots.Select(a => a?.Id).ToList(),
+            });
+        }
+
         return snapshot;
     }
 
@@ -255,8 +381,11 @@ public static class BuildDataTransfer
         foreach (MemoryState memory in state.Memories.All)
         {
             memory.ClearAffixes();
+            memory.SetRevivalAffix(null);
             memory.SetRarity(MemoryRarity.Rare);
         }
+
+        state.Memories.SetBaseTraitMemoryEnabled(false);
 
         // ==================== 2. 角色：英雄、等级、追忆、特性 ====================
         Hero hero = heroDb.Find(snapshot.Character.HeroId ?? string.Empty)
@@ -275,8 +404,18 @@ public static class BuildDataTransfer
         }
 
         state.SelectedHeroId = hero.Id;
+        state.Rage = snapshot.Character.Rage;
+        state.IsBerserk = snapshot.Character.IsBerserk;
+        state.MissingLifePercent = snapshot.Character.MissingLifePercent;
+        state.BerserkElapsedSeconds = snapshot.Character.BerserkElapsedSeconds;
+        state.RecentRageGained = snapshot.Character.RecentRageGained;
+        state.DeflectionStacks = snapshot.Character.DeflectionStacks;
+        state.FortitudeStacks = snapshot.Character.FortitudeStacks;
+        state.IsStationary = snapshot.Character.IsStationary;
+        state.UseManualHeat = snapshot.Character.UseManualHeat;
+        state.ManualHeatStacks = snapshot.Character.ManualHeatStacks;
 
-        // 追忆
+        // 追忆（1 / 2 / 3 号槽 + 追忆复苏基础特性追忆 0 号槽）
         foreach (MemorySlotSnapshot memoryDto in snapshot.Character.Memories)
         {
             if (memoryDto.Kind is < 1 or > 3)
@@ -286,32 +425,19 @@ public static class BuildDataTransfer
             }
 
             MemoryKind kind = (MemoryKind)memoryDto.Kind;
-            MemoryState memory = state.Memories[kind];
-            MemoryRarity rarity = Enum.TryParse<MemoryRarity>(memoryDto.Rarity, ignoreCase: true, out MemoryRarity parsedRarity)
-                && Enum.IsDefined(parsedRarity)
-                ? parsedRarity
-                : MemoryRarity.Rare;
-            memory.SetRarity(rarity);
+            ApplyMemorySlot(state.Memories[kind], memoryDto, memoryAffixes, warnings, kind.DisplayName());
+        }
 
-            if (!string.IsNullOrEmpty(memoryDto.BaseAffixId))
-            {
-                MemoryAffixDefinition? baseDef = memoryAffixes.Find(memoryDto.BaseAffixId);
-                if (baseDef is { Slot: MemoryAffixSlot.Base })
-                {
-                    memory.SetBaseAffix(baseDef);
-                    if (memoryDto.BaseRatio.HasValue)
-                    {
-                        memory.SetAffixRoll(MemoryAffixSlot.Base, 0, memoryDto.BaseRatio.Value);
-                    }
-                }
-                else
-                {
-                    warnings.Add($"追忆「{kind.DisplayName()}」未找到基础词条 {memoryDto.BaseAffixId}，已跳过。");
-                }
-            }
+        if (snapshot.Character.BaseTraitMemory is { } baseTraitDto)
+        {
+            state.Memories.SetBaseTraitMemoryEnabled(true);
+            ApplyMemorySlot(state.Memories.BaseTraitMemory!, baseTraitDto, memoryAffixes, warnings, "基础特性追忆");
+        }
 
-            ApplyMemoryArray(memory, MemoryAffixSlot.Inherent, memoryDto.Inherent, memoryAffixes, warnings, kind);
-            ApplyMemoryArray(memory, MemoryAffixSlot.Random, memoryDto.Random, memoryAffixes, warnings, kind);
+        // 英雄限定的追忆复苏词缀仅对限定英雄及基础特性生效：导入后移除不适用于当前英雄的已选复苏词缀
+        foreach (MemoryRevivalAffixDefinition removedRevival in state.Memories.RemoveUnusableRevivalAffixes(hero.Name, hero.TraitName))
+        {
+            warnings.Add($"追忆复苏词缀「{removedRevival.Name}」仅限 {removedRevival.HeroLimitation} 生效，当前英雄「{hero.Name} · {hero.TraitName}」不可用，已移除。");
         }
 
         // 特性选择（新实例不含默认点亮，按快照顺序补齐前置后点亮）
@@ -598,15 +724,154 @@ public static class BuildDataTransfer
             }
         }
 
+        // ==================== 5.3 神格棋盘 / 契灵与宿命 / 异度棱镜（旧 JSON 无字段时按原逻辑处理） ====================
+        if (snapshot.DivinitySlates is not null)
+        {
+            state.DivinitySlates.Clear();
+            foreach (DivinityPlacedSlateSnapshot dto in snapshot.DivinitySlates)
+            {
+                DivinitySlateShape? shape = DivinitySlateDatabase.Default.FindShape(dto.ShapeId);
+                if (shape is null && dto.ShapeCells.Count > 0 && !string.IsNullOrWhiteSpace(dto.ShapeId))
+                {
+                    shape = new DivinitySlateShape(dto.ShapeId, string.IsNullOrWhiteSpace(dto.ShapeName) ? dto.ShapeId : dto.ShapeName, dto.ShapeCells);
+                }
+
+                if (shape is null)
+                {
+                    warnings.Add($"神格石板「{dto.DisplayName}」形状缺失，已跳过。");
+                    continue;
+                }
+
+                var request = new DivinitySlatePlacementRequest
+                {
+                    Kind = dto.Kind,
+                    SlateId = dto.SlateId,
+                    DisplayName = dto.DisplayName,
+                    Icon = dto.Icon,
+                    Shape = shape,
+                    EffectLines = dto.EffectLines,
+                    EffectCap = dto.EffectCap,
+                    CategoryId = dto.CategoryId,
+                };
+                if (!state.DivinitySlates.Board.TryPlace(request, dto.AnchorRow, dto.AnchorColumn, out DivinityPlacedSlate? placed, out string? placeReason)
+                    || placed is null)
+                {
+                    warnings.Add($"神格石板「{dto.DisplayName}」摆放失败：{placeReason}");
+                    continue;
+                }
+
+                for (int i = 0; i < dto.Selections.Count; i++)
+                {
+                    DivinityAffixReferenceSnapshot? r = dto.Selections[i];
+                    state.DivinitySlates.SetSelection(
+                        placed.InstanceId,
+                        i,
+                        r is null ? null : new DivinityAffixReference(r.Id, r.Text, r.TalentKind, r.NetherKind, r.Cap, r.CoreLevel, r.CopyDirection, r.SourceLabel));
+                }
+            }
+        }
+
+        if (snapshot.PactSpirits is not null)
+        {
+            state.PactSpiritLoadout.Clear();
+            PactSpiritDatabase pactDb = PactSpiritDatabase.Default;
+            DestinyDatabase destinyDb = DestinyDatabase.Default;
+            foreach (PactSpiritSlotSnapshot dto in snapshot.PactSpirits)
+            {
+                int slotIndex = dto.SlotIndex is >= 0 and < PactSpiritLoadout.MaxBattleSlots
+                    ? dto.SlotIndex
+                    : snapshot.PactSpirits.IndexOf(dto);
+                if (slotIndex < 0 || slotIndex >= PactSpiritLoadout.MaxBattleSlots)
+                {
+                    continue;
+                }
+
+                if (string.IsNullOrWhiteSpace(dto.PactSpiritId) || pactDb.Find(dto.PactSpiritId) is not { IsBattle: true } spirit)
+                {
+                    continue;
+                }
+
+                state.PactSpiritLoadout.SetBattle(slotIndex, spirit);
+                PactSpiritSlot slot = state.PactSpiritLoadout.BattleSlots[slotIndex];
+                slot.AscensionRank = Math.Clamp(dto.AscensionRank, 0, 3);
+
+                if (!string.IsNullOrWhiteSpace(dto.UndeterminedFateId) && destinyDb.Find(dto.UndeterminedFateId) is { } undetermined)
+                {
+                    state.PactSpiritLoadout.InstallUndeterminedFate(slotIndex, undetermined, out _);
+                }
+
+                foreach (PactSpiritNodeDestinySnapshot nd in dto.NodeDestinies)
+                {
+                    if (destinyDb.Find(nd.DestinyId) is { } destiny)
+                    {
+                        state.PactSpiritLoadout.InstallNodeDestiny(slotIndex, nd.NodeIndex, destiny, out _);
+                    }
+                }
+
+                foreach (PactSpiritExtraDestinySnapshot ed in dto.ExtraDestinies)
+                {
+                    if (destinyDb.Find(ed.DestinyId) is { } extraDestiny)
+                    {
+                        state.PactSpiritLoadout.InstallExtraDestiny(slotIndex, ed.ExtraIndex, extraDestiny, out _);
+                    }
+                }
+            }
+        }
+
+        if (snapshot.Prisms is not null)
+        {
+            PrismDatabase prismDb = PrismDatabase.Default;
+            foreach (PrismInstanceSnapshot dto in snapshot.Prisms)
+            {
+                state.Prisms.Remove(dto.IsInverse);
+                if (prismDb.FindPrism(dto.DefinitionId) is not { } prismDef || prismDef.IsInverse != dto.IsInverse)
+                {
+                    warnings.Add($"未找到棱镜定义「{dto.DefinitionId}」，已跳过。");
+                    continue;
+                }
+
+                state.Prisms.Select(dto.IsInverse, prismDef);
+                for (int i = 0; i < dto.AffixIds.Count && i < 3; i++)
+                {
+                    string? affixId = dto.AffixIds[i];
+                    if (!string.IsNullOrWhiteSpace(affixId) && prismDb.FindAffix(affixId) is { } affix)
+                    {
+                        state.Prisms.SetAffix(dto.IsInverse, (PrismAffixSlot)i, affix);
+                    }
+                }
+
+                if (dto.IsInstalled && dto.BoardSlotNumber is { } boardNo && !string.IsNullOrWhiteSpace(dto.NodeId))
+                {
+                    if (!state.Prisms.Install(dto.IsInverse, boardNo, dto.NodeId, dto.PrismColumn, dto.PrismRow))
+                    {
+                        warnings.Add($"棱镜「{prismDef.Name}」安装到天赋板 {boardNo} 失败（原位置可能已被其他棱镜占用）。");
+                    }
+                }
+            }
+        }
+
+        // ==================== 5.5 配置项快照（旧 JSON 缺失时保持当前默认值，不覆盖） ====================
+        ApplyConfigurationSnapshot(state, snapshot.Configuration);
+
         // ==================== 6. 通知全部订阅者 ====================
         state.NotifyMemoriesChanged();
         state.NotifyHeroTraitsChanged();
         state.NotifyEquipmentChanged();
         state.NotifySkillsChanged();
         state.NotifyTalentsChanged();
-        if (prismChanged || snapshot.Talents.Slots.Count > 0)
+        if (prismChanged || snapshot.Talents.Slots.Count > 0 || snapshot.Prisms is not null)
         {
             state.NotifyPrismsChanged();
+        }
+
+        if (snapshot.DivinitySlates is not null)
+        {
+            state.NotifyDivinitySlatesChanged();
+        }
+
+        if (snapshot.PactSpirits is not null)
+        {
+            state.NotifyPactSpiritLoadoutChanged();
         }
 
         int skillRowsWithMain = Enumerable.Range(0, SkillLoadout.ActiveRowCount).Count(r => state.Skills.GetSkill(false, r) is not null)
@@ -621,6 +886,45 @@ public static class BuildDataTransfer
             hero,
             state.Level,
             warnings);
+    }
+
+    private static void ApplyConfigurationSnapshot(BuildState state, ConfigurationSnapshot? cfg)
+    {
+        if (cfg is null)
+        {
+            return;
+        }
+
+        if (cfg.IsFocusBlessingEnabled.HasValue) state.IsFocusBlessingEnabled = cfg.IsFocusBlessingEnabled.Value;
+        if (cfg.FocusBlessingStacks.HasValue) state.FocusBlessingStacks = cfg.FocusBlessingStacks.Value;
+        if (cfg.IsTenacityBlessingEnabled.HasValue) state.IsTenacityBlessingEnabled = cfg.IsTenacityBlessingEnabled.Value;
+        if (cfg.TenacityBlessingStacks.HasValue) state.TenacityBlessingStacks = cfg.TenacityBlessingStacks.Value;
+        if (cfg.IsAgilityBlessingEnabled.HasValue) state.IsAgilityBlessingEnabled = cfg.IsAgilityBlessingEnabled.Value;
+        if (cfg.AgilityBlessingStacks.HasValue) state.AgilityBlessingStacks = cfg.AgilityBlessingStacks.Value;
+        if (cfg.IsDivineGiftEnabled.HasValue) state.IsDivineGiftEnabled = cfg.IsDivineGiftEnabled.Value;
+        if (cfg.DivineGiftConsumedFocusStacks.HasValue) state.DivineGiftConsumedFocusStacks = cfg.DivineGiftConsumedFocusStacks.Value;
+        if (cfg.IsDamageLuckyEnabled.HasValue) state.IsDamageLuckyEnabled = cfg.IsDamageLuckyEnabled.Value;
+        if (cfg.IsDamageSuperLuckyEnabled.HasValue) state.IsDamageSuperLuckyEnabled = cfg.IsDamageSuperLuckyEnabled.Value;
+        if (cfg.IsMonsterFrostbitten.HasValue) state.IsMonsterFrostbitten = cfg.IsMonsterFrostbitten.Value;
+        if (cfg.IsMonsterParalyzed.HasValue) state.IsMonsterParalyzed = cfg.IsMonsterParalyzed.Value;
+        if (cfg.MonsterParalysisStacks.HasValue) state.MonsterParalysisStacks = cfg.MonsterParalysisStacks.Value;
+        if (cfg.MonsterArmor.HasValue) state.MonsterArmor = cfg.MonsterArmor.Value;
+        if (cfg.MonsterResistancePercent.HasValue) state.MonsterResistancePercent = cfg.MonsterResistancePercent.Value;
+        if (cfg.SpellBurstTriggersPerSecond.HasValue) state.SpellBurstTriggersPerSecond = cfg.SpellBurstTriggersPerSecond.Value;
+        if (cfg.IsNearEnemyCombat.HasValue) state.IsNearEnemyCombat = cfg.IsNearEnemyCombat.Value;
+        if (cfg.IsMonsterParalysisControl.HasValue) state.IsMonsterParalysisControl = cfg.IsMonsterParalysisControl.Value;
+        if (cfg.IsMonsterFrail.HasValue) state.IsMonsterFrail = cfg.IsMonsterFrail.Value;
+        if (cfg.IsMonsterFireInfiltration.HasValue) state.IsMonsterFireInfiltration = cfg.IsMonsterFireInfiltration.Value;
+        if (cfg.IsMonsterLightningInfiltration.HasValue) state.IsMonsterLightningInfiltration = cfg.IsMonsterLightningInfiltration.Value;
+        if (cfg.IsMonsterColdInfiltration.HasValue) state.IsMonsterColdInfiltration = cfg.IsMonsterColdInfiltration.Value;
+        if (cfg.IsCharacterSpellAggression.HasValue) state.IsCharacterSpellAggression = cfg.IsCharacterSpellAggression.Value;
+        if (cfg.IsCharacterAttackAggression.HasValue) state.IsCharacterAttackAggression = cfg.IsCharacterAttackAggression.Value;
+        if (cfg.IsCharacterFerocity.HasValue) state.IsCharacterFerocity = cfg.IsCharacterFerocity.Value;
+        if (cfg.IsCharacterProfane.HasValue) state.IsCharacterProfane = cfg.IsCharacterProfane.Value;
+        if (cfg.IsCharacterTorment.HasValue) state.IsCharacterTorment = cfg.IsCharacterTorment.Value;
+        if (cfg.IsCharacterFightingWill.HasValue) state.IsCharacterFightingWill = cfg.IsCharacterFightingWill.Value;
+        if (cfg.IsCharacterBlur.HasValue) state.IsCharacterBlur = cfg.IsCharacterBlur.Value;
+        if (cfg.IsCharacterBarrier.HasValue) state.IsCharacterBarrier = cfg.IsCharacterBarrier.Value;
     }
 
     private static EquipmentInstance? CreateEquipmentInstance(
@@ -771,6 +1075,79 @@ public static class BuildDataTransfer
         }
     }
 
+    private static MemorySlotSnapshot ToMemorySlotSnapshot(MemoryState memory)
+        => new()
+        {
+            Kind = (int)memory.Kind,
+            Rarity = memory.Rarity.ToString(),
+            BaseAffixId = memory.BaseAffix?.Definition.Id,
+            BaseRatio = memory.BaseAffix?.Ratio,
+            Inherent = ExportAffixArray(memory.InherentAffixes, MemoryRules.InherentAffixCount),
+            Random = ExportAffixArray(memory.RandomAffixes, MemoryRules.RandomAffixCount),
+            RevivalAffixId = memory.RevivalAffix?.Id,
+            RevivalRollValues = memory.RevivalAffix is null ? null : memory.RevivalAffixRollValues.ToList(),
+            BaseAttributeBonus20 = memory.HasBaseAttributeBonus20,
+        };
+
+    private static void ApplyMemorySlot(
+        MemoryState memory,
+        MemorySlotSnapshot memoryDto,
+        MemoryAffixLibrary memoryAffixes,
+        List<string> warnings,
+        string label)
+    {
+        MemoryRarity rarity = Enum.TryParse<MemoryRarity>(memoryDto.Rarity, ignoreCase: true, out MemoryRarity parsedRarity)
+            && Enum.IsDefined(parsedRarity)
+            ? parsedRarity
+            : MemoryRarity.Rare;
+        memory.SetRarity(rarity);
+
+        if (memoryDto.BaseAttributeBonus20)
+        {
+            if (MemoryRules.CanHaveBaseAttributeBonus(rarity))
+            {
+                memory.SetBaseAttributeBonus20(true);
+            }
+            else
+            {
+                warnings.Add($"追忆「{label}」为 {rarity.DisplayName()} 品质，不可获得 +{MemoryRules.BaseAttributeBonusPercent}% 基础属性加成，已忽略。");
+            }
+        }
+
+        if (!string.IsNullOrEmpty(memoryDto.BaseAffixId))
+        {
+            MemoryAffixDefinition? baseDef = memoryAffixes.Find(memoryDto.BaseAffixId);
+            if (baseDef is { Slot: MemoryAffixSlot.Base })
+            {
+                memory.SetBaseAffix(baseDef);
+                if (memoryDto.BaseRatio.HasValue)
+                {
+                    memory.SetAffixRoll(MemoryAffixSlot.Base, 0, memoryDto.BaseRatio.Value);
+                }
+            }
+            else
+            {
+                warnings.Add($"追忆「{label}」未找到基础词条 {memoryDto.BaseAffixId}，已跳过。");
+            }
+        }
+
+        ApplyMemoryArray(memory, MemoryAffixSlot.Inherent, memoryDto.Inherent, memoryAffixes, warnings, memory.Kind);
+        ApplyMemoryArray(memory, MemoryAffixSlot.Random, memoryDto.Random, memoryAffixes, warnings, memory.Kind);
+
+        if (!string.IsNullOrWhiteSpace(memoryDto.RevivalAffixId))
+        {
+            MemoryRevivalAffixDefinition? revival = MemoryRevivalDatabase.Default.Find(memoryDto.RevivalAffixId);
+            if (revival is null)
+            {
+                warnings.Add($"追忆「{label}」未找到复苏词缀 {memoryDto.RevivalAffixId}，已跳过。");
+            }
+            else
+            {
+                memory.SetRevivalAffix(revival, memoryDto.RevivalRollValues);
+            }
+        }
+    }
+
     private static void ApplyMemoryArray(
         MemoryState memory,
         MemoryAffixSlot slotType,
@@ -797,6 +1174,14 @@ public static class BuildDataTransfer
             if (def is null || def.Slot != slotType)
             {
                 warnings.Add($"追忆「{kind.DisplayName()}」{slotType.ShortLabel()}第 {i + 1} 槽词缀 {id} 不存在或类型不符，已跳过。");
+                continue;
+            }
+
+            // 同一追忆的 2 条固有 + 2 条随机词缀不可出现两条同类型词缀（基础词条不参与）
+            string? occupied = memory.FindAffixOccupiedSlotLabel(def, slotType, i);
+            if (occupied is not null)
+            {
+                warnings.Add($"追忆「{kind.DisplayName()}」{slotType.ShortLabel()}第 {i + 1} 槽词缀「{def.Name}」与{occupied}同类型，已跳过。");
                 continue;
             }
 
@@ -868,6 +1253,121 @@ public sealed class BuildDataSnapshot
     public EquipmentSnapshot Equipment { get; set; } = new();
     public SkillSnapshot Skills { get; set; } = new();
     public TalentSnapshot Talents { get; set; } = new();
+
+    /// <summary>配置页战斗状态（祝福勾选与层数、神赐消耗聚能层数、冻伤/麻痹/幸运、近处作战等）；旧模板无此字段时导入不改动配置。</summary>
+    public ConfigurationSnapshot? Configuration { get; set; }
+
+    /// <summary>神格棋盘已放置石板与词条选择；为 null（旧模板）时不改动当前棋盘，非 null（含空列表）时清空后恢复。</summary>
+    public List<DivinityPlacedSlateSnapshot>? DivinitySlates { get; set; }
+
+    /// <summary>契灵（宠物）3 个战斗槽位、升阶档位与宿命安装；为 null 时不改动当前契灵，非 null 时清空后恢复。</summary>
+    public List<PactSpiritSlotSnapshot>? PactSpirits { get; set; }
+
+    /// <summary>异度棱镜 / 逆像实例与校准词缀；为 null 时保持原有导入行为（卸下棱镜），非 null 时恢复。</summary>
+    public List<PrismInstanceSnapshot>? Prisms { get; set; }
+}
+
+public sealed class DivinityPlacedSlateSnapshot
+{
+    public string InstanceId { get; set; } = string.Empty;
+    public DivinitySlateKind Kind { get; set; }
+    public string SlateId { get; set; } = string.Empty;
+    public string DisplayName { get; set; } = string.Empty;
+    public string Icon { get; set; } = string.Empty;
+    public string ShapeId { get; set; } = string.Empty;
+    public string ShapeName { get; set; } = string.Empty;
+    public List<DivinityBoardCell> ShapeCells { get; set; } = new();
+    public int AnchorRow { get; set; }
+    public int AnchorColumn { get; set; }
+    public List<string> EffectLines { get; set; } = new();
+    public int? EffectCap { get; set; }
+    public string CategoryId { get; set; } = string.Empty;
+    public List<DivinityAffixReferenceSnapshot?> Selections { get; set; } = new();
+}
+
+public sealed class DivinityAffixReferenceSnapshot
+{
+    public string Id { get; set; } = string.Empty;
+    public string Text { get; set; } = string.Empty;
+    public DivinitySlateTalentKind? TalentKind { get; set; }
+    public NetherKingDivinityAffixKind? NetherKind { get; set; }
+    public int? Cap { get; set; }
+    public int? CoreLevel { get; set; }
+    public DivinityCopyDirection? CopyDirection { get; set; }
+    public string SourceLabel { get; set; } = string.Empty;
+}
+
+public sealed class PactSpiritSlotSnapshot
+{
+    public int SlotIndex { get; set; }
+    public string? PactSpiritId { get; set; }
+    public int AscensionRank { get; set; } = 3;
+    public string? UndeterminedFateId { get; set; }
+    public List<PactSpiritNodeDestinySnapshot> NodeDestinies { get; set; } = new();
+    public List<PactSpiritExtraDestinySnapshot> ExtraDestinies { get; set; } = new();
+}
+
+public sealed class PactSpiritNodeDestinySnapshot
+{
+    public int NodeIndex { get; set; }
+    public string DestinyId { get; set; } = string.Empty;
+}
+
+public sealed class PactSpiritExtraDestinySnapshot
+{
+    /// <summary>扩展命运槽位索引（0 基，对应 ExtraFateSlots 下标）。</summary>
+    public int ExtraIndex { get; set; }
+
+    public string DestinyId { get; set; } = string.Empty;
+}
+
+public sealed class PrismInstanceSnapshot
+{
+    public bool IsInverse { get; set; }
+    public string DefinitionId { get; set; } = string.Empty;
+    public bool IsInstalled { get; set; }
+    public int? BoardSlotNumber { get; set; }
+    public string? NodeId { get; set; }
+    public int PrismColumn { get; set; }
+    public int PrismRow { get; set; }
+    public List<string?> AffixIds { get; set; } = new();
+}
+
+/// <summary>
+/// 配置页状态快照：字段全部可空，便于 JSON 只提供部分字段时按字段增量恢复；为 null 的字段不写入 BuildState。
+/// </summary>
+public sealed class ConfigurationSnapshot
+{
+    public bool? IsFocusBlessingEnabled { get; set; }
+    public int? FocusBlessingStacks { get; set; }
+    public bool? IsTenacityBlessingEnabled { get; set; }
+    public int? TenacityBlessingStacks { get; set; }
+    public bool? IsAgilityBlessingEnabled { get; set; }
+    public int? AgilityBlessingStacks { get; set; }
+    public bool? IsDivineGiftEnabled { get; set; }
+    public int? DivineGiftConsumedFocusStacks { get; set; }
+    public bool? IsDamageLuckyEnabled { get; set; }
+    public bool? IsDamageSuperLuckyEnabled { get; set; }
+    public bool? IsMonsterFrostbitten { get; set; }
+    public bool? IsMonsterParalyzed { get; set; }
+    public int? MonsterParalysisStacks { get; set; }
+    public double? MonsterArmor { get; set; }
+    public double? MonsterResistancePercent { get; set; }
+    public double? SpellBurstTriggersPerSecond { get; set; }
+    public bool? IsNearEnemyCombat { get; set; }
+    public bool? IsMonsterParalysisControl { get; set; }
+    public bool? IsMonsterFrail { get; set; }
+    public bool? IsMonsterFireInfiltration { get; set; }
+    public bool? IsMonsterLightningInfiltration { get; set; }
+    public bool? IsMonsterColdInfiltration { get; set; }
+    public bool? IsCharacterSpellAggression { get; set; }
+    public bool? IsCharacterAttackAggression { get; set; }
+    public bool? IsCharacterFerocity { get; set; }
+    public bool? IsCharacterProfane { get; set; }
+    public bool? IsCharacterTorment { get; set; }
+    public bool? IsCharacterFightingWill { get; set; }
+    public bool? IsCharacterBlur { get; set; }
+    public bool? IsCharacterBarrier { get; set; }
 }
 
 public sealed class CharacterSnapshot
@@ -876,6 +1376,39 @@ public sealed class CharacterSnapshot
     public int Level { get; set; } = BuildState.DefaultCharacterLevel;
     public List<string> SelectedTraitIds { get; set; } = new();
     public List<MemorySlotSnapshot> Memories { get; set; } = new();
+
+    /// <summary>追忆复苏基础特性追忆（0 号槽；[人造月亮] 词条，缺失表示未启用追忆复苏）。</summary>
+    public MemorySlotSnapshot? BaseTraitMemory { get; set; }
+
+    /// <summary>狂人·怒火怒气值（0 ~ 100，默认 100）。</summary>
+    public double Rage { get; set; } = BuildState.BaseMaxRage;
+
+    /// <summary>是否处于暴气状态（默认 true）。</summary>
+    public bool IsBerserk { get; set; } = true;
+
+    /// <summary>狂人2·怒影：当前已损生命百分比（0 ~ 99）。</summary>
+    public double MissingLifePercent { get; set; }
+
+    /// <summary>狂人2·怒影：本次暴气已持续秒数。</summary>
+    public double BerserkElapsedSeconds { get; set; }
+
+    /// <summary>狂人2·怒影：最近 4 秒内获得的怒气。</summary>
+    public double RecentRageGained { get; set; }
+
+    /// <summary>配置项：当前偏斜层数。</summary>
+    public int DeflectionStacks { get; set; }
+
+    /// <summary>配置项：当前强硬层数。</summary>
+    public int FortitudeStacks { get; set; }
+
+    /// <summary>配置项：是否停止移动。</summary>
+    public bool IsStationary { get; set; }
+
+    /// <summary>配置项·英雄独立变量：是否手动覆盖枪3有效升温层数。</summary>
+    public bool UseManualHeat { get; set; }
+
+    /// <summary>配置项·英雄独立变量：手动有效升温层数。</summary>
+    public double ManualHeatStacks { get; set; }
 }
 
 public sealed class MemorySlotSnapshot
@@ -886,6 +1419,15 @@ public sealed class MemorySlotSnapshot
     public double? BaseRatio { get; set; }
     public List<MemoryAffixEntrySnapshot?>? Inherent { get; set; }
     public List<MemoryAffixEntrySnapshot?>? Random { get; set; }
+
+    /// <summary>该追忆装配的追忆复苏词缀 id（对应具体 T 阶的 modifierId）；空表示未装配。</summary>
+    public string? RevivalAffixId { get; set; }
+
+    /// <summary>复苏词缀各数值区间的 roll 值（与区间顺序对齐；为空时默认满值）。</summary>
+    public List<double>? RevivalRollValues { get; set; }
+
+    /// <summary>稀有 / 至臻追忆概率获得的 +20% 基础属性加成（直接计入该追忆基础词条数值）。</summary>
+    public bool BaseAttributeBonus20 { get; set; }
 }
 
 public sealed class MemoryAffixEntrySnapshot

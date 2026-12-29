@@ -1,0 +1,249 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using TorchlightBuild.Core.Skills;
+
+namespace TorchlightBuild.Core.Calculation;
+
+/// <summary>
+/// 当前所选主技能挂载辅助技能的增伤与投射物数量快照（仅作用于当前主技能，不进入全局词缀列表，避免其他技能行辅助污染或被光环二次放大）。
+/// </summary>
+public sealed record SupportDamageResult(
+    double[] ElementExtraFactors,
+    IReadOnlyList<IReadOnlyList<StatAffixContribution>> ElementExtraContributions,
+    double[] ElementNormalPercents,
+    IReadOnlyList<IReadOnlyList<StatAffixContribution>> ElementNormalContributions,
+    double ProjectileCountBonus,
+    IReadOnlyList<StatAffixContribution> ProjectileCountContributions)
+{
+    public static SupportDamageResult Empty { get; } = CreateEmpty();
+
+    private static SupportDamageResult CreateEmpty()
+        => new(
+            new[] { 1.0, 1.0, 1.0, 1.0, 1.0 },
+            new IReadOnlyList<StatAffixContribution>[5].Select(_ => (IReadOnlyList<StatAffixContribution>)Array.Empty<StatAffixContribution>()).ToArray(),
+            new double[5],
+            new IReadOnlyList<StatAffixContribution>[5].Select(_ => (IReadOnlyList<StatAffixContribution>)Array.Empty<StatAffixContribution>()).ToArray(),
+            0,
+            Array.Empty<StatAffixContribution>());
+}
+
+/// <summary>
+/// 当前选中主技能挂载辅助技能的效果解析（辅助列表已在外层按辅助实际等级经 SkillLevelResolver 解析，TextAt 读取对应等级数值）：
+/// <list type="bullet">
+///   <item>「被辅助技能额外 +X% 伤害」（含 Lv.21+ 无加号写法「额外 30.5% 伤害」与带标签如「法术伤害 / 投射物伤害」）按辅助各自独立额外乘区叠乘，
+///         并复用标签适用性判定只作用于当前主技能适用的元素。</item>
+///   <item>辅助的非额外伤害提高计入对应元素普通增伤百分点。</item>
+///   <item>「被辅助技能 +N 投射物数量」（如散射 +2）解析为投射物数量固定增量，交由投射物数量行统一做上限/固定值封顶。</item>
+///   <item>条件分句：含「对被诅咒」需参数 hasCurseSource 为 true 才计入；含「近处」需参数 isNearEnemy 为 true。
+///         形态说明（「以法术纠缠的形式释放」）、无法辅助列表、安装位置限制等说明行不折算为数值。</item>
+/// </list>
+/// </summary>
+public static class SupportDamageResolver
+{
+    private const string NumAlternation =
+        @"(?:\(\s*(?<lo>[+-]?\d+(?:\.\d+)?)\s*[-~–—]\s*(?<hi>[+-]?\d+(?:\.\d+)?)\s*\)|(?<num>[+-]?\d+(?:\.\d+)?))";
+
+    private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(1);
+
+    private static readonly Regex SupportDamagePercentRegex = new(
+        @"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*(?<pct>%)\s*(?<label>[\u4e00-\u9fff]*伤害)(?![\u4e00-\u9fff])",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    private static readonly Regex SupportProjectileCountRegex = new(
+        @"(?:(?<outer>[+-])\s*)?(?<n>\d+)\s*投射物数量",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    public static SupportDamageResult Resolve(
+        IReadOnlyList<(Skill Support, int Level)>? supports,
+        Skill? selectedSkill,
+        bool hasCurseSource,
+        bool isNearEnemy,
+        int activeTangleCount = 1,
+        bool isTangleSkill = false)
+    {
+        if (supports is null || supports.Count == 0 || selectedSkill is null)
+        {
+            return SupportDamageResult.Empty;
+        }
+
+        bool isAttack = OutputRowVisibility.IsAttackSkill(selectedSkill);
+        var extraFactors = new[] { 1.0, 1.0, 1.0, 1.0, 1.0 };
+        var extraContribs = new List<StatAffixContribution>[BasicFlatElements.Count];
+        var normalPercents = new double[BasicFlatElements.Count];
+        var normalContribs = new List<StatAffixContribution>[BasicFlatElements.Count];
+        for (int e = 0; e < BasicFlatElements.Count; e++)
+        {
+            extraContribs[e] = new List<StatAffixContribution>();
+            normalContribs[e] = new List<StatAffixContribution>();
+        }
+
+        double projectileCountBonus = 0;
+        var projectileContribs = new List<StatAffixContribution>();
+
+        foreach ((Skill support, int level) in supports)
+        {
+            int safeLevel = Math.Max(1, level);
+            string text = support.TextAt(safeLevel);
+            foreach (string rawLine in text.Split('\n'))
+            {
+                string line = rawLine.Trim();
+                if (line.Length == 0 || line.EndsWith('：') || line.EndsWith(':')
+                    || line.Contains("无法辅助", StringComparison.Ordinal)
+                    || line.Contains("该技能只能", StringComparison.Ordinal)
+                    || line.Contains("被辅助技能以", StringComparison.Ordinal)
+                    || line.Contains("失去该", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                if ((line.Contains("对被诅咒", StringComparison.Ordinal) && !hasCurseSource)
+                    || (line.Contains("近处", StringComparison.Ordinal) && !isNearEnemy))
+                {
+                    continue;
+                }
+
+                bool perActiveTangle = TangleResolver.IsPerActiveTangleSegment(line);
+                if (perActiveTangle && activeTangleCount <= 0)
+                {
+                    continue;
+                }
+
+                StatAffixContribution MakeContribution(StatAffixContributionKind kind, double value)
+                    => new(
+                        "技能", $"辅助 · {support.Name}", "辅助", "辅助效果",
+                        perActiveTangle ? $"Lv.{safeLevel} · {activeTangleCount} 个纠缠" : $"Lv.{safeLevel}",
+                        support.Name, line, kind, value, 1);
+
+                foreach (Match m in SupportDamagePercentRegex.Matches(line))
+                {
+                    string label = m.Groups["label"].Value;
+                    if (label.Contains("暴击伤害", StringComparison.Ordinal)
+                        || label.Contains("双倍伤害", StringComparison.Ordinal)
+                        || label.Contains("召唤物", StringComparison.Ordinal)
+                        || label.Contains("魔灵", StringComparison.Ordinal)
+                        || label.Contains("持续", StringComparison.Ordinal)
+                        || label.Contains("受到", StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    string numText = m.Groups["hi"].Success ? m.Groups["hi"].Value : m.Groups["num"].Value;
+                    if (!double.TryParse(numText, NumberStyles.Float, CultureInfo.InvariantCulture, out double value))
+                    {
+                        continue;
+                    }
+
+                    if (m.Groups["outer"].Value == "-") value = -Math.Abs(value);
+                    if (perActiveTangle) value *= activeTangleCount;
+                    if (value == 0) continue;
+
+                    if (!AffixStatCalculator.ExtraDamageLabelApplies(label, selectedSkill, isAttack, out bool[] elementMask, isTangleSkill))
+                    {
+                        continue;
+                    }
+
+                    bool isExtra = ExtraKeywordMatcher.IsExtra(line, m);
+                    for (int e = 0; e < BasicFlatElements.Count; e++)
+                    {
+                        if (!elementMask[e]) continue;
+                        if (isExtra)
+                        {
+                            extraFactors[e] *= Math.Max(0, 1 + value / 100.0);
+                            extraContribs[e].Add(MakeContribution(StatAffixContributionKind.Extra, value));
+                        }
+                        else
+                        {
+                            normalPercents[e] += value;
+                            normalContribs[e].Add(MakeContribution(StatAffixContributionKind.Percent, value));
+                        }
+                    }
+                }
+
+                if (line.Contains("投射物数量", StringComparison.Ordinal)
+                    && line.Contains("被辅助技能", StringComparison.Ordinal)
+                    && !line.Contains("穿透", StringComparison.Ordinal)
+                    && !line.Contains("分裂", StringComparison.Ordinal)
+                    && !line.Contains("上限", StringComparison.Ordinal)
+                    && !line.Contains("固定", StringComparison.Ordinal)
+                    && !line.Contains("不受", StringComparison.Ordinal))
+                {
+                    Match pm = SupportProjectileCountRegex.Match(line);
+                    if (pm.Success
+                        && double.TryParse(pm.Groups["n"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double count)
+                        && count != 0)
+                    {
+                        if (pm.Groups["outer"].Value == "-") count = -Math.Abs(count);
+                        projectileCountBonus += count;
+                        projectileContribs.Add(MakeContribution(StatAffixContributionKind.Flat, count));
+                    }
+                }
+            }
+        }
+
+        var factorsReadOnly = new IReadOnlyList<StatAffixContribution>[BasicFlatElements.Count];
+        var normalReadOnly = new IReadOnlyList<StatAffixContribution>[BasicFlatElements.Count];
+        for (int e = 0; e < BasicFlatElements.Count; e++)
+        {
+            factorsReadOnly[e] = extraContribs[e];
+            normalReadOnly[e] = normalContribs[e];
+            if (double.IsNaN(extraFactors[e]) || double.IsInfinity(extraFactors[e])) extraFactors[e] = 1.0;
+        }
+
+        return new SupportDamageResult(
+            extraFactors, factorsReadOnly, normalPercents, normalReadOnly, projectileCountBonus, projectileContribs);
+    }
+
+    /// <summary>
+    /// 光环行挂载辅助对「光环效果」的提升：「被辅助技能 ±X% 光环效果」普通提高合计与普通额外乘区。
+    /// 供光环分组在构建时并入专属光环效果放大（只作用于该光环，不影响其他光环）。
+    /// </summary>
+    public static (double NormalPercent, double ExtraFactor) ResolveAuraSupportEffect(
+        SkillLoadout loadout, int passiveRow, IReadOnlyList<SkillLevelBonusSource> levelSources)
+    {
+        ArgumentNullException.ThrowIfNull(loadout);
+        double normal = 0;
+        double extra = 1.0;
+        string fullTextPattern = @"被辅助技能[^，,。；;\n]{0,12}?%?\s*(?<num>[+-]?\d+(?:\.\d+)?)\s*%\s*光环效果";
+        var regex = new Regex(fullTextPattern, RegexOptions.CultureInvariant, RegexTimeout);
+
+        for (int slot = 0; slot < SkillLoadout.SupportSlotCount; slot++)
+        {
+            string? supportId = loadout.GetSupport(isPassive: true, passiveRow, slot);
+            if (supportId is null || SkillDatabase.Default.Find(supportId) is not { } support)
+            {
+                continue;
+            }
+
+            int baseLevel = loadout.GetSupportLevel(isPassive: true, passiveRow, slot);
+            int level = SkillLevelResolver.Resolve(support, baseLevel, allSources: levelSources).EffectiveLevel;
+            foreach (string rawLine in support.TextAt(level).Split('\n'))
+            {
+                string line = rawLine.Trim();
+                if (!line.Contains("光环效果", StringComparison.Ordinal) || !line.Contains("被辅助技能", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                Match m = regex.Match(line);
+                if (!m.Success || !double.TryParse(m.Groups["num"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double value) || value == 0)
+                {
+                    continue;
+                }
+
+                // 判断「额外」：单行光环效果分句中出现「额外」即归入额外乘区（「被辅助技能额外 +10% 光环效果」）
+                bool isExtra = line.Contains("额外", StringComparison.Ordinal);
+
+                if (isExtra)
+                {
+                    extra *= Math.Max(0, 1 + value / 100.0);
+                }
+                else
+                {
+                    normal += value;
+                }
+            }
+        }
+
+        return (normal, extra);
+    }
+}

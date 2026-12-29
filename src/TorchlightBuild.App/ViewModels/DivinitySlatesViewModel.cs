@@ -7,7 +7,7 @@ namespace TorchlightBuild.App.ViewModels;
 
 /// <summary>
 /// 「神格摆放」：24 格【新神的造像】棋盘。
-/// 选择区为「大类 → 天赋 / 种类 / 类型 → 形状」级联下拉；放置后可点击棋盘石板移除或编辑词条。
+/// 选择区为「大类 → 天赋 / 种类 / 类型」级联下拉，形状改为点击按钮弹出图形卡片（格子示意图 + 旋转图标）选择；放置后可点击棋盘石板移除或编辑词条。
 /// 神格词条数据来自 DivinitySlateDatabase（非传奇 / 核心天赋）与 NetherKingDivinityDatabase（冥王 116 条）。
 /// </summary>
 public sealed class DivinitySlatesViewModel : ObservableObject
@@ -62,6 +62,9 @@ public sealed class DivinitySlatesViewModel : ObservableObject
     private bool _isAffixSummaryExpanded;
     private IReadOnlyList<DivinityEquippedSlateGroupViewModel> _affixSummaryGroups = Array.Empty<DivinityEquippedSlateGroupViewModel>();
     private string _affixSummaryEmptyText = "尚未装备神格石板。";
+
+    private bool _isShapePickerOpen;
+    private IReadOnlyList<DivinityShapeOptionCardViewModel> _shapeCards = Array.Empty<DivinityShapeOptionCardViewModel>();
 
     private bool _isActionModalOpen;
     private DivinityPlacedSlate? _actionPlacement;
@@ -119,6 +122,8 @@ public sealed class DivinitySlatesViewModel : ObservableObject
         OpenAffixEditorCommand = new RelayCommand(OpenAffixEditor, () => ActionCanEditAffixes);
         CloseAffixEditorCommand = new RelayCommand(CloseAffixEditor);
         ClearActiveAffixSlotCommand = new RelayCommand(ClearActiveAffixSlot);
+        OpenShapePickerCommand = new RelayCommand(OpenShapePicker);
+        CloseShapePickerCommand = new RelayCommand(CloseShapePicker);
         InstallAffixCommand = new RelayCommand(parameter =>
         {
             if (parameter is DivinityAffixChoiceViewModel choice)
@@ -188,11 +193,35 @@ public sealed class DivinitySlatesViewModel : ObservableObject
 
             if (SetProperty(ref _selectedShape, value))
             {
+                RefreshShapeCardSelection();
                 RebuildSelectedInfo();
                 RefreshBoardCells();
             }
         }
     }
+
+    /// <summary>形状选择弹窗是否打开（点击形状按钮弹出图形卡片列表，替代原下拉框）。</summary>
+    public bool IsShapePickerOpen
+    {
+        get => _isShapePickerOpen;
+        private set => SetProperty(ref _isShapePickerOpen, value);
+    }
+
+    /// <summary>弹窗内的形状卡片（含格子示意图与石板图标）。</summary>
+    public IReadOnlyList<DivinityShapeOptionCardViewModel> ShapeCards
+    {
+        get => _shapeCards;
+        private set => SetProperty(ref _shapeCards, value);
+    }
+
+    public string ShapePickerTitle => $"选择神格形状 · {_selectedCategory.DisplayText}";
+
+    public string ShapePickerSubtitle =>
+        $"{(_selectedSubtype is null ? string.Empty : _selectedSubtype.DisplayText + " · ")}共 {ShapeCards.Count} 种形状可选";
+
+    public RelayCommand OpenShapePickerCommand { get; }
+
+    public RelayCommand CloseShapePickerCommand { get; }
 
     public string SubtypeLabel => _selectedCategory.Value switch
     {
@@ -369,7 +398,7 @@ public sealed class DivinitySlatesViewModel : ObservableObject
 
     public string AffixSummaryEmptyText => _affixSummaryEmptyText;
 
-    public string AffixSummaryHintText => "含复制效果：核心天赋不可复制；复制后达到神格生效上限的词条仍显示，但标记为已复制但无效。";
+    public string AffixSummaryHintText => "点击卡片右上角「编辑词条」会弹出与左侧棋盘一致的词条编辑弹窗进行修改。含复制效果：核心天赋不可复制；复制后达到神格生效上限的词条仍显示，但标记为已复制但无效。";
 
     // ==================== 词条编辑弹窗 ====================
 
@@ -575,6 +604,88 @@ public sealed class DivinitySlatesViewModel : ObservableObject
         _selectedShape = options.Count > defaultIndex ? options[defaultIndex] : options.FirstOrDefault();
         OnPropertyChanged(nameof(ShapeOptions));
         OnPropertyChanged(nameof(SelectedShape));
+        RebuildShapeCards();
+        OnPropertyChanged(nameof(ShapePickerTitle));
+        OnPropertyChanged(nameof(ShapePickerSubtitle));
+    }
+
+    private void RebuildShapeCards()
+    {
+        Brush tileBackground = DivinitySlatePalette.EmptyBackground;
+        Brush tileBorder = DivinitySlatePalette.EmptyBorder;
+        ImageSource? typeIcon = null;
+
+        switch (_selectedCategory.Value)
+        {
+            case DivinitySlateKind.NonLegendary when _selectedSubtype?.Value is DivinitySlateTypeDefinition type:
+                tileBackground = DivinitySlatePalette.BackgroundBrush(DivinitySlateKind.NonLegendary, type.Id);
+                tileBorder = DivinitySlatePalette.BorderBrush(DivinitySlateKind.NonLegendary, type.Id);
+                typeIcon = AssetImages.DivinitySlateIcon(type.Icon);
+                break;
+            case DivinitySlateKind.Legendary when _selectedSubtype?.Value is DivinityLegendarySlateDefinition slate:
+                tileBackground = DivinitySlatePalette.BackgroundBrush(DivinitySlateKind.Legendary, "legendary");
+                tileBorder = DivinitySlatePalette.BorderBrush(DivinitySlateKind.Legendary, "legendary");
+                typeIcon = AssetImages.DivinitySlateIcon(slate.Icon);
+                break;
+            case DivinitySlateKind.NetherKing when _selectedSubtype?.Value is DivinityNetherKingTypeSummary summary:
+                tileBackground = DivinitySlatePalette.BackgroundBrush(DivinitySlateKind.NetherKing, summary.Id);
+                tileBorder = DivinitySlatePalette.BorderBrush(DivinitySlateKind.NetherKing, summary.Id);
+                typeIcon = AssetImages.DivinityIcon(summary.Icon);
+                break;
+        }
+
+        var cards = new List<DivinityShapeOptionCardViewModel>(_shapeOptions.Count);
+        foreach (DivinitySelectOptionViewModel option in _shapeOptions)
+        {
+            if (option.Value is not DivinitySlateShape shape)
+            {
+                continue;
+            }
+
+            ImageSource? icon = typeIcon;
+            if (_selectedCategory.Value is DivinitySlateKind.NonLegendary
+                && _selectedSubtype?.Value is DivinitySlateTypeDefinition type
+                && type.Shapes.FirstOrDefault(s =>
+                    s.ShapeId == shape.Id || shape.Id.StartsWith(s.ShapeId + "_r", StringComparison.Ordinal)) is DivinitySlateBaseShape baseShape
+                && !string.IsNullOrEmpty(baseShape.Icon))
+            {
+                icon = AssetImages.DivinitySlateIcon(baseShape.Icon);
+            }
+
+            cards.Add(new DivinityShapeOptionCardViewModel(
+                option, shape, icon, tileBackground, tileBorder, ChooseShapeCard));
+        }
+
+        ShapeCards = cards;
+        RefreshShapeCardSelection();
+    }
+
+    private void RefreshShapeCardSelection()
+    {
+        foreach (DivinityShapeOptionCardViewModel card in ShapeCards)
+        {
+            card.IsSelected = ReferenceEquals(card.Option, _selectedShape);
+        }
+    }
+
+    private void OpenShapePicker()
+    {
+        if (_shapeOptions.Count == 0)
+        {
+            return;
+        }
+
+        IsShapePickerOpen = true;
+        RefreshShapeCardSelection();
+    }
+
+    private void CloseShapePicker() => IsShapePickerOpen = false;
+
+    private void ChooseShapeCard(DivinitySelectOptionViewModel option)
+    {
+        SelectedShape = option;
+        IsShapePickerOpen = false;
+        StatusText = $"已选择形状：{option.DisplayText}（点击棋盘黑色空格放置）。";
     }
 
     private void RebuildSelectedInfo()
@@ -701,7 +812,7 @@ public sealed class DivinitySlatesViewModel : ObservableObject
     /// <summary>鼠标按住已放置石板时进入拖动；空格的点击仍交给原有放置逻辑。</summary>
     public bool BeginSlateDrag(int row, int column)
     {
-        if (_isActionModalOpen || _isAffixEditorOpen)
+        if (_isActionModalOpen || _isAffixEditorOpen || _isShapePickerOpen)
         {
             return false;
         }
@@ -1077,6 +1188,7 @@ public sealed class DivinitySlatesViewModel : ObservableObject
         _actionPlacement = null;
         _isAffixEditorOpen = false;
         _editingPlacement = null;
+        IsShapePickerOpen = false;
         StatusText = "棋盘已清空。";
         OnPropertyChanged(nameof(IsActionModalOpen));
         OnPropertyChanged(nameof(IsAffixEditorOpen));
@@ -1122,10 +1234,15 @@ public sealed class DivinitySlatesViewModel : ObservableObject
 
     private DivinityBoardAffixResolution BuildAffixResolution()
     {
-        // 把页面词条选择镜像到共享的 BuildState，供「计算」页汇总神格词缀
+        // 把页面词条选择镜像到共享的 BuildState，供「计算」页汇总神格词缀；
+        // 仅同步页面已管理的石板（导入后未在页面初始化 _affixSelections 的石板保留 state 中的选择，避免空列表覆盖）
         foreach (DivinityPlacedSlate placement in Board.Placements)
         {
-            List<DivinityAffixChoiceViewModel?> choices = GetSelections(placement.InstanceId);
+            if (!_affixSelections.TryGetValue(placement.InstanceId, out List<DivinityAffixChoiceViewModel?>? choices))
+            {
+                continue;
+            }
+
             for (int i = 0; i < choices.Count; i++)
             {
                 _state.DivinitySlates.SetSelection(placement.InstanceId, i, choices[i]?.ToReference());
@@ -1133,6 +1250,80 @@ public sealed class DivinitySlatesViewModel : ObservableObject
         }
 
         return _state.DivinitySlates.Resolve();
+    }
+
+    /// <summary>导入配置或外部修改共享状态后调用：从 <see cref="BuildState.DivinitySlates"/> 重建页面词条选择缓存与棋盘显示。</summary>
+    public void ReloadFromState()
+    {
+        _isAffixEditorOpen = false;
+        _editingPlacement = null;
+        _affixSlots = Array.Empty<DivinitySlateAffixSlotViewModel>();
+        _activeAffixSlot = null;
+        _affixCandidates = Array.Empty<DivinityAffixChoiceViewModel>();
+        _isActionModalOpen = false;
+        _actionPlacement = null;
+        _actionAffixLines = Array.Empty<DivinityAffixLineViewModel>();
+        IsShapePickerOpen = false;
+        ActionMessage = string.Empty;
+
+        var talentLookup = _database.NonLegendaryTalents
+            .Concat(_database.ExtraTalents)
+            .Concat(_database.CoreTalents)
+            .GroupBy(t => t.Id, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+
+        _affixSelections.Clear();
+        foreach (DivinityPlacedSlate placement in Board.Placements)
+        {
+            List<DivinityAffixReference?> references = _state.DivinitySlates.GetSelections(placement.InstanceId);
+            int count = Math.Max(RulesFor(placement).Count, references.Count);
+            var list = new List<DivinityAffixChoiceViewModel?>(count);
+            for (int i = 0; i < count; i++)
+            {
+                list.Add(i < references.Count ? ChoiceFromReference(references[i], talentLookup) : null);
+            }
+
+            _affixSelections[placement.InstanceId] = list;
+        }
+
+        OnPropertyChanged(nameof(IsAffixEditorOpen));
+        OnPropertyChanged(nameof(IsActionModalOpen));
+        OnPropertyChanged(nameof(AffixSlots));
+        OnPropertyChanged(nameof(ActiveAffixSlot));
+        OnPropertyChanged(nameof(AffixCandidates));
+        OnPropertyChanged(nameof(ActionAffixLines));
+        OnPropertyChanged(nameof(HasActionAffixLines));
+        _affixSummaryGroups = Array.Empty<DivinityEquippedSlateGroupViewModel>();
+        RefreshBoardCells();
+        StatusText = Board.PlacementCount > 0 ? $"已同步棋盘上的 {Board.PlacementCount} 块石板及其词条。" : "棋盘当前为空。";
+    }
+
+    private DivinityAffixChoiceViewModel? ChoiceFromReference(
+        DivinityAffixReference? reference,
+        IReadOnlyDictionary<string, DivinitySlateTalentDefinition> talentLookup)
+    {
+        if (reference is null)
+        {
+            return null;
+        }
+
+        if (reference.CopyDirection is { } direction)
+        {
+            return new DivinityAffixChoiceViewModel(
+                direction,
+                string.IsNullOrWhiteSpace(reference.SourceLabel) ? "复制方向" : reference.SourceLabel,
+                reference.Text);
+        }
+
+        if (reference.IsNetherKing)
+        {
+            NetherKingDivinityAffixDefinition? nether = _netherDatabase.FindAffix(reference.Id);
+            return nether is not null ? new DivinityAffixChoiceViewModel(nether) : null;
+        }
+
+        return talentLookup.TryGetValue(reference.Id, out DivinitySlateTalentDefinition? talent)
+            ? new DivinityAffixChoiceViewModel(talent)
+            : null;
     }
 
     private void NotifyBoardChanged() => _state.NotifyDivinitySlatesChanged();
@@ -1244,7 +1435,12 @@ public sealed class DivinitySlatesViewModel : ObservableObject
                 $"{placement.Kind.ShortName()} · {placement.Shape.Name}",
                 ActionPlacementIcon(placement),
                 lines,
-                lines.Count > 0 ? string.Empty : AffixEmptyTextForPlacement(placement)));
+                lines.Count > 0 ? string.Empty : AffixEmptyTextForPlacement(placement),
+                placement,
+                RulesFor(placement).Count > 0,
+                group => OpenAffixEditorForPlacement(group.Placement),
+                RemoveSummaryPlacement,
+                BuildJudgmentOptionsForPlacement(placement)));
         }
 
         _affixSummaryGroups = groups;
@@ -1254,16 +1450,102 @@ public sealed class DivinitySlatesViewModel : ObservableObject
         OnPropertyChanged(nameof(AffixSummaryGroups));
         OnPropertyChanged(nameof(HasAffixSummaryGroups));
         OnPropertyChanged(nameof(AffixSummaryEmptyText));
+        OnPropertyChanged(nameof(AffixSummaryHintText));
     }
 
-    private void OpenAffixEditor()
+    private void RemoveSummaryPlacement(DivinityEquippedSlateGroupViewModel group)
     {
-        if (_actionPlacement is null || RulesFor(_actionPlacement).Count == 0)
+        DivinityPlacedSlate placement = group.Placement;
+        string id = placement.InstanceId;
+        string name = placement.DisplayName;
+        if (!Board.Remove(id))
         {
             return;
         }
 
-        DivinityPlacedSlate placement = _actionPlacement;
+        _affixSelections.Remove(id);
+        _state.DivinitySlates.RemoveSelections(id);
+        if (_actionPlacement?.InstanceId == id)
+        {
+            CloseActionModal();
+        }
+
+        if (_editingPlacement?.InstanceId == id)
+        {
+            CloseAffixEditor();
+        }
+
+        StatusText = $"已移除「{name}」。";
+        OpenAffixEditorCommand.RaiseCanExecuteChanged();
+        RefreshBoardCells();
+        NotifyBoardChanged();
+    }
+
+    private IReadOnlyList<DivinityJudgmentPositionOptionViewModel> BuildJudgmentOptionsForPlacement(DivinityPlacedSlate placement)
+    {
+        if (placement.CategoryId != NetherKingDivinityTypeIds.Judgment)
+        {
+            return Array.Empty<DivinityJudgmentPositionOptionViewModel>();
+        }
+
+        int missingIndex = GetJudgmentMissingIndex(placement.Shape.Id);
+        string[] labels = { "缺左上", "缺右上", "缺左下", "缺右下" };
+        var options = new List<DivinityJudgmentPositionOptionViewModel>(4);
+        for (int i = 0; i < 4; i++)
+        {
+            int index = i;
+            options.Add(new DivinityJudgmentPositionOptionViewModel(index, labels[i], idx => SetSummaryJudgmentMissingIndex(placement.InstanceId, idx))
+            {
+                IsSelected = index == missingIndex,
+            });
+        }
+
+        return options;
+    }
+
+    private void SetSummaryJudgmentMissingIndex(string instanceId, int index)
+    {
+        DivinityPlacedSlate? placement = Board.Placements
+            .FirstOrDefault(p => string.Equals(p.InstanceId, instanceId, StringComparison.Ordinal)
+                && p.CategoryId == NetherKingDivinityTypeIds.Judgment);
+        if (placement is null || index < 0 || index >= DivinityNetherSlateShapes.JudgmentShapes.Count)
+        {
+            return;
+        }
+
+        DivinitySlateShape shape = DivinityNetherSlateShapes.JudgmentShapes[index];
+        if (!Board.TryReplaceShape(
+                placement.InstanceId,
+                shape,
+                DivinityNetherSlateShapes.JudgmentAnchor.Row,
+                DivinityNetherSlateShapes.JudgmentAnchor.Column,
+                out string? reason))
+        {
+            StatusText = reason ?? "无法调整审判位置。";
+            return;
+        }
+
+        StatusText = $"审判已调整为「{shape.Name}」。";
+        RefreshBoardCells();
+        NotifyBoardChanged();
+    }
+
+    private void OpenAffixEditor()
+    {
+        if (_actionPlacement is null)
+        {
+            return;
+        }
+
+        OpenAffixEditorForPlacement(_actionPlacement);
+    }
+
+    private void OpenAffixEditorForPlacement(DivinityPlacedSlate placement)
+    {
+        if (RulesFor(placement).Count == 0)
+        {
+            return;
+        }
         _editingPlacement = placement;
         _isActionModalOpen = false;
         _actionPlacement = null;
@@ -1339,15 +1621,22 @@ public sealed class DivinitySlatesViewModel : ObservableObject
             return;
         }
 
-        DivinitySlateAffixSlotRule rule = rules[_activeAffixSlot.Index];
+        AffixCandidates = BuildCandidatesForRule(_editingPlacement, rules[_activeAffixSlot.Index], _affixSearch);
+    }
+
+    private IReadOnlyList<DivinityAffixChoiceViewModel> BuildCandidatesForRule(
+        DivinityPlacedSlate placement,
+        DivinitySlateAffixSlotRule rule,
+        string query)
+    {
         var candidates = new List<DivinityAffixChoiceViewModel>();
         if (rule.AllowCopyDirection)
         {
             IReadOnlyList<DivinityCopyDirection> directions = rule.CopyDirectionOptions.Count > 0
                 ? rule.CopyDirectionOptions
                 : DivinityCopyDirections.All;
-            string sourceLabel = _editingPlacement.DisplayName;
-            bool isSpaceRift = string.Equals(_editingPlacement.SlateId, "space_rift", StringComparison.Ordinal);
+            string sourceLabel = placement.DisplayName;
+            bool isSpaceRift = string.Equals(placement.SlateId, "space_rift", StringComparison.Ordinal);
             foreach (DivinityCopyDirection direction in directions)
             {
                 string? effectText = isSpaceRift ? direction.SpaceRiftEffectText() : null;
@@ -1383,15 +1672,15 @@ public sealed class DivinitySlatesViewModel : ObservableObject
             }
         }
 
-        string query = _affixSearch.Trim();
-        if (query.Length > 0)
+        string trimmed = (query ?? string.Empty).Trim();
+        if (trimmed.Length > 0)
         {
             candidates = candidates
-                .Where(c => MatchesAffix(c, query))
+                .Where(c => MatchesAffix(c, trimmed))
                 .ToList();
         }
 
-        AffixCandidates = candidates;
+        return candidates;
     }
 
     private static bool MatchesAffix(DivinityAffixChoiceViewModel choice, string query)

@@ -5,6 +5,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using TorchlightBuild.App.Services;
 using TorchlightBuild.Core;
+using TorchlightBuild.Core.Equipment;
 using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Memories;
 
@@ -101,6 +102,9 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
     private double _treeCanvasWidth = TreeCanvasDefaultWidth;
     private double _treeCanvasHeight = 320;
     private int _selectedMemorySlot;
+    private IReadOnlyList<RevivalAffixRollFieldViewModel> _baseTraitSlotRollFields = Array.Empty<RevivalAffixRollFieldViewModel>();
+    private string? _baseTraitSlotRollKey;
+    private bool _suppressBaseTraitSlotRollCallback;
 
     public CharacterViewModel(BuildState state, HeroDatabase database)
     {
@@ -127,10 +131,11 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         MemoryEditor = new MemoryEditorViewModel(OnMemoryEdited);
         _selectedMemorySlot = (int)MemoryKind.Origin;
         RefreshMemorySlots();
-        MemoryEditor.Load(_state.Memories.Origin, _memoryDb[MemoryKind.Origin]);
+        MemoryEditor.Load(_state.Memories.Origin, _memoryDb[MemoryKind.Origin], _state.Memories, MemoryKind.Origin);
 
         OpenHeroPickerCommand = new RelayCommand(OpenHeroPicker);
         CloseHeroPickerCommand = new RelayCommand(CloseHeroPicker);
+        ToggleMemoryRevivalCommand = new RelayCommand(ToggleMemoryRevival);
 
         Hero initial = _database.Find(state.SelectedHeroId) ?? _database.Find(BuildState.DefaultHeroId) ?? _database.Heroes[0];
         LoadHero(initial);
@@ -142,6 +147,98 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
 
     /// <summary>共享的构建状态（角色等级经 <see cref="LevelText"/> 校验后写入 <see cref="BuildState.Level"/>）。</summary>
     public BuildState State => _state;
+
+    /// <summary>当前英雄是否为狂人·雷恩「怒火」。</summary>
+    public bool IsAngerHero => string.Equals(_currentHero.Id, "Anger", StringComparison.Ordinal);
+
+    /// <summary>当前英雄是否为狂人·雷恩「怒影」。</summary>
+    public bool IsSeethingSilhouetteHero => string.Equals(_currentHero.Id, "Seething_Silhouette", StringComparison.Ordinal);
+
+    /// <summary>狂人两系特性共享怒气 / 暴气控件。</summary>
+    public bool IsRageHero => IsAngerHero || IsSeethingSilhouetteHero;
+
+    /// <summary>当前怒气值（0 ~ 100）。</summary>
+    public double Rage
+    {
+        get => _state.Rage;
+        set
+        {
+            if (Math.Abs(_state.Rage - value) < 1e-9)
+            {
+                return;
+            }
+
+            _state.Rage = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>是否处于暴气状态。</summary>
+    public bool IsBerserk
+    {
+        get => _state.IsBerserk;
+        set
+        {
+            if (_state.IsBerserk == value)
+            {
+                return;
+            }
+
+            _state.IsBerserk = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(BerserkStateText));
+        }
+    }
+
+    public string BerserkStateText => _state.IsBerserk ? "暴气中" : "未暴气";
+
+    /// <summary>狂人2·怒影：当前已损生命百分比（0 ~ 99）。</summary>
+    public double MissingLifePercent
+    {
+        get => _state.MissingLifePercent;
+        set
+        {
+            if (Math.Abs(_state.MissingLifePercent - value) < 1e-9)
+            {
+                return;
+            }
+
+            _state.MissingLifePercent = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>狂人2·怒影：本次暴气已持续秒数。</summary>
+    public double BerserkElapsedSeconds
+    {
+        get => _state.BerserkElapsedSeconds;
+        set
+        {
+            if (Math.Abs(_state.BerserkElapsedSeconds - value) < 1e-9)
+            {
+                return;
+            }
+
+            _state.BerserkElapsedSeconds = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>狂人2·怒影：最近 4 秒内获得的怒气。</summary>
+    public double RecentRageGained
+    {
+        get => _state.RecentRageGained;
+        set
+        {
+            if (Math.Abs(_state.RecentRageGained - value) < 1e-9)
+            {
+                return;
+            }
+
+            _state.RecentRageGained = value;
+            OnPropertyChanged();
+        }
+    }
 
     /// <summary>
     /// 角色等级输入文本：仅接受 1 ~ 100 的整数；超出范围或非数字时重置为 90（<see cref="BuildState.DefaultCharacterLevel"/>），
@@ -328,8 +425,59 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
 
     // ---------- 右上：追忆选择（0 ~ 3 四个槽位） ----------
 
-    /// <summary>追忆槽位 0 / 1 / 2 / 3（槽位 0 暂不可选）。</summary>
+    /// <summary>追忆槽位 0 / 1 / 2 / 3（槽位 0 为追忆复苏基础特性追忆槽）。</summary>
     public IReadOnlyList<MemorySlotViewModel> MemorySlots { get; }
+
+    /// <summary>是否已启用追忆复苏（三个英雄追忆带有「基础特性新增基础特性槽位」词缀且 0 号槽已安装追忆）。</summary>
+    public bool IsMemoryRevivalEnabled
+        => _state.Memories.HasBaseTraitMemory && _state.Memories.HasBaseTraitSlotRevivalAffix;
+
+    /// <summary>三个英雄追忆中是否有「基础特性新增基础特性槽位」复苏词缀（决定 0 号槽位与按钮是否显示）。</summary>
+    public bool HasBaseTraitSlotRevivalAffix => _state.Memories.HasBaseTraitSlotRevivalAffix;
+
+    /// <summary>追忆选择卡片上的槽位范围徽标。</summary>
+    public string MemorySlotBadgeText => HasBaseTraitSlotRevivalAffix ? "槽位 0 – 3" : "槽位 1 – 3";
+
+    /// <summary>0 号槽位与追忆复苏按钮的规则提示。</summary>
+    public string MemoryRevivalHint => HasBaseTraitSlotRevivalAffix
+        ? $"已由「{_state.Memories.BaseTraitSlotRevivalSource?.Kind.DisplayName()}」上的「基础特性新增基础特性槽位」{_state.Memories.BaseTraitSlotAffix?.TierLabel} 词缀解锁 0 号槽：仅可安装{_state.Memories.BaseTraitSlotMaxRarity.DisplayName()}及以下品质的{_state.Memories.BaseTraitSlotKind.ShortName()}追忆；基础特性等级随该槽追忆变化；0 号槽 ROLL 值见右侧下拉"
+        : "仅当三个英雄追忆（本源 / 守己 / 奋进）之一带有「基础特性新增基础特性槽位」复苏词缀时显示 0 号槽；无该词缀时基础特性默认 1 级";
+
+    /// <summary>
+    /// 0 号槽解锁词缀的 roll 值选择项（参考装备页词缀编辑 <c>EquipmentAffixRollFieldViewModel</c>）：
+    /// 区间标签 + 全部可选整数 roll 下拉，默认满值；调整后同步 0 号槽显示、追忆属性汇总与计算。
+    /// </summary>
+    public IReadOnlyList<RevivalAffixRollFieldViewModel> BaseTraitSlotRollFields
+    {
+        get => _baseTraitSlotRollFields;
+        private set => SetProperty(ref _baseTraitSlotRollFields, value);
+    }
+
+    /// <summary>是否有可选择的 0 号槽 roll 值。</summary>
+    public bool HasBaseTraitSlotRollFields => BaseTraitSlotRollFields.Count > 0;
+
+    /// <summary>0 号槽 roll 值的规则与实际生效倍率说明。</summary>
+    public string BaseTraitSlotRollHint
+    {
+        get
+        {
+            EquipmentAffixRange? range = _state.Memories.BaseTraitSlotRollRange;
+            double? roll = _state.Memories.BaseTraitSlotRollValue;
+            if (range is null || roll is null)
+            {
+                return string.Empty;
+            }
+
+            double scale = _state.Memories.BaseTraitSlotValueScale;
+            return $"「{_state.Memories.BaseTraitSlotAffix?.TierLabel}」「基础特性新增基础特性槽位」词缀区间 "
+                + $"{EquipmentAffixRange.FormatNumber(range.Min)}% ~ {EquipmentAffixRange.FormatNumber(range.Max)}%（默认满值 {EquipmentAffixRange.FormatNumber(range.Max)}）；"
+                + $"当前 roll {EquipmentAffixRange.FormatNumber(roll.Value)}%，0 号槽基础与随机词缀数值 ×{scale:0.##}（减少 {((1.0 - scale) * 100.0):0.##}%），直接作用于显示与计算";
+        }
+    }
+
+    public string MemoryRevivalButtonText => IsMemoryRevivalEnabled ? "追忆复苏 ✓" : "追忆复苏";
+
+    public RelayCommand ToggleMemoryRevivalCommand { get; }
 
     /// <summary>当前选中槽位的追忆编辑面板（稀有度 / 等级 / 5 个词条位 / 词缀选择器）。</summary>
     public MemoryEditorViewModel MemoryEditor { get; }
@@ -346,8 +494,15 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         var slots = new List<MemorySlotViewModel>(MemorySlotCount);
         for (int i = 0; i < MemorySlotCount; i++)
         {
-            MemoryDefinition? definition = _memoryDb.FindBySlot(i);
-            slots.Add(new MemorySlotViewModel(i, definition, AssetImages.MemoryIcon(definition?.Icon), OnMemorySlotSelected));
+            bool isBaseTraitSlot = i == 0;
+            MemoryDefinition? definition = isBaseTraitSlot ? _memoryDb[MemoryKind.Origin] : _memoryDb.FindBySlot(i);
+            slots.Add(new MemorySlotViewModel(
+                i,
+                definition,
+                AssetImages.MemoryIcon(definition?.Icon),
+                OnMemorySlotSelected,
+                isBaseTraitSlot: isBaseTraitSlot,
+                titleOverride: isBaseTraitSlot ? "基础特性追忆" : null));
         }
 
         return slots;
@@ -361,8 +516,22 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         }
 
         _selectedMemorySlot = slot.Index;
-        MemoryKind kind = (MemoryKind)slot.Index;
-        MemoryEditor.Load(_state.Memories[kind], _memoryDb[kind]);
+        if (slot.Index == 0)
+        {
+            if (_state.Memories.BaseTraitMemory is not { } baseMemory)
+            {
+                return;
+            }
+
+            MemoryKind baseKind = _state.Memories.BaseTraitSlotKind;
+            MemoryEditor.Load(baseMemory, _memoryDb[baseKind], _state.Memories, null);
+        }
+        else
+        {
+            MemoryKind kind = (MemoryKind)slot.Index;
+            MemoryEditor.Load(_state.Memories[kind], _memoryDb[kind], _state.Memories, kind);
+        }
+
         MemoryEditor.Open();
         RefreshMemorySlots();
         OnPropertyChanged(nameof(SelectedMemorySlotIndex));
@@ -370,10 +539,93 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
 
     private void OnMemoryEdited()
     {
+        // 三个英雄追忆上的「基础特性新增基础特性槽位」词缀决定 0 号槽是否显示并启用：
+        // 装上该词缀即自动开放 0 号槽（可直接放入 / 编辑对应英雄追忆），失去该词缀即自动关闭并清空
+        _state.Memories.SyncBaseTraitMemory(_state.Memories.HasBaseTraitSlotRevivalAffix);
         _state.NotifyMemoriesChanged();
         _selection.RefreshMemories(); // 追忆携带状态变化 → 树状点数 / 非树状分组激活与等级同步
+        NotifyMemoryRevivalVisibility();
         RefreshMemorySlots();
+        MemoryEditor.Refresh();
         RefreshTraitViews();
+    }
+
+    private void NotifyMemoryRevivalVisibility()
+    {
+        OnPropertyChanged(nameof(HasBaseTraitSlotRevivalAffix));
+        OnPropertyChanged(nameof(MemorySlotBadgeText));
+        OnPropertyChanged(nameof(MemoryRevivalHint));
+        OnPropertyChanged(nameof(IsMemoryRevivalEnabled));
+        OnPropertyChanged(nameof(MemoryRevivalButtonText));
+        RefreshBaseTraitSlotRollFields();
+    }
+
+    /// <summary>
+    /// 按解锁 0 号槽复苏词缀的 roll 区间重建 roll 下拉（参考装备页词缀编辑）；
+    /// 词缀与区间未变时仅回填当前 roll 值，避免重复创建控件与回调递归。
+    /// </summary>
+    private void RefreshBaseTraitSlotRollFields()
+    {
+        EquipmentAffixRange? range = _state.Memories.BaseTraitSlotRollRange;
+        MemoryState? source = _state.Memories.BaseTraitSlotRevivalSource;
+        string? key = range is null || source is null
+            ? null
+            : $"{source.Kind}:{_state.Memories.BaseTraitSlotAffix?.Id}:{range.Min}:{range.Max}";
+
+        if (range is null || key is null)
+        {
+            if (BaseTraitSlotRollFields.Count > 0)
+            {
+                BaseTraitSlotRollFields = Array.Empty<RevivalAffixRollFieldViewModel>();
+                _baseTraitSlotRollKey = null;
+                OnPropertyChanged(nameof(HasBaseTraitSlotRollFields));
+            }
+        }
+        else if (key != _baseTraitSlotRollKey || BaseTraitSlotRollFields.Count != 1)
+        {
+            double initial = Math.Clamp(_state.Memories.BaseTraitSlotRollValue ?? range.Max, range.Min, range.Max);
+            BaseTraitSlotRollFields = new[]
+            {
+                new RevivalAffixRollFieldViewModel(
+                    range,
+                    _state.Memories.BaseTraitSlotRollRangeIndex,
+                    initial,
+                    OnBaseTraitSlotRollChanged),
+            };
+            _baseTraitSlotRollKey = key;
+            OnPropertyChanged(nameof(HasBaseTraitSlotRollFields));
+        }
+        else
+        {
+            // 外部变更（导入配置 / 切换 T 阶）回填下拉选中项，不触发回调
+            RevivalAffixRollFieldViewModel field = BaseTraitSlotRollFields[0];
+            double target = Math.Clamp(_state.Memories.BaseTraitSlotRollValue ?? range.Max, range.Min, range.Max);
+            MemoryRollOptionViewModel? match = field.Options.FirstOrDefault(o => Math.Abs(o.Value - target) < 1e-6);
+            if (match is not null && !ReferenceEquals(field.SelectedOption, match))
+            {
+                _suppressBaseTraitSlotRollCallback = true;
+                field.SelectedOption = match;
+                _suppressBaseTraitSlotRollCallback = false;
+            }
+        }
+
+        OnPropertyChanged(nameof(BaseTraitSlotRollHint));
+    }
+
+    /// <summary>0 号槽 roll 下拉变更：写入复苏词缀 roll 并同步 0 号槽倍率、显示、属性汇总与计算。</summary>
+    private void OnBaseTraitSlotRollChanged()
+    {
+        if (_suppressBaseTraitSlotRollCallback || BaseTraitSlotRollFields.Count == 0)
+        {
+            return;
+        }
+
+        _state.Memories.SetBaseTraitSlotRollValue(BaseTraitSlotRollFields[0].SelectedValue);
+        _state.NotifyMemoriesChanged();
+        RefreshMemorySlots();
+        RefreshSideSummary();
+        MemoryEditor.Refresh();
+        NotifyMemoryRevivalVisibility();
     }
 
     private void RefreshMemorySlots()
@@ -381,10 +633,45 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         foreach (MemorySlotViewModel slot in MemorySlots)
         {
             slot.IsSelected = slot.Index == _selectedMemorySlot;
-            if (slot.IsSelectable)
+            slot.IsVisible = slot.Index != 0 || HasBaseTraitSlotRevivalAffix;
+            if (slot.Index == 0)
+            {
+                MemoryKind baseKind = _state.Memories.BaseTraitSlotKind;
+                MemoryDefinition? baseDefinition = _memoryDb[baseKind];
+                slot.SetDefinition(baseDefinition, AssetImages.MemoryIcon(baseDefinition?.Icon));
+                bool enabled = HasBaseTraitSlotRevivalAffix && _state.Memories.HasBaseTraitMemory;
+                slot.IsBaseSlotEnabled = enabled;
+                slot.Refresh(enabled ? _state.Memories.BaseTraitMemory : null);
+            }
+            else if (slot.IsSelectable)
             {
                 slot.Refresh(_state.Memories[(MemoryKind)slot.Index]);
             }
+        }
+    }
+
+    private void ToggleMemoryRevival()
+    {
+        _state.Memories.SyncBaseTraitMemory(!_state.Memories.HasBaseTraitMemory);
+        _state.NotifyMemoriesChanged();
+        NotifyMemoryRevivalVisibility();
+        if (_selectedMemorySlot == 0 && !_state.Memories.HasBaseTraitMemory)
+        {
+            _selectedMemorySlot = (int)MemoryKind.Origin;
+        }
+
+        RefreshMemorySlots();
+        RefreshSideSummary();
+        RefreshTraitViews();
+        if (_selectedMemorySlot == 0 && _state.Memories.BaseTraitMemory is { } baseMemory)
+        {
+            MemoryKind baseKind = _state.Memories.BaseTraitSlotKind;
+            MemoryEditor.Load(baseMemory, _memoryDb[baseKind], _state.Memories, null);
+        }
+        else
+        {
+            MemoryKind kind = _selectedMemorySlot is >= 1 and <= 3 ? (MemoryKind)_selectedMemorySlot : MemoryKind.Origin;
+            MemoryEditor.Load(_state.Memories[kind], _memoryDb[kind], _state.Memories, kind);
         }
     }
 
@@ -400,6 +687,27 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
     /// <summary>特性等级构成说明（用于 ToolTip 与树节点详情）。</summary>
     private string TraitLevelNote(HeroTrait trait, int rank)
     {
+        if (trait.IsBase)
+        {
+            if (_state.Memories.BaseTraitMemory is not { } baseMemory)
+            {
+                return "特性等级 1";
+            }
+
+            var baseParts = new List<string> { "基础 1" };
+            if (baseMemory.TraitLevelBonusFromLevel > 0)
+            {
+                baseParts.Add($"追忆 {baseMemory.Level} 级 +{baseMemory.TraitLevelBonusFromLevel}");
+            }
+
+            if (baseMemory.TraitLevelFlat > 0)
+            {
+                baseParts.Add($"追忆词条 +{baseMemory.TraitLevelFlat}");
+            }
+
+            return $"特性等级 {rank}（{string.Join(" + ", baseParts)} · 来自基础特性追忆）";
+        }
+
         MemoryKind? kind = MemoryKindForTrait(trait);
         if (kind is null)
         {
@@ -430,6 +738,37 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
 
     private void OnStatePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(BuildState.Rage))
+        {
+            OnPropertyChanged(nameof(Rage));
+            return;
+        }
+
+        if (e.PropertyName == nameof(BuildState.IsBerserk))
+        {
+            OnPropertyChanged(nameof(IsBerserk));
+            OnPropertyChanged(nameof(BerserkStateText));
+            return;
+        }
+
+        if (e.PropertyName == nameof(BuildState.MissingLifePercent))
+        {
+            OnPropertyChanged(nameof(MissingLifePercent));
+            return;
+        }
+
+        if (e.PropertyName == nameof(BuildState.BerserkElapsedSeconds))
+        {
+            OnPropertyChanged(nameof(BerserkElapsedSeconds));
+            return;
+        }
+
+        if (e.PropertyName == nameof(BuildState.RecentRageGained))
+        {
+            OnPropertyChanged(nameof(RecentRageGained));
+            return;
+        }
+
         if (e.PropertyName != nameof(BuildState.Level))
         {
             return;
@@ -446,6 +785,7 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
     public void ReloadFromState()
     {
         IsHeroPickerOpen = false;
+        _state.Memories.SyncBaseTraitMemory(_state.Memories.HasBaseTraitSlotRevivalAffix);
         Hero hero = _database.Find(_state.SelectedHeroId)
             ?? _database.Find(BuildState.DefaultHeroId)
             ?? _database.Heroes[0];
@@ -486,16 +826,41 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsNormalHero));
         OnPropertyChanged(nameof(MechanicBadge));
         OnPropertyChanged(nameof(MechanicHint));
+        OnPropertyChanged(nameof(IsAngerHero));
+        OnPropertyChanged(nameof(IsSeethingSilhouetteHero));
+        OnPropertyChanged(nameof(IsRageHero));
+        OnPropertyChanged(nameof(Rage));
+        OnPropertyChanged(nameof(IsBerserk));
+        OnPropertyChanged(nameof(BerserkStateText));
+        OnPropertyChanged(nameof(MissingLifePercent));
+        OnPropertyChanged(nameof(BerserkElapsedSeconds));
+        OnPropertyChanged(nameof(RecentRageGained));
+        NotifyMemoryRevivalVisibility();
 
         RefreshMemorySlots();
-        MemoryKind kind = _selectedMemorySlot is >= 1 and <= 3 ? (MemoryKind)_selectedMemorySlot : MemoryKind.Origin;
-        MemoryEditor.Load(_state.Memories[kind], _memoryDb[kind]);
+        MemoryEditor.SetHeroContext(_currentHero.Name, _currentHero.TraitName);
+        if (_selectedMemorySlot == 0)
+        {
+            if (_state.Memories.BaseTraitMemory is { } baseMemory)
+            {
+                MemoryKind baseKind = _state.Memories.BaseTraitSlotKind;
+            MemoryEditor.Load(baseMemory, _memoryDb[baseKind], _state.Memories, null);
+            }
+        }
+        else
+        {
+            MemoryKind kind = _selectedMemorySlot is >= 1 and <= 3 ? (MemoryKind)_selectedMemorySlot : MemoryKind.Origin;
+            MemoryEditor.Load(_state.Memories[kind], _memoryDb[kind], _state.Memories, kind);
+        }
     }
 
     private void LoadHero(Hero hero)
     {
         _currentHero = hero;
         _state.SelectedHeroId = hero.Id;
+
+        // 英雄限定的追忆复苏词缀仅对限定英雄及基础特性生效：切换英雄后移除不适用的已选复苏词缀
+        bool revivalRemoved = _state.Memories.RemoveUnusableRevivalAffixes(hero.Name, hero.TraitName).Count > 0;
 
         _selection = new HeroTraitSelection(hero, _state.Level, _state.IsMemoryCarried);
         _selection.SelectDefaults(); // 英雄特性默认选择第一个（普通英雄每组第一个 / 树状特性按顺序补满点数）
@@ -511,6 +876,15 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         }
 
         _state.HeroTraits = _selection;
+        OnPropertyChanged(nameof(IsAngerHero));
+        OnPropertyChanged(nameof(IsSeethingSilhouetteHero));
+        OnPropertyChanged(nameof(IsRageHero));
+        OnPropertyChanged(nameof(Rage));
+        OnPropertyChanged(nameof(IsBerserk));
+        OnPropertyChanged(nameof(BerserkStateText));
+        OnPropertyChanged(nameof(MissingLifePercent));
+        OnPropertyChanged(nameof(BerserkElapsedSeconds));
+        OnPropertyChanged(nameof(RecentRageGained));
         RefreshTraitViews();
 
         foreach (HeroOptionViewModel option in Heroes)
@@ -528,6 +902,16 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(MechanicBadge));
         OnPropertyChanged(nameof(MechanicHint));
         OnPropertyChanged(nameof(TraitInteractionHint));
+        NotifyMemoryRevivalVisibility();
+
+        // 追忆复苏候选过滤与「不适用当前英雄」提示改用当前英雄与基础特性
+        MemoryEditor.SetHeroContext(_currentHero.Name, _currentHero.TraitName);
+        if (revivalRemoved)
+        {
+            _state.NotifyMemoriesChanged();
+            RefreshMemorySlots();
+            MemoryEditor.Refresh();
+        }
     }
 
     private void BuildGroups()

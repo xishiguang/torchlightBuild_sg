@@ -9,6 +9,7 @@
         Width="1340" Height="840"
         MinWidth="1140" MinHeight="700"
         WindowStartupLocation="CenterScreen"
+        WindowState="Maximized"
         Background="{StaticResource Brush.Background}"
         FontFamily="Microsoft YaHei UI, Segoe UI"
         TextOptions.TextFormattingMode="Display"

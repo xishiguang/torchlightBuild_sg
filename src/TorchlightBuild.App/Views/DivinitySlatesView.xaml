@@ -139,6 +139,61 @@
             </Setter>
         </Style>
 
+        <!-- 形状选择入口按钮（替代下拉框）与弹窗形状卡片 -->
+        <Style x:Key="DivShapePickerFieldButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="#101620" />
+            <Setter Property="BorderBrush" Value="#2B374B" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="6"
+                                Padding="10,4">
+                            <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#A78BFA" />
+                                <Setter TargetName="Bd" Property="Background" Value="#172033" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="DivShapeCardButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="#121924" />
+            <Setter Property="BorderBrush" Value="#2B374B" />
+            <Setter Property="BorderThickness" Value="1.2" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="8" Padding="8,8">
+                            <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#E8C26A" />
+                                <Setter TargetName="Bd" Property="Background" Value="#1A2434" />
+                            </Trigger>
+                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#FFE0A0" />
+                                <Setter TargetName="Bd" Property="Background" Value="#1E293B" />
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="DivTalentLineStyle" TargetType="TextBlock">
             <Setter Property="FontSize" Value="10.5" />
             <Setter Property="Foreground" Value="#D5DCE8" />
@@ -180,45 +235,6 @@
                 <TextBlock Text="{Binding MetaText}" FontSize="9.5" Foreground="#8C96AB"
                            TextWrapping="Wrap" Margin="0,2,0,0" />
             </StackPanel>
-        </DataTemplate>
-
-        <!-- “已装备词条”总览中的一块石板 -->
-        <DataTemplate x:Key="DivAffixSummaryGroupTemplate">
-            <Border Background="#101825" BorderBrush="#263245" BorderThickness="1" CornerRadius="6"
-                    Padding="10,8" Margin="0,0,0,8">
-                <StackPanel>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Image Grid.Column="0" Source="{Binding Icon}" Width="20" Height="28" Stretch="Uniform"
-                               Margin="0,0,8,0" VerticalAlignment="Top" />
-                        <StackPanel Grid.Column="1">
-                            <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold"
-                                       Foreground="#F4F6FA" TextWrapping="Wrap" />
-                            <TextBlock Text="{Binding Subtitle}" FontSize="9.5" Foreground="#8C96AB"
-                                       TextWrapping="Wrap" Margin="0,2,0,0" />
-                        </StackPanel>
-                    </Grid>
-                    <ItemsControl ItemsSource="{Binding Lines}" ItemTemplate="{StaticResource DivAffixLineTemplate}"
-                                  Margin="0,6,0,0"
-                                  Visibility="{Binding HasLines, Converter={StaticResource BoolToVisibility}}" />
-                    <TextBlock Text="{Binding EmptyText}" FontSize="10.5" Foreground="{StaticResource Brush.TextMuted}"
-                               TextWrapping="Wrap" Margin="0,5,0,0">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding ShowEmptyText}" Value="True">
-                                        <Setter Property="Visibility" Value="Visible" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-                </StackPanel>
-            </Border>
         </DataTemplate>
 
         <Style x:Key="DivAffixPickItemStyle" TargetType="ListBoxItem">
@@ -306,6 +322,78 @@
                 </DataTrigger>
             </Style.Triggers>
         </Style>
+
+        <!-- “已装备词条”总览中的一块石板（支持在展开明细内直接编辑词条 / 清空槽位 / 调整审判位置 / 移除） -->
+        <DataTemplate x:Key="DivAffixSummaryGroupTemplate">
+            <Border Background="#101825" BorderBrush="#263245" BorderThickness="1" CornerRadius="6"
+                    Padding="10,8" Margin="0,0,0,8">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Image Grid.Column="0" Source="{Binding Icon}" Width="20" Height="28" Stretch="Uniform"
+                               Margin="0,0,8,0" VerticalAlignment="Top" />
+                        <StackPanel Grid.Column="1" Margin="0,0,8,0">
+                            <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold"
+                                       Foreground="#F4F6FA" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding Subtitle}" FontSize="9.5" Foreground="#8C96AB"
+                                       TextWrapping="Wrap" Margin="0,2,0,0" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top">
+                            <Button Content="编辑词条" Style="{StaticResource DivSmallButtonStyle}"
+                                    Padding="10,3" FontSize="10.5" Margin="0,0,6,0"
+                                    Command="{Binding EditAffixesCommand}"
+                                    Visibility="{Binding CanEditAffixes, Converter={StaticResource BoolToVisibility}}"
+                                    ToolTip="打开与左侧棋盘一致的词条编辑弹窗" />
+                            <Button Content="移除" Style="{StaticResource DivSmallButtonStyle}"
+                                    Padding="10,3" FontSize="10.5"
+                                    Command="{Binding RemovePlacementCommand}"
+                                    ToolTip="从棋盘移除这块神格石板" />
+                        </StackPanel>
+                    </Grid>
+
+                    <ItemsControl ItemsSource="{Binding Lines}" ItemTemplate="{StaticResource DivAffixLineTemplate}"
+                                  Margin="0,6,0,0"
+                                  Visibility="{Binding HasLines, Converter={StaticResource BoolToVisibility}}" />
+                    <TextBlock Text="{Binding EmptyText}" FontSize="10.5" Foreground="{StaticResource Brush.TextMuted}"
+                               TextWrapping="Wrap" Margin="0,5,0,0">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ShowEmptyText}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+
+                    <!-- 审判石板：可直接调整缺口位置 -->
+                    <StackPanel Margin="0,6,0,0"
+                                Visibility="{Binding CanAdjustJudgment, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="审判缺口位置（点击调整）：" FontSize="9.5" Foreground="#C9D4E8" Margin="0,0,0,3" />
+                        <ItemsControl ItemsSource="{Binding JudgmentOptions}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Content="{Binding Label}" Command="{Binding SelectCommand}"
+                                            Style="{StaticResource DivJudgmentOptionButtonStyle}" Padding="10,3" FontSize="10.5" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
     </UserControl.Resources>
 
     <Grid>
@@ -460,11 +548,31 @@
                                       SelectedItem="{Binding SelectedSubtype, Mode=TwoWay}" />
                             <TextBlock Grid.Row="2" Grid.Column="0" Text="形状" Style="{StaticResource FieldLabelStyle}"
                                        FontSize="11.5" VerticalAlignment="Center" />
-                            <ComboBox Grid.Row="2" Grid.Column="1" Height="31"
-                                      Style="{StaticResource DivComboBoxStyle}"
-                                      DisplayMemberPath="DisplayText"
-                                      ItemsSource="{Binding ShapeOptions}"
-                                      SelectedItem="{Binding SelectedShape, Mode=TwoWay}" />
+                            <Button Grid.Row="2" Grid.Column="1" Height="38"
+                                    Style="{StaticResource DivShapePickerFieldButtonStyle}"
+                                    Command="{Binding OpenShapePickerCommand}"
+                                    ToolTip="点击弹窗选择形状（展示实际形状图）"
+                                    AutomationProperties.AutomationId="DivinityShapePickerButton">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Image Grid.Column="0" Source="{Binding DetailIcon}" Width="22" Height="30"
+                                           Stretch="Uniform" RenderTransformOrigin="0.5,0.5" Margin="0,0,9,0"
+                                           VerticalAlignment="Center">
+                                        <Image.RenderTransform>
+                                            <RotateTransform Angle="{Binding DetailIconRotation}" />
+                                        </Image.RenderTransform>
+                                    </Image>
+                                    <TextBlock Grid.Column="1" Text="{Binding SelectedShape.DisplayText}" FontSize="12"
+                                               Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Grid.Column="2" Text="选择图形 ▾" FontSize="10.5" Foreground="#B79CFF"
+                                               VerticalAlignment="Center" Margin="8,0,0,0" />
+                                </Grid>
+                            </Button>
                         </Grid>
 
 
@@ -532,6 +640,8 @@
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="*" />
                                 </Grid.RowDefinitions>
+                                <TextBlock Grid.Row="0" Text="{Binding AffixSummaryHintText}" FontSize="10"
+                                           Foreground="#9FAEC6" TextWrapping="Wrap" />
                                 <ScrollViewer Grid.Row="1" Margin="0,8,0,0"
                                               VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                     <ItemsControl ItemsSource="{Binding AffixSummaryGroups}"
@@ -819,6 +929,119 @@
                         <Button Content="完成" Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Right"
                                 Command="{Binding CloseAffixEditorCommand}" />
                     </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- ==================== 神格形状图形选择弹窗 ==================== -->
+        <Grid Background="#D90A111B" Panel.ZIndex="20"
+              Visibility="{Binding IsShapePickerOpen, Converter={StaticResource BoolToVisibility}}">
+            <Border Style="{StaticResource CardStyle}" Width="880" MaxHeight="660" Padding="20,16"
+                    HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Grid Grid.Row="0">
+                        <StackPanel>
+                            <TextBlock Text="{Binding ShapePickerTitle}" FontSize="16" FontWeight="Bold" Foreground="#F4F6FA" />
+                            <TextBlock Text="{Binding ShapePickerSubtitle}" FontSize="11.5" Foreground="#8C96AB"
+                                       Margin="0,3,0,0" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <Button Content="关闭" Style="{StaticResource DivSmallButtonStyle}" HorizontalAlignment="Right"
+                                VerticalAlignment="Top" Command="{Binding CloseShapePickerCommand}" />
+                    </Grid>
+
+                    <ScrollViewer Grid.Row="2" MaxHeight="510" Margin="0,14,0,0"
+                                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl ItemsSource="{Binding ShapeCards}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource DivShapeCardButtonStyle}"
+                                            Width="200" Height="196" Margin="0,0,9,9"
+                                            Command="{Binding SelectCommand}"
+                                            ToolTip="{Binding Title}">
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="*" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
+
+                                            <Grid Grid.Row="0">
+                                                <TextBlock Text="{Binding Title}" FontSize="11.5" FontWeight="SemiBold"
+                                                           Foreground="#F4F6FA" TextWrapping="Wrap" TextAlignment="Center"
+                                                           Margin="0,0,34,0" MinHeight="32" VerticalAlignment="Center" />
+                                                <TextBlock Text="当前" FontSize="10" FontWeight="Bold" Foreground="#FFE0A0"
+                                                           HorizontalAlignment="Right" VerticalAlignment="Top"
+                                                           Visibility="{Binding IsSelected, Converter={StaticResource BoolToVisibility}}" />
+                                            </Grid>
+
+                                            <Border Grid.Row="1" Background="#0E141D" BorderBrush="#232E40"
+                                                    BorderThickness="1" CornerRadius="6" Width="136" Height="108"
+                                                    HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                <ItemsControl ItemsSource="{Binding Tiles}" Width="104" Height="104"
+                                                              HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                              IsHitTestVisible="False">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <Canvas Width="104" Height="104" />
+                                                        </ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemContainerStyle>
+                                                        <Style TargetType="ContentPresenter">
+                                                            <Setter Property="Canvas.Left" Value="{Binding Left}" />
+                                                            <Setter Property="Canvas.Top" Value="{Binding Top}" />
+                                                        </Style>
+                                                    </ItemsControl.ItemContainerStyle>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Rectangle Width="{Binding Size}" Height="{Binding Size}"
+                                                                       RadiusX="3" RadiusY="3"
+                                                                       Fill="{Binding Background}"
+                                                                       Stroke="{Binding BorderBrush}"
+                                                                       StrokeThickness="{Binding StrokeThickness}"
+                                                                       StrokeDashArray="{Binding DashArray}" />
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </Border>
+
+                                            <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center"
+                                                        Margin="0,6,0,0">
+                                                <Grid Width="38" Height="38" VerticalAlignment="Center" Margin="0,0,6,0">
+                                                    <Image Source="{Binding Icon}" Width="28" Height="38" Stretch="Uniform"
+                                                           RenderTransformOrigin="0.5,0.5" VerticalAlignment="Center"
+                                                           HorizontalAlignment="Center">
+                                                        <Image.RenderTransform>
+                                                            <RotateTransform Angle="{Binding IconRotation}" />
+                                                        </Image.RenderTransform>
+                                                    </Image>
+                                                </Grid>
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding MetaText}" FontSize="10.5" Foreground="#D5DCE8" />
+                                                    <TextBlock Text="{Binding SubMetaText}" FontSize="9.5" Foreground="#8C96AB" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+
+                    <TextBlock Grid.Row="3" Margin="0,4,0,0" FontSize="10.5" Foreground="#8C96AB"
+                               TextWrapping="Wrap"
+                               Text="点击形状卡片立即选用并关闭弹窗；方块为石板实际占用的格子，审判的虚线框为不占用的第 4 个标记位。" />
                 </Grid>
             </Border>
         </Grid>

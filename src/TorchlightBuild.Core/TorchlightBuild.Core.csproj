@@ -44,6 +44,8 @@
     <EmbeddedResource Include="Data\pactspirits.json" LogicalName="TorchlightBuild.Core.Data.pactspirits.json" />
     <!-- 命运（Destiny）列表与帮助手册规则：由 tools/fetch_tlidb_destinies.py 抓取 tlidb 生成 -->
     <EmbeddedResource Include="Data\destinies.json" LogicalName="TorchlightBuild.Core.Data.destinies.json" />
+    <!-- 追忆复苏（Memory_Revival）83 条复苏词缀 / 特殊随机词缀与帮助手册规则：由 tools/fetch_tlidb_memory_revival.py 抓取 tlidb 生成 -->
+    <EmbeddedResource Include="Data\memory_revival.json" LogicalName="TorchlightBuild.Core.Data.memory_revival.json" />
   </ItemGroup>
 
 </Project>

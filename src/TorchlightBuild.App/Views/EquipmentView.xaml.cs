@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Controls;
 using TorchlightBuild.App.ViewModels;
 
@@ -9,6 +10,18 @@ public partial class EquipmentView : UserControl
     public EquipmentView()
     {
         InitializeComponent();
+    }
+
+    private void OnRemarkDialogIsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.NewValue is true)
+        {
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                RemarkInputBox.Focus();
+                RemarkInputBox.SelectAll();
+            }));
+        }
     }
 
     private void OnAffixPickerSearchTextChanged(object sender, TextChangedEventArgs e)

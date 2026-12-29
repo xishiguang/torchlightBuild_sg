@@ -111,6 +111,17 @@ public static class GameConstants
     /// <summary>配置项怪物默认抗性：30%（百分点，火焰/冰霜/闪电/腐蚀四系共用基准）。</summary>
     public const double DefaultMonsterResistancePercent = 30;
 
+    // ---------- 配置项：法术迸发触发频率 ----------
+
+    /// <summary>配置项「每秒迸发触发次数」最小值（次/秒）。</summary>
+    public const double MinSpellBurstTriggersPerSecond = 0.5;
+
+    /// <summary>配置项「每秒迸发触发次数」最大值（次/秒）。</summary>
+    public const double MaxSpellBurstTriggersPerSecond = 30;
+
+    /// <summary>配置项「每秒迸发触发次数」默认值（取最小允许值，次/秒）。</summary>
+    public const double DefaultSpellBurstTriggersPerSecond = MinSpellBurstTriggersPerSecond;
+
     // ---------- 配置项：冰结（2026-12-27 帮助手册口径） ----------
 
     /// <summary>被冰结的敌人基础拥有的冰结值。</summary>
@@ -159,13 +170,40 @@ public static class GameConstants
     /// <summary>怪物命中值上限（90 级及以上）。</summary>
     public const double MaxEnemyHitRating = 680;
 
-    // ---------- 返还 ----------
+    // ---------- 自然回复 / 返还 ----------
+
+    /// <summary>英雄初始每秒自然回复魔力（帮助手册：7 魔力/秒）。</summary>
+    public const double BaseManaRegenPerSecond = 7.0;
+
+    /// <summary>英雄初始每秒自然回复魔力百分比（帮助手册：1.75% 最大魔力/秒）。</summary>
+    public const double BaseManaRegenPercentPerSecond = 1.75;
 
     /// <summary>生命返还 / 护盾返还的上限：30%。</summary>
     public const double RegainCapRatio = 0.30;
 
     /// <summary>返还间隔基础值：0.5 秒（生命返还与护盾返还的间隔独立）。</summary>
     public const double RegainIntervalSeconds = 0.5;
+
+    /// <summary>返还折算时「已损失生命 / 护盾」按最大值的 80% 估算（2026-12-30 用户确认口径）。</summary>
+    public const double RegainLostPoolRatio = 0.80;
+
+    /// <summary>返还间隔下限（秒）：避免「额外 -N% 返还间隔」叠乘后导致除零。</summary>
+    public const double MinRegainIntervalSeconds = 0.05;
+
+    /// <summary>「先古憎恶」复苏词缀把护盾返还间隔加成同步到生命返还间隔时的减益上限：65%。</summary>
+    public const double AncientHatredLifeRegainIntervalReductionCapPercent = 65.0;
+
+    // ---------- 配置项：角色状态 · 偏斜 / 强硬（2026-12-28 用户确认，编年史 Deflection / Fortitude） ----------
+
+    /// <summary>偏斜：每层使受到的击中伤害额外降低 6%；基础层数上限 4，最大上限 10。</summary>
+    public const double DeflectionDamageReductionPerStackPercent = 6.0;
+    public const int DeflectionBaseMaxStacks = 4;
+    public const int DeflectionAbsoluteMaxStacks = 10;
+
+    /// <summary>强硬：每层使受到的击中伤害额外降低 5%，持续 10 秒；基础层数上限 3。</summary>
+    public const double FortitudeDamageReductionPerStackPercent = 5.0;
+    public const int FortitudeBaseMaxStacks = 3;
+    public const double FortitudeDurationSeconds = 10.0;
 
     // ---------- 配置项：伤害幸运 / 伤害特别幸运（2026-12-27 用户口径） ----------
 
@@ -191,4 +229,74 @@ public static class GameConstants
 
     /// <summary>麻痹默认持续时间（秒）；静态计算不模拟逐层独立计时，仅作口径记录。</summary>
     public const double ParalysisDurationSeconds = 2;
+
+    // ---------- 编年史状态体系（13 类，2026-12-30 用户口径，默认满层） ----------
+
+    /// <summary>法术激进：施法速度和法术伤害额外提高 7%，位移技能冷却回复速度提高 7%（受「法术激进效果」缩放）。</summary>
+    public const double SpellAggressionExtraPercent = 7;
+
+    /// <summary>攻击激进：攻击速度和攻击伤害额外提高 5%，移动速度提高 10%（受「攻击激进效果」缩放）。</summary>
+    public const double AttackAggressionExtraPercent = 5;
+    public const double AttackAggressionMoveSpeedPercent = 10;
+
+    /// <summary>刚猛：额外 +10% 物理伤害、额外 -3% 受到的伤害，物理伤害无法转化为其他类型（受「刚猛效果」缩放）。</summary>
+    public const double FerocityPhysicalDamagePercent = 10;
+    public const double FerocityDamageTakenReductionPercent = 3;
+
+    /// <summary>瘫痪（控制类状态）：受到的伤害增加 15%（受「瘫痪效果」「控制类状态效果」缩放）。</summary>
+    public const double ParalysisControlTakenDamagePercent = 15;
+
+    /// <summary>软弱：受到的法术伤害额外提高 15%（受「软弱效果」缩放）。</summary>
+    public const double FrailSpellDamageTakenPercent = 15;
+
+    /// <summary>三种渗透：受到的对应元素伤害额外提高 13%（受对应「XX渗透效果」缩放）。</summary>
+    public const double InfiltrationElementDamageTakenPercent = 13;
+
+    /// <summary>邪祟：凋零和恶化持续时间额外提高 7%；腐蚀伤害额外提高 7%（受「邪祟效果」缩放）。</summary>
+    public const double ProfaneErosionDamagePercent = 7;
+    public const double ProfaneDotDurationPercent = 7;
+
+    /// <summary>折磨：每层使造成的持续伤害额外提高 5%，满层 3 层（受「折磨效果」缩放）。</summary>
+    public const double TormentDotDamagePerStackPercent = 5;
+    public const int TormentMaxStacks = 3;
+
+    /// <summary>战意：每 1 点战意值 +2% 暴击值，满值 100 点 = +200% 暴击值（受「战意效果」缩放）。</summary>
+    public const double FightingWillCritValuePerPointPercent = 2;
+    public const int FightingWillMaxPoints = 100;
+
+    /// <summary>迷踪：100 点迷踪值，每 1 点 +0.25% 几率避免伤害，满值 100 点 = 25%（受「迷踪效果」缩放）。</summary>
+    public const double BlurAvoidDamagePerPointPercent = 0.25;
+    public const int BlurMaxPoints = 100;
+
+    /// <summary>屏障：相当于最大生命与最大护盾之和 20% 的防御罩，吸收受到击中伤害的 50%（受「屏障吸收量 / 屏障吸收比例」缩放）。</summary>
+    public const double BarrierPoolPercentOfLifeAndShield = 20;
+    public const double BarrierHitDamageAbsorptionPercent = 50;
+
+    // ---------- 技能等级额外增伤（2026-12-27 用户口径） ----------
+
+    /// <summary>击败敌人获取经验最多可将技能提升到 20 级；超过 20 级的等级来自词缀等特殊效果。</summary>
+    public const int SkillLevelBaseCap = 20;
+
+    /// <summary>技能等级 21 ~ 30 级区间上限：该区间每超过 1 级额外 +10% 伤害（叠乘）。</summary>
+    public const int SkillLevelTier1Max = 30;
+
+    /// <summary>21 ~ 30 级每级额外伤害倍率：×1.10（逐级叠乘）。</summary>
+    public const double SkillLevelTier1ExtraPerLevel = 0.10;
+
+    /// <summary>31 级及以上每级额外伤害倍率：×1.08（逐级叠乘）。</summary>
+    public const double SkillLevelTier2ExtraPerLevel = 0.08;
+
+    /// <summary>实际技能等级（含词缀加成）的保护上限：避免异常词缀叠加导致指数溢出。</summary>
+    public const int MaxEffectiveSkillLevel = 100;
+
+    // ---------- 影袭 · 幻影（2026-12-27 用户口径） ----------
+
+    /// <summary>影袭技能初始幻影数量：没有词缀 / 辅助等来源时不生成幻影（只有本体伤害）。</summary>
+    public const int PhantomInitialCount = 0;
+
+    /// <summary>多个幻影同时击中同一敌人时，除第一个幻影外其余幻影的额外 -70% 伤害（独立乘区）。</summary>
+    public const double PhantomSameTargetPenaltyPercent = 70;
+
+    /// <summary>同目标后续幻影的伤害系数：1 − 70% = 0.30（固定比例，不逐次累乘）。</summary>
+    public const double PhantomSubsequentDamageFactor = 0.30;
 }

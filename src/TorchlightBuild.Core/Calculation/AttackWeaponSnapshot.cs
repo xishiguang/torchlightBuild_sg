@@ -13,6 +13,35 @@ public sealed record AttackWeaponSnapshot(
     IReadOnlyList<string> InherentTexts,
     IReadOnlyList<WeaponAffixText> LocalLines)
 {
+    /// <summary>
+    /// 同时捕获主手 / 副手武器（双持时用于爆裂的两把武器平均值；只有一把武器时副手为 null）。
+    /// 规则：武器1 与武器2 都是武器类装备时返回两份快照；否则只返回可用的一把。
+    /// </summary>
+    public static (AttackWeaponSnapshot? Main, AttackWeaponSnapshot? Offhand) CaptureDualWield(EquipmentLoadout loadout)
+    {
+        ArgumentNullException.ThrowIfNull(loadout);
+        EquipmentInstance? w1 = loadout.GetEquipped(EquipmentLoadout.Weapon1Slot);
+        EquipmentInstance? w2 = loadout.GetEquipped(EquipmentLoadout.Weapon2Slot);
+        bool w1Valid = w1 is not null && EquipmentLoadout.IsWeaponCategory(w1.Definition.Category);
+        bool w2Valid = w2 is not null && EquipmentLoadout.IsWeaponCategory(w2.Definition.Category);
+        if (w1Valid && w2Valid)
+        {
+            return (Capture(w1), Capture(w2));
+        }
+
+        if (w1Valid)
+        {
+            return (Capture(w1), null);
+        }
+
+        if (w2Valid)
+        {
+            return (Capture(w2), null);
+        }
+
+        return (null, null);
+    }
+
     public static AttackWeaponSnapshot? Capture(EquipmentInstance? weapon)
     {
         if (weapon is null)

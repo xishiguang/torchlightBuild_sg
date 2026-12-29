@@ -1,10 +1,14 @@
 using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Globalization;
+using System.IO;
+using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
+using Microsoft.Win32;
 using TorchlightBuild.Core;
 using TorchlightBuild.Core.Calculation;
+using TorchlightBuild.Core.Export;
 using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Items;
 using TorchlightBuild.Core.Skills;
@@ -27,16 +31,25 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private const string MoveSpeedToolTip = "移动速度 = 基础 6.5 米/秒 ×（1 + 移动速度提高%）× 额外乘区；行值显示为「移动速度百分比（米/秒）」：百分比 = 最终速度 ÷ 6.5 × 100%（100% 即基础速度 6.5 米/秒）";
 
     private readonly BuildState _state;
+    public SageTraitPanelViewModel SagePanel { get; }
     private readonly CalculatorStatValueViewModel _lifeStat;
     private readonly CalculatorStatValueViewModel _shieldStat;
     private readonly CalculatorStatValueViewModel _manaStat;
     private readonly CalculatorStatValueViewModel[] _resistanceStats;
+    private readonly string[] _resistanceTipNames;
     private LifeCalculationResult? _lastLife;
     private ShieldCalculationResult? _lastShield;
     private ManaCalculationResult? _lastMana;
     private ResistanceCalculationResult? _lastResistances;
     private SurvivalValueResult? _lastSurvivalValue;
     private DpsResult? _lastDps;
+    private BurstSkillCalculationResult? _lastBurst;
+    private SeethingSpiritCalculationResult? _lastSeething;
+    private RangerOfGloryCalculationResult? _lastRanger;
+    private LethalFlashCalculationResult? _lastLethalFlash;
+    private ZealotOfWarCalculationResult? _lastZealot;
+    private MultistrikeResult? _lastMultistrike;
+    private WindStalkerCalculationResult? _lastWindStalker;
     private bool _isDetailOpen;
     private string _detailTitle = string.Empty;
     private Brush _detailAccentBrush = new SolidColorBrush(Colors.Transparent);
@@ -54,14 +67,16 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private string _detailResultSubText = "四舍五入取整";
     private string _detailEmptyHint = string.Empty;
     private IReadOnlyList<AffixContributionDetailViewModel> _detailContributions = Array.Empty<AffixContributionDetailViewModel>();
+    private IReadOnlyList<DetailContributionGroupViewModel> _detailContributionGroups = Array.Empty<DetailContributionGroupViewModel>();
     private IReadOnlyList<DpsElementRowViewModel> _dpsElementRows = Array.Empty<DpsElementRowViewModel>();
     private BuildAffixList _affixList = BuildAffixList.Empty;
     private IReadOnlyList<AffixTabViewModel> _tabs = Array.Empty<AffixTabViewModel>();
     private string _summaryText = string.Empty;
     private bool _isCalcRootExpanded = true;
     private readonly CalculatorStatValueViewModel _dpsStat;
-    private readonly CalculatorStatValueViewModel _attackDamageStat;
-    private readonly CalculatorStatValueViewModel _spellDamageStat;
+    private readonly CalculatorStatValueViewModel _dotDpsStat;
+    private readonly CalculatorStatGroupViewModel _coreGroup;
+    private readonly CalculatorStatValueViewModel[] _coreStatItems;
     private readonly CalculatorStatValueViewModel _witherDamageStat;
     private readonly CalculatorStatValueViewModel _igniteDamageStat;
     private readonly CalculatorStatValueViewModel _traumaDamageStat;
@@ -82,6 +97,15 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private readonly CalculatorStatValueViewModel _monsterResistanceStat;
     private BuildAffixList _lastAffixList = BuildAffixList.Empty;
     private readonly IReadOnlyList<CalculatorStatValueViewModel> _otherOutputStats;
+    private readonly List<CalculatorStatValueViewModel> _burstStats = new();
+    private readonly List<CalculatorStatValueViewModel> _seethingStats = new();
+    private readonly List<CalculatorStatValueViewModel> _rangerStats = new();
+    private readonly List<CalculatorStatValueViewModel> _lethalFlashStats = new();
+    private readonly List<CalculatorStatValueViewModel> _zealotStats = new();
+    private readonly List<CalculatorStatValueViewModel> _windStalkerStats = new();
+    private readonly List<CalculatorStatValueViewModel> _wisdomStats = new();
+    private CalculatorStatValueViewModel? _multistrikeStat;
+    private IReadOnlyList<CalculatorStatValueViewModel> _heroAlgorithmStats = Array.Empty<CalculatorStatValueViewModel>();
     private readonly Dictionary<DetailStatKind, CalculatorStatValueViewModel> _linkedStatVms = new();
     private IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> _statResults = new Dictionary<CalcAffixStatRow, StatAffixResult>();
 
@@ -91,11 +115,13 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         [DetailStatKind.SkillRange] = CalcAffixStatRow.SkillRange,
         [DetailStatKind.Armor] = CalcAffixStatRow.Armor,
         [DetailStatKind.Evasion] = CalcAffixStatRow.Evasion,
+        [DetailStatKind.Block] = CalcAffixStatRow.Block,
         [DetailStatKind.DamageReduction] = CalcAffixStatRow.DamageReduction,
         [DetailStatKind.HitDamageReduction] = CalcAffixStatRow.HitDamageReduction,
         [DetailStatKind.DotDamageReduction] = CalcAffixStatRow.DotDamageReduction,
-        [DetailStatKind.SpellDamage] = CalcAffixStatRow.SpellDamage,
-        [DetailStatKind.AttackDamage] = CalcAffixStatRow.AttackDamage,
+        [DetailStatKind.LifeRegenPerSecond] = CalcAffixStatRow.LifeRegenPerSecond,
+        [DetailStatKind.ManaRegenPerSecond] = CalcAffixStatRow.ManaRegenPerSecond,
+        [DetailStatKind.ShieldRegenPerSecond] = CalcAffixStatRow.ShieldRegenPerSecond,
         [DetailStatKind.WitherDamage] = CalcAffixStatRow.WitherDamage,
         [DetailStatKind.IgniteDamage] = CalcAffixStatRow.IgniteDamage,
         [DetailStatKind.TraumaDamage] = CalcAffixStatRow.TraumaDamage,
@@ -119,9 +145,80 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         [DetailStatKind.CooldownRecoverySpeed] = CalcAffixStatRow.CooldownRecoverySpeed,
         [DetailStatKind.DivineGiftCooldownRecoverySpeed] = CalcAffixStatRow.DivineGiftCooldownRecoverySpeed,
         [DetailStatKind.ProjectileCount] = CalcAffixStatRow.ProjectileCount,
+        [DetailStatKind.ProjectileSpeed] = CalcAffixStatRow.ProjectileSpeed,
+        [DetailStatKind.ProjectilePenetration] = CalcAffixStatRow.ProjectilePenetration,
+        [DetailStatKind.ProjectileBounce] = CalcAffixStatRow.ProjectileBounce,
+        [DetailStatKind.TangleCount] = CalcAffixStatRow.TangleCount,
         [DetailStatKind.FrostbiteEffect] = CalcAffixStatRow.FrostbiteEffect,
         [DetailStatKind.FrostbiteValue] = CalcAffixStatRow.FrostbiteValue,
         [DetailStatKind.ParalysisEffect] = CalcAffixStatRow.ParalysisEffect,
+        [DetailStatKind.SpellBurstChargeSpeed] = CalcAffixStatRow.SpellBurstChargeSpeed,
+        [DetailStatKind.DotPhysicalFlat] = CalcAffixStatRow.DotPhysicalFlat,
+        [DetailStatKind.DotFireFlat] = CalcAffixStatRow.DotFireFlat,
+        [DetailStatKind.DotColdFlat] = CalcAffixStatRow.DotColdFlat,
+        [DetailStatKind.DotLightningFlat] = CalcAffixStatRow.DotLightningFlat,
+        [DetailStatKind.DotErosionFlat] = CalcAffixStatRow.DotErosionFlat,
+        [DetailStatKind.DotTraumaFlat] = CalcAffixStatRow.DotTraumaFlat,
+        [DetailStatKind.DotIgniteFlat] = CalcAffixStatRow.DotIgniteFlat,
+        [DetailStatKind.DotWitherFlat] = CalcAffixStatRow.DotWitherFlat,
+        [DetailStatKind.DotTotalFlat] = CalcAffixStatRow.DotTotalFlat,
+        [DetailStatKind.DotAggravationPerSecond] = CalcAffixStatRow.DotAggravationPerSecond,
+        [DetailStatKind.DotAggravationEffect] = CalcAffixStatRow.DotAggravationEffect,
+        [DetailStatKind.DotExtraAggravationEffect] = CalcAffixStatRow.DotExtraAggravationEffect,
+        [DetailStatKind.DotAggravationExtraDamage] = CalcAffixStatRow.DotAggravationExtraDamage,
+        [DetailStatKind.DotBaseReapSecondsPerSecond] = CalcAffixStatRow.DotBaseReapSecondsPerSecond,
+        [DetailStatKind.DotReapTime] = CalcAffixStatRow.DotReapTime,
+        [DetailStatKind.DotReapCooldownRecovery] = CalcAffixStatRow.DotReapCooldownRecovery,
+        [DetailStatKind.DotReapCoefficient] = CalcAffixStatRow.DotReapCoefficient,
+        [DetailStatKind.DotTraumaStackCap] = CalcAffixStatRow.DotTraumaStackCap,
+        [DetailStatKind.DotIgniteStackCap] = CalcAffixStatRow.DotIgniteStackCap,
+        [DetailStatKind.DotWitherStackCap] = CalcAffixStatRow.DotWitherStackCap,
+        [DetailStatKind.GroundChargeRecoverySpeed] = CalcAffixStatRow.GroundChargeRecoverySpeed,
+        [DetailStatKind.ContinuousDps] = CalcAffixStatRow.ContinuousDps,
+        [DetailStatKind.BurstSkillLevel] = CalcAffixStatRow.BurstSkillLevel,
+        [DetailStatKind.BurstDamage] = CalcAffixStatRow.BurstDamage,
+        [DetailStatKind.BurstCooldown] = CalcAffixStatRow.BurstCooldown,
+        [DetailStatKind.BurstTriggerRate] = CalcAffixStatRow.BurstTriggerRate,
+        [DetailStatKind.BurstDps] = CalcAffixStatRow.BurstDps,
+        [DetailStatKind.BurstArea] = CalcAffixStatRow.BurstArea,
+        [DetailStatKind.BurstRageFlow] = CalcAffixStatRow.BurstRageFlow,
+        [DetailStatKind.SeethingPlayerDps] = CalcAffixStatRow.SeethingPlayerDps,
+        [DetailStatKind.SeethingSpiritDps] = CalcAffixStatRow.SeethingSpiritDps,
+        [DetailStatKind.SeethingTotalDps] = CalcAffixStatRow.SeethingTotalDps,
+        [DetailStatKind.SeethingSpiritUptime] = CalcAffixStatRow.SeethingSpiritUptime,
+        [DetailStatKind.SeethingSpiritAttackSpeed] = CalcAffixStatRow.SeethingSpiritAttackSpeed,
+        [DetailStatKind.SeethingRageFlow] = CalcAffixStatRow.SeethingRageFlow,
+        [DetailStatKind.RangerFinalDps] = CalcAffixStatRow.RangerFinalDps,
+        [DetailStatKind.RangerDamageMultiplier] = CalcAffixStatRow.RangerDamageMultiplier,
+        [DetailStatKind.RangerSpecialAmmoChance] = CalcAffixStatRow.RangerSpecialAmmoChance,
+        [DetailStatKind.RangerMagicShotUptime] = CalcAffixStatRow.RangerMagicShotUptime,
+        [DetailStatKind.RangerReloadTime] = CalcAffixStatRow.RangerReloadTime,
+        [DetailStatKind.RangerFireUptime] = CalcAffixStatRow.RangerFireUptime,
+        [DetailStatKind.RangerSpecialAmmoPerShot] = CalcAffixStatRow.RangerSpecialAmmoPerShot,
+        [DetailStatKind.RangerRevival] = CalcAffixStatRow.RangerRevival,
+        [DetailStatKind.LethalFlashFinalDps] = CalcAffixStatRow.LethalFlashFinalDps,
+        [DetailStatKind.LethalFlashDamageMultiplier] = CalcAffixStatRow.LethalFlashDamageMultiplier,
+        [DetailStatKind.LethalFlashReloadTime] = CalcAffixStatRow.LethalFlashReloadTime,
+        [DetailStatKind.LethalFlashReloadCount] = CalcAffixStatRow.LethalFlashReloadCount,
+        [DetailStatKind.LethalFlashFireUptime] = CalcAffixStatRow.LethalFlashFireUptime,
+        [DetailStatKind.LethalFlashProjectileSpeed] = CalcAffixStatRow.LethalFlashProjectileSpeed,
+        [DetailStatKind.LethalFlashDefense] = CalcAffixStatRow.LethalFlashDefense,
+        [DetailStatKind.LethalFlashRevival] = CalcAffixStatRow.LethalFlashRevival,
+        [DetailStatKind.ZealotFinalDps] = CalcAffixStatRow.ZealotFinalDps,
+        [DetailStatKind.ZealotDamageMultiplier] = CalcAffixStatRow.ZealotDamageMultiplier,
+        [DetailStatKind.ZealotMagazineCapacity] = CalcAffixStatRow.ZealotMagazineCapacity,
+        [DetailStatKind.ZealotHeat] = CalcAffixStatRow.ZealotHeat,
+        [DetailStatKind.ZealotFireUptime] = CalcAffixStatRow.ZealotFireUptime,
+        [DetailStatKind.ZealotKnockback] = CalcAffixStatRow.ZealotKnockback,
+        [DetailStatKind.ZealotRevival] = CalcAffixStatRow.ZealotRevival,
+        [DetailStatKind.Multistrike] = CalcAffixStatRow.Multistrike,
+        [DetailStatKind.WindStalkerFinalDps] = CalcAffixStatRow.WindStalkerFinalDps,
+        [DetailStatKind.WindStalkerDamageMultiplier] = CalcAffixStatRow.WindStalkerDamageMultiplier,
+        [DetailStatKind.WindStalkerStalker] = CalcAffixStatRow.WindStalkerStalker,
+        [DetailStatKind.WindStalkerMerry] = CalcAffixStatRow.WindStalkerMerry,
+        [DetailStatKind.WindStalkerEye] = CalcAffixStatRow.WindStalkerEye,
+        [DetailStatKind.WindStalkerClaw] = CalcAffixStatRow.WindStalkerClaw,
+        [DetailStatKind.WindStalkerRevival] = CalcAffixStatRow.WindStalkerRevival,
     };
     private IReadOnlyList<CalculatorSkillOptionViewModel> _skillOptions = Array.Empty<CalculatorSkillOptionViewModel>();
     private CalculatorSkillOptionViewModel? _selectedSkill;
@@ -139,6 +236,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         _state = state;
         _detailAccentBrush = ToBrush(LifeAccentHex);
         CloseDetailCommand = new RelayCommand(() => IsDetailOpen = false);
+        ExportEffectiveAffixesCommand = new RelayCommand(ExportEffectiveAffixes);
         _lifeStat = new CalculatorStatValueViewModel(
             "生命",
             LifeAccentHex,
@@ -169,6 +267,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         };
         DetailStatKind[] resKinds = { DetailStatKind.FireResistance, DetailStatKind.LightningResistance, DetailStatKind.ColdResistance, DetailStatKind.ErosionResistance };
         _resistanceStats = new CalculatorStatValueViewModel[4];
+        _resistanceTipNames = resDefs.Select(d => d.TipName).ToArray();
         for (int i = 0; i < 4; i++)
         {
             var kind = resKinds[i];
@@ -177,7 +276,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 resDefs[i].Accent,
                 valueText: "--",
                 isClickable: true,
-                toolTipText: $"{resDefs[i].TipName}：基础抗性 0，默认上限 60%（抗性上限词缀最高提升至 90%）；数值为「有效抗性 / 当前上限」，点击查看明细",
+                toolTipText: $"{resDefs[i].TipName}：基础抗性 0，默认上限 60%（抗性上限词缀最高提升至 90%）；数值为「有效抗性 / 当前上限」，超过当前上限时追加显示「溢出 +N%」（溢出部分不生效），点击查看明细",
                 onClick: () => OpenDetail(kind));
         }
 
@@ -188,9 +287,9 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             isClickable: true,
             toolTipText: "秒伤 = Σ 各元素 [ 基础点伤 × 速度 ×（1 + 普通增伤% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 ]；点击查看明细",
             onClick: () => OpenDetail(DetailStatKind.Dps));
+        _dotDpsStat = LinkedStat(DetailStatKind.ContinuousDps, "持续秒伤", "#E8C478",
+            "持续秒伤 = 持续点伤 × 伤害提升 × 额外伤害提升 × 收割系数 × 加剧额外增伤；仅「计算模式」选择持续时显示");
 
-        _attackDamageStat = LinkedStat(DetailStatKind.AttackDamage, "攻击伤害", "#F27A4A", "攻击伤害：按「攻击伤害」普通与额外增伤词缀汇总综合增益（由所选技能类型决定是否显示）");
-        _spellDamageStat = LinkedStat(DetailStatKind.SpellDamage, "法术伤害", "#7C8CFF", "法术伤害：按「法术伤害」普通与额外增伤词缀汇总综合增益（由所选技能类型决定是否显示）");
         _witherDamageStat = LinkedStat(DetailStatKind.WitherDamage, "凋零伤害", "#C478F2", "凋零伤害：汇总「凋零伤害」增伤并关联基础凋零点伤词缀（身上具备基础凋零伤害词缀时显示，或勾选无关属性）");
         _igniteDamageStat = LinkedStat(DetailStatKind.IgniteDamage, "点燃伤害", "#FF7A45", "点燃伤害：汇总「点燃伤害」增伤并关联基础点燃点伤词缀（身上具备基础点燃伤害词缀时显示，或勾选无关属性）");
         _traumaDamageStat = LinkedStat(DetailStatKind.TraumaDamage, "创伤伤害", "#D64545", "创伤伤害：汇总「创伤伤害」增伤并关联基础创伤点伤词缀（身上具备基础创伤伤害词缀时显示，或勾选无关属性）");
@@ -226,13 +325,59 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             LinkedStat(DetailStatKind.Strength, "力量", "#E5484D", "力量：基础力量 + 固定力量词缀后乘百分比提高"),
             LinkedStat(DetailStatKind.Intelligence, "智慧", "#58C6FF", "智慧：基础智慧 + 固定智慧词缀后乘百分比提高"),
             LinkedStat(DetailStatKind.Dexterity, "敏捷", "#58D6A4", "敏捷：基础敏捷 + 固定敏捷词缀后乘百分比提高"),
-            LinkedStat(DetailStatKind.DamageBonus, "伤害加成", "#E8C478", "伤害加成：通用「伤害」非额外百分比词缀合计"),
-            LinkedStat(DetailStatKind.ExtraDamageBonus, "额外伤害加成", "#E8C478", "额外伤害加成：通用与各类型（法术/攻击/腐蚀等）「额外伤害」词缀独立相乘，并计入双倍几率独立乘区（双倍几率上限 100%，折算增益最多 +100%）"),
+            LinkedStat(DetailStatKind.DamageBonus, "伤害加成", "#E8C478", MergedDamageBonusToolTip),
+            LinkedStat(DetailStatKind.ExtraDamageBonus, "额外伤害加成", "#E8C478", "额外伤害加成：通用与各类型（法术/攻击/腐蚀等）「额外伤害」词缀独立相乘，并计入当前主技能辅助技能（如法术集中、散射、法术纠缠、纠缠聚势）的额外伤害词条、双倍几率独立乘区（双倍几率上限 100%，折算增益最多 +100%）、纠缠技能的「纠缠伤害加深」独立乘区（同类加深百分点相加后作为一个乘区，展开「纠缠伤害加深」分组查看来源）以及「纠缠同调」按（纠缠数量上限 − 可附身纠缠数量）× 40% 提供的独立额外乘区、「淘汰」理论收益与「法术迸发」理论收益（每秒触发次数 × 迸发层数 × 专有增伤乘区）"),
             LinkedStat(DetailStatKind.DoubleDamageChance, "双倍几率", "#E8C478", "双倍几率：双倍伤害几率词缀百分点相加、上限 100%；伤害独立乘区 = 1 + 双倍几率 ÷ 100（最高 ×2），同时计入额外伤害加成"),
             LinkedStat(DetailStatKind.CastsPerSecond, "每秒施法速度", "#7C8CFF", "每秒施法速度 = 所选技能基础施法速度 ×（1 + 提高%）× 额外乘区"),
             LinkedStat(DetailStatKind.CastSpeedBonus, "施法速度加成", "#7C8CFF", "施法速度加成：非额外施法速度与攻击与施法速度百分比合计"),
             LinkedStat(DetailStatKind.ExtraCastSpeedBonus, "额外施法速度加成", "#7C8CFF", "额外施法速度加成：额外施法速度词缀独立相乘折算总增益"),
+            LinkedStat(DetailStatKind.SpellBurstChargeSpeed, "法术迸发充能速度", "#7C8CFF", "法术迸发充能速度：所有「法术迸发充能速度」词缀百分点合计，仅展示不参与伤害计算；实际迸发频率直接使用配置项「每秒迸发触发次数」，点击查看明细"),
         };
+        _burstStats.Add(LinkedStat(DetailStatKind.BurstSkillLevel, "爆裂技能等级", "#F5BE55", "爆裂技能等级 = 基础 20 + 适用于爆裂的技能等级加成；每超过 20 级提供额外增伤"));
+        _burstStats.Add(LinkedStat(DetailStatKind.BurstDamage, "爆裂单次期望伤害", "#F27A4A", "爆裂单次期望伤害 = 340% 武器伤害（双持平均）× 属性 × 通用增伤 × 攻击增伤 × 怒火特性 × 技能等级额外增伤 × 暴击期望"));
+        _burstStats.Add(LinkedStat(DetailStatKind.BurstCooldown, "爆裂冷却", "#58C6FF", "爆裂冷却 = 0.3 秒 ÷（1 + 冷却回复速度%）；尽情挥发将攻击速度加成按比例转为冷却回复，基础特性 Lv.5 人造月亮每 10 点怒气提供 1.5% 冷却回复"));
+        _burstStats.Add(LinkedStat(DetailStatKind.BurstTriggerRate, "爆裂触发频率", "#7C8CFF", "暴气状态下攻击命中触发；触发频率 = min(攻击速度, 1 ÷ 爆裂冷却)"));
+        _burstStats.Add(LinkedStat(DetailStatKind.BurstDps, "爆裂 DPS", "#F5BE55", "爆裂 DPS = 爆裂单次期望伤害 × 爆裂触发频率"));
+        _burstStats.Add(LinkedStat(DetailStatKind.BurstArea, "爆裂范围加成", "#58C6FF", "爆裂基础范围 3 米；暴怒原罪额外 +200% 爆裂范围"));
+        _burstStats.Add(LinkedStat(DetailStatKind.BurstRageFlow, "爆裂怒气收支", "#E8A33D", "暴气状态下基础特性每秒消耗 15 点怒气；义愤填膺改为每秒生成 18~40 点怒气，同时爆裂每次消耗 8~4 点怒气"));
+        _seethingStats.Add(LinkedStat(DetailStatKind.SeethingPlayerDps, "怒影·玩家秒伤", "#F27A4A", "怒影玩家本体最终 DPS（含盛怒玩家增伤 / 献身缴械 / 斗气化形解除缴械）"));
+        _seethingStats.Add(LinkedStat(DetailStatKind.SeethingSpiritDps, "愠怒之灵秒伤", "#E8A33D", "愠怒之灵复制玩家本体后的最终 DPS（含献身灵体增伤 / 盛怒灵体攻速与覆盖率）"));
+        _seethingStats.Add(LinkedStat(DetailStatKind.SeethingTotalDps, "怒影·合计秒伤", "#F5BE55", "玩家自身 DPS + 愠怒之灵 DPS"));
+        _seethingStats.Add(LinkedStat(DetailStatKind.SeethingSpiritUptime, "愠怒之灵覆盖率", "#58D6A4", "献身仪典暴气期间 100%；盛怒之下按灵体持续时间与主技能攻速折算"));
+        _seethingStats.Add(LinkedStat(DetailStatKind.SeethingSpiritAttackSpeed, "愠怒之灵攻速", "#7C8CFF", "完全继承玩家本体攻击速度；盛怒之下额外 -30%"));
+        _seethingStats.Add(LinkedStat(DetailStatKind.SeethingRageFlow, "怒影怒气收支", "#E8A33D", "按当前快照估算的怒气获得 / 消耗 / 净值；不模拟暴气进入退出时间轴"));
+        _rangerStats.Add(LinkedStat(DetailStatKind.RangerFinalDps, "枪1·最终秒伤", "#F27A4A", "枪1最终秒伤：本体基础秒伤 × 弹药增伤 × 特殊弹药增伤 × 皇家军火库 × 有效射击覆盖率"));
+        _rangerStats.Add(LinkedStat(DetailStatKind.RangerDamageMultiplier, "枪1·特性倍率", "#F5BE55", "弹药基础额外伤害、45/75 特殊弹药额外伤害、60 倾泻每枚特殊弹药额外伤害、皇家军火库与有效射击覆盖率的乘积"));
+        _rangerStats.Add(LinkedStat(DetailStatKind.RangerSpecialAmmoChance, "特殊弹药装填几率", "#58D6A4", "45 级 +30%、Lv.5 人造月亮 +20%、裂风扳机按攻击 / 施法速度加成的 15~31% 折算；上限 100%"));
+        _rangerStats.Add(LinkedStat(DetailStatKind.RangerMagicShotUptime, "魔术射击覆盖率", "#58D6A4", "45 级消耗特殊弹药 50% 触发，间隔 8 秒，持续 4 秒（Lv.5 人造月亮 +20%）；永不停歇每枚特殊弹药延长"));
+        _rangerStats.Add(LinkedStat(DetailStatKind.RangerReloadTime, "装填时间", "#58C6FF", "基础 0.6 秒 ÷（1 + 攻击 / 施法速度加成 × 150%）；魔术射击期间装填立即完成"));
+        _rangerStats.Add(LinkedStat(DetailStatKind.RangerFireUptime, "有效射击覆盖率", "#7C8CFF", "普通射击装填停顿 + 魔术射击期间 100% 射击"));
+        _rangerStats.Add(LinkedStat(DetailStatKind.RangerSpecialAmmoPerShot, "每发特殊弹药期望", "#E8A33D", "普通射击 1 枚弹药/次、魔术射击 3 枚/次（倾泻时全部弹匣 6 枚），按特殊弹药装填几率折算"));
+        _rangerStats.Add(LinkedStat(DetailStatKind.RangerRevival, "追忆复苏·皇家军火库", "#F5BE55", "每激活一个华贵辅助 +50% 投射物速度（上限 150%），每激活一个崇高辅助额外 +10% 投射物伤害（上限 30%）"));
+        _lethalFlashStats.Add(LinkedStat(DetailStatKind.LethalFlashFinalDps, "枪2·最终秒伤", "#F27A4A", "枪2最终秒伤：本体基础秒伤 × 特性倍率 × 自动装填循环有效射击覆盖率"));
+        _lethalFlashStats.Add(LinkedStat(DetailStatKind.LethalFlashDamageMultiplier, "枪2·特性倍率", "#F5BE55", "消耗弹药、掠影弹匣、衔尾恶蛇 / 绝境迫近、掷地无声 / 向影而生、潜入夜色与 Lv5 散射的乘区"));
+        _lethalFlashStats.Add(LinkedStat(DetailStatKind.LethalFlashReloadTime, "装填时间", "#58C6FF", "0.6 秒 ÷（1 + 掠影弹匣按投射物速度换算的装填速度）；射击会打断装填，始终自动装填"));
+        _lethalFlashStats.Add(LinkedStat(DetailStatKind.LethalFlashReloadCount, "每次装填数量", "#7C8CFF", "基础 2 发 + 掠影弹匣每 70% 投射物速度 +1 发"));
+        _lethalFlashStats.Add(LinkedStat(DetailStatKind.LethalFlashFireUptime, "有效射击覆盖率", "#58D6A4", "自动装填循环：攻击间隔足够则 100%，否则按 装填数量 ÷（装填数量 + 装填时间 × 攻速）折算"));
+        _lethalFlashStats.Add(LinkedStat(DetailStatKind.LethalFlashProjectileSpeed, "投射物速度", "#58D6A4", "词缀列表投射物速度净增益（含普通与额外乘区），供掠影弹匣换算"));
+        _lethalFlashStats.Add(LinkedStat(DetailStatKind.LethalFlashDefense, "偏斜·强硬防御", "#58C6FF", "偏斜每层 -6% 击中伤害、强硬每层 -5% 持续 10 秒，向影而生无偏斜时额外 -X% 受到伤害"));
+        _lethalFlashStats.Add(LinkedStat(DetailStatKind.LethalFlashRevival, "追忆复苏·潜入夜色", "#F5BE55", "偏斜上限 +2；受击不再消耗偏斜但只持续 3 秒；拥有偏斜时额外 +20% 投射物伤害"));
+        _zealotStats.Add(LinkedStat(DetailStatKind.ZealotFinalDps, "枪3·最终秒伤", "#F27A4A", "枪3最终秒伤：本体基础秒伤 × 特性倍率（弹匣容量 / 升温 / 温度循环 / 击退 / 自缚枷锁）"));
+        _zealotStats.Add(LinkedStat(DetailStatKind.ZealotDamageMultiplier, "枪3·特性倍率", "#F5BE55", "基础额外伤害、45 升温、60 止战之息 / 极端温差、75 狂战无止 / 战火永燃、红温 / 过热与有效射击覆盖率的乘积"));
+        _zealotStats.Add(LinkedStat(DetailStatKind.ZealotMagazineCapacity, "弹匣容量", "#58C6FF", "6 + 3 ×（基础 +2 投射物 + 词缀列表非技能来源的投射物与分裂数量）；技能自身及所连辅助不计入"));
+        _zealotStats.Add(LinkedStat(DetailStatKind.ZealotHeat, "升温与红温", "#F27A4A", "升温满层 = 当前弹匣容量；45 每层升温按数值提供投射物伤害；Lv.5 人造月亮与自缚枷锁提高升温效果；极端温差红温期间升温效果 ×2"));
+        _zealotStats.Add(LinkedStat(DetailStatKind.ZealotFireUptime, "有效射击覆盖率", "#58D6A4", "止战之息 100%；极端温差按满层红温 10 秒 → 装填 0.8 秒的长期循环估算"));
+        _zealotStats.Add(LinkedStat(DetailStatKind.ZealotKnockback, "击退距离与狂战无止", "#58D6A4", "击退距离从装备 / 天赋 / 神格 / 追忆词缀解析；每 1% 击退距离 +0.2~0.6% 伤害（最多 100 层）"));
+        _zealotStats.Add(LinkedStat(DetailStatKind.ZealotRevival, "追忆复苏·自缚枷锁", "#F5BE55", "停止移动后 8 秒：额外 +30% 升温效果、+20% 攻击和法术格挡率、+20% 格挡比例上限；移动时 -60% 元素和腐蚀抗性上限"));
+        _multistrikeStat = LinkedStat(DetailStatKind.Multistrike, "连续攻击", "#F27A4A", "连续攻击是所有攻击技能 / 辅助 / 词缀 / 英雄特性共用的底层概念：几率、最大计数、伤害递增与额外递增、连续攻击时默认 +20% 攻速；自带辅助与手动同名辅助不叠加");
+        _wisdomStats.Add(LinkedStat(DetailStatKind.DivineGiftCooldownRecoverySpeed, "神赐冷却回复速度", "#58C6FF", "月1「众神之伟智」独立算法：神赐冷却回复速度 = (100% + 普通提高%) × 额外乘区；来自英雄特性「轮回预言」（额外 +50%）与「公正预言」（额外 -25% ~ -5%），神赐默认常驻、不按冷却折算覆盖率"));
+        _windStalkerStats.Add(LinkedStat(DetailStatKind.WindStalkerFinalDps, "猫1·最终秒伤", "#F27A4A", "猫1最终秒伤：已含连续攻击期望的基础秒伤 × 猫1 特性倍率"));
+        _windStalkerStats.Add(LinkedStat(DetailStatKind.WindStalkerDamageMultiplier, "猫1·特性倍率", "#F5BE55", "基础攻击伤害、游兴 / 嬉戏、追猎、猫眼视界 / 猫爪无影、猫爪连弹 / 猫猫俯冲与人造月亮标记的乘积"));
+        _windStalkerStats.Add(LinkedStat(DetailStatKind.WindStalkerStalker, "追猎", "#58D6A4", "每层追猎连续攻击时额外 +13% 伤害；持续 4 秒，基础上限 3 层，猫眼视界最多 +3；自动按满层估算"));
+        _windStalkerStats.Add(LinkedStat(DetailStatKind.WindStalkerMerry, "游兴 / 嬉戏", "#58C6FF", "游兴把移动速度净增减按比例转为额外攻击伤害（上限）；嬉戏自带 10 级连续攻击辅助并额外增加攻速"));
+        _windStalkerStats.Add(LinkedStat(DetailStatKind.WindStalkerEye, "60 级特性", "#F5BE55", "猫眼视界：达到最大连续攻击计数时追猎上限最多 +3；猫爪无影：达到最大计数后 4 秒内连续攻击伤害额外递增"));
+        _windStalkerStats.Add(LinkedStat(DetailStatKind.WindStalkerClaw, "75 级特性", "#F5BE55", "猫爪连弹：每 3 层追猎 +1 初始连续攻击计数；猫猫俯冲：按移动速度概率使该次攻击按最大连续攻击计数结算"));
+        _windStalkerStats.Add(LinkedStat(DetailStatKind.WindStalkerRevival, "追忆复苏·猫咪的彻夜游猎", "#F5BE55", "对劲敌造成伤害获得游兴（间隔 1 秒），5 层获得 30 秒狩猎本能：+1 初始与最大连续攻击计数，最大计数攻击额外 +15% 攻击伤害"));
         _attackSpeedStat = LinkedStat(DetailStatKind.AttackSpeed, "每秒攻击速度", "#7C8CFF", "每秒攻击速度 = 武器基础攻击速度（武器1 固有「攻击速度」，为空取武器2）×（1 + 攻击速度提高%）× 额外乘区（攻击技能用）");
         _attackCritChanceStat = LinkedStat(DetailStatKind.AttackCritChance, "攻击暴击率", "#F2C94C", "攻击暴击率：由（武器固有暴击值 + 固定攻击/通用暴击值）×（1+暴击值提高%）÷ 100 换算（上限 100%）");
         _attackCritDamageStat = LinkedStat(DetailStatKind.AttackCritDamage, "攻击暴击伤害", "#F2994A", "攻击暴击伤害：基础 150% + 攻击/通用暴击伤害词缀百分点");
@@ -240,22 +385,22 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         _spellCritDamageStat = LinkedStat(DetailStatKind.SpellCritDamage, "法术暴击伤害", "#F2994A", "法术暴击伤害：基础 150% + 法术/通用暴击伤害词缀百分点");
 
         // 「计算」根节点下的六个平级分类（顺序固定）：核心 / 生存 / 击中 / 持续 / 召唤物 / 其他。
-        // 核心 / 生存 在构造时固定；击中 的子项随技能选择与「显示无关属性」开关变化（见 UpdateOutputGroupVisibility）；
-        // 持续 / 召唤物 为占位分组（持续 16 行、召唤物暂为空）；其他 5 行已接入词缀关联计算与明细弹窗。
+        // 核心 / 生存 在构造时固定；核心的「持续秒伤」仅在计算模式为持续时显示，击中子项随技能选择与「显示无关属性」开关变化（见 UpdateOutputGroupVisibility）；
+        // 持续 21 行已接入持续伤计算与明细弹窗；召唤物仍为占位分组；其他行已接入词缀关联计算与明细弹窗。
         // 注意：必须在 _otherOutputStats 等字段初始化之后再构建「击中」分组（BuildHitItems 会读取它们）。
         _hitGroup = new CalculatorStatGroupViewModel("击中", "#F27A4A", BuildHitItems());
+        _coreStatItems = new[]
+        {
+            _dpsStat,
+            _dotDpsStat,
+            LinkedStat(DetailStatKind.SurvivalValue, "承伤", "#58D6A4", "承伤 = 一次性受到多少伤害时角色会死亡 = 十类伤害（物理/火焰/冰霜/闪电/腐蚀 × 击中/持续）一击致死线的平均值 =（X1 + … + X10）÷ 10；每类一击致死线 X = 有效生命池（最终生命 + 最终护盾）÷ 该类承伤系数 D（计入护甲（非物理 60%、上限 80%）、抗性（上限 90%）、三类减伤乘区与承伤转换）；数值越大越耐打"),
+            LinkedStat(DetailStatKind.MoveSpeed, "移动速度", "#58C6FF", MoveSpeedToolTip),
+            LinkedStat(DetailStatKind.SkillRange, "技能范围", "#E8C478", "技能范围 = 100% ×（1 + 技能范围提高%）× 额外乘区"),
+        };
+        _coreGroup = new CalculatorStatGroupViewModel("核心", "#C478F2", _coreStatItems);
         CalculationGroups = new[]
         {
-            new CalculatorStatGroupViewModel(
-                "核心",
-                "#C478F2",
-                new[]
-                {
-                    _dpsStat,
-                    LinkedStat(DetailStatKind.SurvivalValue, "承伤", "#58D6A4", "承伤 = 一次性受到多少伤害时角色会死亡 = 十类伤害（物理/火焰/冰霜/闪电/腐蚀 × 击中/持续）一击致死线的平均值 =（X1 + … + X10）÷ 10；每类一击致死线 X = 有效生命池（最终生命 + 最终护盾）÷ 该类承伤系数 D（计入护甲（非物理 60%、上限 80%）、抗性（上限 90%）、三类减伤乘区与承伤转换）；数值越大越耐打"),
-                    LinkedStat(DetailStatKind.MoveSpeed, "移动速度", "#58C6FF", MoveSpeedToolTip),
-                    LinkedStat(DetailStatKind.SkillRange, "技能范围", "#E8C478", "技能范围 = 100% ×（1 + 技能范围提高%）× 额外乘区"),
-                }),
+            _coreGroup,
             new CalculatorStatGroupViewModel(
                 "生存",
                 "#58D6A4",
@@ -264,8 +409,15 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                     _lifeStat,
                     _shieldStat,
                     _manaStat,
+                    LinkedStat(DetailStatKind.LifeRegenPerSecond, "每秒生命回复", LifeAccentHex,
+                        "每秒生命回复 = 所有每秒自然回复 + 所有每秒自然回复百分比 × 生命最大值 + (生命返还(封顶 30%) × 生命最大值 × 80% × 1 ÷ 生命返还间隔) + 灵药技能每秒生命回复；返还基础 0%、间隔 0.5 秒；点击查看明细"),
+                    LinkedStat(DetailStatKind.ManaRegenPerSecond, "每秒魔力回复", ManaAccentHex,
+                        "每秒魔力回复 = (角色基础魔力回复 7 + 1.75% 最大魔力 + 所有每秒自然回复魔力词条) × (1 + 魔力自然回复速度) + 灵药技能每秒魔力回复；点击查看明细"),
+                    LinkedStat(DetailStatKind.ShieldRegenPerSecond, "每秒护盾回复", ShieldAccentHex,
+                        "每秒护盾回复 = 20% 基础护盾充能 × (1 + 护盾充能速度) + (护盾返还(封顶 30%) × 护盾最大值 × 80% × 1 ÷ 护盾返还间隔)；点击查看明细"),
                     LinkedStat(DetailStatKind.Armor, "护甲", "#D6A85A", "护甲：基础值 0，计入护甲值、该装备护甲值、护甲和闪避值与防御值词缀"),
                     LinkedStat(DetailStatKind.Evasion, "闪避", "#58D6A4", "闪避：基础值 0，计入闪避值、该装备闪避值、护甲和闪避值与防御值词缀"),
+                    LinkedStat(DetailStatKind.Block, "格挡", "#58C6FF", "格挡：攻击 / 法术格挡率分别判定，格挡率上限 100%；格挡比例默认 30%，上限默认 60%、最高 80%；按格挡率 × 格挡比例折算击中承伤（持续伤害不受格挡影响）"),
                     LinkedStat(DetailStatKind.DamageReduction, "减伤", "#58D6A4", "减伤：通用「受到的伤害」负向词缀按乘区折算"),
                     LinkedStat(DetailStatKind.HitDamageReduction, "击中减伤", "#58C6FF", "击中减伤：受到的元素/物理/攻击/法术等类型伤害负向词缀按乘区折算"),
                     LinkedStat(DetailStatKind.DotDamageReduction, "持续减伤", "#58C6FF", "持续减伤：「受到的持续伤害」负向词缀按乘区折算"),
@@ -280,22 +432,27 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 "#E8C478",
                 new[]
                 {
-                    PlaceholderStat("基础凋零", "#C478F2"),
-                    PlaceholderStat("基础点燃", "#FF7A45"),
-                    PlaceholderStat("基础创伤", "#D64545"),
-                    PlaceholderStat("物理持续点伤", "#D6A85A"),
-                    PlaceholderStat("火焰持续点伤", "#FF7A45"),
-                    PlaceholderStat("闪电持续点伤", "#F2C94C"),
-                    PlaceholderStat("冰霜持续点伤", "#58C6FF"),
-                    PlaceholderStat("腐蚀持续点伤", "#C478F2"),
-                    PlaceholderStat("每秒收割计算", "#E5484D"),
-                    PlaceholderStat("收割时间", "#E8C478"),
-                    PlaceholderStat("收割冷却", "#58C6FF"),
-                    PlaceholderStat("加剧效果", "#F27A4A"),
-                    PlaceholderStat("额外加剧效果", "#F2994A"),
-                    PlaceholderStat("创伤层数上限", "#D64545"),
-                    PlaceholderStat("点燃层数上限", "#FF7A45"),
-                    PlaceholderStat("凋零层数上限", "#C478F2"),
+                    LinkedStat(DetailStatKind.DotPhysicalFlat, "物理持续点伤", "#D6A85A", "物理持续点伤：仅来自所选技能词缀「每秒造成 X 持续物理伤害」，直接取当前等级技能描述中的秒伤"),
+                    LinkedStat(DetailStatKind.DotFireFlat, "火焰持续点伤", "#FF7A45", "火焰持续点伤：仅来自所选技能词缀「每秒造成 X 持续火焰伤害」，直接取当前等级技能描述中的秒伤（如烈焰之径）"),
+                    LinkedStat(DetailStatKind.DotColdFlat, "冰霜持续点伤", "#58C6FF", "冰霜持续点伤：仅来自所选技能词缀「每秒造成 X 持续冰冷伤害」，直接取当前等级技能描述中的秒伤"),
+                    LinkedStat(DetailStatKind.DotLightningFlat, "闪电持续点伤", "#F2C94C", "闪电持续点伤：仅来自所选技能词缀「每秒造成 X 持续闪电伤害」，直接取当前等级技能描述中的秒伤"),
+                    LinkedStat(DetailStatKind.DotErosionFlat, "腐蚀持续点伤", "#C478F2", "腐蚀持续点伤：仅来自所选技能词缀「每秒造成 X 持续腐蚀伤害」，直接取当前等级技能描述中的秒伤"),
+                    LinkedStat(DetailStatKind.DotTraumaFlat, "创伤点伤", "#D64545", "创伤点伤 = 基础创伤点伤 × 创伤层数上限；基础点伤来自「附加 X - Y 基础创伤伤害」或「获得附加点伤 A% - B% 的基础创伤伤害」（按武器一局部加成后的基础点伤转换）"),
+                    LinkedStat(DetailStatKind.DotIgniteFlat, "点燃点伤", "#FF7A45", "点燃点伤 = 基础点燃点伤 × 点燃层数上限（默认 1 层，「+N 点燃上限」增加；「额外造成 1 层点燃」不影响点伤）；基础点伤来自「附加 X - Y 基础点燃伤害」或「获得附加点伤 A% - B% 的基础点燃伤害」"),
+                    LinkedStat(DetailStatKind.DotWitherFlat, "凋零点伤", "#C478F2", "凋零点伤 = 基础凋零伤害 × 凋零层数上限（默认满层 30 层）；基础点伤来自「附加 X - Y 基础凋零伤害」或「获得附加点伤 A% - B% 的基础凋零伤害」"),
+                    LinkedStat(DetailStatKind.DotTotalFlat, "持续点伤", "#E8C478", "持续点伤 = 五系技能持续点伤 + 创伤点伤 + 点燃点伤 + 凋零点伤，作为持续秒伤的基础点伤"),
+                    LinkedStat(DetailStatKind.DotAggravationPerSecond, "每秒加剧值", "#F27A4A", "每秒加剧值 = min(100, Σ「每秒施加加剧值」+「每 +N% 加剧效果，+M 每秒施加加剧值」折算)；每点加剧值提供 1% 额外持续伤害"),
+                    LinkedStat(DetailStatKind.DotAggravationEffect, "加剧效果", "#F2994A", "加剧效果 = (100% + 通用加剧效果普通提高%) × Π(1 + 额外加剧效果% ÷ 100)，行值显示扣除基础 100% 后的净增益；提升每点加剧值的 1% 加成"),
+                    LinkedStat(DetailStatKind.DotExtraAggravationEffect, "额外加剧效果", "#F5BE55", "额外加剧效果 = [Π（1 + 额外「加剧效果」% ÷ 100）− 1] × 100%，与加剧效果普通提高共同提升加剧额外增伤"),
+                    LinkedStat(DetailStatKind.DotAggravationExtraDamage, "加剧额外增伤", "#E5484D", "加剧额外增伤 = 每秒加剧值 ÷ 100 × (1 + 加剧效果) × Π(1 + 额外加剧效果)，以额外持续伤害百分点展示；每点加剧值基础 1%"),
+                    LinkedStat(DetailStatKind.DotBaseReapSecondsPerSecond, "基础每秒收割时间", "#E5484D", "基础每秒收割时间 = Σ 词缀「造成持续伤害时，收割 0.XX 秒（持续 / 创伤 / 凋零 / 点燃）伤害」中的秒数"),
+                    LinkedStat(DetailStatKind.DotReapTime, "收割时间", "#E8C478", "收割时间 = (100% + 通用收割时间提高%) × Π(1 + 额外收割时间% ÷ 100)，行值显示扣除基础 100% 后的净增益"),
+                    LinkedStat(DetailStatKind.DotReapCooldownRecovery, "收割冷却速度", "#58C6FF", "收割冷却速度（数据中为「收割回复速度」）= (100% + 普通提高%) × Π(1 + 额外% ÷ 100)，行值显示扣除基础 100% 后的净增益；独立于一般冷却回复速度"),
+                    LinkedStat(DetailStatKind.DotReapCoefficient, "收割系数", "#58D6A4", "收割系数 = 基础每秒收割时间 × (1 + 收割时间) × (1 + 收割冷却速度)"),
+                    LinkedStat(DetailStatKind.DotTraumaStackCap, "创伤层数上限", "#D64545", "创伤层数上限 = 默认 1 层 +「+N 创伤上限」合计"),
+                    LinkedStat(DetailStatKind.DotIgniteStackCap, "点燃层数上限", "#FF7A45", "点燃层数上限 = 默认 1 层 +「+N 点燃上限」合计；「额外造成 1 层点燃」是独立词缀，不计入上限、不影响点伤"),
+                    LinkedStat(DetailStatKind.DotWitherStackCap, "凋零层数上限", "#C478F2", "凋零层数上限默认满层 30 层"),
+                    LinkedStat(DetailStatKind.GroundChargeRecoverySpeed, "地面蓄能速度", "#58C6FF", "地面蓄能速度 = (100% + 通用「地面蓄能回复速度」提高%) × Π(1 + 额外% ÷ 100)，行值显示扣除基础 100% 后的净增益"),
                 }),
             new CalculatorStatGroupViewModel("召唤物", "#7C8CFF", Array.Empty<CalculatorStatValueViewModel>()),
             new CalculatorStatGroupViewModel(
@@ -311,10 +468,16 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                         "技能效果持续时间 = (100% + 通用技能效果持续时间提高%) × 额外乘区，行值显示扣除基础 100% 后的净增益；仅统计通用词缀，地面 / 战吼 / 异常状态等专项持续时间不计入"),
                     LinkedStat(DetailStatKind.CooldownRecoverySpeed, "冷却回复速度", "#58C6FF",
                         "冷却回复速度 = (100% + 通用冷却回复速度提高%) × 额外乘区，行值显示扣除基础 100% 后的净增益；仅统计通用词缀，位移 / 战吼 / 召唤物等专项冷却回复速度不计入"),
-                    LinkedStat(DetailStatKind.DivineGiftCooldownRecoverySpeed, "神赐冷却回复速度", "#58C6FF",
-                        "神赐冷却回复速度 = (100% + 普通提高%) × 额外乘区，行值显示扣除基础 100% 后的净增益；来自英雄特性「轮回预言」（额外 +50%）与「公正预言」（额外 -25% ~ -5%），神赐默认常驻、不按冷却折算覆盖率"),
                     LinkedStat(DetailStatKind.ProjectileCount, "投射物数量", "#E8C478",
-                        "投射物数量 = 所选技能基础投射物数量 + 通用「+N 投射物数量」词缀合计（有上限 / 固定为声明时封顶）；行值显示词缀带来的增量，不含技能基础数量"),
+                        "投射物数量 = 所选技能基础投射物数量（含技能自身「该技能 +N 投射物数量」）+ 通用「+N 投射物数量」词缀 + 当前主技能辅助（如散射）「被辅助技能 +N 投射物数量」合计（有上限 / 固定为声明时封顶）；行值显示实际投射物总数，包含技能与辅助技能本身的数量"),
+                    LinkedStat(DetailStatKind.ProjectileSpeed, "投射物速度", "#58D6A4",
+                        "投射物速度净增益 = (100 + 通用普通投射物速度提高%) × 额外乘区 − 100；投射物速度本身不直接提升伤害，核心天赋「狂风」把角色本身普通投射物速度（含光环，不计额外投射速度与被辅助技能带来的速度）的 60% 转为投射物额外伤害，枪1/枪2 另有专属转换"),
+                    LinkedStat(DetailStatKind.ProjectilePenetration, "穿透次数", "#58C6FF",
+                        "穿透次数：词缀中通用「穿透次数 / 直射投射物穿透次数」合计（天赋按点数放大）；对单目标通常只命中一次，此处展示词缀增量、不额外折算单体多次命中"),
+                    LinkedStat(DetailStatKind.ProjectileBounce, "弹射次数", "#B38CFF",
+                        "弹射次数：词缀中通用「弹射次数」合计（天赋按点数放大）；弹射目标受游戏机制限制，此处展示词缀增量、不额外折算单体多次命中"),
+                    LinkedStat(DetailStatKind.TangleCount, "纠缠数量", "#58C6FF",
+                        "纠缠数量：行值显示敌人最大附身/激活纠缠数量 = 1 + 额外附着数（默认 1，核心天赋「奇幻莫测」后 2，不按数量上限截断）；纠缠技能伤害按该数量乘算（奇幻莫测后翻倍），「每有 1 个激活纠缠」类词缀按该数量放大；纠缠数量上限基础 2、最大 4，拥有「纠缠同调」时按（上限 − 可附身数量）× 40% 额外增伤"),
                     LinkedStat(DetailStatKind.FrostbiteEffect, "冰结效果", "#58C6FF",
                         "冰结效果 = (100% + 通用冰结效果提高%) × 额外乘区，行值显示扣除基础 100% 后的净增益；仅统计通用「冰结效果」词缀，周围友军 / 条件归属文本不计入；实际冰结效果参与冰结增伤乘区（冰结值 ÷ 100 × 实际冰结效果）"),
                     LinkedStat(DetailStatKind.FrostbiteValue, "冰结值", "#4CC2FF",
@@ -324,6 +487,10 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 }),
         };
         CalcRootSummary = $"{CalculationGroups.Count} 个分类 · {CalculationGroups.Sum(g => g.Items.Count)} 项指标";
+
+        // 药香师特性数值与计算规则面板（仅在当期英雄为药香师时显示）
+        SagePanel = new SageTraitPanelViewModel(_state);
+        _state.SageTraits.PropertyChanged += OnSageTraitsChanged;
 
         // 性能优化：不在构造时全量计算词缀，等首次切换到「计算」页签时再按需计算
         _state.PropertyChanged += OnStateChanged;
@@ -444,16 +611,23 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             }
 
             // 2. 在 UI 线程采集不可变快照（只读文本/数值，不跑正则扫描；BuildAffixListBuilder 为纯字符串汇总）
-            (IReadOnlyList<CalculatorSkillOptionViewModel> options, CalculatorSkillOptionViewModel? selected) = ResolveSkillSelection();
+            BuildAffixList list = BuildAffixListBuilder.Build(_state);
+            HeroTraitSnapshot? heroTraits = HeroTraitSnapshot.Capture(_state);
+            (IReadOnlyList<CalculatorSkillOptionViewModel> options, CalculatorSkillOptionViewModel? selected) =
+                ResolveSkillSelection(list, heroTraits?.HeroId ?? _state.SelectedHeroId);
             // 记录当前所选技能，供幸运来源识别（当前主动技能及其挂载辅助技能文本）与配置页锁定刷新
             _state.SetSelectedCalculatorSkill(selected?.SkillId, selected?.RowIndex ?? -1);
-            Skill? skill = selected is not null ? SkillDatabase.Default.Find(selected.SkillId) : null;
-            int skillLevel = skill is not null ? _state.Skills.GetSkillLevel(false, selected!.RowIndex) : 0;
-            BuildAffixList list = BuildAffixListBuilder.Build(_state);
-            AttackWeaponSnapshot? weapon = AttackWeaponSnapshot.Capture(BasicFlatDamageCalculator.SelectAttackWeapon(_state));
+            SpecialSkillDefinition? specialSkill = selected?.SpecialSkill;
+            Skill? skill = selected is null
+                ? null
+                : specialSkill is not null ? specialSkill.ToSkillView() : SkillDatabase.Default.Find(selected.SkillId);
+            int skillLevel = selected is null
+                ? 0
+                : specialSkill is not null ? specialSkill.BaseLevel : _state.Skills.GetSkillLevel(false, selected.RowIndex);
+            (AttackWeaponSnapshot? weapon, AttackWeaponSnapshot? offhandWeapon) = AttackWeaponSnapshot.CaptureDualWield(_state.Equipment);
 
             var supports = new List<(Skill Support, int Level)>();
-            if (selected is not null)
+            if (selected is not null && specialSkill is null)
             {
                 for (int slot = 0; slot < SkillLoadout.SupportSlotCount; slot++)
                 {
@@ -462,6 +636,26 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                     {
                         supports.Add((support, _state.Skills.GetSupportLevel(isPassive: false, selected.RowIndex, slot)));
                     }
+                }
+            }
+
+            var elixirSkills = new List<ElixirRegenSkillSnapshot>();
+            for (int row = 0; row < SkillLoadout.ActiveRowCount; row++)
+            {
+                string? elixirId = _state.Skills.GetSkill(isPassive: false, row);
+                if (elixirId is null)
+                {
+                    continue;
+                }
+
+                if (SkillDatabase.Default.Find(elixirId) is { } activeSkill
+                    && activeSkill.HasTag(SageTraitCalculator.ElixirTag)
+                    && activeSkill.HasTag("回复"))
+                {
+                    elixirSkills.Add(new ElixirRegenSkillSnapshot(
+                        activeSkill.Id, activeSkill.Name,
+                        _state.Skills.GetSkillLevel(isPassive: false, row),
+                        activeSkill.TextAt(_state.Skills.GetSkillLevel(isPassive: false, row))));
                 }
             }
 
@@ -483,11 +677,32 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 _isProjectileSkill ? _selectedSkillMode.Mode : SkillHitMode.OneProjectile,
                 supports,
                 _state.IsMonsterFrostbitten,
-                HeroTraitSnapshot.Capture(_state),
+                heroTraits,
                 _state.IsDamageLuckyEnabled,
                 _state.IsDamageSuperLuckyEnabled,
                 _state.IsMonsterParalyzed,
-                _state.MonsterParalysisStacks);
+                _state.MonsterParalysisStacks,
+                OffhandWeapon: offhandWeapon,
+                SpecialSkill: specialSkill,
+                IsStationary: _state.IsStationary,
+                IsNearEnemyCombat: _state.IsNearEnemyCombat,
+                HasActiveCurseSkill: HasActiveCurseSkillInRows(),
+                ElixirSkills: elixirSkills,
+                SpellBurstTriggersPerSecond: _state.SpellBurstTriggersPerSecond,
+                Statuses: new StatusConfig(
+                    MonsterParalysisControl: _state.IsMonsterParalysisControl,
+                    MonsterFrail: _state.IsMonsterFrail,
+                    MonsterFireInfiltration: _state.IsMonsterFireInfiltration,
+                    MonsterLightningInfiltration: _state.IsMonsterLightningInfiltration,
+                    MonsterColdInfiltration: _state.IsMonsterColdInfiltration,
+                    CharacterSpellAggression: _state.IsCharacterSpellAggression,
+                    CharacterAttackAggression: _state.IsCharacterAttackAggression,
+                    CharacterFerocity: _state.IsCharacterFerocity,
+                    CharacterProfane: _state.IsCharacterProfane,
+                    CharacterTorment: _state.IsCharacterTorment,
+                    CharacterFightingWill: _state.IsCharacterFightingWill,
+                    CharacterBlur: _state.IsCharacterBlur,
+                    CharacterBarrier: _state.IsCharacterBarrier));
 
             // 3. 后台线程执行纯函数计算（不触碰 BuildState / Loadout 等可变对象），UI 线程保持响应
             CalculatorComputationResult result = await Task.Run(() => CalculatorComputation.Compute(input), cts.Token).ConfigureAwait(true);
@@ -526,6 +741,23 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 IsLoading = false;
             }
         }
+    }
+
+    /// <summary>5 个主动技能栏中是否装配了带「诅咒」标签的技能（如胆怯），用于诅咒来源自动判定（在 UI 线程采集快照时调用）。</summary>
+    private bool HasActiveCurseSkillInRows()
+    {
+        for (int row = 0; row < SkillLoadout.ActiveRowCount; row++)
+        {
+            string? skillId = _state.Skills.GetSkill(isPassive: false, row);
+            if (skillId is not null
+                && SkillDatabase.Default.Find(skillId) is { } skill
+                && skill.HasTag("诅咒"))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private CalculatorStatValueViewModel LinkedStat(DetailStatKind kind, string name, string accentHex, string toolTip)
@@ -596,6 +828,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 }
 
                 OnPropertyChanged(nameof(HasSelectedSkill));
+                ApplyDefaultCalcModeForSkill(value is null ? null : SkillDatabase.Default.Find(value.SkillId));
                 UpdateOutputGroupVisibility();
                 if (IsDetailOpen && (TryGetBaseFlatIndex(_openDetailKind, out _)
                     || _openDetailKind is DetailStatKind.CastsPerSecond or DetailStatKind.AttackSpeed or DetailStatKind.Dps
@@ -616,7 +849,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
 
     public bool HasSelectedSkill => SelectedSkill is not null;
 
-    /// <summary>「计算模式」下拉选项：直击 / 持续 / 召唤物（目前仅界面样式与本地选择状态，不影响计算）。</summary>
+    /// <summary>「计算模式」下拉选项：直击 / 持续 / 召唤物；选择持续时核心菜单显示「持续秒伤」行。</summary>
     public IReadOnlyList<CalcModeOption> CalcModeOptions { get; } = new CalcModeOption[]
     {
         new("直击"),
@@ -624,11 +857,30 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         new("召唤物"),
     };
 
-    /// <summary>当前选中的计算模式（默认直击；仅更新本地选择并通知 UI，不标脏、不触发重算）。</summary>
+    /// <summary>当前选中的计算模式（持久伤害技能默认「持续」；切换后更新核心菜单「持续秒伤」行显示，不标脏、不触发重算）。</summary>
     public CalcModeOption SelectedCalcMode
     {
         get => _selectedCalcMode;
-        set => SetProperty(ref _selectedCalcMode, value ?? new CalcModeOption("直击"));
+        set
+        {
+            if (SetProperty(ref _selectedCalcMode, value ?? new CalcModeOption("直击")))
+            {
+                UpdateOutputGroupVisibility();
+                if (IsDetailOpen && _openDetailKind == DetailStatKind.ContinuousDps)
+                {
+                    RefreshDetailContent();
+                }
+            }
+        }
+    }
+
+    /// <summary>所选技能描述含「每秒造成 X 持续 Y 伤害」（如烈焰之径）时，默认把计算模式切换为「持续」；用户手动切换后不再反复覆盖。</summary>
+    private void ApplyDefaultCalcModeForSkill(Skill? skill)
+    {
+        if (!DotDamageCalculator.IsDotSkill(skill, 20)) return;
+        if (string.Equals(_selectedCalcMode.DisplayName, "持续", StringComparison.Ordinal)) return;
+        _selectedCalcMode = CalcModeOptions[1];
+        OnPropertyChanged(nameof(SelectedCalcMode));
     }
 
     /// <summary>「技能模式」下拉选项：仅投射物技能显示（1 个投射物 / 所有投射物）。</summary>
@@ -663,7 +915,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         private set => SetProperty(ref _isProjectileSkill, value);
     }
 
-    /// <summary>是否显示无关属性（勾选后显示另一类型的攻击/法术伤害行，以及无基础词缀的凋零/点燃/创伤伤害行；仅做显示过滤，不重算数值）。</summary>
+    /// <summary>是否显示无关属性（勾选后显示另一类型的攻击/法术暴击与攻速行，以及无基础词缀的凋零/点燃/创伤伤害行；仅做显示过滤，不重算数值）。</summary>
     public bool IsShowingIrrelevantStats
     {
         get => _isShowingIrrelevantStats;
@@ -682,12 +934,14 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         private set => SetProperty(ref _skillSelectionHint, value);
     }
 
-    private (IReadOnlyList<CalculatorSkillOptionViewModel> Options, CalculatorSkillOptionViewModel? Selected) ResolveSkillSelection()
+    private (IReadOnlyList<CalculatorSkillOptionViewModel> Options, CalculatorSkillOptionViewModel? Selected) ResolveSkillSelection(
+        BuildAffixList affixList, string? heroId)
     {
         string? prevId = SelectedSkill?.SkillId;
         int? prevRow = SelectedSkill?.RowIndex;
 
         var db = SkillDatabase.Default;
+        IReadOnlyList<SkillLevelBonusSource> levelSources = SkillLevelResolver.CollectSources(affixList);
         var list = new List<CalculatorSkillOptionViewModel>();
         for (int row = 0; row < SkillLoadout.ActiveRowCount; row++)
         {
@@ -697,8 +951,20 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             if (skill is null) continue;
             bool isAttack = OutputRowVisibility.IsAttackSkill(skill);
             string kindText = isAttack ? "攻击" : skill.HasTag("法术") ? "法术" : "其他";
-            int level = _state.Skills.GetSkillLevel(isPassive: false, row);
-            list.Add(new CalculatorSkillOptionViewModel(id, row, skill.Name, level, isAttack, kindText));
+            int baseLevel = _state.Skills.GetSkillLevel(isPassive: false, row);
+            SkillLevelSnapshot levelInfo = SkillLevelResolver.Resolve(skill, baseLevel, allSources: levelSources, isCoreSkill: row == 0);
+            list.Add(new CalculatorSkillOptionViewModel(
+                id, row, skill.Name, levelInfo.EffectiveLevel, isAttack, kindText, levelInfo.BaseLevel, levelInfo.BonusLevel));
+        }
+
+        // 爆裂等英雄特性特殊技能：选择狂人1（Anger）时默认并入「选择技能」选项，不再单独列「特殊技能」下拉。
+        foreach (SpecialSkillDefinition special in SpecialSkillDatabase.ForHero(heroId))
+        {
+            Skill view = special.ToSkillView();
+            SkillLevelSnapshot levelInfo = SkillLevelResolver.Resolve(view, special.BaseLevel, allSources: levelSources);
+            list.Add(new CalculatorSkillOptionViewModel(
+                special.Id, -1, special.Name, levelInfo.EffectiveLevel, OutputRowVisibility.IsAttackSkill(view),
+                "特殊技能", levelInfo.BaseLevel, levelInfo.BonusLevel, special));
         }
 
         CalculatorSkillOptionViewModel? next =
@@ -725,10 +991,53 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
 
     /// <summary>
     /// 「击中」分组的子项列表（按当前技能类型、基础点伤结果与「显示无关属性」开关决定显示哪些行）：
-    /// 基础点伤 5 行（非 0 才显示）→ 法术 / 攻击伤害 → 凋零 / 点燃 / 创伤伤害 → 怪物护甲减伤 / 怪物抗性 → 力量 / 智慧 / 敏捷 / 伤害加成 / 额外伤害加成 / 双倍几率
-    /// → 每秒施法速度 → 每秒攻击速度（攻击技能或未选技能 / 显示无关属性时）→ 施法速度加成 / 额外施法速度加成
+    /// 基础点伤 5 行（非 0 才显示）→ 凋零 / 点燃 / 创伤伤害 → 怪物护甲减伤 / 怪物抗性 → 力量 / 智慧 / 敏捷 / 伤害加成（已合并法术/攻击伤害等非额外增伤） / 额外伤害加成 / 双倍几率
+    /// → 每秒施法速度 → 每秒攻击速度（攻击技能或未选技能 / 显示无关属性时）→ 施法速度加成 / 额外施法速度加成 / 法术迸发充能速度（仅展示、不参与伤害计算）
     /// → 攻击暴击率 / 攻击暴击伤害（攻击技能或未选技能 / 显示无关属性时）→ 法术暴击率 / 法术暴击伤害（法术技能或未选技能 / 显示无关属性时）。
     /// </summary>
+    /// <summary>右侧「英雄独立算法」区的行（仅当前英雄专属）。</summary>
+    public IReadOnlyList<CalculatorStatValueViewModel> HeroAlgorithmStats
+    {
+        get => _heroAlgorithmStats;
+        private set
+        {
+            if (ReferenceEquals(_heroAlgorithmStats, value))
+            {
+                return;
+            }
+
+            _heroAlgorithmStats = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasHeroAlgorithm));
+        }
+    }
+
+    /// <summary>当前英雄是否有右侧独立算法行。</summary>
+    public bool HasHeroAlgorithm => _heroAlgorithmStats.Count > 0;
+
+    /// <summary>右侧英雄独立算法区标题。</summary>
+    public string HeroAlgorithmTitle => _state.HeroTraits is { } selection
+        ? $"英雄独立算法 · {selection.Hero.Name} · {selection.Hero.TraitName}"
+        : "英雄独立算法";
+
+    /// <summary>构建右侧英雄专属算法行；常规词缀 / 通用计算仍留在左侧。</summary>
+    private IReadOnlyList<CalculatorStatValueViewModel> BuildHeroAlgorithmStats()
+    {
+        var items = new List<CalculatorStatValueViewModel>();
+        if (_lastBurst is not null) items.AddRange(_burstStats);
+        if (_lastSeething is not null) items.AddRange(_seethingStats);
+        if (_lastRanger is { IsProjectileSkill: true }) items.AddRange(_rangerStats);
+        if (_lastLethalFlash is { IsProjectileSkill: true }) items.AddRange(_lethalFlashStats);
+        if (_lastZealot is { IsProjectileSkill: true }) items.AddRange(_zealotStats);
+        if (_lastWindStalker is { IsAttackSkill: true }) items.AddRange(_windStalkerStats);
+        if (string.Equals(_state.HeroTraits?.Hero.Id, "Wisdom_of_The_Gods", StringComparison.Ordinal))
+        {
+            items.AddRange(_wisdomStats);
+        }
+
+        return items;
+    }
+
     private IReadOnlyList<CalculatorStatValueViewModel> BuildHitItems()
     {
         bool showIrrelevant = IsShowingIrrelevantStats;
@@ -751,8 +1060,6 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             }
         }
 
-        if (showSpell) items.Add(_spellDamageStat);
-        if (showAttack) items.Add(_attackDamageStat);
         if (showWither) items.Add(_witherDamageStat);
         if (showIgnite) items.Add(_igniteDamageStat);
         if (showTrauma) items.Add(_traumaDamageStat);
@@ -772,6 +1079,11 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             items.Add(_spellCritDamageStat);
         }
 
+        if (_lastMultistrike is { IsEligible: true } && _multistrikeStat is not null)
+        {
+            items.Add(_multistrikeStat);
+        }
+
         return items;
     }
 
@@ -781,19 +1093,61 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
 
         bool showIrrelevant = IsShowingIrrelevantStats;
 
-        // 复用已有的六个分组实例，仅原地更新「击中」组的子项列表，避免整棵左树容器反复重建与折叠状态丢失
+        // 复用已有的六个分组实例，仅原地更新「核心 / 击中」组的子项列表，避免整棵左树容器反复重建与折叠状态丢失
+        bool isDotMode = SelectedCalcMode.DisplayName == "持续";
+        _coreGroup.UpdateItems(_coreStatItems.Where(item => item != _dotDpsStat || isDotMode).ToList());
         _hitGroup.UpdateItems(BuildHitItems());
 
         SkillSelectionHint = SelectedSkill is { } sel
-            ? $"当前技能：{sel.Name}（{sel.KindText}）→ {(sel.IsAttack ? "显示攻击伤害与攻击暴击行（隐藏法术暴击行）" : "显示法术伤害与法术暴击行（隐藏攻击暴击行）")}{(showIrrelevant ? "；已显示全部无关属性" : string.Empty)}"
+            ? $"当前技能：{sel.Name}（{sel.KindText}）→ {(sel.IsAttack ? "法术/攻击等非额外伤害已合并进伤害加成；显示攻击速度与攻击暴击行（隐藏法术暴击行）" : "法术/攻击等非额外伤害已合并进伤害加成；显示法术暴击行（隐藏攻击速度/攻击暴击行）")}{(showIrrelevant ? "；已显示全部无关属性" : string.Empty)}"
             : SkillOptions.Count == 0
-                ? "技能栏暂无主动技能（可先在「技能」页配置）；未选择技能时显示攻击与法术伤害行"
-                : "未选择技能，显示攻击与法术伤害行";
+                ? "技能栏暂无主动技能（可先在「技能」页配置）；法术/攻击等非额外伤害已合并进伤害加成"
+                : "未选择技能（法术/攻击等非额外伤害已合并进伤害加成）";
 
         CalcRootSummary = $"{CalculationGroups.Count} 个分类 · {CalculationGroups.Sum(g => g.Items.Count)} 项指标";
     }
 
     public ICommand CloseDetailCommand { get; }
+
+    /// <summary>「词缀列表」右上角「导出 Excel」按钮：导出本次模拟所有词条（含不生效词条，含选择 / 默认分类与生效状态列）。</summary>
+    public ICommand ExportEffectiveAffixesCommand { get; }
+
+    /// <summary>把当前模拟的全部词条（含不生效）写入指定 .xlsx 文件（供按钮与自动化调用）。</summary>
+    public EffectiveAffixExportSummary ExportEffectiveAffixesToFile(string filePath)
+        => EffectiveAffixExporter.WriteToFile(_state, filePath, SelectedSkillMode.DisplayName);
+
+    private void ExportEffectiveAffixes()
+    {
+        string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+        var dialog = new SaveFileDialog
+        {
+            Title = "导出所有词条（含不生效词条）（Excel）",
+            FileName = $"全部词条_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx",
+            Filter = "Excel 工作簿 (*.xlsx)|*.xlsx|所有文件 (*.*)|*.*",
+            DefaultExt = ".xlsx",
+            AddExtension = true,
+            OverwritePrompt = true,
+            InitialDirectory = Directory.Exists(desktop) ? desktop : null,
+        };
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
+
+        try
+        {
+            EffectiveAffixExportSummary summary = ExportEffectiveAffixesToFile(dialog.FileName);
+            MessageBox.Show(
+                $"导出成功！\n\n共导出 {summary.AllCount} 条词条（生效 {summary.EffectiveCount} 条、不生效 {summary.IneffectiveCount} 条；其中选择词条 {summary.SelectedCount} 条、默认词条 {summary.DefaultCount} 条）。\n可在 Excel「生效状态」列筛选，并附「配置与技能选择」表。\n\n文件：{dialog.FileName}",
+                "导出词条 Excel",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
+        {
+            MessageBox.Show($"导出失败：{ex.Message}", "导出词条 Excel", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
 
     /// <summary>生命 / 魔力来源明细弹窗是否打开。</summary>
     public bool IsDetailOpen
@@ -803,6 +1157,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         {
             if (SetProperty(ref _isDetailOpen, value) && value)
             {
+                _detailContributionGroups = Array.Empty<DetailContributionGroupViewModel>();
                 RefreshDetailContent();
             }
         }
@@ -920,6 +1275,46 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
 
     public bool HasNoDetailContributions => DetailContributions.Count == 0;
 
+    /// <summary>计算明细底部列表：按同类（KindLabel）合并后的分组行，每组显示合并数值并支持点击展开来源明细。</summary>
+    public IReadOnlyList<DetailContributionGroupViewModel> DetailContributionGroups
+    {
+        get => _detailContributionGroups;
+        private set
+        {
+            if (SetProperty(ref _detailContributionGroups, value))
+            {
+                OnPropertyChanged(nameof(HasDetailContributionGroups));
+            }
+        }
+    }
+
+    public bool HasDetailContributionGroups => DetailContributionGroups.Count > 0;
+
+    /// <summary>把平铺的来源词条按类别（KindLabel）合并为分组行；保留刷新前已展开的分组键。</summary>
+    private void SetDetailContributions(
+        IEnumerable<AffixContributionDetailViewModel> source,
+        string? overrideGroupLabel = null,
+        IReadOnlyDictionary<string, (string ValueText, string Hint)>? groupSummaryOverrides = null)
+    {
+        var items = source.ToList();
+        DetailContributions = items;
+        var expandedKeys = new HashSet<string>(
+            _detailContributionGroups.Where(g => g.IsExpanded).Select(g => g.GroupKey),
+            StringComparer.Ordinal);
+
+        var groups = items
+            .GroupBy(i => overrideGroupLabel
+                ?? (string.IsNullOrWhiteSpace(i.KindLabel) ? "词缀" : i.KindLabel), StringComparer.Ordinal)
+            .Select(g => new DetailContributionGroupViewModel(
+                g.Key,
+                g.First().KindBrush,
+                g.ToList(),
+                initialExpanded: expandedKeys.Contains(g.Key),
+                summaryOverrides: groupSummaryOverrides))
+            .ToList();
+        DetailContributionGroups = groups;
+    }
+
     /// <summary>秒伤明细专属：逐元素秒伤行（元素 / 基础点伤 / 元素增伤 / 额外乘区 / 承伤系数 / 秒伤）；仅打开「秒伤」明细时非空。</summary>
     public IReadOnlyList<DpsElementRowViewModel> DpsElementRows
     {
@@ -981,6 +1376,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         _state.PropertyChanged -= OnStateChanged;
+        _state.SageTraits.PropertyChanged -= OnSageTraitsChanged;
         _isTabActive = false;
         CancelPendingRefresh();
     }
@@ -1000,11 +1396,13 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         SurvivalValue,
         Armor,
         Evasion,
+        Block,
         DamageReduction,
         HitDamageReduction,
         DotDamageReduction,
-        SpellDamage,
-        AttackDamage,
+        LifeRegenPerSecond,
+        ManaRegenPerSecond,
+        ShieldRegenPerSecond,
         WitherDamage,
         IgniteDamage,
         TraumaDamage,
@@ -1029,15 +1427,86 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         BaseErosionDamage,
         MonsterArmorReduction,
         MonsterResistance,
+        SpellBurstChargeSpeed,
         AuraEffect,
         ManaSealCompensation,
         SkillEffectDuration,
         CooldownRecoverySpeed,
         DivineGiftCooldownRecoverySpeed,
         ProjectileCount,
+        ProjectileSpeed,
+        ProjectilePenetration,
+        ProjectileBounce,
         FrostbiteEffect,
         FrostbiteValue,
         ParalysisEffect,
+        BurstSkillLevel,
+        BurstDamage,
+        BurstCooldown,
+        BurstTriggerRate,
+        BurstDps,
+        BurstArea,
+        BurstRageFlow,
+        SeethingPlayerDps,
+        SeethingSpiritDps,
+        SeethingTotalDps,
+        SeethingSpiritUptime,
+        SeethingSpiritAttackSpeed,
+        SeethingRageFlow,
+        RangerFinalDps,
+        RangerDamageMultiplier,
+        RangerSpecialAmmoChance,
+        RangerMagicShotUptime,
+        RangerReloadTime,
+        RangerFireUptime,
+        RangerSpecialAmmoPerShot,
+        RangerRevival,
+        LethalFlashFinalDps,
+        LethalFlashDamageMultiplier,
+        LethalFlashReloadTime,
+        LethalFlashReloadCount,
+        LethalFlashFireUptime,
+        LethalFlashProjectileSpeed,
+        LethalFlashDefense,
+        LethalFlashRevival,
+        ZealotFinalDps,
+        ZealotDamageMultiplier,
+        ZealotMagazineCapacity,
+        ZealotHeat,
+        ZealotFireUptime,
+        ZealotKnockback,
+        ZealotRevival,
+        Multistrike,
+        WindStalkerFinalDps,
+        WindStalkerDamageMultiplier,
+        WindStalkerStalker,
+        WindStalkerMerry,
+        WindStalkerEye,
+        WindStalkerClaw,
+        WindStalkerRevival,
+        TangleCount,
+        DotPhysicalFlat,
+        DotFireFlat,
+        DotColdFlat,
+        DotLightningFlat,
+        DotErosionFlat,
+        DotTraumaFlat,
+        DotIgniteFlat,
+        DotWitherFlat,
+        DotTotalFlat,
+        DotAggravationPerSecond,
+        DotAggravationEffect,
+        DotExtraAggravationEffect,
+        DotAggravationExtraDamage,
+        DotBaseReapSecondsPerSecond,
+        DotReapTime,
+        DotReapCooldownRecovery,
+        DotReapCoefficient,
+        DotTraumaStackCap,
+        DotIgniteStackCap,
+        DotWitherStackCap,
+        GroundChargeRecoverySpeed,
+        ContinuousDps,
     }
 
     private static bool TryGetBaseFlatIndex(DetailStatKind kind, out int index)
@@ -1062,27 +1531,40 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         _openDetailKind = kind;
         if (!IsDetailOpen)
         {
-            IsDetailOpen = true; // IsDetailOpen setter 在打开时执行一次 RefreshDetailContent
+            IsDetailOpen = true; // IsDetailOpen setter 在打开时执行一次 RefreshDetailContent（默认全收起）
         }
         else
         {
+            _detailContributionGroups = Array.Empty<DetailContributionGroupViewModel>();
             RefreshDetailContent();
         }
+    }
+
+    private void OnSageTraitsChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        SagePanel.Refresh();
     }
 
     private void OnStateChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(BuildState.Memories)
             or nameof(BuildState.HeroTraits)
+            or nameof(BuildState.Rage)
+            or nameof(BuildState.IsBerserk)
+            or nameof(BuildState.MissingLifePercent)
+            or nameof(BuildState.BerserkElapsedSeconds)
+            or nameof(BuildState.RecentRageGained)
             or nameof(BuildState.Equipment)
             or nameof(BuildState.Talents)
             or nameof(BuildState.Level)
             or nameof(BuildState.Skills)
+            or nameof(BuildState.SageTraits)
             or nameof(BuildState.DivinitySlates)
             or nameof(BuildState.PactSpiritLoadout)
             or nameof(BuildState.Prisms)
             or BuildState.ConfigurationPropertyName)
         {
+            SagePanel.Refresh();
             // 始终先记脏；在计算页时按去抖合并调度后台重算，不在计算页则等切回时统一算一次
             _isDirty = true;
             OnPropertyChanged(nameof(HasPendingChanges));
@@ -1153,6 +1635,8 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
 
             OnPropertyChanged(nameof(SelectedSkill));
             OnPropertyChanged(nameof(HasSelectedSkill));
+            ApplyDefaultCalcModeForSkill(effectiveSelected is null ? null : SkillDatabase.Default.Find(effectiveSelected.SkillId));
+            UpdateOutputGroupVisibility();
         }
 
         BuildAffixList list = result.AffixList;
@@ -1165,8 +1649,18 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         _lastSurvivalValue = result.SurvivalValue;
         _lastMonsterMitigation = result.MonsterMitigation;
         _lastDps = result.Dps;
+        _lastBurst = result.Burst;
+        _lastSeething = result.Seething;
+        _lastRanger = result.Ranger;
+        _lastLethalFlash = result.LethalFlash;
+        _lastZealot = result.Zealot;
+        _lastMultistrike = result.Multistrike;
+        _lastWindStalker = result.WindStalker;
+        _dpsStat.SetName(result.Seething is not null || result.Ranger is { IsProjectileSkill: true } || result.LethalFlash is { IsProjectileSkill: true } || result.Zealot is { IsProjectileSkill: true } || result.WindStalker is { IsAttackSkill: true } ? "基础秒伤" : "秒伤");
         _statResults = result.StatResults;
         _specialDamage = result.SpecialDamage;
+        HeroAlgorithmStats = BuildHeroAlgorithmStats();
+        OnPropertyChanged(nameof(HeroAlgorithmTitle));
 
         AffixList = list;
         Tabs = list.Tabs
@@ -1182,13 +1676,28 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         for (int i = 0; i < 4; i++)
         {
             ResistanceItemResult r = result.Resistances.Items[i];
-            _resistanceStats[i].ValueText = $"{FormatNumber(r.EffectiveValue)}% / {FormatNumber(r.Cap)}%";
+            bool hasOverflow = r.OverflowValue > 1e-6;
+            _resistanceStats[i].ValueText = hasOverflow
+                ? $"{FormatNumber(r.EffectiveValue)}% / {FormatNumber(r.Cap)}%（溢出 +{FormatNumber(r.OverflowValue)}%）"
+                : $"{FormatNumber(r.EffectiveValue)}% / {FormatNumber(r.Cap)}%";
+            _resistanceStats[i].ToolTipText = hasOverflow
+                ? $"{_resistanceTipNames[i]}：未封顶抗性合计 {FormatNumber(r.BaseValue + r.ValueTotal)}%，当前上限 {FormatNumber(r.Cap)}%，有效抗性被封顶，已溢出 +{FormatNumber(r.OverflowValue)}%（溢出部分不提供额外减伤）；点击查看明细"
+                : $"{_resistanceTipNames[i]}：基础抗性 0，默认上限 60%（抗性上限词缀最高提升至 90%）；数值为「有效抗性 / 当前上限」，点击查看明细";
         }
 
         foreach ((DetailStatKind kind, CalcAffixStatRow calcRow) in LinkedCalcRowMap)
         {
-            _linkedStatVms[kind].ValueText = _statResults[calcRow].ValueText;
+            if (_statResults.TryGetValue(calcRow, out StatAffixResult? rowResult))
+            {
+                _linkedStatVms[kind].ValueText = rowResult.ValueText;
+            }
         }
+
+        // 「伤害加成」行：合并通用「伤害」、法术伤害、攻击伤害及匹配当前技能标签的非额外普通伤害，直接显示合计百分点
+        StatAffixResult mergedDamageBonus = BuildMergedDamageBonusResult();
+        var damageBonusVm = _linkedStatVms[DetailStatKind.DamageBonus];
+        damageBonusVm.ValueText = mergedDamageBonus.ValueText;
+        damageBonusVm.ToolTipText = MergedDamageBonusToolTip + "；当前合计 " + mergedDamageBonus.ValueText + "，点击查看各来源词缀明细";
 
         int enemyLevel = result.EnemyLevel;
 
@@ -1219,6 +1728,12 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         moveSpeedVm.ToolTipText = MoveSpeedToolTip + "；点击查看关联的词缀明细";
 
         ApplyDpsRow(result.Dps);
+        if (result.Dot is { } dot)
+        {
+            _linkedStatVms[DetailStatKind.ContinuousDps].ToolTipText =
+                $"持续秒伤 = 持续点伤 {FormatNumber(dot.TotalFlatDotDamage)} × 伤害提升 × 额外伤害提升 × 收割系数 {dot.ReapCoefficient.ToString("0.###", CultureInfo.InvariantCulture)} × 加剧额外增伤 ×{(1 + dot.AggravationExtraDamagePercent / 100.0).ToString("0.###", CultureInfo.InvariantCulture)}（加剧值 {FormatNumber(dot.AggravationPerSecond)} 点、加剧效果 +{FormatNumber(dot.AggravationEffectNetPercent)}%、额外加剧效果 +{FormatNumber(dot.ExtraAggravationEffectNetPercent)}%）；仅「计算模式」选择持续时显示；点击查看明细";
+        }
+
         ApplyMonsterMitigationRows(result.MonsterMitigation);
         UpdateOutputGroupVisibility();
 
@@ -1231,6 +1746,15 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     /// <summary>核心「秒伤」行：已选择技能时显示四舍五入整数（如 12,345），未选择技能时显示 "--"。</summary>
     private void ApplyDpsRow(DpsResult? dps)
     {
+        // 爆裂并入「选择技能」后：选中爆裂时主「秒伤」显示爆裂 DPS（单次期望伤害 × 触发频率），
+        // 不再使用通用直接攻击 DPS（通用 DpsCalculator 仍为爆裂计算基础点伤 / 技能等级等）。
+        if (SelectedSkill?.IsSpecialSkill == true && _lastBurst is { } burstSelected)
+        {
+            _dpsStat.ValueText = DpsCalculator.FormatDps(burstSelected.ExpectedDps);
+            _dpsStat.ToolTipText = $"爆裂 DPS = 爆裂单次期望伤害 {FormatNumber(burstSelected.ExpectedHit)} × 触发频率 {FormatNumber(burstSelected.TriggerRate)} 次/秒（爆裂冷却 {FormatNumber(burstSelected.CooldownSeconds)} 秒，仅暴气状态下由攻击命中触发）；点击查看明细";
+            return;
+        }
+
         if (dps is null || !dps.HasSkill)
         {
             _dpsStat.ValueText = "--";
@@ -1249,7 +1773,66 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         string paralysisNote = dps.Paralysis is { IsActive: true } para
             ? $" × 麻痹增伤（闪电元素 ×{FormatNumber(para.Factor)}：{para.Stacks} 层 × 每层 {FormatNumber(para.PerStackPercent)}%（5% × 实际麻痹效果 {FormatNumber(para.EffectPercent)}%）= 额外 +{FormatNumber(para.ExtraDamagePercent)}% 受到闪电伤害）"
             : string.Empty;
-        _dpsStat.ToolTipText = $"秒伤 = Σ 各元素 [ 基础点伤 × {dps.SpeedKind} {FormatNumber(dps.Speed)} 次/秒 ×（1 + 普通增伤 {FormatSigned(dps.GenericIncreasePercent)}% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 ×{dps.CritExpectation.ToString("0.###", CultureInfo.InvariantCulture)} ]{shotNote}{frostbiteNote}{paralysisNote}（{dps.SkillName} · {kind}）；点击查看明细";
+        string skillLevelNote = dps.SkillLevel is { } sl && (sl.HasBonus || sl.HasExtraDamage)
+            ? $" × 技能等级额外增伤（{sl.Describe()}）"
+            : string.Empty;
+        string phantomNote = dps.Phantom is { IsPhantomSkill: true, HasAnyEffect: true } ph
+            ? $" × 影袭幻影（{ph.DescribeShort()}）"
+            : string.Empty;
+        _dpsStat.ToolTipText = $"秒伤 = Σ 各元素 [ 基础点伤 × {dps.SpeedKind} {FormatNumber(dps.Speed)} 次/秒 ×（1 + 普通增伤 {FormatSigned(dps.GenericIncreasePercent)}% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 ×{dps.CritExpectation.ToString("0.###", CultureInfo.InvariantCulture)} ]{shotNote}{frostbiteNote}{paralysisNote}{skillLevelNote}{phantomNote}（{dps.SkillName} · {kind}）；点击查看明细";
+    }
+
+    /// <summary>选中爆裂（狂人1 特殊技能）时的秒伤明细：四卡 = 爆裂基础伤害 / 触发频率 / 单次伤害乘区 / 秒伤。</summary>
+    private void ApplyBurstDpsDetail(BurstSkillCalculationResult burst)
+    {
+        DetailTitle = "秒伤 · 计算明细（爆裂 · 特殊技能）";
+        DetailBaseLabel = "爆裂基础伤害";
+        DetailBaseValueText = FormatNumber(burst.BaseFlatDamage);
+        DetailBaseFormulaText = string.Empty;
+        DetailFlatLabel = "触发频率";
+        DetailFlatTotalText = $"{FormatNumber(burst.TriggerRate)} 次/秒";
+        DetailFlatSubText = string.Empty;
+        double totalMultiplier = burst.BaseFlatDamage > 1e-9 ? burst.ExpectedHit / burst.BaseFlatDamage : 0;
+        DetailPercentLabel = "单次伤害乘区";
+        DetailPercentTotalText = totalMultiplier > 0
+            ? "×" + totalMultiplier.ToString("0.###", CultureInfo.InvariantCulture)
+            : "×1";
+        DetailPercentSubText = string.Empty;
+        DetailResultLabel = "秒伤";
+        DetailResultText = DpsCalculator.FormatDps(burst.ExpectedDps);
+        DetailResultSubText = string.Empty;
+        DetailFormulaHint = "公式：爆裂 DPS = 爆裂单次期望伤害 × 触发频率。";
+        DetailEmptyHint = burst.TriggerRate <= 0
+            ? "当前爆裂触发频率为 0（未暴气、没有武器攻击速度或主技能不是攻击技能）；爆裂需要在「角色」页勾选暴气并在「装备」页配置武器。"
+            : "爆裂当前可触发：DPS = 单次期望伤害 × 触发频率。";
+        DpsElementRows = Array.Empty<DpsElementRowViewModel>();
+
+        var items = new List<AffixContributionDetailViewModel>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        CalcAffixStatRow[] rows =
+        {
+            CalcAffixStatRow.BurstSkillLevel, CalcAffixStatRow.BurstDamage, CalcAffixStatRow.BurstCooldown,
+            CalcAffixStatRow.BurstArea, CalcAffixStatRow.BurstRageFlow,
+        };
+        foreach (CalcAffixStatRow row in rows)
+        {
+            if (!_statResults.TryGetValue(row, out StatAffixResult? rowResult))
+            {
+                continue;
+            }
+
+            foreach (StatAffixContribution contribution in rowResult.Contributions)
+            {
+                AffixContributionDetailViewModel vm = AffixContributionDetailViewModel.FromStatAffix(contribution);
+                string key = vm.SourceText + "|" + vm.SlotText + "|" + vm.AffixName + "|" + vm.Text + "|" + vm.ContributionText;
+                if (seen.Add(key))
+                {
+                    items.Add(vm);
+                }
+            }
+        }
+
+        SetDetailContributions(items);
     }
 
     /// <summary>
@@ -1260,25 +1843,32 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     {
         DetailAccentBrush = ToBrush(DpsAccentHex);
 
+        // 爆裂（特殊技能）选中时：秒伤明细按爆裂口径（单次期望伤害 × 触发频率）展示。
+        if (SelectedSkill?.IsSpecialSkill == true && _lastBurst is { } burstSelected)
+        {
+            ApplyBurstDpsDetail(burstSelected);
+            return;
+        }
+
         if (dps is null || !dps.HasSkill)
         {
             DetailTitle = "秒伤 · 计算明细";
             DetailBaseLabel = "基础点伤合计";
             DetailBaseValueText = "0";
-            DetailBaseFormulaText = "未选择技能";
+            DetailBaseFormulaText = string.Empty;
             DetailFlatLabel = "速度";
             DetailFlatTotalText = "0 次/秒";
-            DetailFlatSubText = "未选择技能";
+            DetailFlatSubText = string.Empty;
             DetailPercentLabel = "普通增伤乘区";
             DetailPercentTotalText = "×1";
-            DetailPercentSubText = "未选择技能";
+            DetailPercentSubText = string.Empty;
             DetailResultLabel = "秒伤";
             DetailResultText = "--";
-            DetailResultSubText = "未选择技能";
-            DetailFormulaHint = dps?.FormulaHint ?? "公式：秒伤 = Σ 各元素 [ 基础点伤 × 速度 ×（1 + 普通增伤% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 ]。";
+            DetailResultSubText = string.Empty;
+            DetailFormulaHint = "公式：秒伤 = Σ 各元素 [ 基础点伤 × 速度 ×（1 + 普通增伤% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 ]。";
             DetailEmptyHint = dps?.EmptyHint ?? "未选择技能：请在上方「选择技能」中选择技能栏已配置的主动技能。";
             DpsElementRows = Array.Empty<DpsElementRowViewModel>();
-            DetailContributions = Array.Empty<AffixContributionDetailViewModel>();
+            SetDetailContributions(Array.Empty<AffixContributionDetailViewModel>());
             return;
         }
 
@@ -1291,32 +1881,22 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         DetailTitle = $"秒伤 · 计算明细（{dps.SkillName} · {(isAttack ? "攻击技能" : "法术技能")}{modeSuffix}）";
         DetailBaseLabel = "基础点伤合计";
         DetailBaseValueText = FormatNumber(dps.BaseFlatTotal);
-        DetailBaseFormulaText = $"各元素基础点伤合计（含技能面板倍率与转化）；含元素专项增伤后 {FormatNumber(dps.BaseFlatWithElementBonusTotal)}";
 
         DetailFlatLabel = "速度";
         DetailFlatTotalText = $"{FormatNumber(dps.Speed)} 次/秒";
-        DetailFlatSubText = isAttack
-            ? $"每秒攻击速度 = 武器基础攻击速度 {FormatNumber(dps.SpeedBase)} ×（1 + 提高 {FormatSigned(dps.SpeedIncreasePercent)}%）× 额外 ×{dps.SpeedExtraFactor.ToString("0.###", CultureInfo.InvariantCulture)}"
-            : $"每秒施法速度 = 技能面板施法速度 {FormatNumber(dps.SpeedBase)} ×（1 + 提高 {FormatSigned(dps.SpeedIncreasePercent)}%）× 额外 ×{dps.SpeedExtraFactor.ToString("0.###", CultureInfo.InvariantCulture)}";
 
         DetailPercentLabel = "普通增伤乘区";
         DetailPercentTotalText = genericMultText;
-        DetailPercentSubText = $"通用「伤害」+ {(isAttack ? "攻击伤害" : "法术伤害")}普通增伤合计 {FormatSigned(dps.GenericIncreasePercent)}%；元素专项增伤与额外乘区见下表；暴击期望 {critMultText}（暴击率 {FormatNumber(dps.CritChancePercent)}%，暴击伤害 {FormatNumber(dps.CritDamagePercent)}%）";
+        // 秒伤明细：四卡只显示指标名与数值，不再显示下方说明文案（2026-12-27 用户要求删除）
+        DetailBaseFormulaText = string.Empty;
+        DetailFlatSubText = string.Empty;
+        DetailPercentSubText = string.Empty;
+        DetailResultSubText = string.Empty;
 
-        string shotSummary = dps.Shot is { UsesAllProjectiles: true } shot
-            ? $"；技能模式「所有投射物」：实际投射物 {FormatNumber(shot.ProjectileCount)} 个、霰弹衰减 {FormatNumber(shot.DecayPercent)}%（后续每发 {FormatNumber(shot.SubsequentDamageFactor * 100)}% 伤害）、有效命中倍率 ×{shot.EffectiveHitFactor.ToString("0.###", CultureInfo.InvariantCulture)}"
-            : string.Empty;
         DetailResultLabel = "秒伤";
         DetailResultText = DpsCalculator.FormatDps(dps.TotalDps);
-        string frostbiteSummary = dps.Frostbite is { IsActive: true } frost
-            ? $"；冰结增伤（仅冰霜元素）：冰结值 {FormatNumber(frost.Value)} 点 ÷ 100 × 实际冰结效果 {FormatNumber(frost.EffectPercent)}% = 额外 +{FormatNumber(frost.ExtraDamagePercent)}% 受到冰冷伤害（乘区 ×{FormatNumber(frost.Factor)}）"
-            : string.Empty;
-        string paralysisSummary = dps.Paralysis is { IsActive: true } para
-            ? $"；麻痹增伤（仅闪电元素）：{para.Stacks} 层 × 每层 {FormatNumber(para.PerStackPercent)}%（基础 5% × 实际麻痹效果 {FormatNumber(para.EffectPercent)}%）= 额外 +{FormatNumber(para.ExtraDamagePercent)}% 受到闪电伤害（乘区 ×{FormatNumber(para.Factor)}）"
-            : string.Empty;
-        DetailResultSubText = "Σ 各元素 DPS（小于 10 万显示整数；10 万及以上显示 X.XX万，1 亿及以上 X.XX亿，1 万亿及以上 X.XX万亿，保留两位小数）" + shotSummary + frostbiteSummary + paralysisSummary;
-        DetailFormulaHint = dps.FormulaHint
-            + (dps.Shot is { UsesAllProjectiles: true } ? " " + dps.Shot.FormulaHint : string.Empty);
+        // 公式只保留一行总式，具体加成看下方来源列表（2026-12-28 用户要求：公式简化、只写来源）
+        DetailFormulaHint = "公式：秒伤 = Σ 各元素 [ 基础点伤 × 速度 ×（1 + 普通增伤% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 ]。";
         DetailEmptyHint = dps.EmptyHint;
 
         string shotFactorText = dps.Shot is { UsesAllProjectiles: true }
@@ -1333,7 +1913,16 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             string paralysisText = el.ParalysisFactor != 1
                 ? $" × 麻痹增伤 {el.ParalysisFactor.ToString("0.###", CultureInfo.InvariantCulture)}"
                 : string.Empty;
-            string tip = $"{el.Name}：基础点伤 {FormatNumber(el.BaseFlat)} ×（1 + 元素专项增伤 {FormatSigned(el.ElementBonusPercent)}%）= {FormatNumber(el.BaseFlatWithElementBonus)}；× 速度 {FormatNumber(dps.Speed)} 次/秒 × 普通增伤 {genericMultText} × 额外乘区 {extraText} × 承伤系数 {takenText}{frostbiteText}{paralysisText} × 暴击期望 {critMultText}{shotFactorText} = {DpsCalculator.FormatDps(el.Dps)}"
+            string skillLevelFactorText = dps.SkillLevel is { HasExtraDamage: true } levelSnap
+                ? $" × 技能等级额外增伤 {levelSnap.ExtraDamageFactor.ToString("0.####", CultureInfo.InvariantCulture)}"
+                : string.Empty;
+            string phantomFactorText = el.PhantomFactor != 1
+                ? $" × 影袭幻影倍率 {el.PhantomFactor.ToString("0.####", CultureInfo.InvariantCulture)}（本体 1 次 + 幻影同目标等效命中）"
+                : string.Empty;
+            string selfBuffFactorText = el.SelfBuffFactor != 1
+                ? $" × 凋零刺击满层增益 {el.SelfBuffFactor.ToString("0.####", CultureInfo.InvariantCulture)}（仅腐蚀元素）"
+                : string.Empty;
+            string tip = $"{el.Name}：基础点伤 {FormatNumber(el.BaseFlat)} ×（1 + 元素专项增伤 {FormatSigned(el.ElementBonusPercent)}%）= {FormatNumber(el.BaseFlatWithElementBonus)}；× 速度 {FormatNumber(dps.Speed)} 次/秒 × 普通增伤 {genericMultText} × 额外乘区 {extraText} × 承伤系数 {takenText}{frostbiteText}{paralysisText} × 暴击期望 {critMultText}{shotFactorText}{skillLevelFactorText}{phantomFactorText}{selfBuffFactorText} = {DpsCalculator.FormatDps(el.Dps)}"
                 + (dps.Shot is { UsesAllProjectiles: true } ? $"（单投射物 {DpsCalculator.FormatDps(el.SingleProjectileDps)}）" : string.Empty);
             rows.Add(new DpsElementRowViewModel(
                 el.Name,
@@ -1381,44 +1970,59 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             }
         }
 
+        // 同类合并分组标签（2026-12-29 用户指定合并口径）：
+        // 双倍几率 + 技能等级 → 额外乘区；原「百分比」（暴击来源）→ 暴击（合并行显示暴击增伤）；
+        // 承伤 + 穿透 → 对怪物额外；冰结增伤 + 冰结值 → 冰结增伤；普通/额外速度 → 施法速度（合并行显示最终速度）。
+        const string extraGroupLabel = "额外乘区";
+        const string critGroupLabel = "暴击";
+        const string monsterGroupLabel = "对怪物额外";
+        const string frostbiteGroupLabel = "冰结增伤";
+        string speedGroupLabel = dps.SpeedKind;
+        var summaryOverrides = new Dictionary<string, (string ValueText, string Hint)>(StringComparer.Ordinal);
+
         foreach (StatAffixContribution c in dps.ExtraContributions)
         {
-            Add(AffixContributionDetailViewModel.FromStatAffix(c with { CustomLabel = "额外乘区" }, brushHexOverride: "#C478F2"));
+            Add(AffixContributionDetailViewModel.FromStatAffix(c with { CustomLabel = extraGroupLabel }, brushHexOverride: "#C478F2"));
         }
 
-        if (_statResults.TryGetValue(CalcAffixStatRow.DoubleDamageChance, out StatAffixResult? doubleRow) && doubleRow.ResultValue > 0)
+        double doubleChanceFactor = 1.0;
+        if (_statResults.TryGetValue(CalcAffixStatRow.DoubleDamageChance, out StatAffixResult? doubleRow))
         {
-            foreach (StatAffixContribution c in doubleRow.Contributions)
+            if (doubleRow.ResultValue > 0)
             {
-                Add(AffixContributionDetailViewModel.FromStatAffix(c with { CustomLabel = "双倍几率" }, brushHexOverride: "#E8C478"));
+                doubleChanceFactor = 1 + Math.Clamp(doubleRow.ResultValue, 0, 100) / 100.0;
+                foreach (StatAffixContribution c in doubleRow.Contributions)
+                {
+                    Add(AffixContributionDetailViewModel.FromStatAffix(c with { CustomLabel = extraGroupLabel }, brushHexOverride: "#C478F2"));
+                }
             }
         }
 
         foreach (StatAffixContribution c in dps.SpeedContributions)
         {
-            Add(AffixContributionDetailViewModel.FromStatAffix(c with { CustomLabel = dps.SpeedKind }, brushHexOverride: "#7C8CFF"));
+            Add(AffixContributionDetailViewModel.FromStatAffix(c with { CustomLabel = speedGroupLabel }, brushHexOverride: "#7C8CFF"));
         }
 
         foreach (StatAffixContribution c in dps.CritContributions)
         {
-            Add(AffixContributionDetailViewModel.FromStatAffix(c, brushHexOverride: "#F2C94C"));
+            Add(AffixContributionDetailViewModel.FromStatAffix(c with { CustomLabel = critGroupLabel }, brushHexOverride: "#F2C94C"));
         }
 
         foreach (StatAffixContribution c in dps.PenetrationContributions)
         {
-            Add(AffixContributionDetailViewModel.FromStatAffix(c with { CustomLabel = "穿透" }, brushHexOverride: "#58C6FF"));
+            Add(AffixContributionDetailViewModel.FromStatAffix(c with { CustomLabel = monsterGroupLabel }, brushHexOverride: "#58C6FF"));
         }
 
         if (_lastMonsterMitigation is { } mm)
         {
             items.Add(AffixContributionDetailViewModel.ForSurvivalRow(
                 "配置项", "怪物护甲", $"护甲 {FormatNumber(mm.MonsterArmor)}", "配置", "#D6A85A",
-                $"配置项怪物护甲产生的原始护甲减伤 {FormatNumber(mm.RawArmorReductionPercent)}%（上限 80%），穿透后 物理 {FormatNumber(mm.PhysicalArmorReductionPercent)}% / 非物理 {FormatNumber(mm.NonPhysicalArmorReductionPercent)}%",
-                $"物理 ×{mm.PhysicalTakenFactor.ToString("0.###", CultureInfo.InvariantCulture)} / 非物理 ×{Math.Max(0, 1 - mm.NonPhysicalArmorReductionPercent / 100.0).ToString("0.###", CultureInfo.InvariantCulture)}", "配置"));
+                "配置项怪物护甲",
+                $"物理 ×{mm.PhysicalTakenFactor.ToString("0.###", CultureInfo.InvariantCulture)} / 非物理 ×{Math.Max(0, 1 - mm.NonPhysicalArmorReductionPercent / 100.0).ToString("0.###", CultureInfo.InvariantCulture)}", monsterGroupLabel));
             items.Add(AffixContributionDetailViewModel.ForSurvivalRow(
                 "配置项", "怪物抗性", $"抗性 {FormatNumber(mm.MonsterResistancePercent)}%", "配置", "#C478F2",
-                "配置项怪物抗性（火 / 冰 / 电 / 腐共用基准）扣除对应抗性穿透后的有效抗性",
-                FormatFourPercent(mm.EffectiveResistancePercents), "配置"));
+                "配置项怪物抗性（四系共用）",
+                FormatFourPercent(mm.EffectiveResistancePercents), monsterGroupLabel));
         }
 
         if (dps.Shot is { UsesAllProjectiles: true } shotProfile)
@@ -1430,18 +2034,23 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 $"×{shotProfile.EffectiveHitFactor.ToString("0.###", CultureInfo.InvariantCulture)}", "霰弹衰减"));
         }
 
+        string? frostbiteSummaryText = null;
+        string? frostbiteSummaryHint = null;
         if (dps.Frostbite is { IsActive: true } frostbite)
         {
             items.Add(AffixContributionDetailViewModel.ForSurvivalRow(
                 "配置项", "冰结增伤", $"冰结值 {FormatNumber(frostbite.Value)} 点",
                 $"额外 +{FormatNumber(frostbite.ExtraDamagePercent)}%", "#4CC2FF",
-                $"冰结增伤 = 冰结值 {FormatNumber(frostbite.Value)} 点 ÷ 100 × 实际冰结效果 {FormatNumber(frostbite.EffectPercent)}% = 额外 +{FormatNumber(frostbite.ExtraDamagePercent)}% 受到冰冷伤害（独立额外乘区，仅作用于冰霜元素 ×{FormatNumber(frostbite.Factor)}）",
-                $"×{FormatNumber(frostbite.Factor)}", "冰结增伤"));
+                "配置项勾选「怪物被冰结」",
+                $"×{FormatNumber(frostbite.Factor)}", frostbiteGroupLabel));
+            frostbiteSummaryText = "×" + FormatNumber(frostbite.Factor);
+            frostbiteSummaryHint = $"冰结增伤与冰结值已合并：冰结值 {FormatNumber(frostbite.Value)} 点 ÷ 100 × 实际冰结效果 {FormatNumber(frostbite.EffectPercent)}% = 额外 +{FormatNumber(frostbite.ExtraDamagePercent)}% 受到冰冷伤害（乘区 ×{FormatNumber(frostbite.Factor)}，仅冰霜元素；点击展开查看冰结值来源）";
+
             if (_statResults.TryGetValue(CalcAffixStatRow.FrostbiteValue, out StatAffixResult? frostbiteValueRow))
             {
                 foreach (StatAffixContribution c in frostbiteValueRow.Contributions)
                 {
-                    Add(AffixContributionDetailViewModel.FromStatAffix(c with { CustomLabel = "冰结值" }, brushHexOverride: "#4CC2FF"));
+                    Add(AffixContributionDetailViewModel.FromStatAffix(c with { CustomLabel = frostbiteGroupLabel }, brushHexOverride: "#4CC2FF"));
                 }
             }
 
@@ -1449,7 +2058,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             {
                 foreach (StatAffixContribution c in frostbiteEffectRow.Contributions)
                 {
-                    Add(AffixContributionDetailViewModel.FromStatAffix(c with { CustomLabel = "冰结效果" }, brushHexOverride: "#58C6FF"));
+                    Add(AffixContributionDetailViewModel.FromStatAffix(c with { CustomLabel = frostbiteGroupLabel }, brushHexOverride: "#58C6FF"));
                 }
             }
         }
@@ -1459,7 +2068,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             items.Add(AffixContributionDetailViewModel.ForSurvivalRow(
                 "配置项", "麻痹增伤", $"麻痹 {paralysis.Stacks} 层",
                 $"额外 +{FormatNumber(paralysis.ExtraDamagePercent)}%", "#E8C34A",
-                $"麻痹增伤 = {paralysis.Stacks} 层 × 每层 {FormatNumber(paralysis.PerStackPercent)}%（基础 {FormatNumber(GameConstants.ParalysisExtraLightningDamagePercentPerStack)}% × 实际麻痹效果 {FormatNumber(paralysis.EffectPercent)}%）= 额外 +{FormatNumber(paralysis.ExtraDamagePercent)}% 受到闪电伤害（独立额外乘区，仅作用于闪电元素 ×{FormatNumber(paralysis.Factor)}）",
+                "配置项勾选「怪物被麻痹」",
                 $"×{FormatNumber(paralysis.Factor)}", "麻痹增伤"));
             if (_statResults.TryGetValue(CalcAffixStatRow.ParalysisEffect, out StatAffixResult? paralysisEffectRow))
             {
@@ -1470,7 +2079,149 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             }
         }
 
-        DetailContributions = items;
+        if (dps.SkillLevel is { } skillLevel)
+        {
+            foreach (SkillLevelBonusSource src in skillLevel.Sources)
+            {
+                items.Add(AffixContributionDetailViewModel.ForSurvivalRow(
+                    src.SourceTab,
+                    src.ItemTitle,
+                    src.SlotLabel,
+                    src.TierBadge,
+                    "#7C8CFF",
+                    src.Text,
+                    $"{FormatSigned(src.TotalValue)} 级",
+                    extraGroupLabel));
+            }
+
+            if (skillLevel.HasBonus || skillLevel.HasExtraDamage)
+            {
+                string factorText = "×" + skillLevel.ExtraDamageFactor.ToString("0.####", CultureInfo.InvariantCulture);
+                items.Add(AffixContributionDetailViewModel.ForSurvivalRow(
+                    "技能等级",
+                    "技能等级加成汇总",
+                    $"实际 Lv.{skillLevel.EffectiveLevel}",
+                    $"面板 Lv.{skillLevel.BaseLevel}（数据按 Lv.{skillLevel.DataLevel} 取）",
+                    "#7C8CFF",
+                    "上方技能等级来源汇总（等级提升带来的额外增伤）",
+                    factorText,
+                    extraGroupLabel));
+            }
+        }
+
+        if (dps.Phantom is { IsPhantomSkill: true } phantom)
+        {
+            foreach (PhantomSource src in phantom.Sources)
+            {
+                string rightText;
+                string kindLabel;
+                if (src.Kind == PhantomSourceKind.ProcCount)
+                {
+                    rightText = $"期望 +{FormatNumber(src.CountContribution)} 个";
+                    kindLabel = "幻影数量期望";
+                }
+                else if (src.Kind == PhantomSourceKind.ExtraDamage)
+                {
+                    double srcFactor = 1 + src.ExtraDamagePercent / 100.0;
+                    rightText = "×" + srcFactor.ToString("0.####", CultureInfo.InvariantCulture);
+                    kindLabel = "额外幻影伤害";
+                }
+                else
+                {
+                    rightText = $"{FormatSigned(src.CountContribution)} 个";
+                    kindLabel = "幻影数量";
+                }
+
+                items.Add(AffixContributionDetailViewModel.ForSurvivalRow(
+                    src.SourceTab,
+                    src.ItemTitle,
+                    src.SlotLabel,
+                    src.TierBadge,
+                    "#A78BFA",
+                    src.Text,
+                    rightText,
+                    kindLabel));
+            }
+
+            if (phantom.HasAnyEffect)
+            {
+                string countText = phantom.ExpectedProcPhantomCount > 1e-9
+                    ? $"幻影期望 {FormatNumber(phantom.ExpectedPhantomCount)} 个（固定 {phantom.DeterministicPhantomCount} + 概率期望 {FormatNumber(phantom.ExpectedProcPhantomCount)}）"
+                    : $"幻影 {phantom.DeterministicPhantomCount} 个";
+                items.Add(AffixContributionDetailViewModel.ForSurvivalRow(
+                    "影袭",
+                    "影袭幻影倍率",
+                    countText,
+                    $"同目标等效命中 {phantom.EffectivePhantomHits.ToString("0.###", CultureInfo.InvariantCulture)} 次",
+                    "#A78BFA",
+                    "上方幻影来源汇总",
+                    "×" + phantom.SingleTargetFactor.ToString("0.####", CultureInfo.InvariantCulture),
+                    "影袭幻影"));
+            }
+            else
+            {
+                items.Add(AffixContributionDetailViewModel.ForSurvivalRow(
+                    "影袭",
+                    "影袭幻影",
+                    "幻影数量 0",
+                    "初始 0",
+                    "#A78BFA",
+                    "技能「影袭」（未附加幻影来源）",
+                    "×1",
+                    "影袭幻影"));
+            }
+
+            if (phantom.HasSelfBuff)
+            {
+                items.Add(AffixContributionDetailViewModel.ForSurvivalRow(
+                    "技能",
+                    "凋零刺击",
+                    $"满 {phantom.SelfBuffStacks} 层",
+                    $"每层 +{FormatNumber(phantom.SelfBuffCorrosionExtraPercentPerStack)}%",
+                    "#A78BFA",
+                    "技能「凋零刺击」满层增益（默认满层）",
+                    "×" + phantom.SelfBuffCorrosionFactor.ToString("0.####", CultureInfo.InvariantCulture),
+                    "满层增益"));
+            }
+        }
+
+        // 各合并分组行右侧汇总值（按用户口径显示参考乘积 / 暴击增伤 / 怪物承伤系数 / 冰结乘区 / 最终速度）
+        double extraRefFactor = dps.ExtraContributions
+            .Aggregate(1.0, (acc, c) => acc * (1 + c.TotalValue / 100.0));
+        double skillLevelFactor = dps.SkillLevel is { HasExtraDamage: true } slExtra ? slExtra.ExtraDamageFactor : 1.0;
+        double mergedExtraRefFactor = extraRefFactor * doubleChanceFactor * skillLevelFactor;
+        summaryOverrides[extraGroupLabel] = (
+            "×" + mergedExtraRefFactor.ToString("0.###", CultureInfo.InvariantCulture),
+            $"额外乘区参考乘积（已并入双倍几率乘区 ×{doubleChanceFactor.ToString("0.###", CultureInfo.InvariantCulture)} 与技能等级额外增伤 ×{skillLevelFactor.ToString("0.####", CultureInfo.InvariantCulture)}；各元素实际按适用乘区结算，点击展开查看每条来源）");
+
+        double critBonusPercent = (dps.CritExpectation - 1.0) * 100.0;
+        summaryOverrides[critGroupLabel] = (
+            FormatSigned(critBonusPercent) + "%",
+            $"暴击合并增伤：暴击率 {FormatNumber(dps.CritChancePercent)}%、暴击伤害 {FormatNumber(dps.CritDamagePercent)}% → 暴击期望 ×{dps.CritExpectation.ToString("0.###", CultureInfo.InvariantCulture)}，相对不暴击提升 {FormatSigned(critBonusPercent)}% 伤害（不再把暴击值%与暴击伤害%直接相加）");
+
+        if (dps.Elements.Count > 0)
+        {
+            double minTaken = dps.Elements.Min(e => e.TakenFactor);
+            double maxTaken = dps.Elements.Max(e => e.TakenFactor);
+            string takenText = Math.Abs(maxTaken - minTaken) < 1e-6
+                ? "×" + minTaken.ToString("0.###", CultureInfo.InvariantCulture)
+                : $"×{minTaken.ToString("0.###", CultureInfo.InvariantCulture)}~{maxTaken.ToString("0.###", CultureInfo.InvariantCulture)}";
+            string perEl = string.Join("，", dps.Elements.Select(e => $"{e.Name} ×{e.TakenFactor.ToString("0.###", CultureInfo.InvariantCulture)}"));
+            summaryOverrides[monsterGroupLabel] = (
+                "对怪承伤 " + takenText,
+                $"承伤与穿透已合并：穿透抗性与护甲降低怪物减伤，与怪物承伤/护甲/抗性共同决定对各元素怪物的伤害收益。当前各元素承伤系数：{perEl}（点击展开查看穿透词缀与护甲/抗性来源）");
+        }
+
+        if (frostbiteSummaryText is not null && frostbiteSummaryHint is not null)
+        {
+            summaryOverrides[frostbiteGroupLabel] = (frostbiteSummaryText, frostbiteSummaryHint);
+        }
+
+        summaryOverrides[speedGroupLabel] = (
+            $"{FormatNumber(dps.Speed)} 次/秒",
+            $"最终{dps.SpeedKind}（已合并普通与额外速度词缀）：基础 {FormatNumber(dps.SpeedBase)} ×（1 + 普通提高 {FormatNumber(dps.SpeedIncreasePercent)}% ÷ 100）× 额外乘区 {dps.SpeedExtraFactor.ToString("0.###", CultureInfo.InvariantCulture)} = {FormatNumber(dps.Speed)} 次/秒（点击展开查看每条速度词缀）");
+
+        SetDetailContributions(items, groupSummaryOverrides: summaryOverrides);
     }
 
     private void RefreshDetailContent()
@@ -1512,7 +2263,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             DetailResultText = life.RoundedMaxLife.ToString(CultureInfo.InvariantCulture);
             DetailFormulaHint = "公式：最终生命 = 基础值合计 ×（1 + 百分比合计 ÷ 100）×（1 + 额外合计 ÷ 100）。基础值合计 = 基础生命 + 固定生命词缀；普通最大生命% 相加，「额外 +N% 最大生命」独立相乘；天赋树节点按已投入点数放大。";
             DetailEmptyHint = "当前词缀列表中暂无影响最大生命的词缀（如「+257 最大生命」「+8% 最大生命」）。";
-            DetailContributions = life.Contributions.Select(AffixContributionDetailViewModel.FromLife).ToList();
+            SetDetailContributions(life.Contributions.Select(AffixContributionDetailViewModel.FromLife));
         }
         else if (_openDetailKind == DetailStatKind.Shield && _lastShield is { } shield)
         {
@@ -1532,7 +2283,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             DetailResultSubText = "四舍五入取整";
             DetailFormulaHint = "公式：最终护盾 = 基础值合计 ×（1 + 百分比合计 ÷ 100）×（1 + 额外合计 ÷ 100）。基础值合计 = 基础护盾 0 + 全局固定护盾 + 各装备自身护盾（每件装备先按自身「该装备护盾」固定值与百分比结算）；百分比合计计入普通最大护盾% 与防御值%，「该装备护盾%」只作用于当前装备基础值、不进入百分比合计；「额外 +N% 最大护盾」计入额外合计独立相乘。";
             DetailEmptyHint = "当前词缀列表中暂无影响护盾的词缀（如「+180 最大护盾」「+8% 最大护盾」「+50 该装备护盾」「+10% 防御值」）。";
-            DetailContributions = shield.Contributions.Select(AffixContributionDetailViewModel.FromShield).ToList();
+            SetDetailContributions(shield.Contributions.Select(AffixContributionDetailViewModel.FromShield));
         }
         else if (_openDetailKind == DetailStatKind.Mana && _lastMana is { } mana)
         {
@@ -1551,7 +2302,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             DetailResultText = mana.RoundedMaxMana.ToString(CultureInfo.InvariantCulture);
             DetailFormulaHint = "公式：最终魔力 = 基础值合计 ×（1 + 百分比合计 ÷ 100）×（1 + 额外合计 ÷ 100）。基础值合计 = 基础魔力 + 固定魔力词缀；普通最大魔力% 相加，「额外 +N% 最大魔力」独立相乘；天赋树节点按已投入点数放大。";
             DetailEmptyHint = "当前词缀列表中暂无影响最大魔力的词缀（如「+180 最大魔力」「+8% 最大魔力」）。";
-            DetailContributions = mana.Contributions.Select(AffixContributionDetailViewModel.FromMana).ToList();
+            SetDetailContributions(mana.Contributions.Select(AffixContributionDetailViewModel.FromMana));
         }
         else if (_openDetailKind == DetailStatKind.SurvivalValue && _lastSurvivalValue is { } sv)
         {
@@ -1565,6 +2316,10 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                  && _lastMonsterMitigation is { } mm)
         {
             ApplyMonsterMitigationDetail(mm, armorRow: _openDetailKind == DetailStatKind.MonsterArmorReduction);
+        }
+        else if (_openDetailKind == DetailStatKind.DamageBonus)
+        {
+            ApplyStatAffixDetail(BuildMergedDamageBonusResult(), _linkedStatVms[_openDetailKind].AccentHexValue, groupLabelOverride: "普通增伤");
         }
         else if (LinkedCalcRowMap.TryGetValue(_openDetailKind, out CalcAffixStatRow calcRow)
             && _statResults.TryGetValue(calcRow, out StatAffixResult? statResult))
@@ -1603,10 +2358,12 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         DetailPercentSubText = $"基础 60% {(res.CapBonus >= 0 ? "+" : string.Empty)}{FormatNumber(res.CapBonus)}%（最高 90%）";
         DetailResultLabel = $"有效{res.Name}";
         DetailResultText = $"{FormatNumber(res.EffectiveValue)}%";
-        DetailResultSubText = "受当前抗性上限限制";
+        DetailResultSubText = res.OverflowValue > 1e-6
+            ? $"未封顶合计 {FormatNumber(res.BaseValue + res.ValueTotal)}%，已溢出上限 +{FormatNumber(res.OverflowValue)}%（溢出部分不生效）"
+            : "受当前抗性上限限制";
         DetailFormulaHint = "公式：抗性上限 = min(60% + 抗性上限词缀合计, 90%)；有效抗性 = min(基础抗性 0 + 词缀抗性合计, 当前抗性上限)。标有「上限」徽标的词缀仅提高上限。";
         DetailEmptyHint = $"当前词缀列表中暂无影响{res.Name}的词缀（如「+20% 火焰抗性」「+15% 元素抗性」「+2% 抗性上限」）。";
-        DetailContributions = res.Contributions.Select(AffixContributionDetailViewModel.FromResistance).ToList();
+        SetDetailContributions(res.Contributions.Select(AffixContributionDetailViewModel.FromResistance));
     }
 
 
@@ -1679,7 +2436,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             AddOnce(AffixContributionDetailViewModel.FromStatAffix(c, brushHexOverride: "#E8C478"));
         }
 
-        DetailContributions = items;
+        SetDetailContributions(items);
     }
 
     private void ApplyBasicFlatDamageDetail(BasicFlatDamageResult res, BasicFlatElementResult el)
@@ -1720,7 +2477,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 row.SourceTab, row.ItemTitle, row.SlotLabel, "来源", el.AccentHex, row.Text, row.RightText, row.KindLabel));
         }
         items.AddRange(el.Contributions.Select(c => AffixContributionDetailViewModel.FromStatAffix(c)));
-        DetailContributions = items;
+        SetDetailContributions(items);
     }
 
     private void ApplyMonsterMitigationRows(MonsterMitigationResult? mm)
@@ -1803,7 +2560,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             }
         }
 
-        DetailContributions = items;
+        SetDetailContributions(items);
     }
 
     private static double NonPhysArmorOnlyFactor(MonsterMitigationResult mm)
@@ -1845,7 +2602,34 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         return string.Join("/", four.Select(v => v.ToString("0.##", CultureInfo.InvariantCulture)));
     }
 
-    private void ApplyStatAffixDetail(StatAffixResult res, string accentHex)
+    private const string MergedDamageBonusToolTip =
+        "伤害加成（已合并法术伤害 / 攻击伤害等非额外增伤）：通用「伤害」非额外% + 法术伤害非额外% + 攻击伤害非额外% + 匹配当前技能标签的普通伤害（如投射物 / 近战伤害；被法术纠缠辅助的纠缠技能还包含「纠缠伤害」）非额外%，百分点直接相加；不含「额外」伤害词缀与「伤害加深」（见「额外伤害加成」），元素专项普通增伤在基础点伤加成后点伤中结算";
+
+    private StatAffixResult BuildMergedDamageBonusResult()
+    {
+        Skill? selectedSkill = SelectedSkill is { } sel ? SkillDatabase.Default.Find(sel.SkillId) : null;
+        bool hasCurseSource = CurseDamageResolver.ResolveHasCurseSource(_lastAffixList, HasActiveCurseSkillInRows());
+        bool isTangleSkill = false;
+        if (selectedSkill is not null && SelectedSkill is { } selVm)
+        {
+            bool hasSpellTangle = false;
+            for (int s = 0; s < 5; s++)
+            {
+                if (TangleResolver.IsSpellTangleSupportId(_state.Skills.GetSupport(false, selVm.RowIndex, s)))
+                {
+                    hasSpellTangle = true;
+                    break;
+                }
+            }
+
+            isTangleSkill = selectedSkill.HasTag(TangleResolver.TangleTag) || hasSpellTangle;
+        }
+
+        return AffixStatCalculator.BuildMergedNormalDamageBonusRow(
+            _lastAffixList, _statResults, selectedSkill, _state.IsNearEnemyCombat, hasCurseSource, isTangleSkill);
+    }
+
+    private void ApplyStatAffixDetail(StatAffixResult res, string accentHex, string? groupLabelOverride = null)
     {
         DetailTitle = $"{res.Name} · 词缀影响明细";
         DetailAccentBrush = ToBrush(accentHex);
@@ -1870,7 +2654,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
 
         DetailFormulaHint = res.FormulaHint;
         DetailEmptyHint = res.EmptyHint;
-        DetailContributions = res.Contributions.Select(c => AffixContributionDetailViewModel.FromStatAffix(c)).ToList();
+        SetDetailContributions(res.Contributions.Select(c => AffixContributionDetailViewModel.FromStatAffix(c)), groupLabelOverride);
     }
 
     /// <summary>移动速度行 / 明细结果卡的显示格式：移动速度百分比（X.X米/秒），如 <c>100%（6.5米/秒）</c>、<c>120%（7.8米/秒）</c>；百分比 = 最终速度 ÷ 基础 6.5 米/秒 × 100%。</summary>
@@ -2001,28 +2785,49 @@ public sealed record SkillModeOption(string DisplayName, SkillHitMode Mode)
 
 public sealed class CalculatorSkillOptionViewModel
 {
-    public CalculatorSkillOptionViewModel(string skillId, int rowIndex, string name, int level, bool isAttack, string kindText)
+    public CalculatorSkillOptionViewModel(
+        string skillId, int rowIndex, string name, int level, bool isAttack, string kindText,
+        int baseLevel = 0, int bonusLevel = 0, SpecialSkillDefinition? specialSkill = null)
     {
         SkillId = skillId;
         RowIndex = rowIndex;
         Name = name;
         Level = level;
+        BaseLevel = baseLevel > 0 ? baseLevel : level;
+        BonusLevel = bonusLevel;
         IsAttack = isAttack;
         KindText = kindText;
-        DisplayName = $"{name}（{kindText} · Lv.{level} · {rowIndex + 1}号位）";
+        SpecialSkill = specialSkill;
+        string position = specialSkill is not null ? "怒火" : $"{rowIndex + 1}号位";
+        DisplayName = bonusLevel != 0
+            ? $"{name}（{kindText} · 实际 Lv.{level} = 面板 Lv.{BaseLevel} {(bonusLevel > 0 ? "+" : "-")} {Math.Abs(bonusLevel)} · {position}）"
+            : $"{name}（{kindText} · Lv.{level} · {position}）";
     }
 
     public string SkillId { get; }
 
+    /// <summary>主动技能行号；特殊技能（爆裂）为 -1（不占技能栏位）。</summary>
     public int RowIndex { get; }
 
     public string Name { get; }
 
+    /// <summary>技能实际等级（面板等级 + 词缀「+N XX技能等级」加成）。</summary>
     public int Level { get; }
+
+    /// <summary>技能面板等级（技能页所选等级；爆裂为 20）。</summary>
+    public int BaseLevel { get; }
+
+    /// <summary>词缀提供的技能等级加成合计（可正可负）。</summary>
+    public int BonusLevel { get; }
 
     public bool IsAttack { get; }
 
     public string KindText { get; }
+
+    /// <summary>英雄特性特殊技能定义（爆裂）；普通技能为 null。</summary>
+    public SpecialSkillDefinition? SpecialSkill { get; }
+
+    public bool IsSpecialSkill => SpecialSkill is not null;
 
     public string DisplayName { get; }
 
@@ -2148,7 +2953,19 @@ public sealed class CalculatorStatValueViewModel : ObservableObject
 
     public string AccentHexValue { get; }
 
-    public string Name { get; }
+    public string Name { get; private set; }
+
+    /// <summary>动态修改行名（怒影生效时把通用「秒伤」标为「基础秒伤」，避免与玩家 / 灵体 / 合计行混淆）。</summary>
+    public void SetName(string name)
+    {
+        if (string.Equals(Name, name, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        Name = name;
+        OnPropertyChanged(nameof(Name));
+    }
 
     public string ValueText
     {
@@ -2207,7 +3024,9 @@ public sealed class AffixContributionDetailViewModel
         double value,
         double totalValue,
         int multiplier,
-        string? kindBrushHex = null)
+        string? kindBrushHex = null,
+        bool hasNumericTotal = true,
+        bool isMultiplicative = false)
     {
         SourceText = $"{sourceTab} · {itemTitle}";
         SlotText = string.IsNullOrEmpty(tierBadge) ? slotLabel : $"{slotLabel} · {tierBadge}";
@@ -2220,7 +3039,19 @@ public sealed class AffixContributionDetailViewModel
         ContributionText = multiplier > 1
             ? $"{signValue} × {multiplier} 点 = {FormatSigned(totalValue)}{unit}"
             : signValue;
+        NumericTotalValue = totalValue;
+        ValueUnit = isPercent ? "%" : string.Empty;
+        HasNumericTotal = hasNumericTotal;
+        IsMultiplicativeValue = isMultiplicative;
     }
+
+    public double NumericTotalValue { get; }
+
+    public string ValueUnit { get; }
+
+    public bool HasNumericTotal { get; }
+
+    public bool IsMultiplicativeValue { get; }
 
     public static AffixContributionDetailViewModel FromLife(LifeAffixContribution c)
         => new(c.SourceTab, c.ItemTitle, c.SlotLabel, c.TierBadge, c.AffixName, c.Text,
@@ -2240,14 +3071,17 @@ public sealed class AffixContributionDetailViewModel
     public static AffixContributionDetailViewModel FromStatAffix(StatAffixContribution c, string? brushHexOverride = null)
         => new(c.SourceTab, c.ItemTitle, c.SlotLabel, c.TierBadge, c.AffixName, c.Text,
             c.KindLabel, c.IsPercent, c.Value, c.TotalValue, c.Multiplier,
-            brushHexOverride ?? c.KindBrushHex);
+            brushHexOverride ?? c.KindBrushHex, hasNumericTotal: true,
+            isMultiplicative: c.Kind == StatAffixContributionKind.Extra
+                || string.Equals(c.CustomLabel, "额外乘区", StringComparison.Ordinal));
 
     public static AffixContributionDetailViewModel ForSurvivalRow(
         string sourceTab, string itemTitle, string slotText, string tagText,
         string kindBrushHex, string description, string rightText, string kindLabel = "减伤率")
     {
         var vm = new AffixContributionDetailViewModel(sourceTab, itemTitle, slotText, tagText,
-            itemTitle, description, kindLabel, isPercent: true, value: 0, totalValue: 0, multiplier: 1, kindBrushHex);
+            itemTitle, description, kindLabel, isPercent: true, value: 0, totalValue: 0, multiplier: 1, kindBrushHex,
+            hasNumericTotal: false);
         vm.OverrideTexts(rightText);
         return vm;
     }
@@ -2277,6 +3111,98 @@ public sealed class AffixContributionDetailViewModel
         => (value > 0 ? "+" : string.Empty) + value.ToString("0.##", CultureInfo.InvariantCulture);
 
     private static Brush ToBrush(string hex) => SharedBrushCache.Get(hex);
+}
+
+/// <summary>计算明细中的同类词缀合并分组：默认收起，显示合并最终数值；点击后展开查看该类别下每一条来源词缀。</summary>
+public sealed class DetailContributionGroupViewModel : ObservableObject
+{
+    private bool _isExpanded;
+
+    public DetailContributionGroupViewModel(
+        string kindLabel,
+        Brush kindBrush,
+        IReadOnlyList<AffixContributionDetailViewModel> items,
+        bool initialExpanded = false,
+        IReadOnlyDictionary<string, (string ValueText, string Hint)>? summaryOverrides = null)
+    {
+        GroupKey = kindLabel;
+        KindLabel = kindLabel;
+        KindBrush = kindBrush;
+        Items = items;
+        _isExpanded = initialExpanded;
+        ToggleCommand = new RelayCommand(() => IsExpanded = !IsExpanded);
+
+        CountText = $"共 {items.Count} 条来源";
+        if (summaryOverrides is not null && summaryOverrides.TryGetValue(kindLabel, out var summaryOverride))
+        {
+            SummaryValueText = summaryOverride.ValueText;
+            SummaryHint = summaryOverride.Hint;
+        }
+        else if (items.Count > 0 && items.All(i => i.HasNumericTotal))
+        {
+            if (items.All(i => i.IsMultiplicativeValue) && items.All(i => i.NumericTotalValue > -100))
+            {
+                double factor = items.Aggregate(1.0, (acc, i) => acc * (1.0 + i.NumericTotalValue / 100.0));
+                SummaryValueText = "×" + factor.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+                SummaryHint = "合并额外乘区参考积（各元素按实际适用乘区结算；点击展开查看来源）";
+            }
+            else
+            {
+                double sum = items.Sum(i => i.NumericTotalValue);
+                string unit = items.All(i => i.ValueUnit == "%") ? "%" : string.Empty;
+                string formatted = (sum > 0 ? "+" : string.Empty) + sum.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + unit;
+                SummaryValueText = formatted;
+                SummaryHint = kindLabel == "元素增伤"
+                    ? "各元素增伤百分点合计（实际按对应元素分别加成；点击展开查看来源）"
+                    : kindLabel == AffixStatCalculator.TangleDeepenCustomLabel
+                        ? "纠缠伤害加深独立乘区：各来源百分点相加后作为一个乘区 ×(1 + 合计% ÷ 100)，仅对纠缠技能生效（点击展开查看每条来源）"
+                        : "同类词缀合计最终数值（点击展开查看每条来源）";
+            }
+        }
+        else if (items.Count == 1)
+        {
+            SummaryValueText = items[0].ContributionText;
+            SummaryHint = "点击展开查看该项说明与数值";
+        }
+        else
+        {
+            SummaryValueText = $"{items.Count} 项";
+            SummaryHint = "点击展开查看各项来源与数值";
+        }
+    }
+
+    public string GroupKey { get; }
+
+    public string KindLabel { get; }
+
+    public Brush KindBrush { get; }
+
+    public IReadOnlyList<AffixContributionDetailViewModel> Items { get; }
+
+    public string CountText { get; }
+
+    public string SummaryValueText { get; }
+
+    public string SummaryHint { get; }
+
+    public bool IsExpanded
+    {
+        get => _isExpanded;
+        set
+        {
+            if (SetProperty(ref _isExpanded, value))
+            {
+                OnPropertyChanged(nameof(ExpandArrowText));
+                OnPropertyChanged(nameof(ActionHintText));
+            }
+        }
+    }
+
+    public string ExpandArrowText => IsExpanded ? "▾" : "▸";
+
+    public string ActionHintText => IsExpanded ? "点击收起明细" : "点击展开明细";
+
+    public RelayCommand ToggleCommand { get; }
 }
 
 internal static class SharedBrushCache

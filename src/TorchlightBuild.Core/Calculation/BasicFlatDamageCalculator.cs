@@ -104,7 +104,7 @@ public static class BasicFlatDamageCalculator
         @"^\s*(?<pts>\d+)\s*/\s*\d+\s*点", RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     private static readonly Regex AffixFlatPattern = new(
-        @"(?<scope>攻击和法术附加|攻击与法术附加|法术附加|攻击附加)\s*(?<r1>" + NumToken + @")\s*[-–~]\s*(?<r2>" + NumToken + @")\s*点\s*(?<elem>" + ElemAlternation + @")伤害",
+        @"(?<scope>攻击和法术附加|攻击与法术附加|法术附加|攻击附加)\s*(?<r1>" + NumToken + @")\s*[-–~]\s*(?<r2>" + NumToken + @")\s*点?\s*(?<elem>" + ElemAlternation + @")伤害",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     private static readonly Regex InherentWeaponPhysicalPattern = new(
@@ -135,7 +135,7 @@ public static class BasicFlatDamageCalculator
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     private static readonly Regex ElementBonusPattern = new(
-        @"(?:(?<sign>[+-])\s*)?(?<num>" + NumToken + @")\s*%\s*(?<label>物理伤害|火焰伤害|(?:冰冷|冰霜)伤害|闪电伤害|腐蚀伤害)(?![\u4e00-\u9fff])",
+        @"(?:(?<sign>[+-])\s*)?(?<num>" + NumToken + @")\s*%\s*(?<label>物理伤害|火焰伤害|(?:冰冷|冰霜)伤害|闪电伤害|腐蚀伤害|元素伤害)(?![\u4e00-\u9fff])",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     private static readonly char[] ClauseSeparators = { '，', ',', '；', ';', '：', ':', '\n', '、' };
@@ -149,20 +149,26 @@ public static class BasicFlatDamageCalculator
         ArgumentNullException.ThrowIfNull(list);
 
         AttackWeaponSnapshot? snapshot = AttackWeaponSnapshot.Capture(SelectAttackWeapon(state));
-        HeroTraitEffects traits = HeroTraitEffectBuilder.Build(HeroTraitSnapshot.Capture(state), list, BlessingSnapshot.Capture(state));
+        BlessingSnapshot blessings = BlessingSnapshot.Capture(state);
+        HeroTraitEffects traits = HeroTraitEffectBuilder.Build(HeroTraitSnapshot.Capture(state), list, blessings);
         DamageLuckState luck = DamageLuckResolver.ResolveForState(state, list, traits);
-        return Calculate(list, selectedSkill, skillLevel, snapshot, luck);
+        return Calculate(list, selectedSkill, skillLevel, snapshot, luck, blessings: blessings, traitEffects: traits);
     }
 
     /// <summary>
     /// 不依赖可变 <see cref="BuildState"/> / <see cref="EquipmentInstance"/> 的纯函数重载，可在后台线程安全执行。
     /// <paramref name="luck"/> 为伤害幸运状态：为 <c>null</c> 或元素 roll 次数为 1 时区间取均值；roll 2 / 3 次时按取高期望计算。
+    /// <paramref name="blessings"/> 为祝福快照：「每有 1 层 X 祝福，…」类附加点伤 / 元素伤害% / 转化按当前层数放大（带上限时取 min(层数, 上限)），
+    /// 层数为 0 或阈值不满足的分段整段跳过；未勾选对应祝福时按原文本常驻计一次。
     /// </summary>
     public static BasicFlatDamageResult Calculate(
-        BuildAffixList list, Skill? selectedSkill, int skillLevel, AttackWeaponSnapshot? weaponSnapshot, DamageLuckState? luck = null)
+        BuildAffixList list, Skill? selectedSkill, int skillLevel, AttackWeaponSnapshot? weaponSnapshot,
+        DamageLuckState? luck = null, AttackWeaponSnapshot? offhandWeaponSnapshot = null,
+        BlessingSnapshot? blessings = null, HeroTraitEffects? traitEffects = null)
     {
         ArgumentNullException.ThrowIfNull(list);
 
+        BlessingCaps? blessingCaps = BlessingSegmentEvaluator.ResolveCaps(list, blessings, traitEffects);
         int RollsFor(int element) => luck?.RollsFor(element) ?? 1;
 
         bool? isAttack = selectedSkill is not null ? OutputRowVisibility.IsAttackSkill(selectedSkill) : null;
@@ -196,7 +202,7 @@ public static class BasicFlatDamageCalculator
 
             foreach (BuildAffixLine line in group.Lines)
             {
-                if (line.IsEmpty || string.IsNullOrWhiteSpace(line.Text))
+                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.Text))
                 {
                     continue;
                 }
@@ -206,6 +212,14 @@ public static class BasicFlatDamageCalculator
                 {
                     string text = rawLine.Trim();
                     if (text.Length == 0)
+                    {
+                        continue;
+                    }
+
+                    // 祝福层数条件：勾选对应祝福时，「每有 1 层 X 祝福」按当前层数放大（带上限取 min(层数, 上限)），0 层 / 阈值不满足整段跳过
+                    int stackScale = 1;
+                    if (blessingCaps is not null
+                        && !BlessingSegmentEvaluator.TryEvaluate(text, blessings!, blessingCaps, out stackScale))
                     {
                         continue;
                     }
@@ -226,7 +240,7 @@ public static class BasicFlatDamageCalculator
                         }
 
                         double mean = DamageLuckResolver.ExpectedMax(
-                            ParseEndpointMean(m.Groups["r1"].Value), ParseEndpointMean(m.Groups["r2"].Value), RollsFor(elem));
+                            ParseEndpointMean(m.Groups["r1"].Value), ParseEndpointMean(m.Groups["r2"].Value), RollsFor(elem)) * stackScale;
                         bool isSpellScope = scope == "法术附加";
                         bool isBothScope = scope is "攻击和法术附加" or "攻击与法术附加";
                         bool appliesSpell = isSpellScope || isBothScope;
@@ -247,9 +261,9 @@ public static class BasicFlatDamageCalculator
                     }
 
                     // 2) 输出伤害转换（不含「受到」）
-                    CollectConversions(group, line, text, points, allowThisSkillPrefix: false, conversions);
+                    CollectConversions(group, line, text, points, allowThisSkillPrefix: false, conversions, stackScale);
 
-                    // 3) 元素普通伤害加成（供转换后双加成参考值）
+                    // 3) 元素普通伤害加成（供转换后双加成参考值）；「元素伤害」作用于火 / 冰 / 电
                     foreach (Match m in ElementBonusPattern.Matches(text))
                     {
                         if (!IsCleanClause(text, m, checkThisSkillPrefix: false)
@@ -259,13 +273,32 @@ public static class BasicFlatDamageCalculator
                             continue;
                         }
 
-                        double value = ParseSignedMean(m.Groups["num"].Value, m.Groups["sign"].Value);
+                        double value = ParseSignedMean(m.Groups["num"].Value, m.Groups["sign"].Value) * stackScale;
                         if (value == 0)
                         {
                             continue;
                         }
 
-                        int elem = BasicFlatElements.FromLabel(m.Groups["label"].Value);
+                        string label = m.Groups["label"].Value;
+                        if (label == "元素伤害")
+                        {
+                            foreach (int elementIndex in new[] { BasicFlatElements.Fire, BasicFlatElements.Cold, BasicFlatElements.Lightning })
+                            {
+                                elementIncPercent[elementIndex] += value * points;
+                                bonusContribs[elementIndex].Add(CreateContribution(
+                                    group, line, "元素伤害加成",
+                                    text, StatAffixContributionKind.Percent, value, points));
+                            }
+
+                            continue;
+                        }
+
+                        int elem = BasicFlatElements.FromLabel(label);
+                        if (elem < 0)
+                        {
+                            continue;
+                        }
+
                         elementIncPercent[elem] += value * points;
                         bonusContribs[elem].Add(CreateContribution(
                             group, line, elem == BasicFlatElements.Cold ? "冰冷伤害加成" : $"{BasicFlatElements.Names[elem]}伤害加成",
@@ -329,6 +362,24 @@ public static class BasicFlatDamageCalculator
         if (isAttack == true && weaponSnapshot is not null)
         {
             ComputeWeaponBase(weaponSnapshot, weaponBase, weaponBaseRows, luck, out weaponName);
+            if (offhandWeaponSnapshot is not null)
+            {
+                var offhandBase = new double[BasicFlatElements.Count];
+                var offhandRows = new List<BasicFlatSourceRow>[BasicFlatElements.Count];
+                for (int i = 0; i < BasicFlatElements.Count; i++)
+                {
+                    offhandRows[i] = new List<BasicFlatSourceRow>();
+                }
+
+                ComputeWeaponBase(offhandWeaponSnapshot, offhandBase, offhandRows, luck, out string offhandName);
+                for (int i = 0; i < BasicFlatElements.Count; i++)
+                {
+                    weaponBase[i] = (weaponBase[i] + offhandBase[i]) / 2.0;
+                    weaponBaseRows[i].AddRange(offhandRows[i]);
+                }
+
+                weaponName = $"{weaponName} + {offhandName}（双持平均）";
+            }
         }
 
         var preConversion = new double[BasicFlatElements.Count];
@@ -493,10 +544,26 @@ public static class BasicFlatDamageCalculator
         return w2 is not null && EquipmentLoadout.IsWeaponCategory(w2.Definition.Category) ? w2 : null;
     }
 
+    /// <summary>
+    /// 计算武器一（或传入武器快照）经过局部词缀加成后的五系基础点伤数组（与 <see cref="BasicFlatElements"/> 同序）。
+    /// 口径：（固有物理 + 该装备附加局部物理）×（1 + 该装备物理%合计）+ 该装备附加局部非物理均值。
+    /// 供异常基础伤害转换（「获得附加点伤 A% - B% 的基础凋零 / 点燃 / 创伤伤害」）复用。
+    /// </summary>
+    public static double[] ComputeWeaponBaseFlat(AttackWeaponSnapshot? weapon, DamageLuckState? luck = null)
+    {
+        var result = new double[BasicFlatElements.Count];
+        if (weapon is not null)
+        {
+            ComputeWeaponBase(weapon, result, null, luck, out _);
+        }
+
+        return result;
+    }
+
     private static void ComputeWeaponBase(
         AttackWeaponSnapshot weapon,
         double[] weaponBase,
-        List<BasicFlatSourceRow>[] rows,
+        List<BasicFlatSourceRow>[]? rows,
         DamageLuckState? luck,
         out string weaponName)
     {
@@ -519,7 +586,7 @@ public static class BasicFlatDamageCalculator
                     int rolls = luck?.RollsFor(BasicFlatElements.Physical) ?? 1;
                     double mean = DamageLuckResolver.ExpectedMax(lo, hi, rolls);
                     inherentPhysMean += mean;
-                    rows[BasicFlatElements.Physical].Add(new BasicFlatSourceRow(
+                    rows?[BasicFlatElements.Physical].Add(new BasicFlatSourceRow(
                         "装备", weaponName, "固有词条", "武器基础伤害", line,
                         rolls > 1 ? $"{rolls} 次幸运期望 {FormatNum(mean)}" : $"均值 {FormatNum(mean)}"));
                 }
@@ -543,7 +610,7 @@ public static class BasicFlatDamageCalculator
                     if (elem == BasicFlatElements.Physical) localPhysFlat += mean;
                     else localNonPhysFlat[elem] += mean;
 
-                    rows[elem].Add(new BasicFlatSourceRow(
+                    rows?[elem].Add(new BasicFlatSourceRow(
                         "装备", weaponName, slot, "武器局部附加", line,
                         rolls > 1 ? $"{rolls} 次幸运期望 {FormatNum(mean)}" : $"均值 {FormatNum(mean)}"));
                 }
@@ -552,7 +619,7 @@ public static class BasicFlatDamageCalculator
                 {
                     double pct = ParseSignedMean(pm.Groups["num"].Value, string.Empty);
                     localPhysPct += pct;
-                    rows[BasicFlatElements.Physical].Add(new BasicFlatSourceRow(
+                    rows?[BasicFlatElements.Physical].Add(new BasicFlatSourceRow(
                         "装备", weaponName, slot, "局部物理%", line, $"{FormatNum(pct)}%"));
                 }
             }
@@ -577,15 +644,16 @@ public static class BasicFlatDamageCalculator
     }
 
     private static void CollectConversions(
-        BuildAffixGroup group, BuildAffixLine line, string text, int points, bool allowThisSkillPrefix, List<ConversionEntry> output)
+        BuildAffixGroup group, BuildAffixLine line, string text, int points, bool allowThisSkillPrefix, List<ConversionEntry> output,
+        int stackScale = 1)
     {
         foreach (Match m in ConversionPattern.Matches(text))
         {
-            AddConversionMatch(group, line, text, points, allowThisSkillPrefix, m, isAll: false, output);
+            AddConversionMatch(group, line, text, points, allowThisSkillPrefix, m, isAll: false, output, stackScale: stackScale);
         }
         foreach (Match m in AllConversionPattern.Matches(text))
         {
-            AddConversionMatch(group, line, text, points, allowThisSkillPrefix, m, isAll: true, output);
+            AddConversionMatch(group, line, text, points, allowThisSkillPrefix, m, isAll: true, output, stackScale: stackScale);
         }
     }
 
@@ -606,7 +674,7 @@ public static class BasicFlatDamageCalculator
 
     private static void AddConversionMatch(
         BuildAffixGroup group, BuildAffixLine line, string text, int points, bool allowThisSkillPrefix,
-        Match m, bool isAll, List<ConversionEntry> output, bool allowThisSkillSegment = false)
+        Match m, bool isAll, List<ConversionEntry> output, bool allowThisSkillSegment = false, int stackScale = 1)
     {
         if (!IsCleanClause(text, m, checkThisSkillPrefix: !allowThisSkillSegment && !allowThisSkillPrefix))
         {
@@ -629,7 +697,7 @@ public static class BasicFlatDamageCalculator
             return;
         }
 
-        double pct = isAll ? 100.0 : ParseSignedMean(m.Groups["pct"].Value, string.Empty);
+        double pct = (isAll ? 100.0 : ParseSignedMean(m.Groups["pct"].Value, string.Empty)) * stackScale;
         if (pct <= 0)
         {
             return;

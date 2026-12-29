@@ -34,7 +34,7 @@ public class ConfigurationTabTests
         BuildAffixList list = ListOf("每有 1 层聚能祝福，额外 +3% 法术伤害", "拥有坚韧祝福时，额外 +8% 伤害");
         var withNull = AffixStatCalculator.Calculate(list, 0, 0, 0, blessings: null);
         var withDisabledSnapshot = AffixStatCalculator.Calculate(list, 0, 0, 0, blessings: BlessingSnapshot.Capture(state));
-        foreach (CalcAffixStatRow row in Enum.GetValues<CalcAffixStatRow>())
+        foreach (CalcAffixStatRow row in Enum.GetValues<CalcAffixStatRow>().Where(r => !AffixStatCalculator.IsSpecialStatRow(r)))
         {
             Assert.Equal(withNull[row].ResultValue, withDisabledSnapshot[row].ResultValue, 9);
             Assert.Equal(withNull[row].Contributions.Count, withDisabledSnapshot[row].Contributions.Count);
@@ -246,6 +246,7 @@ public class ConfigurationTabTests
         Assert.NotNull(result.MonsterMitigation);
         Assert.Equal(10000, result.MonsterMitigation!.MonsterArmor);
         Assert.Equal(45, result.MonsterMitigation.MonsterResistancePercent);
-        Assert.Equal(15.0, result.StatResults[CalcAffixStatRow.ExtraDamageBonus].ResultValue, 6);
+        // 聚能祝福开启后默认按最大层数（基础 4 层）计算，而非快照中的 3 层
+        Assert.Equal(20.0, result.StatResults[CalcAffixStatRow.ExtraDamageBonus].ResultValue, 6);
     }
 }

@@ -55,9 +55,12 @@ public static class MonsterMitigationCalculator
 
     private static readonly char[] ClauseSeparators = { '，', ',', '；', ';', '\n' };
 
-    public static MonsterMitigationResult Calculate(BuildAffixList list, double monsterArmor, double monsterResistancePercent)
+    public static MonsterMitigationResult Calculate(
+        BuildAffixList list, double monsterArmor, double monsterResistancePercent, BlessingSnapshot? blessings = null)
     {
         ArgumentNullException.ThrowIfNull(list);
+
+        BlessingCaps? blessingCaps = BlessingSegmentEvaluator.ResolveCaps(list, blessings);
 
         double armor = double.IsNaN(monsterArmor) || double.IsInfinity(monsterArmor) ? GameConstants.DefaultMonsterArmor : Math.Max(0, monsterArmor);
         double baseRes = double.IsNaN(monsterResistancePercent) || double.IsInfinity(monsterResistancePercent)
@@ -80,7 +83,7 @@ public static class MonsterMitigationCalculator
 
             foreach (BuildAffixLine line in group.Lines)
             {
-                if (line.IsEmpty || string.IsNullOrWhiteSpace(line.Text) || !line.Text.Contains("穿透", StringComparison.Ordinal))
+                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.Text) || !line.Text.Contains("穿透", StringComparison.Ordinal))
                 {
                     continue;
                 }
@@ -94,6 +97,14 @@ public static class MonsterMitigationCalculator
                         continue;
                     }
 
+                    // 祝福层数条件：「每有 1 层 X 祝福」穿透按当前层数放大（带上限取 min(层数, 上限)），0 层 / 阈值不满足整段跳过
+                    int stackScale = 1;
+                    if (blessingCaps is not null
+                        && !BlessingSegmentEvaluator.TryEvaluate(segment, blessings!, blessingCaps, out stackScale))
+                    {
+                        continue;
+                    }
+
                     foreach (Match m in PenAfterPercentPattern.Matches(segment))
                     {
                         if (IsExcludedSegment(segment, m.Index) || !TryReadPercentValue(segment, m, out double value))
@@ -101,6 +112,7 @@ public static class MonsterMitigationCalculator
                             continue;
                         }
 
+                        value *= stackScale;
                         string label = m.Groups["label"].Value;
                         if (label == "护甲减伤穿透")
                         {
@@ -123,6 +135,7 @@ public static class MonsterMitigationCalculator
                             continue;
                         }
 
+                        value *= stackScale;
                         int[] targets = TargetsForLabel(m.Groups["label"].Value);
                         var c = CreateContribution(group, line, value, points, "伤害穿透抗性");
                         foreach (int idx in targets)

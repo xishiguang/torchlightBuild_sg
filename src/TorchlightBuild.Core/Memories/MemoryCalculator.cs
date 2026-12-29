@@ -33,12 +33,18 @@ public static class MemoryCalculator
         double traitLevelFlat = 0;
         int traitLevelFromLevel = 0;
         int originTraitBonus = 0, disciplineTraitBonus = 0, progressTraitBonus = 0;
+        int baseTraitBonus = 0;
         int equipped = 0;
         int numericAffixes = 0;
 
-        foreach (MemoryState memory in loadout.All)
+        foreach (MemoryState memory in loadout.AllWithBaseTrait)
         {
-            traitLevelFromLevel += memory.TraitLevelBonusFromLevel;
+            bool isBaseTraitMemory = ReferenceEquals(memory, loadout.BaseTraitMemory);
+            if (!isBaseTraitMemory)
+            {
+                traitLevelFromLevel += memory.TraitLevelBonusFromLevel;
+            }
+
             if (memory.HasAnyAffix || memory.TraitLevelBonusFromLevel > 0)
             {
                 equipped++;
@@ -53,9 +59,7 @@ public static class MemoryCalculator
                     continue; // 纯文本词缀（免疫 / 连携说明等）不参与数值
                 }
 
-                double value = definition.Slot == MemoryAffixSlot.Base
-                    ? definition.ValueAt(definition.TierIndexForRarity(memory.Rarity), affix.Ratio)
-                    : affix.Value;
+                double value = memory.EffectiveAffixValue(affix);
                 bool percent = definition.ValueType == AffixValueType.Percent;
                 numericAffixes++;
 
@@ -173,19 +177,26 @@ public static class MemoryCalculator
                 }
             }
 
-            traitLevelFlat += memoryTraitFlat;
             int memoryTraitBonus = memory.TraitLevelBonusFromLevel + (int)Math.Round(memoryTraitFlat, MidpointRounding.AwayFromZero);
-            switch (memory.Kind)
+            if (isBaseTraitMemory)
             {
-                case MemoryKind.Origin:
-                    originTraitBonus = memoryTraitBonus;
-                    break;
-                case MemoryKind.Discipline:
-                    disciplineTraitBonus = memoryTraitBonus;
-                    break;
-                case MemoryKind.Progress:
-                    progressTraitBonus = memoryTraitBonus;
-                    break;
+                baseTraitBonus = memoryTraitBonus;
+            }
+            else
+            {
+                traitLevelFlat += memoryTraitFlat;
+                switch (memory.Kind)
+                {
+                    case MemoryKind.Origin:
+                        originTraitBonus = memoryTraitBonus;
+                        break;
+                    case MemoryKind.Discipline:
+                        disciplineTraitBonus = memoryTraitBonus;
+                        break;
+                    case MemoryKind.Progress:
+                        progressTraitBonus = memoryTraitBonus;
+                        break;
+                }
             }
         }
 
@@ -222,6 +233,7 @@ public static class MemoryCalculator
             OriginTraitLevelBonus = originTraitBonus,
             DisciplineTraitLevelBonus = disciplineTraitBonus,
             ProgressTraitLevelBonus = progressTraitBonus,
+            BaseTraitLevelBonus = baseTraitBonus,
         };
     }
 }

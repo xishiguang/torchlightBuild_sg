@@ -32,7 +32,7 @@ public static class OutputRowVisibility
         {
             foreach (BuildAffixLine line in group.Lines)
             {
-                if (line.IsEmpty || string.IsNullOrWhiteSpace(line.Text) || line.Text.Contains("召唤物", StringComparison.Ordinal))
+                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.Text) || line.Text.Contains("召唤物", StringComparison.Ordinal))
                 {
                     continue;
                 }
