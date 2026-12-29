@@ -37,7 +37,9 @@ public sealed record CalculatorComputationInput(
     bool IsStationary = false,
     bool IsNearEnemyCombat = true,
     bool HasActiveCurseSkill = false,
-    IReadOnlyList<ElixirRegenSkillSnapshot>? ElixirSkills = null);
+    IReadOnlyList<ElixirRegenSkillSnapshot>? ElixirSkills = null,
+    double SpellBurstTriggersPerSecond = 0,
+    StatusConfig? Statuses = null);
 
 /// <summary>「计算」页一轮全量计算的纯结果包（不含任何 WPF 对象，可安全跨线程传递）。</summary>
 public sealed record CalculatorComputationResult(
@@ -63,7 +65,9 @@ public sealed record CalculatorComputationResult(
     ZealotOfWarCalculationResult? Zealot = null,
     MultistrikeResult? Multistrike = null,
     WindStalkerCalculationResult? WindStalker = null,
-    BlockStats? Block = null);
+    BlockStats? Block = null,
+    StatusSnapshot? Statuses = null,
+    DotCalculationResult? Dot = null);
 
 /// <summary>组合各专项计算器的一次性纯函数入口（供「计算」页后台任务调用）。</summary>
 public static class CalculatorComputation
@@ -151,10 +155,25 @@ public static class CalculatorComputation
             list, input.Strength, input.Intelligence, input.Dexterity, input.SelectedSkill, selectedSkillLevel,
             blessings, input.Weapon, traitEffects, luck,
             supportDamage.ProjectileCountBonus, supportDamage.ProjectileCountContributions, supportDamage,
-            isTangleSkill);
+            isTangleSkill, input.SpellBurstTriggersPerSecond);
+        StatusSnapshot statusSnapshot = StatusEffectResolver.Resolve(
+            list, input.Statuses ?? StatusConfig.None, blessings, traitEffects);
+        bool isAttackSkill = basicFlat.IsAttackSkill
+            ?? (input.SelectedSkill is not null && OutputRowVisibility.IsAttackSkill(input.SelectedSkill));
+        StatusDamageProfile statusProfile = StatusEffectResolver.BuildDamageProfile(
+            statusSnapshot, input.SelectedSkill, isAttackSkill);
+
+        // 持续伤体系：五系技能持续点伤、异常点伤（含武器基础点伤转换与层数）、加剧 / 收割 / 地面蓄能速度与持续秒伤
+        StatAffixResult mergedNormalDamageBonus = AffixStatCalculator.BuildMergedNormalDamageBonusRow(
+            list, stats, input.SelectedSkill, input.IsNearEnemyCombat, hasCurseSource, isTangleSkill);
+        DotCalculationResult dot = DotDamageCalculator.Calculate(
+            list, input.SelectedSkill, selectedSkillLevel, input.Weapon,
+            input.Strength, input.Intelligence, input.Dexterity, stats,
+            blessings, traitEffects, luck, mergedNormalDamageBonus.FlatTotal);
+
         SurvivalValueResult survival = SurvivalValueCalculator.Calculate(
             stats[CalcAffixStatRow.Armor].ResultValue, resistances, list, life.RoundedMaxLife + shield.RoundedMaxShield,
-            blessings, traitEffects.DamageReduction, block);
+            blessings, traitEffects.DamageReduction, block, statusProfile);
         MonsterMitigationResult monster = MonsterMitigationCalculator.Calculate(
             list, input.MonsterArmor, input.MonsterResistancePercent, blessings);
 
@@ -182,8 +201,14 @@ public static class CalculatorComputation
         var combinedStats = new Dictionary<CalcAffixStatRow, StatAffixResult>(stats)
         {
             [CalcAffixStatRow.Block] = BlockCalculator.BuildRow(block),
+            [CalcAffixStatRow.SpellBurstChargeSpeed] = SpellBurstCalculator.BuildChargeSpeedRow(
+                SpellBurstCalculator.Resolve(list, input.SpellBurstTriggersPerSecond, blessings, traitEffects)),
         };
         foreach ((CalcAffixStatRow key, StatAffixResult value) in recovery.ToRowMap())
+        {
+            combinedStats[key] = value;
+        }
+        foreach ((CalcAffixStatRow key, StatAffixResult value) in dot.Rows)
         {
             combinedStats[key] = value;
         }
@@ -193,7 +218,7 @@ public static class CalculatorComputation
             burst = BurstSkillCalculator.Calculate(
                 list, specialSkill, input.HeroTraits, input.Level, input.SelectedSkill,
                 input.Weapon, input.OffhandWeapon, stats, luck, blessings);
-            var merged = new Dictionary<CalcAffixStatRow, StatAffixResult>(stats);
+            var merged = new Dictionary<CalcAffixStatRow, StatAffixResult>(combinedStats);
             foreach ((CalcAffixStatRow row, StatAffixResult value) in burst.Rows)
             {
                 merged[row] = value;
@@ -226,7 +251,8 @@ public static class CalculatorComputation
             supportDamage,
             CurseDamageResolver.ResolveCurseTaken(list, hasCurseSource),
             ResolveGaleExtraFactor(list, blessings, traitEffects, input.SelectedSkill, out List<StatAffixContribution> galeContribs),
-            galeContribs, isTangleSkill, tangle.AttachLimitPerEnemy, tangleHarmony);
+            galeContribs, isTangleSkill, tangle.AttachLimitPerEnemy, tangleHarmony,
+            input.SpellBurstTriggersPerSecond, statusProfile);
         // 连续攻击是通用底层概念：平均额外攻击次数 × 连续攻击计数伤害倍率 × 连续攻击攻速 / 自带辅助等统一折进 DPS。
         dps = dps with { TotalDps = dps.TotalDps * multistrike.DamageMultiplier };
 
@@ -342,7 +368,9 @@ public static class CalculatorComputation
             zealot,
             multistrike,
             windStalker,
-            block);
+            block,
+            statusSnapshot,
+            dot);
     }
 
     private static readonly System.Text.RegularExpressions.Regex GaleRatioRegex = new(

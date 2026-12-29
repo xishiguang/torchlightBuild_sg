@@ -26,6 +26,7 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
     private string _divineStacksText;
     private string _monsterArmorText;
     private string _monsterResistanceText;
+    private string _spellBurstTriggersText;
     private string _monsterParalysisStacksText;
     private string _deflectionStacksText;
     private string _fortitudeStacksText;
@@ -69,6 +70,7 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         _divineStacksText = _state.DivineGiftConsumedFocusStacks.ToString(CultureInfo.InvariantCulture);
         _monsterArmorText = FormatNumber(_state.MonsterArmor);
         _monsterResistanceText = FormatNumber(_state.MonsterResistancePercent);
+        _spellBurstTriggersText = FormatNumber(_state.SpellBurstTriggersPerSecond);
         _monsterParalysisStacksText = _state.MonsterParalysisStacks.ToString(CultureInfo.InvariantCulture);
         _deflectionStacksText = _state.DeflectionStacks.ToString(CultureInfo.InvariantCulture);
         _fortitudeStacksText = _state.FortitudeStacks.ToString(CultureInfo.InvariantCulture);
@@ -742,6 +744,174 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
     /// <summary>怪物属性单行内显示的抗性简述（完整说明见 <see cref="MonsterResistanceSummaryText"/> 与下方提示）。</summary>
     public string MonsterResistanceShortText => "四系共用";
 
+    // ==================== 法术迸发触发频率 ====================
+
+    /// <summary>每秒迸发触发次数文本（0.5 ~ 30 次/秒；迸发基础 0 层，仅由「法术迸发上限」词缀获得层数；空串 / 非法中间态保留文本，失焦恢复）。</summary>
+    public string SpellBurstTriggersPerSecondText
+    {
+        get => _spellBurstTriggersText;
+        set
+        {
+            string text = value ?? string.Empty;
+            if (!SetProperty(ref _spellBurstTriggersText, text))
+            {
+                return;
+            }
+
+            if (TryParseDouble(text, out double v))
+            {
+                double clamped = Math.Clamp(v,
+                    GameConstants.MinSpellBurstTriggersPerSecond, GameConstants.MaxSpellBurstTriggersPerSecond);
+                if (Math.Abs(_state.SpellBurstTriggersPerSecond - clamped) > 1e-9)
+                {
+                    _state.SpellBurstTriggersPerSecond = clamped;
+                }
+
+                if (Math.Abs(clamped - v) > 1e-9)
+                {
+                    _spellBurstTriggersText = FormatNumber(clamped);
+                    OnPropertyChanged(nameof(SpellBurstTriggersPerSecondText));
+                }
+
+                OnPropertyChanged(nameof(SpellBurstSummaryText));
+            }
+        }
+    }
+
+    /// <summary>法术迸发触发频率与增伤公式说明。</summary>
+    public string SpellBurstSummaryText =>
+        $"当前每秒触发 {FormatNumber(_state.SpellBurstTriggersPerSecond)} 次（可填 {FormatNumber(GameConstants.MinSpellBurstTriggersPerSecond)} ~ {FormatNumber(GameConstants.MaxSpellBurstTriggersPerSecond)}）；"
+        + "迸发基础 0 层，仅由「法术迸发上限」词缀获得层数；迸发增伤 = 每秒触发次数 × 迸发层数 × 迸发专有增伤乘区，折算为额外增伤";
+
+    // ==================== 编年史状态（怪物 5 类 / 角色 8 类，默认满层） ====================
+
+    public bool IsMonsterParalysisControl
+    {
+        get => _state.IsMonsterParalysisControl;
+        set => SetStatusFlag(v => _state.IsMonsterParalysisControl = v, value);
+    }
+
+    public bool IsMonsterFrail
+    {
+        get => _state.IsMonsterFrail;
+        set => SetStatusFlag(v => _state.IsMonsterFrail = v, value);
+    }
+
+    public bool IsMonsterFireInfiltration
+    {
+        get => _state.IsMonsterFireInfiltration;
+        set => SetStatusFlag(v => _state.IsMonsterFireInfiltration = v, value);
+    }
+
+    public bool IsMonsterLightningInfiltration
+    {
+        get => _state.IsMonsterLightningInfiltration;
+        set => SetStatusFlag(v => _state.IsMonsterLightningInfiltration = v, value);
+    }
+
+    public bool IsMonsterColdInfiltration
+    {
+        get => _state.IsMonsterColdInfiltration;
+        set => SetStatusFlag(v => _state.IsMonsterColdInfiltration = v, value);
+    }
+
+    public bool IsCharacterSpellAggression
+    {
+        get => _state.IsCharacterSpellAggression;
+        set => SetStatusFlag(v => _state.IsCharacterSpellAggression = v, value);
+    }
+
+    public bool IsCharacterAttackAggression
+    {
+        get => _state.IsCharacterAttackAggression;
+        set => SetStatusFlag(v => _state.IsCharacterAttackAggression = v, value);
+    }
+
+    public bool IsCharacterFerocity
+    {
+        get => _state.IsCharacterFerocity;
+        set => SetStatusFlag(v => _state.IsCharacterFerocity = v, value);
+    }
+
+    public bool IsCharacterProfane
+    {
+        get => _state.IsCharacterProfane;
+        set => SetStatusFlag(v => _state.IsCharacterProfane = v, value);
+    }
+
+    public bool IsCharacterTorment
+    {
+        get => _state.IsCharacterTorment;
+        set => SetStatusFlag(v => _state.IsCharacterTorment = v, value);
+    }
+
+    public bool IsCharacterFightingWill
+    {
+        get => _state.IsCharacterFightingWill;
+        set => SetStatusFlag(v => _state.IsCharacterFightingWill = v, value);
+    }
+
+    public bool IsCharacterBlur
+    {
+        get => _state.IsCharacterBlur;
+        set => SetStatusFlag(v => _state.IsCharacterBlur = v, value);
+    }
+
+    public bool IsCharacterBarrier
+    {
+        get => _state.IsCharacterBarrier;
+        set => SetStatusFlag(v => _state.IsCharacterBarrier = v, value);
+    }
+
+    /// <summary>当前勾选的编年史状态摘要（含满层信息与状态效果词缀说明）。</summary>
+    public string StatusEffectsSummaryText
+    {
+        get
+        {
+            var active = new List<string>();
+            if (_state.IsMonsterParalysisControl) active.Add("怪物·瘫痪（受伤 +15%，控制类）");
+            if (_state.IsMonsterFrail) active.Add("怪物·软弱（受法术伤害 +15%）");
+            if (_state.IsMonsterFireInfiltration) active.Add("怪物·火焰渗透（受火伤 +13%）");
+            if (_state.IsMonsterLightningInfiltration) active.Add("怪物·闪电渗透（受电伤 +13%）");
+            if (_state.IsMonsterColdInfiltration) active.Add("怪物·冰冷渗透（受冰伤 +13%）");
+            if (_state.IsCharacterSpellAggression) active.Add("角色·法术激进（+7% 施法速度/法术伤害）");
+            if (_state.IsCharacterAttackAggression) active.Add("角色·攻击激进（+5% 攻速/攻击伤害，+10% 移动速度）");
+            if (_state.IsCharacterFerocity) active.Add("角色·刚猛（+10% 物理伤害，-3% 受到伤害）");
+            if (_state.IsCharacterProfane) active.Add("角色·邪祟（+7% 腐蚀伤害与凋零/恶化持续时间）");
+            if (_state.IsCharacterTorment) active.Add($"角色·折磨（满 {GameConstants.TormentMaxStacks} 层，持续伤害 +{GameConstants.TormentDotDamagePerStackPercent * GameConstants.TormentMaxStacks}%）");
+            if (_state.IsCharacterFightingWill) active.Add($"角色·战意（满 {GameConstants.FightingWillMaxPoints} 点，+{GameConstants.FightingWillCritValuePerPointPercent * GameConstants.FightingWillMaxPoints}% 暴击值）");
+            if (_state.IsCharacterBlur) active.Add($"角色·迷踪（满 {GameConstants.BlurMaxPoints} 点，{GameConstants.BlurAvoidDamagePerPointPercent * GameConstants.BlurMaxPoints}% 避免伤害）");
+            if (_state.IsCharacterBarrier) active.Add($"角色·屏障（{GameConstants.BarrierPoolPercentOfLifeAndShield}% 生命+护盾防御罩，吸收 {GameConstants.BarrierHitDamageAbsorptionPercent}% 击中伤害）");
+            return active.Count == 0
+                ? "未勾选编年史状态；勾选后按满层计算，并受「+X% XX效果」「+X% 控制类状态效果」等词缀放大。"
+                : "已生效（满层 × 实际状态效果）：" + string.Join("；", active);
+        }
+    }
+
+    private void SetStatusFlag(Action<bool> setter, bool value)
+    {
+        setter(value);
+        OnPropertyChanged(nameof(StatusEffectsSummaryText));
+        OnPropertyChanged(nameof(EffectSummaryText));
+    }
+
+    private void NotifyStatusFlagsChanged()
+    {
+        foreach (string name in new[]
+                 {
+                     nameof(IsMonsterParalysisControl), nameof(IsMonsterFrail),
+                     nameof(IsMonsterFireInfiltration), nameof(IsMonsterLightningInfiltration), nameof(IsMonsterColdInfiltration),
+                     nameof(IsCharacterSpellAggression), nameof(IsCharacterAttackAggression), nameof(IsCharacterFerocity),
+                     nameof(IsCharacterProfane), nameof(IsCharacterTorment), nameof(IsCharacterFightingWill),
+                     nameof(IsCharacterBlur), nameof(IsCharacterBarrier),
+                 })
+        {
+            OnPropertyChanged(name);
+        }
+
+        OnPropertyChanged(nameof(StatusEffectsSummaryText));
+    }
+
     // ==================== 怪物是否被冰结 ====================
 
     /// <summary>
@@ -869,6 +1039,7 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         _divineStacksText = _state.DivineGiftConsumedFocusStacks.ToString(CultureInfo.InvariantCulture);
         _monsterArmorText = FormatNumber(_state.MonsterArmor);
         _monsterResistanceText = FormatNumber(_state.MonsterResistancePercent);
+        _spellBurstTriggersText = FormatNumber(_state.SpellBurstTriggersPerSecond);
         _monsterParalysisStacksText = _state.MonsterParalysisStacks.ToString(CultureInfo.InvariantCulture);
         OnPropertyChanged(nameof(FocusStacksText));
         OnPropertyChanged(nameof(TenacityStacksText));
@@ -876,6 +1047,8 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(DivineGiftStacksText));
         OnPropertyChanged(nameof(MonsterArmorText));
         OnPropertyChanged(nameof(MonsterResistanceText));
+        OnPropertyChanged(nameof(SpellBurstTriggersPerSecondText));
+        OnPropertyChanged(nameof(SpellBurstSummaryText));
         OnPropertyChanged(nameof(MonsterParalysisStacksText));
     }
 
@@ -929,6 +1102,8 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(IsMonsterParalyzed));
             OnPropertyChanged(nameof(MonsterParalysisSummaryText));
             OnPropertyChanged(nameof(IsNearEnemyCombat));
+            OnPropertyChanged(nameof(SpellBurstSummaryText));
+            NotifyStatusFlagsChanged();
             OnPropertyChanged(nameof(EffectSummaryText));
             return;
         }

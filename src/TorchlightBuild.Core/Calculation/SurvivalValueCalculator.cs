@@ -148,7 +148,8 @@ public static class SurvivalValueCalculator
         double effectiveLifePool = 0,
         BlessingSnapshot? blessings = null,
         IReadOnlyList<StatAffixContribution>? traitReduction = null,
-        BlockStats? block = null)
+        BlockStats? block = null,
+        StatusDamageProfile? statuses = null)
     {
         ArgumentNullException.ThrowIfNull(resistances);
         ArgumentNullException.ThrowIfNull(affixList);
@@ -263,6 +264,30 @@ public static class SurvivalValueCalculator
             }
 
             reductionContributions.AddRange(traitReduction);
+        }
+
+        // 角色防御类状态（刚猛 -3% 受到伤害、迷踪 25% 几率避免伤害、屏障吸收 50% 击中伤害）：独立承伤乘区
+        if (statuses is not null && (Math.Abs(statuses.AllTakenFactor - 1.0) > 1e-9 || Math.Abs(statuses.HitTakenFactor - 1.0) > 1e-9))
+        {
+            double allReduction = (1.0 - statuses.AllTakenFactor) * 100.0;
+            double hitReduction = (1.0 - statuses.HitTakenFactor) * 100.0;
+            mAll *= statuses.AllTakenFactor;
+            mHit *= statuses.HitTakenFactor;
+            if (allReduction > 1e-9)
+            {
+                reductionContributions.Add(new StatAffixContribution(
+                    "配置项", "角色状态", "状态", "刚猛 / 迷踪", "满层", "角色状态减伤",
+                    $"刚猛额外 -{GameConstants.FerocityDamageTakenReductionPercent}% 受到伤害与迷踪满值 {GameConstants.BlurAvoidDamagePerPointPercent * GameConstants.BlurMaxPoints}% 几率避免伤害折算承伤系数 ×{statuses.AllTakenFactor.ToString("0.####", CultureInfo.InvariantCulture)}",
+                    StatAffixContributionKind.Reduction, allReduction, 1, CustomLabel: "状态"));
+            }
+
+            if (hitReduction > 1e-9)
+            {
+                reductionContributions.Add(new StatAffixContribution(
+                    "配置项", "角色状态", "状态", StatusSnapshot.Barrier, "满层", StatusSnapshot.Barrier,
+                    $"屏障吸收受到击中伤害（基础 {GameConstants.BarrierHitDamageAbsorptionPercent}% × 实际吸收效果），承伤系数 ×{statuses.HitTakenFactor.ToString("0.####", CultureInfo.InvariantCulture)}",
+                    StatAffixContributionKind.Reduction, hitReduction, 1, CustomLabel: "状态"));
+            }
         }
 
         double attackBlockFactor = block?.AttackDamageFactor ?? 1.0;

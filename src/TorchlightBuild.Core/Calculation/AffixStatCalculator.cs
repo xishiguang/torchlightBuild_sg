@@ -260,6 +260,54 @@ public enum CalcAffixStatRow
 
     /// <summary>其他 - 纠缠数量（行值显示当前激活纠缠数量；明细展示数量上限、额外附着与激活纠缠数）。</summary>
     TangleCount,
+
+    /// <summary>击中 - 法术迸发充能速度（所有「法术迸发充能速度」词缀百分点合计；仅展示，不参与伤害计算）。</summary>
+    SpellBurstChargeSpeed,
+
+    /// <summary>持续 - 物理持续点伤（仅来自所选技能词缀「每秒造成 X 持续物理伤害」）。</summary>
+    DotPhysicalFlat,
+    /// <summary>持续 - 火焰持续点伤（仅来自所选技能词缀「每秒造成 X 持续火焰伤害」）。</summary>
+    DotFireFlat,
+    /// <summary>持续 - 冰霜持续点伤（仅来自所选技能词缀「每秒造成 X 持续冰冷伤害」）。</summary>
+    DotColdFlat,
+    /// <summary>持续 - 闪电持续点伤（仅来自所选技能词缀「每秒造成 X 持续闪电伤害」）。</summary>
+    DotLightningFlat,
+    /// <summary>持续 - 腐蚀持续点伤（仅来自所选技能词缀「每秒造成 X 持续腐蚀伤害」）。</summary>
+    DotErosionFlat,
+    /// <summary>持续 - 创伤点伤（基础创伤伤害 × 创伤层数上限）。</summary>
+    DotTraumaFlat,
+    /// <summary>持续 - 点燃点伤（基础点燃伤害 × 点燃层数上限）。</summary>
+    DotIgniteFlat,
+    /// <summary>持续 - 凋零点伤（基础凋零伤害 × 凋零层数上限，默认 30 层）。</summary>
+    DotWitherFlat,
+    /// <summary>持续 - 持续点伤（八行点伤合计，作为持续秒伤的基础点伤）。</summary>
+    DotTotalFlat,
+    /// <summary>持续 - 每秒加剧值（「每秒施加加剧值」合计，默认上限 100 点）。</summary>
+    DotAggravationPerSecond,
+    /// <summary>持续 - 加剧效果（行值显示扣除基础 100% 后的净增益）。</summary>
+    DotAggravationEffect,
+    /// <summary>持续 - 额外加剧效果（额外加剧效果乘区折算净增益）。</summary>
+    DotExtraAggravationEffect,
+    /// <summary>持续 - 加剧额外增伤（每点加剧值 1% × 加剧效果倍率折算额外持续伤害%）。</summary>
+    DotAggravationExtraDamage,
+    /// <summary>持续 - 基础每秒收割时间（「收割 X 秒持续/创伤/凋零/点燃伤害」中的秒数合计）。</summary>
+    DotBaseReapSecondsPerSecond,
+    /// <summary>持续 - 收割时间（行值显示扣除基础 100% 后的净增益）。</summary>
+    DotReapTime,
+    /// <summary>持续 - 收割冷却速度（「收割回复速度」行值显示扣除基础 100% 后的净增益）。</summary>
+    DotReapCooldownRecovery,
+    /// <summary>持续 - 收割系数（基础每秒收割时间 ×（1 + 收割时间）×（1 + 收割冷却速度））。</summary>
+    DotReapCoefficient,
+    /// <summary>持续 - 创伤层数上限（默认 1 层 + 「+N 创伤上限」）。</summary>
+    DotTraumaStackCap,
+    /// <summary>持续 - 点燃层数上限（默认 1 层 + 「+N 点燃上限」）。</summary>
+    DotIgniteStackCap,
+    /// <summary>持续 - 凋零层数上限（默认 30 层）。</summary>
+    DotWitherStackCap,
+    /// <summary>持续 - 地面蓄能速度（「地面蓄能回复速度」行值显示扣除基础 100% 后的净增益）。</summary>
+    GroundChargeRecoverySpeed,
+    /// <summary>核心 - 持续秒伤（仅持续模式显示；持续点伤 × 伤害提升 × 额外伤害提升 × 收割系数 × 加剧额外增伤）。</summary>
+    ContinuousDps,
 }
 
 /// <summary>统一词缀明细的加成类型（决定弹窗徽标文案、颜色与数值单位）。</summary>
@@ -359,10 +407,10 @@ public sealed record StatAffixResult(
 public static class AffixStatCalculator
 {
     // 区间分隔符同时兼容短横 -、波浪号 ~ 与宿命数据中的 en-dash –（如「+(2–3)% 光环效果」）
-    private const string NumAlternation =
+    internal const string NumAlternation =
         @"(?:\(\s*(?<lo>[+-]?\d+(?:\.\d+)?)\s*[-~–—]\s*(?<hi>[+-]?\d+(?:\.\d+)?)\s*\)|(?<num>[+-]?\d+(?:\.\d+)?))";
 
-    private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(1);
+    internal static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(1);
 
     private static readonly Regex TalentPointsBadgePattern = new(
         @"^\s*(?<pts>\d+)\s*/\s*\d+\s*点",
@@ -402,7 +450,8 @@ public static class AffixStatCalculator
         double supportProjectileCountBonus = 0,
         IReadOnlyList<StatAffixContribution>? supportProjectileContributions = null,
         SupportDamageResult? supportDamage = null,
-        bool isTangleSkill = false)
+        bool isTangleSkill = false,
+        double spellBurstTriggersPerSecond = 0)
     {
         ArgumentNullException.ThrowIfNull(affixList);
 
@@ -426,6 +475,15 @@ public static class AffixStatCalculator
         {
             AddSyntheticContributions(synthetic, CalcAffixStatRow.ExtraDamageBonus, eliminationContribs);
             AddSyntheticContributions(synthetic, CalcAffixStatRow.CoreOutput, eliminationContribs);
+        }
+
+        // 「法术迸发」：每秒触发次数 × 迸发层数 × 专有增伤乘区，折算为额外增伤
+        SpellBurstCalculator.SpellBurstResult spellBurst = SpellBurstCalculator.Resolve(segments, spellBurstTriggersPerSecond);
+        StatAffixContribution? spellBurstGain = SpellBurstCalculator.BuildGainContribution(spellBurst);
+        if (spellBurstGain is not null)
+        {
+            AddSyntheticContributions(synthetic, CalcAffixStatRow.ExtraDamageBonus, new[] { spellBurstGain });
+            AddSyntheticContributions(synthetic, CalcAffixStatRow.CoreOutput, new[] { spellBurstGain });
         }
 
         List<StatAffixContribution>? tangleDeepenSources = isTangleSkill ? CollectTangleDeepenContributions(affixList) : null;
@@ -483,6 +541,14 @@ public static class AffixStatCalculator
                 computed = computed with
                 {
                     FormulaHint = computed.FormulaHint + " 已计入「淘汰」词条的理论收益：淘汰生命低于 N% 的敌人折算为 100 / (100 − N) − 1 的额外增伤百分点（区间取上限；召唤物 / 魔灵 / 智械等归属不计入；每条淘汰按独立额外乘区相乘）。",
+                };
+            }
+
+            if (row == CalcAffixStatRow.ExtraDamageBonus && spellBurstGain is not null)
+            {
+                computed = computed with
+                {
+                    FormulaHint = computed.FormulaHint + $" 已计入「法术迸发」理论收益：{spellBurstGain.Text}（迸发基础 0 层，仅由「法术迸发上限」词缀获得；实际触发频率取配置项「每秒迸发触发次数」，不按充能速度行折算）。",
                 };
             }
 
@@ -613,8 +679,17 @@ public static class AffixStatCalculator
     public static bool IsSpecialStatRow(CalcAffixStatRow row)
         => IsBurstStatRow(row) || IsSeethingStatRow(row) || IsRangerStatRow(row) || IsLethalFlashStatRow(row)
            || IsZealotStatRow(row) || IsWindStalkerStatRow(row)
-           || row is CalcAffixStatRow.Block or CalcAffixStatRow.Multistrike
-               or CalcAffixStatRow.LifeRegenPerSecond or CalcAffixStatRow.ManaRegenPerSecond or CalcAffixStatRow.ShieldRegenPerSecond;
+           || row is CalcAffixStatRow.Block or CalcAffixStatRow.Multistrike or CalcAffixStatRow.SpellBurstChargeSpeed
+               or CalcAffixStatRow.LifeRegenPerSecond or CalcAffixStatRow.ManaRegenPerSecond or CalcAffixStatRow.ShieldRegenPerSecond
+               or CalcAffixStatRow.DotPhysicalFlat or CalcAffixStatRow.DotFireFlat or CalcAffixStatRow.DotColdFlat
+               or CalcAffixStatRow.DotLightningFlat or CalcAffixStatRow.DotErosionFlat
+               or CalcAffixStatRow.DotTraumaFlat or CalcAffixStatRow.DotIgniteFlat or CalcAffixStatRow.DotWitherFlat
+               or CalcAffixStatRow.DotTotalFlat or CalcAffixStatRow.DotAggravationPerSecond
+               or CalcAffixStatRow.DotAggravationEffect or CalcAffixStatRow.DotExtraAggravationEffect
+               or CalcAffixStatRow.DotAggravationExtraDamage or CalcAffixStatRow.DotBaseReapSecondsPerSecond
+               or CalcAffixStatRow.DotReapTime or CalcAffixStatRow.DotReapCooldownRecovery or CalcAffixStatRow.DotReapCoefficient
+               or CalcAffixStatRow.DotTraumaStackCap or CalcAffixStatRow.DotIgniteStackCap or CalcAffixStatRow.DotWitherStackCap
+               or CalcAffixStatRow.GroundChargeRecoverySpeed or CalcAffixStatRow.ContinuousDps;
 
     /// <summary>
     /// 枪3 弹匣容量换算：统计词缀列表中非「技能」来源的 +投射物数量 与 +投射物分裂数量/次数；
@@ -1483,7 +1558,7 @@ public static class AffixStatCalculator
         Regex regex = ExtraDamageBonusRegex;
         foreach (SegmentItem item in segments)
         {
-            if (!HasPercentDamageText(item.Segment)) continue;
+            if (!HasPercentDamageText(item.Segment) || SpellBurstCalculator.IsExcludedFromGenericExtraDamage(item.Segment)) continue;
             foreach (Match m in regex.Matches(item.Segment))
             {
                 if (!MatchExtraDamageBonus(item.Segment, m, out double value, out bool isExtra) || !isExtra || value == 0)
@@ -1855,7 +1930,7 @@ public static class AffixStatCalculator
         };
     }
 
-    private static bool MatchGenericOtherStat(string segment, Match m, out double value, out bool isExtra)
+    internal static bool MatchGenericOtherStat(string segment, Match m, out double value, out bool isExtra)
     {
         value = 0;
         isExtra = false;
@@ -2478,7 +2553,7 @@ public static class AffixStatCalculator
     /// </summary>
     public static ExtraDamageFilterResult ComputeExtraDamageByElement(
         BuildAffixList list, Skill? selectedSkill, BlessingSnapshot? blessings = null, HeroTraitEffects? traitEffects = null,
-        bool isTangleSkill = false)
+        bool isTangleSkill = false, double spellBurstTriggersPerSecond = 0)
     {
         ArgumentNullException.ThrowIfNull(list);
 
@@ -2503,7 +2578,7 @@ public static class AffixStatCalculator
 
         foreach (SegmentItem item in segments)
         {
-            if (!HasPercentDamageText(item.Segment))
+            if (!HasPercentDamageText(item.Segment) || SpellBurstCalculator.IsExcludedFromGenericExtraDamage(item.Segment))
             {
                 continue;
             }
@@ -2593,6 +2668,19 @@ public static class AffixStatCalculator
             }
 
             all.Add(c);
+        }
+
+        // 「法术迸发」理论收益（触发次数 × 层数 × 专有增伤乘区）：通用额外增伤，作用于全部 5 个元素
+        StatAffixContribution? spellBurstGain = SpellBurstCalculator.BuildGainContribution(
+            SpellBurstCalculator.Resolve(segments, spellBurstTriggersPerSecond));
+        if (spellBurstGain is not null)
+        {
+            for (int e = 0; e < BasicFlatElements.Count; e++)
+            {
+                perElement[e].Add(spellBurstGain);
+            }
+
+            all.Add(spellBurstGain);
         }
 
         // 纠缠伤害加深：独立乘区，对单怪物可附着数量无关（数量只放大「每有 1 个激活纠缠」类词缀）；
@@ -2895,7 +2983,7 @@ public static class AffixStatCalculator
             RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     /// <summary>通用标签百分比正则：数字在前、标签在后，且标签前后均不得紧邻汉字（排除所有专属前缀 / 后缀词缀）。</summary>
-    private static Regex BuildGenericOtherPercentRegex(string label)
+    internal static Regex BuildGenericOtherPercentRegex(string label)
         => new(@"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*(?<pct>%)\s*(?<![\u4e00-\u9fff])(?<label>" + label + @")(?![\u4e00-\u9fff])",
             RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
@@ -3067,7 +3155,7 @@ public static class AffixStatCalculator
         return -raw; // 转为正向减伤百分点
     }
 
-    private static bool TryGetSignedValue(string segment, Match match, out double value)
+    internal static bool TryGetSignedValue(string segment, Match match, out double value)
     {
         value = 0;
         string numText = match.Groups["num"].Success ? match.Groups["num"].Value : match.Groups["hi"].Value;
@@ -3105,11 +3193,11 @@ public static class AffixStatCalculator
         return true;
     }
 
-    private static bool IsExtraMatch(string segment, Match match)
+    internal static bool IsExtraMatch(string segment, Match match)
         => ExtraKeywordMatcher.IsExtra(segment, match);
 
     /// <summary>只检查当前分句（逗号 / 分号 / 斜杠之前的片段）中的排除关键字，避免同一行其他分句误伤。</summary>
-    private static bool IsExcludedClause(string segment, Match match, params string[] keywords)
+    internal static bool IsExcludedClause(string segment, Match match, params string[] keywords)
     {
         string clause = ClauseBefore(segment, match.Index);
         foreach (string kw in keywords)
@@ -3123,14 +3211,14 @@ public static class AffixStatCalculator
         return false;
     }
 
-    private static string ClauseBefore(string segment, int matchIndex)
+    internal static string ClauseBefore(string segment, int matchIndex)
     {
         string before = segment[..matchIndex];
         int sep = LastSeparatorIndex(before);
         return sep >= 0 ? before[(sep + 1)..] : before;
     }
 
-    private static string ClauseAround(string segment, Match match)
+    internal static string ClauseAround(string segment, Match match)
     {
         string before = ClauseBefore(segment, match.Index);
         string after = segment[(match.Index + match.Length)..];
@@ -3402,7 +3490,7 @@ public static class AffixStatCalculator
         return factor;
     }
 
-    private static void AccumulateKinds(
+    internal static void AccumulateKinds(
         IReadOnlyList<StatAffixContribution> items,
         out double flat, out double pct, out double extraFactor, out int extraCount)
     {
@@ -3515,7 +3603,7 @@ public static class AffixStatCalculator
             ActualValue: tangle.ActiveCount);
     }
 
-    private static StatAffixContribution CreateContribution(
+    internal static StatAffixContribution CreateContribution(
         SegmentItem item,
         StatAffixContributionKind kind, double value)
         => new(

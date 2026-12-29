@@ -111,6 +111,17 @@ public static class GameConstants
     /// <summary>配置项怪物默认抗性：30%（百分点，火焰/冰霜/闪电/腐蚀四系共用基准）。</summary>
     public const double DefaultMonsterResistancePercent = 30;
 
+    // ---------- 配置项：法术迸发触发频率 ----------
+
+    /// <summary>配置项「每秒迸发触发次数」最小值（次/秒）。</summary>
+    public const double MinSpellBurstTriggersPerSecond = 0.5;
+
+    /// <summary>配置项「每秒迸发触发次数」最大值（次/秒）。</summary>
+    public const double MaxSpellBurstTriggersPerSecond = 30;
+
+    /// <summary>配置项「每秒迸发触发次数」默认值（取最小允许值，次/秒）。</summary>
+    public const double DefaultSpellBurstTriggersPerSecond = MinSpellBurstTriggersPerSecond;
+
     // ---------- 配置项：冰结（2026-12-27 帮助手册口径） ----------
 
     /// <summary>被冰结的敌人基础拥有的冰结值。</summary>
@@ -218,6 +229,48 @@ public static class GameConstants
 
     /// <summary>麻痹默认持续时间（秒）；静态计算不模拟逐层独立计时，仅作口径记录。</summary>
     public const double ParalysisDurationSeconds = 2;
+
+    // ---------- 编年史状态体系（13 类，2026-12-30 用户口径，默认满层） ----------
+
+    /// <summary>法术激进：施法速度和法术伤害额外提高 7%，位移技能冷却回复速度提高 7%（受「法术激进效果」缩放）。</summary>
+    public const double SpellAggressionExtraPercent = 7;
+
+    /// <summary>攻击激进：攻击速度和攻击伤害额外提高 5%，移动速度提高 10%（受「攻击激进效果」缩放）。</summary>
+    public const double AttackAggressionExtraPercent = 5;
+    public const double AttackAggressionMoveSpeedPercent = 10;
+
+    /// <summary>刚猛：额外 +10% 物理伤害、额外 -3% 受到的伤害，物理伤害无法转化为其他类型（受「刚猛效果」缩放）。</summary>
+    public const double FerocityPhysicalDamagePercent = 10;
+    public const double FerocityDamageTakenReductionPercent = 3;
+
+    /// <summary>瘫痪（控制类状态）：受到的伤害增加 15%（受「瘫痪效果」「控制类状态效果」缩放）。</summary>
+    public const double ParalysisControlTakenDamagePercent = 15;
+
+    /// <summary>软弱：受到的法术伤害额外提高 15%（受「软弱效果」缩放）。</summary>
+    public const double FrailSpellDamageTakenPercent = 15;
+
+    /// <summary>三种渗透：受到的对应元素伤害额外提高 13%（受对应「XX渗透效果」缩放）。</summary>
+    public const double InfiltrationElementDamageTakenPercent = 13;
+
+    /// <summary>邪祟：凋零和恶化持续时间额外提高 7%；腐蚀伤害额外提高 7%（受「邪祟效果」缩放）。</summary>
+    public const double ProfaneErosionDamagePercent = 7;
+    public const double ProfaneDotDurationPercent = 7;
+
+    /// <summary>折磨：每层使造成的持续伤害额外提高 5%，满层 3 层（受「折磨效果」缩放）。</summary>
+    public const double TormentDotDamagePerStackPercent = 5;
+    public const int TormentMaxStacks = 3;
+
+    /// <summary>战意：每 1 点战意值 +2% 暴击值，满值 100 点 = +200% 暴击值（受「战意效果」缩放）。</summary>
+    public const double FightingWillCritValuePerPointPercent = 2;
+    public const int FightingWillMaxPoints = 100;
+
+    /// <summary>迷踪：100 点迷踪值，每 1 点 +0.25% 几率避免伤害，满值 100 点 = 25%（受「迷踪效果」缩放）。</summary>
+    public const double BlurAvoidDamagePerPointPercent = 0.25;
+    public const int BlurMaxPoints = 100;
+
+    /// <summary>屏障：相当于最大生命与最大护盾之和 20% 的防御罩，吸收受到击中伤害的 50%（受「屏障吸收量 / 屏障吸收比例」缩放）。</summary>
+    public const double BarrierPoolPercentOfLifeAndShield = 20;
+    public const double BarrierHitDamageAbsorptionPercent = 50;
 
     // ---------- 技能等级额外增伤（2026-12-27 用户口径） ----------
 

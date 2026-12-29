@@ -544,10 +544,26 @@ public static class BasicFlatDamageCalculator
         return w2 is not null && EquipmentLoadout.IsWeaponCategory(w2.Definition.Category) ? w2 : null;
     }
 
+    /// <summary>
+    /// 计算武器一（或传入武器快照）经过局部词缀加成后的五系基础点伤数组（与 <see cref="BasicFlatElements"/> 同序）。
+    /// 口径：（固有物理 + 该装备附加局部物理）×（1 + 该装备物理%合计）+ 该装备附加局部非物理均值。
+    /// 供异常基础伤害转换（「获得附加点伤 A% - B% 的基础凋零 / 点燃 / 创伤伤害」）复用。
+    /// </summary>
+    public static double[] ComputeWeaponBaseFlat(AttackWeaponSnapshot? weapon, DamageLuckState? luck = null)
+    {
+        var result = new double[BasicFlatElements.Count];
+        if (weapon is not null)
+        {
+            ComputeWeaponBase(weapon, result, null, luck, out _);
+        }
+
+        return result;
+    }
+
     private static void ComputeWeaponBase(
         AttackWeaponSnapshot weapon,
         double[] weaponBase,
-        List<BasicFlatSourceRow>[] rows,
+        List<BasicFlatSourceRow>[]? rows,
         DamageLuckState? luck,
         out string weaponName)
     {
@@ -570,7 +586,7 @@ public static class BasicFlatDamageCalculator
                     int rolls = luck?.RollsFor(BasicFlatElements.Physical) ?? 1;
                     double mean = DamageLuckResolver.ExpectedMax(lo, hi, rolls);
                     inherentPhysMean += mean;
-                    rows[BasicFlatElements.Physical].Add(new BasicFlatSourceRow(
+                    rows?[BasicFlatElements.Physical].Add(new BasicFlatSourceRow(
                         "装备", weaponName, "固有词条", "武器基础伤害", line,
                         rolls > 1 ? $"{rolls} 次幸运期望 {FormatNum(mean)}" : $"均值 {FormatNum(mean)}"));
                 }
@@ -594,7 +610,7 @@ public static class BasicFlatDamageCalculator
                     if (elem == BasicFlatElements.Physical) localPhysFlat += mean;
                     else localNonPhysFlat[elem] += mean;
 
-                    rows[elem].Add(new BasicFlatSourceRow(
+                    rows?[elem].Add(new BasicFlatSourceRow(
                         "装备", weaponName, slot, "武器局部附加", line,
                         rolls > 1 ? $"{rolls} 次幸运期望 {FormatNum(mean)}" : $"均值 {FormatNum(mean)}"));
                 }
@@ -603,7 +619,7 @@ public static class BasicFlatDamageCalculator
                 {
                     double pct = ParseSignedMean(pm.Groups["num"].Value, string.Empty);
                     localPhysPct += pct;
-                    rows[BasicFlatElements.Physical].Add(new BasicFlatSourceRow(
+                    rows?[BasicFlatElements.Physical].Add(new BasicFlatSourceRow(
                         "装备", weaponName, slot, "局部物理%", line, $"{FormatNum(pct)}%"));
                 }
             }

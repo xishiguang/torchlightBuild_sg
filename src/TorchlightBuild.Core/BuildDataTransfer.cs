@@ -77,7 +77,21 @@ public static class BuildDataTransfer
             MonsterParalysisStacks = state.MonsterParalysisStacks,
             MonsterArmor = state.MonsterArmor,
             MonsterResistancePercent = state.MonsterResistancePercent,
+            SpellBurstTriggersPerSecond = state.SpellBurstTriggersPerSecond,
             IsNearEnemyCombat = state.IsNearEnemyCombat,
+            IsMonsterParalysisControl = state.IsMonsterParalysisControl,
+            IsMonsterFrail = state.IsMonsterFrail,
+            IsMonsterFireInfiltration = state.IsMonsterFireInfiltration,
+            IsMonsterLightningInfiltration = state.IsMonsterLightningInfiltration,
+            IsMonsterColdInfiltration = state.IsMonsterColdInfiltration,
+            IsCharacterSpellAggression = state.IsCharacterSpellAggression,
+            IsCharacterAttackAggression = state.IsCharacterAttackAggression,
+            IsCharacterFerocity = state.IsCharacterFerocity,
+            IsCharacterProfane = state.IsCharacterProfane,
+            IsCharacterTorment = state.IsCharacterTorment,
+            IsCharacterFightingWill = state.IsCharacterFightingWill,
+            IsCharacterBlur = state.IsCharacterBlur,
+            IsCharacterBarrier = state.IsCharacterBarrier,
         };
         foreach (MemoryState memory in state.Memories.All)
         {
@@ -896,7 +910,21 @@ public static class BuildDataTransfer
         if (cfg.MonsterParalysisStacks.HasValue) state.MonsterParalysisStacks = cfg.MonsterParalysisStacks.Value;
         if (cfg.MonsterArmor.HasValue) state.MonsterArmor = cfg.MonsterArmor.Value;
         if (cfg.MonsterResistancePercent.HasValue) state.MonsterResistancePercent = cfg.MonsterResistancePercent.Value;
+        if (cfg.SpellBurstTriggersPerSecond.HasValue) state.SpellBurstTriggersPerSecond = cfg.SpellBurstTriggersPerSecond.Value;
         if (cfg.IsNearEnemyCombat.HasValue) state.IsNearEnemyCombat = cfg.IsNearEnemyCombat.Value;
+        if (cfg.IsMonsterParalysisControl.HasValue) state.IsMonsterParalysisControl = cfg.IsMonsterParalysisControl.Value;
+        if (cfg.IsMonsterFrail.HasValue) state.IsMonsterFrail = cfg.IsMonsterFrail.Value;
+        if (cfg.IsMonsterFireInfiltration.HasValue) state.IsMonsterFireInfiltration = cfg.IsMonsterFireInfiltration.Value;
+        if (cfg.IsMonsterLightningInfiltration.HasValue) state.IsMonsterLightningInfiltration = cfg.IsMonsterLightningInfiltration.Value;
+        if (cfg.IsMonsterColdInfiltration.HasValue) state.IsMonsterColdInfiltration = cfg.IsMonsterColdInfiltration.Value;
+        if (cfg.IsCharacterSpellAggression.HasValue) state.IsCharacterSpellAggression = cfg.IsCharacterSpellAggression.Value;
+        if (cfg.IsCharacterAttackAggression.HasValue) state.IsCharacterAttackAggression = cfg.IsCharacterAttackAggression.Value;
+        if (cfg.IsCharacterFerocity.HasValue) state.IsCharacterFerocity = cfg.IsCharacterFerocity.Value;
+        if (cfg.IsCharacterProfane.HasValue) state.IsCharacterProfane = cfg.IsCharacterProfane.Value;
+        if (cfg.IsCharacterTorment.HasValue) state.IsCharacterTorment = cfg.IsCharacterTorment.Value;
+        if (cfg.IsCharacterFightingWill.HasValue) state.IsCharacterFightingWill = cfg.IsCharacterFightingWill.Value;
+        if (cfg.IsCharacterBlur.HasValue) state.IsCharacterBlur = cfg.IsCharacterBlur.Value;
+        if (cfg.IsCharacterBarrier.HasValue) state.IsCharacterBarrier = cfg.IsCharacterBarrier.Value;
     }
 
     private static EquipmentInstance? CreateEquipmentInstance(
@@ -1325,7 +1353,21 @@ public sealed class ConfigurationSnapshot
     public int? MonsterParalysisStacks { get; set; }
     public double? MonsterArmor { get; set; }
     public double? MonsterResistancePercent { get; set; }
+    public double? SpellBurstTriggersPerSecond { get; set; }
     public bool? IsNearEnemyCombat { get; set; }
+    public bool? IsMonsterParalysisControl { get; set; }
+    public bool? IsMonsterFrail { get; set; }
+    public bool? IsMonsterFireInfiltration { get; set; }
+    public bool? IsMonsterLightningInfiltration { get; set; }
+    public bool? IsMonsterColdInfiltration { get; set; }
+    public bool? IsCharacterSpellAggression { get; set; }
+    public bool? IsCharacterAttackAggression { get; set; }
+    public bool? IsCharacterFerocity { get; set; }
+    public bool? IsCharacterProfane { get; set; }
+    public bool? IsCharacterTorment { get; set; }
+    public bool? IsCharacterFightingWill { get; set; }
+    public bool? IsCharacterBlur { get; set; }
+    public bool? IsCharacterBarrier { get; set; }
 }
 
 public sealed class CharacterSnapshot

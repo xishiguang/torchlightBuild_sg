@@ -134,7 +134,9 @@ public static class DpsCalculator
         IReadOnlyList<StatAffixContribution>? galeContributions = null,
         bool isTangleSkill = false,
         int tangleAttachCount = 1,
-        StatAffixContribution? tangleHarmonyContribution = null)
+        StatAffixContribution? tangleHarmonyContribution = null,
+        double spellBurstTriggersPerSecond = 0,
+        StatusDamageProfile? statuses = null)
     {
         ArgumentNullException.ThrowIfNull(list);
         ArgumentNullException.ThrowIfNull(basicFlat);
@@ -179,7 +181,7 @@ public static class DpsCalculator
 
         // 速度：攻击技能取「每秒攻击速度」行（武器基础攻速），法术技能取「每秒施法速度」行（技能面板施法速度）
         StatAffixResult speedRow = stats[isAttack ? CalcAffixStatRow.AttackSpeed : CalcAffixStatRow.CastsPerSecond];
-        double speed = Math.Max(0, speedRow.ResultValue);
+        double speed = Math.Max(0, speedRow.ResultValue) * (statuses?.SpeedFactor ?? 1.0);
         double speedBase = double.TryParse(speedRow.BaseValueText, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsedBase) ? parsedBase : 0;
         double speedPct = speedRow.PercentTotal;
         double speedExtra = speedRow.ExtraFactor;
@@ -201,11 +203,27 @@ public static class DpsCalculator
         StatAffixResult critChanceRow = stats[isAttack ? CalcAffixStatRow.AttackCritChance : CalcAffixStatRow.SpellCritChance];
         StatAffixResult critDamageRow = stats[isAttack ? CalcAffixStatRow.AttackCritDamage : CalcAffixStatRow.SpellCritDamage];
         double critChance = Math.Clamp(critChanceRow.ResultValue, 0, 100);
+        if (statuses is { CritValuePercent: > 0 })
+        {
+            double baseCritValue = double.TryParse(critChanceRow.BaseValueText, NumberStyles.Float, CultureInfo.InvariantCulture, out double bc)
+                ? bc
+                : isAttack ? 0 : GameConstants.DefaultBaseCritValue;
+            double finalCritValueWithStatus = Math.Max(0,
+                (baseCritValue + critChanceRow.FlatTotal)
+                * (1 + (critChanceRow.PercentTotal + statuses.CritValuePercent) / 100.0)
+                * critChanceRow.ExtraFactor);
+            double baseChanceWithStatus = Math.Clamp(finalCritValueWithStatus / 100.0, 0, 100);
+            critChance = basicFlat.Luck is { CritLucky: true }
+                ? DamageLuckResolver.ApplyCritLuckyPercent(baseChanceWithStatus)
+                : baseChanceWithStatus;
+        }
+
         double critDamage = critDamageRow.ResultValue;
         double critExpectation = 1 + (critChance / 100.0) * Math.Max(0, critDamage / 100.0 - 1);
 
         // 额外乘区：按技能类型与元素筛选（含双倍几率、祝福通用额外伤害与英雄特性贡献）
-        AffixStatCalculator.ExtraDamageFilterResult extra = AffixStatCalculator.ComputeExtraDamageByElement(list, selectedSkill, blessings, traitEffects, isTangleSkill);
+        AffixStatCalculator.ExtraDamageFilterResult extra = AffixStatCalculator.ComputeExtraDamageByElement(
+            list, selectedSkill, blessings, traitEffects, isTangleSkill, spellBurstTriggersPerSecond);
 
         // 技能等级额外增伤：实际等级超过 20 级时按 21~30 级每级 ×1.10、31 级及以上每级 ×1.08 叠乘（该技能与其召唤物同享）
         // 主属性点转化为额外伤害：技能标签包含力量 / 敏捷 / 智慧时，对应属性行最终值每点提供 +0.5% 额外伤害（独立乘入额外乘区）
@@ -278,10 +296,12 @@ public static class DpsCalculator
             double supportNormalPct = supportDamage is not null && i < supportDamage.ElementNormalPercents.Length
                 ? supportDamage.ElementNormalPercents[i]
                 : 0.0;
-            double extraFactor = (i < extra.Factors.Count ? extra.Factors[i] : 1.0) * supportExtra * galeExtraFactor * harmonyFactor * attributeExtraFactor;
+            double statusExtra = statuses is not null && i < statuses.ElementExtraFactors.Count ? statuses.ElementExtraFactors[i] : 1.0;
+            double statusTaken = statuses is not null && i < statuses.ElementTakenFactors.Count ? statuses.ElementTakenFactors[i] : 1.0;
+            double extraFactor = (i < extra.Factors.Count ? extra.Factors[i] : 1.0) * supportExtra * galeExtraFactor * harmonyFactor * attributeExtraFactor * statusExtra;
             double takenFactor = (monster is not null && i < monster.DamageTakenFactors.Count
                 ? Math.Max(0, monster.DamageTakenFactors[i])
-                : 1.0) * (curseTaken?.TakenFactor ?? 1.0);
+                : 1.0) * (curseTaken?.TakenFactor ?? 1.0) * statusTaken;
             double baseWithElementBonus = Math.Max(0, el.BonusAppliedReferenceValue);
             double frostbiteFactor = el.Index == BasicFlatElements.Cold && frostbite is { IsActive: true }
                 ? frostbite.Factor
@@ -365,6 +385,17 @@ public static class DpsCalculator
             }
         }
 
+        if (statuses is { Contributions.Count: > 0 })
+        {
+            foreach (StatAffixContribution c in statuses.Contributions)
+            {
+                if (seenExtras.Add(c))
+                {
+                    presentExtras.Add(c);
+                }
+            }
+        }
+
         // 穿透来源（护甲减伤穿透 + 四系抗性穿透）
         var penetration = new List<StatAffixContribution>();
         if (monster is not null)
@@ -429,6 +460,9 @@ public static class DpsCalculator
                 : string.Empty)
             + (harmonyFactor > 1.0 && tangleHarmonyContribution is not null
                 ? $"，纠缠同调：{tangleHarmonyContribution.Text}（独立额外乘区 ×{FormatNum(harmonyFactor)}）"
+                : string.Empty)
+            + (statuses is not null && !string.IsNullOrEmpty(statuses.FormulaSummary)
+                ? $"，编年史状态：{statuses.FormulaSummary}"
                 : string.Empty)
             + $"，秒伤 = {FormatDps(totalDps)}。";
 

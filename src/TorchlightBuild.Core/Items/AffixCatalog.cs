@@ -11,7 +11,7 @@ public sealed record AffixCatalogTier(string Label, string Text);
 
 /// <summary>
 /// 「词缀库」页词缀总览里的一条词缀（只读展示，不参与任何数值计算）。
-/// 覆盖七个词缀库：追忆词缀库（<see cref="MemoryAffixLibrary"/>，234 条）、通用词条库（<see cref="AffixLibrary"/>，13 条占位示例）、
+/// 覆盖六个真实来源词缀库（不收录无来源的通用占位词条）：追忆词缀库（<see cref="MemoryAffixLibrary"/>，234 条）、
 /// 天赋词缀库（<see cref="TalentAffixLibrary"/>，1014 条）、装备词缀库（<see cref="EquipmentAffixDatabase"/>，2534 条）、
 /// 武器高塔序列词缀库（<see cref="TowerSequenceAffixDatabase"/>，111 条）、传奇装备库（<see cref="LegendaryEquipmentDatabase"/>，
 /// 1437 条固定词缀 + 233 条占位文本候选词缀 = 1670 条）与追忆复苏词缀库（<see cref="MemoryRevivalDatabase"/>，83 条；只作用于英雄追忆，最多只生效一条）。
@@ -42,16 +42,13 @@ public sealed record AffixCatalogEntry(
 }
 
 /// <summary>
-/// 词缀总览构建器：把「词缀库」页要展示的全部词缀（追忆词缀 + 通用词条库 + 天赋词缀 + 装备词缀 + 高塔序列词缀 + 传奇装备词缀 + 追忆复苏词缀）汇总为 <see cref="AffixCatalogEntry"/> 列表，
+/// 词缀总览构建器：把「词缀库」页要展示的全部词缀（追忆词缀 + 天赋词缀 + 装备词缀 + 高塔序列词缀 + 传奇装备词缀 + 追忆复苏词缀）汇总为 <see cref="AffixCatalogEntry"/> 列表，
 /// 并提供关键词搜索（只展示、不计算）。
 /// </summary>
 public static class AffixCatalogBuilder
 {
     /// <summary>追忆词缀条目的词缀库名。</summary>
     public const string MemoryLibraryLabel = "追忆词缀";
-
-    /// <summary>通用词条条目的词缀库名。</summary>
-    public const string GeneralLibraryLabel = "通用词条";
 
     /// <summary>天赋词缀条目的词缀库名。</summary>
     public const string TalentLibraryLabel = "天赋词缀";
@@ -80,7 +77,7 @@ public static class AffixCatalogBuilder
     /// <summary>传奇装备词缀的档位文本：两个档位，T0（侵蚀词缀）最好。</summary>
     public const string LegendaryTierText = "2 档（T0 侵蚀最好）";
 
-    /// <summary>追忆词缀 / 通用词条 / 装备词缀的展开面板标题：各档位数值（由好到差）。</summary>
+    /// <summary>追忆词缀 / 装备词缀的展开面板标题：各档位数值（由好到差）。</summary>
     public const string DefaultTierPanelTitle = "档位数值（由好到差）";
 
     /// <summary>天赋词缀的展开面板标题：该天赋点包含的效果词条。</summary>
@@ -91,14 +88,13 @@ public static class AffixCatalogBuilder
 
     /// <summary>
     /// 构建词缀总览：先列追忆词缀库（按追忆 本源 → 守己 → 奋进，词条位 基础 → 固有 → 随机），
-    /// 再列通用词条库（按加入顺序），再列天赋词缀库（按天赋板顺序 → 板内天赋树节点（按列、行）→ 核心天赋），
+    /// 再列天赋词缀库（按天赋板顺序 → 板内天赋树节点（按列、行）→ 核心天赋），
     /// 再列装备词缀库（按 38 种装备类型顺序 → 每件装备的前缀 → 后缀 → 基础词缀 → 侵蚀基底），
     /// 再列武器高塔序列词缀库（按序列顺序（中阶序列 → 高阶序列）→ 序列内按 tlidb 页面顺序），
     /// 再列传奇装备词缀（先固定词缀：按 38 种装备类型顺序 → 页面内传奇装备卡片顺序 → 卡片上的词缀顺序；
     /// 再占位文本候选词缀：按装备顺序 → 候选词缀去重顺序，共 233 条），
     /// 最后列追忆复苏词缀（按 tlidb「追忆复苏 Affix /83」页面顺序；只作用于英雄追忆，最多只生效一条）。
     /// </summary>
-    /// <param name="generalLibrary">通用词条库；为 <c>null</c> 时使用内置示例词条库。</param>
     /// <param name="memoryLibrary">追忆词缀库；为 <c>null</c> 时使用内嵌追忆数据。</param>
     /// <param name="talentLibrary">天赋词缀库；为 <c>null</c> 时使用内嵌天赋数据派生的天赋词缀库。</param>
     /// <param name="equipmentAffixLibrary">装备词缀库；为 <c>null</c> 时使用内嵌装备词缀库（equipment_affixes.json）。</param>
@@ -106,7 +102,6 @@ public static class AffixCatalogBuilder
     /// <param name="legendaryLibrary">传奇装备库；为 <c>null</c> 时使用内嵌传奇装备库（legendary_equipment.json）。</param>
     /// <param name="memoryRevivalLibrary">追忆复苏词缀库；为 <c>null</c> 时使用内嵌追忆复苏数据（memory_revival.json）。</param>
     public static IReadOnlyList<AffixCatalogEntry> Build(
-        AffixLibrary? generalLibrary = null,
         MemoryAffixLibrary? memoryLibrary = null,
         TalentAffixLibrary? talentLibrary = null,
         EquipmentAffixDatabase? equipmentAffixLibrary = null,
@@ -114,7 +109,6 @@ public static class AffixCatalogBuilder
         LegendaryEquipmentDatabase? legendaryLibrary = null,
         MemoryRevivalDatabase? memoryRevivalLibrary = null)
     {
-        generalLibrary ??= AffixLibrary.CreateWithSeedData();
         memoryLibrary ??= MemoryDatabase.Default.Affixes;
         talentLibrary ??= TalentAffixLibrary.Default;
         equipmentAffixLibrary ??= EquipmentAffixDatabase.Default;
@@ -123,7 +117,7 @@ public static class AffixCatalogBuilder
         memoryRevivalLibrary ??= MemoryRevivalDatabase.Default;
 
         var entries = new List<AffixCatalogEntry>(
-            memoryLibrary.Count + generalLibrary.Count + talentLibrary.Count
+            memoryLibrary.Count + talentLibrary.Count
             + equipmentAffixLibrary.AffixCount + towerSequenceLibrary.AffixCount
             + legendaryLibrary.AffixCount + legendaryLibrary.ChoiceAffixCount
             + memoryRevivalLibrary.Count);
@@ -131,11 +125,6 @@ public static class AffixCatalogBuilder
         foreach (MemoryAffixDefinition definition in memoryLibrary.All)
         {
             entries.Add(FromMemoryAffix(definition));
-        }
-
-        foreach (AffixDefinition definition in generalLibrary.All)
-        {
-            entries.Add(FromGeneralAffix(definition));
         }
 
         foreach (TalentAffixDefinition definition in talentLibrary.All)
@@ -238,24 +227,6 @@ public static class AffixCatalogBuilder
         }
 
         return rawLabel.Length > 0 && char.IsDigit(rawLabel[0]) ? "T" + rawLabel : rawLabel;
-    }
-
-    private static AffixCatalogEntry FromGeneralAffix(AffixDefinition definition)
-    {
-        var tiers = AffixTiers.All
-            .Select(t => new AffixCatalogTier(t.DisplayName(), FormatGeneralEffect(definition, t)))
-            .ToList();
-
-        return new AffixCatalogEntry(
-            Id: definition.Id,
-            Name: definition.Name,
-            Library: GeneralLibraryLabel,
-            Category: string.Join(" · ", definition.Tags),
-            IsExtra: definition.Kind == AffixKind.Extra,
-            EffectText: FormatGeneralEffect(definition, AffixTier.T0Plus),
-            TierText: $"{AffixTiers.All.Count} 阶（{AffixTiers.All[0].DisplayName()} 最好）",
-            Tags: definition.Tags,
-            Tiers: tiers);
     }
 
     /// <summary>
@@ -483,18 +454,6 @@ public static class AffixCatalogBuilder
             Tags: tags,
             Tiers: tiers,
             TierPanelTitle: TalentTierPanelTitle);
-    }
-
-    /// <summary>通用词条按指定 t 阶的区间生成效果文本，例如「+30-34 力量」「额外 +12-14% 伤害」。</summary>
-    private static string FormatGeneralEffect(AffixDefinition definition, AffixTier tier)
-    {
-        AffixRange range = definition.RangeOf(tier);
-        string value = FormatNumber(range.Min) == FormatNumber(range.Max)
-            ? FormatNumber(range.Min)
-            : $"{FormatNumber(range.Min)}-{FormatNumber(range.Max)}";
-        string unit = definition.ValueType == AffixValueType.Percent ? "%" : string.Empty;
-        string extra = definition.Kind == AffixKind.Extra ? "额外 " : string.Empty;
-        return $"{extra}+{value}{unit} {definition.Stat}";
     }
 
     private static string FormatNumber(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);

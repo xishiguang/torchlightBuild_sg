@@ -326,6 +326,7 @@ public sealed class BuildState : INotifyPropertyChanged
     private int _selectedCalculatorSkillRow = -1;
     private double _monsterArmor = GameConstants.DefaultMonsterArmor;
     private double _monsterResistancePercent = GameConstants.DefaultMonsterResistancePercent;
+    private double _spellBurstTriggersPerSecond = GameConstants.DefaultSpellBurstTriggersPerSecond;
     private bool _isMonsterFrostbitten;
     private bool _isMonsterParalyzed;
     private int _monsterParalysisStacks = GameConstants.DefaultParalysisStacks;
@@ -333,6 +334,19 @@ public sealed class BuildState : INotifyPropertyChanged
     private int _fortitudeStacks;
     private bool _isStationary;
     private bool _isNearEnemyCombat = true;
+    private bool _monsterParalysisControl;
+    private bool _monsterFrail;
+    private bool _monsterFireInfiltration;
+    private bool _monsterLightningInfiltration;
+    private bool _monsterColdInfiltration;
+    private bool _characterSpellAggression;
+    private bool _characterAttackAggression;
+    private bool _characterFerocity;
+    private bool _characterProfane;
+    private bool _characterTorment;
+    private bool _characterFightingWill;
+    private bool _characterBlur;
+    private bool _characterBarrier;
     private bool _useManualHeat;
     private double _manualHeatStacks;
 
@@ -478,6 +492,99 @@ public sealed class BuildState : INotifyPropertyChanged
         set { if (Set(ref _isNearEnemyCombat, value)) OnConfigurationChanged(); }
     }
 
+    // ==================== 配置项：编年史状态（怪物 5 类 / 角色 8 类，默认满层） ====================
+
+    /// <summary>怪物是否拥有「瘫痪」（控制类状态）：受到的伤害增加 15% × 实际瘫痪效果（含控制类状态效果）。</summary>
+    public bool IsMonsterParalysisControl
+    {
+        get => _monsterParalysisControl;
+        set { if (Set(ref _monsterParalysisControl, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>怪物是否拥有「软弱」：受到的法术伤害额外提高 15% × 实际软弱效果。</summary>
+    public bool IsMonsterFrail
+    {
+        get => _monsterFrail;
+        set { if (Set(ref _monsterFrail, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>怪物是否拥有「火焰渗透」：受到的火焰伤害额外提高 13% × 实际火焰渗透效果。</summary>
+    public bool IsMonsterFireInfiltration
+    {
+        get => _monsterFireInfiltration;
+        set { if (Set(ref _monsterFireInfiltration, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>怪物是否拥有「闪电渗透」：受到的闪电伤害额外提高 13% × 实际闪电渗透效果。</summary>
+    public bool IsMonsterLightningInfiltration
+    {
+        get => _monsterLightningInfiltration;
+        set { if (Set(ref _monsterLightningInfiltration, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>怪物是否拥有「冰冷渗透」：受到的冰冷伤害额外提高 13% × 实际冰冷渗透效果。</summary>
+    public bool IsMonsterColdInfiltration
+    {
+        get => _monsterColdInfiltration;
+        set { if (Set(ref _monsterColdInfiltration, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>角色是否拥有「法术激进」：施法速度与法术伤害额外提高 7% × 实际法术激进效果。</summary>
+    public bool IsCharacterSpellAggression
+    {
+        get => _characterSpellAggression;
+        set { if (Set(ref _characterSpellAggression, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>角色是否拥有「攻击激进」：攻击速度与攻击伤害额外提高 5% × 实际攻击激进效果，移动速度提高 10%。</summary>
+    public bool IsCharacterAttackAggression
+    {
+        get => _characterAttackAggression;
+        set { if (Set(ref _characterAttackAggression, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>角色是否拥有「刚猛」：额外 +10% 物理伤害、额外 -3% 受到的伤害 × 实际刚猛效果。</summary>
+    public bool IsCharacterFerocity
+    {
+        get => _characterFerocity;
+        set { if (Set(ref _characterFerocity, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>角色是否拥有「邪祟」：腐蚀伤害额外提高 7% × 实际邪祟效果（凋零与恶化持续时间亦额外提高 7%）。</summary>
+    public bool IsCharacterProfane
+    {
+        get => _characterProfane;
+        set { if (Set(ref _characterProfane, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>角色是否拥有「折磨」（默认满层 3 层）：每层使造成的持续伤害额外提高 5% × 实际折磨效果。</summary>
+    public bool IsCharacterTorment
+    {
+        get => _characterTorment;
+        set { if (Set(ref _characterTorment, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>角色是否拥有「战意」（默认满值 100 点）：每点 +2% 暴击值 × 实际战意效果。</summary>
+    public bool IsCharacterFightingWill
+    {
+        get => _characterFightingWill;
+        set { if (Set(ref _characterFightingWill, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>角色是否拥有「迷踪」（默认满值 100 点）：每点 +0.25% 几率避免伤害 × 实际迷踪效果。</summary>
+    public bool IsCharacterBlur
+    {
+        get => _characterBlur;
+        set { if (Set(ref _characterBlur, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>角色是否拥有「屏障」：吸收相当于最大生命与最大护盾之和 20% 的防御罩，吸收受到击中伤害的 50%。</summary>
+    public bool IsCharacterBarrier
+    {
+        get => _characterBarrier;
+        set { if (Set(ref _characterBarrier, value)) OnConfigurationChanged(); }
+    }
+
     /// <summary>配置项·英雄独立变量（枪3）：是否使用手动有效升温层数覆盖自动温度循环。</summary>
     public bool UseManualHeat
     {
@@ -506,6 +613,19 @@ public sealed class BuildState : INotifyPropertyChanged
     {
         get => _monsterResistancePercent;
         set { if (Set(ref _monsterResistancePercent, double.IsNaN(value) || double.IsInfinity(value) ? GameConstants.DefaultMonsterResistancePercent : value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>配置项「每秒迸发触发次数」（0.5 ~ 30 次/秒，默认 0.5；非有限值回退默认，超界钳制）。</summary>
+    public double SpellBurstTriggersPerSecond
+    {
+        get => _spellBurstTriggersPerSecond;
+        set
+        {
+            double clamped = double.IsNaN(value) || double.IsInfinity(value)
+                ? GameConstants.DefaultSpellBurstTriggersPerSecond
+                : Math.Clamp(value, GameConstants.MinSpellBurstTriggersPerSecond, GameConstants.MaxSpellBurstTriggersPerSecond);
+            if (Set(ref _spellBurstTriggersPerSecond, clamped)) OnConfigurationChanged();
+        }
     }
 
     /// <summary>

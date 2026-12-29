@@ -211,6 +211,29 @@
                                                TextWrapping="Wrap" Margin="0,6,0,0" />
                                 </StackPanel>
                             </Grid>
+                            <!-- 法术迸发：每秒迸发触发次数（0.5 ~ 30 次/秒，实际迸发频率直接使用本配置） -->
+                            <Border Background="{StaticResource Brush.PanelInset}" BorderBrush="{StaticResource Brush.Border}"
+                                    BorderThickness="1" CornerRadius="5" Padding="14,12" Margin="0,10,0,0">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="法术迸发" FontSize="13.5" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
+                                        <TextBlock Text="每秒迸发触发次数" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}"
+                                                   Margin="14,0,0,0" VerticalAlignment="Center" />
+                                        <TextBox Style="{StaticResource ConfigNumberBoxStyle}" Width="66" Padding="2,4" Margin="10,0,0,0"
+                                                 Text="{Binding SpellBurstTriggersPerSecondText, UpdateSourceTrigger=PropertyChanged}"
+                                                 LostFocus="OnConfigInputLostFocus"
+                                                 AutomationProperties.Name="每秒迸发触发次数输入框"
+                                                 ToolTip="每秒迸发触发次数（0.5 ~ 30 次/秒）；迸发基础 0 层，仅由「法术迸发上限」词缀获得层数；实际频率直接使用本配置，不按充能速度行折算" />
+                                        <TextBlock Text="次/秒" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}"
+                                                   Margin="4,0,0,0" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding SpellBurstSummaryText}" FontSize="11.5"
+                                               Foreground="{StaticResource Brush.TextSecondary}" Margin="0,8,0,0"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+
                             <CheckBox IsChecked="{Binding IsStationary, Mode=TwoWay}" Margin="0,10,0,0"
                                       Content="停止移动（自缚枷锁等“停止移动后”条件生效；移动时触发移动减益）"
                                       FontSize="12" Foreground="{StaticResource Brush.TextSecondary}"
@@ -221,6 +244,49 @@
                                       FontSize="12" Foreground="{StaticResource Brush.TextSecondary}"
                                       ToolTip="配置项作战条件：勾选表示与敌人近距离作战；影响神射手传奇中型天赋「对近处的敌人 +60% 投射物伤害」等带「近处」条件的词缀"
                                       AutomationProperties.Name="近处作战复选框" />
+
+                            <!-- 编年史角色状态：默认满层，受对应「XX效果」词缀放大 -->
+                            <Border Background="{StaticResource Brush.PanelInset}" BorderBrush="{StaticResource Brush.Border}"
+                                    BorderThickness="1" CornerRadius="5" Padding="14,12" Margin="0,10,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="角色状态（默认满层，受状态效果词缀放大）" FontSize="13.5" FontWeight="SemiBold"
+                                               Foreground="{StaticResource Brush.TextPrimary}" />
+                                    <WrapPanel Margin="0,8,0,0">
+                                        <CheckBox IsChecked="{Binding IsCharacterSpellAggression, Mode=TwoWay}" Margin="0,3,16,3"
+                                                  Content="法术激进" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}"
+                                                  ToolTip="施法速度和法术伤害额外提高 7%，位移技能冷却回复速度提高 7%；受「+X% 法术激进效果」放大"
+                                                  AutomationProperties.Name="角色法术激进勾选" />
+                                        <CheckBox IsChecked="{Binding IsCharacterAttackAggression, Mode=TwoWay}" Margin="0,3,16,3"
+                                                  Content="攻击激进" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}"
+                                                  ToolTip="攻击速度和攻击伤害额外提高 5%，移动速度提高 10%；受「+X% 攻击激进效果」放大"
+                                                  AutomationProperties.Name="角色攻击激进勾选" />
+                                        <CheckBox IsChecked="{Binding IsCharacterFerocity, Mode=TwoWay}" Margin="0,3,16,3"
+                                                  Content="刚猛" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}"
+                                                  ToolTip="额外 +10% 物理伤害、额外 -3% 受到的伤害，物理伤害无法转化为其他类型；受「+X% 刚猛效果」放大"
+                                                  AutomationProperties.Name="角色刚猛勾选" />
+                                        <CheckBox IsChecked="{Binding IsCharacterProfane, Mode=TwoWay}" Margin="0,3,16,3"
+                                                  Content="邪祟" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}"
+                                                  ToolTip="凋零和恶化持续时间额外提高 7%；腐蚀伤害额外提高 7%；受「+X% 邪祟效果」放大"
+                                                  AutomationProperties.Name="角色邪祟勾选" />
+                                        <CheckBox IsChecked="{Binding IsCharacterTorment, Mode=TwoWay}" Margin="0,3,16,3"
+                                                  Content="折磨（满3层）" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}"
+                                                  ToolTip="每层使造成的持续伤害额外提高 5%，默认满 3 层 = +15%；受「+X% 折磨效果」放大"
+                                                  AutomationProperties.Name="角色折磨勾选" />
+                                        <CheckBox IsChecked="{Binding IsCharacterFightingWill, Mode=TwoWay}" Margin="0,3,16,3"
+                                                  Content="战意（满100点）" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}"
+                                                  ToolTip="每 1 点战意值 +2% 暴击值，默认满 100 点 = +200% 暴击值；受「+X% 战意效果」放大"
+                                                  AutomationProperties.Name="角色战意勾选" />
+                                        <CheckBox IsChecked="{Binding IsCharacterBlur, Mode=TwoWay}" Margin="0,3,16,3"
+                                                  Content="迷踪（满100点）" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}"
+                                                  ToolTip="每 1 点迷踪值 +0.25% 几率避免伤害，默认满 100 点 = 25%；受「+X% 迷踪效果」放大"
+                                                  AutomationProperties.Name="角色迷踪勾选" />
+                                        <CheckBox IsChecked="{Binding IsCharacterBarrier, Mode=TwoWay}" Margin="0,3,16,3"
+                                                  Content="屏障" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}"
+                                                  ToolTip="相当于最大生命与最大护盾之和 20% 的防御罩，吸收受到击中伤害的 50%；受「屏障吸收量 / 屏障吸收比例」放大"
+                                                  AutomationProperties.Name="角色屏障勾选" />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
                         </StackPanel>
                     </Border>
 
@@ -389,6 +455,40 @@
                             </StackPanel>
                             <TextBlock Text="{Binding MonsterParalysisSummaryText}" FontSize="11.5"
                                        Foreground="{StaticResource Brush.TextSecondary}" Margin="0,8,0,0"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 编年史怪物状态：默认满层，受对应状态效果 / 控制类状态效果词缀放大 -->
+                    <Border Background="{StaticResource Brush.PanelInset}" BorderBrush="{StaticResource Brush.Border}"
+                            BorderThickness="1" CornerRadius="5" Padding="14,12" Margin="0,10,0,0">
+                        <StackPanel>
+                            <TextBlock Text="怪物拥有状态（默认满层，受状态效果 / 控制类状态效果放大）" FontSize="13.5"
+                                       FontWeight="SemiBold" Foreground="{StaticResource Brush.TextPrimary}" />
+                            <WrapPanel Margin="0,8,0,0">
+                                <CheckBox IsChecked="{Binding IsMonsterParalysisControl, Mode=TwoWay}" Margin="0,3,16,3"
+                                          Content="瘫痪" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}"
+                                          ToolTip="受到的伤害增加 15%（控制类状态）；受「+X% 瘫痪效果」「+X% 控制类状态效果」放大"
+                                          AutomationProperties.Name="怪物瘫痪勾选" />
+                                <CheckBox IsChecked="{Binding IsMonsterFrail, Mode=TwoWay}" Margin="0,3,16,3"
+                                          Content="软弱" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}"
+                                          ToolTip="受到的法术伤害额外提高 15%；受「+X% 软弱效果」放大"
+                                          AutomationProperties.Name="怪物软弱勾选" />
+                                <CheckBox IsChecked="{Binding IsMonsterFireInfiltration, Mode=TwoWay}" Margin="0,3,16,3"
+                                          Content="火焰渗透" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}"
+                                          ToolTip="受到的火焰伤害额外提高 13%，技能范围降低 8%；受「+X% 火焰渗透效果」放大"
+                                          AutomationProperties.Name="怪物火焰渗透勾选" />
+                                <CheckBox IsChecked="{Binding IsMonsterLightningInfiltration, Mode=TwoWay}" Margin="0,3,16,3"
+                                          Content="闪电渗透" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}"
+                                          ToolTip="受到的闪电伤害额外提高 13%，攻击速度降低 5%；受「+X% 闪电渗透效果」放大"
+                                          AutomationProperties.Name="怪物闪电渗透勾选" />
+                                <CheckBox IsChecked="{Binding IsMonsterColdInfiltration, Mode=TwoWay}" Margin="0,3,16,3"
+                                          Content="冰冷渗透" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}"
+                                          ToolTip="受到的冰冷伤害额外提高 13%，移动速度降低 5%；受「+X% 冰冷渗透效果」放大"
+                                          AutomationProperties.Name="怪物冰冷渗透勾选" />
+                            </WrapPanel>
+                            <TextBlock Text="{Binding StatusEffectsSummaryText}" FontSize="11.5"
+                                       Foreground="{StaticResource Brush.TextSecondary}" Margin="0,10,0,0"
                                        TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
