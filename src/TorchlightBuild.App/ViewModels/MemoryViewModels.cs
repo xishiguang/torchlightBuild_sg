@@ -818,9 +818,9 @@ public sealed class MemoryEditorViewModel : ObservableObject
         private set => SetProperty(ref _canSelectBaseAttributeBonus, value);
     }
 
-    /// <summary>独立可选栏 2 的说明文案。</summary>
+    /// <summary>独立可选栏 2 的说明文案（明确已直接计入该追忆基底词条数值与计算）。</summary>
     public string BaseAttributeBonusText => CanSelectBaseAttributeBonus
-        ? $"稀有 / 至臻追忆有概率获得 +{MemoryRules.BaseAttributeBonusPercent}% 基础属性加成（不占用原本词条）"
+        ? $"稀有 / 至臻追忆概率获得 +{MemoryRules.BaseAttributeBonusPercent}% 基础属性加成，已直接 ×{(1.0 + MemoryRules.BaseAttributeBonusPercent / 100.0):0.##} 计入本件追忆基底词条数值与计算（不占用原本词条）"
         : "卓越追忆不可获得 +20% 基础属性加成（仅稀有 / 至臻）";
 
     public ICommand OpenRevivalPickerCommand { get; }

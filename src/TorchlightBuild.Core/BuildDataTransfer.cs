@@ -1058,6 +1058,7 @@ public static class BuildDataTransfer
             Random = ExportAffixArray(memory.RandomAffixes, MemoryRules.RandomAffixCount),
             RevivalAffixId = memory.RevivalAffix?.Id,
             RevivalRollValues = memory.RevivalAffix is null ? null : memory.RevivalAffixRollValues.ToList(),
+            BaseAttributeBonus20 = memory.HasBaseAttributeBonus20,
         };
 
     private static void ApplyMemorySlot(
@@ -1072,6 +1073,18 @@ public static class BuildDataTransfer
             ? parsedRarity
             : MemoryRarity.Rare;
         memory.SetRarity(rarity);
+
+        if (memoryDto.BaseAttributeBonus20)
+        {
+            if (MemoryRules.CanHaveBaseAttributeBonus(rarity))
+            {
+                memory.SetBaseAttributeBonus20(true);
+            }
+            else
+            {
+                warnings.Add($"追忆「{label}」为 {rarity.DisplayName()} 品质，不可获得 +{MemoryRules.BaseAttributeBonusPercent}% 基础属性加成，已忽略。");
+            }
+        }
 
         if (!string.IsNullOrEmpty(memoryDto.BaseAffixId))
         {
@@ -1370,6 +1383,9 @@ public sealed class MemorySlotSnapshot
 
     /// <summary>复苏词缀各数值区间的 roll 值（与区间顺序对齐；为空时默认满值）。</summary>
     public List<double>? RevivalRollValues { get; set; }
+
+    /// <summary>稀有 / 至臻追忆概率获得的 +20% 基础属性加成（直接计入该追忆基础词条数值）。</summary>
+    public bool BaseAttributeBonus20 { get; set; }
 }
 
 public sealed class MemoryAffixEntrySnapshot

@@ -30,6 +30,8 @@ public class MemoryOptionalSlotsTests
 
         MemoryRevivalAffixDefinition sideEffect = Revival.All.First(a => a.Name == "万灵药的副作用");
         origin.SetRevivalAffix(sideEffect);
+        // 复苏词缀本身只是可选状态，不新增词条、不改变数值
+        Assert.Equal(before.Strength, MemoryCalculator.Summarize(loadout).Strength);
         origin.SetBaseAttributeBonus20(true);
 
         Assert.Single(origin.AllAffixes);
@@ -40,7 +42,8 @@ public class MemoryOptionalSlotsTests
         Assert.Null(origin.RandomAffixes[1]);
         Assert.Equal(sideEffect, origin.RevivalAffix);
         Assert.True(origin.HasBaseAttributeBonus20);
-        Assert.Equal(before.Strength, MemoryCalculator.Summarize(loadout).Strength);
+        // +20% 直接计入基底词条：不新增词条位，但 Strength ×1.2
+        Assert.Equal(before.Strength * 1.2, MemoryCalculator.Summarize(loadout).Strength, 6);
         Assert.Equal(before.NumericAffixCount, MemoryCalculator.Summarize(loadout).NumericAffixCount);
         Assert.Single(loadout.SelectedRevivalAffixes);
         Assert.Equal(1, loadout.BaseAttributeBonusCount);
@@ -403,5 +406,85 @@ public class MemoryOptionalSlotsTests
         Assert.Equal(0.43, target.Memories.BaseTraitSlotValueScale, 6);
         Assert.Equal(0.43, target.Memories.BaseTraitMemory!.BaseAndRandomValueScale, 6);
         Assert.Equal(sourceLoadout.BaseTraitMemory.BaseAffixValue, target.Memories.BaseTraitMemory.BaseAffixValue, 6);
+    }
+
+    [Fact]
+    public void BaseAttributeBonus20_DirectlyScalesBaseAffixDisplayAndCalculation()
+    {
+        var state = new BuildState();
+        MemoryLoadout loadout = state.Memories;
+        MemoryState origin = loadout[MemoryKind.Origin];
+        origin.SetRarity(MemoryRarity.Pinnacle); // 至臻 50 级
+        MemoryAffixDefinition baseAffix = Db[MemoryKind.Origin].BaseAffixes[0]; // +110 力量
+        MemoryAffixDefinition randomAffix = Db[MemoryKind.Origin].RandomAffixes.First(a => a.Numeric);
+        origin.SetBaseAffix(baseAffix);
+        origin.SetRandom(0, randomAffix);
+        double randomValue = randomAffix.ValueAt(0, MemoryAffixRef.DefaultRatio);
+
+        Assert.Equal(1.0, origin.BaseAttributeBonusScale, 6);
+        Assert.Equal("+110 力量", origin.BaseAffixText);
+        Assert.Equal(110, origin.BaseAffixValue, 6);
+        Assert.Equal(110, MemoryCalculator.Summarize(loadout).Strength, 6);
+
+        origin.SetBaseAttributeBonus20(true);
+        Assert.Equal(1.2, origin.BaseAttributeBonusScale, 6);
+        Assert.Equal(1.2, origin.ValueScaleFor(MemoryAffixSlot.Base), 6);
+        Assert.Equal(1.0, origin.ValueScaleFor(MemoryAffixSlot.Inherent), 6);
+        Assert.Equal(1.0, origin.ValueScaleFor(MemoryAffixSlot.Random), 6);
+        Assert.Equal("+132 力量", origin.BaseAffixText);
+        Assert.Equal(132, origin.BaseAffixValue, 6);
+        Assert.Equal(randomValue, origin.EffectiveAffixValue(origin.RandomAffixes[0]!), 6);
+        Assert.Equal(132, MemoryCalculator.Summarize(loadout).Strength, 6);
+        Assert.Contains(MemoryAttributeListBuilder.Build(loadout), l => l.Name == "力量" && l.ValueText == "+132");
+
+        // 计算页词缀列表：基础词条文本与分组副标题同步体现加成
+        BuildAffixList affixList = BuildAffixListBuilder.Build(state);
+        BuildAffixGroup originGroup = affixList.Tabs
+            .SelectMany(t => t.Groups)
+            .First(g => g.ItemTitle.Contains("本源的追忆", StringComparison.Ordinal));
+        Assert.Contains("基础属性 +20%", originGroup.ItemSubtitle);
+        Assert.Equal("+132 力量", originGroup.Lines[0].Text);
+
+        // 与 0 号槽复苏减免叠加：×0.4 ×1.2 = ×0.48；随机词条仅受 ×0.4 影响
+        origin.BaseAndRandomValueScale = 0.4;
+        Assert.Equal(0.48, origin.ValueScaleFor(MemoryAffixSlot.Base), 6);
+        Assert.Equal(52.8, origin.BaseAffixValue, 6);
+        Assert.Equal("+52.8 力量", origin.BaseAffixText);
+        Assert.Equal(randomValue * 0.4, origin.EffectiveAffixValue(origin.RandomAffixes[0]!), 6);
+
+        // 关闭后恢复原值
+        origin.SetBaseAttributeBonus20(false);
+        Assert.Equal(0.4, origin.ValueScaleFor(MemoryAffixSlot.Base), 6);
+        Assert.Equal(44, origin.BaseAffixValue, 6);
+        Assert.Equal("+44 力量", origin.BaseAffixText);
+    }
+
+    [Fact]
+    public void BuildDataTransfer_RoundTripsBaseAttributeBonus20()
+    {
+        var source = new BuildState();
+        MemoryState origin = source.Memories[MemoryKind.Origin];
+        origin.SetRarity(MemoryRarity.Pinnacle);
+        origin.SetBaseAffix(Db[MemoryKind.Origin].BaseAffixes[0]);
+        origin.SetBaseAttributeBonus20(true);
+
+        string json = BuildDataTransfer.Serialize(source);
+        var target = new BuildState();
+        BuildImportSummary summary = BuildDataTransfer.ImportJson(target, json);
+
+        Assert.True(target.Memories[MemoryKind.Origin].HasBaseAttributeBonus20);
+        Assert.Equal(132, target.Memories[MemoryKind.Origin].BaseAffixValue, 6);
+        Assert.Equal(132, MemoryCalculator.Summarize(target.Memories).Strength, 6);
+        Assert.DoesNotContain(summary.Warnings, w => w.Contains("基础属性加成", StringComparison.Ordinal));
+
+        // 卓越追忆即使存档带有该标记，导入时也应忽略并给出警告
+        BuildDataSnapshot snapshot = BuildDataTransfer.Parse(json);
+        MemorySlotSnapshot? slot = snapshot.Character.Memories.FirstOrDefault(m => m.Kind == (int)MemoryKind.Origin);
+        Assert.NotNull(slot);
+        slot!.Rarity = MemoryRarity.Excellent.ToString();
+        var excellentTarget = new BuildState();
+        BuildImportSummary excellentSummary = BuildDataTransfer.Import(excellentTarget, snapshot);
+        Assert.False(excellentTarget.Memories[MemoryKind.Origin].HasBaseAttributeBonus20);
+        Assert.Contains(excellentSummary.Warnings, w => w.Contains("基础属性加成", StringComparison.Ordinal));
     }
 }

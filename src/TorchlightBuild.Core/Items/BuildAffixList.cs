@@ -265,6 +265,11 @@ public static class BuildAffixListBuilder
             subtitle += $" · 复苏 -{reduction.ToString("0.##", CultureInfo.InvariantCulture)}%";
         }
 
+        if (memory.HasBaseAttributeBonus20)
+        {
+            subtitle += $" · 基础属性 +{MemoryRules.BaseAttributeBonusPercent}%";
+        }
+
         var lines = new List<BuildAffixLine>(5);
 
         // 基础词条（1 条）：档位随追忆稀有度变化（稀有 / 卓越 / 至臻），文本取当前稀有度对应档位
