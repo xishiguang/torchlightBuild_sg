@@ -31,6 +31,10 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
     private string _deflectionStacksText;
     private string _fortitudeStacksText;
     private string _manualHeatStacksText;
+    private string _recentManaConsumedText = "0";
+    private string _sealedManaText = "0";
+    private string _sealedLifeText = "0";
+    private string _bondStacksText = "0";
     private double _paralysisEffectNetPercent;
     private int _focusCap;
     private int _tenacityCap;
@@ -75,6 +79,10 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         _deflectionStacksText = _state.DeflectionStacks.ToString(CultureInfo.InvariantCulture);
         _fortitudeStacksText = _state.FortitudeStacks.ToString(CultureInfo.InvariantCulture);
         _manualHeatStacksText = FormatNumber(_state.ManualHeatStacks);
+        _recentManaConsumedText = FormatNumber(_state.RecentManaConsumed);
+        _sealedManaText = FormatNumber(_state.SealedMana);
+        _sealedLifeText = FormatNumber(_state.SealedLife);
+        _bondStacksText = _state.BondStacks.ToString(CultureInfo.InvariantCulture);
         RefreshLuckLock();
         _state.PropertyChanged += OnStateChanged;
     }
@@ -912,6 +920,92 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(StatusEffectsSummaryText));
     }
 
+    // ==================== 新增配置：怪物被点燃/创伤/凋零、资源与纽带 ====================
+
+    public bool IsMonsterIgnited
+    {
+        get => _state.IsMonsterIgnited;
+        set { if (_state.IsMonsterIgnited != value) { _state.IsMonsterIgnited = value; OnPropertyChanged(); } }
+    }
+
+    public bool IsMonsterTrauma
+    {
+        get => _state.IsMonsterTrauma;
+        set { if (_state.IsMonsterTrauma != value) { _state.IsMonsterTrauma = value; OnPropertyChanged(); } }
+    }
+
+    public bool IsMonsterWithered
+    {
+        get => _state.IsMonsterWithered;
+        set { if (_state.IsMonsterWithered != value) { _state.IsMonsterWithered = value; OnPropertyChanged(); } }
+    }
+
+    public string RecentManaConsumedText
+    {
+        get => _recentManaConsumedText;
+        set
+        {
+            string text = value ?? string.Empty;
+            if (!SetProperty(ref _recentManaConsumedText, text)) return;
+            if (TryParseNonNegativeDouble(text, out double n))
+            {
+                _state.RecentManaConsumed = n;
+                OnPropertyChanged(nameof(RecentManaConsumedText));
+            }
+        }
+    }
+
+    public string SealedManaText
+    {
+        get => _sealedManaText;
+        set
+        {
+            string text = value ?? string.Empty;
+            if (!SetProperty(ref _sealedManaText, text)) return;
+            if (TryParseNonNegativeDouble(text, out double n))
+            {
+                _state.SealedMana = n;
+                OnPropertyChanged(nameof(SealedManaText));
+            }
+        }
+    }
+
+    public string SealedLifeText
+    {
+        get => _sealedLifeText;
+        set
+        {
+            string text = value ?? string.Empty;
+            if (!SetProperty(ref _sealedLifeText, text)) return;
+            if (TryParseNonNegativeDouble(text, out double n))
+            {
+                _state.SealedLife = n;
+                OnPropertyChanged(nameof(SealedLifeText));
+            }
+        }
+    }
+
+    public bool HasBond
+    {
+        get => _state.HasBond;
+        set { if (_state.HasBond != value) { _state.HasBond = value; OnPropertyChanged(); } }
+    }
+
+    public string BondStacksText
+    {
+        get => _bondStacksText;
+        set
+        {
+            string text = value ?? string.Empty;
+            if (!SetProperty(ref _bondStacksText, text)) return;
+            if (TryParseNonNegativeInt(text, out int n))
+            {
+                _state.BondStacks = n;
+                OnPropertyChanged(nameof(BondStacksText));
+            }
+        }
+    }
+
     // ==================== 怪物是否被冰结 ====================
 
     /// <summary>
@@ -1041,6 +1135,10 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         _monsterResistanceText = FormatNumber(_state.MonsterResistancePercent);
         _spellBurstTriggersText = FormatNumber(_state.SpellBurstTriggersPerSecond);
         _monsterParalysisStacksText = _state.MonsterParalysisStacks.ToString(CultureInfo.InvariantCulture);
+        _recentManaConsumedText = FormatNumber(_state.RecentManaConsumed);
+        _sealedManaText = FormatNumber(_state.SealedMana);
+        _sealedLifeText = FormatNumber(_state.SealedLife);
+        _bondStacksText = _state.BondStacks.ToString(CultureInfo.InvariantCulture);
         OnPropertyChanged(nameof(FocusStacksText));
         OnPropertyChanged(nameof(TenacityStacksText));
         OnPropertyChanged(nameof(AgilityStacksText));
@@ -1050,6 +1148,10 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(SpellBurstTriggersPerSecondText));
         OnPropertyChanged(nameof(SpellBurstSummaryText));
         OnPropertyChanged(nameof(MonsterParalysisStacksText));
+        OnPropertyChanged(nameof(RecentManaConsumedText));
+        OnPropertyChanged(nameof(SealedManaText));
+        OnPropertyChanged(nameof(SealedLifeText));
+        OnPropertyChanged(nameof(BondStacksText));
     }
 
     public void Dispose()
@@ -1101,6 +1203,10 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(MonsterFrostbittenSummaryText));
             OnPropertyChanged(nameof(IsMonsterParalyzed));
             OnPropertyChanged(nameof(MonsterParalysisSummaryText));
+            OnPropertyChanged(nameof(IsMonsterIgnited));
+            OnPropertyChanged(nameof(IsMonsterTrauma));
+            OnPropertyChanged(nameof(IsMonsterWithered));
+            OnPropertyChanged(nameof(HasBond));
             OnPropertyChanged(nameof(IsNearEnemyCombat));
             OnPropertyChanged(nameof(SpellBurstSummaryText));
             NotifyStatusFlagsChanged();
@@ -1342,6 +1448,17 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
 
     private static bool TryParseNonNegativeInt(string? text, out int value)
         => int.TryParse(text?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out value) && value >= 0;
+
+    private static bool TryParseNonNegativeDouble(string? text, out double value)
+    {
+        bool ok = TryParseDouble(text, out value);
+        if (!ok || double.IsNaN(value) || double.IsInfinity(value) || value < 0)
+        {
+            value = 0;
+            return false;
+        }
+        return true;
+    }
 
     private static bool TryParseDouble(string? text, out double value)
         => double.TryParse(text?.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out value)

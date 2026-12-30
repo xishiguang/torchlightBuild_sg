@@ -331,6 +331,14 @@ public sealed class BuildState : INotifyPropertyChanged
     private bool _isMonsterFrostbitten;
     private bool _isMonsterParalyzed;
     private int _monsterParalysisStacks = GameConstants.DefaultParalysisStacks;
+    private bool _isMonsterIgnited;
+    private bool _isMonsterTrauma;
+    private bool _isMonsterWithered;
+    private double _recentManaConsumed;
+    private double _sealedMana;
+    private double _sealedLife;
+    private bool _hasBond;
+    private int _bondStacks;
     private int _deflectionStacks;
     private int _fortitudeStacks;
     private bool _isStationary;
@@ -662,6 +670,62 @@ public sealed class BuildState : INotifyPropertyChanged
     {
         get => _monsterParalysisStacks;
         set { if (Set(ref _monsterParalysisStacks, Math.Clamp(value, 1, GameConstants.MaxParalysisStacks))) OnConfigurationChanged(); }
+    }
+
+    /// <summary>怪物是否被点燃（配置项，默认不勾选；用于真实之焰 / 卑劣等核心天赋）。</summary>
+    public bool IsMonsterIgnited
+    {
+        get => _isMonsterIgnited;
+        set { if (Set(ref _isMonsterIgnited, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>怪物是否被创伤（配置项，默认不勾选；用于卑劣）。</summary>
+    public bool IsMonsterTrauma
+    {
+        get => _isMonsterTrauma;
+        set { if (Set(ref _isMonsterTrauma, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>怪物是否被凋零（配置项，默认不勾选；用于卑劣）。</summary>
+    public bool IsMonsterWithered
+    {
+        get => _isMonsterWithered;
+        set { if (Set(ref _isMonsterWithered, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>配置项「最近消耗魔力」（默认 0；用于核心天赋「养精蓄锐」每 50 点附加 1 点最大护盾）。</summary>
+    public double RecentManaConsumed
+    {
+        get => _recentManaConsumed;
+        set { if (Set(ref _recentManaConsumed, double.IsNaN(value) || double.IsInfinity(value) ? 0 : Math.Max(0, value))) OnConfigurationChanged(); }
+    }
+
+    /// <summary>配置项「已封印魔力」（默认 0；用于核心天赋「结界」）。</summary>
+    public double SealedMana
+    {
+        get => _sealedMana;
+        set { if (Set(ref _sealedMana, double.IsNaN(value) || double.IsInfinity(value) ? 0 : Math.Max(0, value))) OnConfigurationChanged(); }
+    }
+
+    /// <summary>配置项「已封印生命」（默认 0；用于核心天赋「结界」）。</summary>
+    public double SealedLife
+    {
+        get => _sealedLife;
+        set { if (Set(ref _sealedLife, double.IsNaN(value) || double.IsInfinity(value) ? 0 : Math.Max(0, value))) OnConfigurationChanged(); }
+    }
+
+    /// <summary>配置项：是否拥有纽带（默认不勾选；拥有纽带时生效所有纽带相关词缀）。</summary>
+    public bool HasBond
+    {
+        get => _hasBond;
+        set { if (Set(ref _hasBond, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>配置项：纽带层数（默认 0，下限 0；计算时按当前纽带层数上限夹取）。</summary>
+    public int BondStacks
+    {
+        get => _bondStacks;
+        set { if (Set(ref _bondStacks, Math.Clamp(value, 0, 10))) OnConfigurationChanged(); }
     }
 
     // ==================== 英雄与英雄特性 ====================

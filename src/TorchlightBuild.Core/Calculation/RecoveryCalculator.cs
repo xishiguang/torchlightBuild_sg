@@ -122,12 +122,13 @@ public static class RecoveryCalculator
             }
         }
 
-        CollectElixirSkills(elixirSkills, heroTraits, maxLife, maxMana, collect);
+        CollectElixirSkills(elixirSkills, heroTraits, maxLife, maxMana, collect, affixList);
 
         // ---------- 每秒生命回复 ----------
         double lifeFlatPerSecond = collect.LifeFlatRegen;
         double lifePercentPerSecond = collect.LifePercentRegen / 100.0 * maxLife;
-        double lifeRegainPercent = Math.Min(collect.LifeRegainRawPercent, GameConstants.RegainCapRatio * 100.0);
+        double lifeRegainRaw = collect.LifeRegainRawPercent * (CoreTalentRules.HasCoreTalent(affixList, "生命通道") ? 2.0 : 1.0);
+        double lifeRegainPercent = Math.Min(lifeRegainRaw, GameConstants.RegainCapRatio * 100.0);
         double lifeInterval = ResolveInterval(collect.LifeRegainIntervalFactor, ancientHatred);
         double lifeRegainPerSecond = lifeRegainPercent / 100.0 * maxLife
             * GameConstants.RegainLostPoolRatio * (1.0 / lifeInterval);
@@ -466,7 +467,8 @@ public static class RecoveryCalculator
         HeroTraitSnapshot? heroTraits,
         double maxLife,
         double maxMana,
-        Collected collect)
+        Collected collect,
+        BuildAffixList affixList)
     {
         if (elixirSkills is null || elixirSkills.Count == 0)
         {
@@ -474,6 +476,11 @@ public static class RecoveryCalculator
         }
 
         double elixirFactor = 1.0;
+        // 核心天赋「对症下药」：受到不超过 2 个灵药技能影响时，额外 +60% 灵药技能效果。
+        if (CoreTalentRules.HasCoreTalent(affixList, "对症下药") && elixirSkills.Count <= 2)
+        {
+            elixirFactor *= 1.60;
+        }
         if (heroTraits?.IsSage == true)
         {
             elixirFactor += SageTraitCalculator.CalculateFromSnapshot(heroTraits).ElixirEffectBonusPercent / 100.0;

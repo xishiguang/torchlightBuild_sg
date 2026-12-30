@@ -199,22 +199,22 @@ public class TaggedCritDamageTests
     }
 
     [Fact]
-    public void SentinelOwnershipCritDamage_DoesNotEnterCharacterCritDamage()
+    public void SentinelCritAffixes_ApplyOnlyWhenSelectedSkillHasSentryTag()
     {
-        // 「哨卫」是归属类标签：即使所选技能（幽刃英灵）带哨卫 tag，也不进角色暴击伤害
+        // 「哨卫」是归属类标签：仅当所选技能带哨卫 tag 时计入该哨卫技能的暴击伤害 / 暴击值
         BuildAffixList list = ListOf("+15% 哨卫技能暴击伤害");
         IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> sentinel = Stats(list, GhostBlade);
-        Assert.Equal(150, AttackCrit(sentinel).ResultValue, 6);
-        Assert.Empty(AttackCrit(sentinel).Contributions);
+        Assert.Equal(165, AttackCrit(sentinel).ResultValue, 6);
+        Assert.NotEmpty(AttackCrit(sentinel).Contributions);
 
         IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> leap = Stats(list, LeapAttack);
         Assert.Equal(150, AttackCrit(leap).ResultValue, 6);
         Assert.Empty(AttackCrit(leap).Contributions);
 
-        // 混合行（哨卫暴击值 + 哨卫暴击伤害）同样不进角色暴击伤害
+        // 混合行（哨卫暴击值 + 哨卫暴击伤害）：哨卫技能计入，非哨卫技能不计入
         IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> mixed = Stats(ListOf("+20% 哨卫技能暴击值\n+5% 哨卫技能暴击伤害"), GhostBlade);
-        Assert.Equal(150, AttackCrit(mixed).ResultValue, 6);
-        Assert.Empty(AttackCrit(mixed).Contributions);
+        Assert.Equal(155, AttackCrit(mixed).ResultValue, 6);
+        Assert.NotEmpty(AttackCrit(mixed).Contributions);
     }
 
     [Fact]

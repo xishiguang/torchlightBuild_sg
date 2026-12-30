@@ -26,7 +26,10 @@ public sealed record StatusConfig(
     bool CharacterTorment = false,
     bool CharacterFightingWill = false,
     bool CharacterBlur = false,
-    bool CharacterBarrier = false)
+    bool CharacterBarrier = false,
+    bool MonsterIgnited = false,
+    bool MonsterTrauma = false,
+    bool MonsterWithered = false)
 {
     public static StatusConfig None { get; } = new();
 }
@@ -144,7 +147,8 @@ public static class StatusEffectResolver
         BuildAffixList list,
         StatusConfig config,
         BlessingSnapshot? blessings = null,
-        HeroTraitEffects? traitEffects = null)
+        HeroTraitEffects? traitEffects = null,
+        double extraSpellAggressionEffectPercent = 0)
     {
         ArgumentNullException.ThrowIfNull(list);
         ArgumentNullException.ThrowIfNull(config);
@@ -222,6 +226,16 @@ public static class StatusEffectResolver
                 "获得相当于最大生命和最大护盾之和 20% 的防御罩，吸收受到击中伤害的 50%", byLabel, "屏障吸收量", "屏障吸收比例"),
         };
 
+        if (extraSpellAggressionEffectPercent != 0
+            && effects.TryGetValue(StatusSnapshot.SpellAggression, out StatusEffectValue? spellAggression))
+        {
+            effects[StatusSnapshot.SpellAggression] = spellAggression with
+            {
+                EffectPercent = spellAggression.EffectPercent + extraSpellAggressionEffectPercent,
+                IsActive = spellAggression.IsActive || config.CharacterSpellAggression,
+            };
+        }
+
         return new StatusSnapshot(config, effects, allContributions);
     }
 
@@ -229,7 +243,8 @@ public static class StatusEffectResolver
     public static StatusDamageProfile BuildDamageProfile(
         StatusSnapshot snapshot,
         Skill? selectedSkill,
-        bool isAttack)
+        bool isAttack,
+        double extraAvoidDamagePercent = 0)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
 
@@ -335,15 +350,26 @@ public static class StatusEffectResolver
             notes.Add($"刚猛：受到的伤害额外 -{Num(pct)}%");
         }
 
+        double blurAvoidPct = 0;
         if (cfg.CharacterBlur)
         {
             double f = snapshot.Factor(StatusSnapshot.Blur);
-            double pct = GameConstants.BlurAvoidDamagePerPointPercent * GameConstants.BlurMaxPoints * f;
-            allTakenFactor *= Math.Max(0, 1 - pct / 100.0);
+            blurAvoidPct = GameConstants.BlurAvoidDamagePerPointPercent * GameConstants.BlurMaxPoints * f;
             AddEffectContributions(contribs, snapshot, StatusSnapshot.Blur);
-            AddStatusContribution(contribs, StatusSnapshot.Blur, -pct,
-                $"满值 {GameConstants.BlurMaxPoints} 点 × 每点 {GameConstants.BlurAvoidDamagePerPointPercent}% 几率避免伤害 × 实际效果 {Num(f * 100)}% = {Num(pct)}% 避免伤害");
-            notes.Add($"迷踪（满 {GameConstants.BlurMaxPoints} 点）：{Num(pct)}% 几率避免伤害（效果 {Num(f * 100)}%）");
+            AddStatusContribution(contribs, StatusSnapshot.Blur, -blurAvoidPct,
+                $"满值 {GameConstants.BlurMaxPoints} 点 × 每点 {GameConstants.BlurAvoidDamagePerPointPercent}% 几率避免伤害 × 实际效果 {Num(f * 100)}% = {Num(blurAvoidPct)}% 避免伤害");
+            notes.Add($"迷踪（满 {GameConstants.BlurMaxPoints} 点）：{Num(blurAvoidPct)}% 几率避免伤害（效果 {Num(f * 100)}%）");
+        }
+        if (extraAvoidDamagePercent > 0)
+        {
+            AddStatusContribution(contribs, "词缀 · 几率避免伤害", -extraAvoidDamagePercent,
+                $"词缀「+N% 几率避免伤害」合计 {Num(extraAvoidDamagePercent)}%");
+            notes.Add($"词缀几率避免伤害：{Num(extraAvoidDamagePercent)}%");
+        }
+        double totalAvoidPct = Math.Min(100.0, Math.Max(0, blurAvoidPct) + Math.Max(0, extraAvoidDamagePercent));
+        if (totalAvoidPct > 0)
+        {
+            allTakenFactor *= Math.Max(0, 1 - totalAvoidPct / 100.0);
         }
 
         if (cfg.CharacterBarrier)

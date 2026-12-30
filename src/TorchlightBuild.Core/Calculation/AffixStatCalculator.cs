@@ -135,6 +135,72 @@ public enum CalcAffixStatRow
     /// <summary>其他 - 战吼至少影响的敌人数量（固定加值合计；影响上限默认 8，核心天赋「大象无形」翻倍为 16；超过上限时行内显示）。</summary>
     WarcryMinEnemyCount,
 
+    /// <summary>免疫 - 冰结（完全免疫或百分比避免合计 ≥100% 时行值显示「免疫」）。</summary>
+    ImmuneFrostbite,
+    /// <summary>免疫 - 冰封。</summary>
+    ImmuneFreeze,
+    /// <summary>免疫 - 瘫痪。</summary>
+    ImmuneStun,
+    /// <summary>免疫 - 击退。</summary>
+    ImmuneKnockback,
+    /// <summary>免疫 - 虚弱。</summary>
+    ImmuneWeakness,
+    /// <summary>免疫 - 减速。</summary>
+    ImmuneSlow,
+    /// <summary>免疫 - 嘲讽。</summary>
+    ImmuneTaunt,
+    /// <summary>免疫 - 致盲。</summary>
+    ImmuneBlind,
+    /// <summary>免疫 - 点燃。</summary>
+    ImmuneIgnite,
+    /// <summary>免疫 - 麻痹。</summary>
+    ImmuneParalysis,
+    /// <summary>免疫 - 凋零。</summary>
+    ImmuneWither,
+    /// <summary>免疫 - 创伤。</summary>
+    ImmuneTrauma,
+
+    /// <summary>免疫 - 诅咒（免疫诅咒或受到诅咒效果降低合计 ≥100% 显示「免疫」）。</summary>
+    ImmuneCurse,
+
+    /// <summary>其他 - 魔灵之源效果（词缀 + 所选技能有效辅助「被辅助技能 +N% 提供的魔灵之源效果」，行值显示净增益）。</summary>
+    SpiritSourceEffect,
+    /// <summary>其他 - 贯注速度（词缀 + 所选技能有效辅助「被辅助技能 +N% 贯注速度」，行值显示净增益）。</summary>
+    ChannelSpeed,
+    /// <summary>其他 - 恶兆累计效率（「+N% 恶兆累计效率」普通与额外乘区，行值显示净增益）。</summary>
+    OmenAccumulationEfficiency,
+    /// <summary>其他 - 恶化几率（「+N% 恶化几率」百分点相加，不封顶）。</summary>
+    DeteriorationChance,
+
+    /// <summary>其他 - 击退距离（「+N% 击退距离」，行值净增益）。</summary>
+    KnockbackDistance,
+    /// <summary>其他 - 破击蓄能回复速度（行值净增益）。</summary>
+    BreakChargeRecoverySpeed,
+    /// <summary>其他 - 斩击几率（百分点相加）。</summary>
+    SlashChance,
+    /// <summary>其他 - 诅咒效果（行值净增益；不含受到诅咒效果）。</summary>
+    CurseEffect,
+    /// <summary>其他 - 灵药每秒充能进度（固定值合计）。</summary>
+    ElixirChargeProgressPerSecond,
+    /// <summary>生存 - 伤害优先抵扣魔力（百分比合计，上限 100%）。</summary>
+    ManaDamagePriority,
+    /// <summary>召唤物 - 每秒统御值（固定值合计）。</summary>
+    DominancePerSecond,
+    /// <summary>召唤物 - 强化技能使用几率（百分点合计）。</summary>
+    EnhancedSkillChance,
+    /// <summary>召唤物 - 魔灵终极技能冷却回复速度（行值净增益）。</summary>
+    UltimateSkillCooldownRecoverySpeed,
+    /// <summary>召唤物 - 魔灵终极技能伤害（行值净增益）。</summary>
+    UltimateSkillDamage,
+    /// <summary>召唤物 - 魔灵终极技能异常伤害（行值净增益）。</summary>
+    UltimateSkillAilmentDamage,
+    /// <summary>生存 - 偏斜层数上限（基础 4 +「+N 偏斜层数上限」，绝对上限 10）。</summary>
+    DeflectionCap,
+    /// <summary>生存 - 受伤缓冲（「+N% 受伤缓冲」百分比合计）。</summary>
+    DamageBuffer,
+    /// <summary>生存 - 几率避免伤害（「+N% 几率避免伤害」+ 迷踪 25% × 迷踪效果，上限 100%）。</summary>
+    AvoidDamageChance,
+
     /// <summary>输出 - 爆裂技能等级（基础 20 + 适用的技能等级加成；由 BurstSkillCalculator 填充）。</summary>
     BurstSkillLevel,
 
@@ -509,7 +575,7 @@ public static class AffixStatCalculator
             doubleRawSum += traitEffects.DoubleChanceSum;
         }
 
-        Dictionary<CalcAffixStatRow, List<StatAffixContribution>> synthetic = BuildBlessingBaseContributions(blessings);
+        Dictionary<CalcAffixStatRow, List<StatAffixContribution>> synthetic = BuildBlessingBaseContributions(blessings, CoreTalentRules.HasCoreTalent(affixList, "聚气凝神"));
         var blessingRows = new HashSet<CalcAffixStatRow>(synthetic.Keys);
         MergeTraitContributions(synthetic, traitEffects, doubleRawSum);
         int supportExtraCount = MergeSupportExtraDamage(synthetic, supportDamage);
@@ -521,9 +587,10 @@ public static class AffixStatCalculator
             AddSyntheticContributions(synthetic, CalcAffixStatRow.CoreOutput, eliminationContribs);
         }
 
-        // 「法术迸发」：每秒触发次数 × 迸发层数 × 专有增伤乘区，折算为额外增伤
+        // 「法术迸发」：每秒触发次数 × 迸发层数 × 专有增伤乘区，折算为额外增伤（哨卫技能无法激活法术迸发）
+        bool isSentrySkill = selectedSkill?.HasTag("哨卫") == true;
         SpellBurstCalculator.SpellBurstResult spellBurst = SpellBurstCalculator.Resolve(segments, spellBurstTriggersPerSecond);
-        StatAffixContribution? spellBurstGain = SpellBurstCalculator.BuildGainContribution(spellBurst);
+        StatAffixContribution? spellBurstGain = isSentrySkill ? null : SpellBurstCalculator.BuildGainContribution(spellBurst);
         if (spellBurstGain is not null)
         {
             AddSyntheticContributions(synthetic, CalcAffixStatRow.ExtraDamageBonus, new[] { spellBurstGain });
@@ -743,7 +810,23 @@ public static class AffixStatCalculator
                or CalcAffixStatRow.SummonSpeed or CalcAffixStatRow.SummonDamageBonus
                or CalcAffixStatRow.SummonExtraDamageBonus or CalcAffixStatRow.SummonCritChance
                or CalcAffixStatRow.SummonCritDamage or CalcAffixStatRow.SummonCount
-               or CalcAffixStatRow.SummonDps;
+               or CalcAffixStatRow.SummonDps
+               or CalcAffixStatRow.ImmuneFrostbite or CalcAffixStatRow.ImmuneFreeze
+               or CalcAffixStatRow.ImmuneStun or CalcAffixStatRow.ImmuneKnockback
+               or CalcAffixStatRow.ImmuneWeakness or CalcAffixStatRow.ImmuneSlow
+               or CalcAffixStatRow.ImmuneTaunt or CalcAffixStatRow.ImmuneBlind
+               or CalcAffixStatRow.ImmuneIgnite or CalcAffixStatRow.ImmuneParalysis
+               or CalcAffixStatRow.ImmuneWither or CalcAffixStatRow.ImmuneTrauma
+               or CalcAffixStatRow.ImmuneCurse
+               or CalcAffixStatRow.SpiritSourceEffect or CalcAffixStatRow.ChannelSpeed
+               or CalcAffixStatRow.OmenAccumulationEfficiency or CalcAffixStatRow.DeteriorationChance
+               or CalcAffixStatRow.KnockbackDistance or CalcAffixStatRow.BreakChargeRecoverySpeed
+               or CalcAffixStatRow.SlashChance or CalcAffixStatRow.CurseEffect
+               or CalcAffixStatRow.ElixirChargeProgressPerSecond or CalcAffixStatRow.ManaDamagePriority
+               or CalcAffixStatRow.DominancePerSecond or CalcAffixStatRow.EnhancedSkillChance
+               or CalcAffixStatRow.UltimateSkillCooldownRecoverySpeed or CalcAffixStatRow.UltimateSkillDamage
+               or CalcAffixStatRow.UltimateSkillAilmentDamage or CalcAffixStatRow.DeflectionCap
+               or CalcAffixStatRow.DamageBuffer or CalcAffixStatRow.AvoidDamageChance;
 
     /// <summary>
     /// 枪3 弹匣容量换算：统计词缀列表中非「技能」来源的 +投射物数量 与 +投射物分裂数量/次数；
@@ -970,7 +1053,7 @@ public static class AffixStatCalculator
     }
 
     /// <summary>构造已勾选祝福的基础效果合成贡献（供对应计算行并入普通百分比 / 额外乘区 / 减伤乘区）。</summary>
-    private static Dictionary<CalcAffixStatRow, List<StatAffixContribution>> BuildBlessingBaseContributions(BlessingSnapshot? blessings)
+    private static Dictionary<CalcAffixStatRow, List<StatAffixContribution>> BuildBlessingBaseContributions(BlessingSnapshot? blessings, bool focusConverted = false)
     {
         var map = new Dictionary<CalcAffixStatRow, List<StatAffixContribution>>();
         if (blessings is null)
@@ -979,7 +1062,7 @@ public static class AffixStatCalculator
         }
 
         var extraDamage = new List<StatAffixContribution>();
-        if (blessings.IsFocusEnabled && blessings.FocusStacks > 0)
+        if (!focusConverted && blessings.IsFocusEnabled && blessings.FocusStacks > 0)
         {
             double val = GameConstants.FocusBlessingExtraDamagePerStackPercent * blessings.FocusStacks;
             extraDamage.Add(new StatAffixContribution(
@@ -1167,7 +1250,7 @@ public static class AffixStatCalculator
 
             CalcAffixStatRow.SpellCritChance => CalcSpellCritChance(segments, critLucky, additional, selectedSkill),
             CalcAffixStatRow.SpellCritDamage => CalcSpellCritDamage(segments, selectedSkill),
-            CalcAffixStatRow.AttackSpeed => CalcAttackSpeedRow(segments, weapon, additional),
+            CalcAffixStatRow.AttackSpeed => CalcAttackSpeedRow(segments, weapon, additional, selectedSkill),
             CalcAffixStatRow.AttackCritChance => CalcAttackCritChance(segments, weapon, critLucky, additional, selectedSkill),
             CalcAffixStatRow.AttackCritDamage => CalcAttackCritDamage(segments, selectedSkill),
 
@@ -2366,6 +2449,16 @@ public static class AffixStatCalculator
             baseSpeed = Math.Max(0, parsed);
         }
 
+        // 哨卫技能：速度由「哨卫技能释放频率」控制，而非施法速度；拥有核心天赋「同频共振」时才同时计入施法速度词缀。
+        if (selectedSkill is not null && selectedSkill.HasTag("哨卫"))
+        {
+            return CalcSentrySpeedRow(
+                CalcAffixStatRow.CastsPerSecond, "每秒施法速度", segments, baseSpeed,
+                "技能基础施法速度",
+                $"{selectedSkill.Name}（Lv.{Math.Max(1, selectedSkillLevel)}）面板施法速度 {Num(baseSpeed)} 次/秒（哨卫释放频率基础速度）",
+                attackSentry: false, includeAttackCastSpeed: HasSentryResonance(segments), additional, null);
+        }
+
         StatAffixResult core = CalcFlatPercentRow(
             CalcAffixStatRow.CastsPerSecond, "每秒施法速度", "%", segments, MatchCastSpeed, HasCastSpeedText,
             baseValue: baseSpeed, baseLabel: "技能基础施法速度",
@@ -2404,6 +2497,20 @@ public static class AffixStatCalculator
                     ? StatAffixContributionKind.Flat
                     : IsExtraMatch(item.Segment, m) ? StatAffixContributionKind.Extra : StatAffixContributionKind.Percent;
                 contributions.Add(CreateContribution(item, kind, value));
+            }
+
+            // 哨卫技能暴击值：仅所选技能带「哨卫」标签时计入（哨卫属性继承玩家，暴击值词缀计入哨卫技能）。
+            if (selectedSkill is not null && selectedSkill.HasTag("哨卫"))
+            {
+                foreach (Match m in SentryCritValuePattern.Matches(item.Segment))
+                {
+                    if (!TryGetSignedValue(item.Segment, m, out double value) || value == 0) continue;
+                    bool isPct = m.Groups["pct"].Value == "%";
+                    StatAffixContributionKind kind = !isPct
+                        ? StatAffixContributionKind.Flat
+                        : IsExtraMatch(item.Segment, m) ? StatAffixContributionKind.Extra : StatAffixContributionKind.Percent;
+                    contributions.Add(CreateContribution(item, kind, value) with { CustomLabel = "哨卫技能暴击值" });
+                }
             }
 
             // 法术投射物技能：投射物暴击值并入法术暴击值（仅对投射物技能生效，不影响非投射物法术）
@@ -2576,6 +2683,11 @@ public static class AffixStatCalculator
         @"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*(?<pct>%)\s*(?<label>该装备攻击速度|攻击[与和]施法速度|攻击速度)(?![\u4e00-\u9fff])",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
+    // 哨卫技能释放频率（速度行专用；哨卫技能不再直接吃攻击/施法速度，除非拥有同频共振）
+    private static readonly Regex SentryReleaseFrequencyRegex = new(
+        @"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*(?<pct>%)\s*(?<label>哨卫技能释放频率)(?![\u4e00-\u9fff])",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
     private static readonly Regex AttackCritValuePattern = new(
         @"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*(?<pct>%?)\s*点?(?<label>攻击暴击值|攻击[与和]法术暴击值|暴击值)(?![\u4e00-\u9fff])",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
@@ -2590,7 +2702,7 @@ public static class AffixStatCalculator
     /// 未装备武器时基础攻击速度按 0 计。
     /// </summary>
     private static StatAffixResult CalcAttackSpeedRow(
-        SegmentItem[] segments, AttackWeaponSnapshot? weapon, IReadOnlyList<StatAffixContribution>? additional)
+        SegmentItem[] segments, AttackWeaponSnapshot? weapon, IReadOnlyList<StatAffixContribution>? additional, Skill? selectedSkill = null)
     {
         double inherentSpeed = 0;
         string weaponName = weapon?.WeaponName ?? string.Empty;
@@ -2607,6 +2719,39 @@ public static class AffixStatCalculator
                     }
                 }
             }
+        }
+
+        // 哨卫技能：速度由「哨卫技能释放频率」控制；攻击哨卫基础速度为武器基础攻击速度，
+        // 仅在拥有核心天赋「同频共振」时计入攻击速度词缀。
+        if (selectedSkill is not null && selectedSkill.HasTag("哨卫"))
+        {
+            double sentryLocalPct = 0;
+            double sentryLocalExtra = 1.0;
+            var sentryLocalContribs = new List<StatAffixContribution>();
+            foreach (SegmentItem item in segments)
+            {
+                if (!item.Segment.Contains("该装备攻击速度", StringComparison.Ordinal)) continue;
+                foreach (Match m in AttackSpeedPercentRegex.Matches(item.Segment))
+                {
+                    if (m.Groups["label"].Value != "该装备攻击速度") continue;
+                    if (!TryGetSignedValue(item.Segment, m, out double value) || value == 0) continue;
+                    if (weapon is null || !IsSelectedWeaponGroup(item, weaponName)) continue;
+                    bool isExtra = IsExtraMatch(item.Segment, m);
+                    if (isExtra) sentryLocalExtra *= Math.Max(0, 1 + value * item.StackScale * item.Mult / 100.0);
+                    else sentryLocalPct += value * item.StackScale * item.Mult;
+                    sentryLocalContribs.Add(CreateContribution(item, isExtra ? StatAffixContributionKind.Extra : StatAffixContributionKind.Percent, value)
+                        with { CustomLabel = "该装备攻击速度" });
+                }
+            }
+
+            double sentryBaseSpeed = Math.Max(0.0, inherentSpeed) * Math.Max(0.0, 1.0 + sentryLocalPct / 100.0) * sentryLocalExtra;
+            return CalcSentrySpeedRow(
+                CalcAffixStatRow.AttackSpeed, "每秒攻击速度", segments, sentryBaseSpeed,
+                "武器基础攻击速度",
+                weapon is null
+                    ? "未装备武器（哨卫释放频率基础攻击速度按 0 计）"
+                    : $"武器：{weaponName} 固有「攻击速度」{Num(inherentSpeed)} 次/秒（哨卫释放频率基础速度）",
+                attackSentry: true, includeAttackCastSpeed: HasSentryResonance(segments), additional, sentryLocalContribs);
         }
 
         var localContribs = new List<StatAffixContribution>();
@@ -2683,6 +2828,109 @@ public static class AffixStatCalculator
             contributions);
     }
 
+    private static bool HasSentryReleaseFrequencyText(string s) => s.Contains("哨卫技能释放频率", StringComparison.Ordinal);
+
+    /// <summary>词缀列表是否拥有核心天赋「同频共振」：攻击/施法速度的普通与额外加成 100% 同样作用于对应哨卫释放频率。</summary>
+    private static bool HasSentryResonance(SegmentItem[] segments)
+    {
+        foreach (SegmentItem item in segments)
+        {
+            if (item.Line.Name.Contains("同频共振", StringComparison.Ordinal)
+                || item.Segment.Contains("同样作用于攻击哨卫的释放频率", StringComparison.Ordinal)
+                || item.Segment.Contains("同样作用于法术哨卫的释放频率", StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// 哨卫释放频率行（哨卫技能使用）：基础速度 ×（1 + 哨卫技能释放频率普通% + 同频共振转换的攻击/施法速度%）× 额外乘区。
+    /// 未拥有「同频共振」时不计入攻击速度 / 施法速度词缀；拥有时按哨卫类型（攻击 / 法术）计入对应速度词缀。
+    /// </summary>
+    private static StatAffixResult CalcSentrySpeedRow(
+        CalcAffixStatRow row, string name, SegmentItem[] segments, double baseSpeed,
+        string baseLabel, string baseFormula, bool attackSentry, bool includeAttackCastSpeed,
+        IReadOnlyList<StatAffixContribution>? additional, IReadOnlyList<StatAffixContribution>? baseLocalContribs)
+    {
+        var applied = new List<StatAffixContribution>();
+        var display = new List<StatAffixContribution>();
+        if (baseLocalContribs is { Count: > 0 }) display.AddRange(baseLocalContribs);
+
+        foreach (SegmentItem item in segments)
+        {
+            if (HasSentryReleaseFrequencyText(item.Segment))
+            {
+                foreach (Match m in SentryReleaseFrequencyRegex.Matches(item.Segment))
+                {
+                    if (!TryGetSignedValue(item.Segment, m, out double value) || value == 0) continue;
+                    if (IsExcludedClause(item.Segment, m, "每", "敌人", "召唤物", "魔灵", "智械", "受到", "该技能", "被辅助技能")) continue;
+                    bool isExtra = IsExtraMatch(item.Segment, m);
+                    StatAffixContribution c = CreateContribution(item, isExtra ? StatAffixContributionKind.Extra : StatAffixContributionKind.Percent, value)
+                        with { CustomLabel = "哨卫技能释放频率" };
+                    applied.Add(c);
+                    display.Add(c);
+                }
+            }
+
+            if (!includeAttackCastSpeed) continue;
+
+            if (attackSentry)
+            {
+                if (!item.Segment.Contains("攻击速度", StringComparison.Ordinal) && !item.Segment.Contains("施法速度", StringComparison.Ordinal)) continue;
+                foreach (Match m in AttackSpeedPercentRegex.Matches(item.Segment))
+                {
+                    if (m.Groups["label"].Value == "该装备攻击速度") continue; // 已在基础速度中结算
+                    if (!TryGetSignedValue(item.Segment, m, out double value) || value == 0) continue;
+                    if (IsExcludedClause(item.Segment, m, "召唤物", "魔灵")) continue;
+                    bool isExtra = IsExtraMatch(item.Segment, m);
+                    StatAffixContribution c = CreateContribution(item, isExtra ? StatAffixContributionKind.Extra : StatAffixContributionKind.Percent, value)
+                        with { CustomLabel = "同频共振·攻击速度" };
+                    applied.Add(c);
+                    display.Add(c);
+                }
+            }
+            else
+            {
+                if (!HasCastSpeedText(item.Segment)) continue;
+                foreach (Match m in CastSpeedPercentRegex.Matches(item.Segment))
+                {
+                    if (!MatchCastSpeed(item.Segment, m, out double value, out bool isExtra) || value == 0) continue;
+                    StatAffixContribution c = CreateContribution(item, isExtra ? StatAffixContributionKind.Extra : StatAffixContributionKind.Percent, value)
+                        with { CustomLabel = "同频共振·施法速度" };
+                    applied.Add(c);
+                    display.Add(c);
+                }
+            }
+        }
+
+        if (includeAttackCastSpeed && additional is { Count: > 0 })
+        {
+            applied.AddRange(additional);
+            display.AddRange(additional);
+        }
+
+        AccumulateKinds(applied, out _, out double pct, out double extraFactor, out _);
+        double result = Math.Max(0, baseSpeed) * (1 + pct / 100.0) * extraFactor;
+        if (double.IsNaN(result) || double.IsInfinity(result) || result < 0) result = 0;
+        string text = Num(result) + " 次/秒";
+
+        string resonanceNote = includeAttackCastSpeed
+            ? (attackSentry ? "已拥有同频共振：计入攻击速度词缀" : "已拥有同频共振：计入施法速度词缀")
+            : "未拥有同频共振：仅计入哨卫技能释放频率，不计入攻击/施法速度词缀";
+        return new StatAffixResult(
+            row, name, text, result, 0, pct, extraFactor,
+            baseLabel, Num(baseSpeed), baseFormula,
+            "哨卫技能释放频率 / 同频共振转换", $"哨卫技能释放频率普通% + 同频共振转换速度% 合计（{resonanceNote}）", Signed(pct) + "%",
+            "额外乘区", "额外哨卫技能释放频率 / 额外速度词缀独立相乘", "×" + extraFactor.ToString("0.###", CultureInfo.InvariantCulture),
+            name, "哨卫释放频率 = 基础速度 ×（1 + 普通提高%）× 额外乘区",
+            "公式：哨卫释放频率 = 基础速度 ×（1 +「哨卫技能释放频率」普通提高% +（拥有同频共振时）对应攻击/施法速度普通提高%）× 额外乘区；哨卫技能不使用攻击/施法速度控制释放，除非拥有核心天赋「同频共振」（攻击哨卫 → 攻击速度，法术哨卫 → 施法速度）；哨卫无法激活法术迸发或连续攻击。",
+            "当前词缀列表中暂无「哨卫技能释放频率」词缀。",
+            display);
+    }
+
     private static bool IsSelectedWeaponGroup(SegmentItem item, string weaponName)
         => !string.IsNullOrEmpty(weaponName) && item.Group.ItemTitle.EndsWith(" · " + weaponName, StringComparison.Ordinal);
 
@@ -2735,6 +2983,20 @@ public static class AffixStatCalculator
                     ? StatAffixContributionKind.Flat
                     : IsExtraMatch(item.Segment, m) ? StatAffixContributionKind.Extra : StatAffixContributionKind.Percent;
                 contributions.Add(CreateContribution(item, kind, value));
+            }
+
+            // 哨卫技能暴击值：仅所选技能带「哨卫」标签时计入。
+            if (selectedSkill is not null && selectedSkill.HasTag("哨卫"))
+            {
+                foreach (Match m in SentryCritValuePattern.Matches(item.Segment))
+                {
+                    if (!TryGetSignedValue(item.Segment, m, out double value) || value == 0) continue;
+                    bool isPct = m.Groups["pct"].Value == "%";
+                    StatAffixContributionKind kind = !isPct
+                        ? StatAffixContributionKind.Flat
+                        : IsExtraMatch(item.Segment, m) ? StatAffixContributionKind.Extra : StatAffixContributionKind.Percent;
+                    contributions.Add(CreateContribution(item, kind, value) with { CustomLabel = "哨卫技能暴击值" });
+                }
             }
 
             // 攻击投射物技能：投射物暴击值并入攻击暴击值
@@ -2943,7 +3205,7 @@ public static class AffixStatCalculator
         }
 
         // 配置项已勾选祝福的基础效果（聚能 / 灵动：每层额外 +X% 伤害）属于通用额外伤害，作用于全部元素
-        Dictionary<CalcAffixStatRow, List<StatAffixContribution>> synthetic = BuildBlessingBaseContributions(blessings);
+        Dictionary<CalcAffixStatRow, List<StatAffixContribution>> synthetic = BuildBlessingBaseContributions(blessings, CoreTalentRules.HasCoreTalent(list, "聚气凝神"));
         if (synthetic.TryGetValue(CalcAffixStatRow.ExtraDamageBonus, out List<StatAffixContribution>? blessingExtras))
         {
             foreach (StatAffixContribution c in blessingExtras)
@@ -3004,9 +3266,11 @@ public static class AffixStatCalculator
             all.Add(c);
         }
 
-        // 「法术迸发」理论收益（触发次数 × 层数 × 专有增伤乘区）：通用额外增伤，作用于全部 5 个元素
-        StatAffixContribution? spellBurstGain = SpellBurstCalculator.BuildGainContribution(
-            SpellBurstCalculator.Resolve(segments, spellBurstTriggersPerSecond));
+        // 「法术迸发」理论收益（触发次数 × 层数 × 专有增伤乘区）：通用额外增伤，作用于全部 5 个元素；哨卫技能无法激活法术迸发
+        bool isSentrySkill = selectedSkill?.HasTag("哨卫") == true;
+        StatAffixContribution? spellBurstGain = isSentrySkill
+            ? null
+            : SpellBurstCalculator.BuildGainContribution(SpellBurstCalculator.Resolve(segments, spellBurstTriggersPerSecond));
         if (spellBurstGain is not null)
         {
             for (int e = 0; e < BasicFlatElements.Count; e++)
@@ -3065,12 +3329,13 @@ public static class AffixStatCalculator
             return false;
         }
 
+        bool isSentrySkill = skill is not null && skill.HasTag("哨卫");
         if (label.Contains("受到", StringComparison.Ordinal)
             || label.Contains("召唤物", StringComparison.Ordinal)
             || label.Contains("魔灵", StringComparison.Ordinal)
             || label.Contains("智械", StringComparison.Ordinal)
             || label.Contains("幻影", StringComparison.Ordinal)
-            || label.Contains("哨卫", StringComparison.Ordinal)
+            || (label.Contains("哨卫", StringComparison.Ordinal) && !isSentrySkill)
             || label.Contains("宠物", StringComparison.Ordinal)
             || label.Contains("持续", StringComparison.Ordinal)
             || label.Contains("点燃", StringComparison.Ordinal)
@@ -3368,6 +3633,11 @@ public static class AffixStatCalculator
         @"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*(?<pct>%?)\s*点?(?<label>法术暴击值|攻击[与和]法术暴击值|暴击值)(?![\u4e00-\u9fff])",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
+    // 「+N% 哨卫技能暴击值」：仅所选技能带「哨卫」标签时计入（哨卫属性继承玩家）
+    private static readonly Regex SentryCritValuePattern = new(
+        @"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*(?<pct>%?)\s*哨卫技能暴击值(?![\u4e00-\u9fff])",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
     private static readonly Regex CritDamagePattern = new(
         @"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*(?<pct>%?)\s*(?<label>法术暴击伤害|攻击[与和]法术暴击伤害|暴击伤害)(?![\u4e00-\u9fff])",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
@@ -3406,6 +3676,12 @@ public static class AffixStatCalculator
         }
 
         string tag = rawTag == "冰霜" ? "冰冷" : rawTag;
+        // 「哨卫技能暴击伤害」：仅所选技能带「哨卫」标签时计入（哨卫属性继承玩家，不再作为角色通用标签排除）。
+        if (tag == "哨卫")
+        {
+            return OutputRowVisibility.IsAttackSkill(selectedSkill) == isAttack && selectedSkill.HasTag("哨卫");
+        }
+
         if (!TaggedCritDamageCharacterTags.Contains(tag))
         {
             return false;
@@ -3523,6 +3799,13 @@ public static class AffixStatCalculator
         // 「持续伤害」专属额外词缀（额外 +N% 持续伤害 / 火焰持续伤害等）由 DotDamageCalculator 单独收集（仅持续模式生效），
         // 不进入通用额外伤害加成，避免与持续伤害专属乘区重复或跨模式泄漏
         if (m.Groups["label"].Value.Contains("持续", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        // 异常伤害 / 异常伤害加深由 DotDamageCalculator 单独收集（仅作用于创伤 / 点燃 / 凋零持续池，仅持续模式生效），
+        // 不进入通用额外伤害乘区，避免直击模式误吃与重复计算。
+        if (m.Groups["label"].Value.Contains("异常伤害", StringComparison.Ordinal))
         {
             return false;
         }
@@ -3789,6 +4072,7 @@ public static class AffixStatCalculator
                     continue;
                 }
 
+                bool isSentrySkill = selectedSkill.HasTag("哨卫");
                 if (label.Contains("受到", StringComparison.Ordinal)
                     || label.Contains("持续", StringComparison.Ordinal)
                     || label.Contains("点燃", StringComparison.Ordinal)
@@ -3799,7 +4083,7 @@ public static class AffixStatCalculator
                     || label.Contains("召唤", StringComparison.Ordinal)
                     || label.Contains("魔灵", StringComparison.Ordinal)
                     || label.Contains("智械", StringComparison.Ordinal)
-                    || label.Contains("哨卫", StringComparison.Ordinal)
+                    || (label.Contains("哨卫", StringComparison.Ordinal) && !isSentrySkill)
                     || label.Contains("幻影", StringComparison.Ordinal)
                     || label.Contains("宠物", StringComparison.Ordinal)
                     || label.Contains("暴击", StringComparison.Ordinal))

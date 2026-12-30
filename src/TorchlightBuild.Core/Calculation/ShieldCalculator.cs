@@ -106,10 +106,12 @@ public static class ShieldCalculator
         BuildAffixList list = BuildAffixListBuilder.Build(state);
         BlessingSnapshot blessings = BlessingSnapshot.Capture(state);
         HeroTraitEffects traits = HeroTraitEffectBuilder.Build(HeroTraitSnapshot.Capture(state), list, blessings);
-        return Calculate(state.Level, list, traits);
+        return Calculate(state.Level, list, traits, state.RecentManaConsumed, state.SealedMana, state.SealedLife);
     }
 
-    public static ShieldCalculationResult Calculate(int level, BuildAffixList affixList, HeroTraitEffects? traitEffects = null)
+    public static ShieldCalculationResult Calculate(
+        int level, BuildAffixList affixList, HeroTraitEffects? traitEffects = null,
+        double recentManaConsumed = 0, double sealedMana = 0, double sealedLife = 0)
     {
         ArgumentNullException.ThrowIfNull(affixList);
 
@@ -230,6 +232,40 @@ public static class ShieldCalculator
             }
         }
 
+        // 核心天赋「养精蓄锐」：最近每消耗 50 魔力，附加 1 点最大护盾。
+        if (CoreTalentRules.HasCoreTalent(affixList, "养精蓄锐") && recentManaConsumed > 0)
+        {
+            double bonus = Math.Floor(recentManaConsumed / 50.0);
+            if (bonus > 0)
+            {
+                contributions.Add(new ShieldAffixContribution(
+                    "配置项", "核心天赋 · 养精蓄锐", "核心天赋", "最近消耗魔力", $"{Num(recentManaConsumed)} 点", "养精蓄锐",
+                    $"最近每消耗 50 魔力，附加 1 点最大护盾（{Num(recentManaConsumed)} ÷ 50 = {Num(bonus)} 点）",
+                    ShieldAffixKind.Flat, bonus, 1, "养精蓄锐"));
+            }
+        }
+
+        // 核心天赋「结界」：附加 13% 已封印魔力的护盾 + 13% 已封印生命的护盾。
+        if (CoreTalentRules.HasCoreTalent(affixList, "结界"))
+        {
+            if (sealedMana > 0)
+            {
+                double bonus = sealedMana * 0.13;
+                contributions.Add(new ShieldAffixContribution(
+                    "配置项", "核心天赋 · 结界", "核心天赋", "已封印魔力", $"{Num(sealedMana)} 点", "结界",
+                    $"附加 13% 已封印魔力的护盾（{Num(sealedMana)} × 13% = {Num(bonus)}）",
+                    ShieldAffixKind.Flat, bonus, 1, "结界·已封印魔力"));
+            }
+            if (sealedLife > 0)
+            {
+                double bonus = sealedLife * 0.13;
+                contributions.Add(new ShieldAffixContribution(
+                    "配置项", "核心天赋 · 结界", "核心天赋", "已封印生命", $"{Num(sealedLife)} 点", "结界",
+                    $"附加 13% 已封印生命的护盾（{Num(sealedLife)} × 13% = {Num(bonus)}）",
+                    ShieldAffixKind.Flat, bonus, 1, "结界·已封印生命"));
+            }
+        }
+
         // 英雄特性提供的额外防御值（庇护预言）：等价拆分为额外护甲 / 额外护盾 / 额外闪避，此处计入护盾额外乘区
         if (traitEffects is not null)
         {
@@ -263,6 +299,9 @@ public static class ShieldCalculator
 
         return new ShieldCalculationResult(level, BaseShieldValue, flatTotal, percentTotal, maxShield, contributions, equipmentShieldTotal, extraFactor);
     }
+
+    private static string Num(double value)
+        => (Math.Abs(value) < 1e-9 ? 0 : value).ToString("0.##", CultureInfo.InvariantCulture);
 
     private static int PointsMultiplier(string tierBadge)
     {

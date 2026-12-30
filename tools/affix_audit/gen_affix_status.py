@@ -185,7 +185,17 @@ def build_status_doc(entries: list[dict], exempt: dict[str, dict], today: str, c
         lines.append("| --- | --- | --- | --- | --- | --- |")
         for e in items:
             if status == STATUS_IMPL:
-                note = "特殊实现：槽位解锁" if e.get("SpecialExcluded") else f"参与上下文：{e.get('Via', '')}"
+                if e.get("SpecialExcluded"):
+                    special_via = e.get("Via", "")
+                    special_label = {
+                        "special-slot-unlock": "槽位解锁",
+                        "special-memory-trait-level": "追忆绑定特性等级（MemoryState.TraitLevelFlat）",
+                        "special-aura-specific": "专属光环效果（AuraEffectBonus，需 BuildAffixListBuilder 装备对应光环）",
+                        "special-passive-aura-grant": "被动光环行授予辅助（GrantedSupportAffixResolver，需 BuildAffixListBuilder 技能页被动行）",
+                    }.get(special_via, special_via)
+                    note = f"特殊实现：{special_label}"
+                else:
+                    note = f"参与上下文：{e.get('Via', '')}"
             elif status == STATUS_EXEMPT:
                 note = exempt[e["Id"]]["reason"]
             else:

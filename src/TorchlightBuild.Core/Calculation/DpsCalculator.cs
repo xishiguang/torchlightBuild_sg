@@ -136,7 +136,9 @@ public static class DpsCalculator
         int tangleAttachCount = 1,
         StatAffixContribution? tangleHarmonyContribution = null,
         double spellBurstTriggersPerSecond = 0,
-        StatusDamageProfile? statuses = null)
+        StatusDamageProfile? statuses = null,
+        double aggravationExtraPercent = 0,
+        bool isMonsterIgnited = false)
     {
         ArgumentNullException.ThrowIfNull(list);
         ArgumentNullException.ThrowIfNull(basicFlat);
@@ -299,6 +301,17 @@ public static class DpsCalculator
             double statusExtra = statuses is not null && i < statuses.ElementExtraFactors.Count ? statuses.ElementExtraFactors[i] : 1.0;
             double statusTaken = statuses is not null && i < statuses.ElementTakenFactors.Count ? statuses.ElementTakenFactors[i] : 1.0;
             double extraFactor = (i < extra.Factors.Count ? extra.Factors[i] : 1.0) * supportExtra * galeExtraFactor * harmonyFactor * attributeExtraFactor * statusExtra;
+            if (i == BasicFlatElements.Fire && isMonsterIgnited && aggravationExtraPercent > 0
+                && CoreTalentRules.HasCoreTalent(list, "真实之焰"))
+            {
+                // 核心天赋「真实之焰」：敌人被点燃时，加剧对其持续伤害额外加成的 65% 同样作用于击中火焰伤害。
+                extraFactor *= 1 + aggravationExtraPercent * 0.65 / 100.0;
+            }
+            if (CoreTalentRules.HasCoreTalent(list, "近在眉睫"))
+            {
+                // 核心天赋「近在眉睫」：按满 5 层估算，敌人受到的来自你的伤害额外 +30%。
+                extraFactor *= 1.30;
+            }
             double takenFactor = (monster is not null && i < monster.DamageTakenFactors.Count
                 ? Math.Max(0, monster.DamageTakenFactors[i])
                 : 1.0) * (curseTaken?.TakenFactor ?? 1.0) * statusTaken;

@@ -94,7 +94,9 @@ public static class SummonDamageCalculator
         double intelligence,
         double dexterity,
         BlessingSnapshot? blessings = null,
-        HeroTraitEffects? traitEffects = null)
+        HeroTraitEffects? traitEffects = null,
+        bool hasBond = false,
+        int bondStacks = 0)
     {
         if (selectedSkill is null || !SkillCalcModeRules.IsSummonOnly(selectedSkill.Id))
         {
@@ -243,6 +245,44 @@ public static class SummonDamageCalculator
             }
         }
 
+        // 纽带（2026-12-30 用户口径）：初始上限 3 层；每层 +40% 召唤物伤害、+10% 召唤物攻击/施法速度（额外 -50% 受伤不参与输出计算）。
+        int bondCap = CoreTalentRules.BondMaxStacks(list);
+        int effectiveBondStacks = CoreTalentRules.EffectiveBondStacks(list, hasBond, bondStacks);
+        if (hasBond && effectiveBondStacks > 0)
+        {
+            double bondDamage = CoreTalentRules.BondDamagePerStackPercent * effectiveBondStacks;
+            damageNormalPct += bondDamage;
+            damageContribs.Add(new StatAffixContribution(
+                "配置项", "纽带", "纽带", $"{effectiveBondStacks} 层", $"上限 {bondCap} 层", "纽带",
+                $"每层纽带 +{CoreTalentRules.BondDamagePerStackPercent:0.##}% 召唤物伤害 × {effectiveBondStacks} 层",
+                StatAffixContributionKind.Percent, bondDamage, 1, "纽带"));
+            double bondSpeed = CoreTalentRules.BondSpeedPerStackPercent * effectiveBondStacks;
+            speedNormalPct += bondSpeed;
+            speedContribs.Add(new StatAffixContribution(
+                "配置项", "纽带", "纽带", $"{effectiveBondStacks} 层", $"上限 {bondCap} 层", "纽带",
+                $"每层纽带 +{CoreTalentRules.BondSpeedPerStackPercent:0.##}% 召唤物攻击与施法速度 × {effectiveBondStacks} 层",
+                StatAffixContributionKind.Percent, bondSpeed, 1, "纽带"));
+        }
+
+        ApplyBondAffixes(
+            segments, hasBond, effectiveBondStacks, bondCap,
+            ref damageNormalPct, ref damageExtraNormalPct, ref damageExtraFactor, ref critValuePct,
+            damageContribs, extraDamageContribs, critValueContribs);
+
+        // 核心天赋「赋能」：只作用于魔灵（5 种之灵），额外 +100% 魔灵技能伤害，魔灵最大数量上限为 1。
+        bool isMagus = selectedSkill.Id.StartsWith("Summon_", StringComparison.Ordinal)
+            && selectedSkill.Id.EndsWith("_Magus", StringComparison.Ordinal);
+        bool empowerTalent = isMagus && CoreTalentRules.HasCoreTalent(list, "赋能");
+        if (empowerTalent)
+        {
+            damageExtraFactor *= 2.0;
+            damageExtraNormalPct += 100;
+            extraDamageContribs.Add(new StatAffixContribution(
+                "配置项", "核心天赋 · 赋能", "核心天赋", "魔灵", "上限 1", "赋能",
+                "魔灵最大数量上限为 1；额外 +100% 魔灵技能伤害（×2）",
+                StatAffixContributionKind.Extra, 100, 1, "赋能"));
+        }
+
         double baseFlat = minionBaseFlat + summonAddedFlat;
         double damageFactor = 1 + damageNormalPct / 100.0;
         double speedFactor = Math.Max(0, (1 + speedNormalPct / 100.0) * speedExtraFactor);
@@ -253,6 +293,7 @@ public static class SummonDamageCalculator
         double critExpectation = 1 + critChance / 100.0 * (critDamage / 100.0 - 1);
         int baseCount = Math.Max(1, def.MaxCount ?? 1);
         int count = Math.Max(1, baseCount + countBonus);
+        if (empowerTalent) count = 1;
         double dpsPerMinion = baseFlat * (skillMultiplier / 100.0) * speed * damageFactor * damageExtraFactor * critExpectation;
         double dps = dpsPerMinion * count;
 
@@ -336,6 +377,74 @@ public static class SummonDamageCalculator
         return new SummonCalculationResult(
             baseFlat, skillMultiplier, speed, damageNormalPct, damageExtraNormalPct, damageExtraFactor,
             critChance, critDamage, count, dps, rows);
+    }
+
+    private static readonly Regex BondSummonDamageRegex = new(
+        @"(?<extra>额外\s*)?(?:(?<outer>[+-])\s*)?" + NumToken + @"\s*%\s*(?:额外\s*)?召唤物伤害",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+    private static readonly Regex BondSummonCritValueRegex = new(
+        @"(?:(?<outer>[+-])\s*)?" + NumToken + @"\s*%\s*召唤物暴击值",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    private static void ApplyBondAffixes(
+        AffixStatCalculator.SegmentItem[] segments,
+        bool hasBond, int stacks, int cap,
+        ref double damageNormalPct, ref double damageExtraNormalPct, ref double damageExtraFactor, ref double critValuePct,
+        List<StatAffixContribution> damageContribs, List<StatAffixContribution> extraDamageContribs,
+        List<StatAffixContribution> critValueContribs)
+    {
+        if (!hasBond) return;
+
+        foreach (AffixStatCalculator.SegmentItem item in segments)
+        {
+            foreach (string rawLine in item.Segment.Split('\n'))
+            {
+                string line = rawLine.Trim();
+                if (line.Length == 0 || !line.Contains("纽带", StringComparison.Ordinal)) continue;
+
+                bool atCap = cap > 0 && stacks >= cap;
+                bool applies = line.Contains("拥有纽带时", StringComparison.Ordinal) && hasBond
+                    || line.Contains("纽带达到上限时", StringComparison.Ordinal) && atCap
+                    || line.Contains("每拥有 1 层纽带", StringComparison.Ordinal) && stacks > 0;
+                if (!applies) continue;
+
+                foreach (Match m in BondSummonDamageRegex.Matches(line))
+                {
+                    double v = MatchValue(m);
+                    if (v == 0) continue;
+                    bool isExtra = m.Groups["extra"].Success || line.Contains("额外", StringComparison.Ordinal);
+                    double scale = line.Contains("每拥有 1 层纽带", StringComparison.Ordinal) ? stacks : 1;
+                    var contrib = AffixStatCalculator.CreateContribution(
+                        item, isExtra ? StatAffixContributionKind.Extra : StatAffixContributionKind.Percent, v);
+                    if (isExtra)
+                    {
+                        double total = v * scale;
+                        damageExtraNormalPct += total;
+                        damageExtraFactor *= Math.Max(0, 1 + total / 100.0);
+                        extraDamageContribs.Add(contrib with { CustomLabel = line.Contains("每拥有 1 层纽带", StringComparison.Ordinal) ? $"纽带 ×{stacks} 层" : "纽带" });
+                    }
+                    else
+                    {
+                        double total = v * scale;
+                        damageNormalPct += total;
+                        damageContribs.Add(contrib with { CustomLabel = line.Contains("每拥有 1 层纽带", StringComparison.Ordinal) ? $"纽带 ×{stacks} 层" : "纽带" });
+                    }
+                }
+
+                if (line.Contains("每拥有 1 层纽带", StringComparison.Ordinal))
+                {
+                    foreach (Match m in BondSummonCritValueRegex.Matches(line))
+                    {
+                        double v = MatchValue(m);
+                        if (v == 0) continue;
+                        double total = v * stacks;
+                        critValuePct += total;
+                        critValueContribs.Add(AffixStatCalculator.CreateContribution(
+                            item, StatAffixContributionKind.Percent, v) with { CustomLabel = $"纽带 ×{stacks} 层" });
+                    }
+                }
+            }
+        }
     }
 
     private static bool TypeMatches(string type, SummonMinionDefinition def)

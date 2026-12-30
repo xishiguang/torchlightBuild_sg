@@ -1,4 +1,5 @@
 using TorchlightBuild.Core;
+using TorchlightBuild.Core.Items;
 using TorchlightBuild.Core.Memories;
 
 namespace TorchlightBuild.Core.Calculation;
@@ -39,7 +40,8 @@ public static class SurvivalCalculator
         double armor = Math.Max(0, (state.Armor + memory.ArmorFlat) * (1.0 + memory.ArmorIncreasedPercent / 100.0));
         double armorRaw = ArmorFormula.PlayerReduction(armor, enemyLevel);
         double armorPhysical = Math.Min(armorRaw, GameConstants.ArmorDamageReductionCap);
-        double armorNonPhysical = Math.Min(armorRaw * GameConstants.ArmorNonPhysicalEffectiveness, GameConstants.ArmorDamageReductionCap);
+        double armorNonPhysEffectiveness = CoreTalentRules.ArmorNonPhysicalEffectiveness(BuildAffixListBuilder.Build(state));
+        double armorNonPhysical = Math.Min(armorRaw * armorNonPhysEffectiveness, GameConstants.ArmorDamageReductionCap);
 
         // ---------- 抗性 ----------
         double resistanceCap = Math.Clamp(

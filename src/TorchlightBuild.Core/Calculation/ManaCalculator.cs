@@ -88,13 +88,19 @@ public static class ManaCalculator
         RegexOptions.Compiled | RegexOptions.CultureInvariant,
         TimeSpan.FromSeconds(1));
 
+    // 「每 6 点智慧， +1 点魔力」：每 step 点智慧提供 gain 点固定魔力
+    private static readonly Regex ManaPerIntelligencePattern = new(
+        @"每\s*(?<step>\d+(?:\.\d+)?)\s*点智慧\s*[，,]?\s*\+?\s*(?<gain>\d+(?:\.\d+)?)\s*点魔力",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant,
+        TimeSpan.FromSeconds(1));
+
     public static ManaCalculationResult Calculate(BuildState state)
     {
         ArgumentNullException.ThrowIfNull(state);
-        return Calculate(state.Level, BuildAffixListBuilder.Build(state));
+        return Calculate(state.Level, BuildAffixListBuilder.Build(state), state.Intelligence);
     }
 
-    public static ManaCalculationResult Calculate(int level, BuildAffixList affixList)
+    public static ManaCalculationResult Calculate(int level, BuildAffixList affixList, double intelligence = 0)
     {
         ArgumentNullException.ThrowIfNull(affixList);
 
@@ -140,6 +146,30 @@ public static class ManaCalculator
                             AffixName: line.Name,
                             Text: line.Text,
                             Kind: !isPercent ? ManaAffixKind.Flat : IsExtraMatch(segment, match) ? ManaAffixKind.Extra : ManaAffixKind.Percent,
+                            Value: value,
+                            Multiplier: multiplier));
+                    }
+
+                    foreach (Match match in ManaPerIntelligencePattern.Matches(segment))
+                    {
+                        if (!double.TryParse(match.Groups["step"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double step)
+                            || !double.TryParse(match.Groups["gain"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double gain)
+                            || step <= 0 || gain <= 0 || intelligence <= 0)
+                        {
+                            continue;
+                        }
+
+                        double value = Math.Floor(intelligence / step) * gain;
+                        if (value <= 0) continue;
+                        contributions.Add(new ManaAffixContribution(
+                            SourceTab: group.SourceTab,
+                            ItemTitle: group.ItemTitle,
+                            SourceBadge: group.SourceBadge,
+                            SlotLabel: line.SlotLabel,
+                            TierBadge: line.TierBadge,
+                            AffixName: line.Name,
+                            Text: line.Text,
+                            Kind: ManaAffixKind.Flat,
                             Value: value,
                             Multiplier: multiplier));
                     }

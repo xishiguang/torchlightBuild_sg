@@ -71,7 +71,7 @@
                             </Grid.ColumnDefinitions>
 
                             <!-- 聚能祝福 -->
-                            <StackPanel Grid.Column="0">
+                            <StackPanel Grid.Column="0" Background="Transparent" MouseLeftButtonDown="OnCheckBoxRowClick">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <CheckBox IsChecked="{Binding EnableFocusBlessing, Mode=TwoWay}"
                                               Cursor="Hand" VerticalAlignment="Center"
@@ -90,7 +90,7 @@
                             </StackPanel>
 
                             <!-- 坚韧祝福 -->
-                            <StackPanel Grid.Column="1">
+                            <StackPanel Grid.Column="1" Background="Transparent" MouseLeftButtonDown="OnCheckBoxRowClick">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <CheckBox IsChecked="{Binding EnableTenacityBlessing, Mode=TwoWay}"
                                               Cursor="Hand" VerticalAlignment="Center"
@@ -109,7 +109,7 @@
                             </StackPanel>
 
                             <!-- 灵动祝福 -->
-                            <StackPanel Grid.Column="2">
+                            <StackPanel Grid.Column="2" Background="Transparent" MouseLeftButtonDown="OnCheckBoxRowClick">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <CheckBox IsChecked="{Binding EnableAgilityBlessing, Mode=TwoWay}"
                                               Cursor="Hand" VerticalAlignment="Center"
@@ -138,7 +138,7 @@
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
 
-                            <StackPanel Grid.Column="0">
+                            <StackPanel Grid.Column="0" Background="Transparent" MouseLeftButtonDown="OnCheckBoxRowClick">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <CheckBox IsChecked="{Binding EnableDamageLuck, Mode=TwoWay}"
                                               IsEnabled="{Binding CanEditDamageLuck}"
@@ -153,7 +153,7 @@
                                            TextWrapping="Wrap" Margin="0,6,0,0" />
                             </StackPanel>
 
-                            <StackPanel Grid.Column="2">
+                            <StackPanel Grid.Column="2" Background="Transparent" MouseLeftButtonDown="OnCheckBoxRowClick">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <CheckBox IsChecked="{Binding EnableDamageSuperLucky, Mode=TwoWay}"
                                               IsEnabled="{Binding CanEditDamageSuperLucky}"
@@ -312,6 +312,7 @@
                                    Visibility="{Binding ShowNoHeroVariables, Converter={StaticResource BoolToVisibility}}" />
                                 <Border Background="{StaticResource Brush.PanelInset}" BorderBrush="{StaticResource Brush.Border}"
                                         BorderThickness="1" CornerRadius="5" Padding="14,12" Margin="0,0,0,12"
+                                        MouseLeftButtonDown="OnCheckBoxRowClick"
                                         Visibility="{Binding ShowDivineGiftVariables, Converter={StaticResource BoolToVisibility}}">
                                     <StackPanel>
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -336,6 +337,7 @@
                                 </Border>
                                 <Border Background="{StaticResource Brush.PanelInset}" BorderBrush="{StaticResource Brush.Border}"
                                         BorderThickness="1" CornerRadius="5" Padding="14,12" Margin="0,0,0,12"
+                                        MouseLeftButtonDown="OnCheckBoxRowClick"
                                         Visibility="{Binding ShowHeatVariables, Converter={StaticResource BoolToVisibility}}">
                                     <StackPanel>
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -413,7 +415,8 @@
 
                     <!-- 怪物是否被冰结：勾选后按冰结值计算冰结增伤（仅冰霜元素） -->
                     <Border Background="{StaticResource Brush.PanelInset}" BorderBrush="{StaticResource Brush.Border}"
-                            BorderThickness="1" CornerRadius="5" Padding="14,12" Margin="0,10,0,0">
+                            BorderThickness="1" CornerRadius="5" Padding="14,12" Margin="0,10,0,0"
+                            MouseLeftButtonDown="OnCheckBoxRowClick">
                         <StackPanel>
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <CheckBox IsChecked="{Binding IsMonsterFrostbitten, Mode=TwoWay}"
@@ -433,7 +436,8 @@
 
                     <!-- 怪物是否被麻痹：勾选后按麻痹层数与麻痹效果计算受到的闪电伤害额外增加（仅闪电元素） -->
                     <Border Background="{StaticResource Brush.PanelInset}" BorderBrush="{StaticResource Brush.Border}"
-                            BorderThickness="1" CornerRadius="5" Padding="14,12" Margin="0,10,0,0">
+                            BorderThickness="1" CornerRadius="5" Padding="14,12" Margin="0,10,0,0"
+                            MouseLeftButtonDown="OnCheckBoxRowClick">
                         <StackPanel>
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <CheckBox IsChecked="{Binding IsMonsterParalyzed, Mode=TwoWay}"
@@ -457,6 +461,22 @@
                                        Foreground="{StaticResource Brush.TextSecondary}" Margin="0,8,0,0"
                                        TextWrapping="Wrap" />
                         </StackPanel>
+                    </Border>
+
+                    <!-- 怪物被点燃 / 创伤 / 凋零（配置项，用于真实之焰 / 卑劣等核心天赋） -->
+                    <Border Background="{StaticResource Brush.PanelInset}" BorderBrush="{StaticResource Brush.Border}"
+                            BorderThickness="1" CornerRadius="5" Padding="14,12" Margin="0,10,0,0">
+                        <WrapPanel VerticalAlignment="Center">
+                            <CheckBox IsChecked="{Binding IsMonsterIgnited, Mode=TwoWay}" Margin="0,3,16,3"
+                                      Content="怪物被点燃" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}"
+                                      AutomationProperties.Name="怪物被点燃勾选" />
+                            <CheckBox IsChecked="{Binding IsMonsterTrauma, Mode=TwoWay}" Margin="0,3,16,3"
+                                      Content="怪物被创伤" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}"
+                                      AutomationProperties.Name="怪物被创伤勾选" />
+                            <CheckBox IsChecked="{Binding IsMonsterWithered, Mode=TwoWay}" Margin="0,3,16,3"
+                                      Content="怪物被凋零" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}"
+                                      AutomationProperties.Name="怪物被凋零勾选" />
+                        </WrapPanel>
                     </Border>
 
                     <!-- 编年史怪物状态：默认满层，受对应状态效果 / 控制类状态效果词缀放大 -->
@@ -494,6 +514,44 @@
                     </Border>
 
                 </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource CardStyle}" Padding="20,16" Margin="0,14,0,0">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,10">
+                            <Border Width="4" Height="15" CornerRadius="2" Background="{StaticResource Brush.Accent}" Margin="0,0,9,0" />
+                            <TextBlock Text="资源与纽带配置" FontSize="16" FontWeight="Bold" Foreground="{StaticResource Brush.TitleGold}" />
+                        </StackPanel>
+                        <WrapPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,4,18,4" VerticalAlignment="Center">
+                                <TextBlock Text="最近消耗魔力" FontSize="13" Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
+                                <TextBox Style="{StaticResource ConfigNumberBoxStyle}" Width="72" Margin="8,0,0,0"
+                                         Text="{Binding RecentManaConsumedText, UpdateSourceTrigger=PropertyChanged}"
+                                         LostFocus="OnConfigInputLostFocus" AutomationProperties.Name="最近消耗魔力输入框" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,4,18,4" VerticalAlignment="Center">
+                                <TextBlock Text="已封印魔力" FontSize="13" Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
+                                <TextBox Style="{StaticResource ConfigNumberBoxStyle}" Width="72" Margin="8,0,0,0"
+                                         Text="{Binding SealedManaText, UpdateSourceTrigger=PropertyChanged}"
+                                         LostFocus="OnConfigInputLostFocus" AutomationProperties.Name="已封印魔力输入框" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,4,18,4" VerticalAlignment="Center">
+                                <TextBlock Text="已封印生命" FontSize="13" Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
+                                <TextBox Style="{StaticResource ConfigNumberBoxStyle}" Width="72" Margin="8,0,0,0"
+                                         Text="{Binding SealedLifeText, UpdateSourceTrigger=PropertyChanged}"
+                                         LostFocus="OnConfigInputLostFocus" AutomationProperties.Name="已封印生命输入框" />
+                            </StackPanel>
+                            <CheckBox IsChecked="{Binding HasBond, Mode=TwoWay}" Content="拥有纽带" Margin="0,4,12,4"
+                                      FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}"
+                                      AutomationProperties.Name="拥有纽带勾选" />
+                            <StackPanel Orientation="Horizontal" Margin="0,4,0,4" VerticalAlignment="Center">
+                                <TextBlock Text="纽带层数" FontSize="13" Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
+                                <TextBox Style="{StaticResource ConfigNumberBoxStyle}" Width="54" Margin="8,0,0,0"
+                                         Text="{Binding BondStacksText, UpdateSourceTrigger=PropertyChanged}"
+                                         LostFocus="OnConfigInputLostFocus" AutomationProperties.Name="纽带层数输入框" />
+                            </StackPanel>
+                        </WrapPanel>
+                    </StackPanel>
                 </Border>
             </StackPanel>
         </Grid>

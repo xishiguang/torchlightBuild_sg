@@ -164,7 +164,8 @@ public static class BasicFlatDamageCalculator
     public static BasicFlatDamageResult Calculate(
         BuildAffixList list, Skill? selectedSkill, int skillLevel, AttackWeaponSnapshot? weaponSnapshot,
         DamageLuckState? luck = null, AttackWeaponSnapshot? offhandWeaponSnapshot = null,
-        BlessingSnapshot? blessings = null, HeroTraitEffects? traitEffects = null)
+        BlessingSnapshot? blessings = null, HeroTraitEffects? traitEffects = null,
+        double focusConvertedPhysicalFlat = 0)
     {
         ArgumentNullException.ThrowIfNull(list);
 
@@ -183,6 +184,19 @@ public static class BasicFlatDamageCalculator
         {
             addedContribsAttack[i] = new List<StatAffixContribution>();
             addedContribsSpell[i] = new List<StatAffixContribution>();
+        }
+
+        if (focusConvertedPhysicalFlat > 0)
+        {
+            // 核心天赋「聚气凝神」：聚能祝福基础效果转换为攻击和法术附加物理点伤（每层 1% 最大魔力）。
+            addedAttack[BasicFlatElements.Physical] += focusConvertedPhysicalFlat;
+            addedSpell[BasicFlatElements.Physical] += focusConvertedPhysicalFlat;
+            var c = new StatAffixContribution(
+                "配置项", "核心天赋 · 聚气凝神", "核心天赋", "聚能祝福", $"{blessings?.FocusStacks ?? 0} 层",
+                "聚气凝神", $"攻击和法术附加等同于每层 1% 最大魔力的物理伤害（{FormatNum(focusConvertedPhysicalFlat)} 点）",
+                StatAffixContributionKind.BaseDamage, focusConvertedPhysicalFlat, 1, "聚气凝神");
+            addedContribsAttack[BasicFlatElements.Physical].Add(c);
+            addedContribsSpell[BasicFlatElements.Physical].Add(c);
         }
 
         var conversions = new List<ConversionEntry>();
@@ -372,13 +386,34 @@ public static class BasicFlatDamageCalculator
                 }
 
                 ComputeWeaponBase(offhandWeaponSnapshot, offhandBase, offhandRows, luck, out string offhandName);
-                for (int i = 0; i < BasicFlatElements.Count; i++)
+                if (CoreTalentRules.HasCoreTalent(list, "合力"))
                 {
-                    weaponBase[i] = (weaponBase[i] + offhandBase[i]) / 2.0;
-                    weaponBaseRows[i].AddRange(offhandRows[i]);
-                }
+                    // 核心天赋「合力」：双持时副手不参与攻击，主手最终点伤 + 副手基础伤害 × 60%；
+                    // 该 60% 附加在主手局部「该装备」加成之后，不再被主手局部词缀放大。
+                    for (int i = 0; i < BasicFlatElements.Count; i++)
+                    {
+                        double bonus = offhandBase[i] * 0.60;
+                        if (bonus > 0)
+                        {
+                            weaponBase[i] += bonus;
+                            weaponBaseRows[i].Add(new BasicFlatSourceRow(
+                                "核心天赋", "合力", "核心天赋", "副手武器", $"{offhandName} 基础伤害 × 60%",
+                                $"副手基础 {FormatNum(offhandBase[i])} × 60% = {FormatNum(bonus)}"));
+                        }
+                    }
 
-                weaponName = $"{weaponName} + {offhandName}（双持平均）";
+                    weaponName = $"{weaponName} + {offhandName}（合力·副手60%）";
+                }
+                else
+                {
+                    for (int i = 0; i < BasicFlatElements.Count; i++)
+                    {
+                        weaponBase[i] = (weaponBase[i] + offhandBase[i]) / 2.0;
+                        weaponBaseRows[i].AddRange(offhandRows[i]);
+                    }
+
+                    weaponName = $"{weaponName} + {offhandName}（双持平均）";
+                }
             }
         }
 

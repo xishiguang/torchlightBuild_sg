@@ -152,18 +152,26 @@ public static class MonsterMitigationCalculator
             GameConstants.ArmorDamageReductionCap * 100.0,
             ArmorFormula.MonsterReduction(armor) * 100.0);
         double physArmorRed = Math.Min(GameConstants.ArmorDamageReductionCap * 100.0, rawArmorReductionPercent - armorPenPercent);
-        double nonPhysArmorRed = Math.Min(GameConstants.ArmorDamageReductionCap * 100.0, rawArmorReductionPercent * GameConstants.ArmorNonPhysicalEffectiveness - armorPenPercent);
+        double nonPhysEffectiveness = CoreTalentRules.ArmorNonPhysicalEffectiveness(list);
+        double nonPhysArmorRed = Math.Min(GameConstants.ArmorDamageReductionCap * 100.0, rawArmorReductionPercent * nonPhysEffectiveness - armorPenPercent);
 
         var resPenValues = new double[BasicFlatElements.Count];
         var effRes = new double[BasicFlatElements.Count];
         var taken = new double[BasicFlatElements.Count];
         var resPenLists = new IReadOnlyList<StatAffixContribution>[BasicFlatElements.Count];
 
+        bool fireResistanceFixedZero = CoreTalentRules.HasCoreTalent(list, "火上浇油");
         for (int i = 0; i < BasicFlatElements.Count; i++)
         {
             resPenLists[i] = resPenContribs[i];
             resPenValues[i] = i == BasicFlatElements.Physical ? 0 : Sum(resPenContribs[i]);
             effRes[i] = i == BasicFlatElements.Physical ? 0 : baseRes - resPenValues[i];
+            if (fireResistanceFixedZero && i == BasicFlatElements.Fire)
+            {
+                // 核心天赋「火上浇油」：周围 10 米内敌人火焰抗性固定为 0，不再承受抗性下降 / 穿透词缀。
+                resPenValues[i] = 0;
+                effRes[i] = 0;
+            }
             if (i == BasicFlatElements.Physical)
             {
                 taken[i] = Math.Max(0, 1.0 - physArmorRed / 100.0);

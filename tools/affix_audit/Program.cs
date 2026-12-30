@@ -3,6 +3,7 @@ using System.Text.Json;
 using TorchlightBuild.Core;
 using TorchlightBuild.Core.Calculation;
 using TorchlightBuild.Core.Divinities;
+using TorchlightBuild.Core.Equipment;
 using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Items;
 using TorchlightBuild.Core.Memories;
@@ -78,6 +79,19 @@ var heroLethal = BuildHero("Lethal_Flash");
 var heroZealot = BuildHero("Zealot_of_War");
 var heroWind = BuildHero("Wind_Stalker");
 
+// 部位限定防御词缀（T-10）审计用装备分组：为「从胸甲 / 从头盔 / 从盾牌 / 从所有防具获得」提供目标装备与基础防御值。
+static BuildAffixGroup ExtraEquipGroup(string badge, string title, string subtitle, EquipmentCategory category, params string[] texts)
+{
+    var lines = texts.Select(t => new BuildAffixLine("词条", "", "固定测试", t, IsEmpty: false)).ToArray();
+    return new BuildAffixGroup("装备", badge, title, subtitle, "#FFFFFF", lines) { Category = category };
+}
+var extraChestGroup = ExtraEquipGroup("胸甲", "胸甲 · 测试胸甲", "胸甲", EquipmentCategory.Chest,
+    "+100 该装备护甲值", "+100 该装备闪避值", "+100 该装备护盾");
+var extraHelmetGroup = ExtraEquipGroup("头盔", "头盔 · 测试头盔", "头盔", EquipmentCategory.Head,
+    "+100 该装备护甲值", "+100 该装备闪避值", "+100 该装备护盾");
+var extraShieldGroup = ExtraEquipGroup("武器2", "武器2 · 测试盾牌", "盾牌", EquipmentCategory.Shield,
+    "+100 该装备护甲值", "+100 该装备闪避值", "+100 该装备护盾");
+
 string localItem = "武器1 · 测试武器";
 string localFireItem = "武器1 · 测试法杖";
 
@@ -135,12 +149,47 @@ var contexts = new List<Ctx>
     Ctx.Make("p1-skilllevel-row0-core", chromatic, "装备", "武器1", localItem, "T1", row: 0, w: wFire, hasCurse: true),
     Ctx.Make("p1-skill-tab-skilllevel", chromatic, "技能", "辅助", "辅助", "Lv.20", row: 0, w: wFire, supports: supportsSample),
     Ctx.Make("p2-dot-skill", dotSkill, "天赋", "中型天赋", "异能者", "3/3 点", w: wDot, calcMode: DamageCalcMode.Dot),
-    Ctx.Make("p2-dot-status-all", dotSkill, "装备", "武器1", "武器1 · 武器1", "T1", w: wDot, statuses: allStatuses, bl: blessings4, calcMode: DamageCalcMode.Dot),
+    Ctx.Make("p2-dot-status-all", dotSkill, "装备", "武器1", "武器1 · 武器1", "T1", w: wDot, statuses: allStatuses, bl: blessings4, calcMode: DamageCalcMode.Dot,
+        extraLines: new[] { "造成持续伤害时，收割 0.5 秒持续伤害" }),
+    // 异常伤害专项：持续模式下携带三类异常基础点伤，使「异常伤害 / 额外异常伤害 / 异常伤害加深」可被检测。
+    Ctx.Make("p2-dot-anomaly", dotSkill, "天赋", "中型天赋", "异能者", "3/3 点", w: wDot, calcMode: DamageCalcMode.Dot,
+        statuses: new StatusConfig(MonsterIgnited: true, MonsterTrauma: true, MonsterWithered: true),
+        extraLines: new[] { "附加 100 - 100 基础点燃伤害", "附加 100 - 100 基础创伤伤害", "附加 100 - 100 基础凋零伤害", "造成持续伤害时，收割 0.5 秒持续伤害" }),
     Ctx.Make("p2-status-all-chromatic", chromatic, "装备", "武器1", localItem, "T1", w: wFire, statuses: allStatuses, bl: blessings4, armor: 8000, res: 60, frost: true, para: true, lucky: true, stationary: true, near: true, hasCurse: true),
     // 召唤物模式专项（T-04/T-05）：召唤机械警卫（智械）与召唤火焰之灵（魔灵 / 火焰）
     Ctx.Make("p2-summon-machine-guard", summonSkill, "装备", "武器1", localItem, "T1", w: wPhys, bl: blessings4, calcMode: DamageCalcMode.Summon),
     Ctx.Make("p2-summon-fire-magus", fireMagus, "装备", "武器1", localItem, "T1", w: wPhys, bl: blessings4, calcMode: DamageCalcMode.Summon),
     Ctx.Make("p2-summon-fire-magus-status-all", fireMagus, "装备", "武器1", localItem, "T1", w: wPhys, statuses: allStatuses, bl: blessings4, calcMode: DamageCalcMode.Summon),
+    // 免疫专项：携带 +100% 腐蚀抗性，使「每有 1% 有效腐蚀抗性，+1% 几率避免元素异常状态」等抗性换算词缀可被检测。
+    Ctx.Make("p2-immunity-erosion-res", chromatic, "装备", "武器1", localItem, "T1", w: wFire,
+        extraLines: new[] { "+100% 腐蚀抗性" }),
+    // 纠缠专项（2026-12-30）：所选技能被「法术纠缠」辅助 → 纠缠技能，适配「纠缠伤害 / 纠缠伤害加深」词缀。
+    Ctx.Make("p1-tangle-supported", chromatic, "装备", "武器1", localItem, "T1", w: wFire,
+        supports: supportsSample.Concat(new[] { (Req("Spell_Tangle"), 20) }).ToList()),
+    // 部位限定审计专项（T-10）：分别携带胸甲 / 头盔 / 盾牌目标装备（含该装备基础防御值）
+    Ctx.Make("p3-slot-chest", chromatic, "天赋", "中型天赋", "测试天赋", "T1", w: wFire,
+        extraGroups: new[] { extraChestGroup }),
+    Ctx.Make("p3-slot-helmet", chromatic, "天赋", "中型天赋", "测试天赋", "T1", w: wFire,
+        extraGroups: new[] { extraHelmetGroup }),
+    Ctx.Make("p3-slot-shield", chromatic, "装备", "武器2", "武器2 · 测试盾牌", "T1", w: wPhys,
+        extraGroups: new[] { extraShieldGroup }),
+    // 核心天赋专项上下文（2026-12-30）
+    Ctx.Make("p1-bond", summonSkill, "装备", "武器1", localItem, "T1", w: wPhys, bl: blessings4,
+        calcMode: DamageCalcMode.Summon, hasBond: true, bondStacks: 4),
+    Ctx.Make("p2-resources", chromatic, "装备", "武器1", localItem, "T1", w: wFire,
+        recentManaConsumed: 100, sealedMana: 1000, sealedLife: 1000),
+    Ctx.Make("p2-recovery", chromatic, "装备", "武器1", localItem, "T1", w: wFire,
+        extraLines: new[] { "+10% 生命返还", "+10% 护盾返还" }),
+    Ctx.Make("p2-elixir", chromatic, "装备", "武器1", localItem, "T1", w: wFire,
+        elixirSkills: new[] { new ElixirRegenSkillSnapshot("Life_Tonic", "生命药水", 20, Req("Life_Tonic").TextAt(20)) }),
+    Ctx.Make("p1-true-flame", fireSpell, "装备", "武器1", localItem, "T1", w: wFire,
+        statuses: new StatusConfig(MonsterIgnited: true), extraLines: new[] { "+100 每秒施加加剧值" }),
+    Ctx.Make("p1-curse-omen", chromatic, "装备", "武器1", localItem, "T1", w: wFire,
+        extraLines: new[] { "对被诅咒的敌人，+30% 伤害" }),
+    Ctx.Make("p1-gale-wind", chromatic, "装备", "武器1", localItem, "T1", w: wFire,
+        extraLines: new[] { "+50% 投射物速度" }),
+    Ctx.Make("p2-armor", chromatic, "装备", "武器1", localItem, "T1", w: wFire,
+        extraLines: new[] { "+5000 护甲值" }),
 };
 
 // 标签技能等级：防护 / 激发 / 贯注 / 魔灵 / 灵药 / 战吼 / 哨卫 / 智械 / 被动（+N XX技能等级 类词缀）
@@ -159,11 +208,38 @@ var slotUnlockIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
 {
     "memory_revival.500101600", "memory_revival.500101601", "memory_revival.500101700", "memory_revival.500101701", "memory_revival.500101800", "memory_revival.500101801",
 };
+// 「+2 英雄特性等级」是追忆固有词条：实际生效链路为 MemoryState.TraitLevelFlat → BuildState.TraitRankFor
+// （按追忆槽位绑定对应特性加等级），不是把文本放进 BuildAffixList 就能触发的通用词缀；
+// 审计时按「特殊实现」登记（对应测试 HeroTraitLevelAffixTests 已固化）。
+var memoryTraitLevelIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+{
+    "memory.origin.inherent.trait-level", "memory.discipline.inherent.trait-level", "memory.progress.inherent.trait-level",
+};
+// 依赖 BuildAffixListBuilder（BuildState → 技能页 / 装备页分组）才能观测的实现：
+// - 专属光环效果「X% AA光环效果」：需 BuildSkillGroups 把效果放大到对应已装备光环技能行；
+// - 被动光环行授予辅助（无首之冕）：需 BuildSkillGroups 对被动行合并词缀授予辅助并放大光环效果。
+// 手工单分组词缀列表无法触发这些链路，按「特殊实现」登记（AuraEffectBonusTests / GrantedSupportAffixTests 已固化）。
+var builderDependentSpecialIds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+{
+    ["equipment.belt.corrosion.60062311"] = "special-aura-specific",
+    ["equipment.belt.corrosion.60062312"] = "special-aura-specific",
+    ["equipment.belt.corrosion.60062316"] = "special-aura-specific",
+    ["equipment.belt.corrosion.60062317"] = "special-aura-specific",
+    ["legendary.decaying-blessing.51527431"] = "special-aura-specific",
+    ["legendary.headless-crown.51425031"] = "special-passive-aura-grant",
+    ["legendary.headless-crown.51425041"] = "special-passive-aura-grant",
+};
 
 string[] baselines = contexts.Select(c =>
 {
-    var g0 = new BuildAffixGroup(c.SourceTab, c.Badge, c.ItemTitle, "", "#FFFFFF", Array.Empty<BuildAffixLine>());
-    return c.Compute(new BuildAffixList(new[] { g0 }, new[] { new BuildAffixTab(c.SourceTab, new[] { g0 }) }, 1, 0, 0));
+    var extraLines = (c.ExtraLines ?? Array.Empty<string>())
+        .Select(t => new BuildAffixLine("词条", "", "固定测试", t, IsEmpty: false))
+        .ToArray();
+    var g0 = new BuildAffixGroup(c.SourceTab, c.Badge, c.ItemTitle, "", "#FFFFFF", extraLines);
+    var groups = new List<BuildAffixGroup>();
+    if (c.ExtraGroups is { Count: > 0 }) groups.AddRange(c.ExtraGroups);
+    groups.Add(g0);
+    return c.Compute(new BuildAffixList(groups, new[] { new BuildAffixTab(c.SourceTab, groups) }, groups.Count, extraLines.Length, 0));
 }).ToArray();
 
 var catalog = AffixCatalogBuilder.Build().ToList();
@@ -178,6 +254,16 @@ Parallel.For(0, catalog.Count, new ParallelOptions { MaxDegreeOfParallelism = En
         results[i] = new EntryResult(i, e.Id, e.Name, e.Library, e.Category, e.TierText, e.EffectText, e.IsExtra, e.Tags, true, "special-slot-unlock", true);
         return;
     }
+    if (memoryTraitLevelIds.Contains(e.Id))
+    {
+        results[i] = new EntryResult(i, e.Id, e.Name, e.Library, e.Category, e.TierText, e.EffectText, e.IsExtra, e.Tags, true, "special-memory-trait-level", true);
+        return;
+    }
+    if (builderDependentSpecialIds.TryGetValue(e.Id, out string? specialVia))
+    {
+        results[i] = new EntryResult(i, e.Id, e.Name, e.Library, e.Category, e.TierText, e.EffectText, e.IsExtra, e.Tags, true, specialVia, true);
+        return;
+    }
     var lines = e.EffectText.Split('\n', StringSplitOptions.RemoveEmptyEntries)
         .Select(l => new BuildAffixLine("词条", "", e.Name, l.Trim(), IsEmpty: false))
         .Where(l => l.Text.Length > 0)
@@ -188,8 +274,14 @@ Parallel.For(0, catalog.Count, new ParallelOptions { MaxDegreeOfParallelism = En
     {
         var ctx = contexts[c];
         var ctxLines = lines.Select(l => l with { TierBadge = ctx.TierBadge }).ToList();
+        if (ctx.ExtraLines is { Count: > 0 })
+        {
+            ctxLines.AddRange(ctx.ExtraLines.Select(t => new BuildAffixLine("词条", "", "固定测试", t, IsEmpty: false)));
+        }
         var g = new BuildAffixGroup(ctx.SourceTab, ctx.Badge, ctx.ItemTitle, "", "#FFFFFF", ctxLines);
-        var list = new BuildAffixList(new[] { g }, new[] { new BuildAffixTab(ctx.SourceTab, new[] { g }) }, 1, ctxLines.Count, 0);
+        var ctxGroups = new List<BuildAffixGroup> { g };
+        if (ctx.ExtraGroups is { Count: > 0 }) ctxGroups.AddRange(ctx.ExtraGroups);
+        var list = new BuildAffixList(ctxGroups, new[] { new BuildAffixTab(ctx.SourceTab, ctxGroups) }, ctxGroups.Count, ctxLines.Count, 0);
         if (ctx.Compute(list) != baselines[c])
         {
             results[i] = new EntryResult(i, e.Id, e.Name, e.Library, e.Category, e.TierText, e.EffectText, e.IsExtra, e.Tags, true, ctx.Name, false);
@@ -266,7 +358,11 @@ sealed record Ctx(
     bool Frost, bool Para, int ParaStacks, bool Lucky, bool SuperLucky, SpecialSkillDefinition? Special,
     bool Stationary, bool Near, bool HasCurse, string SourceTab, string Badge, string ItemTitle, string TierBadge,
     IReadOnlyList<(Skill Support, int Level)>? Supports = null, StatusConfig? Statuses = null,
-    DamageCalcMode CalcMode = DamageCalcMode.Hit)
+    DamageCalcMode CalcMode = DamageCalcMode.Hit, IReadOnlyList<string>? ExtraLines = null,
+    IReadOnlyList<BuildAffixGroup>? ExtraGroups = null,
+    double RecentManaConsumed = 0, double SealedMana = 0, double SealedLife = 0,
+    bool HasBond = false, int BondStacks = 0,
+    IReadOnlyList<ElixirRegenSkillSnapshot>? ElixirSkills = null)
 {
     private static readonly JsonSerializerOptions Opt = new();
 
@@ -275,8 +371,12 @@ sealed record Ctx(
         BlessingSnapshot? bl = null, double armor = GameConstants.DefaultMonsterArmor, double res = GameConstants.DefaultMonsterResistancePercent,
         SkillHitMode mode = SkillHitMode.OneProjectile, bool frost = false, bool para = false, int paraStacks = 10, bool lucky = false, bool superLucky = false,
         SpecialSkillDefinition? special = null, bool stationary = false, bool near = true, bool hasCurse = false, IReadOnlyList<(Skill, int)>? supports = null,
-        StatusConfig? statuses = null, DamageCalcMode calcMode = DamageCalcMode.Hit)
-        => new(name, sk, 20, row, w, ow, hero, bl, armor, res, mode, frost, para, paraStacks, lucky, superLucky, special, stationary, near, hasCurse, tab, badge, item, tier, supports, statuses, calcMode);
+        StatusConfig? statuses = null, DamageCalcMode calcMode = DamageCalcMode.Hit, IReadOnlyList<string>? extraLines = null,
+        IReadOnlyList<BuildAffixGroup>? extraGroups = null,
+        double recentManaConsumed = 0, double sealedMana = 0, double sealedLife = 0,
+        bool hasBond = false, int bondStacks = 0,
+        IReadOnlyList<ElixirRegenSkillSnapshot>? elixirSkills = null)
+        => new(name, sk, 20, row, w, ow, hero, bl, armor, res, mode, frost, para, paraStacks, lucky, superLucky, special, stationary, near, hasCurse, tab, badge, item, tier, supports, statuses, calcMode, extraLines, extraGroups, recentManaConsumed, sealedMana, sealedLife, hasBond, bondStacks, elixirSkills);
 
     public string Compute(BuildAffixList list)
     {
@@ -301,7 +401,13 @@ sealed record Ctx(
             IsStationary: Stationary, IsNearEnemyCombat: Near, HasActiveCurseSkill: HasCurse,
             SpellBurstTriggersPerSecond: 5,
             Statuses: Statuses,
-            CalcMode: CalcMode));
+            CalcMode: CalcMode,
+            RecentManaConsumed: RecentManaConsumed,
+            SealedMana: SealedMana,
+            SealedLife: SealedLife,
+            HasBond: HasBond,
+            BondStacks: BondStacks,
+            ElixirSkills: ElixirSkills));
         return JsonSerializer.Serialize(new
         {
             R = r with { AffixList = BuildAffixList.Empty },

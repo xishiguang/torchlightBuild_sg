@@ -157,7 +157,8 @@ public static class SurvivalValueCalculator
         double armor = armorValue > 0 && !double.IsNaN(armorValue) ? armorValue : 0;
         double armorRaw = ArmorFormula.PlayerReduction(armor, DefaultEnemyLevel);
         double armorPhysPct = Math.Min(armorRaw, GameConstants.ArmorDamageReductionCap) * 100.0;
-        double armorNonPhysPct = Math.Min(armorRaw * GameConstants.ArmorNonPhysicalEffectiveness, GameConstants.ArmorDamageReductionCap) * 100.0;
+        double armorNonPhysEffectiveness = CoreTalentRules.ArmorNonPhysicalEffectiveness(affixList);
+        double armorNonPhysPct = Math.Min(armorRaw * armorNonPhysEffectiveness, GameConstants.ArmorDamageReductionCap) * 100.0;
 
         var resPct = new Dictionary<SurvivalDamageElement, double>
         {

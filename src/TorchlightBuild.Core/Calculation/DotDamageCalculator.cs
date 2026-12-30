@@ -114,6 +114,16 @@ public static class DotDamageCalculator
         @"(?:(?<outer>[+-])\s*)?" + NumToken + @"\s*(?<pct>%)\s*(?<label>(?<elem>" + DotElementLabel + @")?持续伤害)(?![\u4e00-\u9fff])",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
+    // 异常伤害专属：「+9% 异常伤害」「额外 +25% 异常伤害」「额外 +30% 攻击造成的异常伤害」「+(78-85)% 异常伤害加深」
+    private static readonly Regex AnomalyDamageBonusRegex = new(
+        @"(?<extra>额外\s*)?(?:(?<outer>[+-])\s*)?" + NumToken +
+        @"\s*(?<pct>%)\s*(?<label>(?:攻击造成的)?异常伤害)(?![\u4e00-\u9fff])",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    private static readonly Regex AnomalyDamageDeepenRegex = new(
+        @"(?:(?<outer>[+-])\s*)?" + NumToken + @"\s*(?<pct>%)\s*(?<label>异常伤害加深)(?![\u4e00-\u9fff])",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
     private static readonly string[] DotAffixExcludedKeywords =
     {
         "受到", "敌人", "召唤物", "魔灵", "智械", "幻影", "哨卫", "宠物", "被辅助技能",
@@ -147,7 +157,10 @@ public static class DotDamageCalculator
         DamageLuckState? luck = null,
         double? mergedNormalBonusPct = null,
         DamageCalcMode calcMode = DamageCalcMode.Dot,
-        SpacetimeElapseValues? spacetime = null)
+        SpacetimeElapseValues? spacetime = null,
+        bool isBlurActive = false,
+        int enemyDamageAilmentCount = 0,
+        bool enemyAggravationCapped = true)
     {
         ArgumentNullException.ThrowIfNull(list);
         ArgumentNullException.ThrowIfNull(stats);
@@ -375,6 +388,11 @@ public static class DotDamageCalculator
         StatAffixResult reapTimeRow = BuildPercentRow(
             CalcAffixStatRow.DotReapTime, "收割时间", segments, ReapTimeRegex, "收割时间", "收割时间",
             out _, out double reapTimeFactor, strength, intelligence, dexterity);
+        // 核心天赋「卑劣」：收割时，敌人每有一种伤害性异常状态（点燃 / 创伤 / 凋零，不含恶化）额外 +10% 收割时间。
+        if (CoreTalentRules.HasCoreTalent(list, "卑劣") && enemyDamageAilmentCount > 0)
+        {
+            reapTimeFactor *= 1.0 + 0.10 * enemyDamageAilmentCount;
+        }
         rows[CalcAffixStatRow.DotReapTime] = reapTimeRow;
 
         StatAffixResult reapCooldownRow = BuildPercentRow(
@@ -413,6 +431,20 @@ public static class DotDamageCalculator
             dotExtraFactor *= Math.Max(0.0, 1.0 + c.TotalValue / 100.0);
         }
 
+        // 异常伤害（仅持续模式生效）：普通「+N% 异常伤害」只作用于三类异常（创伤 / 点燃 / 凋零）持续池；
+        // 「额外 +N% 异常伤害」与「+N% 异常伤害加深」按独立乘区作用于三类异常池，不影响技能本身的元素持续点伤。
+        double anomalyNormalPct = 0;
+        double anomalyExtraFactor = 1.0;
+        double anomalyDeepenSum = 0;
+        if (dotAffixesActive)
+        {
+            CollectAnomalyDamageAffixes(
+                segments, selectedSkill, strength, intelligence, dexterity,
+                out anomalyNormalPct, out anomalyExtraFactor, out anomalyDeepenSum);
+        }
+        double anomalyDeepenFactor = Math.Max(0.0, 1.0 + anomalyDeepenSum / 100.0);
+        double anomalyTotalFactor = anomalyExtraFactor * anomalyDeepenFactor;
+
         rows[CalcAffixStatRow.DotDamageBonus] = BuildDotDamageBonusRow(dotNormalPct, dotNormalContribs, dotAffixesActive);
         rows[CalcAffixStatRow.DotExtraDamageBonus] = BuildDotExtraDamageBonusRow(
             dotExtraContribs, dotExtraFactor, dotAffixesActive);
@@ -447,11 +479,24 @@ public static class DotDamageCalculator
         rows[CalcAffixStatRow.DotElementDamageBonus] = BuildDotElementDamageBonusRow(
             elementDotNormalPct, elementPool, effectiveElementDotPct, dotElementContribs, dotAffixesActive);
 
+        // 技能元素持续点伤只吃持续伤害 / 元素持续伤害；三类异常持续池（创伤→物理、点燃→火焰、凋零→腐蚀）
+        // 额外吃「异常伤害」普通提高、「额外异常伤害」与「异常伤害加深」独立乘区。
+        double[] anomalyPool = new double[BasicFlatElements.Count];
+        anomalyPool[BasicFlatElements.Physical] = traumaFlat;
+        anomalyPool[BasicFlatElements.Fire] = igniteFlat;
+        anomalyPool[BasicFlatElements.Erosion] = witherFlat;
+
         double weightedFlat = 0;
         for (int i = 0; i < elementPool.Length; i++)
         {
-            if (elementPool[i] <= 0) continue;
-            weightedFlat += elementPool[i] * (1 + (normalBonusPct + elementDotNormalPct[i]) / 100.0);
+            if (elementFlat[i] > 0)
+            {
+                weightedFlat += elementFlat[i] * (1 + (normalBonusPct + elementDotNormalPct[i]) / 100.0);
+            }
+            if (anomalyPool[i] > 0)
+            {
+                weightedFlat += anomalyPool[i] * (1 + (normalBonusPct + anomalyNormalPct + elementDotNormalPct[i]) / 100.0) * anomalyTotalFactor;
+            }
         }
 
         double damageFactor = totalFlat > 1e-12 ? weightedFlat / totalFlat : 1 + normalBonusPct / 100.0;
@@ -481,10 +526,15 @@ public static class DotDamageCalculator
             spacetimeFactor = (1 + recordBonus) * upheavalFactor * tormentFactor;
         }
 
-        double continuousDps = weightedFlat * extraDamageFactor * reapCoefficient * aggravationExtraFactor * spacetimeFactor;
+        double talentDotFactor = 1.0;
+        if (CoreTalentRules.HasCoreTalent(list, "潜移默化") && isBlurActive) talentDotFactor *= 1.30;
+        if (CoreTalentRules.HasCoreTalent(list, "疾徐") && enemyAggravationCapped) talentDotFactor *= 1.60;
+        if (CoreTalentRules.HasCoreTalent(list, "近在眉睫")) talentDotFactor *= 1.30;
+        double continuousDps = weightedFlat * extraDamageFactor * reapCoefficient * aggravationExtraFactor * spacetimeFactor * talentDotFactor;
         rows[CalcAffixStatRow.ContinuousDps] = BuildContinuousDpsRow(
             continuousDps, totalFlat, damageFactor, extraDamageFactor, reapCoefficient, aggravationExtraFactor,
-            normalBonusPct, dotNormalPct, effectiveElementDotPct, dotExtraFactor, spacetimeFactor);
+            normalBonusPct, dotNormalPct, effectiveElementDotPct, dotExtraFactor, spacetimeFactor,
+            anomalyNormalPct, anomalyExtraFactor, anomalyDeepenSum);
         rows[CalcAffixStatRow.SpacetimeElapseBonus] = BuildSpacetimeElapseBonusRow(
             spacetime, spacetimeFactor, spacetimeRecordPct, spacetimeShare1, spacetimeShare2,
             spacetimeSedFactor, spacetimeTurbulenceFactor, calcMode);
@@ -756,11 +806,14 @@ public static class DotDamageCalculator
     private static StatAffixResult BuildContinuousDpsRow(
         double dps, double flat, double damageFactor, double extraFactor, double reapCoefficient, double aggravationFactor,
         double normalBonusPct, double dotNormalPct, double dotElementNormalPct, double dotExtraFactor,
-        double spacetimeFactor = 1.0)
+        double spacetimeFactor = 1.0, double anomalyNormalPct = 0, double anomalyExtraFactor = 1.0, double anomalyDeepenSum = 0)
     {
         string normalDetail = $"（+{Num(normalBonusPct)}%" + (Math.Abs(dotNormalPct) > 1e-9 ? $"（含持续伤害加成 +{Num(dotNormalPct)}%）" : string.Empty)
-            + (Math.Abs(dotElementNormalPct) > 1e-9 ? $"、元素限定持续伤害 +{Num(dotElementNormalPct)}%（仅作用于对应元素持续池）" : string.Empty) + "）";
+            + (Math.Abs(dotElementNormalPct) > 1e-9 ? $"、元素限定持续伤害 +{Num(dotElementNormalPct)}%（仅作用于对应元素持续池）" : string.Empty)
+            + (Math.Abs(anomalyNormalPct) > 1e-9 ? $"、异常伤害加成 +{Num(anomalyNormalPct)}%（仅作用于创伤 / 点燃 / 凋零持续池）" : string.Empty) + "）";
+        double anomalyCombined = anomalyExtraFactor * Math.Max(0, 1 + anomalyDeepenSum / 100.0);
         string extraText = "×" + Num(extraFactor) + (Math.Abs(dotExtraFactor - 1) > 1e-9 ? $"（通用额外伤害乘区 × 额外持续伤害乘区 ×{Num(dotExtraFactor)}）" : string.Empty)
+            + (Math.Abs(anomalyCombined - 1) > 1e-9 ? $"；异常伤害独立乘区 ×{Num(anomalyCombined)}（额外异常伤害 ×{Num(anomalyExtraFactor)} × 异常伤害加深 ×{Num(Math.Max(0, 1 + anomalyDeepenSum / 100.0))}）" : string.Empty)
             + (Math.Abs(spacetimeFactor - 1) > 1e-9 ? $"；时空流逝·特性增伤 ×{Num(spacetimeFactor)}（仅持续模式）" : string.Empty);
         return new(
             CalcAffixStatRow.ContinuousDps, "持续秒伤", DpsCalculator.FormatDps(dps), dps, flat, 0, 1,
@@ -857,6 +910,55 @@ public static class DotDamageCalculator
         }
 
         return false;
+    }
+
+    private static void CollectAnomalyDamageAffixes(
+        AffixStatCalculator.SegmentItem[] segments, Skill? selectedSkill,
+        double strength, double intelligence, double dexterity,
+        out double anomalyNormalPct, out double anomalyExtraFactor, out double anomalyDeepenSum)
+    {
+        anomalyNormalPct = 0;
+        anomalyExtraFactor = 1.0;
+        anomalyDeepenSum = 0;
+        bool isAttack = selectedSkill is not null && OutputRowVisibility.IsAttackSkill(selectedSkill);
+        var extraContribs = new List<StatAffixContribution>();
+        foreach (AffixStatCalculator.SegmentItem item in segments)
+        {
+            foreach ((string clause, bool conditional) in SplitClauses(item.Segment, strength, intelligence, dexterity))
+            {
+                if (conditional) continue;
+                if (!clause.Contains("异常伤害", StringComparison.Ordinal)) continue;
+
+                foreach (Match m in AnomalyDamageDeepenRegex.Matches(clause))
+                {
+                    if (IsExcludedClause(clause, m, "受到", "魔灵", "召唤物", "强化技能", "终极技能", "智械", "宠物", "敌人")) continue;
+                    if (!AffixStatCalculator.TryGetSignedValue(clause, m, out double value) || value == 0) continue;
+                    anomalyDeepenSum += value * item.Mult * item.StackScale;
+                }
+
+                foreach (Match m in AnomalyDamageBonusRegex.Matches(clause))
+                {
+                    string label = m.Groups["label"].Value;
+                    if (label.StartsWith("攻击造成的", StringComparison.Ordinal) && !isAttack) continue;
+                    if (IsExcludedClause(clause, m, "受到", "魔灵", "召唤物", "强化技能", "终极技能", "智械", "宠物", "敌人")) continue;
+                    if (!AffixStatCalculator.TryGetSignedValue(clause, m, out double value) || value == 0) continue;
+                    bool isExtra = m.Groups["extra"].Success || AffixStatCalculator.IsExtraMatch(clause, m);
+                    if (isExtra)
+                    {
+                        extraContribs.Add(AffixStatCalculator.CreateContribution(item, StatAffixContributionKind.Extra, value));
+                    }
+                    else
+                    {
+                        anomalyNormalPct += value * item.Mult * item.StackScale;
+                    }
+                }
+            }
+        }
+
+        foreach (StatAffixContribution c in extraContribs)
+        {
+            anomalyExtraFactor *= Math.Max(0.0, 1.0 + c.TotalValue / 100.0);
+        }
     }
 
     private static void CollectDotDamageAffixes(

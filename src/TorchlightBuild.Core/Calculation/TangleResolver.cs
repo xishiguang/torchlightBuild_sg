@@ -67,9 +67,10 @@ public static class TangleResolver
     public static bool HasSpellTangleSupport(IEnumerable<(Skill Support, int Level)>? supports)
         => supports is not null && supports.Any(s => IsSpellTangleSupport(s.Support));
 
-    /// <summary>是否为纠缠技能：技能自带「纠缠」标签，或被「法术纠缠」（Spell_Tangle）辅助。</summary>
+    /// <summary>是否为纠缠技能：判定方法唯一为「技能被法术纠缠（Spell_Tangle）辅助」。
+    /// （2026-12-30 用户确认：不再按技能 tag 判定；词缀授予的法术纠缠经有效辅助视图同样计入。）</summary>
     public static bool IsTangleSkill(Skill? skill, IEnumerable<(Skill Support, int Level)>? supports)
-        => skill is not null && (skill.HasTag(TangleTag) || HasSpellTangleSupport(supports));
+        => skill is not null && HasSpellTangleSupport(supports);
 
     private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(1);
 
