@@ -185,7 +185,8 @@ public sealed class DotDamageCalculatorTests
         // 与伤害提升 / 额外伤害提升行一致（随普通增伤词缀放大）
         CalculatorComputationResult withBonus = Compute(
             ListOf("造成持续伤害时，收割 0.5 秒持续伤害", "+30 每秒施加加剧值", "+40% 伤害"), Flames);
-        double normal = withBonus.StatResults[CalcAffixStatRow.DamageBonus].FlatTotal;
+        double normal = withBonus.StatResults[CalcAffixStatRow.DamageBonus].PercentTotal;
+        Assert.Equal(40, normal, 6);
         double extraFactor = withBonus.StatResults[CalcAffixStatRow.ExtraDamageBonus].ExtraFactor;
         Assert.Equal(932 * (1 + normal / 100.0) * extraFactor * 0.5 * 1.3,
             withBonus.Dot!.ContinuousDps, 6);

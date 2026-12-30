@@ -57,7 +57,7 @@ public class MultistrikeTests
     }
 
     [Fact]
-    public void GrantedSupport_LevelTen_AndManualSameSupportIsIgnored()
+    public void GrantedSupport_LevelTen_StillWorks_AndManualHigherLevelWins()
     {
         var state = new BuildState { SelectedHeroId = "Wind_Stalker", Level = 90 };
         Hero hero = HeroDatabase.Default.Find("Wind_Stalker")!;
@@ -76,9 +76,12 @@ public class MultistrikeTests
         MultistrikeResult withManual = MultistrikeCalculator.Calculate(
             list, FlameSlash, 20, new[] { (Support, 20) }, snapshot);
 
+        // 猫1 嬉戏授予的 10 级连续攻击辅助仍生效（无手动辅助时 +10% 几率，Lv10 文本）
         Assert.Equal(110, withoutManual.ChancePercent, 6);
         Assert.Equal(27, withoutManual.DamageIncrementPercent, 6);
-        Assert.Equal(withoutManual.ChancePercent, withManual.ChancePercent, 6);
-        Assert.Equal(withoutManual.DamageIncrementPercent, withManual.DamageIncrementPercent, 6);
+        // A9（R11 / T-12 口径）：同名辅助取等级高者 —— 技能页手动 Lv20 高于授予 Lv10 → 采用 20 级（+20% 几率 = 120%），
+        // 不再沿用旧规则「手动同名一律无效」；同名不会重复叠加。
+        Assert.Equal(120, withManual.ChancePercent, 6);
+        Assert.Equal(withManual.ChancePercent, withoutManual.ChancePercent + (120 - 110), 6);
     }
 }

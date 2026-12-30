@@ -381,6 +381,17 @@ public static class HeroTraitEffectBuilder
             }
         }
 
+        // 时空见证者·尤加｜时空流逝：时空切割（60 级）扭曲时空持续期间额外 -N% 受到的伤害 → 并入通用减伤
+        if (snapshot.IsSpacetimeElapse)
+        {
+            Dictionary<CalcAffixStatRow, List<StatAffixContribution>> spacetimeContributions =
+                SpacetimeElapseTraitCalculator.BuildContributions(snapshot);
+            if (spacetimeContributions.TryGetValue(CalcAffixStatRow.DamageReduction, out List<StatAffixContribution>? spacetimeReduction))
+            {
+                reduction.AddRange(spacetimeReduction);
+            }
+        }
+
         // 药香师｜赛琪：甘草前调药材 / 长生不老药 / 复调甘草酊的数值贡献并入核心输出、额外伤害与通用减伤
         if (snapshot.IsSage)
         {

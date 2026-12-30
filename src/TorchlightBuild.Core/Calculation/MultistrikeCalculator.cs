@@ -58,6 +58,10 @@ public static class MultistrikeCalculator
         @"连续攻击时[，,]?\s*(?:(?<outer>[+-])\s*)?" + Num + @"\s*%\s*攻击速度",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
+    /// <summary>
+    /// 兼容入口（直接调用 / 历史测试）：由词缀列表、英雄特性文本与手动辅助在内部按 A9 合并出有效辅助后计算。
+    /// 主计算链路请使用接受 <see cref="EffectiveSupport"/> 列表（已按目标范围 / 条件 / 覆盖率解析）的重载。
+    /// </summary>
     public static MultistrikeResult Calculate(
         BuildAffixList affixList,
         Skill? selectedSkill,
@@ -65,27 +69,25 @@ public static class MultistrikeCalculator
         IReadOnlyList<(Skill Support, int Level)> supports,
         HeroTraitSnapshot? heroTraits)
     {
+        IReadOnlyList<EffectiveSupport> effective = BuildLegacyEffectiveSupports(affixList, heroTraits, supports);
+        return CalculateCore(affixList, selectedSkill, selectedSkillLevel, effective, heroTraits);
+    }
+
+    /// <summary>有效辅助入口（含词缀授予辅助；同名取等级高者，A9）。</summary>
+    public static MultistrikeResult Calculate(
+        BuildAffixList affixList,
+        Skill? selectedSkill,
+        int selectedSkillLevel,
+        IReadOnlyList<EffectiveSupport> supports,
+        HeroTraitSnapshot? heroTraits)
+        => CalculateCore(affixList, selectedSkill, selectedSkillLevel, supports, heroTraits);
+
+    private static IReadOnlyList<EffectiveSupport> BuildLegacyEffectiveSupports(
+        BuildAffixList affixList,
+        HeroTraitSnapshot? heroTraits,
+        IReadOnlyList<(Skill Support, int Level)> supports)
+    {
         ArgumentNullException.ThrowIfNull(affixList);
-        bool eligible = selectedSkill is { Kind: SkillKind.Active }
-            && selectedSkill.HasTag("攻击")
-            && !selectedSkill.HasTag("位移")
-            && !selectedSkill.HasTag("引导")
-            && !selectedSkill.HasTag("哨卫");
-        if (!eligible)
-        {
-            return new MultistrikeResult(false, false, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 1,
-                Array.Empty<StatAffixContribution>());
-        }
-
-        var contributions = new List<StatAffixContribution>();
-        double chance = 0;
-        double increment = 0;
-        double extraIncrement = 0;
-        double initialBonus = 0;
-        double maxCapBonus = 0;
-        double attackSpeed = 0;
-
-        // 自带辅助：来自英雄特性与词缀列表文本；同名手动辅助无效。
         var grantedTexts = new List<string>();
         if (heroTraits is not null)
         {
@@ -115,34 +117,70 @@ public static class MultistrikeCalculator
             }
         }
 
-        IReadOnlyList<GrantedSupport> granted = GrantedSupportResolver.Resolve(grantedTexts);
-        var grantedById = granted.GroupBy(g => g.Support.Id, StringComparer.Ordinal)
-            .ToDictionary(g => g.Key, g => g.Max(x => x.Level), StringComparer.Ordinal);
-
+        IReadOnlyList<GrantedSupportGrant> grants = GrantedSupportAffixResolver.ResolveTexts(grantedTexts, ignoreRingCondition: true);
+        var map = new Dictionary<string, EffectiveSupport>(StringComparer.Ordinal);
         foreach ((Skill support, int level) in supports)
         {
+            MergeEffective(map, new EffectiveSupport(support, level, 1.0, false));
+        }
+
+        // 旧入口无技能行上下文：全部授予按目标无关处理（保留历史行为：自带辅助对当前所选攻击技能生效）
+        foreach (GrantedSupportGrant grant in grants)
+        {
+            MergeEffective(map, new EffectiveSupport(grant.Support, grant.Level, grant.Coverage, true, grant.SourceText));
+        }
+
+        return map.Values.OrderBy(x => x.Support.Id, StringComparer.Ordinal).ToList();
+    }
+
+    private static void MergeEffective(Dictionary<string, EffectiveSupport> map, EffectiveSupport candidate)
+    {
+        if (!map.TryGetValue(candidate.Support.Id, out EffectiveSupport? current)
+            || candidate.Level > current.Level
+            || (candidate.Level == current.Level && candidate.EffectiveCoverage > current.EffectiveCoverage))
+        {
+            map[candidate.Support.Id] = candidate;
+        }
+    }
+
+    private static MultistrikeResult CalculateCore(
+        BuildAffixList affixList,
+        Skill? selectedSkill,
+        int selectedSkillLevel,
+        IReadOnlyList<EffectiveSupport> effectiveSupports,
+        HeroTraitSnapshot? heroTraits)
+    {
+        ArgumentNullException.ThrowIfNull(affixList);
+        bool eligible = selectedSkill is { Kind: SkillKind.Active }
+            && selectedSkill.HasTag("攻击")
+            && !selectedSkill.HasTag("位移")
+            && !selectedSkill.HasTag("引导")
+            && !selectedSkill.HasTag("哨卫");
+        if (!eligible)
+        {
+            return new MultistrikeResult(false, false, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 1,
+                Array.Empty<StatAffixContribution>());
+        }
+
+        var contributions = new List<StatAffixContribution>();
+        double chance = 0;
+        double increment = 0;
+        double extraIncrement = 0;
+        double initialBonus = 0;
+        double maxCapBonus = 0;
+        double attackSpeed = 0;
+
+        foreach (EffectiveSupport entry in effectiveSupports)
+        {
+            Skill support = entry.Support;
             if (!SkillSupportRules.CanSupport(selectedSkill!, support))
             {
                 continue;
             }
 
-            if (grantedById.ContainsKey(support.Id))
-            {
-                // 基础规则：自带同名辅助时，手动连接的同一辅助无效。
-                continue;
-            }
-
-            ParseText($"辅助 · {support.Name}", support.TextAt(level), contributions, true,
+            int level = Math.Max(1, entry.Level);
+            ParseText(entry.DisplayTitle, support.TextAt(level), contributions, true,
                 ref chance, ref increment, ref extraIncrement, ref initialBonus, ref maxCapBonus, ref attackSpeed);
-        }
-
-        foreach ((string id, int level) in grantedById)
-        {
-            if (SkillDatabase.Default.Find(id) is { } support)
-            {
-                ParseText($"自带辅助 · {support.Name}", support.TextAt(level), contributions, true,
-                    ref chance, ref increment, ref extraIncrement, ref initialBonus, ref maxCapBonus, ref attackSpeed);
-            }
         }
 
         ParseText($"技能 · {selectedSkill!.Name}", selectedSkill.TextAt(selectedSkillLevel), contributions, true,

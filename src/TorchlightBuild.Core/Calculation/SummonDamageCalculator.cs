@@ -1,0 +1,450 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using TorchlightBuild.Core.Items;
+using TorchlightBuild.Core.Skills;
+using TorchlightBuild.Core.Summons;
+
+namespace TorchlightBuild.Core.Calculation;
+
+/// <summary>召唤物计算的一次性结果（召唤物基础点伤 / 速度 / 增伤 / 暴击 / 数量与召唤物秒伤）。</summary>
+public sealed record SummonCalculationResult(
+    double BaseFlat,
+    double SkillMultiplierPercent,
+    double Speed,
+    double DamageBonusPercent,
+    double ExtraDamageBonusPercent,
+    double ExtraDamageFactor,
+    double CritChancePercent,
+    double CritDamagePercent,
+    int Count,
+    double Dps,
+    IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> Rows);
+
+/// <summary>
+/// 召唤物伤害计算器（纯函数，2026-12-30 需求）。
+/// <list type="bullet">
+///   <item>召唤物基础点伤读取 tlidb 编年史 Minion /60 页签（<see cref="SummonMinionDatabase"/>）的 damage 列，
+///   按所选召唤技能等级取表值；不读取角色武器 / 角色技能面板。</item>
+///   <item>召唤物技能倍率 / 基础速度读取该召唤物的第一个召唤物技能（MinionSkills[0]，如烈焰挥舞 110% / 施法速度 1.25）。</item>
+///   <item>词缀文本中出现「召唤物」的分句只在本计算器解析（角色侧不参与）；支持「召唤物伤害 / 额外召唤物伤害 /
+///   召唤物元素伤害（按伤害类型匹配） / 召唤物攻击与施法速度 / 召唤物暴击值 / 召唤物暴击伤害 / 召唤物数量上限」。</item>
+///   <item>召唤物秒伤 = 基础点伤 × 技能倍率% × 速度 × (1 + 召唤物伤害提高%) × 额外召唤物伤害乘区 × 暴击期望 × 召唤物数量。</item>
+/// </list>
+/// </summary>
+public static class SummonDamageCalculator
+{
+    private const string NumToken = @"(?:\(\s*(?<lo>[+-]?\d+(?:\.\d+)?)\s*[-–~—]\s*(?<hi>[+-]?\d+(?:\.\d+)?)\s*\)|(?<num>[+-]?\d+(?:\.\d+)?))";
+    private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(1);
+    private static readonly char[] ClauseSeparators = { '，', ',', '；', ';', '：', ':', '\n', '/', '／' };
+
+    private static readonly string[] ConditionCues =
+    {
+        "若", "如果", "每", "当", "周围", "范围", "生命健康", "最近", "触发", "期间", "至少", "敌人",
+    };
+
+    // 「+(10-12)% 召唤物伤害」「+(109-140)% 召唤物元素伤害」「+(10-12)% 召唤物腐蚀伤害」「额外 +10% 召唤物伤害」
+    private static readonly Regex SummonDamageAfterRegex = new(
+        @"(?<extra>额外)?\s*(?<sign>[+-])?\s*(?<val>" + NumToken + @")\s*%\s*(?:额外\s*)?召唤物(?<type>元素|物理|火焰|冰冷|冰霜|闪电|腐蚀)?伤害",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    // 「召唤物额外 +10% 伤害」「召唤物 +10% 伤害」「召唤物 +9% 火焰伤害」「召唤物额外 +12% 火焰伤害」
+    private static readonly Regex SummonDamageAroundRegex = new(
+        @"召唤物\s*(?<extra>额外)?\s*(?<sign>[+-])?\s*(?<val>" + NumToken + @")\s*%\s*(?:额外\s*)?(?<type>元素|物理|火焰|冰冷|冰霜|闪电|腐蚀)?伤害",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    // 「召唤物附加 100 - 100 点火焰伤害」「召唤物附加 (107-109) - (139-147) 点火焰伤害」
+    // 直接附加点伤适配召唤物自身伤害类型：仅当召唤物伤害类型包含该元素/物理类型时计入召唤物基础点伤。
+    private const string RangeOrNumber = @"(?:\(\s*\d+(?:\.\d+)?\s*[-~–—]\s*\d+(?:\.\d+)?\s*\)|\d+(?:\.\d+)?)";
+    private static readonly Regex SummonAddedFlatRegex = new(
+        @"召唤物附加\s*(?<lo1>" + RangeOrNumber + @")\s*[-~–—]\s*(?<hi1>" + RangeOrNumber + @")\s*点\s*(?<type>物理|火焰|冰冷|冰霜|闪电|腐蚀|元素)?伤害",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    // 「+(10-12)% 召唤物攻击与施法速度」「+(10-12)% 召唤物施法速度」「召唤物移动速度，攻击速度和施法速度」
+    private static readonly Regex SummonSpeedRegex = new(
+        @"(?<extra>额外)?\s*(?<sign>[+-])?\s*(?<val>" + NumToken + @")\s*%\s*召唤物(?:移动速度[，,、]?)?(?:攻击[与和]施法速度|攻击速度|施法速度)",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    // 「+(100–120) 召唤物暴击值」「+(10-12)% 召唤物暴击值」
+    private static readonly Regex SummonCritValueRegex = new(
+        @"(?<sign>[+-])?\s*(?<val>" + NumToken + @")\s*(?<pct>%?)\s*召唤物暴击值",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    // 「+(106-150)% 召唤物暴击伤害」
+    private static readonly Regex SummonCritDamageRegex = new(
+        @"(?<sign>[+-])?\s*(?<val>" + NumToken + @")\s*%\s*召唤物暴击伤害",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    // 「+N 召唤物数量上限」「+N 智械召唤物数量上限」
+    private static readonly Regex SummonCountRegex = new(
+        @"(?<sign>[+-])?\s*(?<num>\d+)\s*(?:智械)?召唤物数量上限",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    private static readonly string[] ExcludedClauseKeywords =
+    {
+        "受到", "转移", "免疫", "无法", "持续", "持续时间", "技能范围", "最大生命", "生命", "回复", "抗性",
+        "穿透", "移动速度", "复活", "冷却", "范围",
+    };
+
+    /// <summary>计算召唤物结果；仅当召唤技能有效且存在 Minion 数据时返回非 null。</summary>
+    public static SummonCalculationResult? Calculate(
+        BuildAffixList list,
+        Skill? selectedSkill,
+        int selectedSkillLevel,
+        double strength,
+        double intelligence,
+        double dexterity,
+        BlessingSnapshot? blessings = null,
+        HeroTraitEffects? traitEffects = null)
+    {
+        if (selectedSkill is null || !SkillCalcModeRules.IsSummonOnly(selectedSkill.Id))
+        {
+            return null;
+        }
+
+        SummonMinionDefinition? def = SummonMinionDatabase.Default.Find(selectedSkill.Id);
+        if (def is null)
+        {
+            return null;
+        }
+
+        int level = Math.Clamp(selectedSkillLevel <= 0 ? 20 : selectedSkillLevel, 1, 60);
+        double minionBaseFlat = def.DamageAt(level);
+        double summonAddedFlat = 0;
+        var baseFlatContribs = new List<StatAffixContribution>();
+        SummonMinionSkill? primary = def.PrimarySkill;
+        double skillMultiplier = primary?.DamageMultiplier ?? 100;
+        double baseSpeed = primary?.CastSpeed ?? primary?.AttackSpeed ?? 1.0;
+
+        var damageContribs = new List<StatAffixContribution>();
+        var extraDamageContribs = new List<StatAffixContribution>();
+        var speedContribs = new List<StatAffixContribution>();
+        var critValueContribs = new List<StatAffixContribution>();
+        var critDamageContribs = new List<StatAffixContribution>();
+        var countContribs = new List<StatAffixContribution>();
+
+        double damageNormalPct = 0;
+        double damageExtraNormalPct = 0;
+        double damageExtraFactor = 1.0;
+        double speedNormalPct = 0;
+        double speedExtraFactor = 1.0;
+        double critValueFlat = 0;
+        double critValuePct = 0;
+        double critValueExtraFactor = 1.0;
+        double critDamageBonusPct = 0;
+        double critDamageExtraFactor = 1.0;
+        int countBonus = 0;
+
+        AffixStatCalculator.SegmentItem[] segments = AffixStatCalculator.MaterializeSegments(list, blessings, traitEffects);
+        foreach (AffixStatCalculator.SegmentItem item in segments)
+        {
+            foreach ((string rawClause, bool conditional) in SplitClauses(item.Segment))
+            {
+                if (conditional) continue;
+                string clause = rawClause;
+                if (!clause.Contains("召唤物", StringComparison.Ordinal)) continue;
+
+                // 召唤物直接附加点伤（按召唤物伤害类型适配，计入召唤物基础点伤）
+                foreach (Match m in SummonAddedFlatRegex.Matches(clause))
+                {
+                    string flatType = m.Groups["type"].Success ? m.Groups["type"].Value : "";
+                    if (!TypeMatches(flatType, def)) continue;
+                    double lo = ParseRangeOrNumber(m.Groups["lo1"].Value);
+                    double hi = ParseRangeOrNumber(m.Groups["hi1"].Value);
+                    double added = (lo + hi) / 2.0;
+                    if (added == 0) continue;
+                    summonAddedFlat += added;
+                    baseFlatContribs.Add(AffixStatCalculator.CreateContribution(
+                        item, StatAffixContributionKind.Flat, added));
+                }
+
+                // 速度（「移动速度，攻击速度和施法速度」行含「移动速度」但属于复合速度词缀，先于排除判定解析）
+                foreach (Match m in SummonSpeedRegex.Matches(clause))
+                {
+                    double v = MatchValue(m);
+                    if (v == 0) continue;
+                    var contrib = AffixStatCalculator.CreateContribution(
+                        item, clause.Contains("额外", StringComparison.Ordinal) ? StatAffixContributionKind.Extra : StatAffixContributionKind.Percent, v);
+                    speedContribs.Add(contrib);
+                    if (clause.Contains("额外", StringComparison.Ordinal))
+                    {
+                        speedExtraFactor *= 1 + v / 100.0;
+                    }
+                    else
+                    {
+                        speedNormalPct += v;
+                    }
+                }
+
+                if (IsExcludedClause(clause)) continue;
+
+                // 伤害 / 元素伤害
+                bool matchedDamage = false;
+                foreach (Regex rx in new[] { SummonDamageAfterRegex, SummonDamageAroundRegex })
+                {
+                    foreach (Match m in rx.Matches(clause))
+                    {
+                        string type = m.Groups["type"].Success ? m.Groups["type"].Value : "";
+                        if (!TypeMatches(type, def)) continue;
+                        double v = MatchValue(m);
+                        if (v == 0) continue;
+                        bool isExtra = m.Groups["extra"].Success || clause.Contains("额外", StringComparison.Ordinal);
+                        var contrib = AffixStatCalculator.CreateContribution(
+                            item, isExtra ? StatAffixContributionKind.Extra : StatAffixContributionKind.Percent, v);
+                        if (isExtra)
+                        {
+                            extraDamageContribs.Add(contrib);
+                            damageExtraNormalPct += v;
+                            damageExtraFactor *= 1 + v / 100.0;
+                        }
+                        else
+                        {
+                            damageContribs.Add(contrib);
+                            damageNormalPct += v;
+                        }
+
+                        matchedDamage = true;
+                    }
+                }
+
+                if (matchedDamage) continue;
+
+                // 暴击值
+                foreach (Match m in SummonCritValueRegex.Matches(clause))
+                {
+                    double v = MatchValue(m);
+                    if (v == 0) continue;
+                    bool pct = m.Groups["pct"].Value == "%";
+                    var contrib = AffixStatCalculator.CreateContribution(
+                        item, pct ? StatAffixContributionKind.Percent : StatAffixContributionKind.Flat, v);
+                    critValueContribs.Add(contrib);
+                    if (pct) critValuePct += v; else critValueFlat += v;
+                    if (clause.Contains("额外", StringComparison.Ordinal)) critValueExtraFactor *= 1 + v / 100.0;
+                }
+
+                foreach (Match m in SummonCritDamageRegex.Matches(clause))
+                {
+                    double v = MatchValue(m);
+                    if (v == 0) continue;
+                    var contrib = AffixStatCalculator.CreateContribution(
+                        item, clause.Contains("额外", StringComparison.Ordinal) ? StatAffixContributionKind.Extra : StatAffixContributionKind.Percent, v);
+                    critDamageContribs.Add(contrib);
+                    if (clause.Contains("额外", StringComparison.Ordinal)) critDamageExtraFactor *= 1 + v / 100.0;
+                    else critDamageBonusPct += v;
+                }
+
+                foreach (Match m in SummonCountRegex.Matches(clause))
+                {
+                    double v = MatchValue(m);
+                    if (v == 0) continue;
+                    int delta = (int)Math.Round(v);
+                    countBonus += delta;
+                    countContribs.Add(AffixStatCalculator.CreateContribution(item, StatAffixContributionKind.Flat, delta));
+                }
+            }
+        }
+
+        double baseFlat = minionBaseFlat + summonAddedFlat;
+        double damageFactor = 1 + damageNormalPct / 100.0;
+        double speedFactor = Math.Max(0, (1 + speedNormalPct / 100.0) * speedExtraFactor);
+        double speed = baseSpeed * speedFactor;
+        double critValue = (Math.Max(0, def.CritValue ?? 0) + critValueFlat) * (1 + critValuePct / 100.0) * critValueExtraFactor;
+        double critChance = Math.Clamp(critValue / 100.0, 0, 100);
+        double critDamage = Math.Max(0, (def.CritDamage ?? 150) + critDamageBonusPct) * critDamageExtraFactor;
+        double critExpectation = 1 + critChance / 100.0 * (critDamage / 100.0 - 1);
+        int baseCount = Math.Max(1, def.MaxCount ?? 1);
+        int count = Math.Max(1, baseCount + countBonus);
+        double dpsPerMinion = baseFlat * (skillMultiplier / 100.0) * speed * damageFactor * damageExtraFactor * critExpectation;
+        double dps = dpsPerMinion * count;
+
+        var rows = new Dictionary<CalcAffixStatRow, StatAffixResult>
+        {
+            [CalcAffixStatRow.SummonBaseFlat] = new(
+                CalcAffixStatRow.SummonBaseFlat, "召唤物基础点伤", Num(baseFlat), baseFlat, summonAddedFlat, 0, 1,
+                "Minion 表 damage", Num(minionBaseFlat), $"来自召唤物编年史 Minion /60 页签（{def.Name} Lv.{level}）",
+                "召唤物附加点伤", "「召唤物附加 X - Y 点<类型>伤害」按召唤物伤害类型匹配取均值", Signed(summonAddedFlat),
+                "技能等级", "按所选召唤技能等级取表值", $"Lv.{level}",
+                "召唤物基础点伤", summonAddedFlat != 0 ? "编年史 Minion 表 damage + 召唤物附加点伤" : "编年史 Minion 表 damage 列",
+                $"公式：召唤物基础点伤 = tlidb Minion /60 页签 skill_level={level} 行的 damage 值（{Num(minionBaseFlat)}）+ 匹配召唤物伤害类型的「召唤物附加 X - Y 点…伤害」均值（{Num(summonAddedFlat)}），来源 {def.SourceUrl}。",
+                "未找到对应召唤物编年史数据。", baseFlatContribs),
+            [CalcAffixStatRow.SummonSkillMultiplier] = new(
+                CalcAffixStatRow.SummonSkillMultiplier, "召唤物技能倍率", Num(skillMultiplier) + "%", skillMultiplier, skillMultiplier, 0, 1,
+                "召唤物基础技能", primary is null ? "—" : primary.Name, "Minion 页签召唤物技能第一项（基础技能）",
+                "伤害倍率", "页面「伤害倍率」静态数值", Num(skillMultiplier) + "%",
+                "额外乘区", "技能倍率不参与额外乘区", "×" + Num(skillMultiplier / 100.0),
+                "召唤物技能倍率", "按 Minion 数据中召唤物基础技能的伤害倍率",
+                "公式：召唤物技能倍率取 Minion 数据 MinionSkills[0].damageMultiplier；缺失时按 100%。",
+                "当前无召唤物技能倍率数据（按 100% 计）。", Array.Empty<StatAffixContribution>()),
+            [CalcAffixStatRow.SummonSpeed] = new(
+                CalcAffixStatRow.SummonSpeed, "召唤物速度", Num(speed), speed, baseSpeed, speedNormalPct,
+                (1 + speedNormalPct / 100.0) * speedExtraFactor,
+                "基础速度", Num(baseSpeed), primary is null ? "无召唤物技能数据，默认 1" : $"{primary.Name} 基础速度（{(primary.CastSpeed is not null ? "施法速度" : "攻击速度")}）",
+                "词缀提高", "召唤物攻击 / 施法速度提高% 相加", Signed(speedNormalPct) + "%",
+                "额外乘区", "额外召唤物速度词缀独立相乘", "×" + Num(speedExtraFactor),
+                "召唤物速度", "最终速度 = 基础速度 × (1 + 普通提高%) × 额外乘区",
+                "公式：召唤物速度 = 基础速度 × (1 + 召唤物速度提高% ÷ 100) × Π(1 + 额外召唤物速度% ÷ 100)。",
+                "当前无召唤物速度词缀。", speedContribs),
+            [CalcAffixStatRow.SummonDamageBonus] = new(
+                CalcAffixStatRow.SummonDamageBonus, "召唤物伤害提高", Signed(damageNormalPct) + "%", damageNormalPct, damageNormalPct, damageNormalPct, 1,
+                "基础提高", "0%", "无召唤物伤害词缀时为 0%",
+                "词缀合计", "「召唤物伤害 / 召唤物元素伤害 / 召唤物火焰伤害…」普通提高% 相加", Signed(damageNormalPct) + "%",
+                "额外乘区", "普通提高不产生额外乘区", "×1",
+                "召唤物伤害提高", "仅统计含「召唤物」文本的词缀",
+                "公式：召唤物伤害提高% = Σ 含「召唤物」的普通伤害词缀百分点（按召唤物伤害类型匹配，元素词缀命中非物理类型时计入）。",
+                "当前词缀列表中暂无召唤物伤害词缀。", damageContribs),
+            [CalcAffixStatRow.SummonExtraDamageBonus] = new(
+                CalcAffixStatRow.SummonExtraDamageBonus, "额外召唤物伤害", Signed(damageExtraNormalPct) + "%", damageExtraNormalPct, damageExtraNormalPct, damageExtraNormalPct, damageExtraFactor,
+                "额外乘区", "×1", "无额外召唤物伤害词缀时乘区为 ×1",
+                "词缀合计", "额外召唤物伤害% 相加后独立相乘", Signed(damageExtraNormalPct) + "%",
+                "额外乘区", "独立乘区 = Π(1 + 额外召唤物伤害% ÷ 100)", "×" + Num(damageExtraFactor),
+                "额外召唤物伤害", "行值显示净百分点，乘区实际为乘算",
+                "公式：额外召唤物伤害乘区 = Π(1 + 每条额外召唤物伤害% ÷ 100)。",
+                "当前词缀列表中暂无额外召唤物伤害词缀。", extraDamageContribs),
+            [CalcAffixStatRow.SummonCritChance] = new(
+                CalcAffixStatRow.SummonCritChance, "召唤物暴击率", Num(critChance) + "%", critChance, critValue, critValuePct, critValueExtraFactor,
+                "Minion 暴击值", Num(def.CritValue ?? 0), $"来自 Minion 页签暴击值（{def.Name}）",
+                "词缀暴击值", "固定 + 百分比提高", Signed(critValueFlat) + " / " + Signed(critValuePct) + "%",
+                "额外乘区", "额外召唤物暴击值独立相乘", "×" + Num(critValueExtraFactor),
+                "召唤物暴击率", "最终暴击值 ÷ 100 = 暴击率%（上限 100%）",
+                "公式：最终暴击值 = (Minion 暴击值 + 固定召唤物暴击值) × (1 + 召唤物暴击值提高%) × 额外乘区；暴击率% = clamp(最终暴击值 ÷ 100, 0, 100)。",
+                "当前无召唤物暴击值词缀（Minion 基础暴击值 500 → 5%）。", critValueContribs),
+            [CalcAffixStatRow.SummonCritDamage] = new(
+                CalcAffixStatRow.SummonCritDamage, "召唤物暴击伤害", Num(critDamage) + "%", critDamage, def.CritDamage ?? 150, critDamageBonusPct, critDamageExtraFactor,
+                "Minion 暴击伤害", Num(def.CritDamage ?? 150) + "%", $"来自 Minion 页签暴击伤害（{def.Name}）",
+                "词缀合计", "「召唤物暴击伤害」% 相加", Signed(critDamageBonusPct) + "%",
+                "额外乘区", "额外召唤物暴击伤害独立相乘", "×" + Num(critDamageExtraFactor),
+                "召唤物暴击伤害", "基础暴击伤害 + 词缀加成（额外词缀另乘）",
+                "公式：召唤物暴击伤害 = (Minion 基础暴击伤害 + 词缀百分点) × Π(1 + 额外召唤物暴击伤害% ÷ 100)。",
+                "当前无召唤物暴击伤害词缀（Minion 基础 150%）。", critDamageContribs),
+            [CalcAffixStatRow.SummonCount] = new(
+                CalcAffixStatRow.SummonCount, "召唤物数量", count.ToString(CultureInfo.InvariantCulture), count, baseCount, countBonus, 1,
+                "技能最大召唤数", baseCount.ToString(CultureInfo.InvariantCulture), "来自技能描述「最多召唤 N 个召唤物」",
+                "词缀增量", "「+N 召唤物数量上限」合计", Signed(countBonus),
+                "额外乘区", "数量不参与额外乘区", "×1",
+                "召唤物数量", "总秒伤按数量乘算",
+                "公式：召唤物数量 = 技能最大召唤数 + Σ「+N 召唤物数量上限」。",
+                $"当前使用技能最大召唤数 {baseCount}。", countContribs),
+            [CalcAffixStatRow.SummonDps] = new(
+                CalcAffixStatRow.SummonDps, "召唤物秒伤", DpsCalculator.FormatDps(dps), dps, dpsPerMinion, 0, damageExtraFactor,
+                "单召唤物秒伤", Num(dpsPerMinion), "基础点伤 × 技能倍率 × 速度 × 召唤物伤害提高 × 暴击期望",
+                "召唤物数量", "技能最大召唤数 + 词缀", count.ToString(CultureInfo.InvariantCulture) + " 个",
+                "额外乘区", $"额外召唤物伤害乘区 ×{Num(damageExtraFactor)}", "×" + Num(damageExtraFactor),
+                "召唤物秒伤", "总秒伤 = 单召唤物秒伤 × 数量",
+                "公式：召唤物秒伤 = 基础点伤 × 召唤物技能倍率% × 召唤物速度 × (1 + 召唤物伤害提高% ÷ 100) × 额外召唤物伤害乘区 × 暴击期望 × 召唤物数量（仅「计算模式」为召唤物时计入）。",
+                "当前无召唤物数据。", extraDamageContribs),
+        };
+
+        return new SummonCalculationResult(
+            baseFlat, skillMultiplier, speed, damageNormalPct, damageExtraNormalPct, damageExtraFactor,
+            critChance, critDamage, count, dps, rows);
+    }
+
+    private static bool TypeMatches(string type, SummonMinionDefinition def)
+    {
+        if (string.IsNullOrEmpty(type)) return true;
+        if (type == "元素")
+        {
+            return def.DamageTypes.Any(t => t is "火焰" or "冰冷" or "冰霜" or "闪电" or "腐蚀");
+        }
+
+        string normalized = type == "冰霜" ? "冰冷" : type;
+        return def.DamageTypes.Any(t => (t == "冰霜" ? "冰冷" : t) == normalized);
+    }
+
+    private static bool IsExcludedClause(string clause)
+    {
+        foreach (string kw in ExcludedClauseKeywords)
+        {
+            if (clause.Contains(kw, StringComparison.Ordinal)) return true;
+        }
+
+        return false;
+    }
+
+    private static bool IsConditionClause(string clause)
+    {
+        if (clause.EndsWith("时", StringComparison.Ordinal) || clause.EndsWith("后", StringComparison.Ordinal)) return true;
+        foreach (string cue in ConditionCues)
+        {
+            if (clause.Contains(cue, StringComparison.Ordinal)) return true;
+        }
+
+        return false;
+    }
+
+    private static IEnumerable<(string Clause, bool Conditional)> SplitClauses(string segment)
+    {
+        foreach (string rawLine in segment.Split('\n'))
+        {
+            bool conditional = false;
+            foreach (string raw in rawLine.Split(ClauseSeparators, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string clause = raw.Trim();
+                if (clause.Length == 0) continue;
+                yield return (clause, conditional);
+                if (!conditional && IsConditionClause(clause))
+                {
+                    conditional = true;
+                }
+            }
+        }
+    }
+
+    private static double ParseDouble(string text)
+        => double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) ? v : 0;
+
+    private static double ParseRangeOrNumber(string text)
+    {
+        string s = text.Trim();
+        if (s.StartsWith('(') && s.EndsWith(')'))
+        {
+            s = s[1..^1].Trim();
+            string[] parts = s.Split(new[] { '-', '~', '–', '—' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 2)
+            {
+                return (ParseDouble(parts[0]) + ParseDouble(parts[1])) / 2.0;
+            }
+        }
+
+        return ParseDouble(s);
+    }
+
+    private static double MatchValue(Match m)
+    {
+        Group num = m.Groups["num"];
+        Group lo = m.Groups["lo"];
+        Group hi = m.Groups["hi"];
+        double value;
+        if (num.Success)
+        {
+            value = ParseDouble(num.Value);
+        }
+        else if (lo.Success && hi.Success)
+        {
+            value = (ParseDouble(lo.Value) + ParseDouble(hi.Value)) / 2.0;
+        }
+        else
+        {
+            return 0;
+        }
+
+        string sign = m.Groups["sign"].Value;
+        if (sign == "-" && value > 0)
+        {
+            value = -value;
+        }
+
+        return value;
+    }
+
+    private static string Num(double value)
+    {
+        if (Math.Abs(value) < 1e-9) value = 0;
+        return value.ToString("0.##", CultureInfo.InvariantCulture);
+    }
+
+    private static string Signed(double value)
+    {
+        if (Math.Abs(value) < 1e-9) value = 0;
+        return (value > 0 ? "+" : string.Empty) + value.ToString("0.##", CultureInfo.InvariantCulture);
+    }
+}

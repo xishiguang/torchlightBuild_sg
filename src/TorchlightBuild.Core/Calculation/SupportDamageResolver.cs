@@ -61,6 +61,24 @@ public static class SupportDamageResolver
         int activeTangleCount = 1,
         bool isTangleSkill = false)
     {
+        IReadOnlyList<EffectiveSupport>? effective = supports?
+            .Select(s => new EffectiveSupport(s.Support, s.Level))
+            .ToList();
+        return Resolve(effective, selectedSkill, hasCurseSource, isNearEnemy, activeTangleCount, isTangleSkill);
+    }
+
+    /// <summary>
+    /// 有效辅助重载（含词缀授予辅助与轮换覆盖率）：数值效果按 <see cref="EffectiveSupport.EffectiveCoverage"/> 折算期望值
+    /// （额外乘区 = 1 + 数值 × 覆盖率 ÷ 100，普通增伤 / 投射物数量同样乘以覆盖率）。
+    /// </summary>
+    public static SupportDamageResult Resolve(
+        IReadOnlyList<EffectiveSupport>? supports,
+        Skill? selectedSkill,
+        bool hasCurseSource,
+        bool isNearEnemy,
+        int activeTangleCount = 1,
+        bool isTangleSkill = false)
+    {
         if (supports is null || supports.Count == 0 || selectedSkill is null)
         {
             return SupportDamageResult.Empty;
@@ -80,9 +98,11 @@ public static class SupportDamageResolver
         double projectileCountBonus = 0;
         var projectileContribs = new List<StatAffixContribution>();
 
-        foreach ((Skill support, int level) in supports)
+        foreach (EffectiveSupport entry in supports)
         {
-            int safeLevel = Math.Max(1, level);
+            Skill support = entry.Support;
+            int safeLevel = Math.Max(1, entry.Level);
+            double coverage = entry.EffectiveCoverage;
             string text = support.TextAt(safeLevel);
             foreach (string rawLine in text.Split('\n'))
             {
@@ -108,10 +128,16 @@ public static class SupportDamageResolver
                     continue;
                 }
 
+                string badge = perActiveTangle ? $"Lv.{safeLevel} · {activeTangleCount} 个纠缠" : $"Lv.{safeLevel}";
+                if (entry.IsRotational)
+                {
+                    badge += $" · 轮换 {Math.Round(coverage * 100, MidpointRounding.AwayFromZero).ToString("0", CultureInfo.InvariantCulture)}% 覆盖率";
+                }
+
                 StatAffixContribution MakeContribution(StatAffixContributionKind kind, double value)
                     => new(
-                        "技能", $"辅助 · {support.Name}", "辅助", "辅助效果",
-                        perActiveTangle ? $"Lv.{safeLevel} · {activeTangleCount} 个纠缠" : $"Lv.{safeLevel}",
+                        "技能", entry.DisplayTitle, "辅助", "辅助效果",
+                        badge,
                         support.Name, line, kind, value, 1);
 
                 foreach (Match m in SupportDamagePercentRegex.Matches(line))
@@ -135,6 +161,7 @@ public static class SupportDamageResolver
 
                     if (m.Groups["outer"].Value == "-") value = -Math.Abs(value);
                     if (perActiveTangle) value *= activeTangleCount;
+                    value *= coverage;
                     if (value == 0) continue;
 
                     if (!AffixStatCalculator.ExtraDamageLabelApplies(label, selectedSkill, isAttack, out bool[] elementMask, isTangleSkill))
@@ -173,6 +200,7 @@ public static class SupportDamageResolver
                         && count != 0)
                     {
                         if (pm.Groups["outer"].Value == "-") count = -Math.Abs(count);
+                        count *= coverage;
                         projectileCountBonus += count;
                         projectileContribs.Add(MakeContribution(StatAffixContributionKind.Flat, count));
                     }
@@ -201,11 +229,7 @@ public static class SupportDamageResolver
         SkillLoadout loadout, int passiveRow, IReadOnlyList<SkillLevelBonusSource> levelSources)
     {
         ArgumentNullException.ThrowIfNull(loadout);
-        double normal = 0;
-        double extra = 1.0;
-        string fullTextPattern = @"被辅助技能[^，,。；;\n]{0,12}?%?\s*(?<num>[+-]?\d+(?:\.\d+)?)\s*%\s*光环效果";
-        var regex = new Regex(fullTextPattern, RegexOptions.CultureInvariant, RegexTimeout);
-
+        var supports = new List<EffectiveSupport>();
         for (int slot = 0; slot < SkillLoadout.SupportSlotCount; slot++)
         {
             string? supportId = loadout.GetSupport(isPassive: true, passiveRow, slot);
@@ -216,6 +240,34 @@ public static class SupportDamageResolver
 
             int baseLevel = loadout.GetSupportLevel(isPassive: true, passiveRow, slot);
             int level = SkillLevelResolver.Resolve(support, baseLevel, allSources: levelSources).EffectiveLevel;
+            supports.Add(new EffectiveSupport(support, level));
+        }
+
+        return ResolveAuraSupportEffect(supports);
+    }
+
+    /// <summary>
+    /// 有效辅助重载（含词缀授予辅助与轮换覆盖率）：供被动光环行按「技能页辅助 ∪ 词缀授予辅助」放大光环效果，
+    /// 数值按覆盖率折算期望值。
+    /// </summary>
+    public static (double NormalPercent, double ExtraFactor) ResolveAuraSupportEffect(
+        IReadOnlyList<EffectiveSupport>? supports)
+    {
+        double normal = 0;
+        double extra = 1.0;
+        if (supports is null || supports.Count == 0)
+        {
+            return (normal, extra);
+        }
+
+        string fullTextPattern = @"被辅助技能[^，,。；;\n]{0,12}?%?\s*(?<num>[+-]?\d+(?:\.\d+)?)\s*%\s*光环效果";
+        var regex = new Regex(fullTextPattern, RegexOptions.CultureInvariant, RegexTimeout);
+
+        foreach (EffectiveSupport entry in supports)
+        {
+            Skill support = entry.Support;
+            int level = Math.Max(1, entry.Level);
+            double coverage = entry.EffectiveCoverage;
             foreach (string rawLine in support.TextAt(level).Split('\n'))
             {
                 string line = rawLine.Trim();
@@ -229,6 +281,8 @@ public static class SupportDamageResolver
                 {
                     continue;
                 }
+
+                value *= coverage;
 
                 // 判断「额外」：单行光环效果分句中出现「额外」即归入额外乘区（「被辅助技能额外 +10% 光环效果」）
                 bool isExtra = line.Contains("额外", StringComparison.Ordinal);

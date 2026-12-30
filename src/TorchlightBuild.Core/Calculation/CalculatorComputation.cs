@@ -39,7 +39,9 @@ public sealed record CalculatorComputationInput(
     bool HasActiveCurseSkill = false,
     IReadOnlyList<ElixirRegenSkillSnapshot>? ElixirSkills = null,
     double SpellBurstTriggersPerSecond = 0,
-    StatusConfig? Statuses = null);
+    StatusConfig? Statuses = null,
+    DamageCalcMode CalcMode = DamageCalcMode.Hit,
+    bool SelectedSkillIsPassive = false);
 
 /// <summary>「计算」页一轮全量计算的纯结果包（不含任何 WPF 对象，可安全跨线程传递）。</summary>
 public sealed record CalculatorComputationResult(
@@ -67,7 +69,9 @@ public sealed record CalculatorComputationResult(
     WindStalkerCalculationResult? WindStalker = null,
     BlockStats? Block = null,
     StatusSnapshot? Statuses = null,
-    DotCalculationResult? Dot = null);
+    DotCalculationResult? Dot = null,
+    DamageCalcMode CalcMode = DamageCalcMode.Hit,
+    SummonCalculationResult? Summon = null);
 
 /// <summary>组合各专项计算器的一次性纯函数入口（供「计算」页后台任务调用）。</summary>
 public static class CalculatorComputation
@@ -94,7 +98,7 @@ public static class CalculatorComputation
         IReadOnlyList<SkillLevelBonusSource> levelSources = SkillLevelResolver.CollectSources(list);
         SkillLevelSnapshot? skillLevels = input.SelectedSkill is { } levelSkill
             ? SkillLevelResolver.Resolve(levelSkill, input.SelectedSkillLevel, allSources: levelSources,
-                isCoreSkill: input.SelectedSkillRowIndex == 0)
+                isCoreSkill: !input.SelectedSkillIsPassive && input.SelectedSkillRowIndex == 0)
             : null;
         int selectedSkillLevel = skillLevels?.EffectiveLevel ?? input.SelectedSkillLevel;
 
@@ -110,12 +114,18 @@ public static class CalculatorComputation
             }
         }
 
+        // 有效辅助视图（R11 / T-12）：技能页辅助 ∪ 词缀授予辅助（A7 目标范围 / A8 条件与轮换覆盖率 / A9 同名取等级高）。
+        // 仅用于计算，不写回 SkillLoadout、不占槽、不影响能量 / 校验 / 导出。
+        IReadOnlyList<EffectiveSupport> effectiveSupports = EffectiveSupportResolver.ResolveForSkill(
+            list, resolvedSupports, input.SelectedSkill, input.SelectedSkillRowIndex, input.SelectedSkillIsPassive);
+        IReadOnlyList<(Skill Support, int Level)> resolvedSupportLevels = EffectiveSupportResolver.ToSupportLevels(effectiveSupports);
+
         MultistrikeResult multistrike = MultistrikeCalculator.Calculate(
-            list, input.SelectedSkill, selectedSkillLevel, resolvedSupports, input.HeroTraits);
+            list, input.SelectedSkill, selectedSkillLevel, effectiveSupports, input.HeroTraits);
 
         // 影袭 · 幻影：初始幻影数量 0；从词缀列表、已挂载辅助技能与所选技能自身文本解析幻影数量 / 额外幻影伤害，
         // 并按同目标第 1 个 100%、其余每个 -70%（×0.30）折算单目标总倍率（概率来源按期望值计）。
-        PhantomSnapshot phantoms = PhantomResolver.Resolve(input.SelectedSkill, selectedSkillLevel, list, resolvedSupports);
+        PhantomSnapshot phantoms = PhantomResolver.Resolve(input.SelectedSkill, selectedSkillLevel, list, resolvedSupportLevels);
 
         // 当前主技能辅助增伤/投射物数量、诅咒来源判定（只作用于当前主技能或全局条件判定，不把辅助文本塞进全局词缀列表）
         bool hasCurseSource = CurseDamageResolver.ResolveHasCurseSource(list, input.HasActiveCurseSkill);
@@ -123,9 +133,9 @@ public static class CalculatorComputation
         // 纠缠同调：拥有该状态时按（纠缠数量上限 − 敌人最大可附身数量）× 40% 提供额外伤害
         StatAffixContribution? tangleHarmony = TangleResolver.ResolveHarmonyContribution(list, tangle);
         // 被法术纠缠辅助的技能视为纠缠技能（适配所有「纠缠」增伤；伤害按敌人最大附身数量乘算）
-        bool isTangleSkill = TangleResolver.IsTangleSkill(input.SelectedSkill, resolvedSupports);
+        bool isTangleSkill = TangleResolver.IsTangleSkill(input.SelectedSkill, resolvedSupportLevels);
         SupportDamageResult supportDamage = SupportDamageResolver.Resolve(
-            resolvedSupports, input.SelectedSkill, hasCurseSource, input.IsNearEnemyCombat, tangle.ActiveCount, isTangleSkill);
+            effectiveSupports, input.SelectedSkill, hasCurseSource, input.IsNearEnemyCombat, tangle.ActiveCount, isTangleSkill);
 
         // 伤害幸运 / 特别幸运：配置项 + 特性 + 词缀列表 + 当前所选主动技能及其挂载辅助技能文本
         var luckTexts = new List<string>();
@@ -134,9 +144,9 @@ public static class CalculatorComputation
             luckTexts.Add(selectedSkill.TextAt(selectedSkillLevel));
         }
 
-        foreach ((Skill support, int supportLevel) in resolvedSupports)
+        foreach (EffectiveSupport supportEntry in effectiveSupports)
         {
-            luckTexts.Add(support.TextAt(supportLevel));
+            luckTexts.Add(supportEntry.Support.TextAt(Math.Max(1, supportEntry.Level)));
         }
 
         DamageLuckState luck = DamageLuckResolver.Resolve(
@@ -166,10 +176,28 @@ public static class CalculatorComputation
         // 持续伤体系：五系技能持续点伤、异常点伤（含武器基础点伤转换与层数）、加剧 / 收割 / 地面蓄能速度与持续秒伤
         StatAffixResult mergedNormalDamageBonus = AffixStatCalculator.BuildMergedNormalDamageBonusRow(
             list, stats, input.SelectedSkill, input.IsNearEnemyCombat, hasCurseSource, isTangleSkill);
+        // 时空流逝（时空见证者 尤加）：特性增伤 / 时空乱流持续时间（含基础 2 秒）/ 时空剧变 / 时空切割折磨与减伤 / 追忆复苏。
+        // 折磨效果取当前状态快照（基础 100% → ×1；受「折磨效果」词缀放大）；特性增伤本身只在持续模式生效（DotDamageCalculator 内门控）。
+        SpacetimeElapseValues spacetime = SpacetimeElapseTraitCalculator.Evaluate(
+            input.HeroTraits, statusSnapshot.Factor(StatusSnapshot.Torment));
+        // 注意：合并行的普通增伤百分点在 PercentTotal / ResultValue（FlatTotal 为固定值字段，恒为 0）
         DotCalculationResult dot = DotDamageCalculator.Calculate(
             list, input.SelectedSkill, selectedSkillLevel, input.Weapon,
             input.Strength, input.Intelligence, input.Dexterity, stats,
-            blessings, traitEffects, luck, mergedNormalDamageBonus.FlatTotal);
+            blessings, traitEffects, luck, mergedNormalDamageBonus.PercentTotal,
+            calcMode: input.CalcMode, spacetime: spacetime);
+
+        // 召唤物体系：仅召唤物模式 + 白名单召唤技能时计算；基础点伤读取召唤物编年史（SummonMinionDatabase）。
+        SummonCalculationResult? summon = null;
+        if (input.CalcMode == DamageCalcMode.Summon
+            && input.SelectedSkill is { } summonSkill
+            && SkillCalcModeRules.IsSummonOnly(summonSkill.Id))
+        {
+            summon = SummonDamageCalculator.Calculate(
+                list, summonSkill, selectedSkillLevel,
+                input.Strength, input.Intelligence, input.Dexterity,
+                blessings, traitEffects);
+        }
 
         SurvivalValueResult survival = SurvivalValueCalculator.Calculate(
             stats[CalcAffixStatRow.Armor].ResultValue, resistances, list, life.RoundedMaxLife + shield.RoundedMaxShield,
@@ -212,6 +240,13 @@ public static class CalculatorComputation
         {
             combinedStats[key] = value;
         }
+        if (summon is not null)
+        {
+            foreach ((CalcAffixStatRow key, StatAffixResult value) in summon.Rows)
+            {
+                combinedStats[key] = value;
+            }
+        }
         BurstSkillCalculationResult? burst = null;
         if (input.SpecialSkill is { } specialSkill)
         {
@@ -231,7 +266,7 @@ public static class CalculatorComputation
         StatAffixResult projectileRow = stats[CalcAffixStatRow.ProjectileCount];
         double actualProjectiles = Math.Max(1, projectileRow.ActualValue ?? projectileRow.ResultValue);
         SkillShotProfile shot = SkillShotProfileResolver.Resolve(
-            input.SelectedSkill, selectedSkillLevel, input.SkillHitMode, actualProjectiles, resolvedSupports);
+            input.SelectedSkill, selectedSkillLevel, input.SkillHitMode, actualProjectiles, resolvedSupportLevels);
 
         DpsResult dps = DpsCalculator.Calculate(
             list, input.SelectedSkill, selectedSkillLevel, input.Weapon, basicFlat, stats, monster, blessings, shot,
@@ -265,7 +300,7 @@ public static class CalculatorComputation
         {
             seething = SeethingSpiritCalculator.Calculate(
                 input.HeroTraits, dps, stats, input.SelectedSkill, selectedSkillLevel,
-                input.SkillHitMode, actualProjectiles, resolvedSupports,
+                input.SkillHitMode, actualProjectiles, resolvedSupportLevels,
                 life.RoundedMaxLife, shield.RoundedMaxShield, shot);
             var mergedSeething = new Dictionary<CalcAffixStatRow, StatAffixResult>(combinedStats);
             foreach ((CalcAffixStatRow row, StatAffixResult value) in seething.Rows)
@@ -370,7 +405,9 @@ public static class CalculatorComputation
             windStalker,
             block,
             statusSnapshot,
-            dot);
+            dot,
+            input.CalcMode,
+            summon);
     }
 
     private static readonly System.Text.RegularExpressions.Regex GaleRatioRegex = new(

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Items;
 using TorchlightBuild.Core.Skills;
 
@@ -38,7 +39,11 @@ public sealed record DotCalculationResult(
 ///   收割系数 = 基础每秒收割时间 × (1 + 收割时间%) × (1 + 收割冷却速度%)。</item>
 ///   <item>加剧：每点加剧值提供 1% 额外持续伤害（上限 100 点），加剧效果与额外加剧效果提升每点加成；
 ///   加剧额外增伤 = 1 + 加剧值 ÷ 100 × (1 + 加剧效果%) × Π(1 + 额外加剧效果%)。</item>
-///   <item>持续秒伤 = 持续点伤 × 伤害提升 × 额外伤害提升 × 收割系数 × 加剧额外增伤（仅持续模式显示）。</item>
+///   <item>持续伤害专属词缀（仅「持续」计算模式生效，直击 / 召唤模式不计入）：
+///   「+N% 持续伤害」与通用普通增伤同池相加；「+N% 火焰持续伤害」等元素限定只作用于对应元素持续池；
+///   「额外 +N% 持续伤害」独立乘区，与通用额外伤害乘区相乘。</item>
+///   <item>持续秒伤 = Σ_元素 元素持续池 × (1 + (通用普通增伤 + 持续伤害加成 + 该元素持续伤害加成) ÷ 100)
+///   × 通用额外伤害乘区 × 额外持续伤害乘区 × 收割系数 × 加剧额外增伤（仅持续模式显示）。</item>
 /// </list>
 /// </summary>
 public static class DotDamageCalculator
@@ -102,6 +107,19 @@ public static class DotDamageCalculator
     private static readonly Regex ReapCooldownRegex = AffixStatCalculator.BuildGenericOtherPercentRegex("收割回复速度|收割冷却回复速度|收割冷却速度");
     private static readonly Regex GroundChargeRegex = AffixStatCalculator.BuildGenericOtherPercentRegex("地面蓄能回复速度");
 
+    // 持续伤害专属增伤：「+12% 持续伤害」「+(17-22)% 持续伤害」「+9% 火焰持续伤害」「额外 +8% 持续伤害」「额外 36.5% 持续伤害」
+    // 注意：仅匹配「数字% + [元素]持续伤害」形态；「受到持续伤害」「每秒造成 X 持续 Y 伤害」「持续 X 秒」等不匹配
+    private const string DotElementLabel = "物理|火焰|冰冷|冰霜|闪电|腐蚀|元素";
+    private static readonly Regex DotDamageBonusRegex = new(
+        @"(?:(?<outer>[+-])\s*)?" + NumToken + @"\s*(?<pct>%)\s*(?<label>(?<elem>" + DotElementLabel + @")?持续伤害)(?![\u4e00-\u9fff])",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    private static readonly string[] DotAffixExcludedKeywords =
+    {
+        "受到", "敌人", "召唤物", "魔灵", "智械", "幻影", "哨卫", "宠物", "被辅助技能",
+        "无法", "扩散", "随机", "转化", "免疫", "额外增加", "持续时间", "持续伤害状态", "该技能",
+    };
+
     private static readonly string[] ExcludedKeywords =
     {
         "召唤物", "魔灵", "智械", "幻影", "哨卫", "宠物", "敌人", "受到", "如果", "最近",
@@ -127,7 +145,9 @@ public static class DotDamageCalculator
         BlessingSnapshot? blessings = null,
         HeroTraitEffects? traitEffects = null,
         DamageLuckState? luck = null,
-        double? mergedNormalBonusPct = null)
+        double? mergedNormalBonusPct = null,
+        DamageCalcMode calcMode = DamageCalcMode.Dot,
+        SpacetimeElapseValues? spacetime = null)
     {
         ArgumentNullException.ThrowIfNull(list);
         ArgumentNullException.ThrowIfNull(stats);
@@ -336,6 +356,18 @@ public static class DotDamageCalculator
             }
         }
 
+        // 追忆复苏「致另一个时空的我」（时空流逝限定）：对扭曲时空中的敌人造成伤害时收割 1 秒持续伤害（同一目标 2 秒回复时间）
+        // → 平均每秒 +0.5 秒收割，并入基础每秒收割时间（仅持续模式生效）。
+        if (calcMode == DamageCalcMode.Dot && spacetime is { IsActive: true, OtherWorldReapSecondsPerSecond: > 0 })
+        {
+            double otherWorldReap = spacetime.OtherWorldReapSecondsPerSecond;
+            baseReapSeconds += otherWorldReap;
+            baseReapContribs.Add(new StatAffixContribution(
+                "角色", "英雄特性 · 时空流逝", "追忆复苏", "特殊随机词缀", "致另一个时空的我", "基础每秒收割时间",
+                "对扭曲时空中的敌人造成伤害时，收割 1 秒持续伤害（同一目标 2 秒回复时间）→ 平均每秒 +0.5 秒收割",
+                StatAffixContributionKind.Flat, otherWorldReap, 1, "致另一个时空的我"));
+        }
+
         rows[CalcAffixStatRow.DotBaseReapSecondsPerSecond] = BuildFlatRow(
             CalcAffixStatRow.DotBaseReapSecondsPerSecond, "基础每秒收割时间", baseReapSeconds, baseReapContribs,
             "汇总词缀「造成持续伤害时，收割 0.XX 秒（持续 / 创伤 / 凋零 / 点燃）伤害」中的秒数（区间取均值，天赋按点数放大）。");
@@ -360,14 +392,113 @@ public static class DotDamageCalculator
             out _, out _, strength, intelligence, dexterity);
         rows[CalcAffixStatRow.GroundChargeRecoverySpeed] = groundChargeRow;
 
-        // 7. 持续秒伤 = 持续点伤 × 伤害提升 × 额外伤害提升 × 收割系数 × 加剧额外增伤
-        double normalBonusPct = mergedNormalBonusPct ?? (stats.TryGetValue(CalcAffixStatRow.DamageBonus, out StatAffixResult? db) ? db.FlatTotal : 0);
-        double extraDamageFactor = stats.TryGetValue(CalcAffixStatRow.ExtraDamageBonus, out StatAffixResult? edb)
-            ? Math.Max(0, edb.ExtraFactor) : 1;
-        double damageFactor = 1 + normalBonusPct / 100.0;
-        double continuousDps = totalFlat * damageFactor * extraDamageFactor * reapCoefficient * aggravationExtraFactor;
+        // 7. 持续伤害专属词缀（仅持续模式生效）：+N% 持续伤害 / +N% 火焰持续伤害（普通提高，与通用增伤同池相加）、
+        //    额外 +N% 持续伤害（独立乘区）。直击 / 召唤模式不计入，保证跨模式隔离。
+        bool dotAffixesActive = calcMode == DamageCalcMode.Dot;
+        double[] elementDotNormalPct = new double[BasicFlatElements.Count];
+        var dotNormalContribs = new List<StatAffixContribution>();
+        var dotElementContribs = new List<StatAffixContribution>();
+        var dotExtraContribs = new List<StatAffixContribution>();
+        double dotNormalPct = 0;
+        if (dotAffixesActive)
+        {
+            CollectDotDamageAffixes(
+                segments, strength, intelligence, dexterity,
+                dotNormalContribs, dotElementContribs, dotExtraContribs, elementDotNormalPct, out dotNormalPct);
+        }
+
+        double dotExtraFactor = 1.0;
+        foreach (StatAffixContribution c in dotExtraContribs)
+        {
+            dotExtraFactor *= Math.Max(0.0, 1.0 + c.TotalValue / 100.0);
+        }
+
+        rows[CalcAffixStatRow.DotDamageBonus] = BuildDotDamageBonusRow(dotNormalPct, dotNormalContribs, dotAffixesActive);
+        rows[CalcAffixStatRow.DotExtraDamageBonus] = BuildDotExtraDamageBonusRow(
+            dotExtraContribs, dotExtraFactor, dotAffixesActive);
+
+        // 8. 持续秒伤 = Σ_元素 元素持续池 ×（1 +（通用普通增伤 + 持续伤害加成 + 该元素持续伤害加成）÷ 100）
+        //              × 通用额外伤害乘区 × 额外持续伤害乘区 × 收割系数 × 加剧额外增伤
+        // 元素持续池：该元素技能持续点伤 + 归属异常点伤（创伤→物理、点燃→火焰、凋零→腐蚀）。
+        double baseNormalPct = mergedNormalBonusPct ?? (stats.TryGetValue(CalcAffixStatRow.DamageBonus, out StatAffixResult? db) ? db.PercentTotal : 0);
+        double normalBonusPct = baseNormalPct + dotNormalPct;
+        double extraDamageFactor = (stats.TryGetValue(CalcAffixStatRow.ExtraDamageBonus, out StatAffixResult? edb)
+            ? Math.Max(0, edb.ExtraFactor) : 1) * dotExtraFactor;
+
+        double[] elementPool = new double[BasicFlatElements.Count];
+        for (int i = 0; i < elementPool.Length; i++) elementPool[i] = elementFlat[i];
+        elementPool[BasicFlatElements.Physical] += traumaFlat;
+        elementPool[BasicFlatElements.Fire] += igniteFlat;
+        elementPool[BasicFlatElements.Erosion] += witherFlat;
+
+        // 元素限定持续伤害行按当前持续秒伤类型适配：仅将当前元素持续池中实际存在的元素加成计入行值（按元素池占比加权），
+        // 不存在的元素（例如火焰持续技能带「+50% 冰冷持续伤害」）在行内显示为 0%，也不影响持续秒伤。
+        double totalElementPool = elementPool.Sum();
+        double effectiveElementDotPct = 0;
+        if (totalElementPool > 1e-12)
+        {
+            for (int i = 0; i < elementPool.Length; i++)
+            {
+                if (elementPool[i] <= 0) continue;
+                effectiveElementDotPct += elementPool[i] * elementDotNormalPct[i] / totalElementPool;
+            }
+        }
+
+        rows[CalcAffixStatRow.DotElementDamageBonus] = BuildDotElementDamageBonusRow(
+            elementDotNormalPct, elementPool, effectiveElementDotPct, dotElementContribs, dotAffixesActive);
+
+        double weightedFlat = 0;
+        for (int i = 0; i < elementPool.Length; i++)
+        {
+            if (elementPool[i] <= 0) continue;
+            weightedFlat += elementPool[i] * (1 + (normalBonusPct + elementDotNormalPct[i]) / 100.0);
+        }
+
+        double damageFactor = totalFlat > 1e-12 ? weightedFlat / totalFlat : 1 + normalBonusPct / 100.0;
+
+        // 9. 时空流逝（时空见证者 尤加）特性增伤（仅持续模式生效，直击 / 召唤模式恒为 ×1）：
+        //    特性增伤倍率 M = (X% × 记录伤害1 + X% × 记录伤害2) × （1 + 技能效果持续时间）× 时空乱流基础持续时间（2 秒）× （1 + 时空乱流额外持续时间）
+        //    记录伤害1 = 持续伤害占比（收割系数 ≥ 1 时为 1 ÷ 收割系数，否则 100%）、记录伤害2 = 收割 / 额外结算占比（1 − 记录伤害1）；
+        //    spacetime.TurbulenceDurationFactor 已含基础 2 秒（SpacetimeElapseTraitCalculator.TurbulenceBaseDurationSeconds）；
+        //    特性总乘区 =（1 + M）×（1 + 时空剧变%）×（1 + 时空切割折磨%），作用于持续秒伤。
+        double spacetimeFactor = 1.0;
+        double spacetimeRecordPct = 0, spacetimeShare1 = 0, spacetimeShare2 = 0;
+        double spacetimeSedFactor = 1.0, spacetimeTurbulenceFactor = 1.0;
+        if (calcMode == DamageCalcMode.Dot && spacetime is { IsActive: true })
+        {
+            spacetimeRecordPct = Math.Max(0, spacetime.RecordPercent);
+            double recordRatio = spacetimeRecordPct / 100.0;
+            double reapShare = reapCoefficient > 1e-12 ? Math.Min(1.0, 1.0 / reapCoefficient) : 1.0;
+            spacetimeShare1 = reapShare;
+            spacetimeShare2 = 1.0 - reapShare;
+            spacetimeSedFactor = (100 + (stats.TryGetValue(CalcAffixStatRow.SkillEffectDuration, out StatAffixResult? sedRow)
+                ? sedRow.ResultValue : 0)) / 100.0;
+            spacetimeTurbulenceFactor = spacetime.TurbulenceDurationFactor;
+            double recordBonus = (recordRatio * spacetimeShare1 + recordRatio * spacetimeShare2)
+                * spacetimeSedFactor * spacetimeTurbulenceFactor;
+            double upheavalFactor = 1 + spacetime.UpheavalDotExtraPercent / 100.0;
+            double tormentFactor = 1 + spacetime.TormentDotExtraPercent / 100.0;
+            spacetimeFactor = (1 + recordBonus) * upheavalFactor * tormentFactor;
+        }
+
+        double continuousDps = weightedFlat * extraDamageFactor * reapCoefficient * aggravationExtraFactor * spacetimeFactor;
         rows[CalcAffixStatRow.ContinuousDps] = BuildContinuousDpsRow(
-            continuousDps, totalFlat, damageFactor, extraDamageFactor, reapCoefficient, aggravationExtraFactor, normalBonusPct);
+            continuousDps, totalFlat, damageFactor, extraDamageFactor, reapCoefficient, aggravationExtraFactor,
+            normalBonusPct, dotNormalPct, effectiveElementDotPct, dotExtraFactor, spacetimeFactor);
+        rows[CalcAffixStatRow.SpacetimeElapseBonus] = BuildSpacetimeElapseBonusRow(
+            spacetime, spacetimeFactor, spacetimeRecordPct, spacetimeShare1, spacetimeShare2,
+            spacetimeSedFactor, spacetimeTurbulenceFactor, calcMode);
+
+        // 10. 点燃 / 创伤 / 凋零概率三行（所有计算模式都显示、可超过 100%）：直击 / 持续取角色条款，召唤物模式只取召唤物条款合计（A11 / A13 / A14）
+        AilmentChanceResult ailmentChances = AilmentChanceCalculator.Calculate(list);
+        bool summonChanceProfile = calcMode == DamageCalcMode.Summon;
+        AilmentChanceProfile ailmentProfile = ailmentChances.ForMode(calcMode);
+        rows[CalcAffixStatRow.IgniteChance] = BuildAilmentChanceRow(
+            CalcAffixStatRow.IgniteChance, "点燃概率", ailmentProfile.Ignite, summonChanceProfile);
+        rows[CalcAffixStatRow.BleedChance] = BuildAilmentChanceRow(
+            CalcAffixStatRow.BleedChance, "创伤概率", ailmentProfile.Bleed, summonChanceProfile);
+        rows[CalcAffixStatRow.WitherChance] = BuildAilmentChanceRow(
+            CalcAffixStatRow.WitherChance, "凋零概率", ailmentProfile.Wither, summonChanceProfile);
 
         return new DotCalculationResult(
             aggravationValue,
@@ -624,15 +755,229 @@ public static class DotDamageCalculator
 
     private static StatAffixResult BuildContinuousDpsRow(
         double dps, double flat, double damageFactor, double extraFactor, double reapCoefficient, double aggravationFactor,
-        double normalBonusPct)
-        => new(
+        double normalBonusPct, double dotNormalPct, double dotElementNormalPct, double dotExtraFactor,
+        double spacetimeFactor = 1.0)
+    {
+        string normalDetail = $"（+{Num(normalBonusPct)}%" + (Math.Abs(dotNormalPct) > 1e-9 ? $"（含持续伤害加成 +{Num(dotNormalPct)}%）" : string.Empty)
+            + (Math.Abs(dotElementNormalPct) > 1e-9 ? $"、元素限定持续伤害 +{Num(dotElementNormalPct)}%（仅作用于对应元素持续池）" : string.Empty) + "）";
+        string extraText = "×" + Num(extraFactor) + (Math.Abs(dotExtraFactor - 1) > 1e-9 ? $"（通用额外伤害乘区 × 额外持续伤害乘区 ×{Num(dotExtraFactor)}）" : string.Empty)
+            + (Math.Abs(spacetimeFactor - 1) > 1e-9 ? $"；时空流逝·特性增伤 ×{Num(spacetimeFactor)}（仅持续模式）" : string.Empty);
+        return new(
             CalcAffixStatRow.ContinuousDps, "持续秒伤", DpsCalculator.FormatDps(dps), dps, flat, 0, 1,
             "持续点伤", Num(flat), "五系技能持续点伤 + 创伤 / 点燃 / 凋零点伤（已乘对应层数上限）",
-            "伤害提升", "普通伤害加成合计", "×" + Num(damageFactor) + $"（+{Num(normalBonusPct)}%）",
-            "额外伤害提升", "额外伤害加成乘区", "×" + Num(extraFactor),
+            "伤害提升", "普通伤害加成合计", "×" + Num(damageFactor) + normalDetail,
+            "额外伤害提升", "通用额外伤害乘区 × 额外持续伤害乘区（× 时空流逝·特性增伤）", extraText,
             "收割 × 加剧", $"收割系数 ×{Num(reapCoefficient)} × 加剧额外增伤 ×{Num(aggravationFactor)} = ×{Num(reapCoefficient * aggravationFactor)}",
-            "公式：持续秒伤 = 持续点伤 × 伤害提升 × 额外伤害提升 × 收割系数 × 加剧额外增伤（仅「计算模式」为持续时显示）。",
+            "公式：持续秒伤 = Σ_元素 元素持续池 ×（1 +（通用/标签普通增伤 + 「持续伤害」普通提高 + 该元素限定持续伤害）÷ 100）× 通用额外伤害乘区 × 额外持续伤害乘区 × 收割系数 × 加剧额外增伤 ×（1 + 时空流逝·特性增伤）；元素持续池 = 该元素技能持续点伤 + 归属异常点伤（创伤→物理、点燃→火焰、凋零→腐蚀）。「+N% / 额外 +N% 持续伤害」词缀与时空流逝特性增伤仅在「计算模式」为持续时生效，直击 / 召唤模式不计入；仅「计算模式」选择持续时显示。",
             "当前无持续点伤来源：持续秒伤 = 0。", Array.Empty<StatAffixContribution>());
+    }
+
+    /// <summary>
+    /// 时空流逝·特性增伤行（仅英雄为时空流逝且持续模式时生效，其余显示 "--"）：
+    /// 行值为特性总净增伤 =（1 + (X% × 记录1 + X% × 记录2) ×（1 + 技能效果持续时间）× 时空乱流基础持续时间 2 秒 ×（1 + 时空乱流额外持续时间)）×（1 + 时空剧变%）×（1 + 折磨%）− 1。
+    /// </summary>
+    private static StatAffixResult BuildSpacetimeElapseBonusRow(
+        SpacetimeElapseValues? spacetime, double factor, double recordPct, double share1, double share2,
+        double sedFactor, double turbulenceFactor, DamageCalcMode calcMode)
+    {
+        bool active = calcMode == DamageCalcMode.Dot && spacetime is { IsActive: true };
+        if (!active || spacetime is null)
+        {
+            return new StatAffixResult(
+                CalcAffixStatRow.SpacetimeElapseBonus, "时空流逝·特性增伤", "--", 0, 0, 0, 1,
+                "特性状态", "未生效", "仅英雄特性为「时空见证者 尤加 · 时空流逝」且「计算模式」选择持续时生效",
+                "记录比例 X%", "未生效", "0%",
+                "记录乘区", "未生效", "×1",
+                "特性增伤", "未生效（特性增伤 0%）：仅英雄特性为「时空见证者 尤加 · 时空流逝」且「计算模式」选择持续时生效",
+                "公式：特性增伤 = (X% × 记录伤害1 + X% × 记录伤害2) ×（1 + 技能效果持续时间）× 时空乱流基础持续时间 2 秒 ×（1 + 时空乱流额外持续时间），再乘（1 + 时空剧变%）×（1 + 折磨%）；仅对持续伤害有效，直击 / 召唤模式不计入。",
+                "当前未生效：需要英雄特性为「时空流逝」且「计算模式」选择持续。",
+                Array.Empty<StatAffixContribution>());
+        }
+
+        double net = (factor - 1) * 100.0;
+        string recordText = Signed(recordPct) + "%";
+        string shareText = $"记录伤害1（持续伤害占比）{Num(share1 * 100)}% / 记录伤害2（收割与额外结算占比）{Num(share2 * 100)}%";
+        string durationText = $"技能效果持续时间 ×{Num(sedFactor)}；时空乱流持续时间 ×{Num(turbulenceFactor)}（基础 {Num(SpacetimeElapseTraitCalculator.TurbulenceBaseDurationSeconds)} 秒 × 额外持续时间）";
+        double recordBonusPct = ((recordPct / 100.0) * share1 + (recordPct / 100.0) * share2) * sedFactor * turbulenceFactor * 100.0;
+        string extraParts = string.Empty;
+        if (spacetime.UpheavalDotExtraPercent != 0)
+        {
+            extraParts += $"；时空剧变 +{Num(spacetime.UpheavalDotExtraPercent)}%";
+        }
+
+        if (spacetime.TormentDotExtraPercent != 0)
+        {
+            extraParts += $"；时空切割折磨 +{Num(spacetime.TormentDotExtraPercent)}%（满 3 层 × 折磨效果）";
+        }
+
+        string text = Signed(net) + "%";
+        return new StatAffixResult(
+            CalcAffixStatRow.SpacetimeElapseBonus, "时空流逝·特性增伤", text, net, 0, net, factor,
+            "基础乘区", "×1", "无时空流逝特性时乘区为 ×1",
+            "记录比例 X%", $"基础特性 Lv.{spacetime.BaseTraitRank} {Num(spacetime.BaseRecordPercent)}%"
+                + (spacetime.AccelerateRecordPercent != 0 ? $" + 时空加速 {Num(spacetime.AccelerateRecordPercent)}%" : string.Empty)
+                + (spacetime.StagnationRecordPercent != 0 ? $" + 时空停滞 {Num(spacetime.StagnationRecordPercent)}%" : string.Empty)
+                + "（记录伤害提高百分比直接相加）", recordText,
+            "记录乘区", $"({Num(recordPct)}% × 记录1 + {Num(recordPct)}% × 记录2) × 技能效果持续时间 {Num(sedFactor)} × 时空乱流持续时间 {Num(turbulenceFactor)}（基础 2 秒）", Signed(recordBonusPct) + "%",
+            "特性增伤", $"{shareText}；{durationText}；特性总乘区 ×{Num(factor)}{extraParts} → {text}",
+            "公式：时空流逝·特性增伤（仅持续伤害）=（1 +（X% × 记录伤害1 + X% × 记录伤害2）×（1 + 技能效果持续时间）× 时空乱流基础持续时间 2 秒 ×（1 + 时空乱流额外持续时间)）×（1 + 时空剧变%）×（1 + 时空切割折磨%）− 1；X% = 基础特性等级 30/35/40/45/50% + 时空加速（每层 5/6.5/8/9.5/11% × 5 层）+ 时空停滞（60~100%）直接相加；技能效果持续时间取「其他 · 技能效果持续时间」行；时空乱流持续时间 = 基础 2 秒 ×（1 + 私人宇宙 40%）×（1 + 人造月亮 25%）×（1 + 时空膨胀 50~98% 或 时空停滞 -40~-50%）；记录伤害1 = 持续伤害占持续秒伤比例（收割系数 ≥ 1 时 1 ÷ 收割系数），记录伤害2 = 收割与额外结算占比（1 − 记录伤害1）。仅英雄为「时空见证者 尤加 · 时空流逝」且计算模式为持续时生效，直击 / 召唤模式不计入。",
+            "当前未生效：需要英雄特性为「时空流逝」且「计算模式」选择持续。",
+            Array.Empty<StatAffixContribution>());
+    }
+
+    /// <summary>
+    /// 点燃 / 创伤 / 凋零概率行：基础 0 + 专属「+N% XX几率」+ 异常通用「+N% 几率造成伤害型异常状态」，
+    /// 普通百分点加算、不封顶（可超过 100%）；召唤物模式只显示召唤物条款合计（A14）。
+    /// </summary>
+    private static StatAffixResult BuildAilmentChanceRow(
+        CalcAffixStatRow row, string name, AilmentChanceValue value, bool isSummon)
+    {
+        double total = value.TotalPercent;
+        string text = Num(total) + "%";
+        string specificLabel = name.Replace("概率", "几率", StringComparison.Ordinal);
+        string scope = isSummon
+            ? "召唤物模式：仅统计「召唤物 +N% …」条款合计（不叠加角色概率）"
+            : "直击 / 持续模式：统计角色条款（不含「召唤物 +N% …」条款）";
+        return new StatAffixResult(
+            row, name, text, total, total, total, 1.0,
+            "基础概率", "0%", "无额外基础概率，基础为 0（A10 补充）",
+            "专属词缀", $"「+N% {specificLabel}」普通百分点相加（区间取上限、天赋按已投入点数放大）", Signed(value.SpecificPercent) + "%",
+            "异常通用词缀", "「+N% 几率造成伤害型异常状态 / 攻击造成伤害型异常状态的几率」同时计入点燃 / 创伤 / 凋零三项", Signed(value.GenericPercent) + "%",
+            "最终" + name, $"可超过 100%（不封顶）；{scope}",
+            "公式：点燃 / 创伤 / 凋零概率 = 基础 0 + 专属「+N% XX几率」+ 异常通用「+N% 几率造成伤害型异常状态 / 攻击造成伤害型异常状态的几率」；普通百分点直接相加、不封顶（可超过 100%）；区间取上限、天赋节点按已投入点数放大；排除双倍创伤伤害、避免 / 免疫异常、异常状态持续时间、点燃扩散、额外层数 / 必定施加、换算与触发类词缀；所有计算模式都显示：直击 / 持续取角色条款，召唤物模式只取召唤物条款合计（A11 / A13 / A14）。",
+            $"当前词缀列表中暂无影响{name}的词缀。",
+            value.Contributions);
+    }
+
+    private static bool IsExcludedDotAffixClause(string clause)
+    {
+        foreach (string kw in DotAffixExcludedKeywords)
+        {
+            if (clause.Contains(kw, StringComparison.Ordinal)) return true;
+        }
+
+        return false;
+    }
+
+    private static void CollectDotDamageAffixes(
+        AffixStatCalculator.SegmentItem[] segments,
+        double strength, double intelligence, double dexterity,
+        List<StatAffixContribution> normalContribs,
+        List<StatAffixContribution> elementContribs,
+        List<StatAffixContribution> extraContribs,
+        double[] elementNormalPct,
+        out double normalPct)
+    {
+        normalPct = 0;
+        foreach (AffixStatCalculator.SegmentItem item in segments)
+        {
+            foreach ((string clause, bool conditional) in SplitClauses(item.Segment, strength, intelligence, dexterity))
+            {
+                if (conditional) continue;
+                if (!clause.Contains("持续伤害", StringComparison.Ordinal)) continue;
+                foreach (Match m in DotDamageBonusRegex.Matches(clause))
+                {
+                    if (m.Groups["pct"].Value != "%") continue;
+                    if (IsExcludedDotAffixClause(clause)) continue;
+                    if (!AffixStatCalculator.TryGetSignedValue(clause, m, out double value) || value == 0) continue;
+                    bool isExtra = AffixStatCalculator.IsExtraMatch(clause, m);
+                    if (isExtra)
+                    {
+                        // 额外持续伤害：独立乘区（数据中无元素限定额外持续伤害；若出现则按整体持续伤害乘区处理）
+                        extraContribs.Add(AffixStatCalculator.CreateContribution(item, StatAffixContributionKind.Extra, value));
+                        continue;
+                    }
+
+                    string elemLabel = m.Groups["elem"].Value;
+                    if (elemLabel.Length == 0)
+                    {
+                        normalPct += value * item.Mult * item.StackScale;
+                        normalContribs.Add(AffixStatCalculator.CreateContribution(item, StatAffixContributionKind.Percent, value));
+                        continue;
+                    }
+
+                    bool matched = false;
+                    for (int e = 0; e < BasicFlatElements.Count; e++)
+                    {
+                        if (!DotElementMatchesLabel(e, elemLabel)) continue;
+                        elementNormalPct[e] += value * item.Mult * item.StackScale;
+                        matched = true;
+                    }
+
+                    if (matched)
+                    {
+                        elementContribs.Add(AffixStatCalculator.CreateContribution(item, StatAffixContributionKind.Percent, value));
+                    }
+                }
+            }
+        }
+    }
+
+    private static bool DotElementMatchesLabel(int element, string label) => label switch
+    {
+        "物理" => element == BasicFlatElements.Physical,
+        "火焰" => element == BasicFlatElements.Fire,
+        "冰冷" or "冰霜" => element == BasicFlatElements.Cold,
+        "闪电" => element == BasicFlatElements.Lightning,
+        "腐蚀" => element == BasicFlatElements.Erosion,
+        "元素" => element == BasicFlatElements.Fire || element == BasicFlatElements.Cold || element == BasicFlatElements.Lightning,
+        _ => false,
+    };
+
+    private static StatAffixResult BuildDotDamageBonusRow(
+        double normalPct, IReadOnlyList<StatAffixContribution> contributions, bool active)
+    {
+        string text = Signed(normalPct) + "%";
+        return new StatAffixResult(
+            CalcAffixStatRow.DotDamageBonus, "持续伤害加成", text, normalPct, 0, normalPct, 1,
+            "基础效果", "0%", "无「+N% 持续伤害」词缀时普通提高为 0%",
+            "词缀条数", "匹配到的「+N% 持续伤害」非额外词缀条数（不含元素限定与条件 / 归属文本）", contributions.Count + " 条",
+            "普通提高合计", "「+N% 持续伤害」百分点相加（区间取上限、天赋按投入点数放大）", text,
+            "持续伤害加成", "与通用「伤害」等普通增伤同池相加（不单独相乘）：" + text,
+            "公式：持续伤害加成 = Σ「+N% 持续伤害」非额外词缀（区间取上限、天赋按投入点数放大）；与通用伤害 / 标签普通增伤百分点直接相加后共同乘算持续点伤，不重复计入。元素限定持续伤害（如「+N% 火焰持续伤害」）见「元素持续伤害加成」行。仅「计算模式」为持续时生效，直击 / 召唤模式不计入；条件分句（若 / 每 / 当…时）、范围 / 光环描述与召唤物 / 魔灵 / 敌人 / 受到伤害文本不计入。",
+            active ? "当前词缀列表中暂无通用「+N% 持续伤害」词缀（如「+12% 持续伤害」）。"
+                : "当前非持续模式：持续伤害专属词缀仅在「计算模式」选择持续时生效。",
+            contributions);
+    }
+
+    private static StatAffixResult BuildDotElementDamageBonusRow(
+        double[] elementPct, double[] elementPool, double effectivePct,
+        IReadOnlyList<StatAffixContribution> contributions, bool active)
+    {
+        string text = Signed(effectivePct) + "%";
+        string detail = $"物理 {Signed(elementPct[BasicFlatElements.Physical])}%（池 {Num(elementPool[BasicFlatElements.Physical])}） / "
+            + $"火焰 {Signed(elementPct[BasicFlatElements.Fire])}%（池 {Num(elementPool[BasicFlatElements.Fire])}） / "
+            + $"冰冷 {Signed(elementPct[BasicFlatElements.Cold])}%（池 {Num(elementPool[BasicFlatElements.Cold])}） / "
+            + $"闪电 {Signed(elementPct[BasicFlatElements.Lightning])}%（池 {Num(elementPool[BasicFlatElements.Lightning])}） / "
+            + $"腐蚀 {Signed(elementPct[BasicFlatElements.Erosion])}%（池 {Num(elementPool[BasicFlatElements.Erosion])}）";
+        return new StatAffixResult(
+            CalcAffixStatRow.DotElementDamageBonus, "元素持续伤害加成", text, effectivePct, 0, effectivePct, 1,
+            "基础效果", "0%", "无元素限定持续伤害词缀时普通提高为 0%",
+            "词缀条数", "匹配到的「+N% 火焰持续伤害」等元素限定非额外词缀条数", contributions.Count + " 条",
+            "分元素普通提高（按当前持续秒伤类型适配）", "各元素持续伤害加成合计 / 当前元素持续池大小；行值 = Σ（元素池 × 该元素加成）÷ Σ 元素池", detail,
+            "元素持续伤害加成", "按当前持续秒伤的元素类型适配后，仅作用于对应元素持续池（技能对应元素持续点伤 + 归属异常点伤），与通用普通增伤同池相加：" + text,
+            "公式：元素限定持续伤害只作用于对应元素持续池（如「+N% 火焰持续伤害」作用于火焰技能持续点伤与点燃点伤）；各元素持续池 = 该元素技能持续点伤 + 归属异常点伤（创伤→物理、点燃→火焰、凋零→腐蚀），再按 (1 +（通用/标签普通增伤 + 持续伤害加成 + 该元素持续伤害）÷ 100) 乘算；行值按当前持续秒伤类型适配 = Σ（元素持续池 × 该元素持续伤害加成）÷ Σ 元素持续池（不存在对应元素池时不生效、行内显示 0%）；冰霜→冰冷归一化，元素→火焰 / 冰冷 / 闪电。仅「计算模式」为持续时生效，条件分句与召唤物 / 敌人 / 受到文本不计入。",
+            active ? "当前词缀列表中暂无元素限定持续伤害词缀（如「+9% 火焰持续伤害」）。"
+                : "当前非持续模式：持续伤害专属词缀仅在「计算模式」选择持续时生效。",
+            contributions);
+    }
+
+    private static StatAffixResult BuildDotExtraDamageBonusRow(
+        IReadOnlyList<StatAffixContribution> contributions, double extraFactor, bool active)
+    {
+        double net = (extraFactor - 1) * 100;
+        string text = Signed(net) + "%";
+        return new StatAffixResult(
+            CalcAffixStatRow.DotExtraDamageBonus, "额外持续伤害加成", text, net, 0, net, extraFactor,
+            "基础乘区", "×1", "无额外持续伤害词缀时乘区为 ×1",
+            "额外词缀条数", "匹配到的「额外 …% 持续伤害」词缀条数", contributions.Count + " 条",
+            "额外乘区", "各额外持续伤害词缀独立相乘", "×" + Num(extraFactor),
+            "合计额外持续伤害加成", "Π(1 + 每条额外持续伤害% ÷ 100) − 1：" + text,
+            "公式：额外持续伤害乘区 = Π(1 + 每条「额外 …% 持续伤害」词缀% ÷ 100)，与通用额外伤害乘区相乘后作用于持续秒伤（区间取上限、天赋按投入点数放大；负值额外词缀按 max(0, 1 + 值/100) 处理）。仅「计算模式」为持续时生效，直击 / 召唤模式不计入；条件分句（若 / 每 / 当…时）与召唤物 / 魔灵 / 敌人 / 受到伤害文本不计入。",
+            active ? "当前词缀列表中暂无「额外 …% 持续伤害」词缀。"
+                : "当前非持续模式：持续伤害专属词缀仅在「计算模式」选择持续时生效。",
+            contributions);
+    }
 
     private static StatAffixResult BuildPercentRow(
         CalcAffixStatRow row, string name, AffixStatCalculator.SegmentItem[] segments, Regex regex,

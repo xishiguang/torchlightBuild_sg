@@ -112,13 +112,46 @@ public static class AuraEffectBonus
         return result;
     }
 
-    /// <summary>某个技能的专属光环效果普通提高合计（%）。</summary>
-    public static double SumForSkill(IReadOnlyList<AuraEffectModifier> modifiers, string skillName)
+    /// <summary>
+    /// 某个技能是否享受某条专属光环效果词缀（A5 精密优先）：
+    /// <list type="bullet">
+    ///   <item><paramref name="equippedAuraNames"/> 为 <c>null</c> 时退回精确同名匹配（仅用于不感知已装备光环的旧调用 / 单测）；</item>
+    ///   <item>传入已装备光环名集合时：若已装备「精密 {词缀目标}」→ 只作用于「精密 {词缀目标}」（即使同时装备普通版也仅精密版生效）；</item>
+    ///   <item>否则若已装备普通「{词缀目标}」→ 只作用于普通版；</item>
+    ///   <item>两者都未装备 → 不生效；其它光环不受影响。</item>
+    /// </list>
+    /// </summary>
+    public static bool MatchesSkillName(
+        AuraEffectModifier modifier, string skillName, IReadOnlyCollection<string>? equippedAuraNames = null)
+    {
+        if (equippedAuraNames is null)
+        {
+            return string.Equals(modifier.SkillName, skillName, StringComparison.Ordinal);
+        }
+
+        string baseName = modifier.SkillName;
+        string preciseName = "精密 " + baseName;
+        if (equippedAuraNames.Contains(preciseName))
+        {
+            return string.Equals(skillName, preciseName, StringComparison.Ordinal);
+        }
+
+        if (equippedAuraNames.Contains(baseName))
+        {
+            return string.Equals(skillName, baseName, StringComparison.Ordinal);
+        }
+
+        return false;
+    }
+
+    /// <summary>某个技能的专属光环效果普通提高合计（%）；传入 <paramref name="equippedAuraNames"/> 时按「同名或精密、精密优先」规则匹配。</summary>
+    public static double SumForSkill(
+        IReadOnlyList<AuraEffectModifier> modifiers, string skillName, IReadOnlyCollection<string>? equippedAuraNames = null)
     {
         double sum = 0;
         foreach (AuraEffectModifier modifier in modifiers)
         {
-            if (string.Equals(modifier.SkillName, skillName, StringComparison.Ordinal))
+            if (MatchesSkillName(modifier, skillName, equippedAuraNames))
             {
                 sum += modifier.Value;
             }

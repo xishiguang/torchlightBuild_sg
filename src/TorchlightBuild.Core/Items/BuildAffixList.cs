@@ -44,6 +44,9 @@ public sealed record BuildAffixGroup(
 
     /// <summary>该分组的空位数量。</summary>
     public int EmptySlotCount => Lines.Count(l => l.IsEmpty);
+
+    /// <summary>装备分组对应的装备分类（非装备分组为 <c>null</c>）；用于「从盾牌 / 所有防具获得」按分类定位目标装备。</summary>
+    public EquipmentCategory? Category { get; init; }
 }
 
 /// <summary>
@@ -187,7 +190,9 @@ public static class BuildAffixListBuilder
         groups.AddRange(BuildPrismGroups(state));
 
         var skillLevelBasis = new BuildAffixList(groups.ToList(), Array.Empty<BuildAffixTab>(), 0, 0, 0);
-        groups.InsertRange(skillGroupInsertIndex, BuildSkillGroups(state, skillLevelBasis));
+        // 授予辅助（R11 / T-12）：技能分组构建前先从其余分组解析，供被动光环行的「有效辅助视图」合并词缀授予辅助
+        IReadOnlyList<GrantedSupportGrant> grantedSupports = GrantedSupportAffixResolver.Resolve(skillLevelBasis);
+        groups.InsertRange(skillGroupInsertIndex, BuildSkillGroups(state, skillLevelBasis, grantedSupports));
 
         int itemCount = groups.Count;
         int affixCount = groups.Sum(g => g.AffixCount);
@@ -400,7 +405,10 @@ public static class BuildAffixListBuilder
             ItemTitle: $"{slotName} · {item.DisplayName}",
             ItemSubtitle: subtitle,
             AccentHex: item.Rarity.ColorHex(),
-            Lines: lines);
+            Lines: lines)
+        {
+            Category = item.Definition.Category,
+        };
     }
 
     private static BuildAffixLine EquipmentAffixLine(string slotLabel, EquipmentAffixChoice? choice, string fallbackName)
@@ -454,12 +462,26 @@ public static class BuildAffixListBuilder
     /// 主动栏带「诅咒」标签的诅咒技能（如胆怯）按实际等级列出效果行（徽标「诅咒」），供诅咒来源判定与诅咒承伤结算；
     /// 其余普通主动/被动技能与辅助槽技能不列入全局词缀列表（当前主技能的辅助增伤与投射物数量由 SupportDamageResolver 按作用域单独接入）。
     /// </summary>
-    private static IEnumerable<BuildAffixGroup> BuildSkillGroups(BuildState state, BuildAffixList skillLevelBasis)
+    private static IEnumerable<BuildAffixGroup> BuildSkillGroups(
+        BuildState state, BuildAffixList skillLevelBasis, IReadOnlyList<GrantedSupportGrant> grantedSupports)
     {
         SkillLoadout loadout = state.Skills;
         IReadOnlyList<SkillLevelBonusSource> levelSources = SkillLevelResolver.CollectSources(skillLevelBasis);
         StatAffixResult genericAuraEffect = AffixStatCalculator.CalculateAuraEffect(skillLevelBasis);
         IReadOnlyList<AuraEffectModifier> specificAuraEffects = AuraEffectBonus.CollectSpecific(skillLevelBasis);
+        // 已装备的光环技能名集合（A5：专属「X% AA光环效果」只对已装备的同名光环或精密版生效，两者都装时精密优先）
+        var equippedAuraNames = new HashSet<string>(StringComparer.Ordinal);
+        for (int row = 0; row < SkillLoadout.PassiveRowCount; row++)
+        {
+            string? passiveId = loadout.GetSkill(true, row);
+            if (!string.IsNullOrEmpty(passiveId)
+                && SkillDatabase.Default.Find(passiveId) is { } passiveSkill
+                && passiveSkill.HasTag("光环"))
+            {
+                equippedAuraNames.Add(passiveSkill.Name);
+            }
+        }
+
         for (int pass = 0; pass < 3; pass++)
         {
             bool isPassive = pass == 1;
@@ -491,8 +513,24 @@ public static class BuildAffixListBuilder
                 double supportExtraAura = 1.0;
                 if (isPassive)
                 {
-                    (supportNormalAura, supportExtraAura) = SupportDamageResolver.ResolveAuraSupportEffect(loadout, row, levelSources);
-                    double specificPercent = AuraEffectBonus.SumForSkill(specificAuraEffects, skill.Name) + supportNormalAura;
+                    // 光环行挂载辅助（技能页辅助 ∪ 指向该被动栏的词缀授予辅助，同名取等级高者）只放大该光环自身的实际光环效果
+                    var pageSupports = new List<(Skill Support, int Level)>();
+                    for (int slot = 0; slot < SkillLoadout.SupportSlotCount; slot++)
+                    {
+                        string? pageSupportId = loadout.GetSupport(isPassive: true, row, slot);
+                        if (pageSupportId is null || SkillDatabase.Default.Find(pageSupportId) is not { } pageSupport)
+                        {
+                            continue;
+                        }
+
+                        int pageSupportLevel = SkillLevelResolver.Resolve(
+                            pageSupport, loadout.GetSupportLevel(isPassive: true, row, slot), allSources: levelSources).EffectiveLevel;
+                        pageSupports.Add((pageSupport, pageSupportLevel));
+                    }
+
+                    IReadOnlyList<EffectiveSupport> rowSupports = EffectiveSupportResolver.ResolveForPassiveRow(pageSupports, grantedSupports, row);
+                    (supportNormalAura, supportExtraAura) = SupportDamageResolver.ResolveAuraSupportEffect(rowSupports);
+                    double specificPercent = AuraEffectBonus.SumForSkill(specificAuraEffects, skill.Name, equippedAuraNames) + supportNormalAura;
                     auraActualPercent = Math.Max(0, AuraEffectBonus.ResolveActualPercent(genericAuraEffect, specificPercent) * supportExtraAura);
                 }
 

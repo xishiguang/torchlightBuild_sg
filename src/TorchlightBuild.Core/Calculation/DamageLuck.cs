@@ -250,17 +250,25 @@ public static class DamageLuckResolver
         IReadOnlyList<SkillLevelBonusSource> sources = SkillLevelResolver.CollectSources(list);
         var texts = new List<string>();
         int row = state.SelectedCalculatorSkillRow;
-        int level = SkillLevelResolver.Resolve(skill, state.Skills.GetSkillLevel(isPassive: false, row), allSources: sources, isCoreSkill: row == 0).EffectiveLevel;
+        bool isPassive = state.SelectedCalculatorSkillIsPassive;
+        int level = SkillLevelResolver.Resolve(skill, state.Skills.GetSkillLevel(isPassive, row), allSources: sources, isCoreSkill: !isPassive && row == 0).EffectiveLevel;
         texts.Add(skill.TextAt(level));
+        var pageSupports = new List<(Skill Support, int Level)>();
         for (int slot = 0; slot < SkillLoadout.SupportSlotCount; slot++)
         {
-            string? supportId = state.Skills.GetSupport(isPassive: false, row, slot);
+            string? supportId = state.Skills.GetSupport(isPassive, row, slot);
             if (supportId is not null && SkillDatabase.Default.Find(supportId) is { } support)
             {
                 int supportLevel = SkillLevelResolver.Resolve(
-                    support, state.Skills.GetSupportLevel(isPassive: false, row, slot), allSources: sources).EffectiveLevel;
-                texts.Add(support.TextAt(supportLevel));
+                    support, state.Skills.GetSupportLevel(isPassive, row, slot), allSources: sources).EffectiveLevel;
+                pageSupports.Add((support, supportLevel));
             }
+        }
+
+        // 有效辅助视图（技能页辅助 ∪ 词缀授予辅助，同名取等级高者）
+        foreach (EffectiveSupport entry in EffectiveSupportResolver.ResolveForSkill(list, pageSupports, skill, row, isPassive))
+        {
+            texts.Add(entry.Support.TextAt(Math.Max(1, entry.Level)));
         }
 
         return texts;

@@ -1,5 +1,6 @@
 using TorchlightBuild.Core;
 using TorchlightBuild.Core.Calculation;
+using TorchlightBuild.Core.Equipment;
 using TorchlightBuild.Core.Items;
 using TorchlightBuild.Core.PactSpirits;
 using Xunit;
@@ -98,6 +99,94 @@ public class AuraEffectBonusTests
         StatAffixResult none = AffixStatCalculator.CalculateAuraEffect(ListOf(("+120% 狂猛光环效果", "")));
         Assert.Equal(0, none.ResultValue, 6);
         Assert.Equal(1.0, AuraEffectBonus.ResolveFactor(none, 0), 6);
+    }
+
+    [Fact]
+    public void SumForSkill_WithEquippedAuraNames_PrefersPrecise_AndOnlyAffectsEquippedAura()
+    {
+        IReadOnlyList<AuraEffectModifier> modifiers = AuraEffectBonus.CollectSpecific(ListOf(
+            ("+120% 狂猛光环效果", ""),
+            ("+(150-165)% 腐蚀增幅光环效果", ""),
+            ("+20% 疾速光环效果", "")));
+
+        // 只装普通狂猛：仅普通狂猛生效；精密 狂猛 / 其它光环不得
+        var normalOnly = new HashSet<string> { "狂猛", "疾速" };
+        Assert.Equal(120, AuraEffectBonus.SumForSkill(modifiers, "狂猛", normalOnly));
+        Assert.Equal(0, AuraEffectBonus.SumForSkill(modifiers, "精密 狂猛", normalOnly));
+        Assert.Equal(20, AuraEffectBonus.SumForSkill(modifiers, "疾速", normalOnly));
+
+        // 只装精密狂猛：仅精密 狂猛生效，普通狂猛不得
+        var preciseOnly = new HashSet<string> { "精密 狂猛" };
+        Assert.Equal(120, AuraEffectBonus.SumForSkill(modifiers, "精密 狂猛", preciseOnly));
+        Assert.Equal(0, AuraEffectBonus.SumForSkill(modifiers, "狂猛", preciseOnly));
+
+        // 普通与精密同时装备：只对精密 狂猛生效（A5 精密优先），普通 狂猛得 0
+        var both = new HashSet<string> { "狂猛", "精密 狂猛" };
+        Assert.Equal(120, AuraEffectBonus.SumForSkill(modifiers, "精密 狂猛", both));
+        Assert.Equal(0, AuraEffectBonus.SumForSkill(modifiers, "狂猛", both));
+
+        // 都未装备：均不生效
+        var neither = new HashSet<string> { "疾速" };
+        Assert.Equal(0, AuraEffectBonus.SumForSkill(modifiers, "狂猛", neither));
+        Assert.Equal(0, AuraEffectBonus.SumForSkill(modifiers, "精密 狂猛", neither));
+
+        // 腐蚀增幅：仅装精密版 → 区间上限 165 只作用于精密 腐蚀增幅
+        var erosionPrecise = new HashSet<string> { "精密 腐蚀增幅" };
+        Assert.Equal(165, AuraEffectBonus.SumForSkill(modifiers, "精密 腐蚀增幅", erosionPrecise));
+        Assert.Equal(0, AuraEffectBonus.SumForSkill(modifiers, "腐蚀增幅", erosionPrecise));
+    }
+
+    [Fact]
+    public void Build_SpecificAuraEffect_WithBothNormalAndPreciseEquipped_OnlyScalesPreciseAura()
+    {
+        // 传奇「腐殖恩泽」T1：+(120-140)% 腐蚀增幅光环效果 → 区间上限 140%，实际光环效果 240%
+        LegendaryEquipmentDefinition def = LegendaryEquipmentDatabase.Default.Find("decaying-blessing")!;
+        Assert.Contains(def.Entries, e => e.Affix is not null && e.Affix.T1.Text.Contains("腐蚀增幅光环效果", StringComparison.Ordinal));
+
+        var baseline = new BuildState();
+        baseline.Skills.SetSkill(true, 0, "Erosion_Amplification");
+        baseline.Skills.SetSkill(true, 1, "Precise_Erosion_Amplification");
+        List<BuildAffixGroup> baselineAuras = BuildAffixListBuilder.Build(baseline).Groups
+            .Where(g => g.SourceTab == "技能" && g.SourceBadge == "光环").ToList();
+        BuildAffixGroup normalBase = baselineAuras.Single(g => g.ItemTitle == "腐蚀增幅");
+        BuildAffixGroup preciseBase = baselineAuras.Single(g => g.ItemTitle == "精密 腐蚀增幅");
+
+        BuildState stateWithItem = new();
+        stateWithItem.Skills.SetSkill(true, 0, "Erosion_Amplification");
+        stateWithItem.Skills.SetSkill(true, 1, "Precise_Erosion_Amplification");
+        EquipmentInstance item = stateWithItem.Equipment.AddLegendary(def);
+        Assert.True(stateWithItem.Equipment.EquipAuto(item.InstanceId));
+
+        List<BuildAffixGroup> auras = BuildAffixListBuilder.Build(stateWithItem).Groups
+            .Where(g => g.SourceTab == "技能" && g.SourceBadge == "光环").ToList();
+        BuildAffixGroup normal = auras.Single(g => g.ItemTitle == "腐蚀增幅");
+        BuildAffixGroup precise = auras.Single(g => g.ItemTitle == "精密 腐蚀增幅");
+
+        const double expectedFactor = 2.4;
+        Assert.Equal(normalBase.Lines.Select(l => l.Text), normal.Lines.Select(l => l.Text));
+        Assert.Equal(preciseBase.Lines.Select(l => AuraEffectBonus.ScaleText(l.Text, expectedFactor)), precise.Lines.Select(l => l.Text));
+        Assert.Contains("实际光环效果 240%", precise.ItemSubtitle);
+        Assert.DoesNotContain("实际光环效果", normal.ItemSubtitle);
+    }
+
+    [Fact]
+    public void Build_SpecificAuraEffect_WithOnlyNormalAura_ScalesNormalAura()
+    {
+        LegendaryEquipmentDefinition def = LegendaryEquipmentDatabase.Default.Find("decaying-blessing")!;
+        var baseline = new BuildState();
+        baseline.Skills.SetSkill(true, 0, "Erosion_Amplification");
+        BuildAffixGroup normalBase = BuildAffixListBuilder.Build(baseline).Groups
+            .Single(g => g.SourceTab == "技能" && g.SourceBadge == "光环");
+
+        BuildState stateWithItem = new();
+        stateWithItem.Skills.SetSkill(true, 0, "Erosion_Amplification");
+        EquipmentInstance item = stateWithItem.Equipment.AddLegendary(def);
+        Assert.True(stateWithItem.Equipment.EquipAuto(item.InstanceId));
+
+        BuildAffixGroup normal = BuildAffixListBuilder.Build(stateWithItem).Groups
+            .Single(g => g.SourceTab == "技能" && g.SourceBadge == "光环");
+        Assert.Equal(normalBase.Lines.Select(l => AuraEffectBonus.ScaleText(l.Text, 2.4)), normal.Lines.Select(l => l.Text));
+        Assert.Contains("实际光环效果 240%", normal.ItemSubtitle);
     }
 
     [Fact]

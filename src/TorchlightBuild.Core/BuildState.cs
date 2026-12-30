@@ -324,6 +324,7 @@ public sealed class BuildState : INotifyPropertyChanged
     private bool _isDamageSuperLuckyEnabled;
     private string? _selectedCalculatorSkillId;
     private int _selectedCalculatorSkillRow = -1;
+    private bool _selectedCalculatorSkillIsPassive;
     private double _monsterArmor = GameConstants.DefaultMonsterArmor;
     private double _monsterResistancePercent = GameConstants.DefaultMonsterResistancePercent;
     private double _spellBurstTriggersPerSecond = GameConstants.DefaultSpellBurstTriggersPerSecond;
@@ -444,21 +445,28 @@ public sealed class BuildState : INotifyPropertyChanged
     /// <summary>计算页当前所选主动技能 id（未选择为 null；仅用于幸运来源识别与配置页锁定提示）。</summary>
     public string? SelectedCalculatorSkillId => _selectedCalculatorSkillId;
 
-    /// <summary>计算页当前所选主动技能所在的行（未选择为 -1）。</summary>
+    /// <summary>计算页当前所选主动技能所在的行（未选择为 -1）。对被动技能行同样有效，需配合 <see cref="SelectedCalculatorSkillIsPassive"/> 使用。</summary>
     public int SelectedCalculatorSkillRow => _selectedCalculatorSkillRow;
 
+    /// <summary>计算页当前所选技能是否来自被动技能栏（如召唤魔灵类被动技能）。</summary>
+    public bool SelectedCalculatorSkillIsPassive => _selectedCalculatorSkillIsPassive;
+
     /// <summary>记录计算页当前所选技能行（id 或行变化时发出 <see cref="SelectedCalculatorSkillPropertyName"/> 通知）。</summary>
-    public void SetSelectedCalculatorSkill(string? skillId, int row)
+    public void SetSelectedCalculatorSkill(string? skillId, int row, bool isPassive = false)
     {
         string? nextId = string.IsNullOrWhiteSpace(skillId) ? null : skillId;
         int nextRow = nextId is null ? -1 : row;
-        if (string.Equals(_selectedCalculatorSkillId, nextId, StringComparison.Ordinal) && _selectedCalculatorSkillRow == nextRow)
+        bool nextIsPassive = nextId is not null && isPassive;
+        if (string.Equals(_selectedCalculatorSkillId, nextId, StringComparison.Ordinal)
+            && _selectedCalculatorSkillRow == nextRow
+            && _selectedCalculatorSkillIsPassive == nextIsPassive)
         {
             return;
         }
 
         _selectedCalculatorSkillId = nextId;
         _selectedCalculatorSkillRow = nextRow;
+        _selectedCalculatorSkillIsPassive = nextIsPassive;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(SelectedCalculatorSkillPropertyName));
     }
 

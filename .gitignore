@@ -43,3 +43,6 @@ $RECYCLE.BIN/
 # ---------- 抓取脚本缓存 ----------
 tools/.cache/
 __pycache__/
+
+# ---------- 词缀分析器生成物（可 24s 重跑复现） ----------
+tools/affix_audit/out/

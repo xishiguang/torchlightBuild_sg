@@ -719,7 +719,7 @@
                                     <ComboBox ItemsSource="{Binding CalcModeOptions}" SelectedItem="{Binding SelectedCalcMode, Mode=TwoWay}"
                                               Style="{StaticResource CalcSkillComboBoxStyle}"
                                               AutomationProperties.Name="计算模式下拉框"
-                                              ToolTip="计算模式可选直击 / 持续 / 召唤物；每秒造成持续伤害的技能（如烈焰之径）默认选中「持续」，核心菜单显示「持续秒伤」行（持续点伤 × 伤害提升 × 额外伤害提升 × 收割系数 × 加剧额外增伤）" />
+                                              ToolTip="计算模式随所选技能变化：暗影之沼 / 烈焰之径 / 摄念夺识 / 烈焰释放 / 寒霜地面 / 枯萎射线 / 黑洞 / 电光涟漪 / 荆棘之域 只能选「持续」；召唤物技能只能选「召唤物」；其余技能可选「直击」与「持续」。核心菜单在持续模式下显示「持续秒伤」行（持续点伤 × 伤害提升 × 额外伤害提升 × 收割系数 × 加剧额外增伤）" />
                                 </StackPanel>
                             </Grid>
                             <CheckBox IsChecked="{Binding IsShowingIrrelevantStats, Mode=TwoWay}"

@@ -1,0 +1,3769 @@
+{
+  "Summon_Machine_Guard": {
+    "name": "召唤机械警卫",
+    "sourceUrl": "https://tlidb.com/cn/Summon_Machine_Guard#Minion",
+    "fetchedAt": "2026-12-30",
+    "damageTypes": [
+      "物理"
+    ],
+    "tags": [
+      "法术",
+      "召唤",
+      "持续",
+      "物理",
+      "智械",
+      "力量",
+      "智慧",
+      "主动"
+    ],
+    "maxCount": 4,
+    "critValue": 500.0,
+    "critDamage": 150.0,
+    "stats": {
+      "mana": "1000",
+      "shield": "0",
+      "ad": "0",
+      "cd": "0",
+      "fd": "0",
+      "ld": "0",
+      "td": "0",
+      "hit": "10000",
+      "dodge": "0",
+      "attack_block": "0",
+      "spell_block": "0",
+      "火焰抗性": "60",
+      "冰冷抗性": "60",
+      "闪电抗性": "60",
+      "腐蚀抗性": "60",
+      "暴击值": "500",
+      "暴击伤害": "150",
+      "hp_recovery": "0",
+      "mana_recovery": "5",
+      "move_speed": "900",
+      "defend_range": "600",
+      "teleport_range": "900"
+    },
+    "levels": [
+      {
+        "level": 1,
+        "hp": 50,
+        "damage": 10,
+        "armour": 18750
+      },
+      {
+        "level": 2,
+        "hp": 60,
+        "damage": 12,
+        "armour": 19533
+      },
+      {
+        "level": 3,
+        "hp": 80,
+        "damage": 16,
+        "armour": 20339
+      },
+      {
+        "level": 4,
+        "hp": 100,
+        "damage": 20,
+        "armour": 21170
+      },
+      {
+        "level": 5,
+        "hp": 120,
+        "damage": 24,
+        "armour": 22028
+      },
+      {
+        "level": 6,
+        "hp": 140,
+        "damage": 28,
+        "armour": 22913
+      },
+      {
+        "level": 7,
+        "hp": 170,
+        "damage": 34,
+        "armour": 23827
+      },
+      {
+        "level": 8,
+        "hp": 200,
+        "damage": 40,
+        "armour": 24771
+      },
+      {
+        "level": 9,
+        "hp": 240,
+        "damage": 48,
+        "armour": 25746
+      },
+      {
+        "level": 10,
+        "hp": 290,
+        "damage": 58,
+        "armour": 26755
+      },
+      {
+        "level": 11,
+        "hp": 330,
+        "damage": 66,
+        "armour": 27799
+      },
+      {
+        "level": 12,
+        "hp": 370,
+        "damage": 74,
+        "armour": 28880
+      },
+      {
+        "level": 13,
+        "hp": 420,
+        "damage": 84,
+        "armour": 30000
+      },
+      {
+        "level": 14,
+        "hp": 480,
+        "damage": 96,
+        "armour": 31161
+      },
+      {
+        "level": 15,
+        "hp": 540,
+        "damage": 108,
+        "armour": 32365
+      },
+      {
+        "level": 16,
+        "hp": 620,
+        "damage": 124,
+        "armour": 33615
+      },
+      {
+        "level": 17,
+        "hp": 750,
+        "damage": 150,
+        "armour": 34914
+      },
+      {
+        "level": 18,
+        "hp": 900,
+        "damage": 180,
+        "armour": 36264
+      },
+      {
+        "level": 19,
+        "hp": 1100,
+        "damage": 220,
+        "armour": 37668
+      },
+      {
+        "level": 20,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 39130
+      },
+      {
+        "level": 21,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 43649
+      },
+      {
+        "level": 22,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 48768
+      },
+      {
+        "level": 23,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 54617
+      },
+      {
+        "level": 24,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 61364
+      },
+      {
+        "level": 25,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 69231
+      },
+      {
+        "level": 26,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 72152
+      },
+      {
+        "level": 27,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 75244
+      },
+      {
+        "level": 28,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 78523
+      },
+      {
+        "level": 29,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 82007
+      },
+      {
+        "level": 30,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 31,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 32,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 33,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 34,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 35,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 36,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 37,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 38,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 39,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 40,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 41,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 42,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 43,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 44,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 45,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 46,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 47,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 48,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 49,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 50,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 51,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 52,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 53,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 54,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 55,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 56,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 57,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 58,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 59,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 60,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      }
+    ],
+    "minionSkills": [
+      {
+        "id": "Overpower",
+        "name": "压制重击",
+        "tags": [
+          "攻击",
+          "物理",
+          "范围",
+          "近战"
+        ],
+        "castSpeed": 1.43,
+        "attackSpeed": null,
+        "damageMultiplier": 54.0,
+        "cooldown": null,
+        "stats": {
+          "主属性：": "力量, 智慧",
+          "施法速度": "1.43",
+          "伤害倍率": "54%"
+        }
+      },
+      {
+        "id": "Onslaught_Punch",
+        "name": "进击之拳",
+        "tags": [
+          "攻击",
+          "物理",
+          "范围",
+          "近战"
+        ],
+        "castSpeed": 1.25,
+        "attackSpeed": null,
+        "damageMultiplier": 83.0,
+        "cooldown": 0.1,
+        "stats": {
+          "主属性：": "力量, 智慧",
+          "施法速度": "1.25",
+          "冷却时间": "0.1 秒",
+          "伤害倍率": "83%"
+        }
+      }
+    ]
+  },
+  "Summon_Spider_Tank": {
+    "name": "召唤蜘蛛坦克",
+    "sourceUrl": "https://tlidb.com/cn/Summon_Spider_Tank#Minion",
+    "fetchedAt": "2026-12-30",
+    "damageTypes": [
+      "物理"
+    ],
+    "tags": [
+      "法术",
+      "召唤",
+      "持续",
+      "物理",
+      "智械",
+      "敏捷",
+      "智慧",
+      "主动"
+    ],
+    "maxCount": 4,
+    "critValue": 500.0,
+    "critDamage": 150.0,
+    "stats": {
+      "mana": "1000",
+      "shield": "0",
+      "ad": "0",
+      "cd": "0",
+      "fd": "0",
+      "ld": "0",
+      "td": "0",
+      "hit": "10000",
+      "dodge": "0",
+      "attack_block": "0",
+      "spell_block": "0",
+      "火焰抗性": "60",
+      "冰冷抗性": "60",
+      "闪电抗性": "60",
+      "腐蚀抗性": "60",
+      "暴击值": "500",
+      "暴击伤害": "150",
+      "hp_recovery": "0",
+      "mana_recovery": "5",
+      "move_speed": "900",
+      "defend_range": "600",
+      "teleport_range": "900"
+    },
+    "levels": [
+      {
+        "level": 1,
+        "hp": 50,
+        "damage": 10,
+        "armour": 18750
+      },
+      {
+        "level": 2,
+        "hp": 60,
+        "damage": 12,
+        "armour": 19533
+      },
+      {
+        "level": 3,
+        "hp": 80,
+        "damage": 16,
+        "armour": 20339
+      },
+      {
+        "level": 4,
+        "hp": 100,
+        "damage": 20,
+        "armour": 21170
+      },
+      {
+        "level": 5,
+        "hp": 120,
+        "damage": 24,
+        "armour": 22028
+      },
+      {
+        "level": 6,
+        "hp": 140,
+        "damage": 28,
+        "armour": 22913
+      },
+      {
+        "level": 7,
+        "hp": 170,
+        "damage": 34,
+        "armour": 23827
+      },
+      {
+        "level": 8,
+        "hp": 200,
+        "damage": 40,
+        "armour": 24771
+      },
+      {
+        "level": 9,
+        "hp": 240,
+        "damage": 48,
+        "armour": 25746
+      },
+      {
+        "level": 10,
+        "hp": 290,
+        "damage": 58,
+        "armour": 26755
+      },
+      {
+        "level": 11,
+        "hp": 330,
+        "damage": 66,
+        "armour": 27799
+      },
+      {
+        "level": 12,
+        "hp": 370,
+        "damage": 74,
+        "armour": 28880
+      },
+      {
+        "level": 13,
+        "hp": 420,
+        "damage": 84,
+        "armour": 30000
+      },
+      {
+        "level": 14,
+        "hp": 480,
+        "damage": 96,
+        "armour": 31161
+      },
+      {
+        "level": 15,
+        "hp": 540,
+        "damage": 108,
+        "armour": 32365
+      },
+      {
+        "level": 16,
+        "hp": 620,
+        "damage": 124,
+        "armour": 33615
+      },
+      {
+        "level": 17,
+        "hp": 750,
+        "damage": 150,
+        "armour": 34914
+      },
+      {
+        "level": 18,
+        "hp": 900,
+        "damage": 180,
+        "armour": 36264
+      },
+      {
+        "level": 19,
+        "hp": 1100,
+        "damage": 220,
+        "armour": 37668
+      },
+      {
+        "level": 20,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 39130
+      },
+      {
+        "level": 21,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 43649
+      },
+      {
+        "level": 22,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 48768
+      },
+      {
+        "level": 23,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 54617
+      },
+      {
+        "level": 24,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 61364
+      },
+      {
+        "level": 25,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 69231
+      },
+      {
+        "level": 26,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 72152
+      },
+      {
+        "level": 27,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 75244
+      },
+      {
+        "level": 28,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 78523
+      },
+      {
+        "level": 29,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 82007
+      },
+      {
+        "level": 30,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 31,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 32,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 33,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 34,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 35,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 36,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 37,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 38,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 39,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 40,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 41,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 42,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 43,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 44,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 45,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 46,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 47,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 48,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 49,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 50,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 51,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 52,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 53,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 54,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 55,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 56,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 57,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 58,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 59,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 60,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      }
+    ],
+    "minionSkills": [
+      {
+        "id": "Aimed_Shot",
+        "name": "瞄准射击",
+        "tags": [
+          "攻击",
+          "物理",
+          "投射物",
+          "远程",
+          "直射"
+        ],
+        "castSpeed": 1.43,
+        "attackSpeed": null,
+        "damageMultiplier": 67.0,
+        "cooldown": null,
+        "stats": {
+          "主属性：": "敏捷, 智慧",
+          "施法速度": "1.43",
+          "伤害倍率": "67%"
+        }
+      }
+    ]
+  },
+  "Summon_Grim_Phantom": {
+    "name": "召唤幽浮魅影",
+    "sourceUrl": "https://tlidb.com/cn/Summon_Grim_Phantom#Minion",
+    "fetchedAt": "2026-12-30",
+    "damageTypes": [
+      "闪电"
+    ],
+    "tags": [
+      "法术",
+      "持续",
+      "闪电",
+      "召唤",
+      "智械",
+      "智慧",
+      "主动"
+    ],
+    "maxCount": 2,
+    "critValue": 500.0,
+    "critDamage": 150.0,
+    "stats": {
+      "mana": "1000",
+      "shield": "0",
+      "ad": "0",
+      "cd": "0",
+      "fd": "0",
+      "ld": "0",
+      "td": "0",
+      "hit": "10000",
+      "dodge": "0",
+      "attack_block": "0",
+      "spell_block": "0",
+      "火焰抗性": "60",
+      "冰冷抗性": "60",
+      "闪电抗性": "60",
+      "腐蚀抗性": "60",
+      "暴击值": "500",
+      "暴击伤害": "150",
+      "hp_recovery": "0",
+      "mana_recovery": "5",
+      "move_speed": "1500",
+      "defend_range": "600",
+      "teleport_range": "900"
+    },
+    "levels": [
+      {
+        "level": 1,
+        "hp": 50,
+        "damage": 10,
+        "armour": 18750
+      },
+      {
+        "level": 2,
+        "hp": 60,
+        "damage": 12,
+        "armour": 19533
+      },
+      {
+        "level": 3,
+        "hp": 80,
+        "damage": 16,
+        "armour": 20339
+      },
+      {
+        "level": 4,
+        "hp": 100,
+        "damage": 20,
+        "armour": 21170
+      },
+      {
+        "level": 5,
+        "hp": 120,
+        "damage": 24,
+        "armour": 22028
+      },
+      {
+        "level": 6,
+        "hp": 140,
+        "damage": 28,
+        "armour": 22913
+      },
+      {
+        "level": 7,
+        "hp": 170,
+        "damage": 34,
+        "armour": 23827
+      },
+      {
+        "level": 8,
+        "hp": 200,
+        "damage": 40,
+        "armour": 24771
+      },
+      {
+        "level": 9,
+        "hp": 240,
+        "damage": 48,
+        "armour": 25746
+      },
+      {
+        "level": 10,
+        "hp": 290,
+        "damage": 58,
+        "armour": 26755
+      },
+      {
+        "level": 11,
+        "hp": 330,
+        "damage": 66,
+        "armour": 27799
+      },
+      {
+        "level": 12,
+        "hp": 370,
+        "damage": 74,
+        "armour": 28880
+      },
+      {
+        "level": 13,
+        "hp": 420,
+        "damage": 84,
+        "armour": 30000
+      },
+      {
+        "level": 14,
+        "hp": 480,
+        "damage": 96,
+        "armour": 31161
+      },
+      {
+        "level": 15,
+        "hp": 540,
+        "damage": 108,
+        "armour": 32365
+      },
+      {
+        "level": 16,
+        "hp": 620,
+        "damage": 124,
+        "armour": 33615
+      },
+      {
+        "level": 17,
+        "hp": 750,
+        "damage": 150,
+        "armour": 34914
+      },
+      {
+        "level": 18,
+        "hp": 900,
+        "damage": 180,
+        "armour": 36264
+      },
+      {
+        "level": 19,
+        "hp": 1100,
+        "damage": 220,
+        "armour": 37668
+      },
+      {
+        "level": 20,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 39130
+      },
+      {
+        "level": 21,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 43649
+      },
+      {
+        "level": 22,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 48768
+      },
+      {
+        "level": 23,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 54617
+      },
+      {
+        "level": 24,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 61364
+      },
+      {
+        "level": 25,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 69231
+      },
+      {
+        "level": 26,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 72152
+      },
+      {
+        "level": 27,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 75244
+      },
+      {
+        "level": 28,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 78523
+      },
+      {
+        "level": 29,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 82007
+      },
+      {
+        "level": 30,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 31,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 32,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 33,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 34,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 35,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 36,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 37,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 38,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 39,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 40,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 41,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 42,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 43,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 44,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 45,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 46,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 47,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 48,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 49,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 50,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 51,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 52,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 53,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 54,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 55,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 56,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 57,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 58,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 59,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 60,
+        "hp": 1500,
+        "damage": 300,
+        "armour": 85714
+      }
+    ],
+    "minionSkills": [
+      {
+        "id": "High_Energy_Beam",
+        "name": "高能光束",
+        "tags": [
+          "法术",
+          "闪电",
+          "范围",
+          "射线"
+        ],
+        "castSpeed": 1.25,
+        "attackSpeed": null,
+        "damageMultiplier": 46.0,
+        "cooldown": null,
+        "stats": {
+          "主属性：": "智慧",
+          "施法速度": "1.25",
+          "伤害倍率": "46%"
+        }
+      },
+      {
+        "id": "Destructive_Light_Cannon",
+        "name": "毁灭光炮",
+        "tags": [
+          "法术",
+          "闪电",
+          "范围",
+          "射线",
+          "法术",
+          "持续",
+          "闪电",
+          "召唤",
+          "智械"
+        ],
+        "castSpeed": 1.0,
+        "attackSpeed": null,
+        "damageMultiplier": 157.0,
+        "cooldown": 5.0,
+        "stats": {
+          "主属性：": "智慧",
+          "施法速度": "1",
+          "伤害倍率": "157%",
+          "魔力消耗": "8",
+          "冷却时间": "5 秒"
+        }
+      }
+    ]
+  },
+  "Summon_Fire_Magus": {
+    "name": "召唤火焰之灵",
+    "sourceUrl": "https://tlidb.com/cn/Summon_Fire_Magus#Minion",
+    "fetchedAt": "2026-12-30",
+    "damageTypes": [
+      "火焰"
+    ],
+    "tags": [
+      "法术",
+      "召唤",
+      "火焰",
+      "魔灵",
+      "力量",
+      "智慧",
+      "被动"
+    ],
+    "maxCount": 1,
+    "critValue": 500.0,
+    "critDamage": 150.0,
+    "stats": {
+      "mana": "1000",
+      "shield": "0",
+      "ad": "0",
+      "cd": "0",
+      "fd": "0",
+      "ld": "0",
+      "td": "0",
+      "hit": "10000",
+      "dodge": "0",
+      "attack_block": "0",
+      "spell_block": "0",
+      "火焰抗性": "60",
+      "冰冷抗性": "60",
+      "闪电抗性": "60",
+      "腐蚀抗性": "60",
+      "暴击值": "500",
+      "暴击伤害": "150",
+      "hp_recovery": "0",
+      "mana_recovery": "5",
+      "move_speed": "1200",
+      "defend_range": "900",
+      "teleport_range": "1200"
+    },
+    "levels": [
+      {
+        "level": 1,
+        "hp": 150,
+        "damage": 10,
+        "armour": 18750
+      },
+      {
+        "level": 2,
+        "hp": 180,
+        "damage": 12,
+        "armour": 19533
+      },
+      {
+        "level": 3,
+        "hp": 240,
+        "damage": 16,
+        "armour": 20339
+      },
+      {
+        "level": 4,
+        "hp": 300,
+        "damage": 20,
+        "armour": 21170
+      },
+      {
+        "level": 5,
+        "hp": 360,
+        "damage": 24,
+        "armour": 22028
+      },
+      {
+        "level": 6,
+        "hp": 420,
+        "damage": 28,
+        "armour": 22913
+      },
+      {
+        "level": 7,
+        "hp": 510,
+        "damage": 34,
+        "armour": 23827
+      },
+      {
+        "level": 8,
+        "hp": 600,
+        "damage": 40,
+        "armour": 24771
+      },
+      {
+        "level": 9,
+        "hp": 720,
+        "damage": 48,
+        "armour": 25746
+      },
+      {
+        "level": 10,
+        "hp": 870,
+        "damage": 58,
+        "armour": 26755
+      },
+      {
+        "level": 11,
+        "hp": 990,
+        "damage": 66,
+        "armour": 27799
+      },
+      {
+        "level": 12,
+        "hp": 1110,
+        "damage": 74,
+        "armour": 28880
+      },
+      {
+        "level": 13,
+        "hp": 1260,
+        "damage": 84,
+        "armour": 30000
+      },
+      {
+        "level": 14,
+        "hp": 1440,
+        "damage": 96,
+        "armour": 31161
+      },
+      {
+        "level": 15,
+        "hp": 1620,
+        "damage": 108,
+        "armour": 32365
+      },
+      {
+        "level": 16,
+        "hp": 1860,
+        "damage": 124,
+        "armour": 33615
+      },
+      {
+        "level": 17,
+        "hp": 2250,
+        "damage": 150,
+        "armour": 34914
+      },
+      {
+        "level": 18,
+        "hp": 2700,
+        "damage": 180,
+        "armour": 36264
+      },
+      {
+        "level": 19,
+        "hp": 3300,
+        "damage": 220,
+        "armour": 37668
+      },
+      {
+        "level": 20,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 39130
+      },
+      {
+        "level": 21,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 43649
+      },
+      {
+        "level": 22,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 48768
+      },
+      {
+        "level": 23,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 54617
+      },
+      {
+        "level": 24,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 61364
+      },
+      {
+        "level": 25,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 69231
+      },
+      {
+        "level": 26,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 72152
+      },
+      {
+        "level": 27,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 75244
+      },
+      {
+        "level": 28,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 78523
+      },
+      {
+        "level": 29,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 82007
+      },
+      {
+        "level": 30,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 31,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 32,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 33,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 34,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 35,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 36,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 37,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 38,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 39,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 40,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 41,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 42,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 43,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 44,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 45,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 46,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 47,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 48,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 49,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 50,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 51,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 52,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 53,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 54,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 55,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 56,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 57,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 58,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 59,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 60,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      }
+    ],
+    "minionSkills": [
+      {
+        "id": "Blazing_Dance",
+        "name": "烈焰挥舞",
+        "tags": [
+          "基础技能",
+          "法术",
+          "火焰",
+          "范围"
+        ],
+        "castSpeed": 1.25,
+        "attackSpeed": null,
+        "damageMultiplier": 110.0,
+        "cooldown": null,
+        "stats": {
+          "主属性：": "力量, 智慧",
+          "施法速度": "1.25",
+          "伤害倍率": "110%"
+        }
+      },
+      {
+        "id": "Blazing_Spin",
+        "name": "烈焰飞旋",
+        "tags": [
+          "激发",
+          "法术",
+          "火焰",
+          "范围",
+          "持续"
+        ],
+        "castSpeed": 1.67,
+        "attackSpeed": null,
+        "damageMultiplier": null,
+        "cooldown": 10.0,
+        "stats": {
+          "主属性：": "力量, 智慧",
+          "施法速度": "1.67",
+          "冷却时间": "10 秒"
+        }
+      },
+      {
+        "id": "Blazing_Incineration",
+        "name": "烈焰暴燃",
+        "tags": [
+          "强化技能",
+          "法术",
+          "火焰",
+          "范围"
+        ],
+        "castSpeed": 1.25,
+        "attackSpeed": null,
+        "damageMultiplier": null,
+        "cooldown": null,
+        "stats": {
+          "主属性：": "力量, 智慧",
+          "施法速度": "1.25"
+        }
+      },
+      {
+        "id": "Molten_Rising",
+        "name": "熔火升腾",
+        "tags": [
+          "终极技能",
+          "法术",
+          "火焰",
+          "范围"
+        ],
+        "castSpeed": 0.67,
+        "attackSpeed": null,
+        "damageMultiplier": 637.0,
+        "cooldown": 8.0,
+        "stats": {
+          "主属性：": "力量, 智慧",
+          "施法速度": "0.67",
+          "冷却时间": "8 秒",
+          "伤害倍率": "637%"
+        }
+      }
+    ]
+  },
+  "Summon_Thunder_Magus": {
+    "name": "召唤雷霆之灵",
+    "sourceUrl": "https://tlidb.com/cn/Summon_Thunder_Magus#Minion",
+    "fetchedAt": "2026-12-30",
+    "damageTypes": [
+      "闪电"
+    ],
+    "tags": [
+      "法术",
+      "召唤",
+      "闪电",
+      "魔灵",
+      "敏捷",
+      "智慧",
+      "被动"
+    ],
+    "maxCount": 1,
+    "critValue": 500.0,
+    "critDamage": 150.0,
+    "stats": {
+      "mana": "1000",
+      "shield": "0",
+      "ad": "0",
+      "cd": "0",
+      "fd": "0",
+      "ld": "0",
+      "td": "0",
+      "hit": "10000",
+      "dodge": "0",
+      "attack_block": "0",
+      "spell_block": "0",
+      "火焰抗性": "60",
+      "冰冷抗性": "60",
+      "闪电抗性": "60",
+      "腐蚀抗性": "60",
+      "暴击值": "500",
+      "暴击伤害": "150",
+      "hp_recovery": "0",
+      "mana_recovery": "5",
+      "move_speed": "1200",
+      "defend_range": "900",
+      "teleport_range": "1200"
+    },
+    "levels": [
+      {
+        "level": 1,
+        "hp": 150,
+        "damage": 10,
+        "armour": 18750
+      },
+      {
+        "level": 2,
+        "hp": 180,
+        "damage": 12,
+        "armour": 19533
+      },
+      {
+        "level": 3,
+        "hp": 240,
+        "damage": 16,
+        "armour": 20339
+      },
+      {
+        "level": 4,
+        "hp": 300,
+        "damage": 20,
+        "armour": 21170
+      },
+      {
+        "level": 5,
+        "hp": 360,
+        "damage": 24,
+        "armour": 22028
+      },
+      {
+        "level": 6,
+        "hp": 420,
+        "damage": 28,
+        "armour": 22913
+      },
+      {
+        "level": 7,
+        "hp": 510,
+        "damage": 34,
+        "armour": 23827
+      },
+      {
+        "level": 8,
+        "hp": 600,
+        "damage": 40,
+        "armour": 24771
+      },
+      {
+        "level": 9,
+        "hp": 720,
+        "damage": 48,
+        "armour": 25746
+      },
+      {
+        "level": 10,
+        "hp": 870,
+        "damage": 58,
+        "armour": 26755
+      },
+      {
+        "level": 11,
+        "hp": 990,
+        "damage": 66,
+        "armour": 27799
+      },
+      {
+        "level": 12,
+        "hp": 1110,
+        "damage": 74,
+        "armour": 28880
+      },
+      {
+        "level": 13,
+        "hp": 1260,
+        "damage": 84,
+        "armour": 30000
+      },
+      {
+        "level": 14,
+        "hp": 1440,
+        "damage": 96,
+        "armour": 31161
+      },
+      {
+        "level": 15,
+        "hp": 1620,
+        "damage": 108,
+        "armour": 32365
+      },
+      {
+        "level": 16,
+        "hp": 1860,
+        "damage": 124,
+        "armour": 33615
+      },
+      {
+        "level": 17,
+        "hp": 2250,
+        "damage": 150,
+        "armour": 34914
+      },
+      {
+        "level": 18,
+        "hp": 2700,
+        "damage": 180,
+        "armour": 36264
+      },
+      {
+        "level": 19,
+        "hp": 3300,
+        "damage": 220,
+        "armour": 37668
+      },
+      {
+        "level": 20,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 39130
+      },
+      {
+        "level": 21,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 43649
+      },
+      {
+        "level": 22,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 48768
+      },
+      {
+        "level": 23,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 54617
+      },
+      {
+        "level": 24,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 61364
+      },
+      {
+        "level": 25,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 69231
+      },
+      {
+        "level": 26,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 72152
+      },
+      {
+        "level": 27,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 75244
+      },
+      {
+        "level": 28,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 78523
+      },
+      {
+        "level": 29,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 82007
+      },
+      {
+        "level": 30,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 31,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 32,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 33,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 34,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 35,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 36,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 37,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 38,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 39,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 40,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 41,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 42,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 43,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 44,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 45,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 46,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 47,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 48,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 49,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 50,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 51,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 52,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 53,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 54,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 55,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 56,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 57,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 58,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 59,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 60,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      }
+    ],
+    "minionSkills": [
+      {
+        "id": "Lightning_Star",
+        "name": "闪电流星",
+        "tags": [
+          "基础技能",
+          "攻击",
+          "闪电",
+          "投射物",
+          "远程",
+          "直射"
+        ],
+        "castSpeed": 1.25,
+        "attackSpeed": null,
+        "damageMultiplier": 232.0,
+        "cooldown": null,
+        "stats": {
+          "主属性：": "敏捷, 智慧",
+          "施法速度": "1.25",
+          "伤害倍率": "232%"
+        }
+      },
+      {
+        "id": "Thundercloud_Surge",
+        "name": "雷云激荡",
+        "tags": [
+          "激发",
+          "攻击",
+          "闪电",
+          "持续"
+        ],
+        "castSpeed": 1.67,
+        "attackSpeed": null,
+        "damageMultiplier": null,
+        "cooldown": 10.0,
+        "stats": {
+          "主属性：": "敏捷, 智慧",
+          "施法速度": "1.67",
+          "冷却时间": "10 秒"
+        }
+      },
+      {
+        "id": "Thunderlight_Arrow",
+        "name": "雷光飞矢",
+        "tags": [
+          "强化技能",
+          "攻击",
+          "闪电",
+          "投射物",
+          "远程",
+          "直射"
+        ],
+        "castSpeed": 1.25,
+        "attackSpeed": null,
+        "damageMultiplier": 189.0,
+        "cooldown": null,
+        "stats": {
+          "主属性：": "敏捷, 智慧",
+          "施法速度": "1.25",
+          "伤害倍率": "189%"
+        }
+      },
+      {
+        "id": "Lightning_Surge",
+        "name": "雷驰电涌",
+        "tags": [
+          "终极技能",
+          "攻击",
+          "闪电",
+          "投射物",
+          "远程",
+          "连锁",
+          "直射"
+        ],
+        "castSpeed": 0.67,
+        "attackSpeed": null,
+        "damageMultiplier": 301.0,
+        "cooldown": 8.0,
+        "stats": {
+          "主属性：": "敏捷, 智慧",
+          "施法速度": "0.67",
+          "冷却时间": "8 秒",
+          "伤害倍率": "301%"
+        }
+      }
+    ]
+  },
+  "Summon_Frost_Magus": {
+    "name": "召唤寒冰之灵",
+    "sourceUrl": "https://tlidb.com/cn/Summon_Frost_Magus#Minion",
+    "fetchedAt": "2026-12-30",
+    "damageTypes": [
+      "冰冷"
+    ],
+    "tags": [
+      "法术",
+      "召唤",
+      "冰冷",
+      "魔灵",
+      "智慧",
+      "被动"
+    ],
+    "maxCount": 1,
+    "critValue": 500.0,
+    "critDamage": 150.0,
+    "stats": {
+      "mana": "1000",
+      "shield": "0",
+      "ad": "0",
+      "cd": "0",
+      "fd": "0",
+      "ld": "0",
+      "td": "0",
+      "hit": "10000",
+      "dodge": "0",
+      "attack_block": "0",
+      "spell_block": "0",
+      "火焰抗性": "60",
+      "冰冷抗性": "60",
+      "闪电抗性": "60",
+      "腐蚀抗性": "60",
+      "暴击值": "500",
+      "暴击伤害": "150",
+      "hp_recovery": "0",
+      "mana_recovery": "5",
+      "move_speed": "1200",
+      "defend_range": "900",
+      "teleport_range": "1200"
+    },
+    "levels": [
+      {
+        "level": 1,
+        "hp": 150,
+        "damage": 10,
+        "armour": 18750
+      },
+      {
+        "level": 2,
+        "hp": 180,
+        "damage": 12,
+        "armour": 19533
+      },
+      {
+        "level": 3,
+        "hp": 240,
+        "damage": 16,
+        "armour": 20339
+      },
+      {
+        "level": 4,
+        "hp": 300,
+        "damage": 20,
+        "armour": 21170
+      },
+      {
+        "level": 5,
+        "hp": 360,
+        "damage": 24,
+        "armour": 22028
+      },
+      {
+        "level": 6,
+        "hp": 420,
+        "damage": 28,
+        "armour": 22913
+      },
+      {
+        "level": 7,
+        "hp": 510,
+        "damage": 34,
+        "armour": 23827
+      },
+      {
+        "level": 8,
+        "hp": 600,
+        "damage": 40,
+        "armour": 24771
+      },
+      {
+        "level": 9,
+        "hp": 720,
+        "damage": 48,
+        "armour": 25746
+      },
+      {
+        "level": 10,
+        "hp": 870,
+        "damage": 58,
+        "armour": 26755
+      },
+      {
+        "level": 11,
+        "hp": 990,
+        "damage": 66,
+        "armour": 27799
+      },
+      {
+        "level": 12,
+        "hp": 1110,
+        "damage": 74,
+        "armour": 28880
+      },
+      {
+        "level": 13,
+        "hp": 1260,
+        "damage": 84,
+        "armour": 30000
+      },
+      {
+        "level": 14,
+        "hp": 1440,
+        "damage": 96,
+        "armour": 31161
+      },
+      {
+        "level": 15,
+        "hp": 1620,
+        "damage": 108,
+        "armour": 32365
+      },
+      {
+        "level": 16,
+        "hp": 1860,
+        "damage": 124,
+        "armour": 33615
+      },
+      {
+        "level": 17,
+        "hp": 2250,
+        "damage": 150,
+        "armour": 34914
+      },
+      {
+        "level": 18,
+        "hp": 2700,
+        "damage": 180,
+        "armour": 36264
+      },
+      {
+        "level": 19,
+        "hp": 3300,
+        "damage": 220,
+        "armour": 37668
+      },
+      {
+        "level": 20,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 39130
+      },
+      {
+        "level": 21,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 43649
+      },
+      {
+        "level": 22,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 48768
+      },
+      {
+        "level": 23,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 54617
+      },
+      {
+        "level": 24,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 61364
+      },
+      {
+        "level": 25,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 69231
+      },
+      {
+        "level": 26,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 72152
+      },
+      {
+        "level": 27,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 75244
+      },
+      {
+        "level": 28,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 78523
+      },
+      {
+        "level": 29,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 82007
+      },
+      {
+        "level": 30,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 31,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 32,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 33,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 34,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 35,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 36,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 37,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 38,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 39,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 40,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 41,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 42,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 43,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 44,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 45,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 46,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 47,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 48,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 49,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 50,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 51,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 52,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 53,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 54,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 55,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 56,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 57,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 58,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 59,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 60,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      }
+    ],
+    "minionSkills": [
+      {
+        "id": "Glacier_Ripples",
+        "name": "冰川涟漪",
+        "tags": [
+          "基础技能",
+          "法术",
+          "冰冷",
+          "范围"
+        ],
+        "castSpeed": 1.25,
+        "attackSpeed": null,
+        "damageMultiplier": 110.0,
+        "cooldown": null,
+        "stats": {
+          "主属性：": "智慧",
+          "施法速度": "1.25",
+          "伤害倍率": "110%"
+        }
+      },
+      {
+        "id": "Frost_Release",
+        "name": "寒潮缓释",
+        "tags": [
+          "激发",
+          "法术",
+          "冰冷",
+          "范围",
+          "持续"
+        ],
+        "castSpeed": 1.67,
+        "attackSpeed": null,
+        "damageMultiplier": 72.0,
+        "cooldown": 10.0,
+        "stats": {
+          "主属性：": "智慧",
+          "施法速度": "1.67",
+          "冷却时间": "10 秒",
+          "伤害倍率": "72%"
+        }
+      },
+      {
+        "id": "Permafrost_Cast",
+        "name": "冰浇雪铸",
+        "tags": [
+          "强化技能",
+          "法术",
+          "冰冷",
+          "范围"
+        ],
+        "castSpeed": 1.25,
+        "attackSpeed": null,
+        "damageMultiplier": 300.0,
+        "cooldown": null,
+        "stats": {
+          "主属性：": "智慧",
+          "施法速度": "1.25",
+          "伤害倍率": "300%"
+        }
+      },
+      {
+        "id": "Ice_Earthshaker",
+        "name": "撼地冰暴",
+        "tags": [
+          "终极技能",
+          "法术",
+          "冰冷",
+          "范围"
+        ],
+        "castSpeed": 0.67,
+        "attackSpeed": null,
+        "damageMultiplier": 2064.0,
+        "cooldown": 8.0,
+        "stats": {
+          "主属性：": "智慧",
+          "施法速度": "0.67",
+          "冷却时间": "8 秒",
+          "伤害倍率": "2064%"
+        }
+      }
+    ]
+  },
+  "Summon_Rock_Magus": {
+    "name": "召唤磐石之灵",
+    "sourceUrl": "https://tlidb.com/cn/Summon_Rock_Magus#Minion",
+    "fetchedAt": "2026-12-30",
+    "damageTypes": [
+      "物理"
+    ],
+    "tags": [
+      "法术",
+      "召唤",
+      "物理",
+      "魔灵",
+      "力量",
+      "智慧",
+      "被动"
+    ],
+    "maxCount": 1,
+    "critValue": 500.0,
+    "critDamage": 150.0,
+    "stats": {
+      "mana": "1000",
+      "shield": "0",
+      "ad": "0",
+      "cd": "0",
+      "fd": "0",
+      "ld": "0",
+      "td": "0",
+      "hit": "10000",
+      "dodge": "0",
+      "attack_block": "0",
+      "spell_block": "0",
+      "火焰抗性": "60",
+      "冰冷抗性": "60",
+      "闪电抗性": "60",
+      "腐蚀抗性": "60",
+      "暴击值": "500",
+      "暴击伤害": "150",
+      "hp_recovery": "0",
+      "mana_recovery": "5",
+      "move_speed": "1200",
+      "defend_range": "900",
+      "teleport_range": "1200"
+    },
+    "levels": [
+      {
+        "level": 1,
+        "hp": 150,
+        "damage": 10,
+        "armour": 18750
+      },
+      {
+        "level": 2,
+        "hp": 180,
+        "damage": 12,
+        "armour": 19533
+      },
+      {
+        "level": 3,
+        "hp": 240,
+        "damage": 16,
+        "armour": 20339
+      },
+      {
+        "level": 4,
+        "hp": 300,
+        "damage": 20,
+        "armour": 21170
+      },
+      {
+        "level": 5,
+        "hp": 360,
+        "damage": 24,
+        "armour": 22028
+      },
+      {
+        "level": 6,
+        "hp": 420,
+        "damage": 28,
+        "armour": 22913
+      },
+      {
+        "level": 7,
+        "hp": 510,
+        "damage": 34,
+        "armour": 23827
+      },
+      {
+        "level": 8,
+        "hp": 600,
+        "damage": 40,
+        "armour": 24771
+      },
+      {
+        "level": 9,
+        "hp": 720,
+        "damage": 48,
+        "armour": 25746
+      },
+      {
+        "level": 10,
+        "hp": 870,
+        "damage": 58,
+        "armour": 26755
+      },
+      {
+        "level": 11,
+        "hp": 990,
+        "damage": 66,
+        "armour": 27799
+      },
+      {
+        "level": 12,
+        "hp": 1110,
+        "damage": 74,
+        "armour": 28880
+      },
+      {
+        "level": 13,
+        "hp": 1260,
+        "damage": 84,
+        "armour": 30000
+      },
+      {
+        "level": 14,
+        "hp": 1440,
+        "damage": 96,
+        "armour": 31161
+      },
+      {
+        "level": 15,
+        "hp": 1620,
+        "damage": 108,
+        "armour": 32365
+      },
+      {
+        "level": 16,
+        "hp": 1860,
+        "damage": 124,
+        "armour": 33615
+      },
+      {
+        "level": 17,
+        "hp": 2250,
+        "damage": 150,
+        "armour": 34914
+      },
+      {
+        "level": 18,
+        "hp": 2700,
+        "damage": 180,
+        "armour": 36264
+      },
+      {
+        "level": 19,
+        "hp": 3300,
+        "damage": 220,
+        "armour": 37668
+      },
+      {
+        "level": 20,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 39130
+      },
+      {
+        "level": 21,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 43649
+      },
+      {
+        "level": 22,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 48768
+      },
+      {
+        "level": 23,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 54617
+      },
+      {
+        "level": 24,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 61364
+      },
+      {
+        "level": 25,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 69231
+      },
+      {
+        "level": 26,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 72152
+      },
+      {
+        "level": 27,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 75244
+      },
+      {
+        "level": 28,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 78523
+      },
+      {
+        "level": 29,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 82007
+      },
+      {
+        "level": 30,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 31,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 32,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 33,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 34,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 35,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 36,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 37,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 38,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 39,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 40,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 41,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 42,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 43,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 44,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 45,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 46,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 47,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 48,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 49,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 50,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 51,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 52,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 53,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 54,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 55,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 56,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 57,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 58,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 59,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 60,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      }
+    ],
+    "minionSkills": [
+      {
+        "id": "Shattered_Stone",
+        "name": "裂石打击",
+        "tags": [
+          "基础技能",
+          "攻击",
+          "近战",
+          "物理",
+          "范围"
+        ],
+        "castSpeed": 1.25,
+        "attackSpeed": null,
+        "damageMultiplier": 107.0,
+        "cooldown": null,
+        "stats": {
+          "主属性：": "力量, 智慧",
+          "施法速度": "1.25",
+          "伤害倍率": "107%"
+        }
+      },
+      {
+        "id": "Gold_Rush",
+        "name": "聚石碎金",
+        "tags": [
+          "激发",
+          "攻击",
+          "物理",
+          "范围",
+          "持续"
+        ],
+        "castSpeed": 1.67,
+        "attackSpeed": null,
+        "damageMultiplier": null,
+        "cooldown": 10.0,
+        "stats": {
+          "主属性：": "力量, 智慧",
+          "施法速度": "1.67",
+          "冷却时间": "10 秒"
+        }
+      },
+      {
+        "id": "Rock_Blast",
+        "name": "乱石横飞",
+        "tags": [
+          "强化技能",
+          "攻击",
+          "近战",
+          "物理",
+          "范围"
+        ],
+        "castSpeed": 2.5,
+        "attackSpeed": null,
+        "damageMultiplier": 47.0,
+        "cooldown": null,
+        "stats": {
+          "主属性：": "力量, 智慧",
+          "施法速度": "2.5",
+          "伤害倍率": "47%"
+        }
+      },
+      {
+        "id": "Towering_Mountains",
+        "name": "群峰压顶",
+        "tags": [
+          "终极技能",
+          "攻击",
+          "近战",
+          "物理",
+          "范围"
+        ],
+        "castSpeed": 0.67,
+        "attackSpeed": null,
+        "damageMultiplier": 569.0,
+        "cooldown": 8.0,
+        "stats": {
+          "主属性：": "力量, 智慧",
+          "施法速度": "0.67",
+          "冷却时间": "8 秒",
+          "伤害倍率": "569%"
+        }
+      }
+    ]
+  },
+  "Summon_Erosion_Magus": {
+    "name": "召唤腐化之灵",
+    "sourceUrl": "https://tlidb.com/cn/Summon_Erosion_Magus#Minion",
+    "fetchedAt": "2026-12-30",
+    "damageTypes": [
+      "腐蚀"
+    ],
+    "tags": [
+      "法术",
+      "召唤",
+      "腐蚀",
+      "魔灵",
+      "智慧",
+      "被动"
+    ],
+    "maxCount": 1,
+    "critValue": 500.0,
+    "critDamage": 150.0,
+    "stats": {
+      "mana": "1000",
+      "shield": "0",
+      "ad": "0",
+      "cd": "0",
+      "fd": "0",
+      "ld": "0",
+      "td": "0",
+      "hit": "10000",
+      "dodge": "0",
+      "attack_block": "0",
+      "spell_block": "0",
+      "火焰抗性": "60",
+      "冰冷抗性": "60",
+      "闪电抗性": "60",
+      "腐蚀抗性": "60",
+      "暴击值": "500",
+      "暴击伤害": "150",
+      "hp_recovery": "0",
+      "mana_recovery": "5",
+      "move_speed": "1200",
+      "defend_range": "900",
+      "teleport_range": "1200"
+    },
+    "levels": [
+      {
+        "level": 1,
+        "hp": 150,
+        "damage": 10,
+        "armour": 18750
+      },
+      {
+        "level": 2,
+        "hp": 180,
+        "damage": 12,
+        "armour": 19533
+      },
+      {
+        "level": 3,
+        "hp": 240,
+        "damage": 16,
+        "armour": 20339
+      },
+      {
+        "level": 4,
+        "hp": 300,
+        "damage": 20,
+        "armour": 21170
+      },
+      {
+        "level": 5,
+        "hp": 360,
+        "damage": 24,
+        "armour": 22028
+      },
+      {
+        "level": 6,
+        "hp": 420,
+        "damage": 28,
+        "armour": 22913
+      },
+      {
+        "level": 7,
+        "hp": 510,
+        "damage": 34,
+        "armour": 23827
+      },
+      {
+        "level": 8,
+        "hp": 600,
+        "damage": 40,
+        "armour": 24771
+      },
+      {
+        "level": 9,
+        "hp": 720,
+        "damage": 48,
+        "armour": 25746
+      },
+      {
+        "level": 10,
+        "hp": 870,
+        "damage": 58,
+        "armour": 26755
+      },
+      {
+        "level": 11,
+        "hp": 990,
+        "damage": 66,
+        "armour": 27799
+      },
+      {
+        "level": 12,
+        "hp": 1110,
+        "damage": 74,
+        "armour": 28880
+      },
+      {
+        "level": 13,
+        "hp": 1260,
+        "damage": 84,
+        "armour": 30000
+      },
+      {
+        "level": 14,
+        "hp": 1440,
+        "damage": 96,
+        "armour": 31161
+      },
+      {
+        "level": 15,
+        "hp": 1620,
+        "damage": 108,
+        "armour": 32365
+      },
+      {
+        "level": 16,
+        "hp": 1860,
+        "damage": 124,
+        "armour": 33615
+      },
+      {
+        "level": 17,
+        "hp": 2250,
+        "damage": 150,
+        "armour": 34914
+      },
+      {
+        "level": 18,
+        "hp": 2700,
+        "damage": 180,
+        "armour": 36264
+      },
+      {
+        "level": 19,
+        "hp": 3300,
+        "damage": 220,
+        "armour": 37668
+      },
+      {
+        "level": 20,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 39130
+      },
+      {
+        "level": 21,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 43649
+      },
+      {
+        "level": 22,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 48768
+      },
+      {
+        "level": 23,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 54617
+      },
+      {
+        "level": 24,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 61364
+      },
+      {
+        "level": 25,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 69231
+      },
+      {
+        "level": 26,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 72152
+      },
+      {
+        "level": 27,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 75244
+      },
+      {
+        "level": 28,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 78523
+      },
+      {
+        "level": 29,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 82007
+      },
+      {
+        "level": 30,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 31,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 32,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 33,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 34,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 35,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 36,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 37,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 38,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 39,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 40,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 41,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 42,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 43,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 44,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 45,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 46,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 47,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 48,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 49,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 50,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 51,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 52,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 53,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 54,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 55,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 56,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 57,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 58,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 59,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      },
+      {
+        "level": 60,
+        "hp": 4500,
+        "damage": 300,
+        "armour": 85714
+      }
+    ],
+    "minionSkills": [
+      {
+        "id": "Scattered_Mud",
+        "name": "零落成泥",
+        "tags": [
+          "基础技能",
+          "法术",
+          "腐蚀",
+          "范围"
+        ],
+        "castSpeed": 1.25,
+        "attackSpeed": null,
+        "damageMultiplier": 100.0,
+        "cooldown": null,
+        "stats": {
+          "主属性：": "智慧",
+          "施法速度": "1.25",
+          "伤害倍率": "100%"
+        }
+      },
+      {
+        "id": "Withering_Payback",
+        "name": "凋敝奉还",
+        "tags": [
+          "激发",
+          "法术",
+          "腐蚀",
+          "范围",
+          "持续"
+        ],
+        "castSpeed": 1.67,
+        "attackSpeed": null,
+        "damageMultiplier": null,
+        "cooldown": 10.0,
+        "stats": {
+          "主属性：": "智慧",
+          "施法速度": "1.67",
+          "冷却时间": "10 秒"
+        }
+      },
+      {
+        "id": "Bleak_Grass",
+        "name": "哀草丛生",
+        "tags": [
+          "强化技能",
+          "法术",
+          "腐蚀",
+          "范围"
+        ],
+        "castSpeed": 1.25,
+        "attackSpeed": null,
+        "damageMultiplier": 162.0,
+        "cooldown": null,
+        "stats": {
+          "主属性：": "智慧",
+          "施法速度": "1.25",
+          "伤害倍率": "162%"
+        }
+      },
+      {
+        "id": "World_of_Thorns",
+        "name": "荆天棘地",
+        "tags": [
+          "终极技能",
+          "法术",
+          "腐蚀",
+          "范围"
+        ],
+        "castSpeed": 0.67,
+        "attackSpeed": null,
+        "damageMultiplier": 2298.0,
+        "cooldown": 8.0,
+        "stats": {
+          "主属性：": "智慧",
+          "施法速度": "0.67",
+          "冷却时间": "8 秒",
+          "伤害倍率": "2298%"
+        }
+      }
+    ]
+  }
+}

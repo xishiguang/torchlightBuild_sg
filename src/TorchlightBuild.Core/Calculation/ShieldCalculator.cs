@@ -32,7 +32,8 @@ public sealed record ShieldAffixContribution(
     ShieldAffixKind Kind,
     double Value,
     int Multiplier,
-    string? CustomLabel = null)
+    string? CustomLabel = null,
+    bool IsLocal = false)
 {
     /// <summary>乘入点数倍数后的实际贡献值（普通词缀 <see cref="Multiplier"/> 为 1）。</summary>
     public double TotalValue => Value * Multiplier;
@@ -114,6 +115,7 @@ public static class ShieldCalculator
 
         var contributions = new List<ShieldAffixContribution>();
         double equipmentShieldTotal = 0;
+        IReadOnlyList<ScopedDefenseBonus> scopedBonuses = SlotDefenseAffixes.Collect(affixList, DefenseChannel.Shield);
 
         foreach (BuildAffixGroup group in affixList.Groups)
         {
@@ -124,6 +126,7 @@ public static class ShieldCalculator
 
             double localFlat = 0;
             double localPercent = 0;
+            double localExtraFactor = 1.0;
 
             foreach (BuildAffixLine line in group.Lines)
             {
@@ -181,13 +184,46 @@ public static class ShieldCalculator
                             Kind: !isPercent ? ShieldAffixKind.Flat : isExtra ? ShieldAffixKind.Extra : ShieldAffixKind.Percent,
                             Value: value,
                             Multiplier: multiplier,
-                            CustomLabel: isLocalEquipment ? (isPercent ? "该装备%" : "装备基础值") : null));
+                            CustomLabel: isLocalEquipment ? (isPercent ? "该装备%" : "装备基础值") : null,
+                            IsLocal: isLocalEquipment));
                     }
                 }
             }
 
-            // 「该装备护盾」固定与百分比只对当前装备分组的基础值结算，不进入全局百分比合计
-            double localEffective = localFlat * Math.Max(0.0, 1.0 + localPercent / 100.0);
+            // 「从盾牌 / 从所有防具获得的护盾值 / 防御值」等部位限定词缀：只作用于目标装备分组的局部护盾；
+            // 普通局部百分比与「该装备护盾%」加算，额外形式进局部额外乘区（A3：同名多条乘算），均不进全局乘区。
+            foreach (ScopedDefenseBonus bonus in scopedBonuses)
+            {
+                if (!ReferenceEquals(bonus.TargetGroup, group))
+                {
+                    continue;
+                }
+
+                contributions.Add(new ShieldAffixContribution(
+                    bonus.SourceGroup.SourceTab,
+                    bonus.SourceGroup.ItemTitle,
+                    bonus.SourceGroup.SourceBadge,
+                    bonus.SourceLine.SlotLabel,
+                    bonus.SourceLine.TierBadge,
+                    bonus.SourceLine.Name,
+                    bonus.SourceLine.Text,
+                    Kind: bonus.IsExtra ? ShieldAffixKind.Extra : ShieldAffixKind.Percent,
+                    Value: bonus.Value,
+                    Multiplier: bonus.Multiplier,
+                    CustomLabel: bonus.CustomLabel,
+                    IsLocal: true));
+                if (bonus.IsExtra)
+                {
+                    localExtraFactor *= Math.Max(0.0, 1.0 + bonus.TotalValue / 100.0);
+                }
+                else
+                {
+                    localPercent += bonus.TotalValue;
+                }
+            }
+
+            // 「该装备护盾」固定与局部百分比（含部位限定词缀）只对当前装备分组的基础值结算，不进入全局百分比合计
+            double localEffective = localFlat * Math.Max(0.0, 1.0 + localPercent / 100.0) * localExtraFactor;
             if (!double.IsNaN(localEffective) && !double.IsInfinity(localEffective) && localEffective > 0)
             {
                 equipmentShieldTotal += localEffective;
@@ -205,15 +241,15 @@ public static class ShieldCalculator
             }
         }
 
-        // 全局固定值只统计非「该装备护盾」的固定词缀（装备固定值已在装备自身护盾中计入）
+        // 全局固定值只统计非局部（非「该装备」且非「从<部位>获得」）的固定词缀（装备固定值已在装备自身护盾中计入）
         double flatTotal = contributions
-            .Where(c => c.Kind == ShieldAffixKind.Flat && c.CustomLabel is null)
+            .Where(c => c.Kind == ShieldAffixKind.Flat && !c.IsLocal)
             .Sum(c => c.TotalValue);
         double percentTotal = contributions
-            .Where(c => c.Kind == ShieldAffixKind.Percent && c.CustomLabel is null)
+            .Where(c => c.Kind == ShieldAffixKind.Percent && !c.IsLocal)
             .Sum(c => c.TotalValue);
         double extraFactor = 1.0;
-        foreach (ShieldAffixContribution extra in contributions.Where(c => c.Kind == ShieldAffixKind.Extra))
+        foreach (ShieldAffixContribution extra in contributions.Where(c => c.Kind == ShieldAffixKind.Extra && !c.IsLocal))
         {
             extraFactor *= Math.Max(0.0, 1.0 + extra.TotalValue / 100.0);
         }

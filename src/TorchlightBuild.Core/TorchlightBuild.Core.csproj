@@ -46,6 +46,8 @@
     <EmbeddedResource Include="Data\destinies.json" LogicalName="TorchlightBuild.Core.Data.destinies.json" />
     <!-- 追忆复苏（Memory_Revival）83 条复苏词缀 / 特殊随机词缀与帮助手册规则：由 tools/fetch_tlidb_memory_revival.py 抓取 tlidb 生成 -->
     <EmbeddedResource Include="Data\memory_revival.json" LogicalName="TorchlightBuild.Core.Data.memory_revival.json" />
+    <!-- 召唤物基础数据（8 个召唤物技能的 Minion /60 页签：hp / damage / armour 逐级表与基础属性）：由 tools/fetch_tlidb_summon_minions.py 抓取 tlidb 生成 -->
+    <EmbeddedResource Include="Data\summon_minions.json" LogicalName="TorchlightBuild.Core.Data.summon_minions.json" />
   </ItemGroup>
 
 </Project>

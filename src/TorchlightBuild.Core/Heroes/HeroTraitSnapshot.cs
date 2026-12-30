@@ -61,6 +61,9 @@ public sealed record HeroTraitSnapshot(
 
     public bool IsWindStalker => string.Equals(HeroId, "Wind_Stalker", StringComparison.Ordinal);
 
+    /// <summary>时空见证者 尤加 · 时空流逝（基础特性 1310001）：持续伤害特性增伤、时空乱流持续时间等。</summary>
+    public bool IsSpacetimeElapse => string.Equals(HeroId, SpacetimeElapseTraitCalculator.HeroId, StringComparison.Ordinal);
+
     /// <summary>配置项：当前偏斜层数（通用防御状态）。</summary>
     public int DeflectionStacks { get; init; }
 

@@ -126,11 +126,18 @@ public class ShieldCalculatorTests
     }
 
     [Fact]
-    public void ScopedDefenseFromSpecificSlot_IsNotGenericDefense()
+    public void ScopedDefenseFromSpecificSlot_IsLocalToTargetSlot_NotGlobalPercent()
     {
         var result = ShieldCalculator.Calculate(90, Single("+40% 从胸甲获得的防御值\n+40% 从盾牌获得的防御值"));
-        Assert.Empty(result.Contributions);
+
+        // 仅胸甲分组：从胸甲获得属胸甲局部百分比（胸甲无护盾基础值 → 护盾为 0）；从盾牌获得因未装盾牌不生效
+        Assert.Equal(0, result.PercentTotal);
+        Assert.Equal(1.0, result.ExtraFactor);
         Assert.Equal(0, result.MaxShield);
+        var contribution = Assert.Single(result.Contributions);
+        Assert.True(contribution.IsLocal);
+        Assert.Equal("从胸甲获得", contribution.CustomLabel);
+        Assert.Equal(40, contribution.Value);
     }
 
     [Fact]
