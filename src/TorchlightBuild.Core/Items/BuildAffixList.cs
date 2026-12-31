@@ -77,6 +77,9 @@ public sealed record BuildAffixList(
     int AffixCount,
     int EmptySlotCount)
 {
+    // 仅存在于本轮计算的副本，供所有按激活纠缠数量展开的词条使用。
+    internal bool HasClockwork { get; init; }
+
     /// <summary>空列表（尚未构建或没有任何物品时使用）。</summary>
     public static BuildAffixList Empty { get; } = new(Array.Empty<BuildAffixGroup>(), Array.Empty<BuildAffixTab>(), 0, 0, 0);
 }

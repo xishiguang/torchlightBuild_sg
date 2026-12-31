@@ -783,6 +783,9 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             {
                 for (int slot = 0; slot < SkillLoadout.SupportSlotCount; slot++)
                 {
+                    // 发条核心占用第二辅助槽，保留存档原值，以便切换英雄后恢复。
+                    if (slot == 1 && HomingFrostBolt.HasClock(heroTraits, skill?.Id, selected.RowIndex, skillIsPassive))
+                        continue;
                     string? supportId = _state.Skills.GetSupport(skillIsPassive, selected.RowIndex, slot);
                     if (supportId is not null && SkillDatabase.Default.Find(supportId) is { } support)
                     {
@@ -791,6 +794,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 }
             }
 
+            var bolt = new FrostBoltConditions();
             var elixirSkills = new List<ElixirRegenSkillSnapshot>();
             for (int row = 0; row < SkillLoadout.ActiveRowCount; row++)
             {
@@ -798,6 +802,30 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 if (elixirId is null)
                 {
                     continue;
+                }
+
+                if (elixirId is HomingFrostBolt.Vault or HomingFrostBolt.Selves
+                    && HomingFrostBolt.HasClock(heroTraits, skill?.Id, selected?.RowIndex ?? -1, skillIsPassive))
+                {
+                    double LocalBonus(string id, string stat)
+                    {
+                        for (int i = 0; i < SkillLoadout.SupportSlotCount; i++)
+                        {
+                            if (_state.Skills.GetSupport(false, row, i) != id
+                                || SkillDatabase.Default.Find(id) is not { } gem) continue;
+                            int level = _state.Skills.GetSupportLevel(false, row, i);
+                            var match = System.Text.RegularExpressions.Regex.Match(gem.TextAt(level),
+                                @"([0-9.]+)%\s*" + stat);
+                            if (double.TryParse(match.Groups[1].Value, System.Globalization.NumberStyles.Float,
+                                System.Globalization.CultureInfo.InvariantCulture, out double value)) return value;
+                        }
+                        return 0;
+                    }
+                    double cd = LocalBonus("Cooldown_Reduction", "冷却回复速度");
+                    double dur = LocalBonus("Extended_Duration", "持续时间");
+                    bolt = elixirId == HomingFrostBolt.Vault
+                        ? bolt with { VaultEquipped = true, VaultRecovery = cd, VaultDuration = dur }
+                        : bolt with { SelvesEquipped = true, SelvesRecovery = cd, SelvesDuration = dur };
                 }
 
                 if (SkillDatabase.Default.Find(elixirId) is { } activeSkill
@@ -864,7 +892,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 SealedMana: _state.SealedMana,
                 SealedLife: _state.SealedLife,
                 HasBond: _state.HasBond,
-                BondStacks: _state.BondStacks);
+                BondStacks: _state.BondStacks, FrostBolt: bolt);
 
             // 3. 后台线程执行纯函数计算（不触碰 BuildState / Loadout 等可变对象），UI 线程保持响应
             CalculatorComputationResult result = await Task.Run(() => CalculatorComputation.Compute(input), cts.Token).ConfigureAwait(true);
@@ -2915,7 +2943,8 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             bool hasSpellTangle = EffectiveSupportResolver.ResolveForSkill(
                     _lastAffixList, pageSupports, selectedSkill, selVm.RowIndex, selVm.IsPassive)
                 .Any(entry => TangleResolver.IsSpellTangleSupportId(entry.Support.Id));
-            isTangleSkill = selectedSkill.HasTag(TangleResolver.TangleTag) || hasSpellTangle;
+            isTangleSkill = selectedSkill.HasTag(TangleResolver.TangleTag) || hasSpellTangle
+                || HomingFrostBolt.HasClock(HeroTraitSnapshot.Capture(_state), selectedSkill.Id, selVm.RowIndex, selVm.IsPassive);
         }
 
         return AffixStatCalculator.BuildMergedNormalDamageBonusRow(
