@@ -549,6 +549,39 @@ public static class BuildDataTransfer
             }
         }
 
+        // 棱镜可能改变节点前置与可投入点数，须在恢复加点前装好。
+        if (snapshot.Prisms is not null)
+        {
+            PrismDatabase prismDb = PrismDatabase.Default;
+            foreach (PrismInstanceSnapshot dto in snapshot.Prisms)
+            {
+                state.Prisms.Remove(dto.IsInverse);
+                if (prismDb.FindPrism(dto.DefinitionId) is not { } prismDef || prismDef.IsInverse != dto.IsInverse)
+                {
+                    warnings.Add($"未找到棱镜定义「{dto.DefinitionId}」，已跳过。");
+                    continue;
+                }
+
+                state.Prisms.Select(dto.IsInverse, prismDef);
+                for (int i = 0; i < dto.AffixIds.Count && i < 3; i++)
+                {
+                    string? affixId = dto.AffixIds[i];
+                    if (!string.IsNullOrWhiteSpace(affixId) && prismDb.FindAffix(affixId) is { } affix)
+                    {
+                        state.Prisms.SetAffix(dto.IsInverse, (PrismAffixSlot)i, affix);
+                    }
+                }
+
+                if (dto.IsInstalled && dto.BoardSlotNumber is { } boardNo && !string.IsNullOrWhiteSpace(dto.NodeId))
+                {
+                    if (!state.Prisms.Install(dto.IsInverse, boardNo, dto.NodeId, dto.PrismColumn, dto.PrismRow))
+                    {
+                        warnings.Add($"棱镜「{prismDef.Name}」安装到天赋板 {boardNo} 失败（原位置可能已被其他棱镜占用）。");
+                    }
+                }
+            }
+        }
+
         // ==================== 4. 天赋 ====================
         foreach (TalentSlotSnapshot slotDto in snapshot.Talents.Slots)
         {
@@ -579,6 +612,7 @@ public static class BuildDataTransfer
                 }
             }
 
+            PrismBoardContext? prism = state.Prisms.ContextForBoard(slot, allocation.Tree);
             int totalBudget = Math.Max(state.TalentPoints, desiredPoints.Values.Sum());
             for (int pass = 0; pass < 4; pass++)
             {
@@ -588,7 +622,7 @@ public static class BuildDataTransfer
                     int want = desiredPoints.TryGetValue(node.Id, out int w) ? w : 0;
                     while (allocation.PointsOf(node.Id) < want)
                     {
-                        if (!state.Talents.TryAllocate(slot, node.Id, totalBudget, null))
+                        if (!state.Talents.TryAllocate(slot, node.Id, totalBudget, prism))
                         {
                             break;
                         }
@@ -724,7 +758,7 @@ public static class BuildDataTransfer
             }
         }
 
-        // ==================== 5.3 神格棋盘 / 契灵与宿命 / 异度棱镜（旧 JSON 无字段时按原逻辑处理） ====================
+        // ==================== 5.3 神格棋盘 / 契灵与宿命（旧 JSON 无字段时按原逻辑处理） ====================
         if (snapshot.DivinitySlates is not null)
         {
             state.DivinitySlates.Clear();
@@ -813,38 +847,6 @@ public static class BuildDataTransfer
                     if (destinyDb.Find(ed.DestinyId) is { } extraDestiny)
                     {
                         state.PactSpiritLoadout.InstallExtraDestiny(slotIndex, ed.ExtraIndex, extraDestiny, out _);
-                    }
-                }
-            }
-        }
-
-        if (snapshot.Prisms is not null)
-        {
-            PrismDatabase prismDb = PrismDatabase.Default;
-            foreach (PrismInstanceSnapshot dto in snapshot.Prisms)
-            {
-                state.Prisms.Remove(dto.IsInverse);
-                if (prismDb.FindPrism(dto.DefinitionId) is not { } prismDef || prismDef.IsInverse != dto.IsInverse)
-                {
-                    warnings.Add($"未找到棱镜定义「{dto.DefinitionId}」，已跳过。");
-                    continue;
-                }
-
-                state.Prisms.Select(dto.IsInverse, prismDef);
-                for (int i = 0; i < dto.AffixIds.Count && i < 3; i++)
-                {
-                    string? affixId = dto.AffixIds[i];
-                    if (!string.IsNullOrWhiteSpace(affixId) && prismDb.FindAffix(affixId) is { } affix)
-                    {
-                        state.Prisms.SetAffix(dto.IsInverse, (PrismAffixSlot)i, affix);
-                    }
-                }
-
-                if (dto.IsInstalled && dto.BoardSlotNumber is { } boardNo && !string.IsNullOrWhiteSpace(dto.NodeId))
-                {
-                    if (!state.Prisms.Install(dto.IsInverse, boardNo, dto.NodeId, dto.PrismColumn, dto.PrismRow))
-                    {
-                        warnings.Add($"棱镜「{prismDef.Name}」安装到天赋板 {boardNo} 失败（原位置可能已被其他棱镜占用）。");
                     }
                 }
             }

@@ -2152,6 +2152,13 @@ public static class AffixStatCalculator
             flat += supportProjectileCountBonus;
         }
 
+        if (selectedSkill?.Id == HomingFrostBolt.Id)
+        {
+            double raw = flat;
+            flat = HomingFrostBolt.Count(raw) - 1;
+            baseCount = 1;
+            baseSource = $"追迹冰矢：基础 1 支，每 +2 投射物数量多生成 1 支，最多多 2 支（原始加成 {Signed(raw)}）";
+        }
         double actual = Math.Max(baseCount, baseCount + flat);
         bool capped = cap is { } limit && actual > limit;
         if (capped) actual = cap!.Value;

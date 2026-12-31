@@ -138,7 +138,10 @@ public static class DpsCalculator
         double spellBurstTriggersPerSecond = 0,
         StatusDamageProfile? statuses = null,
         double aggravationExtraPercent = 0,
-        bool isMonsterIgnited = false)
+        bool isMonsterIgnited = false,
+        TorchlightBuild.Core.Heroes.HeroTraitSnapshot? clock = null,
+        FrostBoltConditions? frostBolt = null,
+        bool hasFrostBarb = false)
     {
         ArgumentNullException.ThrowIfNull(list);
         ArgumentNullException.ThrowIfNull(basicFlat);
@@ -268,6 +271,18 @@ public static class DpsCalculator
 
         // 纠缠附身数量：仅纠缠技能生效，按敌人最大附身数量乘算伤害（默认 1，核心天赋「奇幻莫测」后 2 → 翻倍）
         double tangleAttachFactor = isTangleSkill ? Math.Max(1, tangleAttachCount) : 1.0;
+        FrostBoltResult? bolt = null;
+        if (selectedSkill.Id == HomingFrostBolt.Id)
+        {
+            double Value(CalcAffixStatRow row) => stats.TryGetValue(row, out var stat) ? stat.ResultValue : 0;
+            double count = shot?.ProjectileCount ?? Math.Max(1, Value(CalcAffixStatRow.ProjectileCount));
+            bolt = HomingFrostBolt.Calculate(clock, frostBolt ?? new(), speed, speedBase, count,
+                shot?.UsesAllProjectiles == true ? count : 1, (int)tangleAttachFactor, critChance / 100,
+                Value(CalcAffixStatRow.CooldownRecoverySpeed), Value(CalcAffixStatRow.SkillEffectDuration),
+                Value(CalcAffixStatRow.ProjectilePenetration), Value(CalcAffixStatRow.ProjectileBounce), hasFrostBarb);
+            if (frostbite is { IsActive: true } && bolt.FrostBonus > 0)
+                frostbite = FrostbiteSnapshot.Build(true, frostbite.Value, frostbite.EffectPercent + bolt.FrostBonus);
+        }
         StatAffixContribution? tangleAttachContrib = tangleAttachFactor > 1.0
             ? new StatAffixContribution(
                 SourceTab: "汇总", ItemTitle: "纠缠附身数量", SourceBadge: "纠缠",
@@ -300,7 +315,7 @@ public static class DpsCalculator
                 : 0.0;
             double statusExtra = statuses is not null && i < statuses.ElementExtraFactors.Count ? statuses.ElementExtraFactors[i] : 1.0;
             double statusTaken = statuses is not null && i < statuses.ElementTakenFactors.Count ? statuses.ElementTakenFactors[i] : 1.0;
-            double extraFactor = (i < extra.Factors.Count ? extra.Factors[i] : 1.0) * supportExtra * galeExtraFactor * harmonyFactor * attributeExtraFactor * statusExtra;
+            double extraFactor = (i < extra.Factors.Count ? extra.Factors[i] : 1.0) * supportExtra * galeExtraFactor * harmonyFactor * attributeExtraFactor * statusExtra * (bolt?.Factor ?? 1);
             if (i == BasicFlatElements.Fire && isMonsterIgnited && aggravationExtraPercent > 0
                 && CoreTalentRules.HasCoreTalent(list, "真实之焰"))
             {
@@ -354,6 +369,12 @@ public static class DpsCalculator
             {
                 elementExtraList.Add(attributeContrib);
             }
+            if (bolt is not null)
+                elementExtraList.Add(new StatAffixContribution(
+                    SourceTab: "技能", ItemTitle: "追迹冰矢", SourceBadge: "冰矢",
+                    SlotLabel: "往程与召还", TierBadge: "估算", AffixName: "追迹冰矢",
+                    Text: bolt.Detail, Kind: StatAffixContributionKind.Extra,
+                    Value: (bolt.Factor - 1) * 100, Multiplier: 1, CustomLabel: "追迹冰矢"));
             if (tangleAttachContrib is not null)
             {
                 elementExtraList.Add(tangleAttachContrib);
@@ -477,6 +498,7 @@ public static class DpsCalculator
             + (statuses is not null && !string.IsNullOrEmpty(statuses.FormulaSummary)
                 ? $"，编年史状态：{statuses.FormulaSummary}"
                 : string.Empty)
+            + (bolt is null ? "" : $"，{bolt.Detail}，往程 {FormatDps(totalDps * bolt.Outgoing / bolt.Factor)}，召还 {FormatDps(totalDps * bolt.Returning / bolt.Factor)}")
             + $"，秒伤 = {FormatDps(totalDps)}。";
 
         return new DpsResult(

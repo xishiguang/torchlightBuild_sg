@@ -106,7 +106,9 @@ public static class TangleResolver
     {
         if (list is null || list.Groups.Count == 0)
         {
-            return TangleSnapshot.Empty;
+            return list?.HasClockwork == true
+                ? TangleSnapshot.Empty with { AttachLimitPerEnemy = BaseMaxCap, ActiveCount = BaseMaxCap }
+                : TangleSnapshot.Empty;
         }
 
         var capContribs = new List<StatAffixContribution>();
@@ -190,6 +192,8 @@ public static class TangleResolver
         int attachLimit = Math.Max(0, BaseAttachPerEnemy + extraAttach);
         // 用户口径（2026-12-29）：敌人最大附身数量 = 激活纠缠数量 = 1 + 额外附着合计（默认 1，奇幻莫测后 2）；
         // 纠缠技能伤害按该数量乘算，数量上限 Cap 仅参与「纠缠同调」(Cap − AttachLimit) × 40% 增伤，不截断附身数量。
+        // 发条核心按挂满纠缠估算，覆盖默认的单目标附身限制。
+        if (list.HasClockwork) attachLimit = Math.Max(1, cap);
         int active = attachLimit;
 
         return new TangleSnapshot(BaseMaxCap, capBonus, cap, extraAttach, attachLimit, active, capContribs, attachContribs);
