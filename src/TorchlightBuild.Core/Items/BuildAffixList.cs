@@ -751,6 +751,12 @@ public static class BuildAffixListBuilder
                 AddPactLines(lines, "升阶奖励 · 三阶", definition.Name, definition.AscensionRewards[2]);
             }
 
+            if (definition.UndeterminedFateSlot is not null && !slot.HasUndeterminedFate)
+            {
+                AddPactLines(lines, "未定宿命 · 空槽", definition.Name, "+6% 伤害");
+                AddPactLines(lines, "未定宿命 · 空槽", definition.Name, "+6% 召唤物伤害");
+            }
+
             foreach (PactContractNodeDefinition node in definition.GainNodes.Where(n => n.IsInnerNode || n.IsMiddleNode))
             {
                 if (slot.GetNodeDestiny(node.Index) is not null)

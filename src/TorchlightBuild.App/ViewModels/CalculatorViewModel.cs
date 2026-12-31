@@ -584,7 +584,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                     LinkedStat(DetailStatKind.FrostbiteEffect, "冰结效果", "#58C6FF",
                         "冰结效果 = (100% + 通用冰结效果提高%) × 额外乘区，行值显示扣除基础 100% 后的净增益；仅统计通用「冰结效果」词缀，周围友军 / 条件归属文本不计入；实际冰结效果参与冰结增伤乘区（冰结值 ÷ 100 × 实际冰结效果）"),
                     LinkedStat(DetailStatKind.FrostbiteValue, "冰结值", "#4CC2FF",
-                        "冰结值 = min(基础 10 + 通用「+N 冰结值上限」词缀合计, 冰结值上限)；上限默认 120，持有「冰结值可以突破最大上限，最高 200 点」时提高到 200；行值直接显示最终冰结值；超过 100 点时敌人被冰封"),
+                        "冰结值 = min(基础 10 + 通用「+N 冰结值上限」词缀合计, 冰结值上限)；上限默认 120，持有「冰结值可以突破最大上限，最高 200 点」时提高到 200；行值直接显示最终冰结值；达到 100 点时敌人被冰封"),
                     LinkedStat(DetailStatKind.ParalysisEffect, "麻痹效果", "#E8C34A",
                         "麻痹效果 = (100% + 通用麻痹效果提高%) × 额外乘区，行值显示扣除基础 100% 后的净增益；仅统计通用「麻痹效果」词缀，条件触发 / 技能专属 / 范围光环文本不计入；实际麻痹效果参与麻痹增伤（每层 5% × 实际麻痹效果 ÷ 100 × 层数，仅闪电元素）"),
                     LinkedStat(DetailStatKind.WarcryCooldownRecoverySpeed, "战吼技能冷却回复速度", "#58C6FF",
@@ -892,7 +892,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 SealedMana: _state.SealedMana,
                 SealedLife: _state.SealedLife,
                 HasBond: _state.HasBond,
-                BondStacks: _state.BondStacks, FrostBolt: bolt);
+                BondStacks: _state.BondStacks, FrostBolt: bolt, ExcitementStacks: _state.ExcitementStacks);
 
             // 3. 后台线程执行纯函数计算（不触碰 BuildState / Loadout 等可变对象），UI 线程保持响应
             CalculatorComputationResult result = await Task.Run(() => CalculatorComputation.Compute(input), cts.Token).ConfigureAwait(true);
@@ -2176,7 +2176,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             DetailFlatLabel = "速度";
             DetailFlatTotalText = "0 次/秒";
             DetailFlatSubText = string.Empty;
-            DetailPercentLabel = "普通增伤乘区";
+            DetailPercentLabel = "共用普通增伤（元素另加）";
             DetailPercentTotalText = "×1";
             DetailPercentSubText = string.Empty;
             DetailResultLabel = "秒伤";
@@ -2202,7 +2202,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         DetailFlatLabel = "速度";
         DetailFlatTotalText = $"{FormatNumber(dps.Speed)} 次/秒";
 
-        DetailPercentLabel = "普通增伤乘区";
+        DetailPercentLabel = "共用普通增伤（元素另加）";
         DetailPercentTotalText = genericMultText;
         // 秒伤明细：四卡只显示指标名与数值，不再显示下方说明文案（2026-12-27 用户要求删除）
         DetailBaseFormulaText = string.Empty;
@@ -2239,7 +2239,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             string selfBuffFactorText = el.SelfBuffFactor != 1
                 ? $" × 凋零刺击满层增益 {el.SelfBuffFactor.ToString("0.####", CultureInfo.InvariantCulture)}（仅腐蚀元素）"
                 : string.Empty;
-            string tip = $"{el.Name}：基础点伤 {FormatNumber(el.BaseFlat)} ×（1 + 元素专项增伤 {FormatSigned(el.ElementBonusPercent)}%）= {FormatNumber(el.BaseFlatWithElementBonus)}；× 速度 {FormatNumber(dps.Speed)} 次/秒 × 普通增伤 {genericMultText} × 额外乘区 {extraText} × 承伤系数 {takenText}{frostbiteText}{paralysisText} × 暴击期望 {critMultText}{shotFactorText}{skillLevelFactorText}{phantomFactorText}{selfBuffFactorText} = {DpsCalculator.FormatDps(el.Dps)}"
+            string tip = $"{el.Name}：基础点伤 {FormatNumber(el.BaseFlat)} × 普通增伤合计 {el.NormalFactor:0.####}（元素及转化、通用、技能、辅助加算）× 速度 {FormatNumber(dps.Speed)} 次/秒 × 额外乘区 {extraText} × 承伤系数 {takenText}{frostbiteText}{paralysisText} × 暴击期望 {critMultText}{shotFactorText}{skillLevelFactorText}{phantomFactorText}{selfBuffFactorText} = {DpsCalculator.FormatDps(el.Dps)}"
                 + (dps.Shot is { UsesAllProjectiles: true } ? $"（单投射物 {DpsCalculator.FormatDps(el.SingleProjectileDps)}）" : string.Empty);
             rows.Add(new DpsElementRowViewModel(
                 el.Name,

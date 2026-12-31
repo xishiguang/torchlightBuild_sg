@@ -133,7 +133,7 @@ public static class GameConstants
     /// <summary>「冰结值可以突破最大上限，最高 200 点」词缀提供的突破上限。</summary>
     public const double BreakthroughFrostbiteValueCap = 200;
 
-    /// <summary>冰封触发阈值：冰结值超过该值时敌人被冰封。</summary>
+    /// <summary>冰封触发阈值：冰结值达到该值时敌人被冰封。</summary>
     public const double FreezeThresholdFrostbiteValue = 100;
 
     /// <summary>每 1 点冰结值使敌人受到的冰冷伤害额外增加的百分点。</summary>

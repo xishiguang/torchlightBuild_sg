@@ -561,12 +561,15 @@ public static class AffixStatCalculator
         IReadOnlyList<StatAffixContribution>? supportProjectileContributions = null,
         SupportDamageResult? supportDamage = null,
         bool isTangleSkill = false,
-        double spellBurstTriggersPerSecond = 0)
+        double spellBurstTriggersPerSecond = 0,
+        bool isNearEnemy = true, bool isFrostbitten = false, int excitementStacks = 0)
     {
         ArgumentNullException.ThrowIfNull(affixList);
 
         luck ??= DamageLuckResolver.Resolve(affixList, traitEffects, configLucky: false, configSuperLucky: false);
         SegmentItem[] segments = MaterializeSegments(affixList, blessings, traitEffects);
+        bool frozen = isFrostbitten && CalcFrostbiteValueRow(segments).ResultValue >= GameConstants.FreezeThresholdFrostbiteValue;
+        segments = FilterHitConditions(segments, isNearEnemy, frozen, excitementStacks, selectedSkill);
         TangleSnapshot tangle = TangleResolver.Resolve(affixList);
         List<StatAffixContribution> doubleChanceContribs = CollectDoubleDamageChance(segments, out double doubleRawSum);
         if (traitEffects is { DoubleChance.Count: > 0 })
@@ -2227,13 +2230,13 @@ public static class AffixStatCalculator
         double raw = baseValue + flat;
         double actual = Math.Clamp(raw, 0, cap);
         bool capped = raw > cap;
-        bool frozen = actual > GameConstants.FreezeThresholdFrostbiteValue;
+        bool frozen = actual >= GameConstants.FreezeThresholdFrostbiteValue;
 
         string formulaHint =
             $"公式：最终冰结值 = min(基础 {Num(baseValue)} + 通用「+N 冰结值上限」词缀合计, 冰结值上限)。" +
             $"被冰结的敌人基础拥有 {Num(baseValue)} 点冰结值，可通过养成冰结值上限增加，最大上限默认 {Num(GameConstants.DefaultFrostbiteValueCap)}；" +
             $"若词缀列表中存在「冰结值可以突破最大上限，最高 {Num(GameConstants.BreakthroughFrostbiteValueCap)} 点」则上限提高到 {Num(GameConstants.BreakthroughFrostbiteValueCap)}；" +
-            $"冰结值超过 {Num(GameConstants.FreezeThresholdFrostbiteValue)} 点时敌人被冰封。" +
+            $"冰结值达到 {Num(GameConstants.FreezeThresholdFrostbiteValue)} 点时敌人被冰封。" +
             "只统计通用「+N 冰结值上限」（区间取上限并乘天赋点数），不计入「每有…最多叠加」条件、召唤物归属与「每 +1 冰结值上限」换算文本；行值直接显示最终冰结值。";
 
         return new StatAffixResult(
@@ -2244,7 +2247,7 @@ public static class AffixStatCalculator
             "最终冰结值",
             $"行值直接显示最终冰结值 = min(基础 {Num(baseValue)} + 词缀合计 {Signed(flat)}, 上限 {Num(cap)})"
             + (capped ? "（已封顶）" : string.Empty)
-            + (frozen ? $"；已超过 {Num(GameConstants.FreezeThresholdFrostbiteValue)} 点，敌人被冰封" : string.Empty),
+            + (frozen && actual == GameConstants.FreezeThresholdFrostbiteValue ? "；已达到 100 点，敌人被冰封" : frozen ? $"；已超过 {Num(GameConstants.FreezeThresholdFrostbiteValue)} 点，敌人被冰封" : string.Empty),
             formulaHint,
             $"当前词缀列表中暂无通用「+N 冰结值上限」词缀（最终冰结值按基础 {Num(baseValue)} 点计）。",
             contributions);
@@ -3156,11 +3159,13 @@ public static class AffixStatCalculator
     /// </summary>
     public static ExtraDamageFilterResult ComputeExtraDamageByElement(
         BuildAffixList list, Skill? selectedSkill, BlessingSnapshot? blessings = null, HeroTraitEffects? traitEffects = null,
-        bool isTangleSkill = false, double spellBurstTriggersPerSecond = 0)
+        bool isTangleSkill = false, double spellBurstTriggersPerSecond = 0,
+        bool isNearEnemy = true, bool frozen = false, int excitementStacks = 0)
     {
         ArgumentNullException.ThrowIfNull(list);
 
         SegmentItem[] segments = MaterializeSegments(list, blessings, traitEffects);
+        segments = FilterHitConditions(segments, isNearEnemy, frozen, excitementStacks, selectedSkill);
         CollectDoubleDamageChance(segments, out double doubleRawSum);
         if (traitEffects is not null)
         {
@@ -4112,6 +4117,7 @@ public static class AffixStatCalculator
                     continue;
                 }
 
+                if (isNearEnemy && clause.Contains("对远处的敌人", StringComparison.Ordinal)) continue;
                 if (clause.Contains("近处", StringComparison.Ordinal) && !isNearEnemy)
                 {
                     continue;
@@ -4247,6 +4253,37 @@ public static class AffixStatCalculator
         public required BuildAffixLine Line { get; init; }
         public required int Mult { get; init; }
         public int StackScale { get; init; } = 1;
+    }
+
+    // 同步过滤属性汇总和分元素秒伤。亢奋按每层数值线性相加，不能把上限当成当前层数。
+    private static SegmentItem[] FilterHitConditions(SegmentItem[] segments, bool near, bool frozen, int excitement, Skill? skill)
+    {
+        int stacks = Math.Clamp(excitement, 0, 8);
+        var active = new List<SegmentItem>(segments.Length);
+        foreach (var item in segments)
+        {
+            string text = item.Segment;
+            if (near && text.Contains("近处没有敌人时", StringComparison.Ordinal)) continue;
+            if (!near && text.Contains("对近处的敌人", StringComparison.Ordinal)) continue;
+            const string spellElement = "法术技能造成的元素伤害额外";
+            if (text.StartsWith(spellElement, StringComparison.Ordinal) && text.EndsWith('%'))
+            {
+                if (skill?.HasTag("法术") != true) continue;
+                // 只规范匹配文本，明细仍显示契灵原文。
+                text = "额外 " + text[spellElement.Length..].Trim() + " 元素伤害";
+            }
+            if (near && text.Contains("对远处的敌人", StringComparison.Ordinal)) continue;
+            if (!frozen && text.Contains("对冰封的敌人", StringComparison.Ordinal)) continue;
+            bool perStack = text.Contains("层该亢奋", StringComparison.Ordinal);
+            if (perStack || text != item.Segment)
+            {
+                if (perStack && stacks == 0) continue;
+                active.Add(new SegmentItem { Group = item.Group, Line = item.Line, Segment = text,
+                    Mult = item.Mult, StackScale = item.StackScale * (perStack ? stacks : 1) });
+            }
+            else active.Add(item);
+        }
+        return active.ToArray();
     }
 
     /// <summary>一次把词缀列表拆成扁平分段数组并预计算天赋点数放大倍数，供全部计算行复用；勾选祝福时按层数判定条件并放大每层词缀。

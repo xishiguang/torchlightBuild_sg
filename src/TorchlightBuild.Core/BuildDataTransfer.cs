@@ -64,6 +64,8 @@ public static class BuildDataTransfer
         {
             IsFocusBlessingEnabled = state.IsFocusBlessingEnabled,
             FocusBlessingStacks = state.FocusBlessingStacks,
+            AutoFocusStacks = state.AutoFocusStacks,
+            ExcitementStacks = state.ExcitementStacks,
             IsTenacityBlessingEnabled = state.IsTenacityBlessingEnabled,
             TenacityBlessingStacks = state.TenacityBlessingStacks,
             IsAgilityBlessingEnabled = state.IsAgilityBlessingEnabled,
@@ -898,7 +900,11 @@ public static class BuildDataTransfer
         }
 
         if (cfg.IsFocusBlessingEnabled.HasValue) state.IsFocusBlessingEnabled = cfg.IsFocusBlessingEnabled.Value;
+        // 旧档只有层数时保留用户输入，未指定层数的配置不改变原模式。
+        if (cfg.AutoFocusStacks.HasValue || cfg.FocusBlessingStacks.HasValue)
+            state.AutoFocusStacks = cfg.AutoFocusStacks ?? false;
         if (cfg.FocusBlessingStacks.HasValue) state.FocusBlessingStacks = cfg.FocusBlessingStacks.Value;
+        state.ExcitementStacks = cfg.ExcitementStacks ?? 0;
         if (cfg.IsTenacityBlessingEnabled.HasValue) state.IsTenacityBlessingEnabled = cfg.IsTenacityBlessingEnabled.Value;
         if (cfg.TenacityBlessingStacks.HasValue) state.TenacityBlessingStacks = cfg.TenacityBlessingStacks.Value;
         if (cfg.IsAgilityBlessingEnabled.HasValue) state.IsAgilityBlessingEnabled = cfg.IsAgilityBlessingEnabled.Value;
@@ -1342,6 +1348,8 @@ public sealed class ConfigurationSnapshot
 {
     public bool? IsFocusBlessingEnabled { get; set; }
     public int? FocusBlessingStacks { get; set; }
+    public bool? AutoFocusStacks { get; set; }
+    public int? ExcitementStacks { get; set; }
     public bool? IsTenacityBlessingEnabled { get; set; }
     public int? TenacityBlessingStacks { get; set; }
     public bool? IsAgilityBlessingEnabled { get; set; }
