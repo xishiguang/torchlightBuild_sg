@@ -59,8 +59,12 @@ public static class SurvivalCalculator
         double evasionRating = Math.Max(0, evasionBase * (1.0 + memory.EvasionIncreasedPercent / 100.0));
         double enemyHit = EnemyTable.HitRatingAt(enemyLevel);
         double dodgeAttack = EvasionFormula.Chance(evasionRating, enemyHit);
+        BuildAffixList affixListForEvasion = BuildAffixListBuilder.Build(state);
+        bool noSpellEvasionPenalty = affixListForEvasion.Groups
+            .SelectMany(g => g.Lines)
+            .Any(l => !l.IsEmpty && l.Text.Contains("对法术伤害，闪避值不再默认额外降低", StringComparison.Ordinal));
         double dodgeSpell = EvasionFormula.Chance(
-            evasionRating * (1.0 - GameConstants.EvasionSpellPenalty),
+            noSpellEvasionPenalty ? evasionRating : evasionRating * (1.0 - GameConstants.EvasionSpellPenalty),
             enemyHit);
 
         // ---------- 护盾充能 / 返还 ----------

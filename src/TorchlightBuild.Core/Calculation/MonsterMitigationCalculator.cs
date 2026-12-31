@@ -37,7 +37,7 @@ public sealed record MonsterMitigationResult(
 public static class MonsterMitigationCalculator
 {
     private const string NumAlternation =
-        @"(?:\(\s*(?<lo>[+-]?\d+(?:\.\d+)?)\s*[-~]\s*(?<hi>[+-]?\d+(?:\.\d+)?)\s*\)|(?<num>[+-]?\d+(?:\.\d+)?))";
+        @"(?:\(\s*(?<lo>[+-]?\d+(?:\.\d+)?)\s*[-~–—]\s*(?<hi>[+-]?\d+(?:\.\d+)?)\s*\)|(?<num>[+-]?\d+(?:\.\d+)?))";
 
     private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(1);
 
@@ -49,6 +49,11 @@ public static class MonsterMitigationCalculator
         @"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*%\s*(?<label>元素和腐蚀抗性穿透|元素抗性穿透|元素穿透|火焰抗性穿透|火焰穿透|冰冷抗性穿透|冰冷穿透|冰霜穿透|闪电抗性穿透|闪电穿透|腐蚀抗性穿透|腐蚀穿透|护甲减伤穿透)(?![\u4e00-\u9fff])",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
+    /// <summary>「12 米内敌人元素抗性 +(10-15)%」等直接提高敌人抗性的词缀。</summary>
+    private static readonly Regex EnemyResistanceBonusRegex = new(
+        @"敌人(?<label>元素和腐蚀|元素|火焰|冰冷|冰霜|闪电|腐蚀)抗性\s*(?<sign>[+-])?\s*" + NumAlternation + @"\s*%",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
     private static readonly Regex PenBeforePercentPattern = new(
         @"伤害穿透\s*(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*%\s*(?<label>元素和腐蚀|元素|火焰|冰冷|冰霜|闪电|腐蚀)\s*抗性",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
@@ -56,7 +61,7 @@ public static class MonsterMitigationCalculator
     private static readonly char[] ClauseSeparators = { '，', ',', '；', ';', '\n' };
 
     public static MonsterMitigationResult Calculate(
-        BuildAffixList list, double monsterArmor, double monsterResistancePercent, BlessingSnapshot? blessings = null)
+        BuildAffixList list, double monsterArmor, double monsterResistancePercent, BlessingSnapshot? blessings = null, bool summonMode = false)
     {
         ArgumentNullException.ThrowIfNull(list);
 
@@ -96,6 +101,8 @@ public static class MonsterMitigationCalculator
                     {
                         continue;
                     }
+                    bool hasSummon = segment.Contains("召唤物", StringComparison.Ordinal);
+                    if (summonMode != hasSummon) continue;
 
                     // 祝福层数条件：「每有 1 层 X 祝福」穿透按当前层数放大（带上限取 min(层数, 上限)），0 层 / 阈值不满足整段跳过
                     int stackScale = 1;
@@ -107,7 +114,7 @@ public static class MonsterMitigationCalculator
 
                     foreach (Match m in PenAfterPercentPattern.Matches(segment))
                     {
-                        if (IsExcludedSegment(segment, m.Index) || !TryReadPercentValue(segment, m, out double value))
+                        if (IsExcludedSegment(segment, m.Index, summonMode) || !TryReadPercentValue(segment, m, out double value))
                         {
                             continue;
                         }
@@ -130,7 +137,7 @@ public static class MonsterMitigationCalculator
 
                     foreach (Match m in PenBeforePercentPattern.Matches(segment))
                     {
-                        if (IsExcludedSegment(segment, m.Index) || !TryReadPercentValue(segment, m, out double value))
+                        if (IsExcludedSegment(segment, m.Index, summonMode) || !TryReadPercentValue(segment, m, out double value))
                         {
                             continue;
                         }
@@ -159,13 +166,38 @@ public static class MonsterMitigationCalculator
         var effRes = new double[BasicFlatElements.Count];
         var taken = new double[BasicFlatElements.Count];
         var resPenLists = new IReadOnlyList<StatAffixContribution>[BasicFlatElements.Count];
+        var enemyResBonus = new double[BasicFlatElements.Count];
+
+        foreach (BuildAffixGroup group in list.Groups)
+        {
+            if (BuildAffixListBuilder.IsHeroTraitGroup(group)) continue;
+            foreach (BuildAffixLine line in group.Lines)
+            {
+                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.Text)
+                    || !line.Text.Contains("敌人", StringComparison.Ordinal) || !line.Text.Contains("抗性", StringComparison.Ordinal)) continue;
+                int mult = PointsMultiplier(line.TierBadge);
+                foreach (string rawLine in line.Text.Split('\n'))
+                {
+                    foreach (Match m in EnemyResistanceBonusRegex.Matches(rawLine.Trim()))
+                    {
+                        if (!TryReadPercentValue(rawLine.Trim(), m, out double val)) continue;
+                        if (m.Groups["sign"].Value == "-") val = -Math.Abs(val);
+                        else val = Math.Abs(val);
+                        foreach (int idx in TargetsForLabel(m.Groups["label"].Value))
+                        {
+                            enemyResBonus[idx] += val * mult;
+                        }
+                    }
+                }
+            }
+        }
 
         bool fireResistanceFixedZero = CoreTalentRules.HasCoreTalent(list, "火上浇油");
         for (int i = 0; i < BasicFlatElements.Count; i++)
         {
             resPenLists[i] = resPenContribs[i];
             resPenValues[i] = i == BasicFlatElements.Physical ? 0 : Sum(resPenContribs[i]);
-            effRes[i] = i == BasicFlatElements.Physical ? 0 : baseRes - resPenValues[i];
+            effRes[i] = i == BasicFlatElements.Physical ? 0 : baseRes - resPenValues[i] + enemyResBonus[i];
             if (fireResistanceFixedZero && i == BasicFlatElements.Fire)
             {
                 // 核心天赋「火上浇油」：周围 10 米内敌人火焰抗性固定为 0，不再承受抗性下降 / 穿透词缀。
@@ -240,7 +272,7 @@ public static class MonsterMitigationCalculator
         return true;
     }
 
-    private static bool IsExcludedSegment(string segment, int matchIndex)
+    private static bool IsExcludedSegment(string segment, int matchIndex, bool summonMode = false)
     {
         string before = segment[..matchIndex];
         int lastSep = -1;
@@ -254,6 +286,15 @@ public static class MonsterMitigationCalculator
         }
 
         string clause = lastSep >= 0 ? before[(lastSep + 1)..] : before;
+        if (summonMode)
+        {
+            return clause.Contains("魔灵", StringComparison.Ordinal)
+                   || clause.Contains("智械", StringComparison.Ordinal)
+                   || clause.Contains("宠物", StringComparison.Ordinal)
+                   || clause.Contains("投射物穿透", StringComparison.Ordinal)
+                   || clause.Contains("受到", StringComparison.Ordinal);
+        }
+
         return clause.Contains("召唤物", StringComparison.Ordinal)
                || clause.Contains("魔灵", StringComparison.Ordinal)
                || clause.Contains("智械", StringComparison.Ordinal)

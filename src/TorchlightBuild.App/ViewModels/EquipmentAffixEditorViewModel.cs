@@ -22,6 +22,8 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
     private bool _isStitchedLegendaryFilterActive;
     private bool _isStitchDialogOpen;
     private bool _isStitchTierDialogOpen;
+    private bool _isSequenceDialogOpen;
+    private bool _isBlendingDialogOpen;
     private EquipmentLegendaryOptionViewModel? _selectedStitchLegendary;
     private EquipmentLegendaryTierOptionViewModel? _selectedStitchTierOption;
     private string _searchQuery = string.Empty;
@@ -37,12 +39,35 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
         _onSave = onSave ?? throw new ArgumentNullException(nameof(onSave));
         _legendaryDatabase = LegendaryEquipmentDatabase.Default;
         _voraxDatabase = VoraxDatabase.Default;
+        BlendingOptions = new ObservableCollection<EquipmentBlendingRitualOptionViewModel>();
+        if (IsBelt)
+        {
+            foreach (BlendingRitualAffixDefinition affix in BlendingRitualsDatabase.Default.Affixes)
+            {
+                BlendingOptions.Add(new EquipmentBlendingRitualOptionViewModel(affix, SelectBlendingRitual));
+            }
+        }
+        SequenceOptions = new ObservableCollection<EquipmentTowerSequenceOptionViewModel>();
+        if (IsWeapon)
+        {
+            foreach (TowerSequenceAffixDefinition affix in TowerSequenceAffixDatabase.Default.AllAffixes
+                         .Where(a => a.Sources.Contains(instance.Definition.Name, StringComparer.Ordinal)))
+            {
+                SequenceOptions.Add(new EquipmentTowerSequenceOptionViewModel(affix, SelectTowerSequence));
+            }
+        }
         AffixSet = instance.AffixSet ?? EquipmentAffixDatabase.Default.Find(instance.Base.TypeId)
             ?? throw new InvalidOperationException($"找不到装备类型 {instance.Base.TypeName} 的词缀库。");
 
         CloseCommand = new RelayCommand(CloseWithoutSaving);
         SaveEquipmentCommand = new RelayCommand(_ => SaveDraft(), _ => CanSave);
         BackToSlotsCommand = new RelayCommand(ClosePicker);
+        OpenSequenceDialogCommand = new RelayCommand(OpenSequenceDialog);
+        CloseSequenceDialogCommand = new RelayCommand(() => IsSequenceDialogOpen = false);
+        ClearSequenceCommand = new RelayCommand(ClearTowerSequence);
+        OpenBlendingDialogCommand = new RelayCommand(OpenBlendingDialog);
+        CloseBlendingDialogCommand = new RelayCommand(() => IsBlendingDialogOpen = false);
+        ClearBlendingCommand = new RelayCommand(ClearBlendingRitual);
 
         BaseAffixRows = new ObservableCollection<EquipmentAffixSlotEditorRowViewModel>(
             Enumerable.Range(0, EquipmentInstance.BaseAffixSlotCount)
@@ -103,6 +128,84 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
     public string StitchedLegendaryText => Instance.StitchedLegendary is { } legendary
         ? $"已选缝合传奇：{legendary.Name}（{Instance.StitchedLegendaryTierLabel} · {legendary.AffixCount} 条词缀可加入前缀 / 后缀）"
         : "尚未选择缝合传奇装备（可选 1 件）";
+
+    public bool IsWeapon => EquipmentLoadout.IsWeaponCategory(Instance.Definition.Category);
+
+    public bool IsBelt => Instance.Definition.Category == EquipmentCategory.Belt;
+
+    public ObservableCollection<EquipmentBlendingRitualOptionViewModel> BlendingOptions { get; }
+
+    public bool IsBlendingDialogOpen
+    {
+        get => _isBlendingDialogOpen;
+        private set => SetProperty(ref _isBlendingDialogOpen, value);
+    }
+
+    public string BlendingSummaryText => Instance.BlendingRitualAffix is { } affix
+        ? $"已选调香：{affix.Type} · {affix.Text.Replace('\n', ' ')}"
+        : $"尚未选择调香词缀（当前腰带可选 {BlendingOptions.Count} 条调香词缀）";
+
+    public RelayCommand OpenBlendingDialogCommand { get; }
+    public RelayCommand CloseBlendingDialogCommand { get; }
+    public RelayCommand ClearBlendingCommand { get; }
+
+    private void OpenBlendingDialog()
+    {
+        if (!IsBelt || BlendingOptions.Count == 0) return;
+        IsBlendingDialogOpen = true;
+    }
+
+    private void SelectBlendingRitual(BlendingRitualAffixDefinition affix)
+    {
+        if (!Instance.SetBlendingRitualAffix(affix)) return;
+        IsBlendingDialogOpen = false;
+        RefreshAll();
+        OnPropertyChanged(nameof(BlendingSummaryText));
+    }
+
+    private void ClearBlendingRitual()
+    {
+        if (!Instance.ClearBlendingRitualAffix()) return;
+        RefreshAll();
+        OnPropertyChanged(nameof(BlendingSummaryText));
+    }
+
+    public ObservableCollection<EquipmentTowerSequenceOptionViewModel> SequenceOptions { get; }
+
+    public bool IsSequenceDialogOpen
+    {
+        get => _isSequenceDialogOpen;
+        private set => SetProperty(ref _isSequenceDialogOpen, value);
+    }
+
+    public string TowerSequenceSummaryText => Instance.TowerSequenceAffix is { } seq
+        ? $"已选高塔序列：{seq.SequenceName} · {seq.Text.Replace('\n', ' ')}"
+        : $"尚未选择高塔序列词缀（当前武器类型：{Instance.Definition.Name}，可选 {SequenceOptions.Count} 条）";
+
+    public RelayCommand OpenSequenceDialogCommand { get; }
+    public RelayCommand CloseSequenceDialogCommand { get; }
+    public RelayCommand ClearSequenceCommand { get; }
+
+    private void OpenSequenceDialog()
+    {
+        if (!IsWeapon || SequenceOptions.Count == 0) return;
+        IsSequenceDialogOpen = true;
+    }
+
+    private void SelectTowerSequence(TowerSequenceAffixDefinition affix)
+    {
+        if (!Instance.SetTowerSequenceAffix(affix)) return;
+        IsSequenceDialogOpen = false;
+        RefreshAll();
+        OnPropertyChanged(nameof(TowerSequenceSummaryText));
+    }
+
+    private void ClearTowerSequence()
+    {
+        if (!Instance.ClearTowerSequenceAffix()) return;
+        RefreshAll();
+        OnPropertyChanged(nameof(TowerSequenceSummaryText));
+    }
 
     public bool IsStitchDialogOpen
     {
@@ -611,6 +714,8 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
     {
         RefreshSlotRows();
         RebuildAffixOptions();
+        OnPropertyChanged(nameof(TowerSequenceSummaryText));
+        OnPropertyChanged(nameof(BlendingSummaryText));
     }
 
     private void RefreshSlotRows()
@@ -814,11 +919,11 @@ public sealed class EquipmentAffixPickOptionViewModel : ObservableObject
 
         RollFields = BuildRollFields(SelectedTier);
         SelectCommand = new RelayCommand(
-            _ => { if (!IsDuplicateBlocked) _onSelect(affix, SelectedTier, CurrentRollValues()); },
-            _ => !IsDuplicateBlocked);
+            _ => { if (CanPick) _onSelect(affix, SelectedTier, CurrentRollValues()); },
+            _ => CanPick);
     }
 
-    /// <summary>当前选定 T 阶下各波动数值区间的 roll 值下拉项（默认满值）。</summary>
+    /// <summary>当前选定 T 阶下各波动数值区间的 roll 值下拉项（必须选择）。</summary>
     public IReadOnlyList<EquipmentAffixRollFieldViewModel> RollFields
     {
         get => _rollFields;
@@ -833,7 +938,9 @@ public sealed class EquipmentAffixPickOptionViewModel : ObservableObject
 
     public bool HasRollFields => RollFields.Count > 0;
 
-    public string RollSectionTitle => RollFields.Count > 1 ? $"roll 值（{RollFields.Count} 项，默认满值）" : "roll 值（默认满值）";
+    public string RollSectionTitle => RollFields.Count > 1 ? $"roll 值（{RollFields.Count} 项，必须选择）" : "roll 值（必须选择）";
+
+    public bool HasAllRollValuesSelected => RollFields.All(f => f.SelectedOption is not null);
 
     public EquipmentAffixDefinition Affix { get; }
 
@@ -845,7 +952,10 @@ public sealed class EquipmentAffixPickOptionViewModel : ObservableObject
     /// <summary>已被其他槽位选用：同一装备不能选择两条相同词缀，卡片不可重复选入。</summary>
     public bool IsDuplicateBlocked => OccupiedSlotLabel is not null;
 
-    public bool CanPick => !IsDuplicateBlocked;
+    /// <summary>T 阶与 roll 选择控件是否可操作（仅受重复占用限制；roll 必须全部选定后才能点选择）。</summary>
+    public bool IsEditable => !IsDuplicateBlocked;
+
+    public bool CanPick => !IsDuplicateBlocked && HasAllRollValuesSelected;
 
     public string OccupiedBadgeText => OccupiedSlotLabel is null ? string.Empty : $"已选于{OccupiedSlotLabel}";
 
@@ -868,6 +978,9 @@ public sealed class EquipmentAffixPickOptionViewModel : ObservableObject
 
             RollFields = BuildRollFields(SelectedTier);
             OnPropertyChanged(nameof(RollSectionTitle));
+            OnPropertyChanged(nameof(HasAllRollValuesSelected));
+            OnPropertyChanged(nameof(CanPick));
+            SelectCommand.RaiseCanExecuteChanged();
             NotifySelectedTierChanged();
         }
     }
@@ -876,7 +989,9 @@ public sealed class EquipmentAffixPickOptionViewModel : ObservableObject
 
     public string SelectedTierBadgeText => SelectedTier.TierLabel;
 
-    public string SelectedTierText => SelectedTier.TextForValues(CurrentRollValues());
+    public string SelectedTierText => HasAllRollValuesSelected
+        ? SelectedTier.TextForValues(CurrentRollValues())
+        : "请选择全部 roll 值";
 
     public string SelectedTierMetaText
     {
@@ -918,11 +1033,13 @@ public sealed class EquipmentAffixPickOptionViewModel : ObservableObject
 
     public string SelectButtonToolTip => IsDuplicateBlocked
         ? $"该词缀已在{OccupiedSlotLabel}选用，同一装备不能选择两条相同词缀；如需调整请先清空原槽位"
-        : Affix.Category.IsCraftable()
-            ? $"按当前选定的 {SelectedTier.TierLabel} 档位加入该词缀；注意至臻 / 进阶各最多 2 条，且不可重复选同一词缀"
-            : "加入该基础词条槽位（最多 2 条，且不可与已有词缀重复）";
+        : !HasAllRollValuesSelected
+            ? "必须为所有波动区间选定 roll 值后才能选择该词缀"
+            : Affix.Category.IsCraftable()
+                ? $"按当前选定的 {SelectedTier.TierLabel} 档位加入该词缀；注意至臻 / 进阶各最多 2 条，且不可重复选同一词缀"
+                : "加入该基础词条槽位（最多 2 条，且不可与已有词缀重复）";
 
-    public ICommand SelectCommand { get; }
+    public RelayCommand SelectCommand { get; }
 
     private void NotifySelectedTierChanged()
     {
@@ -932,6 +1049,8 @@ public sealed class EquipmentAffixPickOptionViewModel : ObservableObject
         OnPropertyChanged(nameof(SelectedTierMetaText));
         OnPropertyChanged(nameof(SelectButtonText));
         OnPropertyChanged(nameof(SelectButtonToolTip));
+        OnPropertyChanged(nameof(CanPick));
+        SelectCommand.RaiseCanExecuteChanged();
     }
 
     private IReadOnlyList<EquipmentAffixRollFieldViewModel> BuildRollFields(EquipmentAffixTier tier)
@@ -942,7 +1061,7 @@ public sealed class EquipmentAffixPickOptionViewModel : ObservableObject
             EquipmentAffixRange range = tier.Ranges[i];
             if (range.HasRange)
             {
-                fields.Add(new EquipmentAffixRollFieldViewModel(range, i, range.Max, OnRollValueChanged));
+                fields.Add(new EquipmentAffixRollFieldViewModel(range, i, OnRollValueChanged));
             }
         }
 
@@ -951,8 +1070,12 @@ public sealed class EquipmentAffixPickOptionViewModel : ObservableObject
 
     private void OnRollValueChanged(int rangeIndex, double value)
     {
-        // 刷新预览文本为当前所选 T 阶 + 当前 roll 值的实际效果
+        // 刷新预览文本为当前所选 T 阶 + 当前 roll 值的实际效果，并更新是否已选完全部 roll
         OnPropertyChanged(nameof(SelectedTierText));
+        OnPropertyChanged(nameof(HasAllRollValuesSelected));
+        OnPropertyChanged(nameof(CanPick));
+        OnPropertyChanged(nameof(SelectButtonToolTip));
+        SelectCommand.RaiseCanExecuteChanged();
     }
 
     private double[] CurrentRollValues()
@@ -960,7 +1083,7 @@ public sealed class EquipmentAffixPickOptionViewModel : ObservableObject
         var values = SelectedTier.Ranges.Select(r => r.Max).ToArray();
         foreach (EquipmentAffixRollFieldViewModel field in RollFields)
         {
-            if (field.RangeIndex < values.Length)
+            if (field.RangeIndex < values.Length && field.SelectedOption is not null)
             {
                 values[field.RangeIndex] = field.SelectedValue;
             }
@@ -990,7 +1113,7 @@ public sealed class EquipmentAffixRollFieldViewModel : ObservableObject
     private readonly Action<int, double> _onRollChanged;
     private EquipmentAffixRollOptionViewModel? _selectedOption;
 
-    public EquipmentAffixRollFieldViewModel(EquipmentAffixRange range, int rangeIndex, double initialValue, Action<int, double> onRollChanged)
+    public EquipmentAffixRollFieldViewModel(EquipmentAffixRange range, int rangeIndex, Action<int, double> onRollChanged, double? initialValue = null)
     {
         Range = range;
         RangeIndex = rangeIndex;
@@ -1000,9 +1123,15 @@ public sealed class EquipmentAffixRollFieldViewModel : ObservableObject
             .ToList();
         LabelText = range.ToString();
         ToolTipText = $"数值区间 {EquipmentAffixRange.FormatNumber(range.Min)} ~ {EquipmentAffixRange.FormatNumber(range.Max)}"
-            + (range.Percent ? "%" : string.Empty) + $" 的 roll 值（默认满值 {EquipmentAffixRange.FormatNumber(range.Max)}）";
-        double target = double.IsNaN(initialValue) ? range.Max : Math.Clamp(initialValue, range.Min, range.Max);
-        _selectedOption = Options.FirstOrDefault(o => Math.Abs(o.Value - target) < 1e-6) ?? Options.LastOrDefault();
+            + (range.Percent ? "%" : string.Empty) + " 的 roll 值（必须选择具体数值）";
+        _selectedOption = initialValue is { } init
+            ? Options.FirstOrDefault(o => Math.Abs(o.Value - init) < 1e-6)
+            : null;
+    }
+
+    public EquipmentAffixRollFieldViewModel(EquipmentAffixRange range, int rangeIndex, double initialValue, Action<int, double> onRollChanged)
+        : this(range, rangeIndex, onRollChanged, initialValue)
+    {
     }
 
     public EquipmentAffixRange Range { get; }
@@ -1016,7 +1145,7 @@ public sealed class EquipmentAffixRollFieldViewModel : ObservableObject
 
     public string ToolTipText { get; }
 
-    public double SelectedValue => _selectedOption?.Value ?? Range.Max;
+    public double SelectedValue => _selectedOption?.Value ?? double.NaN;
 
     public EquipmentAffixRollOptionViewModel? SelectedOption
     {
@@ -1037,6 +1166,50 @@ public sealed class EquipmentAffixRollFieldViewModel : ObservableObject
 }
 
 /// <summary>词缀库筛选胶囊（全部 / 初阶 / 进阶 / 至臻）。</summary>
+/// <summary>腰带调香词缀选项。</summary>
+public sealed class EquipmentBlendingRitualOptionViewModel
+{
+    private readonly Action<BlendingRitualAffixDefinition> _onSelect;
+
+    public EquipmentBlendingRitualOptionViewModel(BlendingRitualAffixDefinition definition, Action<BlendingRitualAffixDefinition> onSelect)
+    {
+        Definition = definition;
+        _onSelect = onSelect;
+        SelectCommand = new RelayCommand(() => _onSelect(Definition));
+    }
+
+    public BlendingRitualAffixDefinition Definition { get; }
+    public string Type => Definition.Type;
+    public string Text => Definition.Text.Replace('\n', ' ');
+    public string Summary => $"{Definition.Type} · {Definition.ModifierId}";
+    public ICommand SelectCommand { get; }
+}
+
+/// <summary>高塔序列词缀选项（按武器类型过滤后的可选序列词条）。</summary>
+public sealed class EquipmentTowerSequenceOptionViewModel
+{
+    private readonly Action<TowerSequenceAffixDefinition> _onSelect;
+
+    public EquipmentTowerSequenceOptionViewModel(TowerSequenceAffixDefinition definition, Action<TowerSequenceAffixDefinition> onSelect)
+    {
+        Definition = definition;
+        _onSelect = onSelect;
+        SelectCommand = new RelayCommand(() => _onSelect(Definition));
+    }
+
+    public TowerSequenceAffixDefinition Definition { get; }
+
+    public string KindText => Definition.Kind.DisplayName();
+
+    public string SequenceName => Definition.SequenceName;
+
+    public string Text => Definition.Text.Replace('\n', ' ');
+
+    public string Summary => $"{Definition.SequenceName} · {Definition.Kind.DisplayName()} · {Definition.Sources.Count} 种武器可用";
+
+    public ICommand SelectCommand { get; }
+}
+
 public sealed class EquipmentAffixLibraryFilterViewModel : ObservableObject
 {
     private readonly Action<EquipmentAffixLibraryFilterViewModel> _onSelect;

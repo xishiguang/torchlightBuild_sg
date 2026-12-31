@@ -2,6 +2,7 @@ using System.Globalization;
 using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Items;
 using TorchlightBuild.Core.Skills;
+using TorchlightBuild.Core.Summons;
 
 namespace TorchlightBuild.Core.Calculation;
 
@@ -46,7 +47,13 @@ public sealed record CalculatorComputationInput(
     double SealedMana = 0,
     double SealedLife = 0,
     bool HasBond = false,
-    int BondStacks = 0);
+    int BondStacks = 0,
+    IReadOnlyList<PassiveSkillReservationInput>? PassiveSkills = null,
+    double Dominance = 0,
+    bool RecentIntelligentConstructSkillCast = false,
+    bool RecentMagusSkillCast = false,
+    bool HasFortitude = false,
+    int FortitudeStacks = 0);
 
 /// <summary>「计算」页一轮全量计算的纯结果包（不含任何 WPF 对象，可安全跨线程传递）。</summary>
 public sealed record CalculatorComputationResult(
@@ -76,7 +83,8 @@ public sealed record CalculatorComputationResult(
     StatusSnapshot? Statuses = null,
     DotCalculationResult? Dot = null,
     DamageCalcMode CalcMode = DamageCalcMode.Hit,
-    SummonCalculationResult? Summon = null);
+    SummonCalculationResult? Summon = null,
+    ManaSealResult? ManaSeal = null);
 
 /// <summary>组合各专项计算器的一次性纯函数入口（供「计算」页后台任务调用）。</summary>
 public static class CalculatorComputation
@@ -157,34 +165,47 @@ public static class CalculatorComputation
 
         DamageLuckState luck = DamageLuckResolver.Resolve(
             list, traitEffects, input.IsDamageLuckyEnabled, input.IsDamageSuperLuckyEnabled, luckTexts);
-        LifeCalculationResult life = LifeCalculator.Calculate(input.Level, list, traitEffects);
-        ShieldCalculationResult shield = ShieldCalculator.Calculate(
-            input.Level, list, traitEffects, input.RecentManaConsumed, input.SealedMana, input.SealedLife);
         double extraResistanceCap = input.HeroTraits is { IsZealotOfWar: true, IsStationary: false }
             && string.Equals(input.HeroTraits.SelectedRevivalAffixId, ZealotOfWarTraitCalculator.SelfBindingId, StringComparison.Ordinal)
             ? -ZealotOfWarTraitCalculator.SelfBindingResistanceCapPenaltyPercent
             : 0;
         ResistanceCalculationResult resistances = ResistanceCalculator.Calculate(input.Level, list, blessings, extraResistanceCap);
+        StatusConfig statusConfig = input.Statuses ?? StatusConfig.None;
         IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats = AffixStatCalculator.Calculate(
             list, input.Strength, input.Intelligence, input.Dexterity, input.SelectedSkill, selectedSkillLevel,
             blessings, input.Weapon, traitEffects, luck,
             supportDamage.ProjectileCountBonus, supportDamage.ProjectileCountContributions, supportDamage,
-            isTangleSkill, input.SpellBurstTriggersPerSecond);
+            isTangleSkill, input.SpellBurstTriggersPerSecond, supportDamage.SpeedContributions,
+            statuses: statusConfig, hasCurseSource: hasCurseSource);
+        double finalStrength = stats.TryGetValue(CalcAffixStatRow.Strength, out StatAffixResult? strStat) ? strStat.ResultValue : input.Strength;
+        double finalIntelligence = stats.TryGetValue(CalcAffixStatRow.Intelligence, out StatAffixResult? intStat0) ? intStat0.ResultValue : input.Intelligence;
+        LifeCalculationResult life = LifeCalculator.Calculate(input.Level, list, traitEffects, finalStrength);
         ManaCalculationResult mana = ManaCalculator.Calculate(
             input.Level, list,
             stats.TryGetValue(CalcAffixStatRow.Intelligence, out StatAffixResult? intelStat) ? intelStat.ResultValue : 0);
+        ShieldCalculationResult shield = ShieldCalculator.Calculate(
+            input.Level, list, traitEffects, input.RecentManaConsumed, input.SealedMana, input.SealedLife, finalIntelligence, mana.MaxMana, life.MaxLife);
+        ManaSealResult manaSeal = ManaSealCalculator.Calculate(
+            list, input.PassiveSkills, mana.MaxMana, life.MaxLife, blessings, traitEffects);
+        double unreservedLife = Math.Max(0, life.MaxLife - manaSeal.ReservedLife);
+        double unreservedMana = Math.Max(0, mana.MaxMana - manaSeal.ReservedMana);
         double focusConvertedPhysicalFlat = 0;
         if (CoreTalentRules.HasCoreTalent(list, "聚气凝神")
             && blessings is { IsFocusEnabled: true, FocusStacks: > 0 })
         {
             focusConvertedPhysicalFlat = mana.MaxMana * 0.01 * blessings.FocusStacks;
         }
+        double finalDexterity = stats.TryGetValue(CalcAffixStatRow.Dexterity, out StatAffixResult? dexStat) ? dexStat.ResultValue : input.Dexterity;
         BasicFlatDamageResult basicFlat = BasicFlatDamageCalculator.Calculate(
             list, input.SelectedSkill, selectedSkillLevel, input.Weapon, luck, input.OffhandWeapon,
-            blessings: blessings, traitEffects: traitEffects, focusConvertedPhysicalFlat: focusConvertedPhysicalFlat);
-        StatusConfig statusConfig = input.Statuses ?? StatusConfig.None;
+            blessings: blessings, traitEffects: traitEffects, focusConvertedPhysicalFlat: focusConvertedPhysicalFlat,
+            strength: finalStrength, dexterity: finalDexterity, intelligence: finalIntelligence);
         int enemyDamageAilmentCount =
             (statusConfig.MonsterIgnited ? 1 : 0) + (statusConfig.MonsterTrauma ? 1 : 0) + (statusConfig.MonsterWithered ? 1 : 0);
+        int enemyStatusCount =
+            (input.IsMonsterFrostbitten ? 1 : 0) + (input.IsMonsterParalyzed ? 1 : 0)
+            + (statusConfig.MonsterFrozen ? 1 : 0) + (statusConfig.MonsterIgnited ? 1 : 0)
+            + (statusConfig.MonsterTrauma ? 1 : 0) + (statusConfig.MonsterWithered ? 1 : 0);
         bool hotHands = CoreTalentRules.HasCoreTalent(list, "炙手可热");
         StatusConfig effectiveStatusConfig = statusConfig;
         if (hotHands) effectiveStatusConfig = effectiveStatusConfig with { CharacterSpellAggression = true };
@@ -195,6 +216,24 @@ public static class CalculatorComputation
         double avoidAffixPercent = AdditionalStatCalculator.CalculateAvoidDamagePercent(list);
         StatusDamageProfile statusProfile = StatusEffectResolver.BuildDamageProfile(
             statusSnapshot, input.SelectedSkill, isAttackSkill, avoidAffixPercent);
+        double damageTransferPct = AdditionalStatCalculator.CalculateDamageTransferPercent(list);
+        if (damageTransferPct > 0)
+        {
+            statusProfile = statusProfile with
+            {
+                AllTakenFactor = statusProfile.AllTakenFactor * Math.Max(0, 1 - Math.Min(100, damageTransferPct) / 100.0),
+            };
+        }
+        int fortitudeStacks = Math.Clamp(
+            (input.HasFortitude ? input.FortitudeStacks : 0) + CoreTalentRules.ExtraFortitudeStacks(list),
+            0, CoreTalentRules.FortitudeMaxStacks(list));
+        if (fortitudeStacks > 0)
+        {
+            statusProfile = statusProfile with
+            {
+                HitTakenFactor = statusProfile.HitTakenFactor * Math.Max(0, 1 - GameConstants.FortitudeDamageReductionPerStackPercent * fortitudeStacks / 100.0),
+            };
+        }
         double blurAvoidPercent = effectiveStatusConfig.CharacterBlur
             ? GameConstants.BlurAvoidDamagePerPointPercent * GameConstants.BlurMaxPoints * statusSnapshot.Factor(StatusSnapshot.Blur)
             : 0;
@@ -214,25 +253,38 @@ public static class CalculatorComputation
             calcMode: input.CalcMode, spacetime: spacetime,
             isBlurActive: statusConfig.CharacterBlur,
             enemyDamageAilmentCount: enemyDamageAilmentCount,
-            enemyAggravationCapped: true);
+            enemyAggravationCapped: true,
+            supportDotContributions: supportDamage.DotContributions);
+
+        MonsterMitigationResult monster = MonsterMitigationCalculator.Calculate(
+            list, input.MonsterArmor, input.MonsterResistancePercent, blessings);
 
         // 召唤物体系：仅召唤物模式 + 白名单召唤技能时计算；基础点伤读取召唤物编年史（SummonMinionDatabase）。
+        // 召唤物模式下怪物承伤使用召唤物穿透词缀（不再使用角色穿透）。
         SummonCalculationResult? summon = null;
         if (input.CalcMode == DamageCalcMode.Summon
             && input.SelectedSkill is { } summonSkill
             && SkillCalcModeRules.IsSummonOnly(summonSkill.Id))
         {
+            MonsterMitigationResult summonMonster = MonsterMitigationCalculator.Calculate(
+                list, input.MonsterArmor, input.MonsterResistancePercent, blessings, summonMode: true);
+            double summonTakenFactor = 1.0;
+            if (SummonMinionDatabase.Default.Find(summonSkill.Id) is { DamageTypes.Count: > 0 } summonDef)
+            {
+                int idx = BasicFlatElements.FromLabel(summonDef.DamageTypes[0]);
+                if (idx >= 0) summonTakenFactor = summonMonster.DamageTakenFactors[idx];
+            }
             summon = SummonDamageCalculator.Calculate(
                 list, summonSkill, selectedSkillLevel,
                 input.Strength, input.Intelligence, input.Dexterity,
-                blessings, traitEffects, input.HasBond, input.BondStacks);
+                blessings, traitEffects, input.HasBond, input.BondStacks, summonTakenFactor, input.Dominance,
+                input.RecentIntelligentConstructSkillCast, input.RecentMagusSkillCast, enemyStatusCount,
+                input.Weapon, luck);
         }
 
         SurvivalValueResult survival = SurvivalValueCalculator.Calculate(
-            stats[CalcAffixStatRow.Armor].ResultValue, resistances, list, life.RoundedMaxLife + shield.RoundedMaxShield,
+            stats[CalcAffixStatRow.Armor].ResultValue, resistances, list, unreservedLife + shield.RoundedMaxShield,
             blessings, traitEffects.DamageReduction, block, statusProfile);
-        MonsterMitigationResult monster = MonsterMitigationCalculator.Calculate(
-            list, input.MonsterArmor, input.MonsterResistancePercent, blessings);
 
         // 格挡生存行：由 BlockCalculator 填充，并参与 SurvivalValue 的击中承伤因子。
         var elixirSkillsForRecovery = new List<ElixirRegenSkillSnapshot>();
@@ -252,7 +304,7 @@ public static class CalculatorComputation
         }
 
         RecoveryCalculationResult recovery = RecoveryCalculator.Calculate(
-            list, life.RoundedMaxLife, mana.RoundedMaxMana, shield.RoundedMaxShield,
+            list, unreservedLife, unreservedMana, shield.RoundedMaxShield,
             blessings, traitEffects, input.HeroTraits, elixirSkillsForRecovery);
 
         // 负面状态免疫 / 百分比避免（计算页「免疫」分组 12 行）：仅展示，不参与生存与秒伤计算。
@@ -278,13 +330,20 @@ public static class CalculatorComputation
         }
         // 「其他」恶兆累计效率 / 恶化几率：对应词缀合计（不参与生存与秒伤）。
         foreach ((CalcAffixStatRow key, StatAffixResult value) in OmenDeteriorationCalculator.Calculate(
-                     list, blessings, traitEffects))
+                     list, blessings, traitEffects, input.CalcMode == DamageCalcMode.Hit))
         {
             combinedStats[key] = value;
         }
         // 其他 / 生存 / 召唤物补充行（击退距离、破击蓄能、斩击几率、诅咒效果、灵药充能、魔力优先抵扣、统御值、强化技能、魔灵终极技能）。
+        string? selectedSkillText = input.SelectedSkill?.TextAt(selectedSkillLevel);
+        bool isCoreSpellHit = input.CalcMode == DamageCalcMode.Hit
+            && input.SelectedSkill is { } coreSpellCandidate
+            && coreSpellCandidate.HasTag("法术")
+            && !input.SelectedSkillIsPassive
+            && input.SelectedSkillRowIndex == 0;
+        bool isBombardSkill = input.SelectedSkill?.HasTag("轰炸") == true;
         foreach ((CalcAffixStatRow key, StatAffixResult value) in AdditionalStatCalculator.Calculate(
-                     list, blessings, traitEffects, blurAvoidPercent))
+                     list, blessings, traitEffects, blurAvoidPercent, selectedSkillText, isCoreSpellHit, isBombardSkill, input.SelectedSkill))
         {
             combinedStats[key] = value;
         }
@@ -301,6 +360,16 @@ public static class CalculatorComputation
             foreach ((CalcAffixStatRow key, StatAffixResult value) in summon.Rows)
             {
                 combinedStats[key] = value;
+            }
+            // 召唤物模式下核心技能范围使用召唤物技能范围词缀，不再使用角色技能范围。
+            if (summon.Rows.TryGetValue(CalcAffixStatRow.SummonSkillRange, out StatAffixResult? summonRangeRow))
+            {
+                combinedStats[CalcAffixStatRow.SkillRange] = summonRangeRow with
+                {
+                    Row = CalcAffixStatRow.SkillRange,
+                    Name = "技能范围",
+                    FormulaHint = "召唤物模式：技能范围使用「+N% 召唤物技能范围」词缀合计，不再使用角色技能范围词缀。" + summonRangeRow.FormulaHint,
+                };
             }
         }
         BurstSkillCalculationResult? burst = null;
@@ -344,11 +413,50 @@ public static class CalculatorComputation
             ResolveGaleExtraFactor(list, blessings, traitEffects, input.SelectedSkill, out List<StatAffixContribution> galeContribs),
             galeContribs, isTangleSkill, tangle.AttachLimitPerEnemy, tangleHarmony,
             input.SpellBurstTriggersPerSecond, statusProfile,
-            dot.AggravationExtraDamagePercent, statusConfig.MonsterIgnited);
+            dot.AggravationExtraDamagePercent, statusConfig.MonsterIgnited,
+            combinedStats.TryGetValue(CalcAffixStatRow.CoreSpellExtraCastChance, out StatAffixResult? coreExtraCastRow)
+                ? coreExtraCastRow.ResultValue : 0,
+            enemyStatusCount);
         // 连续攻击是通用底层概念：平均额外攻击次数 × 连续攻击计数伤害倍率 × 连续攻击攻速 / 自带辅助等统一折进 DPS。
         // 哨卫技能无法激活连续攻击：不乘连续攻击倍率、不展示连续攻击行。
         bool isSentrySkill = input.SelectedSkill?.HasTag("哨卫") == true;
         dps = dps with { TotalDps = dps.TotalDps * (isSentrySkill ? 1.0 : multistrike.DamageMultiplier) };
+
+        // 恶化秒伤（仅直击模式）：实际腐蚀秒伤 × 0.6 × 恶化概率 × 恶化伤害，并计入核心秒伤。
+        double deteriorationDps = 0;
+        if (input.CalcMode == DamageCalcMode.Hit
+            && combinedStats.TryGetValue(CalcAffixStatRow.DeteriorationChance, out StatAffixResult? detChanceRow)
+            && detChanceRow.ResultValue > 0)
+        {
+            double erosionDps = dps.Elements.FirstOrDefault(e => e.Index == BasicFlatElements.Erosion)?.Dps ?? 0;
+            double detChance = Math.Clamp(detChanceRow.ResultValue / 100.0, 0, 1);
+            double detFactor = 1.0;
+            if (combinedStats.TryGetValue(CalcAffixStatRow.DeteriorationDamage, out StatAffixResult? detDamageRow))
+            {
+                detFactor = Math.Max(0, (100 + detDamageRow.FlatTotal) / 100.0) * detDamageRow.ExtraFactor;
+            }
+            deteriorationDps = erosionDps * 0.6 * detChance * detFactor;
+            combinedStats[CalcAffixStatRow.DeteriorationDps] = new StatAffixResult(
+                CalcAffixStatRow.DeteriorationDps, "恶化秒伤", DpsCalculator.FormatDps(deteriorationDps), deteriorationDps, 0, 0, 1,
+                "实际腐蚀秒伤", DpsCalculator.FormatDps(erosionDps), "当前直击模式下的腐蚀元素秒伤",
+                "恶化概率", $"{Math.Round(detChance * 100, 2)}%", $"{Math.Round(detChance * 100, 2)}%",
+                "恶化伤害", "恶化只受恶化伤害词缀影响", $"×{detFactor:0.###}",
+                "恶化秒伤", "恶化秒伤 = 实际腐蚀秒伤 × 0.6 × 恶化概率 × 恶化伤害，已计入核心秒伤",
+                "公式：恶化秒伤 = 实际腐蚀秒伤 × 0.6 × 恶化概率（上限 100%）× 恶化伤害乘区；仅直击模式且恶化概率 > 0 时生效。",
+                "当前没有恶化概率或未处于直击模式。", Array.Empty<StatAffixContribution>());
+            dps = dps with { TotalDps = dps.TotalDps + deteriorationDps };
+        }
+        else
+        {
+            combinedStats[CalcAffixStatRow.DeteriorationDps] = new StatAffixResult(
+                CalcAffixStatRow.DeteriorationDps, "恶化秒伤", "--", 0, 0, 0, 1,
+                "实际腐蚀秒伤", "--", "仅直击模式且恶化概率 > 0 时计算",
+                "恶化概率", "0%", "0%",
+                "恶化伤害", "--", "×1",
+                "恶化秒伤", "仅直击模式且恶化概率 > 0 时计算",
+                "公式：恶化秒伤 = 实际腐蚀秒伤 × 0.6 × 恶化概率 × 恶化伤害；仅直击模式且恶化概率 > 0 时生效。",
+                "当前没有恶化概率或未处于直击模式。", Array.Empty<StatAffixContribution>());
+        }
 
         SeethingSpiritCalculationResult? seething = null;
         RangerOfGloryCalculationResult? ranger = null;
@@ -439,6 +547,18 @@ public static class CalculatorComputation
             combinedStats = mergedMultistrike;
         }
 
+        if (input.CalcMode == DamageCalcMode.Buff)
+        {
+            BuffCalculationResult buff = BuffCalculationCalculator.Calculate(
+                list, input.SelectedSkill, selectedSkillLevel,
+                effectiveSupports.Select(s => (s.Support, s.Level)).ToList(),
+                combinedStats, life.MaxLife, mana.MaxMana);
+            foreach ((CalcAffixStatRow key, StatAffixResult value) in buff.ToRows())
+            {
+                combinedStats[key] = value;
+            }
+        }
+
         return new CalculatorComputationResult(
             list,
             OutputRowVisibility.DetectSpecialDamage(list),
@@ -466,7 +586,8 @@ public static class CalculatorComputation
             statusSnapshot,
             dot,
             input.CalcMode,
-            summon);
+            summon,
+            manaSeal);
     }
 
     private static readonly System.Text.RegularExpressions.Regex GaleRatioRegex = new(

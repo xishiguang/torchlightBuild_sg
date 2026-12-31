@@ -157,8 +157,8 @@ public sealed class StatusEffectTests
         StatusSnapshot blur = StatusEffectResolver.Resolve(BuildAffixList.Empty,
             new StatusConfig(CharacterBlur: true));
         StatusDamageProfile blurProfile = StatusEffectResolver.BuildDamageProfile(blur, SpellSkill, isAttack: false);
-        Assert.Equal(0.75, blurProfile.AllTakenFactor, 6);
-        Assert.Equal(1.0, blurProfile.HitTakenFactor, 6);
+        Assert.Equal(1.0, blurProfile.AllTakenFactor, 6);
+        Assert.Equal(0.75, blurProfile.HitTakenFactor, 6);
 
         // 屏障：吸收 50% 击中伤害（仅击中）
         StatusSnapshot barrier = StatusEffectResolver.Resolve(BuildAffixList.Empty,

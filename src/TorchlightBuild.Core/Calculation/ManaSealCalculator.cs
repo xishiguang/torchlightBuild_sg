@@ -1,0 +1,165 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using TorchlightBuild.Core.Items;
+using TorchlightBuild.Core.Skills;
+
+namespace TorchlightBuild.Core.Calculation;
+
+/// <summary>一条被动技能栏快照（供魔力封印保留计算）。</summary>
+public sealed record PassiveSkillReservationInput(
+    string SkillId,
+    int Level,
+    IReadOnlyList<(string SupportId, int Level)> Supports);
+
+/// <summary>魔力封印 / 生命封印保留结果。</summary>
+public sealed record ManaSealResult(
+    double ReservedMana,
+    double ReservedLife,
+    IReadOnlyList<StatAffixContribution> Contributions)
+{
+    public static ManaSealResult Empty { get; } = new(0, 0, Array.Empty<StatAffixContribution>());
+}
+
+/// <summary>
+/// 魔力封印保留计算（2026-12-31 需求）：
+/// 最终保留 = 技能固定保留 / (1 + 魔力封印补偿% ÷ 100) / (1 + 额外魔力封印补偿% ÷ 100)；
+/// 默认保留魔力；辅助技能「封印转化」将魔力封印替代为生命封印。
+/// </summary>
+public static class ManaSealCalculator
+{
+    private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(1);
+    private static readonly Regex CompensationRegex = new(
+        @"(?<extra>额外\s*)?(?:(?<outer>[+-])\s*)?" + AffixStatCalculator.NumAlternation +
+        @"\s*%\s*(?<label>[\u4e00-\u9fff]{0,10})魔力封印补偿",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+    private static readonly Regex SupportCompRegex = new(
+        @"被辅助技能\s*(?:(?<outer>[+-])\s*)?" + AffixStatCalculator.NumAlternation +
+        @"\s*%\s*(?<extra>额外\s*)?魔力封印补偿",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    public static ManaSealResult Calculate(
+        BuildAffixList list,
+        IReadOnlyList<PassiveSkillReservationInput>? passives,
+        double maxMana,
+        double maxLife,
+        BlessingSnapshot? blessings = null,
+        HeroTraitEffects? traitEffects = null)
+    {
+        if (passives is null || passives.Count == 0) return ManaSealResult.Empty;
+        var contributions = new List<StatAffixContribution>();
+        double reservedMana = 0;
+        double reservedLife = 0;
+        AffixStatCalculator.SegmentItem[] segments = AffixStatCalculator.MaterializeSegments(list, blessings, traitEffects);
+
+        foreach (PassiveSkillReservationInput input in passives)
+        {
+            Skill? skill = SkillDatabase.Default.Find(input.SkillId);
+            if (skill is null || skill.Kind != SkillKind.Passive) continue;
+            double fixedPct = ParsePercentStat(skill.Stat("魔力封印"));
+            if (fixedPct <= 0) continue;
+
+            double compNormal = 0;
+            double compExtraFactor = 1.0;
+            void AddComp(double value, bool isExtra)
+            {
+                if (isExtra) compExtraFactor *= Math.Max(0, 1 + value / 100.0);
+                else compNormal += value;
+            }
+
+            // 词缀列表补偿：通用 + 只对特定技能名 / 标签生效的补偿
+            foreach (AffixStatCalculator.SegmentItem item in segments)
+            {
+                if (!item.Segment.Contains("魔力封印补偿", StringComparison.Ordinal)) continue;
+                foreach (Match m in CompensationRegex.Matches(item.Segment))
+                {
+                    string rawNum = m.Groups["hi"].Success ? m.Groups["hi"].Value : m.Groups["num"].Value;
+                    if (!double.TryParse(rawNum, NumberStyles.Float, CultureInfo.InvariantCulture, out double value) || value == 0) continue;
+                    if (m.Groups["outer"].Value == "-" && value > 0) value = -value;
+                    string label = m.Groups["label"].Value;
+                    if (label.Length == 0)
+                    {
+                        string subject = item.Segment;
+                        if (subject.Contains("魔灵", StringComparison.Ordinal)) label = "魔灵";
+                        else if (subject.Contains("贯注", StringComparison.Ordinal)) label = "贯注";
+                        else if (subject.Contains("光环", StringComparison.Ordinal)) label = "光环";
+                    }
+                    if (label.Length > 0)
+                    {
+                        bool matches = label.Contains(skill.Name, StringComparison.Ordinal)
+                            || skill.Tags.Any(t => label.Contains(t, StringComparison.Ordinal))
+                            || (label.Contains("魔灵", StringComparison.Ordinal) && (skill.Id.EndsWith("_Magus", StringComparison.Ordinal) || skill.Tags.Contains("魔灵")));
+                        if (!matches)
+                        {
+                            // 常见命名：坚固 / 灵敏 / 能量壁垒 等按技能名匹配；其余未知标签保守不计入
+                            if (!label.StartsWith("光环", StringComparison.Ordinal)
+                                && !label.StartsWith("贯注", StringComparison.Ordinal)
+                                && !label.StartsWith("魔灵", StringComparison.Ordinal))
+                            {
+                                continue;
+                            }
+                        }
+                    }
+                    bool isExtra = m.Groups["extra"].Success || AffixStatCalculator.IsExtraMatch(item.Segment, m);
+                    AddComp(value * item.Mult * item.StackScale, isExtra);
+                    contributions.Add(AffixStatCalculator.CreateContribution(item,
+                        isExtra ? StatAffixContributionKind.Extra : StatAffixContributionKind.Percent, value));
+                }
+            }
+
+            // 辅助技能补偿与封印转化
+            bool convertToLife = false;
+            if (input.Supports is { Count: > 0 })
+            {
+                foreach ((string supportId, int supportLevel) in input.Supports)
+                {
+                    Skill? support = SkillDatabase.Default.Find(supportId);
+                    if (support is null) continue;
+                    string text = support.TextAt(Math.Max(1, supportLevel));
+                    if (text.Contains("魔力封印被替代为生命封印", StringComparison.Ordinal)) convertToLife = true;
+                    foreach (string rawLine in text.Split('\n'))
+                    {
+                        Match m = SupportCompRegex.Match(rawLine.Trim());
+                        if (!m.Success) continue;
+                        double value = ParseMatchValue(m);
+                        if (value == 0) continue;
+                        bool isExtra = m.Groups["extra"].Success;
+                        AddComp(value, isExtra);
+                        contributions.Add(new StatAffixContribution(
+                            "技能", $"辅助 · {support.Name}", "辅助", "辅助效果", $"Lv.{supportLevel}",
+                            support.Name, rawLine.Trim(),
+                            isExtra ? StatAffixContributionKind.Extra : StatAffixContributionKind.Percent,
+                            value, 1, "魔力封印补偿"));
+                    }
+                }
+            }
+
+            double finalPct = fixedPct / (1 + compNormal / 100.0) / Math.Max(0.0001, compExtraFactor);
+            if (finalPct < 0) finalPct = 0;
+            double reserved = (convertToLife ? maxLife : maxMana) * finalPct / 100.0;
+            if (convertToLife) reservedLife += reserved; else reservedMana += reserved;
+
+            contributions.Add(new StatAffixContribution(
+                "技能", skill.Name, "被动技能", "魔力封印",
+                convertToLife ? "生命封印" : "魔力封印",
+                skill.Name, $"{skill.Name} 固定保留 {fixedPct:0.##}% → 补偿后 {finalPct:0.##}%",
+                StatAffixContributionKind.Percent, finalPct, 1, convertToLife ? "生命封印保留" : "魔力封印保留"));
+        }
+
+        return new ManaSealResult(reservedMana, reservedLife, contributions);
+    }
+
+    private static double ParsePercentStat(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return 0;
+        string s = text.Trim().TrimEnd('%');
+        return double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) ? Math.Max(0, v) : 0;
+    }
+
+    private static double ParseMatchValue(Match m)
+    {
+        string raw = m.Groups["hi"].Success ? m.Groups["hi"].Value : m.Groups["num"].Value;
+        if (!double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out double v)) return 0;
+        if (m.Groups["outer"].Value == "-" && v > 0) v = -v;
+        return v;
+    }
+}

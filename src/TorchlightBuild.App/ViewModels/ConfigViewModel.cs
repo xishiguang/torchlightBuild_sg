@@ -31,6 +31,7 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
     private string _deflectionStacksText;
     private string _fortitudeStacksText;
     private string _manualHeatStacksText;
+    private string _dominanceText = "0";
     private string _recentManaConsumedText = "0";
     private string _sealedManaText = "0";
     private string _sealedLifeText = "0";
@@ -79,6 +80,7 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         _deflectionStacksText = _state.DeflectionStacks.ToString(CultureInfo.InvariantCulture);
         _fortitudeStacksText = _state.FortitudeStacks.ToString(CultureInfo.InvariantCulture);
         _manualHeatStacksText = FormatNumber(_state.ManualHeatStacks);
+        _dominanceText = FormatNumber(_state.Dominance);
         _recentManaConsumedText = FormatNumber(_state.RecentManaConsumed);
         _sealedManaText = FormatNumber(_state.SealedMana);
         _sealedLifeText = FormatNumber(_state.SealedLife);
@@ -461,13 +463,51 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         }
     }
 
-    public string DeflectionSummaryText => _state.DeflectionStacks > 0
-        ? $"当前 {_state.DeflectionStacks} 层：受到的击中伤害额外 -{FormatNumber(_state.DeflectionStacks * GameConstants.DeflectionDamageReductionPerStackPercent)}%；受击时消耗全部层数；基础上限 {GameConstants.DeflectionBaseMaxStacks} 层，最大 {GameConstants.DeflectionAbsoluteMaxStacks} 层"
-        : $"每层使受到的击中伤害额外 -{FormatNumber(GameConstants.DeflectionDamageReductionPerStackPercent)}%；受击时消耗全部层数；基础上限 {GameConstants.DeflectionBaseMaxStacks} 层，最大 {GameConstants.DeflectionAbsoluteMaxStacks} 层";
+    public bool HasDeflection
+    {
+        get => _state.HasDeflection;
+        set
+        {
+            if (_state.HasDeflection == value) return;
+            _state.HasDeflection = value;
+            if (value)
+            {
+                int cap = CoreTalentRules.DeflectionMaxStacks(BuildAffixListBuilder.Build(_state));
+                _state.DeflectionStacks = cap;
+                _deflectionStacksText = cap.ToString(CultureInfo.InvariantCulture);
+                OnPropertyChanged(nameof(DeflectionStacksText));
+            }
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(DeflectionSummaryText));
+        }
+    }
 
-    public string FortitudeSummaryText => _state.FortitudeStacks > 0
+    public string DeflectionSummaryText => _state.HasDeflection && _state.DeflectionStacks > 0
+        ? $"当前 {_state.DeflectionStacks} 层：受到的击中伤害额外 -{FormatNumber(_state.DeflectionStacks * GameConstants.DeflectionDamageReductionPerStackPercent)}%；受击时消耗全部层数；基础上限 {GameConstants.DeflectionBaseMaxStacks} 层，最大 {GameConstants.DeflectionAbsoluteMaxStacks} 层"
+        : $"未拥有偏斜：每层使受到的击中伤害额外 -{FormatNumber(GameConstants.DeflectionDamageReductionPerStackPercent)}%；受击时消耗全部层数；基础上限 {GameConstants.DeflectionBaseMaxStacks} 层，最大 {GameConstants.DeflectionAbsoluteMaxStacks} 层";
+
+    public bool HasFortitude
+    {
+        get => _state.HasFortitude;
+        set
+        {
+            if (_state.HasFortitude == value) return;
+            _state.HasFortitude = value;
+            if (value)
+            {
+                int cap = CoreTalentRules.FortitudeMaxStacks(BuildAffixListBuilder.Build(_state));
+                _state.FortitudeStacks = cap;
+                _fortitudeStacksText = cap.ToString(CultureInfo.InvariantCulture);
+                OnPropertyChanged(nameof(FortitudeStacksText));
+            }
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(FortitudeSummaryText));
+        }
+    }
+
+    public string FortitudeSummaryText => _state.HasFortitude && _state.FortitudeStacks > 0
         ? $"当前 {_state.FortitudeStacks} 层：受到的击中伤害额外 -{FormatNumber(_state.FortitudeStacks * GameConstants.FortitudeDamageReductionPerStackPercent)}%；持续 {GameConstants.FortitudeDurationSeconds:0} 秒；基础上限 {GameConstants.FortitudeBaseMaxStacks} 层（装备 / 天赋可提高）"
-        : $"每层使受到的击中伤害额外 -{FormatNumber(GameConstants.FortitudeDamageReductionPerStackPercent)}%，持续 {GameConstants.FortitudeDurationSeconds:0} 秒；基础上限 {GameConstants.FortitudeBaseMaxStacks} 层（装备 / 天赋可提高）";
+        : $"未拥有强硬：每层使受到的击中伤害额外 -{FormatNumber(GameConstants.FortitudeDamageReductionPerStackPercent)}%，持续 {GameConstants.FortitudeDurationSeconds:0} 秒；基础上限 {GameConstants.FortitudeBaseMaxStacks} 层（装备 / 天赋可提高）";
 
     // ==================== 神赐（英雄特性：众神之伟智） ====================
 
@@ -940,6 +980,27 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         set { if (_state.IsMonsterWithered != value) { _state.IsMonsterWithered = value; OnPropertyChanged(); } }
     }
 
+    public bool IsMonsterFrozen
+    {
+        get => _state.IsMonsterFrozen;
+        set { if (_state.IsMonsterFrozen != value) { _state.IsMonsterFrozen = value; OnPropertyChanged(); } }
+    }
+
+    public string DominanceText
+    {
+        get => _dominanceText;
+        set
+        {
+            string text = value ?? string.Empty;
+            if (!SetProperty(ref _dominanceText, text)) return;
+            if (TryParseDouble(text, out double n) && !double.IsNaN(n) && !double.IsInfinity(n))
+            {
+                _state.Dominance = n;
+                OnPropertyChanged(nameof(DominanceText));
+            }
+        }
+    }
+
     public string RecentManaConsumedText
     {
         get => _recentManaConsumedText;
@@ -989,6 +1050,18 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
     {
         get => _state.HasBond;
         set { if (_state.HasBond != value) { _state.HasBond = value; OnPropertyChanged(); } }
+    }
+
+    public bool RecentIntelligentConstructSkillCast
+    {
+        get => _state.RecentIntelligentConstructSkillCast;
+        set { if (_state.RecentIntelligentConstructSkillCast != value) { _state.RecentIntelligentConstructSkillCast = value; OnPropertyChanged(); } }
+    }
+
+    public bool RecentMagusSkillCast
+    {
+        get => _state.RecentMagusSkillCast;
+        set { if (_state.RecentMagusSkillCast != value) { _state.RecentMagusSkillCast = value; OnPropertyChanged(); } }
     }
 
     public string BondStacksText
@@ -1135,6 +1208,7 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         _monsterResistanceText = FormatNumber(_state.MonsterResistancePercent);
         _spellBurstTriggersText = FormatNumber(_state.SpellBurstTriggersPerSecond);
         _monsterParalysisStacksText = _state.MonsterParalysisStacks.ToString(CultureInfo.InvariantCulture);
+        _dominanceText = FormatNumber(_state.Dominance);
         _recentManaConsumedText = FormatNumber(_state.RecentManaConsumed);
         _sealedManaText = FormatNumber(_state.SealedMana);
         _sealedLifeText = FormatNumber(_state.SealedLife);
@@ -1148,6 +1222,7 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(SpellBurstTriggersPerSecondText));
         OnPropertyChanged(nameof(SpellBurstSummaryText));
         OnPropertyChanged(nameof(MonsterParalysisStacksText));
+        OnPropertyChanged(nameof(DominanceText));
         OnPropertyChanged(nameof(RecentManaConsumedText));
         OnPropertyChanged(nameof(SealedManaText));
         OnPropertyChanged(nameof(SealedLifeText));
@@ -1203,10 +1278,15 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(MonsterFrostbittenSummaryText));
             OnPropertyChanged(nameof(IsMonsterParalyzed));
             OnPropertyChanged(nameof(MonsterParalysisSummaryText));
+            OnPropertyChanged(nameof(HasDeflection));
+            OnPropertyChanged(nameof(HasFortitude));
             OnPropertyChanged(nameof(IsMonsterIgnited));
             OnPropertyChanged(nameof(IsMonsterTrauma));
             OnPropertyChanged(nameof(IsMonsterWithered));
+            OnPropertyChanged(nameof(IsMonsterFrozen));
             OnPropertyChanged(nameof(HasBond));
+            OnPropertyChanged(nameof(RecentIntelligentConstructSkillCast));
+            OnPropertyChanged(nameof(RecentMagusSkillCast));
             OnPropertyChanged(nameof(IsNearEnemyCombat));
             OnPropertyChanged(nameof(SpellBurstSummaryText));
             NotifyStatusFlagsChanged();

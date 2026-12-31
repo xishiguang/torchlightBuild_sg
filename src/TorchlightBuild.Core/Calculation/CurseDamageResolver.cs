@@ -28,7 +28,7 @@ public static class CurseDamageResolver
     private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(1);
 
     private static readonly Regex ApplyCursePattern = new(
-        @"(?:施加[^，,。；;\n]{0,10}诅咒|触发\s*\d+\s*级?\s*[^，,。；;\n]{0,10}诅咒|触发[^，,。；;\n]{0,6}诅咒)",
+        @"(?:施加[^，,。；;\n]{0,10}诅咒|触发\s*(?:\(\s*\d+(?:\.\d+)?\s*[-~–—]\s*\d+(?:\.\d+)?\s*\)|\d+(?:\.\d+)?)\s*级?\s*[^，,。；;\n]{0,10}诅咒|触发[^，,。；;\n]{0,6}诅咒)",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     private static readonly Regex CurseTakenPattern = new(
@@ -67,6 +67,11 @@ public static class CurseDamageResolver
                 foreach (string raw in line.Text.Split('\n'))
                 {
                     string segment = raw.Trim();
+                    if (segment.Contains("不祥诅咒", StringComparison.Ordinal))
+                    {
+                        return true;
+                    }
+
                     if (segment.Length == 0
                         || segment.Contains("对被诅咒", StringComparison.Ordinal)
                         || segment.Contains("受到诅咒", StringComparison.Ordinal)

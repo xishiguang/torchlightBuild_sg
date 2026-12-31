@@ -69,6 +69,11 @@ public static class SummonDamageCalculator
         @"(?<sign>[+-])?\s*(?<val>" + NumToken + @")\s*(?<pct>%?)\s*召唤物暴击值",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
+    // 「+(250-300) 魔灵暴击值」：仅魔灵召唤物生效
+    private static readonly Regex MagusCritValueRegex = new(
+        @"(?<sign>[+-])?\s*(?<val>" + NumToken + @")\s*(?<pct>%?)\s*魔灵暴击值",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
     // 「+(106-150)% 召唤物暴击伤害」
     private static readonly Regex SummonCritDamageRegex = new(
         @"(?<sign>[+-])?\s*(?<val>" + NumToken + @")\s*%\s*召唤物暴击伤害",
@@ -96,7 +101,14 @@ public static class SummonDamageCalculator
         BlessingSnapshot? blessings = null,
         HeroTraitEffects? traitEffects = null,
         bool hasBond = false,
-        int bondStacks = 0)
+        int bondStacks = 0,
+        double monsterTakenFactor = 1.0,
+        double dominance = 0,
+        bool recentIntelligentConstructSkillCast = false,
+        bool recentMagusSkillCast = false,
+        int enemyStatusCount = 0,
+        AttackWeaponSnapshot? mainWeapon = null,
+        DamageLuckState? luck = null)
     {
         if (selectedSkill is null || !SkillCalcModeRules.IsSummonOnly(selectedSkill.Id))
         {
@@ -223,6 +235,21 @@ public static class SummonDamageCalculator
                     if (clause.Contains("额外", StringComparison.Ordinal)) critValueExtraFactor *= 1 + v / 100.0;
                 }
 
+                if (def.Tags.Contains("魔灵", StringComparer.Ordinal))
+                {
+                    foreach (Match m in MagusCritValueRegex.Matches(clause))
+                    {
+                        double v = MatchValue(m);
+                        if (v == 0) continue;
+                        bool pct = m.Groups["pct"].Value == "%";
+                        var contrib = AffixStatCalculator.CreateContribution(
+                            item, pct ? StatAffixContributionKind.Percent : StatAffixContributionKind.Flat, v);
+                        critValueContribs.Add(contrib);
+                        if (pct) critValuePct += v; else critValueFlat += v;
+                        if (clause.Contains("额外", StringComparison.Ordinal)) critValueExtraFactor *= 1 + v / 100.0;
+                    }
+                }
+
                 foreach (Match m in SummonCritDamageRegex.Matches(clause))
                 {
                     double v = MatchValue(m);
@@ -273,14 +300,32 @@ public static class SummonDamageCalculator
         bool isMagus = selectedSkill.Id.StartsWith("Summon_", StringComparison.Ordinal)
             && selectedSkill.Id.EndsWith("_Magus", StringComparison.Ordinal);
         bool empowerTalent = isMagus && CoreTalentRules.HasCoreTalent(list, "赋能");
-        if (empowerTalent)
+
+        // 「魔灵技能伤害」：仅召唤物为魔灵（带魔灵标签）时生效，普通与额外均计入；含核心天赋「赋能」的额外 +100%。
+        if (isMagus)
         {
-            damageExtraFactor *= 2.0;
-            damageExtraNormalPct += 100;
-            extraDamageContribs.Add(new StatAffixContribution(
-                "配置项", "核心天赋 · 赋能", "核心天赋", "魔灵", "上限 1", "赋能",
-                "魔灵最大数量上限为 1；额外 +100% 魔灵技能伤害（×2）",
-                StatAffixContributionKind.Extra, 100, 1, "赋能"));
+            foreach (AffixStatCalculator.SegmentItem item in segments)
+            {
+                if (!item.Segment.Contains("魔灵技能伤害", StringComparison.Ordinal)) continue;
+                foreach (Match m in MagusSkillDamageRegex.Matches(item.Segment))
+                {
+                    if (!TryReadSummonValue(m, out double value) || value == 0) continue;
+                    bool isExtra = m.Groups["extra"].Success || AffixStatCalculator.IsExtraMatch(item.Segment, m);
+                    StatAffixContribution c = AffixStatCalculator.CreateContribution(item,
+                        isExtra ? StatAffixContributionKind.Extra : StatAffixContributionKind.Percent, value)
+                        with { CustomLabel = "魔灵技能伤害" };
+                    if (isExtra)
+                    {
+                        damageExtraFactor *= Math.Max(0, 1 + c.TotalValue / 100.0);
+                        extraDamageContribs.Add(c);
+                    }
+                    else
+                    {
+                        damageNormalPct += c.TotalValue;
+                        damageContribs.Add(c);
+                    }
+                }
+            }
         }
 
         double baseFlat = minionBaseFlat + summonAddedFlat;
@@ -294,11 +339,229 @@ public static class SummonDamageCalculator
         int baseCount = Math.Max(1, def.MaxCount ?? 1);
         int count = Math.Max(1, baseCount + countBonus);
         if (empowerTalent) count = 1;
-        double dpsPerMinion = baseFlat * (skillMultiplier / 100.0) * speed * damageFactor * damageExtraFactor * critExpectation;
-        double dps = dpsPerMinion * count;
+        // 召唤物最大生命 / 移动速度 / 技能范围 / 魔灵初始生长值
+        double summonMaxLifePct = 0;
+        double summonMoveSpeedPct = 0;
+        double summonSkillRangePct = 0;
+        double magusInitialGrowth = 0;
+        var summonMaxLifeContribs = new List<StatAffixContribution>();
+        var summonMoveSpeedContribs = new List<StatAffixContribution>();
+        var summonSkillRangeContribs = new List<StatAffixContribution>();
+        var magusGrowthContribs = new List<StatAffixContribution>();
+        foreach (AffixStatCalculator.SegmentItem item in segments)
+        {
+            string seg = item.Segment;
+            if (seg.Contains("召唤物最大生命", StringComparison.Ordinal))
+            {
+                foreach (Match m in SummonMaxLifeRegex.Matches(seg))
+                {
+                    double v = MatchValue(m);
+                    if (v == 0) continue;
+                    summonMaxLifePct += v;
+                    summonMaxLifeContribs.Add(AffixStatCalculator.CreateContribution(item, StatAffixContributionKind.Percent, v));
+                }
+            }
+            if (seg.Contains("召唤物移动速度", StringComparison.Ordinal))
+            {
+                foreach (Match m in SummonMoveSpeedRegex.Matches(seg))
+                {
+                    double v = MatchValue(m);
+                    if (v == 0) continue;
+                    summonMoveSpeedPct += v;
+                    summonMoveSpeedContribs.Add(AffixStatCalculator.CreateContribution(item, StatAffixContributionKind.Percent, v));
+                }
+            }
+            if (seg.Contains("召唤物技能范围", StringComparison.Ordinal))
+            {
+                foreach (Match m in SummonSkillRangeRegex.Matches(seg))
+                {
+                    double v = MatchValue(m);
+                    if (v == 0) continue;
+                    summonSkillRangePct += v;
+                    summonSkillRangeContribs.Add(AffixStatCalculator.CreateContribution(item, StatAffixContributionKind.Percent, v));
+                }
+            }
+            if (seg.Contains("初始生长值", StringComparison.Ordinal))
+            {
+                foreach (Match m in MagusGrowthRegex.Matches(seg))
+                {
+                    double v = MatchValue(m);
+                    if (v == 0) continue;
+                    magusInitialGrowth += v;
+                    magusGrowthContribs.Add(AffixStatCalculator.CreateContribution(item, StatAffixContributionKind.Flat, v));
+                }
+            }
+        }
+        if (enemyStatusCount > 0)
+        {
+            foreach (AffixStatCalculator.SegmentItem item in segments)
+            {
+                if (item.Segment.Contains("召唤物造成伤害时", StringComparison.Ordinal)
+                    && item.Segment.Contains("敌人每有一种异常状态", StringComparison.Ordinal)
+                    && item.Segment.Contains("击中伤害", StringComparison.Ordinal))
+                {
+                    double bonus = 15.0 * enemyStatusCount;
+                    damageNormalPct += bonus;
+                    damageContribs.Add(new StatAffixContribution(
+                        "天赋", "敌人每有一种异常状态", "天赋", "异常状态计数", $"{enemyStatusCount} 种", "异常状态",
+                        $"召唤物造成伤害时，敌人每有一种异常状态 +15% 击中伤害 × {enemyStatusCount} 种 = +{bonus:0.##}%",
+                        StatAffixContributionKind.Percent, bonus, 1, CustomLabel: "敌人异常状态击中伤害"));
+                    break;
+                }
+            }
+        }
+
+        // 核心天赋「同构武装」：召唤物获得主手武器加成；携带法杖或锡杖时额外 +30% 法术伤害。
+        if (CoreTalentRules.HasCoreTalent(list, "同构武装"))
+        {
+            if (mainWeapon is not null)
+            {
+                double[] weaponBase = BasicFlatDamageCalculator.ComputeWeaponBaseFlat(mainWeapon, luck);
+                double weaponSum = weaponBase.Sum();
+                if (weaponSum > 0)
+                {
+                    minionBaseFlat += weaponSum;
+                    baseFlatContribs.Add(new StatAffixContribution(
+                        "天赋", "核心天赋 · 同构武装", "核心天赋", "主手武器加成", mainWeapon.WeaponName, "同构武装",
+                        $"召唤物获得主手武器基础点伤 {weaponSum:0.##}", StatAffixContributionKind.BaseDamage, weaponSum, 1, CustomLabel: "同构武装"));
+                }
+                if (mainWeapon.WeaponName.Contains("法杖", StringComparison.Ordinal) || mainWeapon.WeaponName.Contains("锡杖", StringComparison.Ordinal))
+                {
+                    damageExtraFactor *= 1.30;
+                    extraDamageContribs.Add(new StatAffixContribution(
+                        "天赋", "核心天赋 · 同构武装", "核心天赋", "法杖/锡杖", mainWeapon.WeaponName, "同构武装",
+                        "携带法杖或锡杖时，召唤物额外 +30% 法术伤害（×1.3）",
+                        StatAffixContributionKind.Extra, 30, 1, CustomLabel: "同构武装"));
+                }
+            }
+        }
+
+        // 传奇中型天赋：每 2 点统御值，召唤物 +1% 攻击与施法速度。
+        if (dominance > 0)
+        {
+            foreach (AffixStatCalculator.SegmentItem item in segments)
+            {
+                if (!item.Segment.Contains("点统御值", StringComparison.Ordinal) || !item.Segment.Contains("攻击与施法速度", StringComparison.Ordinal)) continue;
+                foreach (Match m in DominationSpeedRegex.Matches(item.Segment))
+                {
+                    if (!double.TryParse(m.Groups["step"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double step)
+                        || !double.TryParse(m.Groups["gain"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double gain)
+                        || step <= 0 || gain <= 0) continue;
+                    double add = Math.Floor(dominance / step) * gain * item.Mult;
+                    if (add <= 0) continue;
+                    speedNormalPct += add;
+                    speedContribs.Add(new StatAffixContribution(
+                        "天赋", "每 2 点统御值，召唤物 +1% 攻击与施法速度", "天赋", "统御值", $"{dominance:0.##} 点", "统御值",
+                        $"floor({dominance:0.##} ÷ {step:0.##}) × {gain:0.##}% = +{add:0.##}% 召唤物攻击与施法速度",
+                        StatAffixContributionKind.Percent, add, 1, CustomLabel: "统御值速度"));
+                }
+            }
+        }
+
+        bool isIntelligentConstruct = def.Tags.Contains("智械", StringComparer.Ordinal);
+        double effectiveDominance = isIntelligentConstruct ? Math.Max(0, dominance) : 0;
+        if (isIntelligentConstruct && dominance > 0)
+        {
+            foreach (AffixStatCalculator.SegmentItem item in segments)
+            {
+                if (!item.Segment.Contains("统御值", StringComparison.Ordinal) || !item.Segment.Contains("智械召唤物", StringComparison.Ordinal)) continue;
+                foreach (Match dm in DominanceThresholdDamageRegex.Matches(item.Segment))
+                {
+                    if (!double.TryParse(dm.Groups["need"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double need) || dominance < need) continue;
+                    if (!TryReadSummonValue(dm, out double v) || v == 0) continue;
+                    damageExtraFactor *= Math.Max(0, 1 + v * item.Mult * item.StackScale / 100.0);
+                    extraDamageContribs.Add(AffixStatCalculator.CreateContribution(item, StatAffixContributionKind.Extra, v)
+                        with { CustomLabel = "统御值智械增伤" });
+                }
+            }
+        }
+        double summonMaxLife = Math.Max(0, def.HpAt(level) * (1 + summonMaxLifePct / 100.0));
+
+        double summonDoubleChance = 0;
+        foreach (AffixStatCalculator.SegmentItem item in segments)
+        {
+            if (!item.Segment.Contains("召唤物", StringComparison.Ordinal) || !item.Segment.Contains("双倍伤害", StringComparison.Ordinal)) continue;
+            foreach (Match m in SummonDoubleDamageRegex.Matches(item.Segment))
+            {
+                if (!TryReadSummonValue(m, out double v) || v <= 0) continue;
+                summonDoubleChance += v;
+            }
+        }
+        // 「最近释放过智械 / 魔灵技能，+N% / 额外 +N% 召唤物伤害」：由配置项开关决定是否生效。
+        if (recentIntelligentConstructSkillCast || recentMagusSkillCast)
+        {
+            foreach (AffixStatCalculator.SegmentItem item in segments)
+            {
+                foreach (string rawLine in item.Segment.Split('\n'))
+                {
+                    string line = rawLine.Trim();
+                    bool applies = (recentIntelligentConstructSkillCast && line.Contains("最近释放过智械技能", StringComparison.Ordinal))
+                        || (recentMagusSkillCast && line.Contains("最近释放过魔灵技能", StringComparison.Ordinal));
+                    if (!applies) continue;
+                    foreach (Match m in RecentSkillSummonDamageRegex.Matches(line))
+                    {
+                        if (!TryReadSummonValue(m, out double v) || v == 0) continue;
+                        bool isExtra = m.Groups["extra"].Success || AffixStatCalculator.IsExtraMatch(line, m);
+                        StatAffixContribution c = AffixStatCalculator.CreateContribution(item,
+                            isExtra ? StatAffixContributionKind.Extra : StatAffixContributionKind.Percent, v);
+                        if (isExtra)
+                        {
+                            damageExtraFactor *= Math.Max(0, 1 + v * item.Mult * item.StackScale / 100.0);
+                            extraDamageContribs.Add(c with { CustomLabel = "最近释放过智械/魔灵技能" });
+                        }
+                        else
+                        {
+                            damageNormalPct += v * item.Mult * item.StackScale;
+                            damageContribs.Add(c with { CustomLabel = "最近释放过智械/魔灵技能" });
+                        }
+                    }
+                }
+            }
+        }
+        double summonDoubleFactor = 1 + Math.Min(100, summonDoubleChance) / 100.0;
+        if (effectiveDominance > 0)
+        {
+            damageExtraFactor *= 1 + 0.03 * effectiveDominance;
+            summonMoveSpeedPct += 2 * effectiveDominance;
+        }
+
+        double dpsPerMinion = baseFlat * (skillMultiplier / 100.0) * speed * damageFactor * damageExtraFactor * critExpectation * summonDoubleFactor;
+        double dps = dpsPerMinion * count * Math.Max(0, monsterTakenFactor);
 
         var rows = new Dictionary<CalcAffixStatRow, StatAffixResult>
         {
+            [CalcAffixStatRow.SummonMaxLife] = new(
+                CalcAffixStatRow.SummonMaxLife, "召唤物生命", Num(summonMaxLife), summonMaxLife, def.HpAt(level), summonMaxLifePct, 1,
+                "Minion 表 hp", Num(def.HpAt(level)), $"来自召唤物编年史 Minion /60 页签（{def.Name} Lv.{level}）",
+                "词缀提高", "「+N% 召唤物最大生命」合计", Signed(summonMaxLifePct) + "%",
+                "额外乘区", "不产生额外乘区", "×1",
+                "召唤物生命", "召唤物生命 = 编年史 hp × (1 + 召唤物最大生命% ÷ 100)",
+                "公式：召唤物生命 = Minion 表 hp（按技能等级）×（1 + Σ「+N% 召唤物最大生命」÷ 100）。",
+                "当前无召唤物最大生命词缀。", summonMaxLifeContribs),
+            [CalcAffixStatRow.SummonMoveSpeed] = new(
+                CalcAffixStatRow.SummonMoveSpeed, "召唤物移动速度", Signed(summonMoveSpeedPct) + "%", summonMoveSpeedPct, summonMoveSpeedPct, 0, 1,
+                "基础移动速度", "0%", "默认召唤物移动速度加成为 0%",
+                "词缀合计", "「+N% 召唤物移动速度」合计", Signed(summonMoveSpeedPct) + "%",
+                "额外乘区", "不产生额外乘区", "×1",
+                "召唤物移动速度", "仅统计含「召唤物移动速度」的普通百分比词缀",
+                "公式：召唤物移动速度 = Σ「+N% 召唤物移动速度」。",
+                "当前无召唤物移动速度词缀。", summonMoveSpeedContribs),
+            [CalcAffixStatRow.SummonSkillRange] = new(
+                CalcAffixStatRow.SummonSkillRange, "召唤物技能范围", Signed(summonSkillRangePct) + "%", summonSkillRangePct, summonSkillRangePct, 0, 1,
+                "基础范围", "0%", "默认召唤物技能范围加成为 0%",
+                "词缀合计", "「+N% 召唤物技能范围」合计", Signed(summonSkillRangePct) + "%",
+                "额外乘区", "不产生额外乘区", "×1",
+                "召唤物技能范围", "召唤物模式下核心技能范围使用该类词缀",
+                "公式：召唤物技能范围 = Σ「+N% 召唤物技能范围」；仅召唤物模式下替代角色技能范围。",
+                "当前无召唤物技能范围词缀。", summonSkillRangeContribs),
+            [CalcAffixStatRow.MagusInitialGrowth] = new(
+                CalcAffixStatRow.MagusInitialGrowth, "魔灵初始生长值", Num(magusInitialGrowth), magusInitialGrowth, magusInitialGrowth, 0, 1,
+                "基础生长值", "0", "默认初始生长值为 0",
+                "词缀合计", "「魔灵 +N 初始生长值」固定值相加", Signed(magusInitialGrowth),
+                "额外乘区", "不产生额外乘区", "×1",
+                "魔灵初始生长值", "固定值合计",
+                "公式：魔灵初始生长值 = Σ「魔灵 +N 初始生长值」。",
+                "当前无魔灵初始生长值词缀。", magusGrowthContribs),
             [CalcAffixStatRow.SummonBaseFlat] = new(
                 CalcAffixStatRow.SummonBaseFlat, "召唤物基础点伤", Num(baseFlat), baseFlat, summonAddedFlat, 0, 1,
                 "Minion 表 damage", Num(minionBaseFlat), $"来自召唤物编年史 Minion /60 页签（{def.Name} Lv.{level}）",
@@ -378,6 +641,48 @@ public static class SummonDamageCalculator
             baseFlat, skillMultiplier, speed, damageNormalPct, damageExtraNormalPct, damageExtraFactor,
             critChance, critDamage, count, dps, rows);
     }
+
+    private static readonly Regex MagusSkillDamageRegex = new(
+        @"(?<extra>额外\s*)?(?:(?<outer>[+-])\s*)?" + NumToken + @"\s*%\s*(?:额外\s*)?魔灵技能伤害",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    private static readonly Regex DominanceThresholdDamageRegex = new(
+        @"至少拥有\s*(?<need>\d+(?:\.\d+)?)\s*点统御值时[，,]?\s*智械召唤物额外\s*\+?\s*(?:" + NumToken + @")\s*%\s*伤害",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    private static readonly Regex DominationSpeedRegex = new(
+        @"每\s*(?<step>\d+(?:\.\d+)?)\s*点统御值[，,\s]*召唤物\s*\+?\s*(?<gain>\d+(?:\.\d+)?)\s*%\s*攻击与施法速度",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    private static readonly Regex RecentSkillSummonDamageRegex = new(
+        @"(?<extra>额外\s*)?(?:(?<outer>[+-])\s*)?" + NumToken + @"\s*%\s*(?:额外\s*)?召唤物伤害",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    private static readonly Regex SummonDoubleDamageRegex = new(
+        @"召唤物\s*(?:(?<outer>[+-])?\s*)?" + NumToken + @"\s*%\s*几率造成双倍伤害",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    private static bool TryReadSummonValue(Match m, out double value)
+    {
+        value = 0;
+        string raw = m.Groups["hi"].Success ? m.Groups["hi"].Value : m.Groups["num"].Value;
+        if (!double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out value)) return false;
+        if (m.Groups["outer"].Value == "-" && value > 0) value = -value;
+        return true;
+    }
+
+    private static readonly Regex SummonMaxLifeRegex = new(
+        @"(?:(?<outer>[+-])\s*)?" + NumToken + @"\s*%\s*(?:额外\s*)?召唤物最大生命",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+    private static readonly Regex SummonMoveSpeedRegex = new(
+        @"(?:(?<outer>[+-])\s*)?" + NumToken + @"\s*%\s*(?:额外\s*)?召唤物移动速度",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+    private static readonly Regex SummonSkillRangeRegex = new(
+        @"(?:(?<outer>[+-])\s*)?" + NumToken + @"\s*%\s*(?:额外\s*)?召唤物技能范围",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+    private static readonly Regex MagusGrowthRegex = new(
+        @"魔灵\s*\+?\s*" + NumToken + @"\s*初始生长值",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     private static readonly Regex BondSummonDamageRegex = new(
         @"(?<extra>额外\s*)?(?:(?<outer>[+-])\s*)?" + NumToken + @"\s*%\s*(?:额外\s*)?召唤物伤害",

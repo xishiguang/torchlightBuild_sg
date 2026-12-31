@@ -1468,6 +1468,42 @@
                                                 <ItemsControl ItemsSource="{Binding SuffixRows}" ItemTemplate="{StaticResource AffixSlotCardTemplate}" />
                                             </StackPanel>
                                         </Border>
+
+                                        <!-- 武器高塔序列词条（仅武器显示，按武器类型过滤） -->
+                                        <Border Background="#111728" BorderBrush="#3A4668" BorderThickness="1" CornerRadius="8" Padding="12,9" Margin="0,10,0,0"
+                                                Visibility="{Binding IsWeapon, Converter={StaticResource BoolToVisibility}}">
+                                            <StackPanel>
+                                                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                                    <TextBlock Text="高塔序列词条" FontSize="13.5" FontWeight="Bold" Foreground="#C4B5FD" />
+                                                    <TextBlock Text="（按武器类型过滤）" FontSize="11.5" Foreground="#8C96AB" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                                <TextBlock Text="{Binding TowerSequenceSummaryText}" FontSize="12" Foreground="#F4F6FA" TextWrapping="Wrap" Margin="0,0,0,7" />
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Button Content="选择高塔序列" Style="{StaticResource EquipAddButtonStyle}"
+                                                            Command="{Binding OpenSequenceDialogCommand}" Padding="12,4" FontSize="12" Margin="0,0,8,0" />
+                                                    <Button Content="清空序列" Style="{StaticResource EquipSmallButtonStyle}"
+                                                            Command="{Binding ClearSequenceCommand}" Padding="10,4" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Border>
+
+                                        <!-- 腰带调香词条（仅腰带显示） -->
+                                        <Border Background="#111728" BorderBrush="#3A4668" BorderThickness="1" CornerRadius="8" Padding="12,9" Margin="0,10,0,0"
+                                                Visibility="{Binding IsBelt, Converter={StaticResource BoolToVisibility}}">
+                                            <StackPanel>
+                                                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                                    <TextBlock Text="腰带调香词条" FontSize="13.5" FontWeight="Bold" Foreground="#C4B5FD" />
+                                                    <TextBlock Text="（调香秘仪词缀库 97 条）" FontSize="11.5" Foreground="#8C96AB" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                                <TextBlock Text="{Binding BlendingSummaryText}" FontSize="12" Foreground="#F4F6FA" TextWrapping="Wrap" Margin="0,0,0,7" />
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Button Content="选择调香词条" Style="{StaticResource EquipAddButtonStyle}"
+                                                            Command="{Binding OpenBlendingDialogCommand}" Padding="12,4" FontSize="12" Margin="0,0,8,0" />
+                                                    <Button Content="清空调香" Style="{StaticResource EquipSmallButtonStyle}"
+                                                            Command="{Binding ClearBlendingCommand}" Padding="10,4" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Border>
                                     </StackPanel>
                                 </ScrollViewer>
                             </Grid>
@@ -1561,7 +1597,7 @@
                                                             <!-- 单行 T 阶下拉：下拉项直接列出各 T 阶数值 -->
                                                             <ComboBox Grid.Column="1" Style="{StaticResource EquipTierComboBoxStyle}"
                                                                       HorizontalAlignment="Stretch" VerticalAlignment="Center"
-                                                                      IsEnabled="{Binding CanPick}"
+                                                                      IsEnabled="{Binding IsEditable}"
                                                                       ItemsSource="{Binding TierOptions}"
                                                                       SelectedItem="{Binding SelectedTierOption, Mode=TwoWay}"
                                                                       Visibility="{Binding ShowTierSelector, Converter={StaticResource BoolToVisibility}}"
@@ -1572,7 +1608,7 @@
 
                                                             <!-- 选定 T 阶后右侧可选 roll 值，再点「选择」入槽 -->
                                                             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
-                                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" IsEnabled="{Binding CanPick}"
+                                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" IsEnabled="{Binding IsEditable}"
                                                                             Visibility="{Binding HasRollFields, Converter={StaticResource BoolToVisibility}}">
                                                                     <ItemsControl ItemsSource="{Binding RollFields}">
                                                                         <ItemsControl.ItemsPanel>
@@ -1851,6 +1887,108 @@
                         <Button Content="保存" Style="{StaticResource EquipAddButtonStyle}"
                                 Command="{Binding SaveRemarkDialogCommand}" Padding="18,4" FontSize="13" />
                     </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- 腰带调香词条选择弹窗 -->
+        <Grid Panel.ZIndex="135" Background="#D8000000" DataContext="{Binding AffixEditor}"
+              Visibility="{Binding IsBlendingDialogOpen, Converter={StaticResource BoolToVisibility}}">
+            <Border Background="#111827" BorderBrush="#4B5B82" BorderThickness="1" CornerRadius="10"
+                    Width="780" MaxHeight="600" Padding="18,14" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="选择腰带调香词条" FontSize="16" FontWeight="Bold" Foreground="#F4F6FA" />
+                            <TextBlock Text="{Binding CategoryText}" FontSize="11.5" Foreground="#8C96AB" Margin="0,2,0,0" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="关闭" Style="{StaticResource EquipSmallButtonStyle}"
+                                Command="{Binding CloseBlendingDialogCommand}" Padding="12,4" />
+                    </Grid>
+                    <ScrollViewer Grid.Row="1" Margin="0,10,0,8" VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding BlendingOptions}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="#1A2338" BorderBrush="#33415E" BorderThickness="1" CornerRadius="6" Padding="10,7" Margin="0,0,0,6">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Summary}" FontSize="12" FontWeight="SemiBold" Foreground="#E8C478" />
+                                                <TextBlock Text="{Binding Text}" FontSize="12" Foreground="#F4F6FA" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                            </StackPanel>
+                                            <Button Grid.Column="1" Content="选择" Style="{StaticResource EquipAddButtonStyle}"
+                                                    Command="{Binding SelectCommand}" Padding="12,3" FontSize="11.5" VerticalAlignment="Center" Margin="10,0,0,0" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                    <Button Grid.Row="2" Content="关闭" Style="{StaticResource EquipSmallButtonStyle}" HorizontalAlignment="Right"
+                            Command="{Binding CloseBlendingDialogCommand}" Padding="14,4" />
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- 高塔序列词条选择弹窗 -->
+        <Grid Panel.ZIndex="130" Background="#D8000000" DataContext="{Binding AffixEditor}"
+              Visibility="{Binding IsSequenceDialogOpen, Converter={StaticResource BoolToVisibility}}">
+            <Border Background="#111827" BorderBrush="#4B5B82" BorderThickness="1" CornerRadius="10"
+                    Width="760" MaxHeight="580" Padding="18,14" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="选择高塔序列词条" FontSize="16" FontWeight="Bold" Foreground="#F4F6FA" />
+                            <TextBlock Text="{Binding CategoryText}" FontSize="11.5" Foreground="#8C96AB" Margin="0,2,0,0" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="关闭" Style="{StaticResource EquipSmallButtonStyle}"
+                                Command="{Binding CloseSequenceDialogCommand}" Padding="12,4" />
+                    </Grid>
+                    <ScrollViewer Grid.Row="1" Margin="0,10,0,8" VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding SequenceOptions}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="#1A2338" BorderBrush="#33415E" BorderThickness="1" CornerRadius="6" Padding="10,7" Margin="0,0,0,6">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Summary}" FontSize="12" FontWeight="SemiBold" Foreground="#E8C478" />
+                                                <TextBlock Text="{Binding Text}" FontSize="12" Foreground="#F4F6FA" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                            </StackPanel>
+                                            <Button Grid.Column="1" Content="选择" Style="{StaticResource EquipAddButtonStyle}"
+                                                    Command="{Binding SelectCommand}" Padding="12,3" FontSize="11.5" VerticalAlignment="Center" Margin="10,0,0,0" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                    <Button Grid.Row="2" Content="关闭" Style="{StaticResource EquipSmallButtonStyle}" HorizontalAlignment="Right"
+                            Command="{Binding CloseSequenceDialogCommand}" Padding="14,4" />
                 </Grid>
             </Border>
         </Grid>

@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.RegularExpressions;
 using TorchlightBuild.Core.Items;
 
@@ -79,7 +79,7 @@ public static class ManaCalculator
     // 匹配「+180 最大魔力」「+(40-45)% 最大魔力」「+8% 最大生命和最大魔力」「+N% 最大生命、最大魔力和最大护盾」等；
     // 「最大魔力」紧跟在数字（或「最大生命和/、」）之后，可排除「召唤物最大魔力」「回复 3% 最大魔力」「每拥有 100 最大魔力」。
     private static readonly Regex ManaBonusPattern = new(
-        @"(?:(?<outer>[+-])\s*)?(?:\(\s*(?<lo>[+-]?\d+(?:\.\d+)?)\s*[-~]\s*(?<hi>[+-]?\d+(?:\.\d+)?)\s*\)|(?<num>[+-]?\d+(?:\.\d+)?))\s*(?<pct>%?)\s*(?:最大生命(?:和|、))?最大魔力(?!值|封印|回复|恢复)",
+        @"(?:(?<outer>[+-])\s*)?(?:\(\s*(?<lo>[+-]?\d+(?:\.\d+)?)\s*[-~–—]\s*(?<hi>[+-]?\d+(?:\.\d+)?)\s*\)|(?<num>[+-]?\d+(?:\.\d+)?))\s*(?<pct>%?)\s*(?:最大生命(?:和|、))?最大魔力(?!值|封印|回复|恢复)",
         RegexOptions.Compiled | RegexOptions.CultureInvariant,
         TimeSpan.FromSeconds(1));
 

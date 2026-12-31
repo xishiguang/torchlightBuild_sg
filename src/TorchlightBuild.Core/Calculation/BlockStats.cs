@@ -40,6 +40,7 @@ public static class BlockCalculator
         double spell = 0;
         double ratio = 0;
         double ratioCap = 0;
+        double? fixedRatio = null;
         var contributions = new List<StatAffixContribution>();
 
         foreach (BuildAffixGroup group in affixList.Groups)
@@ -52,7 +53,7 @@ public static class BlockCalculator
                 }
 
                 ParseLines(line.Text.Split('\n'), group, line, isStationary, contributions,
-                    ref attack, ref spell, ref ratio, ref ratioCap);
+                    ref attack, ref spell, ref ratio, ref ratioCap, ref fixedRatio);
             }
         }
 
@@ -63,13 +64,15 @@ public static class BlockCalculator
             var syntheticLine = new BuildAffixLine("复苏", "追忆复苏", revival.Name, string.Join('\n', revival.Lines), false, true);
             var syntheticGroup = new BuildAffixGroup("角色", "追忆复苏", "追忆复苏", string.Empty, "#58D6A4", new[] { syntheticLine });
             ParseLines(revival.Lines, syntheticGroup, syntheticLine, isStationary, contributions,
-                ref attack, ref spell, ref ratio, ref ratioCap);
+                ref attack, ref spell, ref ratio, ref ratioCap, ref fixedRatio);
         }
 
         attack = Math.Clamp(attack, 0, MaxBlockChancePercent);
         spell = Math.Clamp(spell, 0, MaxBlockChancePercent);
         ratioCap = Math.Clamp(BaseBlockRatioCapPercent + ratioCap, 0, MaxBlockRatioCapPercent);
-        ratio = Math.Clamp(BaseBlockRatioPercent + ratio, 0, ratioCap);
+        ratio = fixedRatio is not null
+            ? Math.Clamp(fixedRatio.Value, 0, ratioCap)
+            : Math.Clamp(BaseBlockRatioPercent + ratio, 0, ratioCap);
         return new BlockStats(attack, spell, ratio, ratioCap, isStationary, contributions);
     }
 
@@ -111,7 +114,8 @@ public static class BlockCalculator
         ref double attack,
         ref double spell,
         ref double ratio,
-        ref double ratioCap)
+        ref double ratioCap,
+        ref double? fixedRatio)
     {
         foreach (string raw in lines)
         {
@@ -171,6 +175,14 @@ public static class BlockCalculator
                 ratio += v;
                 contributions.Add(CreateContribution(group, line, segment, "格挡比例", v));
             }
+
+            foreach (Match m in FixedBlockRatioRegex.Matches(segment))
+            {
+                double v = ParseValue(m);
+                if (v <= 0) continue;
+                fixedRatio = v;
+                contributions.Add(CreateContribution(group, line, segment, "格挡比例固定值", v));
+            }
         }
     }
 
@@ -205,6 +217,9 @@ public static class BlockCalculator
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
     private static readonly Regex BlockRatioRegex = new(
         @"(?:(?<outer>[+-])\s*)?" + NumberPattern + @"\s*%\s*格挡比例(?!上限|与|和|[\u4e00-\u9fff])",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+    private static readonly Regex FixedBlockRatioRegex = new(
+        @"格挡比例固定为\s*" + NumberPattern + @"\s*%",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     private static string NumText(double value) => Math.Abs(value) < 1e-9 ? "0" : value.ToString("0.##", CultureInfo.InvariantCulture);

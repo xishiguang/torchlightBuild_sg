@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.RegularExpressions;
 using TorchlightBuild.Core.Items;
 
@@ -19,7 +19,7 @@ namespace TorchlightBuild.Core.Calculation;
 public static class BlessingSegmentEvaluator
 {
     private const string NumAlternation =
-        @"(?:\(\s*(?<lo>[+-]?\d+(?:\.\d+)?)\s*[-~]\s*(?<hi>[+-]?\d+(?:\.\d+)?)\s*\)|(?<num>[+-]?\d+(?:\.\d+)?))";
+        @"(?:\(\s*(?<lo>[+-]?\d+(?:\.\d+)?)\s*[-~–—]\s*(?<hi>[+-]?\d+(?:\.\d+)?)\s*\)|(?<num>[+-]?\d+(?:\.\d+)?))";
 
     private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(1);
 

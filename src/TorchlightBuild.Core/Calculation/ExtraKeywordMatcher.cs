@@ -1,4 +1,4 @@
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
 
 namespace TorchlightBuild.Core.Calculation;
 
@@ -15,7 +15,7 @@ namespace TorchlightBuild.Core.Calculation;
 internal static class ExtraKeywordMatcher
 {
     private const string NumAlternation =
-        @"(?:\(\s*[+-]?\d+(?:\.\d+)?\s*[-~]\s*[+-]?\d+(?:\.\d+)?\s*\)|[+-]?\d+(?:\.\d+)?)";
+        @"(?:\(\s*[+-]?\d+(?:\.\d+)?\s*[-~–—]\s*[+-]?\d+(?:\.\d+)?\s*\)|[+-]?\d+(?:\.\d+)?)";
 
     private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(1);
 

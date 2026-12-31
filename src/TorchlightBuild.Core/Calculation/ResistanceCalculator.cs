@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.RegularExpressions;
 using TorchlightBuild.Core.Items;
 
@@ -21,6 +21,9 @@ public enum ResistanceContributionKind
 
     /// <summary>抗性上限词缀（如 <c>+2% 火焰抗性上限</c>、<c>+3% 元素抗性上限</c>），只提高上限不直接加抗性。</summary>
     Cap,
+
+    /// <summary>抗性固定值词缀（如 <c>火焰抗性固定为 30%</c>），覆盖该元素最终抗性。</summary>
+    Fixed,
 }
 
 /// <summary>一条影响了某抗性的词缀来源明细。</summary>
@@ -96,7 +99,12 @@ public static class ResistanceCalculator
         @"所有|元素抗性和腐蚀|元素和腐蚀|元素|(?:火焰|冰冷|冰霜|闪电|腐蚀)(?:[与和、](?:火焰|冰冷|冰霜|闪电|腐蚀))*";
 
     private static readonly Regex ResistancePattern = new(
-        @"(?:(?<outer>[+-])\s*)?(?:\(\s*(?<lo>[+-]?\d+(?:\.\d+)?)\s*[-~]\s*(?<hi>[+-]?\d+(?:\.\d+)?)\s*\)|(?<num>[+-]?\d+(?:\.\d+)?))\s*(?<pct>%?)\s*(?<label>" + LabelAlternation + @")抗性(?<cap>上限)?(?!值|穿透)",
+        @"(?:(?<outer>[+-])\s*)?(?:\(\s*(?<lo>[+-]?\d+(?:\.\d+)?)\s*[-~–—]\s*(?<hi>[+-]?\d+(?:\.\d+)?)\s*\)|(?<num>[+-]?\d+(?:\.\d+)?))\s*(?<pct>%?)\s*(?<label>" + LabelAlternation + @")抗性(?<cap>上限)?(?!值|穿透)",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant,
+        TimeSpan.FromSeconds(1));
+
+    private static readonly Regex FixedResistanceRegex = new(
+        @"(?<label>" + LabelAlternation + @")抗性固定为\s*(?:(?<lo>\d+(?:\.\d+)?)\s*[-~–—]\s*(?<hi>\d+(?:\.\d+)?)|(?<num>\d+(?:\.\d+)?))\s*%",
         RegexOptions.Compiled | RegexOptions.CultureInvariant,
         TimeSpan.FromSeconds(1));
 
@@ -159,6 +167,26 @@ public static class ResistanceCalculator
                         continue;
                     }
 
+                    foreach (Match match in FixedResistanceRegex.Matches(segment))
+                    {
+                        string numText = match.Groups["hi"].Success ? match.Groups["hi"].Value : match.Groups["num"].Value;
+                        if (!double.TryParse(numText, NumberStyles.Float, CultureInfo.InvariantCulture, out double fixedVal)) continue;
+                        foreach (ResistanceElement element in TargetsOf(match.Groups["label"].Value))
+                        {
+                            valueLists[element].Add(new ResistanceContribution(
+                                SourceTab: group.SourceTab,
+                                ItemTitle: group.ItemTitle,
+                                SourceBadge: group.SourceBadge,
+                                SlotLabel: line.SlotLabel,
+                                TierBadge: line.TierBadge,
+                                AffixName: line.Name,
+                                Text: line.Text,
+                                Kind: ResistanceContributionKind.Fixed,
+                                Value: fixedVal * stackScale,
+                                Multiplier: multiplier));
+                        }
+                    }
+
                     foreach (Match match in ResistancePattern.Matches(segment))
                     {
                         if (!TryParseValue(segment, match, out double value))
@@ -201,6 +229,12 @@ public static class ResistanceCalculator
         double capBonus = contributions.Where(c => c.Kind == ResistanceContributionKind.Cap).Sum(c => c.TotalValue);
         double cap = Math.Clamp(DefaultCapPercent + capBonus + extraCapPercent, 0, MaxCapPercent);
         double effective = Math.Min(baseValue + valueTotal, cap);
+        var fixedValues = contributions.Where(c => c.Kind == ResistanceContributionKind.Fixed).Select(c => c.TotalValue).ToList();
+        if (fixedValues.Count > 0)
+        {
+            effective = Math.Clamp(fixedValues[^1], 0, MaxCapPercent);
+            cap = Math.Max(cap, effective);
+        }
         if (double.IsNaN(effective))
         {
             effective = 0;

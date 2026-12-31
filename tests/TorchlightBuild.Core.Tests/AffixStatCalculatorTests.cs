@@ -455,7 +455,7 @@ public class AffixStatCalculatorTests
 
         StatAffixResult chance = One(CalcAffixStatRow.DoubleDamageChance, list);
         Assert.Equal(100, chance.ResultValue, 6); // 60+55+20=135 封顶 100
-        Assert.Equal("100%", chance.ValueText);
+        Assert.Equal("100%(超出+35%)", chance.ValueText);
 
         StatAffixResult extra = One(CalcAffixStatRow.ExtraDamageBonus, list);
         // 额外词缀 1.3*1.2 = 1.56；双倍几率乘区上限 ×2 → 3.12 倍（+212%）

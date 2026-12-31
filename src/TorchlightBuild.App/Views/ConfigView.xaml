@@ -186,6 +186,9 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <CheckBox IsChecked="{Binding HasDeflection, Mode=TwoWay}" Margin="0,0,8,0"
+                                                  Cursor="Hand" VerticalAlignment="Center"
+                                                  AutomationProperties.Name="拥有偏斜勾选" />
                                         <TextBlock Text="偏斜" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
                                         <TextBox Style="{StaticResource ConfigNumberBoxStyle}" Width="46" Padding="2,4" Margin="10,0,0,0"
                                                  Text="{Binding DeflectionStacksText, UpdateSourceTrigger=PropertyChanged}"
@@ -199,6 +202,9 @@
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <CheckBox IsChecked="{Binding HasFortitude, Mode=TwoWay}" Margin="0,0,8,0"
+                                                  Cursor="Hand" VerticalAlignment="Center"
+                                                  AutomationProperties.Name="拥有强硬勾选" />
                                         <TextBlock Text="强硬" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
                                         <TextBox Style="{StaticResource ConfigNumberBoxStyle}" Width="46" Padding="2,4" Margin="10,0,0,0"
                                                  Text="{Binding FortitudeStacksText, UpdateSourceTrigger=PropertyChanged}"
@@ -476,6 +482,9 @@
                             <CheckBox IsChecked="{Binding IsMonsterWithered, Mode=TwoWay}" Margin="0,3,16,3"
                                       Content="怪物被凋零" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}"
                                       AutomationProperties.Name="怪物被凋零勾选" />
+                            <CheckBox IsChecked="{Binding IsMonsterFrozen, Mode=TwoWay}" Margin="0,3,16,3"
+                                      Content="怪物被冰封" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}"
+                                      AutomationProperties.Name="怪物被冰封勾选" />
                         </WrapPanel>
                     </Border>
 
@@ -524,6 +533,12 @@
                         </StackPanel>
                         <WrapPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,4,18,4" VerticalAlignment="Center">
+                                <TextBlock Text="统御值" FontSize="13" Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
+                                <TextBox Style="{StaticResource ConfigNumberBoxStyle}" Width="72" Margin="8,0,0,0"
+                                         Text="{Binding DominanceText, UpdateSourceTrigger=PropertyChanged}"
+                                         LostFocus="OnConfigInputLostFocus" AutomationProperties.Name="统御值输入框" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,4,18,4" VerticalAlignment="Center">
                                 <TextBlock Text="最近消耗魔力" FontSize="13" Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
                                 <TextBox Style="{StaticResource ConfigNumberBoxStyle}" Width="72" Margin="8,0,0,0"
                                          Text="{Binding RecentManaConsumedText, UpdateSourceTrigger=PropertyChanged}"
@@ -544,6 +559,12 @@
                             <CheckBox IsChecked="{Binding HasBond, Mode=TwoWay}" Content="拥有纽带" Margin="0,4,12,4"
                                       FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}"
                                       AutomationProperties.Name="拥有纽带勾选" />
+                            <CheckBox IsChecked="{Binding RecentIntelligentConstructSkillCast, Mode=TwoWay}" Content="最近释放过智械技能" Margin="0,4,12,4"
+                                      FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}"
+                                      AutomationProperties.Name="最近释放过智械技能勾选" />
+                            <CheckBox IsChecked="{Binding RecentMagusSkillCast, Mode=TwoWay}" Content="最近释放过魔灵技能" Margin="0,4,12,4"
+                                      FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}"
+                                      AutomationProperties.Name="最近释放过魔灵技能勾选" />
                             <StackPanel Orientation="Horizontal" Margin="0,4,0,4" VerticalAlignment="Center">
                                 <TextBlock Text="纽带层数" FontSize="13" Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
                                 <TextBox Style="{StaticResource ConfigNumberBoxStyle}" Width="54" Margin="8,0,0,0"

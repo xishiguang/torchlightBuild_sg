@@ -19,6 +19,9 @@ public enum SkillSupportType
     Normal,
     Magnificent,
     Noble,
+
+    /// <summary>触媒技能（Activation_Medium_Skill，Tier 0~3 品质档位）。</summary>
+    ActivationMedium,
 }
 
 /// <summary>技能库规则（与 AGENTS.md 第 11 节一致）。</summary>

@@ -13,7 +13,9 @@ public sealed record SupportDamageResult(
     double[] ElementNormalPercents,
     IReadOnlyList<IReadOnlyList<StatAffixContribution>> ElementNormalContributions,
     double ProjectileCountBonus,
-    IReadOnlyList<StatAffixContribution> ProjectileCountContributions)
+    IReadOnlyList<StatAffixContribution> ProjectileCountContributions,
+    IReadOnlyList<StatAffixContribution>? SpeedContributions = null,
+    IReadOnlyList<StatAffixContribution>? DotContributions = null)
 {
     public static SupportDamageResult Empty { get; } = CreateEmpty();
 
@@ -24,6 +26,8 @@ public sealed record SupportDamageResult(
             new double[5],
             new IReadOnlyList<StatAffixContribution>[5].Select(_ => (IReadOnlyList<StatAffixContribution>)Array.Empty<StatAffixContribution>()).ToArray(),
             0,
+            Array.Empty<StatAffixContribution>(),
+            Array.Empty<StatAffixContribution>(),
             Array.Empty<StatAffixContribution>());
 }
 
@@ -51,6 +55,14 @@ public static class SupportDamageResolver
 
     private static readonly Regex SupportProjectileCountRegex = new(
         @"(?:(?<outer>[+-])\s*)?(?<n>\d+)\s*投射物数量",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    private static readonly Regex SupportSpeedRegex = new(
+        @"被辅助技能\s*(?<extra>额外\s*)?(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*%\s*(?<label>攻击和施法速度|攻击与施法速度|攻击速度|施法速度)",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    private static readonly Regex SupportDotExtraRegex = new(
+        @"被辅助技能[^\n]*?(?<extra>额外\s*)?(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*%\s*持续伤害",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     public static SupportDamageResult Resolve(
@@ -97,6 +109,8 @@ public static class SupportDamageResolver
 
         double projectileCountBonus = 0;
         var projectileContribs = new List<StatAffixContribution>();
+        var speedContribs = new List<StatAffixContribution>();
+        var dotContribs = new List<StatAffixContribution>();
 
         foreach (EffectiveSupport entry in supports)
         {
@@ -186,6 +200,38 @@ public static class SupportDamageResolver
                     }
                 }
 
+                // 辅助技能提供的攻击/施法速度（如速决辅助「被辅助技能额外 +X% 攻击和施法速度」）
+                foreach (Match sm in SupportSpeedRegex.Matches(line))
+                {
+                    string numText = sm.Groups["hi"].Success ? sm.Groups["hi"].Value : sm.Groups["num"].Value;
+                    if (!double.TryParse(numText, NumberStyles.Float, CultureInfo.InvariantCulture, out double speedValue)) continue;
+                    if (sm.Groups["outer"].Value == "-" && speedValue > 0) speedValue = -speedValue;
+                    string slabel = sm.Groups["label"].Value;
+                    bool speedApplies = slabel switch
+                    {
+                        "攻击速度" => isAttack,
+                        "施法速度" => !isAttack,
+                        _ => true,
+                    };
+                    if (!speedApplies) continue;
+                    speedValue *= coverage;
+                    if (speedValue == 0) continue;
+                    bool speedExtra = sm.Groups["extra"].Success || ExtraKeywordMatcher.IsExtra(line, sm);
+                    speedContribs.Add(MakeContribution(speedExtra ? StatAffixContributionKind.Extra : StatAffixContributionKind.Percent, speedValue));
+                }
+
+                // 辅助技能提供的持续伤害（如痛楚加剧辅助「对加剧值达到上限的敌人额外 +X% 持续伤害」）
+                foreach (Match dm in SupportDotExtraRegex.Matches(line))
+                {
+                    string numText = dm.Groups["hi"].Success ? dm.Groups["hi"].Value : dm.Groups["num"].Value;
+                    if (!double.TryParse(numText, NumberStyles.Float, CultureInfo.InvariantCulture, out double dotValue)) continue;
+                    if (dm.Groups["outer"].Value == "-" && dotValue > 0) dotValue = -dotValue;
+                    dotValue *= coverage;
+                    if (dotValue == 0) continue;
+                    bool dotExtra = dm.Groups["extra"].Success || ExtraKeywordMatcher.IsExtra(line, dm);
+                    dotContribs.Add(MakeContribution(dotExtra ? StatAffixContributionKind.Extra : StatAffixContributionKind.Percent, dotValue));
+                }
+
                 if (line.Contains("投射物数量", StringComparison.Ordinal)
                     && line.Contains("被辅助技能", StringComparison.Ordinal)
                     && !line.Contains("穿透", StringComparison.Ordinal)
@@ -218,7 +264,8 @@ public static class SupportDamageResolver
         }
 
         return new SupportDamageResult(
-            extraFactors, factorsReadOnly, normalPercents, normalReadOnly, projectileCountBonus, projectileContribs);
+            extraFactors, factorsReadOnly, normalPercents, normalReadOnly, projectileCountBonus, projectileContribs,
+            speedContribs, dotContribs);
     }
 
     /// <summary>

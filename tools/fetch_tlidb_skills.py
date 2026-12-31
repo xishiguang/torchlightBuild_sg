@@ -48,6 +48,7 @@ SOURCES = {
     "passive": "https://tlidb.com/cn/Passive_Skill",
     "magnificent": "https://tlidb.com/cn/Magnificent_Support_Skill",
     "noble": "https://tlidb.com/cn/Noble_Support_Skill",
+    "activationMedium": "https://tlidb.com/cn/Activation_Medium_Skill",
 }
 
 # 华贵 / 崇高辅助（专属辅助）列表页：仍属于 Support，但各自用独立页面 / 详情内容 / 独立 supportType 标记。
@@ -55,6 +56,9 @@ EXTRA_SUPPORT_KINDS = (
     ("Magnificent", "Magnificent_Support_Skill", "华贵辅助技能", "magnificent"),
     ("Noble", "Noble_Support_Skill", "崇高辅助技能", "noble"),
 )
+
+# 触媒技能（Activation_Medium_Skill，29 个，Tier 0~3 品质档位，归入独立 activationMedium 数组）。
+ACTIVATION_MEDIUM_KIND = ("ActivationMedium", "Activation_Medium_Skill", "触媒技能", "触媒", "activationMedium")
 WORKERS = 8
 
 
@@ -201,9 +205,12 @@ def parse_detail(html, entry, kind, kind_tag, max_level):
             raise ValueError("%s 的「成长」卡片缺少数据表" % entry["id"])
         table_html = seg[table_at:table_end]
     headers = tuple(clean_text(h) for h in re.findall(r"<th[^>]*>([^<]*)</th>", table_html[:table_html.find("</tr>")])) if table_html else ()
+    tier_texts = []
     if table_html and headers == ("Tier", "name") and kind == "Support":
-        # 华贵 / 崇高辅助页面有「成长 /3」但结构为 Tier / name（品质档位），不是 1~40 级成长表；
-        # 按固定描述技能处理（Simple 保留），不强行映射成等级。
+        # 华贵 / 崇高 / 触媒辅助页面有「成长 /N」但结构为 Tier / name（品质档位），不是 1~40 级成长表；
+        # 按固定描述技能处理（Simple 保留），并把各 Tier 档位文本另存 tierTexts，不强行映射成等级。
+        for tier, content in re.findall(r"<tr><td>(\d+)</td><td>([\s\S]*?)</td></tr>", table_html):
+            tier_texts.append({"tier": int(tier), "text": clean_text(content)})
         table_html = ""
     if table_html and headers != ("level", "Descript"):
         raise ValueError("%s 出现未知成长数据表：%s" % (entry["id"], headers))
@@ -245,6 +252,10 @@ def parse_detail(html, entry, kind, kind_tag, max_level):
         skill["weaponRestriction"] = weapon_restriction
     if minion_skills:
         skill["minionSkills"] = minion_skills
+    if tier_texts:
+        skill["tierTexts"] = tier_texts
+        if kind_tag == "触媒" and not details_text:
+            skill["detailsText"] = "\n".join("Tier %d：%s" % (t["tier"], t["text"]) for t in tier_texts)
     return skill
 
 
@@ -259,10 +270,13 @@ def main():
         listing[kind] = parse_list(fetch_page(kind + "_Skill", offline=args.offline), heading)
     for kind, slug, heading, support_type in EXTRA_SUPPORT_KINDS:
         listing[kind] = parse_list(fetch_page(slug, offline=args.offline), heading)
+    am_kind, am_slug, am_heading, am_tag, am_key = ACTIVATION_MEDIUM_KIND
+    listing[am_kind] = parse_list(fetch_page(am_slug, offline=args.offline), am_heading)
 
     # 并发补齐详情页缓存（已缓存则直接读取）
     all_entries = [e for kind, _, _, _, _ in KINDS for e in listing[kind]]
     all_entries += [e for kind, _, _, _ in EXTRA_SUPPORT_KINDS for e in listing[kind]]
+    all_entries += listing[am_kind]
     if not args.offline:
         with concurrent.futures.ThreadPoolExecutor(max_workers=WORKERS) as pool:
             list(pool.map(lambda e: fetch_page(e["id"], offline=False), all_entries))
@@ -272,7 +286,8 @@ def main():
         "sources": SOURCES,
         "fetchedAt": time.strftime("%Y-%m-%d"),
         "note": "数据来自 tlidb 编年史技能页（测试期数据，可能随版本变动）；主动 1~21 级，辅助 / 被动 1~40 级；"
-                "标签 = 页面原生标签 + 类型标签（主动 / 辅助 / 被动）；辅助包含普通 / 华贵 / 崇高（supportType）。",
+                "标签 = 页面原生标签 + 类型标签（主动 / 辅助 / 被动 / 触媒）；"
+                "辅助包含普通 / 华贵 / 崇高（supportType），触媒技能单列 activationMedium（Tier 0~3 品质档位）。",
     }
     summary = []
     total_levels = 0
@@ -306,6 +321,20 @@ def main():
         total_levels += sum(len(s["levels"]) for s in skills)
         summary.append("%s %d（有成长表 %d，固定描述 %d，各 40 级）" % (
             heading, len(skills), with_levels, len(skills) - with_levels))
+
+    activation_skills = []
+    for entry in listing[am_kind]:
+        if entry["id"] in ids:
+            raise ValueError("技能 id 重复：" + entry["id"])
+        ids.add(entry["id"])
+        html = fetch_page(entry["id"], offline=True)
+        skill = parse_detail(html, entry, "Support", am_tag, 40)
+        skill["supportType"] = am_key
+        if am_tag not in skill["tags"]:
+            skill["tags"].append(am_tag)
+        activation_skills.append(skill)
+    payload[am_key] = activation_skills
+    summary.append("%s %d（Tier 0~3 品质档位，固定描述）" % (am_heading, len(activation_skills)))
 
     with open(DATA_JSON, "w", encoding="utf-8", newline="\n") as f:
         json.dump(payload, f, ensure_ascii=False, indent=1)

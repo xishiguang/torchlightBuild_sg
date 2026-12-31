@@ -334,12 +334,18 @@ public sealed class BuildState : INotifyPropertyChanged
     private bool _isMonsterIgnited;
     private bool _isMonsterTrauma;
     private bool _isMonsterWithered;
+    private bool _isMonsterFrozen;
+    private double _dominance;
     private double _recentManaConsumed;
     private double _sealedMana;
     private double _sealedLife;
     private bool _hasBond;
     private int _bondStacks;
+    private bool _recentIntelligentConstructSkillCast;
+    private bool _recentMagusSkillCast;
+    private bool _hasDeflection;
     private int _deflectionStacks;
+    private bool _hasFortitude;
     private int _fortitudeStacks;
     private bool _isStationary;
     private bool _isNearEnemyCombat = true;
@@ -480,11 +486,25 @@ public sealed class BuildState : INotifyPropertyChanged
 
     // ==================== 配置项：角色状态（偏斜 / 强硬） ====================
 
+    /// <summary>配置项：是否拥有偏斜（默认不勾选；勾选后默认拥有最大偏斜层数）。</summary>
+    public bool HasDeflection
+    {
+        get => _hasDeflection;
+        set { if (Set(ref _hasDeflection, value)) OnConfigurationChanged(); }
+    }
+
     /// <summary>当前偏斜层数（配置项输入，默认 0，按编年史最大上限 10 层夹取；每层使受到的击中伤害额外 -6%）。</summary>
     public int DeflectionStacks
     {
         get => _deflectionStacks;
         set { if (Set(ref _deflectionStacks, Math.Clamp(value, 0, GameConstants.DeflectionAbsoluteMaxStacks))) OnConfigurationChanged(); }
+    }
+
+    /// <summary>配置项：是否拥有强硬（默认不勾选；勾选后默认拥有最大强硬层数）。</summary>
+    public bool HasFortitude
+    {
+        get => _hasFortitude;
+        set { if (Set(ref _hasFortitude, value)) OnConfigurationChanged(); }
     }
 
     /// <summary>当前强硬层数（配置项输入，默认 0；每层使受到的击中伤害额外 -5%，持续 10 秒；基础上限 3 层，装备 / 天赋可提高）。</summary>
@@ -693,6 +713,20 @@ public sealed class BuildState : INotifyPropertyChanged
         set { if (Set(ref _isMonsterWithered, value)) OnConfigurationChanged(); }
     }
 
+    /// <summary>怪物是否被冰封（配置项，默认不勾选；用于异常状态计数）。</summary>
+    public bool IsMonsterFrozen
+    {
+        get => _isMonsterFrozen;
+        set { if (Set(ref _isMonsterFrozen, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>配置项：当前统御值（默认 0，可为负；智械召唤物每点统御值额外 +3% 伤害、+2% 移动速度）。</summary>
+    public double Dominance
+    {
+        get => _dominance;
+        set { if (Set(ref _dominance, double.IsNaN(value) || double.IsInfinity(value) ? 0 : value)) OnConfigurationChanged(); }
+    }
+
     /// <summary>配置项「最近消耗魔力」（默认 0；用于核心天赋「养精蓄锐」每 50 点附加 1 点最大护盾）。</summary>
     public double RecentManaConsumed
     {
@@ -726,6 +760,20 @@ public sealed class BuildState : INotifyPropertyChanged
     {
         get => _bondStacks;
         set { if (Set(ref _bondStacks, Math.Clamp(value, 0, 10))) OnConfigurationChanged(); }
+    }
+
+    /// <summary>配置项：最近是否释放过智械技能（默认不勾选；供「最近释放过智械技能…」召唤物词缀使用）。</summary>
+    public bool RecentIntelligentConstructSkillCast
+    {
+        get => _recentIntelligentConstructSkillCast;
+        set { if (Set(ref _recentIntelligentConstructSkillCast, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>配置项：最近是否释放过魔灵技能（默认不勾选；供「最近释放过魔灵技能…」召唤物词缀使用）。</summary>
+    public bool RecentMagusSkillCast
+    {
+        get => _recentMagusSkillCast;
+        set { if (Set(ref _recentMagusSkillCast, value)) OnConfigurationChanged(); }
     }
 
     // ==================== 英雄与英雄特性 ====================

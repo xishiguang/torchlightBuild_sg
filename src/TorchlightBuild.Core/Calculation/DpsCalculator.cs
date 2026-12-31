@@ -138,7 +138,9 @@ public static class DpsCalculator
         double spellBurstTriggersPerSecond = 0,
         StatusDamageProfile? statuses = null,
         double aggravationExtraPercent = 0,
-        bool isMonsterIgnited = false)
+        bool isMonsterIgnited = false,
+        double coreSpellExtraCastChance = 0,
+        int enemyStatusCount = 0)
     {
         ArgumentNullException.ThrowIfNull(list);
         ArgumentNullException.ThrowIfNull(basicFlat);
@@ -283,6 +285,27 @@ public static class DpsCalculator
             ? Math.Max(0, 1 + tangleHarmonyContribution.TotalValue / 100.0)
             : 1.0;
 
+        bool hasPerAilmentHitDamageAffix = false;
+        if (list is not null)
+        {
+            foreach (BuildAffixGroup group in list.Groups)
+            {
+                foreach (BuildAffixLine line in group.Lines)
+                {
+                    if (line.IsEmpty) continue;
+                    if (line.Text.Contains("造成伤害时", StringComparison.Ordinal)
+                        && !line.Text.Contains("召唤物造成伤害时", StringComparison.Ordinal)
+                        && line.Text.Contains("敌人每有一种异常状态", StringComparison.Ordinal)
+                        && line.Text.Contains("击中伤害", StringComparison.Ordinal))
+                    {
+                        hasPerAilmentHitDamageAffix = true;
+                        break;
+                    }
+                }
+                if (hasPerAilmentHitDamageAffix) break;
+            }
+        }
+
         var elements = new List<DpsElementResult>(BasicFlatElements.Count);
         for (int i = 0; i < basicFlat.Elements.Count; i++)
         {
@@ -311,6 +334,14 @@ public static class DpsCalculator
             {
                 // 核心天赋「近在眉睫」：按满 5 层估算，敌人受到的来自你的伤害额外 +30%。
                 extraFactor *= 1.30;
+            }
+            if (coreSpellExtraCastChance > 0)
+            {
+                extraFactor *= 1 + Math.Min(100, coreSpellExtraCastChance) / 100.0;
+            }
+            if (enemyStatusCount > 0 && hasPerAilmentHitDamageAffix)
+            {
+                extraFactor *= 1 + 15.0 * enemyStatusCount / 100.0;
             }
             double takenFactor = (monster is not null && i < monster.DamageTakenFactors.Count
                 ? Math.Max(0, monster.DamageTakenFactors[i])

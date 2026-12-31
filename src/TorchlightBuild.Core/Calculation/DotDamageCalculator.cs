@@ -72,6 +72,56 @@ public static class DotDamageCalculator
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     // 武器基础点伤转换异常基础点伤：「获得附加点伤 100% - 120% 的基础凋零伤害」
+    // 「附加 10 - 10 异常基础伤害」：未指定类型的异常基础点伤，同时计入创伤 / 点燃 / 凋零。
+    private static readonly Regex AnomalyGenericBaseFlatRegex = new(
+        @"附加\s*" + RangeToken1 + @"\s*[-–~]\s*" + RangeToken2 + @"\s*异常基础伤害",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    private static readonly Regex DurationAffixRegex = new(
+        @"(?<extra>额外\s*)?(?:(?<outer>[+-])\s*)?" + NumToken + @"\s*%\s*(?<label>点燃持续时间|创伤持续时间|凋零持续时间|异常状态持续时间)",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    private static (double NormalPct, double ExtraFactor, List<StatAffixContribution> Contributions) CollectDurationAffixes(
+        AffixStatCalculator.SegmentItem[] segments, string label)
+    {
+        double normal = 0;
+        double extraFactor = 1.0;
+        var contribs = new List<StatAffixContribution>();
+        foreach (AffixStatCalculator.SegmentItem item in segments)
+        {
+            if (!item.Segment.Contains(label, StringComparison.Ordinal)) continue;
+            foreach (Match m in DurationAffixRegex.Matches(item.Segment))
+            {
+                if (m.Groups["label"].Value != label) continue;
+                if (IsExcludedClause(item.Segment, m, "受到", "免疫", "无法")) continue;
+                if (!AffixStatCalculator.TryGetSignedValue(item.Segment, m, out double value) || value == 0) continue;
+                bool extra = m.Groups["extra"].Success || AffixStatCalculator.IsExtraMatch(item.Segment, m);
+                double scaled = value * item.Mult * item.StackScale;
+                StatAffixContribution c = AffixStatCalculator.CreateContribution(item,
+                    extra ? StatAffixContributionKind.Extra : StatAffixContributionKind.Percent, value);
+                if (extra) extraFactor *= Math.Max(0, 1 + scaled / 100.0);
+                else normal += scaled;
+                contribs.Add(c);
+            }
+        }
+        return (normal, extraFactor, contribs);
+    }
+
+    private static StatAffixResult BuildDurationRow(
+        CalcAffixStatRow row, string name, double seconds, double baseSeconds, double normalPct, double extraFactor,
+        IReadOnlyList<StatAffixContribution> contributions)
+    {
+        string text = seconds.ToString("0.##", CultureInfo.InvariantCulture) + " 秒";
+        return new StatAffixResult(
+            row, name, text, seconds, 0, normalPct, extraFactor,
+            "基础持续时间", baseSeconds.ToString("0.##", CultureInfo.InvariantCulture) + " 秒", $"{name}基础为 {baseSeconds.ToString("0.##", CultureInfo.InvariantCulture)} 秒",
+            "普通提高合计", $"「{name}」+「异常状态持续时间」普通百分点合计（共 {contributions.Count} 条）", Signed(normalPct) + "%",
+            "额外乘区", $"额外「{name} / 异常状态持续时间」独立相乘", "×" + Num(extraFactor),
+            name, "显示保留两位小数",
+            $"公式：{name} = 基础 {baseSeconds.ToString("0.##", CultureInfo.InvariantCulture)} 秒 ×（1 +（专属持续时间普通% + 异常状态持续时间普通%）÷ 100）× 额外乘区。",
+            $"当前词缀列表中暂无影响{name}的词缀。", contributions);
+    }
+
     private static readonly Regex AnomalyWeaponConversionRegex = new(
         @"获得附加点伤\s*" + RangeToken1 + @"\s*%\s*[-–~]\s*" + RangeToken2 + @"\s*%\s*的\s*基础\s*(?<anom>创伤|点燃|凋零)伤害",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
@@ -160,7 +210,8 @@ public static class DotDamageCalculator
         SpacetimeElapseValues? spacetime = null,
         bool isBlurActive = false,
         int enemyDamageAilmentCount = 0,
-        bool enemyAggravationCapped = true)
+        bool enemyAggravationCapped = true,
+        IReadOnlyList<StatAffixContribution>? supportDotContributions = null)
     {
         ArgumentNullException.ThrowIfNull(list);
         ArgumentNullException.ThrowIfNull(stats);
@@ -230,6 +281,18 @@ public static class DotDamageCalculator
                         item, StatAffixContributionKind.BaseDamage, mean));
                 }
 
+                foreach (Match m in AnomalyGenericBaseFlatRegex.Matches(clause))
+                {
+                    if (IsExcludedClause(clause, m, "获得附加点伤", "受到", "几率", "免疫", "召唤物", "魔灵")) continue;
+                    double mean = (RangeMean(m, "1") + RangeMean(m, "2")) / 2.0;
+                    for (int idx = 0; idx < 3; idx++)
+                    {
+                        anomalyBase[idx] += mean * item.Mult * item.StackScale;
+                        anomalyContribs[idx].Add(AffixStatCalculator.CreateContribution(
+                            item, StatAffixContributionKind.BaseDamage, mean));
+                    }
+                }
+
                 foreach (Match m in AnomalyWeaponConversionRegex.Matches(clause))
                 {
                     int idx = AnomalyIndex(m.Groups["anom"].Value);
@@ -262,6 +325,36 @@ public static class DotDamageCalculator
         rows[CalcAffixStatRow.DotWitherStackCap] = BuildCapRow(
             CalcAffixStatRow.DotWitherStackCap, "凋零层数上限", witherStackCap, DefaultWitherStackCap,
             $"默认满层 {DefaultWitherStackCap} 层 +「+N 凋零层数上限」合计 {witherCapBonus:0.##} 层");
+
+        // 3.5 异常持续时间：点燃 / 创伤基础 4 秒，凋零基础 1.5 秒；通用「异常状态持续时间」同时作用于三类。
+        (double genericNormal, double genericExtra, List<StatAffixContribution> genericContribs) = CollectDurationAffixes(segments, "异常状态持续时间");
+        (double igniteNormal, double igniteExtra, List<StatAffixContribution> igniteContribs) = CollectDurationAffixes(segments, "点燃持续时间");
+        (double traumaNormal, double traumaExtra, List<StatAffixContribution> traumaContribs) = CollectDurationAffixes(segments, "创伤持续时间");
+        (double witherNormal, double witherExtra, List<StatAffixContribution> witherContribs) = CollectDurationAffixes(segments, "凋零持续时间");
+
+        double igniteDuration = 4.0 * Math.Max(0, 1 + (genericNormal + igniteNormal) / 100.0) * genericExtra * igniteExtra;
+        double traumaDuration = 4.0 * Math.Max(0, 1 + (genericNormal + traumaNormal) / 100.0) * genericExtra * traumaExtra;
+        double witherDuration = 1.5 * Math.Max(0, 1 + (genericNormal + witherNormal) / 100.0) * genericExtra * witherExtra;
+        double genericDurationNet = Math.Max(0, (100 + genericNormal) * genericExtra) - 100;
+
+        rows[CalcAffixStatRow.DotIgniteDuration] = BuildDurationRow(
+            CalcAffixStatRow.DotIgniteDuration, "点燃持续时间", igniteDuration, 4.0, genericNormal + igniteNormal, genericExtra * igniteExtra,
+            genericContribs.Concat(igniteContribs).ToList());
+        rows[CalcAffixStatRow.DotTraumaDuration] = BuildDurationRow(
+            CalcAffixStatRow.DotTraumaDuration, "创伤持续时间", traumaDuration, 4.0, genericNormal + traumaNormal, genericExtra * traumaExtra,
+            genericContribs.Concat(traumaContribs).ToList());
+        rows[CalcAffixStatRow.DotWitherDuration] = BuildDurationRow(
+            CalcAffixStatRow.DotWitherDuration, "凋零持续时间", witherDuration, 1.5, genericNormal + witherNormal, genericExtra * witherExtra,
+            genericContribs.Concat(witherContribs).ToList());
+        rows[CalcAffixStatRow.DotAilmentDuration] = new StatAffixResult(
+            CalcAffixStatRow.DotAilmentDuration, "异常状态持续时间", Signed(genericDurationNet) + "%", genericDurationNet,
+            0, genericDurationNet, genericExtra,
+            "基础效果", "0%", "通用异常状态持续时间词缀基础为 0%",
+            "普通提高合计", $"「+N% 异常状态持续时间」普通百分点相加（共 {genericContribs.Count} 条）", Signed(genericNormal) + "%",
+            "额外乘区", "额外「异常状态持续时间」独立相乘", "×" + Num(genericExtra),
+            "异常状态持续时间", "通用加成同时作用于点燃 / 创伤 / 凋零持续时间",
+            "公式：通用异常状态持续时间 = (100% + Σ「+N% 异常状态持续时间」) × 额外乘区 − 100%；点燃 / 创伤 / 凋零持续时间各自再与对应专属词缀相加后再乘额外乘区。",
+            "当前词缀列表中暂无「异常状态持续时间」词缀。", genericContribs);
 
         double traumaFlat = anomalyBase[0] * traumaStackCap;
         double igniteFlat = anomalyBase[1] * igniteStackCap;
@@ -486,6 +579,29 @@ public static class DotDamageCalculator
         anomalyPool[BasicFlatElements.Fire] = igniteFlat;
         anomalyPool[BasicFlatElements.Erosion] = witherFlat;
 
+        // 「每拥有 +2% 点燃、凋零、创伤几率，分别 +1% 点燃、凋零、创伤伤害」：仅作用于对应异常持续池。
+        double[] anomalyChanceConversionPct = new double[BasicFlatElements.Count];
+        if (segments.Any(s => s.Segment.Contains("每拥有", StringComparison.Ordinal) && s.Segment.Contains("点燃、凋零、创伤几率", StringComparison.Ordinal)))
+        {
+            AilmentChanceProfile roleChances = AilmentChanceCalculator.Calculate(list).Role;
+            anomalyChanceConversionPct[BasicFlatElements.Fire] = Math.Floor(Math.Max(0, roleChances.Ignite.TotalPercent) / 2.0);
+            anomalyChanceConversionPct[BasicFlatElements.Physical] = Math.Floor(Math.Max(0, roleChances.Bleed.TotalPercent) / 2.0);
+            anomalyChanceConversionPct[BasicFlatElements.Erosion] = Math.Floor(Math.Max(0, roleChances.Wither.TotalPercent) / 2.0);
+        }
+        double traumaDoubleChance = 0;
+        if (segments.Any(s => s.Segment.Contains("双倍创伤伤害", StringComparison.Ordinal)))
+        {
+            foreach (AffixStatCalculator.SegmentItem item in segments)
+            {
+                if (!item.Segment.Contains("双倍创伤伤害", StringComparison.Ordinal)) continue;
+                foreach (Match tm in Regex.Matches(item.Segment, @"(?:(?<outer>[+-])?\s*)?(?<n>\d+(?:\.\d+)?)\s*%\s*几率造成双倍创伤伤害"))
+                {
+                    if (double.TryParse(tm.Groups["n"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double v)) traumaDoubleChance += v * item.Mult * item.StackScale;
+                }
+            }
+        }
+        double traumaDoubleFactor = 1 + Math.Min(100, traumaDoubleChance) / 100.0;
+
         double weightedFlat = 0;
         for (int i = 0; i < elementPool.Length; i++)
         {
@@ -495,7 +611,8 @@ public static class DotDamageCalculator
             }
             if (anomalyPool[i] > 0)
             {
-                weightedFlat += anomalyPool[i] * (1 + (normalBonusPct + anomalyNormalPct + elementDotNormalPct[i]) / 100.0) * anomalyTotalFactor;
+                double doubleFactor = i == BasicFlatElements.Physical ? traumaDoubleFactor : 1.0;
+                weightedFlat += anomalyPool[i] * (1 + (normalBonusPct + anomalyNormalPct + elementDotNormalPct[i] + anomalyChanceConversionPct[i]) / 100.0) * anomalyTotalFactor * doubleFactor;
             }
         }
 
@@ -530,7 +647,13 @@ public static class DotDamageCalculator
         if (CoreTalentRules.HasCoreTalent(list, "潜移默化") && isBlurActive) talentDotFactor *= 1.30;
         if (CoreTalentRules.HasCoreTalent(list, "疾徐") && enemyAggravationCapped) talentDotFactor *= 1.60;
         if (CoreTalentRules.HasCoreTalent(list, "近在眉睫")) talentDotFactor *= 1.30;
-        double continuousDps = weightedFlat * extraDamageFactor * reapCoefficient * aggravationExtraFactor * spacetimeFactor * talentDotFactor;
+        double supportDotFactor = 1.0;
+        if (supportDotContributions is { Count: > 0 })
+        {
+            AffixStatCalculator.AccumulateKinds(supportDotContributions, out _, out double sPct, out double sExtra, out _);
+            supportDotFactor = Math.Max(0, 1 + sPct / 100.0) * Math.Max(0, sExtra);
+        }
+        double continuousDps = weightedFlat * extraDamageFactor * reapCoefficient * aggravationExtraFactor * spacetimeFactor * talentDotFactor * supportDotFactor;
         rows[CalcAffixStatRow.ContinuousDps] = BuildContinuousDpsRow(
             continuousDps, totalFlat, damageFactor, extraDamageFactor, reapCoefficient, aggravationExtraFactor,
             normalBonusPct, dotNormalPct, effectiveElementDotPct, dotExtraFactor, spacetimeFactor,

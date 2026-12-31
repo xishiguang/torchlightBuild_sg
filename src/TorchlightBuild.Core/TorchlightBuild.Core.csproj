@@ -28,6 +28,8 @@
     <EmbeddedResource Include="Data\equipment_bases.json" LogicalName="TorchlightBuild.Core.Data.equipment_bases.json" />
     <!-- 武器高塔序列词缀库（24 条高塔序列、111 条序列词缀）：由 tools/fetch_tlidb_tower_sequence.py 抓取 tlidb.com/cn/TOWER_Sequence 生成 -->
     <EmbeddedResource Include="Data\tower_sequence_affixes.json" LogicalName="TorchlightBuild.Core.Data.tower_sequence_affixes.json" />
+    <!-- 腰带调香词缀库（97 条）：由 tools/fetch_tlidb_blending_rituals.py 抓取 tlidb.com/cn/Blending_Rituals 生成 -->
+    <EmbeddedResource Include="Data\blending_rituals.json" LogicalName="TorchlightBuild.Core.Data.blending_rituals.json" />
     <!-- 传奇装备库（338 件传奇装备、1437 条传奇词缀（每条含 T1 普通 + T0 侵蚀两档））：由 tools/fetch_tlidb_legendary_equipment.py 抓取 38 个装备类型详情页「传奇装备」「传奇装备已侵蚀」页签生成 -->
     <EmbeddedResource Include="Data\legendary_equipment.json" LogicalName="TorchlightBuild.Core.Data.legendary_equipment.json" />
     <!-- 渴瘾装备专属词缀库（10 件渴瘾肢体，基础词缀与打造词缀与正常装备独立）：由 tools/fetch_tlidb_vorax.py 抓取 tlidb.com/cn/Craft 与各渴瘾肢体详情页生成 -->

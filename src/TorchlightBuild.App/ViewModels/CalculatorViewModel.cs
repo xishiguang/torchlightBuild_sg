@@ -76,6 +76,8 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private readonly CalculatorStatValueViewModel _dpsStat;
     private readonly CalculatorStatValueViewModel _dotDpsStat;
     private readonly CalculatorStatGroupViewModel _coreGroup;
+    private readonly CalculatorStatGroupViewModel _buffGroup;
+    private readonly IReadOnlyList<CalculatorStatGroupViewModel> _normalCalculationGroups;
     private readonly CalculatorStatValueViewModel[] _coreStatItems;
     private readonly CalculatorStatValueViewModel _witherDamageStat;
     private readonly CalculatorStatValueViewModel _igniteDamageStat;
@@ -179,6 +181,9 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         [DetailStatKind.ChannelSpeed] = CalcAffixStatRow.ChannelSpeed,
         [DetailStatKind.OmenAccumulationEfficiency] = CalcAffixStatRow.OmenAccumulationEfficiency,
         [DetailStatKind.DeteriorationChance] = CalcAffixStatRow.DeteriorationChance,
+        [DetailStatKind.DeteriorationDamage] = CalcAffixStatRow.DeteriorationDamage,
+        [DetailStatKind.DeteriorationDuration] = CalcAffixStatRow.DeteriorationDuration,
+        [DetailStatKind.DeteriorationDps] = CalcAffixStatRow.DeteriorationDps,
         [DetailStatKind.KnockbackDistance] = CalcAffixStatRow.KnockbackDistance,
         [DetailStatKind.BreakChargeRecoverySpeed] = CalcAffixStatRow.BreakChargeRecoverySpeed,
         [DetailStatKind.SlashChance] = CalcAffixStatRow.SlashChance,
@@ -191,8 +196,19 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         [DetailStatKind.UltimateSkillDamage] = CalcAffixStatRow.UltimateSkillDamage,
         [DetailStatKind.UltimateSkillAilmentDamage] = CalcAffixStatRow.UltimateSkillAilmentDamage,
         [DetailStatKind.DeflectionCap] = CalcAffixStatRow.DeflectionCap,
+        [DetailStatKind.DamageTransferToSummon] = CalcAffixStatRow.DamageTransferToSummon,
+        [DetailStatKind.MagusMaxCount] = CalcAffixStatRow.MagusMaxCount,
+        [DetailStatKind.BombardmentWaves] = CalcAffixStatRow.BombardmentWaves,
+        [DetailStatKind.ChargePointCap] = CalcAffixStatRow.ChargePointCap,
         [DetailStatKind.DamageBuffer] = CalcAffixStatRow.DamageBuffer,
         [DetailStatKind.AvoidDamageChance] = CalcAffixStatRow.AvoidDamageChance,
+        [DetailStatKind.CritDamageReduction] = CalcAffixStatRow.CritDamageReduction,
+        [DetailStatKind.MarkEffect] = CalcAffixStatRow.MarkEffect,
+        [DetailStatKind.ElixirSkillEffect] = CalcAffixStatRow.ElixirSkillEffect,
+        [DetailStatKind.ProjectileSplitCount] = CalcAffixStatRow.ProjectileSplitCount,
+        [DetailStatKind.CoreSpellExtraCastChance] = CalcAffixStatRow.CoreSpellExtraCastChance,
+        [DetailStatKind.GuideLayerUpper] = CalcAffixStatRow.GuideLayerUpper,
+        [DetailStatKind.GuideLayerLower] = CalcAffixStatRow.GuideLayerLower,
         [DetailStatKind.SpellBurstChargeSpeed] = CalcAffixStatRow.SpellBurstChargeSpeed,
         [DetailStatKind.DotPhysicalFlat] = CalcAffixStatRow.DotPhysicalFlat,
         [DetailStatKind.DotFireFlat] = CalcAffixStatRow.DotFireFlat,
@@ -214,6 +230,10 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         [DetailStatKind.DotTraumaStackCap] = CalcAffixStatRow.DotTraumaStackCap,
         [DetailStatKind.DotIgniteStackCap] = CalcAffixStatRow.DotIgniteStackCap,
         [DetailStatKind.DotWitherStackCap] = CalcAffixStatRow.DotWitherStackCap,
+        [DetailStatKind.DotIgniteDuration] = CalcAffixStatRow.DotIgniteDuration,
+        [DetailStatKind.DotTraumaDuration] = CalcAffixStatRow.DotTraumaDuration,
+        [DetailStatKind.DotWitherDuration] = CalcAffixStatRow.DotWitherDuration,
+        [DetailStatKind.DotAilmentDuration] = CalcAffixStatRow.DotAilmentDuration,
         [DetailStatKind.GroundChargeRecoverySpeed] = CalcAffixStatRow.GroundChargeRecoverySpeed,
         [DetailStatKind.DotDamageBonus] = CalcAffixStatRow.DotDamageBonus,
         [DetailStatKind.DotElementDamageBonus] = CalcAffixStatRow.DotElementDamageBonus,
@@ -232,6 +252,10 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         [DetailStatKind.SummonCritDamage] = CalcAffixStatRow.SummonCritDamage,
         [DetailStatKind.SummonCount] = CalcAffixStatRow.SummonCount,
         [DetailStatKind.SummonDps] = CalcAffixStatRow.SummonDps,
+        [DetailStatKind.SummonMaxLife] = CalcAffixStatRow.SummonMaxLife,
+        [DetailStatKind.SummonMoveSpeed] = CalcAffixStatRow.SummonMoveSpeed,
+        [DetailStatKind.SummonSkillRange] = CalcAffixStatRow.SummonSkillRange,
+        [DetailStatKind.MagusInitialGrowth] = CalcAffixStatRow.MagusInitialGrowth,
         [DetailStatKind.BurstSkillLevel] = CalcAffixStatRow.BurstSkillLevel,
         [DetailStatKind.BurstDamage] = CalcAffixStatRow.BurstDamage,
         [DetailStatKind.BurstCooldown] = CalcAffixStatRow.BurstCooldown,
@@ -276,6 +300,11 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         [DetailStatKind.WindStalkerEye] = CalcAffixStatRow.WindStalkerEye,
         [DetailStatKind.WindStalkerClaw] = CalcAffixStatRow.WindStalkerClaw,
         [DetailStatKind.WindStalkerRevival] = CalcAffixStatRow.WindStalkerRevival,
+        [DetailStatKind.BuffChargePoints] = CalcAffixStatRow.BuffChargePoints,
+        [DetailStatKind.BuffDuration] = CalcAffixStatRow.BuffDuration,
+        [DetailStatKind.BuffCooldown] = CalcAffixStatRow.BuffCooldown,
+        [DetailStatKind.BuffLifeRegenPerSecond] = CalcAffixStatRow.BuffLifeRegenPerSecond,
+        [DetailStatKind.BuffManaRegenPerSecond] = CalcAffixStatRow.BuffManaRegenPerSecond,
     };
     private IReadOnlyList<CalculatorSkillOptionViewModel> _skillOptions = Array.Empty<CalculatorSkillOptionViewModel>();
     private CalculatorSkillOptionViewModel? _selectedSkill;
@@ -390,6 +419,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             LinkedStat(DetailStatKind.CastSpeedBonus, "施法速度加成", "#7C8CFF", "施法速度加成：非额外施法速度与攻击与施法速度百分比合计"),
             LinkedStat(DetailStatKind.ExtraCastSpeedBonus, "额外施法速度加成", "#7C8CFF", "额外施法速度加成：额外施法速度词缀独立相乘折算总增益"),
             LinkedStat(DetailStatKind.SpellBurstChargeSpeed, "法术迸发充能速度", "#7C8CFF", "法术迸发充能速度：所有「法术迸发充能速度」词缀百分点合计，仅展示不参与伤害计算；实际迸发频率直接使用配置项「每秒迸发触发次数」，点击查看明细"),
+            LinkedStat(DetailStatKind.DeteriorationDps, "恶化秒伤", "#58D6A4", "恶化秒伤 = 实际腐蚀秒伤 × 0.6 × 恶化概率 × 恶化伤害；仅直击模式且恶化概率 > 0 时生效，已计入核心秒伤"),
         };
         _burstStats.Add(LinkedStat(DetailStatKind.BurstSkillLevel, "爆裂技能等级", "#F5BE55", "爆裂技能等级 = 基础 20 + 适用于爆裂的技能等级加成；每超过 20 级提供额外增伤"));
         _burstStats.Add(LinkedStat(DetailStatKind.BurstDamage, "爆裂单次期望伤害", "#F27A4A", "爆裂单次期望伤害 = 340% 武器伤害（双持平均）× 属性 × 通用增伤 × 攻击增伤 × 怒火特性 × 技能等级额外增伤 × 暴击期望"));
@@ -477,6 +507,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                     LinkedStat(DetailStatKind.Evasion, "闪避", "#58D6A4", "闪避：基础值 0，计入闪避值、该装备闪避值、护甲和闪避值与防御值词缀"),
                     LinkedStat(DetailStatKind.Block, "格挡", "#58C6FF", "格挡：攻击 / 法术格挡率分别判定，格挡率上限 100%；格挡比例默认 30%，上限默认 60%、最高 80%；按格挡率 × 格挡比例折算击中承伤（持续伤害不受格挡影响）"),
                     LinkedStat(DetailStatKind.DeflectionCap, "偏斜层数上限", "#58C6FF", "偏斜层数上限 = min(基础 4 + Σ「+N 偏斜层数上限」, 绝对上限 10)；逃脱大师等提供 +1；点击查看明细"),
+                    LinkedStat(DetailStatKind.DamageTransferToSummon, "伤害转移至召唤物", "#D6A85A", "伤害转移至召唤物 = Σ「N% 受到的伤害转移至随机召唤物」百分比合计，按减伤计入生存承伤；点击查看明细"),
                     LinkedStat(DetailStatKind.DamageBuffer, "受伤缓冲", "#58D6A4", "受伤缓冲 = Σ「+N% 受伤缓冲」百分比合计（区间取上限、天赋按投入点数放大）；排除敌人受伤缓冲与最近条件词缀；点击查看明细"),
                     LinkedStat(DetailStatKind.AvoidDamageChance, "几率避免伤害", "#58C6FF", "几率避免伤害 = Σ「+N% 几率避免伤害」百分比合计 + 迷踪（100 点 × 0.25% × 迷踪效果）；上限 100%；参与承伤 / EHP 避免伤害乘区；点击查看明细"),
                     LinkedStat(DetailStatKind.DamageReduction, "减伤", "#58D6A4", "减伤：通用「受到的伤害」负向词缀按乘区折算"),
@@ -515,6 +546,10 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                     LinkedStat(DetailStatKind.DotTraumaStackCap, "创伤层数上限", "#D64545", "创伤层数上限 = 默认 1 层 +「+N 创伤上限」合计"),
                     LinkedStat(DetailStatKind.DotIgniteStackCap, "点燃层数上限", "#FF7A45", "点燃层数上限 = 默认 1 层 +「+N 点燃上限」合计；「额外造成 1 层点燃」是独立词缀，不计入上限、不影响点伤"),
                     LinkedStat(DetailStatKind.DotWitherStackCap, "凋零层数上限", "#C478F2", "凋零层数上限默认满层 30 层"),
+                    LinkedStat(DetailStatKind.DotIgniteDuration, "点燃持续时间", "#FF7A45", "点燃持续时间 = 基础 4 秒 ×（1 +（点燃持续时间% + 异常状态持续时间%）÷ 100）× 额外乘区；点击查看明细"),
+                    LinkedStat(DetailStatKind.DotTraumaDuration, "创伤持续时间", "#D64545", "创伤持续时间 = 基础 4 秒 ×（1 +（创伤持续时间% + 异常状态持续时间%）÷ 100）× 额外乘区；点击查看明细"),
+                    LinkedStat(DetailStatKind.DotWitherDuration, "凋零持续时间", "#C478F2", "凋零持续时间 = 基础 1.5 秒 ×（1 +（凋零持续时间% + 异常状态持续时间%）÷ 100）× 额外乘区；点击查看明细"),
+                    LinkedStat(DetailStatKind.DotAilmentDuration, "异常状态持续时间", "#E8C478", "通用异常状态持续时间词缀合计，作用于点燃 / 创伤 / 凋零持续时间；点击查看明细"),
                     LinkedStat(DetailStatKind.GroundChargeRecoverySpeed, "地面蓄能速度", "#58C6FF", "地面蓄能速度 = (100% + 通用「地面蓄能回复速度」提高%) × Π(1 + 额外% ÷ 100)，行值显示扣除基础 100% 后的净增益"),
                     LinkedStat(DetailStatKind.DotDamageBonus, "持续伤害加成", "#E8C478", "持续伤害加成 = Σ「+N% 持续伤害」非额外词缀（区间取上限、天赋按投入点数放大），与通用「伤害」等普通增伤同池相加；仅「计算模式」为持续时生效"),
                     LinkedStat(DetailStatKind.DotElementDamageBonus, "元素持续伤害加成", "#FF7A45", "元素持续伤害加成 = Σ「+N% 火焰持续伤害」等元素限定词缀，仅作用于对应元素的持续池（技能对应元素持续点伤 + 归属异常点伤：创伤→物理、点燃→火焰、凋零→腐蚀）；仅「计算模式」为持续时生效"),
@@ -547,6 +582,11 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                         "召唤物数量 = 技能描述最大召唤数 + 「+N 召唤物数量上限」；召唤物总秒伤按数量乘算"),
                     LinkedStat(DetailStatKind.SummonDps, "召唤物秒伤", "#F27A4A",
                         "召唤物秒伤 = 基础点伤 × 技能倍率% × 速度 × (1 + 召唤物伤害提高%) × 额外召唤物伤害乘区 × 暴击期望 × 召唤物数量；仅「计算模式」为召唤物时计入"),
+                    LinkedStat(DetailStatKind.SummonMaxLife, "召唤物生命", "#58D6A4", "召唤物生命 = Minion 表 hp ×（1 + 召唤物最大生命%）；点击查看明细"),
+                    LinkedStat(DetailStatKind.SummonMoveSpeed, "召唤物移动速度", "#58C6FF", "召唤物移动速度 = Σ「+N% 召唤物移动速度」（默认 0%）；点击查看明细"),
+                    LinkedStat(DetailStatKind.SummonSkillRange, "召唤物技能范围", "#E8C478", "召唤物技能范围 = Σ「+N% 召唤物技能范围」；仅召唤物模式下核心技能范围使用该类词缀，不再使用角色词缀；点击查看明细"),
+                    LinkedStat(DetailStatKind.MagusInitialGrowth, "魔灵初始生长值", "#7C8CFF", "魔灵初始生长值 = Σ「魔灵 +N 初始生长值」固定值；点击查看明细"),
+                    LinkedStat(DetailStatKind.MagusMaxCount, "魔灵最大数量上限", "#7C8CFF", "魔灵最大数量上限 = 默认 2 + Σ「+N 魔灵最大数量上限」；「魔灵最大数量上限为 N」直接按 N 计；点击查看明细"),
                     LinkedStat(DetailStatKind.DominancePerSecond, "每秒统御值", "#58C6FF",
                         "每秒统御值 = Σ「每秒统御值增加 N 点」固定值（区间取上限、天赋按投入点数放大）；点击查看明细"),
                     LinkedStat(DetailStatKind.EnhancedSkillChance, "强化技能使用几率", "#E8C478",
@@ -600,7 +640,11 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                     LinkedStat(DetailStatKind.OmenAccumulationEfficiency, "恶兆累计效率", "#C478F2",
                         "恶兆累计效率 = (100% + Σ「+N% 恶兆累计效率」普通提高) × 额外乘区，行值显示扣除基础 100% 后的净增益；区间取上限、天赋按投入点数放大；点击查看明细"),
                     LinkedStat(DetailStatKind.DeteriorationChance, "恶化几率", "#E5484D",
-                        "恶化几率 = 基础 0% + Σ「+N% 恶化几率」百分点合计（区间取上限、天赋按投入点数放大，不封顶）；排除「额外造成 1 层恶化」「恶化伤害」「恶化持续时间」等文本；点击查看明细"),
+                        "恶化几率 = 基础 0% + Σ「+N% 恶化几率」百分点合计（区间取上限、天赋按投入点数放大），上限 100%，超出显示溢出值；排除「额外造成 1 层恶化」「恶化伤害」「恶化持续时间」等文本；点击查看明细"),
+                    LinkedStat(DetailStatKind.DeteriorationDamage, "恶化伤害", "#E8C478",
+                        "恶化伤害 = (100% + Σ「+N% 恶化伤害」) × 额外乘区，行值显示净增益；仅拥有恶化概率且直击模式显示；点击查看明细"),
+                    LinkedStat(DetailStatKind.DeteriorationDuration, "恶化持续时间", "#58C6FF",
+                        "恶化持续时间 = 1 秒 ×（1 + Σ「+N% 恶化持续时间」÷ 100）× 额外乘区，保留两位小数；仅拥有恶化概率且直击模式显示；点击查看明细"),
                     LinkedStat(DetailStatKind.KnockbackDistance, "击退距离", "#D6A85A",
                         "击退距离 = (100% + 普通「+N% 击退距离」合计) × 额外乘区，行值显示净增益；排除每 / 转化 / 受到文本；点击查看明细"),
                     LinkedStat(DetailStatKind.BreakChargeRecoverySpeed, "破击蓄能回复速度", "#58C6FF",
@@ -611,6 +655,22 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                         "诅咒效果 = (100% + 普通「+N% 诅咒效果」合计) × 额外乘区，行值显示净增益；排除「受到诅咒效果」与条件 / 归属文本；点击查看明细"),
                     LinkedStat(DetailStatKind.ElixirChargeProgressPerSecond, "灵药每秒充能进度", "#58D6A4",
                         "灵药每秒充能进度 = Σ「灵药技能每秒获得 N 充能进度」固定值（区间取上限、天赋按投入点数放大）；点击查看明细"),
+                    LinkedStat(DetailStatKind.ProjectileSplitCount, "抛射投射物分裂数量", "#58C6FF",
+                        "抛射投射物分裂数量 = 默认 0 + Σ「+N 抛射投射物分裂数量」固定值；点击查看明细"),
+                    LinkedStat(DetailStatKind.CoreSpellExtraCastChance, "核心法术额外触发几率", "#F27A4A",
+                        "核心法术额外触发几率 = Σ「使用核心法术技能时，+N% 几率额外触发一次」，仅核心法术技能直击模式生效，上限 100%（超出显示溢出）；期望乘区 = 1 + 几率 ÷ 100"),
+                    LinkedStat(DetailStatKind.GuideLayerUpper, "引导层数上限", "#7C8CFF",
+                        "引导层数上限 = 技能描述「引导层数最多 N 层」+ Σ「+N 引导层数上限」；技能无引导说明时不生效；点击查看明细"),
+                    LinkedStat(DetailStatKind.GuideLayerLower, "引导层数下限", "#7C8CFF",
+                        "引导层数下限 = 基础 0 + Σ「+N 引导层数下限」；点击查看明细"),
+                    LinkedStat(DetailStatKind.MarkEffect, "标记效果", "#E8C478",
+                        "标记效果 = (100% + 普通「+N% 标记效果」合计) × 额外乘区，行值显示净增益；点击查看明细"),
+                    LinkedStat(DetailStatKind.ElixirSkillEffect, "灵药技能效果", "#58D6A4",
+                        "灵药技能效果 = (100% + 普通「+N% 灵药技能效果」合计) × 额外乘区，行值显示净增益；「对症下药」条件额外效果不重复计入；点击查看明细"),
+                    LinkedStat(DetailStatKind.BombardmentWaves, "轰炸技能总波次", "#F27A4A",
+                        "轰炸技能总波次 = 技能描述基础波次 + Σ（「释放轰炸技能时，有 +N% 几率该次轰炸技能总波次 +1」÷ 100）；仅轰炸技能生效，允许溢出与小数；点击查看明细"),
+                    LinkedStat(DetailStatKind.ChargePointCap, "充能点数上限", "#58C6FF",
+                        "充能点数上限 = 默认 1 + 通用「+N 充能点数上限」+ 所选技能标签匹配的「+N 战吼/回复/位移技能充能点数上限」；点击查看明细"),
                 }),
             new CalculatorStatGroupViewModel(
                 "免疫",
@@ -630,8 +690,11 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                     LinkedStat(DetailStatKind.ImmuneWither, "凋零", "#C478F2", ImmuneToolTip("凋零")),
                     LinkedStat(DetailStatKind.ImmuneTrauma, "创伤", "#D64545", ImmuneToolTip("创伤")),
                     LinkedStat(DetailStatKind.ImmuneCurse, "诅咒", "#C478F2", ImmuneToolTip("诅咒")),
+                    LinkedStat(DetailStatKind.CritDamageReduction, "暴击伤害减免", "#D64545", "暴击伤害减免 = Σ「+N% 暴击伤害减免」百分比合计（区间取上限、天赋按投入点数放大）；点击查看明细"),
                 }),
         };
+        _normalCalculationGroups = CalculationGroups;
+        _buffGroup = new CalculatorStatGroupViewModel("增益", "#E8C478", Array.Empty<CalculatorStatValueViewModel>());
         CalcRootSummary = $"{CalculationGroups.Count} 个分类 · {CalculationGroups.Sum(g => g.Items.Count)} 项指标";
 
         // 药香师特性数值与计算规则面板（仅在当期英雄为药香师时显示）
@@ -811,6 +874,26 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 }
             }
 
+            var passiveReservationInputs = new List<PassiveSkillReservationInput>();
+            for (int passiveRow = 0; passiveRow < SkillLoadout.PassiveRowCount; passiveRow++)
+            {
+                string? passiveId = _state.Skills.GetSkill(isPassive: true, passiveRow);
+                if (string.IsNullOrEmpty(passiveId)) continue;
+                Skill? passiveSkill = SkillDatabase.Default.Find(passiveId);
+                if (passiveSkill is null) continue;
+                var passiveSupports = new List<(string SupportId, int Level)>();
+                for (int slot = 0; slot < SkillLoadout.SupportSlotCount; slot++)
+                {
+                    string? supportId = _state.Skills.GetSupport(isPassive: true, passiveRow, slot);
+                    if (!string.IsNullOrEmpty(supportId) && SkillDatabase.Default.Find(supportId) is not null)
+                    {
+                        passiveSupports.Add((supportId, _state.Skills.GetSupportLevel(isPassive: true, passiveRow, slot)));
+                    }
+                }
+                passiveReservationInputs.Add(new PassiveSkillReservationInput(
+                    passiveId, _state.Skills.GetSkillLevel(isPassive: true, passiveRow), passiveSupports));
+            }
+
             var input = new CalculatorComputationInput(
                 list,
                 _state.Level,
@@ -857,14 +940,21 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                     CharacterBarrier: _state.IsCharacterBarrier,
                     MonsterIgnited: _state.IsMonsterIgnited,
                     MonsterTrauma: _state.IsMonsterTrauma,
-                    MonsterWithered: _state.IsMonsterWithered),
+                    MonsterWithered: _state.IsMonsterWithered,
+                    MonsterFrozen: _state.IsMonsterFrozen),
                 CalcMode: _selectedCalcMode.Mode,
                 SelectedSkillIsPassive: skillIsPassive,
+                Dominance: _state.Dominance,
                 RecentManaConsumed: _state.RecentManaConsumed,
                 SealedMana: _state.SealedMana,
                 SealedLife: _state.SealedLife,
                 HasBond: _state.HasBond,
-                BondStacks: _state.BondStacks);
+                BondStacks: _state.BondStacks,
+                RecentIntelligentConstructSkillCast: _state.RecentIntelligentConstructSkillCast,
+                RecentMagusSkillCast: _state.RecentMagusSkillCast,
+                HasFortitude: _state.HasFortitude,
+                FortitudeStacks: _state.FortitudeStacks,
+                PassiveSkills: passiveReservationInputs);
 
             // 3. 后台线程执行纯函数计算（不触碰 BuildState / Loadout 等可变对象），UI 线程保持响应
             CalculatorComputationResult result = await Task.Run(() => CalculatorComputation.Compute(input), cts.Token).ConfigureAwait(true);
@@ -1164,7 +1254,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         for (int row = 0; row < SkillLoadout.PassiveRowCount; row++)
         {
             string? id = _state.Skills.GetSkill(isPassive: true, row);
-            if (id is null || !SkillCalcModeRules.IsSummonOnly(id)) continue;
+            if (id is null || !SkillCalcModeRules.IsBuffModeById(id)) continue;
             Skill? skill = db.Find(id);
             if (skill is null) continue;
             int baseLevel = _state.Skills.GetSkillLevel(isPassive: true, row);
@@ -1304,12 +1394,47 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         return items;
     }
 
+    /// <summary>增益模式下的「增益」菜单行：灵药技能效果仅灵药显示，魔灵之源效果仅魔灵显示。</summary>
+    private IReadOnlyList<CalculatorStatValueViewModel> BuildBuffItems()
+    {
+        Skill? skill = ResolveSkillForMode(SelectedSkill);
+        var items = new List<CalculatorStatValueViewModel>
+        {
+            _linkedStatVms[DetailStatKind.BuffChargePoints],
+            _linkedStatVms[DetailStatKind.BuffDuration],
+            _linkedStatVms[DetailStatKind.BuffCooldown],
+            _linkedStatVms[DetailStatKind.BuffLifeRegenPerSecond],
+            _linkedStatVms[DetailStatKind.BuffManaRegenPerSecond],
+        };
+        if (skill is not null && skill.HasTag("灵药"))
+        {
+            items.Add(_linkedStatVms[DetailStatKind.ElixirSkillEffect]);
+        }
+        if (skill is not null && skill.HasTag("魔灵"))
+        {
+            items.Add(_linkedStatVms[DetailStatKind.SpiritSourceEffect]);
+        }
+        return items;
+    }
+
     private void UpdateOutputGroupVisibility()
     {
         ApplyBasicFlatToOutputRows();
 
         bool showIrrelevant = IsShowingIrrelevantStats;
 
+        if (SelectedCalcMode.Mode == DamageCalcMode.Buff)
+        {
+            _buffGroup.UpdateItems(BuildBuffItems());
+            CalculationGroups = new[] { _buffGroup };
+            SkillSelectionHint = SelectedSkill is { } buffSel
+                ? $"当前技能：{buffSel.Name}（增益计算模式，仅显示增益菜单）{(showIrrelevant ? "；已显示全部无关属性" : string.Empty)}"
+                : "未选择技能（增益计算模式，仅显示增益菜单）";
+            CalcRootSummary = $"{CalculationGroups.Count} 个分类 · {CalculationGroups.Sum(g => g.Items.Count)} 项指标";
+            return;
+        }
+
+        CalculationGroups = _normalCalculationGroups;
         // 复用已有的六个分组实例，仅原地更新「核心 / 击中」组的子项列表，避免整棵左树容器反复重建与折叠状态丢失
         bool isDotMode = SelectedCalcMode.Mode == DamageCalcMode.Dot;
         _coreGroup.UpdateItems(_coreStatItems.Where(item => item != _dotDpsStat || isDotMode).ToList());
@@ -1677,6 +1802,9 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         ChannelSpeed,
         OmenAccumulationEfficiency,
         DeteriorationChance,
+        DeteriorationDamage,
+        DeteriorationDuration,
+        DeteriorationDps,
         KnockbackDistance,
         BreakChargeRecoverySpeed,
         SlashChance,
@@ -1689,8 +1817,19 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         UltimateSkillDamage,
         UltimateSkillAilmentDamage,
         DeflectionCap,
+        DamageTransferToSummon,
+        MagusMaxCount,
+        BombardmentWaves,
+        ChargePointCap,
         DamageBuffer,
         AvoidDamageChance,
+        CritDamageReduction,
+        MarkEffect,
+        ElixirSkillEffect,
+        ProjectileSplitCount,
+        CoreSpellExtraCastChance,
+        GuideLayerUpper,
+        GuideLayerLower,
         BurstSkillLevel,
         BurstDamage,
         BurstCooldown,
@@ -1756,6 +1895,10 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         DotTraumaStackCap,
         DotIgniteStackCap,
         DotWitherStackCap,
+        DotIgniteDuration,
+        DotTraumaDuration,
+        DotWitherDuration,
+        DotAilmentDuration,
         GroundChargeRecoverySpeed,
         DotDamageBonus,
         DotElementDamageBonus,
@@ -1774,6 +1917,15 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         SummonCritDamage,
         SummonCount,
         SummonDps,
+        SummonMaxLife,
+        SummonMoveSpeed,
+        SummonSkillRange,
+        MagusInitialGrowth,
+        BuffChargePoints,
+        BuffDuration,
+        BuffCooldown,
+        BuffLifeRegenPerSecond,
+        BuffManaRegenPerSecond,
     }
 
     private static bool TryGetBaseFlatIndex(DetailStatKind kind, out int index)
@@ -1945,9 +2097,15 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         SummaryText = $"物品 {list.ItemCount} · 已选词缀 {list.AffixCount} · 空位 {list.EmptySlotCount}";
         OnPropertyChanged(nameof(IsEmpty));
 
-        _lifeStat.ValueText = result.Life.RoundedMaxLife.ToString(CultureInfo.InvariantCulture);
+        double reservedLife = result.ManaSeal?.ReservedLife ?? 0;
+        double reservedMana = result.ManaSeal?.ReservedMana ?? 0;
+        _lifeStat.ValueText = reservedLife > 1e-9
+            ? $"{FormatNumber(result.Life.RoundedMaxLife - reservedLife)}({FormatNumber(reservedLife)})"
+            : result.Life.RoundedMaxLife.ToString(CultureInfo.InvariantCulture);
         _shieldStat.ValueText = result.Shield.RoundedMaxShield.ToString(CultureInfo.InvariantCulture);
-        _manaStat.ValueText = result.Mana.RoundedMaxMana.ToString(CultureInfo.InvariantCulture);
+        _manaStat.ValueText = reservedMana > 1e-9
+            ? $"{FormatNumber(result.Mana.RoundedMaxMana - reservedMana)}({FormatNumber(reservedMana)})"
+            : result.Mana.RoundedMaxMana.ToString(CultureInfo.InvariantCulture);
 
         for (int i = 0; i < 4; i++)
         {
@@ -3069,6 +3227,8 @@ public sealed record CalcModeOption(string DisplayName, DamageCalcMode Mode)
 
     public static CalcModeOption Summon { get; } = new(SkillCalcModeRules.DisplayName(DamageCalcMode.Summon), DamageCalcMode.Summon);
 
+    public static CalcModeOption Buff { get; } = new(SkillCalcModeRules.DisplayName(DamageCalcMode.Buff), DamageCalcMode.Buff);
+
     /// <summary>未选择技能时的默认可选集合：直击 / 持续。</summary>
     public static IReadOnlyList<CalcModeOption> DefaultOptions { get; } = new[] { Hit, Dot };
 
@@ -3076,6 +3236,7 @@ public sealed record CalcModeOption(string DisplayName, DamageCalcMode Mode)
     {
         DamageCalcMode.Dot => Dot,
         DamageCalcMode.Summon => Summon,
+        DamageCalcMode.Buff => Buff,
         _ => Hit,
     };
 

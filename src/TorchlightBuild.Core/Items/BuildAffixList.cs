@@ -399,6 +399,26 @@ public static class BuildAffixListBuilder
             }
         }
 
+        if (item.TowerSequenceAffix is { } sequenceAffix)
+        {
+            lines.Add(new BuildAffixLine(
+                SlotLabel: "序列",
+                TierBadge: sequenceAffix.SequenceName,
+                Name: "高塔序列",
+                Text: sequenceAffix.Text,
+                IsEmpty: false));
+        }
+
+        if (item.BlendingRitualAffix is { } blendingAffix)
+        {
+            lines.Add(new BuildAffixLine(
+                SlotLabel: "调香",
+                TierBadge: blendingAffix.Type,
+                Name: "调香",
+                Text: blendingAffix.Text,
+                IsEmpty: false));
+        }
+
         return new BuildAffixGroup(
             SourceTab: EquipmentSourceTab,
             SourceBadge: slotName,

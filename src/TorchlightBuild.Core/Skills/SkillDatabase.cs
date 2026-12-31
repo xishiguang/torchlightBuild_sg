@@ -29,6 +29,7 @@ public sealed class SkillDatabase
     private readonly List<Skill> _active;
     private readonly List<Skill> _support;
     private readonly List<Skill> _passive;
+    private readonly List<Skill> _activationMedium;
 
     private SkillDatabase(
         IReadOnlyList<Skill> skills,
@@ -37,6 +38,7 @@ public sealed class SkillDatabase
         string passiveSource,
         string magnificentSource,
         string nobleSource,
+        string activationMediumSource,
         string fetchedAt,
         string note)
     {
@@ -46,6 +48,7 @@ public sealed class SkillDatabase
         PassiveSource = passiveSource;
         MagnificentSupportSource = magnificentSource;
         NobleSupportSource = nobleSource;
+        ActivationMediumSource = activationMediumSource;
         FetchedAt = fetchedAt;
         Note = note;
 
@@ -59,8 +62,9 @@ public sealed class SkillDatabase
         }
 
         _active = skills.Where(s => s.Kind == SkillKind.Active).ToList();
-        _support = skills.Where(s => s.Kind == SkillKind.Support).ToList();
+        _support = skills.Where(s => s.Kind == SkillKind.Support && s.SupportType != SkillSupportType.ActivationMedium).ToList();
         _passive = skills.Where(s => s.Kind == SkillKind.Passive).ToList();
+        _activationMedium = skills.Where(s => s.SupportType == SkillSupportType.ActivationMedium).ToList();
     }
 
     /// <summary>默认数据库（加载程序集内嵌的 skills.json，只加载一次）。</summary>
@@ -78,6 +82,9 @@ public sealed class SkillDatabase
     /// <summary>被动技能库（55 个，1 ~ 40 级，均带「被动」标签）。</summary>
     public IReadOnlyList<Skill> PassiveSkills => _passive;
 
+    /// <summary>触媒技能库（29 个，Tier 0~3 品质档位，均带「触媒 / 辅助」标签）。</summary>
+    public IReadOnlyList<Skill> ActivationMediumSkills => _activationMedium;
+
     /// <summary>数据来源：主动技能列表页。</summary>
     public string ActiveSource { get; }
 
@@ -93,6 +100,9 @@ public sealed class SkillDatabase
     /// <summary>数据来源：崇高辅助技能列表页。</summary>
     public string NobleSupportSource { get; }
 
+    /// <summary>数据来源：触媒技能列表页。</summary>
+    public string ActivationMediumSource { get; }
+
     /// <summary>抓取日期（yyyy-MM-dd）。</summary>
     public string FetchedAt { get; }
 
@@ -107,6 +117,8 @@ public sealed class SkillDatabase
     public int SupportCount => _support.Count;
 
     public int PassiveCount => _passive.Count;
+
+    public int ActivationMediumCount => _activationMedium.Count;
 
     /// <summary>按 id 查找技能（三类之间全局唯一）；找不到返回 null。</summary>
     public Skill? Find(string id) => id is not null && _byId.TryGetValue(id, out Skill? skill) ? skill : null;
@@ -142,10 +154,14 @@ public sealed class SkillDatabase
             throw new InvalidDataException("技能数据格式不正确：必须同时包含 active / support / passive 三个数组。");
         }
 
-        var skills = new List<Skill>(payload.Active.Count + payload.Support.Count + payload.Passive.Count);
+        var skills = new List<Skill>(payload.Active.Count + payload.Support.Count + payload.Passive.Count + (payload.ActivationMedium?.Count ?? 0));
         skills.AddRange(BuildSkills(payload.Active, SkillKind.Active));
         skills.AddRange(BuildSkills(payload.Support, SkillKind.Support));
         skills.AddRange(BuildSkills(payload.Passive, SkillKind.Passive));
+        if (payload.ActivationMedium is not null)
+        {
+            skills.AddRange(BuildSkills(payload.ActivationMedium, SkillKind.Support));
+        }
 
         SourcesDto sources = payload.Sources ?? new SourcesDto();
         return new SkillDatabase(
@@ -155,6 +171,7 @@ public sealed class SkillDatabase
             sources.Passive ?? string.Empty,
             sources.Magnificent ?? string.Empty,
             sources.Noble ?? string.Empty,
+            sources.ActivationMedium ?? string.Empty,
             payload.FetchedAt ?? string.Empty,
             payload.Note ?? string.Empty);
     }
@@ -262,6 +279,8 @@ public sealed class SkillDatabase
         public List<SkillDto>? Support { get; set; }
 
         public List<SkillDto>? Passive { get; set; }
+
+        public List<SkillDto>? ActivationMedium { get; set; }
     }
 
     private sealed class SourcesDto
@@ -275,6 +294,8 @@ public sealed class SkillDatabase
         public string? Magnificent { get; set; }
 
         public string? Noble { get; set; }
+
+        public string? ActivationMedium { get; set; }
     }
 
     private sealed class SkillDto

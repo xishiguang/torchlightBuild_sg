@@ -537,6 +537,44 @@ public sealed class EquipmentInstance
     /// <summary>是否渴瘾装备。</summary>
     public bool IsVorax => VoraxLimb is not null;
 
+    private TowerSequenceAffixDefinition? _towerSequenceAffix;
+    private BlendingRitualAffixDefinition? _blendingRitualAffix;
+
+    /// <summary>腰带调香词缀（仅腰带可选一条，不占前缀 / 后缀槽）。</summary>
+    public BlendingRitualAffixDefinition? BlendingRitualAffix => _blendingRitualAffix;
+
+    /// <summary>选择 / 更换 / 清空腰带调香词缀（仅腰带）。</summary>
+    public bool SetBlendingRitualAffix(BlendingRitualAffixDefinition? affix)
+    {
+        if (Definition.Category != EquipmentCategory.Belt) return false;
+        _blendingRitualAffix = affix;
+        return true;
+    }
+
+    /// <summary>清空腰带调香词缀。</summary>
+    public bool ClearBlendingRitualAffix() => SetBlendingRitualAffix(null);
+
+    /// <summary>武器高塔序列词缀（仅武器可选一条，按武器类型过滤；不占前缀 / 后缀槽）。</summary>
+    public TowerSequenceAffixDefinition? TowerSequenceAffix => _towerSequenceAffix;
+
+    /// <summary>选择 / 更换 / 清空武器的局塔序列词缀（仅武器且词缀来源包含当前武器类型）。</summary>
+    public bool SetTowerSequenceAffix(TowerSequenceAffixDefinition? affix)
+    {
+        if (!EquipmentLoadout.IsWeaponCategory(Definition.Category)) return false;
+        if (affix is null)
+        {
+            _towerSequenceAffix = null;
+            return true;
+        }
+
+        if (!affix.Sources.Contains(Definition.Name, StringComparer.Ordinal)) return false;
+        _towerSequenceAffix = affix;
+        return true;
+    }
+
+    /// <summary>清空武器高塔序列词缀。</summary>
+    public bool ClearTowerSequenceAffix() => SetTowerSequenceAffix(null);
+
     /// <summary>已选的缝合传奇装备（仅渴瘾装备可选一件；其真实词缀可加入前 / 后缀槽）。</summary>
     public LegendaryEquipmentDefinition? StitchedLegendary { get; private set; }
 
@@ -985,6 +1023,8 @@ public sealed class EquipmentInstance
         ItemLevel = other.ItemLevel;
         Rarity = other.Rarity;
         _remarkName = other._remarkName;
+        _towerSequenceAffix = other._towerSequenceAffix;
+        _blendingRitualAffix = other._blendingRitualAffix;
         if (IsVorax)
         {
             ValidateStitchedLegendary(VoraxLimb, other.StitchedLegendary, other.StitchedLegendaryTier);

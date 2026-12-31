@@ -30,7 +30,7 @@ ROOT = TOOL_DIR.parent.parent
 DEFAULT_REPORT = TOOL_DIR / "out" / "current_report.json"
 EXEMPT_PATH = ROOT / "docs" / "词缀库" / "无需实现.json"
 STATUS_DOC_PATH = ROOT / "docs" / "词缀库" / "词缀实现状态.md"
-UNIMPL_DOC_PATH = ROOT / "未实现词缀清单.md"
+UNIMPL_DOC_PATH = ROOT / "docs" / "未实现词缀清单.md"
 CATEGORY_MAP_PATH = TOOL_DIR / "category_map.json"
 TEMPLATES_DIR = TOOL_DIR / "templates"
 
@@ -101,6 +101,57 @@ def load_exemptions(report_ids: set[str]) -> dict[str, dict]:
     return result
 
 
+def part_of(category: str) -> str:
+    return (category or "").split(" · ", 1)[0].strip()
+
+
+def suffix_of(category: str) -> str:
+    parts = (category or "").split(" · ", 1)
+    return parts[1].strip() if len(parts) > 1 else ""
+
+
+def merge_by_name(items: list[dict]) -> list[list[dict]]:
+    """同一来源库内按名称合并（典型场景：力量/敏捷/智慧同部位的同名词缀）。
+
+    仅合并显示行，不改动统计口径：调用方仍按原始条目数统计。
+    """
+    groups: dict[str, list[dict]] = collections.OrderedDict()
+    for e in items:
+        groups.setdefault(e["Name"], []).append(e)
+    return list(groups.values())
+
+
+def merged_row(n: int, grp: list[dict]) -> str:
+    first = grp[0]
+    ids = "<br>".join(f"`{e['Id']}`" for e in grp)
+    cats = list(dict.fromkeys(cell(e["Category"]) for e in grp if cell(e["Category"])))
+    parts = list(dict.fromkeys(part_of(e["Category"]) for e in grp if part_of(e["Category"])))
+    suffixes = list(dict.fromkeys(suffix_of(e["Category"]) for e in grp if suffix_of(e["Category"])))
+    if len(suffixes) <= 1:
+        cat_text = " / ".join(parts) if parts else cell(first["Category"])
+        if suffixes:
+            cat_text += " · " + suffixes[0]
+    else:
+        cat_text = "<br>".join(cats)
+    tiers = "<br>".join(dict.fromkeys(cell(e["TierText"]) for e in grp))
+    distinct_texts = list(dict.fromkeys(cell(e["EffectText"]) for e in grp))
+    if len(distinct_texts) == 1:
+        texts = distinct_texts[0]
+    else:
+        # 不同部位的同名词缀数值不同时，按「部位：文本」逐组展示，避免丢失对应关系
+        by_text: dict[str, list[str]] = collections.OrderedDict()
+        for e in grp:
+            by_text.setdefault(cell(e["EffectText"]), []).append(part_of(e["Category"]) or cell(e["Category"]))
+        texts = "<br>".join(
+            f"{' / '.join(list(dict.fromkeys(ps)))}：{txt}" for txt, ps in by_text.items()
+        )
+    merge_note = f"{len(grp)} 条" + (f"（{len(parts)} 个部位）" if len(parts) > 1 else "")
+    return (
+        f"| {n} | {ids} | {cell(first['Name'])} | {cell(cat_text)} | {merge_note} "
+        f"| {tiers} | {texts} | {first['_cat']} |"
+    )
+
+
 def fallback_category(entry: dict) -> str:
     text = entry.get("EffectText", "") + " " + entry.get("Name", "")
     rules = [
@@ -143,7 +194,7 @@ def build_status_doc(entries: list[dict], exempt: dict[str, dict], today: str, c
     lines.append(
         "> 指定某条词缀「无需实现」：只向 `docs/词缀库/无需实现.json` 追加条目（`id` / `reason` / `added_at`），然后重跑生成器；不要手改本文件。  "
     )
-    lines.append("> 判定口径详见 `未实现词缀清单.md` 第一节；同源生成的未实现清单（仅「未实现」类）见根目录 `未实现词缀清单.md`。")
+    lines.append("> 判定口径详见 `docs/未实现词缀清单.md` 第一节；同源生成的未实现清单（仅「未实现」类）见根目录 `docs/未实现词缀清单.md`。")
     lines.append("")
 
     lines.append("## 总览")
@@ -213,7 +264,7 @@ def build_status_doc(entries: list[dict], exempt: dict[str, dict], today: str, c
     status_section(
         STATUS_UNIMPL,
         STATUS_UNIMPL,
-        "分析器在所有计算上下文中均未检测到输出变化；机制类别分布见 `未实现词缀清单.md`。",
+        "分析器在所有计算上下文中均未检测到输出变化；机制类别分布见 `docs/未实现词缀清单.md`。",
     )
     status_section(
         STATUS_EXEMPT,
@@ -317,20 +368,26 @@ def build_unimplemented_doc(
     sec3.append("")
 
     sec4: list[str] = []
-    sec4.append(f"## 四、逐库完整清单（共 {len(un)} 条）")
+    merged_groups = {lib: merge_by_name([e for e in un if e["Library"] == lib]) for lib in LIBS}
+    display_rows = sum(len(groups) for groups in merged_groups.values())
+    sec4.append(f"## 四、逐库完整清单（共 {len(un)} 条，合并显示 {display_rows} 行）")
     sec4.append("")
-    sec4.append("以下各表按词缀在 `AffixCatalogBuilder.Build`（即「词缀库」页面）中的原始顺序排列。多行词缀整行内 `<br>` 显示。")
+    sec4.append(
+        "以下各表按词缀在 `AffixCatalogBuilder.Build`（即「词缀库」页面）中的原始顺序排列；"
+        "**同名词缀但不同部位（如力量 / 敏捷 / 智慧同部位）合并为一行显示**，保留全部词条 ID、部位与词缀文本，"
+        "「合并条数」列标明该行对应的原始条目数。合并仅影响显示，**第二、三节及全部统计数量仍按原始条目数计算（共 "
+        f"{len(un)} 条）**。多行词缀整行内 `<br>` 显示。"
+    )
     sec4.append("")
     for idx, lib in enumerate(LIBS, start=1):
+        groups = merged_groups[lib]
         items = [e for e in un if e["Library"] == lib]
-        sec4.append(f"### 4.{idx} {lib}（{len(items)} 条）")
+        sec4.append(f"### 4.{idx} {lib}（{len(items)} 条，合并显示 {len(groups)} 行）")
         sec4.append("")
-        sec4.append("| # | 词条 ID | 名称 | 来源分类 | 档位 | 词缀文本 | 主要类别 |")
-        sec4.append("| ---: | --- | --- | --- | --- | --- | --- |")
-        for n, e in enumerate(items, start=1):
-            sec4.append(
-                f"| {n} | `{e['Id']}` | {cell(e['Name'])} | {cell(e['Category'])} | {cell(e['TierText'])} | {cell(e['EffectText'])} | {e['_cat']} |"
-            )
+        sec4.append("| # | 词条 ID | 名称 | 来源分类 | 合并条数 | 档位 | 词缀文本 | 主要类别 |")
+        sec4.append("| ---: | --- | --- | --- | --- | --- | --- | --- |")
+        for n, grp in enumerate(groups, start=1):
+            sec4.append(merged_row(n, grp))
         sec4.append("")
 
     doc = (

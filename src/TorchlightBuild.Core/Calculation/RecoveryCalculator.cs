@@ -80,6 +80,10 @@ public static class RecoveryCalculator
         @"额外\s*" + NumAlternation + @"\s*%\s*护盾充能间隔",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
+    private static readonly Regex ElixirEffectAffixRegex = new(
+        @"(?<extra>额外\s*)?(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*%\s*灵药技能效果",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
     private static readonly Regex ElixirRegenRegex = new(
         @"在?\s*(?<sec>\d+(?:\.\d+)?)\s*秒内回复\s*" + NumAlternation + @"\s*(?<pct>%?)\s*(?<target>最大生命和最大魔力|生命和魔力|最大生命|最大魔力|生命|魔力)",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
@@ -481,6 +485,31 @@ public static class RecoveryCalculator
         {
             elixirFactor *= 1.60;
         }
+
+        // 通用「灵药技能效果」词缀（对症下药的条件额外效果已在上方单独处理，此处跳过避免重复）。
+        double elixirNormalPct = 0;
+        double elixirExtraFactor = 1.0;
+        foreach (BuildAffixGroup group in affixList.Groups)
+        {
+            if (BuildAffixListBuilder.IsHeroTraitGroup(group)) continue;
+            foreach (BuildAffixLine line in group.Lines)
+            {
+                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.Text)) continue;
+                if (!line.Text.Contains("灵药技能效果", StringComparison.Ordinal)) continue;
+                if (line.Text.Contains("受到不超过 2 个灵药技能影响时", StringComparison.Ordinal)) continue;
+                int mult = PointsMultiplier(line.TierBadge);
+                foreach (Match m in ElixirEffectAffixRegex.Matches(line.Text))
+                {
+                    string raw = m.Groups["hi"].Success ? m.Groups["hi"].Value : m.Groups["num"].Value;
+                    if (!double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) || v == 0) continue;
+                    if (m.Groups["outer"].Value == "-" && v > 0) v = -v;
+                    bool isExtra = m.Groups["extra"].Success || ExtraKeywordMatcher.IsExtra(line.Text, m);
+                    if (isExtra) elixirExtraFactor *= Math.Max(0, 1 + v * mult / 100.0);
+                    else elixirNormalPct += v * mult;
+                }
+            }
+        }
+        elixirFactor *= Math.Max(0, 1 + elixirNormalPct / 100.0) * elixirExtraFactor;
         if (heroTraits?.IsSage == true)
         {
             elixirFactor += SageTraitCalculator.CalculateFromSnapshot(heroTraits).ElixirEffectBonusPercent / 100.0;
@@ -574,6 +603,13 @@ public static class RecoveryCalculator
             : GameConstants.MinRegainIntervalSeconds / GameConstants.RegainIntervalSeconds;
         double effectiveFactor = Math.Max(minFactor, factor);
         return Math.Max(GameConstants.MinRegainIntervalSeconds, GameConstants.RegainIntervalSeconds * effectiveFactor);
+    }
+
+    private static int PointsMultiplier(string tierBadge)
+    {
+        if (string.IsNullOrEmpty(tierBadge)) return 1;
+        Match m = Regex.Match(tierBadge, @"^\s*(?<pts>\d+)\s*/\s*\d+\s*点");
+        return m.Success && int.TryParse(m.Groups["pts"].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int pts) && pts > 0 ? pts : 1;
     }
 
     private static double ResolveSpeedFactor(double normalPercent, double extraFactor)

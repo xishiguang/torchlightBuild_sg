@@ -22,6 +22,14 @@ public static class CoreTalentRules
         @"对非物理伤害[，,]\s*(?:(?<outer>[+-])\s*)?" + NumToken + @"\s*%\s*护甲有效率",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
+    private static readonly Regex FortitudeCapRegex = new(
+        @"(?:(?<outer>[+-])\s*)?" + NumToken + @"\s*强硬层数上限",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    private static readonly Regex ExtraFortitudeRegex = new(
+        @"额外拥有\s*" + NumToken + @"\s*层强硬",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
     private static readonly Regex DeflectionCapRegex = new(
         @"(?:(?<outer>[+-])\s*)?" + NumToken + @"\s*偏斜层数上限",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
@@ -137,6 +145,45 @@ public static class CoreTalentRules
         }
 
         return Math.Clamp(DeflectionBaseMaxStacks + (int)Math.Round(bonus, MidpointRounding.AwayFromZero), 0, GameConstants.DeflectionAbsoluteMaxStacks);
+    }
+
+    /// <summary>强硬层数上限 = 基础 3 + Σ「+N 强硬层数上限」。</summary>
+    public static int FortitudeMaxStacks(BuildAffixList? list)
+    {
+        double bonus = 0;
+        if (list is not null)
+        {
+            AffixStatCalculator.SegmentItem[] segments = AffixStatCalculator.MaterializeSegments(list);
+            foreach (AffixStatCalculator.SegmentItem item in segments)
+            {
+                if (!item.Segment.Contains("强硬层数上限", StringComparison.Ordinal)) continue;
+                foreach (Match m in FortitudeCapRegex.Matches(item.Segment))
+                {
+                    if (!TryReadValue(m, out double value) || value == 0) continue;
+                    bonus += value * item.Mult * item.StackScale;
+                }
+            }
+        }
+        return Math.Max(0, GameConstants.FortitudeBaseMaxStacks + (int)Math.Round(bonus, MidpointRounding.AwayFromZero));
+    }
+
+    /// <summary>「额外拥有 N 层强硬」：直接获得额外强硬层数（受层数上限约束）。</summary>
+    public static int ExtraFortitudeStacks(BuildAffixList? list)
+    {
+        double bonus = 0;
+        if (list is not null)
+        {
+            foreach (AffixStatCalculator.SegmentItem item in AffixStatCalculator.MaterializeSegments(list))
+            {
+                if (!item.Segment.Contains("层强硬", StringComparison.Ordinal)) continue;
+                foreach (Match m in ExtraFortitudeRegex.Matches(item.Segment))
+                {
+                    if (!TryReadValue(m, out double value) || value == 0) continue;
+                    bonus += value * item.Mult * item.StackScale;
+                }
+            }
+        }
+        return Math.Max(0, (int)Math.Round(bonus, MidpointRounding.AwayFromZero));
     }
 
     private static bool TryReadValue(Match match, out double value)

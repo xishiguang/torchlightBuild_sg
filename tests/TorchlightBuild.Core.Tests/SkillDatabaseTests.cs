@@ -14,19 +14,22 @@ public class SkillDatabaseTests
     [Fact]
     public void Embedded_Counts_AreExpected()
     {
-        Assert.Equal(737, Db.Count);
+        Assert.Equal(766, Db.Count);
         Assert.Equal(214, Db.ActiveCount);
         Assert.Equal(468, Db.SupportCount);
         Assert.Equal(55, Db.PassiveCount);
+        Assert.Equal(29, Db.ActivationMediumCount);
         Assert.Equal(214, Db.ActiveSkills.Count);
         Assert.Equal(468, Db.SupportSkills.Count);
         Assert.Equal(55, Db.PassiveSkills.Count);
+        Assert.Equal(29, Db.ActivationMediumSkills.Count);
+        Assert.Equal(29, Db.ActivationMediumSkills.Count(s => s.SupportType == SkillSupportType.ActivationMedium));
         Assert.Equal(155, Db.SupportSkills.Count(s => s.SupportType == SkillSupportType.Normal));
         Assert.Equal(148, Db.SupportSkills.Count(s => s.SupportType == SkillSupportType.Magnificent));
         Assert.Equal(165, Db.SupportSkills.Count(s => s.SupportType == SkillSupportType.Noble));
         Assert.Equal(
             Db.Count,
-            Db.ActiveSkills.Count + Db.SupportSkills.Count + Db.PassiveSkills.Count);
+            Db.ActiveSkills.Count + Db.SupportSkills.Count + Db.PassiveSkills.Count + Db.ActivationMediumSkills.Count);
         Assert.Equal(Db.Count, Db.AllSkills.Select(s => s.Id).Distinct().Count());
     }
 
@@ -38,6 +41,7 @@ public class SkillDatabaseTests
         Assert.Equal("https://tlidb.com/cn/Passive_Skill", Db.PassiveSource);
         Assert.Equal("https://tlidb.com/cn/Magnificent_Support_Skill", Db.MagnificentSupportSource);
         Assert.Equal("https://tlidb.com/cn/Noble_Support_Skill", Db.NobleSupportSource);
+        Assert.Equal("https://tlidb.com/cn/Activation_Medium_Skill", Db.ActivationMediumSource);
         Assert.NotEmpty(Db.FetchedAt);
         Assert.NotEmpty(Db.Note);
     }
@@ -107,7 +111,7 @@ public class SkillDatabaseTests
         IReadOnlyList<Skill> passives = Db.FindByTag("被动");
 
         Assert.Equal(Db.ActiveCount, actives.Count);
-        Assert.Equal(Db.SupportCount, supports.Count);
+        Assert.Equal(Db.SupportCount + Db.ActivationMediumCount, supports.Count);
         Assert.Equal(Db.PassiveCount, passives.Count);
         Assert.All(actives, s => Assert.Equal(SkillKind.Active, s.Kind));
         Assert.All(supports, s => Assert.Equal(SkillKind.Support, s.Kind));
@@ -326,7 +330,8 @@ public class SkillDatabaseTests
     public void FindByTag_ReturnsAllMatchingSkillsInLibraryOrder()
     {
         Assert.Equal(214, Db.FindByTag("主动").Count);
-        Assert.Equal(468, Db.FindByTag("辅助").Count);
+        Assert.Equal(497, Db.FindByTag("辅助").Count);
+        Assert.Equal(29, Db.FindByTag("触媒").Count);
         Assert.Equal(55, Db.FindByTag("被动").Count);
         Assert.Equal(147, Db.FindByTag("法术").Count);
         Assert.Equal(31, Db.FindByTag("召唤").Count);

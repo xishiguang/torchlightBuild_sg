@@ -160,6 +160,12 @@ var contexts = new List<Ctx>
     Ctx.Make("p2-summon-machine-guard", summonSkill, "装备", "武器1", localItem, "T1", w: wPhys, bl: blessings4, calcMode: DamageCalcMode.Summon),
     Ctx.Make("p2-summon-fire-magus", fireMagus, "装备", "武器1", localItem, "T1", w: wPhys, bl: blessings4, calcMode: DamageCalcMode.Summon),
     Ctx.Make("p2-summon-fire-magus-status-all", fireMagus, "装备", "武器1", localItem, "T1", w: wPhys, statuses: allStatuses, bl: blessings4, calcMode: DamageCalcMode.Summon),
+    Ctx.Make("p2-ailment-chance-conversion", chromatic, "天赋", "核心天赋", "测试天赋", "24 门槛", w: wFire,
+        extraLines: new[] { "+50% 点燃几率", "+50% 凋零几率", "+50% 创伤几率" }),
+    Ctx.Make("p2-summon-frost-magus", Req("Summon_Frost_Magus"), "装备", "武器1", localItem, "T1", w: wPhys, bl: blessings4, calcMode: DamageCalcMode.Summon),
+    Ctx.Make("p2-summon-thunder-magus", Req("Summon_Thunder_Magus"), "装备", "武器1", localItem, "T1", w: wPhys, bl: blessings4, calcMode: DamageCalcMode.Summon),
+    Ctx.Make("p2-summon-erosion-magus", Req("Summon_Erosion_Magus"), "装备", "武器1", localItem, "T1", w: wPhys, bl: blessings4, calcMode: DamageCalcMode.Summon),
+    Ctx.Make("p2-summon-rock-magus", Req("Summon_Rock_Magus"), "装备", "武器1", localItem, "T1", w: wPhys, bl: blessings4, calcMode: DamageCalcMode.Summon),
     // 免疫专项：携带 +100% 腐蚀抗性，使「每有 1% 有效腐蚀抗性，+1% 几率避免元素异常状态」等抗性换算词缀可被检测。
     Ctx.Make("p2-immunity-erosion-res", chromatic, "装备", "武器1", localItem, "T1", w: wFire,
         extraLines: new[] { "+100% 腐蚀抗性" }),
@@ -188,12 +194,35 @@ var contexts = new List<Ctx>
         extraLines: new[] { "对被诅咒的敌人，+30% 伤害" }),
     Ctx.Make("p1-gale-wind", chromatic, "装备", "武器1", localItem, "T1", w: wFire,
         extraLines: new[] { "+50% 投射物速度" }),
+    Ctx.Make("p1-combo-skill", db.ActiveSkills.First(s => s.HasTag("连携")), "装备", "武器1", localItem, "T1", w: wPhys),
+    Ctx.Make("p2-recent-summon-skill", fireMagus, "装备", "武器1", localItem, "T1", w: wPhys, bl: blessings4,
+        calcMode: DamageCalcMode.Summon, recentIntelligentConstructSkillCast: true, recentMagusSkillCast: true),
+    Ctx.Make("p2-summon-dominance", fireMagus, "装备", "武器1", localItem, "T1", w: wPhys, bl: blessings4,
+        calcMode: DamageCalcMode.Summon, dominance: 10),
+    Ctx.Make("p2-mana-seal-magus", fireMagus, "装备", "武器1", localItem, "T1", w: wPhys, bl: blessings4,
+        calcMode: DamageCalcMode.Summon,
+        passiveSkills: new[] { new PassiveSkillReservationInput("Summon_Fire_Magus", 20, Array.Empty<(string, int)>()) }),
+    Ctx.Make("p2-mana-seal-passives", fireSpell, "装备", "武器1", localItem, "T1", w: wPhys,
+        passiveSkills: new[]
+        {
+            new PassiveSkillReservationInput("Steadfast", 20, Array.Empty<(string, int)>()),
+            new PassiveSkillReservationInput("Nimbleness", 20, Array.Empty<(string, int)>()),
+            new PassiveSkillReservationInput("Energy_Fortress", 20, Array.Empty<(string, int)>()),
+            new PassiveSkillReservationInput("Thunder_Focus", 20, Array.Empty<(string, int)>()),
+        }),
+    Ctx.Make("p2-fortitude", fireSpell, "装备", "武器1", localItem, "T1", w: wPhys,
+        hasFortitude: true, fortitudeStacks: 3),
+    Ctx.Make("p1-focus-skill", Req("Acuteness_Focus"), "装备", "武器1", localItem, "T1", w: wPhys),
+    Ctx.Make("p1-core-spell-hit", chromatic, "技能", "主动", "技能", "Lv.20", w: wFire,
+        extraLines: new[] { "使用核心法术技能时，+(5-8)% 几率额外触发一次" }),
+    Ctx.Make("p2-evasion-spell", chromatic, "装备", "胸甲", "测试胸甲", "T1", w: wFire,
+        extraLines: new[] { "+5000 闪避值" }),
     Ctx.Make("p2-armor", chromatic, "装备", "武器1", localItem, "T1", w: wFire,
         extraLines: new[] { "+5000 护甲值" }),
 };
 
 // 标签技能等级：防护 / 激发 / 贯注 / 魔灵 / 灵药 / 战吼 / 哨卫 / 智械 / 被动（+N XX技能等级 类词缀）
-foreach (string levelTag in new[] { "防护", "激发", "贯注", "魔灵", "灵药", "战吼", "哨卫", "智械", "被动" })
+foreach (string levelTag in new[] { "防护", "激发", "贯注", "魔灵", "灵药", "战吼", "回复", "位移", "哨卫", "智械", "被动" })
 {
     Skill? tagSkill = db.ActiveSkills.FirstOrDefault(s => s.HasTag(levelTag))
         ?? db.PassiveSkills.FirstOrDefault(s => s.HasTag(levelTag))
@@ -362,7 +391,11 @@ sealed record Ctx(
     IReadOnlyList<BuildAffixGroup>? ExtraGroups = null,
     double RecentManaConsumed = 0, double SealedMana = 0, double SealedLife = 0,
     bool HasBond = false, int BondStacks = 0,
-    IReadOnlyList<ElixirRegenSkillSnapshot>? ElixirSkills = null)
+    bool RecentIntelligentConstructSkillCast = false, bool RecentMagusSkillCast = false,
+    IReadOnlyList<ElixirRegenSkillSnapshot>? ElixirSkills = null,
+    double Dominance = 0,
+    IReadOnlyList<PassiveSkillReservationInput>? PassiveSkills = null,
+    bool HasFortitude = false, int FortitudeStacks = 0)
 {
     private static readonly JsonSerializerOptions Opt = new();
 
@@ -375,8 +408,12 @@ sealed record Ctx(
         IReadOnlyList<BuildAffixGroup>? extraGroups = null,
         double recentManaConsumed = 0, double sealedMana = 0, double sealedLife = 0,
         bool hasBond = false, int bondStacks = 0,
-        IReadOnlyList<ElixirRegenSkillSnapshot>? elixirSkills = null)
-        => new(name, sk, 20, row, w, ow, hero, bl, armor, res, mode, frost, para, paraStacks, lucky, superLucky, special, stationary, near, hasCurse, tab, badge, item, tier, supports, statuses, calcMode, extraLines, extraGroups, recentManaConsumed, sealedMana, sealedLife, hasBond, bondStacks, elixirSkills);
+        bool recentIntelligentConstructSkillCast = false, bool recentMagusSkillCast = false,
+        IReadOnlyList<ElixirRegenSkillSnapshot>? elixirSkills = null,
+        double dominance = 0,
+        IReadOnlyList<PassiveSkillReservationInput>? passiveSkills = null,
+        bool hasFortitude = false, int fortitudeStacks = 0)
+        => new(name, sk, 20, row, w, ow, hero, bl, armor, res, mode, frost, para, paraStacks, lucky, superLucky, special, stationary, near, hasCurse, tab, badge, item, tier, supports, statuses, calcMode, extraLines, extraGroups, recentManaConsumed, sealedMana, sealedLife, hasBond, bondStacks, recentIntelligentConstructSkillCast, recentMagusSkillCast, elixirSkills, dominance, passiveSkills, hasFortitude, fortitudeStacks);
 
     public string Compute(BuildAffixList list)
     {
@@ -407,7 +444,13 @@ sealed record Ctx(
             SealedLife: SealedLife,
             HasBond: HasBond,
             BondStacks: BondStacks,
-            ElixirSkills: ElixirSkills));
+            RecentIntelligentConstructSkillCast: RecentIntelligentConstructSkillCast,
+            RecentMagusSkillCast: RecentMagusSkillCast,
+            ElixirSkills: ElixirSkills,
+            Dominance: Dominance,
+            PassiveSkills: PassiveSkills,
+            HasFortitude: HasFortitude,
+            FortitudeStacks: FortitudeStacks));
         return JsonSerializer.Serialize(new
         {
             R = r with { AffixList = BuildAffixList.Empty },

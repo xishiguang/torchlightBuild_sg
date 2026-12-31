@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.RegularExpressions;
 using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Items;
@@ -91,7 +91,7 @@ public static class ShieldCalculator
 
     // 匹配「+180 最大护盾」「+50 该装备护盾」「+(10-16)% 最大护盾」「+8% 最大生命和最大护盾」「+20% 防御值」等。
     private static readonly Regex ShieldBonusPattern = new(
-        @"(?:(?<outer>[+-])\s*)?(?:\(\s*(?<lo>[+-]?\d+(?:\.\d+)?)\s*[-~]\s*(?<hi>[+-]?\d+(?:\.\d+)?)\s*\)|(?<num>[+-]?\d+(?:\.\d+)?))\s*(?<pct>%?)\s*(?<label>(?:最大生命(?:和|、最大魔力和|、))?最大护盾(?!值)|该装备护盾(?!值)|防御值(?![\u4e00-\u9fff]))",
+        @"(?:(?<outer>[+-])\s*)?(?:\(\s*(?<lo>[+-]?\d+(?:\.\d+)?)\s*[-~–—]\s*(?<hi>[+-]?\d+(?:\.\d+)?)\s*\)|(?<num>[+-]?\d+(?:\.\d+)?))\s*(?<pct>%?)\s*(?<label>(?:最大生命(?:和|、最大魔力和|、))?最大护盾(?!值)|该装备护盾(?!值)|防御值(?![\u4e00-\u9fff]))",
         RegexOptions.Compiled | RegexOptions.CultureInvariant,
         TimeSpan.FromSeconds(1));
 
@@ -106,12 +106,24 @@ public static class ShieldCalculator
         BuildAffixList list = BuildAffixListBuilder.Build(state);
         BlessingSnapshot blessings = BlessingSnapshot.Capture(state);
         HeroTraitEffects traits = HeroTraitEffectBuilder.Build(HeroTraitSnapshot.Capture(state), list, blessings);
-        return Calculate(state.Level, list, traits, state.RecentManaConsumed, state.SealedMana, state.SealedLife);
+        double maxMana = ManaCalculator.Calculate(state.Level, list, state.Intelligence).MaxMana;
+        double maxLife = LifeCalculator.Calculate(state.Level, list, traits, state.Strength).MaxLife;
+        return Calculate(state.Level, list, traits, state.RecentManaConsumed, state.SealedMana, state.SealedLife, state.Intelligence, maxMana, maxLife);
     }
+
+    private const string NumAlternation = @"(?:\(\s*(?<lo>\d+(?:\.\d+)?)\s*[-~–—]\s*(?<hi>\d+(?:\.\d+)?)\s*\)|(?<num>\d+(?:\.\d+)?))";
+    private static readonly Regex ManaPercentShieldRegex = new(
+        @"附加\s*(?<pct>" + NumAlternation + @")\s*%\s*最大(?<source>魔力|生命)的护盾(?:[，,]\s*上限\s*(?<cap>" + NumAlternation + @"))?",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+
+    private static readonly Regex ShieldPerIntelligencePattern = new(
+        @"每\s*(?<step>\d+(?:\.\d+)?)\s*点智慧\s*[，,]?\s*\+?\s*(?<gain>\d+(?:\.\d+)?)\s*点?最大护盾",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
     public static ShieldCalculationResult Calculate(
         int level, BuildAffixList affixList, HeroTraitEffects? traitEffects = null,
-        double recentManaConsumed = 0, double sealedMana = 0, double sealedLife = 0)
+        double recentManaConsumed = 0, double sealedMana = 0, double sealedLife = 0, double intelligence = 0, double maxMana = 0,
+        double maxLife = 0)
     {
         ArgumentNullException.ThrowIfNull(affixList);
 
@@ -146,6 +158,7 @@ public static class ShieldCalculator
                         continue;
                     }
 
+                    if (ShieldPerIntelligencePattern.IsMatch(segment)) continue;
                     foreach (Match match in ShieldBonusPattern.Matches(segment))
                     {
                         if (!IsBonusMatch(segment, match, out double value, out bool isPercent))
@@ -232,6 +245,72 @@ public static class ShieldCalculator
             }
         }
 
+        // 「每 N 点智慧，+X 最大护盾」：按最终智慧向下取整折算固定护盾。
+        if (intelligence > 0)
+        {
+            foreach (BuildAffixGroup group in affixList.Groups)
+            {
+                if (BuildAffixListBuilder.IsHeroTraitGroup(group)) continue;
+                foreach (BuildAffixLine line in group.Lines)
+                {
+                    if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.Text)) continue;
+                    int multiplier = PointsMultiplier(line.TierBadge);
+                    foreach (string raw in line.Text.Split('\n'))
+                    {
+                        foreach (Match m in ShieldPerIntelligencePattern.Matches(raw.Trim()))
+                        {
+                            if (!double.TryParse(m.Groups["step"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double step)
+                                || !double.TryParse(m.Groups["gain"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double gain)
+                                || step <= 0 || gain <= 0) continue;
+                            double value = Math.Floor(intelligence / step) * gain;
+                            if (value <= 0) continue;
+                            contributions.Add(new ShieldAffixContribution(
+                                group.SourceTab, group.ItemTitle, group.SourceBadge, line.SlotLabel, line.TierBadge,
+                                line.Name, line.Text, ShieldAffixKind.Flat, value, multiplier));
+                        }
+                    }
+                }
+            }
+        }
+
+        // 「附加 X% 最大魔力 / 最大生命的护盾」：按对应资源池折算基础护盾，支持「上限 N」封顶。
+        if (maxMana > 0 || maxLife > 0)
+        {
+            foreach (BuildAffixGroup group in affixList.Groups)
+            {
+                if (BuildAffixListBuilder.IsHeroTraitGroup(group)) continue;
+                foreach (BuildAffixLine line in group.Lines)
+                {
+                    if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.Text)) continue;
+                    if (!line.Text.Contains("的护盾", StringComparison.Ordinal)) continue;
+                    if (line.Text.Contains("召唤物", StringComparison.Ordinal)) continue;
+                    int multiplier = PointsMultiplier(line.TierBadge);
+                    foreach (string raw in line.Text.Split('\n'))
+                    {
+                        foreach (Match m in ManaPercentShieldRegex.Matches(raw.Trim()))
+                        {
+                            double pct = ParseRangeUpper(m.Groups["pct"].Value);
+                            if (pct <= 0) continue;
+                            bool isLife = m.Groups["source"].Value == "生命";
+                            double pool = isLife ? maxLife : maxMana;
+                            if (pool <= 0) continue;
+                            double bonus = pool * pct * multiplier / 100.0;
+                            if (m.Groups["cap"].Success)
+                            {
+                                double cap = ParseRangeUpper(m.Groups["cap"].Value);
+                                if (cap > 0) bonus = Math.Min(bonus, cap);
+                            }
+                            if (bonus <= 0) continue;
+                            contributions.Add(new ShieldAffixContribution(
+                                group.SourceTab, group.ItemTitle, group.SourceBadge, line.SlotLabel, line.TierBadge,
+                                line.Name, line.Text, ShieldAffixKind.Flat, bonus, 1,
+                                isLife ? "最大生命护盾" : "最大魔力护盾"));
+                        }
+                    }
+                }
+            }
+        }
+
         // 核心天赋「养精蓄锐」：最近每消耗 50 魔力，附加 1 点最大护盾。
         if (CoreTalentRules.HasCoreTalent(affixList, "养精蓄锐") && recentManaConsumed > 0)
         {
@@ -299,6 +378,21 @@ public static class ShieldCalculator
 
         return new ShieldCalculationResult(level, BaseShieldValue, flatTotal, percentTotal, maxShield, contributions, equipmentShieldTotal, extraFactor);
     }
+
+    private static double ParseRangeUpper(string token)
+    {
+        string s = token.Trim();
+        if (s.StartsWith('(') && s.Contains('-'))
+        {
+            string inner = s.Trim('(', ')');
+            string[] parts = inner.Split(new[] { '-', '~', '–', '—' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 2) return ParseDouble(parts[1]);
+        }
+        return ParseDouble(s);
+    }
+
+    private static double ParseDouble(string text)
+        => double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) ? v : 0;
 
     private static string Num(double value)
         => (Math.Abs(value) < 1e-9 ? 0 : value).ToString("0.##", CultureInfo.InvariantCulture);

@@ -1702,6 +1702,24 @@ public sealed class DivinitySlatesViewModel : ObservableObject
             return;
         }
 
+        // 同一块神格石板内不允许出现两条相同词缀（参考装备词缀重复校验）。
+        List<DivinityAffixChoiceViewModel?> sameSlateSelections = GetSelections(_editingPlacement.InstanceId);
+        int sameSlateDuplicate = 0;
+        for (int i = 0; i < sameSlateSelections.Count; i++)
+        {
+            if (i == _activeAffixSlot.Index) continue;
+            if (sameSlateSelections[i] is DivinityAffixChoiceViewModel existing
+                && string.Equals(existing.Id, candidate.Id, StringComparison.Ordinal))
+            {
+                sameSlateDuplicate++;
+            }
+        }
+        if (sameSlateDuplicate > 0)
+        {
+            AffixEditorMessage = $"同一块神格石板不允许出现两条相同词缀：「{candidate.Text}」已存在。";
+            return;
+        }
+
         int otherCount = CountChoice(candidate.Id, _editingPlacement.InstanceId, _activeAffixSlot.Index);
         if (candidate.Cap is int cap && otherCount >= cap)
         {

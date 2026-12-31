@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.RegularExpressions;
 using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Items;
@@ -79,7 +79,7 @@ public static class LifeCalculator
     // 匹配「+(100-120) 最大生命」「+257 最大生命」「+8% 最大生命」「(-10--1)% 最大生命」等；
     // 最大生命后不接「值」（避免最大生命值伤害），且数字与最大生命之间仅允许空格 / %（排除「+1 点最大生命」等换算描述）。
     private static readonly Regex LifeBonusPattern = new(
-        @"(?:(?<outer>[+-])\s*)?(?:\(\s*(?<lo>[+-]?\d+(?:\.\d+)?)\s*[-~]\s*(?<hi>[+-]?\d+(?:\.\d+)?)\s*\)|(?<num>[+-]?\d+(?:\.\d+)?))\s*(?<pct>%?)\s*最大生命(?!值)",
+        @"(?:(?<outer>[+-])\s*)?(?:\(\s*(?<lo>[+-]?\d+(?:\.\d+)?)\s*[-~–—]\s*(?<hi>[+-]?\d+(?:\.\d+)?)\s*\)|(?<num>[+-]?\d+(?:\.\d+)?))\s*(?<pct>%?)\s*最大生命(?!值)",
         RegexOptions.Compiled | RegexOptions.CultureInvariant,
         TimeSpan.FromSeconds(1));
 
@@ -97,7 +97,11 @@ public static class LifeCalculator
         return Calculate(state.Level, list, traits);
     }
 
-    public static LifeCalculationResult Calculate(int level, BuildAffixList affixList, HeroTraitEffects? traitEffects = null)
+    private static readonly Regex LifePerStrengthPattern = new(
+        @"每\s*(?<step>\d+(?:\.\d+)?)\s*点力量\s*[，,]?\s*\+?\s*(?<gain>\d+(?:\.\d+)?)\s*点?最大生命",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+
+    public static LifeCalculationResult Calculate(int level, BuildAffixList affixList, HeroTraitEffects? traitEffects = null, double strength = 0)
     {
         ArgumentNullException.ThrowIfNull(affixList);
 
@@ -146,6 +150,19 @@ public static class LifeCalculator
                             Kind: !isPercent ? LifeAffixKind.Flat : IsExtraMatch(segment, match) ? LifeAffixKind.Extra : LifeAffixKind.Percent,
                             Value: value,
                             Multiplier: multiplier));
+                    }
+
+                    // 「每 N 点力量，+X 最大生命」：按最终力量向下取整折算固定生命
+                    foreach (Match match in LifePerStrengthPattern.Matches(segment))
+                    {
+                        if (!double.TryParse(match.Groups["step"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double step)
+                            || !double.TryParse(match.Groups["gain"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double gain)
+                            || step <= 0 || gain <= 0 || strength <= 0) continue;
+                        double value = Math.Floor(strength / step) * gain;
+                        if (value <= 0) continue;
+                        contributions.Add(new LifeAffixContribution(
+                            group.SourceTab, group.ItemTitle, group.SourceBadge, line.SlotLabel, line.TierBadge,
+                            line.Name, line.Text, LifeAffixKind.Flat, value, multiplier));
                     }
                 }
             }

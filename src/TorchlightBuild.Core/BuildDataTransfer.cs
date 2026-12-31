@@ -115,6 +115,8 @@ public static class BuildDataTransfer
                 ItemLevel = item.ItemLevel,
                 StitchedLegendaryId = item.StitchedLegendary?.Id,
                 StitchedLegendaryTier = item.StitchedLegendary is not null ? item.StitchedLegendaryTier : null,
+                TowerSequenceAffixId = item.TowerSequenceAffix?.Id,
+                BlendingRitualAffixId = item.BlendingRitualAffix?.Id,
                 RemarkName = item.RemarkName,
             };
 
@@ -632,6 +634,25 @@ public static class BuildDataTransfer
             if (instance is null)
             {
                 continue;
+            }
+
+            if (!string.IsNullOrWhiteSpace(itemDto.BlendingRitualAffixId))
+            {
+                BlendingRitualAffixDefinition? blendingAffix = BlendingRitualsDatabase.Default.Find(itemDto.BlendingRitualAffixId);
+                if (blendingAffix is not null && !instance.SetBlendingRitualAffix(blendingAffix))
+                {
+                    warnings.Add($"{instance.DefaultDisplayName} 的调香词缀「{blendingAffix.Text}」仅适用于腰带，已忽略。");
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(itemDto.TowerSequenceAffixId))
+            {
+                TowerSequenceAffixDefinition? sequenceAffix = TowerSequenceAffixDatabase.Default.AllAffixes
+                    .FirstOrDefault(a => string.Equals(a.Id, itemDto.TowerSequenceAffixId, StringComparison.Ordinal));
+                if (sequenceAffix is not null && !instance.SetTowerSequenceAffix(sequenceAffix))
+                {
+                    warnings.Add($"{instance.DefaultDisplayName} 的高塔序列词缀「{sequenceAffix.Text}」不适用于当前武器类型，已忽略。");
+                }
             }
 
             if (!string.IsNullOrWhiteSpace(itemDto.RemarkName))
@@ -1455,6 +1476,8 @@ public sealed class EquipmentItemSnapshot
     public List<string?> LegendaryEntryChoiceIds { get; set; } = new();
     public string? StitchedLegendaryId { get; set; }
     public string? StitchedLegendaryTier { get; set; }
+    public string? TowerSequenceAffixId { get; set; }
+    public string? BlendingRitualAffixId { get; set; }
     public string? RemarkName { get; set; }
     public List<EquipmentChoiceSnapshot> Affixes { get; set; } = new();
 }

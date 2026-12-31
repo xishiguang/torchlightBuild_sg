@@ -29,7 +29,8 @@ public sealed record StatusConfig(
     bool CharacterBarrier = false,
     bool MonsterIgnited = false,
     bool MonsterTrauma = false,
-    bool MonsterWithered = false)
+    bool MonsterWithered = false,
+    bool MonsterFrozen = false)
 {
     public static StatusConfig None { get; } = new();
 }
@@ -226,6 +227,12 @@ public static class StatusEffectResolver
                 "获得相当于最大生命和最大护盾之和 20% 的防御罩，吸收受到击中伤害的 50%", byLabel, "屏障吸收量", "屏障吸收比例"),
         };
 
+        if (segments.Any(s => s.Segment.Contains("敌人拥有软弱", StringComparison.Ordinal))
+            && effects.TryGetValue(StatusSnapshot.Frail, out StatusEffectValue? frailValue))
+        {
+            effects[StatusSnapshot.Frail] = frailValue with { IsActive = true };
+        }
+
         if (extraSpellAggressionEffectPercent != 0
             && effects.TryGetValue(StatusSnapshot.SpellAggression, out StatusEffectValue? spellAggression))
         {
@@ -366,10 +373,11 @@ public static class StatusEffectResolver
                 $"词缀「+N% 几率避免伤害」合计 {Num(extraAvoidDamagePercent)}%");
             notes.Add($"词缀几率避免伤害：{Num(extraAvoidDamagePercent)}%");
         }
-        double totalAvoidPct = Math.Min(100.0, Math.Max(0, blurAvoidPct) + Math.Max(0, extraAvoidDamagePercent));
+        double totalAvoidPct = Math.Min(60.0, Math.Max(0, blurAvoidPct) + Math.Max(0, extraAvoidDamagePercent));
         if (totalAvoidPct > 0)
         {
-            allTakenFactor *= Math.Max(0, 1 - totalAvoidPct / 100.0);
+            // 几率避免伤害只影响五类击中伤害，不影响持续伤害。
+            hitTakenFactor *= Math.Max(0, 1 - totalAvoidPct / 100.0);
         }
 
         if (cfg.CharacterBarrier)

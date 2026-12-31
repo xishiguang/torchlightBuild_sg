@@ -694,5 +694,425 @@
     "name": "众志成城",
     "reason": "用户指定列为无需生效（无需实现）",
     "added_at": "2026-12-30"
+  },
+  {
+    "id": "talent.Shadowmaster.n-5-0",
+    "name": "6% 几率额外造成 1 层凋零",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.dagger.corrosion.60060807",
+    "name": "(5-8)% 几率额外造成 1 层凋零",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.one-handed-axe.corrosion.60060701",
+    "name": "击败敌人 30% 几率爆炸，对半径 6 米内的敌人造成被击败的敌人最大生命 (50-100)% 的真实伤害",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.two-handed-hammer.base.1501120",
+    "name": "攻击或者法术击败敌人时 (20-25)% 几率爆炸，对半径 6 米内的敌人造成被击败的敌人最大生命 (250-300)% 的真实伤害",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.two-handed-axe.corrosion.60061301",
+    "name": "击败敌人 30% 几率爆炸，对半径 6 米内的敌人造成被击败的敌人最大生命 (50-100)% 的真实伤害",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.tin-staff.base.1501217",
+    "name": "攻击或者法术击败敌人时 (20-25)% 几率爆炸，对半径 6 米内的敌人造成被击败的敌人最大生命 (250-300)% 的真实伤害",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.bow.base.1500920",
+    "name": "攻击或者法术击败敌人时 (20-25)% 几率爆炸，对半径 6 米内的敌人造成被击败的敌人最大生命 (250-300)% 的真实伤害",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.crossbow.corrosion.60062901",
+    "name": "击败敌人 30% 几率爆炸，对半径 6 米内的敌人造成被击败的敌人最大生命 (50-100)% 的真实伤害",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.fire-cannon.base.1502820",
+    "name": "攻击或者法术击败敌人时 (20-25)% 几率爆炸，对半径 6 米内的敌人造成被击败的敌人最大生命 (250-300)% 的真实伤害",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.str-helmet.base.1507019",
+    "name": "拥有邪祟；召唤物拥有邪祟",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.dex-helmet.base.1507118",
+    "name": "拥有邪祟；召唤物拥有邪祟",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.int-helmet.base.1507218",
+    "name": "拥有邪祟；召唤物拥有邪祟",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.str-chest-armor.prefix.130600080",
+    "name": "攻击或者法术击败敌人时 (35-40)% 几率爆炸，对半径 6 米内的敌人造成被击败的敌人最大生命 (250-300)% 的真实伤害",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.dex-chest-armor.prefix.130610080",
+    "name": "攻击或者法术击败敌人时 (35-40)% 几率爆炸，对半径 6 米内的敌人造成被击败的敌人最大生命 (250-300)% 的真实伤害",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.int-chest-armor.prefix.119620080",
+    "name": "攻击或者法术击败敌人时 (35-40)% 几率爆炸，对半径 6 米内的敌人造成被击败的敌人最大生命 (250-300)% 的真实伤害",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.necklace.suffix.140200880",
+    "name": "+(27-30)% 祝福持续时间",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.necklace.base.1502024",
+    "name": "拥有邪祟；召唤物拥有邪祟",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.ring.base.1502127",
+    "name": "释放法术技能时，获得法术激进",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.ring.base.1502128",
+    "name": "释放攻击技能时，获得攻击激进",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.ring.corrosion.60062101",
+    "name": "+5% 获得经验值",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.spirit-ring.suffix.140901780",
+    "name": "魔灵重聚时，每秒自然回复 (23-25)% 生命",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.spirit-ring.base.1509022",
+    "name": "召唤物攻击暴击时，获得攻击激进",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.spirit-ring.base.1509023",
+    "name": "召唤物法术暴击时，获得法术激进",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.spirit-ring.corrosion.60069001",
+    "name": "+5% 获得经验值",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "tower-sequence.high-1-4-5-7.160501001",
+    "name": "攻击或者法术击败敌人时 15% 几率爆炸，对半径 6 米内的敌人造成被击败的敌人最大生命 250% 的真实伤害",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "tower-sequence.high-1-4-5-7.160511010",
+    "name": "攻击或者法术击败敌人时 30% 几率爆炸，对半径 6 米内的敌人造成被击败的敌人最大生命 250% 的真实伤害",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "legendary.divine-ember.51422951",
+    "name": "额外 -90% 祝福持续时间",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "legendary.friend-nemesis.51414741",
+    "name": "魔灵重聚时，每秒自然回复 (40-60)% 生命",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "legendary.magnus-laws.51433721",
+    "name": "+(30-40)% 祝福持续时间",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "legendary.ralphs-laws.51433821",
+    "name": "+(30-40)% 祝福持续时间",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "legendary.israfels-laws.51433921",
+    "name": "+(30-40)% 祝福持续时间",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "legendary.illusory-chimera.51444421",
+    "name": "+(4-5)% 获得经验值",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "legendary.feline-steps.51442031",
+    "name": "-30% 祝福持续时间",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "legendary.ladys-tears.51527231",
+    "name": "魔灵重聚时，每秒自然回复 (31-40)% 生命",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "legendary.strayed-healers-waistguard.51530551",
+    "name": "如果最近未使用过回复技能， +(15-40)% 几率额外造成一层凋零",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "legendary.illusory-chimera.52444871",
+    "name": "灵药技能持续期间，造成伤害时必定造成凋零<br>如果最近释放过灵药技能， +30% 几率额外造成一层凋零",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "talent.Elementalist.n-6-1",
+    "name": "额外 +40% 射线长度<br>（神格生效上限：1）",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "talent.Ranger.n-4-4",
+    "name": "+10% 击退几率",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "talent.Machinist.n-3-3",
+    "name": "召唤物附加 10 - 10 异常基础伤害<br>（神格生效上限：1）",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.str-chest-armor.suffix.140600980",
+    "name": "受到持续伤害时，每秒自然回复 (12-13)% 生命",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.str-chest-armor.base.1506017",
+    "name": "每 0.1 秒受到 10 点真实伤害",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.dex-chest-armor.suffix.140611280",
+    "name": "受到持续伤害时，每秒自然回复 (12-13)% 生命",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.dex-chest-armor.base.1506117",
+    "name": "每 0.1 秒受到 10 点真实伤害",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.int-chest-armor.base.1506217",
+    "name": "每 0.1 秒受到 10 点真实伤害",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.str-gloves.base.1504010",
+    "name": "造成伤害时，+100% 几率使目标瘫痪",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.str-gloves.corrosion.60064008",
+    "name": "击中时， +(15-20)% 几率造成致盲",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.str-gloves.corrosion.60064009",
+    "name": "击中时， +(15-20)% 几率附加标记",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.str-gloves.corrosion.60064010",
+    "name": "击中时， +(15-20)% 几率造成瘫痪",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.dex-gloves.base.1504110",
+    "name": "造成伤害时，+100% 几率使目标瘫痪",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.dex-gloves.corrosion.60064108",
+    "name": "击中时， +(15-20)% 几率造成致盲",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.dex-gloves.corrosion.60064109",
+    "name": "击中时， +(15-20)% 几率附加标记",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.dex-gloves.corrosion.60064110",
+    "name": "击中时， +(15-20)% 几率造成瘫痪",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.int-gloves.base.1504210",
+    "name": "造成伤害时，+100% 几率使目标瘫痪",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.int-gloves.corrosion.60064208",
+    "name": "击中时， +(15-20)% 几率造成致盲",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.int-gloves.corrosion.60064209",
+    "name": "击中时， +(15-20)% 几率附加标记",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.int-gloves.corrosion.60064210",
+    "name": "击中时， +(15-20)% 几率造成瘫痪",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "legendary.crows-plume.51442451",
+    "name": "击中时， +50% 几率造成瘫痪",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "legendary.crows-plume.51442461",
+    "name": "击中时， +50% 几率造成致盲",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "legendary.polygonal-enclosure.51532251",
+    "name": "额外 +(65-75)% 射线长度",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "legendary.illusory-chimera.52444721",
+    "name": "你和召唤物造成伤害时， +50% 几率造成瘫痪、虚弱、减速和致盲",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "legendary.chaotic-ending.51603021",
+    "name": "坚韧祝福达到上限时，击中 +70% 几率造成瘫痪",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.str-helmet.base.1507018",
+    "name": "造成伤害时，施加火焰渗透，对每个敌人拥有 1 秒间隔时间<br>召唤物造成伤害时，施加火焰渗透，对每个敌人拥有 1 秒间隔时间",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.dex-helmet.base.1507117",
+    "name": "造成伤害时，施加闪电渗透，对每个敌人拥有 1 秒间隔时间<br>召唤物造成伤害时，施加闪电渗透，对每个敌人拥有 1 秒间隔时间",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.int-helmet.base.1507217",
+    "name": "造成伤害时，施加冰冷渗透，对每个敌人拥有 1 秒间隔时间<br>召唤物造成伤害时，施加冰冷渗透，对每个敌人拥有 1 秒间隔时间",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "tower-sequence.high-2-3-5-6.160578033",
+    "name": "召唤物造成伤害时，施加火焰渗透，对每个敌人拥有 1 秒间隔时间<br>召唤物造成伤害时，施加闪电渗透，对每个敌人拥有 1 秒间隔时间<br>召唤物造成伤害时，施加冰冷渗透，对每个敌人拥有 1 秒间隔时间",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "legendary.final-bastion.51440551",
+    "name": "每秒自然回复 (4-5)% 生命<br>受到持续伤害时，每秒自然回复 (4-5)% 生命",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "legendary.illusory-chimera.52444671",
+    "name": "每秒自然回复 7% 生命<br>受到持续伤害时，每秒自然回复 7% 生命<br>免疫减速",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "talent.Shadowdancer.n-5-4",
+    "name": "+9% 被触发技能的伤害",
+    "reason": "用户指定列为无需生效（无需实现）",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "legendary.elegy-of-immortality.51526421",
+    "name": "每引导 (4-6) 次，位移技能获得 1 充能",
+    "reason": "用户确认移入无需实现",
+    "added_at": "2026-12-31"
+  },
+  {
+    "id": "equipment.belt.suffix.130230180",
+    "name": "战吼立即释放 / +3 战吼技能充能点数上限",
+    "reason": "用户确认移入无需实现",
+    "added_at": "2026-12-31"
   }
 ]

@@ -59,11 +59,11 @@ public class OmenDeteriorationCalculatorTests
         Assert.Equal("82%", row.ValueText);
         Assert.Equal(3, row.Contributions.Count);
 
-        // 不封顶：可超过 100%
+        // 上限 100%，超出显示溢出值
         StatAffixResult over = OmenDeteriorationCalculator.Calculate(ListOf("+50% 恶化几率", "+(49-54)% 恶化几率"))
             [CalcAffixStatRow.DeteriorationChance];
-        Assert.Equal(104, over.ResultValue, 6);
-        Assert.Equal("104%", over.ValueText);
+        Assert.Equal(100, over.ResultValue, 6);
+        Assert.Equal("100%(超出+4%)", over.ValueText);
     }
 
     [Fact]
