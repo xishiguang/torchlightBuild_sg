@@ -693,6 +693,13 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                     LinkedStat(DetailStatKind.CritDamageReduction, "暴击伤害减免", "#D64545", "暴击伤害减免 = Σ「+N% 暴击伤害减免」百分比合计（区间取上限、天赋按投入点数放大）；点击查看明细"),
                 }),
         };
+        // 增益模式 5 行在普通模式下不展示，但仍需建立 VM 以承接 LinkedCalcRowMap 的结果与明细弹窗
+        _ = LinkedStat(DetailStatKind.BuffChargePoints, "充能点数", "#58C6FF", "充能点数 = 默认 1 + 词缀「充能点数上限」增量 + 辅助技能「被辅助技能 +N 充能点数上限」");
+        _ = LinkedStat(DetailStatKind.BuffDuration, "持续时间", "#58D6A4", "持续时间 = 技能描述基础持续时间 × (1 + 技能效果持续时间净增益 + 辅助修正) × 辅助额外乘区");
+        _ = LinkedStat(DetailStatKind.BuffCooldown, "冷却时间", "#58C6FF", "冷却时间 = 技能描述基础冷却时间 ÷ (1 + 冷却回复速度%) ÷ 额外乘区");
+        _ = LinkedStat(DetailStatKind.BuffLifeRegenPerSecond, "每秒恢复生命", "#7C8CFF", "每秒恢复生命 = 技能描述回复总量 ÷ 实际持续时间 × 灵药技能效果");
+        _ = LinkedStat(DetailStatKind.BuffManaRegenPerSecond, "每秒魔力回复", "#58C6FF", "每秒魔力回复 = 技能描述回复总量 ÷ 实际持续时间 × 灵药技能效果");
+
         _normalCalculationGroups = CalculationGroups;
         _buffGroup = new CalculatorStatGroupViewModel("增益", "#E8C478", Array.Empty<CalculatorStatValueViewModel>());
         CalcRootSummary = $"{CalculationGroups.Count} 个分类 · {CalculationGroups.Sum(g => g.Items.Count)} 项指标";
