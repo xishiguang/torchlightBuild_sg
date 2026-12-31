@@ -153,6 +153,17 @@ public sealed class PactSpiritDatabase
                 throw new InvalidDataException($"契灵 {dto.Id} 的稀有度未知：「{dto.RarityKey} / {dto.Rarity}」。");
             }
 
+            var levelEffects = new List<PactSpiritLevelEffect>();
+            foreach (PactSpiritLevelEffectDto effectDto in dto.LevelEffects ?? new List<PactSpiritLevelEffectDto>())
+            {
+                if (effectDto.Level < PactSpiritLevelRules.MinLevel || effectDto.Level > PactSpiritLevelRules.MaxLevel)
+                {
+                    continue;
+                }
+
+                levelEffects.Add(new PactSpiritLevelEffect(effectDto.Level, effectDto.Lines ?? new List<string>()));
+            }
+
             var contractNodes = new List<PactContractNodeDefinition>();
             foreach (PactContractNodeDto nodeDto in dto.ContractNodes ?? new List<PactContractNodeDto>())
             {
@@ -190,7 +201,8 @@ public sealed class PactSpiritDatabase
                 dto.EnhancementLevel,
                 dto.SourceUrl,
                 dto.IsUnnamed,
-                contractNodes));
+                contractNodes,
+                levelEffects));
         }
 
         var rules = payload.Rules ?? new List<string>();
@@ -298,6 +310,15 @@ public sealed class PactSpiritDatabase
         public bool IsUnnamed { get; set; }
 
         public List<PactContractNodeDto>? ContractNodes { get; set; }
+
+        public List<PactSpiritLevelEffectDto>? LevelEffects { get; set; }
+    }
+
+    private sealed class PactSpiritLevelEffectDto
+    {
+        public int Level { get; set; }
+
+        public List<string>? Lines { get; set; }
     }
 
     private sealed class PactContractNodeDto

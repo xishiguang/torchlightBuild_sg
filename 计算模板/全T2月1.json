@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
   "appVersion": "0.1.0",
-  "exportedAt": "2026-12-28 23:06:15",
+  "exportedAt": "2027-01-01 00:00:04",
   "character": {
     "heroId": "Wisdom_of_The_Gods",
     "level": 95,
@@ -33,7 +33,8 @@
           null
         ],
         "revivalAffixId": null,
-        "revivalRollValues": null
+        "revivalRollValues": null,
+        "baseAttributeBonus20": false
       },
       {
         "kind": 2,
@@ -57,7 +58,8 @@
           }
         ],
         "revivalAffixId": null,
-        "revivalRollValues": null
+        "revivalRollValues": null,
+        "baseAttributeBonus20": false
       },
       {
         "kind": 3,
@@ -81,7 +83,8 @@
           null
         ],
         "revivalAffixId": null,
-        "revivalRollValues": null
+        "revivalRollValues": null,
+        "baseAttributeBonus20": false
       }
     ],
     "baseTraitMemory": null,
@@ -109,7 +112,9 @@
         "legendaryEntryChoiceIds": [],
         "stitchedLegendaryId": null,
         "stitchedLegendaryTier": null,
-        "remarkName": null,
+        "towerSequenceAffixId": "tower-sequence.high-2-3-5-6.160558012",
+        "blendingRitualAffixId": null,
+        "remarkName": "武器",
         "affixes": [
           {
             "category": "Prefix",
@@ -180,6 +185,8 @@
         "legendaryEntryChoiceIds": [],
         "stitchedLegendaryId": null,
         "stitchedLegendaryTier": null,
+        "towerSequenceAffixId": null,
+        "blendingRitualAffixId": null,
         "remarkName": null,
         "affixes": [
           {
@@ -249,6 +256,8 @@
         "legendaryEntryChoiceIds": [],
         "stitchedLegendaryId": null,
         "stitchedLegendaryTier": null,
+        "towerSequenceAffixId": null,
+        "blendingRitualAffixId": null,
         "remarkName": null,
         "affixes": [
           {
@@ -318,6 +327,8 @@
         "legendaryEntryChoiceIds": [],
         "stitchedLegendaryId": null,
         "stitchedLegendaryTier": null,
+        "towerSequenceAffixId": null,
+        "blendingRitualAffixId": null,
         "remarkName": null,
         "affixes": [
           {
@@ -387,6 +398,8 @@
         "legendaryEntryChoiceIds": [],
         "stitchedLegendaryId": null,
         "stitchedLegendaryTier": null,
+        "towerSequenceAffixId": null,
+        "blendingRitualAffixId": null,
         "remarkName": null,
         "affixes": [
           {
@@ -465,6 +478,8 @@
         ],
         "stitchedLegendaryId": null,
         "stitchedLegendaryTier": null,
+        "towerSequenceAffixId": null,
+        "blendingRitualAffixId": null,
         "remarkName": null,
         "affixes": []
       },
@@ -479,6 +494,8 @@
         "legendaryEntryChoiceIds": [],
         "stitchedLegendaryId": null,
         "stitchedLegendaryTier": null,
+        "towerSequenceAffixId": null,
+        "blendingRitualAffixId": null,
         "remarkName": null,
         "affixes": [
           {
@@ -549,6 +566,8 @@
         "legendaryEntryChoiceIds": [],
         "stitchedLegendaryId": null,
         "stitchedLegendaryTier": null,
+        "towerSequenceAffixId": null,
+        "blendingRitualAffixId": null,
         "remarkName": null,
         "affixes": [
           {
@@ -619,6 +638,8 @@
         "legendaryEntryChoiceIds": [],
         "stitchedLegendaryId": null,
         "stitchedLegendaryTier": null,
+        "towerSequenceAffixId": null,
+        "blendingRitualAffixId": null,
         "remarkName": null,
         "affixes": [
           {
@@ -872,6 +893,10 @@
             "points": 3
           },
           {
+            "nodeId": "n-2-0",
+            "points": 1
+          },
+          {
             "nodeId": "n-2-1",
             "points": 3
           },
@@ -901,7 +926,8 @@
           }
         ],
         "coreIds": [
-          "c-12-2"
+          "c-12-2",
+          "c-24-2"
         ]
       },
       {
@@ -1063,13 +1089,15 @@
   },
   "configuration": {
     "isFocusBlessingEnabled": true,
-    "focusBlessingStacks": 5,
+    "focusBlessingStacks": 9,
+    "autoFocusStacks": true,
+    "excitementStacks": 5,
     "isTenacityBlessingEnabled": true,
-    "tenacityBlessingStacks": 4,
+    "tenacityBlessingStacks": 2,
     "isAgilityBlessingEnabled": true,
     "agilityBlessingStacks": 4,
     "isDivineGiftEnabled": true,
-    "divineGiftConsumedFocusStacks": 5,
+    "divineGiftConsumedFocusStacks": 9,
     "isDamageLuckyEnabled": false,
     "isDamageSuperLuckyEnabled": false,
     "isMonsterFrostbitten": true,
@@ -1077,7 +1105,30 @@
     "monsterParalysisStacks": 10,
     "monsterArmor": 27273,
     "monsterResistancePercent": 30,
-    "isNearEnemyCombat": true
+    "spellBurstTriggersPerSecond": 0.5,
+    "isNearEnemyCombat": true,
+    "isMonsterParalysisControl": false,
+    "isMonsterFrail": false,
+    "isMonsterFireInfiltration": false,
+    "isMonsterLightningInfiltration": false,
+    "isMonsterColdInfiltration": false,
+    "isCharacterSpellAggression": false,
+    "isCharacterAttackAggression": false,
+    "isCharacterFerocity": false,
+    "isCharacterProfane": false,
+    "isCharacterTorment": false,
+    "isCharacterFightingWill": false,
+    "isCharacterBlur": false,
+    "isCharacterBarrier": false,
+    "dominance": 0,
+    "recentManaConsumed": 0,
+    "recentLifeConsumed": 0,
+    "sealedMana": 0,
+    "sealedLife": 0,
+    "hasBond": false,
+    "bondStacks": 0,
+    "recentMagusSkillCast": false,
+    "recentIntelligentConstructSkillCast": false
   },
   "divinitySlates": [
     {

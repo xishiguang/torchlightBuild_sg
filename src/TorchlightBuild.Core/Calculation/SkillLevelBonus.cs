@@ -138,13 +138,13 @@ public static class SkillLevelResolver
 
             foreach (BuildAffixLine line in group.Lines)
             {
-                if (line.IsEmpty || string.IsNullOrWhiteSpace(line.Text))
+                if (line.IsEmpty || string.IsNullOrWhiteSpace(line.EffectiveCalculationText))
                 {
                     continue;
                 }
 
                 int mult = PointsMultiplier(line.TierBadge);
-                foreach (string part in SplitSegments(line.Text))
+                foreach (string part in SplitSegments(line.EffectiveCalculationText))
                 {
                     if (!TryParseSegment(part, out string category, out double value))
                     {

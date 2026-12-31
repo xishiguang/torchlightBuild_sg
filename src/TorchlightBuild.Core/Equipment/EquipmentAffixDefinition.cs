@@ -94,6 +94,29 @@ public sealed class EquipmentAffixDefinition
         return new EquipmentAffixDefinition(id, category, null, tier.Template, new[] { slotTier }, isStitchedLegendary: true);
     }
 
+    /// <summary>
+    /// 把缝合传奇装备的一条固定词缀包装成可放入渴瘾装备前缀 / 后缀槽的词缀定义（同时提供 T0 侵蚀档与 T1 普通档，由好到差排列；
+    /// 选择词缀时可按单条词缀选择 T1 或 T0）。Id 沿用 T1 普通档编号，保持与旧存档导出兼容。
+    /// </summary>
+    public static EquipmentAffixDefinition ForStitchedLegendary(
+        LegendaryAffixDefinition affix,
+        EquipmentAffixCategory category)
+    {
+        ArgumentNullException.ThrowIfNull(affix);
+        if (category is not (EquipmentAffixCategory.Prefix or EquipmentAffixCategory.Suffix))
+        {
+            throw new ArgumentException("缝合传奇词缀只能放入前缀或后缀槽。", nameof(category));
+        }
+
+        string id = $"stitched.{affix.ItemId}.{(category == EquipmentAffixCategory.Prefix ? "prefix" : "suffix")}.{affix.T1.ModifierId}";
+        var tiers = new[]
+        {
+            new EquipmentAffixTier(affix.T0.Tier, affix.T0.ModifierId, affix.T0.Text, affix.T0.Ranges, 0, 0),
+            new EquipmentAffixTier(affix.T1.Tier, affix.T1.ModifierId, affix.T1.Text, affix.T1.Ranges, 0, 0),
+        };
+        return new EquipmentAffixDefinition(id, category, null, affix.Template, tiers, isStitchedLegendary: true);
+    }
+
     /// <summary>全局唯一 id：<c>equipment.{装备id}.{prefix|suffix|base|corrosion}.{首档 modifierId}</c>。</summary>
     public string Id { get; }
 

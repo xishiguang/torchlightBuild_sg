@@ -990,13 +990,14 @@ public sealed class EquipmentInstance
             return false;
         }
 
-        EquipmentAffixDefinition definition = EquipmentAffixDefinition.ForStitchedLegendary(affix, legendaryTier, expectedCategory);
-        if (IsAffixSelectedElsewhere(definition, expectedCategory, slotIndex))
+        EquipmentAffixDefinition definition = EquipmentAffixDefinition.ForStitchedLegendary(affix, expectedCategory);
+        EquipmentAffixTier? slotTier = definition.FindTier(legendaryTier.Tier);
+        if (slotTier is null || IsAffixSelectedElsewhere(definition, expectedCategory, slotIndex))
         {
             return false;
         }
 
-        target[slotIndex] = new EquipmentAffixChoice(definition, definition.BestTier, rollValues);
+        target[slotIndex] = new EquipmentAffixChoice(definition, slotTier, rollValues);
         return true;
     }
 
@@ -1443,17 +1444,17 @@ public sealed class EquipmentLoadout
     public static bool IsWeaponCategory(EquipmentCategory category)
         => category is EquipmentCategory.OneHand or EquipmentCategory.TwoHand;
 
-    /// <summary>武器1是否装备了双手武器（此时武器2不能再装备任何武器）。</summary>
+    /// <summary>武器1是否装备了双手武器（此时武器2完全不可选，不能携带任何装备）。</summary>
     public bool HasTwoHandInWeapon1 => _equipped[Weapon1Slot]?.Definition.Category == EquipmentCategory.TwoHand;
 
-    /// <summary>双手武器占用规则说明：武器1持双手武器时武器2不可再放单手或双手武器（仍可选「无」或盾牌）。</summary>
-    public const string TwoHandWeapon2RestrictionText = "武器1已装备双手武器，武器2不能再带武器（可卸下或换为单手武器后恢复）";
+    /// <summary>双手武器占用规则说明：武器1持双手武器时武器2不可选择、不能携带任何装备。</summary>
+    public const string TwoHandWeapon2RestrictionText = "武器1已装备双手武器，武器2不可携带任何装备（卸下或更换为单手武器后恢复）";
 
-    /// <summary>判断某分类当前是否因「武器1双手武器」规则被禁止放入指定槽位。</summary>
+    /// <summary>判断某分类当前是否因「武器1双手武器」规则被禁止放入指定槽位（武器2整槽不可选，包括盾牌）。</summary>
     public bool IsBlockedByTwoHandRule(int slot, EquipmentCategory category)
     {
         ValidateSlot(slot);
-        return slot == Weapon2Slot && IsWeaponCategory(category) && HasTwoHandInWeapon1;
+        return slot == Weapon2Slot && HasTwoHandInWeapon1;
     }
 
     /// <summary>已装备的渴瘾装备件数（按不同实例计，0 或 1）。</summary>
@@ -1537,9 +1538,9 @@ public sealed class EquipmentLoadout
 
         if (slot == Weapon1Slot
             && item.Definition.Category == EquipmentCategory.TwoHand
-            && _equipped[Weapon2Slot] is { } offHand
-            && IsWeaponCategory(offHand.Definition.Category))
+            && _equipped[Weapon2Slot] is not null)
         {
+            // 双手武器占用武器2：无论武器2原先是武器还是盾牌，一律卸下（仍保留在装备库）。
             _equipped[Weapon2Slot] = null;
         }
 

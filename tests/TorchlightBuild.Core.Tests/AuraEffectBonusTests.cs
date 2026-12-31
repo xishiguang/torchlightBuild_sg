@@ -71,7 +71,8 @@ public class AuraEffectBonusTests
         Assert.Equal(30, AuraEffectBonus.SumForSkill(modifiers, "暴虐"));      // 区间上限
         Assert.Equal(170, AuraEffectBonus.SumForSkill(modifiers, "狂猛"));     // 120 + 25 × 2 点
         Assert.Equal(-15, AuraEffectBonus.SumForSkill(modifiers, "疾速"));     // 负值保留
-        Assert.Equal(0, AuraEffectBonus.SumForSkill(modifiers, "精密 狂猛"));  // 专属仅匹配完整技能名
+        // 精密同名规则：对普通技能生效的专属光环效果词条对其精密版本同样生效
+        Assert.Equal(170, AuraEffectBonus.SumForSkill(modifiers, "精密 狂猛"));
         Assert.Equal(0, AuraEffectBonus.SumForSkill(modifiers, "武器增幅"));
 
         // 通用「光环效果」行仍只统计通用词缀，专属光环效果不计入该行
@@ -102,42 +103,44 @@ public class AuraEffectBonusTests
     }
 
     [Fact]
-    public void SumForSkill_WithEquippedAuraNames_PrefersPrecise_AndOnlyAffectsEquippedAura()
+    public void SumForSkill_WithEquippedAuraNames_AppliesSameEffectToPreciseAndNormal_AndOnlyAffectsEquippedAura()
     {
+        // 精密同名规则（2027-01-01）：精密与非精密同名技能享有同一套效果，「X% AA光环效果」对 AA 与「精密 AA」都生效；
+        // 传入已装备集合时仍要求该技能本身已装备（未装备的版本不生效）
         IReadOnlyList<AuraEffectModifier> modifiers = AuraEffectBonus.CollectSpecific(ListOf(
             ("+120% 狂猛光环效果", ""),
             ("+(150-165)% 腐蚀增幅光环效果", ""),
             ("+20% 疾速光环效果", "")));
 
-        // 只装普通狂猛：仅普通狂猛生效；精密 狂猛 / 其它光环不得
+        // 只装普通狂猛：仅普通狂猛生效；精密 狂猛（未装备）不得
         var normalOnly = new HashSet<string> { "狂猛", "疾速" };
         Assert.Equal(120, AuraEffectBonus.SumForSkill(modifiers, "狂猛", normalOnly));
         Assert.Equal(0, AuraEffectBonus.SumForSkill(modifiers, "精密 狂猛", normalOnly));
         Assert.Equal(20, AuraEffectBonus.SumForSkill(modifiers, "疾速", normalOnly));
 
-        // 只装精密狂猛：仅精密 狂猛生效，普通狂猛不得
+        // 只装精密狂猛：精密 狂猛 享有同一套效果；普通狂猛（未装备）不得
         var preciseOnly = new HashSet<string> { "精密 狂猛" };
         Assert.Equal(120, AuraEffectBonus.SumForSkill(modifiers, "精密 狂猛", preciseOnly));
         Assert.Equal(0, AuraEffectBonus.SumForSkill(modifiers, "狂猛", preciseOnly));
 
-        // 普通与精密同时装备：只对精密 狂猛生效（A5 精密优先），普通 狂猛得 0
+        // 普通与精密同时装备：两者都享受同一套效果（不再精密优先）
         var both = new HashSet<string> { "狂猛", "精密 狂猛" };
+        Assert.Equal(120, AuraEffectBonus.SumForSkill(modifiers, "狂猛", both));
         Assert.Equal(120, AuraEffectBonus.SumForSkill(modifiers, "精密 狂猛", both));
-        Assert.Equal(0, AuraEffectBonus.SumForSkill(modifiers, "狂猛", both));
 
         // 都未装备：均不生效
         var neither = new HashSet<string> { "疾速" };
         Assert.Equal(0, AuraEffectBonus.SumForSkill(modifiers, "狂猛", neither));
         Assert.Equal(0, AuraEffectBonus.SumForSkill(modifiers, "精密 狂猛", neither));
 
-        // 腐蚀增幅：仅装精密版 → 区间上限 165 只作用于精密 腐蚀增幅
+        // 腐蚀增幅：仅装精密版 → 区间上限 165 作用于精密 腐蚀增幅（普通版未装备不生效）
         var erosionPrecise = new HashSet<string> { "精密 腐蚀增幅" };
         Assert.Equal(165, AuraEffectBonus.SumForSkill(modifiers, "精密 腐蚀增幅", erosionPrecise));
         Assert.Equal(0, AuraEffectBonus.SumForSkill(modifiers, "腐蚀增幅", erosionPrecise));
     }
 
     [Fact]
-    public void Build_SpecificAuraEffect_WithBothNormalAndPreciseEquipped_OnlyScalesPreciseAura()
+    public void Build_SpecificAuraEffect_WithBothNormalAndPreciseEquipped_ScalesBothAuras()
     {
         // 传奇「腐殖恩泽」T1：+(120-140)% 腐蚀增幅光环效果 → 区间上限 140%，实际光环效果 240%
         LegendaryEquipmentDefinition def = LegendaryEquipmentDatabase.Default.Find("decaying-blessing")!;
@@ -162,11 +165,12 @@ public class AuraEffectBonusTests
         BuildAffixGroup normal = auras.Single(g => g.ItemTitle == "腐蚀增幅");
         BuildAffixGroup precise = auras.Single(g => g.ItemTitle == "精密 腐蚀增幅");
 
+        // 精密同名规则：普通与精密都享受同一套「腐蚀增幅光环效果」词条，分别按自身效果文本放大
         const double expectedFactor = 2.4;
-        Assert.Equal(normalBase.Lines.Select(l => l.Text), normal.Lines.Select(l => l.Text));
+        Assert.Equal(normalBase.Lines.Select(l => AuraEffectBonus.ScaleText(l.Text, expectedFactor)), normal.Lines.Select(l => l.Text));
         Assert.Equal(preciseBase.Lines.Select(l => AuraEffectBonus.ScaleText(l.Text, expectedFactor)), precise.Lines.Select(l => l.Text));
+        Assert.Contains("实际光环效果 240%", normal.ItemSubtitle);
         Assert.Contains("实际光环效果 240%", precise.ItemSubtitle);
-        Assert.DoesNotContain("实际光环效果", normal.ItemSubtitle);
     }
 
     [Fact]

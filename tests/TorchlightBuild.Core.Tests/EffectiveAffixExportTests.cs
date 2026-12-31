@@ -188,12 +188,12 @@ public class EffectiveAffixExportTests
             .FirstOrDefault(n => state.Talents.TryAllocate(1, n.Id, 32));
         Assert.NotNull(allocNode);
 
-        // 契灵：升阶档位设为 0，并在一个内环节点安装小型命运、在一个中环节点安装双生天命（仅 1 个未激活）
+        // 契灵：等级设为 1 级，并在一个内环节点安装小型命运、在一个中环节点安装双生天命（仅 1 个未激活）
         PactSpiritDefinition spirit = PactSpiritDatabase.Default.Battle
             .First(d => d.AscensionRewards.Count >= 3 && d.GainNodes.Any(n => n.IsInnerNode) && d.GainNodes.Any(n => n.IsMiddleNode));
         state.PactSpiritLoadout.SetBattle(0, spirit);
         PactSpiritSlot spiritSlot = state.PactSpiritLoadout.BattleSlots[0];
-        spiritSlot.AscensionRank = 0;
+        spiritSlot.Level = 1;
 
         PactContractNodeDefinition innerNode = spirit.GainNodes.First(n => n.IsInnerNode);
         PactContractNodeDefinition middleNode = spirit.GainNodes.First(n => n.IsMiddleNode);
@@ -265,9 +265,9 @@ public class EffectiveAffixExportTests
         Assert.False(HasRow(r => r[3] == "天赋" && r[8].StartsWith("0/", StringComparison.Ordinal)), "0 点未加点天赋节点不应出现在导出中");
         Assert.False(all.Rows.Any(r => r[12].Contains("未投入天赋点") || r[12].Contains("未选择该核心天赋")), "不应包含未加点天赋或未选核心天赋");
         Assert.True(HasRow(r => r[3] == "天赋" && r[9] == allocNode!.Name), "已加点天赋节点应正常导出");
-        // 契灵：被命运替换的原节点 + 未达升阶档位奖励
+        // 契灵：被命运替换的原节点 + 非当前等级的外环属性
         Assert.True(HasRow(r => r[2] == "不生效" && r[3] == "契灵" && r[12].Contains("已被命运") && r[12].Contains(smallDestiny.Name)), "被命运替换的原节点应标为不生效");
-        Assert.True(HasRow(r => r[2] == "不生效" && r[3] == "契灵" && r[12].Contains("未解锁") && r[7].Contains("升阶")), "未解锁升阶奖励应标为不生效");
+        Assert.True(HasRow(r => r[2] == "不生效" && r[3] == "契灵" && r[12].Contains("当前契灵等级为 1 级") && r[7].Contains("外环")), "非当前等级的外环属性应标为不生效");
         // 未激活双生命运
         Assert.True(HasRow(r => r[2] == "不生效" && r[3] == "宿命" && r[12].Contains("双生天命需安装 2 个")), "未激活双生命运应标为不生效");
         // 未安装棱镜：基础效果与校准词缀均不生效

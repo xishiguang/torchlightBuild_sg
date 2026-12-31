@@ -191,12 +191,13 @@ public class LethalFlashTraitTests
         Assert.Equal(0, withFlash.BornOfShadowNoDeflectionDamageReductionPercent);
         Assert.Equal(24, withFlash.DeflectionDamageReductionPercent, 6);
         Assert.Equal(15, withFlash.FortitudeDamageReductionPercent, 6);
-        Assert.Contains(withStats[CalcAffixStatRow.DamageReduction].Contributions,
+        // 配置项「角色状态」偏斜 / 强硬现统一并入「击中减伤」行（StatusHitReduction，封顶 90%），不再进通用「减伤」行
+        Assert.Contains(withStats[CalcAffixStatRow.HitDamageReduction].Contributions,
             c => c.CustomLabel == "偏斜减伤" && c.Value == 24);
-        Assert.Contains(withStats[CalcAffixStatRow.DamageReduction].Contributions,
+        Assert.Contains(withStats[CalcAffixStatRow.HitDamageReduction].Contributions,
             c => c.CustomLabel == "强硬减伤" && c.Value == 15);
         Assert.DoesNotContain(withStats[CalcAffixStatRow.DamageReduction].Contributions,
-            c => c.CustomLabel == "向影而生减伤");
+            c => c.CustomLabel == "偏斜减伤" || c.CustomLabel == "强硬减伤" || c.CustomLabel == "向影而生减伤");
 
         BuildState noDeflection = NewState("610032");
         CalculatorComputationResult noResult = Compute(noDeflection, LightningShot);

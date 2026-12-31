@@ -205,6 +205,9 @@ public static class GameConstants
     public const int FortitudeBaseMaxStacks = 3;
     public const double FortitudeDurationSeconds = 10.0;
 
+    /// <summary>偏斜 / 强硬：减伤合计封顶 90%（2026-12-31 用户口径；层数可填超过上限，减伤按封顶计）。</summary>
+    public const double DeflectionFortitudeReductionCapPercent = 90.0;
+
     // ---------- 配置项：伤害幸运 / 伤害特别幸运（2026-12-27 用户口径） ----------
 
     /// <summary>伤害幸运：伤害随机值 roll 两次取较高值 → 均匀分布区间 [下限, 上限] 期望 = 下限 + 2/3 × (上限 − 下限)。</summary>

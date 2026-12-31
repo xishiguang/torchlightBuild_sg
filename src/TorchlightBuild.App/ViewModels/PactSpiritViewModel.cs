@@ -31,6 +31,7 @@ public sealed class PactSpiritViewModel : ObservableObject
     private readonly DestinyDefinition? _undeterminedFate;
     private readonly int _destinyInstallableCount;
     private readonly List<PactGainCategoryOptionViewModel> _gainCategories;
+    private readonly List<PactSpiritLevelOptionViewModel> _battleLevelOptions;
 
     private readonly HashSet<PactSpiritCategory> _selectedBattleCategories = new();
     private readonly HashSet<PactSpiritRarity> _selectedBattleRarities = new();
@@ -62,6 +63,7 @@ public sealed class PactSpiritViewModel : ObservableObject
     private bool _isGainDetailsExpanded;
     private bool _isRulesExpanded;
     private int _battlePickerSlotIndex;
+    private int _selectedBattleLevel = PactSpiritLevelRules.DefaultLevel;
     private int _destinyScopeCount = 192;
 
     public PactSpiritViewModel()
@@ -93,6 +95,11 @@ public sealed class PactSpiritViewModel : ObservableObject
             new("destiny", "命运增益"),
         };
         _selectedGainCategory = _gainCategories[0];
+
+        _battleLevelOptions = Enumerable.Range(PactSpiritLevelRules.MinLevel, PactSpiritLevelRules.MaxLevel - PactSpiritLevelRules.MinLevel + 1)
+            .Select(level => new PactSpiritLevelOptionViewModel(level, SelectBattleLevel))
+            .ToList();
+        RefreshBattleLevelSelection();
 
         var battleCategoryFilters = new List<PactSpiritFilterOptionViewModel>
         {
@@ -197,7 +204,8 @@ public sealed class PactSpiritViewModel : ObservableObject
         "小型命运只能替换内环节点；中型命运（含天命 / 双生天命）只能替换中环节点；外环节点永久生效，不可被命运替换。" +
         "安装命运只替换对应节点的原本效果，契灵基础属性与其他节点不受影响。" +
         "安装资格：小型命运 9 / 中型命运 4。每个战斗契灵有 1 个未定宿命槽位，共 3 个；未定宿命固定预留 5 个额外命运槽位，" +
-        "其中最多 3 个可安装中型命运（含天命 / 双生天命），其余可安装小型命运；额外槽位不占用小型 / 中型安装资格。";
+        "其中最多 3 个可安装中型命运（含天命 / 双生天命），其余可安装小型命运；额外槽位不占用小型 / 中型安装资格。" +
+        "契灵分 1~6 级，不同等级的外环属性不同；加入契灵时可选择等级，默认 6 级。";
 
     public string DestinyCapacitySummary
     {
@@ -248,12 +256,51 @@ public sealed class PactSpiritViewModel : ObservableObject
             if (SetProperty(ref _selectedBattleCatalogItem, value))
             {
                 OnPropertyChanged(nameof(HasSelectedBattleItem));
+                NotifySelectedBattleLevelChanged();
                 ConfirmBattlePickerCommand.RaiseCanExecuteChanged();
             }
         }
     }
 
     public bool HasSelectedBattleItem => _selectedBattleCatalogItem is not null;
+
+    /// <summary>契灵选择弹窗中的等级选项（1~6 级，默认 6 级）。</summary>
+    public IReadOnlyList<PactSpiritLevelOptionViewModel> BattleLevelOptions => _battleLevelOptions;
+
+    /// <summary>当前在加入契灵时选择的等级（1~6 级）。</summary>
+    public int SelectedBattleLevel
+    {
+        get => _selectedBattleLevel;
+        set
+        {
+            int clamped = PactSpiritLevelRules.Clamp(value);
+            if (_selectedBattleLevel == clamped)
+            {
+                return;
+            }
+
+            _selectedBattleLevel = clamped;
+            RefreshBattleLevelSelection();
+            NotifySelectedBattleLevelChanged();
+        }
+    }
+
+    public string SelectedBattleLevelHeader
+    {
+        get
+        {
+            string name = _selectedBattleCatalogItem is { } item && !string.IsNullOrWhiteSpace(item.Definition.EnhancementName)
+                ? item.Definition.EnhancementName
+                : "外环属性";
+            return $"{name} · {PactSpiritLevelRules.DisplayName(_selectedBattleLevel)}";
+        }
+    }
+
+    /// <summary>当前所选契灵在所选等级下的外环属性行（弹窗右侧详情实时预览）。</summary>
+    public IReadOnlyList<string> SelectedBattleLevelLines =>
+        _selectedBattleCatalogItem is { } item
+            ? item.Definition.GetLevelEffectLines(_selectedBattleLevel)
+            : Array.Empty<string>();
 
     public string BattleResultText => $"{BattleCatalog.Count} / {_database.BattleCount} 条";
 
@@ -405,6 +452,30 @@ public sealed class PactSpiritViewModel : ObservableObject
     public RelayCommand CloseDestinyPickerCommand { get; }
 
     public RelayCommand InstallDestinyCommand { get; }
+
+    private void SelectBattleLevel(PactSpiritLevelOptionViewModel option)
+    {
+        if (option is null)
+        {
+            return;
+        }
+
+        SelectedBattleLevel = option.Level;
+    }
+
+    private void RefreshBattleLevelSelection()
+    {
+        foreach (PactSpiritLevelOptionViewModel option in _battleLevelOptions)
+        {
+            option.IsSelected = option.Level == _selectedBattleLevel;
+        }
+    }
+
+    private void NotifySelectedBattleLevelChanged()
+    {
+        OnPropertyChanged(nameof(SelectedBattleLevelHeader));
+        OnPropertyChanged(nameof(SelectedBattleLevelLines));
+    }
 
     // ==================== 契约盘节点弹窗 ====================
 
@@ -591,7 +662,7 @@ public sealed class PactSpiritViewModel : ObservableObject
     {
         "nodes" => "内环 / 中环节点：可被对应大小的命运替换；被替换的节点灰显并保留原效果。",
         "destiny" => "已安装命运效果：双生天命需 2 个相同才激活；额外槽位与未定宿命不占安装资格。",
-        _ => "契灵基础效果（进攻强化 / 升阶奖励）+ 外环节点，永久生效。",
+        _ => "契灵基础效果 + 按当前等级（1~6 级）生效的外环属性，永久生效。",
     };
 
     public string GainCategoryEmptyText => SelectedGainCategory.Key == "destiny"
@@ -650,7 +721,7 @@ public sealed class PactSpiritViewModel : ObservableObject
 
     public string PactSpiritGainSummaryText => _loadout.Count == 0
         ? "尚未选择战斗契灵"
-        : $"{_loadout.Count} 个战斗契灵 · 基础效果与外环节点永久生效";
+        : $"{_loadout.Count} 个战斗契灵 · 按契灵等级生效的外环属性永久生效";
 
     public string DestinyGainSummaryText
     {
@@ -977,7 +1048,9 @@ public sealed class PactSpiritViewModel : ObservableObject
         _battlePickerSlotIndex = slotIndex;
         OnPropertyChanged(nameof(BattlePickerTitle));
 
-        PactSpiritDefinition? current = _loadout.BattleSlots[slotIndex].PactSpirit;
+        PactSpiritSlot slot = _loadout.BattleSlots[slotIndex];
+        SelectedBattleLevel = slot.PactSpirit is not null ? slot.Level : PactSpiritLevelRules.DefaultLevel;
+        PactSpiritDefinition? current = slot.PactSpirit;
         if (current is not null)
         {
             SelectedBattleCatalogItem = _battleAllItems.FirstOrDefault(item => item.Id == current.Id)
@@ -995,7 +1068,7 @@ public sealed class PactSpiritViewModel : ObservableObject
             return;
         }
 
-        if (_loadout.SetBattle(slotIndex, _selectedBattleCatalogItem.Definition))
+        if (_loadout.SetBattle(slotIndex, _selectedBattleCatalogItem.Definition, _selectedBattleLevel))
         {
             RefreshAfterLoadoutChanged();
         }
@@ -1213,15 +1286,17 @@ public sealed class PactSpiritViewModel : ObservableObject
                 lines.Add(definition.Overview);
             }
 
-            lines.AddRange(definition.EnhancementModifiers);
-            lines.AddRange(definition.AscensionRewards);
-            if (definition.OuterNode is { } outerNode)
+            string outerName = definition.OuterNode?.Name ?? definition.EnhancementName;
+            foreach (string outerLine in definition.GetLevelEffectLines(slot.Level))
             {
-                lines.Add($"外环 · {outerNode.Name}：{outerNode.EffectText.Replace("\n", " / ")}");
+                if (!string.IsNullOrWhiteSpace(outerLine))
+                {
+                    lines.Add($"外环 · {outerName}：{outerLine}");
+                }
             }
 
             pactGroups.Add(new PactGainGroupViewModel(
-                $"{slot.DisplayName} · {definition.Name}",
+                $"{slot.DisplayName} · {definition.Name} · {PactSpiritLevelRules.DisplayName(slot.Level)}",
                 lines.Count > 0 ? lines : new List<string> { "（无原始词条）" },
                 "基础 + 外环永久生效",
                 false));

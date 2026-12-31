@@ -38,7 +38,6 @@ public sealed class EquipmentViewModel : ObservableObject
     private EquipmentLegendaryOptionViewModel? _selectedLegendaryOption;
     private EquipmentInstance? _editingLegendaryInstance;
     private bool _isVoraxDialogOpen;
-    private VoraxLimbDefinition? _selectedVoraxLimb;
     private string _addStatusText = string.Empty;
     private bool _isAffixEditorOpen;
     private EquipmentAffixEditorViewModel? _affixEditor;
@@ -113,7 +112,6 @@ public sealed class EquipmentViewModel : ObservableObject
         CloseLegendaryAffixTierDialogCommand = new RelayCommand(CloseLegendaryAffixTierDialog);
         OpenVoraxDialogCommand = new RelayCommand(OpenVoraxDialog);
         CloseVoraxDialogCommand = new RelayCommand(() => IsVoraxDialogOpen = false);
-        ConfirmVoraxCommand = new RelayCommand(ConfirmVorax, () => _selectedVoraxLimb is not null);
         CloseAffixEditorCommand = new RelayCommand(CloseAffixEditor);
         SaveRemarkDialogCommand = new RelayCommand(SaveRemarkDialog);
         ClearRemarkDialogCommand = new RelayCommand(ClearRemarkDialog);
@@ -182,16 +180,8 @@ public sealed class EquipmentViewModel : ObservableObject
 
     public RelayCommand CloseVoraxDialogCommand { get; }
 
-    public RelayCommand ConfirmVoraxCommand { get; }
-
     /// <summary>10 件渴瘾肢体选项（各自带专属词缀库与可缝合传奇清单）。</summary>
     public ObservableCollection<EquipmentVoraxLimbOptionViewModel> VoraxLimbOptions { get; }
-
-    public bool CanConfirmVorax => _selectedVoraxLimb is not null;
-
-    public string VoraxSelectionSummaryText => _selectedVoraxLimb is null
-        ? "请选择一件渴瘾肢体（渴瘾装备名称红色，最多同时穿戴 1 件）"
-        : $"已选：{_selectedVoraxLimb.Name}（{_selectedVoraxLimb.CategoryName}）· {_selectedVoraxLimb.StitchHint} · 最多同时穿戴 1 件渴瘾装备";
 
     /// <summary>传奇装备弹窗的大类筛选选项（第 1 项为「全部」，计数为传奇库中该大类数量）。</summary>
     public ObservableCollection<EquipmentLegendaryCategoryOptionViewModel> LegendaryCategoryOptions { get; }
@@ -708,38 +698,13 @@ public sealed class EquipmentViewModel : ObservableObject
 
     private void OpenVoraxDialog()
     {
-        _selectedVoraxLimb = null;
-        foreach (EquipmentVoraxLimbOptionViewModel option in VoraxLimbOptions)
-        {
-            option.IsSelected = false;
-        }
-
-        OnPropertyChanged(nameof(CanConfirmVorax));
-        OnPropertyChanged(nameof(VoraxSelectionSummaryText));
         IsVoraxDialogOpen = true;
     }
 
+    /// <summary>点击渴瘾肢体卡片：直接以默认物品等级 100 创建渴瘾装备草稿并进入打造（无需二次确认）。</summary>
     private void SelectVoraxLimb(VoraxLimbDefinition limb)
     {
-        _selectedVoraxLimb = limb;
-        foreach (EquipmentVoraxLimbOptionViewModel option in VoraxLimbOptions)
-        {
-            option.IsSelected = ReferenceEquals(option.Limb, limb);
-        }
-
-        OnPropertyChanged(nameof(CanConfirmVorax));
-        OnPropertyChanged(nameof(VoraxSelectionSummaryText));
-        ConfirmVoraxCommand.RaiseCanExecuteChanged();
-    }
-
-    private void ConfirmVorax()
-    {
-        if (_selectedVoraxLimb is null)
-        {
-            return;
-        }
-
-        EquipmentInstance draft = Loadout.CreateVoraxDraft(_selectedVoraxLimb, EquipmentInstance.DefaultItemLevel);
+        EquipmentInstance draft = Loadout.CreateVoraxDraft(limb, EquipmentInstance.DefaultItemLevel);
         IsVoraxDialogOpen = false;
         AddStatusText = $"正在打造渴瘾装备：{draft.DisplayName}（红色 · 渴瘾专属词缀库 · 可选择 1 件缝合传奇装备）—— 保存后才会写入装备库";
         OpenAffixEditorCore(draft, sourceInstance: null);
@@ -812,7 +777,8 @@ public sealed class EquipmentViewModel : ObservableObject
             }
         }
 
-        foreach (LegendaryEquipmentDefinition item in source)
+        // 所有装备选择列表统一按物品需求等级倒序排列（需求等级相同保持原库顺序）
+        foreach (LegendaryEquipmentDefinition item in source.OrderByDescending(d => d.RequiredLevel))
         {
             LegendaryOptions.Add(new EquipmentLegendaryOptionViewModel(item, SelectLegendaryOption));
         }
@@ -1007,7 +973,8 @@ public sealed class EquipmentViewModel : ObservableObject
                 onEquip: item =>
                 {
                     bool offHandHadWeapon = Loadout.GetEquipped(EquipmentLoadout.Weapon2Slot) is { } off
-                        && EquipmentLoadout.IsWeaponCategory(off.Definition.Category);
+                        && (EquipmentLoadout.IsWeaponCategory(off.Definition.Category)
+                            || off.Definition.Category == EquipmentCategory.Shield);
                     if (Loadout.EquipAuto(item.Instance.InstanceId))
                     {
                         bool isTwoHandInMain = ReferenceEquals(Loadout.GetEquipped(EquipmentLoadout.Weapon1Slot), item.Instance)
@@ -1015,10 +982,12 @@ public sealed class EquipmentViewModel : ObservableObject
                         bool dualWieldingSame = ReferenceEquals(Loadout.GetEquipped(EquipmentLoadout.Weapon1Slot), item.Instance)
                             && ReferenceEquals(Loadout.GetEquipped(EquipmentLoadout.Weapon2Slot), item.Instance);
                         AddStatusText = $"已装备：{item.Name}（{item.TypeName}）"
-                            + (isTwoHandInMain && offHandHadWeapon ? "；双手武器已自动卸下武器2的武器（仍保留在装备库）" : string.Empty)
+                            + (isTwoHandInMain && offHandHadWeapon ? "；双手武器已自动卸下武器2的装备（仍保留在装备库）" : string.Empty)
                             + (dualWieldingSame ? "（已双持同一把单手武器，词缀按两把计算）" : string.Empty);
                     }
-                    else if (item.Instance.Definition.Category == EquipmentCategory.OneHand && Loadout.HasTwoHandInWeapon1)
+                    else if (Loadout.HasTwoHandInWeapon1
+                        && (EquipmentLoadout.IsWeaponCategory(item.Instance.Definition.Category)
+                            || item.Instance.Definition.Category == EquipmentCategory.Shield))
                     {
                         AddStatusText = $"无法装备 {item.Name}：{EquipmentLoadout.TwoHandWeapon2RestrictionText}";
                     }
@@ -1119,6 +1088,7 @@ public sealed class EquipmentSlotRowViewModel : ObservableObject
     private IReadOnlyList<EquipmentSlotOptionViewModel> _options = Array.Empty<EquipmentSlotOptionViewModel>();
     private EquipmentSlotOptionViewModel? _selectedOption;
     private string _restrictionHintText = string.Empty;
+    private bool _isSelectionEnabled = true;
     private bool _isRefreshing;
 
     public EquipmentSlotRowViewModel(int slotIndex, Action<EquipmentSlotRowViewModel, EquipmentSlotOptionViewModel?> onSelected)
@@ -1153,6 +1123,13 @@ public sealed class EquipmentSlotRowViewModel : ObservableObject
 
     public bool HasRestrictionHint => RestrictionHintText.Length > 0;
 
+    /// <summary>槽位下拉框是否可选：武器1装备双手武器时「武器2」整槽禁用（不能携带任何装备）。</summary>
+    public bool IsSelectionEnabled
+    {
+        get => _isSelectionEnabled;
+        private set => SetProperty(ref _isSelectionEnabled, value);
+    }
+
     public EquipmentSlotOptionViewModel? SelectedOption
     {
         get => _selectedOption;
@@ -1186,8 +1163,9 @@ public sealed class EquipmentSlotRowViewModel : ObservableObject
             Options = list;
             SelectedOption = list.FirstOrDefault(o => o.InstanceId == equipped?.InstanceId) ?? list[0];
             string restriction = SlotIndex == EquipmentLoadout.Weapon2Slot && loadout.HasTwoHandInWeapon1
-                ? "双手武器占用：武器2不可带武器（可选盾牌）"
+                ? "双手武器占用：武器2不可选，不能携带任何装备"
                 : string.Empty;
+            IsSelectionEnabled = restriction.Length == 0;
             if (restriction.Length == 0 && loadout.HasEquippedVorax
                 && loadout.Library.Any(i => i.IsVorax
                     && EquipmentLoadout.IsCategoryAllowed(SlotIndex, i.Definition.Category)

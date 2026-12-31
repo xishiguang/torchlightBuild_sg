@@ -646,26 +646,47 @@
                             </StackPanel>
                         </StackPanel>
 
-                        <!-- 能量：已用 / 上限（上限 = 430 + 角色等级），来自已装配的辅助技能 -->
-                        <Border HorizontalAlignment="Right" VerticalAlignment="Center" CornerRadius="13"
-                                Background="{StaticResource EnergyBadgeFill}" BorderBrush="#70F6C96B" BorderThickness="1"
-                                Padding="9,5,13,5" ToolTip="{Binding EnergyToolTip}">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <Border Width="24" Height="24" CornerRadius="12" Background="#33FFD166">
-                                    <Path Data="{StaticResource BoltGeometry}" Width="10" Height="14" Stretch="Uniform"
-                                          Fill="#FFD166" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                          Effect="{StaticResource GlowGold}" />
-                                </Border>
-                                <TextBlock Text="能量" FontSize="11.5" Foreground="#C4D3E6" Margin="8,0,0,0"
-                                           VerticalAlignment="Center" />
-                                <TextBlock Text="{Binding EnergyText}" FontFamily="{StaticResource Font.Numeric}"
-                                           FontSize="19" FontWeight="Bold" Foreground="#FFE3A0" Margin="8,0,0,0"
-                                           VerticalAlignment="Center" />
-                                <Border Width="1" Height="16" Background="#33FFFFFF" Margin="10,0" VerticalAlignment="Center" />
-                                <TextBlock Text="{Binding EnergyCapacityHint}" FontSize="11" Foreground="#9AB0CA"
-                                           VerticalAlignment="Center" />
-                            </StackPanel>
-                        </Border>
+                        <!-- 右上角：全部技能快捷等级（20 / 21）+ 能量徽章 -->
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <!-- 全部技能统一等级：能量徽章左侧快捷设置 -->
+                            <Border CornerRadius="13" Background="#22101828" BorderBrush="#4D37C6C8" BorderThickness="1"
+                                    Padding="10,5,12,5" Margin="0,0,10,0" VerticalAlignment="Center"
+                                    ToolTip="把全部已装配技能（主动 / 被动主技能 + 全部辅助技能）统一设置为指定等级：主动最高 21 级、被动与辅助最高 40 级；空槽位不动">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="全部技能" FontSize="11.5" Foreground="#C4D3E6"
+                                               VerticalAlignment="Center" />
+                                    <Button Content="20 级" Style="{StaticResource GameButtonStyle}" FontSize="11.5" Padding="8,3"
+                                            Margin="8,0,0,0" Cursor="Hand" VerticalAlignment="Center"
+                                            Command="{Binding SetAllSkillsLevel20Command}"
+                                            AutomationProperties.Name="全部技能设为 20 级按钮" />
+                                    <Button Content="21 级" Style="{StaticResource GameButtonStyle}" FontSize="11.5" Padding="8,3"
+                                            Margin="6,0,0,0" Cursor="Hand" VerticalAlignment="Center"
+                                            Command="{Binding SetAllSkillsLevel21Command}"
+                                            AutomationProperties.Name="全部技能设为 21 级按钮" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- 能量：已用 / 上限（上限 = 430 + 角色等级），来自已装配的辅助技能 -->
+                            <Border VerticalAlignment="Center" CornerRadius="13"
+                                    Background="{StaticResource EnergyBadgeFill}" BorderBrush="#70F6C96B" BorderThickness="1"
+                                    Padding="9,5,13,5" ToolTip="{Binding EnergyToolTip}">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Border Width="24" Height="24" CornerRadius="12" Background="#33FFD166">
+                                        <Path Data="{StaticResource BoltGeometry}" Width="10" Height="14" Stretch="Uniform"
+                                              Fill="#FFD166" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Effect="{StaticResource GlowGold}" />
+                                    </Border>
+                                    <TextBlock Text="能量" FontSize="11.5" Foreground="#C4D3E6" Margin="8,0,0,0"
+                                               VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding EnergyText}" FontFamily="{StaticResource Font.Numeric}"
+                                               FontSize="19" FontWeight="Bold" Foreground="#FFE3A0" Margin="8,0,0,0"
+                                               VerticalAlignment="Center" />
+                                    <Border Width="1" Height="16" Background="#33FFFFFF" Margin="10,0" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding EnergyCapacityHint}" FontSize="11" Foreground="#9AB0CA"
+                                               VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
                     </Grid>
 
                     <!-- ============ 主动 / 被动两块面板（5 : 4 行高） ============ -->

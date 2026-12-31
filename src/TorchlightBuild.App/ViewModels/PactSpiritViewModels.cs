@@ -29,6 +29,30 @@ public sealed class PactSpiritTabOptionViewModel : ObservableObject
     public RelayCommand SelectCommand { get; }
 }
 
+/// <summary>契灵选择弹窗中的等级选项（1~6 级，默认 6 级）。</summary>
+public sealed class PactSpiritLevelOptionViewModel : ObservableObject
+{
+    private bool _isSelected;
+
+    public PactSpiritLevelOptionViewModel(int level, Action<PactSpiritLevelOptionViewModel> onSelect)
+    {
+        Level = PactSpiritLevelRules.Clamp(level);
+        SelectCommand = new RelayCommand(() => onSelect(this));
+    }
+
+    public int Level { get; }
+
+    public string Label => PactSpiritLevelRules.DisplayName(Level);
+
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set => SetProperty(ref _isSelected, value);
+    }
+
+    public RelayCommand SelectCommand { get; }
+}
+
 /// <summary>契灵 / 掉落契灵筛选胶囊（全部 / 类型 / 稀有度）。</summary>
 public sealed class PactSpiritFilterOptionViewModel : ObservableObject
 {
@@ -573,9 +597,14 @@ public sealed class PactSpiritSlotViewModel : ObservableObject
             PactSpiritDefinition? definition = _slot.PactSpirit;
             return definition is null
                 ? "点击头像选择战斗契灵"
-                : $"{definition.Rarity.DisplayName()} · {definition.Category.DisplayName()}";
+                : $"{PactSpiritLevelRules.DisplayName(_slot.Level)} · {definition.Rarity.DisplayName()} · {definition.Category.DisplayName()}";
         }
     }
+
+    /// <summary>当前契灵等级（1~6 级）。</summary>
+    public int Level => _slot.Level;
+
+    public string LevelText => PactSpiritLevelRules.DisplayName(_slot.Level);
 
     public string Overview => _slot.PactSpirit?.Overview ?? string.Empty;
 
@@ -628,9 +657,9 @@ public sealed class PactSpiritSlotViewModel : ObservableObject
 
             var lines = new List<string>
             {
-                $"{definition.Name} · {definition.Rarity.DisplayName()} · {definition.Category.DisplayName()}",
+                $"{definition.Name} · {PactSpiritLevelRules.DisplayName(_slot.Level)} · {definition.Rarity.DisplayName()} · {definition.Category.DisplayName()}",
                 definition.Overview,
-                "契约盘 10 个增益节点自动生效；外环节点永久生效，内环 / 中环可被对应大小的命运替换。",
+                "契约盘 10 个增益节点自动生效；外环节点永久生效（属性随契灵等级 1~6 级变化），内环 / 中环可被对应大小的命运替换。",
             };
             if (_slot.HasUndeterminedFate)
             {
@@ -673,6 +702,8 @@ public sealed class PactSpiritSlotViewModel : ObservableObject
         OnPropertyChanged(nameof(IsEmpty));
         OnPropertyChanged(nameof(Name));
         OnPropertyChanged(nameof(Subtitle));
+        OnPropertyChanged(nameof(Level));
+        OnPropertyChanged(nameof(LevelText));
         OnPropertyChanged(nameof(Overview));
         OnPropertyChanged(nameof(Icon));
         OnPropertyChanged(nameof(HasIcon));
@@ -765,9 +796,12 @@ public sealed class PactSpiritSlotViewModel : ObservableObject
             {
                 PactContractNodeKind.Inner => "可替换小型天命",
                 PactContractNodeKind.Middle => "可替换中型天命",
-                PactContractNodeKind.Outer => "永久生效，不可替换",
+                PactContractNodeKind.Outer => $"永久生效，不可替换 · {PactSpiritLevelRules.DisplayName(_slot.Level)}",
                 _ => "契约盘节点",
             };
+            string effectText = node.IsOuterNode
+                ? definition.GetLevelEffectText(_slot.Level)
+                : node.EffectText;
             return new PactBoardNodeViewModel(
                 _slot.Index,
                 node,
@@ -779,7 +813,7 @@ public sealed class PactSpiritSlotViewModel : ObservableObject
                 kindText,
                 node.Icon,
                 "契",
-                node.EffectText,
+                effectText,
                 isLocked: false,
                 _onSelectNode);
         }

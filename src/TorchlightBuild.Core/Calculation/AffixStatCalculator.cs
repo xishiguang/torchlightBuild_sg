@@ -1170,6 +1170,7 @@ public static class AffixStatCalculator
         Add(map, CalcAffixStatRow.SkillEffectDuration, traits.SkillEffectDurationPercent);
         Add(map, CalcAffixStatRow.DivineGiftCooldownRecoverySpeed, traits.DivineGiftCooldownRecoveryExtra);
         Add(map, CalcAffixStatRow.DamageReduction, traits.DamageReduction);
+        Add(map, CalcAffixStatRow.HitDamageReduction, traits.StatusHitReduction);
         Add(map, CalcAffixStatRow.ProjectileCount, traits.ProjectileCountBonus);
     }
 
@@ -1325,7 +1326,8 @@ public static class AffixStatCalculator
             CalcAffixStatRow.HitDamageReduction => CalcReductionRow(
                 row, "击中减伤", segments, MatchHitDamageReduction, s => s.Contains("受到", StringComparison.Ordinal),
                 "受到的物理 / 元素 / 攻击 / 法术等类型伤害",
-                "公式：有效减伤率 = [1 − Π（1 − 减伤词缀百分点 ÷ 100）] × 100%。统计「受到的物理/元素/火焰/冰冷/闪电/腐蚀/攻击/法术伤害」负向词缀（排除持续伤害专属与伤害转化/转移）；通用「受到的伤害」见「减伤」行。"),
+                "公式：有效减伤率 = [1 − Π（1 − 减伤词缀百分点 ÷ 100）] × 100%。统计「受到的物理/元素/火焰/冰冷/闪电/腐蚀/攻击/法术伤害」负向词缀（排除持续伤害专属与伤害转化/转移）；通用「受到的伤害」见「减伤」行。",
+                additional),
             CalcAffixStatRow.DotDamageReduction => CalcReductionRow(
                 row, "持续减伤", segments, MatchDotDamageReduction, s => s.Contains("受到的持续伤害", StringComparison.Ordinal),
                 "受到的持续伤害",
@@ -4738,13 +4740,13 @@ public static class AffixStatCalculator
 
             foreach (BuildAffixLine line in group.Lines)
             {
-                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.Text))
+                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.EffectiveCalculationText))
                 {
                     continue;
                 }
 
                 int mult = PointsMultiplier(line.TierBadge);
-                foreach (string rawSegment in line.Text.Split('\n'))
+                foreach (string rawSegment in line.EffectiveCalculationText.Split('\n'))
                 {
                     string segment = rawSegment.Trim();
                     if (segment.Length > 0)

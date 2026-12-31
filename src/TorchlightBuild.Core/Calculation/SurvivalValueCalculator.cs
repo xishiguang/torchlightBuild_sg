@@ -183,13 +183,13 @@ public static class SurvivalValueCalculator
         {
             foreach (BuildAffixLine line in group.Lines)
             {
-                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.Text))
+                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.EffectiveCalculationText))
                 {
                     continue;
                 }
 
                 int mult = PointsMultiplier(line.TierBadge);
-                foreach (string rawLine in line.Text.Split('\n'))
+                foreach (string rawLine in line.EffectiveCalculationText.Split('\n'))
                 {
                     string segment = rawLine.Trim();
                     if (segment.Length == 0)

@@ -65,6 +65,8 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
         ClosePickerCommand = new RelayCommand(ClosePicker);
         ClearPickerSelectionCommand = new RelayCommand(ClearPickerSelection);
         ClearPickerTagsCommand = new RelayCommand(ClearPickerTags);
+        SetAllSkillsLevel20Command = new RelayCommand(() => SetAllSkillLevels(20));
+        SetAllSkillsLevel21Command = new RelayCommand(() => SetAllSkillLevels(21));
 
         ApplyHeroDefaultFirstSkill(_state.SelectedHeroId);
 
@@ -139,6 +141,7 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
         if (node.SupportSkill is not null)
         {
             Loadout.SetSupportLevel(node.Row.IsPassive, node.Row.RowIndex, node.Column, level);
+            _state.NotifySkillsChanged();
         }
     }
 
@@ -244,6 +247,35 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
 
     /// <summary>关闭技能选择弹窗。</summary>
     public ICommand ClosePickerCommand { get; }
+
+    /// <summary>把全部已装配技能（主技能 + 辅助）统一设置为 20 级（能量徽章左侧快捷按钮）。</summary>
+    public ICommand SetAllSkillsLevel20Command { get; }
+
+    /// <summary>把全部已装配技能（主技能 + 辅助）统一设置为 21 级（主动 21、被动 / 辅助夹到各自 MaxLevel）。</summary>
+    public ICommand SetAllSkillsLevel21Command { get; }
+
+    /// <summary>统一设置全部已装配技能等级并同步界面（空槽位不动）。</summary>
+    private void SetAllSkillLevels(int level)
+    {
+        Loadout.SetAllLevels(level);
+        foreach (SkillSlotRowViewModel row in ActiveSkillRows.Concat(PassiveSkillRows))
+        {
+            if (row.Skill is not null)
+            {
+                row.SetSkillLevelSilent(Loadout.GetSkillLevel(row.IsPassive, row.RowIndex));
+            }
+
+            foreach (SkillNodeViewModel node in row.Nodes)
+            {
+                if (node.SupportSkill is not null)
+                {
+                    node.SetSkillLevelSilent(Loadout.GetSupportLevel(row.IsPassive, row.RowIndex, node.Column));
+                }
+            }
+        }
+
+        _state.NotifySkillsChanged();
+    }
 
     /// <summary>清空当前选择的目标槽位（主技能槽清主技能；辅助槽只清该槽位的辅助技能）。</summary>
     public ICommand ClearPickerSelectionCommand { get; }
@@ -473,6 +505,8 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
             target.SetSupport(item.Skill);
             SetHighlight(target);
             RefreshEnergy();
+            // 辅助技能变化会影响计算页（如封印转化改变魔力 / 生命封印、辅助增伤 / 效果数值），必须通知刷新
+            _state.NotifySkillsChanged();
         }
         else
         {
@@ -586,6 +620,7 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
         Loadout.SetSupport(node.Row.IsPassive, node.Row.RowIndex, node.Column, null);
         node.SetSupport(null);
         RefreshEnergy();
+        _state.NotifySkillsChanged();
     }
 
     private void ClearPickerSelection()

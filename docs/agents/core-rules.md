@@ -132,7 +132,7 @@
 边界：负的增伤 / 更多伤害 / 速度提高 / 基础点伤 / 基础速度按 0 处理；暴击值提高下限 −100%；暴击率上限 100%。
 
 **计算页「基础点伤」5 行（`BasicFlatDamageCalculator`）**
-- 「输出」分组顶部新增 5 行（`DetailStatKind.BasePhysicalDamage / BaseFireDamage / BaseColdDamage / BaseLightningDamage / BaseErosionDamage`）：`基础物理点伤`、`基础火焰点伤`、`基础冰霜点伤`、`基础闪电点伤`、`基础腐蚀点伤`；**某元素基础点伤计算结果为 0 时该行不显示**（勾选「显示无关属性」也不强制显示 0 点伤行，不进入 `CalcAffixStatRow` 的 24 行集合）。
+- 「输出」分组顶部新增 5 行（`DetailStatKind.BasePhysicalDamage / BaseFireDamage / BaseColdDamage / BaseLightningDamage / BaseErosionDamage`）：`基础物理点伤`、`基础火焰点伤`、`基础冰霜点伤`、`基础闪电点伤`、`基础腐蚀点伤`；**某元素基础点伤计算结果为 0 时该行不显示**（不强制显示 0 点伤行，不进入 `CalcAffixStatRow` 的 24 行集合）。
 - 计算只取**当前所选主动技能**（`CalculatorViewModel.SelectedSkill`，手动下拉切换技能时即时重算）：标签含「攻击」为攻击技能，否则按法术技能处理；未选择技能时 5 行全为 0 隐藏。
 - **法术技能**：`基础点伤 = 技能面板基础点伤 + 法术附加点伤 × 技能面板伤害倍率`。面板基础点伤取 `skill.TextAt(level)` 首条 `造成 min-max (法术)X伤害` 固定数值击中区间（均值 `(min+max)/2`，忽略持续伤害与 `N% 基础伤害` 文本）归入对应元素；法术附加点伤 = 词缀列表中非局部、非召唤的「法术附加」+「攻击和法术附加」区间均值合计（天赋按徽标 `n/m 点` 投入点数放大）；伤害倍率优先 `DamageSummaryAt(level)`，回退 `Stat("伤害倍率")`，再缺省 100%。
 - **攻击技能**：`基础点伤 =（武器基础伤害 + 攻击附加点伤）× 技能面板伤害倍率`。武器优先 `Weapon1Slot`（分类为单手/双手），武器1为空回退 `Weapon2Slot`；武器基础伤害 =（`weapon.Base.InherentAffixes` 物理区间均值 + 武器局部 `该装备附加` 物理均值）× `max(0, 1 + 局部该装备物理伤害%合计/100)` + 武器局部非物理附加均值（传奇武器同样取 `Base` 固有 + `LegendaryAffixLines` 局部行）；攻击附加点伤 = 「攻击附加」+「攻击和法术附加」均值合计（不含「该装备」局部、`基础点燃` 异常点伤与召唤物/魔灵/智械分句）。

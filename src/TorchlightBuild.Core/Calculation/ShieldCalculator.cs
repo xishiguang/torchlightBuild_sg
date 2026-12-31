@@ -144,13 +144,13 @@ public static class ShieldCalculator
 
             foreach (BuildAffixLine line in group.Lines)
             {
-                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.Text))
+                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.EffectiveCalculationText))
                 {
                     continue;
                 }
 
                 int multiplier = PointsMultiplier(line.TierBadge);
-                foreach (string rawSegment in line.Text.Split('\n'))
+                foreach (string rawSegment in line.EffectiveCalculationText.Split('\n'))
                 {
                     string segment = rawSegment.Trim();
                     if (segment.Length == 0)
@@ -253,9 +253,9 @@ public static class ShieldCalculator
                 if (BuildAffixListBuilder.IsHeroTraitGroup(group)) continue;
                 foreach (BuildAffixLine line in group.Lines)
                 {
-                    if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.Text)) continue;
+                    if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.EffectiveCalculationText)) continue;
                     int multiplier = PointsMultiplier(line.TierBadge);
-                    foreach (string raw in line.Text.Split('\n'))
+                    foreach (string raw in line.EffectiveCalculationText.Split('\n'))
                     {
                         foreach (Match m in ShieldPerIntelligencePattern.Matches(raw.Trim()))
                         {
@@ -281,11 +281,11 @@ public static class ShieldCalculator
                 if (BuildAffixListBuilder.IsHeroTraitGroup(group)) continue;
                 foreach (BuildAffixLine line in group.Lines)
                 {
-                    if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.Text)) continue;
-                    if (!line.Text.Contains("的护盾", StringComparison.Ordinal)) continue;
-                    if (line.Text.Contains("召唤物", StringComparison.Ordinal)) continue;
+                    if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.EffectiveCalculationText)) continue;
+                    if (!line.EffectiveCalculationText.Contains("的护盾", StringComparison.Ordinal)) continue;
+                    if (line.EffectiveCalculationText.Contains("召唤物", StringComparison.Ordinal)) continue;
                     int multiplier = PointsMultiplier(line.TierBadge);
-                    foreach (string raw in line.Text.Split('\n'))
+                    foreach (string raw in line.EffectiveCalculationText.Split('\n'))
                     {
                         foreach (Match m in ManaPercentShieldRegex.Matches(raw.Trim()))
                         {

@@ -126,6 +126,49 @@ public class PactSpiritTests
     }
 
     [Fact]
+    public void Battle_Pactspirits_Have_Six_Levels_With_Distinct_Outer_Effects()
+    {
+        Assert.All(Db.Battle, item =>
+        {
+            Assert.Equal(6, item.LevelEffects.Count);
+            Assert.Equal(new[] { 1, 2, 3, 4, 5, 6 }, item.LevelEffects.Select(effect => effect.Level).ToArray());
+            Assert.All(item.LevelEffects, effect => Assert.NotEmpty(effect.Lines));
+        });
+
+        PactSpiritDefinition awoo = Db.Find("Awooawoo_-_Violet")!;
+        Assert.Equal(new[] { "额外 +5% 伤害；额外 +5% 召唤物伤害" }, awoo.GetLevelEffectLines(1));
+        Assert.Equal(
+            new[] { "额外 +7% 伤害；额外 +7% 召唤物伤害", "额外 +3% 对周围敌人造成的攻击伤害", "额外 +4% 伤害" },
+            awoo.GetLevelEffectLines(6));
+        Assert.NotEqual(awoo.GetLevelEffectText(1), awoo.GetLevelEffectText(6));
+        // 超出范围按 1~6 级夹取；没有等级数据的定义回退为进攻强化原始词条
+        Assert.Equal(awoo.GetLevelEffectLines(6), awoo.GetLevelEffectLines(99));
+        Assert.Equal(awoo.GetLevelEffectLines(1), awoo.GetLevelEffectLines(0));
+        var noLevelData = new PactSpiritDefinition("x", "x", "x", PactSpiritCategory.Attack, PactSpiritRarity.Magic, "", "", "", "进攻强化", new[] { "基础" }, Array.Empty<string>(), "", 0, 0, "");
+        Assert.Equal(new[] { "基础" }, noLevelData.GetLevelEffectLines(1));
+
+        var loadout = new PactSpiritLoadout();
+        Assert.True(loadout.SetBattle(0, awoo));
+        Assert.Equal(PactSpiritLevelRules.DefaultLevel, loadout.BattleSlots[0].Level);
+        Assert.Equal(6, loadout.BattleSlots[0].Level);
+
+        PactSpiritDefinition red = Db.Find("Red_Umbrella")!;
+        Assert.True(loadout.SetBattle(1, red, 2));
+        Assert.Equal(2, loadout.BattleSlots[1].Level);
+        // 同一契灵允许在重新加入时改等级
+        Assert.True(loadout.SetBattle(1, red, 5));
+        Assert.Equal(5, loadout.BattleSlots[1].Level);
+        Assert.False(loadout.SetBattle(1, red, 5));
+
+        loadout.BattleSlots[0].Level = 99;
+        Assert.Equal(PactSpiritLevelRules.MaxLevel, loadout.BattleSlots[0].Level);
+        loadout.BattleSlots[0].Level = 0;
+        Assert.Equal(PactSpiritLevelRules.MinLevel, loadout.BattleSlots[0].Level);
+        Assert.True(loadout.ClearBattle(1));
+        Assert.Equal(PactSpiritLevelRules.DefaultLevel, loadout.BattleSlots[1].Level);
+    }
+
+    [Fact]
     public void Unnamed_Drop_Entries_Are_Preserved_And_Drop_Cannot_Enter_Battle_Slots()
     {
         List<PactSpiritDefinition> unnamed = Db.All.Where(item => item.IsUnnamed).ToList();

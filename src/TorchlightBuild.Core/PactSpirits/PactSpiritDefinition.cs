@@ -1,5 +1,35 @@
 namespace TorchlightBuild.Core.PactSpirits;
 
+/// <summary>契灵等级规则：1~6 级，默认 6 级；不同等级的外环属性不同。</summary>
+public static class PactSpiritLevelRules
+{
+    public const int MinLevel = 1;
+    public const int MaxLevel = 6;
+    public const int DefaultLevel = MaxLevel;
+
+    /// <summary>把等级夹到 1~6 级。</summary>
+    public static int Clamp(int level) => Math.Clamp(level, MinLevel, MaxLevel);
+
+    /// <summary>等级显示文本（如「6 级」）。</summary>
+    public static string DisplayName(int level) => $"{Clamp(level)} 级";
+}
+
+/// <summary>契灵在某一等级下累计生效的外环属性行（来自 tlidb「升阶奖励」表 1~6 级）。</summary>
+public sealed class PactSpiritLevelEffect
+{
+    public PactSpiritLevelEffect(int level, IReadOnlyList<string> lines)
+    {
+        Level = PactSpiritLevelRules.Clamp(level);
+        Lines = lines ?? Array.Empty<string>();
+    }
+
+    public int Level { get; }
+
+    public IReadOnlyList<string> Lines { get; }
+
+    public string EffectText => string.Join("\n", Lines);
+}
+
 /// <summary>
 /// 一只契灵（Pactspirit）的定义。
 /// 战斗契灵包含专属契约盘、进攻强化与升阶奖励；掉落契灵只保留数据字段。
@@ -23,7 +53,8 @@ public sealed class PactSpiritDefinition
         int enhancementLevel,
         string sourceUrl,
         bool isUnnamed = false,
-        IReadOnlyList<PactContractNodeDefinition>? contractNodes = null)
+        IReadOnlyList<PactContractNodeDefinition>? contractNodes = null,
+        IReadOnlyList<PactSpiritLevelEffect>? levelEffects = null)
     {
         if (string.IsNullOrWhiteSpace(id))
         {
@@ -62,6 +93,7 @@ public sealed class PactSpiritDefinition
         OuterNode = GainNodes.FirstOrDefault(node => node.IsOuterNode);
         FateSlots = ContractNodes.Where(node => node.IsFateSlot).ToList();
         UndeterminedFateSlot = ContractNodes.FirstOrDefault(node => node.IsUndeterminedFateSlot);
+        LevelEffects = levelEffects ?? Array.Empty<PactSpiritLevelEffect>();
     }
 
     /// <summary>稳定 id（tlidb slug；未命名掉落契灵使用图标文件名生成）。</summary>
@@ -142,6 +174,48 @@ public sealed class PactSpiritDefinition
     /// <summary>未定宿命槽位。</summary>
     public PactContractNodeDefinition? UndeterminedFateSlot { get; }
 
+    /// <summary>1~6 级各自累计生效的外环属性（来自 tlidb「升阶奖励」表）。</summary>
+    public IReadOnlyList<PactSpiritLevelEffect> LevelEffects { get; }
+
+    /// <summary>是否带有 1~6 级等级外环数据。</summary>
+    public bool HasLevelEffects => LevelEffects.Count > 0;
+
+    /// <summary>按等级取外环属性行；没有等级数据时回退为外环节点 / 进攻强化原始词条。</summary>
+    public IReadOnlyList<string> GetLevelEffectLines(int level)
+    {
+        if (TryGetLevelEffectLines(level, out IReadOnlyList<string> lines))
+        {
+            return lines;
+        }
+
+        if (OuterNode is { } outerNode)
+        {
+            return outerNode.EffectLines;
+        }
+
+        return EnhancementModifiers;
+    }
+
+    /// <summary>按等级取外环属性文本。</summary>
+    public string GetLevelEffectText(int level) => string.Join("\n", GetLevelEffectLines(level));
+
+    /// <summary>尝试取某等级的外环属性行（仅返回数据文件中明确存在的等级）。</summary>
+    public bool TryGetLevelEffectLines(int level, out IReadOnlyList<string> lines)
+    {
+        int clamped = PactSpiritLevelRules.Clamp(level);
+        foreach (PactSpiritLevelEffect effect in LevelEffects)
+        {
+            if (effect.Level == clamped)
+            {
+                lines = effect.Lines;
+                return true;
+            }
+        }
+
+        lines = Array.Empty<string>();
+        return false;
+    }
+
     /// <summary>该契灵是否有完整契约盘数据（10 个增益节点）。</summary>
     public bool HasContractBoard => GainNodes.Count == 10;
 
@@ -176,6 +250,7 @@ public sealed class PactSpiritDefinition
                 Id,
             }.Concat(EnhancementModifiers)
              .Concat(AscensionRewards)
+             .Concat(LevelEffects.SelectMany(effect => effect.Lines))
              .Concat(ContractNodes.SelectMany(node => new[] { node.Name, node.EffectText })));
 
     public override string ToString() => $"{Name}（{Category.DisplayName()} / {Rarity.DisplayName()}）";

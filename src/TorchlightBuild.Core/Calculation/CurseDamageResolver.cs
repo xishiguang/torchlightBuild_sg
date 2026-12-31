@@ -59,12 +59,12 @@ public static class CurseDamageResolver
 
             foreach (BuildAffixLine line in group.Lines)
             {
-                if (line.IsEmpty || string.IsNullOrWhiteSpace(line.Text))
+                if (line.IsEmpty || string.IsNullOrWhiteSpace(line.EffectiveCalculationText))
                 {
                     continue;
                 }
 
-                foreach (string raw in line.Text.Split('\n'))
+                foreach (string raw in line.EffectiveCalculationText.Split('\n'))
                 {
                     string segment = raw.Trim();
                     if (segment.Contains("不祥诅咒", StringComparison.Ordinal))
@@ -114,14 +114,14 @@ public static class CurseDamageResolver
 
             foreach (BuildAffixLine line in group.Lines)
             {
-                if (line.IsEmpty || string.IsNullOrWhiteSpace(line.Text)
-                    || !line.Text.Contains("受到", StringComparison.Ordinal)
-                    || !line.Text.Contains("伤害", StringComparison.Ordinal))
+                if (line.IsEmpty || string.IsNullOrWhiteSpace(line.EffectiveCalculationText)
+                    || !line.EffectiveCalculationText.Contains("受到", StringComparison.Ordinal)
+                    || !line.EffectiveCalculationText.Contains("伤害", StringComparison.Ordinal))
                 {
                     continue;
                 }
 
-                foreach (string raw in line.Text.Split('\n'))
+                foreach (string raw in line.EffectiveCalculationText.Split('\n'))
                 {
                     string segment = raw.Trim();
                     if (!segment.Contains("被诅咒", StringComparison.Ordinal))

@@ -52,7 +52,7 @@ public static class CoreTalentRules
             if (BuildAffixListBuilder.IsHeroTraitGroup(group)) continue;
             foreach (BuildAffixLine line in group.Lines)
             {
-                if (line.IsEmpty || string.IsNullOrWhiteSpace(line.Text)) continue;
+                if (line.IsEmpty || string.IsNullOrWhiteSpace(line.EffectiveCalculationText)) continue;
                 if (string.Equals(line.Name, name, StringComparison.Ordinal)) return true;
             }
         }
@@ -68,9 +68,9 @@ public static class CoreTalentRules
             if (BuildAffixListBuilder.IsHeroTraitGroup(group)) continue;
             foreach (BuildAffixLine line in group.Lines)
             {
-                if (line.IsEmpty || string.IsNullOrWhiteSpace(line.Text)) continue;
+                if (line.IsEmpty || string.IsNullOrWhiteSpace(line.EffectiveCalculationText)) continue;
                 if (string.Equals(line.Name, name, StringComparison.Ordinal)
-                    || line.Text.Contains(distinctiveText, StringComparison.Ordinal))
+                    || line.EffectiveCalculationText.Contains(distinctiveText, StringComparison.Ordinal))
                 {
                     return true;
                 }

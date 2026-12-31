@@ -292,6 +292,45 @@ public sealed class SkillLoadout
     }
 
     /// <summary>
+    /// 把全部已装配技能（主动 / 被动主技能 + 全部辅助槽）统一设置为指定等级（2026-12-31 用户口径：快捷 20 / 21 级）。
+    /// 空槽位不动；每项等级各自夹到 1 ~ 该技能 MaxLevel（主动 21、被动 / 辅助 40）。
+    /// </summary>
+    public void SetAllLevels(int level)
+    {
+        for (int row = 0; row < ActiveRowCount; row++)
+        {
+            if (_activeSkills[row] is not null)
+            {
+                SetSkillLevel(false, row, level);
+            }
+
+            for (int slot = 0; slot < SupportSlotCount; slot++)
+            {
+                if (_activeSupports[row, slot] is not null)
+                {
+                    SetSupportLevel(false, row, slot, level);
+                }
+            }
+        }
+
+        for (int row = 0; row < PassiveRowCount; row++)
+        {
+            if (_passiveSkills[row] is not null)
+            {
+                SetSkillLevel(true, row, level);
+            }
+
+            for (int slot = 0; slot < SupportSlotCount; slot++)
+            {
+                if (_passiveSupports[row, slot] is not null)
+                {
+                    SetSupportLevel(true, row, slot, level);
+                }
+            }
+        }
+    }
+
+    /// <summary>
     /// 判断某个辅助技能是否已在本组（同一行）的其他辅助槽中使用（用于选择弹窗标记不可重复选择）。
     /// <paramref name="exceptSlot"/> 指定要忽略的槽位（通常是当前正在编辑的槽位本身）。
     /// </summary>

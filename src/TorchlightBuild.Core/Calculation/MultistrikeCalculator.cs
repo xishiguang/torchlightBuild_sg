@@ -110,9 +110,9 @@ public static class MultistrikeCalculator
 
             foreach (BuildAffixLine line in group.Lines)
             {
-                if (!line.IsEmpty && line.IncludeInCalculation && !string.IsNullOrWhiteSpace(line.Text))
+                if (!line.IsEmpty && line.IncludeInCalculation && !string.IsNullOrWhiteSpace(line.EffectiveCalculationText))
                 {
-                    grantedTexts.Add(line.Text);
+                    grantedTexts.Add(line.EffectiveCalculationText);
                 }
             }
         }
@@ -195,12 +195,12 @@ public static class MultistrikeCalculator
 
             foreach (BuildAffixLine line in group.Lines)
             {
-                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.Text))
+                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.EffectiveCalculationText))
                 {
                     continue;
                 }
 
-                ParseText($"{group.SourceTab} · {line.Name}", line.Text, contributions, false,
+                ParseText($"{group.SourceTab} · {line.Name}", line.EffectiveCalculationText, contributions, false,
                     ref chance, ref increment, ref extraIncrement, ref initialBonus, ref maxCapBonus, ref attackSpeed);
             }
         }

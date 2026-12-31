@@ -21,9 +21,11 @@ public sealed record ManaSealResult(
 }
 
 /// <summary>
-/// 魔力封印保留计算（2026-12-31 需求）：
-/// 最终保留 = 技能固定保留 / (1 + 魔力封印补偿% ÷ 100) / (1 + 额外魔力封印补偿% ÷ 100)；
-/// 默认保留魔力；辅助技能「封印转化」将魔力封印替代为生命封印。
+/// 魔力封印保留计算（2026-12-31 需求，2027-01-01 修正封印转化）：
+/// 最终保留 = 技能固定保留 / (1 + 魔力封印补偿% ÷ 100) / Π(1 + 额外魔力封印补偿% ÷ 100)；
+/// 默认保留魔力；辅助技能「封印转化 / 精密 封印转化」将魔力封印替代为生命封印（按最大生命结算保留），
+/// 其「被辅助技能额外 -X% 魔力封印补偿」作为额外补偿乘区一并计入（负值即放大封印比例）。
+/// 技能名匹配统一走 <see cref="SkillNameRules"/>：精密同名被动技能与非精密版本适用同一套专属词条。
 /// </summary>
 public static class ManaSealCalculator
 {
@@ -32,9 +34,10 @@ public static class ManaSealCalculator
         @"(?<extra>额外\s*)?(?:(?<outer>[+-])\s*)?" + AffixStatCalculator.NumAlternation +
         @"\s*%\s*(?<label>[\u4e00-\u9fff]{0,10})魔力封印补偿",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+    // 兼容两种语序：「被辅助技能额外 -65.25% 魔力封印补偿」（封印转化 / 精密 封印转化）与「被辅助技能 +10% 额外魔力封印补偿」
     private static readonly Regex SupportCompRegex = new(
-        @"被辅助技能\s*(?:(?<outer>[+-])\s*)?" + AffixStatCalculator.NumAlternation +
-        @"\s*%\s*(?<extra>额外\s*)?魔力封印补偿",
+        @"被辅助技能\s*(?<extraBefore>额外\s*)?(?:(?<outer>[+-])\s*)?" + AffixStatCalculator.NumAlternation +
+        @"\s*%\s*(?<extraAfter>额外\s*)?魔力封印补偿",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     public static ManaSealResult Calculate(
@@ -62,6 +65,7 @@ public static class ManaSealCalculator
             double compExtraFactor = 1.0;
             void AddComp(double value, bool isExtra)
             {
+                // 额外乘区 = Π(1 + 额外补偿% ÷ 100)；负值（如封印转化的额外 -65.25%）会缩小分母从而放大封印比例
                 if (isExtra) compExtraFactor *= Math.Max(0, 1 + value / 100.0);
                 else compNormal += value;
             }
@@ -85,7 +89,8 @@ public static class ManaSealCalculator
                     }
                     if (label.Length > 0)
                     {
-                        bool matches = label.Contains(skill.Name, StringComparison.Ordinal)
+                        // 精密同名规则：精密被动技能按去掉「精密 」前缀的基础名匹配专属补偿词条
+                        bool matches = SkillNameRules.LabelReferencesSkill(label, skill)
                             || skill.Tags.Any(t => label.Contains(t, StringComparison.Ordinal))
                             || (label.Contains("魔灵", StringComparison.Ordinal) && (skill.Id.EndsWith("_Magus", StringComparison.Ordinal) || skill.Tags.Contains("魔灵")));
                         if (!matches)
@@ -115,14 +120,19 @@ public static class ManaSealCalculator
                     Skill? support = SkillDatabase.Default.Find(supportId);
                     if (support is null) continue;
                     string text = support.TextAt(Math.Max(1, supportLevel));
-                    if (text.Contains("魔力封印被替代为生命封印", StringComparison.Ordinal)) convertToLife = true;
+                    if (text.Contains("魔力封印被替代为生命封印", StringComparison.Ordinal)
+                        || text.Contains("替代为生命封印", StringComparison.Ordinal))
+                    {
+                        convertToLife = true;
+                    }
+
                     foreach (string rawLine in text.Split('\n'))
                     {
                         Match m = SupportCompRegex.Match(rawLine.Trim());
                         if (!m.Success) continue;
                         double value = ParseMatchValue(m);
                         if (value == 0) continue;
-                        bool isExtra = m.Groups["extra"].Success;
+                        bool isExtra = m.Groups["extraBefore"].Success || m.Groups["extraAfter"].Success;
                         AddComp(value, isExtra);
                         contributions.Add(new StatAffixContribution(
                             "技能", $"辅助 · {support.Name}", "辅助", "辅助效果", $"Lv.{supportLevel}",
@@ -133,7 +143,7 @@ public static class ManaSealCalculator
                 }
             }
 
-            double finalPct = fixedPct / (1 + compNormal / 100.0) / Math.Max(0.0001, compExtraFactor);
+            double finalPct = fixedPct / Math.Max(0.0001, 1 + compNormal / 100.0) / Math.Max(0.0001, compExtraFactor);
             if (finalPct < 0) finalPct = 0;
             double reserved = (convertToLife ? maxLife : maxMana) * finalPct / 100.0;
             if (convertToLife) reservedLife += reserved; else reservedMana += reserved;
@@ -141,7 +151,8 @@ public static class ManaSealCalculator
             contributions.Add(new StatAffixContribution(
                 "技能", skill.Name, "被动技能", "魔力封印",
                 convertToLife ? "生命封印" : "魔力封印",
-                skill.Name, $"{skill.Name} 固定保留 {fixedPct:0.##}% → 补偿后 {finalPct:0.##}%",
+                skill.Name,
+                $"{skill.Name} 固定保留 {fixedPct:0.##}% → 补偿后 {finalPct:0.##}%{(convertToLife ? "（已由魔力封印转换为生命封印，按最大生命结算）" : string.Empty)}",
                 StatAffixContributionKind.Percent, finalPct, 1, convertToLife ? "生命封印保留" : "魔力封印保留"));
         }
 

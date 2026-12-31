@@ -4,8 +4,9 @@ using TorchlightBuild.Core.Skills;
 namespace TorchlightBuild.Core.Calculation;
 
 /// <summary>
-/// 「计算」页输出分类下 5 个伤害行（法术伤害 / 攻击伤害 / 凋零伤害 / 点燃伤害 / 创伤伤害）的显示判定。
-/// 仅做显示过滤，不参与伤害数值计算。
+/// 「计算」页输出分类下 5 个伤害行（法术伤害 / 攻击伤害 / 凋零伤害 / 点燃伤害 / 创伤伤害）的历史显示判定工具。
+/// 2027-01-01 起已删除「是否显示无关属性」开关，所有行默认显示，不再做任何行显隐过滤；
+/// 这里仅保留技能类型判定与基础异常伤害词缀检测（后者供汇总结果使用）。
 /// </summary>
 public static class OutputRowVisibility
 {
@@ -32,31 +33,19 @@ public static class OutputRowVisibility
         {
             foreach (BuildAffixLine line in group.Lines)
             {
-                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.Text) || line.Text.Contains("召唤物", StringComparison.Ordinal))
+                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.EffectiveCalculationText) || line.EffectiveCalculationText.Contains("召唤物", StringComparison.Ordinal))
                 {
                     continue;
                 }
 
-                if (!wither && HasBaseDamageText(line.Text, "凋零")) wither = true;
-                if (!ignite && HasBaseDamageText(line.Text, "点燃")) ignite = true;
-                if (!trauma && HasBaseDamageText(line.Text, "创伤")) trauma = true;
+                if (!wither && HasBaseDamageText(line.EffectiveCalculationText, "凋零")) wither = true;
+                if (!ignite && HasBaseDamageText(line.EffectiveCalculationText, "点燃")) ignite = true;
+                if (!trauma && HasBaseDamageText(line.EffectiveCalculationText, "创伤")) trauma = true;
             }
         }
 
         return new SpecialDamagePresence(wither, ignite, trauma);
     }
-
-    /// <summary>攻击伤害行：勾选显示无关属性、未选择技能或所选技能为攻击类型时显示。</summary>
-    public static bool ShouldShowAttackDamage(bool? isAttackSkill, bool showIrrelevant)
-        => showIrrelevant || isAttackSkill is null or true;
-
-    /// <summary>法术伤害行：勾选显示无关属性、未选择技能或所选技能为法术（非攻击）类型时显示。</summary>
-    public static bool ShouldShowSpellDamage(bool? isAttackSkill, bool showIrrelevant)
-        => showIrrelevant || isAttackSkill is null or false;
-
-    /// <summary>凋零 / 点燃 / 创伤伤害行：身上存在对应基础伤害词缀或勾选显示无关属性时显示。</summary>
-    public static bool ShouldShowSpecialDamage(bool hasBaseDamage, bool showIrrelevant)
-        => hasBaseDamage || showIrrelevant;
 
     private static bool HasBaseDamageText(string text, string keyword)
         => text.Contains($"基础{keyword}伤害", StringComparison.Ordinal)

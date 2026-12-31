@@ -234,12 +234,21 @@ public static class CalculatorComputation
         }
         int fortitudeStacks = Math.Clamp(
             (input.HasFortitude ? input.FortitudeStacks : 0) + CoreTalentRules.ExtraFortitudeStacks(list),
-            0, CoreTalentRules.FortitudeMaxStacks(list));
-        if (fortitudeStacks > 0)
+            0, 20);
+        int deflectionStacks = Math.Max(0, input.HeroTraits?.DeflectionStacks ?? 0);
+        // 配置项「角色状态」偏斜 / 强硬：各自减伤封顶 90%（2026-12-31 用户口径，层数可填超过上限，减伤按封顶计），独立乘区与明细行一致。
+        double deflectionReductionPercent = Math.Min(
+            deflectionStacks * GameConstants.DeflectionDamageReductionPerStackPercent,
+            GameConstants.DeflectionFortitudeReductionCapPercent);
+        double fortitudeReductionPercent = fortitudeStacks > 0
+            ? Math.Min(fortitudeStacks * GameConstants.FortitudeDamageReductionPerStackPercent, GameConstants.DeflectionFortitudeReductionCapPercent)
+            : 0;
+        double statusHitReductionFactor = (1 - deflectionReductionPercent / 100.0) * (1 - fortitudeReductionPercent / 100.0);
+        if (statusHitReductionFactor < 1)
         {
             statusProfile = statusProfile with
             {
-                HitTakenFactor = statusProfile.HitTakenFactor * Math.Max(0, 1 - GameConstants.FortitudeDamageReductionPerStackPercent * fortitudeStacks / 100.0),
+                HitTakenFactor = statusProfile.HitTakenFactor * Math.Max(0, statusHitReductionFactor),
             };
         }
         double blurAvoidPercent = effectiveStatusConfig.CharacterBlur
@@ -631,8 +640,8 @@ public static class CalculatorComputation
             if (BuildAffixListBuilder.IsHeroTraitGroup(group)) continue;
             foreach (BuildAffixLine line in group.Lines)
             {
-                if (line.IsEmpty || !line.Text.Contains("投射物速度加成的", StringComparison.Ordinal)) continue;
-                foreach (System.Text.RegularExpressions.Match m in GaleRatioRegex.Matches(line.Text))
+                if (line.IsEmpty || !line.EffectiveCalculationText.Contains("投射物速度加成的", StringComparison.Ordinal)) continue;
+                foreach (System.Text.RegularExpressions.Match m in GaleRatioRegex.Matches(line.EffectiveCalculationText))
                 {
                     if (double.TryParse(m.Groups["n"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double r) && r > 0)
                     {

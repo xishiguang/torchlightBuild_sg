@@ -34,6 +34,7 @@ public sealed class HeroTraitEffects
         IReadOnlyList<StatAffixContribution>? attackCritChancePercent = null,
         IReadOnlyList<StatAffixContribution>? spellCritChancePercent = null,
         IReadOnlyList<StatAffixContribution>? damageReduction = null,
+        IReadOnlyList<StatAffixContribution>? statusHitReduction = null,
         IReadOnlyList<StatAffixContribution>? attackSpeedPercent = null,
         IReadOnlyList<StatAffixContribution>? attackDamageExtra = null,
         IReadOnlyList<StatAffixContribution>? maxLifeExtra = null,
@@ -56,6 +57,7 @@ public sealed class HeroTraitEffects
         AttackCritChancePercent = attackCritChancePercent ?? Array.Empty<StatAffixContribution>();
         SpellCritChancePercent = spellCritChancePercent ?? Array.Empty<StatAffixContribution>();
         DamageReduction = damageReduction ?? Array.Empty<StatAffixContribution>();
+        StatusHitReduction = statusHitReduction ?? Array.Empty<StatAffixContribution>();
         AttackSpeedPercent = attackSpeedPercent ?? Array.Empty<StatAffixContribution>();
         AttackDamageExtra = attackDamageExtra ?? Array.Empty<StatAffixContribution>();
         MaxLifeExtra = maxLifeExtra ?? Array.Empty<StatAffixContribution>();
@@ -109,6 +111,11 @@ public sealed class HeroTraitEffects
 
     /// <summary>通用减伤贡献：药香师「甘草前调 · 韧苔」（存在召唤物时额外减少受到的伤害）。</summary>
     public IReadOnlyList<StatAffixContribution> DamageReduction { get; }
+
+    /// <summary>
+    /// 配置项「角色状态」偏斜 / 强硬的击中减伤贡献（仅展示；实际折算由 <see cref="CalculatorComputation"/> 按合计封顶 90% 应用到击中承伤因子）。
+    /// </summary>
+    public IReadOnlyList<StatAffixContribution> StatusHitReduction { get; }
 
     /// <summary>攻击速度（普通百分比）贡献：狂人2·怒影基础特性每 5 点有效怒气提供的攻击速度。</summary>
     public IReadOnlyList<StatAffixContribution> AttackSpeedPercent { get; }
@@ -215,6 +222,35 @@ public static class HeroTraitEffectBuilder
     }
 
     /// <summary>从词缀列表读取祝福层数上限并按英雄特性（公正预言）修正后构建特性效果。</summary>
+    /// <summary>配置项「角色状态」偏斜 / 强硬击中减伤贡献（各自封顶 90%；仅作明细展示，实际折算在 CalculatorComputation）。</summary>
+    private static List<StatAffixContribution> BuildStatusHitReduction(HeroTraitSnapshot snapshot)
+    {
+        var statusHitReduction = new List<StatAffixContribution>();
+        if (snapshot.DeflectionStacks > 0)
+        {
+            double raw = snapshot.DeflectionStacks * GameConstants.DeflectionDamageReductionPerStackPercent;
+            double value = Math.Min(raw, GameConstants.DeflectionFortitudeReductionCapPercent);
+            string capNote = raw > value ? $"（封顶 -{GameConstants.DeflectionFortitudeReductionCapPercent:0.#}%，按 {value:0.##}% 计）" : string.Empty;
+            statusHitReduction.Add(new StatAffixContribution(
+                "配置项", "角色状态", "角色状态", "配置项", $"{snapshot.DeflectionStacks} 层", "偏斜",
+                $"每层使受到的击中伤害额外 -{GameConstants.DeflectionDamageReductionPerStackPercent:0.##}% × {snapshot.DeflectionStacks} 层 = -{raw:0.##}%{capNote}；受击时消耗全部偏斜层数",
+                StatAffixContributionKind.Reduction, value, 1, CustomLabel: "偏斜减伤"));
+        }
+
+        if (snapshot.FortitudeStacks > 0)
+        {
+            double raw = snapshot.FortitudeStacks * GameConstants.FortitudeDamageReductionPerStackPercent;
+            double value = Math.Min(raw, GameConstants.DeflectionFortitudeReductionCapPercent);
+            string capNote = raw > value ? $"（封顶 -{GameConstants.DeflectionFortitudeReductionCapPercent:0.#}%，按 {value:0.##}% 计）" : string.Empty;
+            statusHitReduction.Add(new StatAffixContribution(
+                "配置项", "角色状态", "角色状态", "配置项", $"{snapshot.FortitudeStacks} 层", "强硬",
+                $"每层使受到的击中伤害额外 -{GameConstants.FortitudeDamageReductionPerStackPercent:0.##}% × {snapshot.FortitudeStacks} 层 = -{raw:0.##}%{capNote}；持续 10 秒",
+                StatAffixContributionKind.Reduction, value, 1, CustomLabel: "强硬减伤"));
+        }
+
+        return statusHitReduction;
+    }
+
     public static HeroTraitEffects Build(HeroTraitSnapshot? snapshot, BuildAffixList affixList, BlessingSnapshot? blessings = null)
     {
         ArgumentNullException.ThrowIfNull(affixList);
@@ -230,9 +266,16 @@ public static class HeroTraitEffectBuilder
     public static HeroTraitEffects Build(HeroTraitSnapshot? snapshot, BlessingCaps rawCaps, BlessingSnapshot? blessings)
     {
         BlessingCaps caps = AdjustBlessingCaps(rawCaps, snapshot);
-        if (snapshot is null || snapshot.ActiveTraits.Count == 0)
+        if (snapshot is null)
         {
             return new HeroTraitEffects(caps, None, None, None, None, None, None, None);
+        }
+
+        if (snapshot.ActiveTraits.Count == 0)
+        {
+            // 未选择英雄 / 特性时仍输出配置项「角色状态」偏斜 / 强硬击中减伤明细（实际折算由 CalculatorComputation 统一处理）
+            return new HeroTraitEffects(caps, None, None, None, None, None, None, None,
+                statusHitReduction: BuildStatusHitReduction(snapshot));
         }
 
         var byId = new Dictionary<string, ActiveHeroTrait>(StringComparer.Ordinal);
@@ -249,6 +292,7 @@ public static class HeroTraitEffectBuilder
         var duration = new List<StatAffixContribution>();
         var cooldown = new List<StatAffixContribution>();
         var reduction = new List<StatAffixContribution>();
+        var statusHitReduction = new List<StatAffixContribution>();
         IReadOnlyList<StatAffixContribution> moveSpeed = None;
         IReadOnlyList<StatAffixContribution> attackCrit = None;
         IReadOnlyList<StatAffixContribution> spellCrit = None;
@@ -322,24 +366,10 @@ public static class HeroTraitEffectBuilder
             }
         }
 
-        // 配置项「角色状态」：偏斜 / 强硬对任何英雄都提供通用减伤；枪2 另按特性 / 追忆复苏判定。
-        if (snapshot.DeflectionStacks > 0)
-        {
-            double value = snapshot.DeflectionStacks * GameConstants.DeflectionDamageReductionPerStackPercent;
-            reduction.Add(new StatAffixContribution(
-                "配置项", "角色状态", "角色状态", "配置项", $"{snapshot.DeflectionStacks} 层", "偏斜",
-                $"每层使受到的击中伤害额外 -{GameConstants.DeflectionDamageReductionPerStackPercent:0.##}% × {snapshot.DeflectionStacks} 层 = -{value:0.##}%；受击时消耗全部偏斜层数",
-                StatAffixContributionKind.Reduction, value, 1, CustomLabel: "偏斜减伤"));
-        }
-
-        if (snapshot.FortitudeStacks > 0)
-        {
-            double value = snapshot.FortitudeStacks * GameConstants.FortitudeDamageReductionPerStackPercent;
-            reduction.Add(new StatAffixContribution(
-                "配置项", "角色状态", "角色状态", "配置项", $"{snapshot.FortitudeStacks} 层", "强硬",
-                $"每层使受到的击中伤害额外 -{GameConstants.FortitudeDamageReductionPerStackPercent:0.##}% × {snapshot.FortitudeStacks} 层 = -{value:0.##}%；持续 10 秒",
-                StatAffixContributionKind.Reduction, value, 1, CustomLabel: "强硬减伤"));
-        }
+        // 配置项「角色状态」：偏斜 / 强硬对任何英雄都提供通用击中减伤；枪2 另按特性 / 追忆复苏判定。
+        // 减伤合计封顶 90%（2026-12-31 用户口径）：层数可填超过上限，减伤按封顶计。
+        // 贡献仅作明细展示（StatusHitReduction，进计算页「击中减伤」行）；实际折算由 CalculatorComputation 应用到击中承伤因子，避免与其他减伤路径重复叠乘。
+        statusHitReduction = BuildStatusHitReduction(snapshot);
 
         if (snapshot.IsLethalFlash)
         {
@@ -687,6 +717,7 @@ public static class HeroTraitEffectBuilder
             attackCritChancePercent: attackCrit,
             spellCritChancePercent: spellCrit,
             damageReduction: reduction,
+            statusHitReduction: statusHitReduction,
             attackSpeedPercent: attackSpeed,
             attackDamageExtra: attackDamageExtra,
             maxLifeExtra: maxLifeExtra,

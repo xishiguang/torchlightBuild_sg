@@ -197,7 +197,7 @@ public sealed class AttributeAndLoadoutFixTests
         BuildAffixList list = BuildAffixListBuilder.Build(state);
         BuildAffixGroup petGroup = list.Groups.First(g => g.SourceTab == "契灵");
 
-        // 升阶奖励第 1 条替换基础外环：只出现 1 次 +7%，不再叠加基础 +5%，同时包含第 3 档额外奖励 +4%
+        // 默认 6 级：外环按等级取累计属性，只出现 1 次 +7%，不再叠加低等级 +5%，同时包含 6 级的额外奖励 +4%
         Assert.Equal(1, petGroup.Lines.Count(l => l.Text.Contains("额外 +7% 伤害")));
         Assert.DoesNotContain(petGroup.Lines, l => l.Text.Contains("额外 +5% 伤害"));
         Assert.Contains(petGroup.Lines, l => l.Text.Contains("额外 +4% 伤害"));
@@ -206,8 +206,8 @@ public sealed class AttributeAndLoadoutFixTests
         double petDps = ComputeStateMainDps(state);
         Assert.True(petDps > baseDps * 1.2, $"宠物词条应显著提升攻击 DPS：base={baseDps}, pet={petDps}");
 
-        // 升阶 0 档回到基础外环 +5%（仍只 1 次）且不带升阶奖励
-        state.PactSpiritLoadout.BattleSlots[0].AscensionRank = 0;
+        // 切换为 1 级：回到基础外环 +5%（仍只 1 次）且不带 6 级额外奖励
+        state.PactSpiritLoadout.BattleSlots[0].Level = 1;
         BuildAffixGroup baseGroup = BuildAffixListBuilder.Build(state).Groups.First(g => g.SourceTab == "契灵");
         Assert.Equal(1, baseGroup.Lines.Count(l => l.Text.Contains("额外 +5% 伤害")));
         Assert.DoesNotContain(baseGroup.Lines, l => l.Text.Contains("额外 +7% 伤害"));
@@ -220,7 +220,7 @@ public sealed class AttributeAndLoadoutFixTests
         var state = new BuildState();
         PactSpiritDefinition pet = TestPet();
         state.PactSpiritLoadout.SetBattle(0, pet);
-        state.PactSpiritLoadout.BattleSlots[0].AscensionRank = 2;
+        state.PactSpiritLoadout.BattleSlots[0].Level = 3;
 
         int innerNodeIndex = pet.GainNodes.First(n => n.IsInnerNode).Index;
         DestinyDefinition small = DestinyDatabase.Default.Small.First();
@@ -239,7 +239,7 @@ public sealed class AttributeAndLoadoutFixTests
 
         PactSpiritSlot slot = restored.PactSpiritLoadout.BattleSlots[0];
         Assert.Equal(pet.Id, slot.PactSpirit?.Id);
-        Assert.Equal(2, slot.AscensionRank);
+        Assert.Equal(3, slot.Level);
         Assert.Equal(small.Id, slot.GetNodeDestiny(innerNodeIndex)?.Id);
         Assert.Equal(undetermined.Id, slot.UndeterminedFate?.Id);
         Assert.Equal(extraSmall.Id, slot.ExtraFateSlots[0]?.Id);

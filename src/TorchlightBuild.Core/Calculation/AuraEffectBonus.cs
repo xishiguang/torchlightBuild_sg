@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using TorchlightBuild.Core.Items;
+using TorchlightBuild.Core.Skills;
 
 namespace TorchlightBuild.Core.Calculation;
 
@@ -72,13 +73,13 @@ public static class AuraEffectBonus
 
             foreach (BuildAffixLine line in group.Lines)
             {
-                if (line.IsEmpty || string.IsNullOrWhiteSpace(line.Text))
+                if (line.IsEmpty || string.IsNullOrWhiteSpace(line.EffectiveCalculationText))
                 {
                     continue;
                 }
 
                 int multiplier = PointsMultiplier(line.TierBadge);
-                foreach (string rawLine in line.Text.Split('\n'))
+                foreach (string rawLine in line.EffectiveCalculationText.Split('\n'))
                 {
                     string segment = rawLine.Trim();
                     if (segment.Length == 0 || IsExcludedSegment(segment))
@@ -113,38 +114,24 @@ public static class AuraEffectBonus
     }
 
     /// <summary>
-    /// 某个技能是否享受某条专属光环效果词缀（A5 精密优先）：
-    /// <list type="bullet">
-    ///   <item><paramref name="equippedAuraNames"/> 为 <c>null</c> 时退回精确同名匹配（仅用于不感知已装备光环的旧调用 / 单测）；</item>
-    ///   <item>传入已装备光环名集合时：若已装备「精密 {词缀目标}」→ 只作用于「精密 {词缀目标}」（即使同时装备普通版也仅精密版生效）；</item>
-    ///   <item>否则若已装备普通「{词缀目标}」→ 只作用于普通版；</item>
-    ///   <item>两者都未装备 → 不生效；其它光环不受影响。</item>
-    /// </list>
+    /// 某个技能是否享受某条专属光环效果词缀（精密同名规则，见 <see cref="SkillNameRules"/>）：
+    /// 词缀目标技能名与技能名去掉「精密 」前缀后同名即视为同一技能——
+    /// 「+120% 狂猛光环效果」对「狂猛」与其精密版本「精密 狂猛」都生效；同时装备两者时两者各自享受同一套效果。
+    /// 传入 <paramref name="equippedAuraNames"/> 时还要求该技能本身已装备（按完整技能名判断，未装备的版本不生效）；
+    /// 传入 <c>null</c> 时退回仅按技能名匹配（不感知装备，用于单测 / 旧调用）。
     /// </summary>
     public static bool MatchesSkillName(
         AuraEffectModifier modifier, string skillName, IReadOnlyCollection<string>? equippedAuraNames = null)
     {
-        if (equippedAuraNames is null)
+        if (!SkillNameRules.AreSameSkill(modifier.SkillName, skillName))
         {
-            return string.Equals(modifier.SkillName, skillName, StringComparison.Ordinal);
+            return false;
         }
 
-        string baseName = modifier.SkillName;
-        string preciseName = "精密 " + baseName;
-        if (equippedAuraNames.Contains(preciseName))
-        {
-            return string.Equals(skillName, preciseName, StringComparison.Ordinal);
-        }
-
-        if (equippedAuraNames.Contains(baseName))
-        {
-            return string.Equals(skillName, baseName, StringComparison.Ordinal);
-        }
-
-        return false;
+        return equippedAuraNames is null || equippedAuraNames.Contains(skillName);
     }
 
-    /// <summary>某个技能的专属光环效果普通提高合计（%）；传入 <paramref name="equippedAuraNames"/> 时按「同名或精密、精密优先」规则匹配。</summary>
+    /// <summary>某个技能的专属光环效果普通提高合计（%）；按精密同名规则匹配（普通与精密同名技能视为同一技能）。</summary>
     public static double SumForSkill(
         IReadOnlyList<AuraEffectModifier> modifiers, string skillName, IReadOnlyCollection<string>? equippedAuraNames = null)
     {

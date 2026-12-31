@@ -494,16 +494,16 @@ public static class RecoveryCalculator
             if (BuildAffixListBuilder.IsHeroTraitGroup(group)) continue;
             foreach (BuildAffixLine line in group.Lines)
             {
-                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.Text)) continue;
-                if (!line.Text.Contains("灵药技能效果", StringComparison.Ordinal)) continue;
-                if (line.Text.Contains("受到不超过 2 个灵药技能影响时", StringComparison.Ordinal)) continue;
+                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.EffectiveCalculationText)) continue;
+                if (!line.EffectiveCalculationText.Contains("灵药技能效果", StringComparison.Ordinal)) continue;
+                if (line.EffectiveCalculationText.Contains("受到不超过 2 个灵药技能影响时", StringComparison.Ordinal)) continue;
                 int mult = PointsMultiplier(line.TierBadge);
-                foreach (Match m in ElixirEffectAffixRegex.Matches(line.Text))
+                foreach (Match m in ElixirEffectAffixRegex.Matches(line.EffectiveCalculationText))
                 {
                     string raw = m.Groups["hi"].Success ? m.Groups["hi"].Value : m.Groups["num"].Value;
                     if (!double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) || v == 0) continue;
                     if (m.Groups["outer"].Value == "-" && v > 0) v = -v;
-                    bool isExtra = m.Groups["extra"].Success || ExtraKeywordMatcher.IsExtra(line.Text, m);
+                    bool isExtra = m.Groups["extra"].Success || ExtraKeywordMatcher.IsExtra(line.EffectiveCalculationText, m);
                     if (isExtra) elixirExtraFactor *= Math.Max(0, 1 + v * mult / 100.0);
                     else elixirNormalPct += v * mult;
                 }

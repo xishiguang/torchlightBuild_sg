@@ -119,13 +119,13 @@ public static class TangleResolver
         {
             foreach (BuildAffixLine line in group.Lines)
             {
-                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.Text))
+                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.EffectiveCalculationText))
                 {
                     continue;
                 }
 
                 int points = PointsMultiplier(line.TierBadge);
-                foreach (string rawLine in line.Text.Split('\n'))
+                foreach (string rawLine in line.EffectiveCalculationText.Split('\n'))
                 {
                     string text = rawLine.Trim();
                     if (text.Length == 0)
@@ -210,10 +210,10 @@ public static class TangleResolver
         {
             foreach (BuildAffixLine line in group.Lines)
             {
-                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.Text)) continue;
-                if (line.Text.Contains(TangleHarmonyText, StringComparison.Ordinal)
-                    && !line.Text.Contains("召唤物", StringComparison.Ordinal)
-                    && !line.Text.Contains("魔灵", StringComparison.Ordinal))
+                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.EffectiveCalculationText)) continue;
+                if (line.EffectiveCalculationText.Contains(TangleHarmonyText, StringComparison.Ordinal)
+                    && !line.EffectiveCalculationText.Contains("召唤物", StringComparison.Ordinal)
+                    && !line.EffectiveCalculationText.Contains("魔灵", StringComparison.Ordinal))
                 {
                     return (group, line);
                 }
@@ -256,11 +256,11 @@ public static class TangleResolver
         {
             foreach (BuildAffixLine line in group.Lines)
             {
-                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.Text)) continue;
+                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.EffectiveCalculationText)) continue;
                 int points = PointsMultiplier(line.TierBadge);
-                foreach (Match m in SentryCapPattern.Matches(line.Text))
+                foreach (Match m in SentryCapPattern.Matches(line.EffectiveCalculationText))
                 {
-                    if (IsConditionalOrExcludedPrefix(line.Text, m.Index)) continue;
+                    if (IsConditionalOrExcludedPrefix(line.EffectiveCalculationText, m.Index)) continue;
                     if (!double.TryParse(m.Groups["n"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) || v == 0) continue;
                     if (m.Groups["outer"].Value == "-") v = -v;
                     sum += v * points;

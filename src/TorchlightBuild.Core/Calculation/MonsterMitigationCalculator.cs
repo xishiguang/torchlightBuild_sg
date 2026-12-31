@@ -88,13 +88,13 @@ public static class MonsterMitigationCalculator
 
             foreach (BuildAffixLine line in group.Lines)
             {
-                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.Text) || !line.Text.Contains("穿透", StringComparison.Ordinal))
+                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.EffectiveCalculationText) || !line.EffectiveCalculationText.Contains("穿透", StringComparison.Ordinal))
                 {
                     continue;
                 }
 
                 int points = PointsMultiplier(line.TierBadge);
-                foreach (string rawLine in line.Text.Split('\n'))
+                foreach (string rawLine in line.EffectiveCalculationText.Split('\n'))
                 {
                     string segment = rawLine.Trim();
                     if (!segment.Contains('%') || !segment.Contains("穿透", StringComparison.Ordinal))
@@ -173,10 +173,10 @@ public static class MonsterMitigationCalculator
             if (BuildAffixListBuilder.IsHeroTraitGroup(group)) continue;
             foreach (BuildAffixLine line in group.Lines)
             {
-                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.Text)
-                    || !line.Text.Contains("敌人", StringComparison.Ordinal) || !line.Text.Contains("抗性", StringComparison.Ordinal)) continue;
+                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.EffectiveCalculationText)
+                    || !line.EffectiveCalculationText.Contains("敌人", StringComparison.Ordinal) || !line.EffectiveCalculationText.Contains("抗性", StringComparison.Ordinal)) continue;
                 int mult = PointsMultiplier(line.TierBadge);
-                foreach (string rawLine in line.Text.Split('\n'))
+                foreach (string rawLine in line.EffectiveCalculationText.Split('\n'))
                 {
                     foreach (Match m in EnemyResistanceBonusRegex.Matches(rawLine.Trim()))
                     {

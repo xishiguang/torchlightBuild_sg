@@ -112,6 +112,47 @@ public class VoraxEquipmentTests
     }
 
     [Fact]
+    public void Vorax_Stitched_Affix_Is_Single_Line_With_T1_And_T0_Selectable()
+    {
+        VoraxLimbDefinition digits = VoraxDatabase.Default.FindLimb("vorax-limb-digits")!;
+        LegendaryEquipmentDatabase legendaries = LegendaryEquipmentDatabase.Default;
+        string allowedId = VoraxDatabase.Default.AllowedLegendaryIds(digits)
+            .First(id => legendaries.Find(id)!.Affixes.Count >= 1);
+        LegendaryEquipmentDefinition allowed = legendaries.Find(allowedId)!;
+        var loadout = new EquipmentLoadout(Db);
+        EquipmentInstance draft = loadout.CreateVoraxDraft(digits);
+
+        // 选择缝合传奇后，其词缀进入前 / 后缀可选词缀池：每条词缀定义同时提供 T0 与 T1 两档
+        Assert.True(draft.SetStitchedLegendary(allowed, LegendaryAffixTier.NormalTier));
+        LegendaryAffixDefinition affix = allowed.Affixes[0];
+        EquipmentAffixDefinition prefixDef = EquipmentAffixDefinition.ForStitchedLegendary(affix, EquipmentAffixCategory.Prefix);
+        EquipmentAffixDefinition suffixDef = EquipmentAffixDefinition.ForStitchedLegendary(affix, EquipmentAffixCategory.Suffix);
+        Assert.True(prefixDef.IsStitchedLegendary);
+        Assert.True(suffixDef.IsStitchedLegendary);
+        Assert.Equal(2, prefixDef.TierCount);
+        Assert.Equal(2, suffixDef.TierCount);
+        Assert.Equal(affix.T0.Tier, prefixDef.Tiers[0].Tier);
+        Assert.Equal(affix.T1.Tier, prefixDef.Tiers[1].Tier);
+        Assert.Equal(affix.T1.Tier, prefixDef.DefaultTier.Tier);
+        Assert.Equal(2, prefixDef.AvailableTiers(100).Count);
+
+        // 单条词缀可选 T1 或 T0
+        Assert.True(draft.SetStitchedPrefix(0, affix, LegendaryAffixTier.NormalTier));
+        Assert.Equal(affix.T1.ModifierId, draft.Prefixes[0]!.Tier.ModifierId);
+        Assert.Equal("T1", draft.Prefixes[0]!.TierLabel);
+
+        // 同一传奇词缀不论档位均不能重复放入另一槽
+        Assert.False(draft.SetStitchedSuffix(0, affix, LegendaryAffixTier.CorrodedTier));
+
+        // 清空后同一条词缀可改选 T0 放入后缀
+        Assert.True(draft.ClearPrefix(0));
+        Assert.True(draft.SetStitchedSuffix(0, affix, LegendaryAffixTier.CorrodedTier));
+        Assert.Equal(affix.T0.ModifierId, draft.Suffixes[0]!.Tier.ModifierId);
+        Assert.Equal("T0", draft.Suffixes[0]!.TierLabel);
+        Assert.True(draft.CanSave);
+    }
+
+    [Fact]
     public void Vorax_Stitched_Legendary_Must_Be_In_Allowed_List()
     {
         VoraxLimbDefinition digits = VoraxDatabase.Default.FindLimb("vorax-limb-digits")!;

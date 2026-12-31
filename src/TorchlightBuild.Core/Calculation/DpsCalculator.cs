@@ -314,10 +314,10 @@ public static class DpsCalculator
                 foreach (BuildAffixLine line in group.Lines)
                 {
                     if (line.IsEmpty) continue;
-                    if (line.Text.Contains("造成伤害时", StringComparison.Ordinal)
-                        && !line.Text.Contains("召唤物造成伤害时", StringComparison.Ordinal)
-                        && line.Text.Contains("敌人每有一种异常状态", StringComparison.Ordinal)
-                        && line.Text.Contains("击中伤害", StringComparison.Ordinal))
+                    if (line.EffectiveCalculationText.Contains("造成伤害时", StringComparison.Ordinal)
+                        && !line.EffectiveCalculationText.Contains("召唤物造成伤害时", StringComparison.Ordinal)
+                        && line.EffectiveCalculationText.Contains("敌人每有一种异常状态", StringComparison.Ordinal)
+                        && line.EffectiveCalculationText.Contains("击中伤害", StringComparison.Ordinal))
                     {
                         hasPerAilmentHitDamageAffix = true;
                         break;

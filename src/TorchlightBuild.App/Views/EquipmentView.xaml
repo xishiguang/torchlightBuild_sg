@@ -478,6 +478,7 @@
                                         </Border>
                                         <ComboBox Grid.Column="1" Style="{StaticResource EquipGearSlotComboBoxStyle}"
                                                   ItemsSource="{Binding Options}"
+                                                  IsEnabled="{Binding IsSelectionEnabled}"
                                                   SelectedItem="{Binding SelectedOption, Mode=TwoWay}"
                                                   ToolTip="{Binding SelectedOption.ToolTipText}" />
                                     </Grid>
@@ -931,8 +932,7 @@
                     </Grid>
 
                     <ScrollViewer Grid.Row="2" Margin="0,10,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <ItemsControl ItemsSource="{Binding VoraxLimbOptions}">
-                            <ItemsControl.ItemsPanel>
+                        <ItemsControl ItemsSource="{Binding VoraxLimbOptions}">                            <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
                                     <WrapPanel Orientation="Horizontal" />
                                 </ItemsPanelTemplate>
@@ -966,22 +966,6 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </ScrollViewer>
-                    <Grid Grid.Row="3" Margin="0,12,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="{Binding VoraxSelectionSummaryText}" FontSize="12.5" Foreground="#FF9EB0"
-                                   TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0" />
-                        <StackPanel Grid.Column="1" Orientation="Horizontal">
-                            <Button Content="取消" Style="{StaticResource EquipSmallButtonStyle}"
-                                    Command="{Binding CloseVoraxDialogCommand}" Padding="16,6" Margin="0,0,10,0" />
-                            <Button Content="确认肢体，开始打造" Style="{StaticResource EquipAddButtonStyle}"
-                                    Command="{Binding ConfirmVoraxCommand}" Padding="18,6" FontSize="13.5"
-                                    Foreground="#FF9EB0" Background="#2B1216" BorderBrush="#FF4D4F"
-                                    ToolTip="以默认物品等级 100 创建渴瘾装备草稿；保存后写入装备库" />
-                        </StackPanel>
-                    </Grid>
                 </Grid>
             </Border>
         </Grid>
@@ -1542,10 +1526,6 @@
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
-                                        <Button Content="{Binding StitchedLegendaryFilterLabel}" Style="{StaticResource EquipFilterPillStyle}"
-                                                Command="{Binding ToggleStitchedLegendaryFilterCommand}"
-                                                Foreground="#FF9EB0" Background="#2B1216" BorderBrush="#FF4D4F"
-                                                Visibility="{Binding ShowStitchedLegendaryFilter, Converter={StaticResource BoolToVisibility}}" />
                                     </WrapPanel>
                                     <TextBox x:Name="AffixPickerSearchBox" Height="31" Margin="0,4,0,0"
                                              Background="#0B0E14" Foreground="#F4F6FA" CaretBrush="#FFFFFF"
@@ -1712,13 +1692,14 @@
                         <ItemsControl ItemsSource="{Binding StitchLegendaryOptions}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
-                                    <WrapPanel Orientation="Horizontal" />
+                                    <UniformGrid Columns="3" HorizontalAlignment="Left" />
                                 </ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Button Style="{StaticResource CraftSelectCardStyle}" Width="302" Height="96"
                                             Margin="0,0,8,8" Padding="10,7" Command="{Binding SelectCommand}"
+                                            HorizontalAlignment="Left" VerticalAlignment="Top"
                                             ToolTip="{Binding ToolTipText}">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
@@ -1753,77 +1734,6 @@
                         </ItemsControl>
                     </ScrollViewer>
 
-                </Grid>
-            </Border>
-        </Grid>
-
-        <!-- ==================== 渴瘾装备：缝合传奇词缀等级选择弹窗（T1 / T0） ==================== -->
-        <Grid Panel.ZIndex="105" Background="#D8000000" DataContext="{Binding AffixEditor}"
-              Visibility="{Binding IsStitchTierDialogOpen, FallbackValue=Collapsed, TargetNullValue=Collapsed, Converter={StaticResource BoolToVisibility}}">
-            <Border Width="960" MaxHeight="680" Margin="16"
-                    HorizontalAlignment="Center" VerticalAlignment="Center"
-                    Background="#0E1A2A" BorderBrush="#FF4D4F" BorderThickness="1.2" CornerRadius="6" Padding="18,16">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Border Width="4" Height="18" CornerRadius="2" Background="#FF4D4F" VerticalAlignment="Center" />
-                            <TextBlock Text="选择缝合传奇词缀等级" FontSize="17" FontWeight="Bold" Foreground="#FF6B6D" Margin="9,0,0,0" VerticalAlignment="Center" />
-                        </StackPanel>
-                        <Button Grid.Column="1" Content="返回" Style="{StaticResource EquipSmallButtonStyle}"
-                                Command="{Binding BackFromStitchTierCommand}" Padding="12,4" />
-                    </Grid>
-                    <TextBlock Grid.Row="1" Text="{Binding SelectedStitchLegendaryTitleText}" FontSize="13" Foreground="#E8C478"
-                               Margin="2,8,0,12" TextWrapping="Wrap" />
-                    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <ItemsControl ItemsSource="{Binding StitchTierOptions}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <WrapPanel Orientation="Horizontal" />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Button Style="{StaticResource CraftSelectCardStyle}" Width="430" Height="320"
-                                            Margin="0,0,12,10" Padding="12,10" Command="{Binding SelectCommand}">
-                                        <StackPanel>
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="{Binding TierLabel}" FontSize="15" FontWeight="Bold" Foreground="#FF9EB0" />
-                                                <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" Foreground="#F4F6FA" Margin="10,0,0,0" VerticalAlignment="Center" />
-                                                <TextBlock Text="{Binding Description}" FontSize="11" Foreground="#8C96AB" Margin="8,0,0,0" VerticalAlignment="Center" />
-                                            </StackPanel>
-                                            <ItemsControl ItemsSource="{Binding AffixLines}" Margin="0,10,0,0">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <TextBlock Text="{Binding}" FontSize="11.5" Foreground="#C9D4E6"
-                                                                   TextWrapping="Wrap" Margin="0,0,0,4" />
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                        </StackPanel>
-                                    </Button>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </ScrollViewer>
-                    <Grid Grid.Row="3" Margin="0,12,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <Button Grid.Column="1" Content="确认缝合" Style="{StaticResource EquipAddButtonStyle}"
-                                Command="{Binding ConfirmStitchTierCommand}" Padding="18,6" FontSize="13.5"
-                                Foreground="#FF9EB0" Background="#2B1216" BorderBrush="#FF4D4F" />
-                    </Grid>
                 </Grid>
             </Border>
         </Grid>
@@ -1893,7 +1803,7 @@
 
         <!-- 腰带调香词条选择弹窗 -->
         <Grid Panel.ZIndex="135" Background="#D8000000" DataContext="{Binding AffixEditor}"
-              Visibility="{Binding IsBlendingDialogOpen, Converter={StaticResource BoolToVisibility}}">
+              Visibility="{Binding IsBlendingDialogOpen, FallbackValue=Collapsed, TargetNullValue=Collapsed, Converter={StaticResource BoolToVisibility}}">
             <Border Background="#111827" BorderBrush="#4B5B82" BorderThickness="1" CornerRadius="10"
                     Width="780" MaxHeight="600" Padding="18,14" HorizontalAlignment="Center" VerticalAlignment="Center">
                 <Grid>
@@ -1944,7 +1854,7 @@
 
         <!-- 高塔序列词条选择弹窗 -->
         <Grid Panel.ZIndex="130" Background="#D8000000" DataContext="{Binding AffixEditor}"
-              Visibility="{Binding IsSequenceDialogOpen, Converter={StaticResource BoolToVisibility}}">
+              Visibility="{Binding IsSequenceDialogOpen, FallbackValue=Collapsed, TargetNullValue=Collapsed, Converter={StaticResource BoolToVisibility}}">
             <Border Background="#111827" BorderBrush="#4B5B82" BorderThickness="1" CornerRadius="10"
                     Width="760" MaxHeight="580" Padding="18,14" HorizontalAlignment="Center" VerticalAlignment="Center">
                 <Grid>
