@@ -77,6 +77,9 @@ public sealed record BuildAffixList(
     int AffixCount,
     int EmptySlotCount)
 {
+    // 仅存在于本轮计算的副本，供所有按激活纠缠数量展开的词条使用。
+    internal bool HasClockwork { get; init; }
+
     /// <summary>空列表（尚未构建或没有任何物品时使用）。</summary>
     public static BuildAffixList Empty { get; } = new(Array.Empty<BuildAffixGroup>(), Array.Empty<BuildAffixTab>(), 0, 0, 0);
 }
@@ -766,6 +769,12 @@ public static class BuildAffixListBuilder
             if (rank >= 3 && definition.AscensionRewards.Count >= 3)
             {
                 AddPactLines(lines, "升阶奖励 · 三阶", definition.Name, definition.AscensionRewards[2]);
+            }
+
+            if (definition.UndeterminedFateSlot is not null && !slot.HasUndeterminedFate)
+            {
+                AddPactLines(lines, "未定宿命 · 空槽", definition.Name, "+6% 伤害");
+                AddPactLines(lines, "未定宿命 · 空槽", definition.Name, "+6% 召唤物伤害");
             }
 
             foreach (PactContractNodeDefinition node in definition.GainNodes.Where(n => n.IsInnerNode || n.IsMiddleNode))

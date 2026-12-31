@@ -40,7 +40,17 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
     private int _focusCap;
     private int _tenacityCap;
     private int _agilityCap;
-    private bool _focusAuto = true;
+    private bool _focusAuto
+    {
+        get => _state.AutoFocusStacks;
+        set => _state.AutoFocusStacks = value;
+    }
+
+    public int ExcitementStacks
+    {
+        get => _state.ExcitementStacks;
+        set => _state.ExcitementStacks = value;
+    }
     private bool _tenacityAuto;
     private bool _agilityAuto;
     private bool _divineAuto;
@@ -1241,6 +1251,8 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
     /// <summary>词缀列表（装备 / 天赋 / 追忆 / 技能等）变化时重新读取层数上限与幸运来源锁定。</summary>
     private void OnStateChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(BuildState.ExcitementStacks))
+            OnPropertyChanged(nameof(ExcitementStacks));
         if (e.PropertyName is nameof(BuildState.Memories)
             or nameof(BuildState.HeroTraits)
             or nameof(BuildState.Equipment)

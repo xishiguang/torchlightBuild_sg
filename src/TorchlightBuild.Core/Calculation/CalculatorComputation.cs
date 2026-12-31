@@ -53,7 +53,9 @@ public sealed record CalculatorComputationInput(
     bool RecentIntelligentConstructSkillCast = false,
     bool RecentMagusSkillCast = false,
     bool HasFortitude = false,
-    int FortitudeStacks = 0);
+    int FortitudeStacks = 0,
+    FrostBoltConditions? FrostBolt = null,
+    int ExcitementStacks = 0);
 
 /// <summary>「计算」页一轮全量计算的纯结果包（不含任何 WPF 对象，可安全跨线程传递）。</summary>
 public sealed record CalculatorComputationResult(
@@ -93,15 +95,19 @@ public static class CalculatorComputation
     {
         ArgumentNullException.ThrowIfNull(input);
 
-        BuildAffixList list = input.AffixList;
+        bool clock = HomingFrostBolt.HasClock(input.HeroTraits, input.SelectedSkill?.Id,
+            input.SelectedSkillRowIndex, input.SelectedSkillIsPassive);
+        BuildAffixList list = input.AffixList.HasClockwork == clock
+            ? input.AffixList : input.AffixList with { HasClockwork = clock };
         // 聚能祝福层数默认按有效层数上限计算（基础 4 + 全部「聚能祝福层数上限」词缀，含公正预言上限转移修正）；
-        // 勾选聚能祝福后即使快照中存有旧层数，也按最大层数参与增伤与满层判定。
+        // 手动模式尊重输入的层数，最多取当前有效上限。
         BlessingCaps rawBlessingCaps = BlessingSegmentEvaluator.ComputeCaps(list);
         BlessingCaps effectiveBlessingCaps = HeroTraitEffectBuilder.AdjustBlessingCaps(rawBlessingCaps, input.HeroTraits);
         BlessingSnapshot? blessings = input.Blessings;
         if (blessings is { IsFocusEnabled: true })
         {
-            blessings = blessings with { FocusStacks = Math.Max(0, effectiveBlessingCaps.Focus) };
+            int cap = Math.Max(0, effectiveBlessingCaps.Focus);
+            blessings = blessings with { FocusStacks = blessings.AutoFocusStacks ? cap : Math.Clamp(blessings.FocusStacks, 0, cap) };
         }
 
         HeroTraitEffects traitEffects = HeroTraitEffectBuilder.Build(input.HeroTraits, rawBlessingCaps, blessings);
@@ -147,7 +153,7 @@ public static class CalculatorComputation
         // 纠缠同调：拥有该状态时按（纠缠数量上限 − 敌人最大可附身数量）× 40% 提供额外伤害
         StatAffixContribution? tangleHarmony = TangleResolver.ResolveHarmonyContribution(list, tangle);
         // 被法术纠缠辅助的技能视为纠缠技能（适配所有「纠缠」增伤；伤害按敌人最大附身数量乘算）
-        bool isTangleSkill = TangleResolver.IsTangleSkill(input.SelectedSkill, resolvedSupportLevels);
+        bool isTangleSkill = clock || TangleResolver.IsTangleSkill(input.SelectedSkill, resolvedSupportLevels);
         SupportDamageResult supportDamage = SupportDamageResolver.Resolve(
             effectiveSupports, input.SelectedSkill, hasCurseSource, input.IsNearEnemyCombat, tangle.ActiveCount, isTangleSkill);
 
@@ -176,7 +182,9 @@ public static class CalculatorComputation
             blessings, input.Weapon, traitEffects, luck,
             supportDamage.ProjectileCountBonus, supportDamage.ProjectileCountContributions, supportDamage,
             isTangleSkill, input.SpellBurstTriggersPerSecond, supportDamage.SpeedContributions,
-            statuses: statusConfig, hasCurseSource: hasCurseSource);
+            statuses: statusConfig, hasCurseSource: hasCurseSource,
+            isNearEnemy: input.IsNearEnemyCombat, isFrostbitten: input.IsMonsterFrostbitten,
+            excitementStacks: input.ExcitementStacks);
         double finalStrength = stats.TryGetValue(CalcAffixStatRow.Strength, out StatAffixResult? strStat) ? strStat.ResultValue : input.Strength;
         double finalIntelligence = stats.TryGetValue(CalcAffixStatRow.Intelligence, out StatAffixResult? intStat0) ? intStat0.ResultValue : input.Intelligence;
         LifeCalculationResult life = LifeCalculator.Calculate(input.Level, list, traitEffects, finalStrength);
@@ -416,7 +424,9 @@ public static class CalculatorComputation
             dot.AggravationExtraDamagePercent, statusConfig.MonsterIgnited,
             combinedStats.TryGetValue(CalcAffixStatRow.CoreSpellExtraCastChance, out StatAffixResult? coreExtraCastRow)
                 ? coreExtraCastRow.ResultValue : 0,
-            enemyStatusCount);
+            enemyStatusCount,
+            clock ? input.HeroTraits : null, input.FrostBolt,
+            resolvedSupportLevels.Any(s => s.Support.Id == HomingFrostBolt.Barb), input.ExcitementStacks);
         // 连续攻击是通用底层概念：平均额外攻击次数 × 连续攻击计数伤害倍率 × 连续攻击攻速 / 自带辅助等统一折进 DPS。
         // 哨卫技能无法激活连续攻击：不乘连续攻击倍率、不展示连续攻击行。
         bool isSentrySkill = input.SelectedSkill?.HasTag("哨卫") == true;

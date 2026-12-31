@@ -79,11 +79,17 @@ public sealed class PrismBoardContext
     }
 
     /// <summary>
-    /// 指定节点是否因棱镜传奇机制或逆像映射区域而无视前置点数要求。
+    /// 指定节点是否因前置被棱镜替代、棱镜传奇机制或逆像映射区域而无视前置点数要求。
     /// </summary>
     public bool IgnoresPrerequisite(TalentTreeNode node)
     {
         ArgumentNullException.ThrowIfNull(node);
+        // 棱镜替代前置节点时，直接后继无须再给宿主投入点数。列门槛仍由天赋板校验。
+        if (node.PrerequisiteId is { } parent && IsHostNode(parent))
+        {
+            return true;
+        }
+
         foreach (PrismInstance instance in Instances)
         {
             if (instance.Covers(node)

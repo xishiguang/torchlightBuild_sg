@@ -44,7 +44,11 @@ public sealed record DpsElementResult(
     double PhantomFactor = 1,
     double SelfBuffFactor = 1)
 {
+    /// <summary>含转化加权、技能及通用普通增伤的合计倍率。</summary>
+    public double NormalFactor { get; init; } = 1;
+
     /// <summary>该元素基础点伤非 0（为 0 的元素不参与秒伤求和）。</summary>
+
     public bool HasValue => BaseFlat > 1e-9;
 
     /// <summary>未应用霰弹有效命中倍率前的单投射物元素秒伤（未提供时回退到 <see cref="Dps"/>）。</summary>
@@ -57,7 +61,7 @@ public sealed record DpsElementResult(
 /// 公式：秒伤 = Σ 各元素 [ 基础点伤 × 速度 ×（1 + 普通增伤% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 ]。
 /// </para>
 /// <list type="bullet">
-///   <item>基础点伤：各元素基础点伤（<see cref="BasicFlatDamageResult"/>，已含技能面板伤害倍率、武器 / 面板基础点伤 + 附加点伤与一次输出伤害转化）；元素专项普通增伤（如「+30% 火焰伤害」）已乘入对应元素（<see cref="DpsElementResult.BaseFlatWithElementBonus"/>）。</item>
+///   <item>基础点伤：各元素基础点伤（<see cref="BasicFlatDamageResult"/>，已含技能面板伤害倍率、武器 / 面板基础点伤 + 附加点伤与一次输出伤害转化）；元素专项普通增伤（如「+30% 火焰伤害」）与通用普通增伤加算（<see cref="DpsElementResult.BaseFlatWithElementBonus"/>）。</item>
 ///   <item>速度：攻击技能 = 每秒攻击速度（武器基础攻击速度 × 攻击速度提高% × 额外乘区）；法术技能 = 每秒施法速度（技能面板施法速度 × 施法速度提高% × 额外乘区）。</item>
 ///   <item>普通增伤%：通用「伤害」普通% + 对应技能类型（攻击伤害 / 法术伤害）普通增伤合计；不含额外词缀（额外在额外乘区）。</item>
 ///   <item>额外乘区：按技能类型与元素筛选后的「额外 …伤害」词缀（通用 + 对应技能类型 + 对应元素 + 标签类）× 双倍几率独立乘区（上限 100%）。</item>
@@ -140,7 +144,11 @@ public static class DpsCalculator
         double aggravationExtraPercent = 0,
         bool isMonsterIgnited = false,
         double coreSpellExtraCastChance = 0,
-        int enemyStatusCount = 0)
+        int enemyStatusCount = 0,
+        TorchlightBuild.Core.Heroes.HeroTraitSnapshot? clock = null,
+        FrostBoltConditions? frostBolt = null,
+        bool hasFrostBarb = false,
+        int excitementStacks = 0)
     {
         ArgumentNullException.ThrowIfNull(list);
         ArgumentNullException.ThrowIfNull(basicFlat);
@@ -148,9 +156,9 @@ public static class DpsCalculator
 
         const string formulaBase =
             "公式：秒伤 = Σ 各元素 [ 基础点伤 × 速度 ×（1 + 普通增伤% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 ]。"
-            + "基础点伤 = 各元素基础点伤（已含技能面板伤害倍率、武器 / 面板基础点伤 + 附加点伤与一次输出伤害转化；元素专项普通增伤如「+30% 火焰伤害」已乘入对应元素）。"
+            + "基础点伤 = 各元素基础点伤（已含技能面板伤害倍率、武器 / 面板基础点伤 + 附加点伤与一次输出伤害转化；元素专项普通增伤与通用、技能及辅助普通增伤加算）。"
             + "速度：攻击技能 = 每秒攻击速度（武器基础攻击速度 × 攻击速度提高% × 额外乘区）；法术技能 = 每秒施法速度（技能面板施法速度 × 施法速度提高% × 额外乘区）。"
-            + "普通增伤% = 通用「伤害」普通% + 对应技能类型（攻击伤害 / 法术伤害）普通增伤合计；额外乘区 = 按技能类型与元素筛选后的「额外 …伤害」词缀（通用 + 对应技能类型 + 对应元素 + 标签类）× 双倍几率独立乘区（上限 100%）。"
+            + "普通增伤% = 元素及转化加成 + 辅助普通增伤 + 通用「伤害」普通% + 对应技能类型（攻击伤害 / 法术伤害）普通增伤合计；额外乘区 = 按技能类型与元素筛选后的「额外 …伤害」词缀（通用 + 对应技能类型 + 对应元素 + 标签类）× 双倍几率独立乘区（上限 100%）。"
             + "承伤系数：物理 = max(0, 1 − 穿透后物理护甲减伤% ÷ 100)；火 / 冰 / 电 / 腐 = max(0, (1 − 穿透后非物理护甲减伤% ÷ 100) × (1 − 穿透后该系抗性% ÷ 100))。"
             + "暴击期望 = 1 + 暴击率 ×（暴击伤害% ÷ 100 − 1）；攻击技能取攻击暴击率 / 攻击暴击伤害，法术技能取法术暴击率 / 法术暴击伤害。";
 
@@ -190,7 +198,7 @@ public static class DpsCalculator
         double speedPct = speedRow.PercentTotal;
         double speedExtra = speedRow.ExtraFactor;
 
-        // 普通增伤% = 通用「伤害」普通%（伤害加成行）+ 技能类型普通增伤合计（攻击伤害 / 法术伤害行的普通增伤合计）
+        // 普通增伤% = 元素及转化加成 + 辅助普通增伤 + 通用「伤害」普通%（伤害加成行）+ 技能类型普通增伤合计（攻击伤害 / 法术伤害行的普通增伤合计）
         // + 按所选技能标签匹配的普通标签伤害（如投射物技能的普通「投射物伤害」）
         StatAffixResult genericRow = stats[CalcAffixStatRow.DamageBonus];
         StatAffixResult typeRow = stats[isAttack ? CalcAffixStatRow.AttackDamage : CalcAffixStatRow.SpellDamage];
@@ -227,7 +235,8 @@ public static class DpsCalculator
 
         // 额外乘区：按技能类型与元素筛选（含双倍几率、祝福通用额外伤害与英雄特性贡献）
         AffixStatCalculator.ExtraDamageFilterResult extra = AffixStatCalculator.ComputeExtraDamageByElement(
-            list, selectedSkill, blessings, traitEffects, isTangleSkill, spellBurstTriggersPerSecond);
+            list, selectedSkill, blessings, traitEffects, isTangleSkill, spellBurstTriggersPerSecond,
+            isNearEnemy, frostbite is { IsActive: true, Value: >= GameConstants.FreezeThresholdFrostbiteValue }, excitementStacks);
 
         // 技能等级额外增伤：实际等级超过 20 级时按 21~30 级每级 ×1.10、31 级及以上每级 ×1.08 叠乘（该技能与其召唤物同享）
         // 主属性点转化为额外伤害：技能标签包含力量 / 敏捷 / 智慧时，对应属性行最终值每点提供 +0.5% 额外伤害（独立乘入额外乘区）
@@ -270,6 +279,18 @@ public static class DpsCalculator
 
         // 纠缠附身数量：仅纠缠技能生效，按敌人最大附身数量乘算伤害（默认 1，核心天赋「奇幻莫测」后 2 → 翻倍）
         double tangleAttachFactor = isTangleSkill ? Math.Max(1, tangleAttachCount) : 1.0;
+        FrostBoltResult? bolt = null;
+        if (selectedSkill.Id == HomingFrostBolt.Id)
+        {
+            double Value(CalcAffixStatRow row) => stats.TryGetValue(row, out var stat) ? stat.ResultValue : 0;
+            double count = shot?.ProjectileCount ?? Math.Max(1, Value(CalcAffixStatRow.ProjectileCount));
+            bolt = HomingFrostBolt.Calculate(clock, frostBolt ?? new(), speed, speedBase, count,
+                shot?.UsesAllProjectiles == true ? count : 1, (int)tangleAttachFactor, critChance / 100,
+                Value(CalcAffixStatRow.CooldownRecoverySpeed), Value(CalcAffixStatRow.SkillEffectDuration),
+                Value(CalcAffixStatRow.ProjectilePenetration), Value(CalcAffixStatRow.ProjectileBounce), hasFrostBarb);
+            if (frostbite is { IsActive: true } && bolt.FrostBonus > 0)
+                frostbite = FrostbiteSnapshot.Build(true, frostbite.Value, frostbite.EffectPercent + bolt.FrostBonus);
+        }
         StatAffixContribution? tangleAttachContrib = tangleAttachFactor > 1.0
             ? new StatAffixContribution(
                 SourceTab: "汇总", ItemTitle: "纠缠附身数量", SourceBadge: "纠缠",
@@ -323,7 +344,7 @@ public static class DpsCalculator
                 : 0.0;
             double statusExtra = statuses is not null && i < statuses.ElementExtraFactors.Count ? statuses.ElementExtraFactors[i] : 1.0;
             double statusTaken = statuses is not null && i < statuses.ElementTakenFactors.Count ? statuses.ElementTakenFactors[i] : 1.0;
-            double extraFactor = (i < extra.Factors.Count ? extra.Factors[i] : 1.0) * supportExtra * galeExtraFactor * harmonyFactor * attributeExtraFactor * statusExtra;
+            double extraFactor = (i < extra.Factors.Count ? extra.Factors[i] : 1.0) * supportExtra * galeExtraFactor * harmonyFactor * attributeExtraFactor * statusExtra * (bolt?.Factor ?? 1);
             if (i == BasicFlatElements.Fire && isMonsterIgnited && aggravationExtraPercent > 0
                 && CoreTalentRules.HasCoreTalent(list, "真实之焰"))
             {
@@ -356,7 +377,9 @@ public static class DpsCalculator
             double selfBuffFactor = el.Index == BasicFlatElements.Erosion && phantoms is { HasSelfBuff: true }
                 ? phantoms.SelfBuffCorrosionFactor
                 : 1.0;
-            double dpsSingle = baseWithElementBonus * speed * (1 + (genericPct + supportNormalPct) / 100.0) * extraFactor * takenFactor * frostbiteFactor * paralysisFactor * critExpectation * skillLevelFactor * phantomFactor * selfBuffFactor * tangleAttachFactor;
+            // 转化后的参考点伤已含各来源元素加成；通用增伤只乘未加成点伤，避免交叉乘项。
+            double normalFlat = Math.Max(0, baseWithElementBonus + el.FinalValue * (genericPct + supportNormalPct) / 100.0);
+            double dpsSingle = normalFlat * speed * extraFactor * takenFactor * frostbiteFactor * paralysisFactor * critExpectation * skillLevelFactor * phantomFactor * selfBuffFactor * tangleAttachFactor;
             if (double.IsNaN(dpsSingle) || double.IsInfinity(dpsSingle) || dpsSingle < 0)
             {
                 dpsSingle = 0;
@@ -385,6 +408,12 @@ public static class DpsCalculator
             {
                 elementExtraList.Add(attributeContrib);
             }
+            if (bolt is not null)
+                elementExtraList.Add(new StatAffixContribution(
+                    SourceTab: "技能", ItemTitle: "追迹冰矢", SourceBadge: "冰矢",
+                    SlotLabel: "往程与召还", TierBadge: "估算", AffixName: "追迹冰矢",
+                    Text: bolt.Detail, Kind: StatAffixContributionKind.Extra,
+                    Value: (bolt.Factor - 1) * 100, Multiplier: 1, CustomLabel: "追迹冰矢"));
             if (tangleAttachContrib is not null)
             {
                 elementExtraList.Add(tangleAttachContrib);
@@ -410,7 +439,7 @@ public static class DpsCalculator
                 frostbiteFactor,
                 paralysisFactor,
                 phantomFactor,
-                selfBuffFactor));
+                selfBuffFactor) { NormalFactor = el.FinalValue > 0 ? normalFlat / el.FinalValue : 1 });
         }
 
         double totalDps = elements.Sum(e => e.Dps);
@@ -508,6 +537,7 @@ public static class DpsCalculator
             + (statuses is not null && !string.IsNullOrEmpty(statuses.FormulaSummary)
                 ? $"，编年史状态：{statuses.FormulaSummary}"
                 : string.Empty)
+            + (bolt is null ? "" : $"，{bolt.Detail}，往程 {FormatDps(totalDps * bolt.Outgoing / bolt.Factor)}，召还 {FormatDps(totalDps * bolt.Returning / bolt.Factor)}")
             + $"，秒伤 = {FormatDps(totalDps)}。";
 
         return new DpsResult(

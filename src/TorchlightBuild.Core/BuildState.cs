@@ -314,6 +314,20 @@ public sealed class BuildState : INotifyPropertyChanged
 
     private bool _isFocusBlessingEnabled;
     private int _focusBlessingStacks;
+    private bool _autoFocusStacks = true;
+    private int _excitementStacks;
+
+    public bool AutoFocusStacks
+    {
+        get => _autoFocusStacks;
+        set { if (Set(ref _autoFocusStacks, value)) OnConfigurationChanged(); }
+    }
+
+    public int ExcitementStacks
+    {
+        get => _excitementStacks;
+        set { if (Set(ref _excitementStacks, Math.Clamp(value, 0, 8))) OnConfigurationChanged(); }
+    }
     private bool _isTenacityBlessingEnabled;
     private int _tenacityBlessingStacks;
     private bool _isAgilityBlessingEnabled;

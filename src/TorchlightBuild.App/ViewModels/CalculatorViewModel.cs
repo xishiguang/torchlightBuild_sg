@@ -624,7 +624,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                     LinkedStat(DetailStatKind.FrostbiteEffect, "冰结效果", "#58C6FF",
                         "冰结效果 = (100% + 通用冰结效果提高%) × 额外乘区，行值显示扣除基础 100% 后的净增益；仅统计通用「冰结效果」词缀，周围友军 / 条件归属文本不计入；实际冰结效果参与冰结增伤乘区（冰结值 ÷ 100 × 实际冰结效果）"),
                     LinkedStat(DetailStatKind.FrostbiteValue, "冰结值", "#4CC2FF",
-                        "冰结值 = min(基础 10 + 通用「+N 冰结值上限」词缀合计, 冰结值上限)；上限默认 120，持有「冰结值可以突破最大上限，最高 200 点」时提高到 200；行值直接显示最终冰结值；超过 100 点时敌人被冰封"),
+                        "冰结值 = min(基础 10 + 通用「+N 冰结值上限」词缀合计, 冰结值上限)；上限默认 120，持有「冰结值可以突破最大上限，最高 200 点」时提高到 200；行值直接显示最终冰结值；达到 100 点时敌人被冰封"),
                     LinkedStat(DetailStatKind.ParalysisEffect, "麻痹效果", "#E8C34A",
                         "麻痹效果 = (100% + 通用麻痹效果提高%) × 额外乘区，行值显示扣除基础 100% 后的净增益；仅统计通用「麻痹效果」词缀，条件触发 / 技能专属 / 范围光环文本不计入；实际麻痹效果参与麻痹增伤（每层 5% × 实际麻痹效果 ÷ 100 × 层数，仅闪电元素）"),
                     LinkedStat(DetailStatKind.WarcryCooldownRecoverySpeed, "战吼技能冷却回复速度", "#58C6FF",
@@ -846,6 +846,9 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             {
                 for (int slot = 0; slot < SkillLoadout.SupportSlotCount; slot++)
                 {
+                    // 发条核心占用第二辅助槽，保留存档原值，以便切换英雄后恢复。
+                    if (slot == 1 && HomingFrostBolt.HasClock(heroTraits, skill?.Id, selected.RowIndex, skillIsPassive))
+                        continue;
                     string? supportId = _state.Skills.GetSupport(skillIsPassive, selected.RowIndex, slot);
                     if (supportId is not null && SkillDatabase.Default.Find(supportId) is { } support)
                     {
@@ -854,6 +857,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 }
             }
 
+            var bolt = new FrostBoltConditions();
             var elixirSkills = new List<ElixirRegenSkillSnapshot>();
             for (int row = 0; row < SkillLoadout.ActiveRowCount; row++)
             {
@@ -861,6 +865,30 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 if (elixirId is null)
                 {
                     continue;
+                }
+
+                if (elixirId is HomingFrostBolt.Vault or HomingFrostBolt.Selves
+                    && HomingFrostBolt.HasClock(heroTraits, skill?.Id, selected?.RowIndex ?? -1, skillIsPassive))
+                {
+                    double LocalBonus(string id, string stat)
+                    {
+                        for (int i = 0; i < SkillLoadout.SupportSlotCount; i++)
+                        {
+                            if (_state.Skills.GetSupport(false, row, i) != id
+                                || SkillDatabase.Default.Find(id) is not { } gem) continue;
+                            int level = _state.Skills.GetSupportLevel(false, row, i);
+                            var match = System.Text.RegularExpressions.Regex.Match(gem.TextAt(level),
+                                @"([0-9.]+)%\s*" + stat);
+                            if (double.TryParse(match.Groups[1].Value, System.Globalization.NumberStyles.Float,
+                                System.Globalization.CultureInfo.InvariantCulture, out double value)) return value;
+                        }
+                        return 0;
+                    }
+                    double cd = LocalBonus("Cooldown_Reduction", "冷却回复速度");
+                    double dur = LocalBonus("Extended_Duration", "持续时间");
+                    bolt = elixirId == HomingFrostBolt.Vault
+                        ? bolt with { VaultEquipped = true, VaultRecovery = cd, VaultDuration = dur }
+                        : bolt with { SelvesEquipped = true, SelvesRecovery = cd, SelvesDuration = dur };
                 }
 
                 if (SkillDatabase.Default.Find(elixirId) is { } activeSkill
@@ -954,7 +982,9 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 RecentMagusSkillCast: _state.RecentMagusSkillCast,
                 HasFortitude: _state.HasFortitude,
                 FortitudeStacks: _state.FortitudeStacks,
-                PassiveSkills: passiveReservationInputs);
+                PassiveSkills: passiveReservationInputs,
+                FrostBolt: bolt,
+                ExcitementStacks: _state.ExcitementStacks);
 
             // 3. 后台线程执行纯函数计算（不触碰 BuildState / Loadout 等可变对象），UI 线程保持响应
             CalculatorComputationResult result = await Task.Run(() => CalculatorComputation.Compute(input), cts.Token).ConfigureAwait(true);
@@ -2306,7 +2336,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             DetailFlatLabel = "速度";
             DetailFlatTotalText = "0 次/秒";
             DetailFlatSubText = string.Empty;
-            DetailPercentLabel = "普通增伤乘区";
+            DetailPercentLabel = "共用普通增伤（元素另加）";
             DetailPercentTotalText = "×1";
             DetailPercentSubText = string.Empty;
             DetailResultLabel = "秒伤";
@@ -2332,7 +2362,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         DetailFlatLabel = "速度";
         DetailFlatTotalText = $"{FormatNumber(dps.Speed)} 次/秒";
 
-        DetailPercentLabel = "普通增伤乘区";
+        DetailPercentLabel = "共用普通增伤（元素另加）";
         DetailPercentTotalText = genericMultText;
         // 秒伤明细：四卡只显示指标名与数值，不再显示下方说明文案（2026-12-27 用户要求删除）
         DetailBaseFormulaText = string.Empty;
@@ -2369,7 +2399,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             string selfBuffFactorText = el.SelfBuffFactor != 1
                 ? $" × 凋零刺击满层增益 {el.SelfBuffFactor.ToString("0.####", CultureInfo.InvariantCulture)}（仅腐蚀元素）"
                 : string.Empty;
-            string tip = $"{el.Name}：基础点伤 {FormatNumber(el.BaseFlat)} ×（1 + 元素专项增伤 {FormatSigned(el.ElementBonusPercent)}%）= {FormatNumber(el.BaseFlatWithElementBonus)}；× 速度 {FormatNumber(dps.Speed)} 次/秒 × 普通增伤 {genericMultText} × 额外乘区 {extraText} × 承伤系数 {takenText}{frostbiteText}{paralysisText} × 暴击期望 {critMultText}{shotFactorText}{skillLevelFactorText}{phantomFactorText}{selfBuffFactorText} = {DpsCalculator.FormatDps(el.Dps)}"
+            string tip = $"{el.Name}：基础点伤 {FormatNumber(el.BaseFlat)} × 普通增伤合计 {el.NormalFactor:0.####}（元素及转化、通用、技能、辅助加算）× 速度 {FormatNumber(dps.Speed)} 次/秒 × 额外乘区 {extraText} × 承伤系数 {takenText}{frostbiteText}{paralysisText} × 暴击期望 {critMultText}{shotFactorText}{skillLevelFactorText}{phantomFactorText}{selfBuffFactorText} = {DpsCalculator.FormatDps(el.Dps)}"
                 + (dps.Shot is { UsesAllProjectiles: true } ? $"（单投射物 {DpsCalculator.FormatDps(el.SingleProjectileDps)}）" : string.Empty);
             rows.Add(new DpsElementRowViewModel(
                 el.Name,
@@ -3073,7 +3103,8 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             bool hasSpellTangle = EffectiveSupportResolver.ResolveForSkill(
                     _lastAffixList, pageSupports, selectedSkill, selVm.RowIndex, selVm.IsPassive)
                 .Any(entry => TangleResolver.IsSpellTangleSupportId(entry.Support.Id));
-            isTangleSkill = selectedSkill.HasTag(TangleResolver.TangleTag) || hasSpellTangle;
+            isTangleSkill = selectedSkill.HasTag(TangleResolver.TangleTag) || hasSpellTangle
+                || HomingFrostBolt.HasClock(HeroTraitSnapshot.Capture(_state), selectedSkill.Id, selVm.RowIndex, selVm.IsPassive);
         }
 
         return AffixStatCalculator.BuildMergedNormalDamageBonusRow(

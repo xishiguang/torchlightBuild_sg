@@ -12,13 +12,15 @@ public sealed record BlessingSnapshot(
     bool IsAgilityEnabled,
     int AgilityStacks)
 {
+    public bool AutoFocusStacks { get; init; } = true;
+
     public static BlessingSnapshot Capture(BuildState state)
     {
         ArgumentNullException.ThrowIfNull(state);
         return new BlessingSnapshot(
             state.IsFocusBlessingEnabled, state.FocusBlessingStacks,
             state.IsTenacityBlessingEnabled, state.TenacityBlessingStacks,
-            state.IsAgilityBlessingEnabled, state.AgilityBlessingStacks);
+            state.IsAgilityBlessingEnabled, state.AgilityBlessingStacks) { AutoFocusStacks = state.AutoFocusStacks };
     }
 
     public bool HasAnyEnabled => IsFocusEnabled || IsTenacityEnabled || IsAgilityEnabled;
