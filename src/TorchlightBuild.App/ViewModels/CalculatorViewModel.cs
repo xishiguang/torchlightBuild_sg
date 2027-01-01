@@ -348,6 +348,9 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private IReadOnlyList<SkillModeOption> _skillModeOptions = SkillModeOption.ProjectileOptions;
     private bool _isProjectileSkill;
     private bool _isMagusSkill;
+    private bool _isComboSkill;
+    private bool _isBreakSkill;
+    private bool _isSpellSkill;
     private string _skillSelectionHint = string.Empty;
     private IReadOnlyList<CalculatorStatGroupViewModel> _calculationGroups = Array.Empty<CalculatorStatGroupViewModel>();
 
@@ -530,7 +533,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         // 跨菜单共用的同名行实例（同一 VM：值、明细、刷新逻辑完全一致）
         var damageBonusStat = LinkedStat(DetailStatKind.DamageBonus, "伤害加成", "#E8C478", MergedDamageBonusToolTip);
         var extraDamageBonusStat = LinkedStat(DetailStatKind.ExtraDamageBonus, "额外伤害加成", "#E8C478",
-            "额外伤害加成：通用与各类型（法术/攻击/腐蚀等）「额外伤害」词缀独立相乘，并计入当前主技能辅助技能（如法术集中、散射、法术纠缠、纠缠聚势）的额外伤害词条、双倍几率独立乘区（双倍几率上限 100%，折算增益最多 +100%）、纠缠技能的「纠缠伤害加深」独立乘区（同类加深百分点相加后作为一个乘区，展开「纠缠伤害加深」分组查看来源）以及「纠缠同调」按（纠缠数量上限 − 可附身纠缠数量）× 40% 提供的独立额外乘区、「淘汰」理论收益与「法术迸发」理论收益（每秒触发次数 × 迸发层数 × 专有增伤乘区）");
+            "额外伤害加成：通用与各类型（法术/攻击/腐蚀等）「额外伤害」词缀独立相乘，并计入当前主技能辅助技能（如法术集中、散射、法术纠缠、纠缠聚势）的额外伤害词条、双倍几率独立乘区（双倍几率上限 100%，折算增益最多 +100%）、纠缠技能的「纠缠伤害加深」独立乘区（同类加深百分点相加后作为一个乘区，展开「纠缠伤害加深」分组查看来源）以及「纠缠同调」按（纠缠数量上限 − 可附身纠缠数量）× 40% 提供的独立额外乘区、「淘汰」理论收益（法术技能仅「纠缠」模式计入纠缠词条与附身数量增伤，「迸发」模式改用每秒迸发触发次数并乘入层数 × 迸发专有增伤乘区）");
         var doubleDamageChanceStat = LinkedStat(DetailStatKind.DoubleDamageChance, "双倍几率", "#E8C478",
             "双倍几率：双倍伤害几率词缀百分点相加、上限 100%；伤害独立乘区 = 1 + 双倍几率 ÷ 100（最高 ×2），同时计入额外伤害加成");
         var armorPenetrationStat = LinkedStat(DetailStatKind.ArmorPenetration, "护甲穿透", "#D6A85A",
@@ -692,8 +695,8 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         var spellBurstGroup = new CalculatorStatGroupViewModel("法术迸发", "#7C8CFF", new[]
         {
             LinkedStat(DetailStatKind.SpellBurstChargeSpeed, "法术迸发充能速度", "#7C8CFF", "法术迸发充能速度：所有「法术迸发充能速度」词缀百分点合计，仅展示不参与伤害计算；实际迸发频率直接使用配置项「每秒迸发触发次数」，点击查看明细"),
-            LinkedStat(DetailStatKind.SpellBurstCapStacks, "法术迸发层数上限", "#7C8CFF", "法术迸发层数上限 = 基础 0 层 + Σ「法术迸发上限 +N」；实际迸发频率取配置项「每秒迸发触发次数」；点击查看明细"),
-            LinkedStat(DetailStatKind.SpellBurstExtraDamage, "法术迸发额外增伤", "#E8C478", "法术迸发额外增伤 = Σ「法术迸发释放的技能额外 N% 击中伤害」（含「每 N% 法术迸发充能速度 → 额外 M% 击中伤害」换算，封顶按「最多」）；作为独立增伤乘区计入额外伤害加成；点击查看明细"),
+            LinkedStat(DetailStatKind.SpellBurstCapStacks, "法术迸发层数上限", "#7C8CFF", "法术迸发层数上限 = 基础 0 层 + Σ「法术迸发上限 +N」；仅法术技能「迸发」模式以层数计入额外乘区（速度改用配置项「每秒迸发触发次数」）；点击查看明细"),
+            LinkedStat(DetailStatKind.SpellBurstExtraDamage, "法术迸发额外增伤", "#E8C478", "法术迸发额外增伤 = Σ「法术迸发释放的技能额外 N% 击中伤害」（含「每 N% 法术迸发充能速度 → 额外 M% 击中伤害」换算，封顶按「最多」）；仅法术技能「迸发」模式乘入层数 × 该乘区；点击查看明细"),
         });
 
         // 8) 纠缠（3 行）
@@ -1159,7 +1162,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 BlessingSnapshot.Capture(_state),
                 _state.MonsterArmor,
                 _state.MonsterResistancePercent,
-                _isProjectileSkill ? _selectedSkillMode.Mode : SkillHitMode.OneProjectile,
+                _selectedSkillMode.Mode,
                 supports,
                 _state.IsMonsterFrostbitten,
                 heroTraits,
@@ -1211,6 +1214,9 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 IsMoving: _state.IsMoving,
                 SummonCount: _state.SummonCount,
                 MagusSkillMode: _isMagusSkill ? _selectedSkillMode.MagusMode : MagusSkillMode.Normal,
+                ComboSkillMode: _isComboSkill ? _selectedSkillMode.ComboMode : ComboSkillMode.Average,
+                BreakSkillMode: _isBreakSkill ? _selectedSkillMode.BreakMode : BreakSkillMode.Normal,
+                SpellSkillMode: _isSpellSkill ? _selectedSkillMode.SpellMode : SpellSkillMode.Normal,
                 // 新状态（入定 / 王权 / 樊笼，2027-01-01）：配置页勾选与层数直接生效
                 LayerStates: new LayerStateSnapshot(
                     _state.IsMeditationEnabled, _state.MeditationStacks,
@@ -1386,6 +1392,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
 
             if (SetProperty(ref _selectedCalcMode, next))
             {
+                OnPropertyChanged(nameof(ShowSkillModeSelector));
                 UpdateOutputGroupVisibility();
                 if (IsDetailOpen && _openDetailKind == DetailStatKind.ContinuousDps)
                 {
@@ -1420,6 +1427,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         {
             _selectedCalcMode = target;
             OnPropertyChanged(nameof(SelectedCalcMode));
+            OnPropertyChanged(nameof(ShowSkillModeSelector));
         }
     }
 
@@ -1477,27 +1485,52 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         private set => SetProperty(ref _isMagusSkill, value);
     }
 
-    /// <summary>是否显示「技能模式」下拉（投射物技能或魔灵技能）。</summary>
-    public bool ShowSkillModeSelector => IsProjectileSkill || IsMagusSkill;
+    /// <summary>当前所选技能是否为连携技能（标签「连携」）。</summary>
+    public bool IsComboSkill
+    {
+        get => _isComboSkill;
+        private set => SetProperty(ref _isComboSkill, value);
+    }
 
-    /// <summary>按所选技能切换「技能模式」下拉选项并收敛当前模式（投射物：1 个/所有投射物；魔灵：普通/强化/终极；其他隐藏）。</summary>
+    /// <summary>当前所选技能是否为破击技能（标签「破击」）。</summary>
+    public bool IsBreakSkill
+    {
+        get => _isBreakSkill;
+        private set => SetProperty(ref _isBreakSkill, value);
+    }
+
+    /// <summary>当前所选技能是否为法术主动技能（标签「法术」）。</summary>
+    public bool IsSpellSkill
+    {
+        get => _isSpellSkill;
+        private set => SetProperty(ref _isSpellSkill, value);
+    }
+
+    /// <summary>是否显示「技能模式」下拉：投射物 / 魔灵 / 连携 / 破击 / 法术 任一适用时显示；增益计算模式下不显示。</summary>
+    public bool ShowSkillModeSelector
+        => (IsProjectileSkill || IsMagusSkill || IsComboSkill || IsBreakSkill || IsSpellSkill)
+            && _selectedCalcMode.Mode != DamageCalcMode.Buff;
+
+    /// <summary>
+    /// 按所选技能切换「技能模式」下拉选项并收敛当前模式（2027-01-01）：
+    /// 投射物（1 个投射物 / 所有投射物）、魔灵（普通 / 强化 / 终极）、连携（平均 / 终结）、破击（普通 / 破击）、
+    /// 法术（普通 / 纠缠 / 迸发）；同时满足多个标签的技能合并为一个下拉，选项为各模式组合（如「所有投射物 · 纠缠」）。
+    /// </summary>
     private void ApplySkillModeKind(Skill? skill)
     {
         IsProjectileSkill = skill is not null && skill.HasTag("投射物");
         IsMagusSkill = skill is not null && SummonMinionDatabase.Default.Find(skill.Id)?.IsMagus == true;
-        IReadOnlyList<SkillModeOption> options = IsMagusSkill
-            ? SkillModeOption.MagusOptions
-            : SkillModeOption.ProjectileOptions;
-        if (!ReferenceEquals(_skillModeOptions, options))
-        {
-            _skillModeOptions = options;
-            OnPropertyChanged(nameof(SkillModeOptions));
-        }
+        IsComboSkill = SkillModeRules.IsComboSkill(skill);
+        IsBreakSkill = SkillModeRules.IsBreakSkill(skill);
+        IsSpellSkill = SkillModeRules.IsSpellSkill(skill);
+        IReadOnlyList<SkillModeOption> options = SkillModeOption.Build(
+            IsProjectileSkill, IsMagusSkill, IsComboSkill, IsBreakSkill, IsSpellSkill);
+        _skillModeOptions = options;
+        OnPropertyChanged(nameof(SkillModeOptions));
 
-        SkillModeOption fallback = options[0];
-        if (!options.Contains(_selectedSkillMode))
+        if (options.Count > 0 && !options.Contains(_selectedSkillMode))
         {
-            _selectedSkillMode = fallback;
+            _selectedSkillMode = options[0];
             OnPropertyChanged(nameof(SelectedSkillMode));
         }
 
@@ -2946,9 +2979,11 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             summaryOverrides[frostbiteGroupLabel] = (frostbiteSummaryText, frostbiteSummaryHint);
         }
 
-        summaryOverrides[speedGroupLabel] = (
-            $"{FormatNumber(dps.Speed)} 次/秒",
-            $"最终{dps.SpeedKind}（已合并普通与额外速度词缀）：基础 {FormatNumber(dps.SpeedBase)} ×（1 + 普通提高 {FormatNumber(dps.SpeedIncreasePercent)}% ÷ 100）× 额外乘区 {dps.SpeedExtraFactor.ToString("0.###", CultureInfo.InvariantCulture)} = {FormatNumber(dps.Speed)} 次/秒（点击展开查看每条速度词缀）");
+        summaryOverrides[speedGroupLabel] = dps.SpeedKind == "迸发频率"
+            ? ($"{FormatNumber(dps.Speed)} 次/秒",
+                $"法术·迸发模式：速度改用配置项「每秒迸发触发次数」{FormatNumber(dps.Speed)} 次/秒，施法速度不再计入（点击展开查看来源）")
+            : ($"{FormatNumber(dps.Speed)} 次/秒",
+                $"最终{dps.SpeedKind}（已合并普通与额外速度词缀）：基础 {FormatNumber(dps.SpeedBase)} ×（1 + 普通提高 {FormatNumber(dps.SpeedIncreasePercent)}% ÷ 100）× 额外乘区 {dps.SpeedExtraFactor.ToString("0.###", CultureInfo.InvariantCulture)} = {FormatNumber(dps.Speed)} 次/秒（点击展开查看每条速度词缀）");
 
         SetDetailContributions(items, groupSummaryOverrides: summaryOverrides);
     }
@@ -3342,24 +3377,12 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     {
         Skill? selectedSkill = SelectedSkill is { } sel ? SkillDatabase.Default.Find(sel.SkillId) : null;
         bool hasCurseSource = CurseDamageResolver.ResolveHasCurseSource(_lastAffixList, HasActiveCurseSkillInRows());
+        // 纠缠技能判定（2027-01-01 技能模式改版）：仅「法术主动技能 + 技能模式 = 纠缠」时视为纠缠技能；
+        // 时钟机制保留；旧「法术纠缠辅助即视为纠缠」逻辑已删除。
         bool isTangleSkill = false;
         if (selectedSkill is not null && SelectedSkill is { } selVm)
         {
-            var pageSupports = new List<(Skill Support, int Level)>();
-            for (int s = 0; s < 5; s++)
-            {
-                string? supportId = _state.Skills.GetSupport(selVm.IsPassive, selVm.RowIndex, s);
-                if (supportId is not null && SkillDatabase.Default.Find(supportId) is { } support)
-                {
-                    pageSupports.Add((support, _state.Skills.GetSupportLevel(selVm.IsPassive, selVm.RowIndex, s)));
-                }
-            }
-
-            // 有效辅助视图（技能页辅助 ∪ 词缀授予辅助）：被法术纠缠辅助（含词缀授予）的技能同样视为纠缠技能
-            bool hasSpellTangle = EffectiveSupportResolver.ResolveForSkill(
-                    _lastAffixList, pageSupports, selectedSkill, selVm.RowIndex, selVm.IsPassive)
-                .Any(entry => TangleResolver.IsSpellTangleSupportId(entry.Support.Id));
-            isTangleSkill = selectedSkill.HasTag(TangleResolver.TangleTag) || hasSpellTangle
+            isTangleSkill = (SkillModeRules.IsSpellSkill(selectedSkill) && _selectedSkillMode.SpellMode == SpellSkillMode.Tangle)
                 || HomingFrostBolt.HasClock(HeroTraitSnapshot.Capture(_state), selectedSkill.Id, selVm.RowIndex, selVm.IsPassive);
         }
 
@@ -3530,8 +3553,18 @@ public sealed record CalcModeOption(string DisplayName, DamageCalcMode Mode)
     public override string ToString() => DisplayName;
 }
 
-/// <summary>「技能模式」下拉选项：投射物技能（1 个投射物 / 所有投射物）或魔灵技能（普通 / 强化 / 终极）。</summary>
-public sealed record SkillModeOption(string DisplayName, SkillHitMode Mode, MagusSkillMode MagusMode = MagusSkillMode.Normal)
+/// <summary>
+/// 「技能模式」下拉选项（2027-01-01）：按所选技能标签适用多个模式维度——
+/// 投射物（1 个投射物 / 所有投射物）、魔灵（普通 / 强化 / 终极）、连携（平均 / 终结）、破击（普通 / 破击）、
+/// 法术（普通 / 纠缠 / 迸发）；多标签技能合并为一个下拉，选项为各维度组合（显示名用「 · 」连接）。
+/// </summary>
+public sealed record SkillModeOption(
+    string DisplayName,
+    SkillHitMode Mode = SkillHitMode.OneProjectile,
+    MagusSkillMode MagusMode = MagusSkillMode.Normal,
+    ComboSkillMode ComboMode = ComboSkillMode.Average,
+    BreakSkillMode BreakMode = BreakSkillMode.Normal,
+    SpellSkillMode SpellMode = SpellSkillMode.Normal)
 {
     public static SkillModeOption OneProjectileOption { get; } = new("1 个投射物", SkillHitMode.OneProjectile);
 
@@ -3542,6 +3575,20 @@ public sealed record SkillModeOption(string DisplayName, SkillHitMode Mode, Magu
     public static SkillModeOption MagusEnhancedOption { get; } = new("强化", SkillHitMode.OneProjectile, MagusSkillMode.Enhanced);
 
     public static SkillModeOption MagusUltimateOption { get; } = new("终极", SkillHitMode.OneProjectile, MagusSkillMode.Ultimate);
+
+    public static SkillModeOption ComboAverageOption { get; } = new("平均", ComboMode: ComboSkillMode.Average);
+
+    public static SkillModeOption ComboFinisherOption { get; } = new("终结", ComboMode: ComboSkillMode.Finisher);
+
+    public static SkillModeOption BreakNormalOption { get; } = new("普通", BreakMode: BreakSkillMode.Normal);
+
+    public static SkillModeOption BreakBreakOption { get; } = new("破击", BreakMode: BreakSkillMode.Break);
+
+    public static SkillModeOption SpellNormalOption { get; } = new("普通", SpellMode: SpellSkillMode.Normal);
+
+    public static SkillModeOption SpellTangleOption { get; } = new("纠缠", SpellMode: SpellSkillMode.Tangle);
+
+    public static SkillModeOption SpellBurstOption { get; } = new("迸发", SpellMode: SpellSkillMode.Burst);
 
     public static IReadOnlyList<SkillModeOption> ProjectileOptions { get; } = new[]
     {
@@ -3555,6 +3602,74 @@ public sealed record SkillModeOption(string DisplayName, SkillHitMode Mode, Magu
         MagusEnhancedOption,
         MagusUltimateOption,
     };
+
+    public static IReadOnlyList<SkillModeOption> ComboOptions { get; } = new[]
+    {
+        ComboAverageOption,
+        ComboFinisherOption,
+    };
+
+    public static IReadOnlyList<SkillModeOption> BreakOptions { get; } = new[]
+    {
+        BreakNormalOption,
+        BreakBreakOption,
+    };
+
+    public static IReadOnlyList<SkillModeOption> SpellOptions { get; } = new[]
+    {
+        SpellNormalOption,
+        SpellTangleOption,
+        SpellBurstOption,
+    };
+
+    /// <summary>
+    /// 按技能适用维度生成技能模式选项：单维度直接返回该维度选项（保持原显示名）；多维度返回笛卡尔积组合，
+    /// 显示名用「 · 」连接（如「所有投射物 · 纠缠」「平均 · 迸发」）。无适用维度返回空列表（下拉隐藏）。
+    /// </summary>
+    public static IReadOnlyList<SkillModeOption> Build(bool projectile, bool magus, bool combo, bool breakSkill, bool spell)
+    {
+        var dims = new List<(int Kind, IReadOnlyList<SkillModeOption> Options)>();
+        if (projectile) dims.Add((0, ProjectileOptions));
+        if (magus) dims.Add((1, MagusOptions));
+        if (combo) dims.Add((2, ComboOptions));
+        if (breakSkill) dims.Add((3, BreakOptions));
+        if (spell) dims.Add((4, SpellOptions));
+        if (dims.Count == 0)
+        {
+            return Array.Empty<SkillModeOption>();
+        }
+
+        if (dims.Count == 1)
+        {
+            return dims[0].Options;
+        }
+
+        var result = new List<SkillModeOption>();
+        void Walk(int index, string label, SkillModeOption current)
+        {
+            if (index == dims.Count)
+            {
+                result.Add(current with { DisplayName = label });
+                return;
+            }
+
+            foreach (SkillModeOption option in dims[index].Options)
+            {
+                SkillModeOption merged = dims[index].Kind switch
+                {
+                    0 => current with { Mode = option.Mode },
+                    1 => current with { MagusMode = option.MagusMode },
+                    2 => current with { ComboMode = option.ComboMode },
+                    3 => current with { BreakMode = option.BreakMode },
+                    _ => current with { SpellMode = option.SpellMode },
+                };
+                Walk(index + 1, label.Length == 0 ? option.DisplayName : $"{label} · {option.DisplayName}", merged);
+            }
+        }
+
+        Walk(0, string.Empty, new SkillModeOption(string.Empty));
+        return result;
+    }
 
     public override string ToString() => DisplayName;
 }

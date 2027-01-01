@@ -33,7 +33,9 @@ public class BenchmarkETests
             OffhandWeapon: offhand, IsNearEnemyCombat: s.IsNearEnemyCombat,
             HasActiveCurseSkill: Enumerable.Range(0, SkillLoadout.ActiveRowCount).Any(row =>
                 s.Skills.GetSkill(false, row) is { } key && SkillDatabase.Default.Find(key)?.HasTag("诅咒") == true),
-            ExcitementStacks: s.ExcitementStacks);
+            ExcitementStacks: s.ExcitementStacks,
+            // 2027-01-01 技能模式口径：模板主技能带「法术纠缠」辅助，按新口径以技能模式「纠缠」结算（辅助不再自动视为纠缠）
+            SpellSkillMode: SpellSkillMode.Tangle);
         return CalculatorComputation.Compute(input).Dps!;
     }
 

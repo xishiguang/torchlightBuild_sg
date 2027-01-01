@@ -6,8 +6,8 @@ using Xunit;
 namespace TorchlightBuild.Core.Tests;
 
 /// <summary>
-/// 纠缠体系增伤核心口径（2026-12-29 用户确认）：
-/// 1. 被「法术纠缠」（Spell_Tangle）辅助的技能视为纠缠技能，适配所有「纠缠」增伤；
+/// 纠缠体系增伤核心口径（2027-01-01 技能模式口径调整）：
+/// 1. 技能模式「纠缠」（法术主动技能）才视为纠缠法术，适配所有「纠缠」增伤；仅装备「法术纠缠」（Spell_Tangle）辅助不再自动视为纠缠（旧逻辑已删除，2026-12-29 旧口径）；
 /// 2. 敌人最大附身纠缠数量默认 1，核心天赋「奇幻莫测」后 2；纠缠技能伤害按该数量乘算（点奇幻莫测后翻倍）；
 /// 3. 激活纠缠数量 = 敌人最大附身数量（数量上限不截断附身数量，但参与「纠缠同调」(上限 − 可附身) × 40% 增伤）；
 /// 4. 「纠缠伤害加深」为纠缠专属独立乘区（同类加深百分点相加后乘一次），并进入额外伤害加成明细与 DPS。
@@ -27,41 +27,42 @@ public sealed class TangleSystemDamageTests
     }
 
     private static CalculatorComputationResult Compute(
-        BuildAffixList list, Skill skill, IReadOnlyList<(Skill Support, int Level)>? supports = null)
+        BuildAffixList list, Skill skill, IReadOnlyList<(Skill Support, int Level)>? supports = null,
+        SpellSkillMode spellMode = SpellSkillMode.Normal)
         => CalculatorComputation.Compute(new CalculatorComputationInput(
             list, 95, 90, 100, 100, 100, skill.Id, 0, skill, 20, TestWeapon,
-            SkillHitMode: SkillHitMode.OneProjectile, SelectedSkillSupports: supports));
+            SkillHitMode: SkillHitMode.OneProjectile, SelectedSkillSupports: supports,
+            SpellSkillMode: spellMode));
 
     [Fact]
-    public void TangleSkill_IsGrantedBySpellTangleSupport_AndMatchesNormalTangleDamage()
+    public void TangleMode_EnablesTangleBonuses_AndSpellTangleSupportAloneNoLongerDoes()
     {
         Skill chromatic = Skill("Chromatic_Shot"); // 自带标签不含「纠缠」
         Assert.False(chromatic.HasTag("纠缠"));
         BuildAffixList list = ListOf("+9% 纠缠伤害", "+5% 纠缠持续时间");
 
         Assert.False(TangleResolver.IsTangleSkill(chromatic, null));
-        var plainSupports = new (Skill, int)[] { (Skill("Spell_Concentration"), 20) };
-        Assert.False(TangleResolver.IsTangleSkill(chromatic, plainSupports));
-
         var tangleSupports = new (Skill, int)[] { (Skill("Spell_Tangle"), 20) };
+        // Resolver 仍能识别「法术纠缠」辅助，但计算链路只认技能模式
         Assert.True(TangleResolver.IsTangleSkill(chromatic, tangleSupports));
 
-        // 未装法术纠缠：纠缠伤害不适配（普通增伤池不含 +9%）
-        CalculatorComputationResult nonTangle = Compute(list, chromatic);
-        CalculatorComputationResult nonTangleBaseline = Compute(BuildAffixList.Empty, chromatic);
-        Assert.Equal(nonTangleBaseline.Dps!.GenericIncreasePercent, nonTangle.Dps!.GenericIncreasePercent, 6);
-        Assert.Equal(nonTangleBaseline.Dps.TotalDps, nonTangle.Dps.TotalDps, 4);
+        // 普通模式（即使装了法术纠缠辅助）：不再视为纠缠，+9% 纠缠伤害不生效（旧逻辑已删除）
+        CalculatorComputationResult normalWithSupport = Compute(list, chromatic, tangleSupports);
+        CalculatorComputationResult normalBaseline = Compute(BuildAffixList.Empty, chromatic, tangleSupports);
+        Assert.Equal(normalBaseline.Dps!.GenericIncreasePercent, normalWithSupport.Dps!.GenericIncreasePercent, 6);
+        Assert.Equal(normalBaseline.Dps.TotalDps, normalWithSupport.Dps.TotalDps, 4);
 
-        // 装了法术纠缠：成为纠缠技能，+9% 纠缠伤害进入普通增伤池、合并行与 DPS
+        // 直接调用 AffixStatCalculator：isTangleSkill: true 时纠缠伤害进入普通增伤池与合并行
         var statsDict = AffixStatCalculator.Calculate(list, 100, 100, 100, chromatic, 20, isTangleSkill: true);
         StatAffixResult merged = AffixStatCalculator.BuildMergedNormalDamageBonusRow(
             list, statsDict, chromatic, isNearEnemy: true, hasCurseSource: false, isTangleSkill: true);
         Assert.Contains(merged.Contributions, c => c.Kind == StatAffixContributionKind.Percent && Math.Abs(c.TotalValue - 9.0) < 1e-6);
 
-        CalculatorComputationResult tangle = Compute(list, chromatic, tangleSupports);
+        // 技能模式「纠缠」：视为纠缠法术，+9% 纠缠伤害进入普通增伤池与 DPS
+        CalculatorComputationResult tangle = Compute(list, chromatic, tangleSupports, SpellSkillMode.Tangle);
         Assert.Contains(tangle.Dps!.GenericContributions, c => c.Text.Contains("纠缠伤害", StringComparison.Ordinal));
         // 相比同样带 Spell_Tangle 但无 +9% 纠缠伤害的版本，普通增伤多出 9 个百分点，DPS 严格按普通增伤池放大
-        CalculatorComputationResult tangleBaseline = Compute(BuildAffixList.Empty, chromatic, tangleSupports);
+        CalculatorComputationResult tangleBaseline = Compute(BuildAffixList.Empty, chromatic, tangleSupports, SpellSkillMode.Tangle);
         double expectedRatio = (100.0 + tangleBaseline.Dps!.GenericIncreasePercent + 9.0)
             / (100.0 + tangleBaseline.Dps.GenericIncreasePercent);
         Assert.Equal(expectedRatio, tangle.Dps.TotalDps / tangleBaseline.Dps.TotalDps, 5);
@@ -129,9 +130,9 @@ public sealed class TangleSystemDamageTests
         Assert.Equal(nonTangleWithout.StatResults[CalcAffixStatRow.ExtraDamageBonus].ExtraFactor,
             nonTangleWith.StatResults[CalcAffixStatRow.ExtraDamageBonus].ExtraFactor, 6);
 
-        // 纠缠技能：加深合并为一个乘区 ×1.70（不是逐条相乘 ×1.5×1.2），计入额外伤害加成行与 DPS，且不进普通增伤池
-        CalculatorComputationResult tangleWith = Compute(deepenList, chromatic, tangleSupports);
-        CalculatorComputationResult tangleWithout = Compute(BuildAffixList.Empty, chromatic, tangleSupports);
+        // 纠缠技能（技能模式「纠缠」）：加深合并为一个乘区 ×1.70（不是逐条相乘 ×1.5×1.2），计入额外伤害加成行与 DPS，且不进普通增伤池
+        CalculatorComputationResult tangleWith = Compute(deepenList, chromatic, tangleSupports, SpellSkillMode.Tangle);
+        CalculatorComputationResult tangleWithout = Compute(BuildAffixList.Empty, chromatic, tangleSupports, SpellSkillMode.Tangle);
 
         StatAffixResult extraRow = tangleWith.StatResults[CalcAffixStatRow.ExtraDamageBonus];
         Assert.Equal(tangleWithout.StatResults[CalcAffixStatRow.ExtraDamageBonus].ExtraFactor * 1.70,
@@ -170,8 +171,8 @@ public sealed class TangleSystemDamageTests
         var tangleSupports = new (Skill, int)[] { (Skill("Spell_Tangle"), 20) };
         const string miracleText = "你可以对敌人附着 1 个额外纠缠\n额外 -30% 纠缠持续时间\n（神格生效上限：1）";
 
-        CalculatorComputationResult oneAttach = Compute(BuildAffixList.Empty, chromatic, tangleSupports);
-        CalculatorComputationResult twoAttach = Compute(ListOf(miracleText), chromatic, tangleSupports);
+        CalculatorComputationResult oneAttach = Compute(BuildAffixList.Empty, chromatic, tangleSupports, SpellSkillMode.Tangle);
+        CalculatorComputationResult twoAttach = Compute(ListOf(miracleText), chromatic, tangleSupports, SpellSkillMode.Tangle);
         Assert.Equal(1.0, oneAttach.StatResults[CalcAffixStatRow.TangleCount].ResultValue, 6);
         Assert.Equal(2.0, twoAttach.StatResults[CalcAffixStatRow.TangleCount].ResultValue, 6);
         // 默认敌人最大附身 1 → ×1；点出奇幻莫测后最大附身 2 → 纠缠技能伤害翻倍
@@ -184,9 +185,9 @@ public sealed class TangleSystemDamageTests
 
         // 上限增减不改变敌人最大附身数量与附身乘算；每激活纠缠词缀与附身乘算独立叠乘
         CalculatorComputationResult highCap = Compute(
-            ListOf(miracleText, "+2 纠缠数量上限", "每有 1 个激活纠缠，额外 +10% 伤害"), chromatic, tangleSupports);
+            ListOf(miracleText, "+2 纠缠数量上限", "每有 1 个激活纠缠，额外 +10% 伤害"), chromatic, tangleSupports, SpellSkillMode.Tangle);
         CalculatorComputationResult lowCap = Compute(
-            ListOf(miracleText, "-2 纠缠数量上限", "每有 1 个激活纠缠，额外 +10% 伤害"), chromatic, tangleSupports);
+            ListOf(miracleText, "-2 纠缠数量上限", "每有 1 个激活纠缠，额外 +10% 伤害"), chromatic, tangleSupports, SpellSkillMode.Tangle);
         Assert.Equal(highCap.Dps!.TotalDps, lowCap.Dps!.TotalDps, 4);
         Assert.Equal(1.20 * 2.0, highCap.Dps.TotalDps / oneAttach.Dps!.TotalDps, 5);
     }
@@ -204,8 +205,8 @@ public sealed class TangleSystemDamageTests
         Assert.False(TangleResolver.HasTangleHarmony(ListOf(extraOnlyText)));
 
         // 默认上限 2、可附身 1 → 同调额外 (2 − 1) × 40% = +40%（独立于 +25% 法术伤害）
-        CalculatorComputationResult harmony = Compute(ListOf(harmonyText), chromatic, tangleSupports);
-        CalculatorComputationResult extraOnly = Compute(ListOf(extraOnlyText), chromatic, tangleSupports);
+        CalculatorComputationResult harmony = Compute(ListOf(harmonyText), chromatic, tangleSupports, SpellSkillMode.Tangle);
+        CalculatorComputationResult extraOnly = Compute(ListOf(extraOnlyText), chromatic, tangleSupports, SpellSkillMode.Tangle);
         Assert.Equal(1.40, harmony.Dps!.TotalDps / extraOnly.Dps!.TotalDps, 5);
         Assert.Equal(extraOnly.StatResults[CalcAffixStatRow.ExtraDamageBonus].ExtraFactor * 1.40,
             harmony.StatResults[CalcAffixStatRow.ExtraDamageBonus].ExtraFactor, 5);
@@ -213,15 +214,15 @@ public sealed class TangleSystemDamageTests
             c => c.CustomLabel == "纠缠同调" && Math.Abs(c.TotalValue - 40) < 1e-6);
 
         // 点出奇幻莫测：可附身 2 = 上限 2 → 无空余位，同调额外 0%（两边均按附身 2 乘算，比值回到 1）
-        CalculatorComputationResult harmonyMiracle = Compute(ListOf(harmonyText, miracleText), chromatic, tangleSupports);
-        CalculatorComputationResult extraMiracle = Compute(ListOf(extraOnlyText, miracleText), chromatic, tangleSupports);
+        CalculatorComputationResult harmonyMiracle = Compute(ListOf(harmonyText, miracleText), chromatic, tangleSupports, SpellSkillMode.Tangle);
+        CalculatorComputationResult extraMiracle = Compute(ListOf(extraOnlyText, miracleText), chromatic, tangleSupports, SpellSkillMode.Tangle);
         Assert.Equal(1.0, harmonyMiracle.Dps!.TotalDps / extraMiracle.Dps!.TotalDps, 5);
         Assert.DoesNotContain(harmonyMiracle.StatResults[CalcAffixStatRow.ExtraDamageBonus].Contributions,
             c => c.CustomLabel == "纠缠同调");
 
         // 上限 +2 提高到 4、可附身仍 1 → 同调额外 (4 − 1) × 40% = +120%
-        CalculatorComputationResult harmonyHighCap = Compute(ListOf(harmonyText, "+2 纠缠数量上限"), chromatic, tangleSupports);
-        CalculatorComputationResult extraHighCap = Compute(ListOf(extraOnlyText, "+2 纠缠数量上限"), chromatic, tangleSupports);
+        CalculatorComputationResult harmonyHighCap = Compute(ListOf(harmonyText, "+2 纠缠数量上限"), chromatic, tangleSupports, SpellSkillMode.Tangle);
+        CalculatorComputationResult extraHighCap = Compute(ListOf(extraOnlyText, "+2 纠缠数量上限"), chromatic, tangleSupports, SpellSkillMode.Tangle);
         Assert.Equal(2.20, harmonyHighCap.Dps!.TotalDps / extraHighCap.Dps!.TotalDps, 5);
     }
 

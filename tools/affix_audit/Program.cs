@@ -172,9 +172,10 @@ var contexts = new List<Ctx>
     // 免疫专项：携带 +100% 腐蚀抗性，使「每有 1% 有效腐蚀抗性，+1% 几率避免元素异常状态」等抗性换算词缀可被检测。
     Ctx.Make("p2-immunity-erosion-res", chromatic, "装备", "武器1", localItem, "T1", w: wFire,
         extraLines: new[] { "+100% 腐蚀抗性" }),
-    // 纠缠专项（2026-12-30）：所选技能被「法术纠缠」辅助 → 纠缠技能，适配「纠缠伤害 / 纠缠伤害加深」词缀。
+    // 纠缠专项（2026-12-30；2027-01-01 技能模式口径：纠缠增伤由法术技能模式「纠缠」触发，不再由「法术纠缠」辅助自动视为纠缠）
     Ctx.Make("p1-tangle-supported", chromatic, "装备", "武器1", localItem, "T1", w: wFire,
-        supports: supportsSample.Concat(new[] { (Req("Spell_Tangle"), 20) }).ToList()),
+        supports: supportsSample.Concat(new[] { (Req("Spell_Tangle"), 20) }).ToList(),
+        spellMode: SpellSkillMode.Tangle),
     // 部位限定审计专项（T-10）：分别携带胸甲 / 头盔 / 盾牌目标装备（含该装备基础防御值）
     Ctx.Make("p3-slot-chest", chromatic, "天赋", "中型天赋", "测试天赋", "T1", w: wFire,
         extraGroups: new[] { extraChestGroup }),
@@ -466,6 +467,7 @@ sealed record Ctx(
     IReadOnlyList<PassiveSkillReservationInput>? PassiveSkills = null,
     bool HasFortitude = false, int FortitudeStacks = 0,
     bool IsMoving = false, int SummonCount = 0, MagusSkillMode MagusMode = MagusSkillMode.Normal,
+    SpellSkillMode SpellMode = SpellSkillMode.Normal,
     bool BuildAuraGroups = false)
 {
     private static readonly JsonSerializerOptions Opt = new();
@@ -485,8 +487,9 @@ sealed record Ctx(
         IReadOnlyList<PassiveSkillReservationInput>? passiveSkills = null,
         bool hasFortitude = false, int fortitudeStacks = 0,
         bool isMoving = false, int summonCount = 0, MagusSkillMode magusMode = MagusSkillMode.Normal,
+        SpellSkillMode spellMode = SpellSkillMode.Normal,
         bool buildAuraGroups = false)
-        => new(name, sk, 20, row, w, ow, hero, bl, armor, res, mode, frost, para, paraStacks, lucky, superLucky, special, stationary, near, hasCurse, tab, badge, item, tier, supports, statuses, calcMode, extraLines, extraGroups, recentManaConsumed, sealedMana, sealedLife, hasBond, bondStacks, recentIntelligentConstructSkillCast, recentMagusSkillCast, elixirSkills, dominance, passiveSkills, hasFortitude, fortitudeStacks, isMoving, summonCount, magusMode, buildAuraGroups);
+        => new(name, sk, 20, row, w, ow, hero, bl, armor, res, mode, frost, para, paraStacks, lucky, superLucky, special, stationary, near, hasCurse, tab, badge, item, tier, supports, statuses, calcMode, extraLines, extraGroups, recentManaConsumed, sealedMana, sealedLife, hasBond, bondStacks, recentIntelligentConstructSkillCast, recentMagusSkillCast, elixirSkills, dominance, passiveSkills, hasFortitude, fortitudeStacks, isMoving, summonCount, magusMode, spellMode, buildAuraGroups);
 
     public string Compute(BuildAffixList list)
     {
@@ -565,7 +568,8 @@ sealed record Ctx(
             FortitudeStacks: FortitudeStacks,
             IsMoving: IsMoving,
             SummonCount: SummonCount,
-            MagusSkillMode: MagusMode));
+            MagusSkillMode: MagusMode,
+            SpellSkillMode: SpellMode));
         return JsonSerializer.Serialize(new
         {
             R = r with { AffixList = BuildAffixList.Empty },

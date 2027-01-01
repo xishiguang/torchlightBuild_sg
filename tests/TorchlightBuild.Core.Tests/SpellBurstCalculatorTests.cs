@@ -138,8 +138,10 @@ public class SpellBurstCalculatorTests
     }
 
     [Fact]
-    public void AffixStatCalculator_InjectsBurstGainIntoExtraDamageBonusAndOutput()
+    public void AffixStatCalculator_DoesNotInjectBurstGainIntoExtraDamageBonus()
     {
+        // 2027-01-01 技能模式口径：旧「任何技能都计入法术迸发理论收益」逻辑已删除；
+        // 迸发收益只在法术技能「迸发」模式下计入 DPS 的元素额外乘区（层数 × 专有乘区）。
         BuildAffixList list = ListOf(
             ("传奇词缀", "T0", "上限", "法术迸发上限 +6"),
             ("传奇词缀", "T0", "专有增伤", "法术迸发释放的技能额外 +(140-146)% 击中伤害"),
@@ -147,12 +149,11 @@ public class SpellBurstCalculatorTests
 
         var stats = AffixStatCalculator.Calculate(list, 0, 0, 0, spellBurstTriggersPerSecond: 5);
 
-        Assert.Equal(7380, stats[CalcAffixStatRow.ExtraDamageBonus].ResultValue, 9);
-        Assert.Equal(74.8, stats[CalcAffixStatRow.ExtraDamageBonus].ExtraFactor, 9);
-        Assert.Equal(74.8, stats[CalcAffixStatRow.CoreOutput].ResultValue, 9);
-        Assert.Contains(stats[CalcAffixStatRow.ExtraDamageBonus].Contributions,
-            c => c.CustomLabel == SpellBurstCalculator.CustomLabel && Math.Abs(c.TotalValue - 7380) < 1e-9);
-        Assert.Contains("法术迸发", stats[CalcAffixStatRow.ExtraDamageBonus].FormulaHint, StringComparison.Ordinal);
+        Assert.Equal(0, stats[CalcAffixStatRow.ExtraDamageBonus].ResultValue, 9);
+        Assert.Equal(1.0, stats[CalcAffixStatRow.ExtraDamageBonus].ExtraFactor, 9);
+        Assert.DoesNotContain(stats[CalcAffixStatRow.ExtraDamageBonus].Contributions,
+            c => c.CustomLabel == SpellBurstCalculator.CustomLabel);
+        Assert.DoesNotContain("法术迸发", stats[CalcAffixStatRow.ExtraDamageBonus].FormulaHint, StringComparison.Ordinal);
 
         // 充能速度行仅展示合计，不参与伤害计算（由 CalculatorComputation 合并进结果）
         StatAffixResult chargeRow = SpellBurstCalculator.BuildChargeSpeedRow(
@@ -164,8 +165,9 @@ public class SpellBurstCalculatorTests
     }
 
     [Fact]
-    public void ComputeExtraDamageByElement_AppliesBurstGainToAllFiveElements()
+    public void ComputeExtraDamageByElement_DoesNotApplyBurstGain()
     {
+        // 旧逻辑（全局迸发理论收益）已删除：元素额外乘区不再包含迸发收益
         BuildAffixList list = ListOf(
             ("传奇词缀", "T0", "上限", "法术迸发上限 +6"),
             ("传奇词缀", "T0", "专有增伤", "法术迸发释放的技能额外 +(140-146)% 击中伤害"));
@@ -174,8 +176,8 @@ public class SpellBurstCalculatorTests
             AffixStatCalculator.ComputeExtraDamageByElement(list, null, spellBurstTriggersPerSecond: 5);
 
         Assert.Equal(5, result.Factors.Count);
-        Assert.All(result.Factors, f => Assert.Equal(74.8, f, 9));
-        Assert.Contains(result.AllContributions, c => c.CustomLabel == SpellBurstCalculator.CustomLabel);
+        Assert.All(result.Factors, f => Assert.Equal(1.0, f, 9));
+        Assert.DoesNotContain(result.AllContributions, c => c.CustomLabel == SpellBurstCalculator.CustomLabel);
     }
 
     [Fact]
@@ -199,7 +201,7 @@ public class SpellBurstCalculatorTests
     }
 
     [Fact]
-    public void CalculatorComputation_EndToEnd_DpsScalesByBurstGain()
+    public void CalculatorComputation_BurstMode_UsesTriggerRateAndBurstExtraFactor()
     {
         BuildState state = new();
         string templatePath = Path.Combine(FindRepoRoot(), "计算模板", "全T2月1.json");
@@ -223,19 +225,30 @@ public class SpellBurstCalculatorTests
             IsStationary: state.IsStationary, IsNearEnemyCombat: state.IsNearEnemyCombat,
             SpellBurstTriggersPerSecond: 5);
         CalculatorComputationResult baseline = CalculatorComputation.Compute(common);
-        CalculatorComputationResult withBurst = CalculatorComputation.Compute(common with { AffixList = burstList });
-
-        double baseGain = SpellBurstCalculator.Resolve(baseList, 5).GainPercent;
-        double burstGain = SpellBurstCalculator.Resolve(burstList, 5).GainPercent;
-        double expectedRatio = (1 + burstGain / 100.0) / (1 + baseGain / 100.0);
-
+        // 普通模式（默认）：迸发上限 / 专有增伤不再按旧理论收益计入伤害（旧逻辑已删除）
+        CalculatorComputationResult normalWithBurstAffixes = CalculatorComputation.Compute(common with { AffixList = burstList });
         Assert.True(baseline.Dps is { HasSkill: true, TotalDps: > 0 });
-        Assert.True(burstGain > baseGain);
-        Assert.Equal(expectedRatio, withBurst.Dps!.TotalDps / baseline.Dps!.TotalDps, 9);
-        Assert.Equal(expectedRatio,
-            withBurst.StatResults[CalcAffixStatRow.ExtraDamageBonus].ExtraFactor
-            / baseline.StatResults[CalcAffixStatRow.ExtraDamageBonus].ExtraFactor, 9);
-        Assert.True(withBurst.StatResults.ContainsKey(CalcAffixStatRow.SpellBurstChargeSpeed));
+        Assert.Equal(baseline.Dps!.TotalDps, normalWithBurstAffixes.Dps!.TotalDps, 8);
+
+        // 法术·迸发模式：速度改用配置页「每秒迸发触发次数」5，元素额外乘区 × 层数 6 × 专有乘区 2.46 = ×14.76
+        CalculatorComputationResult burst = CalculatorComputation.Compute(common with
+        {
+            AffixList = burstList,
+            SpellSkillMode = SpellSkillMode.Burst,
+        });
+        Assert.True(burst.Dps is { HasSkill: true, TotalDps: > 0 });
+        Assert.Equal("迸发频率", burst.Dps!.SpeedKind);
+        Assert.Equal(5, burst.Dps.Speed, 9);
+        const double burstFactor = 6 * 2.46;
+        double expectedRatio = burstFactor * 5.0 / normalWithBurstAffixes.Dps.Speed;
+        Assert.Equal(expectedRatio, burst.Dps.TotalDps / normalWithBurstAffixes.Dps.TotalDps, 8);
+
+        DpsElementResult burstCold = Assert.Single(burst.Dps.Elements, e => e.HasValue);
+        Assert.Contains(burstCold.ExtraContributions,
+            c => c.CustomLabel == "法术迸发" && Math.Abs(c.TotalValue - (burstFactor - 1.0) * 100.0) < 1e-6);
+        Assert.Single(burst.Dps.SpeedContributions);
+        Assert.Equal("迸发频率", burst.Dps.SpeedContributions[0].CustomLabel);
+        Assert.True(burst.StatResults.ContainsKey(CalcAffixStatRow.SpellBurstChargeSpeed));
     }
 
     [Fact]

@@ -709,7 +709,7 @@
                                     <ComboBox ItemsSource="{Binding SkillModeOptions}" SelectedItem="{Binding SelectedSkillMode, Mode=TwoWay}"
                                               Style="{StaticResource CalcSkillComboBoxStyle}"
                                               AutomationProperties.Name="技能模式下拉框"
-                                              ToolTip="投射物技能可选 1 个投射物 / 所有投射物；魔灵技能可选 普通 / 强化 / 终极（对应基础技能 / 强化技能 / 终极技能，强化与终极技能倍率及对应增伤词缀按所选模式计入）" />
+                                              ToolTip="技能模式按技能标签显示：投射物 1 个投射物 / 所有投射物；魔灵 普通 / 强化 / 终极；连携 平均 / 终结（三段平均或只算连携终结段）；破击 普通 / 破击（消耗破击蓄能增益 + 满层全中）；法术 普通 / 纠缠 / 迸发（纠缠视为纠缠法术计纠缠词条与附身数量；迸发改用每秒迸发触发次数并乘层数×迸发专有增伤，施法速度不计入）；多标签技能合并为组合选项" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,8">

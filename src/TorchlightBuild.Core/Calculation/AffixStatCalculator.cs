@@ -818,16 +818,6 @@ public static class AffixStatCalculator
             AddSyntheticContributions(synthetic, CalcAffixStatRow.CoreOutput, eliminationContribs);
         }
 
-        // 「法术迸发」：每秒触发次数 × 迸发层数 × 专有增伤乘区，折算为额外增伤（哨卫技能无法激活法术迸发）
-        bool isSentrySkill = selectedSkill?.HasTag("哨卫") == true;
-        SpellBurstCalculator.SpellBurstResult spellBurst = SpellBurstCalculator.Resolve(segments, spellBurstTriggersPerSecond);
-        StatAffixContribution? spellBurstGain = isSentrySkill ? null : SpellBurstCalculator.BuildGainContribution(spellBurst);
-        if (spellBurstGain is not null)
-        {
-            AddSyntheticContributions(synthetic, CalcAffixStatRow.ExtraDamageBonus, new[] { spellBurstGain });
-            AddSyntheticContributions(synthetic, CalcAffixStatRow.CoreOutput, new[] { spellBurstGain });
-        }
-
         List<StatAffixContribution>? tangleDeepenSources = isTangleSkill ? CollectTangleDeepenContributions(affixList) : null;
         StatAffixContribution? tangleHarmony = TangleResolver.ResolveHarmonyContribution(affixList, tangle);
         IReadOnlyList<ScopedDefenseBonus> scopedDefense = SlotDefenseAffixes.Collect(affixList);
@@ -950,14 +940,6 @@ public static class AffixStatCalculator
                 };
             }
 
-            if (row == CalcAffixStatRow.ExtraDamageBonus && spellBurstGain is not null)
-            {
-                computed = computed with
-                {
-                    FormulaHint = computed.FormulaHint + $" 已计入「法术迸发」理论收益：{spellBurstGain.Text}（迸发基础 0 层，仅由「法术迸发上限」词缀获得；实际触发频率取配置项「每秒迸发触发次数」，不按充能速度行折算）。",
-                };
-            }
-
             result[row] = computed;
         }
 
@@ -987,7 +969,7 @@ public static class AffixStatCalculator
     /// <summary>
     /// 2027-01-01 菜单重构：从已结算的「每秒攻击速度」「攻击暴击率」「法术暴击率」行派生
     /// 「攻击速度加成 / 额外攻击速度加成 / 攻击基础暴击值 / 法术基础暴击值」4 行。
-    /// 这 4 行属于专项行（<see cref="IsSpecialStatRow"/>），不进入 <see cref="Calculate"/> 的非专项行结果，
+    /// 这 4 行属于专项行（<see cref="IsSpecialStatRow"/>），不进入普通 Calculate 的非专项行结果，
     /// 由 <see cref="CalculatorComputation"/> 并入 combinedStats。
     /// </summary>
     public static IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> BuildMenuDerivedRows(
@@ -3914,20 +3896,8 @@ public static class AffixStatCalculator
             }
         }
 
-        // 「法术迸发」理论收益（触发次数 × 层数 × 专有增伤乘区）：通用额外增伤，作用于全部 5 个元素；哨卫技能无法激活法术迸发
-        bool isSentrySkill = selectedSkill?.HasTag("哨卫") == true;
-        StatAffixContribution? spellBurstGain = isSentrySkill
-            ? null
-            : SpellBurstCalculator.BuildGainContribution(SpellBurstCalculator.Resolve(segments, spellBurstTriggersPerSecond));
-        if (spellBurstGain is not null)
-        {
-            for (int e = 0; e < BasicFlatElements.Count; e++)
-            {
-                perElement[e].Add(spellBurstGain);
-            }
-
-            all.Add(spellBurstGain);
-        }
+        // 法术迸发（2027-01-01 技能模式改版）：旧「迸发理论收益（触发次数 × 层数 × 专有增伤乘区）」全局额外增伤已删除；
+        // 现在仅法术技能「技能模式 = 迸发」时由 DpsCalculator 以 每秒迸发触发次数 替代施法速度并乘入 层数 × 专有增伤乘区。
 
         // 贯注 / 连携 / 地面伤害加深：同名相加后各为独立乘区，仅对应标签技能生效。
         if (selectedSkill is not null)

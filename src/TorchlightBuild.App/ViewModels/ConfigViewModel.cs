@@ -1027,7 +1027,7 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
     /// <summary>法术迸发触发频率与增伤公式说明。</summary>
     public string SpellBurstSummaryText =>
         $"当前每秒触发 {FormatNumber(_state.SpellBurstTriggersPerSecond)} 次（可填 {FormatNumber(GameConstants.MinSpellBurstTriggersPerSecond)} ~ {FormatNumber(GameConstants.MaxSpellBurstTriggersPerSecond)}）；"
-        + "迸发基础 0 层，仅由「法术迸发上限」词缀获得层数；迸发增伤 = 每秒触发次数 × 迸发层数 × 迸发专有增伤乘区，折算为额外增伤";
+        + "迸发基础 0 层，仅由「法术迸发上限」词缀获得层数；法术技能「技能模式」选择「迸发」时，速度改用本配置的每秒触发次数（施法速度不计入），额外乘区乘入 迸发层数 × 迸发专有增伤乘区";
 
     // ==================== 编年史状态（怪物 5 类 / 角色 8 类，默认满层） ====================
 

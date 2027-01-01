@@ -77,7 +77,8 @@ public sealed record BasicFlatDamageResult(
     string PanelSourceLine,
     string WeaponName,
     IReadOnlyList<BasicFlatElementResult> Elements,
-    DamageLuckState? Luck = null)
+    DamageLuckState? Luck = null,
+    string? ModeNote = null)
 {
     public IReadOnlyList<BasicFlatElementResult> VisibleElements => Elements.Where(e => e.HasValue).ToList();
 }
@@ -198,7 +199,8 @@ public static class BasicFlatDamageCalculator
         BlessingSnapshot? blessings = null, HeroTraitEffects? traitEffects = null,
         double focusConvertedPhysicalFlat = 0,
         double strength = 0, double dexterity = 0, double intelligence = 0,
-        bool? forceIsAttack = null)
+        bool? forceIsAttack = null,
+        double modeMultiplier = 1.0, string? modeNote = null)
     {
         ArgumentNullException.ThrowIfNull(list);
 
@@ -207,7 +209,8 @@ public static class BasicFlatDamageCalculator
 
         bool? isAttack = forceIsAttack ?? (selectedSkill is not null ? OutputRowVisibility.IsAttackSkill(selectedSkill) : null);
         int level = selectedSkill is null ? Math.Max(1, skillLevel) : Math.Clamp(skillLevel, 1, selectedSkill.MaxLevel);
-        double multiplier = selectedSkill is null ? 0.0 : ParseMultiplier(selectedSkill, level);
+        // 技能模式倍率（2027-01-01）：连携平均 / 终结、破击模式等的等效倍率因子，直接乘入技能面板伤害倍率。
+        double multiplier = selectedSkill is null ? 0.0 : ParseMultiplier(selectedSkill, level) * Math.Max(0.0, modeMultiplier);
 
         double[] addedAttack = new double[BasicFlatElements.Count];
         double[] addedSpell = new double[BasicFlatElements.Count];
@@ -695,7 +698,7 @@ public static class BasicFlatDamageCalculator
         }
 
         return new BasicFlatDamageResult(
-            isAttack, selectedSkill?.Name, level, multiplier, panelSourceLine, weaponName, elements, luck);
+            isAttack, selectedSkill?.Name, level, multiplier, panelSourceLine, weaponName, elements, luck, modeNote);
     }
 
     public static string BuildFormulaHint(BasicFlatDamageResult result)
@@ -712,6 +715,7 @@ public static class BasicFlatDamageCalculator
         return main
             + luckNote
             + $" 当前所选技能：{result.SkillName ?? "未选择"}（Lv.{result.SkillLevel}），面板伤害倍率 = {multText}。"
+            + (string.IsNullOrEmpty(result.ModeNote) ? string.Empty : $" 技能模式：{result.ModeNote}。")
             + " 伤害转化：只统计词缀中不含「受到」的「X% A伤害转化为 B伤害」（带「受到」的是怪物对你的承伤转换，不参与输出转化）以及当前技能描述自身的「该技能/全部…转化」；同一源元素比例相加、超过 100% 等比缩放，只转换一次不连锁。"
             + " 转换后的点伤同时享受来源元素与目标元素的伤害加成（下方给出按普通元素增伤折算的加成后参考伤害；普通增伤排除「额外」与「转化」）。"
             + " 行显示值为基础点伤（未乘普通增伤），某元素基础点伤为 0 时该行不显示（勾选显示无关属性也不强制显示 0 点伤行）。";
@@ -843,7 +847,7 @@ public static class BasicFlatDamageCalculator
         }
     }
 
-    private static double ParseMultiplier(Skill skill, int level)
+    internal static double ParseMultiplier(Skill skill, int level)
     {
         string? raw = skill.DamageSummaryAt(level) ?? skill.Stat("伤害倍率");
         if (raw is null) return 1.0;

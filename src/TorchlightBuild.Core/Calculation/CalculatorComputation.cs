@@ -59,7 +59,10 @@ public sealed record CalculatorComputationInput(
     bool IsMoving = false,
     int SummonCount = 0,
     MagusSkillMode MagusSkillMode = MagusSkillMode.Normal,
-    LayerStateSnapshot? LayerStates = null);
+    LayerStateSnapshot? LayerStates = null,
+    ComboSkillMode ComboSkillMode = ComboSkillMode.Average,
+    BreakSkillMode BreakSkillMode = BreakSkillMode.Normal,
+    SpellSkillMode SpellSkillMode = SpellSkillMode.Normal);
 
 /// <summary>「计算」页一轮全量计算的纯结果包（不含任何 WPF 对象，可安全跨线程传递）。</summary>
 public sealed record CalculatorComputationResult(
@@ -133,6 +136,40 @@ public static class CalculatorComputation
             : null;
         int selectedSkillLevel = skillLevels?.EffectiveLevel ?? input.SelectedSkillLevel;
 
+        // 技能模式（2027-01-01 需求）：连携（平均 / 终结）、破击（普通 / 破击）、法术（普通 / 纠缠 / 迸发）。
+        // 连携 / 破击决定基础点伤的等效倍率与技能普通增伤；法术模式决定是否视为纠缠 / 迸发。
+        Skill? modeSkill = input.SelectedSkill;
+        bool isComboSkill = SkillModeRules.IsComboSkill(modeSkill);
+        bool isBreakSkill = SkillModeRules.IsBreakSkill(modeSkill);
+        bool isSpellSkill = SkillModeRules.IsSpellSkill(modeSkill);
+        ComboSkillProfile comboProfile = isComboSkill
+            ? ComboSkillResolver.Resolve(modeSkill, selectedSkillLevel, input.ComboSkillMode)
+            : ComboSkillProfile.Neutral;
+        BreakSkillProfile breakProfile = isBreakSkill
+            ? BreakSkillResolver.Resolve(modeSkill, selectedSkillLevel, input.BreakSkillMode)
+            : BreakSkillProfile.Neutral;
+        // 连携倍率解析结果是「等效绝对倍率」（相对武器攻击伤害，如 550%），需换算为相对面板倍率（如 502%）的因子再乘入，
+        // 否则会与面板倍率重复相乘；破击模式 MultiplierFactor 本身已是相对面板的因子。
+        double comboAbsoluteFactor = isComboSkill
+            ? Math.Max(0.0, input.ComboSkillMode == ComboSkillMode.Finisher ? comboProfile.FinisherFactor : comboProfile.AverageFactor)
+            : 1.0;
+        double comboPanelFactor = isComboSkill && modeSkill is not null
+            ? BasicFlatDamageCalculator.ParseMultiplier(modeSkill, selectedSkillLevel)
+            : 1.0;
+        double comboMultiplierFactor = !isComboSkill
+            ? 1.0
+            : comboPanelFactor > 1e-9 ? comboAbsoluteFactor / comboPanelFactor : comboAbsoluteFactor;
+        double skillModeMultiplier = comboMultiplierFactor * Math.Max(0.0, breakProfile.MultiplierFactor);
+        SpellSkillMode effectiveSpellMode = isSpellSkill ? input.SpellSkillMode : SpellSkillMode.Normal;
+        string spellModeNote = effectiveSpellMode switch
+        {
+            SpellSkillMode.Tangle => "法术·纠缠模式：视为纠缠法术，计入纠缠词条与附身数量增伤",
+            SpellSkillMode.Burst => "法术·迸发模式：速度改用配置项每秒迸发触发次数，额外乘区乘入法术迸发层数 × 迸发专有增伤，施法速度不再计入",
+            _ => string.Empty,
+        };
+        string skillModeNote = string.Join("；", new[] { comboProfile.Note, breakProfile.Note, spellModeNote }
+            .Where(n => !string.IsNullOrWhiteSpace(n)));
+
         BlockStats block = BlockCalculator.Calculate(list, input.HeroTraits, input.IsStationary);
 
         var resolvedSupports = new List<(Skill Support, int Level)>();
@@ -164,8 +201,9 @@ public static class CalculatorComputation
         TangleSnapshot tangle = TangleResolver.Resolve(list);
         // 纠缠同调：拥有该状态时按（纠缠数量上限 − 敌人最大可附身数量）× 40% 提供额外伤害
         StatAffixContribution? tangleHarmony = TangleResolver.ResolveHarmonyContribution(list, tangle);
-        // 被法术纠缠辅助的技能视为纠缠技能（适配所有「纠缠」增伤；伤害按敌人最大附身数量乘算）
-        bool isTangleSkill = clock || TangleResolver.IsTangleSkill(input.SelectedSkill, resolvedSupportLevels);
+        // 纠缠技能判定（2027-01-01 技能模式改版）：仅「法术技能 + 技能模式 = 纠缠」时视为纠缠技能
+        // （适配纠缠伤害加深、纠缠同调与附身数量乘算）；时钟机制保留；旧「被法术纠缠辅助即视为纠缠」逻辑已删除。
+        bool isTangleSkill = clock || (isSpellSkill && effectiveSpellMode == SpellSkillMode.Tangle);
         SupportDamageResult supportDamage = SupportDamageResolver.Resolve(
             effectiveSupports, input.SelectedSkill, hasCurseSource, input.IsNearEnemyCombat, tangle.ActiveCount, isTangleSkill);
 
@@ -230,17 +268,20 @@ public static class CalculatorComputation
         BasicFlatDamageResult basicFlat = BasicFlatDamageCalculator.Calculate(
             list, input.SelectedSkill, selectedSkillLevel, input.Weapon, luck, input.OffhandWeapon,
             blessings: blessings, traitEffects: traitEffects, focusConvertedPhysicalFlat: focusConvertedPhysicalFlat,
-            strength: finalStrength, dexterity: finalDexterity, intelligence: finalIntelligence);
+            strength: finalStrength, dexterity: finalDexterity, intelligence: finalIntelligence,
+            modeMultiplier: skillModeMultiplier, modeNote: skillModeNote);
         // 2027-01-01 计算页菜单重构：攻击 / 法术菜单的「基础五系伤害」按菜单口径各自独立计算（不看所选技能类型）：
         // 攻击口径 =（武器基础伤害 + 攻击附加点伤）× 伤害倍率；法术口径 = 技能面板基础点伤 + 法术附加点伤 × 伤害倍率；均含输出转化。
         BasicFlatDamageResult basicFlatAttack = BasicFlatDamageCalculator.Calculate(
             list, input.SelectedSkill, selectedSkillLevel, input.Weapon, luck, input.OffhandWeapon,
             blessings: blessings, traitEffects: traitEffects, focusConvertedPhysicalFlat: focusConvertedPhysicalFlat,
-            strength: finalStrength, dexterity: finalDexterity, intelligence: finalIntelligence, forceIsAttack: true);
+            strength: finalStrength, dexterity: finalDexterity, intelligence: finalIntelligence, forceIsAttack: true,
+            modeMultiplier: skillModeMultiplier, modeNote: skillModeNote);
         BasicFlatDamageResult basicFlatSpell = BasicFlatDamageCalculator.Calculate(
             list, input.SelectedSkill, selectedSkillLevel, input.Weapon, luck, input.OffhandWeapon,
             blessings: blessings, traitEffects: traitEffects, focusConvertedPhysicalFlat: focusConvertedPhysicalFlat,
-            strength: finalStrength, dexterity: finalDexterity, intelligence: finalIntelligence, forceIsAttack: false);
+            strength: finalStrength, dexterity: finalDexterity, intelligence: finalIntelligence, forceIsAttack: false,
+            modeMultiplier: skillModeMultiplier, modeNote: skillModeNote);
         int enemyDamageAilmentCount =
             (statusConfig.MonsterIgnited ? 1 : 0) + (statusConfig.MonsterTrauma ? 1 : 0) + (statusConfig.MonsterWithered ? 1 : 0);
         int enemyStatusCount =
@@ -477,7 +518,12 @@ public static class CalculatorComputation
             enemyStatusCount,
             clock ? input.HeroTraits : null, input.FrostBolt,
             resolvedSupportLevels.Any(s => s.Support.Id == HomingFrostBolt.Barb), input.ExcitementStacks, movement,
-            layerStates);
+            layerStates,
+            spellSkillMode: effectiveSpellMode,
+            spellBurstCapStacks: spellBurst.CapStacks,
+            spellBurstExtraFactor: spellBurst.ExtraFactor,
+            skillModeNormalDamagePct: breakProfile.NormalDamagePct,
+            skillModeNote: skillModeNote);
         // 连续攻击是通用底层概念：平均额外攻击次数 × 连续攻击计数伤害倍率 × 连续攻击攻速 / 自带辅助等统一折进 DPS。
         // 哨卫技能无法激活连续攻击：不乘连续攻击倍率、不展示连续攻击行。
         bool isSentrySkill = input.SelectedSkill?.HasTag("哨卫") == true;
@@ -797,7 +843,7 @@ public static class CalculatorComputation
             "迸发层数上限", $"{spellBurst.CapStacks} 层",
             "每秒迸发触发次数", MenuFmt(spellBurst.TriggersPerSecond) + " 次/秒",
             "法术迸发额外增伤", "行值显示迸发专有增伤合计百分点",
-            "公式：法术迸发额外增伤 = Σ「法术迸发释放的技能额外 N% 击中伤害」（含充能速度换算，封顶按「最多」）；配置项每秒触发次数 × 层数 × 该乘区作为「额外伤害加成」的迸发理论收益。",
+            "公式：法术迸发额外增伤 = Σ「法术迸发释放的技能额外 N% 击中伤害」（含充能速度换算，封顶按「最多」）；仅法术技能「迸发」模式以 层数 × 该乘区 计入额外乘区（速度改用配置项「每秒迸发触发次数」）。",
             "当前词缀列表中暂无「法术迸发释放的技能额外 +N% 击中伤害」词缀。", spellBurst.ExtraDamageContributions,
             flatSub: "见「法术迸发层数上限」", percentSub: "配置项「每秒迸发触发次数」");
 

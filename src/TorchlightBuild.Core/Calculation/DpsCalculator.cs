@@ -150,7 +150,12 @@ public static class DpsCalculator
         bool hasFrostBarb = false,
         int excitementStacks = 0,
         MovementAffixEffects? movement = null,
-        LayerStateSnapshot? layerStates = null)
+        LayerStateSnapshot? layerStates = null,
+        SpellSkillMode spellSkillMode = SpellSkillMode.Normal,
+        double spellBurstCapStacks = 0,
+        double spellBurstExtraFactor = 1.0,
+        double skillModeNormalDamagePct = 0,
+        string? skillModeNote = null)
     {
         ArgumentNullException.ThrowIfNull(list);
         ArgumentNullException.ThrowIfNull(basicFlat);
@@ -193,12 +198,31 @@ public static class DpsCalculator
         double effectiveHit = shot?.EffectiveHitFactor ?? 1;
         bool isAttack = basicFlat.IsAttackSkill ?? OutputRowVisibility.IsAttackSkill(selectedSkill);
 
-        // 速度：攻击技能取「每秒攻击速度」行（武器基础攻速），法术技能取「每秒施法速度」行（技能面板施法速度）
+        // 技能模式「迸发」（2027-01-01）：速度改用配置页「每秒迸发触发次数」，施法速度不再计入；
+        // 层数 × 迸发专有增伤乘区在元素额外乘区中计入（不再叠加旧的迸发理论收益）。
+        bool spellBurstMode = spellSkillMode == SpellSkillMode.Burst && SkillModeRules.IsSpellSkill(selectedSkill);
+
+        // 速度：攻击技能取「每秒攻击速度」行（武器基础攻速），法术技能取「每秒施法速度」行（技能面板施法速度）；
+        // 法术迸发模式改用配置项每秒迸发触发次数。
         StatAffixResult speedRow = stats[isAttack ? CalcAffixStatRow.AttackSpeed : CalcAffixStatRow.CastsPerSecond];
-        double speed = Math.Max(0, speedRow.ResultValue) * (statuses?.SpeedFactor ?? 1.0);
-        double speedBase = double.TryParse(speedRow.BaseValueText, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsedBase) ? parsedBase : 0;
-        double speedPct = speedRow.PercentTotal;
-        double speedExtra = speedRow.ExtraFactor;
+        double speed;
+        double speedBase;
+        double speedPct;
+        double speedExtra;
+        if (spellBurstMode)
+        {
+            speed = Math.Max(0, spellBurstTriggersPerSecond);
+            speedBase = speed;
+            speedPct = 0;
+            speedExtra = 1.0;
+        }
+        else
+        {
+            speed = Math.Max(0, speedRow.ResultValue) * (statuses?.SpeedFactor ?? 1.0);
+            speedBase = double.TryParse(speedRow.BaseValueText, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsedBase) ? parsedBase : 0;
+            speedPct = speedRow.PercentTotal;
+            speedExtra = speedRow.ExtraFactor;
+        }
 
         // 普通增伤% = 元素及转化加成 + 辅助普通增伤 + 通用「伤害」普通%（伤害加成行）+ 技能类型普通增伤合计（攻击伤害 / 法术伤害行的普通增伤合计）
         // + 按所选技能标签匹配的普通标签伤害（如投射物技能的普通「投射物伤害」）
@@ -207,11 +231,19 @@ public static class DpsCalculator
         List<StatAffixContribution> taggedNormalContribs = AffixStatCalculator.CollectTaggedNormalDamageContributions(
             list, selectedSkill, isNearEnemy, hasCurseSource, isTangleSkill);
         double taggedNormalSum = taggedNormalContribs.Sum(c => c.TotalValue);
-        double genericPct = genericRow.ResultValue + typeRow.FlatTotal + taggedNormalSum;
+        double genericPct = genericRow.ResultValue + typeRow.FlatTotal + taggedNormalSum + Math.Max(0, skillModeNormalDamagePct);
         var genericContribs = new List<StatAffixContribution>();
         genericContribs.AddRange(genericRow.Contributions.Where(c => c.Kind == StatAffixContributionKind.Percent));
         genericContribs.AddRange(typeRow.Contributions.Where(c => c.Kind == StatAffixContributionKind.Percent));
         genericContribs.AddRange(taggedNormalContribs);
+        if (skillModeNormalDamagePct > 0)
+        {
+            genericContribs.Add(new StatAffixContribution(
+                "汇总", "技能模式", "技能模式", "破击蓄能增益", $"+{FormatNum(skillModeNormalDamagePct)}%",
+                "破击模式增伤",
+                $"破击模式（消耗破击蓄能、满层满覆盖）：该技能 +{FormatNum(skillModeNormalDamagePct)}% 伤害（普通增伤池加算）",
+                StatAffixContributionKind.Percent, skillModeNormalDamagePct, 1, "技能模式"));
+        }
 
         // 「对于投射物速度的加成的 N% 同样作用于投射物伤害」（2027-01-01）：取值口径与核心天赋「狂风」一致
         // （角色本身普通投射物速度提高，含「技能范围 → 投射物速度」转换），但加的是普通伤害（计入普通增伤池，不是额外乘区）。
@@ -353,6 +385,19 @@ public static class DpsCalculator
             }
         }
 
+        // 法术迸发模式额外乘区 = 法术迸发层数上限 × 迸发专有增伤乘区（层数或专有增伤为 0 时伤害为 0）。
+        double burstElementFactor = spellBurstMode
+            ? Math.Max(0, spellBurstCapStacks) * Math.Max(0, spellBurstExtraFactor)
+            : 1.0;
+        StatAffixContribution? burstElementContrib = spellBurstMode
+            ? new StatAffixContribution(
+                "汇总", "法术迸发", "迸发模式", "层数 × 专有乘区",
+                $"{FormatNum(spellBurstCapStacks)} 层 × {FormatNum(spellBurstExtraFactor)}",
+                "法术迸发",
+                $"迸发模式：法术迸发层数上限 {FormatNum(spellBurstCapStacks)} 层 ×（1 + 迸发专有增伤）= ×{FormatNum(burstElementFactor)}；速度改用每秒迸发触发次数 {FormatNum(spellBurstTriggersPerSecond)} 次/秒（施法速度不计入）",
+                StatAffixContributionKind.Extra, Math.Max(0, (burstElementFactor - 1.0) * 100.0), 1, "法术迸发")
+            : null;
+
         var elements = new List<DpsElementResult>(BasicFlatElements.Count);
         LayerStateSnapshot layerStatesEffective = layerStates ?? LayerStateSnapshot.None;
         double sovereigntyChannelFactor = layerStatesEffective.SovereigntyChannelDamageFactor(LayerStateSnapshot.IsChanneledSkill(selectedSkill));
@@ -375,7 +420,7 @@ public static class DpsCalculator
             double statusTaken = statuses is not null && i < statuses.ElementTakenFactors.Count ? statuses.ElementTakenFactors[i] : 1.0;
             // 新状态（2027-01-01）：王权「每层额外 +1% 引导技能伤害」（仅引导技能）与樊笼「每层额外 +14% 冰冷伤害」（叠乘，冰冷元素）。
             double layerElementExtra = sovereigntyChannelFactor * (i == BasicFlatElements.Cold ? cageColdFactor : 1.0);
-            double extraFactor = (i < extra.Factors.Count ? extra.Factors[i] : 1.0) * supportExtra * galeExtraFactor * harmonyFactor * attributeExtraFactor * statusExtra * (bolt?.Factor ?? 1) * (movement?.AimDamageFactor ?? 1.0) * layerElementExtra;
+            double extraFactor = (i < extra.Factors.Count ? extra.Factors[i] : 1.0) * supportExtra * galeExtraFactor * harmonyFactor * attributeExtraFactor * statusExtra * (bolt?.Factor ?? 1) * (movement?.AimDamageFactor ?? 1.0) * layerElementExtra * burstElementFactor;
             if (i == BasicFlatElements.Fire && isMonsterIgnited && aggravationExtraPercent > 0
                 && CoreTalentRules.HasCoreTalent(list, "真实之焰"))
             {
@@ -462,6 +507,11 @@ public static class DpsCalculator
                 elementExtraList.Add(tangleHarmonyContribution);
             }
 
+            if (burstElementContrib is not null)
+            {
+                elementExtraList.Add(burstElementContrib);
+            }
+
             IReadOnlyList<StatAffixContribution> elementExtras = elementExtraList;
             elements.Add(new DpsElementResult(
                 el.Index,
@@ -525,11 +575,16 @@ public static class DpsCalculator
 
         string kindText = isAttack ? "攻击技能" : "法术技能";
         string speedText = FormatNum(speed);
+        string speedLabel = spellBurstMode ? "迸发频率（配置项每秒迸发触发次数）" : speedRow.Name;
         string critText = critChance <= 0
             ? "暴击率 0%（暴击期望 ×1）"
             : $"暴击率 {FormatNum(critChance)}% ×（暴击伤害 {FormatNum(critDamage)}% − 1）→ 暴击期望 ×{critExpectation.ToString("0.###", CultureInfo.InvariantCulture)}";
         string formulaHint = formulaBase
-            + $" 当前：{selectedSkill.Name}（{kindText} · Lv.{Math.Max(1, skillLevel)}），{speedRow.Name} = {speedText} 次/秒，普通增伤 {FormatSigned(genericPct)}%，{critText}"
+            + $" 当前：{selectedSkill.Name}（{kindText} · Lv.{Math.Max(1, skillLevel)}），{speedLabel} = {speedText} 次/秒，普通增伤 {FormatSigned(genericPct)}%，{critText}"
+            + (spellBurstMode
+                ? $"，法术迸发模式：额外乘区 × 法术迸发层数 {FormatNum(spellBurstCapStacks)} × 迸发专有增伤 {FormatNum(spellBurstExtraFactor)}（施法速度不再计入）"
+                : string.Empty)
+            + (string.IsNullOrEmpty(skillModeNote) ? string.Empty : $"，技能模式：{skillModeNote}")
             + (shot is { UsesAllProjectiles: true }
                 ? $"，技能模式「所有投射物」：有效命中倍率 ×{FormatNum(effectiveHit)}（{FormatNum(shot.ProjectileCount)} 个投射物、衰减 {FormatNum(shot.DecayPercent)}%、后续每发 {FormatNum(shot.SubsequentDamageFactor * 100)}% 伤害）"
                 : string.Empty)
@@ -584,7 +639,7 @@ public static class DpsCalculator
             IsAttackSkill: isAttack,
             SkillName: selectedSkill.Name,
             Speed: speed,
-            SpeedKind: isAttack ? "攻击速度" : "施法速度",
+            SpeedKind: spellBurstMode ? "迸发频率" : isAttack ? "攻击速度" : "施法速度",
             SpeedBase: speedBase,
             SpeedIncreasePercent: speedPct,
             SpeedExtraFactor: speedExtra,
@@ -594,7 +649,15 @@ public static class DpsCalculator
             CritExpectation: critExpectation,
             TotalDps: totalDps,
             Elements: elements,
-            SpeedContributions: speedRow.Contributions,
+            SpeedContributions: spellBurstMode
+                ? new[]
+                {
+                    new StatAffixContribution(
+                        "汇总", "法术迸发", "迸发模式", "每秒迸发触发次数", $"{FormatNum(spellBurstTriggersPerSecond)} 次/秒",
+                        "法术迸发", $"迸发模式：速度改用配置项「每秒迸发触发次数」{FormatNum(spellBurstTriggersPerSecond)} 次/秒，施法速度不再计入",
+                        StatAffixContributionKind.Percent, 0, 1, "迸发频率"),
+                }
+                : speedRow.Contributions,
             GenericContributions: genericContribs,
             CritContributions: critChanceRow.Contributions.Concat(critDamageRow.Contributions).ToList(),
             ExtraContributions: presentExtras,
