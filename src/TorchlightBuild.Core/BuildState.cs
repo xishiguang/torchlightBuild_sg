@@ -370,12 +370,19 @@ public sealed class BuildState : INotifyPropertyChanged
     private double _sealedLife;
     private bool _hasBond;
     private int _bondStacks;
+    private int _summonCount;
     private bool _recentIntelligentConstructSkillCast;
     private bool _recentMagusSkillCast;
     private bool _hasDeflection;
     private int _deflectionStacks;
     private bool _hasFortitude;
     private int _fortitudeStacks;
+    private bool _isMeditationEnabled = true;
+    private int _meditationStacks = 5;
+    private bool _isSovereigntyEnabled = true;
+    private int _sovereigntyStacks = 10;
+    private bool _isCageEnabled = true;
+    private int _cageStacks = 4;
     private bool _isStationary;
     private bool _isMoving;
     private bool _isNearEnemyCombat = true;
@@ -393,6 +400,7 @@ public sealed class BuildState : INotifyPropertyChanged
     private bool _characterFightingWill;
     private bool _characterBlur;
     private bool _characterBarrier;
+    private bool _characterSwift;
     private bool _useManualHeat;
     private double _manualHeatStacks;
 
@@ -552,6 +560,50 @@ public sealed class BuildState : INotifyPropertyChanged
         set { if (Set(ref _isStationary, value)) OnConfigurationChanged(); }
     }
 
+    // ==================== 配置项：入定 / 王权 / 樊笼（2027-01-01 新状态，默认勾选满层） ====================
+
+    /// <summary>配置项：是否拥有「入定」（默认勾选满层；上限 5 层，持续 10 秒）。</summary>
+    public bool IsMeditationEnabled
+    {
+        get => _isMeditationEnabled;
+        set { if (Set(ref _isMeditationEnabled, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>入定层数（0 ~ 5，默认 5 层满层）。</summary>
+    public int MeditationStacks
+    {
+        get => _meditationStacks;
+        set { if (Set(ref _meditationStacks, Math.Clamp(value, 0, 5))) OnConfigurationChanged(); }
+    }
+
+    /// <summary>配置项：是否拥有「王权」（默认勾选满层；上限 10 层，持续 4 秒）。</summary>
+    public bool IsSovereigntyEnabled
+    {
+        get => _isSovereigntyEnabled;
+        set { if (Set(ref _isSovereigntyEnabled, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>王权层数（0 ~ 10，默认 10 层满层）。</summary>
+    public int SovereigntyStacks
+    {
+        get => _sovereigntyStacks;
+        set { if (Set(ref _sovereigntyStacks, Math.Clamp(value, 0, 10))) OnConfigurationChanged(); }
+    }
+
+    /// <summary>配置项：是否拥有「樊笼」（默认勾选满层；上限 4 层，持续 5 秒，叠乘）。</summary>
+    public bool IsCageEnabled
+    {
+        get => _isCageEnabled;
+        set { if (Set(ref _isCageEnabled, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>樊笼层数（0 ~ 4，默认 4 层满层）。</summary>
+    public int CageStacks
+    {
+        get => _cageStacks;
+        set { if (Set(ref _cageStacks, Math.Clamp(value, 0, 4))) OnConfigurationChanged(); }
+    }
+
     /// <summary>配置项：是否处于近处作战（默认勾选；影响「对近处的敌人…」类条件增伤词缀）。</summary>
     public bool IsNearEnemyCombat
     {
@@ -709,6 +761,13 @@ public sealed class BuildState : INotifyPropertyChanged
         set { if (Set(ref _characterBarrier, value)) OnConfigurationChanged(); }
     }
 
+    /// <summary>角色是否拥有「迅捷」：额外提高 8% 攻击、施法和移动速度、位移技能冷却回复时间；受「迅捷效果」词缀放大。</summary>
+    public bool IsCharacterSwift
+    {
+        get => _characterSwift;
+        set { if (Set(ref _characterSwift, value)) OnConfigurationChanged(); }
+    }
+
     /// <summary>配置项·英雄独立变量（枪3）：是否使用手动有效升温层数覆盖自动温度循环。</summary>
     public bool UseManualHeat
     {
@@ -855,6 +914,13 @@ public sealed class BuildState : INotifyPropertyChanged
     {
         get => _bondStacks;
         set { if (Set(ref _bondStacks, Math.Clamp(value, 0, 10))) OnConfigurationChanged(); }
+    }
+
+    /// <summary>配置项：召唤物数量（默认 0；供「具有 N 个召唤物时…」「每拥有一个召唤物…」词缀使用，2027-01-01 新增）。</summary>
+    public int SummonCount
+    {
+        get => _summonCount;
+        set { if (Set(ref _summonCount, Math.Clamp(value, 0, 99))) OnConfigurationChanged(); }
     }
 
     /// <summary>配置项：最近是否释放过智械技能（默认不勾选；供「最近释放过智械技能…」召唤物词缀使用）。</summary>

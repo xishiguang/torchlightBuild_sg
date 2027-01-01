@@ -1025,3 +1025,49 @@
   - 修复技能页选辅助 / 清空辅助 / 改辅助等级未调用 `BuildState.NotifySkillsChanged()` 导致计算页不刷新；计算页采集被动技能与辅助技能封印数据时改用 `SkillLevelResolver` 有效等级（含「+N 辅助技能等级」）。
   - 测试：新增 `ManaSealConversionTests`（5 项：封印转化 Lv.20 额外 -65.25%、精密被动、精密 封印转化 -50.5%、按等级变化、普通节流不转换）与 `SkillNameRulesTests`（5 项）；`AuraEffectBonusTests` 按精密同名规则更新并新增同时装备两者都放大；`OutputRowVisibilityTests` 删除旧显隐断言。
   - **验证**：全量 **1215 项**测试通过，Release 构建 0 警告 0 错误。未提交 git、未发布 EXE。
+
+## 65. 魔灵技能模式 / 统御值与召唤物数量 / 强硬层数上限 / 移动类词缀（2027-01-01）
+
+- **魔灵技能模式**：`MagusSkillMode { Normal, Enhanced, Ultimate }`（`Calculation/MagusSkillMode.cs`，显示名 普通 / 强化 / 终极）。`SummonMinionDatabase.IsMagus`（Minion 标签含「魔灵」）与 `FindSkill(mode)`（按「基础技能 / 强化技能 / 终极技能」标签取技能；普通缺失回退 `PrimarySkill`，强化 / 终极缺失由调用方回退基础技能）。`SummonDamageCalculator.Calculate(..., MagusSkillMode magusMode, int summonCount)`：
+  - 魔灵按模式取对应技能的 `damageMultiplier` 与 `castSpeed / attackSpeed`（如火焰之灵：普通 烈焰挥舞 110% / 1.25，强化 烈焰暴燃未标倍率回退 110% / 1.25，终极 熔火升腾 637% / 0.67；寒冰之灵：110% / 300% / 2064%）；基础点伤仍取 Minion 表，非魔灵恒按普通。
+  - `+X% / 额外 +X% 魔灵强化技能伤害和强化技能造成的异常伤害` 只在强化模式计入；`魔灵终极技能伤害和终极技能造成的异常伤害` 只在终极模式计入；`魔灵技能伤害`（含「赋能」额外 +100%）全部模式计入。`SummonSkillMultiplier` 行文本与公式提示按当前模式显示。
+  - 计算页技能模式下拉对魔灵技能显示「普通 / 强化 / 终极」，对投射物技能仍显示「1 个投射物 / 所有投射物」；`CalculatorComputationInput.MagusSkillMode` 透传。
+- **统御值阈值增伤**：`至少拥有 N 点统御值时，智械召唤物额外 +X% 伤害`（仅 `def.Tags` 含「智械」）与 `至少拥有 N 点统御值时，召唤物额外 +X% 伤害`（全部召唤物）；阈值区间（如 `(70-80)`）取上限，`统御值 ≥ 阈值` 时 X% 以额外乘区独立相乘（智械另有原有基础增伤 `× (1 + 3% × 统御值)`，不变）；贡献标签「统御值智械增伤 / 统御值召唤物增伤」。
+- **召唤物数量词缀**：
+  - `具有 N 个召唤物时，额外 +X% 召唤物伤害`（阈值区间取上限，`召唤物数量 ≥ 阈值` 生效）；`每拥有一个召唤物，额外 +X% 召唤物伤害，最多 N 层`（层数 = min(召唤物数量, N)）；均进额外乘区，贡献标签「召唤物数量 / 召唤物数量 ×N 层」。
+  - 配置页「召唤物状态」新增「召唤物数量」输入框（`BuildState.SummonCount` 0~99、`ConfigViewModel.SummonCountText`、`BuildDataTransfer` 快照 `summonCount`，`CalculatorComputationInput.SummonCount` 透传）。
+- **强硬层数上限**：`CalcAffixStatRow.FortitudeCap`（`IsSpecialStatRow`），`AdditionalStatCalculator` 按 `基础 3 + Σ「+N 强硬层数上限」`（区间取上限、天赋按点数放大）生成行；计算页生存分组位于「偏斜层数上限」之后，`DetailStatKind.FortitudeCap` 映射。该行展示用，实际减伤仍由配置页强硬层数在双击 / 生存计算中折算（不变）。
+- **移动类词缀**（`Calculation/MovementAffixCalculator.cs`，`MovementAffixEffects` / `Evaluate(list, isStationary, isMoving, selectedSkill)`）：用户口径「只要勾选对应的停止移动 / 正在移动配置即视为生效，无需计入移动距离条件」，两项都未勾选直接返回 `None`；触发等级区间取上限并按技能数据 `TextAt(level)` 夹到最高级（主动 21 级）取文本数值：
+  - 静止时触发瞄准（`isStationary` 且文本含「静止时」+「瞄准」）：`Aim` 文本 → 投射物 / 射线技能额外 +36% 伤害与 +36% 异常伤害（Lv21）分别乘入 `DpsCalculator` 的额外乘区与 `DotDamageCalculator` 异常额外乘区（仅对投射物 / 射线技能）；`-16% 攻击和施法速度` 对所有技能作为速度惩罚通过合成贡献注入 `AffixStatCalculator`。
+  - 开始移动时触发迅疾之风（`isMoving` 且「开始移动时」+「迅疾之风」）：`Brisk_Wind` 文本 → `+2780 闪避值` 注入闪避行；`+8% 移动速度 × 上限 3 层`（24%）注入移动速度行。
+  - 移动时触发石肤术（`isMoving` 且「移动时」+「石肤术」）：`Stoneskin` 文本「吸收 吸收70%受到的伤害」→ 承伤系数 `1 − 70% = 0.30`（`MovementAffixCalculator.StoneskinAbsorbRegex` 兼容重复「吸收」前缀），乘入 `CalculatorComputation` 的击中承伤因子（`statusProfile.HitTakenFactor`）。
+  - 每移动 4 米获得 1 层偏斜（`isMoving`）：直接 `+层数` 到 `deflectionStacks`，不计算移动距离、不区分间隔。
+  - 移动时每秒回复 5% 护盾（`isMoving`）：`最大护盾 × 5%` 计入 `RecoveryCalculator` 每秒护盾回复并追加贡献，`ShieldRegenPerSecond` 行明细同步。
+  - 管线：`CalculatorComputationInput.IsMoving`，`Compute` 统一评估后传给 `AffixStatCalculator.Calculate(..., movement)`（合成贡献注入）、`DpsCalculator`、`DotDamageCalculator`、`RecoveryCalculator` 与偏斜 / 石肤术承伤。
+- **无需实现**（`docs/词缀库/无需实现.json` 共 193 条）：新增 7 条——`+(8-12)% 几率造成双倍创伤伤害`（十字弩腐蚀 1）、`收割时，获得一层折磨`（力 / 敏 / 智手套腐蚀 3）、`+(46-50)% 几率避免法术伤害`（力 / 敏 / 智靴子前缀 3）。
+- **词缀审计**：`tools/affix_audit/Program.cs` 的 `Ctx` / `Make` 新增 `isMoving / summonCount / magusMode` 并增 5 组上下文（共 102 组）；重跑后 已实现 5081 / 未实现 372 / 无需实现 193（合计 5646）。
+- **测试**：`MagusModeAndMovementAffixTests`（9 项）覆盖魔灵三模式倍率速度、强化 / 终极词缀模式隔离、统御阈值（智械 / 全部召唤物、区间上限）、召唤物数量阈值与每召唤物叠层上限、召唤物数量夹取与快照往返、强硬层数上限行、移动类词缀按勾选生效与组合计算接入；全量 **1224 项**通过，Release 0 警告 0 错误。
+
+## 66. 新状态（入定 / 王权 / 樊笼）与 2027-01-01 新增词缀 / 未实现清单同义统一（2027-01-01）
+
+- **三个新状态（可在配置页勾选并按层数配置）**：`Calculation/LayerStateCalculator.cs` 的 `LayerStateSnapshot(MeditationEnabled=true, MeditationStacks=5, SovereigntyEnabled=true, SovereigntyStacks=10, CageEnabled=true, CageStacks=4)`，`Default` 为满层、`None` 全关；计算层输入 `CalculatorComputationInput.LayerStates` 缺省 `None`（不破坏存量基准），配置页默认勾选满层（`ConfigView.xaml` / `ConfigViewModel` / `BuildState` 6 个字段 / `BuildDataTransfer` 快照 6 个可空字段）。
+  - 入定：每层连续攻击伤害递增 +10%（与「连续攻击伤害递增」同池相加，`MultistrikeCalculator`），每层额外 -5% 受到伤害（加算 `1 − 0.05 × 层数`，并入 `SurvivalValueCalculator` 的 `mAll`），上限 5 层。
+  - 王权：每层额外 +1% 引导技能伤害（仅所选技能带「引导」标签时生效，`DpsCalculator` 与 `DotDamageCalculator` 引导技能池），每层额外 -1% 受到伤害（加算，`mAll`），上限 10 层；用户口径「配置页层数直接生效」，第 3 条词缀（引导获层）不自动改层数（审计登记 `special-config-layer-state`）。
+  - 樊笼：每层冷伤额外 +14%、受到的持续伤害额外 -7%，**每层独立乘区叠乘**（`1.14^层数` / `0.93^层数`），上限 4 层；作用范围：冷伤额外乘区（`DpsCalculator` 冰冷元素 / `DotDamageCalculator` 冰冷池）、持续承伤 `mDot`。
+- **新增/调整词缀（`LegendaryAffixResolver` 统一解析等级型与转换型词缀，数值一律读 `SkillDatabase` 技能文本，区间取上限）**：
+  - 等级型诅咒：`你受到 N 级炽热诅咒`（视为自身承受火焰伤害提高）/ `周围 N 米内敌人受到 N 级蚀骨之寒诅咒`（敌人受到冰冷伤害提高）/ `哨卫周围 8 米的敌人受到 40 级胆怯诅咒`（敌人受到击中伤害提高）；读 `Scorch` / `Biting_Cold` / `Timid` 文本换算，`CurseDamageResolver` 计入对应承伤乘区。
+  - `你拥有 N 级烈焰充能` → 读 `Charged_Flames` 额外火焰伤害%；`触发 N 级狂猛战吼` → 读 `Fearless_Warcry` 每影响一个敌人额外挥斩技能伤害 / 异常伤害 × 上限 8 层，仅「挥斩」技能生效（命中进额外乘区、异常进 `DotDamageCalculator` 异常额外乘区）。
+  - `技能范围的增加和减少的 N% 同样作用于投射物速度`：按「技能范围」行普通提高% × N% 计入投射物速度行，并纳入 `CalculateGaleProjectileSpeedPercent` 狂风口径（狂风再按 60% 转额外投射物伤害）；`对于投射物速度的加成的 N% 同样作用于投射物伤害` 取值同狂风（含范围转速度），但加到普通增伤池（`DpsCalculator` 贡献「投射物速度转普通伤害」）。
+  - `造成点燃时，扩散点燃，并额外 N% 周围的敌人所受到的点燃伤害`：计入异常池点燃的额外乘区（`DotDamageCalculator`）。
+  - `至少拥有 N 点闪避值时，暴击值增加 M`：闪避行达标时以固定暴击值加入法术 / 攻击暴击值行；暴击值正则支持「火焰/冰冷/闪电/腐蚀法术暴击值」「攻击和法术暴击值」「暴击值和暴击伤害」（后者同时计入暴击值%与暴击伤害%，并跳过「每 N% 攻击格挡，+X% 暴击值和暴击伤害」转换文本避免重复）。
+  - `未拥有屏障时，额外 N% 护甲`（`CharacterBarrier=false` 时入护甲额外乘区）；`+(30-50)% 地面技能持续时间` 与技能效果持续时间加算；地面蓄能恢复速度支持「固定为默认值的 N%」锁定（`DotDamageCalculator`）。
+  - `智械召唤物造成伤害时，淘汰生命值低于 N% 的敌人`：按 `100/(100-N)-1` 折算为召唤物侧独立额外乘区；`额外 N% 智械召唤物伤害` 仅对「智械」标签召唤物生效。
+  - `如果装备了鞋子，额外 N% 伤害和召唤物伤害` 与 `灵药技能持续期间，额外 N% 伤害和召唤物伤害`：同「伤害和召唤物伤害」共享短语，角色侧计入 `ExtraDamageBonus`（额外乘区），召唤物侧计入 `SummonDamageCalculator` 额外乘区（鞋子需 `LegendaryAffixResolver.HasEquippedBoots`）。
+  - `击中时，施加火焰渗透 / 施加的点燃替换为烧灼`：被点燃敌人时四系抗性（火 / 冰 / 电 / 腐蚀）各 -30%（用户确认口径）；`被点燃的敌人额外提高 N% 火焰抗性`：被点燃时敌人火焰抗性 +N；`轰炸技能击中时，使敌人 N% 元素抗性，上限 K 层`：按满层 K 计入火/冰/电抗性。
+  - `每 N% 法术迸发充能速度，法术迸发释放的技能额外 M% 击中伤害，最多 K%`：按充能速度 ≥ 阈值层数折算（`SpellBurstCalculator`）。
+  - `来自被诅咒敌人的伤害额外 -N%`（有诅咒源时入 `mAll`）；`对被诅咒敌人的伤害额外 +N%` 走既有条件额外增伤；`周围 N 米内敌人受到 N 级苦痛纠缠诅咒` 纳入诅咒源判定（与不祥 / 蚀骨之寒 / 胆怯一致）。
+  - `[结界] 附加 N% 已封印魔力的护盾 / 已封印生命的护盾`：`ShieldCalculator` 从词缀文本统一解析（核心天赋「结界」与传奇装备同口径，核心天赋无文本时回退 13%）。
+  - 「至少有 N 点属性时，附加 / 法术附加 / 攻击附加点伤」统一由 `BasicFlatDamageCalculator.ExtendedFlatPattern` 按属性阈值 / 每点属性折算（修复通用「附加」与「法术附加」口径不一致；`AffixFlatPattern` 跳过带属性条件前缀的匹配）。
+  - `+(45-50)% 你和周围友军移动速度` 计入移动速度行（同「N% 移动速度」口径）。
+- **未实现清单同义统一**：`docs/未实现词缀清单.md` 与审计报告交叉核对，将上述同描述词缀统一为同一解析口径后重跑审计与 `gen_affix_status.py`：已实现 **5150** / 未实现 **222** / 无需实现 **274**（合计 5646；审计上下文 `p2-high-attributes`、`p2-aggravation-effect` 等，共 112 组）。其余未实现条目经核对为独立机制（战意 / 迷踪 / 永恒 / 侵蚀 / 收割 / 加剧值达到上限等当前未建模），非重复描述。
+- **测试**：新增 `NewStateAndAffixTests`（17 项：三状态公式 / 默认与上限、王权仅引导与樊笼仅冰冷及承伤接入、诅咒等级换算、狂猛战吼仅挥斩、烈焰充能、火焰渗透四系 -30%、智械淘汰、装备鞋子 / 灵药共享短语、地面持续时间与友军移速、闪避阈值暴击值、未拥有屏障护甲、法术迸发换算、技能范围→投射物速度→狂风与投射物速度→普通伤害、属性阈值附加点伤、暴击值和暴击伤害短语与格挡转换不重复、结界已封印护盾、苦痛纠缠诅咒源）；全量 **1241 项**测试通过，Release 构建 0 警告 0 错误。

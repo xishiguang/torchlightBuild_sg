@@ -89,6 +89,8 @@ public static class BuffCalculationCalculator
         }
 
         var contributions = new List<StatAffixContribution>();
+        // 「回复技能 +N% 回复效果 / 回复时间」：仅对带「回复」标签的技能生效（回复效果与灵药技能效果加算；回复时间与技能效果持续时间加算）。
+        ReplySkillAffixValues replyAffix = ReplySkillAffixResolver.ResolveForSkill(list, skill);
 
         // 1) 充能点数：默认 1 + 词缀「充能点数上限」增量 + 辅助技能「被辅助技能 +N 充能点数上限」
         double affixChargeBonus = stats.TryGetValue(CalcAffixStatRow.ChargePointCap, out StatAffixResult? capRow)
@@ -130,6 +132,11 @@ public static class BuffCalculationCalculator
         double supportDurationNormalPct = 0;
         double supportDurationExtraFactor = 1.0;
         var durationContribs = sedRow is not null ? new List<StatAffixContribution>(sedRow.Contributions) : new List<StatAffixContribution>();
+        if (replyAffix.TimeContributions.Count > 0)
+        {
+            // 回复时间与「技能效果持续时间」词缀加算（仅回复标签技能）。
+            durationContribs.AddRange(replyAffix.TimeContributions);
+        }
         foreach ((Skill support, int level, string text) in supportTexts)
         {
             foreach (string raw in text.Split('\n'))
@@ -148,14 +155,14 @@ public static class BuffCalculationCalculator
                 }
             }
         }
-        double actualDuration = baseDuration * Math.Max(0, 1 + (durationNetPct + supportDurationNormalPct) / 100.0) * supportDurationExtraFactor;
+        double actualDuration = baseDuration * Math.Max(0, 1 + (durationNetPct + replyAffix.TimePercent + supportDurationNormalPct) / 100.0) * supportDurationExtraFactor;
         StatAffixResult durationRow = MakeRow(
             CalcAffixStatRow.BuffDuration, "持续时间", FormatSeconds(actualDuration), actualDuration,
             "技能基础持续时间", FormatSeconds(baseDuration), "取技能描述中的「持续 N 秒」或「在 N 秒内回复」",
-            "词缀技能效果持续时间", "通用「技能效果持续时间」净增益", Signed(durationNetPct) + "%",
+            "词缀技能效果持续时间", "通用「技能效果持续时间」净增益 +「回复技能回复时间」", Signed(durationNetPct + replyAffix.TimePercent) + "%",
             "辅助技能持续时间", "辅助技能「被辅助技能 ±N% 持续时间」", Signed(supportDurationNormalPct) + "%" + (supportDurationExtraFactor != 1 ? $"，额外乘区 ×{supportDurationExtraFactor:0.###}" : string.Empty),
             "实际持续时间", "技能基础持续时间 × (1 + 持续时间修正%) × 辅助额外乘区",
-            "持续时间 = 技能描述基础持续时间 × (1 +「技能效果持续时间」净增益% + 辅助技能「被辅助技能 ±N% 持续时间」普通合计) × 辅助技能「被辅助技能额外 ±N% 持续时间」独立乘区。",
+            "持续时间 = 技能描述基础持续时间 × (1 +「技能效果持续时间」净增益% + 回复技能「回复时间」% + 辅助技能「被辅助技能 ±N% 持续时间」普通合计) × 辅助技能「被辅助技能额外 ±N% 持续时间」独立乘区；「回复技能回复时间」仅对带「回复」标签的技能生效。",
             durationContribs);
 
         // 3) 冷却时间：技能描述冷却时间 ÷（1 + 冷却回复速度净增益% + 辅助技能冷却回复速度）
@@ -206,13 +213,14 @@ public static class BuffCalculationCalculator
             "冷却时间 = 技能描述基础冷却时间 ÷ [(1 + 冷却回复速度净增益% + 战吼技能冷却回复速度% + 辅助技能冷却回复速度%) × 辅助额外冷却回复乘区]。",
             cdContribs);
 
-        // 4) 每秒恢复生命 / 每秒魔力回复：技能描述的回复 ÷ 技能实际持续时间 × 灵药技能效果
-        double elixirFactor = 1.0;
+        // 4) 每秒恢复生命 / 每秒魔力回复：技能描述的回复 ÷ 技能实际持续时间 × 灵药技能效果（回复技能额外加算「回复效果」）
+        double elixirNetPct = 0;
         if (skill is not null && skill.HasTag("灵药")
             && stats.TryGetValue(CalcAffixStatRow.ElixirSkillEffect, out StatAffixResult? elixirRow))
         {
-            elixirFactor = Math.Max(0, 1 + elixirRow.ResultValue / 100.0);
+            elixirNetPct = elixirRow.ResultValue;
         }
+        double elixirFactor = Math.Max(0, 1 + (elixirNetPct + replyAffix.EffectPercent) / 100.0);
         double denom = actualDuration > 1e-9 ? actualDuration : 1.0;
         double healLife = 0, healMana = 0;
         var lifeHealContribs = new List<StatAffixContribution>();
@@ -258,7 +266,12 @@ public static class BuffCalculationCalculator
         }
         double lifePerSecond = healLife / denom * elixirFactor;
         double manaPerSecond = healMana / denom * elixirFactor;
-        string healHint = "每秒恢复 = 技能描述回复总量 ÷ 技能实际持续时间 × 灵药技能效果（灵药持续时间缩短会提高每秒回复；灵药技能效果为 (100% + 词缀净增益) 倍）";
+        if (replyAffix.EffectContributions.Count > 0)
+        {
+            lifeHealContribs.AddRange(replyAffix.EffectContributions);
+            manaHealContribs.AddRange(replyAffix.EffectContributions);
+        }
+        string healHint = "每秒恢复 = 技能描述回复总量 ÷ 技能实际持续时间 × 灵药技能效果（回复技能再加算「回复技能回复效果」；灵药持续时间缩短会提高每秒回复；灵药技能效果为 (100% + 词缀净增益) 倍）";
         StatAffixResult lifeRegenRow = MakeRow(
             CalcAffixStatRow.BuffLifeRegenPerSecond, "每秒恢复生命", Num(lifePerSecond) + "/秒", lifePerSecond,
             "技能描述回复总量", Num(healLife), "按技能当前等级描述「在 N 秒内回复 X 生命 / X% 最大生命」合计",

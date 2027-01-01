@@ -30,6 +30,9 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
     private string _monsterParalysisStacksText;
     private string _deflectionStacksText;
     private string _fortitudeStacksText;
+    private string _meditationStacksText = string.Empty;
+    private string _sovereigntyStacksText = string.Empty;
+    private string _cageStacksText = string.Empty;
     private string _manualHeatStacksText;
     private string _dominanceText = "0";
     private string _recentManaConsumedText = "0";
@@ -37,6 +40,7 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
     private string _sealedManaText = "0";
     private string _sealedLifeText = "0";
     private string _bondStacksText = "0";
+    private string _summonCountText = "0";
     private double _paralysisEffectNetPercent;
     private int _deflectionCap = GameConstants.DeflectionBaseMaxStacks;
     private int _fortitudeCap = GameConstants.FortitudeBaseMaxStacks;
@@ -88,6 +92,9 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         _monsterParalysisStacksText = _state.MonsterParalysisStacks.ToString(CultureInfo.InvariantCulture);
         _deflectionStacksText = _state.DeflectionStacks.ToString(CultureInfo.InvariantCulture);
         _fortitudeStacksText = _state.FortitudeStacks.ToString(CultureInfo.InvariantCulture);
+        _meditationStacksText = _state.MeditationStacks.ToString(CultureInfo.InvariantCulture);
+        _sovereigntyStacksText = _state.SovereigntyStacks.ToString(CultureInfo.InvariantCulture);
+        _cageStacksText = _state.CageStacks.ToString(CultureInfo.InvariantCulture);
         _manualHeatStacksText = FormatNumber(_state.ManualHeatStacks);
         _dominanceText = FormatNumber(_state.Dominance);
         _recentManaConsumedText = FormatNumber(_state.RecentManaConsumed);
@@ -95,6 +102,7 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         _sealedManaText = FormatNumber(_state.SealedMana);
         _sealedLifeText = FormatNumber(_state.SealedLife);
         _bondStacksText = _state.BondStacks.ToString(CultureInfo.InvariantCulture);
+        _summonCountText = _state.SummonCount.ToString(CultureInfo.InvariantCulture);
         RefreshLuckLock();
         RefreshStatusCaps();
         _state.PropertyChanged += OnStateChanged;
@@ -534,6 +542,141 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
 
     public string FortitudeMaxCapText => $"最大 {_fortitudeCap} 层";
 
+    // ==================== 入定 / 王权 / 樊笼（2027-01-01 新状态，默认勾选满层） ====================
+
+    /// <summary>配置项：是否拥有入定（上限 5 层，默认勾选满层）。</summary>
+    public bool IsMeditationEnabled
+    {
+        get => _state.IsMeditationEnabled;
+        set
+        {
+            if (_state.IsMeditationEnabled == value) return;
+            _state.IsMeditationEnabled = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(NewLayerStateSummaryText));
+        }
+    }
+
+    /// <summary>入定层数输入文本（0 ~ 5）。</summary>
+    public string MeditationStacksText
+    {
+        get => _meditationStacksText;
+        set
+        {
+            string text = value ?? string.Empty;
+            if (!SetProperty(ref _meditationStacksText, text)) return;
+            if (TryParseNonNegativeInt(text, out int n))
+            {
+                int clamped = Math.Clamp(n, 0, LayerStateSnapshot.MeditationCap);
+                if (_state.MeditationStacks != clamped) _state.MeditationStacks = clamped;
+                if (clamped != n)
+                {
+                    _meditationStacksText = clamped.ToString(CultureInfo.InvariantCulture);
+                    OnPropertyChanged(nameof(MeditationStacksText));
+                }
+
+                OnPropertyChanged(nameof(NewLayerStateSummaryText));
+            }
+        }
+    }
+
+    /// <summary>配置项：是否拥有王权（上限 10 层，默认勾选满层）。</summary>
+    public bool IsSovereigntyEnabled
+    {
+        get => _state.IsSovereigntyEnabled;
+        set
+        {
+            if (_state.IsSovereigntyEnabled == value) return;
+            _state.IsSovereigntyEnabled = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(NewLayerStateSummaryText));
+        }
+    }
+
+    /// <summary>王权层数输入文本（0 ~ 10）。</summary>
+    public string SovereigntyStacksText
+    {
+        get => _sovereigntyStacksText;
+        set
+        {
+            string text = value ?? string.Empty;
+            if (!SetProperty(ref _sovereigntyStacksText, text)) return;
+            if (TryParseNonNegativeInt(text, out int n))
+            {
+                int clamped = Math.Clamp(n, 0, LayerStateSnapshot.SovereigntyCap);
+                if (_state.SovereigntyStacks != clamped) _state.SovereigntyStacks = clamped;
+                if (clamped != n)
+                {
+                    _sovereigntyStacksText = clamped.ToString(CultureInfo.InvariantCulture);
+                    OnPropertyChanged(nameof(SovereigntyStacksText));
+                }
+
+                OnPropertyChanged(nameof(NewLayerStateSummaryText));
+            }
+        }
+    }
+
+    /// <summary>配置项：是否拥有樊笼（上限 4 层，默认勾选满层，叠乘）。</summary>
+    public bool IsCageEnabled
+    {
+        get => _state.IsCageEnabled;
+        set
+        {
+            if (_state.IsCageEnabled == value) return;
+            _state.IsCageEnabled = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(NewLayerStateSummaryText));
+        }
+    }
+
+    /// <summary>樊笼层数输入文本（0 ~ 4）。</summary>
+    public string CageStacksText
+    {
+        get => _cageStacksText;
+        set
+        {
+            string text = value ?? string.Empty;
+            if (!SetProperty(ref _cageStacksText, text)) return;
+            if (TryParseNonNegativeInt(text, out int n))
+            {
+                int clamped = Math.Clamp(n, 0, LayerStateSnapshot.CageCap);
+                if (_state.CageStacks != clamped) _state.CageStacks = clamped;
+                if (clamped != n)
+                {
+                    _cageStacksText = clamped.ToString(CultureInfo.InvariantCulture);
+                    OnPropertyChanged(nameof(CageStacksText));
+                }
+
+                OnPropertyChanged(nameof(NewLayerStateSummaryText));
+            }
+        }
+    }
+
+    /// <summary>入定 / 王权 / 樊笼当前生效摘要。</summary>
+    public string NewLayerStateSummaryText
+    {
+        get
+        {
+            var parts = new List<string>();
+            if (_state.IsMeditationEnabled && _state.MeditationStacks > 0)
+            {
+                parts.Add($"入定 {_state.MeditationStacks} 层：连续攻击伤害递增 +{FormatNumber(_state.MeditationStacks * LayerStateSnapshot.MeditationMultistrikeIncrementPerStackPercent)}%，受到伤害额外 -{FormatNumber(_state.MeditationStacks * LayerStateSnapshot.MeditationTakenReductionPerStackPercent)}%");
+            }
+
+            if (_state.IsSovereigntyEnabled && _state.SovereigntyStacks > 0)
+            {
+                parts.Add($"王权 {_state.SovereigntyStacks} 层：引导技能额外 +{FormatNumber(_state.SovereigntyStacks * LayerStateSnapshot.SovereigntyChannelDamagePerStackPercent)}% 伤害，受到伤害额外 -{FormatNumber(_state.SovereigntyStacks * LayerStateSnapshot.SovereigntyTakenReductionPerStackPercent)}%");
+            }
+
+            if (_state.IsCageEnabled && _state.CageStacks > 0)
+            {
+                parts.Add($"樊笼 {_state.CageStacks} 层：冰冷伤害额外 ×{FormatNumber(Math.Pow(1 + LayerStateSnapshot.CageColdDamagePerStackPercent / 100.0, _state.CageStacks))}，持续承伤 ×{FormatNumber(Math.Pow(1 - LayerStateSnapshot.CageDotTakenReductionPerStackPercent / 100.0, _state.CageStacks))}（叠乘）");
+            }
+
+            return parts.Count > 0 ? string.Join("；", parts) : "未启用入定 / 王权 / 樊笼（均未勾选或层数为 0）";
+        }
+    }
+
     /// <summary>词缀列表中是否存在「法术迸发上限」层数（法术迸发层数 > 0 时才显示每秒触发次数配置）。</summary>
     public bool HasSpellBurstStacks => _spellBurstStacks > 0;
 
@@ -966,6 +1109,12 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         set => SetStatusFlag(v => _state.IsCharacterBarrier = v, value);
     }
 
+    public bool IsCharacterSwift
+    {
+        get => _state.IsCharacterSwift;
+        set => SetStatusFlag(v => _state.IsCharacterSwift = v, value);
+    }
+
     /// <summary>当前勾选的编年史状态摘要（含满层信息与状态效果词缀说明）。</summary>
     public string StatusEffectsSummaryText
     {
@@ -985,6 +1134,7 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
             if (_state.IsCharacterFightingWill) active.Add($"角色·战意（满 {GameConstants.FightingWillMaxPoints} 点，+{GameConstants.FightingWillCritValuePerPointPercent * GameConstants.FightingWillMaxPoints}% 暴击值）");
             if (_state.IsCharacterBlur) active.Add($"角色·迷踪（满 {GameConstants.BlurMaxPoints} 点，{GameConstants.BlurAvoidDamagePerPointPercent * GameConstants.BlurMaxPoints}% 避免伤害）");
             if (_state.IsCharacterBarrier) active.Add($"角色·屏障（{GameConstants.BarrierPoolPercentOfLifeAndShield}% 生命+护盾防御罩，吸收 {GameConstants.BarrierHitDamageAbsorptionPercent}% 击中伤害）");
+            if (_state.IsCharacterSwift) active.Add($"角色·迅捷（+{GameConstants.SwiftExtraSpeedPercent}% 攻击/施法/移动速度，位移技能冷却回复速度 +{GameConstants.SwiftExtraSpeedPercent}%）");
             return active.Count == 0
                 ? "未勾选编年史状态；勾选后按满层计算，并受「+X% XX效果」「+X% 控制类状态效果」等词缀放大。"
                 : "已生效（满层 × 实际状态效果）：" + string.Join("；", active);
@@ -1006,7 +1156,7 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
                      nameof(IsMonsterFireInfiltration), nameof(IsMonsterLightningInfiltration), nameof(IsMonsterColdInfiltration),
                      nameof(IsCharacterSpellAggression), nameof(IsCharacterAttackAggression), nameof(IsCharacterFerocity),
                      nameof(IsCharacterProfane), nameof(IsCharacterTorment), nameof(IsCharacterFightingWill),
-                     nameof(IsCharacterBlur), nameof(IsCharacterBarrier),
+                     nameof(IsCharacterBlur), nameof(IsCharacterBarrier), nameof(IsCharacterSwift),
                  })
         {
             OnPropertyChanged(name);
@@ -1150,6 +1300,22 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>配置项「召唤物数量」（2027-01-01 新增；供「具有 N 个召唤物时…」「每拥有一个召唤物…」词缀使用）。</summary>
+    public string SummonCountText
+    {
+        get => _summonCountText;
+        set
+        {
+            string text = value ?? string.Empty;
+            if (!SetProperty(ref _summonCountText, text)) return;
+            if (TryParseNonNegativeInt(text, out int n))
+            {
+                _state.SummonCount = n;
+                OnPropertyChanged(nameof(SummonCountText));
+            }
+        }
+    }
+
     // ==================== 怪物是否被冰结 ====================
 
     /// <summary>
@@ -1285,6 +1451,7 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         _sealedManaText = FormatNumber(_state.SealedMana);
         _sealedLifeText = FormatNumber(_state.SealedLife);
         _bondStacksText = _state.BondStacks.ToString(CultureInfo.InvariantCulture);
+        _summonCountText = _state.SummonCount.ToString(CultureInfo.InvariantCulture);
         OnPropertyChanged(nameof(FocusStacksText));
         OnPropertyChanged(nameof(TenacityStacksText));
         OnPropertyChanged(nameof(AgilityStacksText));
@@ -1300,6 +1467,7 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(SealedManaText));
         OnPropertyChanged(nameof(SealedLifeText));
         OnPropertyChanged(nameof(BondStacksText));
+        OnPropertyChanged(nameof(SummonCountText));
     }
 
     public void Dispose()
@@ -1400,10 +1568,37 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
             return;
         }
 
+        if (e.PropertyName is nameof(BuildState.MeditationStacks) or nameof(BuildState.SovereigntyStacks) or nameof(BuildState.CageStacks))
+        {
+            SyncLayerStateText(ref _meditationStacksText, _state.MeditationStacks, nameof(MeditationStacksText));
+            SyncLayerStateText(ref _sovereigntyStacksText, _state.SovereigntyStacks, nameof(SovereigntyStacksText));
+            SyncLayerStateText(ref _cageStacksText, _state.CageStacks, nameof(CageStacksText));
+            OnPropertyChanged(nameof(NewLayerStateSummaryText));
+            return;
+        }
+
+        if (e.PropertyName is nameof(BuildState.IsMeditationEnabled) or nameof(BuildState.IsSovereigntyEnabled) or nameof(BuildState.IsCageEnabled))
+        {
+            OnPropertyChanged(nameof(IsMeditationEnabled));
+            OnPropertyChanged(nameof(IsSovereigntyEnabled));
+            OnPropertyChanged(nameof(IsCageEnabled));
+            OnPropertyChanged(nameof(NewLayerStateSummaryText));
+            return;
+        }
+
         if (e.PropertyName is BuildState.SelectedCalculatorSkillPropertyName)
         {
             RefreshLuckLock();
         }
+    }
+
+    /// <summary>把入定 / 王权 / 樊笼层数从状态同步回输入框文本（外部导入或其它入口改动状态字段时调用）。</summary>
+    private void SyncLayerStateText(ref string field, int value, string propertyName)
+    {
+        string next = value.ToString(CultureInfo.InvariantCulture);
+        if (string.Equals(field, next, StringComparison.Ordinal)) return;
+        field = next;
+        OnPropertyChanged(propertyName);
     }
 
     /// <summary>「移动和距离」多选绑定项刷新（外部状态变化 / BD 导入时同步界面）。</summary>

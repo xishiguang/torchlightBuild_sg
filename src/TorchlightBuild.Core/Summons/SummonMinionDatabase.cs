@@ -76,6 +76,21 @@ public sealed class SummonMinionDefinition
     /// <summary>等待召唤的默认基础技能（MinionSkills 第一项；没有时为 null）。</summary>
     public SummonMinionSkill? PrimarySkill => MinionSkills.Count > 0 ? MinionSkills[0] : null;
 
+    /// <summary>是否为魔灵（带「魔灵」标签的召唤物；只有魔灵拥有普通 / 强化 / 终极技能模式）。</summary>
+    public bool IsMagus => Tags.Contains("魔灵", StringComparer.Ordinal);
+
+    /// <summary>
+    /// 按魔灵技能模式取对应技能：普通 → 「基础技能」（缺失时回退第一项）；强化 → 「强化技能」；终极 → 「终极技能」。
+    /// 缺失时返回 null，由调用方回退基础技能。
+    /// </summary>
+    public SummonMinionSkill? FindSkill(Calculation.MagusSkillMode mode)
+    {
+        string tag = Calculation.MagusSkillModeRules.SkillTag(mode);
+        SummonMinionSkill? found = MinionSkills.FirstOrDefault(s => s.Tags.Contains(tag, StringComparer.Ordinal));
+        if (found is not null) return found;
+        return mode == Calculation.MagusSkillMode.Normal ? PrimarySkill : null;
+    }
+
     /// <summary>取指定技能等级对应的基础数值（等级超出表范围时夹到最近一级）。</summary>
     public SummonMinionLevel LevelAt(int level)
     {

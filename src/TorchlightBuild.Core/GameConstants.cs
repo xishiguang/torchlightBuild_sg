@@ -275,6 +275,12 @@ public static class GameConstants
     public const double BarrierPoolPercentOfLifeAndShield = 20;
     public const double BarrierHitDamageAbsorptionPercent = 50;
 
+    /// <summary>迅捷：拥有迅捷时，额外提高 8% 攻击速度、施法速度、移动速度与位移技能冷却回复速度（受「迅捷效果」缩放）。</summary>
+    public const double SwiftExtraSpeedPercent = 8;
+
+    /// <summary>地面蓄能默认层数（计算页「地面蓄能层数」行基础值，受「+N 地面蓄能层数上限」词缀叠加）。</summary>
+    public const int BaseGroundChargeStacks = 1;
+
     // ---------- 技能等级额外增伤（2026-12-27 用户口径） ----------
 
     /// <summary>击败敌人获取经验最多可将技能提升到 20 级；超过 20 级的等级来自词缀等特殊效果。</summary>

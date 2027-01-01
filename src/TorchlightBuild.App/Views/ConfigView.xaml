@@ -222,6 +222,64 @@
                                                TextWrapping="Wrap" Margin="0,3,0,0" />
                                 </StackPanel>
                             </Grid>
+                            <!-- 入定 / 王权 / 樊笼（2027-01-01 新状态，默认勾选满层） -->
+                            <Grid Margin="0,10,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="14" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="14" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <CheckBox IsChecked="{Binding IsMeditationEnabled, Mode=TwoWay}" Margin="0,0,8,0"
+                                                  Cursor="Hand" VerticalAlignment="Center"
+                                                  AutomationProperties.Name="入定勾选" />
+                                        <TextBlock Text="入定" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
+                                        <TextBox Style="{StaticResource ConfigNumberBoxStyle}" Width="46" Margin="10,0,0,0"
+                                                 Text="{Binding MeditationStacksText, UpdateSourceTrigger=PropertyChanged}"
+                                                 LostFocus="OnConfigInputLostFocus"
+                                                 AutomationProperties.Name="入定层数输入框"
+                                                 ToolTip="入定：每层连续攻击伤害递增 +10%、额外 -5% 受到伤害（加算），上限 5 层，持续 10 秒" />
+                                        <TextBlock Text="层" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}" Margin="4,0,0,0" VerticalAlignment="Center" />
+                                        <TextBlock Text="上限 5 层" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <CheckBox IsChecked="{Binding IsSovereigntyEnabled, Mode=TwoWay}" Margin="0,0,8,0"
+                                                  Cursor="Hand" VerticalAlignment="Center"
+                                                  AutomationProperties.Name="王权勾选" />
+                                        <TextBlock Text="王权" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
+                                        <TextBox Style="{StaticResource ConfigNumberBoxStyle}" Width="46" Margin="10,0,0,0"
+                                                 Text="{Binding SovereigntyStacksText, UpdateSourceTrigger=PropertyChanged}"
+                                                 LostFocus="OnConfigInputLostFocus"
+                                                 AutomationProperties.Name="王权层数输入框"
+                                                 ToolTip="王权：每层额外 +1% 引导技能伤害、额外 -1% 受到伤害（加算），上限 10 层，持续 4 秒" />
+                                        <TextBlock Text="层" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}" Margin="4,0,0,0" VerticalAlignment="Center" />
+                                        <TextBlock Text="上限 10 层" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </StackPanel>
+                                <StackPanel Grid.Column="4">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <CheckBox IsChecked="{Binding IsCageEnabled, Mode=TwoWay}" Margin="0,0,8,0"
+                                                  Cursor="Hand" VerticalAlignment="Center"
+                                                  AutomationProperties.Name="樊笼勾选" />
+                                        <TextBlock Text="樊笼" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
+                                        <TextBox Style="{StaticResource ConfigNumberBoxStyle}" Width="46" Margin="10,0,0,0"
+                                                 Text="{Binding CageStacksText, UpdateSourceTrigger=PropertyChanged}"
+                                                 LostFocus="OnConfigInputLostFocus"
+                                                 AutomationProperties.Name="樊笼层数输入框"
+                                                 ToolTip="樊笼：每层额外 +14% 冰冷伤害、额外 -7% 受到的持续伤害（叠乘 ×1.14 / ×0.93），上限 4 层，持续 5 秒" />
+                                        <TextBlock Text="层" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}" Margin="4,0,0,0" VerticalAlignment="Center" />
+                                        <TextBlock Text="上限 4 层" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Text="{Binding NewLayerStateSummaryText}" FontSize="11.5" Foreground="{StaticResource Brush.TextSecondary}"
+                                       TextWrapping="Wrap" Margin="0,4,0,0" />
+
                             <!-- 法术迸发：每秒迸发触发次数（0.5 ~ 30 次/秒，实际迸发频率直接使用本配置；仅有法术迸发层数时显示） -->
                             <Border Background="{StaticResource Brush.PanelInset}" BorderBrush="{StaticResource Brush.Border}"
                                     BorderThickness="1" CornerRadius="5" Padding="11,8" Margin="0,6,0,0"
@@ -290,6 +348,13 @@
                                             <TextBox Style="{StaticResource ConfigNumberBoxStyle}" Width="72" Margin="8,0,0,0"
                                                      Text="{Binding DominanceText, UpdateSourceTrigger=PropertyChanged}"
                                                      LostFocus="OnConfigInputLostFocus" AutomationProperties.Name="统御值输入框" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,3,16,3" VerticalAlignment="Center">
+                                            <TextBlock Text="召唤物数量" FontSize="12.5" Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center"
+                                                       ToolTip="当前场上召唤物数量：「具有 (1-8) 个召唤物时，额外 +X% 召唤物伤害」要求数量区间取上限判定；「每拥有一个召唤物，额外 +X% 召唤物伤害，最多 6 层」按该数量叠层" />
+                                            <TextBox Style="{StaticResource ConfigNumberBoxStyle}" Width="54" Margin="8,0,0,0"
+                                                     Text="{Binding SummonCountText, UpdateSourceTrigger=PropertyChanged}"
+                                                     LostFocus="OnConfigInputLostFocus" AutomationProperties.Name="召唤物数量输入框" />
                                         </StackPanel>
                                         <CheckBox IsChecked="{Binding RecentMagusSkillCast, Mode=TwoWay}" Content="最近释放魔灵" Margin="0,3,16,3"
                                                   FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}" Cursor="Hand"
@@ -382,6 +447,10 @@
                                                   Content="屏障" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}"
                                                   ToolTip="相当于最大生命与最大护盾之和 20% 的防御罩，吸收受到击中伤害的 50%；受「屏障吸收量 / 屏障吸收比例」放大"
                                                   AutomationProperties.Name="角色屏障勾选" />
+                                        <CheckBox IsChecked="{Binding IsCharacterSwift, Mode=TwoWay}" Margin="0,3,16,3"
+                                                  Content="迅捷" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}"
+                                                  ToolTip="拥有迅捷时，额外提高 8% 攻击、施法和移动速度、位移技能冷却回复时间；受「+X% 迅捷效果」放大"
+                                                  AutomationProperties.Name="角色迅捷勾选" />
                                     </WrapPanel>
                                 </StackPanel>
                             </Border>

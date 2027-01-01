@@ -8,7 +8,10 @@ namespace TorchlightBuild.Core.Calculation;
 public sealed record CurseDamageTakenResult(
     bool HasCurseSource,
     double TakenFactor,
-    IReadOnlyList<StatAffixContribution> Contributions)
+    IReadOnlyList<StatAffixContribution> Contributions,
+    double FireTakenFactor = 1.0,
+    double ColdTakenFactor = 1.0,
+    double HitTakenFactor = 1.0)
 {
     public static CurseDamageTakenResult None { get; } = new(false, 1.0, Array.Empty<StatAffixContribution>());
 }
@@ -72,6 +75,15 @@ public static class CurseDamageResolver
                         return true;
                     }
 
+                    // 词缀自带的范围诅咒（「周围 10 米内敌人受到 N 级蚀骨之寒诅咒」「哨卫周围 8 米的敌人受到 40 级胆怯诅咒」
+                    // 「周围 20 米内敌人受到 40 级苦痛纠缠诅咒」），与「周围 N 米内敌人受到 N 级不祥诅咒」统一按诅咒源计。
+                    if (segment.Contains("级蚀骨之寒诅咒", StringComparison.Ordinal)
+                        || segment.Contains("级胆怯诅咒", StringComparison.Ordinal)
+                        || segment.Contains("级苦痛纠缠诅咒", StringComparison.Ordinal))
+                    {
+                        return true;
+                    }
+
                     if (segment.Length == 0
                         || segment.Contains("对被诅咒", StringComparison.Ordinal)
                         || segment.Contains("受到诅咒", StringComparison.Ordinal)
@@ -97,12 +109,27 @@ public static class CurseDamageResolver
     public static CurseDamageTakenResult ResolveCurseTaken(BuildAffixList list, bool hasCurseSource)
     {
         ArgumentNullException.ThrowIfNull(list);
-        if (!hasCurseSource)
+        var contributions = new List<StatAffixContribution>();
+        // 等级型诅咒词缀（2027-01-01）：炽热诅咒（自身承受火焰伤害提高）/ 蚀骨之寒 / 胆怯诅咒（敌人承伤提高），
+        // 与是否有主动诅咒技能无关，按词缀自带的等级读取诅咒技能文本换算。
+        LegendaryAffixResolver.CurseAffixTaken curseAffix = LegendaryAffixResolver.ResolveCurseTaken(list);
+        double fireTaken = 1.0 + Math.Max(0, curseAffix.FireTakenPercent) / 100.0;
+        double coldTaken = 1.0 + Math.Max(0, curseAffix.ColdTakenPercent) / 100.0;
+        double hitTaken = 1.0 + Math.Max(0, curseAffix.HitTakenPercent) / 100.0;
+        foreach ((string source, double percent) in curseAffix.Sources)
         {
-            return new CurseDamageTakenResult(false, 1.0, Array.Empty<StatAffixContribution>());
+            if (percent == 0) continue;
+            contributions.Add(new StatAffixContribution(
+                "传奇装备", source, "诅咒", "诅咒等级", "词缀", "等级型诅咒",
+                $"{source}：按等级折算额外 +{percent.ToString("0.##", CultureInfo.InvariantCulture)}% 对应承伤",
+                StatAffixContributionKind.Extra, percent, 1, CustomLabel: "诅咒承伤"));
         }
 
-        var contributions = new List<StatAffixContribution>();
+        if (!hasCurseSource)
+        {
+            return new CurseDamageTakenResult(false, 1.0, contributions, fireTaken, coldTaken, hitTaken);
+        }
+
         double factor = 1.0;
         foreach (BuildAffixGroup group in list.Groups)
         {
@@ -144,6 +171,6 @@ public static class CurseDamageResolver
         }
 
         if (double.IsNaN(factor) || double.IsInfinity(factor) || factor < 0) factor = 1.0;
-        return new CurseDamageTakenResult(true, factor, contributions);
+        return new CurseDamageTakenResult(true, factor, contributions, fireTaken, coldTaken, hitTaken);
     }
 }

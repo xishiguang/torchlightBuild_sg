@@ -5,11 +5,12 @@ using TorchlightBuild.Core.Skills;
 
 namespace TorchlightBuild.Core.Calculation;
 
-/// <summary>一条被动技能栏快照（供魔力封印保留计算）。</summary>
+/// <summary>一条被动技能栏快照（供魔力封印保留计算）。<paramref name="Row"/> 为被动技能栏行号（0 基，用于匹配「前两个 / 后两个 / 所有被动技能栏被 N 级 XX 辅助」词缀）。</summary>
 public sealed record PassiveSkillReservationInput(
     string SkillId,
     int Level,
-    IReadOnlyList<(string SupportId, int Level)> Supports);
+    IReadOnlyList<(string SupportId, int Level)> Supports,
+    int Row = -1);
 
 /// <summary>魔力封印 / 生命封印保留结果。</summary>
 public sealed record ManaSealResult(
@@ -53,9 +54,13 @@ public static class ManaSealCalculator
         double reservedMana = 0;
         double reservedLife = 0;
         AffixStatCalculator.SegmentItem[] segments = AffixStatCalculator.MaterializeSegments(list, blessings, traitEffects);
+        // 词缀授予辅助（如「所有被动技能栏被 30 级的精密 节流辅助」）：与技能页该被动栏辅助合并（同名取等级高者）。
+        IReadOnlyList<GrantedSupportGrant> grants = GrantedSupportAffixResolver.Resolve(list);
 
-        foreach (PassiveSkillReservationInput input in passives)
+        for (int passiveIndex = 0; passiveIndex < passives.Count; passiveIndex++)
         {
+            PassiveSkillReservationInput input = passives[passiveIndex];
+            int passiveRow = input.Row >= 0 ? input.Row : passiveIndex;
             Skill? skill = SkillDatabase.Default.Find(input.SkillId);
             if (skill is null || skill.Kind != SkillKind.Passive) continue;
             double fixedPct = ParsePercentStat(skill.Stat("魔力封印"));
@@ -111,35 +116,49 @@ public static class ManaSealCalculator
                 }
             }
 
-            // 辅助技能补偿与封印转化
+            // 辅助技能补偿与封印转化（技能页该被动栏辅助 ∪ 词缀授予辅助，同名取等级高者；轮换授予按覆盖率折算）
             bool convertToLife = false;
+            var pageSupports = new List<(Skill Support, int Level)>();
             if (input.Supports is { Count: > 0 })
             {
                 foreach ((string supportId, int supportLevel) in input.Supports)
                 {
-                    Skill? support = SkillDatabase.Default.Find(supportId);
-                    if (support is null) continue;
-                    string text = support.TextAt(Math.Max(1, supportLevel));
-                    if (text.Contains("魔力封印被替代为生命封印", StringComparison.Ordinal)
-                        || text.Contains("替代为生命封印", StringComparison.Ordinal))
+                    if (SkillDatabase.Default.Find(supportId) is { } pageSupport)
                     {
-                        convertToLife = true;
+                        pageSupports.Add((pageSupport, supportLevel));
                     }
+                }
+            }
 
-                    foreach (string rawLine in text.Split('\n'))
-                    {
-                        Match m = SupportCompRegex.Match(rawLine.Trim());
-                        if (!m.Success) continue;
-                        double value = ParseMatchValue(m);
-                        if (value == 0) continue;
-                        bool isExtra = m.Groups["extraBefore"].Success || m.Groups["extraAfter"].Success;
-                        AddComp(value, isExtra);
-                        contributions.Add(new StatAffixContribution(
-                            "技能", $"辅助 · {support.Name}", "辅助", "辅助效果", $"Lv.{supportLevel}",
-                            support.Name, rawLine.Trim(),
-                            isExtra ? StatAffixContributionKind.Extra : StatAffixContributionKind.Percent,
-                            value, 1, "魔力封印补偿"));
-                    }
+            IReadOnlyList<EffectiveSupport> effectiveSupports =
+                EffectiveSupportResolver.ResolveForPassiveRow(pageSupports, grants, passiveRow);
+            foreach (EffectiveSupport entry in effectiveSupports)
+            {
+                Skill support = entry.Support;
+                int supportLevel = Math.Max(1, entry.Level);
+                double coverage = entry.EffectiveCoverage;
+                string text = support.TextAt(supportLevel);
+                if (text.Contains("魔力封印被替代为生命封印", StringComparison.Ordinal)
+                    || text.Contains("替代为生命封印", StringComparison.Ordinal))
+                {
+                    convertToLife = true;
+                }
+
+                foreach (string rawLine in text.Split('\n'))
+                {
+                    Match m = SupportCompRegex.Match(rawLine.Trim());
+                    if (!m.Success) continue;
+                    double value = ParseMatchValue(m);
+                    if (value == 0) continue;
+                    value *= coverage;
+                    if (value == 0) continue;
+                    bool isExtra = m.Groups["extraBefore"].Success || m.Groups["extraAfter"].Success;
+                    AddComp(value, isExtra);
+                    contributions.Add(new StatAffixContribution(
+                        "技能", entry.DisplayTitle, "辅助", "辅助效果", entry.LevelBadge,
+                        support.Name, rawLine.Trim(),
+                        isExtra ? StatAffixContributionKind.Extra : StatAffixContributionKind.Percent,
+                        value, 1, "魔力封印补偿"));
                 }
             }
 

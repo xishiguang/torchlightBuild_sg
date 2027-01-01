@@ -106,7 +106,7 @@ dotnet run --project src/TorchlightBuild.App
   - 新增渴瘾装备弹窗：点击肢体卡片直接以默认物品等级 100 创建草稿并进入打造；删除底部摘要与「取消 / 确认肢体」按钮及 `ConfirmVoraxCommand`。
   - 排序与对齐：选择缝合传奇弹窗改为 `UniformGrid Columns=3` 对齐排列；传奇装备列表与可缝合传奇列表均按 `RequiredLevel` 倒序（打造基底列表原已倒序）。
   - 缝合传奇逻辑：选定缝合传奇后其词缀直接进入前缀 / 后缀可选词缀池（`EquipmentAffixDefinition.ForStitchedLegendary(affix, category)` 同时提供 T0 侵蚀档与 T1 普通档，默认 T1），选词缀时可对单条传奇词缀选择 T1 / T0；移除原「缝合传奇筛选」胶囊与「词缀等级选择弹窗」；同一传奇词缀不分档位跨槽去重。
-- **测试**：`TwoHand_In_Weapon1_Blocks_All_Items_In_Weapon2`、`Vorax_Stitched_Affix_Is_Single_Line_With_T1_And_T0_Selectable`、`MovementSelection_IsMultiSelect_AndRoundTrips` 新增/更新；`BenchmarkETests` 按用户 00:00 重新导出的模板（聚能自动满 9 层 / 坚韧 2 层 / 天赋调整，DPS 2,031,001,703.81）更新基准。全量 **1201 项**测试通过，Debug / Release 0 警告 0 错误；离屏 WPF 冒烟 0 绑定错误。未提交 git、未发布 EXE。
+- **测试**：`TwoHand_In_Weapon1_Blocks_All_Items_In_Weapon2`、`Vorax_Stitched_Affix_Is_Single_Line_With_T1_And_T0_Selectable`、`MovementSelection_IsMultiSelect_AndRoundTrips` 新增/更新；`BenchmarkETests` 按用户 00:00 重新导出的模板（聚能自动满 9 层 / 坚韧 2 层 / 天赋调整，DPS 2,031,001,703.81）更新基准。全量 **1201 项**测试通过，Debug / Release 0 警告 0 错误；离屏 WPF 冒烟 0 绑定错误。已本地提交（未 push）、未发布 EXE。
 
 ## 12. 2027-01-01 契灵等级（1~6 级）与外环属性
 
@@ -133,7 +133,7 @@ dotnet run --project src/TorchlightBuild.App
   - `BuildAffixLine` 新增可选 `CalculationText` 与 `EffectiveCalculationText`（空则回退 `Text`）；`BuildPactSpiritGroups` 在生成契灵分组前调用 `Apply`，仅契灵分组改写。
   - 计算层约 25 个文件（`AffixStatCalculator`、`BasicFlatDamageCalculator`、`MonsterMitigationCalculator`、`DotDamageCalculator`、`ResistanceCalculator`、`RecoveryCalculator` 等）解析读取统一改为 `line.EffectiveCalculationText`；展示用途仍用 `Text`。
 - **测试**：新增 `PactSpiritStackAffixTests` 4 项（改写规则、星捕手施法/移动速度满层、织梦者元素穿透满层、女武神颂/镜影元素伤害与抗性满层）；`BenchmarkETests` 基准更新：`2,775,903,828.73`（无亢奋 `2,456,552,060.83`，`GenericIncreasePercent` 829.5 / `ElementBonusPercent` 226 不变）。
-- **验证**：Debug / Release 构建 0 警告 0 错误，全量 **1206 项**测试通过。未提交 git、未发布 EXE。
+- **验证**：Debug / Release 构建 0 警告 0 错误，全量 **1206 项**测试通过。已本地提交（未 push）、未发布 EXE。
 
 ## 15. 2027-01-01 计算页调整 / 移动速度显示 / 精密同名规则 / 封印转化
 
@@ -141,4 +141,38 @@ dotnet run --project src/TorchlightBuild.App
 - **移动速度显示**：`FormatMoveSpeedDisplay` 百分比 = 最终速度 ÷ 基础 6.5 米/秒 × 100% − 100%（如 `0%（6.5米/秒）`）；ToolTip / 明细副文案同步。
 - **精密同名规则**：新增 `Skills/SkillNameRules.cs`（按名称去「精密 」前缀比较，不能按 id 前缀）。`AuraEffectBonus.MatchesSkillName` 改为精密同名（普通与精密同名技能共享同一套专属光环效果，同时装备两者都生效；原 A5 精密优先作废）；`ManaSealCalculator` 专属补偿标签改用 `LabelReferencesSkill`；`SkillSupportRules.CanSupport` 绑定目标兼容精密同名。
 - **封印转化**：`ManaSealCalculator.SupportCompRegex` 兼容「被辅助技能额外 -X% 魔力封印补偿」（额外在数值前）并按额外乘区计入；`convertToLife` 将被动技能魔力封印转按最大生命结算生命封印（`ReservedMana` 归 0）；技能页选辅助 / 清空辅助 / 改辅助等级补 `NotifySkillsChanged()`；计算页被动封印采集改用 `SkillLevelResolver` 有效等级。
-- **测试**：新增 `SkillNameRulesTests`(5)、`ManaSealConversionTests`(5)，更新 `AuraEffectBonusTests`、`OutputRowVisibilityTests`；全量 **1215 项**通过，Release 构建 0 警告 0 错误。未提交 git、未发布 EXE。
+- **测试**：新增 `SkillNameRulesTests`(5)、`ManaSealConversionTests`(5)，更新 `AuraEffectBonusTests`、`OutputRowVisibilityTests`；全量 **1215 项**通过，Release 构建 0 警告 0 错误。已本地提交（未 push）、未发布 EXE。
+
+## 16. 2027-01-01 魔灵技能模式 / 统御值与召唤物数量 / 强硬层数上限 / 移动类词缀
+
+- **魔灵技能模式（Core / App）**
+  - 新增 `Calculation/MagusSkillMode.cs`：`MagusSkillMode { Normal, Enhanced, Ultimate }` + `MagusSkillModeRules.DisplayName`（普通 / 强化 / 终极）与 `SkillTag`（基础技能 / 强化技能 / 终极技能）。
+  - `SummonMinionDatabase` 新增 `IsMagus`（Minion 标签含「魔灵」）与 `FindSkill(mode)`（按标签取对应技能；普通缺失回退 `PrimarySkill`，强化 / 终极缺失返回 null 由调用方回退基础技能）。
+  - `SummonDamageCalculator.Calculate` 新增 `MagusSkillMode magusMode = Normal`：魔灵按模式取对应技能的倍率与速度（基础点伤不变），非魔灵恒为普通；`魔灵强化技能伤害和强化技能造成的异常伤害` 词缀只在强化模式计入，`魔灵终极技能伤害和终极技能造成的异常伤害` 只在终极模式计入，通用 `魔灵技能伤害` 仍全部模式计入；`SummonSkillMultiplier` 行文本 / 公式提示显示当前模式。
+  - 计算页 `CalculatorViewModel`：技能模式下拉按技能类型切换选项（投射物技能：1 个投射物 / 所有投射物；魔灵技能：普通 / 强化 / 终极），`ShowSkillModeSelector` 控制显隐；`CalculatorComputationInput` 新增 `MagusSkillMode`；`CalculatorView.xaml` 技能模式列改绑 `ShowSkillModeSelector`。
+- **统御值阈值与召唤物数量词缀（Core / App）**
+  - `至少拥有 N 点统御值时，智械召唤物额外 +X% 伤害`（仅智械）与 `至少拥有 N 点统御值时，召唤物额外 +X% 伤害`（全部召唤物）：阈值区间取上限，`统御值 ≥ 阈值` 时 X% 进额外乘区（在原有智械统御基础增伤 `1 + 3% × 统御值` 之外独立相乘）。
+  - `具有 N 个召唤物时，额外 +X% 召唤物伤害`（阈值区间取上限，`召唤物数量 ≥ 阈值` 生效）；`每拥有一个召唤物，额外 +X% 召唤物伤害，最多 N 层`（层数 = min(召唤物数量, N)，默认 6 层）。两者均进额外乘区，贡献标签「召唤物数量」/「召唤物数量 ×N 层」。
+  - 配置页「召唤物状态」新增「召唤物数量」输入框：`BuildState.SummonCount`（0~99，默认 0）、`ConfigViewModel.SummonCountText`、`BuildDataTransfer` 配置快照字段 `summonCount`，`CalculatorComputationInput.SummonCount` 传入召唤物计算。
+- **强硬层数上限**：`CalcAffixStatRow.FortitudeCap`（列入 `IsSpecialStatRow`），由 `AdditionalStatCalculator` 统计 `+(N) 强硬层数上限`（区间取上限、天赋按点数放大）并按「基础 3 + 词缀合计」生成行；计算页生存分组新增「强硬层数上限」行（位于偏斜层数上限后），`CalculatorViewModel.DetailStatKind.FortitudeCap` 同步映射。
+- **移动类词缀（Core，勾选配置即生效、忽略移动距离条件）**
+  - 新增 `Calculation/MovementAffixCalculator.cs`（`MovementAffixEffects` / `Evaluate(list, isStationary, isMoving, selectedSkill)`）；仅在配置页勾选「停止移动」/「正在移动」时生效，否则返回 `None`：
+    - 静止时触发瞄准（静止 + 文本含「瞄准」）：按触发等级（区间取上限）读取 `Aim` 技能文本；投射物 / 射线技能额外 +X% 伤害与异常伤害乘入对应乘区并乘入额外乘区，同时 `-Y% 攻击和施法速度` 对所有技能作为速度惩罚计入。
+    - 开始移动时触发迅疾之风（正在移动 + 文本含「迅疾之风」）：读取 `Brisk_Wind` 文本 → `+N 闪避值` 与 `+X% 移动速度 × 上限层数` 注入闪避 / 移动速度行。
+    - 移动时触发石肤术（正在移动 + 文本含「石肤术」）：读取 `Stoneskin` 文本 → 按「吸收 X% 受到的伤害」得到承伤系数 `1 − X%`（70% → ×0.30），乘入击中承伤因子。
+    - `每移动 M 米，获得 N 层偏斜`（正在移动）直接增加 N 层偏斜（不计算移动距离、不区分间隔）；`移动时，每秒回复 X% 护盾`（正在移动）计入每秒护盾回复行 `最大护盾 × X%` 并追加明细贡献。
+  - 管线：`CalculatorComputationInput` 新增 `IsMoving`，`Compute` 统一评估后传入 `AffixStatCalculator`（合成贡献）、`DpsCalculator`、`DotDamageCalculator`、`RecoveryCalculator`、偏斜 / 石肤术承伤；`RecoveryCalculator` 新增 `movement` 参数。
+- **无需实现（`docs/词缀库/无需实现.json` 追加 7 条，共 193 条）**：`#% 几率造成双倍创伤伤害`（十字弩腐蚀 1 条）、`收割时，获得一层折磨`（力 / 敏 / 智手套腐蚀 3 条）、`#% 几率避免法术伤害`（力 / 敏 / 智靴子前缀 3 条）。
+- **词缀审计**：`tools/affix_audit/Program.cs` 新增 `isMoving / summonCount / magusMode` 上下文输入及 5 组上下文（`p2-summon-construct-count`、`p2-summon-magus-enhanced`、`p2-summon-magus-ultimate`、`p2-move-stationary` / `p2-move-stationary-dot`、`p2-move-moving`），共 102 组；重跑后已实现 **5081** / 未实现 **372** / 无需实现 **193**（合计 5646）。
+- **测试**：新增 `MagusModeAndMovementAffixTests`（9 项：魔灵三模式倍率与速度、强化 / 终极词缀按模式生效、统御阈值、召唤物数量阈值与每召唤物叠层、召唤物数量夹取与快照往返、强硬层数上限行、移动类词缀按勾选生效与组合计算接入）；全量 **1224 项**通过，Release 构建 0 警告 0 错误。已本地提交（未 push）、未发布 EXE。
+
+## 17. 2027-01-01 新状态（入定 / 王权 / 樊笼）与新增词缀 / 未实现清单同义统一
+
+- **三个新状态**（配置页可勾选并按层数配置，默认勾选满层；计算层 `LayerStateSnapshot` 缺省 `None`）：`Calculation/LayerStateCalculator.cs`。
+  - 入定：每层连续攻击伤害递增 +10%（与「连续攻击伤害递增」同池），每层额外 -5% 受到伤害（加算 `1 − 0.05×层`），上限 5 层。
+  - 王权：每层额外 +1% 引导技能伤害（仅「引导」标签技能），每层额外 -1% 受到伤害（加算），上限 10 层；词缀来源不自动改层数，配置页层数直接生效。
+  - 樊笼：每层额外 +14% 冰冷伤害、额外 -7% 受到的持续伤害，**每层独立乘区叠乘**（`1.14^层` / `0.93^层`），上限 4 层。
+  - `BuildState` 6 字段 + `BuildDataTransfer` 快照 6 可空字段 + `ConfigView.xaml` / `ConfigViewModel` 配置块。
+- **新增词缀口径**（`LegendaryAffixResolver` 读技能文本，区间取上限）：等级型诅咒（炽热 / 蚀骨之寒 / 胆怯）、烈焰充能、狂猛战吼（仅挥斩，常驻满层）、技能范围→投射物速度（纳入狂风口径）与投射物速度→普通伤害（同狂风取值但进普通增伤池）、点燃扩散额外点燃伤害、闪避阈值暴击值、未拥有屏障额外护甲、地面技能持续时间加算、地面蓄能回复速度锁定、智械淘汰独立乘区、装备鞋子 / 灵药技能「伤害和召唤物伤害」共享短语、火焰渗透 / 烧灼被点燃敌人四系抗性 -30%（用户确认）、被点燃敌人火焰抗性 +N、轰炸元素抗性 -N% 满层、法术迸发充能速度换算额外击中伤害、来自被诅咒敌人伤害额外 -N%、苦痛纠缠诅咒计入诅咒源、[结界] 已封印魔力 / 生命护盾文本解析、属性阈值附加点伤统一按阈值判定、「暴击值和暴击伤害」同时计入暴击值与暴击伤害、「你和周围友军移动速度」计入移动速度行。
+- **未实现清单同义统一**：重跑 `tools/affix_audit`（112 组上下文）与 `gen_affix_status.py`：已实现 **5150** / 未实现 **222** / 无需实现 **274**（合计 5646）；`无需实现.json` 274 条。
+- **测试**：新增 `NewStateAndAffixTests` 17 项；全量 **1241 项**通过，Release 构建 0 警告 0 错误。已本地提交（未 push）、未发布 EXE。

@@ -30,7 +30,8 @@ public sealed record StatusConfig(
     bool MonsterIgnited = false,
     bool MonsterTrauma = false,
     bool MonsterWithered = false,
-    bool MonsterFrozen = false)
+    bool MonsterFrozen = false,
+    bool CharacterSwift = false)
 {
     public static StatusConfig None { get; } = new();
 }
@@ -71,6 +72,7 @@ public sealed record StatusSnapshot(
     public const string FightingWill = "战意";
     public const string Blur = "迷踪";
     public const string Barrier = "屏障";
+    public const string Swift = "迅捷";
 
     public StatusEffectValue Get(string name) => Effects[name];
 
@@ -124,7 +126,7 @@ public static class StatusEffectResolver
     private const string EffectLabels =
         @"(?:施加的瘫痪效果|法术激进效果|攻击激进效果|刚猛效果|瘫痪效果|软弱效果|" +
         @"火焰渗透效果|闪电渗透效果|冰冷渗透效果|邪祟效果|折磨效果|战意效果|迷踪效果|" +
-        @"控制类状态效果|控制状态效果|屏障吸收量|屏障吸收比例)";
+        @"控制类状态效果|控制状态效果|迅捷效果|屏障吸收量|屏障吸收比例)";
 
     private static readonly Regex EffectRegex = new(
         @"(?:(?<outer>[+-])\s*)?" + AffixStatCalculator.NumAlternation + @"\s*(?<pct>%)\s*(?<![\u4e00-\u9fff])(?<label>" + EffectLabels + @")(?![\u4e00-\u9fff])",
@@ -225,12 +227,23 @@ public static class StatusEffectResolver
             [StatusSnapshot.Barrier] = Build(
                 StatusSnapshot.Barrier, StatusSide.Character, config.CharacterBarrier, 1,
                 "获得相当于最大生命和最大护盾之和 20% 的防御罩，吸收受到击中伤害的 50%", byLabel, "屏障吸收量", "屏障吸收比例"),
+            [StatusSnapshot.Swift] = Build(
+                StatusSnapshot.Swift, StatusSide.Character, config.CharacterSwift, 1,
+                "拥有迅捷时，额外提高 8% 攻击、施法和移动速度、位移技能冷却回复时间", byLabel, "迅捷效果"),
         };
 
         if (segments.Any(s => s.Segment.Contains("敌人拥有软弱", StringComparison.Ordinal))
             && effects.TryGetValue(StatusSnapshot.Frail, out StatusEffectValue? frailValue))
         {
             effects[StatusSnapshot.Frail] = frailValue with { IsActive = true };
+        }
+
+        // 「拥有迅捷 / 获得迅捷」文本出现即视为该状态已激活（与「敌人拥有软弱」同口径）。
+        if (segments.Any(s => s.Segment.Contains("拥有迅捷", StringComparison.Ordinal)
+                || s.Segment.Contains("获得迅捷", StringComparison.Ordinal))
+            && effects.TryGetValue(StatusSnapshot.Swift, out StatusEffectValue? swiftValue))
+        {
+            effects[StatusSnapshot.Swift] = swiftValue with { IsActive = true };
         }
 
         if (extraSpellAggressionEffectPercent != 0
@@ -300,6 +313,18 @@ public static class StatusEffectResolver
             AddStatusContribution(contribs, StatusSnapshot.AttackAggression, pct,
                 $"攻击速度与攻击伤害额外提高 {GameConstants.AttackAggressionExtraPercent}% × 实际效果 {Num(f * 100)}% = +{Num(pct)}%");
             notes.Add($"攻击激进：攻击速度与攻击伤害 ×{Num(1 + pct / 100.0)}（效果 {Num(f * 100)}%；移动速度 +{Num(GameConstants.AttackAggressionMoveSpeedPercent * f)}%）");
+        }
+
+        if (snapshot.Get(StatusSnapshot.Swift).IsActive)
+        {
+            // 迅捷的速度加成由 AffixStatCalculator 注入每秒攻击 / 施法速度、移动速度与位移技能冷却回复速度行（避免与 DPS 速度因子重复相乘），
+            // 此处仅记录明细与说明；「+N% 迅捷效果」词缀本身按状态效果词缀计入明细。
+            double f = snapshot.Factor(StatusSnapshot.Swift);
+            double pct = GameConstants.SwiftExtraSpeedPercent * f;
+            AddEffectContributions(contribs, snapshot, StatusSnapshot.Swift);
+            AddStatusContribution(contribs, StatusSnapshot.Swift, pct,
+                $"攻击速度、施法速度、移动速度与位移技能冷却回复速度额外提高 {GameConstants.SwiftExtraSpeedPercent}% × 实际效果 {Num(f * 100)}% = +{Num(pct)}%（已计入对应计算行）");
+            notes.Add($"迅捷：攻击 / 施法 / 移动速度与位移技能冷却回复速度 +{Num(pct)}%（效果 {Num(f * 100)}%）");
         }
 
         if (cfg.CharacterFerocity)

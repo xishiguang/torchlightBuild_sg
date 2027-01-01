@@ -55,7 +55,11 @@ public sealed record CalculatorComputationInput(
     bool HasFortitude = false,
     int FortitudeStacks = 0,
     FrostBoltConditions? FrostBolt = null,
-    int ExcitementStacks = 0);
+    int ExcitementStacks = 0,
+    bool IsMoving = false,
+    int SummonCount = 0,
+    MagusSkillMode MagusSkillMode = MagusSkillMode.Normal,
+    LayerStateSnapshot? LayerStates = null);
 
 /// <summary>「计算」页一轮全量计算的纯结果包（不含任何 WPF 对象，可安全跨线程传递）。</summary>
 public sealed record CalculatorComputationResult(
@@ -112,6 +116,12 @@ public static class CalculatorComputation
 
         HeroTraitEffects traitEffects = HeroTraitEffectBuilder.Build(input.HeroTraits, rawBlessingCaps, blessings);
 
+        // 新状态（入定 / 王权 / 樊笼，2027-01-01）：配置页勾选与层数快照，默认三项均启用且满层。
+        LayerStateSnapshot layerStates = input.LayerStates ?? LayerStateSnapshot.None;
+
+        // 移动类词缀（2027-01-01）：配置页勾选「停止移动 / 正在移动」即视为对应触发词缀生效，不计移动距离与触发间隔。
+        MovementAffixEffects movement = MovementAffixCalculator.Evaluate(list, input.IsStationary, input.IsMoving, input.SelectedSkill);
+
         // 技能等级：面板等级 + 词缀列表中的「+N XX技能等级」加成；超过 20 级的部分提供额外增伤乘区。
         // 辅助技能同样读取词缀等级加成（辅助技能效果数值随等级提升）。
         IReadOnlyList<SkillLevelBonusSource> levelSources = SkillLevelResolver.CollectSources(list);
@@ -140,7 +150,7 @@ public static class CalculatorComputation
         IReadOnlyList<(Skill Support, int Level)> resolvedSupportLevels = EffectiveSupportResolver.ToSupportLevels(effectiveSupports);
 
         MultistrikeResult multistrike = MultistrikeCalculator.Calculate(
-            list, input.SelectedSkill, selectedSkillLevel, effectiveSupports, input.HeroTraits);
+            list, input.SelectedSkill, selectedSkillLevel, effectiveSupports, input.HeroTraits, layerStates);
 
         // 影袭 · 幻影：初始幻影数量 0；从词缀列表、已挂载辅助技能与所选技能自身文本解析幻影数量 / 额外幻影伤害，
         // 并按同目标第 1 个 100%、其余每个 -70%（×0.30）折算单目标总倍率（概率来源按期望值计）。
@@ -177,6 +187,16 @@ public static class CalculatorComputation
             : 0;
         ResistanceCalculationResult resistances = ResistanceCalculator.Calculate(input.Level, list, blessings, extraResistanceCap);
         StatusConfig statusConfig = input.Statuses ?? StatusConfig.None;
+        bool hotHands = CoreTalentRules.HasCoreTalent(list, "炙手可热");
+        StatusConfig effectiveStatusConfig = statusConfig;
+        if (hotHands) effectiveStatusConfig = effectiveStatusConfig with { CharacterSpellAggression = true };
+        StatusSnapshot statusSnapshot = StatusEffectResolver.Resolve(
+            list, effectiveStatusConfig, blessings, traitEffects, hotHands ? 100.0 : 0.0);
+        // 角色状态「迅捷」：激活时额外提高 8% × 「迅捷效果」倍率的攻击 / 施法 / 移动速度与位移技能冷却回复速度，
+        // 由 AffixStatCalculator 注入对应速度行；未激活时为 0（不注入）。
+        double swiftExtraSpeedPercent = statusSnapshot.Get(StatusSnapshot.Swift).IsActive
+            ? GameConstants.SwiftExtraSpeedPercent * statusSnapshot.Factor(StatusSnapshot.Swift)
+            : 0;
         IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats = AffixStatCalculator.Calculate(
             list, input.Strength, input.Intelligence, input.Dexterity, input.SelectedSkill, selectedSkillLevel,
             blessings, input.Weapon, traitEffects, luck,
@@ -184,7 +204,8 @@ public static class CalculatorComputation
             isTangleSkill, input.SpellBurstTriggersPerSecond, supportDamage.SpeedContributions,
             statuses: statusConfig, hasCurseSource: hasCurseSource,
             isNearEnemy: input.IsNearEnemyCombat, isFrostbitten: input.IsMonsterFrostbitten,
-            excitementStacks: input.ExcitementStacks);
+            excitementStacks: input.ExcitementStacks, movement: movement,
+            block: block, swiftExtraSpeedPercent: swiftExtraSpeedPercent);
         double finalStrength = stats.TryGetValue(CalcAffixStatRow.Strength, out StatAffixResult? strStat) ? strStat.ResultValue : input.Strength;
         double finalIntelligence = stats.TryGetValue(CalcAffixStatRow.Intelligence, out StatAffixResult? intStat0) ? intStat0.ResultValue : input.Intelligence;
         LifeCalculationResult life = LifeCalculator.Calculate(input.Level, list, traitEffects, finalStrength);
@@ -214,11 +235,6 @@ public static class CalculatorComputation
             (input.IsMonsterFrostbitten ? 1 : 0) + (input.IsMonsterParalyzed ? 1 : 0)
             + (statusConfig.MonsterFrozen ? 1 : 0) + (statusConfig.MonsterIgnited ? 1 : 0)
             + (statusConfig.MonsterTrauma ? 1 : 0) + (statusConfig.MonsterWithered ? 1 : 0);
-        bool hotHands = CoreTalentRules.HasCoreTalent(list, "炙手可热");
-        StatusConfig effectiveStatusConfig = statusConfig;
-        if (hotHands) effectiveStatusConfig = effectiveStatusConfig with { CharacterSpellAggression = true };
-        StatusSnapshot statusSnapshot = StatusEffectResolver.Resolve(
-            list, effectiveStatusConfig, blessings, traitEffects, hotHands ? 100.0 : 0.0);
         bool isAttackSkill = basicFlat.IsAttackSkill
             ?? (input.SelectedSkill is not null && OutputRowVisibility.IsAttackSkill(input.SelectedSkill));
         double avoidAffixPercent = AdditionalStatCalculator.CalculateAvoidDamagePercent(list);
@@ -235,7 +251,7 @@ public static class CalculatorComputation
         int fortitudeStacks = Math.Clamp(
             (input.HasFortitude ? input.FortitudeStacks : 0) + CoreTalentRules.ExtraFortitudeStacks(list),
             0, 20);
-        int deflectionStacks = Math.Max(0, input.HeroTraits?.DeflectionStacks ?? 0);
+        int deflectionStacks = Math.Max(0, input.HeroTraits?.DeflectionStacks ?? 0) + movement.MovingDeflectionStacks;
         // 配置项「角色状态」偏斜 / 强硬：各自减伤封顶 90%（2026-12-31 用户口径，层数可填超过上限，减伤按封顶计），独立乘区与明细行一致。
         double deflectionReductionPercent = Math.Min(
             deflectionStacks * GameConstants.DeflectionDamageReductionPerStackPercent,
@@ -243,7 +259,8 @@ public static class CalculatorComputation
         double fortitudeReductionPercent = fortitudeStacks > 0
             ? Math.Min(fortitudeStacks * GameConstants.FortitudeDamageReductionPerStackPercent, GameConstants.DeflectionFortitudeReductionCapPercent)
             : 0;
-        double statusHitReductionFactor = (1 - deflectionReductionPercent / 100.0) * (1 - fortitudeReductionPercent / 100.0);
+        // 移动时触发石肤术（2027-01-01）：吸收 70% 受到的伤害 → 承伤系数 ×0.30。
+        double statusHitReductionFactor = (1 - deflectionReductionPercent / 100.0) * (1 - fortitudeReductionPercent / 100.0) * movement.StoneskinHitTakenFactor;
         if (statusHitReductionFactor < 1)
         {
             statusProfile = statusProfile with
@@ -271,10 +288,17 @@ public static class CalculatorComputation
             isBlurActive: statusConfig.CharacterBlur,
             enemyDamageAilmentCount: enemyDamageAilmentCount,
             enemyAggravationCapped: true,
-            supportDotContributions: supportDamage.DotContributions);
+            supportDotContributions: supportDamage.DotContributions,
+            movement: movement,
+            enemyStatusCount: enemyStatusCount,
+            supportAggravationPerSecond: supportDamage.AggravationPerSecond,
+            supportAggravationEffectExtraFactor: supportDamage.AggravationEffectExtraFactor,
+            supportAggravationContributions: supportDamage.AggravationContributions,
+            layerStates: layerStates);
 
         MonsterMitigationResult monster = MonsterMitigationCalculator.Calculate(
-            list, input.MonsterArmor, input.MonsterResistancePercent, blessings);
+            list, input.MonsterArmor, input.MonsterResistancePercent, blessings,
+            statuses: statusConfig, isBombardSkill: input.SelectedSkill?.HasTag("轰炸") == true);
 
         // 召唤物体系：仅召唤物模式 + 白名单召唤技能时计算；基础点伤读取召唤物编年史（SummonMinionDatabase）。
         // 召唤物模式下怪物承伤使用召唤物穿透词缀（不再使用角色穿透）。
@@ -296,12 +320,13 @@ public static class CalculatorComputation
                 input.Strength, input.Intelligence, input.Dexterity,
                 blessings, traitEffects, input.HasBond, input.BondStacks, summonTakenFactor, input.Dominance,
                 input.RecentIntelligentConstructSkillCast, input.RecentMagusSkillCast, enemyStatusCount,
-                input.Weapon, luck);
+                input.Weapon, luck, input.MagusSkillMode, input.SummonCount,
+                hasBoots: LegendaryAffixResolver.HasEquippedBoots(list));
         }
 
         SurvivalValueResult survival = SurvivalValueCalculator.Calculate(
             stats[CalcAffixStatRow.Armor].ResultValue, resistances, list, unreservedLife + shield.RoundedMaxShield,
-            blessings, traitEffects.DamageReduction, block, statusProfile);
+            blessings, traitEffects.DamageReduction, block, statusProfile, layerStates, hasCurseSource);
 
         // 格挡生存行：由 BlockCalculator 填充，并参与 SurvivalValue 的击中承伤因子。
         var elixirSkillsForRecovery = new List<ElixirRegenSkillSnapshot>();
@@ -322,7 +347,9 @@ public static class CalculatorComputation
 
         RecoveryCalculationResult recovery = RecoveryCalculator.Calculate(
             list, unreservedLife, unreservedMana, shield.RoundedMaxShield,
-            blessings, traitEffects, input.HeroTraits, elixirSkillsForRecovery);
+            blessings, traitEffects, input.HeroTraits, elixirSkillsForRecovery, movement,
+            skillEffectDurationNetPct: stats.TryGetValue(CalcAffixStatRow.SkillEffectDuration, out StatAffixResult? sedNetRow)
+                ? sedNetRow.ResultValue : 0);
 
         // 负面状态免疫 / 百分比避免（计算页「免疫」分组 12 行）：仅展示，不参与生存与秒伤计算。
         // 「每有 1% 有效腐蚀抗性 → +1% 几率避免元素异常状态」使用当前有效腐蚀抗性折算。
@@ -427,7 +454,9 @@ public static class CalculatorComputation
             hasCurseSource,
             supportDamage,
             CurseDamageResolver.ResolveCurseTaken(list, hasCurseSource),
-            ResolveGaleExtraFactor(list, blessings, traitEffects, input.SelectedSkill, out List<StatAffixContribution> galeContribs),
+            ResolveGaleExtraFactor(list, blessings, traitEffects, input.SelectedSkill,
+                stats.TryGetValue(CalcAffixStatRow.SkillRange, out StatAffixResult? galeRangeRow) ? galeRangeRow.PercentTotal : 0,
+                out List<StatAffixContribution> galeContribs),
             galeContribs, isTangleSkill, tangle.AttachLimitPerEnemy, tangleHarmony,
             input.SpellBurstTriggersPerSecond, statusProfile,
             dot.AggravationExtraDamagePercent, statusConfig.MonsterIgnited,
@@ -435,7 +464,8 @@ public static class CalculatorComputation
                 ? coreExtraCastRow.ResultValue : 0,
             enemyStatusCount,
             clock ? input.HeroTraits : null, input.FrostBolt,
-            resolvedSupportLevels.Any(s => s.Support.Id == HomingFrostBolt.Barb), input.ExcitementStacks);
+            resolvedSupportLevels.Any(s => s.Support.Id == HomingFrostBolt.Barb), input.ExcitementStacks, movement,
+            layerStates);
         // 连续攻击是通用底层概念：平均额外攻击次数 × 连续攻击计数伤害倍率 × 连续攻击攻速 / 自带辅助等统一折进 DPS。
         // 哨卫技能无法激活连续攻击：不乘连续攻击倍率、不展示连续攻击行。
         bool isSentrySkill = input.SelectedSkill?.HasTag("哨卫") == true;
@@ -610,7 +640,7 @@ public static class CalculatorComputation
     }
 
     private static readonly System.Text.RegularExpressions.Regex GaleRatioRegex = new(
-        @"对投射物速度加成的\s*(?<n>\d+(?:\.\d+)?)\s*%",
+        @"(?<!于)对投射物速度加成的\s*(?<n>\d+(?:\.\d+)?)\s*%",
         System.Text.RegularExpressions.RegexOptions.Compiled | System.Text.RegularExpressions.RegexOptions.CultureInvariant,
         System.TimeSpan.FromSeconds(1));
 
@@ -624,6 +654,7 @@ public static class CalculatorComputation
         BlessingSnapshot? blessings,
         HeroTraitEffects traitEffects,
         Skill? selectedSkill,
+        double skillRangeNormalPct,
         out List<StatAffixContribution> contributions)
     {
         contributions = new List<StatAffixContribution>();
@@ -658,7 +689,7 @@ public static class CalculatorComputation
             return 1.0;
         }
 
-        double baseSpeedPercent = AffixStatCalculator.CalculateGaleProjectileSpeedPercent(list, blessings, traitEffects);
+        double baseSpeedPercent = AffixStatCalculator.CalculateGaleProjectileSpeedPercent(list, blessings, traitEffects, skillRangeNormalPct);
         double extraPercent = baseSpeedPercent * ratio / 100.0;
         if (Math.Abs(extraPercent) < 1e-9) return 1.0;
         double factor = Math.Max(0, 1 + extraPercent / 100.0);

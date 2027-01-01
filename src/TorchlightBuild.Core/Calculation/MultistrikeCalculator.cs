@@ -67,10 +67,11 @@ public static class MultistrikeCalculator
         Skill? selectedSkill,
         int selectedSkillLevel,
         IReadOnlyList<(Skill Support, int Level)> supports,
-        HeroTraitSnapshot? heroTraits)
+        HeroTraitSnapshot? heroTraits,
+        LayerStateSnapshot? layerStates = null)
     {
         IReadOnlyList<EffectiveSupport> effective = BuildLegacyEffectiveSupports(affixList, heroTraits, supports);
-        return CalculateCore(affixList, selectedSkill, selectedSkillLevel, effective, heroTraits);
+        return CalculateCore(affixList, selectedSkill, selectedSkillLevel, effective, heroTraits, layerStates);
     }
 
     /// <summary>有效辅助入口（含词缀授予辅助；同名取等级高者，A9）。</summary>
@@ -79,8 +80,9 @@ public static class MultistrikeCalculator
         Skill? selectedSkill,
         int selectedSkillLevel,
         IReadOnlyList<EffectiveSupport> supports,
-        HeroTraitSnapshot? heroTraits)
-        => CalculateCore(affixList, selectedSkill, selectedSkillLevel, supports, heroTraits);
+        HeroTraitSnapshot? heroTraits,
+        LayerStateSnapshot? layerStates = null)
+        => CalculateCore(affixList, selectedSkill, selectedSkillLevel, supports, heroTraits, layerStates);
 
     private static IReadOnlyList<EffectiveSupport> BuildLegacyEffectiveSupports(
         BuildAffixList affixList,
@@ -148,7 +150,8 @@ public static class MultistrikeCalculator
         Skill? selectedSkill,
         int selectedSkillLevel,
         IReadOnlyList<EffectiveSupport> effectiveSupports,
-        HeroTraitSnapshot? heroTraits)
+        HeroTraitSnapshot? heroTraits,
+        LayerStateSnapshot? layerStates = null)
     {
         ArgumentNullException.ThrowIfNull(affixList);
         bool eligible = selectedSkill is { Kind: SkillKind.Active }
@@ -203,6 +206,16 @@ public static class MultistrikeCalculator
                 ParseText($"{group.SourceTab} · {line.Name}", line.EffectiveCalculationText, contributions, false,
                     ref chance, ref increment, ref extraIncrement, ref initialBonus, ref maxCapBonus, ref attackSpeed);
             }
+        }
+
+        // 状态「入定」（2027-01-01）：每层连续攻击伤害递增 +10%（上限 5 层），与「连续攻击伤害递增」词缀同池相加。
+        LayerStateSnapshot layerStatesEffective = layerStates ?? LayerStateSnapshot.None;
+        if (layerStatesEffective.MeditationMultistrikeIncrementPercent > 0)
+        {
+            double meditationIncrement = layerStatesEffective.MeditationMultistrikeIncrementPercent;
+            increment += meditationIncrement;
+            contributions.Add(Make("配置项", "入定", "入定", $"每层连续攻击伤害递增 +{NumText(LayerStateSnapshot.MeditationMultistrikeIncrementPerStackPercent)}%（{layerStatesEffective.MeditationEffectiveStacks} 层）",
+                StatAffixContributionKind.Percent, meditationIncrement, "入定"));
         }
 
         // 猫1 特性增量：嬉戏额外攻速 / 猫爪无影额外递增 / 猫爪连弹初始计数 / 追猎满层。

@@ -42,6 +42,9 @@ public static class AdditionalStatCalculator
     private static readonly Regex DeflectionCapRegex = new(
         @"(?:(?<outer>[+-])\s*)?" + AffixStatCalculator.NumAlternation + @"\s*偏斜层数上限",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+    private static readonly Regex FortitudeCapRegex = new(
+        @"(?:(?<outer>[+-])\s*)?" + AffixStatCalculator.NumAlternation + @"\s*强硬层数上限",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
     private static readonly Regex DamageBufferRegex = BuildPercentRegex("受伤缓冲");
     private static readonly Regex AvoidDamageRegex = BuildPercentRegex("几率避免伤害");
     private static readonly Regex CritDamageReductionRegex = BuildPercentRegex("暴击伤害减免");
@@ -77,6 +80,9 @@ public static class AdditionalStatCalculator
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
     private static readonly Regex GuideLowerRegex = new(
         @"(?:(?<outer>[+-])\s*)?" + AffixStatCalculator.NumAlternation + @"\s*引导(?:层数)?下限",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+    private static readonly Regex GroundChargeStackCapRegex = new(
+        @"(?:(?<outer>[+-])\s*)?" + AffixStatCalculator.NumAlternation + @"\s*地面蓄能层数上限",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
     private static readonly Regex SkillGuideMaxRegex = new(
         @"引导层数最多\s*(?<n>\d+)\s*层",
@@ -118,6 +124,7 @@ public static class AdditionalStatCalculator
         var ultimateCd = new List<StatAffixContribution>();
         var ultimateDamage = new List<StatAffixContribution>();
         var deflectionCap = new List<StatAffixContribution>();
+        var fortitudeCap = new List<StatAffixContribution>();
         var damageBuffer = new List<StatAffixContribution>();
         var avoidDamage = new List<StatAffixContribution>();
         var critDamageReduction = new List<StatAffixContribution>();
@@ -132,6 +139,7 @@ public static class AdditionalStatCalculator
         int? magusMaxFixed = null;
         double bombardWaveBonus = 0;
         var chargePointCap = new List<StatAffixContribution>();
+        var groundChargeStackCap = new List<StatAffixContribution>();
 
         foreach (AffixStatCalculator.SegmentItem item in segments)
         {
@@ -146,6 +154,7 @@ public static class AdditionalStatCalculator
             CollectPercent(item, UltimateCooldownRegex, ultimateCd, "魔灵终极技能冷却回复速度");
             CollectUltimateDamage(item, ultimateDamage);
             CollectFlatRange(item, DeflectionCapRegex, deflectionCap, "偏斜层数上限");
+            CollectFlatRange(item, FortitudeCapRegex, fortitudeCap, "强硬层数上限");
             CollectDamageBuffer(item, damageBuffer);
             CollectAvoidDamagePercent(item, avoidDamage);
             CollectPercent(item, CritDamageReductionRegex, critDamageReduction, "暴击伤害减免");
@@ -158,6 +167,7 @@ public static class AdditionalStatCalculator
             if (isCoreSpellHit) CollectCoreSpellExtraCast(item, coreSpellExtraCast);
             CollectFlatRange(item, GuideUpperRegex, guideUpper, "引导层数上限");
             CollectFlatRange(item, GuideLowerRegex, guideLower, "引导层数下限");
+            CollectFlatRange(item, GroundChargeStackCapRegex, groundChargeStackCap, "地面蓄能层数上限");
 
             // 伤害转移至随机召唤物
             if (item.Segment.Contains("受到的伤害转移至随机召唤物", StringComparison.Ordinal))
@@ -261,6 +271,8 @@ public static class AdditionalStatCalculator
                 "公式：实际魔灵终极技能异常伤害 = (100% + 普通「+N% 魔灵终极技能伤害和终极技能造成的异常伤害」合计) × Π(1 + 额外% ÷ 100)，行值显示净增益。",
                 "当前词缀列表中暂无「魔灵终极技能异常伤害」词缀。"),
             [CalcAffixStatRow.DeflectionCap] = BuildDeflectionCapRow(deflectionCap),
+            [CalcAffixStatRow.FortitudeCap] = BuildFortitudeCapRow(fortitudeCap),
+            [CalcAffixStatRow.GroundChargeStackCap] = BuildGroundChargeStackCapRow(groundChargeStackCap),
             [CalcAffixStatRow.DamageBuffer] = BuildSimpleSumRow(CalcAffixStatRow.DamageBuffer, "受伤缓冲", damageBuffer,
                 "公式：受伤缓冲 = Σ「+N% 受伤缓冲」百分比合计（区间取上限、天赋按投入点数放大）；排除「敌人 +N% 受伤缓冲」与最近条件词缀。",
                 "当前词缀列表中暂无「受伤缓冲」词缀。"),
@@ -555,6 +567,39 @@ public static class AdditionalStatCalculator
             "偏斜层数上限", "最终上限 = min(基础 4 + 词缀增量, 绝对上限 10)",
             "公式：偏斜层数上限 = min(基础 4 + Σ「+N 偏斜层数上限」, 10)。",
             "当前词缀列表中暂无「+N 偏斜层数上限」词缀。", contributions);
+    }
+
+    private static StatAffixResult BuildFortitudeCapRow(IReadOnlyList<StatAffixContribution> contributions)
+    {
+        double bonus = contributions.Sum(c => c.TotalValue);
+        double total = Math.Max(0, GameConstants.FortitudeBaseMaxStacks + bonus);
+        string text = Num(total);
+        return new StatAffixResult(
+            CalcAffixStatRow.FortitudeCap, "强硬层数上限", text, total, bonus, 0, 1,
+            "基础强硬层数上限", GameConstants.FortitudeBaseMaxStacks.ToString(CultureInfo.InvariantCulture),
+            "基础上限 3 层（每层使受到的击中伤害额外 -5%，持续 10 秒）",
+            "词缀增量", "「+N 强硬层数上限」合计", Signed(bonus),
+            "额外乘区", "不产生额外乘区", "×1",
+            "强硬层数上限", "最终上限 = 基础 3 + Σ「+N 强硬层数上限」",
+            "公式：强硬层数上限 = 基础 3 + Σ「+N 强硬层数上限」（区间取上限、天赋按投入点数放大）。",
+            "当前词缀列表中暂无「+N 强硬层数上限」词缀。", contributions);
+    }
+
+    /// <summary>地面蓄能层数：默认 1 层 + Σ「+N 地面蓄能层数上限」（区间取上限、天赋按投入点数放大）。</summary>
+    private static StatAffixResult BuildGroundChargeStackCapRow(IReadOnlyList<StatAffixContribution> contributions)
+    {
+        double bonus = contributions.Sum(c => c.TotalValue);
+        double total = Math.Max(0, GameConstants.BaseGroundChargeStacks + bonus);
+        string text = Num(total);
+        return new StatAffixResult(
+            CalcAffixStatRow.GroundChargeStackCap, "地面蓄能层数", text, total, bonus, 0, 1,
+            "基础地面蓄能层数", GameConstants.BaseGroundChargeStacks.ToString(CultureInfo.InvariantCulture),
+            "默认地面蓄能层数为 1 层",
+            "词缀增量", "「+N 地面蓄能层数上限」合计", Signed(bonus),
+            "额外乘区", "不产生额外乘区", "×1",
+            "地面蓄能层数", "最终层数 = 基础 1 + Σ「+N 地面蓄能层数上限」",
+            "公式：地面蓄能层数 = 1（默认 1 层）+ Σ「+N 地面蓄能层数上限」（区间取上限、天赋按投入点数放大）。",
+            "当前词缀列表中暂无「+N 地面蓄能层数上限」词缀（默认 1 层）。", contributions);
     }
 
     private static void CollectUltimateDamage(AffixStatCalculator.SegmentItem item, List<StatAffixContribution> contribs)

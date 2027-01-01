@@ -133,6 +133,11 @@ public static class SurvivalValueCalculator
     private static readonly Regex HitReductionPattern = BuildReductionPattern(@"受到(?:的)?击中伤害");
     private static readonly Regex DotReductionPattern = BuildReductionPattern(@"受到的持续伤害");
 
+    /// <summary>「来自被诅咒敌人的伤害额外 -N%」：条件承伤词缀（拥有诅咒来源时生效）。</summary>
+    private static readonly Regex CursedEnemyDamageTakenRegex = new(
+        @"来自被诅咒敌人的伤害额外\s*(?<v>[+-]?\d+(?:\.\d+)?)\s*%",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+
     private const string ElementWords = @"(?:物理|火焰|冰冷|冰霜|闪电|腐蚀|元素)";
     private const string TargetWords = @"(?:随机元素|物理|火焰|冰冷|冰霜|闪电|腐蚀|元素)";
 
@@ -149,7 +154,9 @@ public static class SurvivalValueCalculator
         BlessingSnapshot? blessings = null,
         IReadOnlyList<StatAffixContribution>? traitReduction = null,
         BlockStats? block = null,
-        StatusDamageProfile? statuses = null)
+        StatusDamageProfile? statuses = null,
+        LayerStateSnapshot? layerStates = null,
+        bool hasCurseSource = false)
     {
         ArgumentNullException.ThrowIfNull(resistances);
         ArgumentNullException.ThrowIfNull(affixList);
@@ -288,6 +295,62 @@ public static class SurvivalValueCalculator
                     "配置项", "角色状态", "状态", StatusSnapshot.Barrier, "满层", StatusSnapshot.Barrier,
                     $"屏障吸收受到击中伤害（基础 {GameConstants.BarrierHitDamageAbsorptionPercent}% × 实际吸收效果），承伤系数 ×{statuses.HitTakenFactor.ToString("0.####", CultureInfo.InvariantCulture)}",
                     StatAffixContributionKind.Reduction, hitReduction, 1, CustomLabel: "状态"));
+            }
+        }
+
+        // 新状态（2027-01-01）：入定「额外 -5% 受到伤害/层（加算）」、王权「额外 -1% 受到伤害/层（加算）」并入通用承伤乘区 mAll；
+        // 樊笼「额外 -7% 受到的持续伤害/层（叠乘 ×0.93^层数）」并入持续承伤乘区 mDot。
+        if (layerStates is not null && layerStates != LayerStateSnapshot.None)
+        {
+            if (layerStates.MeditationTakenFactor < 1)
+            {
+                mAll *= layerStates.MeditationTakenFactor;
+                reductionContributions.Add(new StatAffixContribution(
+                    "配置项", "入定", "状态", $"{layerStates.MeditationEffectiveStacks} 层", $"上限 {LayerStateSnapshot.MeditationCap} 层", "入定",
+                    $"每层额外 -{LayerStateSnapshot.MeditationTakenReductionPerStackPercent:0.##}% 受到伤害（加算）× {layerStates.MeditationEffectiveStacks} 层，承伤系数 ×{layerStates.MeditationTakenFactor.ToString("0.####", CultureInfo.InvariantCulture)}",
+                    StatAffixContributionKind.Reduction, (1 - layerStates.MeditationTakenFactor) * 100, 1, CustomLabel: "状态"));
+            }
+
+            if (layerStates.SovereigntyTakenFactor < 1)
+            {
+                mAll *= layerStates.SovereigntyTakenFactor;
+                reductionContributions.Add(new StatAffixContribution(
+                    "配置项", "王权", "状态", $"{layerStates.SovereigntyEffectiveStacks} 层", $"上限 {LayerStateSnapshot.SovereigntyCap} 层", "王权",
+                    $"每层额外 -{LayerStateSnapshot.SovereigntyTakenReductionPerStackPercent:0.##}% 受到伤害（加算）× {layerStates.SovereigntyEffectiveStacks} 层，承伤系数 ×{layerStates.SovereigntyTakenFactor.ToString("0.####", CultureInfo.InvariantCulture)}",
+                    StatAffixContributionKind.Reduction, (1 - layerStates.SovereigntyTakenFactor) * 100, 1, CustomLabel: "状态"));
+            }
+
+            if (layerStates.CageDotTakenFactor < 1)
+            {
+                mDot *= layerStates.CageDotTakenFactor;
+                reductionContributions.Add(new StatAffixContribution(
+                    "配置项", "樊笼", "状态", $"{layerStates.CageEffectiveStacks} 层", $"上限 {LayerStateSnapshot.CageCap} 层", "樊笼",
+                    $"每层额外 -{LayerStateSnapshot.CageDotTakenReductionPerStackPercent:0.##}% 受到的持续伤害（叠乘）× {layerStates.CageEffectiveStacks} 层，持续承伤系数 ×{layerStates.CageDotTakenFactor.ToString("0.####", CultureInfo.InvariantCulture)}",
+                    StatAffixContributionKind.Reduction, (1 - layerStates.CageDotTakenFactor) * 100, 1, CustomLabel: "状态"));
+            }
+        }
+
+        // 「来自被诅咒敌人的伤害额外 -N%」（2027-01-01，巫神视界）：拥有诅咒来源时作为额外承伤乘区并入 mAll。
+        if (hasCurseSource)
+        {
+            foreach (BuildAffixGroup group in affixList.Groups)
+            {
+                if (BuildAffixListBuilder.IsHeroTraitGroup(group)) continue;
+                foreach (BuildAffixLine line in group.Lines)
+                {
+                    if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.EffectiveCalculationText)) continue;
+                    if (!line.EffectiveCalculationText.Contains("来自被诅咒", StringComparison.Ordinal)) continue;
+                    foreach (Match m in CursedEnemyDamageTakenRegex.Matches(line.EffectiveCalculationText))
+                    {
+                        double val = double.Parse(m.Groups["v"].Value, NumberStyles.Float, CultureInfo.InvariantCulture);
+                        if (val >= 0) continue;
+                        double reduction = Math.Abs(val) * PointsMultiplier(line.TierBadge);
+                        mAll *= Math.Max(0, 1 - reduction / 100.0);
+                        reductionContributions.Add(new StatAffixContribution(
+                            group.SourceTab, group.ItemTitle, group.SourceBadge, line.SlotLabel, line.TierBadge, line.Name,
+                            line.Text, StatAffixContributionKind.Reduction, reduction, 1, "来自被诅咒敌人"));
+                    }
+                }
             }
         }
 

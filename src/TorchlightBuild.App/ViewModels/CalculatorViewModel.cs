@@ -12,6 +12,7 @@ using TorchlightBuild.Core.Export;
 using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Items;
 using TorchlightBuild.Core.Skills;
+using TorchlightBuild.Core.Summons;
 
 namespace TorchlightBuild.App.ViewModels;
 
@@ -196,6 +197,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         [DetailStatKind.UltimateSkillDamage] = CalcAffixStatRow.UltimateSkillDamage,
         [DetailStatKind.UltimateSkillAilmentDamage] = CalcAffixStatRow.UltimateSkillAilmentDamage,
         [DetailStatKind.DeflectionCap] = CalcAffixStatRow.DeflectionCap,
+        [DetailStatKind.FortitudeCap] = CalcAffixStatRow.FortitudeCap,
         [DetailStatKind.DamageTransferToSummon] = CalcAffixStatRow.DamageTransferToSummon,
         [DetailStatKind.MagusMaxCount] = CalcAffixStatRow.MagusMaxCount,
         [DetailStatKind.BombardmentWaves] = CalcAffixStatRow.BombardmentWaves,
@@ -235,6 +237,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         [DetailStatKind.DotWitherDuration] = CalcAffixStatRow.DotWitherDuration,
         [DetailStatKind.DotAilmentDuration] = CalcAffixStatRow.DotAilmentDuration,
         [DetailStatKind.GroundChargeRecoverySpeed] = CalcAffixStatRow.GroundChargeRecoverySpeed,
+        [DetailStatKind.GroundChargeStackCap] = CalcAffixStatRow.GroundChargeStackCap,
         [DetailStatKind.DotDamageBonus] = CalcAffixStatRow.DotDamageBonus,
         [DetailStatKind.DotElementDamageBonus] = CalcAffixStatRow.DotElementDamageBonus,
         [DetailStatKind.DotExtraDamageBonus] = CalcAffixStatRow.DotExtraDamageBonus,
@@ -311,7 +314,9 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private CalcModeOption _selectedCalcMode = CalcModeOption.Hit;
     private IReadOnlyList<CalcModeOption> _calcModeOptions = CalcModeOption.DefaultOptions;
     private SkillModeOption _selectedSkillMode = SkillModeOption.OneProjectileOption;
+    private IReadOnlyList<SkillModeOption> _skillModeOptions = SkillModeOption.ProjectileOptions;
     private bool _isProjectileSkill;
+    private bool _isMagusSkill;
     private string _skillSelectionHint = string.Empty;
     private IReadOnlyList<CalculatorStatGroupViewModel> _calculationGroups = Array.Empty<CalculatorStatGroupViewModel>();
     private readonly CalculatorStatGroupViewModel _hitGroup;
@@ -505,6 +510,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                     LinkedStat(DetailStatKind.Evasion, "闪避", "#58D6A4", "闪避：基础值 0，计入闪避值、该装备闪避值、护甲和闪避值与防御值词缀"),
                     LinkedStat(DetailStatKind.Block, "格挡", "#58C6FF", "格挡：攻击 / 法术格挡率分别判定，格挡率上限 100%；格挡比例默认 30%，上限默认 60%、最高 80%；按格挡率 × 格挡比例折算击中承伤（持续伤害不受格挡影响）"),
                     LinkedStat(DetailStatKind.DeflectionCap, "偏斜层数上限", "#58C6FF", "偏斜层数上限 = min(基础 4 + Σ「+N 偏斜层数上限」, 绝对上限 10)；逃脱大师等提供 +1；点击查看明细"),
+                    LinkedStat(DetailStatKind.FortitudeCap, "强硬层数上限", "#58C6FF", "强硬层数上限 = 基础 3 + Σ「+N 强硬层数上限」（区间取上限、天赋按投入点数放大）；与配置页强硬上限口径一致；点击查看明细"),
                     LinkedStat(DetailStatKind.DamageTransferToSummon, "伤害转移至召唤物", "#D6A85A", "伤害转移至召唤物 = Σ「N% 受到的伤害转移至随机召唤物」百分比合计，按减伤计入生存承伤；点击查看明细"),
                     LinkedStat(DetailStatKind.DamageBuffer, "受伤缓冲", "#58D6A4", "受伤缓冲 = Σ「+N% 受伤缓冲」百分比合计（区间取上限、天赋按投入点数放大）；排除敌人受伤缓冲与最近条件词缀；点击查看明细"),
                     LinkedStat(DetailStatKind.AvoidDamageChance, "几率避免伤害", "#58C6FF", "几率避免伤害 = Σ「+N% 几率避免伤害」百分比合计 + 迷踪（100 点 × 0.25% × 迷踪效果）；上限 100%；参与承伤 / EHP 避免伤害乘区；点击查看明细"),
@@ -549,6 +555,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                     LinkedStat(DetailStatKind.DotWitherDuration, "凋零持续时间", "#C478F2", "凋零持续时间 = 基础 1.5 秒 ×（1 +（凋零持续时间% + 异常状态持续时间%）÷ 100）× 额外乘区；点击查看明细"),
                     LinkedStat(DetailStatKind.DotAilmentDuration, "异常状态持续时间", "#E8C478", "通用异常状态持续时间词缀合计，作用于点燃 / 创伤 / 凋零持续时间；点击查看明细"),
                     LinkedStat(DetailStatKind.GroundChargeRecoverySpeed, "地面蓄能速度", "#58C6FF", "地面蓄能速度 = (100% + 通用「地面蓄能回复速度」提高%) × Π(1 + 额外% ÷ 100)，行值显示扣除基础 100% 后的净增益"),
+                    LinkedStat(DetailStatKind.GroundChargeStackCap, "地面蓄能层数", "#58C6FF", "地面蓄能层数 = 默认 1 层 + Σ「+N 地面蓄能层数上限」（区间取上限、天赋按投入点数放大）；点击查看明细"),
                     LinkedStat(DetailStatKind.DotDamageBonus, "持续伤害加成", "#E8C478", "持续伤害加成 = Σ「+N% 持续伤害」非额外词缀（区间取上限、天赋按投入点数放大），与通用「伤害」等普通增伤同池相加；仅「计算模式」为持续时生效"),
                     LinkedStat(DetailStatKind.DotElementDamageBonus, "元素持续伤害加成", "#FF7A45", "元素持续伤害加成 = Σ「+N% 火焰持续伤害」等元素限定词缀，仅作用于对应元素的持续池（技能对应元素持续点伤 + 归属异常点伤：创伤→物理、点燃→火焰、凋零→腐蚀）；仅「计算模式」为持续时生效"),
                     LinkedStat(DetailStatKind.DotExtraDamageBonus, "额外持续伤害加成", "#F27A4A", "额外持续伤害加成 = Π(1 + 每条「额外 …% 持续伤害」% ÷ 100) − 1；独立乘区，与通用额外伤害乘区相乘后作用于持续秒伤；仅「计算模式」为持续时生效"),
@@ -934,7 +941,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                         passiveSupports.Add((supportId, supportLevel));
                     }
                 }
-                passiveReservationInputs.Add(new PassiveSkillReservationInput(passiveId, passiveLevel, passiveSupports));
+                passiveReservationInputs.Add(new PassiveSkillReservationInput(passiveId, passiveLevel, passiveSupports, passiveRow));
             }
 
             var input = new CalculatorComputationInput(
@@ -981,6 +988,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                     CharacterFightingWill: _state.IsCharacterFightingWill,
                     CharacterBlur: _state.IsCharacterBlur,
                     CharacterBarrier: _state.IsCharacterBarrier,
+                    CharacterSwift: _state.IsCharacterSwift,
                     MonsterIgnited: _state.IsMonsterIgnited,
                     MonsterTrauma: _state.IsMonsterTrauma,
                     MonsterWithered: _state.IsMonsterWithered,
@@ -999,7 +1007,15 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 FortitudeStacks: _state.FortitudeStacks,
                 PassiveSkills: passiveReservationInputs,
                 FrostBolt: bolt,
-                ExcitementStacks: _state.ExcitementStacks);
+                ExcitementStacks: _state.ExcitementStacks,
+                IsMoving: _state.IsMoving,
+                SummonCount: _state.SummonCount,
+                MagusSkillMode: _isMagusSkill ? _selectedSkillMode.MagusMode : MagusSkillMode.Normal,
+                // 新状态（入定 / 王权 / 樊笼，2027-01-01）：配置页勾选与层数直接生效
+                LayerStates: new LayerStateSnapshot(
+                    _state.IsMeditationEnabled, _state.MeditationStacks,
+                    _state.IsSovereigntyEnabled, _state.SovereigntyStacks,
+                    _state.IsCageEnabled, _state.CageStacks));
 
             // 3. 后台线程执行纯函数计算（不触碰 BuildState / Loadout 等可变对象），UI 线程保持响应
             CalculatorComputationResult result = await Task.Run(() => CalculatorComputation.Compute(input), cts.Token).ConfigureAwait(true);
@@ -1115,15 +1131,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             if (SetProperty(ref _selectedSkill, value))
             {
                 _state.SetSelectedCalculatorSkill(value?.SkillId, value?.RowIndex ?? -1, value?.IsPassive ?? false);
-                IsProjectileSkill = value is not null
-                    && SkillDatabase.Default.Find(value.SkillId) is { } skill
-                    && skill.HasTag("投射物");
-                if (!IsProjectileSkill && _selectedSkillMode.Mode != SkillHitMode.OneProjectile)
-                {
-                    _selectedSkillMode = SkillModeOption.OneProjectileOption;
-                    OnPropertyChanged(nameof(SelectedSkillMode));
-                }
-
+                ApplySkillModeKind(ResolveSkillForMode(value));
                 OnPropertyChanged(nameof(HasSelectedSkill));
                 ApplyModeRulesForSkill(ResolveSkillForMode(value));
                 UpdateOutputGroupVisibility();
@@ -1219,20 +1227,23 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             : SkillDatabase.Default.Find(option.SkillId);
     }
 
-    /// <summary>「技能模式」下拉选项：仅投射物技能显示（1 个投射物 / 所有投射物）。</summary>
-    public IReadOnlyList<SkillModeOption> SkillModeOptions { get; } = new SkillModeOption[]
+    /// <summary>
+    /// 「技能模式」下拉选项：投射物技能为「1 个投射物 / 所有投射物」；魔灵技能为「普通 / 强化 / 终极」
+    /// （分别对应 MinionSkills 的基础技能 / 强化技能 / 终极技能）；其他技能隐藏该下拉。
+    /// </summary>
+    public IReadOnlyList<SkillModeOption> SkillModeOptions
     {
-        SkillModeOption.OneProjectileOption,
-        SkillModeOption.AllProjectilesOption,
-    };
+        get => _skillModeOptions;
+        private set => SetProperty(ref _skillModeOptions, value);
+    }
 
-    /// <summary>当前技能模式（默认 1 个投射物；切换后触发重算，影响秒伤的霰弹有效命中倍率）。</summary>
+    /// <summary>当前技能模式（投射物技能取命中模式；魔灵技能取魔灵技能模式；切换后触发重算）。</summary>
     public SkillModeOption SelectedSkillMode
     {
         get => _selectedSkillMode;
         set
         {
-            if (SetProperty(ref _selectedSkillMode, value ?? SkillModeOption.OneProjectileOption) && _isTabActive)
+            if (SetProperty(ref _selectedSkillMode, value ?? _skillModeOptions[0]) && _isTabActive)
             {
                 if (IsDetailOpen && _openDetailKind is DetailStatKind.Dps)
                 {
@@ -1244,11 +1255,45 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>当前所选主动技能是否为投射物技能（控制「技能模式」下拉的显示；非投射物技能暂时隐藏）。</summary>
+    /// <summary>当前所选主动技能是否为投射物技能（控制「技能模式」下拉的投射物选项与霰弹命中倍率）。</summary>
     public bool IsProjectileSkill
     {
         get => _isProjectileSkill;
         private set => SetProperty(ref _isProjectileSkill, value);
+    }
+
+    /// <summary>当前所选主动技能是否为魔灵技能（控制「技能模式」下拉显示 普通 / 强化 / 终极）。</summary>
+    public bool IsMagusSkill
+    {
+        get => _isMagusSkill;
+        private set => SetProperty(ref _isMagusSkill, value);
+    }
+
+    /// <summary>是否显示「技能模式」下拉（投射物技能或魔灵技能）。</summary>
+    public bool ShowSkillModeSelector => IsProjectileSkill || IsMagusSkill;
+
+    /// <summary>按所选技能切换「技能模式」下拉选项并收敛当前模式（投射物：1 个/所有投射物；魔灵：普通/强化/终极；其他隐藏）。</summary>
+    private void ApplySkillModeKind(Skill? skill)
+    {
+        IsProjectileSkill = skill is not null && skill.HasTag("投射物");
+        IsMagusSkill = skill is not null && SummonMinionDatabase.Default.Find(skill.Id)?.IsMagus == true;
+        IReadOnlyList<SkillModeOption> options = IsMagusSkill
+            ? SkillModeOption.MagusOptions
+            : SkillModeOption.ProjectileOptions;
+        if (!ReferenceEquals(_skillModeOptions, options))
+        {
+            _skillModeOptions = options;
+            OnPropertyChanged(nameof(SkillModeOptions));
+        }
+
+        SkillModeOption fallback = options[0];
+        if (!options.Contains(_selectedSkillMode))
+        {
+            _selectedSkillMode = fallback;
+            OnPropertyChanged(nameof(SelectedSkillMode));
+        }
+
+        OnPropertyChanged(nameof(ShowSkillModeSelector));
     }
 
     public string SkillSelectionHint
@@ -1818,6 +1863,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         ImmuneWither,
         ImmuneTrauma,
         ImmuneCurse,
+        FortitudeCap,
         SpiritSourceEffect,
         ChannelSpeed,
         OmenAccumulationEfficiency,
@@ -1920,6 +1966,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         DotWitherDuration,
         DotAilmentDuration,
         GroundChargeRecoverySpeed,
+        GroundChargeStackCap,
         DotDamageBonus,
         DotElementDamageBonus,
         DotExtraDamageBonus,
@@ -2064,15 +2111,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         {
             _selectedSkill = effectiveSelected;
             _state.SetSelectedCalculatorSkill(effectiveSelected?.SkillId, effectiveSelected?.RowIndex ?? -1, effectiveSelected?.IsPassive ?? false);
-            IsProjectileSkill = effectiveSelected is not null
-                && SkillDatabase.Default.Find(effectiveSelected.SkillId) is { } selectedSkill
-                && selectedSkill.HasTag("投射物");
-            if (!IsProjectileSkill && _selectedSkillMode.Mode != SkillHitMode.OneProjectile)
-            {
-                _selectedSkillMode = SkillModeOption.OneProjectileOption;
-                OnPropertyChanged(nameof(SelectedSkillMode));
-            }
-
+            ApplySkillModeKind(ResolveSkillForMode(effectiveSelected));
             OnPropertyChanged(nameof(SelectedSkill));
             OnPropertyChanged(nameof(HasSelectedSkill));
             UpdateOutputGroupVisibility();
@@ -3263,12 +3302,31 @@ public sealed record CalcModeOption(string DisplayName, DamageCalcMode Mode)
     public override string ToString() => DisplayName;
 }
 
-/// <summary>「技能模式」下拉选项：仅投射物技能显示，控制秒伤是否按所有投射物与霰弹衰减结算。</summary>
-public sealed record SkillModeOption(string DisplayName, SkillHitMode Mode)
+/// <summary>「技能模式」下拉选项：投射物技能（1 个投射物 / 所有投射物）或魔灵技能（普通 / 强化 / 终极）。</summary>
+public sealed record SkillModeOption(string DisplayName, SkillHitMode Mode, MagusSkillMode MagusMode = MagusSkillMode.Normal)
 {
     public static SkillModeOption OneProjectileOption { get; } = new("1 个投射物", SkillHitMode.OneProjectile);
 
     public static SkillModeOption AllProjectilesOption { get; } = new("所有投射物", SkillHitMode.AllProjectiles);
+
+    public static SkillModeOption MagusNormalOption { get; } = new("普通", SkillHitMode.OneProjectile, MagusSkillMode.Normal);
+
+    public static SkillModeOption MagusEnhancedOption { get; } = new("强化", SkillHitMode.OneProjectile, MagusSkillMode.Enhanced);
+
+    public static SkillModeOption MagusUltimateOption { get; } = new("终极", SkillHitMode.OneProjectile, MagusSkillMode.Ultimate);
+
+    public static IReadOnlyList<SkillModeOption> ProjectileOptions { get; } = new[]
+    {
+        OneProjectileOption,
+        AllProjectilesOption,
+    };
+
+    public static IReadOnlyList<SkillModeOption> MagusOptions { get; } = new[]
+    {
+        MagusNormalOption,
+        MagusEnhancedOption,
+        MagusUltimateOption,
+    };
 
     public override string ToString() => DisplayName;
 }

@@ -63,7 +63,7 @@ var allStatuses = new StatusConfig(
     MonsterFireInfiltration: true, MonsterLightningInfiltration: true, MonsterColdInfiltration: true,
     CharacterSpellAggression: true, CharacterAttackAggression: true, CharacterFerocity: true,
     CharacterProfane: true, CharacterTorment: true, CharacterFightingWill: true,
-    CharacterBlur: true, CharacterBarrier: true);
+    CharacterBlur: true, CharacterBarrier: true, CharacterSwift: true);
 var supportsSample = new List<(Skill, int)>
 {
     (Req("Multiple_Projectiles"), 20), (Req("Spell_Concentration"), 20), (Req("Grudge"), 20), (Req("Aura_Amplification"), 20),
@@ -90,6 +90,9 @@ var extraChestGroup = ExtraEquipGroup("胸甲", "胸甲 · 测试胸甲", "胸�
 var extraHelmetGroup = ExtraEquipGroup("头盔", "头盔 · 测试头盔", "头盔", EquipmentCategory.Head,
     "+100 该装备护甲值", "+100 该装备闪避值", "+100 该装备护盾");
 var extraShieldGroup = ExtraEquipGroup("武器2", "武器2 · 测试盾牌", "盾牌", EquipmentCategory.Shield,
+    "+100 该装备护甲值", "+100 该装备闪避值", "+100 该装备护盾");
+// 2027-01-01：鞋子分组（审计「如果装备了鞋子，额外 N% 伤害和召唤物伤害」）
+var extraBootsGroup = ExtraEquipGroup("鞋子", "鞋子 · 测试鞋子", "鞋子", EquipmentCategory.Boots,
     "+100 该装备护甲值", "+100 该装备闪避值", "+100 该装备护盾");
 
 string localItem = "武器1 · 测试武器";
@@ -217,8 +220,60 @@ var contexts = new List<Ctx>
         extraLines: new[] { "使用核心法术技能时，+(5-8)% 几率额外触发一次" }),
     Ctx.Make("p2-evasion-spell", chromatic, "装备", "胸甲", "测试胸甲", "T1", w: wFire,
         extraLines: new[] { "+5000 闪避值" }),
+    // 2027-01-01：闪避值阈值专项（「至少拥有 100000 点闪避值时，暴击值增加 700」）
+    Ctx.Make("p2-evasion-threshold", chromatic, "装备", "胸甲", "测试胸甲", "T1", w: wFire,
+        extraLines: new[] { "+120000 闪避值" }),
+    // 2027-01-01：法术迸发充能速度换算专项（「每 N% 法术迸发充能速度，法术迸发释放的技能额外 M% 击中伤害，最多 K%」）
+    Ctx.Make("p2-burst-conversion", chromatic, "装备", "武器1", localItem, "T1", w: wFire,
+        extraLines: new[] { "+50% 法术迸发充能速度", "+2 法术迸发上限" }),
+    // 2027-01-01：属性阈值附加点伤专项（「至少有 600 点智慧时，附加 N - M 点冰冷伤害」，与「法术附加」同口径按阈值判定）
+    Ctx.Make("p2-high-attributes", chromatic, "装备", "武器1", localItem, "T1", w: wFire,
+        extraLines: new[] { "+900 智慧" }),
+    // 2027-01-01：「每 N% 加剧效果，+M 每秒施加加剧值」专项（需要加剧效果与每秒加剧值基数）
+    Ctx.Make("p2-aggravation-effect", chromatic, "装备", "武器1", localItem, "T1", w: wFire,
+        statuses: new StatusConfig(MonsterIgnited: true), extraLines: new[] { "+100 每秒施加加剧值", "+30% 加剧效果" }),
+    // 2027-01-01：鞋子专项（「如果装备了鞋子，额外 N% 伤害和召唤物伤害」）
+    Ctx.Make("p3-slot-boots", chromatic, "天赋", "中型天赋", "测试天赋", "T1", w: wFire,
+        extraGroups: new[] { extraBootsGroup }),
+    Ctx.Make("p3-slot-boots-summon", summonSkill, "天赋", "中型天赋", "测试天赋", "T1", w: wPhys,
+        calcMode: DamageCalcMode.Summon, extraGroups: new[] { extraBootsGroup }),
     Ctx.Make("p2-armor", chromatic, "装备", "武器1", localItem, "T1", w: wFire,
         extraLines: new[] { "+5000 护甲值" }),
+    // 2027-01-01：统御值阈值 / 召唤物数量阈值与每拥有一个召唤物、魔灵强化与终极技能模式、移动类触发词缀
+    Ctx.Make("p2-summon-construct-count", summonSkill, "装备", "武器1", localItem, "T1", w: wPhys, bl: blessings4,
+        calcMode: DamageCalcMode.Summon, dominance: 80, summonCount: 9),
+    Ctx.Make("p2-summon-magus-enhanced", fireMagus, "装备", "武器1", localItem, "T1", w: wPhys, bl: blessings4,
+        calcMode: DamageCalcMode.Summon, magusMode: MagusSkillMode.Enhanced),
+    Ctx.Make("p2-summon-magus-ultimate", fireMagus, "装备", "武器1", localItem, "T1", w: wPhys, bl: blessings4,
+        calcMode: DamageCalcMode.Summon, magusMode: MagusSkillMode.Ultimate),
+    Ctx.Make("p2-move-stationary", rangedProjAttack, "装备", "武器1", localItem, "T1", w: wPhys, bl: blessings4,
+        stationary: true, extraLines: new[] { "+500 最大护盾" }),
+    Ctx.Make("p2-move-stationary-dot", chromatic, "装备", "武器1", localItem, "T1", w: wFire, bl: blessings4,
+        calcMode: DamageCalcMode.Dot, stationary: true,
+        statuses: new StatusConfig(MonsterIgnited: true, MonsterTrauma: true, MonsterWithered: true),
+        extraLines: new[] { "附加 100 - 100 基础点燃伤害", "附加 100 - 100 基础创伤伤害", "附加 100 - 100 基础凋零伤害", "造成持续伤害时，收割 0.5 秒持续伤害" }),
+    Ctx.Make("p2-move-moving", chromatic, "装备", "武器1", localItem, "T1", w: wFire, bl: blessings4,
+        isMoving: true, extraLines: new[] { "+500 最大护盾" }),
+    // 2027-01-02：格挡转化 / 命名光环与魔力封印补偿 / 回复技能（增益与灵药）
+    Ctx.Make("p2-block-conversion", chromatic, "装备", "武器1", localItem, "T1", w: wFire,
+        extraLines: new[] { "+20% 攻击格挡率", "+20% 法术格挡率" }),
+    Ctx.Make("p2-aura-named", fireMagus, "装备", "武器1", localItem, "T1", w: wPhys, bl: blessings4,
+        calcMode: DamageCalcMode.Summon, buildAuraGroups: true,
+        passiveSkills: new[]
+        {
+            new PassiveSkillReservationInput("Radical_Order", 20, Array.Empty<(string, int)>(), 0),
+            new PassiveSkillReservationInput("Fearless", 20, Array.Empty<(string, int)>(), 1),
+            new PassiveSkillReservationInput("Precise_Projectiles", 20, Array.Empty<(string, int)>(), 2),
+            new PassiveSkillReservationInput("Deep_Pain", 20, Array.Empty<(string, int)>(), 3),
+            new PassiveSkillReservationInput("Spell_Amplification", 20, Array.Empty<(string, int)>(), 4),
+            new PassiveSkillReservationInput("Cruelty", 20, Array.Empty<(string, int)>(), 5),
+            new PassiveSkillReservationInput("Erosion_Amplification", 20, Array.Empty<(string, int)>(), 6),
+        }),
+    Ctx.Make("p2-buff-reply", Req("Resurrection_Warcry"), "装备", "武器1", localItem, "T1", w: wFire,
+        calcMode: DamageCalcMode.Buff),
+    Ctx.Make("p2-elixir-reply", chromatic, "装备", "武器1", localItem, "T1", w: wFire,
+        elixirSkills: new[] { new ElixirRegenSkillSnapshot("Life_Tonic", "生命药水", 20, Req("Life_Tonic").TextAt(20)) },
+        extraLines: new[] { "+30% 技能效果持续时间", "+20% 灵药效果" }),
 };
 
 // 标签技能等级：防护 / 激发 / 贯注 / 魔灵 / 灵药 / 战吼 / 哨卫 / 智械 / 被动（+N XX技能等级 类词缀）
@@ -259,6 +314,15 @@ var builderDependentSpecialIds = new Dictionary<string, string>(StringComparer.O
     ["legendary.headless-crown.51425041"] = "special-passive-aura-grant",
 };
 
+// 依赖配置页层数状态（入定 / 王权 / 樊笼）的「层数来源」词缀（2027-01-01 用户口径）：
+// 这类词缀描述的是「如何获得层数」，实现口径为「配置页层数直接生效，不按词缀自动改层数」，
+// 因此计算输出随配置页勾选与层数变化，而不随词缀文本变化，按特殊实现登记。
+var configLayerStateSpecialIds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+{
+    ["legendary.supreme-throne.51340841"] = "special-config-layer-state",
+    ["legendary.circular-clearing.52230251"] = "special-config-layer-state",
+};
+
 string[] baselines = contexts.Select(c =>
 {
     var extraLines = (c.ExtraLines ?? Array.Empty<string>())
@@ -291,6 +355,11 @@ Parallel.For(0, catalog.Count, new ParallelOptions { MaxDegreeOfParallelism = En
     if (builderDependentSpecialIds.TryGetValue(e.Id, out string? specialVia))
     {
         results[i] = new EntryResult(i, e.Id, e.Name, e.Library, e.Category, e.TierText, e.EffectText, e.IsExtra, e.Tags, true, specialVia, true);
+        return;
+    }
+    if (configLayerStateSpecialIds.TryGetValue(e.Id, out string? layerVia))
+    {
+        results[i] = new EntryResult(i, e.Id, e.Name, e.Library, e.Category, e.TierText, e.EffectText, e.IsExtra, e.Tags, true, layerVia, true);
         return;
     }
     var lines = e.EffectText.Split('\n', StringSplitOptions.RemoveEmptyEntries)
@@ -395,7 +464,9 @@ sealed record Ctx(
     IReadOnlyList<ElixirRegenSkillSnapshot>? ElixirSkills = null,
     double Dominance = 0,
     IReadOnlyList<PassiveSkillReservationInput>? PassiveSkills = null,
-    bool HasFortitude = false, int FortitudeStacks = 0)
+    bool HasFortitude = false, int FortitudeStacks = 0,
+    bool IsMoving = false, int SummonCount = 0, MagusSkillMode MagusMode = MagusSkillMode.Normal,
+    bool BuildAuraGroups = false)
 {
     private static readonly JsonSerializerOptions Opt = new();
 
@@ -412,8 +483,10 @@ sealed record Ctx(
         IReadOnlyList<ElixirRegenSkillSnapshot>? elixirSkills = null,
         double dominance = 0,
         IReadOnlyList<PassiveSkillReservationInput>? passiveSkills = null,
-        bool hasFortitude = false, int fortitudeStacks = 0)
-        => new(name, sk, 20, row, w, ow, hero, bl, armor, res, mode, frost, para, paraStacks, lucky, superLucky, special, stationary, near, hasCurse, tab, badge, item, tier, supports, statuses, calcMode, extraLines, extraGroups, recentManaConsumed, sealedMana, sealedLife, hasBond, bondStacks, recentIntelligentConstructSkillCast, recentMagusSkillCast, elixirSkills, dominance, passiveSkills, hasFortitude, fortitudeStacks);
+        bool hasFortitude = false, int fortitudeStacks = 0,
+        bool isMoving = false, int summonCount = 0, MagusSkillMode magusMode = MagusSkillMode.Normal,
+        bool buildAuraGroups = false)
+        => new(name, sk, 20, row, w, ow, hero, bl, armor, res, mode, frost, para, paraStacks, lucky, superLucky, special, stationary, near, hasCurse, tab, badge, item, tier, supports, statuses, calcMode, extraLines, extraGroups, recentManaConsumed, sealedMana, sealedLife, hasBond, bondStacks, recentIntelligentConstructSkillCast, recentMagusSkillCast, elixirSkills, dominance, passiveSkills, hasFortitude, fortitudeStacks, isMoving, summonCount, magusMode, buildAuraGroups);
 
     public string Compute(BuildAffixList list)
     {
@@ -431,8 +504,47 @@ sealed record Ctx(
             }
         }
 
+        // 命名光环专属词缀（「X% AA光环效果」「额外 Y% AA魔力封印补偿」）在 BuildSkillGroups 构建光环技能组时放大效果文本：
+        // 审计上下文手工构造分组不经过 BuildAffixListBuilder，这里按同样口径为 PassiveSkills 中的光环技能生成放大后的效果分组。
+        BuildAffixList effectiveList = list;
+        if (BuildAuraGroups && PassiveSkills is { Count: > 0 })
+        {
+            IReadOnlyList<AuraEffectModifier> specificAuraEffects = AuraEffectBonus.CollectSpecific(list);
+            StatAffixResult genericAuraEffect = AffixStatCalculator.CalculateAuraEffect(list);
+            var auraGroups = new List<BuildAffixGroup>();
+            foreach (PassiveSkillReservationInput ps in PassiveSkills)
+            {
+                if (SkillDatabase.Default.Find(ps.SkillId) is not { } passiveSkill || !passiveSkill.HasTag("光环"))
+                {
+                    continue;
+                }
+
+                double specificPercent = AuraEffectBonus.SumForSkill(specificAuraEffects, passiveSkill.Name);
+                double factor = AuraEffectBonus.ResolveFactor(genericAuraEffect, specificPercent);
+                var auraLines = passiveSkill.TextAt(ps.Level)
+                    .Split('\n')
+                    .Select(l => l.Trim())
+                    .Where(l => l.Length > 0 && !l.EndsWith('：') && !l.EndsWith(':') && !l.Contains("失去该", StringComparison.Ordinal))
+                    .Select((text, i) => new BuildAffixLine($"效果 {i + 1}", $"Lv.{ps.Level}", passiveSkill.Name,
+                        AuraEffectBonus.ScaleText(text, factor), IsEmpty: false))
+                    .ToList();
+                if (auraLines.Count > 0)
+                {
+                    auraGroups.Add(new BuildAffixGroup("技能", "光环", passiveSkill.Name,
+                        $"被动栏第 {ps.Row + 1} 槽 · Lv.{ps.Level}", "#58C6FF", auraLines));
+                }
+            }
+
+            if (auraGroups.Count > 0)
+            {
+                var allGroups = list.Groups.Concat(auraGroups).ToList();
+                effectiveList = new BuildAffixList(allGroups, list.Tabs, list.ItemCount + auraGroups.Count,
+                    list.AffixCount + auraGroups.Sum(g => g.AffixCount), list.EmptySlotCount);
+            }
+        }
+
         var r = CalculatorComputation.Compute(new CalculatorComputationInput(
-            list, 95, 90, 100, 100, 100, Skill?.Id, Row, Skill, Level, weapon,
+            effectiveList, 95, 90, 100, 100, 100, Skill?.Id, Row, Skill, Level, weapon,
             Blessings, Armor, Res, Mode, Supports, Frost, Hero,
             Lucky, SuperLucky, Para, ParaStacks, Offhand, Special,
             IsStationary: Stationary, IsNearEnemyCombat: Near, HasActiveCurseSkill: HasCurse,
@@ -450,7 +562,10 @@ sealed record Ctx(
             Dominance: Dominance,
             PassiveSkills: PassiveSkills,
             HasFortitude: HasFortitude,
-            FortitudeStacks: FortitudeStacks));
+            FortitudeStacks: FortitudeStacks,
+            IsMoving: IsMoving,
+            SummonCount: SummonCount,
+            MagusSkillMode: MagusMode));
         return JsonSerializer.Serialize(new
         {
             R = r with { AffixList = BuildAffixList.Empty },

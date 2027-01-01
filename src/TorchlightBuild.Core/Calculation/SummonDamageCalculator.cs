@@ -42,14 +42,14 @@ public static class SummonDamageCalculator
         "若", "如果", "每", "当", "周围", "范围", "生命健康", "最近", "触发", "期间", "至少", "敌人",
     };
 
-    // 「+(10-12)% 召唤物伤害」「+(109-140)% 召唤物元素伤害」「+(10-12)% 召唤物腐蚀伤害」「额外 +10% 召唤物伤害」
+    // 「+(10-12)% 召唤物伤害」「额外 +10% 召唤物伤害」「额外 +(1000-1130)% 智械召唤物伤害」
     private static readonly Regex SummonDamageAfterRegex = new(
-        @"(?<extra>额外)?\s*(?<sign>[+-])?\s*(?<val>" + NumToken + @")\s*%\s*(?:额外\s*)?召唤物(?<type>元素|物理|火焰|冰冷|冰霜|闪电|腐蚀)?伤害",
+        @"(?<extra>额外)?\s*(?<sign>[+-])?\s*(?<val>" + NumToken + @")\s*%\s*(?:额外\s*)?(?<construct>智械)?召唤物(?<type>元素|物理|火焰|冰冷|冰霜|闪电|腐蚀)?伤害",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
-    // 「召唤物额外 +10% 伤害」「召唤物 +10% 伤害」「召唤物 +9% 火焰伤害」「召唤物额外 +12% 火焰伤害」
+    // 「召唤物额外 +10% 伤害」「召唤物 +10% 伤害」「召唤物 +9% 火焰伤害」「智械召唤物额外 +10% 伤害」
     private static readonly Regex SummonDamageAroundRegex = new(
-        @"召唤物\s*(?<extra>额外)?\s*(?<sign>[+-])?\s*(?<val>" + NumToken + @")\s*%\s*(?:额外\s*)?(?<type>元素|物理|火焰|冰冷|冰霜|闪电|腐蚀)?伤害",
+        @"(?<construct>智械)?召唤物\s*(?<extra>额外)?\s*(?<sign>[+-])?\s*(?<val>" + NumToken + @")\s*%\s*(?:额外\s*)?(?<type>元素|物理|火焰|冰冷|冰霜|闪电|腐蚀)?伤害",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     // 「召唤物附加 100 - 100 点火焰伤害」「召唤物附加 (107-109) - (139-147) 点火焰伤害」
@@ -84,6 +84,21 @@ public static class SummonDamageCalculator
         @"(?<sign>[+-])?\s*(?<num>\d+)\s*(?:智械)?召唤物数量上限",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
+    // 「智械召唤物造成伤害时，淘汰生命值低于 (18-22)% 的敌人」（2027-01-01）
+    private static readonly Regex SummonEliminationRegex = new(
+        @"淘汰\s*(?:[^，,。；;\n]{0,24}?)?生命(?:值)?低于\s*(?:\(\s*(?<lo>\d+(?:\.\d+)?)\s*[-~–—]\s*(?<hi>\d+(?:\.\d+)?)\s*\)|(?<num>\d+(?:\.\d+)?))\s*%",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    // 「如果装备了鞋子，额外 N% 伤害和召唤物伤害」（2027-01-01）
+    private static readonly Regex BootsSummonExtraRegex = new(
+        @"如果装备了鞋子[，,]?\s*额外\s*(?<sign>[+-])?\s*(?:\(\s*(?<lo>\d+(?:\.\d+)?)\s*[-~–—]\s*(?<hi>\d+(?:\.\d+)?)\s*\)|(?<num>\d+(?:\.\d+)?))\s*%\s*伤害和召唤物伤害",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    // 「灵药技能持续期间，额外 N% 伤害和召唤物伤害」（2027-01-01）：与鞋子词缀同族，计入额外召唤物伤害乘区（条件按常驻口径）。
+    private static readonly Regex ElixirSummonExtraRegex = new(
+        @"灵药技能持续期间[，,]?\s*额外\s*(?<sign>[+-])?\s*(?:\(\s*(?<lo>\d+(?:\.\d+)?)\s*[-~–—]\s*(?<hi>\d+(?:\.\d+)?)\s*\)|(?<num>\d+(?:\.\d+)?))\s*%\s*伤害和召唤物伤害",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
     private static readonly string[] ExcludedClauseKeywords =
     {
         "受到", "转移", "免疫", "无法", "持续", "持续时间", "技能范围", "最大生命", "生命", "回复", "抗性",
@@ -108,7 +123,10 @@ public static class SummonDamageCalculator
         bool recentMagusSkillCast = false,
         int enemyStatusCount = 0,
         AttackWeaponSnapshot? mainWeapon = null,
-        DamageLuckState? luck = null)
+        DamageLuckState? luck = null,
+        MagusSkillMode magusMode = MagusSkillMode.Normal,
+        int summonCount = 0,
+        bool hasBoots = false)
     {
         if (selectedSkill is null || !SkillCalcModeRules.IsSummonOnly(selectedSkill.Id))
         {
@@ -125,9 +143,12 @@ public static class SummonDamageCalculator
         double minionBaseFlat = def.DamageAt(level);
         double summonAddedFlat = 0;
         var baseFlatContribs = new List<StatAffixContribution>();
+        bool isMagus = def.IsMagus;
+        MagusSkillMode effectiveMode = isMagus ? magusMode : MagusSkillMode.Normal;
         SummonMinionSkill? primary = def.PrimarySkill;
-        double skillMultiplier = primary?.DamageMultiplier ?? 100;
-        double baseSpeed = primary?.CastSpeed ?? primary?.AttackSpeed ?? 1.0;
+        SummonMinionSkill? activeSkill = isMagus ? def.FindSkill(effectiveMode) ?? primary : primary;
+        double skillMultiplier = activeSkill?.DamageMultiplier ?? primary?.DamageMultiplier ?? 100;
+        double baseSpeed = activeSkill?.CastSpeed ?? activeSkill?.AttackSpeed ?? primary?.CastSpeed ?? primary?.AttackSpeed ?? 1.0;
 
         var damageContribs = new List<StatAffixContribution>();
         var extraDamageContribs = new List<StatAffixContribution>();
@@ -197,6 +218,8 @@ public static class SummonDamageCalculator
                 {
                     foreach (Match m in rx.Matches(clause))
                     {
+                        // 「智械召唤物伤害」只对带「智械」标签的召唤物生效（2027-01-01）。
+                        if (m.Groups["construct"].Success && !def.Tags.Contains("智械", StringComparer.Ordinal)) continue;
                         string type = m.Groups["type"].Success ? m.Groups["type"].Value : "";
                         if (!TypeMatches(type, def)) continue;
                         double v = MatchValue(m);
@@ -272,6 +295,57 @@ public static class SummonDamageCalculator
             }
         }
 
+        // 「智械召唤物造成伤害时，淘汰生命值低于 N% 的敌人」（2027-01-01）：仅智械召唤物生效，
+        // 按 100 / (100 − N) − 1 折算为独立额外增伤乘区并并入额外召唤物伤害乘区（角色侧淘汰口径仍排除智械归属）。
+        if (def.Tags.Contains("智械", StringComparer.Ordinal))
+        {
+            foreach (AffixStatCalculator.SegmentItem item in segments)
+            {
+                if (!item.Segment.Contains("智械召唤物造成伤害时", StringComparison.Ordinal)) continue;
+                foreach (Match m in SummonEliminationRegex.Matches(item.Segment))
+                {
+                    double threshold = m.Groups["hi"].Success ? ParseRangeOrNumber(m.Groups["hi"].Value) : ParseRangeOrNumber(m.Groups["num"].Value);
+                    double gain = EliminationCalculator.GainPercentForThreshold(threshold);
+                    if (gain <= 0) continue;
+                    damageExtraFactor *= 1 + gain / 100.0;
+                    extraDamageContribs.Add(AffixStatCalculator.CreateContribution(item, StatAffixContributionKind.Extra, gain) with { CustomLabel = "智械淘汰" });
+                }
+            }
+        }
+
+        // 「如果装备了鞋子，额外 N% 伤害和召唤物伤害」（2027-01-01）：装备鞋子时额外召唤物伤害计入额外乘区。
+        if (hasBoots)
+        {
+            foreach (AffixStatCalculator.SegmentItem item in segments)
+            {
+                if (!item.Segment.Contains("装备了鞋子", StringComparison.Ordinal)) continue;
+                foreach (Match m in BootsSummonExtraRegex.Matches(item.Segment))
+                {
+                    double v = m.Groups["hi"].Success ? ParseRangeOrNumber(m.Groups["hi"].Value) : ParseRangeOrNumber(m.Groups["num"].Value);
+                    if (m.Groups["sign"].Value == "-") v = -v;
+                    if (v == 0) continue;
+                    damageExtraFactor *= 1 + v / 100.0;
+                    damageExtraNormalPct += v;
+                    extraDamageContribs.Add(AffixStatCalculator.CreateContribution(item, StatAffixContributionKind.Extra, v) with { CustomLabel = "装备鞋子" });
+                }
+            }
+        }
+
+        // 「灵药技能持续期间，额外 N% 伤害和召唤物伤害」（2027-01-01）：条件按常驻口径计入额外召唤物伤害乘区。
+        foreach (AffixStatCalculator.SegmentItem item in segments)
+        {
+            if (!item.Segment.Contains("灵药技能持续期间", StringComparison.Ordinal)) continue;
+            foreach (Match m in ElixirSummonExtraRegex.Matches(item.Segment))
+            {
+                double v = m.Groups["hi"].Success ? ParseRangeOrNumber(m.Groups["hi"].Value) : ParseRangeOrNumber(m.Groups["num"].Value);
+                if (m.Groups["sign"].Value == "-") v = -v;
+                if (v == 0) continue;
+                damageExtraFactor *= 1 + v / 100.0;
+                damageExtraNormalPct += v;
+                extraDamageContribs.Add(AffixStatCalculator.CreateContribution(item, StatAffixContributionKind.Extra, v) with { CustomLabel = "灵药技能" });
+            }
+        }
+
         // 纽带（2026-12-30 用户口径）：初始上限 3 层；每层 +40% 召唤物伤害、+10% 召唤物攻击/施法速度（额外 -50% 受伤不参与输出计算）。
         int bondCap = CoreTalentRules.BondMaxStacks(list);
         int effectiveBondStacks = CoreTalentRules.EffectiveBondStacks(list, hasBond, bondStacks);
@@ -297,33 +371,52 @@ public static class SummonDamageCalculator
             damageContribs, extraDamageContribs, critValueContribs);
 
         // 核心天赋「赋能」：只作用于魔灵（5 种之灵），额外 +100% 魔灵技能伤害，魔灵最大数量上限为 1。
-        bool isMagus = selectedSkill.Id.StartsWith("Summon_", StringComparison.Ordinal)
-            && selectedSkill.Id.EndsWith("_Magus", StringComparison.Ordinal);
         bool empowerTalent = isMagus && CoreTalentRules.HasCoreTalent(list, "赋能");
+        SummonMinionSkill? selectedMinionSkill = activeSkill ?? primary;
+        string modeName = MagusSkillModeRules.DisplayName(effectiveMode);
 
         // 「魔灵技能伤害」：仅召唤物为魔灵（带魔灵标签）时生效，普通与额外均计入；含核心天赋「赋能」的额外 +100%。
+        // 「魔灵强化技能伤害和强化技能造成的异常伤害」「魔灵终极技能伤害和终极技能造成的异常伤害」：
+        // 仅当魔灵技能模式分别为强化 / 终极时计入（2027-01-01 需求）。
         if (isMagus)
         {
             foreach (AffixStatCalculator.SegmentItem item in segments)
             {
-                if (!item.Segment.Contains("魔灵技能伤害", StringComparison.Ordinal)) continue;
-                foreach (Match m in MagusSkillDamageRegex.Matches(item.Segment))
+                if (item.Segment.Contains("魔灵技能伤害", StringComparison.Ordinal))
                 {
-                    if (!TryReadSummonValue(m, out double value) || value == 0) continue;
-                    bool isExtra = m.Groups["extra"].Success || AffixStatCalculator.IsExtraMatch(item.Segment, m);
-                    StatAffixContribution c = AffixStatCalculator.CreateContribution(item,
-                        isExtra ? StatAffixContributionKind.Extra : StatAffixContributionKind.Percent, value)
-                        with { CustomLabel = "魔灵技能伤害" };
-                    if (isExtra)
-                    {
-                        damageExtraFactor *= Math.Max(0, 1 + c.TotalValue / 100.0);
-                        extraDamageContribs.Add(c);
-                    }
-                    else
-                    {
-                        damageNormalPct += c.TotalValue;
-                        damageContribs.Add(c);
-                    }
+                    ApplyMagusDamageAffixes(item, MagusSkillDamageRegex, "魔灵技能伤害");
+                }
+
+                if (effectiveMode == MagusSkillMode.Enhanced && item.Segment.Contains("魔灵强化技能伤害", StringComparison.Ordinal))
+                {
+                    ApplyMagusDamageAffixes(item, MagusEnhancedSkillDamageRegex, "魔灵强化技能伤害");
+                }
+
+                if (effectiveMode == MagusSkillMode.Ultimate && item.Segment.Contains("魔灵终极技能伤害", StringComparison.Ordinal))
+                {
+                    ApplyMagusDamageAffixes(item, MagusUltimateSkillDamageRegex, "魔灵终极技能伤害");
+                }
+            }
+        }
+
+        void ApplyMagusDamageAffixes(AffixStatCalculator.SegmentItem item, Regex regex, string label)
+        {
+            foreach (Match m in regex.Matches(item.Segment))
+            {
+                if (!TryReadSummonValue(m, out double value) || value == 0) continue;
+                bool isExtra = m.Groups["extra"].Success || AffixStatCalculator.IsExtraMatch(item.Segment, m);
+                StatAffixContribution c = AffixStatCalculator.CreateContribution(item,
+                    isExtra ? StatAffixContributionKind.Extra : StatAffixContributionKind.Percent, value)
+                    with { CustomLabel = label };
+                if (isExtra)
+                {
+                    damageExtraFactor *= Math.Max(0, 1 + c.TotalValue / 100.0);
+                    extraDamageContribs.Add(c);
+                }
+                else
+                {
+                    damageNormalPct += c.TotalValue;
+                    damageContribs.Add(c);
                 }
             }
         }
@@ -460,18 +553,55 @@ public static class SummonDamageCalculator
 
         bool isIntelligentConstruct = def.Tags.Contains("智械", StringComparer.Ordinal);
         double effectiveDominance = isIntelligentConstruct ? Math.Max(0, dominance) : 0;
-        if (isIntelligentConstruct && dominance > 0)
+        // 「至少拥有 N 点统御值时，智械召唤物额外 +X% 伤害」（仅智械）与「至少拥有 N 点统御值时，召唤物额外 +X% 伤害」（全部召唤物）；
+        // 要求值区间（如 (70-80)）取上限作为门槛。
+        if (dominance > 0)
         {
             foreach (AffixStatCalculator.SegmentItem item in segments)
             {
-                if (!item.Segment.Contains("统御值", StringComparison.Ordinal) || !item.Segment.Contains("智械召唤物", StringComparison.Ordinal)) continue;
+                if (!item.Segment.Contains("统御值", StringComparison.Ordinal) || !item.Segment.Contains("额外", StringComparison.Ordinal)) continue;
                 foreach (Match dm in DominanceThresholdDamageRegex.Matches(item.Segment))
                 {
-                    if (!double.TryParse(dm.Groups["need"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double need) || dominance < need) continue;
+                    bool onlyConstruct = dm.Groups["target"].Success;
+                    if (onlyConstruct && !isIntelligentConstruct) continue;
+                    double need = ReadThreshold(dm);
+                    if (dominance < need) continue;
                     if (!TryReadSummonValue(dm, out double v) || v == 0) continue;
                     damageExtraFactor *= Math.Max(0, 1 + v * item.Mult * item.StackScale / 100.0);
+                    extraDamageContribs.Add((AffixStatCalculator.CreateContribution(item, StatAffixContributionKind.Extra, v)
+                        with { CustomLabel = onlyConstruct ? "统御值智械增伤" : "统御值召唤物增伤" }));
+                }
+            }
+        }
+
+        // 「具有 N 个召唤物时，额外 +X% 召唤物伤害」（配置项召唤物数量 ≥ 要求数量时生效，区间取上限）
+        // 「每拥有一个召唤物，额外 +X% 召唤物伤害，最多 N 层」（按配置召唤物数量叠乘，上限 N 层）
+        if (summonCount > 0)
+        {
+            foreach (AffixStatCalculator.SegmentItem item in segments)
+            {
+                if (!item.Segment.Contains("额外", StringComparison.Ordinal)) continue;
+                if (!item.Segment.Contains("个召唤物", StringComparison.Ordinal)) continue;
+                foreach (Match m in SummonCountThresholdDamageRegex.Matches(item.Segment))
+                {
+                    double need = ReadThreshold(m);
+                    if (summonCount < need) continue;
+                    if (!TryReadSummonValue(m, out double v) || v == 0) continue;
+                    double scaled = v * item.Mult * item.StackScale;
+                    damageExtraFactor *= Math.Max(0, 1 + scaled / 100.0);
                     extraDamageContribs.Add(AffixStatCalculator.CreateContribution(item, StatAffixContributionKind.Extra, v)
-                        with { CustomLabel = "统御值智械增伤" });
+                        with { CustomLabel = "召唤物数量" });
+                }
+
+                foreach (Match m in PerSummonDamageRegex.Matches(item.Segment))
+                {
+                    if (!TryReadSummonValue(m, out double v) || v == 0) continue;
+                    int cap = m.Groups["cap"].Success && int.TryParse(m.Groups["cap"].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int c) ? c : 6;
+                    int layers = Math.Min(summonCount, Math.Max(0, cap));
+                    if (layers <= 0) continue;
+                    damageExtraFactor *= Math.Max(0, 1 + v * layers * item.Mult * item.StackScale / 100.0);
+                    extraDamageContribs.Add(AffixStatCalculator.CreateContribution(item, StatAffixContributionKind.Extra, v * layers)
+                        with { CustomLabel = $"召唤物数量 ×{layers} 层" });
                 }
             }
         }
@@ -572,16 +702,21 @@ public static class SummonDamageCalculator
                 "未找到对应召唤物编年史数据。", baseFlatContribs),
             [CalcAffixStatRow.SummonSkillMultiplier] = new(
                 CalcAffixStatRow.SummonSkillMultiplier, "召唤物技能倍率", Num(skillMultiplier) + "%", skillMultiplier, skillMultiplier, 0, 1,
-                "召唤物基础技能", primary is null ? "—" : primary.Name, "Minion 页签召唤物技能第一项（基础技能）",
+                isMagus ? $"魔灵{modeName}技能" : "召唤物基础技能", selectedMinionSkill is null ? "—" : selectedMinionSkill.Name,
+                isMagus
+                    ? $"Minion 页签魔灵{modeName}技能（{MagusSkillModeRules.SkillTag(effectiveMode)}）"
+                    : "Minion 页签召唤物技能第一项（基础技能）",
                 "伤害倍率", "页面「伤害倍率」静态数值", Num(skillMultiplier) + "%",
                 "额外乘区", "技能倍率不参与额外乘区", "×" + Num(skillMultiplier / 100.0),
-                "召唤物技能倍率", "按 Minion 数据中召唤物基础技能的伤害倍率",
-                "公式：召唤物技能倍率取 Minion 数据 MinionSkills[0].damageMultiplier；缺失时按 100%。",
+                "召唤物技能倍率", isMagus ? $"按魔灵{modeName}技能的伤害倍率" : "按 Minion 数据中召唤物基础技能的伤害倍率",
+                isMagus
+                    ? $"公式：召唤物技能倍率取 Minion 数据中魔灵{modeName}技能（{MagusSkillModeRules.SkillTag(effectiveMode)}标签）的伤害倍率；缺失时回退基础技能，均缺失时按 100%。"
+                    : "公式：召唤物技能倍率取 Minion 数据 MinionSkills[0].damageMultiplier；缺失时按 100%。",
                 "当前无召唤物技能倍率数据（按 100% 计）。", Array.Empty<StatAffixContribution>()),
             [CalcAffixStatRow.SummonSpeed] = new(
                 CalcAffixStatRow.SummonSpeed, "召唤物速度", Num(speed), speed, baseSpeed, speedNormalPct,
                 (1 + speedNormalPct / 100.0) * speedExtraFactor,
-                "基础速度", Num(baseSpeed), primary is null ? "无召唤物技能数据，默认 1" : $"{primary.Name} 基础速度（{(primary.CastSpeed is not null ? "施法速度" : "攻击速度")}）",
+                "基础速度", Num(baseSpeed), selectedMinionSkill is null ? "无召唤物技能数据，默认 1" : $"{selectedMinionSkill.Name} 基础速度（{(selectedMinionSkill.CastSpeed is not null ? "施法速度" : "攻击速度")}）",
                 "词缀提高", "召唤物攻击 / 施法速度提高% 相加", Signed(speedNormalPct) + "%",
                 "额外乘区", "额外召唤物速度词缀独立相乘", "×" + Num(speedExtraFactor),
                 "召唤物速度", "最终速度 = 基础速度 × (1 + 普通提高%) × 额外乘区",
@@ -646,8 +781,27 @@ public static class SummonDamageCalculator
         @"(?<extra>额外\s*)?(?:(?<outer>[+-])\s*)?" + NumToken + @"\s*%\s*(?:额外\s*)?魔灵技能伤害",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
+    private static readonly Regex MagusEnhancedSkillDamageRegex = new(
+        @"(?<extra>额外\s*)?(?:(?<outer>[+-])\s*)?" + NumToken + @"\s*%\s*魔灵强化技能伤害和强化技能造成的异常伤害",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    private static readonly Regex MagusUltimateSkillDamageRegex = new(
+        @"(?<extra>额外\s*)?(?:(?<outer>[+-])\s*)?" + NumToken + @"\s*%\s*魔灵终极技能伤害和终极技能造成的异常伤害",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    // 「至少拥有 N 点统御值时，智械召唤物额外 +X% 伤害」「至少拥有 (70-80) 点统御值时，召唤物额外 +(45-50)% 伤害」
     private static readonly Regex DominanceThresholdDamageRegex = new(
-        @"至少拥有\s*(?<need>\d+(?:\.\d+)?)\s*点统御值时[，,]?\s*智械召唤物额外\s*\+?\s*(?:" + NumToken + @")\s*%\s*伤害",
+        @"至少拥有\s*(?:\(\s*(?<needLo>\d+(?:\.\d+)?)\s*[-~–—]\s*(?<needHi>\d+(?:\.\d+)?)\s*\)|(?<need>\d+(?:\.\d+)?))\s*点统御值时[，,]?\s*(?<target>智械)?召唤物额外\s*\+?\s*(?:" + NumToken + @")\s*%\s*伤害",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    // 「具有 (1-8) 个召唤物时，额外 +(35-36)% 召唤物伤害」（要求数量区间取上限）
+    private static readonly Regex SummonCountThresholdDamageRegex = new(
+        @"具有\s*(?:\(\s*(?<needLo>\d+(?:\.\d+)?)\s*[-~–—]\s*(?<needHi>\d+(?:\.\d+)?)\s*\)|(?<need>\d+(?:\.\d+)?))\s*个召唤物时[，,]?\s*额外\s*\+?\s*(?:" + NumToken + @")\s*%\s*召唤物伤害",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    // 「每拥有一个召唤物，额外 +N% 召唤物伤害，最多 6 层」
+    private static readonly Regex PerSummonDamageRegex = new(
+        @"每拥有(?:一|1)个召唤物[，,]\s*额外\s*\+?\s*(?:" + NumToken + @")\s*%\s*召唤物伤害(?:[，,]\s*最多\s*(?<cap>\d+)\s*层)?",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     private static readonly Regex DominationSpeedRegex = new(
@@ -669,6 +823,14 @@ public static class SummonDamageCalculator
         if (!double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out value)) return false;
         if (m.Groups["outer"].Value == "-" && value > 0) value = -value;
         return true;
+    }
+
+    /// <summary>读取「至少拥有 N / 具有 N」阈值：区间 (lo-hi) 取上限作为要求数量。</summary>
+    private static double ReadThreshold(Match m)
+    {
+        string raw = m.Groups["needHi"].Success ? m.Groups["needHi"].Value
+            : m.Groups["need"].Success ? m.Groups["need"].Value : string.Empty;
+        return double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) ? v : 0;
     }
 
     private static readonly Regex SummonMaxLifeRegex = new(
