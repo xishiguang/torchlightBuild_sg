@@ -275,6 +275,51 @@ var contexts = new List<Ctx>
     Ctx.Make("p2-elixir-reply", chromatic, "装备", "武器1", localItem, "T1", w: wFire,
         elixirSkills: new[] { new ElixirRegenSkillSnapshot("Life_Tonic", "生命药水", 20, Req("Life_Tonic").TextAt(20)) },
         extraLines: new[] { "+30% 技能效果持续时间", "+20% 灵药效果" }),
+    // 2027-01-02：冰封敌人专项（「+100 冰结值上限」使冰结值达到 100 冰封阈值，配合「怪物被冰结」触发「对冰封的敌人」类词缀）
+    Ctx.Make("p2-frozen-enemy", chromatic, "装备", "武器1", localItem, "T1", w: wFire,
+        frost: true, extraLines: new[] { "+100 冰结值上限" }),
+    // 2027-01-02：麻痹层数未满专项（配置层数 5 < 上限 10，使「额外施加 N 层麻痹」可被检测）
+    Ctx.Make("p2-paralysis-low", chromatic, "装备", "武器1", localItem, "T1", w: wFire,
+        para: true, paraStacks: 5),
+    // 2027-01-02：条件类词缀开关（生命未满 / 移动回复 / 法术迸发充能 / 屏障 / 迷踪 / 周围敌人数量 / 劳合召唤物 / 聚能层数 / 层数收割 / 护盾未满 / 返还间隔）
+    Ctx.Make("p3-life-not-full", chromatic, "装备", "武器1", localItem, "T1", w: wFire,
+        isLifeNotFull: true, extraLines: new[] { "+500 最大生命", "+500 最大护盾" }),
+    Ctx.Make("p3-moving-regen", chromatic, "装备", "武器1", localItem, "T1", w: wFire,
+        isMoving: true, extraLines: new[] { "+500 最大生命", "+500 最大护盾" }),
+    Ctx.Make("p3-spell-burst-charging", chromatic, "装备", "武器1", localItem, "T1", w: wFire,
+        isSpellBurstCharging: true, extraLines: new[] { "+500 最大生命", "+500 最大护盾" }),
+    Ctx.Make("p3-barrier-recovery", chromatic, "装备", "武器1", localItem, "T1", w: wFire,
+        statuses: new StatusConfig(CharacterBarrier: true),
+        extraLines: new[] { "+500 最大生命", "+500 最大护盾", "+20% 生命返还" }),
+    Ctx.Make("p3-regain-interval", chromatic, "装备", "武器1", localItem, "T1", w: wFire,
+        extraLines: new[] { "+500 最大生命", "+500 最大护盾", "+20% 生命返还" }),
+    Ctx.Make("p3-blur-dot", dotSkill, "装备", "武器1", localItem, "T1", w: wDot,
+        statuses: new StatusConfig(MonsterIgnited: true, MonsterTrauma: true, MonsterWithered: true, CharacterBlur: true),
+        calcMode: DamageCalcMode.Dot,
+        extraLines: new[]
+        {
+            "附加 100 - 100 基础点燃伤害", "附加 100 - 100 基础创伤伤害", "附加 100 - 100 基础凋零伤害",
+            "+100 每秒施加加剧值", "造成持续伤害时，收割 0.5 秒持续伤害",
+        }),
+    Ctx.Make("p3-enemy-count-dot", dotSkill, "装备", "武器1", localItem, "T1", w: wDot,
+        statuses: new StatusConfig(MonsterIgnited: true),
+        calcMode: DamageCalcMode.Dot, nearbyEnemyCount: 5,
+        extraLines: new[] { "附加 100 - 100 基础点燃伤害", "+100 每秒施加加剧值" }),
+    Ctx.Make("p3-barrier-dot", dotSkill, "装备", "武器1", localItem, "T1", w: wDot,
+        statuses: new StatusConfig(MonsterIgnited: true, CharacterBarrier: true),
+        calcMode: DamageCalcMode.Dot,
+        extraLines: new[] { "附加 100 - 100 基础点燃伤害", "+100 每秒施加加剧值" }),
+    Ctx.Make("p3-summon-conditional", summonSkill, "装备", "武器1", localItem, "T1", w: wPhys, bl: blessings4,
+        calcMode: DamageCalcMode.Summon, isLifeOrShieldAtLeastHalf: true, recentExcitationSkillCast: true,
+        extraLines: new[] { "+500 最大生命", "+500 最大护盾" }),
+    Ctx.Make("p3-summon-focus-stacks", fireMagus, "装备", "武器1", localItem, "T1", w: wPhys,
+        bl: new BlessingSnapshot(true, 8, false, 0, false, 0) { AutoFocusStacks = false },
+        calcMode: DamageCalcMode.Summon, extraLines: new[] { "+4 层聚能祝福层数上限" }),
+    Ctx.Make("p3-reap-per-blessing", dotSkill, "装备", "武器1", localItem, "T1", w: wDot, bl: blessings4,
+        calcMode: DamageCalcMode.Dot,
+        extraLines: new[] { "附加 100 - 100 基础点燃伤害", "+100 每秒施加加剧值" }),
+    Ctx.Make("p3-shield-not-full", meleeAttack, "装备", "武器1", localItem, "T1", w: wPhys, bl: blessings4,
+        isShieldNotFull: true),
 };
 
 // 标签技能等级：防护 / 激发 / 贯注 / 魔灵 / 灵药 / 战吼 / 哨卫 / 智械 / 被动（+N XX技能等级 类词缀）
@@ -468,7 +513,10 @@ sealed record Ctx(
     bool HasFortitude = false, int FortitudeStacks = 0,
     bool IsMoving = false, int SummonCount = 0, MagusSkillMode MagusMode = MagusSkillMode.Normal,
     SpellSkillMode SpellMode = SpellSkillMode.Normal,
-    bool BuildAuraGroups = false)
+    bool BuildAuraGroups = false,
+    bool IsLifeNotFull = false, bool IsManaNotFull = false, bool IsShieldNotFull = false,
+    bool IsSpellBurstCharging = false, bool RecentExcitationSkillCast = false,
+    bool IsLifeOrShieldAtLeastHalf = false, bool RecentCoreSkillCast = false, int NearbyEnemyCount = 1)
 {
     private static readonly JsonSerializerOptions Opt = new();
 
@@ -488,8 +536,11 @@ sealed record Ctx(
         bool hasFortitude = false, int fortitudeStacks = 0,
         bool isMoving = false, int summonCount = 0, MagusSkillMode magusMode = MagusSkillMode.Normal,
         SpellSkillMode spellMode = SpellSkillMode.Normal,
-        bool buildAuraGroups = false)
-        => new(name, sk, 20, row, w, ow, hero, bl, armor, res, mode, frost, para, paraStacks, lucky, superLucky, special, stationary, near, hasCurse, tab, badge, item, tier, supports, statuses, calcMode, extraLines, extraGroups, recentManaConsumed, sealedMana, sealedLife, hasBond, bondStacks, recentIntelligentConstructSkillCast, recentMagusSkillCast, elixirSkills, dominance, passiveSkills, hasFortitude, fortitudeStacks, isMoving, summonCount, magusMode, spellMode, buildAuraGroups);
+        bool buildAuraGroups = false,
+        bool isLifeNotFull = false, bool isManaNotFull = false, bool isShieldNotFull = false,
+        bool isSpellBurstCharging = false, bool recentExcitationSkillCast = false,
+        bool isLifeOrShieldAtLeastHalf = false, bool recentCoreSkillCast = false, int nearbyEnemyCount = 1)
+        => new(name, sk, 20, row, w, ow, hero, bl, armor, res, mode, frost, para, paraStacks, lucky, superLucky, special, stationary, near, hasCurse, tab, badge, item, tier, supports, statuses, calcMode, extraLines, extraGroups, recentManaConsumed, sealedMana, sealedLife, hasBond, bondStacks, recentIntelligentConstructSkillCast, recentMagusSkillCast, elixirSkills, dominance, passiveSkills, hasFortitude, fortitudeStacks, isMoving, summonCount, magusMode, spellMode, buildAuraGroups, isLifeNotFull, isManaNotFull, isShieldNotFull, isSpellBurstCharging, recentExcitationSkillCast, isLifeOrShieldAtLeastHalf, recentCoreSkillCast, nearbyEnemyCount);
 
     public string Compute(BuildAffixList list)
     {
@@ -569,7 +620,15 @@ sealed record Ctx(
             IsMoving: IsMoving,
             SummonCount: SummonCount,
             MagusSkillMode: MagusMode,
-            SpellSkillMode: SpellMode));
+            SpellSkillMode: SpellMode,
+            IsLifeNotFull: IsLifeNotFull,
+            IsManaNotFull: IsManaNotFull,
+            IsShieldNotFull: IsShieldNotFull,
+            IsSpellBurstCharging: IsSpellBurstCharging,
+            RecentExcitationSkillCast: RecentExcitationSkillCast,
+            IsLifeOrShieldAtLeastHalf: IsLifeOrShieldAtLeastHalf,
+            RecentCoreSkillCast: RecentCoreSkillCast,
+            NearbyEnemyCount: NearbyEnemyCount));
         return JsonSerializer.Serialize(new
         {
             R = r with { AffixList = BuildAffixList.Empty },

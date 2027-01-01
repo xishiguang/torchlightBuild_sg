@@ -1221,7 +1221,16 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 LayerStates: new LayerStateSnapshot(
                     _state.IsMeditationEnabled, _state.MeditationStacks,
                     _state.IsSovereigntyEnabled, _state.SovereigntyStacks,
-                    _state.IsCageEnabled, _state.CageStacks));
+                    _state.IsCageEnabled, _state.CageStacks),
+                // 条件类词缀开关（2027-01-02）
+                IsLifeNotFull: _state.IsLifeNotFull,
+                IsManaNotFull: _state.IsManaNotFull,
+                IsShieldNotFull: _state.IsShieldNotFull,
+                IsSpellBurstCharging: _state.IsSpellBurstCharging,
+                RecentExcitationSkillCast: _state.RecentExcitationSkillCast,
+                IsLifeOrShieldAtLeastHalf: _state.IsLifeOrShieldAtLeastHalf,
+                RecentCoreSkillCast: _state.RecentCoreSkillCast,
+                NearbyEnemyCount: _state.NearbyEnemyCount);
 
             // 3. 后台线程执行纯函数计算（不触碰 BuildState / Loadout 等可变对象），UI 线程保持响应
             CalculatorComputationResult result = await Task.Run(() => CalculatorComputation.Compute(input), cts.Token).ConfigureAwait(true);

@@ -126,7 +126,9 @@ public static class SummonDamageCalculator
         DamageLuckState? luck = null,
         MagusSkillMode magusMode = MagusSkillMode.Normal,
         int summonCount = 0,
-        bool hasBoots = false)
+        bool hasBoots = false,
+        bool isLifeOrShieldAtLeastHalf = false,
+        bool recentExcitationSkillCast = false)
     {
         if (selectedSkill is null || !SkillCalcModeRules.IsSummonOnly(selectedSkill.Id))
         {
@@ -170,13 +172,34 @@ public static class SummonDamageCalculator
         int countBonus = 0;
 
         AffixStatCalculator.SegmentItem[] segments = AffixStatCalculator.MaterializeSegments(list, blessings, traitEffects);
+        string summonCondition = string.Empty;
         foreach (AffixStatCalculator.SegmentItem item in segments)
         {
             foreach ((string rawClause, bool conditional) in SplitClauses(item.Segment))
             {
-                if (conditional) continue;
+                if (conditional)
+                {
+                    // 条件类召唤物词缀（2027-01-02）：按配置页开关 / 祝福层数严格判定，条件成立时按普通词缀文本继续解析。
+                    if (rawClause.Contains("召唤物", StringComparison.Ordinal)
+                        && TryApplyConditionalSummonClause(
+                            summonCondition, rawClause, item, def, blessings, isLifeOrShieldAtLeastHalf, recentExcitationSkillCast,
+                            extraDamageContribs, critValueContribs, critDamageContribs,
+                            ref damageExtraNormalPct, ref damageExtraFactor, ref critValuePct, ref critDamageBonusPct))
+                    {
+                        continue;
+                    }
+
+                    continue;
+                }
+
+                if (IsConditionClause(rawClause))
+                {
+                    summonCondition = rawClause;
+                }
+
                 string clause = rawClause;
-                if (!clause.Contains("召唤物", StringComparison.Ordinal)) continue;
+                // 「+(250-300) 魔灵暴击值」只含「魔灵」不含「召唤物」，同样进入召唤物解析（仅魔灵召唤物生效由下方标签判断）。
+                if (!clause.Contains("召唤物", StringComparison.Ordinal) && !clause.Contains("魔灵", StringComparison.Ordinal)) continue;
 
                 // 召唤物直接附加点伤（按召唤物伤害类型适配，计入召唤物基础点伤）
                 foreach (Match m in SummonAddedFlatRegex.Matches(clause))
@@ -912,6 +935,160 @@ public static class SummonDamageCalculator
                 }
             }
         }
+    }
+
+    // 「召唤物 +(220-250)% 暴击值和 130% 暴击伤害」（2027-01-02）：释放激发技能时生效。
+    private static readonly Regex SummonCritSetRegex = new(
+        @"召唤物\s*(?<sign>[+-])?\s*(?:\(\s*(?<vlo>\d+(?:\.\d+)?)\s*[-~–—]\s*(?<vhi>\d+(?:\.\d+)?)\s*\)|(?<vnum>\d+(?:\.\d+)?))\s*%\s*暴击值"
+        + @"(?:和\s*(?<sign2>[+-])?\s*(?:\(\s*(?<dlo>\d+(?:\.\d+)?)\s*[-~–—]\s*(?<dhi>\d+(?:\.\d+)?)\s*\)|(?<dnum>\d+(?:\.\d+)?))\s*%\s*暴击伤害)?",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    // 「至少拥有 (6-7) 层聚能祝福时」（2027-01-02）。
+    private static readonly Regex FocusStacksConditionRegex = new(
+        @"至少拥有\s*(?:\(\s*(?<lo>\d+(?:\.\d+)?)\s*[-~–—]\s*(?<hi>\d+(?:\.\d+)?)\s*\)|(?<num>\d+(?:\.\d+)?))\s*层聚能祝福",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    /// <summary>
+    /// 条件类召唤物词缀（2027-01-02 新增）：条件从句由调用方传入，开关 / 层数不满足时返回 false（不计入）；
+    /// 满足时按普通词缀文本解析并累加到对应累加器。
+    /// </summary>
+    private static bool TryApplyConditionalSummonClause(
+        string condition,
+        string clause,
+        AffixStatCalculator.SegmentItem item,
+        SummonMinionDefinition def,
+        BlessingSnapshot? blessings,
+        bool isLifeOrShieldAtLeastHalf,
+        bool recentExcitationSkillCast,
+        List<StatAffixContribution> extraDamageContribs,
+        List<StatAffixContribution> critValueContribs,
+        List<StatAffixContribution> critDamageContribs,
+        ref double damageExtraNormalPct,
+        ref double damageExtraFactor,
+        ref double critValuePct,
+        ref double critDamageBonusPct)
+    {
+        if (condition.Length == 0)
+        {
+            return false;
+        }
+
+        // 生命或护盾大于等于 50% 时，额外 +N% 召唤物伤害
+        if (condition.Contains("生命或护盾", StringComparison.Ordinal))
+        {
+            if (!isLifeOrShieldAtLeastHalf)
+            {
+                return false;
+            }
+
+            bool matched = false;
+            foreach (Regex rx in new[] { SummonDamageAfterRegex, SummonDamageAroundRegex })
+            {
+                foreach (Match m in rx.Matches(clause))
+                {
+                    if (m.Groups["construct"].Success && !def.Tags.Contains("智械", StringComparer.Ordinal)) continue;
+                    string type = m.Groups["type"].Success ? m.Groups["type"].Value : "";
+                    if (!TypeMatches(type, def)) continue;
+                    double v = MatchValue(m);
+                    if (v == 0) continue;
+                    extraDamageContribs.Add(AffixStatCalculator.CreateContribution(item, StatAffixContributionKind.Extra, v));
+                    damageExtraNormalPct += v;
+                    damageExtraFactor *= 1 + v / 100.0;
+                    matched = true;
+                }
+            }
+
+            return matched;
+        }
+
+        // 至少拥有 N 层聚能祝福时，额外 +N% 召唤物伤害
+        if (condition.Contains("聚能祝福", StringComparison.Ordinal))
+        {
+            double need = 0;
+            Match cm = FocusStacksConditionRegex.Match(condition);
+            if (cm.Success)
+            {
+                string token = cm.Groups["hi"].Success ? cm.Groups["hi"].Value : cm.Groups["num"].Value;
+                double.TryParse(token, NumberStyles.Float, CultureInfo.InvariantCulture, out need);
+            }
+
+            if (blessings is not { IsFocusEnabled: true } || blessings.FocusStacks < need)
+            {
+                return false;
+            }
+
+            bool matched = false;
+            foreach (Regex rx in new[] { SummonDamageAfterRegex, SummonDamageAroundRegex })
+            {
+                foreach (Match m in rx.Matches(clause))
+                {
+                    if (m.Groups["construct"].Success && !def.Tags.Contains("智械", StringComparer.Ordinal)) continue;
+                    string type = m.Groups["type"].Success ? m.Groups["type"].Value : "";
+                    if (!TypeMatches(type, def)) continue;
+                    double v = MatchValue(m);
+                    if (v == 0) continue;
+                    extraDamageContribs.Add(AffixStatCalculator.CreateContribution(item, StatAffixContributionKind.Extra, v));
+                    damageExtraNormalPct += v;
+                    damageExtraFactor *= 1 + v / 100.0;
+                    matched = true;
+                }
+            }
+
+            return matched;
+        }
+
+        // 释放激发技能时，召唤物 +N% 暴击值和 N% 暴击伤害
+        if (condition.Contains("激发", StringComparison.Ordinal))
+        {
+            if (!recentExcitationSkillCast)
+            {
+                return false;
+            }
+
+            bool matched = false;
+            foreach (Match m in SummonCritSetRegex.Matches(clause))
+            {
+                double cv = ReadAverage(m, "vlo", "vhi", "vnum");
+                if (m.Groups["sign"].Value == "-") cv = -cv;
+                if (cv != 0)
+                {
+                    critValueContribs.Add(AffixStatCalculator.CreateContribution(item, StatAffixContributionKind.Percent, cv));
+                    critValuePct += cv;
+                    matched = true;
+                }
+
+                if (m.Groups["dnum"].Success || m.Groups["dlo"].Success)
+                {
+                    double cd = ReadAverage(m, "dlo", "dhi", "dnum");
+                    if (m.Groups["sign2"].Value == "-") cd = -cd;
+                    if (cd != 0)
+                    {
+                        critDamageContribs.Add(AffixStatCalculator.CreateContribution(item, StatAffixContributionKind.Percent, cd));
+                        critDamageBonusPct += cd;
+                        matched = true;
+                    }
+                }
+            }
+
+            return matched;
+        }
+
+        return false;
+    }
+
+    private static double ReadAverage(Match m, string loGroup, string hiGroup, string numGroup)
+    {
+        if (m.Groups[numGroup].Success)
+        {
+            return ParseDouble(m.Groups[numGroup].Value);
+        }
+
+        if (m.Groups[loGroup].Success && m.Groups[hiGroup].Success)
+        {
+            return (ParseDouble(m.Groups[loGroup].Value) + ParseDouble(m.Groups[hiGroup].Value)) / 2.0;
+        }
+
+        return 0;
     }
 
     private static bool TypeMatches(string type, SummonMinionDefinition def)

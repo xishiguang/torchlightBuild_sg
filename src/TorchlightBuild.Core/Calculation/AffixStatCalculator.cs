@@ -692,7 +692,8 @@ public static class AffixStatCalculator
         bool isNearEnemy = true, bool isFrostbitten = false, int excitementStacks = 0,
         MovementAffixEffects? movement = null,
         BlockStats? block = null,
-        double swiftExtraSpeedPercent = 0)
+        double swiftExtraSpeedPercent = 0,
+        bool isShieldNotFull = false)
     {
         ArgumentNullException.ThrowIfNull(affixList);
 
@@ -700,6 +701,7 @@ public static class AffixStatCalculator
         SegmentItem[] segments = MaterializeSegments(affixList, blessings, traitEffects);
         bool frozen = isFrostbitten && CalcFrostbiteValueRow(segments).ResultValue >= GameConstants.FreezeThresholdFrostbiteValue;
         segments = FilterHitConditions(segments, isNearEnemy, frozen, excitementStacks, selectedSkill);
+        segments = AppendNonFullShieldSpeedSegments(segments, isShieldNotFull);
         TangleSnapshot tangle = TangleResolver.Resolve(affixList);
         List<StatAffixContribution> doubleChanceContribs = CollectDoubleDamageChance(segments, out double doubleRawSum);
         List<StatAffixContribution> taggedCooldownContribs = CollectTaggedCooldownRecovery(segments, selectedSkill);
@@ -5349,6 +5351,48 @@ public static class AffixStatCalculator
         return active.ToArray();
     }
 
+    // 「非满护盾时， +20% 攻击、施法和移动速度」（2027-01-02）：仅配置页勾选「护盾未满」时生效。
+    private static readonly Regex NonFullShieldSpeedRegex = new(
+        @"非满护盾时[，,]?\s*(?<outer>[+-])?\s*" + NumAlternation + @"\s*%\s*攻击、?施法和移动速度",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    /// <summary>
+    /// 条件速度词缀归一化（2027-01-02）：「非满护盾时，+N% 攻击、施法和移动速度」在勾选「护盾未满」时
+    /// 拆成三条普通词缀分别进入攻击速度 / 施法速度 / 移动速度行；未勾选则不产生任何分段。
+    /// </summary>
+    private static SegmentItem[] AppendNonFullShieldSpeedSegments(SegmentItem[] segments, bool isShieldNotFull)
+    {
+        if (!isShieldNotFull)
+        {
+            return segments;
+        }
+
+        List<SegmentItem>? extra = null;
+        foreach (SegmentItem item in segments)
+        {
+            if (!item.Segment.Contains("非满护盾时", StringComparison.Ordinal)) continue;
+            foreach (Match m in NonFullShieldSpeedRegex.Matches(item.Segment))
+            {
+                if (!TryGetSignedValue(item.Segment, m, out double value) || value == 0) continue;
+                string signed = (value > 0 ? "+" : string.Empty) + value.ToString("0.##", CultureInfo.InvariantCulture) + "% ";
+                extra ??= new List<SegmentItem>();
+                extra.Add(new SegmentItem { Group = item.Group, Line = item.Line, Segment = signed + "攻击速度", Mult = item.Mult, StackScale = item.StackScale });
+                extra.Add(new SegmentItem { Group = item.Group, Line = item.Line, Segment = signed + "施法速度", Mult = item.Mult, StackScale = item.StackScale });
+                extra.Add(new SegmentItem { Group = item.Group, Line = item.Line, Segment = signed + "移动速度", Mult = item.Mult, StackScale = item.StackScale });
+            }
+        }
+
+        if (extra is null)
+        {
+            return segments;
+        }
+
+        var merged = new List<SegmentItem>(segments.Length + extra.Count);
+        merged.AddRange(segments);
+        merged.AddRange(extra);
+        return merged.ToArray();
+    }
+
     /// <summary>一次把词缀列表拆成扁平分段数组并预计算天赋点数放大倍数，供全部计算行复用；勾选祝福时按层数判定条件并放大每层词缀。
     /// 「角色 · 英雄特性」分组由 <see cref="HeroTraitEffectBuilder"/> 专属解析，这里跳过其文本行，避免特性条件文本被通用正则当作常驻词缀。</summary>
     internal static SegmentItem[] MaterializeSegments(
@@ -5460,6 +5504,65 @@ public static class AffixStatCalculator
             "当前无额外附着词缀：默认怪物附身 1 个、激活纠缠数量为 1（点出奇幻莫测后变为 2，纠缠技能伤害翻倍）。",
             contributions,
             ActualValue: tangle.ActiveCount);
+    }
+
+    // 「+(70-80)% 连携终结技增幅」（项链 · 无相禅心，2027-01-01）：全技能增幅，与技能自带「该技能 +N% 连携终结技增幅」合计后作用于连携终结段。
+    private static readonly Regex ComboFinisherAmpPattern = new(
+        @"(?:(?<outer>[+-])\s*)?(?:\(\s*(?<lo>\d+(?:\.\d+)?)\s*[-~–—]\s*(?<hi>\d+(?:\.\d+)?)\s*\)|(?<num>\d+(?:\.\d+)?))\s*%\s*连携终结技增幅",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    /// <summary>「+N% 连携终结技增幅」词缀合计（区间取上限、天赋按点数放大；排除技能文本「该技能 +N% 连携终结技增幅」）。</summary>
+    public static double ResolveComboFinisherAmpPercent(
+        BuildAffixList list, BlessingSnapshot? blessings = null, HeroTraitEffects? traitEffects = null)
+    {
+        ArgumentNullException.ThrowIfNull(list);
+        double sum = 0;
+        foreach (SegmentItem item in MaterializeSegments(list, blessings, traitEffects))
+        {
+            string text = item.Segment;
+            if (!text.Contains("连携终结技增幅", StringComparison.Ordinal) || text.Contains("该技能", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            foreach (Match m in ComboFinisherAmpPattern.Matches(text))
+            {
+                double v = m.Groups["hi"].Success
+                    ? double.Parse(m.Groups["hi"].Value, NumberStyles.Float, CultureInfo.InvariantCulture)
+                    : double.Parse(m.Groups["num"].Value, NumberStyles.Float, CultureInfo.InvariantCulture);
+                if (m.Groups["outer"].Value == "-") v = -Math.Abs(v);
+                sum += v * item.Mult * item.StackScale;
+            }
+        }
+
+        return sum;
+    }
+
+    // 「额外施加 (4-5) 层麻痹」「额外施加 2 层麻痹」（2027-01-01）：在配置的麻痹层数上追加层数（最终仍按麻痹层数上限 10 封顶）。
+    private static readonly Regex ExtraParalysisStacksPattern = new(
+        @"额外施加\s*(?:\(\s*(?<lo>\d+(?:\.\d+)?)\s*[-~–—]\s*(?<hi>\d+(?:\.\d+)?)\s*\)|(?<num>\d+(?:\.\d+)?))\s*层麻痹",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    /// <summary>「额外施加 N 层麻痹」词缀合计层数（区间取上限、天赋按点数放大）。</summary>
+    public static int ResolveExtraParalysisStacks(
+        BuildAffixList list, BlessingSnapshot? blessings = null, HeroTraitEffects? traitEffects = null)
+    {
+        ArgumentNullException.ThrowIfNull(list);
+        double sum = 0;
+        foreach (SegmentItem item in MaterializeSegments(list, blessings, traitEffects))
+        {
+            string text = item.Segment;
+            if (!text.Contains("层麻痹", StringComparison.Ordinal)) continue;
+            foreach (Match m in ExtraParalysisStacksPattern.Matches(text))
+            {
+                double v = m.Groups["hi"].Success
+                    ? double.Parse(m.Groups["hi"].Value, NumberStyles.Float, CultureInfo.InvariantCulture)
+                    : double.Parse(m.Groups["num"].Value, NumberStyles.Float, CultureInfo.InvariantCulture);
+                sum += v * item.Mult * item.StackScale;
+            }
+        }
+
+        return (int)Math.Round(sum, MidpointRounding.AwayFromZero);
     }
 
     internal static StatAffixContribution CreateContribution(

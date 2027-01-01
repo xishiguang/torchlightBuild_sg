@@ -373,6 +373,14 @@ public sealed class BuildState : INotifyPropertyChanged
     private int _summonCount;
     private bool _recentIntelligentConstructSkillCast;
     private bool _recentMagusSkillCast;
+    private bool _isLifeNotFull;
+    private bool _isManaNotFull;
+    private bool _isShieldNotFull;
+    private bool _isSpellBurstCharging;
+    private bool _recentExcitationSkillCast;
+    private bool _isLifeOrShieldAtLeastHalf;
+    private bool _recentCoreSkillCast;
+    private int _nearbyEnemyCount = 1;
     private bool _hasDeflection;
     private int _deflectionStacks;
     private bool _hasFortitude;
@@ -935,6 +943,64 @@ public sealed class BuildState : INotifyPropertyChanged
     {
         get => _recentMagusSkillCast;
         set { if (Set(ref _recentMagusSkillCast, value)) OnConfigurationChanged(); }
+    }
+
+    // ==================== 条件类词缀开关（2027-01-02 新增，用户口径「新增配置项开关/层数」） ====================
+
+    /// <summary>配置项：生命值未满（默认不勾选；供「生命值未满时，每秒自然回复 N% 生命」等词缀使用）。</summary>
+    public bool IsLifeNotFull
+    {
+        get => _isLifeNotFull;
+        set { if (Set(ref _isLifeNotFull, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>配置项：魔力未满（默认不勾选；勾选时「非满魔时…」生效，「满魔时…」不生效；不勾选则视为满魔）。</summary>
+    public bool IsManaNotFull
+    {
+        get => _isManaNotFull;
+        set { if (Set(ref _isManaNotFull, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>配置项：护盾未满（默认不勾选；供「非满护盾时，+N% 攻击、施法和移动速度」等词缀使用）。</summary>
+    public bool IsShieldNotFull
+    {
+        get => _isShieldNotFull;
+        set { if (Set(ref _isShieldNotFull, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>配置项：法术迸发充能中（默认不勾选；供「法术迸发充能时，每秒自然回复 N% 生命 / 护盾」等词缀使用）。</summary>
+    public bool IsSpellBurstCharging
+    {
+        get => _isSpellBurstCharging;
+        set { if (Set(ref _isSpellBurstCharging, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>配置项：最近释放过激发技能（默认不勾选；供「释放激发技能时，召唤物 +N% 暴击值和 N% 暴击伤害」等词缀使用）。</summary>
+    public bool RecentExcitationSkillCast
+    {
+        get => _recentExcitationSkillCast;
+        set { if (Set(ref _recentExcitationSkillCast, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>配置项：生命或护盾大于等于 50%（默认不勾选；供「生命或护盾大于等于 50% 时，额外 +N% 召唤物伤害」等词缀使用）。</summary>
+    public bool IsLifeOrShieldAtLeastHalf
+    {
+        get => _isLifeOrShieldAtLeastHalf;
+        set { if (Set(ref _isLifeOrShieldAtLeastHalf, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>配置项：最近释放过核心技能（默认不勾选；未勾选时视为「最近未使用过核心技能」，供刎颈之刻等词缀使用）。</summary>
+    public bool RecentCoreSkillCast
+    {
+        get => _recentCoreSkillCast;
+        set { if (Set(ref _recentCoreSkillCast, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>配置项：周围敌人数量（默认 1；供「周围 20 米内每有一个敌人，+N% 加剧效果，上限 +N%」等词缀使用）。</summary>
+    public int NearbyEnemyCount
+    {
+        get => _nearbyEnemyCount;
+        set { if (Set(ref _nearbyEnemyCount, Math.Clamp(value, 0, 99))) OnConfigurationChanged(); }
     }
 
     // ==================== 英雄与英雄特性 ====================

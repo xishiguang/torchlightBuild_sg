@@ -114,7 +114,7 @@ public static class ComboSkillResolver
         @"该技能\s*\+?\s*(?<p>\d+(?:\.\d+)?)\s*%\s*连携终结技增幅",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
-    public static ComboSkillProfile Resolve(Skill? skill, int level, ComboSkillMode mode = ComboSkillMode.Average)
+    public static ComboSkillProfile Resolve(Skill? skill, int level, ComboSkillMode mode = ComboSkillMode.Average, double extraFinisherAmpPercent = 0)
     {
         if (skill is null || !SkillModeRules.IsComboSkill(skill))
         {
@@ -150,6 +150,12 @@ public static class ComboSkillResolver
         }
 
         double boostPercent = MatchDouble(FinisherBoost, text, "p");
+        if (extraFinisherAmpPercent > 0)
+        {
+            // 全技能「+N% 连携终结技增幅」词缀（如项链 · 无相禅心）与技能自带增幅在同一百分比池相加。
+            boostPercent += extraFinisherAmpPercent;
+        }
+
         if (boostPercent > 0)
         {
             finisher *= 1 + boostPercent / 100.0;
@@ -157,6 +163,7 @@ public static class ComboSkillResolver
 
         double average = (first + second + finisher) / 3.0;
         string note = $"连携{(mode == ComboSkillMode.Finisher ? "终结" : "平均")}：起手1 {Pct(first)} + 起手2 {Pct(second)} + 终结 {Pct(finisher)}"
+            + (extraFinisherAmpPercent > 0 ? $"（连携终结技增幅合计 +{boostPercent.ToString("0.##", CultureInfo.InvariantCulture)}%）" : string.Empty)
             + (mode == ComboSkillMode.Finisher ? $" → 终结段 {Pct(finisher)}" : $" → 三段平均 {Pct(average)}");
         return new ComboSkillProfile(average, finisher, note);
     }

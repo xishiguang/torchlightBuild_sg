@@ -165,8 +165,9 @@ public static class AdditionalStatCalculator
             }
             CollectFlatRange(item, ProjectileSplitCountRegex, projectileSplit, "抛射投射物分裂数量");
             if (isCoreSpellHit) CollectCoreSpellExtraCast(item, coreSpellExtraCast);
-            CollectFlatRange(item, GuideUpperRegex, guideUpper, "引导层数上限");
-            CollectFlatRange(item, GuideLowerRegex, guideLower, "引导层数下限");
+            // 「+N 引导上限 / 引导层数上限」两种写法都由 GuideUpperRegex 匹配，预筛只按「引导」判断。
+            CollectFlatRange(item, GuideUpperRegex, guideUpper, "引导层数上限", prefilter: "引导");
+            CollectFlatRange(item, GuideLowerRegex, guideLower, "引导层数下限", prefilter: "引导");
             CollectFlatRange(item, GroundChargeStackCapRegex, groundChargeStackCap, "地面蓄能层数上限");
 
             // 伤害转移至随机召唤物
@@ -340,10 +341,10 @@ public static class AdditionalStatCalculator
     }
 
     private static void CollectFlatRange(
-        AffixStatCalculator.SegmentItem item, Regex regex, List<StatAffixContribution> contribs, string label)
+        AffixStatCalculator.SegmentItem item, Regex regex, List<StatAffixContribution> contribs, string label, string? prefilter = null)
     {
         string segment = item.Segment;
-        if (!segment.Contains(label, StringComparison.Ordinal)) return;
+        if (!segment.Contains(prefilter ?? label, StringComparison.Ordinal)) return;
         foreach (Match m in regex.Matches(segment))
         {
             string raw = m.Groups["hi"].Success ? m.Groups["hi"].Value : m.Groups["num"].Value;

@@ -62,7 +62,15 @@ public sealed record CalculatorComputationInput(
     LayerStateSnapshot? LayerStates = null,
     ComboSkillMode ComboSkillMode = ComboSkillMode.Average,
     BreakSkillMode BreakSkillMode = BreakSkillMode.Normal,
-    SpellSkillMode SpellSkillMode = SpellSkillMode.Normal);
+    SpellSkillMode SpellSkillMode = SpellSkillMode.Normal,
+    bool IsLifeNotFull = false,
+    bool IsManaNotFull = false,
+    bool IsShieldNotFull = false,
+    bool IsSpellBurstCharging = false,
+    bool RecentExcitationSkillCast = false,
+    bool IsLifeOrShieldAtLeastHalf = false,
+    bool RecentCoreSkillCast = false,
+    int NearbyEnemyCount = 1);
 
 /// <summary>「计算」页一轮全量计算的纯结果包（不含任何 WPF 对象，可安全跨线程传递）。</summary>
 public sealed record CalculatorComputationResult(
@@ -143,7 +151,8 @@ public static class CalculatorComputation
         bool isBreakSkill = SkillModeRules.IsBreakSkill(modeSkill);
         bool isSpellSkill = SkillModeRules.IsSpellSkill(modeSkill);
         ComboSkillProfile comboProfile = isComboSkill
-            ? ComboSkillResolver.Resolve(modeSkill, selectedSkillLevel, input.ComboSkillMode)
+            ? ComboSkillResolver.Resolve(modeSkill, selectedSkillLevel, input.ComboSkillMode,
+                AffixStatCalculator.ResolveComboFinisherAmpPercent(list, blessings, traitEffects))
             : ComboSkillProfile.Neutral;
         BreakSkillProfile breakProfile = isBreakSkill
             ? BreakSkillResolver.Resolve(modeSkill, selectedSkillLevel, input.BreakSkillMode)
@@ -245,7 +254,8 @@ public static class CalculatorComputation
             statuses: statusConfig, hasCurseSource: hasCurseSource,
             isNearEnemy: input.IsNearEnemyCombat, isFrostbitten: input.IsMonsterFrostbitten,
             excitementStacks: input.ExcitementStacks, movement: movement,
-            block: block, swiftExtraSpeedPercent: swiftExtraSpeedPercent);
+            block: block, swiftExtraSpeedPercent: swiftExtraSpeedPercent,
+            isShieldNotFull: input.IsShieldNotFull);
         double finalStrength = stats.TryGetValue(CalcAffixStatRow.Strength, out StatAffixResult? strStat) ? strStat.ResultValue : input.Strength;
         double finalIntelligence = stats.TryGetValue(CalcAffixStatRow.Intelligence, out StatAffixResult? intStat0) ? intStat0.ResultValue : input.Intelligence;
         LifeCalculationResult life = LifeCalculator.Calculate(input.Level, list, traitEffects, finalStrength);
@@ -347,7 +357,9 @@ public static class CalculatorComputation
             supportAggravationPerSecond: supportDamage.AggravationPerSecond,
             supportAggravationEffectExtraFactor: supportDamage.AggravationEffectExtraFactor,
             supportAggravationContributions: supportDamage.AggravationContributions,
-            layerStates: layerStates);
+            layerStates: layerStates,
+            nearbyEnemyCount: input.NearbyEnemyCount,
+            hasBarrier: effectiveStatusConfig.CharacterBarrier);
 
         MonsterMitigationResult monster = MonsterMitigationCalculator.Calculate(
             list, input.MonsterArmor, input.MonsterResistancePercent, blessings,
@@ -374,7 +386,9 @@ public static class CalculatorComputation
                 blessings, traitEffects, input.HasBond, input.BondStacks, summonTakenFactor, input.Dominance,
                 input.RecentIntelligentConstructSkillCast, input.RecentMagusSkillCast, enemyStatusCount,
                 input.Weapon, luck, input.MagusSkillMode, input.SummonCount,
-                hasBoots: LegendaryAffixResolver.HasEquippedBoots(list));
+                hasBoots: LegendaryAffixResolver.HasEquippedBoots(list),
+                isLifeOrShieldAtLeastHalf: input.IsLifeOrShieldAtLeastHalf,
+                recentExcitationSkillCast: input.RecentExcitationSkillCast);
         }
 
         SurvivalValueResult survival = SurvivalValueCalculator.Calculate(
@@ -402,7 +416,13 @@ public static class CalculatorComputation
             list, unreservedLife, unreservedMana, shield.RoundedMaxShield,
             blessings, traitEffects, input.HeroTraits, elixirSkillsForRecovery, movement,
             skillEffectDurationNetPct: stats.TryGetValue(CalcAffixStatRow.SkillEffectDuration, out StatAffixResult? sedNetRow)
-                ? sedNetRow.ResultValue : 0);
+                ? sedNetRow.ResultValue : 0,
+            isComboSkill: isComboSkill,
+            isLifeNotFull: input.IsLifeNotFull,
+            isSpellBurstCharging: input.IsSpellBurstCharging,
+            isMoving: input.IsMoving,
+            recentCoreSkillCast: input.RecentCoreSkillCast,
+            statuses: statusConfig);
 
         // 负面状态免疫 / 百分比避免（计算页「免疫」分组 12 行）：仅展示，不参与生存与秒伤计算。
         // 「每有 1% 有效腐蚀抗性 → +1% 几率避免元素异常状态」使用当前有效腐蚀抗性折算。
@@ -499,7 +519,7 @@ public static class CalculatorComputation
             traitEffects,
             ParalysisSnapshot.Build(
                 input.IsMonsterParalyzed,
-                input.MonsterParalysisStacks,
+                input.MonsterParalysisStacks + AffixStatCalculator.ResolveExtraParalysisStacks(list, blessings, traitEffects),
                 100 + stats[CalcAffixStatRow.ParalysisEffect].ResultValue),
             skillLevels,
             phantoms,

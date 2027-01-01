@@ -296,7 +296,9 @@ public static class DotDamageCalculator
         double supportAggravationPerSecond = 0,
         double supportAggravationEffectExtraFactor = 1.0,
         IReadOnlyList<StatAffixContribution>? supportAggravationContributions = null,
-        LayerStateSnapshot? layerStates = null)
+        LayerStateSnapshot? layerStates = null,
+        int nearbyEnemyCount = 1,
+        bool hasBarrier = false)
     {
         ArgumentNullException.ThrowIfNull(list);
         ArgumentNullException.ThrowIfNull(stats);
@@ -480,6 +482,18 @@ public static class DotDamageCalculator
             CalcAffixStatRow.DotAggravationEffect, "加剧效果", segments, AggravationEffectRegex,
             "加剧效果", "加剧", out double aggravationNormalPct, out double aggravationEffectFactor,
             strength, intelligence, dexterity);
+        // 条件类加剧效果（2027-01-02）：周围敌人数量 / 迷踪每点迷踪值 → 计入加剧效果普通提高。
+        var conditionalAggravationContribs = new List<StatAffixContribution>();
+        double conditionalAggravationPct = 0;
+        CollectConditionalAggravation(
+            segments, isBlurActive, nearbyEnemyCount, conditionalAggravationContribs, ref conditionalAggravationPct);
+        if (conditionalAggravationContribs.Count > 0)
+        {
+            aggravationEffectRow = InjectPercentRow(aggravationEffectRow, conditionalAggravationPct, conditionalAggravationContribs);
+            aggravationNormalPct += conditionalAggravationPct;
+            aggravationEffectFactor = (100 + aggravationNormalPct) / 100.0 * aggravationEffectRow.ExtraFactor;
+        }
+
         rows[CalcAffixStatRow.DotAggravationEffect] = aggravationEffectRow;
 
         var aggravationContribs = new List<StatAffixContribution>();
@@ -623,6 +637,17 @@ public static class DotDamageCalculator
         StatAffixResult reapCooldownRow = BuildPercentRow(
             CalcAffixStatRow.DotReapCooldownRecovery, "收割冷却速度", segments, ReapCooldownRegex, "收割回复速度", "收割冷却速度",
             out _, out double reapCooldownFactor, strength, intelligence, dexterity);
+        // 条件类收割回复速度（2027-01-02）：「每拥有 1 层任意祝福，+N% 收割回复速度，上限 N 层」「收割回复速度固定为默认值的 N%」。
+        var conditionalReapContribs = new List<StatAffixContribution>();
+        double conditionalReapPct = 0;
+        double? reapFixedFactor = null;
+        CollectConditionalReapSpeed(segments, blessings, conditionalReapContribs, ref conditionalReapPct, ref reapFixedFactor);
+        if (conditionalReapContribs.Count > 0 || reapFixedFactor.HasValue)
+        {
+            reapCooldownRow = InjectPercentRow(reapCooldownRow, conditionalReapPct, conditionalReapContribs, reapFixedFactor);
+            reapCooldownFactor = (100 + reapCooldownRow.FlatTotal) / 100.0 * reapCooldownRow.ExtraFactor;
+        }
+
         rows[CalcAffixStatRow.DotReapCooldownRecovery] = reapCooldownRow;
 
         double reapCoefficient = baseReapSeconds * reapTimeFactor * reapCooldownFactor;
@@ -696,6 +721,12 @@ public static class DotDamageCalculator
             CollectDotDamageAffixes(
                 segments, strength, intelligence, dexterity,
                 dotNormalContribs, dotElementContribs, dotExtraContribs, elementDotNormalPct, out dotNormalPct);
+
+            // 条件类持续伤害（2027-01-02）：屏障状态下 +N% 持续伤害、迷踪每点迷踪值 → 持续伤害 / 额外持续伤害。
+            double conditionalDotPct = 0;
+            CollectConditionalDotDamage(
+                segments, isBlurActive, hasBarrier, dotNormalContribs, dotExtraContribs, ref conditionalDotPct);
+            dotNormalPct += conditionalDotPct;
         }
 
         double dotExtraFactor = 1.0;
@@ -1436,6 +1467,227 @@ public static class DotDamageCalculator
             active ? "当前词缀列表中暂无「额外 …% 持续伤害」词缀。"
                 : "当前非持续模式：持续伤害专属词缀仅在「计算模式」选择持续时生效。",
             contributions);
+    }
+
+    // ==================== 条件类词缀（2027-01-02 新增） ====================
+
+    private const string RangeA = @"(?:\(\s*(?<alo>\d+(?:\.\d+)?)\s*[-~–—]\s*(?<ahi>\d+(?:\.\d+)?)\s*\)|(?<anum>\d+(?:\.\d+)?))";
+    private const string RangeB = @"(?:\(\s*(?<blo>\d+(?:\.\d+)?)\s*[-~–—]\s*(?<bhi>\d+(?:\.\d+)?)\s*\)|(?<bnum>\d+(?:\.\d+)?))";
+
+    // 「周围 20 米内每有一个敌人，+(18–20)% 加剧效果，上限 +120%」
+    private static readonly Regex PerEnemyAggravationEffectRegex = new(
+        @"每有一个敌人，?\s*[+]?\s*" + RangeA + @"\s*%\s*加剧效果，?\s*上限\s*[+]?\s*" + RangeB + @"\s*%",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    // 「迷踪获得额外效果：每 1 点迷踪值，0.7% 加剧效果」
+    private static readonly Regex BlurPerPointAggravationEffectRegex = new(
+        @"每\s*1\s*点迷踪值，?\s*(?<val>\d+(?:\.\d+)?)\s*%\s*加剧效果",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    // 「迷踪获得额外效果：每 1 点迷踪值，额外 +1% 持续伤害」/「每 1 点迷踪值， +2.5% 持续伤害」
+    private static readonly Regex BlurPerPointDotDamageRegex = new(
+        @"每\s*1\s*点迷踪值，?\s*(?<extra>额外\s*)?[+]?\s*(?<val>\d+(?:\.\d+)?)\s*%\s*持续伤害",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    // 「当你处于屏障状态时， +(90-100)% 持续伤害」
+    private static readonly Regex BarrierDotDamageRegex = new(
+        @"当你处于屏障状态时，?\s*(?<extra>额外\s*)?[+]?\s*" + RangeA + @"\s*%\s*持续伤害",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    // 「每拥有 1 层任意祝福，+(30-35)% 收割回复速度，上限 12 层」
+    private static readonly Regex PerBlessingReapSpeedRegex = new(
+        @"每拥有\s*1\s*层任意祝福，?\s*[+]?\s*" + RangeA + @"\s*%\s*收割回复速度，?\s*上限\s*(?<cap>\d+)\s*层",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    // 「收割回复速度固定为默认值的 450%」
+    private static readonly Regex FixedReapSpeedRegex = new(
+        @"收割回复速度固定为默认值的\s*" + RangeA + @"\s*%",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    private static double ReadRange(Match m, string lo, string hi, string num)
+    {
+        if (m.Groups[num].Success)
+        {
+            return ParseDouble(m.Groups[num].Value);
+        }
+
+        if (m.Groups[lo].Success && m.Groups[hi].Success)
+        {
+            return (ParseDouble(m.Groups[lo].Value) + ParseDouble(m.Groups[hi].Value)) / 2.0;
+        }
+
+        return 0;
+    }
+
+    /// <summary>条件类加剧效果（2027-01-02）：周围敌人数量 / 迷踪每点迷踪值 → 计入加剧效果普通提高。</summary>
+    private static void CollectConditionalAggravation(
+        AffixStatCalculator.SegmentItem[] segments,
+        bool isBlurActive,
+        int nearbyEnemyCount,
+        List<StatAffixContribution> contribs,
+        ref double extraNormalPct)
+    {
+        foreach (AffixStatCalculator.SegmentItem item in segments)
+        {
+            foreach (string rawLine in item.Segment.Split('\n'))
+            {
+                if (rawLine.Contains("每有一个敌人", StringComparison.Ordinal))
+                {
+                    foreach (Match m in PerEnemyAggravationEffectRegex.Matches(rawLine))
+                    {
+                        double per = ReadRange(m, "alo", "ahi", "anum");
+                        double cap = ReadRange(m, "blo", "bhi", "bnum");
+                        int count = Math.Max(0, nearbyEnemyCount);
+                        double add = Math.Min(cap, count * per);
+                        if (add == 0) continue;
+                        extraNormalPct += add * item.Mult * item.StackScale;
+                        contribs.Add(AffixStatCalculator.CreateContribution(item, StatAffixContributionKind.Percent, add));
+                    }
+                }
+
+                if (isBlurActive
+                    && rawLine.Contains("迷踪", StringComparison.Ordinal)
+                    && rawLine.Contains("加剧效果", StringComparison.Ordinal))
+                {
+                    foreach (Match m in BlurPerPointAggravationEffectRegex.Matches(rawLine))
+                    {
+                        double add = ParseDouble(m.Groups["val"].Value) * GameConstants.BlurMaxPoints;
+                        if (add == 0) continue;
+                        extraNormalPct += add * item.Mult * item.StackScale;
+                        contribs.Add(AffixStatCalculator.CreateContribution(item, StatAffixContributionKind.Percent, add));
+                    }
+                }
+            }
+        }
+    }
+
+    /// <summary>条件类持续伤害（2027-01-02）：屏障状态下 +N% 持续伤害、迷踪每点迷踪值 → 持续伤害 / 额外持续伤害。</summary>
+    private static void CollectConditionalDotDamage(
+        AffixStatCalculator.SegmentItem[] segments,
+        bool isBlurActive,
+        bool hasBarrier,
+        List<StatAffixContribution> dotNormalContribs,
+        List<StatAffixContribution> dotExtraContribs,
+        ref double extraNormalPct)
+    {
+        foreach (AffixStatCalculator.SegmentItem item in segments)
+        {
+            foreach (string rawLine in item.Segment.Split('\n'))
+            {
+                if (hasBarrier && rawLine.Contains("当你处于屏障状态时", StringComparison.Ordinal))
+                {
+                    foreach (Match m in BarrierDotDamageRegex.Matches(rawLine))
+                    {
+                        double val = ReadRange(m, "alo", "ahi", "anum");
+                        if (val == 0) continue;
+                        if (m.Groups["extra"].Success)
+                        {
+                            dotExtraContribs.Add(AffixStatCalculator.CreateContribution(item, StatAffixContributionKind.Extra, val));
+                        }
+                        else
+                        {
+                            extraNormalPct += val * item.Mult * item.StackScale;
+                            dotNormalContribs.Add(AffixStatCalculator.CreateContribution(item, StatAffixContributionKind.Percent, val));
+                        }
+                    }
+                }
+
+                if (isBlurActive
+                    && rawLine.Contains("迷踪", StringComparison.Ordinal)
+                    && rawLine.Contains("持续伤害", StringComparison.Ordinal))
+                {
+                    foreach (Match m in BlurPerPointDotDamageRegex.Matches(rawLine))
+                    {
+                        double add = ParseDouble(m.Groups["val"].Value) * GameConstants.BlurMaxPoints;
+                        if (add == 0) continue;
+                        if (m.Groups["extra"].Success)
+                        {
+                            dotExtraContribs.Add(AffixStatCalculator.CreateContribution(item, StatAffixContributionKind.Extra, add));
+                        }
+                        else
+                        {
+                            extraNormalPct += add * item.Mult * item.StackScale;
+                            dotNormalContribs.Add(AffixStatCalculator.CreateContribution(item, StatAffixContributionKind.Percent, add));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// <summary>条件类收割回复速度（2027-01-02）：每层任意祝福 / 固定为默认值。</summary>
+    private static void CollectConditionalReapSpeed(
+        AffixStatCalculator.SegmentItem[] segments,
+        BlessingSnapshot? blessings,
+        List<StatAffixContribution> contribs,
+        ref double extraNormalPct,
+        ref double? fixedFactor)
+    {
+        int blessingStacks = 0;
+        if (blessings is { } b)
+        {
+            if (b.IsFocusEnabled) blessingStacks += Math.Max(0, b.FocusStacks);
+            if (b.IsTenacityEnabled) blessingStacks += Math.Max(0, b.TenacityStacks);
+            if (b.IsAgilityEnabled) blessingStacks += Math.Max(0, b.AgilityStacks);
+        }
+
+        foreach (AffixStatCalculator.SegmentItem item in segments)
+        {
+            foreach (string rawLine in item.Segment.Split('\n'))
+            {
+                if (rawLine.Contains("层任意祝福", StringComparison.Ordinal))
+                {
+                    foreach (Match m in PerBlessingReapSpeedRegex.Matches(rawLine))
+                    {
+                        double per = ReadRange(m, "alo", "ahi", "anum");
+                        int cap = int.TryParse(m.Groups["cap"].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedCap)
+                            ? parsedCap : 0;
+                        int stacks = Math.Min(blessingStacks, cap);
+                        if (stacks <= 0) continue;
+                        double add = per * stacks;
+                        extraNormalPct += add * item.Mult * item.StackScale;
+                        contribs.Add(AffixStatCalculator.CreateContribution(item, StatAffixContributionKind.Percent, add));
+                    }
+                }
+
+                if (rawLine.Contains("收割回复速度固定为默认值", StringComparison.Ordinal))
+                {
+                    Match fm = FixedReapSpeedRegex.Match(rawLine);
+                    if (fm.Success)
+                    {
+                        double fixedPercent = ReadRange(fm, "alo", "ahi", "anum");
+                        if (fixedPercent > 0)
+                        {
+                            fixedFactor = fixedPercent / 100.0;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// <summary>把条件类词缀折算的普通百分点 / 额外乘区并入既有百分比行（重算行值与明细）。</summary>
+    private static StatAffixResult InjectPercentRow(
+        StatAffixResult row,
+        double extraNormalPct,
+        IReadOnlyList<StatAffixContribution> extra,
+        double? overrideFactor = null)
+    {
+        double normal = row.FlatTotal + extraNormalPct;
+        double extraFactor = overrideFactor ?? row.ExtraFactor;
+        double actual = Math.Max(0, (100 + normal) * extraFactor);
+        double net = actual - 100;
+        var contribs = new List<StatAffixContribution>(row.Contributions);
+        contribs.AddRange(extra);
+        return row with
+        {
+            FlatTotal = normal,
+            ExtraFactor = extraFactor,
+            ResultValue = net,
+            PercentTotal = net,
+            ValueText = Signed(net) + "%",
+            Contributions = contribs,
+        };
     }
 
     private static StatAffixResult BuildPercentRow(

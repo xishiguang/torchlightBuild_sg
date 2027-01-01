@@ -41,6 +41,7 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
     private string _sealedLifeText = "0";
     private string _bondStacksText = "0";
     private string _summonCountText = "0";
+    private string _nearbyEnemyCountText = "1";
     private double _paralysisEffectNetPercent;
     private int _deflectionCap = GameConstants.DeflectionBaseMaxStacks;
     private int _fortitudeCap = GameConstants.FortitudeBaseMaxStacks;
@@ -103,6 +104,7 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         _sealedLifeText = FormatNumber(_state.SealedLife);
         _bondStacksText = _state.BondStacks.ToString(CultureInfo.InvariantCulture);
         _summonCountText = _state.SummonCount.ToString(CultureInfo.InvariantCulture);
+        _nearbyEnemyCountText = _state.NearbyEnemyCount.ToString(CultureInfo.InvariantCulture);
         RefreshLuckLock();
         RefreshStatusCaps();
         _state.PropertyChanged += OnStateChanged;
@@ -1285,6 +1287,73 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         set { if (_state.RecentMagusSkillCast != value) { _state.RecentMagusSkillCast = value; OnPropertyChanged(); } }
     }
 
+    // ==================== 条件类词缀开关（2027-01-02 新增） ====================
+
+    /// <summary>生命值未满：供「生命值未满时，每秒自然回复 N% 生命」等词缀使用。</summary>
+    public bool IsLifeNotFull
+    {
+        get => _state.IsLifeNotFull;
+        set { if (_state.IsLifeNotFull != value) { _state.IsLifeNotFull = value; OnPropertyChanged(); } }
+    }
+
+    /// <summary>魔力未满：勾选时「非满魔时…」生效，「满魔时…」不生效；不勾选视为满魔。</summary>
+    public bool IsManaNotFull
+    {
+        get => _state.IsManaNotFull;
+        set { if (_state.IsManaNotFull != value) { _state.IsManaNotFull = value; OnPropertyChanged(); } }
+    }
+
+    /// <summary>护盾未满：供「非满护盾时，+N% 攻击、施法和移动速度」等词缀使用。</summary>
+    public bool IsShieldNotFull
+    {
+        get => _state.IsShieldNotFull;
+        set { if (_state.IsShieldNotFull != value) { _state.IsShieldNotFull = value; OnPropertyChanged(); } }
+    }
+
+    /// <summary>法术迸发充能中：供「法术迸发充能时，每秒自然回复 N% 生命 / 护盾」等词缀使用。</summary>
+    public bool IsSpellBurstCharging
+    {
+        get => _state.IsSpellBurstCharging;
+        set { if (_state.IsSpellBurstCharging != value) { _state.IsSpellBurstCharging = value; OnPropertyChanged(); } }
+    }
+
+    /// <summary>最近释放过激发技能：供「释放激发技能时，召唤物 +N% 暴击值和 N% 暴击伤害」等词缀使用。</summary>
+    public bool RecentExcitationSkillCast
+    {
+        get => _state.RecentExcitationSkillCast;
+        set { if (_state.RecentExcitationSkillCast != value) { _state.RecentExcitationSkillCast = value; OnPropertyChanged(); } }
+    }
+
+    /// <summary>生命或护盾大于等于 50%：供「生命或护盾大于等于 50% 时，额外 +N% 召唤物伤害」等词缀使用。</summary>
+    public bool IsLifeOrShieldAtLeastHalf
+    {
+        get => _state.IsLifeOrShieldAtLeastHalf;
+        set { if (_state.IsLifeOrShieldAtLeastHalf != value) { _state.IsLifeOrShieldAtLeastHalf = value; OnPropertyChanged(); } }
+    }
+
+    /// <summary>最近释放过核心技能：不勾选视为「最近未使用过核心技能」（刎颈之刻等词缀）。</summary>
+    public bool RecentCoreSkillCast
+    {
+        get => _state.RecentCoreSkillCast;
+        set { if (_state.RecentCoreSkillCast != value) { _state.RecentCoreSkillCast = value; OnPropertyChanged(); } }
+    }
+
+    /// <summary>周围敌人数量：供「周围 20 米内每有一个敌人，+N% 加剧效果，上限 +N%」等词缀使用。</summary>
+    public string NearbyEnemyCountText
+    {
+        get => _nearbyEnemyCountText;
+        set
+        {
+            string text = value ?? string.Empty;
+            if (!SetProperty(ref _nearbyEnemyCountText, text)) return;
+            if (TryParseNonNegativeInt(text, out int n))
+            {
+                _state.NearbyEnemyCount = n;
+                OnPropertyChanged(nameof(NearbyEnemyCountText));
+            }
+        }
+    }
+
     public string BondStacksText
     {
         get => _bondStacksText;
@@ -1452,6 +1521,7 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         _sealedLifeText = FormatNumber(_state.SealedLife);
         _bondStacksText = _state.BondStacks.ToString(CultureInfo.InvariantCulture);
         _summonCountText = _state.SummonCount.ToString(CultureInfo.InvariantCulture);
+        _nearbyEnemyCountText = _state.NearbyEnemyCount.ToString(CultureInfo.InvariantCulture);
         OnPropertyChanged(nameof(FocusStacksText));
         OnPropertyChanged(nameof(TenacityStacksText));
         OnPropertyChanged(nameof(AgilityStacksText));
@@ -1468,6 +1538,7 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(SealedLifeText));
         OnPropertyChanged(nameof(BondStacksText));
         OnPropertyChanged(nameof(SummonCountText));
+        OnPropertyChanged(nameof(NearbyEnemyCountText));
     }
 
     public void Dispose()
@@ -1529,6 +1600,14 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(HasBond));
             OnPropertyChanged(nameof(RecentIntelligentConstructSkillCast));
             OnPropertyChanged(nameof(RecentMagusSkillCast));
+            OnPropertyChanged(nameof(IsLifeNotFull));
+            OnPropertyChanged(nameof(IsManaNotFull));
+            OnPropertyChanged(nameof(IsShieldNotFull));
+            OnPropertyChanged(nameof(IsSpellBurstCharging));
+            OnPropertyChanged(nameof(RecentExcitationSkillCast));
+            OnPropertyChanged(nameof(IsLifeOrShieldAtLeastHalf));
+            OnPropertyChanged(nameof(RecentCoreSkillCast));
+            OnPropertyChanged(nameof(NearbyEnemyCountText));
             NotifyMovementChanged();
             OnPropertyChanged(nameof(SpellBurstSummaryText));
             NotifyStatusFlagsChanged();

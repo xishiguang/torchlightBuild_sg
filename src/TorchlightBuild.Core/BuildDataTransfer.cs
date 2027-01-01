@@ -112,6 +112,14 @@ public static class BuildDataTransfer
             SummonCount = state.SummonCount,
             RecentMagusSkillCast = state.RecentMagusSkillCast,
             RecentIntelligentConstructSkillCast = state.RecentIntelligentConstructSkillCast,
+            IsLifeNotFull = state.IsLifeNotFull,
+            IsManaNotFull = state.IsManaNotFull,
+            IsShieldNotFull = state.IsShieldNotFull,
+            IsSpellBurstCharging = state.IsSpellBurstCharging,
+            RecentExcitationSkillCast = state.RecentExcitationSkillCast,
+            IsLifeOrShieldAtLeastHalf = state.IsLifeOrShieldAtLeastHalf,
+            RecentCoreSkillCast = state.RecentCoreSkillCast,
+            NearbyEnemyCount = state.NearbyEnemyCount,
         };
         foreach (MemoryState memory in state.Memories.All)
         {
@@ -996,6 +1004,15 @@ public static class BuildDataTransfer
         if (cfg.SummonCount.HasValue) state.SummonCount = cfg.SummonCount.Value;
         if (cfg.RecentMagusSkillCast.HasValue) state.RecentMagusSkillCast = cfg.RecentMagusSkillCast.Value;
         if (cfg.RecentIntelligentConstructSkillCast.HasValue) state.RecentIntelligentConstructSkillCast = cfg.RecentIntelligentConstructSkillCast.Value;
+        // 条件类词缀开关（2027-01-02）。
+        if (cfg.IsLifeNotFull.HasValue) state.IsLifeNotFull = cfg.IsLifeNotFull.Value;
+        if (cfg.IsManaNotFull.HasValue) state.IsManaNotFull = cfg.IsManaNotFull.Value;
+        if (cfg.IsShieldNotFull.HasValue) state.IsShieldNotFull = cfg.IsShieldNotFull.Value;
+        if (cfg.IsSpellBurstCharging.HasValue) state.IsSpellBurstCharging = cfg.IsSpellBurstCharging.Value;
+        if (cfg.RecentExcitationSkillCast.HasValue) state.RecentExcitationSkillCast = cfg.RecentExcitationSkillCast.Value;
+        if (cfg.IsLifeOrShieldAtLeastHalf.HasValue) state.IsLifeOrShieldAtLeastHalf = cfg.IsLifeOrShieldAtLeastHalf.Value;
+        if (cfg.RecentCoreSkillCast.HasValue) state.RecentCoreSkillCast = cfg.RecentCoreSkillCast.Value;
+        if (cfg.NearbyEnemyCount.HasValue) state.NearbyEnemyCount = cfg.NearbyEnemyCount.Value;
     }
 
     private static EquipmentInstance? CreateEquipmentInstance(
@@ -1486,6 +1503,30 @@ public sealed class ConfigurationSnapshot
 
     /// <summary>最近是否释放过智械技能。</summary>
     public bool? RecentIntelligentConstructSkillCast { get; set; }
+
+    /// <summary>生命值未满（2027-01-02 新增；条件类词缀开关）。</summary>
+    public bool? IsLifeNotFull { get; set; }
+
+    /// <summary>魔力未满（2027-01-02 新增；不勾选视为满魔）。</summary>
+    public bool? IsManaNotFull { get; set; }
+
+    /// <summary>护盾未满（2027-01-02 新增）。</summary>
+    public bool? IsShieldNotFull { get; set; }
+
+    /// <summary>法术迸发充能中（2027-01-02 新增）。</summary>
+    public bool? IsSpellBurstCharging { get; set; }
+
+    /// <summary>最近释放过激发技能（2027-01-02 新增）。</summary>
+    public bool? RecentExcitationSkillCast { get; set; }
+
+    /// <summary>生命或护盾大于等于 50%（2027-01-02 新增）。</summary>
+    public bool? IsLifeOrShieldAtLeastHalf { get; set; }
+
+    /// <summary>最近释放过核心技能（2027-01-02 新增；不勾选视为最近未使用）。</summary>
+    public bool? RecentCoreSkillCast { get; set; }
+
+    /// <summary>周围敌人数量（2027-01-02 新增）。</summary>
+    public int? NearbyEnemyCount { get; set; }
 }
 
 public sealed class CharacterSnapshot

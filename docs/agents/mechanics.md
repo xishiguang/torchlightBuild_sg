@@ -1102,3 +1102,12 @@
   - 迸发：速度改用配置页「每秒迸发触发次数」（`DpsResult.SpeedKind = "迸发频率"`、`SpeedContributions` 为单条说明，施法速度不再计入），元素额外乘区 × `法术迸发上限层数 × (1 + 迸发专有增伤%)`（层数或专有增伤为 0 时该乘区为 0），贡献 CustomLabel「法术迸发」；全局旧「法术迸发理论收益」（`SpellBurstCalculator.BuildGainContribution` 注入 `AffixStatCalculator` 的 ExtraDamageBonus / 五元素乘区）已删除，`AffixStatCalculator` 不再使用 `spellBurstTriggersPerSecond` 参数（保留仅兼容签名）。
 - **App（`CalculatorViewModel` / `CalculatorView.xaml`）**：`SkillModeOption` 扩展为五维度记录（`Mode / MagusMode / ComboMode / BreakMode / SpellMode`），`SkillModeOption.Build(projectile, magus, combo, break, spell)`：单维度返回该维度选项（显示名不变：1 个投射物 / 所有投射物、普通 / 强化 / 终极、平均 / 终结、普通 / 破击、普通 / 纠缠 / 迸发），多维度返回笛卡尔积组合（显示名用「 · 」连接，如「所有投射物 · 纠缠」「平均 · 迸发」「1 个投射物 · 破击」），0 维度返回空列表。`ApplySkillModeKind` 按所选技能刷新 `IsComboSkill / IsBreakSkill / IsSpellSkill` 与选项并收敛当前模式（不在新选项内则回到首项）；`ShowSkillModeSelector` = 任一维度适用且计算模式非增益（Buff 模式隐藏）。`CalculatorComputationInput` 透传三个模式；`BuildMergedDamageBonusResult` 的 `isTangleSkill` 改为法术技能且模式为纠缠或追迹冰矢时钟。配置页迸发频率说明与计算页「技能模式」下拉 ToolTip 同步更新。
 - **测试与验证**：新增 `tests/TorchlightBuild.Core.Tests/SkillModeTests.cs`（9 个测试方法 / 17 个用例：规则分类与显示名、连携 4 技能 Lv20 倍率表与绝对倍率替换、平均 / 终结 DPS 比、破击 6 技能倍率与普通增伤表、破击倍率与蓄能增伤 DPS、法术普通忽略纠缠 / 迸发词缀、法术纠缠生效且不计迸发、法术迸发速度 / 层数 × 专有乘区 / 施法速度不计入且不视为纠缠、非法术技能忽略模式）；`TangleSystemDamageTests` / `SpellBurstCalculatorTests` / `BenchmarkETests` 按新口径更新（模板主技能带「法术纠缠」辅助按 `SpellSkillMode.Tangle` 结算；删除旧迸发理论收益与辅助自动视为纠缠的断言）；`tools/affix_audit` 的 `Ctx` 新增 `SpellSkillMode` 并把 `p1-tangle-supported` 改为 `SpellSkillMode.Tangle`，审计维持 已实现 5150 / 未实现 222 / 无需实现 274。全量 **1268 项**测试通过，Release 0 警告 0 错误。
+
+## 69. 条件词缀配置开关与未实现词缀清理口径（2027-01-01）
+
+> 用户要求（原文）：「开始实现未实现词缀清单.md，拿不准的问我」；追问确认：条件类→「新增配置项开关/层数」；触发技能类→「统一登记『无需实现』」；英雄限定追忆复苏（16 条）→「限定特性的先留着」；非战斗机制类→「有些需要实现 有些不需要， 查一下计算页里使用了哪些词缀，使用到的实现」。
+
+- **配置项（配置页「条件」区块）**：7 个勾选（生命未满 `/` 魔力未满 `/` 护盾未满 `/` 法术迸发充能中 `/` 最近释放激发 `/` 生命或护盾≥50% `/` 最近释放核心）+ 「周围敌人数量」（0~99，默认 1）；均由 `BuildState` 保存、导出/导入快照与 `CalculatorComputationInput` 透传，未勾选（默认）时对应条件词缀不参与计算、审计与计算输出同空词缀基线。
+- **条件词缀判定口径**：祝福类复用 `BlessingSegmentEvaluator`（层数上限/阈值/每层放大/拥有即生效）；「已损生命/护盾回复」按 `RegainLostPoolRatio`（80%）折算；区间词缀统一取均值（召唤/持续伤害类）或上限（速度/冷缩类）；「每层任意祝福」计数 = 已勾选聚能 + 坚韧 + 灵动层数之和，超过上限层数截断；「每 1 点迷踪值」按 `BlurMaxPoints`（100）放大且需勾选迷踪状态。
+- **无需实现判定口径（`docs/词缀库/无需实现.json`，优先级最高）**：① 触发/替换技能（计算页不模拟触发技能）；② 事件触发（命中/击败/闪避/受击/消耗/濒危/叠层）；③ 非战斗（侵蚀、追忆槽位、资源数值）；④ 机制特效未建模；⑤ 「拥有 N 级技能」光环未接入；⑥ 计算页无对应指标；⑦ 技能栏位/槽位条件。**例外**：英雄限定追忆复苏 16 条留在未实现清单，不豁免也不实现。
+- **当前审计结果**：126 组上下文，已实现 5187 / 未实现 40 / 无需实现 419（合计 5646）；未实现 40 = 英雄限定 16 + 待后续 24。
