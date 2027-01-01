@@ -82,7 +82,7 @@ public static class GrantedSupportAffixResolver
             bool isTraitGroup = BuildAffixListBuilder.IsHeroTraitGroup(group);
             foreach (BuildAffixLine line in group.Lines)
             {
-                if (line.IsEmpty || string.IsNullOrWhiteSpace(line.Text))
+                if (line.IsEmpty || string.IsNullOrWhiteSpace(line.EffectiveCalculationText))
                 {
                     continue;
                 }
@@ -92,7 +92,7 @@ public static class GrantedSupportAffixResolver
                     continue;
                 }
 
-                texts.Add(line.Text);
+                texts.Add(line.EffectiveCalculationText);
             }
         }
 

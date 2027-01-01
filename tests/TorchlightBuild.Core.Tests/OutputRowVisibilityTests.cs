@@ -6,7 +6,7 @@ using Xunit;
 
 namespace TorchlightBuild.Core.Tests;
 
-/// <summary>校验计算页输出伤害行的显示过滤（技能类型 + 基础凋零/点燃/创伤词缀 + 显示无关属性开关）。</summary>
+/// <summary>校验计算页输出伤害行的辅助判定：技能类型识别与基础凋零/点燃/创伤词缀检测（所有行默认显示，不再有无关属性开关）。</summary>
 public class OutputRowVisibilityTests
 {
     private static BuildAffixList ListWith(params string[] texts)
@@ -46,28 +46,6 @@ public class OutputRowVisibilityTests
 
         SpecialDamagePresence summon = OutputRowVisibility.DetectSpecialDamage(ListWith("召唤物附加 100 - 120 基础创伤伤害"));
         Assert.Equal(SpecialDamagePresence.None, summon);
-    }
-
-    [Fact]
-    public void Damage_Row_Visibility_Follows_Skill_Type_And_Show_Irrelevant_Switch()
-    {
-        // 攻击技能：仅显示攻击伤害（不勾无关属性时）
-        Assert.True(OutputRowVisibility.ShouldShowAttackDamage(true, showIrrelevant: false));
-        Assert.False(OutputRowVisibility.ShouldShowSpellDamage(true, showIrrelevant: false));
-
-        // 法术技能：仅显示法术伤害
-        Assert.False(OutputRowVisibility.ShouldShowAttackDamage(false, showIrrelevant: false));
-        Assert.True(OutputRowVisibility.ShouldShowSpellDamage(false, showIrrelevant: false));
-
-        // 勾选无关属性后全部显示；未选技能时攻击/法术均显示
-        Assert.True(OutputRowVisibility.ShouldShowSpellDamage(true, showIrrelevant: true));
-        Assert.True(OutputRowVisibility.ShouldShowAttackDamage(false, showIrrelevant: true));
-        Assert.True(OutputRowVisibility.ShouldShowAttackDamage(null, showIrrelevant: false));
-        Assert.True(OutputRowVisibility.ShouldShowSpellDamage(null, showIrrelevant: false));
-
-        Assert.False(OutputRowVisibility.ShouldShowSpecialDamage(hasBaseDamage: false, showIrrelevant: false));
-        Assert.True(OutputRowVisibility.ShouldShowSpecialDamage(hasBaseDamage: false, showIrrelevant: true));
-        Assert.True(OutputRowVisibility.ShouldShowSpecialDamage(hasBaseDamage: true, showIrrelevant: false));
     }
 
     [Fact]

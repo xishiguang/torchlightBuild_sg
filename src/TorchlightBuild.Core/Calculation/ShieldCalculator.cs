@@ -120,6 +120,15 @@ public static class ShieldCalculator
         @"每\s*(?<step>\d+(?:\.\d+)?)\s*点智慧\s*[，,]?\s*\+?\s*(?<gain>\d+(?:\.\d+)?)\s*点?最大护盾",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
+    // 「[结界] 附加 13% 已封印魔力的护盾 / 附加 13% 已封印生命的护盾」（核心天赋「结界」与传奇装备同描述统一解析）。
+    private static readonly Regex SealedManaToShieldPattern = new(
+        @"附加\s*(?<pct>\d+(?:\.\d+)?)\s*%\s*已封印魔力的护盾",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+
+    private static readonly Regex SealedLifeToShieldPattern = new(
+        @"附加\s*(?<pct>\d+(?:\.\d+)?)\s*%\s*已封印生命的护盾",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+
     public static ShieldCalculationResult Calculate(
         int level, BuildAffixList affixList, HeroTraitEffects? traitEffects = null,
         double recentManaConsumed = 0, double sealedMana = 0, double sealedLife = 0, double intelligence = 0, double maxMana = 0,
@@ -144,13 +153,13 @@ public static class ShieldCalculator
 
             foreach (BuildAffixLine line in group.Lines)
             {
-                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.Text))
+                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.EffectiveCalculationText))
                 {
                     continue;
                 }
 
                 int multiplier = PointsMultiplier(line.TierBadge);
-                foreach (string rawSegment in line.Text.Split('\n'))
+                foreach (string rawSegment in line.EffectiveCalculationText.Split('\n'))
                 {
                     string segment = rawSegment.Trim();
                     if (segment.Length == 0)
@@ -253,9 +262,9 @@ public static class ShieldCalculator
                 if (BuildAffixListBuilder.IsHeroTraitGroup(group)) continue;
                 foreach (BuildAffixLine line in group.Lines)
                 {
-                    if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.Text)) continue;
+                    if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.EffectiveCalculationText)) continue;
                     int multiplier = PointsMultiplier(line.TierBadge);
-                    foreach (string raw in line.Text.Split('\n'))
+                    foreach (string raw in line.EffectiveCalculationText.Split('\n'))
                     {
                         foreach (Match m in ShieldPerIntelligencePattern.Matches(raw.Trim()))
                         {
@@ -281,11 +290,11 @@ public static class ShieldCalculator
                 if (BuildAffixListBuilder.IsHeroTraitGroup(group)) continue;
                 foreach (BuildAffixLine line in group.Lines)
                 {
-                    if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.Text)) continue;
-                    if (!line.Text.Contains("的护盾", StringComparison.Ordinal)) continue;
-                    if (line.Text.Contains("召唤物", StringComparison.Ordinal)) continue;
+                    if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.EffectiveCalculationText)) continue;
+                    if (!line.EffectiveCalculationText.Contains("的护盾", StringComparison.Ordinal)) continue;
+                    if (line.EffectiveCalculationText.Contains("召唤物", StringComparison.Ordinal)) continue;
                     int multiplier = PointsMultiplier(line.TierBadge);
-                    foreach (string raw in line.Text.Split('\n'))
+                    foreach (string raw in line.EffectiveCalculationText.Split('\n'))
                     {
                         foreach (Match m in ManaPercentShieldRegex.Matches(raw.Trim()))
                         {
@@ -324,8 +333,54 @@ public static class ShieldCalculator
             }
         }
 
-        // 核心天赋「结界」：附加 13% 已封印魔力的护盾 + 13% 已封印生命的护盾。
-        if (CoreTalentRules.HasCoreTalent(affixList, "结界"))
+        // 「[结界] 附加 N% 已封印魔力的护盾 / 附加 N% 已封印生命的护盾」：从词缀文本统一解析（核心天赋「结界」与传奇装备同描述共用口径）。
+        int sealedShieldParsed = 0;
+        foreach (BuildAffixGroup group in affixList.Groups)
+        {
+            if (BuildAffixListBuilder.IsHeroTraitGroup(group)) continue;
+            foreach (BuildAffixLine line in group.Lines)
+            {
+                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.EffectiveCalculationText)) continue;
+                foreach (string raw in line.EffectiveCalculationText.Split('\n'))
+                {
+                    string segment = raw.Trim();
+                    if (segment.Contains("已封印魔力的护盾", StringComparison.Ordinal) && sealedMana > 0)
+                    {
+                        foreach (Match m in SealedManaToShieldPattern.Matches(segment))
+                        {
+                            if (!double.TryParse(m.Groups["pct"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double pct) || pct <= 0) continue;
+                            double bonus = sealedMana * pct / 100.0;
+                            if (bonus <= 0) continue;
+                            sealedShieldParsed++;
+                            contributions.Add(new ShieldAffixContribution(
+                                group.SourceTab, group.ItemTitle, group.SourceBadge, line.SlotLabel, line.TierBadge,
+                                line.Name,
+                                $"附加 {pct:0.##}% 已封印魔力的护盾（{Num(sealedMana)} × {pct:0.##}% = {Num(bonus)}）",
+                                ShieldAffixKind.Flat, bonus, 1, "结界·已封印魔力"));
+                        }
+                    }
+
+                    if (segment.Contains("已封印生命的护盾", StringComparison.Ordinal) && sealedLife > 0)
+                    {
+                        foreach (Match m in SealedLifeToShieldPattern.Matches(segment))
+                        {
+                            if (!double.TryParse(m.Groups["pct"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double pct) || pct <= 0) continue;
+                            double bonus = sealedLife * pct / 100.0;
+                            if (bonus <= 0) continue;
+                            sealedShieldParsed++;
+                            contributions.Add(new ShieldAffixContribution(
+                                group.SourceTab, group.ItemTitle, group.SourceBadge, line.SlotLabel, line.TierBadge,
+                                line.Name,
+                                $"附加 {pct:0.##}% 已封印生命的护盾（{Num(sealedLife)} × {pct:0.##}% = {Num(bonus)}）",
+                                ShieldAffixKind.Flat, bonus, 1, "结界·已封印生命"));
+                        }
+                    }
+                }
+            }
+        }
+
+        // 兜底：核心天赋「结界」已选但词缀列表未带出文本（旧口径固定 13% 已封印魔力 / 生命）。
+        if (sealedShieldParsed == 0 && CoreTalentRules.HasCoreTalent(affixList, "结界"))
         {
             if (sealedMana > 0)
             {

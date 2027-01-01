@@ -1,4 +1,4 @@
-using TorchlightBuild.Core;
+﻿using TorchlightBuild.Core;
 using TorchlightBuild.Core.Calculation;
 using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Items;
@@ -246,9 +246,9 @@ public class RecoveryCalculatorTests
             list, computed.Life.RoundedMaxLife, computed.Mana.RoundedMaxMana, computed.Shield.RoundedMaxShield,
             blessings, HeroTraitEffectBuilder.Build(traits, BlessingSegmentEvaluator.ComputeCaps(list), blessings),
             traits, elixirSkills);
-        Assert.Equal("每秒生命回复", computed.StatResults[CalcAffixStatRow.LifeRegenPerSecond].Name);
-        Assert.Equal("每秒魔力回复", computed.StatResults[CalcAffixStatRow.ManaRegenPerSecond].Name);
-        Assert.Equal("每秒护盾回复", computed.StatResults[CalcAffixStatRow.ShieldRegenPerSecond].Name);
+        Assert.Equal("生命回复", computed.StatResults[CalcAffixStatRow.LifeRegenPerSecond].Name);
+        Assert.Equal("魔力回复", computed.StatResults[CalcAffixStatRow.ManaRegenPerSecond].Name);
+        Assert.Equal("护盾回复", computed.StatResults[CalcAffixStatRow.ShieldRegenPerSecond].Name);
         // 标准模板基线（命 1959 / 魔 510 / 盾 6289）：仅聚能祝福 0.4% 魔力自然回复与 20% 基础护盾充能生效
         Assert.Equal(0, computed.StatResults[CalcAffixStatRow.LifeRegenPerSecond].ResultValue, 6);
         Assert.Equal(17.965, computed.StatResults[CalcAffixStatRow.ManaRegenPerSecond].ResultValue, 6);

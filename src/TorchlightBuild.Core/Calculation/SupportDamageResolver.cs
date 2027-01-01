@@ -15,7 +15,10 @@ public sealed record SupportDamageResult(
     double ProjectileCountBonus,
     IReadOnlyList<StatAffixContribution> ProjectileCountContributions,
     IReadOnlyList<StatAffixContribution>? SpeedContributions = null,
-    IReadOnlyList<StatAffixContribution>? DotContributions = null)
+    IReadOnlyList<StatAffixContribution>? DotContributions = null,
+    double AggravationPerSecond = 0,
+    double AggravationEffectExtraFactor = 1.0,
+    IReadOnlyList<StatAffixContribution>? AggravationContributions = null)
 {
     public static SupportDamageResult Empty { get; } = CreateEmpty();
 
@@ -65,6 +68,16 @@ public static class SupportDamageResolver
         @"被辅助技能[^\n]*?(?<extra>额外\s*)?(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*%\s*持续伤害",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
+    // 催化剂辅助：「被辅助技能造成持续伤害时，对敌人施加 8 点加剧值，该效果冷却时间为 1 秒」→ 每秒施加 8 ÷ 1 = 8 点加剧值
+    private static readonly Regex SupportAggravationPerSecondRegex = new(
+        @"对敌人施加\s*(?<n>" + NumAlternation + @")\s*点加剧值[^\n]*?冷却时间为\s*(?<sec>\d+(?:\.\d+)?)\s*秒",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    // 催化剂辅助：「加剧对被辅助技能额外 +36% 效果」→ 额外加剧效果独立乘区
+    private static readonly Regex SupportAggravationEffectRegex = new(
+        @"加剧对被辅助技能\s*(?<extra>额外\s*)?(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*%\s*效果",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
     public static SupportDamageResult Resolve(
         IReadOnlyList<(Skill Support, int Level)>? supports,
         Skill? selectedSkill,
@@ -111,6 +124,9 @@ public static class SupportDamageResolver
         var projectileContribs = new List<StatAffixContribution>();
         var speedContribs = new List<StatAffixContribution>();
         var dotContribs = new List<StatAffixContribution>();
+        var aggravationContribs = new List<StatAffixContribution>();
+        double aggravationPerSecond = 0;
+        double aggravationEffectExtraFactor = 1.0;
 
         foreach (EffectiveSupport entry in supports)
         {
@@ -232,6 +248,33 @@ public static class SupportDamageResolver
                     dotContribs.Add(MakeContribution(dotExtra ? StatAffixContributionKind.Extra : StatAffixContributionKind.Percent, dotValue));
                 }
 
+                // 辅助技能提供的加剧值 / 加剧效果（如催化剂辅助「对敌人施加 8 点加剧值，冷却 1 秒」「加剧对被辅助技能额外 +36% 效果」）
+                foreach (Match am in SupportAggravationPerSecondRegex.Matches(line))
+                {
+                    string nText = am.Groups["hi"].Success ? am.Groups["hi"].Value : am.Groups["num"].Value;
+                    if (!double.TryParse(nText, NumberStyles.Float, CultureInfo.InvariantCulture, out double points)
+                        || !double.TryParse(am.Groups["sec"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double seconds)
+                        || points <= 0 || seconds <= 0)
+                    {
+                        continue;
+                    }
+
+                    double rate = points / seconds * coverage;
+                    aggravationPerSecond += rate;
+                    aggravationContribs.Add(MakeContribution(StatAffixContributionKind.Flat, rate));
+                }
+
+                foreach (Match em in SupportAggravationEffectRegex.Matches(line))
+                {
+                    string numText = em.Groups["hi"].Success ? em.Groups["hi"].Value : em.Groups["num"].Value;
+                    if (!double.TryParse(numText, NumberStyles.Float, CultureInfo.InvariantCulture, out double aggravationPct)) continue;
+                    if (em.Groups["outer"].Value == "-" && aggravationPct > 0) aggravationPct = -aggravationPct;
+                    aggravationPct *= coverage;
+                    if (aggravationPct == 0) continue;
+                    aggravationEffectExtraFactor *= Math.Max(0, 1 + aggravationPct / 100.0);
+                    aggravationContribs.Add(MakeContribution(StatAffixContributionKind.Extra, aggravationPct));
+                }
+
                 if (line.Contains("投射物数量", StringComparison.Ordinal)
                     && line.Contains("被辅助技能", StringComparison.Ordinal)
                     && !line.Contains("穿透", StringComparison.Ordinal)
@@ -265,7 +308,7 @@ public static class SupportDamageResolver
 
         return new SupportDamageResult(
             extraFactors, factorsReadOnly, normalPercents, normalReadOnly, projectileCountBonus, projectileContribs,
-            speedContribs, dotContribs);
+            speedContribs, dotContribs, aggravationPerSecond, aggravationEffectExtraFactor, aggravationContribs);
     }
 
     /// <summary>

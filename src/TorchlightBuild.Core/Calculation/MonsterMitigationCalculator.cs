@@ -49,9 +49,24 @@ public static class MonsterMitigationCalculator
         @"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*%\s*(?<label>元素和腐蚀抗性穿透|元素抗性穿透|元素穿透|火焰抗性穿透|火焰穿透|冰冷抗性穿透|冰冷穿透|冰霜穿透|闪电抗性穿透|闪电穿透|腐蚀抗性穿透|腐蚀穿透|护甲减伤穿透)(?![\u4e00-\u9fff])",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
-    /// <summary>「12 米内敌人元素抗性 +(10-15)%」等直接提高敌人抗性的词缀。</summary>
+    /// <summary>「12 米内敌人元素抗性 +(10-15)%」「敌人所有抗性 +N%」等直接改写敌人抗性的词缀。</summary>
     private static readonly Regex EnemyResistanceBonusRegex = new(
-        @"敌人(?<label>元素和腐蚀|元素|火焰|冰冷|冰霜|闪电|腐蚀)抗性\s*(?<sign>[+-])?\s*" + NumAlternation + @"\s*%",
+        @"敌人(?<label>元素和腐蚀|元素|火焰|冰冷|冰霜|闪电|腐蚀|所有)抗性\s*(?<sign>[+-])?\s*" + NumAlternation + @"\s*%",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    /// <summary>「敌人加剧值达到上限时，-10% 所有抗性」：默认敌人加剧值满，按减少所有元素抗性计入（负值放大承伤）。</summary>
+    private static readonly Regex EnemyAllResistancePenaltyRegex = new(
+        @"敌人加剧值达到上限时\s*[，,]\s*(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*%\s*所有抗性",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    /// <summary>「被点燃的敌人额外提高 N% 火焰抗性」（2027-01-01）：敌人被点燃时提高其火焰抗性。</summary>
+    private static readonly Regex IgnitedEnemyFireResistanceRegex = new(
+        @"被点燃的敌人额外提高\s*(?<outer>[+-])?\s*" + NumAlternation + @"\s*%\s*火焰抗性",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    /// <summary>「轰炸技能击中时，使敌人 -N% 元素抗性，上限 K 层，持续 S 秒」（2027-01-01）：持有时默认满层。</summary>
+    private static readonly Regex BombardElementResistanceRegex = new(
+        @"轰炸技能击中时[，,]\s*使敌人\s*(?<sign>[+-])?\s*(?<num>\d+(?:\.\d+)?)\s*%\s*元素抗性[，,]\s*上限\s*(?<cap>(?:\(\s*(?<capLo>\d+)\s*[-~–—]\s*(?<capHi>\d+)\s*\)|(?<capNum>\d+)))\s*层",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     private static readonly Regex PenBeforePercentPattern = new(
@@ -61,7 +76,8 @@ public static class MonsterMitigationCalculator
     private static readonly char[] ClauseSeparators = { '，', ',', '；', ';', '\n' };
 
     public static MonsterMitigationResult Calculate(
-        BuildAffixList list, double monsterArmor, double monsterResistancePercent, BlessingSnapshot? blessings = null, bool summonMode = false)
+        BuildAffixList list, double monsterArmor, double monsterResistancePercent, BlessingSnapshot? blessings = null, bool summonMode = false,
+        StatusConfig? statuses = null, bool isBombardSkill = false)
     {
         ArgumentNullException.ThrowIfNull(list);
 
@@ -88,13 +104,13 @@ public static class MonsterMitigationCalculator
 
             foreach (BuildAffixLine line in group.Lines)
             {
-                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.Text) || !line.Text.Contains("穿透", StringComparison.Ordinal))
+                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.EffectiveCalculationText) || !line.EffectiveCalculationText.Contains("穿透", StringComparison.Ordinal))
                 {
                     continue;
                 }
 
                 int points = PointsMultiplier(line.TierBadge);
-                foreach (string rawLine in line.Text.Split('\n'))
+                foreach (string rawLine in line.EffectiveCalculationText.Split('\n'))
                 {
                     string segment = rawLine.Trim();
                     if (!segment.Contains('%') || !segment.Contains("穿透", StringComparison.Ordinal))
@@ -173,10 +189,10 @@ public static class MonsterMitigationCalculator
             if (BuildAffixListBuilder.IsHeroTraitGroup(group)) continue;
             foreach (BuildAffixLine line in group.Lines)
             {
-                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.Text)
-                    || !line.Text.Contains("敌人", StringComparison.Ordinal) || !line.Text.Contains("抗性", StringComparison.Ordinal)) continue;
+                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.EffectiveCalculationText)
+                    || !line.EffectiveCalculationText.Contains("敌人", StringComparison.Ordinal) || !line.EffectiveCalculationText.Contains("抗性", StringComparison.Ordinal)) continue;
                 int mult = PointsMultiplier(line.TierBadge);
-                foreach (string rawLine in line.Text.Split('\n'))
+                foreach (string rawLine in line.EffectiveCalculationText.Split('\n'))
                 {
                     foreach (Match m in EnemyResistanceBonusRegex.Matches(rawLine.Trim()))
                     {
@@ -188,7 +204,76 @@ public static class MonsterMitigationCalculator
                             enemyResBonus[idx] += val * mult;
                         }
                     }
+
+                    // 「敌人加剧值达到上限时，-N% 所有抗性」：默认敌人加剧值已满，减少所有元素抗性（负值 → 降低抗性，放大承伤）。
+                    if (rawLine.Contains("敌人加剧值达到上限时", StringComparison.Ordinal))
+                    {
+                        foreach (Match m in EnemyAllResistancePenaltyRegex.Matches(rawLine.Trim()))
+                        {
+                            if (!TryReadPercentValue(rawLine.Trim(), m, out double val)) continue;
+                            foreach (int idx in TargetsForLabel("所有"))
+                            {
+                                enemyResBonus[idx] += val * mult;
+                            }
+                        }
+                    }
+
+                    // 「被点燃的敌人额外提高 N% 火焰抗性」（2027-01-01）：敌人被点燃时提高其火焰抗性（正值为提高抗性 → 降低承伤）。
+                    if (statuses?.MonsterIgnited == true && rawLine.Contains("被点燃的敌人", StringComparison.Ordinal))
+                    {
+                        foreach (Match m in IgnitedEnemyFireResistanceRegex.Matches(rawLine.Trim()))
+                        {
+                            if (!TryReadPercentValue(rawLine.Trim(), m, out double val)) continue;
+                            val = Math.Abs(val);
+                            enemyResBonus[BasicFlatElements.Fire] += val * mult;
+                        }
+                    }
+
+                    // 「轰炸技能击中时，使敌人 -N% 元素抗性，上限 K 层，持续 S 秒」（2027-01-01）：仅所选技能带「轰炸」标签时生效，持有时默认满层（K 层）。
+                    if (isBombardSkill && rawLine.Contains("轰炸技能击中时", StringComparison.Ordinal))
+                    {
+                        foreach (Match m in BombardElementResistanceRegex.Matches(rawLine.Trim()))
+                        {
+                            double per = double.Parse(m.Groups["num"].Value, NumberStyles.Float, CultureInfo.InvariantCulture);
+                            if (m.Groups["sign"].Value == "-") per = -per;
+                            double cap = m.Groups["capHi"].Success
+                                ? double.Parse(m.Groups["capHi"].Value, NumberStyles.Float, CultureInfo.InvariantCulture)
+                                : m.Groups["capNum"].Success
+                                    ? double.Parse(m.Groups["capNum"].Value, NumberStyles.Float, CultureInfo.InvariantCulture)
+                                    : double.Parse(m.Groups["capLo"].Value, NumberStyles.Float, CultureInfo.InvariantCulture);
+                            double total = per * cap * mult;
+                            foreach (int idx in TargetsForLabel("元素"))
+                            {
+                                enemyResBonus[idx] += total;
+                            }
+                        }
+                    }
                 }
+            }
+        }
+
+        // 「击中时，施加火焰渗透 / 施加的点燃替换为烧灼」（2027-01-01）：实际效果为被点燃的敌人抗性 -30%。
+        bool hasFireInfiltrationAffix = false;
+        foreach (BuildAffixGroup group in list.Groups)
+        {
+            if (BuildAffixListBuilder.IsHeroTraitGroup(group)) continue;
+            foreach (BuildAffixLine line in group.Lines)
+            {
+                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.EffectiveCalculationText)) continue;
+                if (line.EffectiveCalculationText.Contains("施加火焰渗透", StringComparison.Ordinal)
+                    || line.EffectiveCalculationText.Contains("施加的点燃替换为烧灼", StringComparison.Ordinal))
+                {
+                    hasFireInfiltrationAffix = true;
+                    break;
+                }
+            }
+            if (hasFireInfiltrationAffix) break;
+        }
+        if (hasFireInfiltrationAffix && statuses?.MonsterIgnited == true)
+        {
+            foreach (int idx in TargetsForLabel("所有"))
+            {
+                enemyResBonus[idx] -= 30.0;
             }
         }
 
@@ -225,6 +310,7 @@ public static class MonsterMitigationCalculator
         {
             case "元素和腐蚀抗性穿透":
             case "元素和腐蚀":
+            case "所有":
                 return new[] { BasicFlatElements.Fire, BasicFlatElements.Cold, BasicFlatElements.Lightning, BasicFlatElements.Erosion };
             case "元素抗性穿透":
             case "元素穿透":

@@ -65,7 +65,8 @@ public class OtherCalculationRowsTests
 
         Assert.Equal("0%", One(CalcAffixStatRow.AuraEffect, list).ValueText);
         Assert.Equal("0%", One(CalcAffixStatRow.ManaSealCompensation, list).ValueText);
-        Assert.Equal("0%", One(CalcAffixStatRow.SkillEffectDuration, list).ValueText);
+        // 2027-01-01：「地面技能持续时间」与「技能效果持续时间」加算，因此 +30% 地面技能持续时间计入该行
+        Assert.Equal("30%", One(CalcAffixStatRow.SkillEffectDuration, list).ValueText);
         Assert.Equal("0%", One(CalcAffixStatRow.CooldownRecoverySpeed, list).ValueText);
         Assert.Empty(One(CalcAffixStatRow.CooldownRecoverySpeed, list).Contributions);
     }

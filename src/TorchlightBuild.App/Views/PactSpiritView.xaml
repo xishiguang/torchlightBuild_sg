@@ -456,30 +456,33 @@
                         Command="{Binding DataContext.ConfirmBattlePickerCommand, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
                         HorizontalAlignment="Left" Margin="0,12,0,0" />
 
-                <Border Height="1" Background="{StaticResource Brush.Border}" Margin="0,14,0,12" />
+                <Border Height="1" Background="{StaticResource Brush.Border}" Margin="0,14,0,10" />
 
-                <TextBlock Text="{Binding EnhancementHeader}" FontSize="12.5" FontWeight="SemiBold"
-                           Foreground="{StaticResource Brush.AccentBright}" />
-                <ItemsControl ItemsSource="{Binding EnhancementModifiers}" Margin="0,6,0,0">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Grid Margin="0,0,0,5">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <Path Data="{StaticResource Icon.Diamond}" Width="7" Height="7" Stretch="Uniform"
-                                      Fill="{StaticResource Brush.Accent}" VerticalAlignment="Top" Margin="1,5,9,0" />
-                                <TextBlock Grid.Column="1" Text="{Binding}" FontSize="12"
-                                           Foreground="{StaticResource Brush.TextPrimary}" TextWrapping="Wrap" />
-                            </Grid>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="等级" FontSize="12.5" FontWeight="SemiBold"
+                               Foreground="{StaticResource Brush.AccentBright}" VerticalAlignment="Center" />
+                    <ItemsControl ItemsSource="{Binding DataContext.BattleLevelOptions, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                                  Margin="10,0,0,0">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Content="{Binding Label}" Style="{StaticResource PactFilterPillStyle}"
+                                        AutomationProperties.Name="{Binding Label}"
+                                        Command="{Binding SelectCommand}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
 
-                <TextBlock Text="升阶奖励" FontSize="12.5" FontWeight="SemiBold"
-                           Foreground="{StaticResource Brush.AccentBright}" Margin="0,10,0,0" />
-                <ItemsControl ItemsSource="{Binding AscensionRewards}" Margin="0,6,0,0">
+                <TextBlock Text="{Binding DataContext.SelectedBattleLevelHeader, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                           FontSize="12.5" FontWeight="SemiBold"
+                           Foreground="{StaticResource Brush.AccentBright}" Margin="0,8,0,0" />
+                <ItemsControl ItemsSource="{Binding DataContext.SelectedBattleLevelLines, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                              Margin="0,6,0,0">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <Grid Margin="0,0,0,5">
@@ -666,7 +669,6 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <!-- ============ 页头 ============ -->
@@ -697,26 +699,8 @@
             </StackPanel>
         </Grid>
 
-        <!-- ============ 子页签 ============ -->
-        <Border Grid.Row="1" Style="{StaticResource CardStyle}" Padding="8,7" Margin="0,0,0,12">
-            <ItemsControl ItemsSource="{Binding SubTabs}">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <WrapPanel Orientation="Horizontal" />
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <Button Content="{Binding Label}" Style="{StaticResource PactSubTabStyle}"
-                                AutomationProperties.Name="{Binding Label}"
-                                Command="{Binding SelectCommand}" />
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-        </Border>
-
         <!-- ============ 契约板页面（整合战斗契灵 + 命运 + 节点 + 统计） ============ -->
-        <Grid Grid.Row="2" Visibility="{Binding IsBoardTab, Converter={StaticResource BoolToVisibility}}">
+        <Grid Grid.Row="1">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -1399,56 +1383,6 @@
                     </Grid>
                 </Border>
             </Grid>
-        </Grid>
-
-        <!-- ============ 掉落契灵（仅数据） ============ -->
-        <Grid Grid.Row="2" Visibility="{Binding IsDropTab, Converter={StaticResource BoolToVisibility}}">
-            <Border Style="{StaticResource CardStyle}" Padding="14">
-                <Grid Height="560">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
-                    <Grid Grid.Row="0" Margin="0,0,0,8">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="搜索" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}"
-                                       VerticalAlignment="Center" Margin="0,0,8,0" />
-                            <TextBox x:Name="DropSearchBox" Width="260" Height="30"
-                                     Style="{StaticResource PactInputBoxStyle}"
-                                     Text="{Binding DropQuery, UpdateSourceTrigger=PropertyChanged}"
-                                     ToolTip="按名称 / 稀有度 / 概述 / 词条 / id 搜索，空格分隔多词需全部命中" />
-                        </StackPanel>
-                        <TextBlock Text="{Binding DropResultText}" FontSize="11.5" Foreground="{StaticResource Brush.Teal}"
-                                   HorizontalAlignment="Right" VerticalAlignment="Center" />
-                    </Grid>
-                    <ItemsControl Grid.Row="1" ItemsSource="{Binding DropFilters}" Margin="0,0,0,4">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <WrapPanel Orientation="Horizontal" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Button Content="{Binding Label}" Style="{StaticResource PactFilterPillStyle}"
-                                        AutomationProperties.Name="{Binding Label}"
-                                        Command="{Binding SelectCommand}" />
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <ListBox Grid.Row="2" ItemsSource="{Binding DropCatalog}"
-                             ItemContainerStyle="{StaticResource PactCatalogRowStyle}"
-                             ItemTemplate="{StaticResource PactDropCatalogItemTemplate}"
-                             Background="Transparent" BorderThickness="0"
-                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                             ScrollViewer.CanContentScroll="True"
-                             VirtualizingStackPanel.IsVirtualizing="True"
-                             VirtualizingStackPanel.VirtualizationMode="Recycling"
-                             VirtualizingStackPanel.ScrollUnit="Pixel"
-                             VirtualizingStackPanel.CacheLengthUnit="Page"
-                             VirtualizingStackPanel.CacheLength="1,1" />
-                </Grid>
-            </Border>
         </Grid>
 
     </Grid>

@@ -42,6 +42,16 @@ public static class SpellBurstCalculator
         @"(?:\+|＋)?\s*" + NumAlternation + @"\s*%\s*法术迸发充能速度(?![\u4e00-\u9fff])",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
+    /// <summary>
+    /// 「每 +(30-40)% 法术迸发充能速度，法术迸发释放的技能额外 +(25-30)% 击中伤害，最多 +180%」（2027-01-01 凝河）：
+    /// 按法术迸发充能速度合计每满 N% 获得一层额外击中伤害，封顶「最多」。
+    /// </summary>
+    private static readonly Regex ChargeToHitDamageRegex = new(
+        @"每\s*\+?\s*(?:\(\s*(?<stepLo>\d+(?:\.\d+)?)\s*[-~–—]\s*(?<stepHi>\d+(?:\.\d+)?)\s*\)|(?<stepNum>\d+(?:\.\d+)?))\s*%\s*法术迸发充能速度\s*[，,]\s*"
+        + @"法术迸发释放的(?:被辅助技能|技能)?额外\s*\+?\s*(?:\(\s*(?<perLo>\d+(?:\.\d+)?)\s*[-~–—]\s*(?<perHi>\d+(?:\.\d+)?)\s*\)|(?<perNum>\d+(?:\.\d+)?))\s*%\s*(?:击中)?伤害\s*[，,]\s*"
+        + @"最多\s*\+?\s*(?:\(\s*(?<capLo>\d+(?:\.\d+)?)\s*[-~–—]\s*(?<capHi>\d+(?:\.\d+)?)\s*\)|(?<capNum>\d+(?:\.\d+)?))\s*%",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
     /// <summary>非自身迸发归属（召唤物 / 哨卫 / 地面蓄能等）不计入角色迸发。</summary>
     private static readonly string[] ExcludedAttributionKeywords =
         { "召唤物", "魔灵", "智械", "幻影", "哨卫", "宠物", "地面蓄能" };
@@ -83,9 +93,33 @@ public static class SpellBurstCalculator
         var capContribs = new List<StatAffixContribution>();
         var extraContribs = new List<StatAffixContribution>();
         var chargeContribs = new List<StatAffixContribution>();
+        var chargeConversions = new List<(double Step, double PerStep, double Cap, AffixStatCalculator.SegmentItem Item)>();
 
         foreach (AffixStatCalculator.SegmentItem item in segments)
         {
+            if (item.Segment.Contains("法术迸发充能速度", StringComparison.Ordinal))
+            {
+                foreach (Match cm in ChargeToHitDamageRegex.Matches(item.Segment))
+                {
+                    double step = ReadValueOrUpper(cm, "stepLo", "stepHi", "stepNum");
+                    double perStep = ReadValueOrUpper(cm, "perLo", "perHi", "perNum");
+                    double cap = ReadValueOrUpper(cm, "capLo", "capHi", "capNum");
+                    if (step > 0 && perStep > 0 && cap > 0)
+                    {
+                        chargeConversions.Add((step, perStep, cap, item));
+                    }
+                }
+            }
+        }
+
+        foreach (AffixStatCalculator.SegmentItem item in segments)
+        {
+            if (ChargeToHitDamageRegex.IsMatch(item.Segment))
+            {
+                // 「每 N% 法术迸发充能速度 → 额外 M% 击中伤害」整行由下方换算处理，不在此处按充能速度 / 迸发额外伤害逐项累加。
+                continue;
+            }
+
             foreach (string part in item.Segment.Split('/'))
             {
                 string text = part.Trim();
@@ -131,6 +165,18 @@ public static class SpellBurstCalculator
 
         int capStacks = Math.Max(0, (int)Math.Round(capContribs.Sum(c => c.TotalValue)));
         double chargeSpeed = chargeContribs.Sum(c => c.TotalValue);
+
+        // 「每 N% 法术迸发充能速度，法术迸发释放的技能额外 M% 击中伤害，最多 K%」（2027-01-01）：
+        // 先汇总法术迸发充能速度，每满 N% 折算一层额外 M% 击中伤害，封顶 K%；并入迸发专有增伤乘区。
+        foreach ((double step, double perStep, double cap, AffixStatCalculator.SegmentItem item) in chargeConversions)
+        {
+            int layers = (int)Math.Floor(chargeSpeed / step + 1e-9);
+            if (layers <= 0) continue;
+            double bonus = Math.Min(layers * perStep, cap);
+            if (bonus <= 0) continue;
+            extraContribs.Add(Create(item, StatAffixContributionKind.Extra, bonus));
+        }
+
         double extraPercent = extraContribs.Sum(c => c.TotalValue);
         double extraFactor = Math.Max(0, 1.0 + extraPercent / 100.0);
         double triggers = double.IsFinite(triggersPerSecond) ? Math.Max(0, triggersPerSecond) : 0;
@@ -194,6 +240,14 @@ public static class SpellBurstCalculator
     {
         string numText = m.Groups["hi"].Success ? m.Groups["hi"].Value : m.Groups["num"].Value;
         return double.TryParse(numText, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
+    }
+
+    private static double ReadValueOrUpper(Match m, string loGroup, string hiGroup, string numGroup)
+    {
+        string text = m.Groups[hiGroup].Success
+            ? m.Groups[hiGroup].Value
+            : m.Groups[numGroup].Success ? m.Groups[numGroup].Value : m.Groups[loGroup].Value;
+        return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) ? v : 0;
     }
 
     /// <summary>迸发专有增伤条款统一由迸发机制折算，不再作为通用「额外伤害」重复计入。</summary>

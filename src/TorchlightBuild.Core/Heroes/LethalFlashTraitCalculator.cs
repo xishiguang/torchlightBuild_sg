@@ -123,9 +123,16 @@ public static class LethalFlashTraitCalculator
         bool hasBorn = bornRank > 0;
         bool hasArtificialMoon = baseRank >= 5;
         bool hasHiddenNight = string.Equals(snapshot.SelectedRevivalAffixId, HiddenNightId, StringComparison.Ordinal);
-        int deflectionStacks = Math.Clamp(snapshot.DeflectionStacks, 0, GameConstants.DeflectionAbsoluteMaxStacks);
+        int deflectionStacks = Math.Clamp(snapshot.DeflectionStacks, 0, 99);
         int fortitudeStacks = Math.Clamp(snapshot.FortitudeStacks, 0, 20);
         bool hasDeflection = deflectionStacks > 0;
+        // 偏斜 / 强硬减伤封顶 90%（与通用角色状态口径一致，2026-12-31 用户确认）。
+        double deflectionReduction = Math.Min(
+            deflectionStacks * GameConstants.DeflectionDamageReductionPerStackPercent,
+            GameConstants.DeflectionFortitudeReductionCapPercent);
+        double fortitudeReduction = Math.Min(
+            fortitudeStacks * GameConstants.FortitudeDamageReductionPerStackPercent,
+            GameConstants.DeflectionFortitudeReductionCapPercent);
 
         return new LethalFlashValues(
             IsActive: true,
@@ -165,8 +172,8 @@ public static class LethalFlashTraitCalculator
             DeflectionStacks: deflectionStacks,
             FortitudeStacks: fortitudeStacks,
             HasDeflection: hasDeflection,
-            DeflectionDamageReductionPercent: deflectionStacks * GameConstants.DeflectionDamageReductionPerStackPercent,
-            FortitudeDamageReductionPercent: fortitudeStacks * GameConstants.FortitudeDamageReductionPerStackPercent,
+            DeflectionDamageReductionPercent: deflectionReduction,
+            FortitudeDamageReductionPercent: fortitudeReduction,
             DeflectionMaxStacks: GameConstants.DeflectionBaseMaxStacks + (hasHiddenNight ? 2 : 0));
     }
 

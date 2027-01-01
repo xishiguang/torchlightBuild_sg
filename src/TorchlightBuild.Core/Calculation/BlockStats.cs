@@ -47,12 +47,12 @@ public static class BlockCalculator
         {
             foreach (BuildAffixLine line in group.Lines)
             {
-                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.Text))
+                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.EffectiveCalculationText))
                 {
                     continue;
                 }
 
-                ParseLines(line.Text.Split('\n'), group, line, isStationary, contributions,
+                ParseLines(line.EffectiveCalculationText.Split('\n'), group, line, isStationary, contributions,
                     ref attack, ref spell, ref ratio, ref ratioCap, ref fixedRatio);
             }
         }

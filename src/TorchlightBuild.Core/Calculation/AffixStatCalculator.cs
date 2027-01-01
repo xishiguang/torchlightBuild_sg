@@ -210,6 +210,8 @@ public enum CalcAffixStatRow
     ChargePointCap,
     /// <summary>生存 - 偏斜层数上限（基础 4 +「+N 偏斜层数上限」，绝对上限 10）。</summary>
     DeflectionCap,
+    /// <summary>生存 - 强硬层数上限（基础 3 +「+N 强硬层数上限」）。</summary>
+    FortitudeCap,
     /// <summary>生存 - 受伤缓冲（「+N% 受伤缓冲」百分比合计）。</summary>
     DamageBuffer,
     /// <summary>生存 - 几率避免伤害（「+N% 几率避免伤害」+ 迷踪 25% × 迷踪效果，上限 60%）。</summary>
@@ -417,6 +419,8 @@ public enum CalcAffixStatRow
     DotAilmentDuration,
     /// <summary>持续 - 地面蓄能速度（「地面蓄能回复速度」行值显示扣除基础 100% 后的净增益）。</summary>
     GroundChargeRecoverySpeed,
+    /// <summary>持续 - 地面蓄能层数（默认 1 层 + 「+N 地面蓄能层数上限」）。</summary>
+    GroundChargeStackCap,
     /// <summary>持续 - 持续伤害加成（「+N% 持续伤害」普通提高百分点合计；仅持续模式生效，与通用伤害普通提高同池相加）。</summary>
     DotDamageBonus,
     /// <summary>持续 - 元素持续伤害加成（如「+N% 火焰持续伤害」仅作用于对应元素持续池；行值显示各元素合计；仅持续模式生效）。</summary>
@@ -473,6 +477,71 @@ public enum CalcAffixStatRow
     BuffLifeRegenPerSecond,
     /// <summary>增益 - 每秒魔力回复（描述回复 ÷ 技能实际持续时间 × 灵药技能效果）。</summary>
     BuffManaRegenPerSecond,
+
+    // ===== 2027-01-01 计算页菜单重构（见 docs/计算页玩家菜单配置.md）：新增行 =====
+
+    /// <summary>核心 - 每次击中伤害（最终每秒击中伤害 ÷ 速度；由 CalculatorComputation 填充）。</summary>
+    HitDamage,
+
+    /// <summary>攻击 / 法术 - 护甲穿透（怪物护甲减伤穿透合计；由 CalculatorComputation 从 MonsterMitigationResult 填充）。</summary>
+    ArmorPenetration,
+
+    /// <summary>攻击 / 法术 / 持续 - 抗性穿透（四系抗性穿透合计；由 CalculatorComputation 从 MonsterMitigationResult 填充）。</summary>
+    ResistancePenetration,
+
+    /// <summary>攻击 - 攻击速度加成（「每秒攻击速度」行的普通提高%合计，不含该装备局部攻速与额外乘区）。</summary>
+    AttackSpeedBonus,
+
+    /// <summary>攻击 - 额外攻击速度加成（Π(1+额外攻击速度%)−1 折算百分点）。</summary>
+    ExtraAttackSpeedBonus,
+
+    /// <summary>攻击 - 基础暴击值（武器固有暴击值经武器局部修正 + 固定攻击/通用暴击值，暴击值提高前）。</summary>
+    AttackBaseCritValue,
+
+    /// <summary>法术 - 基础暴击值（默认 500 + 固定法术/通用暴击值，暴击值提高前）。</summary>
+    SpellBaseCritValue,
+
+    /// <summary>法术迸发 - 法术迸发层数上限（SpellBurstResult.CapStacks；基础 0，仅由「法术迸发上限」词缀获得）。</summary>
+    SpellBurstCapStacks,
+
+    /// <summary>法术迸发 - 法术迸发额外增伤（SpellBurstResult.ExtraDamagePercent：迸发专有增伤合计，含充能速度换算）。</summary>
+    SpellBurstExtraDamage,
+
+    /// <summary>纠缠 - 纠缠附身数量（1 + 额外附着合计 = TangleSnapshot.AttachLimitPerEnemy）。</summary>
+    TangleAttachCount,
+
+    /// <summary>纠缠 - 纠缠数量最大上限（TangleSnapshot.Cap：基础 2，最大 4）。</summary>
+    TangleMaxCount,
+
+    /// <summary>纠缠 - 纠缠额外增伤（纠缠伤害加深与纠缠同调两个独立乘区合并折算：(1+加深%)×(1+同调%)−1）。</summary>
+    TangleExtraDamage,
+
+    /// <summary>连续攻击 - 连续攻击几率（MultistrikeResult.ChancePercent）。</summary>
+    MultistrikeChance,
+
+    /// <summary>连续攻击 - 连续攻击伤害递增（MultistrikeResult.DamageIncrementPercent，基础递增%）。</summary>
+    MultistrikeDamageIncrement,
+
+    /// <summary>连续攻击 - 连续攻击伤害额外递增（MultistrikeResult.ExtraIncrementPercent）。</summary>
+    MultistrikeExtraIncrement,
+
+    /// <summary>连续攻击 - 连续攻击计数（MultistrikeResult.MaxCount，最大连续攻击计数）。</summary>
+    MultistrikeCount,
+
+    /// <summary>连续攻击 - 连续攻击增伤（(DamageMultiplier − 1) × 100%，平均伤害倍数折算）。</summary>
+    MultistrikeDamage,
+
+    /// <summary>冰结&amp;麻痹 - 每层麻痹额外增伤（5% × 实际麻痹效果；ParalysisSnapshot.PerStackPercent）。</summary>
+    ParalysisPerStackExtra,
+
+    /// <summary>其他 - 幻影数量（PhantomSnapshot.ExpectedPhantomCount：固定幻影 + 概率期望）。</summary>
+    PhantomCount,
+
+    /// <summary>地面 - 每层蓄能额外伤害（未实现占位：行值显示「未实现」）。</summary>
+    GroundChargePerStackExtra,
+
+    /// <summary>灵药 - 灵药技能持续时间（未实现占位：行值显示「未实现」）。</summary>
+    ElixirSkillDuration,
 }
 
 /// <summary>统一词缀明细的加成类型（决定弹窗徽标文案、颜色与数值单位）。</summary>
@@ -620,7 +689,10 @@ public static class AffixStatCalculator
         IReadOnlyList<StatAffixContribution>? supportSpeedContributions = null,
         StatusConfig? statuses = null,
         bool hasCurseSource = false,
-        bool isNearEnemy = true, bool isFrostbitten = false, int excitementStacks = 0)
+        bool isNearEnemy = true, bool isFrostbitten = false, int excitementStacks = 0,
+        MovementAffixEffects? movement = null,
+        BlockStats? block = null,
+        double swiftExtraSpeedPercent = 0)
     {
         ArgumentNullException.ThrowIfNull(affixList);
 
@@ -688,6 +760,56 @@ public static class AffixStatCalculator
             AddSyntheticContributions(synthetic, CalcAffixStatRow.AttackSpeed, supportSpeedContributions);
             AddSyntheticContributions(synthetic, CalcAffixStatRow.CastsPerSecond, supportSpeedContributions);
         }
+
+        // 移动类词缀触发效果（2027-01-01）：静止时触发瞄准（-16% 攻击和施法速度）、开始移动时触发迅疾之风（+N 闪避值 / +N% 移动速度）。
+        if (movement is not null)
+        {
+            if (movement.SpeedContributions.Count > 0)
+            {
+                AddSyntheticContributions(synthetic, CalcAffixStatRow.AttackSpeed, movement.SpeedContributions);
+                AddSyntheticContributions(synthetic, CalcAffixStatRow.CastsPerSecond, movement.SpeedContributions);
+            }
+
+            if (movement.EvasionContributions.Count > 0)
+            {
+                AddSyntheticContributions(synthetic, CalcAffixStatRow.Evasion, movement.EvasionContributions);
+            }
+
+            if (movement.MoveSpeedContributions.Count > 0)
+            {
+                AddSyntheticContributions(synthetic, CalcAffixStatRow.MoveSpeed, movement.MoveSpeedContributions);
+            }
+        }
+        // 角色状态「迅捷」：拥有迅捷时，额外提高 N% 攻击速度、施法速度、移动速度与位移技能冷却回复速度（N = 8 × 迅捷效果倍率）。
+        // 以独立额外乘区计入对应速度行（DPS 的速度因子不再重复乘迅捷），位移技能冷却回复速度仅在所选技能带「位移」标签时计入。
+        if (swiftExtraSpeedPercent > 0)
+        {
+            var swiftContribution = new StatAffixContribution(
+                "状态", "迅捷", "状态", "角色状态", string.Empty, "迅捷",
+                $"拥有迅捷时，额外提高 {Num(swiftExtraSpeedPercent)}% 攻击速度、施法速度、移动速度与位移技能冷却回复速度",
+                StatAffixContributionKind.Extra, swiftExtraSpeedPercent, 1, CustomLabel: "迅捷");
+            AddSyntheticContributions(synthetic, CalcAffixStatRow.AttackSpeed, new[] { swiftContribution });
+            AddSyntheticContributions(synthetic, CalcAffixStatRow.CastsPerSecond, new[] { swiftContribution });
+            AddSyntheticContributions(synthetic, CalcAffixStatRow.MoveSpeed, new[] { swiftContribution });
+            if (selectedSkill?.HasTag("位移") == true)
+            {
+                taggedCooldownContribs.Add(swiftContribution with { CustomLabel = "迅捷·位移技能冷却回复速度" });
+            }
+        }
+
+        // 「XX技能范围 / 幻影索敌范围」：按所选技能标签计入专用技能范围（幻影索敌范围视为影袭技能专用）。
+        List<StatAffixContribution> taggedSkillRangeContribs = CollectTaggedSkillRangeContributions(segments, selectedSkill);
+        if (taggedSkillRangeContribs.Count > 0)
+        {
+            AddSyntheticContributions(synthetic, CalcAffixStatRow.SkillRange, taggedSkillRangeContribs);
+        }
+
+        // 「每 N% 攻击 / 法术格挡 → +X% 暴击值和暴击伤害 / 攻击和移动速度 / 施法速度和技能范围」：按计算页格挡行数值折算。
+        foreach ((CalcAffixStatRow blockRow, List<StatAffixContribution> blockContribs) in CollectBlockConversionContributions(segments, block))
+        {
+            AddSyntheticContributions(synthetic, blockRow, blockContribs);
+        }
+
         // 「淘汰」词条理论收益：100 / (100 − N) − 1 直接折算为通用额外增伤，作用于「额外伤害加成」与「输出」行
         List<StatAffixContribution> eliminationContribs = EliminationCalculator.CollectContributions(segments);
         if (eliminationContribs.Count > 0)
@@ -712,6 +834,55 @@ public static class AffixStatCalculator
         bool quadConversion = traitEffects?.HasQuadConversion == true;
         bool critLucky = luck.CritLucky;
 
+        // 「你拥有 N 级烈焰充能」（2027-01-01）：光环技能文本「额外 +X% 火焰伤害」→ 通用额外伤害行（仅展示；DPS 由 ComputeExtraDamageByElement 单独计入火焰元素额外乘区）。
+        double chargedFlamesExtra = LegendaryAffixResolver.ResolveChargedFlamesExtraFirePercent(affixList);
+        if (chargedFlamesExtra != 0)
+        {
+            var cfContrib = new StatAffixContribution("汇总", "烈焰充能", "光环技能", "火焰充能", "等级换算", "烈焰充能",
+                $"你拥有 N 级烈焰充能：额外 {Signed(chargedFlamesExtra)}% 火焰伤害（仅火焰元素额外乘区）",
+                StatAffixContributionKind.Extra, chargedFlamesExtra, 1, CustomLabel: "烈焰充能");
+            AddSyntheticContributions(synthetic, CalcAffixStatRow.ExtraDamageBonus, new[] { cfContrib });
+            AddSyntheticContributions(synthetic, CalcAffixStatRow.CoreOutput, new[] { cfContrib });
+        }
+
+        // 「如果装备了鞋子，额外 N% 伤害和召唤物伤害」（2027-01-01）：装备鞋子时计入额外伤害（全部元素）；召唤物侧由召唤物计算器计入。
+        double bootsEquippedExtra = LegendaryAffixResolver.ResolveBootsDamageExtraPercent(affixList);
+        if (bootsEquippedExtra != 0)
+        {
+            var bootsContrib = new StatAffixContribution("汇总", "装备鞋子", "传奇装备", "鞋子", "已装备", "装备鞋子增伤",
+                $"如果装备了鞋子，额外 {Signed(bootsEquippedExtra)}% 伤害和召唤物伤害（角色侧计入额外伤害，召唤物侧另计）",
+                StatAffixContributionKind.Extra, bootsEquippedExtra, 1, CustomLabel: "装备鞋子");
+            AddSyntheticContributions(synthetic, CalcAffixStatRow.ExtraDamageBonus, new[] { bootsContrib });
+            AddSyntheticContributions(synthetic, CalcAffixStatRow.CoreOutput, new[] { bootsContrib });
+        }
+
+        // 「灵药技能持续期间，额外 N% 伤害和召唤物伤害」（2027-01-01）：与「如果装备了鞋子，额外 N% 伤害和召唤物伤害」统一按
+        // 「伤害和召唤物伤害」共享短语处理（角色侧计入额外伤害，召唤物侧由召唤物计算器计入）；条件按常驻口径计入。
+        double elixirSharedExtra = LegendaryAffixResolver.ResolveElixirDamageAndSummonExtraPercent(affixList);
+        if (elixirSharedExtra != 0)
+        {
+            var elixirContrib = new StatAffixContribution("汇总", "灵药技能", "传奇装备", "灵药技能", "已激活", "灵药技能增伤",
+                $"灵药技能持续期间，额外 {Signed(elixirSharedExtra)}% 伤害和召唤物伤害（角色侧计入额外伤害，召唤物侧另计）",
+                StatAffixContributionKind.Extra, elixirSharedExtra, 1, CustomLabel: "灵药技能");
+            AddSyntheticContributions(synthetic, CalcAffixStatRow.ExtraDamageBonus, new[] { elixirContrib });
+            AddSyntheticContributions(synthetic, CalcAffixStatRow.CoreOutput, new[] { elixirContrib });
+        }
+
+        // 「未拥有屏障时，额外 N% 护甲」（2027-01-01）：未拥有屏障时计入护甲额外乘区。
+        if (!(statuses?.CharacterBarrier ?? false))
+        {
+            List<StatAffixContribution> unbarrierArmor = CollectUnbarrieredArmorContributions(segments);
+            if (unbarrierArmor.Count > 0) AddSyntheticContributions(synthetic, CalcAffixStatRow.Armor, unbarrierArmor);
+        }
+
+        // 「+(30-50)% 地面技能持续时间」（2027-01-01）：与「技能效果持续时间」加算。
+        List<StatAffixContribution> groundSkillDuration = CollectGroundSkillDurationContributions(segments);
+        if (groundSkillDuration.Count > 0) AddSyntheticContributions(synthetic, CalcAffixStatRow.SkillEffectDuration, groundSkillDuration);
+
+        // 「+(45-50)% 你和周围友军移动速度」（2027-01-01）：角色自身移动速度普通提高（同描述「移动速度」词缀口径统一）。
+        List<StatAffixContribution> allyMoveSpeed = CollectAllyMoveSpeedContributions(segments);
+        if (allyMoveSpeed.Count > 0) AddSyntheticContributions(synthetic, CalcAffixStatRow.MoveSpeed, allyMoveSpeed);
+
         double finalDexterityForConversion = CalcAttributeRow(CalcAffixStatRow.Dexterity, "敏捷", Math.Max(0, dexterity), segments).ResultValue;
         var result = new Dictionary<CalcAffixStatRow, StatAffixResult>();
         foreach (CalcAffixStatRow row in Enum.GetValues<CalcAffixStatRow>())
@@ -722,6 +893,18 @@ public static class AffixStatCalculator
             }
 
             synthetic.TryGetValue(row, out List<StatAffixContribution>? additional);
+            // 「技能范围的增加和减少的 N% 同样作用于投射物速度」（2027-01-01）：按「技能范围」行已结算的普通提高%转换，
+            // 转换值作为投射物速度普通提高%并入「投射物速度」行（枚举顺序中技能范围先于投射物速度）。
+            if (row == CalcAffixStatRow.ProjectileSpeed
+                && result.TryGetValue(CalcAffixStatRow.SkillRange, out StatAffixResult? skillRangeConvRow))
+            {
+                List<StatAffixContribution> rangeConv = CollectRangeToProjectileSpeedContributions(segments, skillRangeConvRow.PercentTotal);
+                if (rangeConv.Count > 0)
+                {
+                    AddSyntheticContributions(synthetic, CalcAffixStatRow.ProjectileSpeed, rangeConv);
+                    synthetic.TryGetValue(row, out additional);
+                }
+            }
             StatAffixResult computed = CalculateRow(
                 row, segments, strength, intelligence, dexterity,
                 selectedSkill, selectedSkillLevel, doubleChanceContribs, doubleRawSum, additional, weapon, quadConversion, critLucky,
@@ -778,7 +961,119 @@ public static class AffixStatCalculator
             result[row] = computed;
         }
 
+        // 「至少拥有 N 点闪避值时，暴击值增加 M」（2027-01-01）：按本表「闪避」行结算值判定阈值，达标时把固定暴击值
+        // 加到法术暴击值与攻击暴击值（与「+N 暴击值」同口径，计入固定暴击值合计）。
+        if (result.TryGetValue(CalcAffixStatRow.Evasion, out StatAffixResult? evasionSettledRow))
+        {
+            List<StatAffixContribution> evasionCrit = CollectEvasionThresholdCritValueContributions(segments, evasionSettledRow.ResultValue);
+            if (evasionCrit.Count > 0)
+            {
+                foreach (CalcAffixStatRow critRow in new[] { CalcAffixStatRow.SpellCritChance, CalcAffixStatRow.AttackCritChance })
+                {
+                    AddSyntheticContributions(synthetic, critRow, evasionCrit);
+                    synthetic.TryGetValue(critRow, out List<StatAffixContribution>? critAdditional);
+                    result[critRow] = CalculateRow(
+                        critRow, segments, strength, intelligence, dexterity,
+                        selectedSkill, selectedSkillLevel, doubleChanceContribs, doubleRawSum, critAdditional, weapon, quadConversion, critLucky,
+                        supportProjectileCountBonus, supportProjectileContributions, tangle, tangleDeepenSources, tangleHarmony, scopedDefense, affixList, finalDexterityForConversion,
+                        statuses, hasCurseSource, taggedCooldownContribs);
+                }
+            }
+        }
+
         return result;
+    }
+
+    /// <summary>
+    /// 2027-01-01 菜单重构：从已结算的「每秒攻击速度」「攻击暴击率」「法术暴击率」行派生
+    /// 「攻击速度加成 / 额外攻击速度加成 / 攻击基础暴击值 / 法术基础暴击值」4 行。
+    /// 这 4 行属于专项行（<see cref="IsSpecialStatRow"/>），不进入 <see cref="Calculate"/> 的非专项行结果，
+    /// 由 <see cref="CalculatorComputation"/> 并入 combinedStats。
+    /// </summary>
+    public static IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> BuildMenuDerivedRows(
+        IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> settled)
+    {
+        var derived = new Dictionary<CalcAffixStatRow, StatAffixResult>();
+        if (settled.TryGetValue(CalcAffixStatRow.AttackSpeed, out StatAffixResult? attackSpeedSettled))
+        {
+            derived[CalcAffixStatRow.AttackSpeedBonus] = BuildAttackSpeedBonusRow(attackSpeedSettled);
+            derived[CalcAffixStatRow.ExtraAttackSpeedBonus] = BuildExtraAttackSpeedBonusRow(attackSpeedSettled);
+        }
+
+        if (settled.TryGetValue(CalcAffixStatRow.AttackCritChance, out StatAffixResult? attackCritSettled))
+        {
+            derived[CalcAffixStatRow.AttackBaseCritValue] = BuildBaseCritValueRow(
+                CalcAffixStatRow.AttackBaseCritValue, attackCritSettled.ActualValue ?? 0, attackCritSettled, isAttack: true);
+        }
+
+        if (settled.TryGetValue(CalcAffixStatRow.SpellCritChance, out StatAffixResult? spellCritSettled))
+        {
+            derived[CalcAffixStatRow.SpellBaseCritValue] = BuildBaseCritValueRow(
+                CalcAffixStatRow.SpellBaseCritValue, spellCritSettled.ActualValue ?? 0, spellCritSettled, isAttack: false);
+        }
+
+        return derived;
+    }
+
+    /// <summary>「攻击速度加成」行：取「每秒攻击速度」行的普通提高%合计（不含该装备局部攻速与额外乘区）。</summary>
+    private static StatAffixResult BuildAttackSpeedBonusRow(StatAffixResult attackSpeed)
+    {
+        double pct = attackSpeed.PercentTotal;
+        List<StatAffixContribution> contribs = attackSpeed.Contributions
+            .Where(c => c.Kind == StatAffixContributionKind.Percent
+                && c.CustomLabel is not ("该装备攻击速度" or "主手武器攻击速度"))
+            .ToList();
+        return new StatAffixResult(
+            CalcAffixStatRow.AttackSpeedBonus, "攻击速度加成", Signed(pct) + "%", pct,
+            0, pct, 1,
+            "基础", "0%", "攻击速度加成为普通提高%合计，与「额外攻击速度加成」独立相乘",
+            "普通提高合计", "「攻击速度」「攻击与施法速度 / 攻击和施法速度」非额外词缀相加（不含该装备局部攻速）", Signed(pct) + "%",
+            "额外乘区", "不由本行结算，见「额外攻击速度加成」", "×1",
+            "攻击速度加成", "行值显示普通提高%合计",
+            "公式：攻击速度加成 = Σ「+N% 攻击速度 / 攻击与施法速度」普通提高词缀（不含「该装备攻击速度」「主手武器攻击速度」局部攻速与额外乘区）；与「每秒攻击速度」行的普通提高合计一致。",
+            "当前词缀列表中暂无影响攻击速度的词缀（如「+15% 攻击速度」）。", contribs);
+    }
+
+    /// <summary>「额外攻击速度加成」行：取「每秒攻击速度」行的额外乘区折算 Π(1 + 额外%) − 1。</summary>
+    private static StatAffixResult BuildExtraAttackSpeedBonusRow(StatAffixResult attackSpeed)
+    {
+        double extraFactor = Math.Max(0, attackSpeed.ExtraFactor);
+        double extraPct = (extraFactor - 1.0) * 100.0;
+        List<StatAffixContribution> contribs = attackSpeed.Contributions
+            .Where(c => c.Kind == StatAffixContributionKind.Extra
+                && c.CustomLabel is not ("该装备攻击速度" or "主手武器攻击速度"))
+            .ToList();
+        return new StatAffixResult(
+            CalcAffixStatRow.ExtraAttackSpeedBonus, "额外攻击速度加成", Signed(extraPct) + "%", extraPct,
+            0, extraPct, extraFactor,
+            "基础", "0%", "额外攻击速度加成 = Π(1 + 额外攻击速度% ÷ 100) − 1",
+            "额外词缀条数", "每条「额外 +N% 攻击速度」独立相乘", contribs.Count + " 条",
+            "额外乘区", "额外攻击速度词缀独立相乘", "×" + Num(extraFactor),
+            "额外攻击速度加成", "行值显示额外乘区折算后的净增益%",
+            "公式：额外攻击速度加成 = [Π（1 + 额外攻击速度% ÷ 100）− 1] × 100%；不含「该装备攻击速度」局部攻速与普通提高%（见「攻击速度加成」）。",
+            "当前词缀列表中暂无额外攻击速度词缀（如「额外 +10% 攻击速度」）。", contribs);
+    }
+
+    /// <summary>「基础暴击值」行：取攻击 / 法术暴击率行的基础暴击值（暴击值提高前）。</summary>
+    private static StatAffixResult BuildBaseCritValueRow(
+        CalcAffixStatRow row, double baseCritValue, StatAffixResult critChanceRow, bool isAttack)
+    {
+        string caliber = isAttack ? "攻击" : "法术";
+        return new StatAffixResult(
+            row, "基础暴击值", Num(baseCritValue), baseCritValue,
+            baseCritValue, 0, 1,
+            "基础暴击值（暴击值提高前）", Num(baseCritValue),
+            isAttack
+                ? "武器固有暴击值（经武器局部「该装备攻击暴击值 / 主手武器暴击值」修正）+ 固定攻击 / 通用暴击值合计"
+                : "默认基础暴击值 500 + 固定法术 / 通用暴击值合计",
+            "暴击值提高%", "不计入本行，见「暴击率」行", "—",
+            "额外乘区", "不计入本行，见「暴击率」行", "—",
+            $"{caliber}基础暴击值", "100 暴击值 = 1% " + caliber + "暴击率",
+            $"公式：{caliber}基础暴击值 = "
+                + (isAttack ? "（武器固有暴击值 ×（1 + 武器局部暴击值%）+ 武器局部暴击值固定）" : "默认 500")
+                + " + 固定" + caliber + "/通用暴击值合计；为「暴击率」行乘以（1 + 暴击值提高%）与额外乘区、除以 100 前的基础值。",
+            "当前词缀列表中暂无影响" + caliber + "暴击值的词缀。",
+            critChanceRow.Contributions);
     }
 
     /// <summary>把额外合成贡献追加到指定计算行（已存在时复用列表，避免覆盖同行的祝福 / 特性贡献）。</summary>
@@ -914,7 +1209,7 @@ public static class AffixStatCalculator
                or CalcAffixStatRow.DotTraumaStackCap or CalcAffixStatRow.DotIgniteStackCap or CalcAffixStatRow.DotWitherStackCap
                or CalcAffixStatRow.DotIgniteDuration or CalcAffixStatRow.DotTraumaDuration
                or CalcAffixStatRow.DotWitherDuration or CalcAffixStatRow.DotAilmentDuration
-               or CalcAffixStatRow.GroundChargeRecoverySpeed
+               or CalcAffixStatRow.GroundChargeRecoverySpeed or CalcAffixStatRow.GroundChargeStackCap
                or CalcAffixStatRow.DotDamageBonus or CalcAffixStatRow.DotElementDamageBonus or CalcAffixStatRow.DotExtraDamageBonus
                or CalcAffixStatRow.SpacetimeElapseBonus
                or CalcAffixStatRow.IgniteChance or CalcAffixStatRow.BleedChance or CalcAffixStatRow.WitherChance
@@ -942,12 +1237,23 @@ public static class AffixStatCalculator
                or CalcAffixStatRow.DominancePerSecond or CalcAffixStatRow.EnhancedSkillChance
                or CalcAffixStatRow.UltimateSkillCooldownRecoverySpeed or CalcAffixStatRow.UltimateSkillDamage
                or CalcAffixStatRow.UltimateSkillAilmentDamage or CalcAffixStatRow.DeflectionCap
+               or CalcAffixStatRow.FortitudeCap
                or CalcAffixStatRow.DamageBuffer or CalcAffixStatRow.AvoidDamageChance
                or CalcAffixStatRow.DamageTransferToSummon or CalcAffixStatRow.MagusMaxCount or CalcAffixStatRow.BombardmentWaves
                or CalcAffixStatRow.ChargePointCap
                or CalcAffixStatRow.CritDamageReduction or CalcAffixStatRow.MarkEffect or CalcAffixStatRow.ElixirSkillEffect or CalcAffixStatRow.ProjectileSplitCount
                or CalcAffixStatRow.CoreSpellExtraCastChance or CalcAffixStatRow.GuideLayerUpper
-               or CalcAffixStatRow.GuideLayerLower;
+               or CalcAffixStatRow.GuideLayerLower
+               // 2027-01-01 菜单重构新增行：均由专项计算 / CalculatorComputation 填充
+               or CalcAffixStatRow.HitDamage or CalcAffixStatRow.ArmorPenetration or CalcAffixStatRow.ResistancePenetration
+               or CalcAffixStatRow.AttackSpeedBonus or CalcAffixStatRow.ExtraAttackSpeedBonus
+               or CalcAffixStatRow.AttackBaseCritValue or CalcAffixStatRow.SpellBaseCritValue
+               or CalcAffixStatRow.SpellBurstCapStacks or CalcAffixStatRow.SpellBurstExtraDamage
+               or CalcAffixStatRow.TangleAttachCount or CalcAffixStatRow.TangleMaxCount or CalcAffixStatRow.TangleExtraDamage
+               or CalcAffixStatRow.MultistrikeChance or CalcAffixStatRow.MultistrikeDamageIncrement
+               or CalcAffixStatRow.MultistrikeExtraIncrement or CalcAffixStatRow.MultistrikeCount or CalcAffixStatRow.MultistrikeDamage
+               or CalcAffixStatRow.ParalysisPerStackExtra or CalcAffixStatRow.PhantomCount
+               or CalcAffixStatRow.GroundChargePerStackExtra or CalcAffixStatRow.ElixirSkillDuration;
 
     /// <summary>
     /// 枪3 弹匣容量换算：统计词缀列表中非「技能」来源的 +投射物数量 与 +投射物分裂数量/次数；
@@ -1068,7 +1374,8 @@ public static class AffixStatCalculator
     /// 供 <see cref="Calculation.CalculatorComputation.ResolveGaleExtraFactor"/> 按 60% 转为投射物额外伤害。
     /// </summary>
     public static double CalculateGaleProjectileSpeedPercent(
-        BuildAffixList affixList, BlessingSnapshot? blessings = null, HeroTraitEffects? traitEffects = null)
+        BuildAffixList affixList, BlessingSnapshot? blessings = null, HeroTraitEffects? traitEffects = null,
+        double skillRangeNormalPct = 0)
     {
         ArgumentNullException.ThrowIfNull(affixList);
         SegmentItem[] segments = MaterializeSegments(affixList, blessings, traitEffects);
@@ -1088,6 +1395,14 @@ public static class AffixStatCalculator
 
                 pct += value * item.StackScale * item.Mult;
             }
+        }
+
+        // 「技能范围的增加和减少的 N% 同样作用于投射物速度」（2027-01-01）：转换出的投射物速度属于角色本身普通投射物速度提高，
+        // 一并纳入狂风口径（狂风再按比例转为额外投射物伤害）。
+        double rangeToProjectileRatio = LegendaryAffixResolver.ResolveSkillRangeToProjectileSpeedRatio(affixList);
+        if (rangeToProjectileRatio != 0 && Math.Abs(skillRangeNormalPct) > 1e-9)
+        {
+            pct += skillRangeNormalPct * rangeToProjectileRatio / 100.0;
         }
 
         return double.IsNaN(pct) || double.IsInfinity(pct) ? 0 : pct;
@@ -1170,6 +1485,7 @@ public static class AffixStatCalculator
         Add(map, CalcAffixStatRow.SkillEffectDuration, traits.SkillEffectDurationPercent);
         Add(map, CalcAffixStatRow.DivineGiftCooldownRecoverySpeed, traits.DivineGiftCooldownRecoveryExtra);
         Add(map, CalcAffixStatRow.DamageReduction, traits.DamageReduction);
+        Add(map, CalcAffixStatRow.HitDamageReduction, traits.StatusHitReduction);
         Add(map, CalcAffixStatRow.ProjectileCount, traits.ProjectileCountBonus);
     }
 
@@ -1307,7 +1623,7 @@ public static class AffixStatCalculator
                 row, "技能范围", "%", segments, MatchSkillRange, HasSkillRangeText,
                 baseValue: 100, baseLabel: "基础技能范围", baseFormula: "基础技能范围视为 100%",
                 resultUnit: "%", roundResult: false,
-                formulaHint: "公式：技能范围 = 100% ×（1 + 技能范围提高% ÷ 100）× Π（1 + 额外技能范围% ÷ 100）；仅匹配通用「技能范围」标签（不含特定技能类型专属范围）。",
+                formulaHint: "公式：技能范围 = 100% ×（1 + 技能范围提高% ÷ 100）× Π（1 + 额外技能范围% ÷ 100）；计入通用「技能范围」词缀，以及与所选技能 tag 匹配的「XX技能范围」（如「火焰技能范围」「地面技能范围」）和「幻影索敌范围」（视为影袭技能专用）。",
                 additional: additional),
             CalcAffixStatRow.Armor => CalcDefenseRow(
                 row, "护甲", segments, MatchArmor, HasArmorText, DefenseChannel.Armor, scopedDefense,
@@ -1325,7 +1641,8 @@ public static class AffixStatCalculator
             CalcAffixStatRow.HitDamageReduction => CalcReductionRow(
                 row, "击中减伤", segments, MatchHitDamageReduction, s => s.Contains("受到", StringComparison.Ordinal),
                 "受到的物理 / 元素 / 攻击 / 法术等类型伤害",
-                "公式：有效减伤率 = [1 − Π（1 − 减伤词缀百分点 ÷ 100）] × 100%。统计「受到的物理/元素/火焰/冰冷/闪电/腐蚀/攻击/法术伤害」负向词缀（排除持续伤害专属与伤害转化/转移）；通用「受到的伤害」见「减伤」行。"),
+                "公式：有效减伤率 = [1 − Π（1 − 减伤词缀百分点 ÷ 100）] × 100%。统计「受到的物理/元素/火焰/冰冷/闪电/腐蚀/攻击/法术伤害」负向词缀（排除持续伤害专属与伤害转化/转移）；通用「受到的伤害」见「减伤」行。",
+                additional),
             CalcAffixStatRow.DotDamageReduction => CalcReductionRow(
                 row, "持续减伤", segments, MatchDotDamageReduction, s => s.Contains("受到的持续伤害", StringComparison.Ordinal),
                 "受到的持续伤害",
@@ -1385,10 +1702,10 @@ public static class AffixStatCalculator
                 formulaHint: "公式：额外施法速度总加成 = [Π（1 + 各额外词缀% ÷ 100） − 1] × 100%。统计带「额外」的施法速度 / 攻击与施法速度词缀（含「额外 +N% 施法速度」与「+N% 额外施法速度」写法），各自独立相乘。"),
 
             CalcAffixStatRow.SpellCritChance => CalcSpellCritChance(segments, critLucky, additional, selectedSkill),
-            CalcAffixStatRow.SpellCritDamage => CalcSpellCritDamage(segments, selectedSkill),
+            CalcAffixStatRow.SpellCritDamage => CalcSpellCritDamage(segments, selectedSkill, additional),
             CalcAffixStatRow.AttackSpeed => CalcAttackSpeedRow(segments, weapon, additional, selectedSkill),
             CalcAffixStatRow.AttackCritChance => CalcAttackCritChance(segments, weapon, critLucky, additional, selectedSkill),
-            CalcAffixStatRow.AttackCritDamage => CalcAttackCritDamage(segments, selectedSkill),
+            CalcAffixStatRow.AttackCritDamage => CalcAttackCritDamage(segments, selectedSkill, additional),
 
             CalcAffixStatRow.AuraEffect => CalcOtherPercentRow(
                 row, "光环效果", segments, AuraEffectRegex, HasAuraEffectText, AuraEffectCapRegex),
@@ -1402,7 +1719,7 @@ public static class AffixStatCalculator
             CalcAffixStatRow.DivineGiftCooldownRecoverySpeed => CalcOtherPercentRow(
                 row, "神赐冷却回复速度", segments, DivineGiftCooldownRecoverySpeedRegex, HasDivineGiftCooldownRecoverySpeedText, DivineGiftCooldownRecoverySpeedCapRegex, additional: additional),
             CalcAffixStatRow.ProjectileCount => CalcProjectileCountRow(segments, selectedSkill, selectedSkillLevel, additional, supportProjectileCountBonus, supportProjectileContributions),
-            CalcAffixStatRow.ProjectileSpeed => CalcProjectileSpeedRow(segments),
+            CalcAffixStatRow.ProjectileSpeed => CalcProjectileSpeedRow(segments, additional),
             CalcAffixStatRow.ProjectilePenetration => CalcProjectileStackCountRow(
                 CalcAffixStatRow.ProjectilePenetration, "穿透次数", segments, ProjectilePenetrationRegex),
             CalcAffixStatRow.ProjectileBounce => CalcProjectileStackCountRow(
@@ -2683,6 +3000,7 @@ public static class AffixStatCalculator
 
             foreach (Match m in CritValuePattern.Matches(item.Segment))
             {
+                if (IsInsideBlockCritConversion(item.Segment, m.Index)) continue;
                 if (!TryGetSignedValue(item.Segment, m, out double value) || value == 0 || IsExcludedClause(item.Segment, m, "召唤物", "魔灵"))
                 {
                     continue;
@@ -2752,10 +3070,13 @@ public static class AffixStatCalculator
             "公式：最终暴击值 =（基础暴击值 500 + 固定暴击值合计）×（1 + 暴击值提高% ÷ 100）× 额外乘区；法术暴击率 = clamp(最终暴击值 ÷ 10000 × 100%, 0%, 100%)。计入法术暴击值与通用暴击值（含固定与百分比），排除攻击暴击值。"
                 + (critLucky ? " 暴击幸运：暴击判定 roll 两次取高，暴击率 p 折算为 1 − (1 − p)²。" : string.Empty),
             "当前词缀列表中暂无影响法术暴击值的词缀（如「+15% 法术暴击值」「+100 暴击值」）。",
-            contributions);
+            contributions,
+            // ActualValue 保存「基础暴击值（暴击值提高前）」= 默认 500 + 固定法术/通用暴击值，供「法术 · 基础暴击值」行读取。
+            ActualValue: Math.Max(0, GameConstants.DefaultBaseCritValue + flat));
     }
 
-    private static StatAffixResult CalcSpellCritDamage(SegmentItem[] segments, Skill? selectedSkill = null)
+    private static StatAffixResult CalcSpellCritDamage(
+        SegmentItem[] segments, Skill? selectedSkill = null, IReadOnlyList<StatAffixContribution>? additional = null)
     {
         var contributions = new List<StatAffixContribution>();
         foreach (SegmentItem item in segments)
@@ -2763,6 +3084,7 @@ public static class AffixStatCalculator
             if (!item.Segment.Contains("暴击伤害", StringComparison.Ordinal)) continue;
             foreach (Match m in CritDamagePattern.Matches(item.Segment))
             {
+                if (IsInsideBlockCritConversion(item.Segment, m.Index)) continue;
                 if (m.Groups["pct"].Value != "%" || !TryGetSignedValue(item.Segment, m, out double value) || value == 0)
                 {
                     continue;
@@ -2818,6 +3140,11 @@ public static class AffixStatCalculator
                 bool isExtra = IsExtraMatch(item.Segment, m);
                 contributions.Add(CreateContribution(item, isExtra ? StatAffixContributionKind.Extra : StatAffixContributionKind.Percent, value));
             }
+        }
+
+        if (additional is { Count: > 0 })
+        {
+            contributions.AddRange(additional);
         }
 
         AccumulateKinds(contributions, out _, out double pct, out double extraFactor, out _);
@@ -2886,7 +3213,7 @@ public static class AffixStatCalculator
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     private static readonly Regex AttackCritValuePattern = new(
-        @"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*(?<pct>%?)\s*点?(?<label>攻击暴击值|攻击[与和]法术暴击值|暴击值)(?![\u4e00-\u9fff])",
+        @"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*(?<pct>%?)\s*点?(?<label>攻击暴击值和暴击伤害|暴击值和暴击伤害|攻击暴击值|攻击[与和]法术暴击值|暴击值)(?![\u4e00-\u9fff])",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     private static readonly Regex RangedAttackCritValueRegex = new(
@@ -2902,7 +3229,7 @@ public static class AffixStatCalculator
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     private static readonly Regex AttackCritDamagePattern = new(
-        @"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*(?<pct>%?)\s*(?<label>攻击暴击伤害|攻击[与和]法术暴击伤害|暴击伤害)(?![\u4e00-\u9fff])",
+        @"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*(?<pct>%?)\s*(?<label>攻击暴击值和暴击伤害|暴击值和暴击伤害|攻击暴击伤害|攻击[与和]法术暴击伤害|暴击伤害)(?![\u4e00-\u9fff])",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     /// <summary>
@@ -3222,6 +3549,7 @@ public static class AffixStatCalculator
 
             foreach (Match m in AttackCritValuePattern.Matches(item.Segment))
             {
+                if (IsInsideBlockCritConversion(item.Segment, m.Index)) continue;
                 if (!TryGetSignedValue(item.Segment, m, out double value) || value == 0 || IsExcludedClause(item.Segment, m, "召唤物", "魔灵"))
                 {
                     continue;
@@ -3307,11 +3635,14 @@ public static class AffixStatCalculator
             "公式：最终暴击值 =（武器基础暴击值（所选武器固有「N 暴击值」）+ 固定攻击/通用暴击值合计）×（1 + 暴击值提高% ÷ 100）× 额外乘区；攻击暴击率 = clamp(最终暴击值 ÷ 10000 × 100%, 0%, 100%)（100 暴击值 = 1%）。计入攻击暴击值与通用暴击值，排除法术暴击值。"
                 + (critLucky ? " 暴击幸运：暴击判定 roll 两次取高，暴击率 p 折算为 1 − (1 − p)²。" : string.Empty),
             "当前词缀列表中暂无影响攻击暴击值的词缀（如「+15% 攻击暴击值」「+100 暴击值」）。",
-            contributions);
+            contributions,
+            // ActualValue 保存「基础暴击值（暴击值提高前）」= 武器基础暴击值经武器局部修正 + 固定攻击/通用暴击值，供「攻击 · 基础暴击值」行读取。
+            ActualValue: Math.Max(0, weaponFinalCrit + flat));
     }
 
     /// <summary>攻击暴击伤害：（基础暴击伤害 150% + 攻击 / 通用暴击伤害百分点）× Π（1 + 额外暴击伤害% ÷ 100），排除「减免」与法术专属暴击伤害。</summary>
-    private static StatAffixResult CalcAttackCritDamage(SegmentItem[] segments, Skill? selectedSkill = null)
+    private static StatAffixResult CalcAttackCritDamage(
+        SegmentItem[] segments, Skill? selectedSkill = null, IReadOnlyList<StatAffixContribution>? additional = null)
     {
         var contributions = new List<StatAffixContribution>();
         foreach (SegmentItem item in segments)
@@ -3323,6 +3654,7 @@ public static class AffixStatCalculator
 
             foreach (Match m in AttackCritDamagePattern.Matches(item.Segment))
             {
+                if (IsInsideBlockCritConversion(item.Segment, m.Index)) continue;
                 if (m.Groups["pct"].Value != "%" || !TryGetSignedValue(item.Segment, m, out double value) || value == 0)
                 {
                     continue;
@@ -3378,6 +3710,11 @@ public static class AffixStatCalculator
                 bool isExtra = IsExtraMatch(item.Segment, m);
                 contributions.Add(CreateContribution(item, isExtra ? StatAffixContributionKind.Extra : StatAffixContributionKind.Percent, value));
             }
+        }
+
+        if (additional is { Count: > 0 })
+        {
+            contributions.AddRange(additional);
         }
 
         AccumulateKinds(contributions, out _, out double pct, out double extraFactor, out _);
@@ -3531,6 +3868,50 @@ public static class AffixStatCalculator
             }
 
             all.Add(c);
+        }
+
+        // 「你拥有 N 级烈焰充能」（2027-01-01）：光环文本「额外 +X% 火焰伤害」→ 仅火焰元素额外乘区。
+        double chargedFlamesFireExtra = LegendaryAffixResolver.ResolveChargedFlamesExtraFirePercent(list);
+        if (chargedFlamesFireExtra != 0)
+        {
+            var chargedFlamesContrib = new StatAffixContribution("汇总", "烈焰充能", "光环技能", "火焰充能", "等级换算", "烈焰充能",
+                $"你拥有 N 级烈焰充能：额外 {Signed(chargedFlamesFireExtra)}% 火焰伤害（仅火焰元素额外乘区）",
+                StatAffixContributionKind.Extra, chargedFlamesFireExtra, 1, CustomLabel: "烈焰充能");
+            perElement[BasicFlatElements.Fire].Add(chargedFlamesContrib);
+            all.Add(chargedFlamesContrib);
+        }
+
+        // 「如果装备了鞋子，额外 N% 伤害和召唤物伤害」（2027-01-01）：装备鞋子时计入额外伤害（全部元素）。
+        double bootsEquippedExtraForHit = LegendaryAffixResolver.ResolveBootsDamageExtraPercent(list);
+        if (bootsEquippedExtraForHit != 0)
+        {
+            var bootsContrib = new StatAffixContribution("汇总", "装备鞋子", "传奇装备", "鞋子", "已装备", "装备鞋子增伤",
+                $"如果装备了鞋子，额外 {Signed(bootsEquippedExtraForHit)}% 伤害和召唤物伤害（角色侧计入额外伤害）",
+                StatAffixContributionKind.Extra, bootsEquippedExtraForHit, 1, CustomLabel: "装备鞋子");
+            for (int e = 0; e < BasicFlatElements.Count; e++)
+            {
+                perElement[e].Add(bootsContrib);
+            }
+
+            all.Add(bootsContrib);
+        }
+
+        // 「击中敌人时，触发 N 级狂猛战吼」（2027-01-01，默认常驻满层）：挥斩技能额外增伤（全部元素）。
+        if (selectedSkill is not null && selectedSkill.HasTag("挥斩"))
+        {
+            LegendaryAffixResolver.WarcryExtra warcry = LegendaryAffixResolver.ResolveWarcry(list);
+            if (warcry.HitExtraPercent > 0)
+            {
+                var warcryContrib = new StatAffixContribution("汇总", "狂猛战吼", "常驻战吼", $"Lv.{warcry.Level:0}", "上限 8 层", "狂猛战吼",
+                    $"触发 {warcry.Level:0} 级狂猛战吼（常驻满层 8 层）：每影响一个敌人额外 +X% 挥斩技能伤害 × 8 层 = 额外 +{Signed(warcry.HitExtraPercent)}%",
+                    StatAffixContributionKind.Extra, warcry.HitExtraPercent, 1, CustomLabel: "狂猛战吼");
+                for (int e = 0; e < BasicFlatElements.Count; e++)
+                {
+                    perElement[e].Add(warcryContrib);
+                }
+
+                all.Add(warcryContrib);
+            }
         }
 
         // 「法术迸发」理论收益（触发次数 × 层数 × 专有增伤乘区）：通用额外增伤，作用于全部 5 个元素；哨卫技能无法激活法术迸发
@@ -3952,10 +4333,10 @@ public static class AffixStatCalculator
         => new(@"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*(?<pct>%)\s*(?<label>[\u4e00-\u9fff]*伤害)(?![\u4e00-\u9fff])",
             RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
-    /// <summary>条件额外增伤：「对被诅咒敌人的伤害额外 +30%」「+(80-100)% 对点燃的敌人造成的伤害」等。</summary>
+    /// <summary>条件额外增伤：「对被诅咒敌人的伤害额外 +30%」「对被诅咒的敌人造成伤害额外 +N%」「+(80-100)% 对点燃的敌人造成的伤害」等。</summary>
     private static readonly Regex ConditionalExtraDamageRegex = new(
-        @"(?:(?<label>对(?:点燃|创伤|凋零|冰结|被诅咒)的(?:敌人|目标)(?:造成的)?伤害)\s*(?:额外)?\s*\+?\s*" + NumAlternation + @"\s*%)|" +
-        @"(?:(?<extra>额外\s*)?\+?\s*" + NumAlternation + @"\s*%\s*(?<label2>对(?:点燃|创伤|凋零|冰结)的(?:敌人|目标)(?:造成的)?伤害)(?![\u4e00-\u9fff]))",
+        @"(?:(?<label>对(?:点燃|创伤|凋零|冰结|被诅咒)的?(?:敌人|目标)(?:造成的)?的?伤害)\s*(?:额外)?\s*\+?\s*" + NumAlternation + @"\s*%)|" +
+        @"(?:(?<extra>额外\s*)?\+?\s*" + NumAlternation + @"\s*%\s*(?<label2>对(?:点燃|创伤|凋零|冰结|被诅咒)的?(?:敌人|目标)(?:造成的)?的?伤害)(?![\u4e00-\u9fff]))",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     private static List<StatAffixContribution> CollectConditionalExtraDamage(
@@ -4010,6 +4391,137 @@ public static class AffixStatCalculator
             }
         }
         return result;
+    }
+
+    // 「+N% XX技能范围」：按所选技能的 tag 过滤（如「火焰技能范围」只对带「火焰」tag 的技能生效），视为该技能类型专用的技能范围词缀。
+    private static readonly Regex TaggedSkillRangePattern = new(
+        @"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*(?<pct>%)\s*(?<tag>[\u4e00-\u9fff]{1,4})技能范围(?![\u4e00-\u9fff])",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    // 「+N% 幻影索敌范围」：视为幻影技能（「影袭」tag）专用的技能范围词缀。
+    private static readonly Regex PhantomSkillRangePattern = new(
+        @"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*(?<pct>%)\s*幻影索敌范围(?![\u4e00-\u9fff])",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    private static List<StatAffixContribution> CollectTaggedSkillRangeContributions(
+        SegmentItem[] segments, Skill? selectedSkill)
+    {
+        var result = new List<StatAffixContribution>();
+        if (selectedSkill is null) return result;
+        foreach (SegmentItem item in segments)
+        {
+            string segment = item.Segment;
+            if (segment.Contains("技能范围", StringComparison.Ordinal))
+            {
+                foreach (Match m in TaggedSkillRangePattern.Matches(segment))
+                {
+                    string tag = m.Groups["tag"].Value;
+                    string normalized = tag == "冰霜" ? "冰冷" : tag;
+                    if (!selectedSkill.HasTag(normalized)) continue;
+                    if (!TryGetSignedValue(segment, m, out double value) || value == 0) continue;
+                    if (IsConditionalClauseBefore(segment, m.Index)) continue;
+                    bool isExtra = IsExtraMatch(segment, m);
+                    result.Add(CreateContribution(item,
+                        isExtra ? StatAffixContributionKind.Extra : StatAffixContributionKind.Percent, value)
+                        with { CustomLabel = $"{tag}技能范围" });
+                }
+            }
+
+            if (segment.Contains("幻影索敌范围", StringComparison.Ordinal) && selectedSkill.HasTag("影袭"))
+            {
+                foreach (Match m in PhantomSkillRangePattern.Matches(segment))
+                {
+                    if (!TryGetSignedValue(segment, m, out double value) || value == 0) continue;
+                    if (IsConditionalClauseBefore(segment, m.Index)) continue;
+                    bool isExtra = IsExtraMatch(segment, m);
+                    result.Add(CreateContribution(item,
+                        isExtra ? StatAffixContributionKind.Extra : StatAffixContributionKind.Percent, value)
+                        with { CustomLabel = "幻影索敌范围" });
+                }
+            }
+        }
+        return result;
+    }
+
+    // 「每 N% 攻击格挡，+X% 暴击值和暴击伤害」：按计算页格挡行的攻击格挡率折算层数（向下取整）。
+    private static readonly Regex BlockCritConversionRegex = new(
+        @"每\s*(?<step>\d+(?:\.\d+)?)\s*%\s*攻击格挡\s*[，,]\s*(?:(?<outer>[+-])\s*)?(?<val>\d+(?:\.\d+)?)\s*%\s*暴击值和暴击伤害",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    // 「每 N% 攻击或法术格挡，+X% 攻击速度和移动速度」：攻击格挡率 + 法术格挡率之和折算层数。
+    private static readonly Regex BlockSpeedConversionRegex = new(
+        @"每\s*(?<step>\d+(?:\.\d+)?)\s*%\s*攻击或法术格挡\s*[，,]\s*(?:(?<outer>[+-])\s*)?(?<val>\d+(?:\.\d+)?)\s*%\s*攻击速度和移动速度",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    // 「每 N% 法术格挡，+X% 施法速度和技能范围」：按计算页格挡行的法术格挡率折算层数。
+    private static readonly Regex BlockCastRangeConversionRegex = new(
+        @"每\s*(?<step>\d+(?:\.\d+)?)\s*%\s*法术格挡\s*[，,]\s*(?:(?<outer>[+-])\s*)?(?<val>\d+(?:\.\d+)?)\s*%\s*施法速度和技能范围",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    private static Dictionary<CalcAffixStatRow, List<StatAffixContribution>> CollectBlockConversionContributions(
+        SegmentItem[] segments, BlockStats? block)
+    {
+        var map = new Dictionary<CalcAffixStatRow, List<StatAffixContribution>>();
+        if (block is null) return map;
+
+        void Add(CalcAffixStatRow row, SegmentItem item, double value, string label)
+        {
+            if (value == 0) return;
+            if (!map.TryGetValue(row, out List<StatAffixContribution>? list))
+            {
+                list = new List<StatAffixContribution>();
+                map[row] = list;
+            }
+
+            list.Add(CreateContribution(item, StatAffixContributionKind.Percent, value) with { CustomLabel = label });
+        }
+
+        foreach (SegmentItem item in segments)
+        {
+            string segment = item.Segment;
+            if (!segment.Contains("格挡", StringComparison.Ordinal) || !segment.Contains("每", StringComparison.Ordinal)) continue;
+
+            foreach (Match m in BlockCritConversionRegex.Matches(segment))
+            {
+                if (!double.TryParse(m.Groups["step"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double step)
+                    || !double.TryParse(m.Groups["val"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double per)
+                    || step <= 0 || per == 0) continue;
+                bool negative = m.Groups["outer"].Value == "-";
+                double stacks = Math.Floor(Math.Max(0, block.AttackBlockChancePercent) / step);
+                double gain = stacks * (negative ? -per : per);
+                Add(CalcAffixStatRow.AttackCritChance, item, gain, "每 N% 攻击格挡 → 暴击值");
+                Add(CalcAffixStatRow.SpellCritChance, item, gain, "每 N% 攻击格挡 → 暴击值");
+                Add(CalcAffixStatRow.AttackCritDamage, item, gain, "每 N% 攻击格挡 → 暴击伤害");
+                Add(CalcAffixStatRow.SpellCritDamage, item, gain, "每 N% 攻击格挡 → 暴击伤害");
+            }
+
+            foreach (Match m in BlockSpeedConversionRegex.Matches(segment))
+            {
+                if (!double.TryParse(m.Groups["step"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double step)
+                    || !double.TryParse(m.Groups["val"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double per)
+                    || step <= 0 || per == 0) continue;
+                bool negative = m.Groups["outer"].Value == "-";
+                double total = Math.Max(0, block.AttackBlockChancePercent) + Math.Max(0, block.SpellBlockChancePercent);
+                double stacks = Math.Floor(total / step);
+                double gain = stacks * (negative ? -per : per);
+                Add(CalcAffixStatRow.AttackSpeed, item, gain, "每 N% 攻击或法术格挡 → 攻击速度");
+                Add(CalcAffixStatRow.MoveSpeed, item, gain, "每 N% 攻击或法术格挡 → 移动速度");
+            }
+
+            foreach (Match m in BlockCastRangeConversionRegex.Matches(segment))
+            {
+                if (!double.TryParse(m.Groups["step"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double step)
+                    || !double.TryParse(m.Groups["val"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double per)
+                    || step <= 0 || per == 0) continue;
+                bool negative = m.Groups["outer"].Value == "-";
+                double stacks = Math.Floor(Math.Max(0, block.SpellBlockChancePercent) / step);
+                double gain = stacks * (negative ? -per : per);
+                Add(CalcAffixStatRow.CastsPerSecond, item, gain, "每 N% 法术格挡 → 施法速度");
+                Add(CalcAffixStatRow.SkillRange, item, gain, "每 N% 法术格挡 → 技能范围");
+            }
+        }
+
+        return map;
     }
 
     private static double ParseRangeUpper(string token)
@@ -4075,7 +4587,32 @@ public static class AffixStatCalculator
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     private static readonly Regex CritValuePattern = new(
-        @"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*(?<pct>%?)\s*点?(?<label>法术暴击值|攻击[与和]法术暴击值|暴击值)(?![\u4e00-\u9fff])",
+        @"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*(?<pct>%?)\s*点?(?<label>(?:火焰|冰冷|闪电|腐蚀)?法术暴击值|攻击暴击值和暴击伤害|暴击值和暴击伤害|攻击[与和]法术暴击值|暴击值)(?![\u4e00-\u9fff])",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    // 「技能范围的增加和减少的 N% 同样作用于投射物速度」（2027-01-01）：技能范围普通提高% × N% → 投射物速度普通提高%。
+    private static readonly Regex SkillRangeToProjectileSpeedPattern = new(
+        @"技能范围的增加和减少的\s*(?:\(\s*(?<lo>\d+(?:\.\d+)?)\s*[-~–—]\s*(?<hi>\d+(?:\.\d+)?)\s*\)|(?<num>\d+(?:\.\d+)?))\s*%\s*同样作用于投射物速度",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    // 「未拥有屏障时，额外 -N% 护甲」（2027-01-01）：未拥有屏障时额外护甲乘区。
+    private static readonly Regex UnbarrieredArmorPattern = new(
+        @"未拥有屏障时[，,]?\s*额外\s*(?<v>[+-]?\d+(?:\.\d+)?)\s*%\s*护甲",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    // 「+(30-50)% 地面技能持续时间」（2027-01-01）：与「技能效果持续时间」加算。
+    private static readonly Regex GroundSkillDurationPattern = new(
+        @"(?:(?<outer>[+-])\s*)?(?:\(\s*(?<lo>\d+(?:\.\d+)?)\s*[-~–—]\s*(?<hi>\d+(?:\.\d+)?)\s*\)|(?<num>\d+(?:\.\d+)?))\s*%\s*地面技能持续时间",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    // 「+(45-50)% 你和周围友军移动速度」（2027-01-01）：角色自身移动速度普通提高（与通用「N% 移动速度」同一行结算）。
+    private static readonly Regex AllyMoveSpeedPattern = new(
+        @"(?:(?<outer>[+-])\s*)?(?:\(\s*(?<lo>\d+(?:\.\d+)?)\s*[-~–—]\s*(?<hi>\d+(?:\.\d+)?)\s*\)|(?<num>\d+(?:\.\d+)?))\s*%\s*(?<label>你和周围友军移动速度)",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    // 「至少拥有 N 点闪避值时，暴击值增加 M」（2027-01-01）：闪避值达标时固定暴击值加到法术与攻击暴击值。
+    private static readonly Regex EvasionThresholdCritValuePattern = new(
+        @"至少拥有\s*(?:\(\s*(?<needLo>\d+(?:\.\d+)?)\s*[-~–—]\s*(?<needHi>\d+(?:\.\d+)?)\s*\)|(?<need>\d+))\s*点闪避值时[，,]?\s*暴击值增加\s*(?<gain>\d+(?:\.\d+)?)",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     // 「+N% 哨卫技能暴击值」：仅所选技能带「哨卫」标签时计入（哨卫属性继承玩家）
@@ -4084,7 +4621,7 @@ public static class AffixStatCalculator
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     private static readonly Regex CritDamagePattern = new(
-        @"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*(?<pct>%?)\s*(?<label>法术暴击伤害|攻击[与和]法术暴击伤害|暴击伤害)(?![\u4e00-\u9fff])",
+        @"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*(?<pct>%?)\s*(?<label>法术暴击伤害|攻击暴击值和暴击伤害|暴击值和暴击伤害|攻击[与和]法术暴击伤害|暴击伤害)(?![\u4e00-\u9fff])",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     // 「XX技能暴击伤害」：如「+(19-29)% 物理技能暴击伤害」「+8% 哨卫技能暴击伤害」。
@@ -4139,6 +4676,18 @@ public static class AffixStatCalculator
     /// 匹配位置是否处于条件分句（如「若敌人处于点燃状态时，+X% 物理技能暴击伤害」「每有 1 层…」）。
     /// 与 <see cref="DotDamageCalculator"/> 条件分句口径一致：按分隔符切句，命中位置之前（含所在分句）的任一分句带条件线索或以「时 / 后」结尾 → 视为条件，不计入常驻统计。
     /// </summary>
+    /// <summary>匹配位置是否落在「每 N% 攻击格挡，+X% 暴击值和暴击伤害」整条转换文本内（该文本由格挡换算统一折算，不按常驻直接计入）。</summary>
+    private static bool IsInsideBlockCritConversion(string segment, int index)
+    {
+        if (!segment.Contains("格挡", StringComparison.Ordinal)) return false;
+        foreach (Match o in BlockCritConversionRegex.Matches(segment))
+        {
+            if (index >= o.Index && index < o.Index + o.Length) return true;
+        }
+
+        return false;
+    }
+
     private static bool IsConditionalClauseBefore(string segment, int matchIndex)
     {
         int end = Math.Clamp(matchIndex, 0, segment.Length);
@@ -4417,7 +4966,7 @@ public static class AffixStatCalculator
     /// 「其他 · 投射物速度」展示行：普通与额外乘区合并后的净增益%（(100+pct)×extraFactor−100）。
     /// 供枪系以外角色查看投射物速度收益，以及核心天赋「狂风」读取投射物速度加成转换额外投射物伤害。
     /// </summary>
-    private static StatAffixResult CalcProjectileSpeedRow(SegmentItem[] segments)
+    private static StatAffixResult CalcProjectileSpeedRow(SegmentItem[] segments, IReadOnlyList<StatAffixContribution>? additional = null)
     {
         var contributions = new List<StatAffixContribution>();
         foreach (SegmentItem item in segments)
@@ -4429,6 +4978,8 @@ public static class AffixStatCalculator
                 contributions.Add(CreateContribution(item, isExtra ? StatAffixContributionKind.Extra : StatAffixContributionKind.Percent, value));
             }
         }
+
+        if (additional is { Count: > 0 }) contributions.AddRange(additional);
 
         AccumulateKinds(contributions, out _, out double pct, out double extraFactor, out _);
         double net = (100 + pct) * extraFactor - 100;
@@ -4442,6 +4993,115 @@ public static class AffixStatCalculator
             "公式：投射物速度净增益% = (100 + 普通投射物速度提高%合计) × Π(1 + 额外投射物速度% ÷ 100) − 100。排除召唤物 / 被辅助技能专属 / 条件每点等文本。",
             "当前词缀列表中暂无通用投射物速度词缀（行值为 0%）。",
             contributions);
+    }
+
+    /// <summary>
+    /// 「技能范围的增加和减少的 N% 同样作用于投射物速度」（2027-01-01）：转换出的投射物速度普通提高% = 当前技能范围普通提高% × N%。
+    /// 返回以 Percent 类型计入投射物速度行的贡献（技能范围可为负值，转换值同样可正可负）。
+    /// </summary>
+    private static List<StatAffixContribution> CollectRangeToProjectileSpeedContributions(SegmentItem[] segments, double skillRangeNormalPct)
+    {
+        var result = new List<StatAffixContribution>();
+        if (Math.Abs(skillRangeNormalPct) < 1e-9) return result;
+        foreach (SegmentItem item in segments)
+        {
+            if (!item.Segment.Contains("同样作用于投射物速度", StringComparison.Ordinal)) continue;
+            foreach (Match m in SkillRangeToProjectileSpeedPattern.Matches(item.Segment))
+            {
+                double ratio = m.Groups["hi"].Success
+                    ? double.Parse(m.Groups["hi"].Value, NumberStyles.Float, CultureInfo.InvariantCulture)
+                    : double.Parse(m.Groups["num"].Value, NumberStyles.Float, CultureInfo.InvariantCulture);
+                if (ratio == 0) continue;
+                double converted = skillRangeNormalPct * ratio / 100.0;
+                result.Add(new StatAffixContribution(
+                    item.Group.SourceTab, item.Group.ItemTitle, item.Group.SourceBadge, item.Line.SlotLabel, item.Line.TierBadge,
+                    item.Line.Name, item.Line.Text, StatAffixContributionKind.Percent, converted, 1,
+                    CustomLabel: "技能范围转投射物速度"));
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>「未拥有屏障时，额外 N% 护甲」（2027-01-01）：按额外乘区计入护甲行（未拥有屏障时生效）。</summary>
+    private static List<StatAffixContribution> CollectUnbarrieredArmorContributions(SegmentItem[] segments)
+    {
+        var result = new List<StatAffixContribution>();
+        foreach (SegmentItem item in segments)
+        {
+            if (!item.Segment.Contains("未拥有屏障时", StringComparison.Ordinal)) continue;
+            foreach (Match m in UnbarrieredArmorPattern.Matches(item.Segment))
+            {
+                double v = double.Parse(m.Groups["v"].Value, NumberStyles.Float, CultureInfo.InvariantCulture);
+                if (v == 0) continue;
+                result.Add(CreateContribution(item, StatAffixContributionKind.Extra, v) with { CustomLabel = "未拥有屏障护甲" });
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>「+(30-50)% 地面技能持续时间」（2027-01-01）：与「技能效果持续时间」加算，以普通百分比计入该行。</summary>
+    private static List<StatAffixContribution> CollectGroundSkillDurationContributions(SegmentItem[] segments)
+    {
+        var result = new List<StatAffixContribution>();
+        foreach (SegmentItem item in segments)
+        {
+            if (!item.Segment.Contains("地面技能持续时间", StringComparison.Ordinal)) continue;
+            foreach (Match m in GroundSkillDurationPattern.Matches(item.Segment))
+            {
+                double v = m.Groups["hi"].Success
+                    ? double.Parse(m.Groups["hi"].Value, NumberStyles.Float, CultureInfo.InvariantCulture)
+                    : double.Parse(m.Groups["num"].Value, NumberStyles.Float, CultureInfo.InvariantCulture);
+                if (m.Groups["outer"].Value == "-") v = -v;
+                if (v == 0) continue;
+                result.Add(CreateContribution(item, StatAffixContributionKind.Percent, v) with { CustomLabel = "地面技能持续时间" });
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>「+(45-50)% 你和周围友军移动速度」（2027-01-01）：角色自身移动速度普通提高贡献。</summary>
+    private static List<StatAffixContribution> CollectAllyMoveSpeedContributions(SegmentItem[] segments)
+    {
+        var result = new List<StatAffixContribution>();
+        foreach (SegmentItem item in segments)
+        {
+            if (!item.Segment.Contains("你和周围友军移动速度", StringComparison.Ordinal)) continue;
+            foreach (Match m in AllyMoveSpeedPattern.Matches(item.Segment))
+            {
+                double v = m.Groups["hi"].Success
+                    ? double.Parse(m.Groups["hi"].Value, NumberStyles.Float, CultureInfo.InvariantCulture)
+                    : double.Parse(m.Groups["num"].Value, NumberStyles.Float, CultureInfo.InvariantCulture);
+                if (m.Groups["outer"].Value == "-") v = -v;
+                if (v == 0) continue;
+                result.Add(CreateContribution(item, StatAffixContributionKind.Percent, v) with { CustomLabel = "友军移动速度" });
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>「至少拥有 N 点闪避值时，暴击值增加 M」（2027-01-01）：当前闪避值达标时返回固定暴击值贡献（计入法术与攻击暴击值）。</summary>
+    private static List<StatAffixContribution> CollectEvasionThresholdCritValueContributions(SegmentItem[] segments, double evasionValue)
+    {
+        var result = new List<StatAffixContribution>();
+        foreach (SegmentItem item in segments)
+        {
+            if (!item.Segment.Contains("点闪避值时", StringComparison.Ordinal)) continue;
+            foreach (Match m in EvasionThresholdCritValuePattern.Matches(item.Segment))
+            {
+                double need = m.Groups["needHi"].Success
+                    ? double.Parse(m.Groups["needHi"].Value, NumberStyles.Float, CultureInfo.InvariantCulture)
+                    : double.Parse(m.Groups["need"].Value, NumberStyles.Float, CultureInfo.InvariantCulture);
+                double gain = double.Parse(m.Groups["gain"].Value, NumberStyles.Float, CultureInfo.InvariantCulture);
+                if (gain == 0 || evasionValue + 1e-9 < need) continue;
+                result.Add(CreateContribution(item, StatAffixContributionKind.Flat, gain) with { CustomLabel = "闪避值达标暴击值" });
+            }
+        }
+
+        return result;
     }
 
     /// <summary>穿透 / 弹射次数展示行：固定次数合计（天赋按点数放大），只展示面板不额外折算单体多次命中。</summary>
@@ -4738,13 +5398,13 @@ public static class AffixStatCalculator
 
             foreach (BuildAffixLine line in group.Lines)
             {
-                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.Text))
+                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.EffectiveCalculationText))
                 {
                     continue;
                 }
 
                 int mult = PointsMultiplier(line.TierBadge);
-                foreach (string rawSegment in line.Text.Split('\n'))
+                foreach (string rawSegment in line.EffectiveCalculationText.Split('\n'))
                 {
                     string segment = rawSegment.Trim();
                     if (segment.Length > 0)

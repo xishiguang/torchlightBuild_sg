@@ -41,22 +41,32 @@ public class BenchmarkETests
     public void TemplateUsesSavedStacksAndAdditiveDamage()
     {
         var state = Load();
-        Assert.False(state.AutoFocusStacks);
-        Assert.Equal(5, state.FocusBlessingStacks);
+        Assert.True(state.AutoFocusStacks);
+        Assert.Equal(9, state.FocusBlessingStacks);
         var result = Compute(state);
         var cold = Assert.Single(result.Elements, e => e.HasValue);
         Assert.Equal(BasicFlatElements.Cold, cold.Index);
-        Assert.Equal(703969496.37, result.TotalDps, 2);
+        // 2027-01-01：契灵改为 1~6 级，模板 3 只契灵按 6 级取累计外环属性（含铁铸雄狮 6 级「+14% 投射物速度」）
+        // 2027-01-01：契灵词缀中状态层数按最大层数结算（星捕手移动/施法速度、织梦者抗性穿透等取满层）
+        Assert.Equal(2775903828.73, result.TotalDps, 2);
         Assert.Equal(829.5, result.GenericIncreasePercent, 6);
         Assert.Equal(226, cold.ElementBonusPercent, 6);
         Assert.Equal(1 + (226 + result.GenericIncreasePercent) / 100, cold.NormalFactor, 6);
-        Assert.DoesNotContain(cold.ExtraContributions, c => c.Text.Contains("冰封") || c.Text.Contains("亢奋"));
+        Assert.DoesNotContain(cold.ExtraContributions, c => c.Text.Contains("冰封"));
+        // 5 层亢奋：每层额外 2.6% 法术伤害 → 5 × 2.6% = 13%（独立额外乘区）
+        Assert.Contains(cold.ExtraContributions, c => c.Text.Contains("亢奋") && Math.Abs(c.Value - 13) < 1e-9);
         Assert.Contains(cold.ExtraContributions, c => c.Text.Contains("法术技能造成的元素伤害"));
         state.ExcitementStacks = 8;
-        Assert.Equal(1.208, Compute(state).TotalDps / result.TotalDps, 6);
+        Assert.Equal(1.208 / 1.13, Compute(state).TotalDps / result.TotalDps, 6);
         state.ExcitementStacks = 0;
+        var zeroExcitement = Compute(state);
+        Assert.Equal(2456552060.83, zeroExcitement.TotalDps, 2);
+        state.ExcitementStacks = 5;
+        state.AutoFocusStacks = false;
+        state.FocusBlessingStacks = 5;
+        var manualFocus = Compute(state);
         state.AutoFocusStacks = true;
-        Assert.True(Compute(state).TotalDps > result.TotalDps);
+        Assert.True(Compute(state).TotalDps > manualFocus.TotalDps);
     }
 
     [Fact]
@@ -79,8 +89,8 @@ public class BenchmarkETests
         var copy = new BuildState();
         BuildDataTransfer.ImportJson(copy, BuildDataTransfer.Serialize(state));
         Assert.Equal(8, copy.ExcitementStacks);
-        Assert.False(copy.AutoFocusStacks);
-        Assert.Equal(5, copy.FocusBlessingStacks);
+        Assert.True(copy.AutoFocusStacks);
+        Assert.Equal(9, copy.FocusBlessingStacks);
     }
 
     [Theory]

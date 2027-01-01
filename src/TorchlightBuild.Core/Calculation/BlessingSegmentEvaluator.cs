@@ -54,13 +54,13 @@ public static class BlessingSegmentEvaluator
         {
             foreach (BuildAffixLine line in group.Lines)
             {
-                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.Text))
+                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.EffectiveCalculationText))
                 {
                     continue;
                 }
 
                 int points = PointsMultiplier(line.TierBadge);
-                foreach (string rawLine in line.Text.Split('\n'))
+                foreach (string rawLine in line.EffectiveCalculationText.Split('\n'))
                 {
                     string segment = rawLine.Trim();
                     if (!segment.Contains("祝福层数上限", StringComparison.Ordinal)

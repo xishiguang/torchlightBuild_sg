@@ -24,10 +24,16 @@ public static class SkillSupportRules
             return false;
         }
 
-        // 华贵 / 崇高专属辅助：名称前缀对应唯一目标技能时，只允许该技能。
+        // 华贵 / 崇高专属辅助：名称前缀对应唯一目标技能时，只允许该技能（精密同名版本视为同一技能）。
         if (support.HasBoundSkill)
         {
-            return string.Equals(target.Id, support.BoundSkillId, StringComparison.Ordinal);
+            if (string.Equals(target.Id, support.BoundSkillId, StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            Skill? bound = SkillDatabase.Default.Find(support.BoundSkillId);
+            return bound is not null && SkillNameRules.AreSameSkill(target, bound);
         }
 
         if (support.SupportNeeds.Count > 0 && target.GameTags.Count > 0)

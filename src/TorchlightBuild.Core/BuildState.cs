@@ -12,6 +12,19 @@ using TorchlightBuild.Core.Talents;
 
 namespace TorchlightBuild.Core;
 
+/// <summary>配置项「移动和距离」三选一状态（2026-12-31 用户口径；后续相关词缀从该配置读取）。</summary>
+public enum MovementDistanceMode
+{
+    /// <summary>停止移动（自缚枷锁等「停止移动后」条件生效）。</summary>
+    Stationary = 0,
+
+    /// <summary>正在移动（移动中触发移动相关条件词缀）。</summary>
+    Moving = 1,
+
+    /// <summary>近处作战（「对近处的敌人 +X% …」类条件增伤生效）。</summary>
+    NearCombat = 2,
+}
+
 /// <summary>
 /// BD 构建状态：保存单个角色的全部可调输入，是 UI 与计算引擎之间唯一的数据契约。
 /// <para>
@@ -315,7 +328,9 @@ public sealed class BuildState : INotifyPropertyChanged
     private bool _isFocusBlessingEnabled;
     private int _focusBlessingStacks;
     private bool _autoFocusStacks = true;
-    private int _excitementStacks;
+
+    /// <summary>迅法幻身·亢奋层数（默认 5 层；2026-12-31 起从配置页移除，保留状态供后续词缀读取）。</summary>
+    private int _excitementStacks = 5;
 
     public bool AutoFocusStacks
     {
@@ -355,14 +370,23 @@ public sealed class BuildState : INotifyPropertyChanged
     private double _sealedLife;
     private bool _hasBond;
     private int _bondStacks;
+    private int _summonCount;
     private bool _recentIntelligentConstructSkillCast;
     private bool _recentMagusSkillCast;
     private bool _hasDeflection;
     private int _deflectionStacks;
     private bool _hasFortitude;
     private int _fortitudeStacks;
+    private bool _isMeditationEnabled = true;
+    private int _meditationStacks = 5;
+    private bool _isSovereigntyEnabled = true;
+    private int _sovereigntyStacks = 10;
+    private bool _isCageEnabled = true;
+    private int _cageStacks = 4;
     private bool _isStationary;
+    private bool _isMoving;
     private bool _isNearEnemyCombat = true;
+    private double _recentLifeConsumed;
     private bool _monsterParalysisControl;
     private bool _monsterFrail;
     private bool _monsterFireInfiltration;
@@ -376,6 +400,7 @@ public sealed class BuildState : INotifyPropertyChanged
     private bool _characterFightingWill;
     private bool _characterBlur;
     private bool _characterBarrier;
+    private bool _characterSwift;
     private bool _useManualHeat;
     private double _manualHeatStacks;
 
@@ -507,11 +532,11 @@ public sealed class BuildState : INotifyPropertyChanged
         set { if (Set(ref _hasDeflection, value)) OnConfigurationChanged(); }
     }
 
-    /// <summary>当前偏斜层数（配置项输入，默认 0，按编年史最大上限 10 层夹取；每层使受到的击中伤害额外 -6%）。</summary>
+    /// <summary>当前偏斜层数（配置项输入，默认 0，允许填写超过最大层数上限的层数；每层使受到的击中伤害额外 -6%，减伤封顶 90%）。</summary>
     public int DeflectionStacks
     {
         get => _deflectionStacks;
-        set { if (Set(ref _deflectionStacks, Math.Clamp(value, 0, GameConstants.DeflectionAbsoluteMaxStacks))) OnConfigurationChanged(); }
+        set { if (Set(ref _deflectionStacks, Math.Clamp(value, 0, 99))) OnConfigurationChanged(); }
     }
 
     /// <summary>配置项：是否拥有强硬（默认不勾选；勾选后默认拥有最大强硬层数）。</summary>
@@ -535,11 +560,112 @@ public sealed class BuildState : INotifyPropertyChanged
         set { if (Set(ref _isStationary, value)) OnConfigurationChanged(); }
     }
 
+    // ==================== 配置项：入定 / 王权 / 樊笼（2027-01-01 新状态，默认勾选满层） ====================
+
+    /// <summary>配置项：是否拥有「入定」（默认勾选满层；上限 5 层，持续 10 秒）。</summary>
+    public bool IsMeditationEnabled
+    {
+        get => _isMeditationEnabled;
+        set { if (Set(ref _isMeditationEnabled, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>入定层数（0 ~ 5，默认 5 层满层）。</summary>
+    public int MeditationStacks
+    {
+        get => _meditationStacks;
+        set { if (Set(ref _meditationStacks, Math.Clamp(value, 0, 5))) OnConfigurationChanged(); }
+    }
+
+    /// <summary>配置项：是否拥有「王权」（默认勾选满层；上限 10 层，持续 4 秒）。</summary>
+    public bool IsSovereigntyEnabled
+    {
+        get => _isSovereigntyEnabled;
+        set { if (Set(ref _isSovereigntyEnabled, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>王权层数（0 ~ 10，默认 10 层满层）。</summary>
+    public int SovereigntyStacks
+    {
+        get => _sovereigntyStacks;
+        set { if (Set(ref _sovereigntyStacks, Math.Clamp(value, 0, 10))) OnConfigurationChanged(); }
+    }
+
+    /// <summary>配置项：是否拥有「樊笼」（默认勾选满层；上限 4 层，持续 5 秒，叠乘）。</summary>
+    public bool IsCageEnabled
+    {
+        get => _isCageEnabled;
+        set { if (Set(ref _isCageEnabled, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>樊笼层数（0 ~ 4，默认 4 层满层）。</summary>
+    public int CageStacks
+    {
+        get => _cageStacks;
+        set { if (Set(ref _cageStacks, Math.Clamp(value, 0, 4))) OnConfigurationChanged(); }
+    }
+
     /// <summary>配置项：是否处于近处作战（默认勾选；影响「对近处的敌人…」类条件增伤词缀）。</summary>
     public bool IsNearEnemyCombat
     {
         get => _isNearEnemyCombat;
         set { if (Set(ref _isNearEnemyCombat, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>配置项：是否处于正在移动状态（2027-01-01 起「移动和距离」为多选，与停止移动 / 近处作战相互独立）。</summary>
+    public bool IsMoving
+    {
+        get => _isMoving;
+        set { if (Set(ref _isMoving, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>
+    /// 配置项「移动和距离」单值视图：停止移动 / 正在移动 / 近处作战（多选后保留该属性用于导入旧档与兼容既有逻辑）。
+    /// <para>
+    /// 设置时按单值语义写入 <see cref="IsStationary"/> / <see cref="IsMoving"/> / <see cref="IsNearEnemyCombat"/>（三者互斥）；
+    /// 界面多选直接读写三个布尔值，不再经由本属性。
+    /// </para>
+    /// </summary>
+    public MovementDistanceMode MovementMode
+    {
+        get => _isStationary
+            ? MovementDistanceMode.Stationary
+            : _isMoving ? MovementDistanceMode.Moving
+            : _isNearEnemyCombat ? MovementDistanceMode.NearCombat : MovementDistanceMode.Moving;
+        set
+        {
+            MovementDistanceMode current = MovementMode;
+            if (current == value)
+            {
+                return;
+            }
+
+            switch (value)
+            {
+                case MovementDistanceMode.Stationary:
+                    _isStationary = true;
+                    _isMoving = false;
+                    _isNearEnemyCombat = false;
+                    break;
+                case MovementDistanceMode.Moving:
+                    _isStationary = false;
+                    _isMoving = true;
+                    _isNearEnemyCombat = false;
+                    break;
+                case MovementDistanceMode.NearCombat:
+                    _isStationary = false;
+                    _isMoving = false;
+                    _isNearEnemyCombat = true;
+                    break;
+                default:
+                    return;
+            }
+
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(MovementMode)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsStationary)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsMoving)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsNearEnemyCombat)));
+            OnConfigurationChanged();
+        }
     }
 
     // ==================== 配置项：编年史状态（怪物 5 类 / 角色 8 类，默认满层） ====================
@@ -633,6 +759,13 @@ public sealed class BuildState : INotifyPropertyChanged
     {
         get => _characterBarrier;
         set { if (Set(ref _characterBarrier, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>角色是否拥有「迅捷」：额外提高 8% 攻击、施法和移动速度、位移技能冷却回复时间；受「迅捷效果」词缀放大。</summary>
+    public bool IsCharacterSwift
+    {
+        get => _characterSwift;
+        set { if (Set(ref _characterSwift, value)) OnConfigurationChanged(); }
     }
 
     /// <summary>配置项·英雄独立变量（枪3）：是否使用手动有效升温层数覆盖自动温度循环。</summary>
@@ -748,6 +881,13 @@ public sealed class BuildState : INotifyPropertyChanged
         set { if (Set(ref _recentManaConsumed, double.IsNaN(value) || double.IsInfinity(value) ? 0 : Math.Max(0, value))) OnConfigurationChanged(); }
     }
 
+    /// <summary>配置项「最近消耗生命」（默认 0；2026-12-31 新增，后续相关词缀从此处读取）。</summary>
+    public double RecentLifeConsumed
+    {
+        get => _recentLifeConsumed;
+        set { if (Set(ref _recentLifeConsumed, double.IsNaN(value) || double.IsInfinity(value) ? 0 : Math.Max(0, value))) OnConfigurationChanged(); }
+    }
+
     /// <summary>配置项「已封印魔力」（默认 0；用于核心天赋「结界」）。</summary>
     public double SealedMana
     {
@@ -774,6 +914,13 @@ public sealed class BuildState : INotifyPropertyChanged
     {
         get => _bondStacks;
         set { if (Set(ref _bondStacks, Math.Clamp(value, 0, 10))) OnConfigurationChanged(); }
+    }
+
+    /// <summary>配置项：召唤物数量（默认 0；供「具有 N 个召唤物时…」「每拥有一个召唤物…」词缀使用，2027-01-01 新增）。</summary>
+    public int SummonCount
+    {
+        get => _summonCount;
+        set { if (Set(ref _summonCount, Math.Clamp(value, 0, 99))) OnConfigurationChanged(); }
     }
 
     /// <summary>配置项：最近是否释放过智械技能（默认不勾选；供「最近释放过智械技能…」召唤物词缀使用）。</summary>

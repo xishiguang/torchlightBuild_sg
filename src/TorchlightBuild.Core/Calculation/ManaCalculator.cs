@@ -116,13 +116,13 @@ public static class ManaCalculator
 
             foreach (BuildAffixLine line in group.Lines)
             {
-                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.Text))
+                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.EffectiveCalculationText))
                 {
                     continue;
                 }
 
                 int multiplier = PointsMultiplier(line.TierBadge);
-                foreach (string rawSegment in line.Text.Split('\n'))
+                foreach (string rawSegment in line.EffectiveCalculationText.Split('\n'))
                 {
                     string segment = rawSegment.Trim();
                     if (segment.Length == 0)

@@ -148,7 +148,9 @@ public static class DpsCalculator
         TorchlightBuild.Core.Heroes.HeroTraitSnapshot? clock = null,
         FrostBoltConditions? frostBolt = null,
         bool hasFrostBarb = false,
-        int excitementStacks = 0)
+        int excitementStacks = 0,
+        MovementAffixEffects? movement = null,
+        LayerStateSnapshot? layerStates = null)
     {
         ArgumentNullException.ThrowIfNull(list);
         ArgumentNullException.ThrowIfNull(basicFlat);
@@ -210,6 +212,30 @@ public static class DpsCalculator
         genericContribs.AddRange(genericRow.Contributions.Where(c => c.Kind == StatAffixContributionKind.Percent));
         genericContribs.AddRange(typeRow.Contributions.Where(c => c.Kind == StatAffixContributionKind.Percent));
         genericContribs.AddRange(taggedNormalContribs);
+
+        // 「对于投射物速度的加成的 N% 同样作用于投射物伤害」（2027-01-01）：取值口径与核心天赋「狂风」一致
+        // （角色本身普通投射物速度提高，含「技能范围 → 投射物速度」转换），但加的是普通伤害（计入普通增伤池，不是额外乘区）。
+        if (selectedSkill.HasTag("投射物"))
+        {
+            double projToDamageRatio = LegendaryAffixResolver.ResolveProjectileSpeedToDamageRatio(list);
+            if (projToDamageRatio > 0)
+            {
+                double skillRangeNormalPct = stats.TryGetValue(CalcAffixStatRow.SkillRange, out StatAffixResult? rangeRowForConvert)
+                    ? rangeRowForConvert.PercentTotal
+                    : 0;
+                double baseSpeedPct = AffixStatCalculator.CalculateGaleProjectileSpeedPercent(list, blessings, traitEffects, skillRangeNormalPct);
+                double convertedNormalPct = baseSpeedPct * projToDamageRatio / 100.0;
+                if (Math.Abs(convertedNormalPct) > 1e-9)
+                {
+                    genericPct += convertedNormalPct;
+                    genericContribs.Add(new StatAffixContribution(
+                        "汇总", "投射物速度转普通伤害", "词缀转换", "投射物速度", $"{projToDamageRatio:0.##}%",
+                        "投射物速度转普通伤害",
+                        $"角色普通投射物速度提高 {baseSpeedPct.ToString("0.##", CultureInfo.InvariantCulture)}% × {projToDamageRatio.ToString("0.##", CultureInfo.InvariantCulture)}% = +{convertedNormalPct.ToString("0.##", CultureInfo.InvariantCulture)}% 普通伤害",
+                        StatAffixContributionKind.Percent, convertedNormalPct, 1, CustomLabel: "投射物速度转普通伤害"));
+                }
+            }
+        }
 
         // 暴击：攻击技能取攻击暴击率 / 攻击暴击伤害；法术技能取法术暴击率 / 法术暴击伤害
         StatAffixResult critChanceRow = stats[isAttack ? CalcAffixStatRow.AttackCritChance : CalcAffixStatRow.SpellCritChance];
@@ -314,10 +340,10 @@ public static class DpsCalculator
                 foreach (BuildAffixLine line in group.Lines)
                 {
                     if (line.IsEmpty) continue;
-                    if (line.Text.Contains("造成伤害时", StringComparison.Ordinal)
-                        && !line.Text.Contains("召唤物造成伤害时", StringComparison.Ordinal)
-                        && line.Text.Contains("敌人每有一种异常状态", StringComparison.Ordinal)
-                        && line.Text.Contains("击中伤害", StringComparison.Ordinal))
+                    if (line.EffectiveCalculationText.Contains("造成伤害时", StringComparison.Ordinal)
+                        && !line.EffectiveCalculationText.Contains("召唤物造成伤害时", StringComparison.Ordinal)
+                        && line.EffectiveCalculationText.Contains("敌人每有一种异常状态", StringComparison.Ordinal)
+                        && line.EffectiveCalculationText.Contains("击中伤害", StringComparison.Ordinal))
                     {
                         hasPerAilmentHitDamageAffix = true;
                         break;
@@ -328,6 +354,9 @@ public static class DpsCalculator
         }
 
         var elements = new List<DpsElementResult>(BasicFlatElements.Count);
+        LayerStateSnapshot layerStatesEffective = layerStates ?? LayerStateSnapshot.None;
+        double sovereigntyChannelFactor = layerStatesEffective.SovereigntyChannelDamageFactor(LayerStateSnapshot.IsChanneledSkill(selectedSkill));
+        double cageColdFactor = layerStatesEffective.CageColdExtraFactor;
         for (int i = 0; i < basicFlat.Elements.Count; i++)
         {
             BasicFlatElementResult el = basicFlat.Elements[i];
@@ -344,7 +373,9 @@ public static class DpsCalculator
                 : 0.0;
             double statusExtra = statuses is not null && i < statuses.ElementExtraFactors.Count ? statuses.ElementExtraFactors[i] : 1.0;
             double statusTaken = statuses is not null && i < statuses.ElementTakenFactors.Count ? statuses.ElementTakenFactors[i] : 1.0;
-            double extraFactor = (i < extra.Factors.Count ? extra.Factors[i] : 1.0) * supportExtra * galeExtraFactor * harmonyFactor * attributeExtraFactor * statusExtra * (bolt?.Factor ?? 1);
+            // 新状态（2027-01-01）：王权「每层额外 +1% 引导技能伤害」（仅引导技能）与樊笼「每层额外 +14% 冰冷伤害」（叠乘，冰冷元素）。
+            double layerElementExtra = sovereigntyChannelFactor * (i == BasicFlatElements.Cold ? cageColdFactor : 1.0);
+            double extraFactor = (i < extra.Factors.Count ? extra.Factors[i] : 1.0) * supportExtra * galeExtraFactor * harmonyFactor * attributeExtraFactor * statusExtra * (bolt?.Factor ?? 1) * (movement?.AimDamageFactor ?? 1.0) * layerElementExtra;
             if (i == BasicFlatElements.Fire && isMonsterIgnited && aggravationExtraPercent > 0
                 && CoreTalentRules.HasCoreTalent(list, "真实之焰"))
             {
@@ -364,9 +395,13 @@ public static class DpsCalculator
             {
                 extraFactor *= 1 + 15.0 * enemyStatusCount / 100.0;
             }
+            // 诅咒 / 等级型诅咒承伤：炽热诅咒（火焰承伤提高）、蚀骨之寒（冰冷承伤提高）、胆怯诅咒（击中承伤提高）。
+            double curseFireTaken = i == BasicFlatElements.Fire ? curseTaken?.FireTakenFactor ?? 1.0 : 1.0;
+            double curseColdTaken = i == BasicFlatElements.Cold ? curseTaken?.ColdTakenFactor ?? 1.0 : 1.0;
+            double curseHitTaken = curseTaken?.HitTakenFactor ?? 1.0;
             double takenFactor = (monster is not null && i < monster.DamageTakenFactors.Count
                 ? Math.Max(0, monster.DamageTakenFactors[i])
-                : 1.0) * (curseTaken?.TakenFactor ?? 1.0) * statusTaken;
+                : 1.0) * (curseTaken?.TakenFactor ?? 1.0) * statusTaken * curseFireTaken * curseColdTaken * curseHitTaken;
             double baseWithElementBonus = Math.Max(0, el.BonusAppliedReferenceValue);
             double frostbiteFactor = el.Index == BasicFlatElements.Cold && frostbite is { IsActive: true }
                 ? frostbite.Factor
@@ -403,6 +438,10 @@ public static class DpsCalculator
             if (Math.Abs(galeExtraFactor - 1.0) > 1e-9 && galeContributions is { Count: > 0 })
             {
                 elementExtraList.AddRange(galeContributions);
+            }
+            if (movement is { DamageContributions.Count: > 0 })
+            {
+                elementExtraList.AddRange(movement.DamageContributions);
             }
             if (attributeContrib is not null)
             {

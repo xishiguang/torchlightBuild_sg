@@ -75,6 +75,7 @@ NOTE = (
     "10 个增益节点（内环 6 / 中环 3 / 外环 1）+ 1 个未定宿命槽位 + 5 个由未定宿命解锁的命运槽位。"
     "本模拟器选择契灵后自动点亮 10 个增益节点；"
     "小型命运只能替换内环节点，中型命运（含天命 / 双生天命）只能替换中环节点，外环节点永久生效。"
+    "契灵等级 1~6 级：不同等级的外环属性不同，等级来自 tlidb 详情页「升阶奖励」表；默认 6 级。"
 )
 
 
@@ -242,6 +243,29 @@ def parse_contract_nodes(doc):
     return nodes
 
 
+def parse_ascension_levels(doc):
+    """解析详情页底部「升阶奖励」表：1~6 级各自累计生效的外环属性行。"""
+    tables = doc.xpath('//table[caption[contains(normalize-space(.), "升阶奖励")]]')
+    if not tables:
+        tables = doc.xpath('//table[.//thead//th[normalize-space(.)="lv"]]')
+    if not tables:
+        return []
+    rows = tables[0].xpath('./tbody/tr')
+    levels = []
+    for row in rows:
+        cells = row.xpath('./td')
+        if len(cells) < 2:
+            continue
+        level_text = normalize(cells[0].text_content())
+        if not level_text.isdigit():
+            continue
+        modifiers = [join_lines(m) for m in cells[1].xpath('.//div[contains(@class,"modifier")]')]
+        modifiers = [m for m in modifiers if m]
+        levels.append({"level": int(level_text), "lines": modifiers})
+    levels.sort(key=lambda item: item["level"])
+    return levels
+
+
 def parse_detail(raw_for_html):
     doc = html.document_fromstring(raw_for_html)
     cards = doc.xpath('//div[contains(@class,"popupItem")]')
@@ -292,6 +316,7 @@ def parse_detail(raw_for_html):
         "enhancementId": enhancement_id,
         "enhancementLevel": enhancement_level,
         "contractNodes": parse_contract_nodes(doc),
+        "levelEffects": parse_ascension_levels(doc),
     }
 
 
@@ -329,7 +354,10 @@ def main():
                 "enhancementId": detail["enhancementId"],
                 "enhancementLevel": detail["enhancementLevel"],
                 "contractNodes": detail["contractNodes"],
+                "levelEffects": detail["levelEffects"],
             })
+            if len(detail["levelEffects"]) != 6:
+                print("  [warn] 契灵 %s 升阶等级数据不足 6 级：%d" % (item["id"], len(detail["levelEffects"])))
             if not item["ascensionRewards"]:
                 item["ascensionRewards"] = item.get("listAscensionRewards", [])
         else:
@@ -341,6 +369,7 @@ def main():
                 "enhancementId": 0,
                 "enhancementLevel": 0,
                 "contractNodes": [],
+                "levelEffects": [],
             })
 
         item.pop("listAscensionRewards", None)
@@ -386,6 +415,7 @@ def main():
             "安装命运只替换对应节点的原本效果；该契灵的其他属性、其他节点与基础效果不受影响。",
             "安装资格：小型命运 9 个、中型命运 4 个（天命 / 双生天命按中型计入）；未定宿命独立占用各自战斗契灵的未定宿命槽位。",
             "未定宿命固定预留 5 个额外命运槽位，其中最多 3 个可安装中型命运（含天命 / 双生天命），其余可安装小型命运；这些额外槽位上的命运不占用小型 / 中型安装资格。",
+            "契灵分 1~6 级（默认 6 级），不同等级的外环属性按 tlidb「升阶奖励」表逐级生效，在加入契灵时可选择等级。",
         ],
         "pactspirits": items,
     }

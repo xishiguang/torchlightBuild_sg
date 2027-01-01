@@ -180,17 +180,17 @@ public static class DamageLuckResolver
                 string owner = string.IsNullOrWhiteSpace(group.ItemTitle) ? group.SourceTab : group.ItemTitle;
                 foreach (BuildAffixLine line in group.Lines)
                 {
-                    if (line.IsEmpty || string.IsNullOrWhiteSpace(line.Text))
+                    if (line.IsEmpty || string.IsNullOrWhiteSpace(line.EffectiveCalculationText))
                     {
                         continue;
                     }
 
-                    if (line.Text.Contains("随机触发", StringComparison.Ordinal))
+                    if (line.EffectiveCalculationText.Contains("随机触发", StringComparison.Ordinal))
                     {
                         continue;
                     }
 
-                    foreach (string rawLine in line.Text.Split('\n'))
+                    foreach (string rawLine in line.EffectiveCalculationText.Split('\n'))
                     {
                         builder.ScanLine(rawLine, owner);
                     }

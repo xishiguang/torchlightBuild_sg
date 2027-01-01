@@ -205,6 +205,9 @@ public static class GameConstants
     public const int FortitudeBaseMaxStacks = 3;
     public const double FortitudeDurationSeconds = 10.0;
 
+    /// <summary>偏斜 / 强硬：减伤合计封顶 90%（2026-12-31 用户口径；层数可填超过上限，减伤按封顶计）。</summary>
+    public const double DeflectionFortitudeReductionCapPercent = 90.0;
+
     // ---------- 配置项：伤害幸运 / 伤害特别幸运（2026-12-27 用户口径） ----------
 
     /// <summary>伤害幸运：伤害随机值 roll 两次取较高值 → 均匀分布区间 [下限, 上限] 期望 = 下限 + 2/3 × (上限 − 下限)。</summary>
@@ -271,6 +274,12 @@ public static class GameConstants
     /// <summary>屏障：相当于最大生命与最大护盾之和 20% 的防御罩，吸收受到击中伤害的 50%（受「屏障吸收量 / 屏障吸收比例」缩放）。</summary>
     public const double BarrierPoolPercentOfLifeAndShield = 20;
     public const double BarrierHitDamageAbsorptionPercent = 50;
+
+    /// <summary>迅捷：拥有迅捷时，额外提高 8% 攻击速度、施法速度、移动速度与位移技能冷却回复速度（受「迅捷效果」缩放）。</summary>
+    public const double SwiftExtraSpeedPercent = 8;
+
+    /// <summary>地面蓄能默认层数（计算页「地面蓄能层数」行基础值，受「+N 地面蓄能层数上限」词缀叠加）。</summary>
+    public const int BaseGroundChargeStacks = 1;
 
     // ---------- 技能等级额外增伤（2026-12-27 用户口径） ----------
 

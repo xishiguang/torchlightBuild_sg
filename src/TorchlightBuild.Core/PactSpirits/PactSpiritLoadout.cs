@@ -31,8 +31,14 @@ public sealed class PactSpiritSlot
     /// <summary>当前装备的战斗契灵；空槽位为 <c>null</c>。</summary>
     public PactSpiritDefinition? PactSpirit { get; internal set; }
 
-    /// <summary>契灵升阶档位（0~3，默认 3 满阶）：0 只取基础外环/进攻强化；1 用升阶奖励第 1 条替换基础外环；2/3 依次追加第 2、3 条升阶奖励。</summary>
-    public int AscensionRank { get; set; } = 3;
+    private int _level = PactSpiritLevelRules.DefaultLevel;
+
+    /// <summary>契灵等级（1~6 级，默认 6 级）；不同等级外环属性不同，按 tlidb「升阶奖励」表逐级累计生效。</summary>
+    public int Level
+    {
+        get => _level;
+        set => _level = PactSpiritLevelRules.Clamp(value);
+    }
 
     public bool IsEmpty => PactSpirit is null;
 
@@ -244,7 +250,11 @@ public sealed class PactSpiritLoadout
     /// <summary>所有已安装命运数量（含未定宿命与扩展槽位）。</summary>
     public int TotalDestinyCount => InstalledDestinies.Count;
 
-    public bool SetBattle(int slotIndex, PactSpiritDefinition? spirit)
+    /// <summary>
+    /// 放入 / 更换战斗契灵；可同时指定契灵等级（1~6 级，默认 6 级）。
+    /// 同一契灵仅调整等级且等级不同时会更新等级并返回 true。
+    /// </summary>
+    public bool SetBattle(int slotIndex, PactSpiritDefinition? spirit, int? level = null)
     {
         if (slotIndex < 0 || slotIndex >= _battleSlots.Length)
         {
@@ -257,12 +267,20 @@ public sealed class PactSpiritLoadout
         }
 
         PactSpiritSlot slot = _battleSlots[slotIndex];
+        int targetLevel = level is { } value ? PactSpiritLevelRules.Clamp(value) : PactSpiritLevelRules.DefaultLevel;
         if (ReferenceEquals(slot.PactSpirit, spirit))
         {
+            if (spirit is not null && slot.Level != targetLevel && level is not null)
+            {
+                slot.Level = targetLevel;
+                return true;
+            }
+
             return false;
         }
 
         slot.PactSpirit = spirit;
+        slot.Level = spirit is null ? PactSpiritLevelRules.DefaultLevel : targetLevel;
         slot.ClearDestinies();
         return true;
     }

@@ -22,10 +22,14 @@ public sealed record BuildAffixLine(
     string Name,
     string Text,
     bool IsEmpty,
-    bool IncludeInCalculation = true)
+    bool IncludeInCalculation = true,
+    string? CalculationText = null)
 {
     /// <summary>是否显示档位徽标（空位没有徽标）。</summary>
     public bool HasTierBadge => !string.IsNullOrEmpty(TierBadge);
+
+    /// <summary>计算用文本：未指定时等同原文 <see cref="Text"/>；契灵状态层数词缀会改写为满层数值（展示仍用原文）。</summary>
+    public string EffectiveCalculationText => string.IsNullOrWhiteSpace(CalculationText) ? Text : CalculationText;
 }
 
 /// <summary>
@@ -492,7 +496,7 @@ public static class BuildAffixListBuilder
         IReadOnlyList<SkillLevelBonusSource> levelSources = SkillLevelResolver.CollectSources(skillLevelBasis);
         StatAffixResult genericAuraEffect = AffixStatCalculator.CalculateAuraEffect(skillLevelBasis);
         IReadOnlyList<AuraEffectModifier> specificAuraEffects = AuraEffectBonus.CollectSpecific(skillLevelBasis);
-        // 已装备的光环技能名集合（A5：专属「X% AA光环效果」只对已装备的同名光环或精密版生效，两者都装时精密优先）
+        // 已装备的光环技能名集合（专属「X% AA光环效果」按精密同名规则作用于已装备的同名光环及其精密版本，见 SkillNameRules）
         var equippedAuraNames = new HashSet<string>(StringComparer.Ordinal);
         for (int row = 0; row < SkillLoadout.PassiveRowCount; row++)
         {
@@ -728,8 +732,8 @@ public static class BuildAffixListBuilder
     // ==================== 契灵 / 宿命 ====================
 
     /// <summary>
-    /// 契灵（宠物）生效词条：外环/进攻强化（按升阶档位取基础或升阶替换值）、已解锁升阶奖励、未被命运替换的内环/中环节点。
-    /// 外环节点与进攻强化为同一效果不重复计入；Overview 只是类别摘要（无数值），不作为词条行加入；已安装命运由 <see cref="BuildDestinyGroups"/> 另行计入。
+    /// 契灵（宠物）生效词条：按当前契灵等级（1~6 级）取累计生效的外环属性、未被命运替换的内环/中环节点。
+    /// 外环属性按等级只取一组（不重复叠加基础外环与升阶奖励）；Overview 只是类别摘要（无数值），不作为词条行加入；已安装命运由 <see cref="BuildDestinyGroups"/> 另行计入。
     /// </summary>
     private static IEnumerable<BuildAffixGroup> BuildPactSpiritGroups(BuildState state)
     {
@@ -741,34 +745,17 @@ public static class BuildAffixListBuilder
                 continue;
             }
 
-            int rank = Math.Clamp(slot.AscensionRank, 0, 3);
+            int level = slot.Level;
             var lines = new List<BuildAffixLine>();
 
-            // 升阶奖励第 1 条是基础外环/进攻强化的升阶替换版（如 +5%→+7%），取升阶版时不重复叠加基础版
-            if (rank >= 1 && definition.AscensionRewards.Count >= 1)
+            // 外环属性随契灵等级（1~6 级）变化：按等级取累计生效的一整组外环词条
+            if (definition.OuterNode is { } outerNode)
             {
-                AddPactLines(lines, "外环 · 升阶进攻强化", definition.Name, definition.AscensionRewards[0]);
-            }
-            else if (definition.OuterNode is { } outerNode)
-            {
-                AddPactLines(lines, "外环 · " + outerNode.Name, outerNode.Name, outerNode.EffectLines);
+                AddPactLines(lines, $"外环 · {outerNode.Name}（{level} 级）", outerNode.Name, definition.GetLevelEffectLines(level));
             }
             else
             {
-                foreach (string modifier in definition.EnhancementModifiers)
-                {
-                    AddPactLines(lines, "强化", definition.Name, modifier);
-                }
-            }
-
-            if (rank >= 2 && definition.AscensionRewards.Count >= 2)
-            {
-                AddPactLines(lines, "升阶奖励 · 二阶", definition.Name, definition.AscensionRewards[1]);
-            }
-
-            if (rank >= 3 && definition.AscensionRewards.Count >= 3)
-            {
-                AddPactLines(lines, "升阶奖励 · 三阶", definition.Name, definition.AscensionRewards[2]);
+                AddPactLines(lines, $"外环 · 进攻强化（{level} 级）", definition.Name, definition.GetLevelEffectLines(level));
             }
 
             if (definition.UndeterminedFateSlot is not null && !slot.HasUndeterminedFate)
@@ -792,11 +779,13 @@ public static class BuildAffixListBuilder
                 lines.Add(new BuildAffixLine("词条", string.Empty, "未选择", string.Empty, IsEmpty: true));
             }
 
+            lines = Calculation.PactSpiritAffixTextNormalizer.Apply(lines);
+
             yield return new BuildAffixGroup(
                 SourceTab: PactSpiritSourceTab,
                 SourceBadge: slot.DisplayName,
                 ItemTitle: $"{slot.DisplayName} · {definition.Name}",
-                ItemSubtitle: $"契灵契约盘与升阶词条（升阶档位 {rank}/3） · 生效 {lines.Count(l => !l.IsEmpty)} 条",
+                ItemSubtitle: $"契灵契约盘与外环词条（契灵 {level} 级，默认 6 级） · 生效 {lines.Count(l => !l.IsEmpty)} 条",
                 AccentHex: PactSpiritAccentHex,
                 Lines: lines);
         }

@@ -81,6 +81,13 @@ public static class BuildDataTransfer
             MonsterResistancePercent = state.MonsterResistancePercent,
             SpellBurstTriggersPerSecond = state.SpellBurstTriggersPerSecond,
             IsNearEnemyCombat = state.IsNearEnemyCombat,
+            IsMoving = state.IsMoving,
+            IsMeditationEnabled = state.IsMeditationEnabled,
+            MeditationStacks = state.MeditationStacks,
+            IsSovereigntyEnabled = state.IsSovereigntyEnabled,
+            SovereigntyStacks = state.SovereigntyStacks,
+            IsCageEnabled = state.IsCageEnabled,
+            CageStacks = state.CageStacks,
             IsMonsterParalysisControl = state.IsMonsterParalysisControl,
             IsMonsterFrail = state.IsMonsterFrail,
             IsMonsterFireInfiltration = state.IsMonsterFireInfiltration,
@@ -94,6 +101,17 @@ public static class BuildDataTransfer
             IsCharacterFightingWill = state.IsCharacterFightingWill,
             IsCharacterBlur = state.IsCharacterBlur,
             IsCharacterBarrier = state.IsCharacterBarrier,
+            IsCharacterSwift = state.IsCharacterSwift,
+            Dominance = state.Dominance,
+            RecentManaConsumed = state.RecentManaConsumed,
+            RecentLifeConsumed = state.RecentLifeConsumed,
+            SealedMana = state.SealedMana,
+            SealedLife = state.SealedLife,
+            HasBond = state.HasBond,
+            BondStacks = state.BondStacks,
+            SummonCount = state.SummonCount,
+            RecentMagusSkillCast = state.RecentMagusSkillCast,
+            RecentIntelligentConstructSkillCast = state.RecentIntelligentConstructSkillCast,
         };
         foreach (MemoryState memory in state.Memories.All)
         {
@@ -249,7 +267,7 @@ public static class BuildDataTransfer
             {
                 SlotIndex = slot.Index,
                 PactSpiritId = slot.PactSpirit?.Id,
-                AscensionRank = Math.Clamp(slot.AscensionRank, 0, 3),
+                Level = slot.Level,
                 UndeterminedFateId = slot.UndeterminedFate?.Id,
             };
             foreach (KeyValuePair<int, DestinyDefinition> kv in slot.NodeDestinies)
@@ -848,9 +866,14 @@ public static class BuildDataTransfer
                     continue;
                 }
 
-                state.PactSpiritLoadout.SetBattle(slotIndex, spirit);
+                int spiritLevel = dto.Level is >= PactSpiritLevelRules.MinLevel and <= PactSpiritLevelRules.MaxLevel
+                    ? dto.Level.Value
+                    : dto.AscensionRank is { } legacyRank
+                        ? PactSpiritLevelRules.Clamp(legacyRank * 2)
+                        : PactSpiritLevelRules.DefaultLevel;
+                state.PactSpiritLoadout.SetBattle(slotIndex, spirit, spiritLevel);
                 PactSpiritSlot slot = state.PactSpiritLoadout.BattleSlots[slotIndex];
-                slot.AscensionRank = Math.Clamp(dto.AscensionRank, 0, 3);
+                slot.Level = spiritLevel;
 
                 if (!string.IsNullOrWhiteSpace(dto.UndeterminedFateId) && destinyDb.Find(dto.UndeterminedFateId) is { } undetermined)
                 {
@@ -925,7 +948,7 @@ public static class BuildDataTransfer
         if (cfg.AutoFocusStacks.HasValue || cfg.FocusBlessingStacks.HasValue)
             state.AutoFocusStacks = cfg.AutoFocusStacks ?? false;
         if (cfg.FocusBlessingStacks.HasValue) state.FocusBlessingStacks = cfg.FocusBlessingStacks.Value;
-        state.ExcitementStacks = cfg.ExcitementStacks ?? 0;
+        state.ExcitementStacks = cfg.ExcitementStacks ?? 5;
         if (cfg.IsTenacityBlessingEnabled.HasValue) state.IsTenacityBlessingEnabled = cfg.IsTenacityBlessingEnabled.Value;
         if (cfg.TenacityBlessingStacks.HasValue) state.TenacityBlessingStacks = cfg.TenacityBlessingStacks.Value;
         if (cfg.IsAgilityBlessingEnabled.HasValue) state.IsAgilityBlessingEnabled = cfg.IsAgilityBlessingEnabled.Value;
@@ -941,6 +964,13 @@ public static class BuildDataTransfer
         if (cfg.MonsterResistancePercent.HasValue) state.MonsterResistancePercent = cfg.MonsterResistancePercent.Value;
         if (cfg.SpellBurstTriggersPerSecond.HasValue) state.SpellBurstTriggersPerSecond = cfg.SpellBurstTriggersPerSecond.Value;
         if (cfg.IsNearEnemyCombat.HasValue) state.IsNearEnemyCombat = cfg.IsNearEnemyCombat.Value;
+        if (cfg.IsMoving.HasValue) state.IsMoving = cfg.IsMoving.Value;
+        if (cfg.IsMeditationEnabled.HasValue) state.IsMeditationEnabled = cfg.IsMeditationEnabled.Value;
+        if (cfg.MeditationStacks.HasValue) state.MeditationStacks = cfg.MeditationStacks.Value;
+        if (cfg.IsSovereigntyEnabled.HasValue) state.IsSovereigntyEnabled = cfg.IsSovereigntyEnabled.Value;
+        if (cfg.SovereigntyStacks.HasValue) state.SovereigntyStacks = cfg.SovereigntyStacks.Value;
+        if (cfg.IsCageEnabled.HasValue) state.IsCageEnabled = cfg.IsCageEnabled.Value;
+        if (cfg.CageStacks.HasValue) state.CageStacks = cfg.CageStacks.Value;
         if (cfg.IsMonsterParalysisControl.HasValue) state.IsMonsterParalysisControl = cfg.IsMonsterParalysisControl.Value;
         if (cfg.IsMonsterFrail.HasValue) state.IsMonsterFrail = cfg.IsMonsterFrail.Value;
         if (cfg.IsMonsterFireInfiltration.HasValue) state.IsMonsterFireInfiltration = cfg.IsMonsterFireInfiltration.Value;
@@ -954,6 +984,18 @@ public static class BuildDataTransfer
         if (cfg.IsCharacterFightingWill.HasValue) state.IsCharacterFightingWill = cfg.IsCharacterFightingWill.Value;
         if (cfg.IsCharacterBlur.HasValue) state.IsCharacterBlur = cfg.IsCharacterBlur.Value;
         if (cfg.IsCharacterBarrier.HasValue) state.IsCharacterBarrier = cfg.IsCharacterBarrier.Value;
+        if (cfg.IsCharacterSwift.HasValue) state.IsCharacterSwift = cfg.IsCharacterSwift.Value;
+        // 资源 / 消耗 / 纽带 / 召唤物状态（2026-12-31 起合并进配置页「状态」卡）。
+        if (cfg.Dominance.HasValue) state.Dominance = cfg.Dominance.Value;
+        if (cfg.RecentManaConsumed.HasValue) state.RecentManaConsumed = cfg.RecentManaConsumed.Value;
+        if (cfg.RecentLifeConsumed.HasValue) state.RecentLifeConsumed = cfg.RecentLifeConsumed.Value;
+        if (cfg.SealedMana.HasValue) state.SealedMana = cfg.SealedMana.Value;
+        if (cfg.SealedLife.HasValue) state.SealedLife = cfg.SealedLife.Value;
+        if (cfg.HasBond.HasValue) state.HasBond = cfg.HasBond.Value;
+        if (cfg.BondStacks.HasValue) state.BondStacks = cfg.BondStacks.Value;
+        if (cfg.SummonCount.HasValue) state.SummonCount = cfg.SummonCount.Value;
+        if (cfg.RecentMagusSkillCast.HasValue) state.RecentMagusSkillCast = cfg.RecentMagusSkillCast.Value;
+        if (cfg.RecentIntelligentConstructSkillCast.HasValue) state.RecentIntelligentConstructSkillCast = cfg.RecentIntelligentConstructSkillCast.Value;
     }
 
     private static EquipmentInstance? CreateEquipmentInstance(
@@ -1330,7 +1372,14 @@ public sealed class PactSpiritSlotSnapshot
 {
     public int SlotIndex { get; set; }
     public string? PactSpiritId { get; set; }
-    public int AscensionRank { get; set; } = 3;
+
+    /// <summary>契灵等级（1~6 级，默认 6 级）。</summary>
+    public int? Level { get; set; }
+
+    /// <summary>旧版升阶档位字段（0~3），仅用于兼容旧 BD 导入，不再导出。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? AscensionRank { get; set; }
+
     public string? UndeterminedFateId { get; set; }
     public List<PactSpiritNodeDestinySnapshot> NodeDestinies { get; set; } = new();
     public List<PactSpiritExtraDestinySnapshot> ExtraDestinies { get; set; } = new();
@@ -1386,6 +1435,13 @@ public sealed class ConfigurationSnapshot
     public double? MonsterResistancePercent { get; set; }
     public double? SpellBurstTriggersPerSecond { get; set; }
     public bool? IsNearEnemyCombat { get; set; }
+    public bool? IsMoving { get; set; }
+    public bool? IsMeditationEnabled { get; set; }
+    public int? MeditationStacks { get; set; }
+    public bool? IsSovereigntyEnabled { get; set; }
+    public int? SovereigntyStacks { get; set; }
+    public bool? IsCageEnabled { get; set; }
+    public int? CageStacks { get; set; }
     public bool? IsMonsterParalysisControl { get; set; }
     public bool? IsMonsterFrail { get; set; }
     public bool? IsMonsterFireInfiltration { get; set; }
@@ -1399,6 +1455,37 @@ public sealed class ConfigurationSnapshot
     public bool? IsCharacterFightingWill { get; set; }
     public bool? IsCharacterBlur { get; set; }
     public bool? IsCharacterBarrier { get; set; }
+    public bool? IsCharacterSwift { get; set; }
+
+    /// <summary>当前统御值（资源与纽带 / 召唤物状态配置）。</summary>
+    public double? Dominance { get; set; }
+
+    /// <summary>最近消耗魔力。</summary>
+    public double? RecentManaConsumed { get; set; }
+
+    /// <summary>最近消耗生命。</summary>
+    public double? RecentLifeConsumed { get; set; }
+
+    /// <summary>已封印魔力。</summary>
+    public double? SealedMana { get; set; }
+
+    /// <summary>已封印生命。</summary>
+    public double? SealedLife { get; set; }
+
+    /// <summary>是否拥有纽带。</summary>
+    public bool? HasBond { get; set; }
+
+    /// <summary>纽带层数。</summary>
+    public int? BondStacks { get; set; }
+
+    /// <summary>召唤物数量（2027-01-01 新增；供「具有 N 个召唤物时…」等词缀使用）。</summary>
+    public int? SummonCount { get; set; }
+
+    /// <summary>最近是否释放过魔灵技能。</summary>
+    public bool? RecentMagusSkillCast { get; set; }
+
+    /// <summary>最近是否释放过智械技能。</summary>
+    public bool? RecentIntelligentConstructSkillCast { get; set; }
 }
 
 public sealed class CharacterSnapshot

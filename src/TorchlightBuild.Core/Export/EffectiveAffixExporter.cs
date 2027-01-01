@@ -227,43 +227,32 @@ public static class EffectiveAffixExporter
                 continue;
             }
 
-            int rank = Math.Clamp(slot.AscensionRank, 0, 3);
+            int level = slot.Level;
             string itemTitle = $"{slot.DisplayName} · {definition.Name}";
-            string subtitle = $"契灵未生效部分（升阶档位 {rank}/3 · 被命运替换节点）";
+            string subtitle = $"契灵未生效部分（契灵 {level}/6 级 · 非当前等级外环属性 / 被命运替换节点）";
 
-            // 一阶升阶奖励：rank>=1 时替换基础外环（基础外环不再生效）；rank<1 时自身未解锁
-            if (rank >= 1 && definition.AscensionRewards.Count >= 1)
+            // 非当前等级的外环属性不生效（按等级累计，只展示当前等级未包含的差异行）
+            var activeOuterLines = new HashSet<string>(definition.GetLevelEffectLines(level), StringComparer.Ordinal);
+            var reportedOtherLines = new HashSet<string>(StringComparer.Ordinal);
+            for (int otherLevel = PactSpiritLevelRules.MinLevel; otherLevel <= PactSpiritLevelRules.MaxLevel; otherLevel++)
             {
-                if (definition.OuterNode is { } replacedOuter)
+                if (otherLevel == level || !definition.TryGetLevelEffectLines(otherLevel, out IReadOnlyList<string> otherLines))
                 {
-                    AddTextLines(entries, seen, string.Join("\n", replacedOuter.EffectLines), text => new Entry(
-                        CategoryDefaultText, StatusIneffectiveText, "契灵", slot.DisplayName, itemTitle, subtitle,
-                        $"外环 · {replacedOuter.Name}", string.Empty, replacedOuter.Name, text,
-                        "否", $"已被一阶升阶奖励替换（升阶档位 {rank}/3，升阶版已生效，基础版不重复叠加）"));
+                    continue;
                 }
-            }
-            else if (definition.AscensionRewards.Count >= 1)
-            {
-                AddTextLines(entries, seen, definition.AscensionRewards[0], text => new Entry(
-                    CategoryDefaultText, StatusIneffectiveText, "契灵", slot.DisplayName, itemTitle, subtitle,
-                    "外环 · 升阶进攻强化（未解锁）", string.Empty, definition.Name, text,
-                    "否", $"当前升阶档位 {rank}/3 未解锁（需 1 阶才生效）"));
-            }
 
-            if (rank < 2 && definition.AscensionRewards.Count >= 2)
-            {
-                AddTextLines(entries, seen, definition.AscensionRewards[1], text => new Entry(
-                    CategoryDefaultText, StatusIneffectiveText, "契灵", slot.DisplayName, itemTitle, subtitle,
-                    "升阶奖励 · 二阶（未解锁）", string.Empty, definition.Name, text,
-                    "否", $"当前升阶档位 {rank}/3 未解锁二阶升阶奖励（需 2 阶）"));
-            }
+                foreach (string otherLine in otherLines)
+                {
+                    if (string.IsNullOrWhiteSpace(otherLine) || activeOuterLines.Contains(otherLine) || !reportedOtherLines.Add(otherLine))
+                    {
+                        continue;
+                    }
 
-            if (rank < 3 && definition.AscensionRewards.Count >= 3)
-            {
-                AddTextLines(entries, seen, definition.AscensionRewards[2], text => new Entry(
-                    CategoryDefaultText, StatusIneffectiveText, "契灵", slot.DisplayName, itemTitle, subtitle,
-                    "升阶奖励 · 三阶（未解锁）", string.Empty, definition.Name, text,
-                    "否", $"当前升阶档位 {rank}/3 未解锁三阶升阶奖励（需 3 阶）"));
+                    AddTextLines(entries, seen, otherLine, text => new Entry(
+                        CategoryDefaultText, StatusIneffectiveText, "契灵", slot.DisplayName, itemTitle, subtitle,
+                        $"外环 · {otherLevel} 级（未生效）", string.Empty, definition.Name, text,
+                        "否", $"当前契灵等级为 {level} 级，{otherLevel} 级外环属性不生效"));
+                }
             }
 
             foreach (PactContractNodeDefinition node in definition.GainNodes.Where(n => n.IsInnerNode || n.IsMiddleNode))
@@ -546,7 +535,7 @@ public static class EffectiveAffixExporter
             var slot = state.PactSpiritLoadout.BattleSlots[i];
             Add("神格与契灵", $"战斗契灵槽 {i + 1}",
                 slot.PactSpirit?.Name ?? "空",
-                $"升阶档位 {slot.AscensionRank}/3 · 已装命运 {slot.DestinyCount} 个");
+                $"契灵等级 {slot.Level}/6 · 已装命运 {slot.DestinyCount} 个");
         }
 
         Add("祝福配置", "聚能祝福", yesNo(state.IsFocusBlessingEnabled), $"层数 {state.FocusBlessingStacks}（默认按上限）");

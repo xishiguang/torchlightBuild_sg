@@ -44,7 +44,7 @@ public sealed class StatusEffectTests
     {
         StatusSnapshot snapshot = StatusEffectResolver.Resolve(BuildAffixList.Empty, StatusConfig.None);
 
-        Assert.Equal(13, snapshot.Effects.Count);
+        Assert.Equal(14, snapshot.Effects.Count);
         Assert.All(snapshot.Effects.Values, effect =>
         {
             Assert.False(effect.IsActive);
@@ -73,7 +73,7 @@ public sealed class StatusEffectTests
             MonsterFireInfiltration: true, MonsterLightningInfiltration: true, MonsterColdInfiltration: true,
             CharacterSpellAggression: true, CharacterAttackAggression: true, CharacterFerocity: true,
             CharacterProfane: true, CharacterTorment: true, CharacterFightingWill: true,
-            CharacterBlur: true, CharacterBarrier: true);
+            CharacterBlur: true, CharacterBarrier: true, CharacterSwift: true);
         StatusSnapshot snapshot = StatusEffectResolver.Resolve(BuildAffixList.Empty, all);
 
         Assert.Equal(StatusSide.Monster, snapshot.Get(StatusSnapshot.ParalysisControl).Side);
@@ -89,6 +89,7 @@ public sealed class StatusEffectTests
         Assert.Equal(StatusSide.Character, snapshot.Get(StatusSnapshot.FightingWill).Side);
         Assert.Equal(StatusSide.Character, snapshot.Get(StatusSnapshot.Blur).Side);
         Assert.Equal(StatusSide.Character, snapshot.Get(StatusSnapshot.Barrier).Side);
+        Assert.Equal(StatusSide.Character, snapshot.Get(StatusSnapshot.Swift).Side);
 
         // 多层 / 多值状态默认满层
         Assert.Equal(GameConstants.TormentMaxStacks, snapshot.Get(StatusSnapshot.Torment).MaxStacks);

@@ -117,13 +117,13 @@ public static class LifeCalculator
 
             foreach (BuildAffixLine line in group.Lines)
             {
-                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.Text))
+                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.EffectiveCalculationText))
                 {
                     continue;
                 }
 
                 int multiplier = PointsMultiplier(line.TierBadge);
-                string[] segments = line.Text.Split('\n');
+                string[] segments = line.EffectiveCalculationText.Split('\n');
                 foreach (string rawSegment in segments)
                 {
                     string segment = rawSegment.Trim();

@@ -154,7 +154,7 @@ public class EquipmentLoadoutTests
     }
 
     [Fact]
-    public void TwoHand_In_Weapon1_Blocks_Weapons_In_Weapon2_But_Allows_Shield()
+    public void TwoHand_In_Weapon1_Blocks_All_Items_In_Weapon2()
     {
         var loadout = new EquipmentLoadout(Db);
         EquipmentInstance claw = loadout.Add("claw");
@@ -162,11 +162,13 @@ public class EquipmentLoadoutTests
         EquipmentInstance bow2h = loadout.Add("bow");
         EquipmentInstance shield = loadout.Add("str-shield");
 
+        // 武器2先装备盾牌：武器1装上双手剑后，武器2的盾牌也会被自动卸下
+        Assert.True(loadout.Equip(shield.InstanceId, EquipmentLoadout.Weapon2Slot));
         Assert.True(loadout.Equip(claw.InstanceId, EquipmentLoadout.Weapon2Slot));
         Assert.Equal(4, loadout.CandidatesForSlot(EquipmentLoadout.Weapon2Slot).Count);
         Assert.False(loadout.HasTwoHandInWeapon1);
 
-        // 武器1装上双手剑：武器2原有的单手爪被自动卸下（仍留在装备库）
+        // 武器1装上双手剑：武器2原有的装备被自动卸下（仍留在装备库）
         Assert.True(loadout.Equip(sword2h.InstanceId, EquipmentLoadout.Weapon1Slot));
         Assert.True(loadout.HasTwoHandInWeapon1);
         Assert.Same(sword2h, loadout.GetEquipped(EquipmentLoadout.Weapon1Slot));
@@ -174,21 +176,22 @@ public class EquipmentLoadoutTests
         Assert.Equal(4, loadout.Library.Count);
         Assert.Contains(loadout.Library, i => ReferenceEquals(i, claw));
 
-        // 武器2候选只剩盾牌，不能再装备单手或双手武器（失败且不改变任何状态）
-        var candidates = loadout.CandidatesForSlot(EquipmentLoadout.Weapon2Slot);
-        Assert.Single(candidates, i => ReferenceEquals(i, shield));
+        // 武器2整槽不可选：候选为空，盾牌 / 单手 / 双手都不能装
+        Assert.Empty(loadout.CandidatesForSlot(EquipmentLoadout.Weapon2Slot));
         Assert.False(loadout.CanEquip(claw.InstanceId, EquipmentLoadout.Weapon2Slot));
         Assert.False(loadout.CanEquip(bow2h.InstanceId, EquipmentLoadout.Weapon2Slot));
+        Assert.False(loadout.CanEquip(shield.InstanceId, EquipmentLoadout.Weapon2Slot));
         Assert.False(loadout.Equip(claw.InstanceId, EquipmentLoadout.Weapon2Slot));
         Assert.False(loadout.Equip(bow2h.InstanceId, EquipmentLoadout.Weapon2Slot));
+        Assert.False(loadout.Equip(shield.InstanceId, EquipmentLoadout.Weapon2Slot));
         Assert.Null(loadout.GetEquipped(EquipmentLoadout.Weapon2Slot));
 
-        // 盾牌不受双手武器限制
-        Assert.True(loadout.CanEquip(shield.InstanceId, EquipmentLoadout.Weapon2Slot));
+        // 装备盾牌到武器2后再装双手武器到武器1：盾牌同样被自动卸下
+        Assert.True(loadout.Unequip(EquipmentLoadout.Weapon1Slot) is not null);
         Assert.True(loadout.Equip(shield.InstanceId, EquipmentLoadout.Weapon2Slot));
         Assert.Same(shield, loadout.GetEquipped(EquipmentLoadout.Weapon2Slot));
-        Assert.False(loadout.Equip(claw.InstanceId, EquipmentLoadout.Weapon2Slot));
-        Assert.Same(shield, loadout.GetEquipped(EquipmentLoadout.Weapon2Slot));
+        Assert.True(loadout.Equip(sword2h.InstanceId, EquipmentLoadout.Weapon1Slot));
+        Assert.Null(loadout.GetEquipped(EquipmentLoadout.Weapon2Slot));
 
         // 卸下武器1的双手剑后恢复，可再装武器到武器2
         Assert.True(loadout.Unequip(EquipmentLoadout.Weapon1Slot) is not null);

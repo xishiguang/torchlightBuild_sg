@@ -680,7 +680,7 @@
                         </StackPanel>
                     </Grid>
 
-                    <!-- 选择技能 + 是否显示无关属性 -->
+                    <!-- 选择技能 + 技能模式 + 计算模式 -->
                     <Border Background="{StaticResource Brush.InputBackground}" BorderBrush="{StaticResource Brush.Border}"
                             BorderThickness="1" CornerRadius="10" Padding="12,11" Margin="0,0,0,12">
                         <StackPanel>
@@ -701,7 +701,7 @@
                                               ToolTip="可选技能来自「技能」页技能栏已配置的主动技能；选择狂人1（怒火）时爆裂会默认出现在此下拉中。法术伤害、攻击伤害等非额外伤害统一合并到「伤害加成」行；根据技能类型显示攻击或法术的暴击/速度行" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Width="172" Margin="0,0,10,0"
-                                            Visibility="{Binding IsProjectileSkill, Converter={StaticResource BoolToVisibility}}">
+                                            Visibility="{Binding ShowSkillModeSelector, Converter={StaticResource BoolToVisibility}}">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,8">
                                         <Border Width="4" Height="14" CornerRadius="2" Background="#E8C478" VerticalAlignment="Center" />
                                         <TextBlock Text="技能模式" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextPrimary}" Margin="7,0,0,0" VerticalAlignment="Center" />
@@ -709,7 +709,7 @@
                                     <ComboBox ItemsSource="{Binding SkillModeOptions}" SelectedItem="{Binding SelectedSkillMode, Mode=TwoWay}"
                                               Style="{StaticResource CalcSkillComboBoxStyle}"
                                               AutomationProperties.Name="技能模式下拉框"
-                                              ToolTip="仅投射物技能可选：1 个投射物（默认）或所有投射物（同一次释放全部命中同一目标，按霰弹衰减折算）" />
+                                              ToolTip="投射物技能可选 1 个投射物 / 所有投射物；魔灵技能可选 普通 / 强化 / 终极（对应基础技能 / 强化技能 / 终极技能，强化与终极技能倍率及对应增伤词缀按所选模式计入）" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,8">
@@ -722,14 +722,6 @@
                                               ToolTip="计算模式随所选技能变化：暗影之沼 / 烈焰之径 / 摄念夺识 / 烈焰释放 / 寒霜地面 / 枯萎射线 / 黑洞 / 电光涟漪 / 荆棘之域 只能选「持续」；召唤物技能只能选「召唤物」；其余技能可选「直击」与「持续」。核心菜单在持续模式下显示「持续秒伤」行（持续点伤 × 伤害提升 × 额外伤害提升 × 收割系数 × 加剧额外增伤）" />
                                 </StackPanel>
                             </Grid>
-                            <CheckBox IsChecked="{Binding IsShowingIrrelevantStats, Mode=TwoWay}"
-                                      VerticalAlignment="Center" Margin="0,10,0,0" Cursor="Hand"
-                                      ToolTip="勾选后显示与当前技能类型不符的攻击/法术暴击与攻速行，以及身上暂无基础凋零/点燃/创伤伤害词缀的行（法术伤害、攻击伤害等非额外伤害已统一合并到「伤害加成」行）">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="是否显示无关属性" FontSize="12.5" Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center" />
-                                    <TextBlock Text="（显示全部暴击与伤害行）" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" Margin="4,0,0,0" />
-                                </StackPanel>
-                            </CheckBox>
                         </StackPanel>
                     </Border>
 

@@ -19,7 +19,7 @@ public static class BasicFlatElements
     public const int Count = 5;
 
     public static readonly string[] Names = { "物理", "火焰", "冰霜", "闪电", "腐蚀" };
-    public static readonly string[] RowNames = { "基础物理点伤", "基础火焰点伤", "基础冰霜点伤", "基础闪电点伤", "基础腐蚀点伤" };
+    public static readonly string[] RowNames = { "基础物理伤害", "基础火焰伤害", "基础冰霜伤害", "基础闪电伤害", "基础腐蚀伤害" };
     public static readonly string[] AccentHexes = { "#C9D4E6", "#FF7A45", "#58C6FF", "#E8C34A", "#C478F2" };
 
     public static int FromLabel(string label)
@@ -115,7 +115,12 @@ public static class BasicFlatDamageCalculator
     /// <summary>扩展附加点伤：主手武器附加 / 属性阈值或每 N 点属性附加 / 多元素「法术附加」。</summary>
     private static readonly Regex ExtendedFlatPattern = new(
         @"(?:(?<every>每\s*(?<step>\d+(?:\.\d+)?)\s*点(?<attr1>力量|敏捷|智慧|智力)[，,]\s*)|(?<atleast>至少有\s*(?<threshold>\d+(?:\.\d+)?)\s*点(?<attr2>力量|敏捷|智慧|智力)时[，,]?\s*))?" +
-        @"(?<![\u4e00-\u9fff])(?<scope>主手武器附加|法术附加|附加)\s*(?<r1>" + NumToken + @")\s*[-–~]\s*(?<r2>" + NumToken + @")\s*点\s*(?<elems>" + ElemAlternation + @"(?:[，,、\s和]+(?:物理|火焰|冰冷|冰霜|闪电|腐蚀))*)\s*伤害",
+        @"(?<![\u4e00-\u9fff])(?<scope>主手武器附加|攻击和法术附加|攻击与法术附加|攻击附加|法术附加|附加)\s*(?<r1>" + NumToken + @")\s*[-–~]\s*(?<r2>" + NumToken + @")\s*点\s*(?<elems>" + ElemAlternation + @"(?:[，,、\s和]+(?:物理|火焰|冰冷|冰霜|闪电|腐蚀))*)\s*伤害",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    /// <summary>属性条件前缀（「至少有 N 点智慧时，」「每 N 点力量，」）：位于附加点伤之前，用于区分「通用附加」与「属性阈值附加」。</summary>
+    private static readonly Regex AttributeConditionPrefixRegex = new(
+        @"(?:至少有\s*\d+(?:\.\d+)?\s*点(?:力量|敏捷|智慧|智力)时|每\s*\d+(?:\.\d+)?\s*点(?:力量|敏捷|智慧|智力))[，,]?\s*$",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     private static readonly Regex InherentWeaponPhysicalPattern = new(
@@ -192,14 +197,15 @@ public static class BasicFlatDamageCalculator
         DamageLuckState? luck = null, AttackWeaponSnapshot? offhandWeaponSnapshot = null,
         BlessingSnapshot? blessings = null, HeroTraitEffects? traitEffects = null,
         double focusConvertedPhysicalFlat = 0,
-        double strength = 0, double dexterity = 0, double intelligence = 0)
+        double strength = 0, double dexterity = 0, double intelligence = 0,
+        bool? forceIsAttack = null)
     {
         ArgumentNullException.ThrowIfNull(list);
 
         BlessingCaps? blessingCaps = BlessingSegmentEvaluator.ResolveCaps(list, blessings, traitEffects);
         int RollsFor(int element) => luck?.RollsFor(element) ?? 1;
 
-        bool? isAttack = selectedSkill is not null ? OutputRowVisibility.IsAttackSkill(selectedSkill) : null;
+        bool? isAttack = forceIsAttack ?? (selectedSkill is not null ? OutputRowVisibility.IsAttackSkill(selectedSkill) : null);
         int level = selectedSkill is null ? Math.Max(1, skillLevel) : Math.Clamp(skillLevel, 1, selectedSkill.MaxLevel);
         double multiplier = selectedSkill is null ? 0.0 : ParseMultiplier(selectedSkill, level);
 
@@ -244,13 +250,13 @@ public static class BasicFlatDamageCalculator
 
             foreach (BuildAffixLine line in group.Lines)
             {
-                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.Text))
+                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.EffectiveCalculationText))
                 {
                     continue;
                 }
 
                 int points = PointsMultiplier(line.TierBadge);
-                foreach (string rawLine in line.Text.Split('\n'))
+                foreach (string rawLine in line.EffectiveCalculationText.Split('\n'))
                 {
                     string text = rawLine.Trim();
                     if (text.Length == 0)
@@ -270,6 +276,13 @@ public static class BasicFlatDamageCalculator
                     foreach (Match m in AffixFlatPattern.Matches(text))
                     {
                         if (!IsCleanClause(text, m, checkThisSkillPrefix: false))
+                        {
+                            continue;
+                        }
+
+                        // 「至少有 N 点智慧时，附加 … 点冰冷伤害」「每 N 点属性，附加 …」统一交给 ExtendedFlatPattern 按属性阈值 / 每点属性折算，
+                        // 避免同描述词缀（法术附加 / 通用附加）口径不一致（原先通用「附加」绕过阈值直接生效）。
+                        if (AttributeConditionPrefixRegex.IsMatch(text[..m.Index]))
                         {
                             continue;
                         }
@@ -309,7 +322,12 @@ public static class BasicFlatDamageCalculator
                         string scope = m.Groups["scope"].Value;
                         var elems = m.Groups["elems"].Value.Split(
                             new[] { '，', ',', '、', ' ', '和' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-                        if (scope == "法术附加" && elems.Length == 1) continue; // 已由 AffixFlatPattern 处理
+                        bool hasAttrCondition = m.Groups["every"].Success || m.Groups["atleast"].Success;
+                        if (!hasAttrCondition && elems.Length == 1
+                            && scope is "法术附加" or "攻击附加" or "攻击和法术附加" or "攻击与法术附加")
+                        {
+                            continue; // 无属性条件的单元素附加已由 AffixFlatPattern 处理
+                        }
                         double condScale = 1.0;
                         if (m.Groups["every"].Success)
                         {
@@ -325,8 +343,8 @@ public static class BasicFlatDamageCalculator
                             if (attr < threshold) continue;
                         }
                         if (condScale <= 0) continue;
-                        bool appliesSpell = scope == "法术附加" || scope == "附加";
-                        bool appliesAttack = scope == "主手武器附加" || scope == "附加";
+                        bool appliesSpell = scope is "法术附加" or "攻击和法术附加" or "攻击与法术附加" or "附加";
+                        bool appliesAttack = scope is "主手武器附加" or "攻击附加" or "攻击和法术附加" or "攻击与法术附加" or "附加";
                         foreach (string elemToken in elems)
                         {
                             int elem = BasicFlatElements.FromLabel(elemToken);

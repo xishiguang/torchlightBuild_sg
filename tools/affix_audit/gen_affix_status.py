@@ -243,6 +243,7 @@ def build_status_doc(entries: list[dict], exempt: dict[str, dict], today: str, c
                         "special-memory-trait-level": "追忆绑定特性等级（MemoryState.TraitLevelFlat）",
                         "special-aura-specific": "专属光环效果（AuraEffectBonus，需 BuildAffixListBuilder 装备对应光环）",
                         "special-passive-aura-grant": "被动光环行授予辅助（GrantedSupportAffixResolver，需 BuildAffixListBuilder 技能页被动行）",
+                        "special-config-layer-state": "配置页层数直接生效（入定 / 王权 / 樊笼层数按配置页勾选与层数计算，词缀只描述层数来源、不自动改层数）",
                     }.get(special_via, special_via)
                     note = f"特殊实现：{special_label}"
                 else:

@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.RegularExpressions;
 using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Items;
@@ -102,7 +102,9 @@ public static class RecoveryCalculator
         BlessingSnapshot? blessings = null,
         HeroTraitEffects? traitEffects = null,
         HeroTraitSnapshot? heroTraits = null,
-        IReadOnlyList<ElixirRegenSkillSnapshot>? elixirSkills = null)
+        IReadOnlyList<ElixirRegenSkillSnapshot>? elixirSkills = null,
+        MovementAffixEffects? movement = null,
+        double skillEffectDurationNetPct = 0)
     {
         ArgumentNullException.ThrowIfNull(affixList);
         maxLife = NonNegative(maxLife);
@@ -126,7 +128,7 @@ public static class RecoveryCalculator
             }
         }
 
-        CollectElixirSkills(elixirSkills, heroTraits, maxLife, maxMana, collect, affixList);
+        CollectElixirSkills(elixirSkills, heroTraits, maxLife, maxMana, collect, affixList, skillEffectDurationNetPct);
 
         // ---------- 每秒生命回复 ----------
         double lifeFlatPerSecond = collect.LifeFlatRegen;
@@ -140,7 +142,7 @@ public static class RecoveryCalculator
 
         StatAffixResult lifeRow = new(
             Row: CalcAffixStatRow.LifeRegenPerSecond,
-            Name: "每秒生命回复",
+            Name: "生命回复",
             ValueText: Num(lifeTotal) + "/秒",
             ResultValue: lifeTotal,
             FlatTotal: lifeFlatPerSecond,
@@ -172,7 +174,7 @@ public static class RecoveryCalculator
 
         StatAffixResult manaRow = new(
             Row: CalcAffixStatRow.ManaRegenPerSecond,
-            Name: "每秒魔力回复",
+            Name: "魔力回复",
             ValueText: Num(manaTotal) + "/秒",
             ResultValue: manaTotal,
             FlatTotal: baseManaPerSecond,
@@ -203,11 +205,17 @@ public static class RecoveryCalculator
         double shieldInterval = ResolveInterval(collect.ShieldRegainIntervalFactor, ancientHatred: false);
         double shieldRegainPerSecond = shieldRegainPercent / 100.0 * maxShield
             * GameConstants.RegainLostPoolRatio * (1.0 / shieldInterval);
-        double shieldTotal = shieldChargePerSecond + shieldRegainPerSecond;
+        // 移动类词缀（2027-01-01）：「移动时，每秒回复 5% 护盾」→ 勾选「正在移动」时按最大护盾百分比直接加上。
+        double movingShieldPerSecond = maxShield * (movement?.MovingShieldRecoverPercent ?? 0) / 100.0;
+        if (movement is { ShieldRecoverContributions.Count: > 0 })
+        {
+            collect.ShieldContributions.AddRange(movement.ShieldRecoverContributions);
+        }
+        double shieldTotal = shieldChargePerSecond + shieldRegainPerSecond + movingShieldPerSecond;
 
         StatAffixResult shieldRow = new(
             Row: CalcAffixStatRow.ShieldRegenPerSecond,
-            Name: "每秒护盾回复",
+            Name: "护盾回复",
             ValueText: Num(shieldTotal) + "/秒",
             ResultValue: shieldTotal,
             FlatTotal: baseShieldCharge,
@@ -220,11 +228,12 @@ public static class RecoveryCalculator
             FlatSubText: $"普通 {Signed(collect.ShieldChargeSpeedNormalPercent)}% / 额外乘区 ×{Num(collect.ShieldChargeSpeedExtraFactor)} / 充能间隔系数 ×{Num(shieldChargeIntervalFactor / GameConstants.RegainIntervalSeconds)}",
             FlatTotalText: "×" + Num(shieldChargeFactor),
             PercentLabel: "护盾返还折算",
-            PercentSubText: $"返还 {Num(shieldRegainPercent)}%（封顶 30%、基础 0%）× 已损比例 80% × 护盾最大值 {Num(maxShield)} ÷ 间隔 {Num(shieldInterval)} 秒",
-            PercentTotalText: Num(shieldRegainPerSecond),
+            PercentSubText: $"返还 {Num(shieldRegainPercent)}%（封顶 30%、基础 0%）× 已损比例 80% × 护盾最大值 {Num(maxShield)} ÷ 间隔 {Num(shieldInterval)} 秒"
+                + (movingShieldPerSecond > 0 ? $" + 移动时每秒回复 {Num(movement!.MovingShieldRecoverPercent)}% 护盾 {Num(movingShieldPerSecond)}/秒" : string.Empty),
+            PercentTotalText: Num(shieldRegainPerSecond + movingShieldPerSecond),
             ResultLabel: "每秒护盾回复",
-            ResultSubText: "20% 基础护盾充能 × (1 + 护盾充能速度) + 护盾返还折算；最大护盾为 0 时无法充能",
-            FormulaHint: "公式：每秒护盾回复 = 20% 基础护盾充能 × (1 + 护盾充能速度) + (护盾返还(封顶 30%) × 护盾最大值 × 80% × 1 ÷ 护盾返还间隔)。「额外 +N% 护盾充能速度」独立相乘，「额外 -N% 护盾充能间隔」按间隔缩短比例提高每秒充能；返还基础 0%、基础间隔 0.5 秒，已损失护盾按最大护盾的 80% 估算。",
+            ResultSubText: "20% 基础护盾充能 × (1 + 护盾充能速度) + 护盾返还折算 + 移动时每秒回复护盾；最大护盾为 0 时无法充能",
+            FormulaHint: "公式：每秒护盾回复 = 20% 基础护盾充能 × (1 + 护盾充能速度) + (护盾返还(封顶 30%) × 护盾最大值 × 80% × 1 ÷ 护盾返还间隔) + 移动时每秒回复护盾%（勾选「正在移动」时按最大护盾折算）。「额外 +N% 护盾充能速度」独立相乘，「额外 -N% 护盾充能间隔」按间隔缩短比例提高每秒充能；返还基础 0%、基础间隔 0.5 秒，已损失护盾按最大护盾的 80% 估算。",
             EmptyHint: "当前最大护盾为 0 且无护盾充能速度 / 护盾返还词缀；最大护盾为 0 时无法获得护盾充能。",
             Contributions: collect.ShieldContributions);
 
@@ -472,12 +481,16 @@ public static class RecoveryCalculator
         double maxLife,
         double maxMana,
         Collected collect,
-        BuildAffixList affixList)
+        BuildAffixList affixList,
+        double skillEffectDurationNetPct = 0)
     {
         if (elixirSkills is null || elixirSkills.Count == 0)
         {
             return;
         }
+
+        // 「回复技能 ±N% 回复效果 / 回复时间」：回复技能类比灵药技能，回复效果与灵药技能效果加算；回复时间与技能效果持续时间加算。
+        ReplySkillAffixValues replyAffix = ReplySkillAffixResolver.Resolve(affixList, applies: true);
 
         double elixirFactor = 1.0;
         // 核心天赋「对症下药」：受到不超过 2 个灵药技能影响时，额外 +60% 灵药技能效果。
@@ -494,22 +507,22 @@ public static class RecoveryCalculator
             if (BuildAffixListBuilder.IsHeroTraitGroup(group)) continue;
             foreach (BuildAffixLine line in group.Lines)
             {
-                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.Text)) continue;
-                if (!line.Text.Contains("灵药技能效果", StringComparison.Ordinal)) continue;
-                if (line.Text.Contains("受到不超过 2 个灵药技能影响时", StringComparison.Ordinal)) continue;
+                if (line.IsEmpty || !line.IncludeInCalculation || string.IsNullOrWhiteSpace(line.EffectiveCalculationText)) continue;
+                if (!line.EffectiveCalculationText.Contains("灵药技能效果", StringComparison.Ordinal)) continue;
+                if (line.EffectiveCalculationText.Contains("受到不超过 2 个灵药技能影响时", StringComparison.Ordinal)) continue;
                 int mult = PointsMultiplier(line.TierBadge);
-                foreach (Match m in ElixirEffectAffixRegex.Matches(line.Text))
+                foreach (Match m in ElixirEffectAffixRegex.Matches(line.EffectiveCalculationText))
                 {
                     string raw = m.Groups["hi"].Success ? m.Groups["hi"].Value : m.Groups["num"].Value;
                     if (!double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) || v == 0) continue;
                     if (m.Groups["outer"].Value == "-" && v > 0) v = -v;
-                    bool isExtra = m.Groups["extra"].Success || ExtraKeywordMatcher.IsExtra(line.Text, m);
+                    bool isExtra = m.Groups["extra"].Success || ExtraKeywordMatcher.IsExtra(line.EffectiveCalculationText, m);
                     if (isExtra) elixirExtraFactor *= Math.Max(0, 1 + v * mult / 100.0);
                     else elixirNormalPct += v * mult;
                 }
             }
         }
-        elixirFactor *= Math.Max(0, 1 + elixirNormalPct / 100.0) * elixirExtraFactor;
+        elixirFactor *= Math.Max(0, 1 + (elixirNormalPct + replyAffix.EffectPercent) / 100.0) * elixirExtraFactor;
         if (heroTraits?.IsSage == true)
         {
             elixirFactor += SageTraitCalculator.CalculateFromSnapshot(heroTraits).ElixirEffectBonusPercent / 100.0;
@@ -532,7 +545,9 @@ public static class RecoveryCalculator
                     string target = m.Groups["target"].Value;
                     bool affectsLife = target.Contains("生命", StringComparison.Ordinal);
                     bool affectsMana = target.Contains("魔力", StringComparison.Ordinal);
-                    double perSecond = value / seconds * elixirFactor;
+                    // 回复技能「回复时间」与「技能效果持续时间」词缀加算：按 (1 + 合计% ÷ 100) 缩放持续时间（每秒回复反向变化）。
+                    double durationFactor = Math.Max(0.05, 1 + (skillEffectDurationNetPct + replyAffix.TimePercent) / 100.0);
+                    double perSecond = value / (seconds * durationFactor) * elixirFactor;
                     string effectText = line + (heroTraits?.IsSage == true
                         ? $"（灵药技能效果系数 ×{Num(elixirFactor)}）"
                         : string.Empty);
