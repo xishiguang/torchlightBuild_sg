@@ -17,7 +17,7 @@ using TorchlightBuild.Core.Summons;
 namespace TorchlightBuild.App.ViewModels;
 
 /// <summary>
-/// 「计算」页：左半边为「计算」层级树（计算 → 21 个分类（核心 / 攻击 / 法术 / 持续 / … / 免疫）→ 各计算项，配置基线见 docs/计算页设计.md），
+/// 「计算」页：左半边为「计算」层级树（计算 → 22 个分类（核心 / 攻击 / 法术 / 持续 / … / 免疫）→ 各计算项，配置基线见 docs/计算页设计.md），
 /// 右半边为汇总各来源页签物品词缀的三级可折叠列表（来源页签 → 实际物品 → 物品上的词条）。
 /// 各分类计算行已关联词缀列表中的相关词缀并计算数值，点击任意行可查看影响该行的词缀来源明细；
 /// 持续 25 行已接入（含时空流逝·特性增伤）；其他 7 行（光环效果 / 魔力封印补偿 / 技能效果持续时间 / 冷却回复速度 / 投射物数量 / 冰结效果 / 冰结值）已接入计算。
@@ -522,7 +522,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         _spellCritChanceStat = LinkedStat(DetailStatKind.SpellCritChance, "暴击率", "#F2C94C", "法术暴击率：由（基础 500 + 固定暴击值）×（1+暴击值提高%）÷ 100 换算（上限 100%）");
         _spellCritDamageStat = LinkedStat(DetailStatKind.SpellCritDamage, "暴击伤害", "#F2994A", "法术暴击伤害：基础 150% + 法术/通用暴击伤害词缀百分点；行值按原始口径显示（基础 150% 显示为 150%，不扣除基础 100%）");
 
-        // 2027-01-01 计算页菜单配置（docs/计算页设计.md）：21 个分类、173 个行位。
+        // 2027-01-01 计算页菜单配置（docs/计算页设计.md）：22 个分类、175 个行位。
         // 同名行跨菜单复用同一 VM 实例；攻击 / 法术的「基础五系伤害、基础暴击值、暴击率、暴击伤害」按菜单口径各自独立。
         var hitDamageStat = LinkedStat(DetailStatKind.HitDamage, "每次击中伤害", DpsAccentHex,
             "每次击中伤害 = 基础点伤 × 全部每击适配倍率（普通增伤、额外乘区、承伤系数、暴击期望、技能等级、幻影、冰结 / 麻痹、霰弹有效命中倍率、连续攻击伤害递增等），不含每秒频率与恶化秒伤；每秒击中伤害 = 每次击中伤害 × 每秒频率；未选择技能或召唤物模式显示 --");
@@ -1414,7 +1414,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         set => SetProperty(ref _isCalcRootExpanded, value);
     }
 
-    /// <summary>「计算」下的 21 个平级分类（顺序与行配置见 docs/计算页设计.md；增益模式下仅显示「增益」分组）。</summary>
+    /// <summary>「计算」下的 22 个平级分类（顺序与行配置见 docs/计算页设计.md；增益模式下仅显示「增益」分组）。</summary>
     public IReadOnlyList<CalculatorStatGroupViewModel> CalculationGroups
     {
         get => _calculationGroups;
@@ -3981,7 +3981,7 @@ public sealed class CalculatorSkillOptionViewModel
     public override string ToString() => DisplayName;
 }
 
-/// <summary>「计算」树的一级分类节点（21 个分类，见 docs/计算页设计.md），默认展开。</summary>
+/// <summary>「计算」树的一级分类节点（22 个分类，见 docs/计算页设计.md），默认展开。</summary>
 public sealed class CalculatorStatGroupViewModel : ObservableObject
 {
     private bool _isExpanded = true;
