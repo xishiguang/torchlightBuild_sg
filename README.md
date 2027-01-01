@@ -8,7 +8,7 @@ C# / .NET 8 + WPF 桌面应用，纯 MVVM、零第三方 UI 依赖；计算逻�
 
 > **完整规则与口径**：以 [`AGENTS.md`](AGENTS.md) 为准；工作档案见 [`docs/分类.md`](docs/分类.md) 与 [2026-12-27 工作档案](docs/工作档案/2026-12-27.md)、[2026-12-28 工作档案](docs/工作档案/2026-12-28.md)、[2026-12-30 工作档案](docs/工作档案/2026-12-30.md)；各英雄特性实现状态见 [英雄特性实现进度](docs/工作档案/英雄特性实现进度.md)。
 
-> **文档导航**：当前进度见 [`docs/当前进度.md`](docs/当前进度.md)；功能现状见 [`docs/功能现状.md`](docs/功能现状.md)；数据与抓取工具见 [`docs/数据与抓取工具.md`](docs/数据与抓取工具.md)；待办 / 未完成事项见 [`docs/待办与未完成事项.md`](docs/待办与未完成事项.md)；未实现词缀清单见 [`docs/未实现词缀清单.md`](docs/未实现词缀清单.md)；开发规则见 [`AGENTS.md`](AGENTS.md) 与 [`docs/agents/`](docs/agents/)。
+> **文档导航**：当前进度见 [`docs/当前进度.md`](docs/当前进度.md)；功能现状见 [`docs/功能现状.md`](docs/功能现状.md)；数据与抓取工具见 [`docs/数据与抓取工具.md`](docs/数据与抓取工具.md)；未实现词缀清单见 [`docs/未实现词缀清单.md`](docs/未实现词缀清单.md)；开发规则见 [`AGENTS.md`](AGENTS.md) 与 [`docs/agents/`](docs/agents/)。
 
 > 完整规则与口径：以 [`AGENTS.md`](AGENTS.md) 为索引；工作档案见 [`docs/分类.md`](docs/分类.md) 与 [`docs/工作档案/`](docs/工作档案/)。
 
