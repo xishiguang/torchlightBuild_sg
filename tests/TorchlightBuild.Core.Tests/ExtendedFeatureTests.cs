@@ -1,4 +1,4 @@
-using TorchlightBuild.Core.Calculation;
+﻿using TorchlightBuild.Core.Calculation;
 using TorchlightBuild.Core.Items;
 using TorchlightBuild.Core.Skills;
 using Xunit;
@@ -106,7 +106,9 @@ public class ExtendedFeatureTests
         CalculatorComputationResult result = Compute(list, Flames, DamageCalcMode.Dot);
         Assert.Equal(10, result.Dot!.Rows[CalcAffixStatRow.DotTraumaFlat].ResultValue, 6);
         Assert.Equal(10, result.Dot.Rows[CalcAffixStatRow.DotIgniteFlat].ResultValue, 6);
-        Assert.Equal(300, result.Dot.Rows[CalcAffixStatRow.DotWitherFlat].ResultValue, 6); // 10 × 默认 30 层
+        // 2027-01-01 口径：基础凋零伤害行只显示基础点伤 10（不乘 30 层上限）；内部持续点伤仍按 10 × 30 层计入
+        Assert.Equal(10, result.Dot.Rows[CalcAffixStatRow.DotWitherFlat].ResultValue, 6);
+        Assert.Equal(932 + 10 + 10 + 300, result.Dot.TotalFlatDotDamage, 6);
     }
 
     [Fact]

@@ -19,7 +19,7 @@ public static class BasicFlatElements
     public const int Count = 5;
 
     public static readonly string[] Names = { "物理", "火焰", "冰霜", "闪电", "腐蚀" };
-    public static readonly string[] RowNames = { "基础物理点伤", "基础火焰点伤", "基础冰霜点伤", "基础闪电点伤", "基础腐蚀点伤" };
+    public static readonly string[] RowNames = { "基础物理伤害", "基础火焰伤害", "基础冰霜伤害", "基础闪电伤害", "基础腐蚀伤害" };
     public static readonly string[] AccentHexes = { "#C9D4E6", "#FF7A45", "#58C6FF", "#E8C34A", "#C478F2" };
 
     public static int FromLabel(string label)
@@ -197,14 +197,15 @@ public static class BasicFlatDamageCalculator
         DamageLuckState? luck = null, AttackWeaponSnapshot? offhandWeaponSnapshot = null,
         BlessingSnapshot? blessings = null, HeroTraitEffects? traitEffects = null,
         double focusConvertedPhysicalFlat = 0,
-        double strength = 0, double dexterity = 0, double intelligence = 0)
+        double strength = 0, double dexterity = 0, double intelligence = 0,
+        bool? forceIsAttack = null)
     {
         ArgumentNullException.ThrowIfNull(list);
 
         BlessingCaps? blessingCaps = BlessingSegmentEvaluator.ResolveCaps(list, blessings, traitEffects);
         int RollsFor(int element) => luck?.RollsFor(element) ?? 1;
 
-        bool? isAttack = selectedSkill is not null ? OutputRowVisibility.IsAttackSkill(selectedSkill) : null;
+        bool? isAttack = forceIsAttack ?? (selectedSkill is not null ? OutputRowVisibility.IsAttackSkill(selectedSkill) : null);
         int level = selectedSkill is null ? Math.Max(1, skillLevel) : Math.Clamp(skillLevel, 1, selectedSkill.MaxLevel);
         double multiplier = selectedSkill is null ? 0.0 : ParseMultiplier(selectedSkill, level);
 

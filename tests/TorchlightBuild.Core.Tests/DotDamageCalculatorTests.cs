@@ -1,4 +1,4 @@
-using TorchlightBuild.Core.Calculation;
+﻿using TorchlightBuild.Core.Calculation;
 using TorchlightBuild.Core.Items;
 using TorchlightBuild.Core.Skills;
 using Xunit;
@@ -79,7 +79,9 @@ public sealed class DotDamageCalculatorTests
         CalculatorComputationResult withCap = Compute(
             ListOf("附加 125 - 230 基础点燃伤害", "+2 点燃上限", "额外造成 1 层点燃"), Flames);
         Assert.Equal(3, withCap.Dot!.IgniteStackCap);
-        Assert.Equal(177.5 * 3, withCap.Dot.Rows[CalcAffixStatRow.DotIgniteFlat].ResultValue, 6);
+        // 2027-01-01 口径：行值只显示基础点伤（不乘层数上限），层数上限仍在持续秒伤内部乘算
+        Assert.Equal(177.5, withCap.Dot.Rows[CalcAffixStatRow.DotIgniteFlat].ResultValue, 6);
+        Assert.Equal(932 + 177.5 * 3, withCap.Dot.TotalFlatDotDamage, 6);
 
         // 仅有「额外造成 1 层点燃」时上限仍为 1 层、点伤不变
         CalculatorComputationResult extraOnly = Compute(
@@ -100,8 +102,9 @@ public sealed class DotDamageCalculatorTests
 
         Assert.Equal(30, result.Dot!.WitherStackCap);
         Assert.Equal(434.5, result.Dot.Rows[CalcAffixStatRow.DotWitherFlat].FlatTotal, 6);
-        Assert.Equal(434.5 * 30, result.Dot.Rows[CalcAffixStatRow.DotWitherFlat].ResultValue, 6);
-        Assert.Equal(13035, result.Dot.Rows[CalcAffixStatRow.DotWitherFlat].ResultValue, 6);
+        // 2027-01-01 口径：行值只显示基础点伤；层数上限（30 层 → 13035）仅继续用于持续秒伤内部乘算
+        Assert.Equal(434.5, result.Dot.Rows[CalcAffixStatRow.DotWitherFlat].ResultValue, 6);
+        Assert.Equal(932 + 13035, result.Dot.TotalFlatDotDamage, 6);
         Assert.Contains(result.Dot.Rows[CalcAffixStatRow.DotWitherFlat].Contributions,
             c => c.TotalValue == 434.5);
 

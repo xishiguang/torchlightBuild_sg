@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.RegularExpressions;
 using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Items;
@@ -142,7 +142,7 @@ public static class RecoveryCalculator
 
         StatAffixResult lifeRow = new(
             Row: CalcAffixStatRow.LifeRegenPerSecond,
-            Name: "每秒生命回复",
+            Name: "生命回复",
             ValueText: Num(lifeTotal) + "/秒",
             ResultValue: lifeTotal,
             FlatTotal: lifeFlatPerSecond,
@@ -174,7 +174,7 @@ public static class RecoveryCalculator
 
         StatAffixResult manaRow = new(
             Row: CalcAffixStatRow.ManaRegenPerSecond,
-            Name: "每秒魔力回复",
+            Name: "魔力回复",
             ValueText: Num(manaTotal) + "/秒",
             ResultValue: manaTotal,
             FlatTotal: baseManaPerSecond,
@@ -215,7 +215,7 @@ public static class RecoveryCalculator
 
         StatAffixResult shieldRow = new(
             Row: CalcAffixStatRow.ShieldRegenPerSecond,
-            Name: "每秒护盾回复",
+            Name: "护盾回复",
             ValueText: Num(shieldTotal) + "/秒",
             ResultValue: shieldTotal,
             FlatTotal: baseShieldCharge,

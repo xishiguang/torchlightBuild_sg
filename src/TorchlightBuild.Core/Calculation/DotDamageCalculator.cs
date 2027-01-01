@@ -338,7 +338,7 @@ public static class DotDamageCalculator
         for (int i = 0; i < elementRows.Length; i++)
         {
             rows[elementRows[i]] = BuildFlatRow(
-                elementRows[i], $"{elementShortNames[i]}持续点伤", elementFlat[i], elementContribs[i],
+                elementRows[i], $"{elementShortNames[i]}持续伤害", elementFlat[i], elementContribs[i],
                 "仅来自所选技能描述中的「每秒造成 X 持续 Y 伤害」，当前无法通过其他途径增加。");
         }
 
@@ -415,14 +415,15 @@ public static class DotDamageCalculator
         int traumaStackCap = Math.Max(1, DefaultTraumaStackCap + (int)Math.Round(traumaCapBonus, MidpointRounding.AwayFromZero));
         int witherStackCap = Math.Max(1, DefaultWitherStackCap + (int)Math.Round(witherCapBonus, MidpointRounding.AwayFromZero));
 
+        // 行名按计算页「伤害异常」菜单清单统一为「创伤 / 点燃 / 凋零」（同名行靠明细与悬浮提示区分：概率 / 层数上限 / 持续时间）。
         rows[CalcAffixStatRow.DotTraumaStackCap] = BuildCapRow(
-            CalcAffixStatRow.DotTraumaStackCap, "创伤层数上限", traumaStackCap, DefaultTraumaStackCap,
+            CalcAffixStatRow.DotTraumaStackCap, "创伤", "创伤层数上限", traumaStackCap, DefaultTraumaStackCap,
             $"基础 {DefaultTraumaStackCap} 层 +「+N 创伤上限」合计 {traumaCapBonus:0.##} 层");
         rows[CalcAffixStatRow.DotIgniteStackCap] = BuildCapRow(
-            CalcAffixStatRow.DotIgniteStackCap, "点燃层数上限", igniteStackCap, DefaultIgniteStackCap,
+            CalcAffixStatRow.DotIgniteStackCap, "点燃", "点燃层数上限", igniteStackCap, DefaultIgniteStackCap,
             $"基础 {DefaultIgniteStackCap} 层 +「+N 点燃上限」合计 {igniteCapBonus:0.##} 层；「额外造成 N 层点燃」不影响点伤");
         rows[CalcAffixStatRow.DotWitherStackCap] = BuildCapRow(
-            CalcAffixStatRow.DotWitherStackCap, "凋零层数上限", witherStackCap, DefaultWitherStackCap,
+            CalcAffixStatRow.DotWitherStackCap, "凋零", "凋零层数上限", witherStackCap, DefaultWitherStackCap,
             $"默认满层 {DefaultWitherStackCap} 层 +「+N 凋零层数上限」合计 {witherCapBonus:0.##} 层");
 
         // 3.5 异常持续时间：点燃 / 创伤基础 4 秒，凋零基础 1.5 秒；通用「异常状态持续时间」同时作用于三类。
@@ -436,17 +437,18 @@ public static class DotDamageCalculator
         double witherDuration = 1.5 * Math.Max(0, 1 + (genericNormal + witherNormal) / 100.0) * genericExtra * witherExtra;
         double genericDurationNet = Math.Max(0, (100 + genericNormal) * genericExtra) - 100;
 
+        // 行名按计算页「伤害异常」菜单清单统一为「点燃 / 创伤 / 凋零」（与概率、层数上限同名，靠明细与悬浮提示区分）。
         rows[CalcAffixStatRow.DotIgniteDuration] = BuildDurationRow(
-            CalcAffixStatRow.DotIgniteDuration, "点燃持续时间", igniteDuration, 4.0, genericNormal + igniteNormal, genericExtra * igniteExtra,
+            CalcAffixStatRow.DotIgniteDuration, "点燃", igniteDuration, 4.0, genericNormal + igniteNormal, genericExtra * igniteExtra,
             genericContribs.Concat(igniteContribs).ToList());
         rows[CalcAffixStatRow.DotTraumaDuration] = BuildDurationRow(
-            CalcAffixStatRow.DotTraumaDuration, "创伤持续时间", traumaDuration, 4.0, genericNormal + traumaNormal, genericExtra * traumaExtra,
+            CalcAffixStatRow.DotTraumaDuration, "创伤", traumaDuration, 4.0, genericNormal + traumaNormal, genericExtra * traumaExtra,
             genericContribs.Concat(traumaContribs).ToList());
         rows[CalcAffixStatRow.DotWitherDuration] = BuildDurationRow(
-            CalcAffixStatRow.DotWitherDuration, "凋零持续时间", witherDuration, 1.5, genericNormal + witherNormal, genericExtra * witherExtra,
+            CalcAffixStatRow.DotWitherDuration, "凋零", witherDuration, 1.5, genericNormal + witherNormal, genericExtra * witherExtra,
             genericContribs.Concat(witherContribs).ToList());
         rows[CalcAffixStatRow.DotAilmentDuration] = new StatAffixResult(
-            CalcAffixStatRow.DotAilmentDuration, "异常状态持续时间", Signed(genericDurationNet) + "%", genericDurationNet,
+            CalcAffixStatRow.DotAilmentDuration, "异常状态", Signed(genericDurationNet) + "%", genericDurationNet,
             0, genericDurationNet, genericExtra,
             "基础效果", "0%", "通用异常状态持续时间词缀基础为 0%",
             "普通提高合计", $"「+N% 异常状态持续时间」普通百分点相加（共 {genericContribs.Count} 条）", Signed(genericNormal) + "%",
@@ -458,12 +460,14 @@ public static class DotDamageCalculator
         double traumaFlat = anomalyBase[0] * traumaStackCap;
         double igniteFlat = anomalyBase[1] * igniteStackCap;
         double witherFlat = anomalyBase[2] * witherStackCap;
+        // 2027-01-01 口径（用户确认）：持续菜单「基础创伤 / 点燃 / 凋零伤害」三行只显示基础点伤（不乘层数上限）；
+        // 层数上限仅继续在持续秒伤内部乘算（traumaFlat / igniteFlat / witherFlat）。
         rows[CalcAffixStatRow.DotTraumaFlat] = BuildAnomalyFlatRow(
-            CalcAffixStatRow.DotTraumaFlat, "创伤点伤", anomalyBase[0], traumaFlat, traumaStackCap, anomalyContribs[0]);
+            CalcAffixStatRow.DotTraumaFlat, "基础创伤伤害", anomalyBase[0], traumaFlat, traumaStackCap, anomalyContribs[0]);
         rows[CalcAffixStatRow.DotIgniteFlat] = BuildAnomalyFlatRow(
-            CalcAffixStatRow.DotIgniteFlat, "点燃点伤", anomalyBase[1], igniteFlat, igniteStackCap, anomalyContribs[1]);
+            CalcAffixStatRow.DotIgniteFlat, "基础点燃伤害", anomalyBase[1], igniteFlat, igniteStackCap, anomalyContribs[1]);
         rows[CalcAffixStatRow.DotWitherFlat] = BuildAnomalyFlatRow(
-            CalcAffixStatRow.DotWitherFlat, "凋零点伤", anomalyBase[2], witherFlat, witherStackCap, anomalyContribs[2]);
+            CalcAffixStatRow.DotWitherFlat, "基础凋零伤害", anomalyBase[2], witherFlat, witherStackCap, anomalyContribs[2]);
 
         double totalFlat = elementFlat.Sum() + traumaFlat + igniteFlat + witherFlat;
         rows[CalcAffixStatRow.DotTotalFlat] = BuildFlatRow(
@@ -603,7 +607,7 @@ public static class DotDamageCalculator
         }
 
         rows[CalcAffixStatRow.DotBaseReapSecondsPerSecond] = BuildFlatRow(
-            CalcAffixStatRow.DotBaseReapSecondsPerSecond, "基础每秒收割时间", baseReapSeconds, baseReapContribs,
+            CalcAffixStatRow.DotBaseReapSecondsPerSecond, "基础每秒收割", baseReapSeconds, baseReapContribs,
             "汇总词缀「造成持续伤害时，收割 0.XX 秒（持续 / 创伤 / 凋零 / 点燃）伤害」中的秒数（区间取均值，天赋按点数放大）。");
 
         StatAffixResult reapTimeRow = BuildPercentRow(
@@ -888,11 +892,11 @@ public static class DotDamageCalculator
         bool summonChanceProfile = calcMode == DamageCalcMode.Summon;
         AilmentChanceProfile ailmentProfile = ailmentChances.ForMode(calcMode);
         rows[CalcAffixStatRow.IgniteChance] = BuildAilmentChanceRow(
-            CalcAffixStatRow.IgniteChance, "点燃概率", ailmentProfile.Ignite, summonChanceProfile);
+            CalcAffixStatRow.IgniteChance, "点燃", ailmentProfile.Ignite, summonChanceProfile);
         rows[CalcAffixStatRow.BleedChance] = BuildAilmentChanceRow(
-            CalcAffixStatRow.BleedChance, "创伤概率", ailmentProfile.Bleed, summonChanceProfile);
+            CalcAffixStatRow.BleedChance, "创伤", ailmentProfile.Bleed, summonChanceProfile);
         rows[CalcAffixStatRow.WitherChance] = BuildAilmentChanceRow(
-            CalcAffixStatRow.WitherChance, "凋零概率", ailmentProfile.Wither, summonChanceProfile);
+            CalcAffixStatRow.WitherChance, "凋零", ailmentProfile.Wither, summonChanceProfile);
 
         return new DotCalculationResult(
             aggravationValue,
@@ -1091,27 +1095,31 @@ public static class DotDamageCalculator
             name, "直接展示基础点伤均值（层数乘算已计入）", formulaHint,
             $"当前暂无「{name}」来源。", contributions);
 
+    /// <summary>
+    /// 异常基础点伤行（持续菜单「基础创伤 / 点燃 / 凋零伤害」）：行值只显示基础点伤（不乘层数上限，2027-01-01 用户确认）；
+    /// 层数上限仍通过 <paramref name="stackedValue"/> 参数展示在明细中，并继续用于持续秒伤内部乘算。
+    /// </summary>
     private static StatAffixResult BuildAnomalyFlatRow(
-        CalcAffixStatRow row, string name, double baseFlat, double value, int stacks,
+        CalcAffixStatRow row, string name, double baseFlat, double stackedValue, int stacks,
         IReadOnlyList<StatAffixContribution> contributions)
         => new(
-            row, name, Num(value), value, baseFlat, stacks, 1,
+            row, name, Num(baseFlat), baseFlat, baseFlat, stacks, 1,
             "基础异常点伤", Num(baseFlat), "「附加 X - Y 基础Z伤害」均值 + 武器基础点伤 ×「获得附加点伤 A% - B% 的基础Z伤害」均值",
-            "层数上限", "点燃 / 凋零 / 创伤按对应层数上限乘算", $"{stacks} 层",
-            "额外乘区", "层数不参与额外乘区", "×1",
-            name, $"{Num(baseFlat)} × {stacks} 层 = {Num(value)}",
-            $"公式：{name} = 基础异常点伤 × 层数上限（{Num(baseFlat)} × {stacks} = {Num(value)}）。基础点伤来源：①「附加 X - Y 基础Z伤害」区间均值；②「获得附加点伤 A% - B% 的基础Z伤害」= 武器一基础点伤（固有物理与该装备附加局部物理先乘 (1 + 该装备物理%) 再加该装备附加局部非物理）五系之和 × 百分比均值。「额外造成 N 层点燃」不影响点伤。",
+            "层数上限", "层数上限仅用于持续秒伤内部乘算，不乘入本行行值", $"{stacks} 层",
+            "额外乘区", "行值只显示基础点伤（不乘层数上限）", "×1",
+            name, $"基础点伤 {Num(baseFlat)}（持续秒伤内部按 × {stacks} 层 = {Num(stackedValue)} 计入）",
+            $"公式：{name}（行值） = 基础异常点伤（不乘层数上限）；持续秒伤内部按 基础异常点伤 × 层数上限 计入（{Num(baseFlat)} × {stacks} = {Num(stackedValue)}）。基础点伤来源：①「附加 X - Y 基础Z伤害」区间均值；②「获得附加点伤 A% - B% 的基础Z伤害」= 武器一基础点伤（固有物理与该装备附加局部物理先乘 (1 + 该装备物理%) 再加该装备附加局部非物理）五系之和 × 百分比均值。「额外造成 N 层点燃」不影响点伤。",
             $"当前暂无基础异常点伤词缀（{name} = 0）。", contributions);
 
     private static StatAffixResult BuildCapRow(
-        CalcAffixStatRow row, string name, int cap, int baseCap, string note)
+        CalcAffixStatRow row, string name, string metricLabel, int cap, int baseCap, string note)
         => new(
             row, name, $"{cap} 层", cap, baseCap, 0, 1,
             "默认层数", $"{baseCap} 层", note,
             "词缀增量", "「+N 上限」词缀合计（按天赋点数放大）", Signed(cap - baseCap) + " 层",
             "额外乘区", "层数上限不参与额外乘区", "×1",
-            name, note,
-            $"公式：{name} = 默认 {baseCap} 层 + Σ「+N 上限」词缀。{note}",
+            metricLabel, note,
+            $"公式：{metricLabel} = 默认 {baseCap} 层 + Σ「+N 上限」词缀。{note}",
             $"默认 {baseCap} 层。", Array.Empty<StatAffixContribution>());
 
     private static StatAffixResult BuildAggravationPerSecondRow(
@@ -1165,7 +1173,7 @@ public static class DotDamageCalculator
             + (anomalyExtraNote is not null ? $"；{anomalyExtraNote}" : string.Empty)
             + (Math.Abs(spacetimeFactor - 1) > 1e-9 ? $"；时空流逝·特性增伤 ×{Num(spacetimeFactor)}（仅持续模式）" : string.Empty);
         return new(
-            CalcAffixStatRow.ContinuousDps, "持续秒伤", DpsCalculator.FormatDps(dps), dps, flat, 0, 1,
+            CalcAffixStatRow.ContinuousDps, "持续伤害秒伤", DpsCalculator.FormatDps(dps), dps, flat, 0, 1,
             "持续点伤", Num(flat), "五系技能持续点伤 + 创伤 / 点燃 / 凋零点伤（已乘对应层数上限）",
             "伤害提升", "普通伤害加成合计", "×" + Num(damageFactor) + normalDetail,
             "额外伤害提升", "通用额外伤害乘区 × 额外持续伤害乘区（× 时空流逝·特性增伤）", extraText,

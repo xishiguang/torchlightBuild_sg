@@ -12,6 +12,7 @@
 | [`docs/agents/ui-conventions.md`](docs/agents/ui-conventions.md) | 界面约定与各页签设计 |
 | [`docs/agents/data-libraries.md`](docs/agents/data-libraries.md) | 目录结构、技能库、装备物品库、装备词缀库 |
 | [`docs/agents/mechanics.md`](docs/agents/mechanics.md) | 各机制设计、专项口径、历史补丁与验收记录 |
+| [`docs/计算页玩家菜单配置.md`](docs/计算页玩家菜单配置.md) | 计算页玩家菜单（分类）与行（指标）配置基线：21 个菜单 / 172 行、同名行复用、新增行口径、未实现占位与旧行移除清单；调整菜单 / 行前先改本文档 |
 | [`docs/当前进度.md`](docs/当前进度.md) | 当前进度 |
 | [`docs/功能现状.md`](docs/功能现状.md) | 各页签功能现状 |
 | [`docs/数据与抓取工具.md`](docs/数据与抓取工具.md) | 数据文件与 tlidb 抓取脚本 |

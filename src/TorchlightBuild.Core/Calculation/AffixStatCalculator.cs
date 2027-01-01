@@ -477,6 +477,71 @@ public enum CalcAffixStatRow
     BuffLifeRegenPerSecond,
     /// <summary>增益 - 每秒魔力回复（描述回复 ÷ 技能实际持续时间 × 灵药技能效果）。</summary>
     BuffManaRegenPerSecond,
+
+    // ===== 2027-01-01 计算页菜单重构（见 docs/计算页玩家菜单配置.md）：新增行 =====
+
+    /// <summary>核心 - 每次击中伤害（最终每秒击中伤害 ÷ 速度；由 CalculatorComputation 填充）。</summary>
+    HitDamage,
+
+    /// <summary>攻击 / 法术 - 护甲穿透（怪物护甲减伤穿透合计；由 CalculatorComputation 从 MonsterMitigationResult 填充）。</summary>
+    ArmorPenetration,
+
+    /// <summary>攻击 / 法术 / 持续 - 抗性穿透（四系抗性穿透合计；由 CalculatorComputation 从 MonsterMitigationResult 填充）。</summary>
+    ResistancePenetration,
+
+    /// <summary>攻击 - 攻击速度加成（「每秒攻击速度」行的普通提高%合计，不含该装备局部攻速与额外乘区）。</summary>
+    AttackSpeedBonus,
+
+    /// <summary>攻击 - 额外攻击速度加成（Π(1+额外攻击速度%)−1 折算百分点）。</summary>
+    ExtraAttackSpeedBonus,
+
+    /// <summary>攻击 - 基础暴击值（武器固有暴击值经武器局部修正 + 固定攻击/通用暴击值，暴击值提高前）。</summary>
+    AttackBaseCritValue,
+
+    /// <summary>法术 - 基础暴击值（默认 500 + 固定法术/通用暴击值，暴击值提高前）。</summary>
+    SpellBaseCritValue,
+
+    /// <summary>法术迸发 - 法术迸发层数上限（SpellBurstResult.CapStacks；基础 0，仅由「法术迸发上限」词缀获得）。</summary>
+    SpellBurstCapStacks,
+
+    /// <summary>法术迸发 - 法术迸发额外增伤（SpellBurstResult.ExtraDamagePercent：迸发专有增伤合计，含充能速度换算）。</summary>
+    SpellBurstExtraDamage,
+
+    /// <summary>纠缠 - 纠缠附身数量（1 + 额外附着合计 = TangleSnapshot.AttachLimitPerEnemy）。</summary>
+    TangleAttachCount,
+
+    /// <summary>纠缠 - 纠缠数量最大上限（TangleSnapshot.Cap：基础 2，最大 4）。</summary>
+    TangleMaxCount,
+
+    /// <summary>纠缠 - 纠缠额外增伤（纠缠伤害加深与纠缠同调两个独立乘区合并折算：(1+加深%)×(1+同调%)−1）。</summary>
+    TangleExtraDamage,
+
+    /// <summary>连续攻击 - 连续攻击几率（MultistrikeResult.ChancePercent）。</summary>
+    MultistrikeChance,
+
+    /// <summary>连续攻击 - 连续攻击伤害递增（MultistrikeResult.DamageIncrementPercent，基础递增%）。</summary>
+    MultistrikeDamageIncrement,
+
+    /// <summary>连续攻击 - 连续攻击伤害额外递增（MultistrikeResult.ExtraIncrementPercent）。</summary>
+    MultistrikeExtraIncrement,
+
+    /// <summary>连续攻击 - 连续攻击计数（MultistrikeResult.MaxCount，最大连续攻击计数）。</summary>
+    MultistrikeCount,
+
+    /// <summary>连续攻击 - 连续攻击增伤（(DamageMultiplier − 1) × 100%，平均伤害倍数折算）。</summary>
+    MultistrikeDamage,
+
+    /// <summary>冰结&amp;麻痹 - 每层麻痹额外增伤（5% × 实际麻痹效果；ParalysisSnapshot.PerStackPercent）。</summary>
+    ParalysisPerStackExtra,
+
+    /// <summary>其他 - 幻影数量（PhantomSnapshot.ExpectedPhantomCount：固定幻影 + 概率期望）。</summary>
+    PhantomCount,
+
+    /// <summary>地面 - 每层蓄能额外伤害（未实现占位：行值显示「未实现」）。</summary>
+    GroundChargePerStackExtra,
+
+    /// <summary>灵药 - 灵药技能持续时间（未实现占位：行值显示「未实现」）。</summary>
+    ElixirSkillDuration,
 }
 
 /// <summary>统一词缀明细的加成类型（决定弹窗徽标文案、颜色与数值单位）。</summary>
@@ -919,6 +984,98 @@ public static class AffixStatCalculator
         return result;
     }
 
+    /// <summary>
+    /// 2027-01-01 菜单重构：从已结算的「每秒攻击速度」「攻击暴击率」「法术暴击率」行派生
+    /// 「攻击速度加成 / 额外攻击速度加成 / 攻击基础暴击值 / 法术基础暴击值」4 行。
+    /// 这 4 行属于专项行（<see cref="IsSpecialStatRow"/>），不进入 <see cref="Calculate"/> 的非专项行结果，
+    /// 由 <see cref="CalculatorComputation"/> 并入 combinedStats。
+    /// </summary>
+    public static IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> BuildMenuDerivedRows(
+        IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> settled)
+    {
+        var derived = new Dictionary<CalcAffixStatRow, StatAffixResult>();
+        if (settled.TryGetValue(CalcAffixStatRow.AttackSpeed, out StatAffixResult? attackSpeedSettled))
+        {
+            derived[CalcAffixStatRow.AttackSpeedBonus] = BuildAttackSpeedBonusRow(attackSpeedSettled);
+            derived[CalcAffixStatRow.ExtraAttackSpeedBonus] = BuildExtraAttackSpeedBonusRow(attackSpeedSettled);
+        }
+
+        if (settled.TryGetValue(CalcAffixStatRow.AttackCritChance, out StatAffixResult? attackCritSettled))
+        {
+            derived[CalcAffixStatRow.AttackBaseCritValue] = BuildBaseCritValueRow(
+                CalcAffixStatRow.AttackBaseCritValue, attackCritSettled.ActualValue ?? 0, attackCritSettled, isAttack: true);
+        }
+
+        if (settled.TryGetValue(CalcAffixStatRow.SpellCritChance, out StatAffixResult? spellCritSettled))
+        {
+            derived[CalcAffixStatRow.SpellBaseCritValue] = BuildBaseCritValueRow(
+                CalcAffixStatRow.SpellBaseCritValue, spellCritSettled.ActualValue ?? 0, spellCritSettled, isAttack: false);
+        }
+
+        return derived;
+    }
+
+    /// <summary>「攻击速度加成」行：取「每秒攻击速度」行的普通提高%合计（不含该装备局部攻速与额外乘区）。</summary>
+    private static StatAffixResult BuildAttackSpeedBonusRow(StatAffixResult attackSpeed)
+    {
+        double pct = attackSpeed.PercentTotal;
+        List<StatAffixContribution> contribs = attackSpeed.Contributions
+            .Where(c => c.Kind == StatAffixContributionKind.Percent
+                && c.CustomLabel is not ("该装备攻击速度" or "主手武器攻击速度"))
+            .ToList();
+        return new StatAffixResult(
+            CalcAffixStatRow.AttackSpeedBonus, "攻击速度加成", Signed(pct) + "%", pct,
+            0, pct, 1,
+            "基础", "0%", "攻击速度加成为普通提高%合计，与「额外攻击速度加成」独立相乘",
+            "普通提高合计", "「攻击速度」「攻击与施法速度 / 攻击和施法速度」非额外词缀相加（不含该装备局部攻速）", Signed(pct) + "%",
+            "额外乘区", "不由本行结算，见「额外攻击速度加成」", "×1",
+            "攻击速度加成", "行值显示普通提高%合计",
+            "公式：攻击速度加成 = Σ「+N% 攻击速度 / 攻击与施法速度」普通提高词缀（不含「该装备攻击速度」「主手武器攻击速度」局部攻速与额外乘区）；与「每秒攻击速度」行的普通提高合计一致。",
+            "当前词缀列表中暂无影响攻击速度的词缀（如「+15% 攻击速度」）。", contribs);
+    }
+
+    /// <summary>「额外攻击速度加成」行：取「每秒攻击速度」行的额外乘区折算 Π(1 + 额外%) − 1。</summary>
+    private static StatAffixResult BuildExtraAttackSpeedBonusRow(StatAffixResult attackSpeed)
+    {
+        double extraFactor = Math.Max(0, attackSpeed.ExtraFactor);
+        double extraPct = (extraFactor - 1.0) * 100.0;
+        List<StatAffixContribution> contribs = attackSpeed.Contributions
+            .Where(c => c.Kind == StatAffixContributionKind.Extra
+                && c.CustomLabel is not ("该装备攻击速度" or "主手武器攻击速度"))
+            .ToList();
+        return new StatAffixResult(
+            CalcAffixStatRow.ExtraAttackSpeedBonus, "额外攻击速度加成", Signed(extraPct) + "%", extraPct,
+            0, extraPct, extraFactor,
+            "基础", "0%", "额外攻击速度加成 = Π(1 + 额外攻击速度% ÷ 100) − 1",
+            "额外词缀条数", "每条「额外 +N% 攻击速度」独立相乘", contribs.Count + " 条",
+            "额外乘区", "额外攻击速度词缀独立相乘", "×" + Num(extraFactor),
+            "额外攻击速度加成", "行值显示额外乘区折算后的净增益%",
+            "公式：额外攻击速度加成 = [Π（1 + 额外攻击速度% ÷ 100）− 1] × 100%；不含「该装备攻击速度」局部攻速与普通提高%（见「攻击速度加成」）。",
+            "当前词缀列表中暂无额外攻击速度词缀（如「额外 +10% 攻击速度」）。", contribs);
+    }
+
+    /// <summary>「基础暴击值」行：取攻击 / 法术暴击率行的基础暴击值（暴击值提高前）。</summary>
+    private static StatAffixResult BuildBaseCritValueRow(
+        CalcAffixStatRow row, double baseCritValue, StatAffixResult critChanceRow, bool isAttack)
+    {
+        string caliber = isAttack ? "攻击" : "法术";
+        return new StatAffixResult(
+            row, "基础暴击值", Num(baseCritValue), baseCritValue,
+            baseCritValue, 0, 1,
+            "基础暴击值（暴击值提高前）", Num(baseCritValue),
+            isAttack
+                ? "武器固有暴击值（经武器局部「该装备攻击暴击值 / 主手武器暴击值」修正）+ 固定攻击 / 通用暴击值合计"
+                : "默认基础暴击值 500 + 固定法术 / 通用暴击值合计",
+            "暴击值提高%", "不计入本行，见「暴击率」行", "—",
+            "额外乘区", "不计入本行，见「暴击率」行", "—",
+            $"{caliber}基础暴击值", "100 暴击值 = 1% " + caliber + "暴击率",
+            $"公式：{caliber}基础暴击值 = "
+                + (isAttack ? "（武器固有暴击值 ×（1 + 武器局部暴击值%）+ 武器局部暴击值固定）" : "默认 500")
+                + " + 固定" + caliber + "/通用暴击值合计；为「暴击率」行乘以（1 + 暴击值提高%）与额外乘区、除以 100 前的基础值。",
+            "当前词缀列表中暂无影响" + caliber + "暴击值的词缀。",
+            critChanceRow.Contributions);
+    }
+
     /// <summary>把额外合成贡献追加到指定计算行（已存在时复用列表，避免覆盖同行的祝福 / 特性贡献）。</summary>
     private static void AddSyntheticContributions(
         Dictionary<CalcAffixStatRow, List<StatAffixContribution>> synthetic,
@@ -1086,7 +1243,17 @@ public static class AffixStatCalculator
                or CalcAffixStatRow.ChargePointCap
                or CalcAffixStatRow.CritDamageReduction or CalcAffixStatRow.MarkEffect or CalcAffixStatRow.ElixirSkillEffect or CalcAffixStatRow.ProjectileSplitCount
                or CalcAffixStatRow.CoreSpellExtraCastChance or CalcAffixStatRow.GuideLayerUpper
-               or CalcAffixStatRow.GuideLayerLower;
+               or CalcAffixStatRow.GuideLayerLower
+               // 2027-01-01 菜单重构新增行：均由专项计算 / CalculatorComputation 填充
+               or CalcAffixStatRow.HitDamage or CalcAffixStatRow.ArmorPenetration or CalcAffixStatRow.ResistancePenetration
+               or CalcAffixStatRow.AttackSpeedBonus or CalcAffixStatRow.ExtraAttackSpeedBonus
+               or CalcAffixStatRow.AttackBaseCritValue or CalcAffixStatRow.SpellBaseCritValue
+               or CalcAffixStatRow.SpellBurstCapStacks or CalcAffixStatRow.SpellBurstExtraDamage
+               or CalcAffixStatRow.TangleAttachCount or CalcAffixStatRow.TangleMaxCount or CalcAffixStatRow.TangleExtraDamage
+               or CalcAffixStatRow.MultistrikeChance or CalcAffixStatRow.MultistrikeDamageIncrement
+               or CalcAffixStatRow.MultistrikeExtraIncrement or CalcAffixStatRow.MultistrikeCount or CalcAffixStatRow.MultistrikeDamage
+               or CalcAffixStatRow.ParalysisPerStackExtra or CalcAffixStatRow.PhantomCount
+               or CalcAffixStatRow.GroundChargePerStackExtra or CalcAffixStatRow.ElixirSkillDuration;
 
     /// <summary>
     /// 枪3 弹匣容量换算：统计词缀列表中非「技能」来源的 +投射物数量 与 +投射物分裂数量/次数；
@@ -2903,7 +3070,9 @@ public static class AffixStatCalculator
             "公式：最终暴击值 =（基础暴击值 500 + 固定暴击值合计）×（1 + 暴击值提高% ÷ 100）× 额外乘区；法术暴击率 = clamp(最终暴击值 ÷ 10000 × 100%, 0%, 100%)。计入法术暴击值与通用暴击值（含固定与百分比），排除攻击暴击值。"
                 + (critLucky ? " 暴击幸运：暴击判定 roll 两次取高，暴击率 p 折算为 1 − (1 − p)²。" : string.Empty),
             "当前词缀列表中暂无影响法术暴击值的词缀（如「+15% 法术暴击值」「+100 暴击值」）。",
-            contributions);
+            contributions,
+            // ActualValue 保存「基础暴击值（暴击值提高前）」= 默认 500 + 固定法术/通用暴击值，供「法术 · 基础暴击值」行读取。
+            ActualValue: Math.Max(0, GameConstants.DefaultBaseCritValue + flat));
     }
 
     private static StatAffixResult CalcSpellCritDamage(
@@ -3466,7 +3635,9 @@ public static class AffixStatCalculator
             "公式：最终暴击值 =（武器基础暴击值（所选武器固有「N 暴击值」）+ 固定攻击/通用暴击值合计）×（1 + 暴击值提高% ÷ 100）× 额外乘区；攻击暴击率 = clamp(最终暴击值 ÷ 10000 × 100%, 0%, 100%)（100 暴击值 = 1%）。计入攻击暴击值与通用暴击值，排除法术暴击值。"
                 + (critLucky ? " 暴击幸运：暴击判定 roll 两次取高，暴击率 p 折算为 1 − (1 − p)²。" : string.Empty),
             "当前词缀列表中暂无影响攻击暴击值的词缀（如「+15% 攻击暴击值」「+100 暴击值」）。",
-            contributions);
+            contributions,
+            // ActualValue 保存「基础暴击值（暴击值提高前）」= 武器基础暴击值经武器局部修正 + 固定攻击/通用暴击值，供「攻击 · 基础暴击值」行读取。
+            ActualValue: Math.Max(0, weaponFinalCrit + flat));
     }
 
     /// <summary>攻击暴击伤害：（基础暴击伤害 150% + 攻击 / 通用暴击伤害百分点）× Π（1 + 额外暴击伤害% ÷ 100），排除「减免」与法术专属暴击伤害。</summary>
