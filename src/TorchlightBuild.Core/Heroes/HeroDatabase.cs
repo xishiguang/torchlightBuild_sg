@@ -84,7 +84,16 @@ public sealed class HeroDatabase
                 var tiers = t.Tiers
                     .Select(tier => new HeroTraitTier(tier.Level, tier.Lines.ToList()))
                     .ToList();
-                traits.Add(new HeroTrait(t.Id, t.Name, t.RequiredLevel, t.Icon, t.X, t.Y, t.R, tiers));
+                traits.Add(new HeroTrait(
+                    t.Id,
+                    t.Name,
+                    t.RequiredLevel,
+                    t.Icon,
+                    t.X,
+                    t.Y,
+                    t.R,
+                    tiers,
+                    HeroTraitCategoryRules.Parse(t.Category)));
             }
 
             var edges = (dto.TreeEdges ?? new List<string[]>())
@@ -166,6 +175,9 @@ public sealed class HeroDatabase
         public string Name { get; set; } = string.Empty;
 
         public int RequiredLevel { get; set; }
+
+        /// <summary>特性分类：major / minor；缺省或其它值视为未分类。</summary>
+        public string? Category { get; set; }
 
         public string? Icon { get; set; }
 

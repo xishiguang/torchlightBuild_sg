@@ -70,7 +70,9 @@ public sealed record CalculatorComputationInput(
     bool RecentExcitationSkillCast = false,
     bool IsLifeOrShieldAtLeastHalf = false,
     bool RecentCoreSkillCast = false,
-    int NearbyEnemyCount = 1);
+    int NearbyEnemyCount = 1,
+    int WarcryEnemyCount = 5,
+    int ActiveCurseSkillCount = 0);
 
 /// <summary>「计算」页一轮全量计算的纯结果包（不含任何 WPF 对象，可安全跨线程传递）。</summary>
 public sealed record CalculatorComputationResult(
@@ -144,15 +146,77 @@ public static class CalculatorComputation
             : null;
         int selectedSkillLevel = skillLevels?.EffectiveLevel ?? input.SelectedSkillLevel;
 
-        // 技能模式（2027-01-01 需求）：连携（平均 / 终结）、破击（普通 / 破击）、法术（普通 / 纠缠 / 迸发）。
+        // 技能自带词缀（2027-01-01）：解析所选主动技能描述中的无条件自指修饰行（「该技能额外 +N% 攻击速度」「该技能 +N% 伤害」
+        // 「该技能额外 +N% 凋零伤害」「该技能 +N% 凋零几率」「该技能附加 X-Y 基础凋零伤害」等），
+        // 分别代入属性行（AffixStatCalculator）、直击伤害（DpsCalculator）与持续伤害（DotDamageCalculator）。
+        // 第三批（2027-01-01）：新增同名词缀「该技能 +N 穿透次数 / 弹射次数」「该技能发射的投射物永久穿透」「该技能引导时， -N% 移动速度」，
+        // 以及「每 +1 额外引导层数上限，该技能额外 N% 伤害」（按词缀列表「引导层数上限」合计折算额外伤害）。
+        // 第四批（2027-01-01）：新增地面蓄能同名族「每消耗 1 地面蓄能，该次技能额外 +N% 伤害」及其「地面内的敌人额外 +N% 受到的该技能伤害」变体
+        // （每层数值可由英雄特性「与深海共舞」基础特性 Lv.5 人造月亮覆盖为 32%），按计算页「地面蓄能层数」行满层折算；
+        // 暗影之沼变体「额外 +N% 持续伤害（不对异常伤害生效）」同样按满层折算，仅作用于技能自身持续池。
+        // 额外引导层数上限取「引导层数上限」行的额外增量（词缀 + 英雄特性，不含技能基础层数）。
+        double extraGuideStacks = AdditionalStatCalculator.CalculateGuideLayerUpperBonus(list, blessings, traitEffects);
+        double groundChargeStacks = AdditionalStatCalculator.CalculateGroundChargeStacks(
+            list, input.SelectedSkill?.TextAt(selectedSkillLevel), blessings, traitEffects);
+        // 角色状态快照（原位于本方法后段）提前解析：选中技能自带条件行（第七批：专注射击「拥有战意」、
+        // 「每 10 点战意值…受到战意效果影响」等）解析时需要战意勾选与「战意效果」倍率。
+        StatusConfig statusConfig = input.Statuses ?? StatusConfig.None;
+        bool hotHands = CoreTalentRules.HasCoreTalent(list, "炙手可热");
+        StatusConfig effectiveStatusConfig = statusConfig;
+        if (hotHands) effectiveStatusConfig = effectiveStatusConfig with { CharacterSpellAggression = true };
+        StatusSnapshot statusSnapshot = StatusEffectResolver.Resolve(
+            list, effectiveStatusConfig, blessings, traitEffects, hotHands ? 100.0 : 0.0);
+        // 第七批（2027-01-01）：技能自带条件行按计算页配置项 / 已启用诅咒技能数 / 统御值 / 召唤物数量折算。
+        bool hasFightingWill = statusConfig.CharacterFightingWill;
+        double fightingWillEffectFactor = statusSnapshot.Factor(StatusSnapshot.FightingWill);
+        int activeCurseSkillCount = input.ActiveCurseSkillCount > 0
+            ? input.ActiveCurseSkillCount
+            : (input.HasActiveCurseSkill ? 1 : 0);
+        SkillInnateAffixResult skillInnate = SkillInnateAffixResolver.Resolve(
+            input.SelectedSkill, selectedSkillLevel, extraGuideStacks,
+            groundChargePerStackOverridePercent: traitEffects.GroundChargePerStackPercent ?? 0,
+            groundChargeStacks: groundChargeStacks,
+            warcryEnemyCount: input.WarcryEnemyCount,
+            hasFightingWill: hasFightingWill,
+            fightingWillEffectFactor: fightingWillEffectFactor,
+            activeCurseSkillCount: activeCurseSkillCount,
+            dominance: input.Dominance,
+            summonCount: input.SummonCount);
+
+        BlockStats block = BlockCalculator.Calculate(list, input.HeroTraits, input.IsStationary);
+
+        var resolvedSupports = new List<(Skill Support, int Level)>();
+        if (input.SelectedSkillSupports is { } inputSupports)
+        {
+            foreach ((Skill support, int supportLevel) in inputSupports)
+            {
+                int effective = SkillLevelResolver.Resolve(support, supportLevel, allSources: levelSources).EffectiveLevel;
+                resolvedSupports.Add((support, effective));
+            }
+        }
+
+        // 有效辅助视图（R11 / T-12）：技能页辅助 ∪ 词缀授予辅助（A7 目标范围 / A8 条件与轮换覆盖率 / A9 同名取等级高）。
+        // 仅用于计算，不写回 SkillLoadout、不占槽、不影响能量 / 校验 / 导出。
+        IReadOnlyList<EffectiveSupport> effectiveSupports = EffectiveSupportResolver.ResolveForSkill(
+            list, resolvedSupports, input.SelectedSkill, input.SelectedSkillRowIndex, input.SelectedSkillIsPassive);
+        IReadOnlyList<(Skill Support, int Level)> resolvedSupportLevels = EffectiveSupportResolver.ToSupportLevels(effectiveSupports);
+
+        // 技能模式（2027-01-01 需求；2027-01-01 连携说明重算）：连携（平均 / 终结）、破击（普通 / 破击）、法术（普通 / 纠缠 / 迸发）。
         // 连携 / 破击决定基础点伤的等效倍率与技能普通增伤；法术模式决定是否视为纠缠 / 迸发。
+        // 连携终结段读取「连携」菜单两行：「连携点」（基础 2 + Σ「+N 点连携起手技获得的连携点」）与「连携终结技增幅」
+        // （词缀 / 辅助「调息」外部增幅；技能自带「该技能 +N% 连携终结技增幅」由 ComboSkillResolver 从技能文本解析）。
         Skill? modeSkill = input.SelectedSkill;
         bool isComboSkill = SkillModeRules.IsComboSkill(modeSkill);
         bool isBreakSkill = SkillModeRules.IsBreakSkill(modeSkill);
         bool isSpellSkill = SkillModeRules.IsSpellSkill(modeSkill);
+        double comboPointTotal = AdditionalStatCalculator.CalculateComboPointTotal(list, effectiveSupports);
+        double comboFinisherAmpExternal = isComboSkill
+            ? AdditionalStatCalculator.CalculateComboFinisherAmpTotal(
+                list, blessings, traitEffects, selectedSkillText: null, selectedSkill: null, effectiveSupports)
+            : 0;
         ComboSkillProfile comboProfile = isComboSkill
             ? ComboSkillResolver.Resolve(modeSkill, selectedSkillLevel, input.ComboSkillMode,
-                AffixStatCalculator.ResolveComboFinisherAmpPercent(list, blessings, traitEffects))
+                comboFinisherAmpExternal, comboPointTotal)
             : ComboSkillProfile.Neutral;
         BreakSkillProfile breakProfile = isBreakSkill
             ? BreakSkillResolver.Resolve(modeSkill, selectedSkillLevel, input.BreakSkillMode)
@@ -179,26 +243,12 @@ public static class CalculatorComputation
         string skillModeNote = string.Join("；", new[] { comboProfile.Note, breakProfile.Note, spellModeNote }
             .Where(n => !string.IsNullOrWhiteSpace(n)));
 
-        BlockStats block = BlockCalculator.Calculate(list, input.HeroTraits, input.IsStationary);
-
-        var resolvedSupports = new List<(Skill Support, int Level)>();
-        if (input.SelectedSkillSupports is { } inputSupports)
-        {
-            foreach ((Skill support, int supportLevel) in inputSupports)
-            {
-                int effective = SkillLevelResolver.Resolve(support, supportLevel, allSources: levelSources).EffectiveLevel;
-                resolvedSupports.Add((support, effective));
-            }
-        }
-
-        // 有效辅助视图（R11 / T-12）：技能页辅助 ∪ 词缀授予辅助（A7 目标范围 / A8 条件与轮换覆盖率 / A9 同名取等级高）。
-        // 仅用于计算，不写回 SkillLoadout、不占槽、不影响能量 / 校验 / 导出。
-        IReadOnlyList<EffectiveSupport> effectiveSupports = EffectiveSupportResolver.ResolveForSkill(
-            list, resolvedSupports, input.SelectedSkill, input.SelectedSkillRowIndex, input.SelectedSkillIsPassive);
-        IReadOnlyList<(Skill Support, int Level)> resolvedSupportLevels = EffectiveSupportResolver.ToSupportLevels(effectiveSupports);
 
         MultistrikeResult multistrike = MultistrikeCalculator.Calculate(
-            list, input.SelectedSkill, selectedSkillLevel, effectiveSupports, input.HeroTraits, layerStates);
+            list, input.SelectedSkill, selectedSkillLevel, effectiveSupports, input.HeroTraits, layerStates,
+            skillInnate,
+            AdditionalStatCalculator.CalculateSlashChanceTotal(
+                list, input.SelectedSkill?.TextAt(selectedSkillLevel)));
 
         // 影袭 · 幻影：初始幻影数量 0；从词缀列表、已挂载辅助技能与所选技能自身文本解析幻影数量 / 额外幻影伤害，
         // 并按同目标第 1 个 100%、其余每个 -70%（×0.30）折算单目标总倍率（概率来源按期望值计）。
@@ -207,6 +257,8 @@ public static class CalculatorComputation
         // 当前主技能辅助增伤/投射物数量、诅咒来源判定（只作用于当前主技能或全局条件判定，不把辅助文本塞进全局词缀列表）
         bool hasCurseSource = CurseDamageResolver.ResolveHasCurseSource(list, input.HasActiveCurseSkill)
             || CoreTalentRules.HasCoreTalent(list, "在劫难逃");
+        // 诅咒承伤（按伤害类型分乘区）：直击伤害（DpsCalculator）与持续秒伤（DotDamageCalculator）共用同一解析结果。
+        CurseDamageTakenResult curseTaken = CurseDamageResolver.ResolveCurseTaken(list, hasCurseSource);
         TangleSnapshot tangle = TangleResolver.Resolve(list);
         // 纠缠同调：拥有该状态时按（纠缠数量上限 − 敌人最大可附身数量）× 40% 提供额外伤害
         StatAffixContribution? tangleHarmony = TangleResolver.ResolveHarmonyContribution(list, tangle);
@@ -235,27 +287,36 @@ public static class CalculatorComputation
             ? -ZealotOfWarTraitCalculator.SelfBindingResistanceCapPenaltyPercent
             : 0;
         ResistanceCalculationResult resistances = ResistanceCalculator.Calculate(input.Level, list, blessings, extraResistanceCap);
-        StatusConfig statusConfig = input.Statuses ?? StatusConfig.None;
-        bool hotHands = CoreTalentRules.HasCoreTalent(list, "炙手可热");
-        StatusConfig effectiveStatusConfig = statusConfig;
-        if (hotHands) effectiveStatusConfig = effectiveStatusConfig with { CharacterSpellAggression = true };
-        StatusSnapshot statusSnapshot = StatusEffectResolver.Resolve(
-            list, effectiveStatusConfig, blessings, traitEffects, hotHands ? 100.0 : 0.0);
         // 角色状态「迅捷」：激活时额外提高 8% × 「迅捷效果」倍率的攻击 / 施法 / 移动速度与位移技能冷却回复速度，
         // 由 AffixStatCalculator 注入对应速度行；未激活时为 0（不注入）。
         double swiftExtraSpeedPercent = statusSnapshot.Get(StatusSnapshot.Swift).IsActive
             ? GameConstants.SwiftExtraSpeedPercent * statusSnapshot.Factor(StatusSnapshot.Swift)
             : 0;
-        IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats = AffixStatCalculator.Calculate(
-            list, input.Strength, input.Intelligence, input.Dexterity, input.SelectedSkill, selectedSkillLevel,
-            blessings, input.Weapon, traitEffects, luck,
-            supportDamage.ProjectileCountBonus, supportDamage.ProjectileCountContributions, supportDamage,
-            isTangleSkill, input.SpellBurstTriggersPerSecond, supportDamage.SpeedContributions,
-            statuses: statusConfig, hasCurseSource: hasCurseSource,
-            isNearEnemy: input.IsNearEnemyCombat, isFrostbitten: input.IsMonsterFrostbitten,
-            excitementStacks: input.ExcitementStacks, movement: movement,
-            block: block, swiftExtraSpeedPercent: swiftExtraSpeedPercent,
-            isShieldNotFull: input.IsShieldNotFull);
+        IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> CalculateStats(SkillInnateAffixResult innate)
+            => AffixStatCalculator.Calculate(
+                list, input.Strength, input.Intelligence, input.Dexterity, input.SelectedSkill, selectedSkillLevel,
+                blessings, input.Weapon, traitEffects, luck,
+                supportDamage.ProjectileCountBonus, supportDamage.ProjectileCountContributions, supportDamage,
+                isTangleSkill, input.SpellBurstTriggersPerSecond, supportDamage.SpeedContributions,
+                statuses: statusConfig, hasCurseSource: hasCurseSource,
+                isNearEnemy: input.IsNearEnemyCombat, isFrostbitten: input.IsMonsterFrostbitten,
+                excitementStacks: input.ExcitementStacks, movement: movement,
+                block: block, swiftExtraSpeedPercent: swiftExtraSpeedPercent,
+                isShieldNotFull: input.IsShieldNotFull, skillInnate: innate,
+                comboPointTotal: comboPointTotal);
+        IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats = CalculateStats(skillInnate);
+        // 第五批（2027-01-01）：按属性行值换算的额外伤害（每 +1% 攻击速度 / 每 +1 投射物数量 / 每 1 穿透次数 / 每 1 射线条数 → 该技能额外 +N% 伤害）：
+        // 首轮属性行结算后取基数（「攻击速度加成」普通攻速提高% / 「投射物数量」实际总数 / 「穿透次数」合计 / 「射线条数」实际条数），
+        // 折算为单一额外伤害乘区并追加 ExtraDamage 条目（同源加算不叠乘）；仅所选技能带此类词缀时重算属性行（「额外伤害加成」行同步计入该乘区）。
+        SkillInnateAffixResult rowScaledInnate = SkillInnateAffixResolver.AppendRowScaledDamage(
+            skillInnate, stats,
+            AdditionalStatCalculator.CalculateRayCount(list, input.SelectedSkill?.TextAt(selectedSkillLevel), blessings, traitEffects),
+            AdditionalStatCalculator.CalculateGuideLayerUpperTotal(list, input.SelectedSkill?.TextAt(selectedSkillLevel), blessings, traitEffects));
+        if (!ReferenceEquals(rowScaledInnate, skillInnate))
+        {
+            skillInnate = rowScaledInnate;
+            stats = CalculateStats(skillInnate);
+        }
         double finalStrength = stats.TryGetValue(CalcAffixStatRow.Strength, out StatAffixResult? strStat) ? strStat.ResultValue : input.Strength;
         double finalIntelligence = stats.TryGetValue(CalcAffixStatRow.Intelligence, out StatAffixResult? intStat0) ? intStat0.ResultValue : input.Intelligence;
         LifeCalculationResult life = LifeCalculator.Calculate(input.Level, list, traitEffects, finalStrength);
@@ -359,7 +420,9 @@ public static class CalculatorComputation
             supportAggravationContributions: supportDamage.AggravationContributions,
             layerStates: layerStates,
             nearbyEnemyCount: input.NearbyEnemyCount,
-            hasBarrier: effectiveStatusConfig.CharacterBarrier);
+            hasBarrier: effectiveStatusConfig.CharacterBarrier,
+            skillInnate: skillInnate,
+            curseDotTakenFactor: curseTaken.DotTakenFactor);
 
         MonsterMitigationResult monster = MonsterMitigationCalculator.Calculate(
             list, input.MonsterArmor, input.MonsterResistancePercent, blessings,
@@ -388,7 +451,8 @@ public static class CalculatorComputation
                 input.Weapon, luck, input.MagusSkillMode, input.SummonCount,
                 hasBoots: LegendaryAffixResolver.HasEquippedBoots(list),
                 isLifeOrShieldAtLeastHalf: input.IsLifeOrShieldAtLeastHalf,
-                recentExcitationSkillCast: input.RecentExcitationSkillCast);
+                recentExcitationSkillCast: input.RecentExcitationSkillCast,
+                skillInnate: skillInnate);
         }
 
         SurvivalValueResult survival = SurvivalValueCalculator.Calculate(
@@ -460,7 +524,8 @@ public static class CalculatorComputation
             && input.SelectedSkillRowIndex == 0;
         bool isBombardSkill = input.SelectedSkill?.HasTag("轰炸") == true;
         foreach ((CalcAffixStatRow key, StatAffixResult value) in AdditionalStatCalculator.Calculate(
-                     list, blessings, traitEffects, blurAvoidPercent, selectedSkillText, isCoreSpellHit, isBombardSkill, input.SelectedSkill))
+                     list, blessings, traitEffects, blurAvoidPercent, selectedSkillText, isCoreSpellHit, isBombardSkill, input.SelectedSkill,
+                     skillInnate, effectiveSupports))
         {
             combinedStats[key] = value;
         }
@@ -489,6 +554,47 @@ public static class CalculatorComputation
                 };
             }
         }
+        else if (skillInnate.HasAnyEffect)
+        {
+            // 第七批（2027-01-01）：非召唤物模式 / 非仅召唤技能（如激发技能「机械行军」：每有一个召唤物，
+            // 所有召唤物额外 +4.5% 伤害 / +4% 移动速度）的自带召唤物条件行，汇总为召唤物专属行展示（同召唤物模式行名）。
+            // 这些增益作用于召唤物自身，不改变所选非召唤技能自身伤害；在召唤物模式计算召唤物秒伤时已由 SummonDamageCalculator 计入。
+            foreach ((CalcAffixStatRow row, IReadOnlyList<StatAffixContribution> contribs) in new[]
+                     {
+                         (CalcAffixStatRow.SummonExtraDamageBonus, skillInnate.ContributionsOf(SkillInnateEffect.SummonExtraDamage)),
+                         (CalcAffixStatRow.SummonSkillRange, skillInnate.ContributionsOf(SkillInnateEffect.SummonSkillRange)),
+                         (CalcAffixStatRow.SummonMoveSpeed, skillInnate.ContributionsOf(SkillInnateEffect.SummonMoveSpeed)),
+                     })
+            {
+                if (contribs.Count == 0)
+                {
+                    continue;
+                }
+
+                double sum = contribs.Sum(c => c.TotalValue);
+                double extraFactor = row == CalcAffixStatRow.SummonExtraDamageBonus
+                    ? contribs.Aggregate(1.0, (acc, c) => acc * Math.Max(0, 1 + c.TotalValue / 100.0))
+                    : 1.0;
+                string rowName = row switch
+                {
+                    CalcAffixStatRow.SummonExtraDamageBonus => "额外召唤物伤害",
+                    CalcAffixStatRow.SummonSkillRange => "召唤物技能范围",
+                    _ => "召唤物移动速度",
+                };
+                combinedStats[row] = new StatAffixResult(
+                    row, rowName, MenuSigned(sum) + "%", sum, row == CalcAffixStatRow.SummonExtraDamageBonus ? sum : 0,
+                    row == CalcAffixStatRow.SummonExtraDamageBonus ? 0 : sum, extraFactor,
+                    "技能自带", $"{skillInnate.SkillName} Lv.{skillInnate.Level}", "技能自带条件行按统御值 / 召唤物数量折算",
+                    row == CalcAffixStatRow.SummonExtraDamageBonus ? "固定/合计" : "词缀合计",
+                    "技能自带条件行折算值", MenuSigned(sum) + "%",
+                    "额外乘区", "各条独立相乘", row == CalcAffixStatRow.SummonExtraDamageBonus ? "×" + MenuFmt(extraFactor) : "×1",
+                    rowName, "作用于召唤物的增益（非所选技能自身直接伤害）",
+                    "公式：技能自带召唤物条件行按当前统御值 / 召唤物数量折算（详见来源明细）。" + (row == CalcAffixStatRow.SummonExtraDamageBonus
+                        ? "额外召唤物伤害乘区 = Π(1 + 每条折算值 ÷ 100)，计入召唤物秒伤。"
+                        : "该行在召唤物模式下替代角色「技能范围 / 移动速度」对应词缀。"),
+                    "当前技能没有自带召唤物条件行。", contribs);
+            }
+        }
         BurstSkillCalculationResult? burst = null;
         if (input.SpecialSkill is { } specialSkill)
         {
@@ -510,7 +616,17 @@ public static class CalculatorComputation
         SkillShotProfile shot = SkillShotProfileResolver.Resolve(
             input.SelectedSkill, selectedSkillLevel, input.SkillHitMode, actualProjectiles, resolvedSupportLevels);
 
-        DpsResult dps = DpsCalculator.Calculate(
+        // 连续攻击拆分（哨卫技能无法激活连续攻击，倍率恒为 1）：
+        //   每击倍率 = 平均计数伤害倍率（计入「每次击中伤害」）；频率倍率 = 综合倍率 ÷ 每击倍率 = 平均每轮攻击次数 ×（1 + 连续攻击攻速%）。
+        bool isSentrySkill = input.SelectedSkill?.HasTag("哨卫") == true;
+        double multistrikeHitFactor = isSentrySkill ? 1.0 : multistrike.AverageCountFactor;
+        double multistrikeFrequencyFactor = !isSentrySkill && multistrikeHitFactor > 1e-9
+            ? multistrike.DamageMultiplier / multistrikeHitFactor
+            : 1.0;
+
+        DpsResult dps = SkillCalcModeRules.IsMovementSkill(input.SelectedSkill)
+            ? DpsCalculator.NoDpsForMovement(input.SelectedSkill!)
+            : DpsCalculator.Calculate(
             list, input.SelectedSkill, selectedSkillLevel, input.Weapon, basicFlat, stats, monster, blessings, shot,
             FrostbiteSnapshot.Build(
                 input.IsMonsterFrostbitten,
@@ -526,7 +642,7 @@ public static class CalculatorComputation
             input.IsNearEnemyCombat,
             hasCurseSource,
             supportDamage,
-            CurseDamageResolver.ResolveCurseTaken(list, hasCurseSource),
+            curseTaken,
             ResolveGaleExtraFactor(list, blessings, traitEffects, input.SelectedSkill,
                 stats.TryGetValue(CalcAffixStatRow.SkillRange, out StatAffixResult? galeRangeRow) ? galeRangeRow.PercentTotal : 0,
                 out List<StatAffixContribution> galeContribs),
@@ -543,13 +659,15 @@ public static class CalculatorComputation
             spellBurstCapStacks: spellBurst.CapStacks,
             spellBurstExtraFactor: spellBurst.ExtraFactor,
             skillModeNormalDamagePct: breakProfile.NormalDamagePct,
-            skillModeNote: skillModeNote);
-        // 连续攻击是通用底层概念：平均额外攻击次数 × 连续攻击计数伤害倍率 × 连续攻击攻速 / 自带辅助等统一折进 DPS。
+            skillModeNote: skillModeNote,
+            multistrikeHitFactor: multistrikeHitFactor,
+            multistrikeFrequencyFactor: multistrikeFrequencyFactor,
+            skillInnate: skillInnate);
+        // 连续攻击是通用底层概念，拆成两部分注入：
+        //   每击倍率 = 平均计数伤害倍率（连续攻击伤害递增，计入「每次击中伤害」）；
+        //   频率倍率 = 平均每轮攻击次数 ×（1 + 连续攻击攻速%）（计入「每秒频率」，进而计入「每秒击中伤害」）。
         // 哨卫技能无法激活连续攻击：不乘连续攻击倍率、不展示连续攻击行。
-        bool isSentrySkill = input.SelectedSkill?.HasTag("哨卫") == true;
-        dps = dps with { TotalDps = dps.TotalDps * (isSentrySkill ? 1.0 : multistrike.DamageMultiplier) };
-
-        // 恶化秒伤（仅直击模式）：实际腐蚀秒伤 × 0.6 × 恶化概率 × 恶化伤害，并计入核心秒伤。
+        // 恶化秒伤（仅直击模式）：实际腐蚀秒伤 × 0.6 × 恶化概率 × 恶化伤害；非击中伤害，不计入「每次 / 每秒击中伤害」，单独展示。
         double deteriorationDps = 0;
         if (input.CalcMode == DamageCalcMode.Hit
             && combinedStats.TryGetValue(CalcAffixStatRow.DeteriorationChance, out StatAffixResult? detChanceRow)
@@ -568,10 +686,9 @@ public static class CalculatorComputation
                 "实际腐蚀秒伤", DpsCalculator.FormatDps(erosionDps), "当前直击模式下的腐蚀元素秒伤",
                 "恶化概率", $"{Math.Round(detChance * 100, 2)}%", $"{Math.Round(detChance * 100, 2)}%",
                 "恶化伤害", "恶化只受恶化伤害词缀影响", $"×{detFactor:0.###}",
-                "恶化秒伤", "恶化秒伤 = 实际腐蚀秒伤 × 0.6 × 恶化概率 × 恶化伤害，已计入核心秒伤",
-                "公式：恶化秒伤 = 实际腐蚀秒伤 × 0.6 × 恶化概率（上限 100%）× 恶化伤害乘区；仅直击模式且恶化概率 > 0 时生效。",
+                "恶化秒伤", "恶化秒伤 = 实际腐蚀秒伤 × 0.6 × 恶化概率 × 恶化伤害；恶化属持续伤害，单独列示，不计入核心每秒击中伤害",
+                "公式：恶化秒伤 = 实际腐蚀秒伤 × 0.6 × 恶化概率（上限 100%）× 恶化伤害乘区；仅直击模式且恶化概率 > 0 时生效；不计入每次 / 每秒击中伤害。",
                 "当前没有恶化概率或未处于直击模式。", Array.Empty<StatAffixContribution>());
-            dps = dps with { TotalDps = dps.TotalDps + deteriorationDps };
         }
         else
         {
@@ -686,9 +803,9 @@ public static class CalculatorComputation
             }
         }
 
-        // 2027-01-01 计算页菜单重构：新增行（口径见 docs/计算页玩家菜单配置.md 第四、五节），在全部专项结果合并之后填充。
+        // 2027-01-01 计算页菜单重构：新增行（口径见 docs/计算页设计.md 第四、五节），在全部专项结果合并之后填充。
         AddMenuConfigRows(combinedStats, input, list, stats, dps, monster, multistrike, isSentrySkill, spellBurst,
-            tangle, tangleHarmony, phantoms);
+            tangle, tangleHarmony, phantoms, skillInnate);
 
         return new CalculatorComputationResult(
             list,
@@ -780,7 +897,8 @@ public static class CalculatorComputation
         SpellBurstCalculator.SpellBurstResult spellBurst,
         TangleSnapshot tangle,
         StatAffixContribution? tangleHarmony,
-        PhantomSnapshot phantoms)
+        PhantomSnapshot phantoms,
+        SkillInnateAffixResult skillInnate)
     {
         // 攻击速度加成 / 额外攻击速度加成 / 攻击与法术基础暴击值（由通用行派生，属专项行）
         foreach ((CalcAffixStatRow derivedRow, StatAffixResult derivedResult) in AffixStatCalculator.BuildMenuDerivedRows(stats))
@@ -788,19 +906,22 @@ public static class CalculatorComputation
             target[derivedRow] = derivedResult;
         }
 
-        // 1) 核心 · 每次击中伤害 = 最终每秒击中伤害 ÷ 速度（未选技能、速度为 0 或召唤物模式显示 --）
-        bool hitAvailable = dps.HasSkill && dps.Speed > 1e-9 && input.CalcMode != DamageCalcMode.Summon;
-        double perHit = hitAvailable ? dps.TotalDps / dps.Speed : 0;
+        // 1) 核心 · 每次击中伤害 = 基础点伤 × 全部每击适配倍率（不含每秒频率、不含恶化秒伤）；
+        //    每秒击中伤害 = 每次击中伤害 × 每秒频率（速度 × 连续攻击频率倍率）；未选技能或召唤物模式显示 --。
+        bool hitAvailable = dps.HasSkill && input.CalcMode != DamageCalcMode.Summon;
+        double perHit = hitAvailable ? dps.HitDamage : 0;
+        double hitDps = hitAvailable ? dps.TotalDps : 0;
+        double hitFrequency = hitAvailable ? dps.FrequencyPerSecond : 0;
         target[CalcAffixStatRow.HitDamage] = MenuRow(
             CalcAffixStatRow.HitDamage, "每次击中伤害",
             hitAvailable ? DpsCalculator.FormatDps(perHit) : "--", perHit,
-            "每秒击中伤害", hitAvailable ? DpsCalculator.FormatDps(dps.TotalDps) : "--",
-            "最终每秒击中伤害（已含暴击期望、霰弹倍率、承伤系数、连续攻击倍率与恶化秒伤）",
-            "速度", hitAvailable ? $"{dps.SpeedKind} {MenuFmt(dps.Speed)} 次/秒" : "--",
-            "计算口径", "每次击中伤害 = 每秒击中伤害 ÷ 速度",
-            "每次击中伤害", "行值显示单次击中平均伤害",
-            "公式：每次击中伤害 = 最终每秒击中伤害 ÷ 速度；未选择技能、当前速度为 0 或召唤物模式显示 --。",
-            "未选择技能或当前速度为 0。", Array.Empty<StatAffixContribution>());
+            "每秒击中伤害", hitAvailable ? DpsCalculator.FormatDps(hitDps) : "--",
+            "每秒击中伤害 = 每次击中伤害 × 每秒频率（已含暴击期望、霰弹有效命中倍率、承伤系数与连续攻击倍率；不含恶化秒伤）",
+            "每秒频率", hitAvailable ? $"{MenuFmt(hitFrequency)} 次/秒（{dps.SpeedKind} × 连续攻击频率倍率）" : "--",
+            "计算口径", "每次击中伤害 = 基础点伤 × 全部每击适配倍率",
+            "每次击中伤害", "行值显示单次击中平均伤害（不含每秒频率）",
+            "公式：每次击中伤害 = Σ 各元素 [ 基础点伤 ×（1 + 普通增伤% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 × 霰弹有效命中倍率 × … ]；每秒击中伤害 = 每次击中伤害 × 每秒频率；未选择技能或召唤物模式显示 --。",
+            "未选择技能或召唤物模式。", Array.Empty<StatAffixContribution>());
 
         // 2) 攻击 / 法术 · 护甲穿透 = 怪物护甲减伤穿透合计
         target[CalcAffixStatRow.ArmorPenetration] = MenuRow(
@@ -1012,10 +1133,63 @@ public static class CalculatorComputation
             "当前技能不是影袭技能或没有幻影数量来源。", Array.Empty<StatAffixContribution>(),
             flatSub: "概率触发来源按期望折算", percentSub: "固定 + 概率期望");
 
-        // 9) 未实现占位行
-        target[CalcAffixStatRow.GroundChargePerStackExtra] = PlaceholderMenuRow(
-            CalcAffixStatRow.GroundChargePerStackExtra, "每层蓄能额外伤害",
-            "数据中仅有技能描述「每消耗 1 地面蓄能，该次技能额外 +N% 伤害」与英雄特性「地面技能每消耗 1 地面蓄能提供的伤害加成提高至 32%」，尚未解析与计算，后续实现。");
+        // 9) 其他 · 每层蓄能额外伤害（2027-01-01 第四批，原未实现占位行）：地面技能「每消耗 1 地面蓄能，该次技能额外 +N% 伤害」
+        //    按计算页「地面蓄能层数」行满层折算（每层% × 层数，同源加算单一额外乘区）；暗影之沼变体「额外 +N% 持续伤害（不对异常伤害生效）」
+        //    仅作用于技能自身持续池，该行仅作展示说明。
+        IReadOnlyList<StatAffixContribution> groundChargeContribs =
+            stats.TryGetValue(CalcAffixStatRow.ExtraDamageBonus, out StatAffixResult? groundChargeExtraRow)
+                ? groundChargeExtraRow.Contributions
+                    .Where(c => string.Equals(c.CustomLabel, "地面蓄能", StringComparison.Ordinal))
+                    .ToList()
+                : Array.Empty<StatAffixContribution>();
+        bool groundChargeDotOnly = groundChargeContribs.Count == 0;
+        if (groundChargeDotOnly)
+        {
+            groundChargeContribs = skillInnate.ContributionsOf(SkillInnateEffect.DotExtraDamage);
+        }
+
+        double groundChargeTotal = groundChargeContribs.Sum(c => c.TotalValue);
+        double groundChargeStacks = target.TryGetValue(CalcAffixStatRow.GroundChargeStackCap, out StatAffixResult? groundChargeStackRow)
+            ? Math.Max(1, groundChargeStackRow.ResultValue)
+            : stats.TryGetValue(CalcAffixStatRow.GroundChargeStackCap, out StatAffixResult? groundChargeStackFallback)
+                ? Math.Max(1, groundChargeStackFallback.ResultValue)
+                : 1;
+        if (Math.Abs(groundChargeTotal) > 1e-9)
+        {
+            double groundChargePerStack = groundChargeTotal / groundChargeStacks;
+            double groundChargeFactor = Math.Max(0.0, 1.0 + groundChargeTotal / 100.0);
+            string perLabel = groundChargeDotOnly ? "每层持续伤害（不对异常伤害生效）" : "每层额外伤害";
+            string descFormula = groundChargeDotOnly
+                ? "技能自带「每消耗 1 层地面蓄能，沼泽地面每次移动时的加成获得额外效果：额外 +N% 持续伤害（不对异常伤害生效）」（暗影之沼）；启用「与深海共舞」基础特性 Lv.5 人造月亮时每层数值提高至 32%"
+                : "技能自带「每消耗 1 地面蓄能，该次技能额外 +N% 伤害」或「每消耗 1 层地面蓄能，地面内的敌人额外 +N% 受到的该技能伤害」；启用「与深海共舞」基础特性 Lv.5 人造月亮时每层数值提高至 32%";
+            string targetText = groundChargeDotOnly
+                ? "仅作用于该技能自身持续伤害池（不作用于创伤 / 点燃 / 凋零异常伤害），已计入持续伤害秒伤"
+                : "同时作用于直击与持续";
+            target[CalcAffixStatRow.GroundChargePerStackExtra] = MenuRow(
+                CalcAffixStatRow.GroundChargePerStackExtra, "每层蓄能额外伤害",
+                MenuSigned(groundChargeTotal) + "%", groundChargeTotal,
+                perLabel, MenuSigned(groundChargePerStack) + "%", descFormula,
+                "满层地面蓄能层数", MenuFmt(groundChargeStacks) + " 层（计算页「地面蓄能层数」行）",
+                "额外乘区", "×" + MenuFmt(groundChargeFactor) + "（= 1 + 每层 " + MenuSigned(groundChargePerStack) + "% × " + MenuFmt(groundChargeStacks) + " 层 ÷ 100）",
+                "每层蓄能额外伤害", MenuSigned(groundChargeTotal) + "%（×" + MenuFmt(groundChargeFactor) + "）",
+                "公式：每层蓄能额外伤害合计 = 技能描述每层 N%（启用「与深海共舞」基础特性 Lv.5 人造月亮时每层提高至 32%）× 计算页「地面蓄能层数」行满层层数（默认按满层计算，同源加算不叠乘），计入额外伤害乘区 ×(1 + 合计% ÷ 100) 并" + targetText + "；无该描述的技能显示 --。",
+                "当前所选技能没有「每消耗 1 地面蓄能…额外伤害」描述。", groundChargeContribs,
+                flatTotal: groundChargeStacks, percentTotal: groundChargeTotal, extraFactor: groundChargeFactor,
+                flatSub: "满层地面蓄能层数（「地面蓄能层数」行）", percentSub: "×(1 + 合计% ÷ 100)");
+        }
+        else
+        {
+            target[CalcAffixStatRow.GroundChargePerStackExtra] = MenuRow(
+                CalcAffixStatRow.GroundChargePerStackExtra, "每层蓄能额外伤害", "--", 0,
+                "每层额外伤害", "--", "仅地面技能描述「每消耗 1 地面蓄能，该次技能额外 +N% 伤害」时生效",
+                "满层地面蓄能层数", "--",
+                "额外乘区", "×1",
+                "每层蓄能额外伤害", "--",
+                "公式：每层蓄能额外伤害合计 = 每层 N% × 计算页「地面蓄能层数」行满层层数，计入额外伤害乘区；无该描述的技能显示 --。",
+                "当前所选技能没有「每消耗 1 地面蓄能…额外伤害」描述。", Array.Empty<StatAffixContribution>());
+        }
+
+        // 10) 未实现占位行
         target[CalcAffixStatRow.ElixirSkillDuration] = PlaceholderMenuRow(
             CalcAffixStatRow.ElixirSkillDuration, "灵药技能持续时间",
             "存在词缀「额外 ±N% 灵药技能效果持续时间」，尚未解析；后续按 (100% + 普通提高%) × 额外乘区 − 100% 实现。");

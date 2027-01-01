@@ -120,6 +120,7 @@ public static class BuildDataTransfer
             IsLifeOrShieldAtLeastHalf = state.IsLifeOrShieldAtLeastHalf,
             RecentCoreSkillCast = state.RecentCoreSkillCast,
             NearbyEnemyCount = state.NearbyEnemyCount,
+            WarcryEnemyCount = state.WarcryEnemyCount,
         };
         foreach (MemoryState memory in state.Memories.All)
         {
@@ -1013,6 +1014,7 @@ public static class BuildDataTransfer
         if (cfg.IsLifeOrShieldAtLeastHalf.HasValue) state.IsLifeOrShieldAtLeastHalf = cfg.IsLifeOrShieldAtLeastHalf.Value;
         if (cfg.RecentCoreSkillCast.HasValue) state.RecentCoreSkillCast = cfg.RecentCoreSkillCast.Value;
         if (cfg.NearbyEnemyCount.HasValue) state.NearbyEnemyCount = cfg.NearbyEnemyCount.Value;
+        if (cfg.WarcryEnemyCount.HasValue) state.WarcryEnemyCount = cfg.WarcryEnemyCount.Value;
     }
 
     private static EquipmentInstance? CreateEquipmentInstance(
@@ -1527,6 +1529,7 @@ public sealed class ConfigurationSnapshot
 
     /// <summary>周围敌人数量（2027-01-02 新增）。</summary>
     public int? NearbyEnemyCount { get; set; }
+    public int? WarcryEnemyCount { get; set; }
 }
 
 public sealed class CharacterSnapshot

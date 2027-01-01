@@ -83,11 +83,14 @@ public sealed class Hero
             parents.Add(parent);
         }
 
+        // 非基础特性按「需求等级 + 特性分类」分组：普通英雄每个需求等级 1 组；
+        // 带大 / 小特性的英雄（创想鬼才）同等级拆为大特性组与小特性组，各选 1 个。
         ChoiceGroups = Traits
             .Where(t => !t.IsBase)
-            .GroupBy(t => t.RequiredLevel)
-            .OrderBy(g => g.Key)
-            .Select(g => new HeroTraitGroup(g.Key, g.ToList()))
+            .GroupBy(t => (t.RequiredLevel, t.Category))
+            .OrderBy(g => g.Key.RequiredLevel)
+            .ThenBy(g => g.Key.Category)
+            .Select(g => new HeroTraitGroup(g.Key.RequiredLevel, g.ToList(), g.Key.Category))
             .ToList();
     }
 
@@ -130,8 +133,11 @@ public sealed class Hero
     /// <summary>该英雄所有特性的最高档位等级（通常 5；创想鬼才的分支特性为 6）。</summary>
     public int MaxTier => Traits.Count == 0 ? 0 : Traits.Max(t => t.MaxTier);
 
-    /// <summary>普通英雄按需求等级分组的互斥选择（基础特性不在其中）；树状英雄同样可按等级查看但选择走前置规则。</summary>
+    /// <summary>普通英雄按（需求等级 + 特性分类）分组的互斥选择（基础特性不在其中）；树状英雄同样可按等级查看但选择走前置规则。</summary>
     public IReadOnlyList<HeroTraitGroup> ChoiceGroups { get; }
+
+    /// <summary>是否存在按大特性 / 小特性分类的分组（如创想鬼才：同等级大特性、小特性各选 1 个，共 6 个可选组）。</summary>
+    public bool HasTraitCategories => ChoiceGroups.Any(g => g.IsCategorized);
 
     public HeroTrait? FindTrait(string id) => _traitsById.GetValueOrDefault(id);
 

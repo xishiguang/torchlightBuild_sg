@@ -42,6 +42,7 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
     private string _bondStacksText = "0";
     private string _summonCountText = "0";
     private string _nearbyEnemyCountText = "1";
+    private string _warcryEnemyCountText = "5";
     private double _paralysisEffectNetPercent;
     private int _deflectionCap = GameConstants.DeflectionBaseMaxStacks;
     private int _fortitudeCap = GameConstants.FortitudeBaseMaxStacks;
@@ -105,6 +106,7 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         _bondStacksText = _state.BondStacks.ToString(CultureInfo.InvariantCulture);
         _summonCountText = _state.SummonCount.ToString(CultureInfo.InvariantCulture);
         _nearbyEnemyCountText = _state.NearbyEnemyCount.ToString(CultureInfo.InvariantCulture);
+        _warcryEnemyCountText = _state.WarcryEnemyCount.ToString(CultureInfo.InvariantCulture);
         RefreshLuckLock();
         RefreshStatusCaps();
         _state.PropertyChanged += OnStateChanged;
@@ -1354,6 +1356,25 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>
+    /// 战吼影响敌人数量（默认 5）：供战吼 / 标记类技能自带「每影响一个敌人，…，上限 N 层」按 min(该值, N) 层折算使用
+    /// （2027-01-01 第六批新增）。
+    /// </summary>
+    public string WarcryEnemyCountText
+    {
+        get => _warcryEnemyCountText;
+        set
+        {
+            string text = value ?? string.Empty;
+            if (!SetProperty(ref _warcryEnemyCountText, text)) return;
+            if (TryParseNonNegativeInt(text, out int n))
+            {
+                _state.WarcryEnemyCount = n;
+                OnPropertyChanged(nameof(WarcryEnemyCountText));
+            }
+        }
+    }
+
     public string BondStacksText
     {
         get => _bondStacksText;
@@ -1522,6 +1543,7 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         _bondStacksText = _state.BondStacks.ToString(CultureInfo.InvariantCulture);
         _summonCountText = _state.SummonCount.ToString(CultureInfo.InvariantCulture);
         _nearbyEnemyCountText = _state.NearbyEnemyCount.ToString(CultureInfo.InvariantCulture);
+        _warcryEnemyCountText = _state.WarcryEnemyCount.ToString(CultureInfo.InvariantCulture);
         OnPropertyChanged(nameof(FocusStacksText));
         OnPropertyChanged(nameof(TenacityStacksText));
         OnPropertyChanged(nameof(AgilityStacksText));
@@ -1539,6 +1561,7 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(BondStacksText));
         OnPropertyChanged(nameof(SummonCountText));
         OnPropertyChanged(nameof(NearbyEnemyCountText));
+        OnPropertyChanged(nameof(WarcryEnemyCountText));
     }
 
     public void Dispose()
@@ -1608,6 +1631,7 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(IsLifeOrShieldAtLeastHalf));
             OnPropertyChanged(nameof(RecentCoreSkillCast));
             OnPropertyChanged(nameof(NearbyEnemyCountText));
+            OnPropertyChanged(nameof(WarcryEnemyCountText));
             NotifyMovementChanged();
             OnPropertyChanged(nameof(SpellBurstSummaryText));
             NotifyStatusFlagsChanged();

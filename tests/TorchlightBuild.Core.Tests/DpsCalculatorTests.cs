@@ -130,8 +130,10 @@ public class DpsCalculatorTests
         Assert.DoesNotContain(extraTexts, t => t.Contains("投射物伤害"));
         Assert.DoesNotContain(extraTexts, t => t.Contains("持续伤害"));
         Assert.DoesNotContain(extraTexts, t => t.Contains("召唤物伤害"));
-        Assert.Contains("秒伤 =", dps.FormulaHint);
+        Assert.Contains("每秒击中伤害 =", dps.FormulaHint);
+        Assert.Contains("每次击中伤害 =", dps.FormulaHint);
         Assert.Contains("跃击", dps.FormulaHint);
+        Assert.Equal(dps.TotalDps, dps.HitDamage * dps.FrequencyPerSecond, 6);
     }
 
     [Fact]
@@ -433,5 +435,25 @@ public class DpsCalculatorTests
         Assert.Equal("8.63%", spellChance.ValueText);
         // 法术暴击伤害计通用「+30% 暴击伤害」+「+10% 法术暴击伤害」（排除攻击暴击伤害）→ 150% + 30% + 10% = 190%
         Assert.Equal(190, stats[CalcAffixStatRow.SpellCritDamage].ResultValue, 6);
+    }
+
+    [Fact]
+    public void Multistrike_SplitsIntoHitFactorAndFrequencyFactor()
+    {
+        AttackWeaponSnapshot weapon = Weapon();
+        BuildAffixList list = ListOf();
+        BasicFlatDamageResult flat = BasicFlatDamageCalculator.Calculate(list, AttackSkill, 1, weapon);
+        IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats = AffixStatCalculator.Calculate(list, 0, 0, 0, AttackSkill, 1, null, weapon);
+        MonsterMitigationResult mm = MonsterMitigationCalculator.Calculate(list, GameConstants.DefaultMonsterArmor, GameConstants.DefaultMonsterResistancePercent);
+
+        DpsResult baseline = DpsCalculator.Calculate(list, AttackSkill, 1, weapon, flat, stats, mm);
+        DpsResult boosted = DpsCalculator.Calculate(list, AttackSkill, 1, weapon, flat, stats, mm,
+            multistrikeHitFactor: 1.25, multistrikeFrequencyFactor: 1.8);
+
+        // 每次击中 × 每击倍率；每秒频率 × 频率倍率；每秒击中 = 每次击中 × 每秒频率
+        Assert.Equal(baseline.HitDamage * 1.25, boosted.HitDamage, 6);
+        Assert.Equal(baseline.Speed * 1.8, boosted.FrequencyPerSecond, 6);
+        Assert.Equal(baseline.TotalDps * 1.25 * 1.8, boosted.TotalDps, 6);
+        Assert.Equal(boosted.TotalDps, boosted.HitDamage * boosted.FrequencyPerSecond, 6);
     }
 }

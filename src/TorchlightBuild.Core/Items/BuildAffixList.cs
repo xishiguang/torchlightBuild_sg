@@ -121,6 +121,7 @@ public static class BuildAffixListBuilder
     private const string InspirationAccentHex = "#E8C478";
     private const string AuraAccentHex = "#58C6FF";
     private const string CurseAccentHex = "#C478F2";
+    private const string ProtectionAccentHex = "#58D6A4";
     private const string TalentAccentHex = "#B38CFF";
     private const string DivinityAccentHex = "#C478F2";
     private const string PactSpiritAccentHex = "#58C6FF";
@@ -487,6 +488,7 @@ public static class BuildAffixListBuilder
     /// 含「光环效果 / 不受光环效果影响」的行原样保留；激发技能不享受光环效果；
     /// 光环行挂载的辅助技能（如光环增幅「被辅助技能 +X% 光环效果」）只放大该光环自身的实际光环效果；
     /// 主动栏带「诅咒」标签的诅咒技能（如胆怯）按实际等级列出效果行（徽标「诅咒」），供诅咒来源判定与诅咒承伤结算；
+    /// 主动栏带「防护」标签的防护技能按实际等级列出效果行（徽标「防护」），供防护类减伤 / 格挡 / 闪避等属性行结算（2027-01-01 追加，与激发 / 诅咒同为常驻口径）；
     /// 其余普通主动/被动技能与辅助槽技能不列入全局词缀列表（当前主技能的辅助增伤与投射物数量由 SupportDamageResolver 按作用域单独接入）。
     /// </summary>
     private static IEnumerable<BuildAffixGroup> BuildSkillGroups(
@@ -509,13 +511,23 @@ public static class BuildAffixListBuilder
             }
         }
 
-        for (int pass = 0; pass < 3; pass++)
+        // 激发技能效果行的标签限定过滤（2027-01-01 第四批补充）：按所选主技能（主动栏第 1 槽）的标签过滤
+        // （如「近战技能额外 27.5% 伤害」只对带「近战」标签的主技能生效）；不匹配的行保留展示但标记为不参与计算。
+        Skill? selectedMainSkill = null;
+        string? selectedMainSkillId = loadout.GetSkill(false, 0);
+        if (!string.IsNullOrEmpty(selectedMainSkillId))
+        {
+            selectedMainSkill = SkillDatabase.Default.Find(selectedMainSkillId);
+        }
+
+        // 4 passes：0 激发主动（徽标「激发」）、1 光环被动（徽标「光环」）、2 诅咒主动（徽标「诅咒」）、3 防护主动（徽标「防护」）
+        for (int pass = 0; pass < 4; pass++)
         {
             bool isPassive = pass == 1;
             int rowCount = isPassive ? SkillLoadout.PassiveRowCount : SkillLoadout.ActiveRowCount;
-            string tag = pass switch { 1 => "光环", 2 => "诅咒", _ => "激发" };
+            string tag = pass switch { 1 => "光环", 2 => "诅咒", 3 => "防护", _ => "激发" };
             string kindLabel = isPassive ? "被动" : "主动";
-            string accent = pass switch { 1 => AuraAccentHex, 2 => CurseAccentHex, _ => InspirationAccentHex };
+            string accent = pass switch { 1 => AuraAccentHex, 2 => CurseAccentHex, 3 => ProtectionAccentHex, _ => InspirationAccentHex };
 
             for (int row = 0; row < rowCount; row++)
             {
@@ -566,12 +578,15 @@ public static class BuildAffixListBuilder
                 for (int i = 0; i < effectLines.Count; i++)
                 {
                     string effectText = isPassive ? AuraEffectBonus.ScaleText(effectLines[i], auraFactor) : effectLines[i];
+                    bool includeInCalculation = pass != 0
+                        || SkillTagLineFilter.IsApplicable(effectLines[i], selectedMainSkill);
                     lines.Add(new BuildAffixLine(
                         SlotLabel: $"效果 {i + 1}",
                         TierBadge: $"Lv.{level}",
                         Name: skill.Name,
                         Text: effectText,
-                        IsEmpty: false));
+                        IsEmpty: false,
+                        IncludeInCalculation: includeInCalculation));
                 }
 
                 string subtitle = $"{kindLabel}栏第 {row + 1} 槽 · Lv.{level}";

@@ -90,6 +90,11 @@ public static class AilmentChanceCalculator
         @"(?:(?<outer>[+-])\s*)?" + NumberOrRange + @"\s*%\s*(?:攻击)?(?:几率)?造成伤害型异常状态(?:的几率)?",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
+    // 诅咒技能词条「被诅咒的敌人被击中时，+N% 几率创伤 / 被点燃 / 凋零」（仅解析带「诅咒」徽标的技能分组）
+    private static readonly Regex CurseSkillChancePattern = new(
+        @"(?:(?<outer>[+-])\s*)?" + NumberOrRange + @"\s*%\s*几率(?:被)?(?<kind>创伤|点燃|凋零)",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
     private static readonly Regex TalentPointsBadgePattern = new(
         @"^\s*(?<pts>\d+)\s*/\s*\d+\s*点",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
@@ -154,6 +159,22 @@ public static class AilmentChanceCalculator
                         Add(builder, group, line, segment, match, multiplier, AilmentChanceKind.Ignite, isGeneric: true);
                         Add(builder, group, line, segment, match, multiplier, AilmentChanceKind.Bleed, isGeneric: true);
                         Add(builder, group, line, segment, match, multiplier, AilmentChanceKind.Wither, isGeneric: true);
+                    }
+
+                    // 诅咒技能：被诅咒的敌人被击中时 +N% 几率创伤 / 被点燃 / 凋零（易伤 / 炽热 / 邪恶侵蚀）
+                    if (string.Equals(group.SourceTab, "技能", StringComparison.Ordinal)
+                        && string.Equals(group.SourceBadge, "诅咒", StringComparison.Ordinal))
+                    {
+                        foreach (Match match in CurseSkillChancePattern.Matches(segment))
+                        {
+                            AilmentChanceKind kind = match.Groups["kind"].Value switch
+                            {
+                                "点燃" => AilmentChanceKind.Ignite,
+                                "创伤" => AilmentChanceKind.Bleed,
+                                _ => AilmentChanceKind.Wither,
+                            };
+                            Add(builder, group, line, segment, match, multiplier, kind, isGeneric: false);
+                        }
                     }
                 }
             }

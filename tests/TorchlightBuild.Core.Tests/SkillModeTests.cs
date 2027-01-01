@@ -7,7 +7,7 @@ namespace TorchlightBuild.Core.Tests;
 
 /// <summary>
 /// 技能模式（2027-01-01 需求，用户确认口径）：
-/// 1. 连携技能：平均（起手1 + 起手2 + 终结三段全中倍率取平均）/ 终结（仅终结段全中），全中累加（起手2 次数 ×、终结额外次数 ×、分身按衰减累加、终结增幅 ×(1+N%)）；
+/// 1. 连携技能：平均（起手1 + 起手2 + 终结三段全中倍率取平均）/ 终结（仅终结段全中），全中累加（起手2 次数 ×、终结额外次数按 min(连携点, 上限) ×、分身按 min(连携点, 上限) 与衰减累加、终结增幅 ×(1 + 连携点数量 × 增幅%)）；
 /// 2. 破击技能：普通（面板倍率）/ 破击（消耗破击蓄能增益 + 满层全中，按技能逐条解析）；
 /// 3. 法术主动技能：普通（不计纠缠 / 迸发词缀）/ 纠缠（视为纠缠法术）/ 迸发（速度改用配置页每秒迸发触发次数、额外乘区 × 层数 × 专有乘区、施法速度不计入）。
 /// 旧逻辑已删除：仅装备「法术纠缠」辅助不再自动视为纠缠；任何技能不再按旧「法术迸发理论收益」计入伤害。
@@ -79,10 +79,10 @@ public sealed class SkillModeTests
 
     // ---- 连携技能（Lv20 倍率表） ----
     [Theory]
-    [InlineData("Crescent_Slash", 5.50, 6.50)]     // 碎月弧光斩：502 / 83×6=498 / 100×5×1.3=650
-    [InlineData("Serpent_Beam", 1.10, 1.30)]       // 流焰炎蛇引：100 / 100 / 100×1.3=130（固定点伤按 100%）
-    [InlineData("Gale_Slash", 4.477, 5.291)]       // 疾风裂地斩：407 / 407 / 407×1.3=529.1
-    [InlineData("Spectral_Slash", 3.9174, 3.6322)] // 分身灵爆斩：406 / 406 / 127×(1+4×0.3)×1.3=363.22
+    [InlineData("Crescent_Slash", 4.933333, 4.80)]   // 碎月弧光斩：502 / 83×6=498 / 100×(1+min(2,4))×(1+2×0.3)=480
+    [InlineData("Serpent_Beam", 1.20, 1.60)]         // 流焰炎蛇引：100 / 100 / 100×(1+2×0.3)=160（固定点伤按 100%）
+    [InlineData("Gale_Slash", 4.884, 6.512)]         // 疾风裂地斩：407 / 407 / 407×(1+2×0.3)=651.2
+    [InlineData("Spectral_Slash", 3.7904, 3.2512)]   // 分身灵爆斩：406 / 406 / 127×(1+min(2,4)×0.3)×(1+2×0.3)=325.12
     public void ComboSkillResolver_MatchesApprovedTable_AndReplacesPanelMultiplier(
         string id, double expectedAverage, double expectedFinisher)
     {
@@ -107,7 +107,68 @@ public sealed class SkillModeTests
         Skill gale = Skill("Gale_Slash");
         CalculatorComputationResult average = Compute(BuildAffixList.Empty, gale, comboMode: ComboSkillMode.Average);
         CalculatorComputationResult finisher = Compute(BuildAffixList.Empty, gale, comboMode: ComboSkillMode.Finisher);
-        Assert.Equal(5.291 / 4.477, finisher.Dps!.TotalDps / average.Dps!.TotalDps, 4);
+        Assert.Equal(6.512 / 4.884, finisher.Dps!.TotalDps / average.Dps!.TotalDps, 4);
+    }
+
+    [Fact]
+    public void ComboSkillMode_ComboPointsScaleExtraHitsClonesAndFinisherAmp()
+    {
+        // 碎月弧光斩：连携点 +1（词缀「+1 点连携起手技获得的连携点」→ 4 点）→ 终结额外伤害 4 次（达上限）、增幅 ×（1 + 4 × 0.3）
+        Skill crescent = Skill("Crescent_Slash");
+        BuildAffixList extraPoint = ListOf("+1 点连携起手技获得的连携点");
+        ComboSkillProfile baseProfile = ComboSkillResolver.Resolve(crescent, 20, ComboSkillMode.Average);
+        ComboSkillProfile fourPoints = ComboSkillResolver.Resolve(crescent, 20, ComboSkillMode.Average, 0, 4);
+        Assert.Equal(4.80, baseProfile.FinisherFactor, 4);
+        Assert.Equal(11.0, fourPoints.FinisherFactor, 4); // 100% × (1+4) × (1+4×0.3) = 1100%
+        Assert.Equal((5.02 + 4.98 + 11.0) / 3.0, fourPoints.AverageFactor, 4);
+
+        // 计算链路：连携点行 4 点 → 终结模式倍率 11.0
+        CalculatorComputationResult finisher = Compute(extraPoint, crescent, comboMode: ComboSkillMode.Finisher);
+        Assert.Equal(11.0, finisher.BasicFlatDamage.Multiplier, 3);
+        Assert.Equal(4, finisher.StatResults[CalcAffixStatRow.ComboPoint].ResultValue, 6);
+
+        // 分身灵爆斩：4 点连携点 → 分身 4 个（达上限），终结 127% ×（1 + 4×0.3）×（1 + 4×0.3）= 127% × 2.2 × 2.2 = 614.68%
+        Skill spectral = Skill("Spectral_Slash");
+        ComboSkillProfile spectral4 = ComboSkillResolver.Resolve(spectral, 20, ComboSkillMode.Finisher, 0, 4);
+        Assert.Equal(6.1468, spectral4.FinisherFactor, 4);
+    }
+
+    [Fact]
+    public void ComboFinisherAmp_AffixSupportAndInnate_FoldIntoFinisherDamage()
+    {
+        Skill gale = Skill("Gale_Slash");
+
+        // 技能自带 +30%：默认 2 点连携点 → 终结段 407% ×（1 + 2 × 0.30）
+        CalculatorComputationResult baseline = Compute(BuildAffixList.Empty, gale, comboMode: ComboSkillMode.Finisher);
+        Assert.Equal(30, baseline.StatResults[CalcAffixStatRow.ComboFinisherAmp].ResultValue, 6);
+        Assert.Equal(6.512, baseline.BasicFlatDamage.Multiplier, 3);
+
+        // 词缀「+(70-80)% 连携终结技增幅」（区间取上限 80%）→ 行 110%，终结段 ×（1 + 2 × 1.10）= ×3.2
+        BuildAffixList amp = ListOf("+(70-80)% 连携终结技增幅");
+        CalculatorComputationResult withAffix = Compute(amp, gale, comboMode: ComboSkillMode.Finisher);
+        StatAffixResult row = withAffix.StatResults[CalcAffixStatRow.ComboFinisherAmp];
+        Assert.Equal(110, row.ResultValue, 6);
+        Assert.Equal("110%", row.ValueText);
+        Assert.Contains(row.Contributions, c => c.SourceTab == "装备" && c.CustomLabel == "连携终结技增幅" && Math.Abs(c.TotalValue - 80) < 1e-6);
+        Assert.Equal(4.07 * (1 + 2 * 1.10), withAffix.BasicFlatDamage.Multiplier, 3);
+
+        // 辅助「调息」Lv.20：被辅助技能 +1 点连携起手技获得的连携点、+13% 连携终结技增幅（与技能自带 +30% 合计 43%，连携点 2 + 2 = 4 点）
+        Skill recuperation = Skill("Recuperation");
+        CalculatorComputationResult withSupport = CalculatorComputation.Compute(new CalculatorComputationInput(
+            BuildAffixList.Empty, 95, 90, 100, 100, 100, gale.Id, 0, gale, 20, TestWeapon,
+            SelectedSkillSupports: new[] { (recuperation, 20) }, ComboSkillMode: ComboSkillMode.Finisher));
+        StatAffixResult supportRow = withSupport.StatResults[CalcAffixStatRow.ComboFinisherAmp];
+        Assert.Equal(43, supportRow.ResultValue, 6);
+        Assert.Contains(supportRow.Contributions, c => c.SourceBadge == "辅助" && Math.Abs(c.TotalValue - 13) < 1e-6);
+        // 连携点 2（基础）+ 2（调息 +1 点 × 两次起手）= 4 点 → 终结段 407% ×（1 + 4 × 0.43）
+        Assert.Equal(4, withSupport.StatResults[CalcAffixStatRow.ComboPoint].ResultValue, 6);
+        Assert.Equal(4.07 * (1 + 4 * 0.43), withSupport.BasicFlatDamage.Multiplier, 3);
+
+        // 非连携技能不读取「该技能 +N% 连携终结技增幅」之外的文本，行值为 0%
+        Skill leap = Skill("Leap_Attack");
+        CalculatorComputationResult nonCombo = Compute(BuildAffixList.Empty, leap, comboMode: ComboSkillMode.Average);
+        Assert.Equal(0, nonCombo.StatResults[CalcAffixStatRow.ComboFinisherAmp].ResultValue, 6);
+        Assert.Equal("0%", nonCombo.StatResults[CalcAffixStatRow.ComboFinisherAmp].ValueText);
     }
 
     // ---- 破击技能（Lv20 倍率表：普通 = 面板倍率；破击 = 消耗蓄能 + 满层全中） ----
@@ -149,14 +210,14 @@ public sealed class SkillModeTests
         CalculatorComputationResult breakResult = Compute(BuildAffixList.Empty, hammer, breakMode: BreakSkillMode.Break);
         Assert.Equal(6509.16 / 369.0, breakResult.Dps!.TotalDps / normal.Dps!.TotalDps, 4);
 
-        // 跃击：破击模式 = 普通增伤池 +400%
+        // 跃击（位移技能）：计算入口不计算 DPS；破击模式普通增伤 +400% 仍由 BreakSkillResolver 给出（按普通增伤池加算）
         Skill leap = Skill("Leap_Attack");
-        CalculatorComputationResult leapNormal = Compute(BuildAffixList.Empty, leap, breakMode: BreakSkillMode.Normal);
-        CalculatorComputationResult leapBreak = Compute(BuildAffixList.Empty, leap, breakMode: BreakSkillMode.Break);
-        Assert.Equal(400.0, leapBreak.Dps!.GenericIncreasePercent - leapNormal.Dps!.GenericIncreasePercent, 6);
-        Assert.Contains(leapBreak.Dps.GenericContributions, c => c.CustomLabel == "技能模式");
-        double expectedRatio = (100.0 + leapBreak.Dps.GenericIncreasePercent) / (100.0 + leapNormal.Dps.GenericIncreasePercent);
-        Assert.Equal(expectedRatio, leapBreak.Dps.TotalDps / leapNormal.Dps.TotalDps, 4);
+        BreakSkillProfile leapBreak = BreakSkillResolver.Resolve(leap, 20, BreakSkillMode.Break);
+        Assert.Equal(400.0, leapBreak.NormalDamagePct, 6);
+        Assert.Contains("破击模式", leapBreak.Note, StringComparison.Ordinal);
+        CalculatorComputationResult leapResult = Compute(BuildAffixList.Empty, leap, breakMode: BreakSkillMode.Break);
+        Assert.False(leapResult.Dps!.HasSkill);
+        Assert.Equal(0, leapResult.Dps.TotalDps, 6);
     }
 
     // ---- 法术技能三种模式 ----
@@ -239,9 +300,9 @@ public sealed class SkillModeTests
     [Fact]
     public void SpellMode_IsIgnoredForNonSpellSkills()
     {
-        Skill leap = Skill("Leap_Attack");
-        CalculatorComputationResult normal = Compute(BuildAffixList.Empty, leap, spellMode: SpellSkillMode.Normal);
-        CalculatorComputationResult burst = Compute(BuildAffixList.Empty, leap, spellMode: SpellSkillMode.Burst);
+        Skill hammer = Skill("Hammer_of_Ash");
+        CalculatorComputationResult normal = Compute(BuildAffixList.Empty, hammer, spellMode: SpellSkillMode.Normal);
+        CalculatorComputationResult burst = Compute(BuildAffixList.Empty, hammer, spellMode: SpellSkillMode.Burst);
         Assert.Equal(normal.Dps!.TotalDps, burst.Dps!.TotalDps, 6);
         Assert.Equal("攻击速度", burst.Dps.SpeedKind);
     }

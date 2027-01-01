@@ -21,15 +21,19 @@ public enum DamageCalcMode
 /// <summary>
 /// 计算模式权限规则（显式白名单）：
 /// <list type="bullet">
-///   <item>9 个持续专属技能（暗影之沼 / 烈焰之径 / 摄念夺识 / 烈焰释放 / 寒霜地面 / 枯萎射线 / 黑洞 / 电光涟漪 / 荆棘之域）只能选择「持续」。</item>
+///   <item>10 个持续专属技能（暗影之沼 / 烈焰之径 / 摄念夺识 / 烈焰释放 / 寒霜地面 / 枯萎射线 / 黑洞 / 电光涟漪 / 荆棘之域 / 纵火）只能选择「持续」。</item>
 ///   <item>8 个召唤专属技能（召唤机械警卫 / 召唤蜘蛛坦克 / 召唤幽浮魅影 / 召唤火焰之灵 / 召唤雷霆之灵 / 召唤寒冰之灵 / 召唤磐石之灵 / 召唤腐化之灵）中，
 ///         5 个魔灵技能可选「增益 / 召唤物」，其余 3 个智械召唤物只能选择「召唤物」。</item>
 ///   <item>带「战吼 / 激发 / 防护 / 诅咒 / 光环 / 灵药」标签的技能只能选择「增益」。</item>
+///   <item>带「位移」标签的技能不计算每秒伤害（DPS）：计算入口返回 <see cref="DpsResult.HasSkill"/> = false、秒伤 0（计算页显示 "--"）。</item>
 ///   <item>其余技能（含未选择 / 未知技能）可选「直击」与「持续」，默认「直击」。</item>
 /// </list>
 /// </summary>
 public static class SkillCalcModeRules
 {
+    /// <summary>位移技能标签：带该标签的技能不计算每秒伤害（DPS）。</summary>
+    public const string MovementTag = "位移";
+
     private static readonly string[] DotOnlyIds =
     {
         "Shadow_Swamp",      // 暗影之沼
@@ -41,6 +45,7 @@ public static class SkillCalcModeRules
         "Black_Hole",        // 黑洞
         "Voltaic_Ripple",    // 电光涟漪
         "Thornfield",        // 荆棘之域
+        "Pyromania",         // 纵火（2027-01-01 第八批：用户口径按持续技能处理）
     };
 
     private static readonly string[] SummonOnlyIds =
@@ -82,6 +87,14 @@ public static class SkillCalcModeRules
     /// <summary>该技能是否为魔灵（可同时拥有「增益」与「召唤物」模式）。</summary>
     public static bool IsMagus(Skill? skill)
         => skill is not null && skill.HasTag("魔灵");
+
+    /// <summary>该技能是否为位移技能（带「位移」标签）：位移技能不计算每秒伤害（DPS）。</summary>
+    public static bool IsMovementSkill(Skill? skill)
+        => skill is not null && skill.HasTag(MovementTag);
+
+    /// <summary>该技能（按 ID）是否为位移技能（带「位移」标签）。</summary>
+    public static bool IsMovementSkillById(string? skillId)
+        => string.IsNullOrEmpty(skillId) ? false : IsMovementSkill(SkillDatabase.Default.Find(skillId));
 
     /// <summary>该技能是否拥有「增益」计算模式。</summary>
     public static bool IsBuffModeSkill(Skill? skill)

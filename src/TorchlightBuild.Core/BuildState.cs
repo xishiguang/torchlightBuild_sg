@@ -381,6 +381,7 @@ public sealed class BuildState : INotifyPropertyChanged
     private bool _isLifeOrShieldAtLeastHalf;
     private bool _recentCoreSkillCast;
     private int _nearbyEnemyCount = 1;
+    private int _warcryEnemyCount = 5;
     private bool _hasDeflection;
     private int _deflectionStacks;
     private bool _hasFortitude;
@@ -1001,6 +1002,16 @@ public sealed class BuildState : INotifyPropertyChanged
     {
         get => _nearbyEnemyCount;
         set { if (Set(ref _nearbyEnemyCount, Math.Clamp(value, 0, 99))) OnConfigurationChanged(); }
+    }
+
+    /// <summary>
+    /// 配置项：战吼影响敌人数量（默认 5；供战吼 / 标记类技能自带「每影响一个敌人，…，上限 N 层」按 min(该值, N) 层折算使用；
+    /// 配置页「战吼影响敌人数量」输入框绑定，0~99）。
+    /// </summary>
+    public int WarcryEnemyCount
+    {
+        get => _warcryEnemyCount;
+        set { if (Set(ref _warcryEnemyCount, Math.Clamp(value, 0, 99))) OnConfigurationChanged(); }
     }
 
     // ==================== 英雄与英雄特性 ====================

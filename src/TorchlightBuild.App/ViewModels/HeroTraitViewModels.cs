@@ -35,7 +35,7 @@ public sealed class HeroOptionViewModel : ObservableObject
     /// <summary>卡片副标题：特性流派名，如「至暗掠影」。</summary>
     public string TraitName => Hero.TraitName;
 
-    public string MechanicLabel => Hero.IsTree ? "树状特性" : "四选一特性";
+    public string MechanicLabel => Hero.IsTree ? "树状特性" : Hero.HasTraitCategories ? "大/小特性" : "四选一特性";
 
     public bool IsTree => Hero.IsTree;
 
@@ -258,9 +258,12 @@ public sealed class TraitColumnViewModel : ObservableObject
     {
         Index = index;
         RequiredLevel = group.RequiredLevel;
+        Category = group.Category;
         MemoryKind = memoryKind;
         IsForced = group.IsForced;
-        Hint = group.IsForced ? "唯一候选" : $"{group.Traits.Count} 选 1";
+        Hint = group.IsForced
+            ? (group.IsCategorized ? $"{CategoryLabel} · 唯一候选" : "唯一候选")
+            : (group.IsCategorized ? $"{CategoryLabel} {group.Traits.Count} 选 1" : $"{group.Traits.Count} 选 1");
         CenterX = centerX;
         CenterY = centerY;
         Options = options;
@@ -268,10 +271,18 @@ public sealed class TraitColumnViewModel : ObservableObject
         CenterClickCommand = new RelayCommand(() => _onCenterClick(this));
     }
 
-    /// <summary>第几组特性（1 / 2 / 3，对应三列）。</summary>
+    /// <summary>第几组特性（普通英雄 1 / 2 / 3；创想鬼才 45 大 / 45 小 / 60 大 / 60 小 / 75 大 / 75 小 共 6 组）。</summary>
     public int Index { get; }
 
     public int RequiredLevel { get; }
+
+    /// <summary>该组特性分类：普通英雄为未分类；创想鬼才为大特性 / 小特性。</summary>
+    public HeroTraitCategory Category { get; }
+
+    public bool IsCategorized => Category != HeroTraitCategory.None;
+
+    /// <summary>分类名：大特性 / 小特性；未分类为空字符串。</summary>
+    public string CategoryLabel => Category.DisplayName();
 
     /// <summary>激活该组的追忆（45 ↔ 本源、60 ↔ 守己、75 ↔ 奋进）；异常数据下可能为 null。</summary>
     public MemoryKind? MemoryKind { get; }
@@ -282,8 +293,8 @@ public sealed class TraitColumnViewModel : ObservableObject
     /// <summary>组标签上的追忆简称：本源 / 守己 / 奋进。</summary>
     public string MemoryShortName => MemoryKind?.ShortName() ?? string.Empty;
 
-    /// <summary>组标签上的需求等级文字，例如「45级」。</summary>
-    public string RequiredLevelText => $"{RequiredLevel}级";
+    /// <summary>组标签上的需求等级文字：普通英雄「45级」；创想鬼才带分类「45级 · 大特性 / 小特性」。</summary>
+    public string RequiredLevelText => IsCategorized ? $"{RequiredLevel}级 · {CategoryLabel}" : $"{RequiredLevel}级";
 
     /// <summary>统一特性图里组标签（分支节点）的尺寸与左上角坐标。</summary>
     public const double GroupLabelWidth = 90;
@@ -304,7 +315,8 @@ public sealed class TraitColumnViewModel : ObservableObject
     /// <summary>激活说明 / 悬停提示：该组由对应追忆激活，等级也由该追忆决定。</summary>
     public string ActivationNote => MemoryKind is null
         ? string.Empty
-        : $"需求等级 {RequiredLevel} 的互斥特性组由「{MemoryName}」激活；该追忆只影响需求等级 {RequiredLevel} 的特性，其特性等级 = 基础 1 级 + 追忆强化等级加成（30 / 50 级各 +1）+ 该追忆词条「英雄特性等级」固定值。";
+        : $"需求等级 {RequiredLevel} 的{(IsCategorized ? $"{CategoryLabel}组" : "互斥特性组")}由「{MemoryName}」激活；该追忆只影响需求等级 {RequiredLevel} 的特性，其特性等级 = 基础 1 级 + 追忆强化等级加成（30 / 50 级各 +1）+ 该追忆词条「英雄特性等级」固定值。"
+          + (IsCategorized ? "同等级大特性与小特性各选 1 个、互不排斥。" : string.Empty);
 
     public bool IsForced { get; }
 

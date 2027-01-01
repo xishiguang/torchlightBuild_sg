@@ -20,6 +20,8 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
     private int _pickSlotIndex;
     private EquipmentAffixLibraryKind? _selectedLibrary;
     private bool _isStitchDialogOpen;
+    private string _stitchSearchQuery = string.Empty;
+    private readonly List<EquipmentLegendaryOptionViewModel> _allStitchLegendaryOptions = new();
     private bool _isSequenceDialogOpen;
     private bool _isBlendingDialogOpen;
     private string _searchQuery = string.Empty;
@@ -95,8 +97,10 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
                 .OrderByDescending(definition => definition.RequiredLevel);
             foreach (LegendaryEquipmentDefinition definition in stitchAllowed)
             {
-                StitchLegendaryOptions.Add(new EquipmentLegendaryOptionViewModel(definition, SelectStitchLegendary));
+                _allStitchLegendaryOptions.Add(new EquipmentLegendaryOptionViewModel(definition, SelectStitchLegendary));
             }
+
+            RebuildStitchLegendaryOptions();
         }
 
         OpenStitchDialogCommand = new RelayCommand(OpenStitchDialog);
@@ -209,6 +213,21 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
     }
 
     public ObservableCollection<EquipmentLegendaryOptionViewModel> StitchLegendaryOptions { get; }
+
+    /// <summary>选择缝合传奇弹窗的搜索关键词（按名称 / 类型 / 分类 / 词缀文本过滤，空格分隔多个关键词）。</summary>
+    public string StitchSearchQuery
+    {
+        get => _stitchSearchQuery;
+        private set => SetProperty(ref _stitchSearchQuery, value);
+    }
+
+    public string StitchSummaryText => _stitchSearchQuery.Trim().Length == 0
+        ? $"可选缝合传奇 {StitchLegendaryOptions.Count} 件 · 按名称、类型或词缀文本搜索（空格分隔多个关键词）"
+        : $"匹配 {StitchLegendaryOptions.Count} / {_allStitchLegendaryOptions.Count} 件 · 关键词「{_stitchSearchQuery.Trim()}」";
+
+    public bool HasNoStitchMatch => _allStitchLegendaryOptions.Count > 0 && StitchLegendaryOptions.Count == 0;
+
+    public string StitchEmptyHint => $"没有匹配「{_stitchSearchQuery.Trim()}」的缝合传奇装备，请调整关键词或清空搜索。";
 
     public ICommand OpenStitchDialogCommand { get; }
 
@@ -448,8 +467,53 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
             return;
         }
 
+        // 每次打开弹窗清空搜索关键词并恢复完整可缝合清单
+        StitchSearchQuery = string.Empty;
+        RebuildStitchLegendaryOptions();
         IsStitchDialogOpen = true;
     }
+
+    /// <summary>设置缝合传奇搜索关键词并即时过滤候选清单（供弹窗搜索框 TextChanged 调用）。</summary>
+    public void SetStitchSearchQuery(string? query)
+    {
+        string raw = query ?? string.Empty;
+        if (string.Equals(_stitchSearchQuery, raw, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        StitchSearchQuery = raw;
+        RebuildStitchLegendaryOptions();
+    }
+
+    private void RebuildStitchLegendaryOptions()
+    {
+        StitchLegendaryOptions.Clear();
+        string[] terms = _stitchSearchQuery
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        IEnumerable<EquipmentLegendaryOptionViewModel> source = _allStitchLegendaryOptions;
+        foreach (string term in terms)
+        {
+            source = source.Where(option => MatchesStitchSearch(option.Definition, term));
+        }
+
+        foreach (EquipmentLegendaryOptionViewModel option in source)
+        {
+            StitchLegendaryOptions.Add(option);
+        }
+
+        OnPropertyChanged(nameof(StitchSummaryText));
+        OnPropertyChanged(nameof(HasNoStitchMatch));
+        OnPropertyChanged(nameof(StitchEmptyHint));
+    }
+
+    private static bool MatchesStitchSearch(LegendaryEquipmentDefinition definition, string term)
+        => definition.Name.Contains(term, StringComparison.OrdinalIgnoreCase)
+           || definition.TypeName.Contains(term, StringComparison.OrdinalIgnoreCase)
+           || definition.CategoryName.Contains(term, StringComparison.OrdinalIgnoreCase)
+           || definition.Affixes.Any(a => a.T1.Text.Contains(term, StringComparison.OrdinalIgnoreCase)
+                                          || a.T0.Text.Contains(term, StringComparison.OrdinalIgnoreCase))
+           || definition.Placeholders.Any(p => p.Contains(term, StringComparison.OrdinalIgnoreCase));
 
     private void SelectStitchLegendary(EquipmentLegendaryOptionViewModel option)
     {
@@ -459,6 +523,8 @@ public sealed class EquipmentAffixEditorViewModel : ObservableObject
             return;
         }
 
+        StitchSearchQuery = string.Empty;
+        RebuildStitchLegendaryOptions();
         IsStitchDialogOpen = false;
         RefreshAll();
     }
@@ -824,7 +890,7 @@ public sealed class EquipmentAffixPickOptionViewModel : ObservableObject
 
     public bool HasRollFields => RollFields.Count > 0;
 
-    public string RollSectionTitle => RollFields.Count > 1 ? $"roll 值（{RollFields.Count} 项，必须选择）" : "roll 值（必须选择）";
+    public string RollSectionTitle => RollFields.Count > 1 ? $"roll 值（{RollFields.Count} 项，默认满值）" : "roll 值（默认满值）";
 
     public bool HasAllRollValuesSelected => RollFields.All(f => f.SelectedOption is not null);
 
@@ -950,7 +1016,8 @@ public sealed class EquipmentAffixPickOptionViewModel : ObservableObject
             EquipmentAffixRange range = tier.Ranges[i];
             if (range.HasRange)
             {
-                fields.Add(new EquipmentAffixRollFieldViewModel(range, i, OnRollValueChanged));
+                // 2027-01-01 用户要求：选择词缀时 roll 值默认取最大（满值），仍可手动下拉调整
+                fields.Add(new EquipmentAffixRollFieldViewModel(range, i, OnRollValueChanged, range.Max));
             }
         }
 
@@ -1012,9 +1079,10 @@ public sealed class EquipmentAffixRollFieldViewModel : ObservableObject
             .ToList();
         LabelText = range.ToString();
         ToolTipText = $"数值区间 {EquipmentAffixRange.FormatNumber(range.Min)} ~ {EquipmentAffixRange.FormatNumber(range.Max)}"
-            + (range.Percent ? "%" : string.Empty) + " 的 roll 值（必须选择具体数值）";
+            + (range.Percent ? "%" : string.Empty) + " 的 roll 值（默认最大满值，可下拉调整）";
         _selectedOption = initialValue is { } init
             ? Options.FirstOrDefault(o => Math.Abs(o.Value - init) < 1e-6)
+              ?? Options.OrderBy(o => Math.Abs(o.Value - init)).FirstOrDefault()
             : null;
     }
 

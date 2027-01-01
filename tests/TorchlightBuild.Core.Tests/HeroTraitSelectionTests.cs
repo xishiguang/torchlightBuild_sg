@@ -61,10 +61,24 @@ public class HeroDatabaseTests
     {
         foreach (Hero hero in HeroDatabase.Default.Heroes.Where(h => !h.IsTree))
         {
-            int[] levels = hero.ChoiceGroups.Select(g => g.RequiredLevel).ToArray();
+            int[] levels = hero.ChoiceGroups.Select(g => g.RequiredLevel).Distinct().ToArray();
             Assert.Equal(new[] { 45, 60, 75 }, levels);
             Assert.All(hero.ChoiceGroups, g => Assert.InRange(g.Traits.Count, 1, 5));
             Assert.Equal(hero.Traits.Count(t => !t.IsBase), hero.ChoiceGroups.Sum(g => g.Traits.Count));
+
+            // 普通英雄每个需求等级 1 组；创想鬼才同等级拆为大特性 / 小特性两组（共 6 组）
+            if (hero.HasTraitCategories)
+            {
+                Assert.Equal(6, hero.ChoiceGroups.Count);
+                Assert.Equal(2, hero.ChoiceGroups.Count(g => g.RequiredLevel == 45));
+                Assert.Equal(2, hero.ChoiceGroups.Count(g => g.RequiredLevel == 60));
+                Assert.Equal(2, hero.ChoiceGroups.Count(g => g.RequiredLevel == 75));
+            }
+            else
+            {
+                Assert.Equal(3, hero.ChoiceGroups.Count);
+                Assert.All(hero.ChoiceGroups, g => Assert.False(g.IsCategorized));
+            }
         }
     }
 
@@ -111,19 +125,46 @@ public class HeroDatabaseTests
     }
 
     [Fact]
-    public void Creative_Genius_Has_Three_Options_At_45_And_Six_Tier_Traits()
+    public void Creative_Genius_Splits_Traits_Into_Major_And_Minor_Groups()
     {
         Hero hero = HeroDatabase.Default.Find("Creative_Genius")!;
 
-        Assert.Equal(14, hero.Traits.Count);
-        Assert.Equal(3, hero.ChoiceGroups.Single(g => g.RequiredLevel == 45).Traits.Count);
+        // 基础特性 + 4 大特性 + 8 小特性 = 13；原 75 级「灵光跃迁」不在大 / 小特性清单内，已移除
+        Assert.Equal(13, hero.Traits.Count);
+        Assert.True(hero.HasTraitCategories);
+        Assert.Null(hero.FindTrait("820032"));
         Assert.Equal(6, hero.MaxTier);
         Assert.Equal(5, hero.BaseTrait!.MaxTier);
 
+        AssertGroup(hero, 45, HeroTraitCategory.Major, ("820011", "灵感狂潮"));
+        AssertGroup(hero, 45, HeroTraitCategory.Minor, ("820041", "超音速协议"), ("820042", "超防护模组"));
+        AssertGroup(hero, 60, HeroTraitCategory.Major, ("820021", "思维领域"), ("820022", "危机创造"));
+        AssertGroup(hero, 60, HeroTraitCategory.Minor, ("820051", "妙手巧得定律"), ("820052", "妙想熵增法则"), ("820053", "妙想自动程式"));
+        AssertGroup(hero, 75, HeroTraitCategory.Major, ("820031", "思想风暴"));
+        AssertGroup(hero, 75, HeroTraitCategory.Minor, ("820061", "多元耦合方程"), ("820062", "超载共鸣猜想"), ("820063", "应急灵感投递"));
+
+        // 分组顺序：按需求等级升序，同等级大特性在前、小特性在后
+        Assert.Equal(
+            new[] { "45:major", "45:minor", "60:major", "60:minor", "75:major", "75:minor" },
+            hero.ChoiceGroups.Select(g => $"{g.RequiredLevel}:{g.Category.Key()}").ToArray());
+
+        // 基础特性不参与分类
+        Assert.Equal(HeroTraitCategory.None, hero.BaseTrait!.Category);
+
         HeroTrait branch = hero.FindTrait("820011")!;
+        Assert.Equal(HeroTraitCategory.Major, branch.Category);
         Assert.Equal(6, branch.MaxTier);
         Assert.Contains("35", string.Join(" ", branch.LinesAt(6)));
         Assert.Contains("30", string.Join(" ", branch.LinesAt(5)));
+    }
+
+    private static void AssertGroup(Hero hero, int requiredLevel, HeroTraitCategory category, params (string Id, string Name)[] expected)
+    {
+        HeroTraitGroup group = hero.ChoiceGroups.Single(g => g.RequiredLevel == requiredLevel && g.Category == category);
+        Assert.Equal(expected.Select(e => e.Id), group.Traits.Select(t => t.Id).ToArray());
+        Assert.Equal(expected.Select(e => e.Name), group.Traits.Select(t => t.Name).ToArray());
+        Assert.All(group.Traits, t => Assert.Equal(category, t.Category));
+        Assert.Equal(expected.Length == 1, group.IsForced);
     }
 
     [Fact]
@@ -597,5 +638,158 @@ public class HeroTraitSelectionTests
         Hero genius = Hero("Creative_Genius");
         Assert.Equal(6, genius.FindTrait("820011")!.TierAt(6)!.Level);
         Assert.Equal(5, genius.BaseTrait!.TierAt(6)!.Level);
+    }
+
+    [Fact]
+    public void CreativeGenius_Selects_One_Major_And_One_Minor_Per_Level()
+    {
+        Hero genius = Hero("Creative_Genius");
+        var selection = new HeroTraitSelection(genius, 90);
+
+        // 基础 + 6 个可选组（3 个等级 × 大 / 小特性各 1 组）→ 已激活 X / 7
+        Assert.Equal(7, selection.ChoiceCount);
+        Assert.Equal(6, selection.PointsTotal);
+
+        // 唯一候选的大特性组（45 灵感狂潮、75 思想风暴）自动选中且不可取消
+        Assert.Equal(new[] { "820011", "820031" }, selection.SelectedTraitIds.OrderBy(x => x, StringComparer.Ordinal).ToArray());
+        Assert.Equal(2, selection.PointsUsed);
+        Assert.False(selection.Deselect("820011"));
+        Assert.False(selection.Deselect("820031"));
+
+        // 默认选择：其余组各取第一个可激活特性 → 6 个非基础特性全部选满
+        selection.SelectDefaults();
+        Assert.Equal(
+            new[] { "820001", "820011", "820021", "820031", "820041", "820051", "820061" },
+            selection.ActiveTraits.Select(t => t.Id).OrderBy(x => x, StringComparer.Ordinal).ToArray());
+        Assert.Equal(6, selection.PointsUsed);
+        Assert.Equal(0, selection.PointsRemaining);
+        Assert.Equal(7, selection.ActivatedCount);
+
+        // 同等级大特性组内互斥：60 大特性改选危机创造，不影响 60 小特性
+        Assert.True(selection.Select("820022"));
+        Assert.True(selection.IsSelected("820022"));
+        Assert.False(selection.IsSelected("820021"));
+        Assert.True(selection.IsSelected("820051"));
+        Assert.True(selection.IsSelected("820041"));
+
+        // 同等级小特性组内互斥：60 小特性改选妙想自动程式（同为大特性 / 小特性各自 1 个）
+        Assert.True(selection.Select("820053"));
+        Assert.True(selection.IsSelected("820053"));
+        Assert.False(selection.IsSelected("820051"));
+        Assert.True(selection.IsSelected("820022"));
+        Assert.Equal(6, selection.PointsUsed);
+
+        // 同等级大特性与小特性可同时选中（45：灵感狂潮 + 超音速协议；75：思想风暴 + 多元耦合方程）
+        Assert.True(selection.Select("820042")); // 45 小特性替换
+        Assert.True(selection.IsSelected("820042"));
+        Assert.False(selection.IsSelected("820041"));
+        Assert.True(selection.IsSelected("820011"));
+        Assert.True(selection.Select("820063")); // 75 小特性替换
+        Assert.True(selection.IsSelected("820063"));
+        Assert.False(selection.IsSelected("820061"));
+        Assert.True(selection.IsSelected("820031"));
+        Assert.Equal(6, selection.PointsUsed);
+
+        // 6 组已满：未选的同组仍是替换；取消可取消组后该组才为空
+        Assert.True(selection.Deselect("820022"));
+        Assert.Equal(5, selection.PointsUsed);
+        Assert.True(selection.Select("820021"));
+        Assert.Equal(6, selection.PointsUsed);
+        Assert.Equal(
+            new[] { "820001", "820011", "820021", "820031", "820042", "820053", "820063" },
+            selection.ActiveTraits.Select(t => t.Id).OrderBy(x => x, StringComparer.Ordinal).ToArray());
+    }
+
+    [Fact]
+    public void CreativeGenius_Memory_And_Level_Gate_Major_And_Minor_Groups()
+    {
+        Hero genius = Hero("Creative_Genius");
+        var carried = new HashSet<MemoryKind> { MemoryKind.Origin };
+        var selection = new HeroTraitSelection(genius, 90, carried.Contains);
+
+        // 仅携带本源追忆：45 级的 2 组（大 + 小）激活，60 / 75 共 4 组锁定
+        Assert.Equal(2, selection.PointsTotal);
+        Assert.Equal(1, selection.PointsUsed); // 45 大特性灵感狂潮（唯一候选）自动选中
+        Assert.True(selection.IsSelected("820011"));
+        Assert.Equal(HeroTraitState.Available, selection.GetState(genius.FindTrait("820041")!));
+        Assert.Equal(HeroTraitState.MemoryLocked, selection.GetState(genius.FindTrait("820021")!));
+        Assert.Equal(HeroTraitState.MemoryLocked, selection.GetState(genius.FindTrait("820051")!));
+        Assert.Equal(HeroTraitState.MemoryLocked, selection.GetState(genius.FindTrait("820031")!));
+        Assert.False(selection.Select("820021"));
+        Assert.True(selection.Select("820041"));
+        Assert.Equal(2, selection.PointsUsed);
+
+        // 携带守己追忆：60 级大 / 小两组激活（各可选 1 个）
+        carried.Add(MemoryKind.Discipline);
+        selection.RefreshMemories();
+        Assert.Equal(4, selection.PointsTotal);
+        Assert.True(selection.IsSelected("820011"));
+        Assert.True(selection.IsSelected("820041"));
+        Assert.True(selection.Select("820022"));
+        Assert.True(selection.Select("820053"));
+        Assert.Equal(4, selection.PointsUsed);
+        Assert.Equal(HeroTraitState.Available, selection.GetState(genius.FindTrait("820021")!));
+        Assert.Equal(HeroTraitState.Available, selection.GetState(genius.FindTrait("820051")!));
+
+        // 携带奋进追忆：75 级两组激活；75 大特性思想风暴自动选中，再选 75 小特性 → 6 个
+        carried.Add(MemoryKind.Progress);
+        selection.RefreshMemories();
+        Assert.Equal(6, selection.PointsTotal);
+        Assert.True(selection.IsSelected("820031"));
+        Assert.True(selection.Select("820063"));
+        Assert.Equal(6, selection.PointsUsed);
+        Assert.Equal(7, selection.ActivatedCount);
+
+        // 卸下奋进追忆 → 75 级大 / 小特性选择一起清理，45 / 60 保留
+        carried.Remove(MemoryKind.Progress);
+        selection.RefreshMemories();
+        Assert.Equal(4, selection.PointsTotal);
+        Assert.False(selection.IsSelected("820031"));
+        Assert.False(selection.IsSelected("820063"));
+        Assert.Equal(HeroTraitState.MemoryLocked, selection.GetState(genius.FindTrait("820031")!));
+        Assert.True(selection.IsSelected("820011"));
+        Assert.True(selection.IsSelected("820041"));
+        Assert.True(selection.IsSelected("820022"));
+        Assert.True(selection.IsSelected("820053"));
+
+        // 等级门槛：50 级时 60 / 75 的大 / 小特性都不可选
+        var low = new HeroTraitSelection(genius, 50);
+        Assert.Equal(HeroTraitState.LevelLocked, low.GetState(genius.FindTrait("820021")!));
+        Assert.Equal(HeroTraitState.LevelLocked, low.GetState(genius.FindTrait("820051")!));
+        Assert.Equal(HeroTraitState.LevelLocked, low.GetState(genius.FindTrait("820031")!));
+        Assert.False(low.Select("820021"));
+        Assert.False(low.Select("820051"));
+        Assert.True(low.IsSelected("820011")); // 45 大特性（唯一候选）已自动选中
+        Assert.True(low.Select("820041"));     // 45 小特性可选
+        Assert.Equal(2, low.PointsUsed);
+        low.SetCharacterLevel(60);
+        Assert.True(low.Select("820022"));
+        Assert.True(low.Select("820053"));
+        Assert.Equal(4, low.PointsUsed);
+    }
+
+    [Fact]
+    public void CreativeGenius_Six_Trait_Selection_RoundTrips_Through_Json()
+    {
+        Hero genius = Hero("Creative_Genius");
+        var source = new BuildState { SelectedHeroId = genius.Id, Level = 90 };
+        var selection = new HeroTraitSelection(genius, source.Level, source.IsMemoryCarried);
+        selection.SelectDefaults();
+        source.HeroTraits = selection;
+        string[] expected = selection.SelectedTraitIds.OrderBy(x => x, StringComparer.Ordinal).ToArray();
+        Assert.Equal(6, expected.Length);
+
+        string json = BuildDataTransfer.Serialize(source);
+        var target = new BuildState();
+        BuildDataTransfer.ImportJson(target, json);
+
+        Assert.Equal("Creative_Genius", target.SelectedHeroId);
+        Assert.Equal(expected, target.HeroTraits!.SelectedTraitIds.OrderBy(x => x, StringComparer.Ordinal).ToArray());
+        Assert.Equal(6, target.HeroTraits.PointsUsed);
+        Assert.Equal(2, target.HeroTraits.ActiveTraits.Count(t => t.RequiredLevel == 45 && !t.IsBase));
+        Assert.Equal(2, target.HeroTraits.ActiveTraits.Count(t => t.RequiredLevel == 60 && !t.IsBase));
+        Assert.Equal(2, target.HeroTraits.ActiveTraits.Count(t => t.RequiredLevel == 75 && !t.IsBase));
+        Assert.Single(target.HeroTraits.ActiveTraits, t => t.Category == HeroTraitCategory.Major && t.RequiredLevel == 45);
+        Assert.Single(target.HeroTraits.ActiveTraits, t => t.Category == HeroTraitCategory.Minor && t.RequiredLevel == 60);
     }
 }

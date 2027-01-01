@@ -1686,10 +1686,31 @@
                         <Button Grid.Column="1" Content="关闭" Style="{StaticResource EquipSmallButtonStyle}"
                                 Command="{Binding CloseStitchDialogCommand}" Padding="12,4" />
                     </Grid>
-                    <TextBlock Grid.Row="1" Text="{Binding VoraxStitchHintText}" FontSize="12" Foreground="#E8C478"
-                               Margin="2,8,0,12" TextWrapping="Wrap" />
-                    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <ItemsControl ItemsSource="{Binding StitchLegendaryOptions}">
+                    <StackPanel Grid.Row="1" Margin="2,8,0,12">
+                        <TextBlock Text="{Binding VoraxStitchHintText}" FontSize="12" Foreground="#E8C478"
+                                   TextWrapping="Wrap" />
+                        <Grid Margin="0,8,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding StitchSummaryText}" FontSize="11.5" Foreground="#8C96AB"
+                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                <TextBlock Text="搜索缝合传奇" FontSize="11.5" Foreground="#8C96AB" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                <TextBox x:Name="StitchSearchBox" Width="220" Height="28"
+                                         Background="#0B0E14" Foreground="#F4F6FA" CaretBrush="#FFFFFF"
+                                         BorderBrush="#3B4A63" BorderThickness="1" Padding="9,0" FontSize="12"
+                                         VerticalContentAlignment="Center"
+                                         Text="{Binding StitchSearchQuery, Mode=OneWay}"
+                                         TextChanged="OnStitchSearchTextChanged"
+                                         ToolTip="按传奇装备名、类型、分类或词缀文本搜索（空格分隔多个关键词）" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                    <Grid Grid.Row="2">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <ItemsControl ItemsSource="{Binding StitchLegendaryOptions}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
                                     <UniformGrid Columns="3" HorizontalAlignment="Left" />
@@ -1733,6 +1754,11 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </ScrollViewer>
+                        <TextBlock Text="{Binding StitchEmptyHint}" FontSize="12.5" Foreground="#8C96AB"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
+                                   TextAlignment="Center" Margin="24"
+                                   Visibility="{Binding HasNoStitchMatch, Converter={StaticResource BoolToVisibility}}" />
+                    </Grid>
 
                 </Grid>
             </Border>

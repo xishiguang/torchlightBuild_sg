@@ -142,11 +142,14 @@ public class DotAffixModeTests
         Assert.Equal(0, coldOnFire.Dot.Rows[CalcAffixStatRow.DotElementDamageBonus].ResultValue, 6);
 
         // 寒霜地面（冰冷池）：火焰限定不生效；冰冷 / 冰霜（归一化）限定生效
+        // 寒霜地面为地面技能，自带「每消耗 1 地面蓄能，该次技能额外 26% 伤害」→ 持续秒伤另乘额外伤害乘区 ×1.26
+        const double FrostGroundChargeExtra = 1.26;
         CalculatorComputationResult frostBase = Compute(
             ListOf("造成持续伤害时，收割 0.5 秒持续伤害"), FrostTerra, DamageCalcMode.Dot);
         double coldFlat = frostBase.Dot!.Rows[CalcAffixStatRow.DotColdFlat].ResultValue;
         Assert.True(coldFlat > 0);
-        Assert.Equal(coldFlat * 0.5, frostBase.Dot.ContinuousDps, 6);
+        Assert.Equal(1.26, frostBase.StatResults[CalcAffixStatRow.ExtraDamageBonus].ExtraFactor, 6);
+        Assert.Equal(coldFlat * 0.5 * FrostGroundChargeExtra, frostBase.Dot.ContinuousDps, 6);
 
         CalculatorComputationResult frostFire = Compute(
             ListOf("造成持续伤害时，收割 0.5 秒持续伤害", "+50% 火焰持续伤害"), FrostTerra, DamageCalcMode.Dot);
@@ -155,12 +158,12 @@ public class DotAffixModeTests
 
         CalculatorComputationResult frostCold = Compute(
             ListOf("造成持续伤害时，收割 0.5 秒持续伤害", "+50% 冰冷持续伤害"), FrostTerra, DamageCalcMode.Dot);
-        Assert.Equal(coldFlat * 1.5 * 0.5, frostCold.Dot!.ContinuousDps, 6);
+        Assert.Equal(coldFlat * 1.5 * 0.5 * FrostGroundChargeExtra, frostCold.Dot!.ContinuousDps, 6);
         Assert.Equal(50, frostCold.Dot.Rows[CalcAffixStatRow.DotElementDamageBonus].ResultValue, 6);
 
         CalculatorComputationResult frostColdAlias = Compute(
             ListOf("造成持续伤害时，收割 0.5 秒持续伤害", "+50% 冰霜持续伤害"), FrostTerra, DamageCalcMode.Dot);
-        Assert.Equal(coldFlat * 1.5 * 0.5, frostColdAlias.Dot!.ContinuousDps, 6);
+        Assert.Equal(coldFlat * 1.5 * 0.5 * FrostGroundChargeExtra, frostColdAlias.Dot!.ContinuousDps, 6);
 
         // 真实混合行「+9% 火焰持续伤害\n+9% 召唤物火焰伤害」：只取火焰持续伤害 9%（召唤物行不影响角色）
         CalculatorComputationResult mixed = Compute(
@@ -262,11 +265,13 @@ public class DotAffixModeTests
     [Fact]
     public void HitAndSummonModes_AreUnaffected_ByDotDamageAffixes()
     {
-        // 直击模式（跃击）：加入持续伤害专属词缀后角色直击秒伤不变，持续专属行为 0 / ×1
-        CalculatorComputationResult hitBase = Compute(ListOf("+20% 伤害"), LeapAttack, DamageCalcMode.Hit, Weapon);
+        // 直击模式（灰烬之锤，非位移攻击技能）：加入持续伤害专属词缀后角色直击秒伤不变，持续专属行为 0 / ×1
+        // （跃击等位移技能不计算 DPS，不作为直击模式样本）
+        Skill hitSkill = SkillDatabase.Default.Find("Hammer_of_Ash")!;
+        CalculatorComputationResult hitBase = Compute(ListOf("+20% 伤害"), hitSkill, DamageCalcMode.Hit, Weapon);
         CalculatorComputationResult hitWithDot = Compute(
             ListOf("+20% 伤害", "+30% 持续伤害", "额外 +10% 持续伤害", "+50% 火焰持续伤害"),
-            LeapAttack, DamageCalcMode.Hit, Weapon);
+            hitSkill, DamageCalcMode.Hit, Weapon);
         Assert.True(hitBase.Dps!.TotalDps > 0);
         Assert.Equal(hitBase.Dps.TotalDps, hitWithDot.Dps!.TotalDps, 6);
         Assert.Equal(0, hitWithDot.Dot!.Rows[CalcAffixStatRow.DotDamageBonus].ResultValue, 6);

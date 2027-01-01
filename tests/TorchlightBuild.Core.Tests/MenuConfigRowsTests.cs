@@ -6,7 +6,7 @@ using Xunit;
 namespace TorchlightBuild.Core.Tests;
 
 /// <summary>
-/// 2027-01-01 计算页玩家菜单配置（docs/计算页玩家菜单配置.md）新增行与口径：
+/// 2027-01-01 计算页菜单配置（docs/计算页设计.md）新增行与口径：
 /// 每次击中伤害、护甲/抗性穿透、攻击速度加成与额外攻击速度加成、攻击/法术基础暴击值、
 /// 法术迸发层数上限与额外增伤、纠缠三行、连续攻击五行、每层麻痹额外增伤、幻影数量、两行未实现占位，
 /// 以及攻击/法术双口径基础点伤。
@@ -61,18 +61,32 @@ public class MenuConfigRowsTests
             CalcMode: mode));
 
     [Fact]
-    public void HitDamage_IsDpsDividedBySpeed_AndDashWhenNoSkill()
+    public void HitDamage_IsPerHitDamage_AndDpsIsHitTimesFrequency_AndDashWhenNoSkill()
     {
         CalculatorComputationResult result = Compute(ListOf(), FlameSlash, weapon: Weapon());
+        DpsResult dps = result.Dps!;
         StatAffixResult row = result.StatResults[CalcAffixStatRow.HitDamage];
-        Assert.True(result.Dps!.Speed > 0);
-        Assert.Equal(result.Dps.TotalDps / result.Dps.Speed, row.ResultValue, 6);
+        Assert.True(dps.Speed > 0);
+        Assert.True(dps.FrequencyPerSecond > 0);
+        Assert.Equal(dps.HitDamage, row.ResultValue, 6);
+        Assert.Equal(dps.TotalDps, dps.HitDamage * dps.FrequencyPerSecond, 6);
         Assert.Equal("每次击中伤害", row.Name);
-        Assert.Equal(DpsCalculator.FormatDps(result.Dps.TotalDps / result.Dps.Speed), row.ValueText);
+        Assert.Equal(DpsCalculator.FormatDps(dps.HitDamage), row.ValueText);
 
         CalculatorComputationResult noSkill = Compute(ListOf(), null, weapon: Weapon());
         Assert.Equal("--", noSkill.StatResults[CalcAffixStatRow.HitDamage].ValueText);
         Assert.Equal(0, noSkill.StatResults[CalcAffixStatRow.HitDamage].ResultValue, 6);
+    }
+
+    [Fact]
+    public void HitDamage_ExcludesFrequencyAndDeterioration_WhileDpsMultipliesFrequency()
+    {
+        // 连续攻击拆入：每击倍率计入「每次击中」、频率倍率计入「每秒频率」；恶化秒伤不计入每秒击中伤害。
+        BuildAffixList list = ListOf("+50% 恶化几率", "+100% 恶化伤害", "攻击和法术附加 100 - 100 点腐蚀伤害");
+        CalculatorComputationResult result = Compute(list, FlameSlash, weapon: Weapon());
+        DpsResult dps = result.Dps!;
+        Assert.Equal(dps.HitDamage * dps.FrequencyPerSecond, dps.TotalDps, 6);
+        Assert.True(result.StatResults[CalcAffixStatRow.DeteriorationDps].ResultValue > 0);
     }
 
     [Fact]
@@ -298,15 +312,20 @@ public class MenuConfigRowsTests
     public void PlaceholderRows_ShowNotImplemented()
     {
         CalculatorComputationResult result = Compute(ListOf(), FlameSlash, weapon: Weapon());
-        foreach (CalcAffixStatRow row in new[] { CalcAffixStatRow.GroundChargePerStackExtra, CalcAffixStatRow.ElixirSkillDuration })
-        {
-            StatAffixResult r = result.StatResults[row];
-            Assert.Equal("未实现", r.ValueText);
-            Assert.Equal(0, r.ResultValue, 6);
-            Assert.Empty(r.Contributions);
-        }
 
-        Assert.Equal("每层蓄能额外伤害", result.StatResults[CalcAffixStatRow.GroundChargePerStackExtra].Name);
-        Assert.Equal("灵药技能持续时间", result.StatResults[CalcAffixStatRow.ElixirSkillDuration].Name);
+        // 2027-01-01 第四批：「每层蓄能额外伤害」已实现（地面技能「每消耗 1 地面蓄能，该次技能额外 +N% 伤害」），
+        // 非地面技能显示 --。
+        StatAffixResult groundCharge = result.StatResults[CalcAffixStatRow.GroundChargePerStackExtra];
+        Assert.Equal("每层蓄能额外伤害", groundCharge.Name);
+        Assert.Equal("--", groundCharge.ValueText);
+        Assert.Equal(0, groundCharge.ResultValue, 6);
+        Assert.Empty(groundCharge.Contributions);
+
+        // 仅「灵药技能持续时间」仍为未实现占位行。
+        StatAffixResult elixir = result.StatResults[CalcAffixStatRow.ElixirSkillDuration];
+        Assert.Equal("未实现", elixir.ValueText);
+        Assert.Equal(0, elixir.ResultValue, 6);
+        Assert.Empty(elixir.Contributions);
+        Assert.Equal("灵药技能持续时间", elixir.Name);
     }
 }

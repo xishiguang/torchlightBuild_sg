@@ -38,7 +38,9 @@ public sealed class HeroTraitEffects
         IReadOnlyList<StatAffixContribution>? attackSpeedPercent = null,
         IReadOnlyList<StatAffixContribution>? attackDamageExtra = null,
         IReadOnlyList<StatAffixContribution>? maxLifeExtra = null,
-        IReadOnlyList<StatAffixContribution>? projectileCountBonus = null)
+        IReadOnlyList<StatAffixContribution>? projectileCountBonus = null,
+        double? groundChargePerStackPercent = null,
+        IReadOnlyList<StatAffixContribution>? guideLayerUpperExtra = null)
     {
         EffectiveCaps = effectiveCaps;
         GenericExtraDamage = genericExtraDamage;
@@ -62,6 +64,8 @@ public sealed class HeroTraitEffects
         AttackDamageExtra = attackDamageExtra ?? Array.Empty<StatAffixContribution>();
         MaxLifeExtra = maxLifeExtra ?? Array.Empty<StatAffixContribution>();
         ProjectileCountBonus = projectileCountBonus ?? Array.Empty<StatAffixContribution>();
+        GroundChargePerStackPercent = groundChargePerStackPercent;
+        GuideLayerUpperExtra = guideLayerUpperExtra ?? Array.Empty<StatAffixContribution>();
     }
 
     /// <summary>考虑「公正预言」后的三种祝福有效层数上限（聚能上限取三种上限加成的最大值）。</summary>
@@ -128,6 +132,19 @@ public sealed class HeroTraitEffects
 
     /// <summary>投射物数量固定加成贡献：枪2至暗掠影基础 +2 与人造月亮散射 +2。</summary>
     public IReadOnlyList<StatAffixContribution> ProjectileCountBonus { get; }
+
+    /// <summary>
+    /// 英雄特性覆盖「每消耗 1 地面蓄能」每层额外伤害百分比（「与深海共舞」基础特性 Lv.5 人造月亮：
+    /// 「地面技能每消耗 1 地面蓄能提供的伤害加成提高至 32%」）；未持有时为 <c>null</c>。
+    /// </summary>
+    public double? GroundChargePerStackPercent { get; }
+
+    /// <summary>
+    /// 英雄特性提供的「+N 引导层数上限」贡献（2027-01-01 第四批补充）：计入计算页「引导层数上限」行的额外增量，
+    /// 并供所选技能「每 +1 额外引导层数上限，该技能额外 N% 伤害」折算（按额外增量、不含技能基础层数）。
+    /// 只匹配整行本身就是「+N 引导层数上限 / 引导上限」的特性行；「每有 +1 引导层数上限或下限…」等条件文本不计入。
+    /// </summary>
+    public IReadOnlyList<StatAffixContribution> GuideLayerUpperExtra { get; }
 
     /// <summary>是否持有「每 1% 溢出的双倍伤害几率，有 1% 几率转而造成四倍伤害」（告别预言）。</summary>
     public bool HasQuadConversion => _quadFactory is not null;
@@ -691,6 +708,41 @@ public static class HeroTraitEffectBuilder
             }
         }
 
+        // 「与深海共舞」基础特性 Lv.5 人造月亮：地面技能每消耗 1 地面蓄能提供的伤害加成提高至 32%（覆盖技能描述每层数值）。
+        double? groundChargePerStack = null;
+        foreach (ActiveHeroTrait activeTrait in snapshot.ActiveTraits)
+        {
+            foreach (string line in LinesOf(activeTrait))
+            {
+                Match gcMatch = GroundChargePerStackRegex.Match(line);
+                if (gcMatch.Success
+                    && double.TryParse(gcMatch.Groups["n"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double gcValue)
+                    && gcValue > 0)
+                {
+                    groundChargePerStack = gcValue;
+                }
+            }
+        }
+
+        // 英雄特性「+N 引导层数上限」（整行）：计入「引导层数上限」行额外增量与技能自带「每 +1 额外引导层数上限」折算。
+        var guideLayerUpperExtra = new List<StatAffixContribution>();
+        foreach (ActiveHeroTrait activeTrait in snapshot.ActiveTraits)
+        {
+            foreach (string line in LinesOf(activeTrait))
+            {
+                string trimmed = line.Trim();
+                if (trimmed.Length == 0 || trimmed.StartsWith("每", StringComparison.Ordinal)) continue;
+                Match glMatch = GuideLayerUpperTraitRegex.Match(trimmed);
+                if (!glMatch.Success) continue;
+                string rawNum = glMatch.Groups["n1"].Success ? glMatch.Groups["n1"].Value : glMatch.Groups["n2"].Value;
+                string rawSign = glMatch.Groups["sign1"].Success ? glMatch.Groups["sign1"].Value
+                    : glMatch.Groups["sign2"].Success ? glMatch.Groups["sign2"].Value : string.Empty;
+                if (!double.TryParse(rawNum, NumberStyles.Float, CultureInfo.InvariantCulture, out double glValue) || glValue == 0) continue;
+                if (rawSign == "-") glValue = -glValue;
+                guideLayerUpperExtra.Add(Make(snapshot, activeTrait, trimmed, glValue, StatAffixContributionKind.Flat, "引导层数上限"));
+            }
+        }
+
         Func<double, StatAffixContribution?>? quadFactory = null;
         if (quadActive && farewellTrait is not null)
         {
@@ -721,8 +773,23 @@ public static class HeroTraitEffectBuilder
             attackSpeedPercent: attackSpeed,
             attackDamageExtra: attackDamageExtra,
             maxLifeExtra: maxLifeExtra,
-            projectileCountBonus: projectileCount);
+            projectileCountBonus: projectileCount,
+            groundChargePerStackPercent: groundChargePerStack,
+            guideLayerUpperExtra: guideLayerUpperExtra);
     }
+
+    /// <summary>
+    /// 英雄特性「+N 引导层数上限 / 引导上限」整行（2027-01-01 第四批补充）：
+    /// 支持「+1 引导层数上限」「引导层数上限 +1」两种写法，整行匹配（条件文本「每有 +1 引导层数上限或下限…」不计入）。
+    /// </summary>
+    private static readonly Regex GuideLayerUpperTraitRegex = new(
+        @"^(?:(?<sign1>[+-])?\s*(?<n1>\d+(?:\.\d+)?)\s*引导(?:层数)?上限|引导(?:层数)?上限\s*[：:]?\s*(?<sign2>[+-])?\s*(?<n2>\d+(?:\.\d+)?))\s*[。；;]?$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    /// <summary>「地面技能每消耗 1 地面蓄能提供的伤害加成提高至 N%」（与深海共舞 · 基础特性 Lv.5 人造月亮）。</summary>
+    private static readonly Regex GroundChargePerStackRegex = new(
+        @"地面技能每消耗\s*1\s*地面蓄能提供的伤害加成提高至\s*(?<n>\d+(?:\.\d+)?)\s*%",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     private static bool HasActiveTrait(HeroTraitSnapshot snapshot, string traitId)
     {

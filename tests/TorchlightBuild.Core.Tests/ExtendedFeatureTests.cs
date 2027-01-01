@@ -55,7 +55,8 @@ public class ExtendedFeatureTests
         CalculatorComputationResult combo = Compute(list, CrescentSlash);
         Assert.Equal(1.50, combo.StatResults[CalcAffixStatRow.ExtraDamageBonus].ExtraFactor, 5);
         CalculatorComputationResult ground = Compute(list, FrostTerra);
-        Assert.Equal(1.59, ground.StatResults[CalcAffixStatRow.ExtraDamageBonus].ExtraFactor, 5);
+        // 寒霜地面自带「每消耗 1 地面蓄能，该次技能额外 26% 伤害」→ 地面伤害加深 1.59 × 技能自带额外 1.26 = 2.0034
+        Assert.Equal(1.59 * 1.26, ground.StatResults[CalcAffixStatRow.ExtraDamageBonus].ExtraFactor, 5);
 
         BuildAffixList focusList = ListOf("+(73-80)% 贯注伤害加深");
         var stats = AffixStatCalculator.Calculate(focusList, 100, 100, 100, FocusSkill, 20);

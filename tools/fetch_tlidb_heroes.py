@@ -31,6 +31,21 @@ from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE_DIR = os.path.join(ROOT, "tools", ".cache")
 DATA_JSON = os.path.join(ROOT, "src", "TorchlightBuild.Core", "Data", "heroes.json")
+
+# 人工维护的特性分类（tlidb 页面本身没有大 / 小特性字段）：
+# 创想鬼才（宾 2）同等级拆为大特性组与小特性组，各选 1 个；大 / 小标签写入 traits[].category。
+TRAIT_CATEGORY_OVERRIDES = {
+    "Creative_Genius": {
+        "820011": "major", "820021": "major", "820022": "major", "820031": "major",
+        "820041": "minor", "820042": "minor", "820051": "minor", "820052": "minor",
+        "820053": "minor", "820061": "minor", "820062": "minor", "820063": "minor",
+    },
+}
+
+# 人工移除的特性 id（不在当前大 / 小特性清单内，抓取时跳过）：创想鬼才原 75 级「灵光跃迁」820032。
+EXCLUDED_TRAITS = {
+    "Creative_Genius": {"820032"},
+}
 ASSET_DIR = os.path.join(ROOT, "src", "TorchlightBuild.App", "Assets", "Heroes")
 TRAIT_DIR = os.path.join(ASSET_DIR, "Traits")
 
@@ -289,7 +304,12 @@ def main():
             "treeEdges": d["treeEdges"],
             "traits": [],
         }
+        excluded_traits = EXCLUDED_TRAITS.get(slug, set())
+        category_overrides = TRAIT_CATEGORY_OVERRIDES.get(slug, {})
         for t in d["traits"]:
+            if t["id"] in excluded_traits:
+                print("    - 跳过已移除特性:", t["id"], t["name"])
+                continue
             if not args.no_images:
                 icon_file = t["id"] + ".png"
                 data = try_fetch(t["iconUrl"], "img/" + t["iconUrl"].rsplit("/", 1)[-1])
@@ -300,10 +320,13 @@ def main():
                     save_png(data, os.path.join(TRAIT_DIR, icon_file), TRAIT_ICON_SIZE)
             else:
                 icon_file = t["id"] + ".png"
-            hero["traits"].append({
+            trait_entry = {
                 "id": t["id"], "name": t["name"], "requiredLevel": t["requiredLevel"],
                 "icon": icon_file, "x": t["x"], "y": t["y"], "r": t["r"], "tiers": t["tiers"],
-            })
+            }
+            if t["id"] in category_overrides:
+                trait_entry["category"] = category_overrides[t["id"]]
+            hero["traits"].append(trait_entry)
             if not args.no_images:
                 time.sleep(0.12)
         heroes.append(hero)

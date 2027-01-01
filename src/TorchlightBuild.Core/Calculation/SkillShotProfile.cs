@@ -31,7 +31,8 @@ public sealed record SkillShotProfile(
     double SubsequentDamageFactor,
     double EffectiveHitFactor,
     string DecaySource,
-    string FormulaHint)
+    string FormulaHint,
+    bool CanHitSameEnemy = true)
 {
     /// <summary>非投射物技能或未选择技能时的空快照：有效命中倍率恒为 1。</summary>
     public static SkillShotProfile None { get; } = new(
@@ -68,6 +69,16 @@ public static class SkillShotProfileResolver
         @"(?<sign>[+-])\s*(?<n>\d+(?:\.\d+)?)\s*%\s*(?:霰弹效应中后续效果的基础伤害系数|霰弹效应中后续投射物的基础伤害系数)",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
+    /// <summary>「可以命中同一个敌人 / 可以击中同一个敌人」（第四批，同名共用：允许同一次释放的多个投射物（爆炸 / 斩击 / 射线 / 尖刺）命中同一目标）。</summary>
+    private static readonly Regex CanHitSameEnemyRegex = new(
+        @"可以(?:命中|击中)同一个敌人",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    /// <summary>「无法命中同一个敌人」（第四批，同名共用：同一次释放的投射物无法命中同一目标，所有投射物模式仍按 1 个投射物计）。</summary>
+    private static readonly Regex CannotHitSameEnemyRegex = new(
+        @"无法命中同一个敌人",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
     /// <summary>
     /// 解析投射物技能的霰弹快照。
     /// <paramref name="actualProjectileCount"/> 为计算页「投射物数量」行给出的实际数量
@@ -90,6 +101,26 @@ public static class SkillShotProfileResolver
         double? decay = null;
         string? decaySource = null;
         string skillText = selectedSkill.TextAt(selectedSkillLevel);
+
+        // 同目标命中规则（第四批，同名共用）：技能文本声明「无法命中同一个敌人」时，同一次释放的多个投射物不会同时命中同一目标，
+        // 所有投射物模式的有效命中倍率按 1 计；声明「可以命中 / 击中同一个敌人」时允许霰弹衰减折算（默认口径）。
+        bool canHitSameEnemy = true;
+        string sameTargetLine = string.Empty;
+        foreach (string rawLine in skillText.Split('\n'))
+        {
+            string candidate = rawLine.Trim();
+            if (CannotHitSameEnemyRegex.IsMatch(candidate))
+            {
+                canHitSameEnemy = false;
+                sameTargetLine = candidate;
+                break;
+            }
+
+            if (sameTargetLine.Length == 0 && CanHitSameEnemyRegex.IsMatch(candidate))
+            {
+                sameTargetLine = candidate;
+            }
+        }
         if (TryParseDecay(skillText, out double skillDecay, out string skillLine))
         {
             decay = skillDecay;
@@ -125,7 +156,7 @@ public static class SkillShotProfileResolver
         bool isDefault = decay is null;
         double decayPercent = Math.Clamp((decay ?? DefaultDecayPercent) + adjust, 0, 100);
         double subsequent = Math.Clamp(1 - decayPercent / 100.0, 0, 1);
-        double effective = mode == SkillHitMode.AllProjectiles && count > 1
+        double effective = mode == SkillHitMode.AllProjectiles && count > 1 && canHitSameEnemy
             ? 1 + (count - 1) * subsequent
             : 1;
 
@@ -138,19 +169,31 @@ public static class SkillShotProfileResolver
                 + $"辅助系数调整 {adjust:+0;-0;0} 个百分点（{string.Join("、", adjustSources)}）";
         }
 
+        if (sameTargetLine.Length > 0)
+        {
+            sourceText += (string.IsNullOrEmpty(sourceText) ? string.Empty : "；")
+                + (canHitSameEnemy
+                    ? $"技能声明「{sameTargetLine}」→ 同一次释放的多个投射物可命中同一敌人，允许按霰弹衰减折算"
+                    : $"技能声明「{sameTargetLine}」→ 同一次释放的投射物无法命中同一个敌人，所有投射物模式按仅 1 个投射物命中同一目标计");
+        }
+
         string formulaHint =
             "霰弹衰减：同一次释放下第 1 个投射物造成 100% 伤害，第 2、3、4… 个投射物各造成 (100 − 衰减系数)% 伤害（固定比例，不逐次累乘）。"
             + "技能或辅助技能有明确衰减声明时按声明值，否则投射物技能默认衰减 70%（后续每发 30% 伤害）；"
+            + "技能声明「无法命中同一个敌人」时同一次释放的投射物不会同时命中同一目标，所有投射物模式有效命中倍率按 1 计。"
             + "多次击中次数为默认 1，投射物数量直接取计算页「投射物数量」行的实际数量。"
             + $" 当前：{selectedSkill.Name}（Lv.{selectedSkillLevel}）、{modeLabel(mode)}、实际投射物 {FormatNum(count)}、衰减 {FormatNum(decayPercent)}%"
             + $"（后续每发 {FormatNum(subsequent * 100)}%）、有效命中倍率 {FormatNum(effective)}。"
             + (mode == SkillHitMode.AllProjectiles && count <= 1
                 ? " 当前实际投射物数量为 1，所有投射物模式与 1 个投射物结果相同。"
                 : string.Empty)
+            + (!canHitSameEnemy && mode == SkillHitMode.AllProjectiles
+                ? " 该技能投射物无法命中同一个敌人，所有投射物模式按仅 1 个投射物命中同一目标计（有效命中倍率 = 1）。"
+                : string.Empty)
             + $" 来源：{sourceText}";
 
         return new SkillShotProfile(
-            true, mode, count, decayPercent, subsequent, effective, sourceText, formulaHint);
+            true, mode, count, decayPercent, subsequent, effective, sourceText, formulaHint, canHitSameEnemy);
     }
 
     private static bool TryParseDecay(string text, out double decay, out string line)

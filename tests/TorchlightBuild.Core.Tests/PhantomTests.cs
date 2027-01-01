@@ -181,9 +181,10 @@ public class PhantomTests
         Assert.Contains("影袭幻影", boosted.Dps.FormulaHint);
         Assert.Contains("同目标等效命中", boosted.Dps.FormulaHint);
 
-        // 非影袭技能（跃击）带相同词缀不获得幻影收益
-        CalculatorComputationResult leapPlain = Compute(LeapAttack, BuildAffixList.Empty);
-        CalculatorComputationResult leapWithList = Compute(LeapAttack, phantomList);
+        // 非影袭技能（灰烬之锤）带相同词缀不获得幻影收益
+        Skill nonPhantom = SkillDatabase.Default.Find("Hammer_of_Ash")!;
+        CalculatorComputationResult leapPlain = Compute(nonPhantom, BuildAffixList.Empty);
+        CalculatorComputationResult leapWithList = Compute(nonPhantom, phantomList);
         Assert.False(leapWithList.Dps!.Phantom!.IsPhantomSkill);
         Assert.Equal(1.0, leapWithList.Dps.Phantom.SingleTargetFactor, 9);
         Assert.Equal(leapPlain.Dps!.TotalDps, leapWithList.Dps.TotalDps, 6);

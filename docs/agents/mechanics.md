@@ -847,7 +847,7 @@
 
 ## 53. 计算模式白名单：直击 / 持续 / 召唤物（T-02，2026-12-30）
 
-- **枚举与规则**：`src/TorchlightBuild.Core/Calculation/SkillCalcModeRules.cs` —— `DamageCalcMode { Hit = 0, Dot = 1, Summon = 2 }`；`DotOnlySkillIds` 精确 9 个（`Shadow_Swamp` 暗影之沼、`Path_of_Flames` 烈焰之径、`Mind_Control` 摄念夺识、`Flame_Jet` 烈焰释放、`Frost_Terra` 寒霜地面、`Wilting_Beam` 枯萎射线、`Black_Hole` 黑洞、`Voltaic_Ripple` 电光涟漪、`Thornfield` 荆棘之域）；`SummonOnlySkillIds` 精确 8 个（`Summon_Machine_Guard`、`Summon_Spider_Tank`、`Summon_Grim_Phantom`、`Summon_Fire_Magus`、`Summon_Thunder_Magus`、`Summon_Frost_Magus`、`Summon_Rock_Magus`、`Summon_Erosion_Magus`）。API：`AllowedModes(Skill?)`（持续专属 → `[Dot]`；召唤专属 → `[Summon]`；其余含 null / 未知技能 → `[Hit, Dot]`）、`DefaultMode`（Dot / Summon / Hit）、`IsAllowed`、`IsDotOnly`、`IsSummonOnly`。**禁止按技能 tag / 描述文本推断模式**（如 `Summon_Machine_Guard` 带「持续」tag 仍只能选「召唤物」）。
+- **枚举与规则**：`src/TorchlightBuild.Core/Calculation/SkillCalcModeRules.cs` —— `DamageCalcMode { Hit = 0, Dot = 1, Summon = 2 }`；`DotOnlySkillIds` 精确 10 个（`Shadow_Swamp` 暗影之沼、`Path_of_Flames` 烈焰之径、`Mind_Control` 摄念夺识、`Flame_Jet` 烈焰释放、`Frost_Terra` 寒霜地面、`Wilting_Beam` 枯萎射线、`Black_Hole` 黑洞、`Voltaic_Ripple` 电光涟漪、`Thornfield` 荆棘之域、`Pyromania` 纵火（第八批 2027-01-01 按持续技能处理新增））；`SummonOnlySkillIds` 精确 8 个（`Summon_Machine_Guard`、`Summon_Spider_Tank`、`Summon_Grim_Phantom`、`Summon_Fire_Magus`、`Summon_Thunder_Magus`、`Summon_Frost_Magus`、`Summon_Rock_Magus`、`Summon_Erosion_Magus`）。API：`AllowedModes(Skill?)`（持续专属 → `[Dot]`；召唤专属 → `[Summon]`；其余含 null / 未知技能 → `[Hit, Dot]`）、`DefaultMode`（Dot / Summon / Hit）、`IsAllowed`、`IsDotOnly`、`IsSummonOnly`。**禁止按技能 tag / 描述文本推断模式**（如 `Summon_Machine_Guard` 带「持续」tag 仍只能选「召唤物」）。
 - **Core 透传**：`CalculatorComputationInput.CalcMode`（默认 `Hit`）；`CalculatorComputationResult.CalcMode` 回显；`BuildState.SelectedCalculatorSkillIsPassive` 记录所选为被动召唤技能（`DamageLuck` 等按主动 / 被动行取值）；`DotDamageCalculator` / `SummonDamageCalculator` 均按 `CalcMode` 门控（持续专属词缀仅 `Dot`，召唤物计算仅 `Summon`）。
 - **ViewModel / UI**：`CalculatorViewModel` 的 `AvailableCalcModes` / `CalcModeOptions` 随所选技能变化（`SkillCalcModeRules.AllowedModes`）；切换技能时若当前模式不合法回退 `DefaultMode`；手动选择非法值直接丢弃；`SelectedCalcMode` 变更写入计算输入并 `ScheduleRefresh`；`UpdateOutputGroupVisibility` 改用枚举比较；`_dotDpsStat` 仅 `Dot` 显示；持续分组 24 行、召唤物分组 9 行仅在各自模式出数，其余模式置 `--`。
 - **技能下拉**：`ResolveSkillSelection` 在原有主动槽基础上，追加被动技能栏中属于召唤白名单的技能（5 个 `kind = Passive` 的魔灵技能，`isPassive: true`、种类徽标「被动」）；其他被动技能不进入下拉。等级按 `SkillLevelResolver.Resolve`（含 `+N 召唤技能等级` / 标签等级词缀）显示。
@@ -1072,14 +1072,14 @@
 - **未实现清单同义统一**：`docs/未实现词缀清单.md` 与审计报告交叉核对，将上述同描述词缀统一为同一解析口径后重跑审计与 `gen_affix_status.py`：已实现 **5150** / 未实现 **222** / 无需实现 **274**（合计 5646；审计上下文 `p2-high-attributes`、`p2-aggravation-effect` 等，共 112 组）。其余未实现条目经核对为独立机制（战意 / 迷踪 / 永恒 / 侵蚀 / 收割 / 加剧值达到上限等当前未建模），非重复描述。
 - **测试**：新增 `NewStateAndAffixTests`（17 项：三状态公式 / 默认与上限、王权仅引导与樊笼仅冰冷及承伤接入、诅咒等级换算、狂猛战吼仅挥斩、烈焰充能、火焰渗透四系 -30%、智械淘汰、装备鞋子 / 灵药共享短语、地面持续时间与友军移速、闪避阈值暴击值、未拥有屏障护甲、法术迸发换算、技能范围→投射物速度→狂风与投射物速度→普通伤害、属性阈值附加点伤、暴击值和暴击伤害短语与格挡转换不重复、结界已封印护盾、苦痛纠缠诅咒源）；全量 **1241 项**测试通过，Release 构建 0 警告 0 错误。
 
-## 67. 计算页玩家菜单配置重构（2027-01-01）
+## 67. 计算页菜单配置重构（2027-01-01）
 
-- **配置基线**：`docs/计算页玩家菜单配置.md`（21 个菜单 / 172 个行位，含每行实现落点、同名行复用规则、新增行口径、未实现占位行与旧行移除展示清单）。后续调整菜单顺序、增删行或移动行，先改该文档再按文档实现 / 核对代码。
-- **菜单结构（`CalculatorViewModel` 构造函数）**：按文档顺序构建 21 组：核心(9) / 攻击(16) / 法术(16) / 持续(19) / 生存(17) / 生存状态(5) / 其他(11) / 法术迸发(3) / 纠缠(3) / 恶化(4) / 连续攻击(5) / 伤害异常(10) / 地面(3) / 投射物(5) / 战吼(3) / 光环&魔灵(4) / 灵药(3) / 冰结&麻痹(4) / 召唤物(13) / 魔灵(6) / 免疫(13)。
+- **配置基线**：`docs/计算页设计.md`（21 个菜单 / 173 个行位，含每行实现落点、同名行复用规则、新增行口径、未实现占位行与旧行移除展示清单）。后续调整菜单顺序、增删行或移动行，先改该文档再按文档实现 / 核对代码。
+- **菜单结构（`CalculatorViewModel` 构造函数）**：按文档顺序构建 21 组：核心(9) / 攻击(16) / 法术(16) / 持续(19) / 生存(17) / 生存状态(5) / 其他(11) / 法术迸发(3) / 纠缠(3) / 恶化(4) / 连续攻击(5) / 伤害异常(10) / 地面(3) / 投射物(6，第五批新增「射线条数」) / 战吼(3) / 光环&魔灵(4) / 灵药(3) / 冰结&麻痹(4) / 召唤物(13) / 魔灵(6) / 免疫(13)。
 - **同名行**：伤害加成 / 额外伤害加成（攻击、法术、持续）、双倍几率（攻击、法术）、护甲穿透 / 抗性穿透（攻击、法术）、投射物速度（其他、投射物）、魔灵数量上限 / 魔灵之源效果（光环&魔灵、魔灵）等跨菜单共用同一 VM 实例；攻击与法术的「基础五系伤害、基础暴击值、暴击率、暴击伤害」按菜单口径各自独立（基础点伤分别为攻击公式 / 法术公式，暴击分别为 Attack / Spell 行）。持续菜单「怪物抗性穿透」与攻击 / 法术「抗性穿透」同数据源但不同名（独立 VM 映射同一 `ResistancePenetration` 行）。
 - **改名**：秒伤→每秒击中伤害；持续秒伤→持续伤害秒伤；承伤→玩家承伤；减伤→额外减伤；伤害优先抵扣魔力→伤害抵扣魔力；生命/魔力/护盾每秒回复→生命回复/魔力回复/护盾回复；魔灵最大数量上限→魔灵数量上限；持续五系点伤→持续伤害、基础创伤/点燃/凋零点伤→基础创伤/点燃/凋零伤害（行值只显示基础点伤，不乘层数上限）；基础每秒收割时间→基础每秒收割；伤害异常概率 / 层数上限 / 持续时间三组行名统一为点燃 / 创伤 / 凋零，通用持续时间为异常状态（明细 tooltip 区分概率 / 层数上限 / 持续时间）。
 - **新增行（`CalcAffixStatRow` 21 个专项行 + `IsSpecialStatRow`）**：
-  - 每次击中伤害（`HitDamage`）：`DpsResult.TotalDps ÷ Speed`，未选技能、速度 ≤ 0 或召唤物模式显示 `--`。
+  - 每次击中伤害（`HitDamage`）：基础点伤 × 全部每击适配倍率（`DpsResult.HitDamage`，含暴击期望、霰弹有效命中倍率、承伤、额外乘区、连续攻击伤害递增等；不含每秒频率与恶化秒伤），未选技能或召唤物模式显示 `--`；每秒击中伤害（`TotalDps`）= 每次击中伤害 × 每秒频率（`DpsResult.FrequencyPerSecond` = 速度 × 连续攻击频率倍率，即平均每轮攻击次数 ×（1 + 连续攻击攻速%））；连续攻击改为拆分为每击倍率（`AverageCountFactor`）/ 频率倍率（`DamageMultiplier ÷ AverageCountFactor`）分别注入 `DpsCalculator`（`multistrikeHitFactor` / `multistrikeFrequencyFactor`）；恶化秒伤不再计入 `TotalDps`，单独列示。
   - 护甲穿透 / 抗性穿透：取 `MonsterMitigationResult.ArmorPenetrationPercent` / `ResistancePenetrationPercents[1..4]`（火/冰/电/腐）。
   - 攻击速度加成 / 额外攻击速度加成 / 攻击基础暴击值 / 法术基础暴击值：`AffixStatCalculator.BuildMenuDerivedRows` 从已结算的 AttackSpeed / AttackCritChance / SpellCritChance 行派生（专项行，由 `CalculatorComputation.AddMenuConfigRows` 并入 `combinedStats`；不进入 `AffixStatCalculator.Calculate` 的非专项行结果）。
   - 法术迸发层数上限 / 额外增伤、纠缠附身数量 / 数量最大上限 / 额外增伤、连续攻击 5 行、每层麻痹额外增伤、幻影数量：由 `CalculatorComputation.AddMenuConfigRows` 从 `SpellBurstResult` / `TangleSnapshot` + 纠缠同调 / `MultistrikeResult` / `ParalysisSnapshot` / `PhantomSnapshot` 填充；连续攻击 5 行在不可连续攻击技能时显示 `--`。
@@ -1093,8 +1093,8 @@
 > 经确认口径：连携 = 三段平均 / 仅终结（全中累加）；破击 = 面板倍率 / 消耗蓄能增益 + 满层全中；迸发 = 频率替代速度并去重（不再叠加旧「触发次数 × 层数 × 乘区」理论收益）；多标签技能合并为一个下拉、选项为各维度组合；法术模式适用于全部法术主动技能（117 个，增益计算模式不显示）。
 
 - **枚举与判定**（`Calculation/SkillModeRules.cs`）：`ComboSkillMode { Average, Finisher }`、`BreakSkillMode { Normal, Break }`、`SpellSkillMode { Normal, Tangle, Burst }`；`SkillModeRules.IsComboSkill`（标签含「连携」）、`IsBreakSkill`（「破击」）、`IsSpellSkill`（`Kind == Active && HasTag("法术")`，被动 / 辅助不适用）。`CalculatorComputationInput` 末尾新增 `ComboSkillMode / BreakSkillMode / SpellSkillMode`（默认 Average / Normal / Normal）。
-- **连携技能**（`ComboSkillResolver`）：按当前等级 `TextAt` 切「连携起手1 / 连携起手2 / 连携终结」三段：起手2「总共造成 N 次伤害」×N；终结「每消耗 1 点连携点，额外造成一次伤害，至多额外造成 M 次」按 1+M 次；「每消耗 1 点连携点，额外生成一个分身，上限 M 个」+「分身的霰弹效应衰减系数为 D%」按 1 + M × (1 − D%) 累加；「该技能 +N% 连携终结技增幅」×(1 + N%) 作用于终结段；固定点伤技能（如流焰炎蛇引「造成 403-672 法术物理伤害」）各段按 100% 计。平均 =(起手1+起手2+终结)/3，终结 = 终结段。解析值为「等效绝对倍率」，`CalculatorComputation` 换算为相对面板倍率的因子（等效倍率 ÷ 面板倍率，复用 `BasicFlatDamageCalculator.ParseMultiplier`）再乘入，不重复放大。
-  - Lv20 倍率表：碎月弧光斩 502 / 83×6=498 / 100×5×1.3=650 → 平均 550%、终结 650%；流焰炎蛇引 100 / 100 / 100×1.3 → 110%、130%；疾风裂地斩 407 / 407 / 407×1.3=529.1 → 447.7%、529.1%；分身灵爆斩 406 / 406 / 127×(1+4×0.3)×1.3=363.22 → 391.74%、363.22%。
+- **连携技能**（`ComboSkillResolver`）：按当前等级 `TextAt` 切「连携起手1 / 连携起手2 / 连携终结」三段：起手2「总共造成 N 次伤害」×N；终结「每消耗 1 点连携点，额外造成一次伤害，至多额外造成 M 次」按 min(连携点, M) 次；「每消耗 1 点连携点，额外生成一个分身，上限 M 个」+「分身的霰弹效应衰减系数为 D%」按 min(连携点, M) 个 × (1 − D%) 累加；连携终结技增幅（技能自带「该技能 +N% 连携终结技增幅」+ 词缀 / 辅助「调息」等外部增幅）按 ×（1 + 连携点数量 × 增幅% ÷ 100）作用于终结段（2027-01-01 连携说明更新：连携点取「连携」菜单「连携点」行，默认 2 点；旧口径按上限次数与 ×(1 + N%) 已替换，见第 83 节）；固定点伤技能（如流焰炎蛇引「造成 403-672 法术物理伤害」）各段按 100% 计。平均 =(起手1+起手2+终结)/3，终结 = 终结段。解析值为「等效绝对倍率」，`CalculatorComputation` 换算为相对面板倍率的因子（等效倍率 ÷ 面板倍率，复用 `BasicFlatDamageCalculator.ParseMultiplier`）再乘入，不重复放大。
+  - Lv20 倍率表（连携点 2 点、技能自带增幅 +30%）：碎月弧光斩 502 / 83×6=498 / 100×(1+2)×(1+2×0.3)=480 → 平均 493.33%、终结 480%；流焰炎蛇引 100 / 100 / 100×(1+2×0.3)=160 → 120%、160%；疾风裂地斩 407 / 407 / 407×1.6=651.2 → 488.4%、651.2%；分身灵爆斩 406 / 406 / 127×(1+2×0.3)×(1+2×0.3)=325.12 → 379.04%、325.12%。
 - **破击技能**（`BreakSkillResolver`，按技能 ID 解析当前等级文本，普通模式返回中性）：跃击 每次加成 +20% × 最多 20 次 = +400% 技能增伤（按普通增伤池加算，`DpsCalculator` 的 `skillModeNormalDamagePct`，贡献 CustomLabel「技能模式」）；灰烬之锤 (猛击 369 + 投射物 3 发按衰减 70% 590.4 + 爆炸 3×369) × (1+215%) = 6509.16%（因子 17.64）；寒霜破击 4 波叠乘 1+1.3+1.69+2.197 = 6.187；充能猛击 猛击 438×(1+5×70%) + 电场 10 跳×22 = 2191%（因子 2191/438）；野蛮冲锋 野蛮打击 570×(1+90%) = 1083%（因子 19）；震撼大地 227+1135 = 1362%（因子 6）。其余破击技能视为与普通相同。倍率因子乘入基础点伤面板倍率。
 - **法术技能模式**：
   - 普通：正常结算；不再因为装备「法术纠缠」（`Spell_Tangle`）辅助自动视为纠缠（旧逻辑删除）；不进入纠缠词条 / 纠缠加深 / 附身数量乘算 / 纠缠同调，也不计入迸发词缀。
@@ -1111,3 +1111,171 @@
 - **条件词缀判定口径**：祝福类复用 `BlessingSegmentEvaluator`（层数上限/阈值/每层放大/拥有即生效）；「已损生命/护盾回复」按 `RegainLostPoolRatio`（80%）折算；区间词缀统一取均值（召唤/持续伤害类）或上限（速度/冷缩类）；「每层任意祝福」计数 = 已勾选聚能 + 坚韧 + 灵动层数之和，超过上限层数截断；「每 1 点迷踪值」按 `BlurMaxPoints`（100）放大且需勾选迷踪状态。
 - **无需实现判定口径（`docs/词缀库/无需实现.json`，优先级最高）**：① 触发/替换技能（计算页不模拟触发技能）；② 事件触发（命中/击败/闪避/受击/消耗/濒危/叠层）；③ 非战斗（侵蚀、追忆槽位、资源数值）；④ 机制特效未建模；⑤ 「拥有 N 级技能」光环未接入；⑥ 计算页无对应指标；⑦ 技能栏位/槽位条件。**例外**：英雄限定追忆复苏 16 条留在未实现清单，不豁免也不实现。
 - **当前审计结果**：126 组上下文，已实现 5187 / 未实现 40 / 无需实现 419（合计 5646）；未实现 40 = 英雄限定 16 + 待后续 24。
+
+## 70. 基础伤害行显隐（2027-01-01）
+
+> 用户要求（原文）：「所有基础伤害相关行，如果基础伤害为 0，且存在同菜单下其他基础伤害不为 0. 则隐藏」。
+
+- **规则**（`Calculation/CalculatorBaseDamageRules.cs`）：同一菜单内的基础伤害相关行整组判定——组内存在至少一行基础伤害 ≠ 0（绝对值 > `1e-9`，与 `BasicFlatElementResult.HasValue` 一致）时，所有 0 值基础伤害行隐藏、非 0 行显示；组内全部为 0 或未选择技能 / 无结果时全部显示。`VisibleFlags(IReadOnlyList<double>)` 返回逐行显示标记，`IsRowVisible(value, hasNonZeroSibling)` 单行判定。
+- **适用范围（按菜单分组、组内互相判定）**：攻击 1–5 行（基础物理 / 火焰 / 冰霜 / 闪电 / 腐蚀伤害，取 `BasicFlatAttack` 五系 `FinalValue`）、法术 1–5 行（同左，取 `BasicFlatSpell`）、持续 1–8 行（物理 / 火焰 / 冰霜 / 闪电 / 腐蚀持续伤害 + 基础创伤 / 点燃 / 凋零伤害，取 `_statResults[DotPhysicalFlat ~ DotWitherFlat].ResultValue`）。召唤物「召唤物基础点伤」为菜单内唯一基础点伤行（无同组其他行，恒显示）；「每次 / 每秒击中伤害」为倍率结算后的最终伤害，不属于基础伤害行。
+- **App（`CalculatorViewModel`）**：`_attackGroup / _spellGroup / _dotGroup` 改为字段并保留完整行列表 `_attackGroupItems / _spellGroupItems / _dotGroupItems`，持续 8 行 VM 登记为 `_dotBaseFlatStats`（`DotBaseFlatRows` 对应行枚举）；新增 `ApplyBaseDamageRowVisibility()`、`ReadBasicFlatValues()`、`ApplyBaseDamageRowVisibilityToGroup()`（可见集合变化时才 `UpdateItems`，保留分组实例与折叠状态），在 `UpdateOutputGroupVisibility()` 中调用；根节点汇总按过滤后的行数统计。隐藏仅影响菜单列表展示，行 VM、计算逻辑与明细弹窗保留。
+- **文档**：`docs/计算页设计.md` 总则第 7 条、第二节「基础伤害行显隐（2027-01-01，行级规则）」、第三节图例下适用范围说明、第八节代码落点、第九节变更记录。
+- **测试与验证**：新增 `tests/TorchlightBuild.Core.Tests/CalculatorBaseDamageRulesTests.cs` 8 项；离屏 WPF 冒烟新增基础伤害行断言（法术直击仅显示基础冰霜伤害、攻击直击仅显示基础冰霜伤害、持续注入火焰点伤仅显示火焰持续伤害、全 0 时 8 行全显）；全量 **1313 项**测试通过，Debug / Release 0 警告 0 错误。
+
+## 71. 计算页百分比显示口径（2027-01-01）
+
+> 用户要求（原文）：「计算页所有百分比显示的时候都要和移动速度一样，去掉最基础的 100%」。
+
+- **规则**（`Calculation/CalculatorPercentDisplay.cs`）：展示时对结果含基础 100% 的百分比行统一换算为净百分比 `ResultValue − 100%`（不修改 `ResultValue` / `PercentTotal`，与移动速度「保留内部实际值、展示净百分比」口径一致）。
+- **适用行**：核心 · 技能范围（普通角色口径，基础 100%；召唤物模式合并行来自「召唤物技能范围」已是净增益，不二次扣减）；攻击 / 法术 · 暴击伤害与召唤物 · 召唤物暴击伤害（结果含基础 100%，基础暴击伤害 150% 显示为 50%）。
+- **不适用**：本身已按净增益计算的效果类行（基线 0%）、原始几率 / 抗性 / 减伤 / 比例行、倍率 / 加成类数值（召唤物技能倍率、每层麻痹额外增伤、法术迸发额外增伤等）；移动速度由 App 层单独格式化为「净百分比（米/秒）」。
+- **App（`CalculatorViewModel`）**：`ApplyResults` 回填 `LinkedCalcRowMap` 行值时调用 `CalculatorPercentDisplay.FormatValueText`；`ApplyStatAffixDetail` 明细结果卡同步显示净百分比并在副标题说明「结果 = 最终值 − 基础 100%」；对应行 tooltip 同步更新。
+- **文档**：`docs/计算页设计.md` 总则第 8 条、第二节「百分比显示口径（2027-01-01，去掉最基础的 100%）」、第三节对应行说明、第八节代码落点、第九节变更记录。
+- **测试与验证**：新增 `tests/TorchlightBuild.Core.Tests/CalculatorPercentDisplayTests.cs` 5 项；离屏 WPF 导出核对 6 个场景值；全量 **1318 项**测试通过，Debug / Release 构建 0 警告 0 错误。
+
+## 72. 暴击伤害数值显示调整（2027-01-01 追加）
+
+> 用户要求（原文）：「暴击伤害数值显示调整，暴击伤害基础显示为 150%」。
+
+- **调整**：第 71 节的「去掉最基础的 100%」规则从三行暴击伤害（攻击 / 法术「暴击伤害」、召唤物「召唤物暴击伤害」）上撤销——这三行恢复原始口径显示，基础暴击伤害 150% 显示为 `150%`，不扣基础 100%；`ResultValue` / `PercentTotal` 与计算逻辑不变。当前仅普通角色口径「技能范围」仍按 `ResultValue − 100%` 显示（召唤物模式合并行不二次扣减）。
+- **实现**：`Calculation/CalculatorPercentDisplay.cs` → `RemovesBaseHundred` 只判定 `SkillRange`（`BaseLabel == "基础技能范围"`）；`CalculatorViewModel` 同步三行 tooltip 与 `ApplyResults` / `ApplyStatAffixDetail` 注释。
+- **测试**：`tests/TorchlightBuild.Core.Tests/CalculatorPercentDisplayTests.cs` 用例改为 `CritDamageRows_KeepRawDisplay_BaseIs150Percent`；全量 **1318 项**通过。
+- **文档**：`docs/计算页设计.md` 总则第 8 条、第二节「百分比显示口径」、第三节行说明、第八节代码落点、第九节变更记录。
+
+
+## 73. 技能自带词缀（2027-01-01 首批，22 个主动技能）
+
+> 用户要求（原文）：「读 D://TorchlightBuild 项目，开始实现未实现技能库文档里的技能词缀。计算页计算的时候要代入选的技能自带的词缀效果」。
+
+- **解析器**：`Calculation/SkillInnateAffixResolver.cs`。仅 `SkillKind.Active`，按 `skill.TextAt(level)` 逐行 trim 后整行匹配（不跨行、不取子串），返回 `SkillInnateAffixResult`（`Entries` 为 `(SkillInnateEffect, StatAffixContribution)` 列表；`Sum(effect)` 为百分点合计、`Factor(effect)` 为 `Π max(0, 1 + v/100)`）。带条件 / 触发前提的行不匹配；`Precise_*_Focus` 等被动即使文本含「该技能额外 +4% 伤害」也不解析（非主动）。
+- **支持行**：`该技能[额外] ±N% 攻击速度 / 施法速度`；`该技能额外 ±N% 冷却回复速度`；`该技能[额外] ±N% 伤害`；`该技能[额外] ±N% 持续时间`；`该技能 ±N% 技能范围`；`该技能[额外] ±N% 创伤 / 点燃 / 凋零伤害`；`该技能 ±N% 创伤 / 点燃 / 凋零几率`（尾注仅接受「，且附加 X - Y 基础 Z 伤害」且异常类型一致）；`该技能附加 X - Y 基础 创伤 / 点燃 / 凋零伤害`（均值）；`对移动速度加成的 N% 同样作用于该技能的额外攻击速度，至多额外 +M% 攻击速度`；斩击几率不在解析器内，由 `AdditionalStatCalculator` 按 `selectedSkillText` 匹配 `该技能 ±N% 斩击几率`。
+- **代入**：`CalculatorComputation` 解析一次 `skillInnate` 透传给 `AffixStatCalculator`（攻速 / 施展速度 / 冷却回复 / `DamageBonus` / `ExtraDamageBonus` / `SkillRange` / `SkillEffectDuration` 合成贡献；`AttackSpeed` 行结算前按 `MoveSpeed` 行总加成换算额外攻速并封顶）、`DpsCalculator`（额外伤害独立乘区 + 明细贡献）、`DotDamageCalculator`（异常附加点伤 / 异常几率（仅角色侧）/ 对应异常持续池额外伤害，仅持续模式生效）、`AdditionalStatCalculator`（斩击几率）。`ExtraDamageBonus` 行的合成贡献只用于展示与持续侧 `extraDamageFactor`，直击侧由 `DpsCalculator` 逐元素乘入，避免与 `ComputeExtraDamageByElement` 重复。
+- **覆盖**：22 个主动技能（跃击 / 旋风斩 / 闪现 / 火箭跳 / 充能猛击 / 双重突刺 / 凋零刺击 / 侵蚀弹 / 燃烧射击 / 不竭弹雨 / 野蛮冲锋 / 集中上膛 / 瞬闪弓 / 迅影奔袭 / 螺旋击 / 陷落之罪 / 不祥 + 旋风斩 / 专注斩 / 暴走巨刃 / 烈焰斩 / 冰凌斩 / 月华斩 斩击几率）；`tools/gen_unimplemented_skills_md.py` 的 `IMPLEMENTED_SELF_AFFIX` 与 `docs/未实现技能库.MD` 同步标注。
+- **测试**：`tests/TorchlightBuild.Core.Tests/SkillInnateAffixTests.cs` 21 项；全量 **1339 项**测试通过，Debug 构建 0 警告 0 错误。
+- **文档**：`docs/计算页设计.md` 第二节「技能自带词缀」/ 第八节 / 第九节；`AGENTS.md` 第 27 节；`docs/功能现状.md`；`docs/当前进度.md`。
+
+
+## 74. 位移技能不计算 DPS；防护 / 诅咒 / 激发复核（2027-01-01）
+
+- **位移技能（带「位移」标签，11 个）**：`Calculation/SkillCalcModeRules.cs` 新增 `MovementTag` / `IsMovementSkill` / `IsMovementSkillById`；`DpsCalculator` 新增 `NoDpsForMovement(skill, hint)`（`HasSkill=false`、`TotalDps=0`、`EmptyHint` 含「位移」）；`CalculatorComputation.Compute` 对位移技能直接返回该占位结果，技能自带词缀仍进属性行；`CalculatorViewModel` 计算页 `--` 与位移专用提示。`Speed_Phantom`（激发 + 位移）AllowedModes 仍为「增益」。
+- **防护技能**：`Items/BuildAffixList.cs` 的 `BuildSkillGroups` 增加 pass 3（徽标「防护」），`EffectiveAffixExporter.alreadyInGlobalList` 同步；`AffixStatCalculator.MatchExtraDamageBonus` 过滤 `label` 含「受到」的项 → 减伤只进 `DamageReduction / HitDamageReduction / DotDamageReduction`，不进 `ExtraDamageBonus`。
+- **诅咒技能**：`Calculation/CurseDamageResolver.cs` 的 `CurseDamageTakenResult` 按类型分乘区（通用 / 击中 / 物理 / 火焰 / 冰冷 / 闪电 / 腐蚀 / 持续），`ApplyFactor` 支持复合标签；`DpsCalculator` 逐元素取 `Physical/Fire/Cold/Lightning/Erosion + Hit` 因子，`DotDamageCalculator.Calculate(..., curseDotTakenFactor)` 仅在 `CalcMode == Dot` 时乘入持续秒伤；`AilmentChanceCalculator.CurseSkillChancePattern` 解析「被诅咒的敌人被击中时 +N% 几率创伤 / 被点燃 / 凋零」。
+- **激发技能**：维持既有机制（技能页「激发」分组 → 词缀列表 → 属性行 / 额外伤害乘区），未改变口径。
+- **测试**：`tests/TorchlightBuild.Core.Tests/SkillLibraryAuditTests.cs` 40 项；全量 **1379 项**通过，Debug 构建 0 警告 0 错误。
+- **文档**：`AGENTS.md` 第 28 节；`docs/计算页设计.md`；`docs/功能现状.md`；`docs/当前进度.md`；`docs/未实现技能库.MD`（重生成）。
+
+
+## 75. 创想鬼才：大特性 / 小特性分组（2027-01-01）
+
+- **规则**：创想鬼才（逃脱者 宾，`Creative_Genius`）的 12 个可选特性分为大特性与小特性，**同等级大特性可选 1 个、同等级小特性可选 1 个**（互不排斥，可同时生效）：
+  - 大特性（4）：45 灵感狂潮；60 思维领域 / 危机创造；75 思想风暴。
+  - 小特性（8）：45 超音速协议 / 超防护模组；60 妙手巧得定律 / 妙想熵增法则 / 妙想自动程式；75 多元耦合方程 / 超载共鸣猜想 / 应急灵感投递。
+- **分组**：`Hero.ChoiceGroups` 按 `(RequiredLevel, Category)` 分组，创想鬼才形成 45/60/75 × 大/小共 6 组；每组内同组互斥替换。大 / 小特性等级仍由对应需求等级追忆决定（45 本源 / 60 守己 / 75 奋进，同等级两组共用同一追忆）。唯一候选组（45 灵感狂潮、75 思想风暴）自动选中且不可取消；其余多候选组默认选第一个。
+- **容量**：非树状 `PointsTotal` = 已由追忆激活的分组数（创想鬼才全追忆 = 6，仅本源 = 2，本源 + 守己 = 4）；界面「已激活 X / 7」= 基础特性 1 + 6 组。
+- **数据变更**：12 个特性写入 `category: major / minor`；原 75 级「灵光跃迁」（820032）不在清单内已移除（旧 BD 中的该 id 导入时忽略）。
+- **验证**：`HeroTraitSelectionTests` 5 项（分类分组、选点替换、追忆 / 等级门槛、导出导入往返）；`tools/.cache/trait_category_smoke` 离屏冒烟 45 项通过；全量 1383 项测试通过。
+
+
+## 76. 技能自带词缀第三批：同名词缀共用实现（2027-01-01）
+
+- **解析器**：`SkillInnateAffixResolver.Resolve(Skill? skill, int level, double extraGuideStacks = 0)`，仅 `SkillKind.Active`，整行 `Trim()` 匹配；行预筛条件扩展为「含『该技能』、以『对移动速度加成的』开头、以『每』开头」。新增整行正则与枚举：
+  - `ProjectileStackRegex`：`^该技能\s*[+＋]\s*(?<n>\d+)\s*(?<kind>穿透次数|弹射次数)\s*[。；;]?\s*$` → `ProjectilePenetration` / `ProjectileBounce`（`Flat`，`AffixName` 为「穿透次数」/「弹射次数」）。
+  - `PermanentPenetrationRegex`：`^该技能发射的投射物永久穿透\s*[。；;]?\s*$` → `PermanentPenetration`（`Flat`，值 0，`AffixName` 与 `CustomLabel` 均为「永久穿透」）。
+  - `ChannelMoveSpeedRegex`：`^该技能引导时\s*[，,]\s*(?<sign>[+-])?\s*(?<num>\d+(?:\.\d+)?)\s*%\s*移动速度\s*$` → `ChannelMoveSpeed`（`Percent`，-30）。
+  - `ExtraGuideStackDamageRegex`：`^每\s*[+＋]\s*(?<step>\d+)\s*额外引导层数上限\s*[，,]\s*该技能额外\s*(?<sign>[+-])?\s*(?<num>\d+(?:\.\d+)?)\s*%\s*伤害\s*$` → 按 `extraGuideStacks` 折算 `steps = floor(extra / step + 1e-9)`、`total = steps × perStep`，生成 `ExtraDamage` 条目（`CustomLabel = "额外引导层数上限"`）；为 0 不生成。
+  - `MakeEntry(effect, skill, level, affixName, line, kind, value, customLabel = "技能自带")`。
+- **额外引导层数来源**：`AdditionalStatCalculator.CalculateGuideLayerUpperBonus(BuildAffixList list)` —— 复用 `CollectFlatRange(item, GuideUpperRegex, contribs, "引导层数上限", prefilter: "引导")` 汇总词缀列表 `+N 引导层数上限`；`CalculatorComputation` 调用 `Resolve(input.SelectedSkill, selectedSkillLevel, extraGuideStacks)`。`AdditionalStatCalculator` 的「引导层数上限」行基础值 = 技能 `引导层数最多 N 层` 否则 5，加词缀合计。
+- **属性行注入（`AffixStatCalculator`）**：
+  - `ProjectilePenetration` 行：`CalcProjectileStackCountRow(..., additional: innate.ContributionsOf(ProjectilePenetration, PermanentPenetration))`；通用词缀 `ProjectilePenetrationRegex` 汇总后加 `additional`；`sum` 为穿透次数合计，`PermanentPenetrationLabel` 命中时 `ValueText = "永久穿透"`、`ResultValue = sum`。
+  - `ProjectileBounce` 行：同理注入 `ContributionsOf(ProjectileBounce)`。
+  - `MoveSpeed` 行：注入 `ContributionsOf(ChannelMoveSpeed)`，与 `+N% 移动速度` 同池加算（普通百分比 + 基础 100% 后相乘，基础 6.5）。
+- **乘区作用**：`ExtraDamage` 条目由 `AffixStatCalculator` 写入 `ExtraDamageBonus` 行（`ExtraFactor`），`DpsCalculator` 逐元素相乘，`DotDamageCalculator` 直接读 `ExtraDamageBonus` 行的 `ExtraFactor`，故直击与持续均 ×(1 + total/100)。
+- **测试**：`SkillInnateSharedAffixTests` 32 项；全量 1414 项通过。
+
+
+## 77. 技能自带词缀第四批：地面蓄能 / 同目标命中（2027-01-01）
+
+- **地面蓄能每层增伤**：`SkillInnateAffixResolver.Resolve(skill, level, extraGuideStacks = 0, groundChargePerStackOverridePercent = 0)`：
+  - `GroundChargeExtraDamageRegex`：`^每消耗\s*(?<step>\d+)\s*(?:层\s*)?地面蓄能\s*[，,]\s*该次技能额外\s*(?<sign>[+-])?\s*(?<num>\d+(?:\.\d+)?)\s*%\s*伤害\s*$`（覆盖无 + 号文本）；
+  - `GroundChargeTakenDamageRegex`：`^每消耗\s*(?<step>\d+)\s*(?:层\s*)?地面蓄能\s*[，,]\s*地面内的敌人额外\s*(?<sign>[+-])?\s*(?<num>\d+(?:\.\d+)?)\s*%\s*受到(?:的)?该技能伤害\s*$`；
+  - 命中后每层数值取覆盖值（>0）否则取文本解析值，生成 `SkillInnateEffect.ExtraDamage` 条目：`AffixName` 为 `地面蓄能`（覆盖时 `地面蓄能（特性提高）`）、`CustomLabel = "地面蓄能"`、`Kind = Extra`、`Value = 每层%`（按每次释放消耗 1 层、满层常驻，不乘层数上限）；`Text` 保留原技能行。
+- **特性覆盖**：`HeroTraitEffectBuilder.Build` 扫描所有生效特性行，匹配 `地面技能每消耗\s*1\s*地面蓄能提供的伤害加成提高至\s*(?<n>\d+(?:\.\d+)?)\s*%` → `HeroTraitEffects.GroundChargePerStackPercent`（仅「与深海共舞」基础特性 Lv.5 人造月亮行存在时为 32，其余为 null）；`CalculatorComputation` 将 `traitEffects.GroundChargePerStackPercent ?? 0` 传入 `SkillInnateAffixResolver.Resolve`。`ExtraDamage` 条目经既有通道进入 `ExtraDamageBonus` 行（`ExtraFactor` 逐条相乘），`DpsCalculator` 以 `innate.Factor(ExtraDamage)` 乘入全部元素，`DotDamageCalculator` 读取 `ExtraDamageBonus` 行的额外乘区，直击与持续同时 ×1.26（或 ×1.32）。
+- **计算页行**：`CalculatorComputation.AddMenuConfigRows` 中「地面 · 每层蓄能额外伤害」（`CalcAffixStatRow.GroundChargePerStackExtra`）不再占位：从 `stats[ExtraDamageBonus].Contributions` 过滤 `CustomLabel == "地面蓄能"` 求和得每层%，行值 `+N%`，明细四卡（每层额外伤害 / 每次释放消耗层数 1 层 / 额外乘区 ×1.NN / 结果），无描述时 `--` 且无贡献条目。
+- **地面蓄能层数基础值**：`AdditionalStatCalculator.Calculate` 从 `selectedSkillText` 逐行匹配 `^该技能的地面蓄能层数上限为\s*(?<n>\d+)\s*$` → `skillGroundChargeStackCap`；`BuildGroundChargeStackCapRow(contributions, skillBaseStacks)` 基础层数 = 技能描述值（否则 `GameConstants.BaseGroundChargeStacks = 1`），最终 = 基础 + Σ「+N 地面蓄能层数上限」，基础卡文案注明「技能描述」来源。
+- **同目标命中规则**：`SkillShotProfile` 新增可选位置参数 `bool CanHitSameEnemy = true`。`SkillShotProfileResolver.Resolve` 逐行扫描技能文本：命中 `无法命中同一个敌人` → `canHitSameEnemy = false`；否则命中 `可以(?:命中|击中)同一个敌人` → 记录声明行（允许同目标，保持 true）；`EffectiveHitFactor = (Mode == AllProjectiles && count > 1 && canHitSameEnemy) ? 1 + (count - 1) * subsequent : 1`；`DecaySource` 追加「技能声明『…』→ 无法命中…按仅 1 个投射物命中同一目标计 / 可命中同一敌人允许按霰弹衰减折算」；`FormulaHint` 同步说明。未声明规则的投射物技能保持原口径。
+- **测试**：`SkillInnateGroundChargeTests` 25 项、`SameTargetHitRuleTests` 10 项；全量 1449 项通过。
+
+
+## 78. 技能自带词缀第四批补充：满层地面蓄能 / 特性引导层数 / 标签过滤（2027-01-01）
+
+- **解析器**：`SkillInnateAffixResolver.Resolve(Skill? skill, int level, double extraGuideStacks = 0, double groundChargePerStackOverridePercent = 0, double groundChargeStacks = 1)`：
+  - 地面蓄能普通 / 侵蚀弹变体：`perLayer = override>0 ? override : 每层%`，`total = perLayer × max(1, groundChargeStacks)` → `ExtraDamage`（`CustomLabel = 地面蓄能`）。
+  - 暗影之沼：`GroundChargeDotExtraDamageRegex = ^每消耗\s*(?<step>\d+)\s*(?:层\s*)?地面蓄能\s*[，,].*?额外\s*(?<sign>[+-])?\s*(?<num>\d+(?:\.\d+)?)\s*%\s*持续伤害\s*[（(]\s*不对异常伤害生效\s*[）)]\s*$` → `DotExtraDamage`（`CustomLabel = 地面蓄能·持续伤害`，`AffixName = 地面蓄能持续伤害`，同样 `perLayer × 满层` 且受 32% 覆盖）。
+- **满层来源**：`AdditionalStatCalculator.CalculateGroundChargeStacks(list, selectedSkillText, blessings, traitEffects)` = 技能文本 `该技能的地面蓄能层数上限为 N`（默认 1） + Σ `GroundChargeStackCapRegex` 贡献（`MaterializeSegments`，含天赋点数放大）；`CalculatorComputation` 在 `Resolve` 前求值并传入；`AddMenuConfigRows` 从 `target[GroundChargeStackCap]` 取层数展示每层%、满层层数、乘区 `×(1 + 合计% ÷ 100)`。
+- **持续伤害乘区**：`DotDamageCalculator` 计算 `innateDotExtraFactor = dotAffixesActive ? skillInnate.Factor(DotExtraDamage) : 1`，仅乘入 `weightedFlat` 的 `elementFlat[i]` 项（技能自身元素持续池），不乘入 `anomalyPool[i]` 项（异常伤害）；并在 `ContinuousDps` 的说明中追加「技能自带地面蓄能持续伤害额外乘区 ×N（仅作用于该技能自身持续伤害池，不作用于异常伤害）」。
+- **引导层数上限**：`HeroTraitEffectBuilder.Build` 扫描生效特性行，整行匹配 `GuideLayerUpperTraitRegex = ^(?:(?<sign1>[+-])?\s*(?<n1>\d+(?:\.\d+)?)\s*引导(?:层数)?上限|引导(?:层数)?上限\s*[：:]?\s*(?<sign2>[+-])?\s*(?<n2>\d+(?:\.\d+)?))\s*[。；;]?$`（跳过以「每」开头的条件行）→ `HeroTraitEffects.GuideLayerUpperExtra`（`Flat`、`CustomLabel = 引导层数上限`）；`AdditionalStatCalculator.Calculate` 将其并入 `guideUpper` 贡献（行总值 = 技能基础 + 词缀 + 特性）；`CalculateGuideLayerUpperBonus(list, blessings, traitEffects)` = 词缀增量 + 特性增量（不含基础），`CalculatorComputation` 传给 `Resolve` 作为 `extraGuideStacks`，解析器仍按 `floor(extra / step) × perStep` 单一额外乘区（不叠乘）。
+- **激发标签限定过滤**：`SkillTagLineFilter.IsApplicable(line, selectedSkill)` —— `QualifiedRegex` 匹配由一个或多个标签词（投射物 / 近战 / 远程 / 射线 / 法术 / 攻击 / 召唤 / 哨卫 / 持续 / 引导 / 连锁 / 范围 / 挥斩 / 破击 / 战吼 / 灵药 / 地面 / 位移 / 智械 / 影袭 / 轰炸 / 坠落 / 连携 / 抛射 / 直射 / 终极 / 强化 / 基础）连写或「和 / 与 / 及 / 、」分隔并以「技能」结尾的短语，排除前面为 非 / 其他 / 所有 / 每个 / 该；限定词后必须紧跟 `额外 / 的 / +-＋ / 数字 / 括号` 才生效；组内标签全部命中（`HasTag`，终极→终极技能 / 强化→强化技能 / 基础→基础技能）任一组成立即适用。`BuildAffixListBuilder.BuildSkillGroups` 取所选主技能 `state.Skills.GetSkill(false, 0)`，仅对 pass 0（激发）行调用，不适用时 `IncludeInCalculation: false`（保留展示）。
+- **测试**：`SkillTagLineFilterTests`（新）、`SkillInnateGroundChargeTests`、`SkillInnateSharedAffixTests`、`SameTargetHitRuleTests`；全量 1472 项通过。
+
+
+## 79. 技能自带词缀第五批：机制说明行 + 按行值换算的额外伤害 + 「射线条数」行（2027-01-01）
+
+- **解析器**（`SkillInnateAffixResolver`）：
+  - `SkillInnateEffect` 新增 `MechanicNote`、`ExtraDamagePerAttackSpeed`、`ExtraDamagePerProjectileCount`、`ExtraDamagePerPenetration`、`ExtraDamagePerRayCount`。
+  - 机制说明整行正则（命中 → `MakeEntry(MechanicNote, …, "机制说明", line, Flat, 0, "机制说明")`，数值恒 0，不进入任何属性行 / 乘区）：`GroundChargeGainRegex`（`该技能每 N 秒获得一层地面蓄能`）、`GroundCountCapRegex`（`该技能基础地面数量上限为 N`）、`GroundChargeNotFullRegex`（`该技能的地面蓄能未回满时，无法消耗地面蓄能`）、`GroundPieceLimitRegex`（`该技能只能生成 N 片地面`）、`DotNoSpreadRegex`（`该技能造成的持续伤害状态无法扩散（不含异常状态）`）、`SentryCapRegex`（`该技能基础哨卫数量上限为 N` / `该技能最多只能放置 N 个哨卫`）、`ChannelMoveAllowedRegex`（`该技能引导时可以移动` / `引导该技能时可以移动`）、`NoTriggerSupportRegex`（`该技能无法被触媒技能辅助`，可带句号）、`SharedCooldownRegex`（`该技能和部分位移技能共享冷却时间`，可带句号）、`RayCountImmunityRegex`（`该技能发射的射线不受射线条数加成影响` / `不受射线条数加成和折射次数加成影响` / `该技能的射线条数不受数量加成` / `该技能的射线数量不受射线条数影响`）。`Resolve` 行预筛补充「以 `不受射线条数加成` 开头」。
+  - 换算整行正则（命中 → `TryParseRowScaledDamage` 登记规则条目，`Kind = Extra`、`Value = 每单位百分点 = 每步% ÷ step`、`CustomLabel` 为规则标签）：`PerAttackSpeedDamageRegex`（`每 +1% 攻击速度，该技能额外 N% 伤害` → `ExtraDamagePerAttackSpeed` / `攻击速度换算增伤` / `每 +1% 攻击速度`）、`PerProjectileCountDamageRegex`（`该技能每 +1 投射物数量，额外 +N% 伤害` → `ExtraDamagePerProjectileCount` / `投射物数量换算增伤` / `每 +1 投射物数量`）、`PerPenetrationDamageRegex`（`该技能每 1 投射物穿透次数， 额外 +N% 伤害` → `ExtraDamagePerPenetration` / `穿透次数换算增伤` / `每 1 投射物穿透次数`）、`PerRayCountDamageRegex`（`每 1 射线条数，该技能额外 N% 伤害` → `ExtraDamagePerRayCount` / `射线条数换算增伤` / `每 1 射线条数`）。
+  - `SkillInnateAffixResult.Append(IReadOnlyList<SkillInnateEffectEntry> extra)`：`with { Entries = list }`，空列表返回原对象。`AppendRowScaledDamage(innate, stats, rayCount)`：无换算条目返回原对象；基数分别为 `stats[AttackSpeed].PercentTotal`（`Math.Max(0, …)`，不含额外乘区） / `Math.Max(1, stats[ProjectileCount].ActualValue ?? ResultValue)` / `Math.Max(0, stats[ProjectilePenetration].ResultValue)` / `Math.Max(1, rayCount)`；`total = 每单位% × 基数`，基数 ≤ 0 或 `total ≈ 0` 跳过；追加 `ExtraDamage` 条目（`Value = total`，`AffixName` 沿用换算名，`CustomLabel` 沿用规则标签，`Text = "{原行}（{行名} {基数}{单位} × 每单位 {perUnit}% = 额外 +{total}% 伤害）"`）。
+- **计算接入**（`CalculatorComputation.Compute`）：抽出局部函数 `CalculateStats(innate)`；首轮 `stats = CalculateStats(skillInnate)` 后调用 `AppendRowScaledDamage(skillInnate, stats, AdditionalStatCalculator.CalculateRayCount(list, selectedSkill.TextAt(selectedSkillLevel), blessings, traitEffects))`；若返回引用不同则 `skillInnate = rowScaledInnate; stats = CalculateStats(skillInnate);`（使 `ExtraDamageBonus` 行 / 持续伤害 / 明细同步，直击由 `DpsCalculator` 读取 `Factor(ExtraDamage)` 逐元素乘入）。
+- **「射线条数」行**：`AffixStatCalculator.CalcAffixStatRow.RayCount` 加入 `IsSpecialStatRow`（不进 `AffixStatCalculator.Calculate` 的普通行循环，而由 `AdditionalStatCalculator.Calculate` 合并进 `combinedStats`）。`AdditionalStatCalculator`：`SkillBaseRayCountRegex = 基础发射\s*(?<n>\d+)\s*条射线`、`SkillNoRayCountBonusRegex`（4 句免疫声明；不含毁灭光炮「该技能发射的射线不受任何加成影响」与「不受射线长度加成影响」）、`RayCountAffixRegex`（`(?:(?<outer>[+-])\s*)?NumAlternation\s*射线条数`）；`ParseSkillRayCount(selectedSkillText)` 得 `(baseCount=1, blocked)`；`SumRayCountBonus(segment)` 跳过含 `每|转化|不受|影响|额外条数` 的片段并求「+N 射线条数」；`CalculateRayCount` = `Math.Max(1, base + (blocked ? 0 : Σ bonus × item.Mult × item.StackScale))`；`Calculate` 内 `BuildRayCountRow(baseCount, blocked, contributions)`（`ResultValue = total`、`FlatTotal = bonus`、`PercentTotal = 0`、`ExtraFactor = 1`，blocked 时 `FlatSubText = 词缀不生效`、`BaseFormulaText` 注明按基础条数封顶）。
+- **App**：`CalculatorViewModel` 新增 `DetailStatKind.RayCount`、`LinkedCalcRowMap[RayCount] = CalcAffixStatRow.RayCount`，投射物分组变为 6 行（第 5 行「射线条数」，第 6 行「抛射投射物分裂数量」），并同步「穿透次数 / 弹射次数」tooltip 中的技能自带口径；注释行位 172 → 173。
+- **测试**：`SkillInnateBatch5Tests` 58 项（新增）；`SkillInnateAffixTests` 旋风斩 / 闪现 2 项更新（机制说明条目）；全量 **1530 项**通过。
+- **数据备注**：`Hounds_Fangs`（猎犬獠牙）`detailsText` 含「该技能每 +1 投射物数量，额外 +8% 伤害」，但 1~21 级 `levels[].text` 不含该行，解析按 `Skill.TextAt`（等级文本）故当前不产生换算条目。
+
+## 80. 技能自带词缀第六批：机制说明补全 + 数值条件族（2027-01-01）
+
+- **机制说明第二批（`MechanicNote`，`Value = 0`）**：`BuffHeaderRegex`（`释放该技能[嘲讽…并]获得（亢奋|灵药效果|防护|回复|增益）：…`、`释放该技能时获得（防护|增益）：…`、`释放该技能发出战吼：…`，可带内容）、`CurseHeaderRegex`（`释放该技能诅咒指定范围内的敌人`）、`ChargeProgressRegex`（`击败敌人可使该技能获得充能进度…`）、`PeriodicMechanicRegex`（`该技能每 N 秒获得一次破击蓄能` / `该技能每间隔 N 秒自动召唤一次召唤物` / `每隔 N 秒…`）、`SummonCapNoteRegex`（`该技能最多召唤 N 个召唤物（Lv…）` / `至多召唤 N 个闪电风暴` / `最多能够生成 N 个雷球`）、`MechanicSentenceRegex`（扩至约 50 句：引导穿敌 / 强制前移、响应灵药、无法造成凋零、无法通过斩击几率获得斩击次数、仅能击中 1 个敌人、回复效果受灵药影响、印记 / 战意 / 屏障 / 传送 / 区域说明、阶数前缀剥离后的削弱与易伤说明等）、`ProjectileRestrictionRegex`（无法穿透弹射返回召还、次级投射物变体、不受投射物数量加成影响、达到最大飞行距离后返回自身等）。
+- **阶数条件前缀**：`StagePrefixRegex = ^(?:(?:该技能|技能)持续时[，,]\s*)?至少为\s*\d+\s*阶时[，,]\s*(?<rest>.+)$`；`Resolve` 剥前缀后交 `TryParseLine(..., stageStripped: true)` 解析，命中条目 `Contribution.Text` 回填为原文整行（阶数条件视为始终满足）。阶数剥离后的裸行：`BareExtraDamageRegex`（`额外 ±N% 伤害` / `终极技能额外 ±N% 伤害`，后者仅技能带「终极技能」标签时生效）、`BaseRadiusRegex`（`该技能 ±N% 基础半径` → `SkillRange`）。
+- **战吼 / 标记条件族**：`PerEnemyStackRegex = ^每影响一个敌人\s*[，,]\s*(?<effect>.+?)\s*[，,]\s*上限\s*(?<cap>\d+)\s*层\s*$`；`Resolve(..., warcryEnemyCount = 5)` 取 `layers = min(max(warcryEnemyCount, 0), cap)`，≤0 不产生条目；`TryParsePerEnemyStack` 用 `PercentInTextRegex` 取带符号百分比，按效果片段映射：伤害类（破击 / 挥斩 / 连携终结技 / 召唤物 / 通用）→ `ExtraDamage`（`AffixName` 为「战吼·破击技能伤害 / 战吼·破击异常伤害 / 战吼·挥斩技能伤害 / 战吼·挥斩异常伤害 / 战吼·连携终结技伤害 / 战吼·召唤物伤害 / 战吼·伤害」，`Kind = Extra`）；移动速度 → `MoveSpeed`（`Kind = Extra`）；受到伤害 → `DamageTakenReduction`（`Kind = Reduction`，正向减伤百分点）；破击蓄能回复速度 → `BreakChargeRecovery`（`Kind = Percent`）；标记效果 → `MarkEffect`（`Kind = Percent`）。
+- **其余满层条件族**：`PerBuffLayerSpellDamageRegex`（`每层增益额外 N% 法术伤害；最多叠加 M 层` → `ExtraDamage` = N×M）、`PerBuffLayerCritDamageRegex`（`每层增益 +N% 暴击伤害，持续 X 秒，最多叠加 M 层` → `CritDamage` = N×M）、`SummonerStackRegex`（`每释放一次召唤技能，额外 +N% 召唤物伤害，最多叠加 M 层` → `ExtraDamage`）、`CappedPerUnitDamageRegex`（`每（有）N 单位…，该技能额外 ±X% 伤害，上限 / 至多 +M%` → `ExtraDamage` 取上限 M）、`NearbyEnemyFullStackRegex`（`N 米每有一个敌人，该技能额外 X% 伤害，+Y% 技能范围，上限 K 层` → `ExtraDamage` X×K + `SkillRange` Y×K）、`BreakChargeRangeRegex`（`该技能消耗破击蓄能时，额外 +N% 技能范围` → `SkillRange` `Kind = Extra`）。
+- **引导层数范围**：`PerGuideLayerRangeRegex = ^每层引导层数使[^，,]*?\s*[+＋]?\s*(?<n>\d+(?:\.\d+)?)\s*%\s*(?:技能)?范围\s*$` → `SkillRangePerGuideLayer`（Value = 每层百分点）；`AdditionalStatCalculator.CalculateGuideLayerUpperTotal(list, selectedSkillText, blessings, traitEffects)` = 技能基础层数（「引导层数最多 N 层」；有引导说明无数字按 5 层）+ `CalculateGuideLayerUpperBonus`；`CalculatorComputation` 在 `AppendRowScaledDamage` 传入，折算为 `SkillRange`（`Kind = Percent`，`Text` 追加「（引导层数上限 X 层 × 每层 Y% = +Z% 技能范围）」），属性行随之重算。
+- **属性行注入**：`AffixStatCalculator` 技能自带块新增 `CritDamage` → 同时并入 `SpellCritDamage` / `AttackCritDamage` 行；`DamageTakenReduction` → `DamageReduction` 行（`CalcReductionRow` 的 `additional`）；`MoveSpeed` → `MoveSpeed` 行（与 `ChannelMoveSpeed` 合并注入）。`AdditionalStatCalculator.Calculate(..., SkillInnateAffixResult? skillInnate = null)`：`BreakChargeRecovery` → `breakCharge` 列表、`MarkEffect` → `markEffect` 列表。
+- **配置项**：`BuildState.WarcryEnemyCount`（默认 5，`Math.Clamp(0, 99)`）；`BuildDataTransfer`（`ToSnapshot` / `ApplySnapshot` / `ConfigSnapshot.WarcryEnemyCount`）；`ConfigViewModel.WarcryEnemyCountText`（`TryParseNonNegativeInt`）；`ConfigView.xaml` 配置页「战吼影响敌人数量」输入框；`CalculatorViewModel` → `CalculatorComputationInput.WarcryEnemyCount`（默认 5）→ `SkillInnateAffixResolver.Resolve`。
+- **文档 / 测试**：`SkillInnateBatch6Tests` 46 项（机制说明第二批 theory 28 行 + 全主动技能不变量、阶数剥离、战吼配置层数与上限、Fixate / Gold_Rush / 复苏战吼、满层条件族、引导层数端到端 `Compute` 技能范围 160、属性行与 `AdditionalStatCalculator` 行注入、`Compute` 额外伤害乘区随配置变化）；更新 `SkillInnateAffixTests` 2 项、`SkillInnateBatch5Tests` 1 项；全量 **1576 项**通过。`docs/未实现技能库.MD` 重生成：已实现自带词缀技能 77 → 166 / 214（`BATCH6_APPEND` 89 技能 + `SHARED_INNATE_AFFIX_FAMILIES_BATCH6` 7 条）。
+- **仍待实现（仅影响自带词缀完整度，未列入本批）**：连携点条件（Crescent_Slash / Spectral_Slash）、召唤物统御值条件（Summon_* / Machine_Army）、战意条件（Focused_Shot）、冰刺每波叠乘（Frost_Impact）、投射物分裂惩罚（Bombard / Gravelshot）、`该技能 +20% 连续攻击几率` 之外的连续攻击条件、Frost_Release 冰冷抗性穿透、Withering_Payback 终极技能增伤（技能无「终极技能」标签）等。
+## 81. 技能自带词缀第七批：剩余自带词缀技能（条件族 + 连携点行，2027-01-01）
+
+- **新枚举**：`SkillInnateEffect.RepeatingHitCount`（电火花，`floor(持续 ÷ 间隔)` = 6，`Kind = Flat`）、`ExtraIncrementPerSlashChance`（雷影斩每 +1% 斩击几率 → 额外递增 2%）、`AttackSpeedPerContinuousAttack`（雷影斩每次连续攻击 +6% 攻速）、`SummonExtraDamage` / `SummonSkillRange` / `SummonMoveSpeed`（召唤物统御值 / 召唤数量条件）。
+- **`Resolve` 新参数**：`hasFightingWill = false`、`fightingWillEffectFactor = 1.0`、`activeCurseSkillCount = 0`、`dominance = 0`、`summonCount = 0`；`seenLines` 按原文整行去重；预筛新增 16 个起始前缀。`TryParseBatch7Line` 折算：电火花 `RepeatingHitCount = max(1, floor(持续 ÷ 间隔))`；专注射击穿透 `hasFightingWill ? N : 0`、距离增伤 `hasFightingWill ? 每 10 点% × 10 × 战意效果倍率 : 0`；霜陨 `PerWaveRangeRegex` 每波% × 4 波（基础 1 + 简单描述「额外产生 3 波冰刺」）→ `SkillRange`；统御值 `floor(max(0, dominance) ÷ step)` 层 → `SummonSkillRange` / `SummonExtraDamage`；蜘蛛坦克 `min(max(0, summonCount), 4)` 层 → `SummonExtraDamage`；机械行军 `summonCount` → `SummonExtraDamage`（Extra）/ `SummonMoveSpeed`（Percent）；恶意锁链 `(1 + N/100)^已启用诅咒技能数 − 1` → `ExtraDamage`（叠乘）；炎鸟 每层% × 上限 8 → `ExtraDamage`。
+- **连携点**：`CalcAffixStatRow.ComboPoint`；`AdditionalStatCalculator.ComboPointGainRegex = (?<sign>[+-])?\s*(?<n>\d+)\s*点连携起手技获得的连携点`；`CollectComboPointContributions(list, effectiveSupports)`（词缀段 `Mult × StackScale × 2`；有效辅助 `signed × EffectiveCoverage × 2`，`SourceTab = 技能`、`SourceBadge = 辅助 / 词缀授予`）；`CalculateComboPointTotal = max(0, 2 + Σ)`；`BuildComboPointRow` 行值 = 总值、`FlatTotal =  bonuses`；`AffixStatCalculator.CollectTaggedDeepenContributions` 解析「至少消耗了 N 点连携点」门槛，`comboPointTotal + 1e-9 < N` 时跳过该加深词缀；`CalculatorComputation` 用 `AdditionalStatCalculator.CalculateComboPointTotal(list, effectiveSupports)` 作为 `AffixStatCalculator.Calculate(..., comboPointTotal)` 入参并重算属性行。
+- **`MultistrikeCalculator.Calculate(..., SkillInnateAffixResult? skillInnate = null, double slashChanceTotal = 0)`**：`ExtraIncrementPerSlashChance` 按「斩击几率」行总值（`AdditionalStatCalculator.CalculateSlashChanceTotal(list, selectedSkillText)` = Σ「+N% 斩击几率」词缀 + 技能自带 `该技能 ±N% 斩击几率`）折算，同源加算到额外递增并输出「斩击几率转额外递增」贡献；`AttackSpeedPerContinuousAttack` 按 `max(1, ceil(chance/100) + 1 + max(0, maxCapBonus))` 层折算到连续攻击攻速并输出「连续攻击每击攻速」贡献；`ParseText` 跳过包含「斩击几率 + 连续攻击伤害额外递增」或「每攻击一次 + 攻击速度」的技能行，避免按固定值重复计入。
+- **`DpsCalculator`**：`repeatHitFactor = max(1, skillInnate.Sum(RepeatingHitCount))`，`hitDamageTotal = Σ元素每次击中 × 连续攻击每击倍率 × repeatHitFactor`，`FormulaHint` 追加「技能自带重复命中」说明（来源按 `Contribution.AffixName` 区分：`重复打击` → 「技能描述打击次数」，电火花类 → 「持续 ÷ 打击间隔」）。
+- **`SummonDamageCalculator.Calculate(..., skillInnate = null)`**：`SummonExtraDamage` 逐条 `damageExtraFactor *= max(0, 1 + v/100)` 并入 `extraDamageContribs`；`SummonSkillRange` → `summonSkillRangePct`；`SummonMoveSpeed` → `summonMoveSpeedPct`。`CalculatorComputation` 在 `summon is null` 且 `skillInnate` 含上述条目时构造同名行（机械行军等非仅召唤技能展示用）。
+- **端到端**：电火花 `HitDamage = 6 × Σ元素每次击中`；专注射击勾选战意 → `ExtraDamageBonus` +40%、`ProjectilePenetration` +2；恶意锁链 `ActiveCurseSkillCount` 1 / 2 → +25% / +56.25%；召唤机械警卫统御 100 → `SummonSkillRange` +50% 且召唤物模式 `SkillRange` = +50%；蜘蛛坦克 `SummonCount` 4 → 额外召唤物伤害 ×1.12；幽浮魅影统御 40 → ×1.10 + 范围 +20%；机械行军 `SummonCount` 3 → 额外召唤物伤害 13.5% / 移动速度 12%；霜陨 `SkillRange` 180%；雷影斩 +30% 斩击几率 → 额外递增 60%、攻速 32%（20 + 12）。
+- **文档 / 测试**：`SkillInnateBatch7Tests` 43 项；全量 **1619 项**通过；`docs/未实现技能库.MD` 已实现 166 → 189 / 214（剩余 25 个「造成 N% 基础伤害的 X 伤害」家族技能）。
+
+## 82. 技能自带词缀第八批：召唤物技能基础伤害 + 条件行折算 + 机制说明（2027-01-01）
+
+- **用户口径（已确认）**：剩余 25 个「造成 N% 基础伤害的 X 伤害」家族技能全部登记已实现；10 个法术类「这些应该都是召唤物的技能，取的召唤物基础伤害」；5 个模组法术（落石术 / 横扫 / 投弹 / 纵火 / 审判标枪）无 Minion 页签 → 「用召唤物伤害表」（8 张召唤物表 damage 列完全一致：Lv.1 = 10 → Lv.20/21 = 300）；攻击类「攻击类也改召唤物基础」；烈焰暴燃 detailsText 3 行「全部折算」；纵火「按持续技能处理」；双刃斩「按 2 次命中」；其余只写在 simpleText 的机制（投射物数量 / 冲刺 / 击退 / 火柱 / 燃烧地面 / 永久穿透 / 不受投射物数量加成等）「全部仅机制说明」。
+- **Core · 新增 `Calculation/SummonSkillDamageResolver.cs`**：`SummonSkillDamageInfo(Line, Kind, Element, Percent, BaseDamage, SummonName, Level)`（`Value = BaseDamage × Percent ÷ 100`）；常量 `AttackKind = "攻击"` / `SpellKind = "法术"` / `DotKind = "持续"`；`BaseDamageLineRegex = 造成\s*(?<pct>…)%\s*基础伤害的(?<kind>攻击|法术|持续)?\s*(?<elem>物理|火焰|冰冷|冰霜|闪电|腐蚀)伤害`（`kind` 缺省时按标签「攻击」→ 攻击，否则法术）；`IsSummonMinionSkill(skill, level)` / `Resolve(skill, level, kind)` / `BaseDamageAt(skill, level)`；仅 `SkillKind.Active` 且非 `SkillCalcModeRules.IsBuffOnly`（激发类烈焰旋弹等引用召唤物技能行的增益技能不参与）；召唤物归属按 `SummonMinionDatabase.Default.Entries[].MinionSkills` 反查（`MinionSkills[].Id` 即技能 id），模组召唤物无归属 → `SummonName = "模组召唤物"` 并取 `CanonicalDamageAt`（首个召唤物表的同一张 damage 表）。当前覆盖 52 个主动技能（第八批 24 + 此前批次 20 个 + 其它 8 个，均为「造成 N% 基础伤害的…」召唤物技能）。
+- **Core · `Calculation/BasicFlatDamageCalculator.cs`**：`BasicFlatDamageResult` 新增 `UsesSummonBase` / `SummonBaseNote`；`Calculate` 在算得 `multiplier` 后调用 `SummonSkillDamageResolver.Resolve(selectedSkill, level, isAttack == true ? AttackKind : SpellKind)`：法术类 `panelBase[elem] = 召唤物基础 × N%`（`preConversion = 召唤物基础 × N% + 法术附加 × N%`）；攻击类 `weaponBase[elem] = 300`、`weaponName = 召唤物名`（`preConversion =（召唤物基础 + 攻击附加）× N%`，完全忽略角色武器基础伤害 / 局部物理%）；来源明细新增 `BasicFlatSourceRow("技能", "技能名 Lv.N", "技能描述", "召唤物基础伤害", 描述行, "召唤物基础 300 × N% = …")`；`BuildFormulaHint` 新增 `UsesSummonBase` 分支并拼 `SummonBaseNote`；`ParseMultiplier` 在无 `DamageSummaryAt(level)` 且无「伤害倍率」属性时回退解析 `TextAt(level)` 的 `造成 N% 基础伤害`（烈焰暴燃 Lv.21 = 278%，此前会回退为 1.0）。既有 28 个召唤物技能同步统一到该通道（此前攻击类按武器基础 / 法术类按面板固定区间）。
+- **Core · `Calculation/DotDamageCalculator.cs`**：新增 `SummonBaseDotRegex = 造成\s*(?<pct>…)%\s*基础伤害的持续\s*(?<elem>…)伤害`；`IsDotSkill` 认该正则（非增益专属）；`Calculate` 在技能描述解析段调用 `SummonSkillDamageResolver.Resolve(selectedSkill, level, DotKind)` → `elementFlat[elem] += Value`（纵火 Lv.21 = 300 × 68% = 204，强调元素池），贡献 `CustomLabel = "召唤物基础持续伤害"`；`BuildFlatRow` 空提示补充该来源说明。
+- **Core · `Calculation/SkillCalcModeRules.cs`**：`DotOnlySkillIds` 新增 `Pyromania`（9 → 10）。
+- **Core · `Calculation/SkillInnateAffixResolver.cs`**：新增 `RecentCritExtraDamageRegex`（「如果该技能最近有暴击，额外 +N% 伤害」→ `ExtraDamage`，`CustomLabel = 最近暴击增伤`）、`PerBuffLayerSkillRangeRegex`（「每层增益 +N% 技能范围，持续 T 秒，上限 C 层」+ `TryParseFullStackValue` → `SkillRange` = 每层% × 上限，满层 +225%）、`MultiStrikeHitsRegex`（`打击…(?<hits>[一二两三四五六七八九十\d]+) 次，每次造成`）；`MechanicSentenceRegex` 增补「该技能暴击时获得 N 层增益，间隔 T 秒」；`ParseSimpleChineseNumber` 支持「两」；`Batch8SummonSkillIds`（24 个 id）驱动 `Resolve` 末尾的第八批块：① `DetailsText` 字面 `\n` 还原后逐行扫描（`seenLines` 去重），经 `StagePrefixRegex` 剥离「至少为 3 阶时，」后（命中条目文本恢复原文整行）走 `TryParseLine` → 烈焰暴燃「最近暴击 +10%」「至少 3 阶额外 +30%」「每层增益满层技能范围 +225%」「该技能暴击时获得 1 层增益，间隔 0.01秒 → MechanicNote」；② `Batch8MechanicNotes`（24 技能各自的 simpleText 机制短语）→ `MechanicNote`（Value = 0）；③ simpleText `MultiStrikeHitsRegex` → `RepeatingHitCount` = 2（双刃斩，`AffixName = 重复打击`、`CustomLabel = 重复命中次数`）。
+- **Core · `Calculation/DpsCalculator.cs`**：重复命中公式说明区分来源（`repeatHitSourceNote`：`AffixName == "重复打击"` → 「技能描述打击次数」，其它 → 「持续 ÷ 打击间隔」），仍含「技能自带重复命中」子串。
+- **App · `CalculatorViewModel.ApplyBasicFlatDamageDetail`**：`res.UsesSummonBase` 时标题「召唤物技能」、基础标签「召唤物基础伤害（该元素）」、基础公式文本取 `SummonBaseNote`（不再显示「武器：…」）。
+- **端到端数值（Lv.21）**：烈焰挥舞 330 火焰 / 烈焰暴燃 834（倍率 278%，×1.10 × 1.30 = ×1.43，技能范围 100 + 225 = 325）/ 熔火升腾 1911 / 冰川涟漪 330 冰霜 / 零落成泥 300 腐蚀 / 落石术 102 物理 / 横扫 168 腐蚀 / 投弹 219 火焰 / 审判标枪 186 闪电；压制重击 162 / 进击之拳 249 / 闪电流星 696 / 裂石打击 321 / 崩山击 189 / 熔火旋弹 312 / 集火齐射 261 / 动能戳刺 141 / 高能跃击 162 / 荣耀利刃 111 / 暴虐斩 222 / 流金弹 123 / 扫尾 219 / 双刃斩 69 × 2 命中；纵火（持续模式）持续火焰点伤 204；攻击类无论是否装备武器结果相同（武器基础不参与），攻击附加点伤仍乘 N%（压制重击 + 100 攻击附加 →（300 + 100）× 54% = 216）。
+- **文档 / 测试**：新增 `tests/TorchlightBuild.Core.Tests/SkillInnateBatch8Tests.cs`；`SkillCalcModeRulesTests` 白名单计数 9 → 10 并补 `Pyromania` 行；全量 **1702 项**通过（0 失败），构建 0 警告 0 错误；`tools/gen_unimplemented_skills_md.py` 新增 `BATCH8_APPEND`（25 技能）与 `SHARED_INNATE_AFFIX_FAMILIES_BATCH8`（5 条）、`DOT_ONLY` 加 `Pyromania`、文案更新并重生成 `docs/未实现技能库.MD`（主动技能已实现 189 → 214 / 214）；`AGENTS.md` 第 36 节、`docs/计算页设计.md`、`docs/功能现状.md`、`docs/当前进度.md` 已同步。
+
+## 83. 连携菜单与连携终结技增幅口径重算（2027-01-01）
+
+- **用户要求**：在「纠缠」菜单排序下插入新菜单「连携」；连携菜单仅在所选技能为连携技能时显示；菜单下有「连携点」「连携终结技增幅」两行；并给出游戏内连携说明（连携起手技获得连携点、连携终结技消耗连携点获得加成、连携终结技增幅 = 每点连携点使终结技击中伤害额外增加、连携终结技伤害 = 基础伤害 ×（1 + 连携点数量 × 连携终结技增幅））。确认口径：①终结段按新说明重算，并按连携点同时限制「每消耗 1 点连携点额外造成一次伤害 / 生成分身」次数；②本次只新增菜单与两行，「连携起手技/终结技可释放次数」与已实现的「连携伤害加深」不做改动。
+- **菜单规则**（`Calculation/CalculatorMenuRules.cs`）：`CalculatorMenu.Combo` 插在 `Tangle` 与 `Deterioration` 之间；`CalculatorMenuContext` 末尾新增 `IsComboSkill`（默认 false，`CreateContext` 取 `SkillModeRules.IsComboSkill(skill)`）；`IsVisible(Combo) = context.IsComboSkill`；`VisibleMenus` 同步插入（22 个菜单）。测试 `CalculatorMenuVisibilityTests` 的 `DocOrder` 更新并新增 `ComboSkill_ShowsComboMenu_NonComboSkillHidesIt`（仅连携技能显示、位于纠缠之后恶化之前）。
+- **行**（`AffixStatCalculator.cs` / `AdditionalStatCalculator.cs`）：
+  - `CalcAffixStatRow.ComboFinisherAmp`（`DetailStatKind.ComboFinisherAmp` → `LinkedCalcRowMap`），标记为 `IsSpecialStatRow`（由 `AdditionalStatCalculator` 填充）。
+  - `AdditionalStatCalculator.CollectComboFinisherAmpContributions(list, blessings, traitEffects, selectedSkillText, selectedSkill, effectiveSupports)` 收集三类来源：①词缀 / 天赋「+N% 连携终结技增幅」（区间取上限、天赋按投入点数放大；排除含「该技能 / 被辅助技能 / 技能范围 / 返还 / 攻击速度 / 施法速度」的文本）；②有效辅助「被辅助技能（+）N% 连携终结技增幅」（如调息，无加号写法同样匹配，按等级与轮换覆盖率折算）；③技能自带「该技能 +N% 连携终结技增幅」（从所选技能 `TextAt` 逐行匹配）。`CalculateComboFinisherAmpTotal` 返回合计；`BuildComboFinisherAmpRow` 行值 `Num(total)%`（如 30%），明细展示各来源，公式提示写明「连携终结技伤害 = 基础伤害 ×（1 + 连携点数量 × 连携终结技增幅 ÷ 100）」。
+  - 「连携点」行 `ComboPoint` 由「其他」菜单移入「连携」菜单（「其他」恢复 11 行）；`CalculatorViewModel` 构造函数新增 `comboGroup = new CalculatorStatGroupViewModel("连携", "#E8C478", { 连携点, 连携终结技增幅 })`，排在 `tangleGroup` 之后、`deteriorationGroup` 之前，`SetMenu(CalculatorMenu.Combo)`；`LinkedCalcRowMap` 增补映射。
+- **计算链路**（`Calculation/SkillModeRules.cs` / `CalculatorComputation.cs`）：
+  - `ComboSkillResolver.Resolve(skill, level, mode, extraFinisherAmpPercent = 0, comboPointTotal = 2)`：`points = max(0, comboPointTotal)`，`wholePoints = floor(points)`；终结段额外伤害次数 = `min(上限, wholePoints)`；分身数量 = `min(上限, wholePoints)`；`ampPercent = 技能自带「该技能 +N% 连携终结技增幅」 + extraFinisherAmpPercent`；终结段乘 `max(0, 1 + points × ampPercent ÷ 100)`。`MultiplierFactor` 同步新增可选参数。`Note` 输出连携点、额外次数 / 分身与增幅折算。
+  - `CalculatorComputation`：连携 / 破击 / 法术模式解析移到 `effectiveSupports` 之后；`comboPointTotal = AdditionalStatCalculator.CalculateComboPointTotal(list, effectiveSupports)`；`comboFinisherAmpExternal = CalculateComboFinisherAmpTotal(list, blessings, traitEffects, selectedSkillText: null, selectedSkill: null, effectiveSupports)`（仅词缀 + 辅助，技能自带仍由 `ComboSkillResolver` 解析以免重复）；传入 `ComboSkillResolver.Resolve(..., comboFinisherAmpExternal, comboPointTotal)`；`CalculateStats` 的 `comboPointTotal` 参数复用同一变量。
+- **端到端（Lv20，默认 2 连携点）**：碎月弧光斩 平均 4.9333 / 终结 4.80；流焰炎蛇引 1.20 / 1.60；疾风裂地斩 4.884 / 6.512；分身灵爆斩 3.7904 / 3.2512。疾风裂地斩叠加「+(70-80)% 连携终结技增幅」→ 行值 110%、终结段 ×（1 + 2 × 1.10）= ×3.2；叠加调息 Lv.20（+13% 增幅、+1 点起手连携点）→ 连携点 4、行值 43%、终结段 ×（1 + 4 × 0.43）= ×2.72；碎月弧光斩 +1 点连携点 → 4 点 → 终结额外伤害 4 次（达上限）且增幅 ×2.2 → 终结 11.0。
+- **测试与文档**：`SkillModeTests` 连携倍率表更新并新增 `ComboSkillMode_ComboPointsScaleExtraHitsClonesAndFinisherAmp`、`ComboFinisherAmp_AffixSupportAndInnate_FoldIntoFinisherDamage`；`CalculatorMenuVisibilityTests` 增补连携测试；全量 **1705 项**通过（0 失败），构建 0 警告 0 错误；`docs/计算页设计.md`（22 菜单 / 174 行、第 10 节「连携（2 行）」、菜单显示条件表、变更记录）与 `AGENTS.md` 第 37 节已同步。

@@ -305,7 +305,8 @@ public sealed class StatusEffectTests
         Assert.NotNull(withOutputStatuses.Statuses);
 
         // 法术激进 +7% 施法速度 × +7% 法术伤害 × 瘫痪怪物承伤 +15% 严格放大秒伤
-        Assert.Equal(1.07 * 1.07 * 1.15, withOutputStatuses.Dps.TotalDps / baseline.Dps.TotalDps, 5);
+        // 浮点乘法顺序（每次击中 × 每秒频率）带来 1e-16 量级误差，容差 4 位小数
+        Assert.Equal(1.07 * 1.07 * 1.15, withOutputStatuses.Dps.TotalDps / baseline.Dps.TotalDps, 4);
         Assert.Contains("编年史状态", withOutputStatuses.Dps.FormulaHint, StringComparison.Ordinal);
 
         // 状态效果词缀通过秒伤明细与解析快照体现

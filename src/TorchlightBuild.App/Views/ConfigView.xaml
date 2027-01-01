@@ -501,6 +501,13 @@
                                                      Text="{Binding NearbyEnemyCountText, UpdateSourceTrigger=PropertyChanged}"
                                                      LostFocus="OnConfigInputLostFocus" AutomationProperties.Name="周围敌人数量输入框" />
                                         </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="16,3,0,3" VerticalAlignment="Center">
+                                            <TextBlock Text="战吼影响敌人数量" FontSize="12.5" Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center"
+                                                       ToolTip="供战吼 / 标记类技能自带「每影响一个敌人，…，上限 N 层」按 min(该值, 上限) 层折算使用（默认 5）" />
+                                            <TextBox Style="{StaticResource ConfigNumberBoxStyle}" Width="54" Margin="8,0,0,0"
+                                                     Text="{Binding WarcryEnemyCountText, UpdateSourceTrigger=PropertyChanged}"
+                                                     LostFocus="OnConfigInputLostFocus" AutomationProperties.Name="战吼影响敌人数量输入框" />
+                                        </StackPanel>
                                     </WrapPanel>
                                 </StackPanel>
                             </Border>

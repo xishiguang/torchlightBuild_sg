@@ -184,6 +184,10 @@ public enum CalcAffixStatRow
     BreakChargeRecoverySpeed,
     /// <summary>其他 - 斩击几率（百分点相加）。</summary>
     SlashChance,
+    /// <summary>其他 - 连携点（两次连携起手技基础各 1 点 + 2 × Σ「+N 点连携起手技获得的连携点」）。</summary>
+    ComboPoint,
+    /// <summary>连携 - 连携终结技增幅（Σ 词缀 + 辅助「调息」 + 技能自带「该技能 +N% 连携终结技增幅」；终结段伤害 = 基础伤害 ×（1 + 连携点数量 × 增幅% ÷ 100））。</summary>
+    ComboFinisherAmp,
     /// <summary>其他 - 诅咒效果（行值净增益；不含受到诅咒效果）。</summary>
     CurseEffect,
     /// <summary>其他 - 灵药每秒充能进度（固定值合计）。</summary>
@@ -363,6 +367,13 @@ public enum CalcAffixStatRow
     /// <summary>其他 - 投射物弹射次数合计（展示用；弹射对单目标不额外折算多次命中）。</summary>
     ProjectileBounce,
 
+    /// <summary>
+    /// 其他 - 射线条数（2027-01-01 第五批）：基础条数取所选技能描述「基础发射 N 条射线」（未声明默认 1）
+    /// + Σ「+N 射线条数」词缀；技能声明「射线条数不受加成影响 / 射线不受任何加成影响」时按基础条数封顶。
+    /// 供毁灭光炮「每 1 射线条数，该技能额外 +21.5% 伤害」折算。
+    /// </summary>
+    RayCount,
+
     /// <summary>其他 - 纠缠数量（行值显示当前激活纠缠数量；明细展示数量上限、额外附着与激活纠缠数）。</summary>
     TangleCount,
 
@@ -478,9 +489,9 @@ public enum CalcAffixStatRow
     /// <summary>增益 - 每秒魔力回复（描述回复 ÷ 技能实际持续时间 × 灵药技能效果）。</summary>
     BuffManaRegenPerSecond,
 
-    // ===== 2027-01-01 计算页菜单重构（见 docs/计算页玩家菜单配置.md）：新增行 =====
+    // ===== 2027-01-01 计算页菜单重构（见 docs/计算页设计.md）：新增行 =====
 
-    /// <summary>核心 - 每次击中伤害（最终每秒击中伤害 ÷ 速度；由 CalculatorComputation 填充）。</summary>
+    /// <summary>核心 - 每次击中伤害（基础点伤 × 全部每击适配倍率，不含每秒频率与恶化秒伤；由 CalculatorComputation 填充）。</summary>
     HitDamage,
 
     /// <summary>攻击 / 法术 - 护甲穿透（怪物护甲减伤穿透合计；由 CalculatorComputation 从 MonsterMitigationResult 填充）。</summary>
@@ -693,7 +704,9 @@ public static class AffixStatCalculator
         MovementAffixEffects? movement = null,
         BlockStats? block = null,
         double swiftExtraSpeedPercent = 0,
-        bool isShieldNotFull = false)
+        bool isShieldNotFull = false,
+        SkillInnateAffixResult? skillInnate = null,
+        double comboPointTotal = 0)
     {
         ArgumentNullException.ThrowIfNull(affixList);
 
@@ -782,6 +795,43 @@ public static class AffixStatCalculator
                 AddSyntheticContributions(synthetic, CalcAffixStatRow.MoveSpeed, movement.MoveSpeedContributions);
             }
         }
+        // 技能自带词缀（2027-01-01）：所选主动技能描述中的无条件自指修饰行（「该技能额外 +N% 攻击速度」「该技能 +N% 伤害」等）
+        // 以「技能自带」合成贡献注入对应行：攻击 / 施法速度、伤害加成（普通增伤，与通用 / 类型增伤同池加算）、
+        // 额外伤害加成（额外乘区；仅展示与持续伤害读取，直击由 DpsCalculator 按同值逐元素计入）、技能范围、技能效果持续时间、冷却回复速度。
+        // 异常几率 / 附加异常点伤 / 异常额外伤害由 DotDamageCalculator 直接代入；斩击几率由 AdditionalStatCalculator 读取所选技能文本。
+        if (skillInnate is { HasAnyEffect: true } innate)
+        {
+            AddInnateContributions(synthetic, CalcAffixStatRow.AttackSpeed,
+                innate.ContributionsOf(SkillInnateEffect.NormalAttackSpeed, SkillInnateEffect.ExtraAttackSpeed));
+            AddInnateContributions(synthetic, CalcAffixStatRow.CastsPerSecond,
+                innate.ContributionsOf(SkillInnateEffect.NormalCastSpeed, SkillInnateEffect.ExtraCastSpeed));
+            AddInnateContributions(synthetic, CalcAffixStatRow.DamageBonus,
+                innate.ContributionsOf(SkillInnateEffect.NormalDamage));
+            AddInnateContributions(synthetic, CalcAffixStatRow.ExtraDamageBonus,
+                innate.ContributionsOf(SkillInnateEffect.ExtraDamage));
+            AddInnateContributions(synthetic, CalcAffixStatRow.SkillRange,
+                innate.ContributionsOf(SkillInnateEffect.SkillRange));
+            AddInnateContributions(synthetic, CalcAffixStatRow.SkillEffectDuration,
+                innate.ContributionsOf(SkillInnateEffect.SkillEffectDuration));
+            IReadOnlyList<StatAffixContribution> innateCooldown = innate.ContributionsOf(SkillInnateEffect.CooldownRecovery);
+            if (innateCooldown.Count > 0) taggedCooldownContribs.AddRange(innateCooldown);
+            // 2027-01-01 第三批（同名词缀共用）：「该技能 +N 穿透次数 / 弹射次数」「该技能发射的投射物永久穿透」→ 投射物次数行；
+            // 「该技能引导时， -N% 移动速度」→ 移动速度行（普通百分比，负值为降低）。
+            AddInnateContributions(synthetic, CalcAffixStatRow.ProjectilePenetration,
+                innate.ContributionsOf(SkillInnateEffect.ProjectilePenetration, SkillInnateEffect.PermanentPenetration));
+            AddInnateContributions(synthetic, CalcAffixStatRow.ProjectileBounce,
+                innate.ContributionsOf(SkillInnateEffect.ProjectileBounce));
+            AddInnateContributions(synthetic, CalcAffixStatRow.MoveSpeed,
+                innate.ContributionsOf(SkillInnateEffect.ChannelMoveSpeed, SkillInnateEffect.MoveSpeed));
+            // 第六批（2027-01-01）：通用暴击伤害（「每层增益 +N% 暴击伤害」满层折算）同时并入攻击与法术暴击伤害行；
+            // 「每影响一个敌人，自身受到伤害额外 -N%」转为正向减伤百分点并入通用减伤行。
+            IReadOnlyList<StatAffixContribution> innateCritDamage = innate.ContributionsOf(SkillInnateEffect.CritDamage);
+            AddInnateContributions(synthetic, CalcAffixStatRow.SpellCritDamage, innateCritDamage);
+            AddInnateContributions(synthetic, CalcAffixStatRow.AttackCritDamage, innateCritDamage);
+            AddInnateContributions(synthetic, CalcAffixStatRow.DamageReduction,
+                innate.ContributionsOf(SkillInnateEffect.DamageTakenReduction));
+        }
+
         // 角色状态「迅捷」：拥有迅捷时，额外提高 N% 攻击速度、施法速度、移动速度与位移技能冷却回复速度（N = 8 × 迅捷效果倍率）。
         // 以独立额外乘区计入对应速度行（DPS 的速度因子不再重复乘迅捷），位移技能冷却回复速度仅在所选技能带「位移」标签时计入。
         if (swiftExtraSpeedPercent > 0)
@@ -897,11 +947,33 @@ public static class AffixStatCalculator
                     synthetic.TryGetValue(row, out additional);
                 }
             }
+
+            // 技能自带「对移动速度加成的 N% 同样作用于该技能的额外攻击速度，至多额外 +M% 攻击速度」（2027-01-01）：
+            // 取已结算的「移动速度」行总加成（(1 + 普通提高%) × 额外乘区 − 1），按 N% 换算为该技能的额外攻击速度（封顶 M%）。
+            if (row == CalcAffixStatRow.AttackSpeed && skillInnate is { HasMoveSpeedConversion: true }
+                && result.TryGetValue(CalcAffixStatRow.MoveSpeed, out StatAffixResult? moveSpeedConvRow))
+            {
+                double moveBonusPct = Math.Max(0,
+                    ((1 + moveSpeedConvRow.PercentTotal / 100.0) * Math.Max(0, moveSpeedConvRow.ExtraFactor) - 1.0) * 100.0);
+                double converted = Math.Min(
+                    moveBonusPct * skillInnate.MoveSpeedConversionRatioPercent / 100.0,
+                    skillInnate.MoveSpeedConversionCapPercent);
+                if (converted > 1e-9)
+                {
+                    var moveConv = new StatAffixContribution(
+                        "技能", skillInnate.SkillName, "技能自带", "技能描述", $"Lv.{skillInnate.Level}",
+                        "移速转换额外攻击速度",
+                        $"对移动速度加成的 {Num(skillInnate.MoveSpeedConversionRatioPercent)}% 同样作用于该技能的额外攻击速度（移动速度加成 {Num(moveBonusPct)}% × {Num(skillInnate.MoveSpeedConversionRatioPercent)}% = 额外 +{Num(converted)}% 攻击速度，至多 +{Num(skillInnate.MoveSpeedConversionCapPercent)}%）",
+                        StatAffixContributionKind.Extra, converted, 1, "移速转换攻速");
+                    AddSyntheticContributions(synthetic, CalcAffixStatRow.AttackSpeed, new[] { moveConv });
+                    synthetic.TryGetValue(row, out additional);
+                }
+            }
             StatAffixResult computed = CalculateRow(
                 row, segments, strength, intelligence, dexterity,
                 selectedSkill, selectedSkillLevel, doubleChanceContribs, doubleRawSum, additional, weapon, quadConversion, critLucky,
                 supportProjectileCountBonus, supportProjectileContributions, tangle, tangleDeepenSources, tangleHarmony, scopedDefense, affixList, finalDexterityForConversion,
-                statuses, hasCurseSource, taggedCooldownContribs);
+                statuses, hasCurseSource, taggedCooldownContribs, comboPointTotal);
             if (blessingRows.Contains(row))
             {
                 computed = computed with
@@ -960,7 +1032,7 @@ public static class AffixStatCalculator
                         critRow, segments, strength, intelligence, dexterity,
                         selectedSkill, selectedSkillLevel, doubleChanceContribs, doubleRawSum, critAdditional, weapon, quadConversion, critLucky,
                         supportProjectileCountBonus, supportProjectileContributions, tangle, tangleDeepenSources, tangleHarmony, scopedDefense, affixList, finalDexterityForConversion,
-                        statuses, hasCurseSource, taggedCooldownContribs);
+                        statuses, hasCurseSource, taggedCooldownContribs, comboPointTotal);
                 }
             }
         }
@@ -1061,6 +1133,14 @@ public static class AffixStatCalculator
     }
 
     /// <summary>把额外合成贡献追加到指定计算行（已存在时复用列表，避免覆盖同行的祝福 / 特性贡献）。</summary>
+    private static void AddInnateContributions(
+        Dictionary<CalcAffixStatRow, List<StatAffixContribution>> synthetic,
+        CalcAffixStatRow row,
+        IReadOnlyList<StatAffixContribution> contributions)
+    {
+        if (contributions.Count > 0) AddSyntheticContributions(synthetic, row, contributions);
+    }
+
     private static void AddSyntheticContributions(
         Dictionary<CalcAffixStatRow, List<StatAffixContribution>> synthetic,
         CalcAffixStatRow row,
@@ -1216,7 +1296,7 @@ public static class AffixStatCalculator
                or CalcAffixStatRow.OmenAccumulationEfficiency or CalcAffixStatRow.DeteriorationChance
                or CalcAffixStatRow.DeteriorationDamage or CalcAffixStatRow.DeteriorationDuration or CalcAffixStatRow.DeteriorationDps
                or CalcAffixStatRow.KnockbackDistance or CalcAffixStatRow.BreakChargeRecoverySpeed
-               or CalcAffixStatRow.SlashChance or CalcAffixStatRow.CurseEffect
+               or CalcAffixStatRow.SlashChance or CalcAffixStatRow.ComboPoint or CalcAffixStatRow.ComboFinisherAmp or CalcAffixStatRow.CurseEffect
                or CalcAffixStatRow.ElixirChargeProgressPerSecond or CalcAffixStatRow.ManaDamagePriority
                or CalcAffixStatRow.DominancePerSecond or CalcAffixStatRow.EnhancedSkillChance
                or CalcAffixStatRow.UltimateSkillCooldownRecoverySpeed or CalcAffixStatRow.UltimateSkillDamage
@@ -1226,6 +1306,7 @@ public static class AffixStatCalculator
                or CalcAffixStatRow.DamageTransferToSummon or CalcAffixStatRow.MagusMaxCount or CalcAffixStatRow.BombardmentWaves
                or CalcAffixStatRow.ChargePointCap
                or CalcAffixStatRow.CritDamageReduction or CalcAffixStatRow.MarkEffect or CalcAffixStatRow.ElixirSkillEffect or CalcAffixStatRow.ProjectileSplitCount
+               or CalcAffixStatRow.RayCount
                or CalcAffixStatRow.CoreSpellExtraCastChance or CalcAffixStatRow.GuideLayerUpper
                or CalcAffixStatRow.GuideLayerLower
                // 2027-01-01 菜单重构新增行：均由专项计算 / CalculatorComputation 填充
@@ -1589,7 +1670,8 @@ public static class AffixStatCalculator
         double finalDexterity = 0,
         StatusConfig? statuses = null,
         bool hasCurseSource = false,
-        IReadOnlyList<StatAffixContribution>? taggedCooldown = null)
+        IReadOnlyList<StatAffixContribution>? taggedCooldown = null,
+        double comboPointTotal = 0)
     {
         return row switch
         {
@@ -1664,8 +1746,9 @@ public static class AffixStatCalculator
             CalcAffixStatRow.DamageBonus => CalcAdditivePercentRow(
                 row, "伤害加成", segments, MatchCommonPercent, HasPercentDamageText,
                 includeExtra: false, resultName: "总伤害加成",
-                formulaHint: "公式：伤害加成 = 所有通用「伤害」非额外百分比词缀的百分点之和（如「+9% 伤害」「+18% 伤害」，不含特定伤害类型或带「额外」前缀的词缀）。"),
-            CalcAffixStatRow.ExtraDamageBonus => CalcExtraDamageBonusRow(segments, doubleChanceContribs, doubleRawSum, additional, tangleDeepenSources, tangleHarmonyContribution, CollectTaggedDeepenContributions(affixList, selectedSkill), statuses, hasCurseSource),
+                formulaHint: "公式：伤害加成 = 所有通用「伤害」非额外百分比词缀的百分点之和（如「+9% 伤害」「+18% 伤害」，不含特定伤害类型或带「额外」前缀的词缀）。已并入所选技能自带「该技能 +N% 伤害」（合成贡献，仅作用于当前所选技能）。",
+                additional: additional),
+            CalcAffixStatRow.ExtraDamageBonus => CalcExtraDamageBonusRow(segments, doubleChanceContribs, doubleRawSum, additional, tangleDeepenSources, tangleHarmonyContribution, CollectTaggedDeepenContributions(affixList, selectedSkill, comboPointTotal), statuses, hasCurseSource),
             CalcAffixStatRow.DoubleDamageChance => CalcDoubleDamageChance(doubleChanceContribs, doubleRawSum, quadConversion),
             CalcAffixStatRow.BuffChargePoints or CalcAffixStatRow.BuffDuration or CalcAffixStatRow.BuffCooldown
                 or CalcAffixStatRow.BuffLifeRegenPerSecond or CalcAffixStatRow.BuffManaRegenPerSecond => new StatAffixResult(
@@ -1705,9 +1788,9 @@ public static class AffixStatCalculator
             CalcAffixStatRow.ProjectileCount => CalcProjectileCountRow(segments, selectedSkill, selectedSkillLevel, additional, supportProjectileCountBonus, supportProjectileContributions),
             CalcAffixStatRow.ProjectileSpeed => CalcProjectileSpeedRow(segments, additional),
             CalcAffixStatRow.ProjectilePenetration => CalcProjectileStackCountRow(
-                CalcAffixStatRow.ProjectilePenetration, "穿透次数", segments, ProjectilePenetrationRegex),
+                CalcAffixStatRow.ProjectilePenetration, "穿透次数", segments, ProjectilePenetrationRegex, additional),
             CalcAffixStatRow.ProjectileBounce => CalcProjectileStackCountRow(
-                CalcAffixStatRow.ProjectileBounce, "弹射次数", segments, ProjectileBounceRegex),
+                CalcAffixStatRow.ProjectileBounce, "弹射次数", segments, ProjectileBounceRegex, additional),
             CalcAffixStatRow.TangleCount => CalcTangleCountRow(tangle ?? TangleSnapshot.Empty),
             CalcAffixStatRow.FrostbiteEffect => CalcOtherPercentRow(
                 row, "冰结效果", segments, FrostbiteEffectRegex, HasFrostbiteEffectText, FrostbiteEffectCapRegex, MatchFrostbiteEffect),
@@ -3736,7 +3819,8 @@ public static class AffixStatCalculator
     public static ExtraDamageFilterResult ComputeExtraDamageByElement(
         BuildAffixList list, Skill? selectedSkill, BlessingSnapshot? blessings = null, HeroTraitEffects? traitEffects = null,
         bool isTangleSkill = false, double spellBurstTriggersPerSecond = 0,
-        bool isNearEnemy = true, bool frozen = false, int excitementStacks = 0)
+        bool isNearEnemy = true, bool frozen = false, int excitementStacks = 0,
+        double comboPointTotal = 0)
     {
         ArgumentNullException.ThrowIfNull(list);
 
@@ -3904,7 +3988,7 @@ public static class AffixStatCalculator
         // 贯注 / 连携 / 地面伤害加深：同名相加后各为独立乘区，仅对应标签技能生效。
         if (selectedSkill is not null)
         {
-            List<StatAffixContribution> taggedDeepenSources = CollectTaggedDeepenContributions(list, selectedSkill);
+            List<StatAffixContribution> taggedDeepenSources = CollectTaggedDeepenContributions(list, selectedSkill, comboPointTotal);
             foreach (IGrouping<string, StatAffixContribution> grp in taggedDeepenSources.GroupBy(c => c.CustomLabel ?? "伤害加深"))
             {
                 double sum = grp.Sum(c => c.TotalValue);
@@ -4110,7 +4194,7 @@ public static class AffixStatCalculator
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     /// <summary>收集「贯注 / 连携 / 地面伤害加深」来源（仅对应技能标签生效；同名词缀相加）。</summary>
-    public static List<StatAffixContribution> CollectTaggedDeepenContributions(BuildAffixList? list, Skill? selectedSkill)
+    public static List<StatAffixContribution> CollectTaggedDeepenContributions(BuildAffixList? list, Skill? selectedSkill, double comboPointTotal = 0)
     {
         var result = new List<StatAffixContribution>();
         if (list is null || selectedSkill is null) return result;
@@ -4122,6 +4206,18 @@ public static class AffixStatCalculator
             {
                 if (!TryGetSignedValue(item.Segment, m, out double value) || value == 0) continue;
                 if (IsExcludedClause(item.Segment, m, "召唤物", "魔灵")) continue;
+                // 第七批（2027-01-01）连携点口径：新增「连携点」行后，条件词缀「若最近释放的连携终结技至少消耗了 N 点连携点」
+                // 仅当连携点行总值 ≥ N 时生效。
+                if (item.Segment.Contains("连携终结技至少消耗了", StringComparison.Ordinal))
+                {
+                    Match need = Regex.Match(item.Segment, @"至少消耗了\s*(?<n>\d+)\s*点连携点");
+                    if (need.Success
+                        && int.TryParse(need.Groups["n"].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int required)
+                        && comboPointTotal + 1e-9 < required)
+                    {
+                        continue;
+                    }
+                }
                 string rawLabel = m.Groups["label"].Value;
                 string tag = rawLabel == "关注" ? "贯注" : rawLabel;
                 if (!selectedSkill.HasTag(tag)) continue;
@@ -4776,6 +4872,13 @@ public static class AffixStatCalculator
             return false;
         }
 
+        // 承伤 / 减伤类词缀（「额外 -N% 受到的伤害」「被诅咒的敌人额外 +N% 受到的火焰伤害」）由减伤行 / 诅咒承伤乘区单独解析，
+        // 不属于「额外伤害加成」：避免负向减伤词缀反向削减输出，也避免与诅咒承伤重复计算。
+        if (m.Groups["label"].Value.Contains("受到", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
         // 「召唤物」可能出现在数字前（召唤物额外…）或数字后标签里（额外…召唤物伤害），按当前分句排除
         string clause = ClauseAround(segment, m);
         if (clause.Contains("召唤物", StringComparison.Ordinal) || clause.Contains("魔灵", StringComparison.Ordinal))
@@ -5077,10 +5180,16 @@ public static class AffixStatCalculator
     }
 
     /// <summary>穿透 / 弹射次数展示行：固定次数合计（天赋按点数放大），只展示面板不额外折算单体多次命中。</summary>
+    /// <summary>「该技能发射的投射物永久穿透」：穿透次数行显示「永久穿透」，不参与数值合计（2027-01-01 第三批）。</summary>
+    private const string PermanentPenetrationLabel = "永久穿透";
+
     private static StatAffixResult CalcProjectileStackCountRow(
-        CalcAffixStatRow row, string name, SegmentItem[] segments, Regex regex)
+        CalcAffixStatRow row, string name, SegmentItem[] segments, Regex regex,
+        IReadOnlyList<StatAffixContribution>? additional = null)
     {
         var contributions = new List<StatAffixContribution>();
+        // 所选技能自带的无条件「该技能 +N 穿透次数 / 弹射次数」「该技能发射的投射物永久穿透」以合成贡献传入（2027-01-01 第三批）。
+        if (additional is { Count: > 0 }) contributions.AddRange(additional);
         foreach (SegmentItem item in segments)
         {
             if (!item.Segment.Contains(name, StringComparison.Ordinal)) continue;
@@ -5100,14 +5209,17 @@ public static class AffixStatCalculator
             }
         }
 
+        bool permanent = contributions.Any(c => c.CustomLabel == PermanentPenetrationLabel);
         double sum = contributions.Sum(c => c.TotalValue);
+        string valueText = permanent ? PermanentPenetrationLabel : Num(sum);
         return new StatAffixResult(
-            row, name, Num(sum), sum, sum, sum, 1,
+            row, name, valueText, sum, sum, sum, 1,
             "基础次数", "0", "词缀额外增加的" + name + "合计（基础次数由具体技能机制决定，此处展示词缀增量）",
             "次数合计", name + "词缀相加（乘天赋投入点数）", Signed(sum),
             "作用说明", "单体目标下通常不重复命中，不额外折算多次命中倍率", "仅展示",
-            name, "词缀合计次数（展示值）",
-            "公式：" + name + " = 词缀列表中通用「+N " + name + "」（含直射投射物穿透次数）合计，区间取上限并乘天赋点数；不计入「被辅助技能 / 该技能」专属与条件转换文本。",
+            name, "词缀合计次数（展示值；「永久穿透」显示为文本）",
+            "公式：" + name + " = 词缀列表中通用「+N " + name + "」（含直射投射物穿透次数）与所选技能自带的无条件「该技能 +N " + name
+            + "」合计，区间取上限并乘天赋点数；不计入「被辅助技能」专属与条件 / 子段文本；所选技能声明「该技能发射的投射物永久穿透」时行值显示「永久穿透」。",
             "当前词缀列表中暂无" + name + "词缀（显示 0）。",
             contributions);
     }

@@ -23,6 +23,36 @@ public static class AdditionalStatCalculator
     private static readonly Regex KnockbackDistanceRegex = BuildPercentRegex(@"(?:[\u4e00-\u9fff]{0,8})?击退距离");
     private static readonly Regex BreakChargeRecoverySpeedRegex = BuildPercentRegex("破击蓄能回复速度");
     private static readonly Regex SlashChanceRegex = BuildPercentRegex("斩击几率");
+
+    /// <summary>技能自带「该技能 +N% 斩击几率」整行（2027-01-01）：仅从当前所选技能描述读取。</summary>
+    private static readonly Regex SkillInnateSlashChanceRegex = new(
+        @"^该技能\s*(?<sign>[+-])?\s*(?<n>\d+(?:\.\d+)?)\s*%\s*斩击几率\s*$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    /// <summary>「+N 点连携起手技获得的连携点」（装备 / 天赋 / 专属词缀 / 辅助「调息」等，第七批 2027-01-01）。</summary>
+    private static readonly Regex ComboPointGainRegex = new(
+        @"(?<sign>[+-])?\s*(?<n>\d+)\s*点连携起手技获得的连携点",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    /// <summary>「+N% 连携终结技增幅」（装备 / 天赋 / 专属词缀，区间取上限；排除技能自带「该技能」与辅助「被辅助技能」，2027-01-01 连携菜单）。</summary>
+    private static readonly Regex ComboFinisherAmpAffixRegex = new(
+        @"(?:(?<outer>[+-])\s*)?" + AffixStatCalculator.NumAlternation + @"\s*%\s*连携终结技增幅",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+    /// <summary>辅助「被辅助技能 +N% 连携终结技增幅」（如调息；无加号写法如「被辅助技能 5.4% 连携终结技增幅」同样匹配）。</summary>
+    private static readonly Regex ComboFinisherAmpSupportRegex = new(
+        @"被辅助技能\s*(?:额外\s*)?(?:(?<outer>[+-])\s*)?" + AffixStatCalculator.NumAlternation + @"\s*%\s*连携终结技增幅",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+    /// <summary>技能自带「该技能 +N% 连携终结技增幅」整行。</summary>
+    private static readonly Regex ComboFinisherAmpInnateRegex = new(
+        @"^该技能\s*(?:额外\s*)?(?:(?<outer>[+-])\s*)?" + AffixStatCalculator.NumAlternation + @"\s*%\s*连携终结技增幅\s*$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+    /// <summary>技能自带「每消耗 1 点连携点，该技能的连携终结技 +N% 技能范围」等行不视为终结技增幅。</summary>
+    /// <summary>非终结技增幅的文本排除（技能范围 / 返还 / 攻击速度等）。</summary>
+    private static readonly string[] ComboFinisherAmpExcludedKeywords = { "该技能", "被辅助技能", "技能范围", "返还", "攻击速度", "施法速度" };
+    /// <summary>技能自带「该技能的地面蓄能层数上限为 N」整行（2027-01-01 第四批，地面技能同名共用）。</summary>
+    private static readonly Regex SkillGroundChargeStackCapRegex = new(
+        @"^该技能的地面蓄能层数上限为\s*(?<n>\d+)\s*$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
     private static readonly Regex CurseEffectRegex = BuildPercentRegex("诅咒效果");
     private static readonly Regex ElixirChargeProgressRegex = new(
         @"灵药技能每秒获得\s*(?<val>" + AffixStatCalculator.NumAlternation + @")\s*充能进度",
@@ -88,6 +118,29 @@ public static class AdditionalStatCalculator
         @"引导层数最多\s*(?<n>\d+)\s*层",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
+    // ===== 2027-01-01 第五批：射线条数（技能基础条数 + Σ「+N 射线条数」词缀；毁灭光炮按每条 +21.5% 伤害） =====
+
+    /// <summary>技能描述「基础发射 N 条射线」（如高能光束「基础发射 1 条射线」）。</summary>
+    private static readonly Regex SkillBaseRayCountRegex = new(
+        @"基础发射\s*(?<n>\d+)\s*条射线",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    /// <summary>
+    /// 技能声明射线条数不受加成影响（射线条数按基础条数封顶）：
+    /// 「该技能的射线条数不受数量加成」（雷暴射线）/「该技能发射的射线不受射线条数加成影响」（冰霜羁绊）/
+    /// 「不受射线条数加成和折射次数加成影响」（冰魄射线）/「该技能的射线数量不受射线条数影响」（流焰炎蛇引）。
+    /// 不含「不受射线长度加成影响」（射线长度，非条数），也不含毁灭光炮「该技能发射的射线不受任何加成影响」
+    /// （该句为射线本体不受加成、射线长度加成转技能范围；毁灭光炮的「每 1 射线条数，该技能额外 21.5% 伤害」需按词缀 +N 射线条数正常折算）。
+    /// </summary>
+    private static readonly Regex SkillNoRayCountBonusRegex = new(
+        @"(?:射线条数|射线数量)不受(?:射线条数|数量)(?:加成)?(?:影响)?|不受射线条数加成(?:和折射次数加成)?(?:影响)?",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    /// <summary>词缀「+N 射线条数」（如锡杖至臻后缀「+4 射线条数」）。</summary>
+    private static readonly Regex RayCountAffixRegex = new(
+        @"(?:(?<outer>[+-])\s*)?" + AffixStatCalculator.NumAlternation + @"\s*射线条数",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
     public static double CalculateAvoidDamagePercent(BuildAffixList list)
     {
         if (list is null) return 0;
@@ -100,6 +153,169 @@ public static class AdditionalStatCalculator
         return contribs.Sum(c => c.TotalValue);
     }
 
+    /// <summary>
+    /// 计算页「引导层数上限」行的**额外增量**合计（词缀列表中「+N 引导层数上限」+ 英雄特性提供的引导层数上限，
+    /// 不含所选技能自身的基础引导层数；2027-01-01 第三批，第四批补充英雄特性来源），
+    /// 供所选技能「每 +1 额外引导层数上限，该技能额外 N% 伤害」按额外层数折算为额外伤害（多层同源加算，不叠乘）。
+    /// </summary>
+    public static double CalculateGuideLayerUpperBonus(
+        BuildAffixList list, BlessingSnapshot? blessings = null, HeroTraitEffects? traitEffects = null)
+    {
+        double total = 0;
+        if (list is not null)
+        {
+            AffixStatCalculator.SegmentItem[] segments = AffixStatCalculator.MaterializeSegments(list, blessings, traitEffects);
+            var contribs = new List<StatAffixContribution>();
+            foreach (AffixStatCalculator.SegmentItem item in segments)
+            {
+                CollectFlatRange(item, GuideUpperRegex, contribs, "引导层数上限", prefilter: "引导");
+            }
+            total += contribs.Sum(c => c.TotalValue);
+        }
+
+        if (traitEffects is not null)
+        {
+            total += traitEffects.GuideLayerUpperExtra.Sum(c => c.TotalValue);
+        }
+
+        return total;
+    }
+
+    /// <summary>
+    /// 计算页「引导层数上限」行的**总值** = 技能基础层数（所选技能描述「引导层数最多 N 层」，有引导说明但无明确数字按 5 层；
+    /// 无引导说明按 0）+ <see cref="CalculateGuideLayerUpperBonus"/>（词缀 + 英雄特性额外增量），
+    /// 供「每层引导层数使该技能 +N% 范围 / 使狂风 +N% 技能范围」（2027-01-01 第六批）按层数折算；与「引导层数上限」行取值一致。
+    /// </summary>
+    public static double CalculateGuideLayerUpperTotal(
+        BuildAffixList list, string? selectedSkillText, BlessingSnapshot? blessings = null, HeroTraitEffects? traitEffects = null)
+    {
+        double baseValue = 0;
+        if (!string.IsNullOrEmpty(selectedSkillText) && selectedSkillText.Contains("引导层数", StringComparison.Ordinal))
+        {
+            Match m = SkillGuideMaxRegex.Match(selectedSkillText);
+            baseValue = m.Success && int.TryParse(m.Groups["n"].Value, out int n) ? n : 5;
+        }
+
+        return Math.Max(0, baseValue + CalculateGuideLayerUpperBonus(list, blessings, traitEffects));
+    }
+
+    /// <summary>
+    /// 计算页「地面蓄能层数」行的总值 = 基础层数（所选技能描述「该技能的地面蓄能层数上限为 N」，未指定时默认 1 层）
+    /// + Σ「+N 地面蓄能层数上限」词缀（区间取上限、天赋按投入点数放大；2027-01-01 第四批补充）。
+    /// 供「每消耗 1 地面蓄能…额外 +N% 伤害」按满层折算；计算入口在技能自带词缀解析前调用，与后续属性行取值一致。
+    /// </summary>
+    public static double CalculateGroundChargeStacks(
+        BuildAffixList list, string? selectedSkillText, BlessingSnapshot? blessings = null, HeroTraitEffects? traitEffects = null)
+    {
+        double baseStacks = GameConstants.BaseGroundChargeStacks;
+        if (!string.IsNullOrWhiteSpace(selectedSkillText))
+        {
+            foreach (string rawLine in selectedSkillText.Split('\n'))
+            {
+                Match gm = SkillGroundChargeStackCapRegex.Match(rawLine.Trim());
+                if (gm.Success
+                    && int.TryParse(gm.Groups["n"].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int cap)
+                    && cap >= 0)
+                {
+                    baseStacks = cap;
+                }
+            }
+        }
+
+        double bonus = 0;
+        if (list is not null)
+        {
+            AffixStatCalculator.SegmentItem[] segments = AffixStatCalculator.MaterializeSegments(list, blessings, traitEffects);
+            foreach (AffixStatCalculator.SegmentItem item in segments)
+            {
+                if (!item.Segment.Contains("地面蓄能层数上限", StringComparison.Ordinal)) continue;
+                foreach (Match m in GroundChargeStackCapRegex.Matches(item.Segment))
+                {
+                    if (!AffixStatCalculator.TryGetSignedValue(item.Segment, m, out double v) || v == 0) continue;
+                    bonus += v * item.Mult * item.StackScale;
+                }
+            }
+        }
+
+        return Math.Max(0, baseStacks + bonus);
+    }
+
+    /// <summary>
+    /// 计算页「射线条数」行的实际条数（2027-01-01 第五批）：基础条数 = 所选技能描述「基础发射 N 条射线」（未声明时按 1 条）
+    /// + Σ「+N 射线条数」词缀（区间取上限、天赋按投入点数放大）；技能声明「射线条数不受加成影响 / 射线不受任何加成影响」时词缀不生效（按基础条数封顶）。
+    /// 供技能自带「每 1 射线条数，该技能额外 +N% 伤害」（毁灭光炮）折算；与「射线条数」行取值一致。
+    /// </summary>
+    public static double CalculateRayCount(
+        BuildAffixList list, string? selectedSkillText, BlessingSnapshot? blessings = null, HeroTraitEffects? traitEffects = null)
+    {
+        (double baseCount, bool blocked) = ParseSkillRayCount(selectedSkillText);
+        if (blocked || list is null)
+        {
+            return Math.Max(1, baseCount);
+        }
+
+        double bonus = 0;
+        foreach (AffixStatCalculator.SegmentItem item in AffixStatCalculator.MaterializeSegments(list, blessings, traitEffects))
+        {
+            bonus += SumRayCountBonus(item.Segment) * item.Mult * item.StackScale;
+        }
+
+        return Math.Max(1, baseCount + bonus);
+    }
+
+    /// <summary>解析所选技能文本中的基础射线条数（「基础发射 N 条射线」，默认 1）与是否声明不受射线条数加成影响。</summary>
+    private static (double BaseCount, bool Blocked) ParseSkillRayCount(string? selectedSkillText)
+    {
+        double baseCount = 1;
+        bool blocked = false;
+        if (string.IsNullOrWhiteSpace(selectedSkillText))
+        {
+            return (baseCount, blocked);
+        }
+
+        foreach (string rawLine in selectedSkillText.Split('\n'))
+        {
+            string line = rawLine.Trim();
+            Match bm = SkillBaseRayCountRegex.Match(line);
+            if (bm.Success
+                && double.TryParse(bm.Groups["n"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double n)
+                && n > 0)
+            {
+                baseCount = n;
+            }
+
+            if (SkillNoRayCountBonusRegex.IsMatch(line))
+            {
+                blocked = true;
+            }
+        }
+
+        return (baseCount, blocked);
+    }
+
+    /// <summary>词缀片段中的「+N 射线条数」合计（跳过含「每 / 转化 / 不受 / 影响 / 额外条数」的条件或机制文本）。</summary>
+    private static double SumRayCountBonus(string segment)
+    {
+        if (!segment.Contains("射线条数", StringComparison.Ordinal)) return 0;
+        if (segment.Contains("每", StringComparison.Ordinal)
+            || segment.Contains("转化", StringComparison.Ordinal)
+            || segment.Contains("不受", StringComparison.Ordinal)
+            || segment.Contains("影响", StringComparison.Ordinal)
+            || segment.Contains("额外条数", StringComparison.Ordinal))
+        {
+            return 0;
+        }
+
+        double total = 0;
+        foreach (Match m in RayCountAffixRegex.Matches(segment))
+        {
+            if (!AffixStatCalculator.TryGetSignedValue(segment, m, out double v) || v == 0) continue;
+            total += v;
+        }
+
+        return total;
+    }
+
     public static IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> Calculate(
         BuildAffixList list,
         BlessingSnapshot? blessings = null,
@@ -108,7 +324,9 @@ public static class AdditionalStatCalculator
         string? selectedSkillText = null,
         bool isCoreSpellHit = false,
         bool isBombardSkill = false,
-        Skill? selectedSkill = null)
+        Skill? selectedSkill = null,
+        SkillInnateAffixResult? skillInnate = null,
+        IReadOnlyList<EffectiveSupport>? effectiveSupports = null)
     {
         ArgumentNullException.ThrowIfNull(list);
 
@@ -140,6 +358,10 @@ public static class AdditionalStatCalculator
         double bombardWaveBonus = 0;
         var chargePointCap = new List<StatAffixContribution>();
         var groundChargeStackCap = new List<StatAffixContribution>();
+        var rayCount = new List<StatAffixContribution>();
+        (double rayBaseCount, bool rayBonusBlocked) = ParseSkillRayCount(selectedSkillText);
+        var comboFinisherAmp = CollectComboFinisherAmpContributions(
+            list, blessings, traitEffects, selectedSkillText, selectedSkill, effectiveSupports);
 
         foreach (AffixStatCalculator.SegmentItem item in segments)
         {
@@ -169,6 +391,17 @@ public static class AdditionalStatCalculator
             CollectFlatRange(item, GuideUpperRegex, guideUpper, "引导层数上限", prefilter: "引导");
             CollectFlatRange(item, GuideLowerRegex, guideLower, "引导层数下限", prefilter: "引导");
             CollectFlatRange(item, GroundChargeStackCapRegex, groundChargeStackCap, "地面蓄能层数上限");
+
+            // 射线条数：「+N 射线条数」（如锡杖至臻后缀）；技能声明射线条数不受加成影响时不收集（按基础条数封顶）。
+            if (!rayBonusBlocked && item.Segment.Contains("射线条数", StringComparison.Ordinal))
+            {
+                double rayBonus = SumRayCountBonus(item.Segment);
+                if (Math.Abs(rayBonus) > 1e-9)
+                {
+                    rayCount.Add(AffixStatCalculator.CreateContribution(
+                        item, StatAffixContributionKind.Flat, rayBonus));
+                }
+            }
 
             // 伤害转移至随机召唤物
             if (item.Segment.Contains("受到的伤害转移至随机召唤物", StringComparison.Ordinal))
@@ -228,6 +461,47 @@ public static class AdditionalStatCalculator
                 }
             }
         }
+        // 技能自带「该技能 +N% 斩击几率」「该技能的地面蓄能层数上限为 N」（2027-01-01）：
+        // 仅当前所选主动技能描述中的无条件整行计入斩击几率 / 覆盖地面蓄能层数基础值。
+        double? skillGroundChargeStackCap = null;
+        if (!string.IsNullOrWhiteSpace(selectedSkillText))
+        {
+            foreach (string rawLine in selectedSkillText.Split('\n'))
+            {
+                string line = rawLine.Trim();
+                Match sm = SkillInnateSlashChanceRegex.Match(line);
+                if (sm.Success)
+                {
+                    if (!double.TryParse(sm.Groups["n"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double sv) || sv == 0) continue;
+                    slash.Add(new StatAffixContribution(
+                        "技能", selectedSkill?.Name ?? "主动技能", "技能自带", "技能描述", "主动技能",
+                        "斩击几率", line, StatAffixContributionKind.Percent,
+                        sm.Groups["sign"].Value == "-" ? -sv : sv, 1, "技能自带"));
+                    continue;
+                }
+
+                Match gm = SkillGroundChargeStackCapRegex.Match(line);
+                if (gm.Success && int.TryParse(gm.Groups["n"].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int gcCap) && gcCap >= 0)
+                {
+                    skillGroundChargeStackCap = gcCap;
+                }
+            }
+        }
+
+        // 英雄特性提供的「+N 引导层数上限」（2027-01-01 第四批补充）：计入「引导层数上限」行的额外增量与来源明细。
+        if (traitEffects is not null)
+        {
+            guideUpper.AddRange(traitEffects.GuideLayerUpperExtra);
+        }
+
+        // 技能自带词缀（2027-01-01 第六批）：「每影响一个敌人，+N% 破击蓄能回复速度 / +N% 标记效果」
+        // 由 SkillInnateAffixResolver 按配置项「战吼影响敌人数量」（默认 5）折算后注入对应行。
+        if (skillInnate is { HasAnyEffect: true } innate)
+        {
+            breakCharge.AddRange(innate.ContributionsOf(SkillInnateEffect.BreakChargeRecovery));
+            markEffect.AddRange(innate.ContributionsOf(SkillInnateEffect.MarkEffect));
+        }
+
         if (blurAvoidDamagePercent > 0)
         {
             avoidDamage.Add(new StatAffixContribution(
@@ -247,6 +521,8 @@ public static class AdditionalStatCalculator
             [CalcAffixStatRow.SlashChance] = BuildChanceRow(CalcAffixStatRow.SlashChance, "斩击几率", slash,
                 "公式：斩击几率 = Σ「+N% 斩击几率」百分点（区间取上限、天赋按投入点数放大，不封顶）；排除斩击伤害文本。",
                 "当前词缀列表中暂无「斩击几率」词缀。"),
+            [CalcAffixStatRow.ComboPoint] = BuildComboPointRow(CollectComboPointContributions(list, effectiveSupports)),
+            [CalcAffixStatRow.ComboFinisherAmp] = BuildComboFinisherAmpRow(comboFinisherAmp),
             [CalcAffixStatRow.CurseEffect] = BuildPercentRow(CalcAffixStatRow.CurseEffect, "诅咒效果", curse,
                 "公式：实际诅咒效果 = (100% + 普通「+N% 诅咒效果」合计) × Π(1 + 额外% ÷ 100)，行值显示净增益；排除「受到诅咒效果」与条件 / 归属文本。",
                 "当前词缀列表中暂无「诅咒效果」词缀。"),
@@ -273,7 +549,8 @@ public static class AdditionalStatCalculator
                 "当前词缀列表中暂无「魔灵终极技能异常伤害」词缀。"),
             [CalcAffixStatRow.DeflectionCap] = BuildDeflectionCapRow(deflectionCap),
             [CalcAffixStatRow.FortitudeCap] = BuildFortitudeCapRow(fortitudeCap),
-            [CalcAffixStatRow.GroundChargeStackCap] = BuildGroundChargeStackCapRow(groundChargeStackCap),
+            [CalcAffixStatRow.GroundChargeStackCap] = BuildGroundChargeStackCapRow(groundChargeStackCap, skillGroundChargeStackCap),
+            [CalcAffixStatRow.RayCount] = BuildRayCountRow(rayBaseCount, rayBonusBlocked, rayCount),
             [CalcAffixStatRow.DamageBuffer] = BuildSimpleSumRow(CalcAffixStatRow.DamageBuffer, "受伤缓冲", damageBuffer,
                 "公式：受伤缓冲 = Σ「+N% 受伤缓冲」百分比合计（区间取上限、天赋按投入点数放大）；排除「敌人 +N% 受伤缓冲」与最近条件词缀。",
                 "当前词缀列表中暂无「受伤缓冲」词缀。"),
@@ -396,13 +673,248 @@ public static class AdditionalStatCalculator
         return new StatAffixResult(
             row, name, text, total, bonus, 0, 1,
             "技能基础" + name, Num(baseValue), hasGuideDescription ? "来自所选技能描述的引导层数" : "技能描述中没有引导说明，不生效",
-            "词缀增量", $"「+N {name}」合计", Signed(bonus),
+            upper ? "词缀 / 特性增量" : "词缀增量", upper ? $"「+N {name}」合计（含英雄特性）" : $"「+N {name}」合计", Signed(bonus),
             "额外乘区", "不产生额外乘区", "×1",
             name, "引导层数上限 / 下限",
             upper
-                ? "公式：引导层数上限 = 技能描述「引导层数最多 N 层」（无明确数字但有引导说明按 5 层）+ Σ「+N 引导层数上限」；技能无引导说明时不生效。"
+                ? "公式：引导层数上限 = 技能描述「引导层数最多 N 层」（无明确数字但有引导说明按 5 层）+ Σ「+N 引导层数上限」（词缀与英雄特性）；技能无引导说明时不生效。技能自带「每 +1 额外引导层数上限，该技能额外 N% 伤害」按本行额外增量（不含基础层数）折算，多层同源加算不叠乘。"
                 : "公式：引导层数下限 = 基础 0 + Σ「+N 引导层数下限」；技能无引导说明时不生效。",
             $"当前词缀列表中暂无「{name}」词缀。", contributions);
+    }
+
+    /// <summary>
+    /// 第七批（2027-01-01）：「+N 点连携起手技获得的连携点」来源收集（装备 / 天赋 / 专属词缀，以及已配置辅助技能文本）。
+    /// 每条贡献值按「两次起手技合计」计 = 2 × N（连携起手1 + 连携起手2 各获得 N 点）；行总值 = 2 + 贡献合计。
+    /// </summary>
+    public static List<StatAffixContribution> CollectComboPointContributions(
+        BuildAffixList list, IReadOnlyList<EffectiveSupport>? effectiveSupports = null)
+    {
+        var result = new List<StatAffixContribution>();
+        if (list is not null)
+        {
+            foreach (AffixStatCalculator.SegmentItem item in AffixStatCalculator.MaterializeSegments(list))
+            {
+                if (!item.Segment.Contains("连携起手技获得的连携点", StringComparison.Ordinal)) continue;
+                foreach (Match m in ComboPointGainRegex.Matches(item.Segment))
+                {
+                    if (!double.TryParse(m.Groups["n"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double n) || n == 0) continue;
+                    double signed = m.Groups["sign"].Success && m.Groups["sign"].Value == "-" ? -Math.Abs(n) : Math.Abs(n);
+                    double scaled = signed * item.Mult * item.StackScale;
+                    if (Math.Abs(scaled) < 1e-9) continue;
+                    StatAffixContribution created = AffixStatCalculator.CreateContribution(item, StatAffixContributionKind.Flat, scaled * 2);
+                    result.Add(created with
+                    {
+                        AffixName = "连携点",
+                        Text = $"{m.Value.Trim()}（起手1 + 起手2 共 {Signed(scaled * 2)} 点）",
+                        CustomLabel = "连携点",
+                    });
+                }
+            }
+        }
+
+        if (effectiveSupports is { Count: > 0 })
+        {
+            foreach (EffectiveSupport entry in effectiveSupports)
+            {
+                int level = Math.Max(1, entry.Level);
+                string text = entry.Support.TextAt(level) ?? string.Empty;
+                foreach (string raw in text.Split('\n'))
+                {
+                    string line = raw.Trim();
+                    if (!line.Contains("连携起手技获得的连携点", StringComparison.Ordinal)) continue;
+                    Match m = ComboPointGainRegex.Match(line);
+                    if (!m.Success || !double.TryParse(m.Groups["n"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double n) || n == 0) continue;
+                    double signed = m.Groups["sign"].Success && m.Groups["sign"].Value == "-" ? -Math.Abs(n) : Math.Abs(n);
+                    double value = signed * entry.EffectiveCoverage * 2;
+                    if (Math.Abs(value) < 1e-9) continue;
+                    result.Add(new StatAffixContribution(
+                        SourceTab: "技能",
+                        ItemTitle: entry.DisplayTitle,
+                        SourceBadge: entry.IsGranted ? "词缀授予" : "辅助",
+                        SlotLabel: "辅助效果",
+                        TierBadge: entry.LevelBadge,
+                        AffixName: "连携点",
+                        Text: $"{line}（起手1 + 起手2 共 {Signed(value)} 点）",
+                        Kind: StatAffixContributionKind.Flat,
+                        Value: value,
+                        Multiplier: 1,
+                        CustomLabel: "连携点"));
+                }
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>计算页「连携点」行总值 = 2（两次起手各基础 1 点）+ Σ 连携点来源贡献（辅助与词缀）。</summary>
+    public static double CalculateComboPointTotal(BuildAffixList list, IReadOnlyList<EffectiveSupport>? effectiveSupports = null)
+        => Math.Max(0, 2 + CollectComboPointContributions(list, effectiveSupports).Sum(c => c.TotalValue));
+
+    /// <summary>计算页「斩击几率」行总值（词缀 + 所选技能自带「该技能 +N% 斩击几率」），供雷霆斩「每 +1% 斩击几率…」按行折算。</summary>
+    public static double CalculateSlashChanceTotal(BuildAffixList list, string? selectedSkillText)
+    {
+        double total = 0;
+        var slashNational = new List<StatAffixContribution>();
+        foreach (AffixStatCalculator.SegmentItem item in AffixStatCalculator.MaterializeSegments(list))
+        {
+            CollectSumPercent(item, SlashChanceRegex, slashNational, "斩击几率");
+        }
+
+        total += slashNational.Sum(c => c.TotalValue);
+        if (!string.IsNullOrWhiteSpace(selectedSkillText))
+        {
+            foreach (string raw in selectedSkillText.Split('\n'))
+            {
+                Match sm = SkillInnateSlashChanceRegex.Match(raw.Trim());
+                if (!sm.Success) continue;
+                if (!double.TryParse(sm.Groups["n"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double sv) || sv == 0) continue;
+                total += sm.Groups["sign"].Value == "-" ? -sv : sv;
+            }
+        }
+
+        return Math.Max(0, total);
+    }
+
+    private static StatAffixResult BuildComboPointRow(IReadOnlyList<StatAffixContribution> contributions)
+    {
+        double bonus = contributions.Sum(c => c.TotalValue);
+        double total = Math.Max(0, 2 + bonus);
+        return new StatAffixResult(
+            CalcAffixStatRow.ComboPoint, "连携点", Num(total), total, bonus, 0, 1,
+            "基础连携点", "2", "连携起手1 + 连携起手2 各基础 1 点 = 2 点",
+            "词缀 / 辅助增量", "两次起手各 +N 点（合计 2 × Σ「+N 点连携起手技获得的连携点」）", Signed(bonus),
+            "额外乘区", "不产生额外乘区", "×1",
+            "连携点", "两次连携起手技获得、供连携终结技消耗的连携点",
+            "公式：连携点 = 2（连携起手1 + 连携起手2 各基础 1 点）+ 2 × Σ「+N 点连携起手技获得的连携点」（装备 / 天赋 / 专属词缀 / 辅助「调息」，天赋按投入点数放大、辅助按等级与轮换覆盖率折算）；用于「若最近释放的连携终结技至少消耗了 N 点连携点」条件判定（连携点 ≥ N 时生效）。",
+            "当前词缀 / 辅助中没有「+N 点连携起手技获得的连携点」。", contributions);
+    }
+
+    /// <summary>
+    /// 2027-01-01 连携菜单：「连携终结技增幅」来源收集（装备 / 天赋词缀 + 辅助「被辅助技能 +N% 连携终结技增幅」+ 技能自带「该技能 +N% 连携终结技增幅」）。
+    /// 各来源百分比直接相加；<paramref name="selectedSkillText"/> 传 null 时不含技能自带（供连携终结段解析单独拼技能自带，避免重复）。
+    /// </summary>
+    public static List<StatAffixContribution> CollectComboFinisherAmpContributions(
+        BuildAffixList list, BlessingSnapshot? blessings = null, HeroTraitEffects? traitEffects = null,
+        string? selectedSkillText = null, Skill? selectedSkill = null,
+        IReadOnlyList<EffectiveSupport>? effectiveSupports = null)
+    {
+        var result = new List<StatAffixContribution>();
+        if (list is not null)
+        {
+            foreach (AffixStatCalculator.SegmentItem item in AffixStatCalculator.MaterializeSegments(list, blessings, traitEffects))
+            {
+                string segment = item.Segment;
+                if (!segment.Contains("连携终结技增幅", StringComparison.Ordinal)) continue;
+                if (segment.Contains("该技能", StringComparison.Ordinal) || segment.Contains("被辅助技能", StringComparison.Ordinal)) continue;
+                if (ComboFinisherAmpExcludedKeywords.Any(k => segment.Contains(k, StringComparison.Ordinal))) continue;
+                foreach (Match m in ComboFinisherAmpAffixRegex.Matches(segment))
+                {
+                    string raw = m.Groups["hi"].Success ? m.Groups["hi"].Value : m.Groups["num"].Value;
+                    if (!double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out double value) || value == 0) continue;
+                    if (m.Groups["outer"].Value == "-") value = -Math.Abs(value);
+                    double scaled = value * item.StackScale;
+                    if (Math.Abs(scaled) < 1e-9) continue;
+                    result.Add(AffixStatCalculator.CreateContribution(item, StatAffixContributionKind.Percent, value) with
+                    {
+                        AffixName = "连携终结技增幅",
+                        Text = m.Value.Trim(),
+                        CustomLabel = "连携终结技增幅",
+                    });
+                }
+            }
+        }
+
+        if (effectiveSupports is { Count: > 0 })
+        {
+            foreach (EffectiveSupport entry in effectiveSupports)
+            {
+                int level = Math.Max(1, entry.Level);
+                string text = entry.Support.TextAt(level) ?? string.Empty;
+                foreach (string raw in text.Split('\n'))
+                {
+                    string line = raw.Trim();
+                    if (!line.Contains("连携终结技增幅", StringComparison.Ordinal)
+                        || !line.Contains("被辅助技能", StringComparison.Ordinal)) continue;
+                    Match m = ComboFinisherAmpSupportRegex.Match(line);
+                    if (!m.Success) continue;
+                    string rawNum = m.Groups["hi"].Success ? m.Groups["hi"].Value : m.Groups["num"].Value;
+                    if (!double.TryParse(rawNum, NumberStyles.Float, CultureInfo.InvariantCulture, out double value) || value == 0) continue;
+                    if (m.Groups["outer"].Value == "-") value = -Math.Abs(value);
+                    double scaled = value * entry.EffectiveCoverage;
+                    if (Math.Abs(scaled) < 1e-9) continue;
+                    result.Add(new StatAffixContribution(
+                        SourceTab: "技能",
+                        ItemTitle: entry.DisplayTitle,
+                        SourceBadge: entry.IsGranted ? "词缀授予" : "辅助",
+                        SlotLabel: "辅助效果",
+                        TierBadge: entry.LevelBadge,
+                        AffixName: "连携终结技增幅",
+                        Text: line,
+                        Kind: StatAffixContributionKind.Percent,
+                        Value: scaled,
+                        Multiplier: 1,
+                        CustomLabel: "连携终结技增幅"));
+                }
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(selectedSkillText))
+        {
+            foreach (string raw in selectedSkillText.Split('\n'))
+            {
+                string line = raw.Trim();
+                if (!line.Contains("该技能", StringComparison.Ordinal)
+                    || !line.Contains("连携终结技增幅", StringComparison.Ordinal)) continue;
+                Match m = ComboFinisherAmpInnateRegex.Match(line);
+                if (!m.Success) continue;
+                string rawNum = m.Groups["hi"].Success ? m.Groups["hi"].Value : m.Groups["num"].Value;
+                if (!double.TryParse(rawNum, NumberStyles.Float, CultureInfo.InvariantCulture, out double value) || value == 0) continue;
+                if (m.Groups["outer"].Value == "-") value = -Math.Abs(value);
+                result.Add(new StatAffixContribution(
+                    SourceTab: "技能",
+                    ItemTitle: selectedSkill?.Name ?? "主动技能",
+                    SourceBadge: "技能自带",
+                    SlotLabel: "技能描述",
+                    TierBadge: "主动技能",
+                    AffixName: "连携终结技增幅",
+                    Text: line,
+                    Kind: StatAffixContributionKind.Percent,
+                    Value: value,
+                    Multiplier: 1,
+                    CustomLabel: "技能自带"));
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>「连携终结技增幅」合计百分比（词缀 + 辅助 + 可选技能自带）。</summary>
+    public static double CalculateComboFinisherAmpTotal(
+        BuildAffixList list, BlessingSnapshot? blessings = null, HeroTraitEffects? traitEffects = null,
+        string? selectedSkillText = null, Skill? selectedSkill = null,
+        IReadOnlyList<EffectiveSupport>? effectiveSupports = null)
+        => CollectComboFinisherAmpContributions(list, blessings, traitEffects, selectedSkillText, selectedSkill, effectiveSupports)
+            .Sum(c => c.TotalValue);
+
+    /// <summary>
+    /// 「连携终结技增幅」行：释放连携终结技时终结技击中伤害额外增加，增加数值 = 消耗的连携点数量 × 连携终结技增幅；
+    /// 即连携终结技伤害 = 基础伤害 ×（1 + 连携点数量 × 连携终结技增幅）。
+    /// </summary>
+    private static StatAffixResult BuildComboFinisherAmpRow(IReadOnlyList<StatAffixContribution> contributions)
+    {
+        double total = contributions.Sum(c => c.TotalValue);
+        string text = Num(total) + "%";
+        return new StatAffixResult(
+            CalcAffixStatRow.ComboFinisherAmp, "连携终结技增幅", text, total, total, 0, 1,
+            "基础效果", "0%", "基础连携终结技增幅为 0%",
+            "词缀 / 辅助 / 技能自带合计",
+            "Σ「+N% 连携终结技增幅」词缀（装备 / 天赋，区间取上限、天赋按投入点数放大）+ 辅助「被辅助技能 +N% 连携终结技增幅」（如调息，按等级与轮换覆盖率折算）+ 技能自带「该技能 +N% 连携终结技增幅」",
+            Signed(total) + "%",
+            "额外乘区", "不产生额外乘区", "×1",
+            "连携终结技增幅", "释放连携终结技时，每消耗 1 点连携点使终结技击中伤害额外增加的百分比",
+            "公式：连携终结技增幅 = Σ「+N% 连携终结技增幅」（词缀 + 辅助 + 技能自带）；释放连携终结技时，终结技的击中伤害额外增加，增加的数值等于消耗的连携点数量 × 连携终结技增幅，即连携终结技伤害 = 基础伤害 ×（1 + 连携点数量 × 连携终结技增幅 ÷ 100）。连携点取「连携」菜单「连携点」行（默认 2 点）；「每消耗 1 点连携点额外造成一次伤害 / 额外生成一个分身」的次数同样按连携点数量取小（不超过文本上限）。",
+            "当前词缀 / 辅助 / 技能中没有「+N% 连携终结技增幅」。",
+            contributions);
     }
 
     private static StatAffixResult BuildSimpleFlatRow(
@@ -586,21 +1098,56 @@ public static class AdditionalStatCalculator
             "当前词缀列表中暂无「+N 强硬层数上限」词缀。", contributions);
     }
 
-    /// <summary>地面蓄能层数：默认 1 层 + Σ「+N 地面蓄能层数上限」（区间取上限、天赋按投入点数放大）。</summary>
-    private static StatAffixResult BuildGroundChargeStackCapRow(IReadOnlyList<StatAffixContribution> contributions)
+    /// <summary>
+    /// 地面蓄能层数：基础层数（所选地面技能描述「该技能的地面蓄能层数上限为 N」，未指定时默认 1 层）
+    /// + Σ「+N 地面蓄能层数上限」（区间取上限、天赋按投入点数放大）。
+    /// </summary>
+    private static StatAffixResult BuildGroundChargeStackCapRow(
+        IReadOnlyList<StatAffixContribution> contributions, double? skillBaseStacks = null)
     {
+        double baseStacks = skillBaseStacks ?? GameConstants.BaseGroundChargeStacks;
         double bonus = contributions.Sum(c => c.TotalValue);
-        double total = Math.Max(0, GameConstants.BaseGroundChargeStacks + bonus);
+        double total = Math.Max(0, baseStacks + bonus);
         string text = Num(total);
+        string baseLabelText = skillBaseStacks.HasValue ? "技能基础层数" : "基础地面蓄能层数";
+        string baseFormula = skillBaseStacks.HasValue
+            ? "所选技能描述「该技能的地面蓄能层数上限为 N」"
+            : "默认地面蓄能层数为 1 层";
         return new StatAffixResult(
             CalcAffixStatRow.GroundChargeStackCap, "地面蓄能层数", text, total, bonus, 0, 1,
-            "基础地面蓄能层数", GameConstants.BaseGroundChargeStacks.ToString(CultureInfo.InvariantCulture),
-            "默认地面蓄能层数为 1 层",
+            baseLabelText, Num(baseStacks), baseFormula,
             "词缀增量", "「+N 地面蓄能层数上限」合计", Signed(bonus),
             "额外乘区", "不产生额外乘区", "×1",
-            "地面蓄能层数", "最终层数 = 基础 1 + Σ「+N 地面蓄能层数上限」",
-            "公式：地面蓄能层数 = 1（默认 1 层）+ Σ「+N 地面蓄能层数上限」（区间取上限、天赋按投入点数放大）。",
-            "当前词缀列表中暂无「+N 地面蓄能层数上限」词缀（默认 1 层）。", contributions);
+            "地面蓄能层数", $"最终层数 = 基础 {Num(baseStacks)} + Σ「+N 地面蓄能层数上限」",
+            $"公式：地面蓄能层数 = 基础 {Num(baseStacks)}（{(skillBaseStacks.HasValue ? "技能描述「该技能的地面蓄能层数上限为 N」" : "默认 1 层")}）+ Σ「+N 地面蓄能层数上限」（区间取上限、天赋按投入点数放大）。",
+            skillBaseStacks.HasValue
+                ? "所选技能描述未指定额外地面蓄能层数上限，且词缀列表中暂无「+N 地面蓄能层数上限」词缀。"
+                : "当前词缀列表中暂无「+N 地面蓄能层数上限」词缀（默认 1 层）。",
+            contributions);
+    }
+
+    /// <summary>
+    /// 射线条数（2027-01-01 第五批）：基础条数（所选技能描述「基础发射 N 条射线」，未声明默认 1 条）+ Σ「+N 射线条数」词缀；
+    /// 技能声明「射线条数不受加成影响 / 射线不受任何加成影响」时词缀不生效（按基础条数封顶）。
+    /// </summary>
+    private static StatAffixResult BuildRayCountRow(
+        double baseCount, bool blocked, IReadOnlyList<StatAffixContribution> contributions)
+    {
+        double bonus = blocked ? 0 : contributions.Sum(c => c.TotalValue);
+        double total = Math.Max(1, baseCount + bonus);
+        string text = Num(total);
+        string baseFormula = blocked
+            ? $"所选技能声明射线不受射线条数加成影响，按基础 {Num(baseCount)} 条封顶"
+            : "默认 1 条射线；所选技能描述「基础发射 N 条射线」时取 N";
+        return new StatAffixResult(
+            CalcAffixStatRow.RayCount, "射线条数", text, total, bonus, 0, 1,
+            "基础射线条数", Num(baseCount), baseFormula,
+            "词缀增量", blocked ? "技能声明不受射线条数加成影响，词缀不生效" : "「+N 射线条数」合计", Signed(bonus),
+            "额外乘区", "不产生额外乘区", "×1",
+            "射线条数", blocked ? "最终条数 = 基础条数（词缀不生效）" : "最终条数 = 基础条数 + Σ「+N 射线条数」",
+            "公式：射线条数 = 基础条数（技能描述「基础发射 N 条射线」，未声明默认 1）+ Σ「+N 射线条数」（区间取上限、天赋按投入点数放大）；技能声明「射线条数不受加成影响 / 射线不受任何加成影响」时词缀不生效。技能自带「每 1 射线条数，该技能额外 +N% 伤害」按本行实际条数折算。",
+            blocked ? "所选技能声明射线不受射线条数加成影响（基础条数封顶）。" : "当前词缀列表中暂无「+N 射线条数」词缀（默认 1 条）。",
+            contributions);
     }
 
     private static void CollectUltimateDamage(AffixStatCalculator.SegmentItem item, List<StatAffixContribution> contribs)

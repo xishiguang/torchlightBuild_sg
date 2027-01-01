@@ -40,6 +40,14 @@ public partial class EquipmentView : UserControl
         }
     }
 
+    private void OnStitchSearchTextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (sender is TextBox box && DataContext is EquipmentViewModel vm)
+        {
+            vm.AffixEditor?.SetStitchSearchQuery(box.Text);
+        }
+    }
+
     private void OnLegendarySearchTextChanged(object sender, TextChangedEventArgs e)
     {
         if (sender is TextBox box && DataContext is EquipmentViewModel vm)

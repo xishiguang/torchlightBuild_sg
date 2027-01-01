@@ -68,10 +68,12 @@ public static class MultistrikeCalculator
         int selectedSkillLevel,
         IReadOnlyList<(Skill Support, int Level)> supports,
         HeroTraitSnapshot? heroTraits,
-        LayerStateSnapshot? layerStates = null)
+        LayerStateSnapshot? layerStates = null,
+        SkillInnateAffixResult? skillInnate = null,
+        double slashChanceTotal = 0)
     {
         IReadOnlyList<EffectiveSupport> effective = BuildLegacyEffectiveSupports(affixList, heroTraits, supports);
-        return CalculateCore(affixList, selectedSkill, selectedSkillLevel, effective, heroTraits, layerStates);
+        return CalculateCore(affixList, selectedSkill, selectedSkillLevel, effective, heroTraits, layerStates, skillInnate, slashChanceTotal);
     }
 
     /// <summary>有效辅助入口（含词缀授予辅助；同名取等级高者，A9）。</summary>
@@ -81,8 +83,10 @@ public static class MultistrikeCalculator
         int selectedSkillLevel,
         IReadOnlyList<EffectiveSupport> supports,
         HeroTraitSnapshot? heroTraits,
-        LayerStateSnapshot? layerStates = null)
-        => CalculateCore(affixList, selectedSkill, selectedSkillLevel, supports, heroTraits, layerStates);
+        LayerStateSnapshot? layerStates = null,
+        SkillInnateAffixResult? skillInnate = null,
+        double slashChanceTotal = 0)
+        => CalculateCore(affixList, selectedSkill, selectedSkillLevel, supports, heroTraits, layerStates, skillInnate, slashChanceTotal);
 
     private static IReadOnlyList<EffectiveSupport> BuildLegacyEffectiveSupports(
         BuildAffixList affixList,
@@ -151,7 +155,9 @@ public static class MultistrikeCalculator
         int selectedSkillLevel,
         IReadOnlyList<EffectiveSupport> effectiveSupports,
         HeroTraitSnapshot? heroTraits,
-        LayerStateSnapshot? layerStates = null)
+        LayerStateSnapshot? layerStates = null,
+        SkillInnateAffixResult? skillInnate = null,
+        double slashChanceTotal = 0)
     {
         ArgumentNullException.ThrowIfNull(affixList);
         bool eligible = selectedSkill is { Kind: SkillKind.Active }
@@ -205,6 +211,40 @@ public static class MultistrikeCalculator
 
                 ParseText($"{group.SourceTab} · {line.Name}", line.EffectiveCalculationText, contributions, false,
                     ref chance, ref increment, ref extraIncrement, ref initialBonus, ref maxCapBonus, ref attackSpeed);
+            }
+        }
+
+        // 第七批（2027-01-01）技能自带条件行：
+        // ①「每 +1% 斩击几率，该技能连续攻击伤害额外递增 N%」→ 按「斩击几率」行总值折算为连续攻击伤害额外递增（同源加算）；
+        // ②「连续攻击中，每攻击一次，该技能 +N% 攻击速度」→ 按连续攻击最大计数（ceil(几率/100) + 1 + 上限加成）层数折算。
+        if (skillInnate is not null)
+        {
+            double perSlash = skillInnate.Sum(SkillInnateEffect.ExtraIncrementPerSlashChance);
+            if (perSlash != 0)
+            {
+                double slashBase = Math.Max(0, slashChanceTotal);
+                double slashAdd = perSlash * slashBase;
+                if (slashAdd != 0)
+                {
+                    extraIncrement += slashAdd;
+                    contributions.Add(Make("技能", skillInnate.SkillName, "斩击几率转额外递增",
+                        $"每 +1% 斩击几率，该技能连续攻击伤害额外递增 {NumText(perSlash)}%；斩击几率合计 {NumText(slashBase)}% → 额外递增 +{NumText(slashAdd)}%",
+                        StatAffixContributionKind.Percent, slashAdd, "斩击几率转额外递增"));
+                }
+            }
+
+            double perAttack = skillInnate.Sum(SkillInnateEffect.AttackSpeedPerContinuousAttack);
+            if (perAttack != 0 && chance > 0)
+            {
+                double maxLayer = Math.Max(1, Math.Ceiling(Math.Max(0, chance) / 100.0) + 1 + Math.Max(0, maxCapBonus));
+                double speedAdd = perAttack * maxLayer;
+                if (speedAdd != 0)
+                {
+                    attackSpeed += speedAdd;
+                    contributions.Add(Make("技能", skillInnate.SkillName, "连续攻击每击攻速",
+                        $"连续攻击中，每攻击一次 +{NumText(perAttack)}% 攻击速度；按最大连续攻击计数 {NumText(maxLayer)} 层 → +{NumText(speedAdd)}%",
+                        StatAffixContributionKind.Percent, speedAdd, "连续攻击每击攻速"));
+                }
             }
         }
 
@@ -397,6 +437,21 @@ public static class MultistrikeCalculator
             }
 
             if (!allowSkillText && !BuildAffixEligible(segment))
+            {
+                continue;
+            }
+
+            // 第七批（2027-01-01）：技能自带条件行不按固定值解析，改由 SkillInnateEffect 按条件值折算：
+            // 「每 +1% 斩击几率，该技能连续攻击伤害额外递增 N%」（按「斩击几率」行总值）与
+            // 「连续攻击中，每攻击一次，该技能 +N% 攻击速度」（按连续攻击最大计数层数）。
+            if (segment.Contains("斩击几率", StringComparison.Ordinal)
+                && segment.Contains("连续攻击伤害额外递增", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (segment.Contains("每攻击一次", StringComparison.Ordinal)
+                && segment.Contains("攻击速度", StringComparison.Ordinal))
             {
                 continue;
             }

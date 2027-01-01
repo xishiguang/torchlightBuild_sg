@@ -42,8 +42,8 @@ public enum HeroTraitState
 /// <b>非树状特性（<see cref="Hero.IsTree"/> = false）</b>：
 /// </para>
 /// <list type="bullet">
-/// <item>分四个互斥选择：需求等级 1 / 45 / 60 / 75，每种只能选择一个（同需求等级组内互斥，选新的即替换旧的）；</item>
-/// <item>需求等级 1 的基础特性默认激活；其余三组分别由对应追忆激活 —— 45 级组 ↔ 本源的追忆、60 级组 ↔ 守己的追忆、75 级组 ↔ 奋进的追忆（未携带对应追忆时为 <see cref="HeroTraitState.MemoryLocked"/>）；</item>
+/// <item>每个「需求等级 + 特性分类」分组内互斥，只能选一个（同组内选新的即替换旧的）；普通英雄每个需求等级 1 组（需求等级 1 基础特性 + 45 / 60 / 75 三组），创想鬼才每个需求等级分为大特性组与小特性组，各选 1 个（45 / 60 / 75 共 6 组）；</item>
+/// <item>需求等级 1 的基础特性默认激活；其余分组分别由对应追忆激活 —— 45 级组 ↔ 本源的追忆、60 级组 ↔ 守己的追忆、75 级组 ↔ 奋进的追忆（未携带对应追忆时为 <see cref="HeroTraitState.MemoryLocked"/>，同等级大 / 小特性组共用同一追忆）；</item>
 /// <item>组内只有 1 个候选且已激活（追忆已携带、等级足够）时自动选中且不可取消（<see cref="HeroTraitGroup.IsForced"/>）；</item>
 /// <item>角色等级低于特性需求等级时不可选（<see cref="HeroTraitState.LevelLocked"/>）；</item>
 /// <item>45 / 60 / 75 特性等级由对应追忆的等级与词条决定（只影响显示档位，不影响选点）。</item>
@@ -62,7 +62,7 @@ public sealed class HeroTraitSelection
     /// <param name="characterLevel">当前角色等级（决定需求等级是否满足）。</param>
     /// <param name="isMemoryCarried">
     /// 指定追忆是否被携带（1 本源的追忆 / 2 守己的追忆 / 3 奋进的追忆）。
-    /// 传入 <c>null</c> 表示三个追忆都携带（默认 3 点特性点、45 / 60 / 75 三组均已激活）。
+    /// 传入 <c>null</c> 表示三个追忆都携带（默认 3 点特性点、45 / 60 / 75 各分组均已激活）。
     /// </param>
     public HeroTraitSelection(Hero hero, int characterLevel, Func<MemoryKind, bool>? isMemoryCarried = null)
     {
@@ -84,20 +84,23 @@ public sealed class HeroTraitSelection
     public int CarriedMemoryCount => MemoryKinds.All.Count(IsMemoryCarried);
 
     /// <summary>
-    /// 特性天赋点总数 = 携带的追忆数量（每携带一个追忆 +1，最多 3 点）。
-    /// 树状特性消耗点数；非树状特性用它约束最多可激活的特性组数（每组由对应追忆激活）。
+    /// 可选容量：树状特性 = 携带的追忆数量（每携带一个追忆 +1，最多 3 点）；
+    /// 非树状特性 = 已由对应追忆激活的分组数（普通英雄 45 / 60 / 75 各 1 组 → 最多 3；
+    /// 创想鬼才同等级分大特性 / 小特性两组 → 最多 6），每个分组最多选 1 个。
     /// </summary>
-    public int PointsTotal => Math.Min(CarriedMemoryCount, MaxPoints);
+    public int PointsTotal => _hero.IsTree
+        ? Math.Min(CarriedMemoryCount, MaxPoints)
+        : _hero.ChoiceGroups.Count(IsGroupActivated);
 
-    /// <summary>已使用的特性点 = 已点亮 / 已激活的非基础特性数。</summary>
+    /// <summary>已使用的特性点 = 已点亮 / 已激活的非基础特性数（创想鬼才最多 6 个：3 个大特性 + 3 个小特性）。</summary>
     public int PointsUsed => _selected.Count;
 
     public int PointsRemaining => Math.Max(0, PointsTotal - _selected.Count);
 
-    /// <summary>非树状英雄的互斥选择总数：需求等级 1（基础特性，默认激活）+ 45 / 60 / 75 三组 = 4。</summary>
+    /// <summary>非树状英雄的选择总数：基础特性 1 + 可选分组数（普通英雄 45 / 60 / 75 三组 = 4；创想鬼才大 / 小特性共 6 组 = 7）。</summary>
     public int ChoiceCount => 1 + _hero.ChoiceGroups.Count;
 
-    /// <summary>非树状英雄已激活的选择数（基础特性 + 已选中的需求等级组），对应界面「已激活 X / 4」。</summary>
+    /// <summary>非树状英雄已激活的选择数（基础特性 + 已选中的分组数），对应界面「已激活 X / 选择总数」。</summary>
     public int ActivatedCount => 1 + _selected.Count;
 
     /// <summary>已点亮（不含基础特性）的特性 id 集合。</summary>
@@ -145,7 +148,7 @@ public sealed class HeroTraitSelection
             return PointsRemaining <= 0 ? HeroTraitState.PointsExhausted : HeroTraitState.Available;
         }
 
-        // 非树状：需求等级组由对应追忆激活（45 ↔ 本源、60 ↔ 守己、75 ↔ 奋进）
+        // 非树状：分组由对应需求等级的追忆激活（45 ↔ 本源、60 ↔ 守己、75 ↔ 奋进；大 / 小特性共用）
         if (!IsGroupActivated(trait))
         {
             return HeroTraitState.MemoryLocked;
@@ -162,7 +165,7 @@ public sealed class HeroTraitSelection
 
     /// <summary>
     /// 点亮 / 激活指定特性。
-    /// 非树状会替换同需求等级组已选项（要求对应追忆已携带且等级足够）；树状要求全部前置已点亮且有剩余特性点。
+    /// 非树状会替换同组（同需求等级同分类）已选项，同等级另一分类（大 / 小特性）不受影响（要求对应追忆已携带且等级足够）；树状要求全部前置已点亮且有剩余特性点。
     /// 返回是否操作成功（对已点亮的特性再次 Select 视为成功且不变化）。
     /// </summary>
     public bool Select(string traitId)
@@ -204,17 +207,19 @@ public sealed class HeroTraitSelection
             return false;
         }
 
-        HeroTraitGroup? group = FindGroup(trait.RequiredLevel);
-        if (group is not null)
+        HeroTraitGroup? group = FindGroup(trait);
+        if (group is null)
         {
-            HeroTrait? existing = group.Traits.FirstOrDefault(t => _selected.Contains(t.Id));
-            if (existing is not null)
-            {
-                // 同需求等级互斥：直接替换
-                _selected.Remove(existing.Id);
-                _selected.Add(traitId);
-                return true;
-            }
+            return false;
+        }
+
+        // 同组互斥（同等级同分类）：直接替换，不额外消耗容量；同等级的另一分类（大 / 小）属于另一组，可同时选中
+        HeroTrait? existing = group.Traits.FirstOrDefault(t => _selected.Contains(t.Id));
+        if (existing is not null)
+        {
+            _selected.Remove(existing.Id);
+            _selected.Add(traitId);
+            return true;
         }
 
         if (_selected.Count >= PointsTotal)
@@ -248,8 +253,8 @@ public sealed class HeroTraitSelection
             return true;
         }
 
-        HeroTraitGroup? group = FindGroup(trait.RequiredLevel);
-        if (group is { IsForced: true })
+        HeroTraitGroup? group = FindGroup(trait);
+        if (group is null || group.IsForced)
         {
             return false;
         }
@@ -310,7 +315,7 @@ public sealed class HeroTraitSelection
 
     /// <summary>
     /// 默认选择（界面首次载入英雄时调用）：<br/>
-    /// - 普通英雄：每个尚未选择的需求等级组（45 / 60 / 75）自动选中该组第一个可激活的特性（「默认选择第一个」）；<br/>
+    /// - 非树状英雄：每个尚未选择的分组（普通英雄 45 / 60 / 75；创想鬼才另含各等级大 / 小特性组）自动选中该组第一个可激活的特性（「默认选择第一个」）；<br/>
     /// - 树状英雄：基础特性默认激活后，按特性定义顺序依次点亮第一个可点亮的节点，直到特性点用完。
     /// </summary>
     public void SelectDefaults()
@@ -354,15 +359,22 @@ public sealed class HeroTraitSelection
         }
     }
 
-    /// <summary>非树状：该特性所在需求等级组是否已被对应追忆激活（基础特性或无对应追忆映射时为 true）。</summary>
+    /// <summary>非树状：该特性所在需求等级是否已被对应追忆激活（基础特性或无对应追忆映射时为 true；同等级大 / 小特性共用）。</summary>
     private bool IsGroupActivated(HeroTrait trait)
     {
         MemoryKind? kind = _hero.MemoryKindForTrait(trait);
         return kind is null || _isMemoryCarried(kind.Value);
     }
 
-    private HeroTraitGroup? FindGroup(int requiredLevel)
-        => _hero.ChoiceGroups.FirstOrDefault(g => g.RequiredLevel == requiredLevel);
+    /// <summary>查找特性所属分组：按「需求等级 + 特性分类」定位（普通英雄分类为 None，创想鬼才为大特性 / 小特性）。</summary>
+    private HeroTraitGroup? FindGroup(HeroTrait trait)
+        => _hero.ChoiceGroups.FirstOrDefault(g => g.RequiredLevel == trait.RequiredLevel && g.Category == trait.Category);
+
+    private bool IsGroupActivated(HeroTraitGroup group)
+    {
+        MemoryKind? kind = Hero.MemoryKindForRequiredLevel(group.RequiredLevel);
+        return kind is null || _isMemoryCarried(kind.Value);
+    }
 
     private void RemoveWithDescendants(string traitId)
     {
@@ -393,7 +405,7 @@ public sealed class HeroTraitSelection
                 {
                     invalid = _hero.IsTree
                         ? _hero.ParentsOf(id).Any(p => !IsActive(p))
-                        : !IsGroupActivated(trait!);
+                        : !IsGroupActivated(trait!) || FindGroup(trait!) is null;
                 }
 
                 if (invalid)
@@ -410,7 +422,7 @@ public sealed class HeroTraitSelection
             return;
         }
 
-        // 同组只保留定义顺序靠前的一个（正常情况下不会出现多个）
+        // 每个（需求等级 + 特性分类）分组只保留定义顺序靠前的一个（正常情况下不会出现多个）
         foreach (HeroTraitGroup group in _hero.ChoiceGroups)
         {
             foreach (HeroTrait extra in group.Traits.Where(t => _selected.Contains(t.Id)).Skip(1))

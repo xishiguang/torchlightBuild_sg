@@ -7,7 +7,7 @@ namespace TorchlightBuild.Core.Tests;
 
 /// <summary>
 /// 计算模式白名单（2026-12-30 需求）：
-/// 9 个持续专属技能只能「持续」；8 个召唤专属技能只能「召唤物」；其他技能可选「直击 / 持续」。
+/// 10 个持续专属技能（第八批新增纵火）只能「持续」；8 个召唤专属技能只能「召唤物」；其他技能可选「直击 / 持续」。
 /// 不得按 tag / 文本推断（如召唤机械警卫带「持续」tag 仍只能召唤物）。
 /// </summary>
 public sealed class SkillCalcModeRulesTests
@@ -22,6 +22,7 @@ public sealed class SkillCalcModeRulesTests
     [InlineData("Black_Hole", "黑洞")]
     [InlineData("Voltaic_Ripple", "电光涟漪")]
     [InlineData("Thornfield", "荆棘之域")]
+    [InlineData("Pyromania", "纵火")]
     public void DotOnlySkills_OnlyAllowDotMode(string id, string name)
     {
         Skill skill = SkillDatabase.Default.Find(id)!;
@@ -105,7 +106,7 @@ public sealed class SkillCalcModeRulesTests
     [Fact]
     public void Whitelists_MatchSkillDatabaseNames()
     {
-        Assert.Equal(9, SkillCalcModeRules.DotOnlySkillIds.Count);
+        Assert.Equal(10, SkillCalcModeRules.DotOnlySkillIds.Count);
         Assert.Equal(8, SkillCalcModeRules.SummonOnlySkillIds.Count);
         foreach (string id in SkillCalcModeRules.DotOnlySkillIds.Concat(SkillCalcModeRules.SummonOnlySkillIds))
         {

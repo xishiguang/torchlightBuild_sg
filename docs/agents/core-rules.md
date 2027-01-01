@@ -248,24 +248,26 @@
   - 产出 `src/TorchlightBuild.Core/Data/heroes.json`（内嵌资源，逻辑名 `TorchlightBuild.Core.Data.heroes.json`）；
   - 产出 `src/TorchlightBuild.App/Assets/Heroes/<slug>.png`（192×192 量化 PNG 头像；站方 CDN 拒绝的头像回退用基础特性图标）与 `Assets/Heroes/Traits/<traitId>.png`（112×112 特性图标）。
   - 刷新：`python tools/fetch_tlidb_heroes.py` → `dotnet test` → 检查种子数据测试是否仍通过。
-- `heroes.json` 字段：`id`（页面 slug）、`name`（角色名）、`traitName`（流派名）、`description`、`recommendedSkill`、`portrait`、`isTree`、`treeViewBox`、`treeEdges`（`[父id, 子id]`）、`traits[]`（`id / name / requiredLevel / icon / x / y / r / tiers[{level, lines[]}]`）。
+- `heroes.json` 字段：`id`（页面 slug）、`name`（角色名）、`traitName`（流派名）、`description`、`recommendedSkill`、`portrait`、`isTree`、`treeViewBox`、`treeEdges`（`[父id, 子id]`）、`traits[]`（`id / name / requiredLevel / category? / icon / x / y / r / tiers[{level, lines[]}]`）。`category` 为人工维护的大 / 小特性分类（`major` / `minor`，缺省 = 未分类），抓取脚本中的 `TRAIT_CATEGORY_OVERRIDES` 会在刷新时保留。
 - 数据细节：
   - 每个特性带 1~N 档 `tiers` 文本（**不要写死 5 档**：创想鬼才的分支特性数据到 6 档，基础特性仍为 5 档）；
   - 以 `〔仅服务端〕` 开头的行是 tlidb 标注的 `server_affix`，原样保留展示；
-  - 树状英雄的节点带坐标（与 `treeViewBox` 同一坐标系）与半径，连线来自页面 SVG。
+  - 树状英雄的节点带坐标（与 `treeViewBox` 同一坐标系）与半径，连线来自页面 SVG；
+  - 创想鬼才（`Creative_Genius`）的特性按大 / 小特性分类：**大特性** 灵感狂潮（820011，45）、思维领域（820021，60）、危机创造（820022，60）、思想风暴（820031，75）；**小特性** 超音速协议（820041，45）、超防护模组（820042，45）、妙手巧得定律（820051，60）、妙想熵增法则（820052，60）、妙想自动程式（820053，60）、多元耦合方程（820061，75）、超载共鸣猜想（820062，75）、应急灵感投递（820063，75）。原 75 级「灵光跃迁」（820032）不在大 / 小特性清单内，已从数据移除（抓取脚本 `EXCLUDED_TRAITS` 同步跳过）。
 
 ### 7.2 模型（`src/TorchlightBuild.Core/Heroes/`）
 
 | 文件 | 职责 |
 | --- | --- |
-| `Hero.cs` | 一个英雄：角色名 + 特性流派 + 全部特性 + 树边 + `ChoiceGroups`（按需求等级分组，不含基础特性）+ 特性 ↔ 追忆映射（`MemoryKindForRequiredLevel` / `MemoryKindForTrait`：45 ↔ 本源、60 ↔ 守己、75 ↔ 奋进，基础特性为 null） |
-| `HeroTrait.cs` | 特性：`RequiredLevel`、`IsBase`（需求等级 ≤ 1）、`Tiers`、`MaxTier`、`TierAt(rank)` / `LinesAt(rank)`（取 ≤ rank 的最高档，低于最低档取最低档） |
+| `Hero.cs` | 一个英雄：角色名 + 特性流派 + 全部特性 + 树边 + `ChoiceGroups`（按「需求等级 + 特性分类」分组，不含基础特性；普通英雄每个需求等级 1 组，创想鬼才同等级分大特性 / 小特性两组）+ `HasTraitCategories` + 特性 ↔ 追忆映射（`MemoryKindForRequiredLevel` / `MemoryKindForTrait`：45 ↔ 本源、60 ↔ 守己、75 ↔ 奋进，基础特性为 null） |
+| `HeroTrait.cs` | 特性：`RequiredLevel`、`Category`（`HeroTraitCategory`：None / Major / Minor）、`IsBase`（需求等级 ≤ 1）、`Tiers`、`MaxTier`、`TierAt(rank)` / `LinesAt(rank)`（取 ≤ rank 的最高档，低于最低档取最低档） |
+| `HeroTraitCategory.cs` | `HeroTraitCategory` 枚举（None / Major / Minor）与 `HeroTraitCategoryRules`：`DisplayName()`（大特性 / 小特性）、`Key()`（major / minor）、`Parse(string?)`（JSON 解析，大小写与空白忽略） |
 | `HeroTraitTier.cs` | 一个特性等级的文字行 |
-| `HeroTreeEdge.cs` | `HeroTreeEdge`（父→子）+ `HeroTraitGroup`（互斥组，`IsForced` = 唯一候选） |
+| `HeroTreeEdge.cs` | `HeroTreeEdge`（父→子）+ `HeroTraitGroup`（互斥组：`RequiredLevel`、`Category`、`IsCategorized`、`IsForced` = 唯一候选） |
 | `HeroDatabase.cs` | 内嵌 JSON 加载（`Default`）、`FromJson`、`Find(id)`、`TreeHeroes` |
 | `HeroTraitSnapshot.cs` | 供后台计算线程使用的不可变英雄 / 特性 / 怒气 / 暴气快照（`BuildState.CaptureHeroTraitSnapshot`） |
 | `AngerTraitCalculator.cs` | 狂人1·怒火 6 个特性节点的数值规则；输出每点怒气增伤 / 移速 / 暴击值、暴气双倍、爆裂倍率、范围 / 冷却等派生值与贡献明细 |
-| `HeroTraitSelection.cs` | **规则核心**：`Select` / `Deselect` / `Toggle` / `SelectDefaults` / `SetCharacterLevel` / `RefreshMemories` / `Reset` / `GetState` / `ActiveTraits` / `PointsUsed` / `PointsTotal`（= 携带追忆数）/ `CarriedMemoryCount` / `ActivatedCount` / `ChoiceCount`；构造时可传 `isMemoryCarried`（默认三个追忆都携带） |
+| `HeroTraitSelection.cs` | **规则核心**：`Select` / `Deselect` / `Toggle` / `SelectDefaults` / `SetCharacterLevel` / `RefreshMemories` / `Reset` / `GetState` / `ActiveTraits` / `PointsUsed` / `PointsTotal`（树状 = 携带追忆数；非树状 = 已激活分组数）/ `CarriedMemoryCount` / `ActivatedCount` / `ChoiceCount`；分组按「需求等级 + 分类」定位；构造时可传 `isMemoryCarried`（默认三个追忆都携带） |
 
 `HeroTraitState`：`Base` 默认激活（需求等级 1）、`Selected` 已点亮、`Available` 可选、`LevelLocked` 等级不足、`PrerequisiteLocked` 前置未点亮、`PointsExhausted` 特性点用完（树状）、`MemoryLocked` 未携带对应追忆、该需求等级组未激活（非树状）。
 
@@ -282,12 +284,13 @@
   - 携带追忆减少导致点数不足时，`RefreshMemories()` 从**最深的叶子节点**开始裁剪已选节点（前置链保持完整）；
   - 节点能否点亮只看角色等级 / 前置 / 特性点；对应追忆**不限制选点**，只决定该节点的特性等级（见下）。
 - **非树状特性（`IsTree == false`，25 个）**：
-  - **分四个互斥选择**：需求等级 1 / 45 / 60 / 75，**每种只能选择一个**（同需求等级组内互斥：`Select` 组内新特性直接替换该组已选项，不额外扣点；`Deselect` 可取消多候选组的选择）；
-  - 需求等级 1 的基础特性**默认激活**（`HeroTraitState.Base`，不占点、不可取消）；
-  - 其余三组**由对应追忆激活**：45 级组 ↔ 本源的追忆、60 级组 ↔ 守己的追忆、75 级组 ↔ 奋进的追忆（`Hero.MemoryKindForTrait`）。未携带对应追忆时组内特性为 `MemoryLocked`、不可选（`IsGroupActivated`）；追忆携带状态变化后调用 `RefreshMemories()` 清理失效已选项并补选唯一候选组；
-  - 组内只有 1 个候选（`HeroTraitGroup.IsForced`）且该组已激活（追忆已携带）、角色等级足够时**自动选中且不可取消**（`Reset` / `SetCharacterLevel` / `RefreshMemories` 会补选）；
-  - 角色等级 < 需求等级时不可选（`LevelLocked`）；**不再有全局「3 点」限制**；`PointsTotal` 仍等于携带追忆数（= 最多可激活的组数），界面按「已激活（基础 + 各组已选）/ 4」计数（`ActivatedCount` / `ChoiceCount`）。
-- **默认选择（`SelectDefaults`，`CharacterViewModel.LoadHero` 载入英雄时调用）**：普通英雄每个尚未选择的需求等级组（45 / 60 / 75）自动选中该组**第一个可激活**的特性（「英雄特性默认选择第一个」；等级 / 追忆不满足的组跳过）；树状英雄基础特性默认激活后，按特性定义顺序依次点亮第一个可点亮节点直到特性点用完。
+  - **按「需求等级 + 特性分类」分组互斥**（`HeroTraitGroup`）：普通英雄每个需求等级 1 组（45 / 60 / 75）；**创想鬼才（`Creative_Genius`）每个需求等级分大特性组与小特性组 —— 同等级大特性可选 1 个、小特性可选 1 个（互不排斥，可同时生效），即 45 / 60 / 75 各 2 组、共 6 组**；同组内选新特性直接替换该组已选项、不额外消耗容量；`Deselect` 可取消多候选组的选择（唯一候选组不可取消）；
+  - 需求等级 1 的基础特性**默认激活**（`HeroTraitState.Base`，不占容量、不可取消）；
+  - 其余分组**由对应等级的追忆激活**：45 级组 ↔ 本源的追忆、60 级组 ↔ 守己的追忆、75 级组 ↔ 奋进的追忆（`Hero.MemoryKindForTrait`；同等级大 / 小特性共用该追忆）。未携带对应追忆时组内特性为 `MemoryLocked`、不可选（`IsGroupActivated`）；追忆携带状态变化后调用 `RefreshMemories()` 清理失效已选项并补选唯一候选组；
+  - 组内只有 1 个候选（`HeroTraitGroup.IsForced`，如创想鬼才 45 大特性「灵感狂潮」、75 大特性「思想风暴」）且该组已激活（追忆已携带）、角色等级足够时**自动选中且不可取消**（`Reset` / `SetCharacterLevel` / `RefreshMemories` 会补选）；
+  - 角色等级 < 需求等级时不可选（`LevelLocked`）；`PointsTotal`：树状 = 携带追忆数（≤ 3），非树状 = 已由追忆激活的分组数（普通英雄 ≤ 3，创想鬼才 ≤ 6，即每个激活分组可各选 1 个）；界面按「已激活（基础 + 各组已选）/ 选择总数」计数（`ActivatedCount` / `ChoiceCount`：普通英雄 4，创想鬼才 7）。
+  - **创想鬼才分组清单（2027-01-01 用户确认）**：大特性 = 45 灵感狂潮；60 思维领域 / 危机创造；75 思想风暴。小特性 = 45 超音速协议 / 超防护模组；60 妙手巧得定律 / 妙想熵增法则 / 妙想自动程式；75 多元耦合方程 / 超载共鸣猜想 / 应急灵感投递。原 75 级「灵光跃迁」不在清单内，已移除。
+- **默认选择（`SelectDefaults`，`CharacterViewModel.LoadHero` 载入英雄时调用）**：每个尚未选择的分组自动选中该组**第一个可激活**的特性（普通英雄 45 / 60 / 75 各 1 个；创想鬼才每个等级的大特性组与小特性组各 1 个，共 6 个；等级 / 追忆不满足的组跳过）；树状英雄基础特性默认激活后，按特性定义顺序依次点亮第一个可点亮节点直到特性点用完。
 - **角色等级**：`BuildState.Level` 是唯一等级来源；**范围限定 1 ~ 100，超出（或输入非数字）重置为 90**（`BuildState.MinCharacterLevel / MaxCharacterLevel / DefaultCharacterLevel`；输入框经 `CharacterViewModel.LevelText` 校验并回写显示；setter 内同样做范围校验）；等级变化时界面调用 `selection.SetCharacterLevel(level)`，自动清理失效选择（树状连带后代）并补选唯一候选组。
 - **特性等级（由对应追忆决定，界面不再手动选择；树状与非树状同一套映射）**：按需求等级对应 —— **45 级特性 ↔ 本源的追忆、60 级特性 ↔ 守己的追忆、75 级特性 ↔ 奋进的追忆**（`Hero.MemoryKindForRequiredLevel` / `MemoryKindForTrait`）；**每个追忆只影响对应那一档特性**（本源的追忆只影响 45 级特性、守己的追忆只影响 60 级特性、奋进的追忆只影响 75 级特性；树状英雄即 45 / 60 / 75 级节点）。基础特性不对应 1 / 2 / 3 号追忆；其等级由追忆复苏开启的基础特性追忆（0 号槽）决定（未启用时为 1 级），达到 5 级触发基础特性的「人造月亮」额外效果。每个特性的等级 = **基础 1 级 + 对应追忆提供的加成**：强化到 30 级 +1、50 级再 +1（`MemoryRules.TraitLevelBonusFromLevel`），再加上该追忆词条「英雄特性等级」固定值（`MemoryState.TraitLevelFlat`，如固有词条 +2）；单个追忆总加成 `MemoryState.TraitLevelBonus`，特性等级 `1 + MemorySummary.TraitLevelBonusFor(kind)`（`MemoryLoadout.TraitLevelFor` / `BuildState.TraitLevelForMemory`；未携带对应追忆时加成为 0），界面按该特性 `MaxTier` 截断（`CharacterViewModel.TraitRankFor`）。特性等级只影响显示哪一档 `tiers` 文本，不影响选点。
 
@@ -319,12 +322,12 @@
   - 底部信息：英雄描述（单行截断 `TextTrimming=CharacterEllipsis`，悬停 ToolTip 看全文）、角色等级输入框（绑定 `CharacterViewModel.LevelText` → 写入 `BuildState.Level`）。**已删除「推荐核心技能」字样与数值**。力量 / 敏捷 / 智慧不在界面编辑（`BuildState` 字段保留供计算层使用）。
 - **追忆与追忆属性**（上排右侧卡片）：标题 +「槽位 0 – 3」/「槽位 1 – 3」角标 + 右上「追忆复苏」按钮；4 个槽位固定横向等分（`MemorySlotViewModel`，`CharacterViewModel.MemorySlots`）—— 槽位 0 为「基础特性追忆」，平时以 `Visibility.Hidden` 隐藏但预留位置，带有「基础特性新增基础特性槽位」词缀时显示并可编辑（基础 / 随机词缀数值按 `ArtificialMoonValueScale = 0.4` 缩放）；槽位 1 / 2 / 3 分别显示 本源的追忆 / 守己的追忆 / 奋进的追忆 的图标、名称与两行状态（默认「至臻 · 50 级」「对应特性 +2」）；**槽位底色 / 边框 / 文字随追忆稀有度变化**。下方「追忆属性」来自原左栏，已合并进此卡：标题 + 数量角标（`MemoryAttributeCountText`）+ `WrapPanel` 胶囊列表（`MemoryAttributes`，`MemoryAttributeListBuilder.Build`，按属性键 + 数值类型同名相加，无词条时显示「尚未装配任何追忆词条」）+ 可见滚动；空出左栏空间全部交给英雄特性。
 - **选择英雄特性弹窗**（`IsHeroPickerOpen` 控制显隐的居中全页遮罩，`Grid.RowSpan=3`，角色页 `Panel.ZIndex = 70`）：弹窗框 `Border` `VerticalAlignment=Stretch`、`Margin=0,16`，**占满页面上下**（不再限制 800×620 / MaxHeight=620，列表 `ScrollViewer` 去掉 `MaxHeight=500`）；标题居中「选择英雄特性」+ 右上角 `×`；搜索框（`HeroQuery`，`TextChanged` 推给 VM，不使用 `Text` 双向绑定，避免中文输入法组合被打断）+ 右侧统计；主体按角色行分组（`HeroRows` / `FilteredHeroRows`，`HeroPickRowViewModel`），每行最多 3 张卡片（`HeroOptionViewModel`，方形头像 + 简称序号如「枪 II」「冰 I」+ 金色特性流派名）；当前特性绿色边框 + ✓；无匹配提示 `HasNoHeroMatch`；点卡片切换角色并关闭弹窗（`OnHeroOptionSelected`）。**选定后自动关闭，未选定点击遮罩不关闭（仍由 `CloseHeroPickerCommand` / × 关闭）。**
-- **英雄特性卡片**（下排整行，所有英雄统一为「左节点图 + 右当前特性详情」）：头部 = 标题 + `PointsText` 徽标（树状「特性点 已用 / 携带追忆数」；非树状「已激活 X / 4」）+ `MechanicHint`；详情按当前查看特性（`_focusedTrait`）计算，界面显示 `TreeDetail.RequiredText / LevelText / StateText / Lines`；右栏 `380` 宽，下方 `TraitInteractionHint` 说明当前机制操作。内容区不再区分两套模板：**底图 = 蓝色渐变（`#1F2F5A → #182446 → #111931`）+ 以基础特性节点为恒星的星系星图**；旧的三列中央徽章与固定左侧星图已移除；连线与节点统一使用树状英雄的 `TreeEdges` / `TreeNodes`（连线 3px，选中路径 `Brush.Accent`；节点使用 `TreeTraitButtonStyle`，圆形图标、基础特性金色边框、节点选中 ✓、锁定压暗）。
+- **英雄特性卡片**（下排整行，所有英雄统一为「左节点图 + 右当前特性详情」）：头部 = 标题 + `PointsText` 徽标（树状「特性点 已用 / 携带追忆数」；非树状「已激活 X / 选择总数」：普通英雄 4，创想鬼才 7）+ `MechanicHint`；详情按当前查看特性（`_focusedTrait`）计算，界面显示 `TreeDetail.RequiredText / LevelText / StateText / Lines`；右栏 `380` 宽，下方 `TraitInteractionHint` 说明当前机制操作。内容区不再区分两套模板：**底图 = 蓝色渐变（`#1F2F5A → #182446 → #111931`）+ 以基础特性节点为恒星的星系星图**；旧的三列中央徽章与固定左侧星图已移除；连线与节点统一使用树状英雄的 `TreeEdges` / `TreeNodes`（连线 3px，选中路径 `Brush.Accent`；节点使用 `TreeTraitButtonStyle`，圆形图标、基础特性金色边框、节点选中 ✓、锁定压暗）。
   - **星系底图（所有英雄）**：`BuildTraitBackdrop` 在 `BuildTree` / `BuildGroups` 末尾按基础特性节点中心与直径重建 `TraitBackdropEllipses` / `TraitBackdropDots` / `TraitBackdropStars`：三层椭圆星轨（170×150 / -26°、250×176 / -24°、350×250 / -18°）、两条大弧线（880×520 / -10°、1040×620 / -6°）、紫 / 蓝 / 金径向光晕；星点与金色星芒按画布归一化位置铺满（避免与画布尺寸绑定）；全部元素 `IsHitTestVisible = False`，位于连线与节点之后，仅作装饰，不影响点击与文字可读性。
   - **树状英雄（`IsTree == true`，3 个）**：`BuildTree` 按 `treeViewBox` 与节点坐标生成画布（`TreeCanvasWidth = 760`，高度按比例），节点半径来自数据、按 Viewbox 等比缩放；点击已点亮节点=取消（级联取消后代），点击可选节点=点亮（消耗 1 点，特性点 = 每携带一个追忆 +1），点击灰色/锁定节点=只查看详情并说明原因；详情状态文本与等级构成按树状规则显示。原有 `HeroTraitSelection` 选择逻辑未改。
-  - **非树状英雄（`IsTree == false`，25 个，含「宾2」创想鬼才）**：`BuildGroups` 生成统一节点图，设计画布 `1020 × 540`：底部中心为基础特性根节点（直径 112）；三个需求等级组 45 / 60 / 75 的分支标签（`TraitColumnViewModel`，`GroupLabel` 90 × 44，显示「45级 / 本源」「60级 / 守己」「75级 / 奋进」，`HasSelection` 高亮）位于 y=300、x=180/510/840；候选节点按组人数在以标签为圆心、半径 135 的扇形上分布（`ChoiceFanAngles`，1 人 90°，2 → 50/130°，3 → 40/90/140°，4 → 30/70/110/150°，5 → 20/55/90/125/160°；候选直径 76），根→组标签、组标签→候选均画 `TreeEdges`，`IsEdgeActive` 按同组是否有选中项 / 该候选是否选中高亮。**点击逻辑仍走 `HeroTraitSelection`：同组互斥、点击同组其他特性替换、已激活可取消、唯一候选自动生效且不可取消、基础特性不可选；宾2（创想鬼才）的 3 / 5 / 5 候选组按需求等级完整保留，不改变其四组四选一流程。** 点击节点会把 `_focusedTrait` 设为该特性并在右侧显示详情；非树状详情 `RequiredText` 附带「本源 / 守己 / 奋进追忆 · N 选 1（或唯一候选）」，状态文本按组内选中情况说明替换 / 取消 / 追忆未携带。旧 `TraitColumns` 仍作为组标签数据源保留（候选 `TraitOptions` / `TraitLinks` 不再渲染）。
+  - **非树状英雄（`IsTree == false`，25 个）**：`BuildGroups` 生成统一节点图。普通英雄设计画布 `1020 × 540`：底部中心为基础特性根节点（直径 112）；三个需求等级组 45 / 60 / 75 的分支标签（`TraitColumnViewModel`，`GroupLabel` 90 × 44，显示「45级 / 本源」「60级 / 守己」「75级 / 奋进」，`HasSelection` 高亮）位于 y=300、x=180/510/840；候选节点按组人数在以标签为圆心、半径 135 的扇形上分布（`ChoiceFanAngles`，1 人 90°，2 → 50/130°，3 → 40/90/140°，4 → 30/70/110/150°，5 → 20/55/90/125/160°；候选直径 76）。**创想鬼才（`HasTraitCategories == true`）**设计画布 `1040 × 580`：基础特性根节点在左侧 `(104, 285)`；三列需求等级 45 / 60 / 75 位于 x = 320 / 610 / 900，每列上下两行 —— 上行**大特性组**标签 y = 140（候选朝上扇形展开：1 个正上偏移 96；2 个左右 ±62 / 上移 88），下行**小特性组**标签 y = 410（候选朝下展开：2 个左右 ±62 / 下移 88；3 个角度 42° / 90° / 138°、半径 104）；组标签 `RequiredLevelText` 显示「45级 · 大特性 / 小特性」，第二行仍为追忆简称（同等级大 / 小共用本源 / 守己 / 奋进）。根→组标签、组标签→候选均画 `TreeEdges`，连线键为 `group:{等级}`（普通）或 `group:{等级}:major|minor`（大 / 小特性），`IsEdgeActive` 按「需求等级 + 分类」是否有选中项 / 该候选是否选中高亮。**点击逻辑仍走 `HeroTraitSelection`：同组（同等级同分类）互斥、点击同组其他特性替换、已激活可取消、唯一候选自动生效且不可取消、基础特性不可选；同等级大特性与小特性可同时各选 1 个。** 点击节点会把 `_focusedTrait` 设为该特性并在右侧显示详情；非树状详情 `RequiredText` 附带「本源 / 守己 / 奋进追忆 · [大特性 / 小特性 ]N 选 1（或唯一候选）」，状态文本按组内选中情况说明替换 / 取消 / 追忆未携带。旧 `TraitColumns` 仍作为组标签数据源保留（候选 `TraitOptions` / `TraitLinks` 不再渲染）。
   - **右侧详情**：`TreeDetail` 复用树状详情 VM（图标、名称、`RequiredText`、`LevelText`、`StateText`、当前特性等级效果行）；非树状状态文案按模式区分，不改变选点判定。`TraitNodeViewModel.IsTreeHero` 用于节点 Tooltip 的状态说明（仅文案，不影响规则）。
-  - **画布缩放**：树状仍按 `TreeCanvasDefaultWidth = 760` / viewBox 比例；非树状固定设计画布 `1020 × 540`；界面统一用 `Viewbox`（`Stretch = Uniform`）等比缩放完整显示，不滚动。
+  - **画布缩放**：树状仍按 `TreeCanvasDefaultWidth = 760` / viewBox 比例；非树状普通英雄设计画布 `1020 × 540`，创想鬼才 `1040 × 580`；界面统一用 `Viewbox`（`Stretch = Uniform`）等比缩放完整显示，不滚动。
 - 28 个英雄由 `HeroDatabase.Default.Heroes` 驱动，界面不硬编码英雄名单。
 
 ### 7.6 技能页界面约定

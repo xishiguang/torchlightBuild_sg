@@ -21,7 +21,8 @@ namespace TorchlightBuild.App.ViewModels;
 /// <para>
 /// 特性分两种（见 <see cref="HeroTraitSelection"/>）：
 /// 树状特性 —— 每携带一个追忆（1 / 2 / 3）特性天赋点 +1，节点消耗点数；
-/// 非树状特性 —— 四个互斥选择（需求等级 1 默认激活；45 / 60 / 75 分别由 本源 / 守己 / 奋进 追忆激活），每组只能选一个。
+/// 非树状特性 —— 每个「需求等级 + 特性分类」分组内互斥（需求等级 1 默认激活；45 / 60 / 75 分别由 本源 / 守己 / 奋进 追忆激活）；
+/// 普通英雄每个需求等级 1 组；创想鬼才同等级分大特性组与小特性组，各选 1 个（共 6 组）。
 /// </para>
 /// <para>
 /// 特性等级不再手动选择：特性的等级 = 基础 1 级 + 对应追忆提供的加成
@@ -59,6 +60,19 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
     private const double ChoiceFanRadius = 135;
     private const double ChoiceTraitSize = 76;
     private static readonly double[] ChoiceGroupXs = { 180, 510, 840 };
+
+    // 带大 / 小特性的英雄（创想鬼才）：左侧基础特性 + 3 列（45 / 60 / 75 级）× 上下两行（上 = 大特性，下 = 小特性）。
+    // 每组独立成组：同等级大特性组选 1 个、小特性组选 1 个，共 6 组。
+    private const double CategorizedCanvasWidth = 1040;
+    private const double CategorizedCanvasHeight = 580;
+    private const double CategorizedBaseCenterX = 104;
+    private const double CategorizedBaseCenterY = 285;
+    private const double CategorizedMajorHubY = 140;
+    private const double CategorizedMinorHubY = 410;
+    private const double CategorizedSingleOffsetY = 96;
+    private const double CategorizedMajorFanRadius = 108;
+    private const double CategorizedMinorFanRadius = 104;
+    private static readonly double[] CategorizedGroupXs = { 320, 610, 900 };
 
     // 统一特性星系底图：以基础特性为恒星，沿用原普通英雄星图的三层椭圆星轨 + 两条大弧线 + 紫 / 蓝光晕。
     private static readonly Brush BackdropPurpleGlow = CreateRadialBrush(0xB8, 0x6D, 0x3F, 0xEA);
@@ -275,11 +289,15 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
 
     public bool IsNormalHero => !_currentHero.IsTree;
 
-    public string MechanicBadge => IsTreeHero ? "特殊 · 树状特性" : "普通 · 四选一特性";
+    public string MechanicBadge => IsTreeHero
+        ? "特殊 · 树状特性"
+        : _currentHero.HasTraitCategories ? "普通 · 大/小特性" : "普通 · 四选一特性";
 
     public string MechanicHint => IsTreeHero
         ? $"树状特性：每携带一个追忆（1 / 2 / 3）特性天赋点 +1，当前 {_selection.PointsTotal} 点；根节点默认激活，其余节点各消耗 1 点并需先点亮前置。本源 / 守己 / 奋进追忆只影响对应 45 / 60 / 75 级节点的特性等级（基础 1 级 + 追忆加成）。"
-        : "非树状特性：四个互斥选择（需求等级 1 / 45 / 60 / 75，每组只能选一个）；需求等级 1 的基础特性默认激活，45 / 60 / 75 分别由 本源 / 守己 / 奋进追忆激活。45 / 60 / 75 特性等级由对应追忆的等级与词条决定（本源只影响 45 级特性）。";
+        : _currentHero.HasTraitCategories
+            ? $"大 / 小特性：45 / 60 / 75 级各有一组大特性与一组小特性，同等级大特性选 1 个、小特性选 1 个（共 {_selection.ChoiceCount - 1} 个可选组 + 基础特性）；基础特性默认激活，45 / 60 / 75 分别由 本源 / 守己 / 奋进追忆激活，同等级大特性与小特性互不排斥、同时生效。"
+            : "非树状特性：四个互斥选择（需求等级 1 / 45 / 60 / 75，每组只能选一个）；需求等级 1 的基础特性默认激活，45 / 60 / 75 分别由 本源 / 守己 / 奋进追忆激活。45 / 60 / 75 特性等级由对应追忆的等级与词条决定（本源只影响 45 级特性）。";
 
     /// <summary>角色选择弹窗是否展开（点击角色大图打开）。</summary>
     public bool IsHeroPickerOpen
@@ -342,11 +360,13 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
     /// <summary>右侧详情下方交互说明：树状按点/前置，非树状按同组互斥与取消规则。</summary>
     public string TraitInteractionHint => IsTreeHero
         ? "点击节点查看右侧详情；已点亮节点可取消（会级联取消后续节点），可点亮节点消耗 1 点特性点，灰色节点会在此说明未满足的条件。每携带一个追忆（1 / 2 / 3）特性天赋点 +1。"
-        : "点击节点查看右侧详情；同一需求等级组内互斥：点击同组其他特性会替换当前选择，再次点击已激活特性可取消（唯一候选组自动生效、不可取消）。";
+        : _currentHero.HasTraitCategories
+            ? "点击节点查看右侧详情；同等级同分类内互斥：点击同组其他特性会替换当前选择，同等级大特性与小特性可各选 1 个；再次点击已激活特性可取消（唯一候选组自动生效、不可取消）。"
+            : "点击节点查看右侧详情；同一需求等级组内互斥：点击同组其他特性会替换当前选择，再次点击已激活特性可取消（唯一候选组自动生效、不可取消）。";
 
     // ---------- 特性点与特性等级 ----------
 
-    /// <summary>头部徽标：树状特性显示「特性点 已用 / 携带追忆数」；非树状特性显示「已激活 X / 4」。</summary>
+    /// <summary>头部徽标：树状特性显示「特性点 已用 / 携带追忆数」；非树状特性显示「已激活 X / 选择总数」（普通英雄 4，大/小特性英雄 7）。</summary>
     public string PointsText => IsTreeHero
         ? $"特性点 {_selection.PointsUsed} / {_selection.PointsTotal}"
         : $"已激活 {_selection.ActivatedCount} / {_selection.ChoiceCount}";
@@ -923,8 +943,8 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         TreeEdges.Clear();
 
         HeroTrait? baseTrait = _currentHero.BaseTrait;
-        const double rootX = ChoiceBaseCenterX;
-        const double rootY = ChoiceBaseCenterY;
+        double rootX = _currentHero.HasTraitCategories ? CategorizedBaseCenterX : ChoiceBaseCenterX;
+        double rootY = _currentHero.HasTraitCategories ? CategorizedBaseCenterY : ChoiceBaseCenterY;
         if (baseTrait is not null)
         {
             TreeNodes.Add(new TraitNodeViewModel(
@@ -936,25 +956,45 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
                 isTree: false));
         }
 
+        bool categorized = _currentHero.HasTraitCategories;
+        IReadOnlyList<int> levels = _currentHero.ChoiceGroups
+            .Select(g => g.RequiredLevel)
+            .Distinct()
+            .OrderBy(level => level)
+            .ToList();
+
         int groupIndex = 0;
         foreach (HeroTraitGroup group in _currentHero.ChoiceGroups)
         {
-            double hubX = ChoiceGroupXs[Math.Min(groupIndex, ChoiceGroupXs.Length - 1)];
-            double hubY = ChoiceGroupCenterY;
-            string groupKey = $"group:{group.RequiredLevel}";
+            double hubX;
+            double hubY;
+            if (categorized)
+            {
+                int levelIndex = levels.ToList().IndexOf(group.RequiredLevel);
+                hubX = CategorizedGroupXs[Math.Min(Math.Max(levelIndex, 0), CategorizedGroupXs.Length - 1)];
+                hubY = group.Category == HeroTraitCategory.Major ? CategorizedMajorHubY : CategorizedMinorHubY;
+            }
+            else
+            {
+                hubX = ChoiceGroupXs[Math.Min(groupIndex, ChoiceGroupXs.Length - 1)];
+                hubY = ChoiceGroupCenterY;
+            }
+
+            string groupKey = GroupEdgeKey(group);
             if (baseTrait is not null)
             {
                 TreeEdges.Add(new TraitEdgeViewModel(baseTrait.Id, groupKey, rootX, rootY, hubX, hubY));
             }
 
-            IReadOnlyList<double> angles = ChoiceFanAngles(group.Traits.Count);
+            IReadOnlyList<(double Dx, double Dy)> offsets = categorized
+                ? ComputeCategorizedOffsets(group.Traits.Count, group.Category == HeroTraitCategory.Major)
+                : ComputeChoiceOffsets(group.Traits.Count);
             var options = new List<TraitOptionViewModel>(group.Traits.Count);
             for (int i = 0; i < group.Traits.Count; i++)
             {
                 HeroTrait trait = group.Traits[i];
-                double radians = angles[i] * Math.PI / 180.0;
-                double cx = hubX + ChoiceFanRadius * Math.Cos(radians);
-                double cy = hubY - ChoiceFanRadius * Math.Sin(radians);
+                double cx = hubX + offsets[i].Dx;
+                double cy = hubY + offsets[i].Dy;
                 var option = new TraitOptionViewModel(
                     trait,
                     left: cx - TraitOptionViewModel.NodeWidth / 2.0,
@@ -976,9 +1016,56 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
             groupIndex++;
         }
 
-        TreeCanvasWidth = ChoiceCanvasWidth;
-        TreeCanvasHeight = ChoiceCanvasHeight;
+        TreeCanvasWidth = categorized ? CategorizedCanvasWidth : ChoiceCanvasWidth;
+        TreeCanvasHeight = categorized ? CategorizedCanvasHeight : ChoiceCanvasHeight;
         BuildTraitBackdrop(TreeNodes.FirstOrDefault(n => n.Trait.IsBase));
+    }
+
+    /// <summary>分组连线键：普通组 <c>group:{等级}</c>；大 / 小特性组 <c>group:{等级}:major|minor</c>。</summary>
+    private static string GroupEdgeKey(HeroTraitGroup group)
+        => group.IsCategorized
+            ? $"group:{group.RequiredLevel}:{group.Category.Key()}"
+            : $"group:{group.RequiredLevel}";
+
+    /// <summary>普通英雄：同组候选在组徽章正上方扇形展开（半径 135，向上）。</summary>
+    private static IReadOnlyList<(double Dx, double Dy)> ComputeChoiceOffsets(int count)
+    {
+        IReadOnlyList<double> angles = ChoiceFanAngles(count);
+        var offsets = new List<(double Dx, double Dy)>(count);
+        foreach (double angle in angles)
+        {
+            double radians = angle * Math.PI / 180.0;
+            offsets.Add((ChoiceFanRadius * Math.Cos(radians), -ChoiceFanRadius * Math.Sin(radians)));
+        }
+
+        return offsets;
+    }
+
+    /// <summary>
+    /// 创想鬼才：大特性组在组标签上方扇形展开、小特性组在组标签下方扇形展开；
+    /// 单候选直接放在正上 / 正下方，2 个候选左右展开，3 个候选上中下（下排为中间低、两侧高）。
+    /// </summary>
+    private static IReadOnlyList<(double Dx, double Dy)> ComputeCategorizedOffsets(int count, bool major)
+    {
+        if (count <= 1)
+        {
+            return new[] { (0.0, major ? -CategorizedSingleOffsetY : CategorizedSingleOffsetY) };
+        }
+
+        double radius = major ? CategorizedMajorFanRadius : CategorizedMinorFanRadius;
+        double spread = count <= 2 ? 70.0 : 96.0;
+        double start = 90.0 - spread / 2.0;
+        double step = count == 1 ? 0.0 : spread / (count - 1);
+        var offsets = new List<(double Dx, double Dy)>(count);
+        for (int i = 0; i < count; i++)
+        {
+            double radians = (start + step * i) * Math.PI / 180.0;
+            double dx = radius * Math.Cos(radians);
+            double dy = radius * Math.Sin(radians);
+            offsets.Add((dx, major ? -dy : dy));
+        }
+
+        return offsets;
     }
 
     /// <summary>同一需求等级组的候选节点在以组标签为圆心的扇形上排布；人数越多扇面越宽，避免互相重叠。</summary>
@@ -1356,10 +1443,18 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
     private bool IsEdgeActive(TraitEdgeViewModel edge)
     {
         const string GroupPrefix = "group:";
-        if (edge.ChildId.StartsWith(GroupPrefix, StringComparison.Ordinal)
-            && int.TryParse(edge.ChildId.AsSpan(GroupPrefix.Length), out int requiredLevel))
+        if (edge.ChildId.StartsWith(GroupPrefix, StringComparison.Ordinal))
         {
-            return _selection.SelectedTraits.Any(t => t.RequiredLevel == requiredLevel);
+            string rest = edge.ChildId.Substring(GroupPrefix.Length);
+            int separator = rest.IndexOf(':');
+            string levelText = separator >= 0 ? rest[..separator] : rest;
+            if (int.TryParse(levelText, out int requiredLevel))
+            {
+                HeroTraitCategory category = separator >= 0
+                    ? HeroTraitCategoryRules.Parse(rest[(separator + 1)..])
+                    : HeroTraitCategory.None;
+                return _selection.SelectedTraits.Any(t => t.RequiredLevel == requiredLevel && t.Category == category);
+            }
         }
 
         return _selection.IsSelected(edge.ChildId);
@@ -1397,7 +1492,7 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         bool isTree = _currentHero.IsTree;
         HeroTraitGroup? group = isTree
             ? null
-            : _currentHero.ChoiceGroups.FirstOrDefault(g => g.RequiredLevel == trait.RequiredLevel);
+            : _currentHero.ChoiceGroups.FirstOrDefault(g => g.RequiredLevel == trait.RequiredLevel && g.Category == trait.Category);
 
         string stateText;
         if (state == HeroTraitState.Base)
@@ -1440,6 +1535,11 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         {
             string memoryShortName = MemoryKindForTrait(trait)?.ShortName() ?? string.Empty;
             string groupRule = group.IsForced ? "唯一候选" : $"{group.Traits.Count} 选 1";
+            if (group.IsCategorized)
+            {
+                groupRule = $"{group.Category.DisplayName()} {groupRule}";
+            }
+
             requiredText += $" · {memoryShortName}追忆 · {groupRule}";
         }
 

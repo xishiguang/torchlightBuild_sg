@@ -4,6 +4,7 @@ namespace TorchlightBuild.Core.Heroes;
 /// 英雄特性（天赋树上的一个节点）。
 /// <para>
 /// 普通英雄：按 <see cref="RequiredLevel"/> 分组，同组互斥；需求等级 1 的为基础特性（常驻，不占特性点）。
+/// 若特性带 <see cref="Category"/>（大特性 / 小特性），则按「需求等级 + 分类」分组，同等级大特性、小特性各选 1 个。
 /// 特殊英雄（<see cref="Hero.IsTree"/>）：带树坐标，通过 <see cref="Hero.TreeEdges"/> 表达前置关系。
 /// </para>
 /// </summary>
@@ -17,7 +18,8 @@ public sealed class HeroTrait
         double? x,
         double? y,
         double? radius,
-        IReadOnlyList<HeroTraitTier> tiers)
+        IReadOnlyList<HeroTraitTier> tiers,
+        HeroTraitCategory category = HeroTraitCategory.None)
     {
         if (string.IsNullOrWhiteSpace(id))
         {
@@ -42,6 +44,7 @@ public sealed class HeroTrait
         Y = y;
         Radius = radius;
         Tiers = (tiers ?? throw new ArgumentNullException(nameof(tiers))).OrderBy(t => t.Level).ToList();
+        Category = category;
     }
 
     public string Id { get; }
@@ -50,6 +53,9 @@ public sealed class HeroTrait
 
     /// <summary>需求角色等级。</summary>
     public int RequiredLevel { get; }
+
+    /// <summary>特性分类：未分类（普通）/ 大特性 / 小特性。基础特性恒为未分类。</summary>
+    public HeroTraitCategory Category { get; }
 
     /// <summary>特性图标文件名（位于 App 的 Assets/Heroes/Traits 下），可能为空。</summary>
     public string? Icon { get; }

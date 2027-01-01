@@ -68,6 +68,8 @@ public sealed record BasicFlatElementResult(
 /// <summary>
 /// 五类基础点伤结果：法术取「技能面板基础点伤 + 法术附加点伤 × 伤害倍率」；
 /// 攻击取「（武器基础伤害 + 攻击附加点伤）× 技能面板伤害倍率」；再做一次输出伤害转化（不含「受到」）。
+/// 召唤物技能（「造成 N% 基础伤害的 X 伤害」，如烈焰挥舞 / 压制重击）以召唤物基础伤害（Minion 表 damage）替换武器基础 / 面板区间：
+/// 攻击 =（召唤物基础伤害 + 攻击附加点伤）× 倍率，法术 = 召唤物基础伤害 × 倍率 + 法术附加点伤 × 倍率。
 /// </summary>
 public sealed record BasicFlatDamageResult(
     bool? IsAttackSkill,
@@ -78,7 +80,9 @@ public sealed record BasicFlatDamageResult(
     string WeaponName,
     IReadOnlyList<BasicFlatElementResult> Elements,
     DamageLuckState? Luck = null,
-    string? ModeNote = null)
+    string? ModeNote = null,
+    bool UsesSummonBase = false,
+    string? SummonBaseNote = null)
 {
     public IReadOnlyList<BasicFlatElementResult> VisibleElements => Elements.Where(e => e.HasValue).ToList();
 }
@@ -89,7 +93,8 @@ public sealed record BasicFlatDamageResult(
 /// <list type="bullet">
 ///   <item>法术技能（标签不含「攻击」）：技能面板基础点伤取当前等级技能描述首条固定数值击中区间（如 <c>造成 498-831 法术物理伤害</c>）的均值，归入对应元素；法术附加点伤 = 非局部、非召唤的「法术附加」+「攻击和法术附加」词缀均值合计；最终 = 面板基础点伤 + 附加点伤 × 面板伤害倍率。</item>
 ///   <item>攻击技能（标签含「攻击」）：武器取武器1（为武器类装备），武器1无武器时回退武器2；武器基础伤害 =（基底固有物理伤害 + 武器「该装备附加」局部物理均值）× max(0, 1 + 局部该装备物理%合计) + 武器「该装备附加」局部非物理均值；攻击附加点伤 = 「攻击附加」+「攻击和法术附加」均值合计；各元素 =（武器该元素基础伤害 + 攻击附加该元素点伤）× 伤害倍率。</item>
-///   <item>伤害倍率优先取 <see cref="Skill.DamageSummaryAt"/>（随技能等级变化，含 21 级回退），缺失回退 <c>Stat("伤害倍率")</c>，再缺失为 100%。</item>
+///   <item>伤害倍率优先取 <see cref="Skill.DamageSummaryAt"/>（随技能等级变化，含 21 级回退），缺失回退 <c>Stat("伤害倍率")</c>，再缺失取描述行「造成 N% 基础伤害」的 N%，再缺失为 100%。</item>
+///   <item>召唤物技能（描述含「造成 N% 基础伤害的（攻击|法术）X 伤害」，魔灵 / 模组召唤物技能，2027-01-01 第八批）：攻击类以召唤物基础伤害（Minion 表 damage 列）替换武器基础伤害，法术类以「召唤物基础伤害 × N%」作为技能面板基础点伤，见 <see cref="SummonSkillDamageResolver"/>。</item>
 ///   <item>输出转化只统计词缀列表中不含「受到」的「X% 物理/元素伤害转化为…伤害」及所选技能描述自身的转换行（「该技能…」「全部…」）；排除召唤物/魔灵/智械/宠物/哨卫与被辅助技能归属；同一源元素比例相加、超过 100% 等比缩放，只转换一次不连锁。</item>
 ///   <item>转换后点伤同时享受来源元素与本元素普通伤害加成：明细提供参考加成后点伤 = Σ贡献份额 × (1 + (来源增伤% + 目标增伤% 或 本元素增伤%)/100)，增伤排除「受到」「转化」与「额外」词缀。</item>
 /// </list>
@@ -151,6 +156,10 @@ public static class BasicFlatDamageCalculator
     private static readonly Regex MultiplierPercentPattern = new(
         @"([+-]?\d+(?:\.\d+)?)\s*%", RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
+    /// <summary>「造成 N% 基础伤害的…」：召唤物技能（魔灵 / 模组召唤物）的伤害倍率行（如烈焰暴燃无「伤害倍率」栏）。</summary>
+    private static readonly Regex BaseDamagePercentPattern = new(
+        @"造成\s*(?<pct>\d+(?:\.\d+)?)\s*%\s*基础伤害", RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
     private static readonly Regex ConversionPattern = new(
         @"(?<pct>" + SignedNumToken + @")\s*%\s*(?:的)?\s*(?<src>" + ElemAlternation + @")伤害\s*转化为\s*(?<dst>" + ElemAlternation + @")伤害",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
@@ -211,6 +220,13 @@ public static class BasicFlatDamageCalculator
         int level = selectedSkill is null ? Math.Max(1, skillLevel) : Math.Clamp(skillLevel, 1, selectedSkill.MaxLevel);
         // 技能模式倍率（2027-01-01）：连携平均 / 终结、破击模式等的等效倍率因子，直接乘入技能面板伤害倍率。
         double multiplier = selectedSkill is null ? 0.0 : ParseMultiplier(selectedSkill, level) * Math.Max(0.0, modeMultiplier);
+        // 第八批（2027-01-01，用户口径）：召唤物技能（「造成 N% 基础伤害的 X 伤害」，魔灵 / 模组召唤物）
+        // 的基础伤害取召唤物伤害表（Lv.20/21 = 300）× N%，而非武器基础伤害 / 法术面板固定区间。
+        SummonSkillDamageInfo? summonInfo = selectedSkill is null
+            ? null
+            : SummonSkillDamageResolver.Resolve(
+                selectedSkill, level,
+                isAttack == true ? SummonSkillDamageResolver.AttackKind : SummonSkillDamageResolver.SpellKind);
 
         double[] addedAttack = new double[BasicFlatElements.Count];
         double[] addedSpell = new double[BasicFlatElements.Count];
@@ -452,8 +468,25 @@ public static class BasicFlatDamageCalculator
         double panelRangeLo = 0, panelRangeHi = 0;
         int panelRolls = 1;
 
+        var summonBaseRows = new List<BasicFlatSourceRow>[BasicFlatElements.Count];
+        for (int i = 0; i < BasicFlatElements.Count; i++)
+        {
+            summonBaseRows[i] = new List<BasicFlatSourceRow>();
+        }
+
         if (selectedSkill is not null)
         {
+            if (isAttack == false && summonInfo is not null)
+            {
+                // 第八批（2027-01-01）：召唤物法术技能面板基础点伤 = 召唤物基础伤害 × N%（「造成 N% 基础伤害的法术X伤害」）。
+                panelBase[summonInfo.Element] = summonInfo.Value;
+                panelSourceElem = summonInfo.Element;
+                panelSourceLine = summonInfo.Line;
+                summonBaseRows[summonInfo.Element].Add(new BasicFlatSourceRow(
+                    "技能", $"{selectedSkill.Name} Lv.{level}", "技能描述", "召唤物基础伤害", summonInfo.Line,
+                    $"召唤物基础 {FormatNum(summonInfo.BaseDamage)} × {FormatNum(summonInfo.Percent)}% = {FormatNum(summonInfo.Value)}"));
+            }
+
             string skillText = selectedSkill.TextAt(level);
             foreach (string rawLine in skillText.Split('\n'))
             {
@@ -496,7 +529,17 @@ public static class BasicFlatDamageCalculator
             weaponBaseRows[i] = new List<BasicFlatSourceRow>();
         }
 
-        if (isAttack == true && weaponSnapshot is not null)
+        if (isAttack == true && summonInfo is not null)
+        {
+            // 第八批（2027-01-01，用户口径「攻击类也改召唤物基础」）：召唤物攻击技能不再使用武器基础伤害，
+            // 基础点伤 = 召唤物基础伤害（Minion 表 damage 列）；攻击附加点伤仍按既有口径乘倍率加入。
+            weaponBase[summonInfo.Element] = summonInfo.BaseDamage;
+            weaponName = summonInfo.SummonName;
+            summonBaseRows[summonInfo.Element].Add(new BasicFlatSourceRow(
+                "技能", $"{selectedSkill!.Name} Lv.{level}", "技能描述", "召唤物基础伤害", summonInfo.Line,
+                $"召唤物基础 {FormatNum(summonInfo.BaseDamage)} × {FormatNum(summonInfo.Percent)}% = {FormatNum(summonInfo.Value)}"));
+        }
+        else if (isAttack == true && weaponSnapshot is not null)
         {
             ComputeWeaponBase(weaponSnapshot, weaponBase, weaponBaseRows, luck, out weaponName);
             if (offhandWeaponSnapshot is not null)
@@ -668,7 +711,11 @@ public static class BasicFlatDamageCalculator
             }
 
             var sourceRows = new List<BasicFlatSourceRow>(weaponBaseRows[d]);
-            if (isAttack != true && panelSourceElem == d && panelSourceLine.Length > 0)
+            if (summonBaseRows[d].Count > 0)
+            {
+                sourceRows.InsertRange(0, summonBaseRows[d]);
+            }
+            else if (isAttack != true && panelSourceElem == d && panelSourceLine.Length > 0)
             {
                 string rightText = panelRolls > 1
                     ? $"{FormatNum(panelRangeLo)}-{FormatNum(panelRangeHi)} {panelRolls} 次幸运期望 = {FormatNum(panelBase[d])}"
@@ -697,16 +744,24 @@ public static class BasicFlatDamageCalculator
                 contribs));
         }
 
+        string? summonNote = summonInfo is null
+            ? null
+            : $"召唤物技能「{summonInfo.Line}」：基础伤害取召唤物伤害表（{summonInfo.SummonName} Lv.{summonInfo.Level} = {FormatNum(summonInfo.BaseDamage)}）× {FormatNum(summonInfo.Percent)}% = {FormatNum(summonInfo.Value)}，不使用角色武器基础伤害；" +
+              (isAttack == true ? "攻击类 =（召唤物基础伤害 + 攻击附加点伤）× 倍率。" : "法术类 = 召唤物基础伤害 × 倍率 + 法术附加点伤 × 倍率。");
+
         return new BasicFlatDamageResult(
-            isAttack, selectedSkill?.Name, level, multiplier, panelSourceLine, weaponName, elements, luck, modeNote);
+            isAttack, selectedSkill?.Name, level, multiplier, panelSourceLine, weaponName, elements, luck, modeNote,
+            UsesSummonBase: summonInfo is not null, SummonBaseNote: summonNote);
     }
 
     public static string BuildFormulaHint(BasicFlatDamageResult result)
     {
         string multText = FormatNum(result.Multiplier * 100.0) + "%";
-        string main = result.IsAttackSkill == true
-            ? "公式：各元素攻击基础点伤 =（武器基础伤害 + 攻击附加点伤）× 技能面板伤害倍率（武器优先取武器1，为空取武器2；武器基础伤害 =（基底固有物理伤害 + 该武器「该装备附加」局部物理均值）× max(0, 1 + 局部「该装备物理伤害」%合计) + 局部非物理附加均值；攻击附加点伤 =「攻击附加」+「攻击和法术附加」均值合计，不含该装备局部、召唤物与基础点燃异常点伤）。"
-            : "公式：各元素法术基础点伤 = 技能面板基础点伤 + 法术附加点伤 × 技能面板伤害倍率（技能面板基础点伤取所选技能当前等级描述首条固定数值击中伤害，如「造成 min-max 法术X伤害」的均值并归入对应元素；法术附加点伤 =「法术附加」+「攻击和法术附加」词缀均值合计，天赋按投入点数放大）。";
+        string main = result.UsesSummonBase
+            ? "公式：召唤物技能（「造成 N% 基础伤害的 X 伤害」，魔灵 / 模组召唤物技能）基础点伤 = 召唤物基础伤害 × 技能面板伤害倍率（N% 基础伤害）；召唤物基础伤害取召唤物编年史 Minion 表 damage 列（Lv.1 = 10 → Lv.20/21 = 300，8 个召唤物表一致；模组召唤物无 Minion 页签按同一张表取值）。攻击类 =（召唤物基础伤害 + 攻击附加点伤）× 倍率，法术类 = 召唤物基础伤害 × 倍率 + 法术附加点伤 × 倍率；不参与武器基础伤害 / 局部词缀计算。"
+            : result.IsAttackSkill == true
+                ? "公式：各元素攻击基础点伤 =（武器基础伤害 + 攻击附加点伤）× 技能面板伤害倍率（武器优先取武器1，为空取武器2；武器基础伤害 =（基底固有物理伤害 + 该武器「该装备附加」局部物理均值）× max(0, 1 + 局部「该装备物理伤害」%合计) + 局部非物理附加均值；攻击附加点伤 =「攻击附加」+「攻击和法术附加」均值合计，不含该装备局部、召唤物与基础点燃异常点伤）。"
+                : "公式：各元素法术基础点伤 = 技能面板基础点伤 + 法术附加点伤 × 技能面板伤害倍率（技能面板基础点伤取所选技能当前等级描述首条固定数值击中伤害，如「造成 min-max 法术X伤害」的均值并归入对应元素；法术附加点伤 =「法术附加」+「攻击和法术附加」词缀均值合计，天赋按投入点数放大）。";
 
         string luckNote = result.Luck is { HasAnyLucky: true } luck
             ? $" 伤害幸运生效中（各元素 roll 次数：{luck.DescribeRolls()}）：随机伤害区间不再取均值，改为按 roll k 次取最高值的期望 E = 下限 + k ÷ (k + 1) × (上限 − 下限) 计算（k = 2 伤害幸运：下限 + 2/3 × 区间；k = 3 伤害特别幸运：下限 + 3/4 × 区间；仅作用于对应元素）。"
@@ -716,6 +771,7 @@ public static class BasicFlatDamageCalculator
             + luckNote
             + $" 当前所选技能：{result.SkillName ?? "未选择"}（Lv.{result.SkillLevel}），面板伤害倍率 = {multText}。"
             + (string.IsNullOrEmpty(result.ModeNote) ? string.Empty : $" 技能模式：{result.ModeNote}。")
+            + (string.IsNullOrEmpty(result.SummonBaseNote) ? string.Empty : " " + result.SummonBaseNote)
             + " 伤害转化：只统计词缀中不含「受到」的「X% A伤害转化为 B伤害」（带「受到」的是怪物对你的承伤转换，不参与输出转化）以及当前技能描述自身的「该技能/全部…转化」；同一源元素比例相加、超过 100% 等比缩放，只转换一次不连锁。"
             + " 转换后的点伤同时享受来源元素与目标元素的伤害加成（下方给出按普通元素增伤折算的加成后参考伤害；普通增伤排除「额外」与「转化」）。"
             + " 行显示值为基础点伤（未乘普通增伤），某元素基础点伤为 0 时该行不显示（勾选显示无关属性也不强制显示 0 点伤行）。";
@@ -850,11 +906,24 @@ public static class BasicFlatDamageCalculator
     internal static double ParseMultiplier(Skill skill, int level)
     {
         string? raw = skill.DamageSummaryAt(level) ?? skill.Stat("伤害倍率");
-        if (raw is null) return 1.0;
-        Match m = MultiplierPercentPattern.Match(raw);
-        return m.Success && double.TryParse(m.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double pct)
-            ? Math.Max(0.0, pct / 100.0)
-            : 1.0;
+        if (raw is not null)
+        {
+            Match m = MultiplierPercentPattern.Match(raw);
+            if (m.Success && double.TryParse(m.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double pct))
+            {
+                return Math.Max(0.0, pct / 100.0);
+            }
+        }
+
+        // 第八批（2027-01-01）：召唤物技能「造成 N% 基础伤害的…」没有「伤害倍率」摘要（如烈焰暴燃强化技能，逐级 185% → 278%），
+        // 从当前等级描述行取 N% 作为伤害倍率。
+        Match bm = BaseDamagePercentPattern.Match(skill.TextAt(level));
+        if (bm.Success && double.TryParse(bm.Groups["pct"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double basePct))
+        {
+            return Math.Max(0.0, basePct / 100.0);
+        }
+
+        return 1.0;
     }
 
     private static void CollectConversions(

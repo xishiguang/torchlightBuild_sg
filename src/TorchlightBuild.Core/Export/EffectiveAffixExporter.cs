@@ -389,7 +389,7 @@ public static class EffectiveAffixExporter
                 bool isMain = !isPassive && row == mainRow;
                 bool alreadyInGlobalList = isPassive
                     ? skill.HasTag("光环")
-                    : skill.HasTag("激发") || skill.HasTag("诅咒");
+                    : skill.HasTag("激发") || skill.HasTag("诅咒") || skill.HasTag("防护");
 
                 int baseLevel = loadout.GetSkillLevel(isPassive, row);
                 int level = SkillLevelResolver.Resolve(skill, baseLevel, allSources: levelSources,

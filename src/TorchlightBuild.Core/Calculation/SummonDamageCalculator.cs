@@ -128,7 +128,8 @@ public static class SummonDamageCalculator
         int summonCount = 0,
         bool hasBoots = false,
         bool isLifeOrShieldAtLeastHalf = false,
-        bool recentExcitationSkillCast = false)
+        bool recentExcitationSkillCast = false,
+        SkillInnateAffixResult? skillInnate = null)
     {
         if (selectedSkill is null || !SkillCalcModeRules.IsSummonOnly(selectedSkill.Id))
         {
@@ -676,6 +677,33 @@ public static class SummonDamageCalculator
         {
             damageExtraFactor *= 1 + 0.03 * effectiveDominance;
             summonMoveSpeedPct += 2 * effectiveDominance;
+        }
+
+        // 第七批（2027-01-01）技能自带条件行：按统御值 / 召唤物数量折算的召唤物额外伤害、技能范围、移动速度
+        // （如「每 20 点统御值，该技能召唤的召唤物额外 +5% 伤害」「每召唤 1 个蜘蛛坦克…额外 +3% 伤害」
+        //  「每有一个召唤物，所有召唤物额外 +4.5% 伤害 / +4% 移动速度」）。
+        if (skillInnate is { HasAnyEffect: true } summonInnate)
+        {
+            foreach (StatAffixContribution c in summonInnate.ContributionsOf(SkillInnateEffect.SummonExtraDamage))
+            {
+                if (Math.Abs(c.TotalValue) <= 1e-9) continue;
+                damageExtraFactor *= Math.Max(0, 1 + c.TotalValue / 100.0);
+                extraDamageContribs.Add(c);
+            }
+
+            foreach (StatAffixContribution c in summonInnate.ContributionsOf(SkillInnateEffect.SummonSkillRange))
+            {
+                if (Math.Abs(c.TotalValue) <= 1e-9) continue;
+                summonSkillRangePct += c.TotalValue;
+                summonSkillRangeContribs.Add(c);
+            }
+
+            foreach (StatAffixContribution c in summonInnate.ContributionsOf(SkillInnateEffect.SummonMoveSpeed))
+            {
+                if (Math.Abs(c.TotalValue) <= 1e-9) continue;
+                summonMoveSpeedPct += c.TotalValue;
+                summonMoveSpeedContribs.Add(c);
+            }
         }
 
         double dpsPerMinion = baseFlat * (skillMultiplier / 100.0) * speed * damageFactor * damageExtraFactor * critExpectation * summonDoubleFactor;

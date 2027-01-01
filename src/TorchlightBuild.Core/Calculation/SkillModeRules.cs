@@ -79,11 +79,14 @@ public sealed record BreakSkillProfile(double MultiplierFactor, double NormalDam
 }
 
 /// <summary>
-/// 连携技能模式解析（2027-01-01 用户口径：三段平均 + 全中累加）：
+/// 连携技能模式解析（2027-01-01 口径，2027-01-01 按游戏内连携说明重算终结段）：
 /// 存「连携起手1 / 连携起手2 / 连携终结」三段，各段按当前等级技能文本解析：
-/// 起手2 若写明「总共造成 N 次伤害」乘 N；终结段「每消耗 1 点连携点额外造成一次伤害，至多额外造成 M 次」按满额 1 + M 次；
-/// 「每消耗 1 点连携点额外生成一个分身，上限 M 个」按本体 100% + 分身按「霰弹效应衰减系数 D%」（后续每个 1 − D%）累加；
-/// 全技能「该技能 +N% 连携终结技增幅」作用于终结段。
+/// 起手2 若写明「总共造成 N 次伤害」乘 N；
+/// 连携终结点消耗：连携点数量 = 计算页「连携点」行（默认基础 2 点 = 起手1 + 起手2 各 1 点，可被「+N 点连携起手技获得的连携点」放大）；
+/// 终结段「每消耗 1 点连携点额外造成一次伤害，至多额外造成 M 次」按 min(连携点, M) 次额外伤害；
+/// 「每消耗 1 点连携点额外生成一个分身，上限 M 个」按 min(连携点, M) 个分身，每个分身按「霰弹效应衰减系数 D%」（每个 1 − D%）累加；
+/// 连携终结技增幅（技能自带「该技能 +N% 连携终结技增幅」+ 词缀 / 辅助「调息」等额外增幅）：
+/// 终结段 ×（1 + 连携点数量 × 连携终结技增幅% ÷ 100）（即终结技伤害 = 基础伤害 ×（1 + 连携点数量 × 连携终结技增幅））。
 /// 平均 =（起手1 + 起手2 + 终结）÷ 3；终结 = 终结段全中倍率。固定点伤技能（无法术倍率）各段按 100% 计。
 /// </summary>
 public static class ComboSkillResolver
@@ -114,7 +117,9 @@ public static class ComboSkillResolver
         @"该技能\s*\+?\s*(?<p>\d+(?:\.\d+)?)\s*%\s*连携终结技增幅",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
-    public static ComboSkillProfile Resolve(Skill? skill, int level, ComboSkillMode mode = ComboSkillMode.Average, double extraFinisherAmpPercent = 0)
+    public static ComboSkillProfile Resolve(
+        Skill? skill, int level, ComboSkillMode mode = ComboSkillMode.Average,
+        double extraFinisherAmpPercent = 0, double comboPointTotal = 2)
     {
         if (skill is null || !SkillModeRules.IsComboSkill(skill))
         {
@@ -134,14 +139,19 @@ public static class ComboSkillResolver
             second *= multiHit;
         }
 
+        double points = Math.Max(0, comboPointTotal);
+        int wholePoints = (int)Math.Floor(points + 1e-9);
+
         double finisher = ParsePctDamage(seg3);
-        int extraHits = MatchInt(ExtraFinisherHits, seg3);
+        int extraHitCap = MatchInt(ExtraFinisherHits, seg3);
+        int extraHits = extraHitCap > 0 ? Math.Min(extraHitCap, wholePoints) : 0;
         if (extraHits > 0)
         {
             finisher *= 1 + extraHits;
         }
 
-        int clones = MatchInt(ExtraClones, seg3);
+        int cloneCap = MatchInt(ExtraClones, seg3);
+        int clones = cloneCap > 0 ? Math.Min(cloneCap, wholePoints) : 0;
         if (clones > 0)
         {
             double decayPercent = MatchDouble(CloneDecay, text, "d");
@@ -150,33 +160,40 @@ public static class ComboSkillResolver
         }
 
         double boostPercent = MatchDouble(FinisherBoost, text, "p");
-        if (extraFinisherAmpPercent > 0)
+        if (extraFinisherAmpPercent != 0)
         {
-            // 全技能「+N% 连携终结技增幅」词缀（如项链 · 无相禅心）与技能自带增幅在同一百分比池相加。
+            // 全技能「+N% 连携终结技增幅」词缀（如项链 · 无相禅心）与辅助「调息」等额外增幅与技能自带增幅在同一百分比池相加。
             boostPercent += extraFinisherAmpPercent;
         }
 
-        if (boostPercent > 0)
+        // 连携终结技伤害 = 基础伤害 ×（1 + 连携点数量 × 连携终结技增幅）：增幅按每条连携点生效，连携点来自「连携」菜单「连携点」行。
+        double ampFactor = boostPercent != 0 ? Math.Max(0.0, 1 + points * boostPercent / 100.0) : 1.0;
+        if (ampFactor != 1.0)
         {
-            finisher *= 1 + boostPercent / 100.0;
+            finisher *= ampFactor;
         }
 
         double average = (first + second + finisher) / 3.0;
         string note = $"连携{(mode == ComboSkillMode.Finisher ? "终结" : "平均")}：起手1 {Pct(first)} + 起手2 {Pct(second)} + 终结 {Pct(finisher)}"
-            + (extraFinisherAmpPercent > 0 ? $"（连携终结技增幅合计 +{boostPercent.ToString("0.##", CultureInfo.InvariantCulture)}%）" : string.Empty)
+            + $"（连携点 {points.ToString("0.##", CultureInfo.InvariantCulture)} 点"
+            + (extraHits > 0 ? $"，每点额外伤害 → +{extraHits} 次" : string.Empty)
+            + (clones > 0 ? $"，每点分身 → +{clones} 个" : string.Empty)
+            + (boostPercent != 0 ? $"，连携终结技增幅 {boostPercent.ToString("0.##", CultureInfo.InvariantCulture)}% × 连携点 {points.ToString("0.##", CultureInfo.InvariantCulture)} 点 = ×{ampFactor.ToString("0.###", CultureInfo.InvariantCulture)}" : string.Empty)
+            + "）"
             + (mode == ComboSkillMode.Finisher ? $" → 终结段 {Pct(finisher)}" : $" → 三段平均 {Pct(average)}");
         return new ComboSkillProfile(average, finisher, note);
     }
 
     /// <summary>连携技能当前模式下相对面板倍率的倍率因子。</summary>
-    public static double MultiplierFactor(Skill? skill, int level, ComboSkillMode mode)
+    public static double MultiplierFactor(
+        Skill? skill, int level, ComboSkillMode mode, double extraFinisherAmpPercent = 0, double comboPointTotal = 2)
     {
         if (skill is null || !SkillModeRules.IsComboSkill(skill))
         {
             return 1.0;
         }
 
-        ComboSkillProfile profile = Resolve(skill, level, mode);
+        ComboSkillProfile profile = Resolve(skill, level, mode, extraFinisherAmpPercent, comboPointTotal);
         return Math.Max(0.0, mode == ComboSkillMode.Finisher ? profile.FinisherFactor : profile.AverageFactor);
     }
 

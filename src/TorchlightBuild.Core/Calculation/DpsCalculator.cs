@@ -42,7 +42,8 @@ public sealed record DpsElementResult(
     double FrostbiteFactor = 1,
     double ParalysisFactor = 1,
     double PhantomFactor = 1,
-    double SelfBuffFactor = 1)
+    double SelfBuffFactor = 1,
+    double HitDamage = 0)
 {
     /// <summary>含转化加权、技能及通用普通增伤的合计倍率。</summary>
     public double NormalFactor { get; init; } = 1;
@@ -100,6 +101,17 @@ public sealed record DpsResult(
     /// <summary>是否已选择技能（未选择技能时秒伤行显示 "--"）。</summary>
     public bool HasValue => HasSkill;
 
+    /// <summary>
+    /// 每次击中伤害：基础点伤 × 全部每击适配倍率（普通增伤、额外乘区、承伤系数、暴击期望、技能等级、幻影、冰结 / 麻痹、
+    /// 霰弹有效命中倍率、连续攻击伤害递增等），不含每秒频率与恶化秒伤。与 <see cref="FrequencyPerSecond"/> 相乘即 <see cref="TotalDps"/>。
+    /// </summary>
+    public double HitDamage { get; init; }
+
+    /// <summary>
+    /// 每秒频率（次/秒）：攻击 / 施法速度（或迸发频率）× 连续攻击频率倍率（平均每轮攻击次数 ×（1 + 连续攻击攻速%））。
+    /// </summary>
+    public double FrequencyPerSecond { get; init; }
+
     /// <summary>各元素基础点伤合计（未乘元素专项增伤）。</summary>
     public double BaseFlatTotal => Elements.Sum(e => e.BaseFlat);
 
@@ -114,6 +126,53 @@ public sealed record DpsResult(
 /// </summary>
 public static class DpsCalculator
 {
+    private const string FormulaBase =
+        "公式：每秒击中伤害 = 每次击中伤害 × 每秒频率；每次击中伤害 = Σ 各元素 [ 基础点伤 ×（1 + 普通增伤% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 × 霰弹有效命中倍率 ]。"
+        + "基础点伤 = 各元素基础点伤（已含技能面板伤害倍率、武器 / 面板基础点伤 + 附加点伤与一次输出伤害转化；元素专项普通增伤与通用、技能及辅助普通增伤加算）。"
+        + "每秒频率 = 速度（攻击速度 / 施法速度 / 迸发频率）× 连续攻击频率倍率（平均每轮攻击次数 ×（1 + 连续攻击攻速%））；连续攻击伤害递增属每击倍率，计入每次击中伤害。"
+        + "速度：攻击技能 = 每秒攻击速度（武器基础攻击速度 × 攻击速度提高% × 额外乘区）；法术技能 = 每秒施法速度（技能面板施法速度 × 施法速度提高% × 额外乘区）。"
+        + "普通增伤% = 元素及转化加成 + 辅助普通增伤 + 通用「伤害」普通% + 对应技能类型（攻击伤害 / 法术伤害）普通增伤合计；额外乘区 = 按技能类型与元素筛选后的「额外 …伤害」词缀（通用 + 对应技能类型 + 对应元素 + 标签类）× 双倍几率独立乘区（上限 100%）。"
+        + "承伤系数：物理 = max(0, 1 − 穿透后物理护甲减伤% ÷ 100)；火 / 冰 / 电 / 腐 = max(0, (1 − 穿透后非物理护甲减伤% ÷ 100) × (1 − 穿透后该系抗性% ÷ 100))。"
+        + "暴击期望 = 1 + 暴击率 ×（暴击伤害% ÷ 100 − 1）；攻击技能取攻击暴击率 / 攻击暴击伤害，法术技能取法术暴击率 / 法术暴击伤害。";
+
+    /// <summary>
+    /// 位移技能不计算每秒伤害（DPS）时的占位结果：<see cref="DpsResult.HasSkill"/> = false、秒伤 0；
+    /// 由计算入口 <see cref="CalculatorComputation"/> 对带「位移」标签的所选技能调用（技能自带词缀仍计入属性行）。
+    /// </summary>
+    public static DpsResult NoDpsForMovement(Skill skill, string hint = "位移技能不计算每秒伤害（DPS）：位移技能仅用于移动，不参与 DPS 统计；技能自带词缀仍计入属性行。")
+    {
+        ArgumentNullException.ThrowIfNull(skill);
+        return CreateEmptyResult(
+            isAttackSkill: null,
+            skillName: skill.Name,
+            formulaHint: FormulaBase + " " + hint,
+            emptyHint: "位移技能不计算每秒伤害（DPS）。");
+    }
+
+    private static DpsResult CreateEmptyResult(bool? isAttackSkill, string? skillName, string formulaHint, string emptyHint)
+        => new(
+            HasSkill: false,
+            IsAttackSkill: isAttackSkill,
+            SkillName: skillName,
+            Speed: 0,
+            SpeedKind: string.Empty,
+            SpeedBase: 0,
+            SpeedIncreasePercent: 0,
+            SpeedExtraFactor: 1,
+            GenericIncreasePercent: 0,
+            CritChancePercent: 0,
+            CritDamagePercent: GameConstants.DefaultCritDamagePercent,
+            CritExpectation: 1,
+            TotalDps: 0,
+            Elements: Array.Empty<DpsElementResult>(),
+            SpeedContributions: Array.Empty<StatAffixContribution>(),
+            GenericContributions: Array.Empty<StatAffixContribution>(),
+            CritContributions: Array.Empty<StatAffixContribution>(),
+            ExtraContributions: Array.Empty<StatAffixContribution>(),
+            PenetrationContributions: Array.Empty<StatAffixContribution>(),
+            FormulaHint: formulaHint,
+            EmptyHint: emptyHint);
+
     /// <summary>计算秒伤；未选择技能时返回 <see cref="DpsResult.HasSkill"/> = false、秒伤 0。</summary>
     public static DpsResult Calculate(
         BuildAffixList list,
@@ -155,44 +214,24 @@ public static class DpsCalculator
         double spellBurstCapStacks = 0,
         double spellBurstExtraFactor = 1.0,
         double skillModeNormalDamagePct = 0,
-        string? skillModeNote = null)
+        string? skillModeNote = null,
+        double multistrikeHitFactor = 1.0,
+        double multistrikeFrequencyFactor = 1.0,
+        SkillInnateAffixResult? skillInnate = null)
     {
         ArgumentNullException.ThrowIfNull(list);
         ArgumentNullException.ThrowIfNull(basicFlat);
         ArgumentNullException.ThrowIfNull(stats);
 
-        const string formulaBase =
-            "公式：秒伤 = Σ 各元素 [ 基础点伤 × 速度 ×（1 + 普通增伤% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 ]。"
-            + "基础点伤 = 各元素基础点伤（已含技能面板伤害倍率、武器 / 面板基础点伤 + 附加点伤与一次输出伤害转化；元素专项普通增伤与通用、技能及辅助普通增伤加算）。"
-            + "速度：攻击技能 = 每秒攻击速度（武器基础攻击速度 × 攻击速度提高% × 额外乘区）；法术技能 = 每秒施法速度（技能面板施法速度 × 施法速度提高% × 额外乘区）。"
-            + "普通增伤% = 元素及转化加成 + 辅助普通增伤 + 通用「伤害」普通% + 对应技能类型（攻击伤害 / 法术伤害）普通增伤合计；额外乘区 = 按技能类型与元素筛选后的「额外 …伤害」词缀（通用 + 对应技能类型 + 对应元素 + 标签类）× 双倍几率独立乘区（上限 100%）。"
-            + "承伤系数：物理 = max(0, 1 − 穿透后物理护甲减伤% ÷ 100)；火 / 冰 / 电 / 腐 = max(0, (1 − 穿透后非物理护甲减伤% ÷ 100) × (1 − 穿透后该系抗性% ÷ 100))。"
-            + "暴击期望 = 1 + 暴击率 ×（暴击伤害% ÷ 100 − 1）；攻击技能取攻击暴击率 / 攻击暴击伤害，法术技能取法术暴击率 / 法术暴击伤害。";
+        const string formulaBase = FormulaBase;
 
         if (selectedSkill is null)
         {
-            return new DpsResult(
-                HasSkill: false,
-                IsAttackSkill: null,
-                SkillName: null,
-                Speed: 0,
-                SpeedKind: string.Empty,
-                SpeedBase: 0,
-                SpeedIncreasePercent: 0,
-                SpeedExtraFactor: 1,
-                GenericIncreasePercent: 0,
-                CritChancePercent: 0,
-                CritDamagePercent: GameConstants.DefaultCritDamagePercent,
-                CritExpectation: 1,
-                TotalDps: 0,
-                Elements: Array.Empty<DpsElementResult>(),
-                SpeedContributions: Array.Empty<StatAffixContribution>(),
-                GenericContributions: Array.Empty<StatAffixContribution>(),
-                CritContributions: Array.Empty<StatAffixContribution>(),
-                ExtraContributions: Array.Empty<StatAffixContribution>(),
-                PenetrationContributions: Array.Empty<StatAffixContribution>(),
-                FormulaHint: formulaBase + " 当前未选择技能：请在上方「选择技能」中选择技能栏已配置的主动技能（基础点伤、速度与暴击均取决于所选技能）。",
-                EmptyHint: "未选择技能：秒伤需要所选主动技能提供基础点伤（技能面板 / 武器）、速度与暴击数据。");
+            return CreateEmptyResult(
+                isAttackSkill: null,
+                skillName: null,
+                formulaHint: formulaBase + " 当前未选择技能：请在上方「选择技能」中选择技能栏已配置的主动技能（基础点伤、速度与暴击均取决于所选技能）。",
+                emptyHint: "未选择技能：秒伤需要所选主动技能提供基础点伤（技能面板 / 武器）、速度与暴击数据。");
         }
 
         double effectiveHit = shot?.EffectiveHitFactor ?? 1;
@@ -331,6 +370,14 @@ public static class DpsCalculator
             : null;
 
         double skillLevelFactor = skillLevels?.ExtraDamageFactor ?? 1.0;
+        // 技能自带「该技能额外 +N% 伤害」（2027-01-01）：每条独立乘区、作用于全部元素。额外伤害加成行已由
+        // AffixStatCalculator 的合成贡献并入同一数值（仅展示与持续伤害读取），直击伤害在此逐元素乘入，避免与 ComputeExtraDamageByElement 重复。
+        double innateExtraFactor = skillInnate is { HasAnyEffect: true } innateForExtra
+            ? innateForExtra.Factor(SkillInnateEffect.ExtraDamage)
+            : 1.0;
+        IReadOnlyList<StatAffixContribution> innateExtraContribs = skillInnate is { HasAnyEffect: true } innateExtraSource
+            ? innateExtraSource.ContributionsOf(SkillInnateEffect.ExtraDamage)
+            : Array.Empty<StatAffixContribution>();
         // 影袭 · 幻影：本体 1 次 + 幻影部分（同目标第 1 个 100%、其余 ×0.30，幻影伤害额外乘区）；对全部元素生效。
         // 凋零刺击满层增益仅作用于该技能的腐蚀元素。
         double phantomFactor = phantoms?.SingleTargetFactor ?? 1.0;
@@ -420,7 +467,7 @@ public static class DpsCalculator
             double statusTaken = statuses is not null && i < statuses.ElementTakenFactors.Count ? statuses.ElementTakenFactors[i] : 1.0;
             // 新状态（2027-01-01）：王权「每层额外 +1% 引导技能伤害」（仅引导技能）与樊笼「每层额外 +14% 冰冷伤害」（叠乘，冰冷元素）。
             double layerElementExtra = sovereigntyChannelFactor * (i == BasicFlatElements.Cold ? cageColdFactor : 1.0);
-            double extraFactor = (i < extra.Factors.Count ? extra.Factors[i] : 1.0) * supportExtra * galeExtraFactor * harmonyFactor * attributeExtraFactor * statusExtra * (bolt?.Factor ?? 1) * (movement?.AimDamageFactor ?? 1.0) * layerElementExtra * burstElementFactor;
+            double extraFactor = (i < extra.Factors.Count ? extra.Factors[i] : 1.0) * supportExtra * galeExtraFactor * harmonyFactor * attributeExtraFactor * statusExtra * (bolt?.Factor ?? 1) * (movement?.AimDamageFactor ?? 1.0) * layerElementExtra * burstElementFactor * innateExtraFactor;
             if (i == BasicFlatElements.Fire && isMonsterIgnited && aggravationExtraPercent > 0
                 && CoreTalentRules.HasCoreTalent(list, "真实之焰"))
             {
@@ -440,13 +487,21 @@ public static class DpsCalculator
             {
                 extraFactor *= 1 + 15.0 * enemyStatusCount / 100.0;
             }
-            // 诅咒 / 等级型诅咒承伤：炽热诅咒（火焰承伤提高）、蚀骨之寒（冰冷承伤提高）、胆怯诅咒（击中承伤提高）。
-            double curseFireTaken = i == BasicFlatElements.Fire ? curseTaken?.FireTakenFactor ?? 1.0 : 1.0;
-            double curseColdTaken = i == BasicFlatElements.Cold ? curseTaken?.ColdTakenFactor ?? 1.0 : 1.0;
+            // 诅咒 / 等级型诅咒承伤：按诅咒文本的伤害类型分元素生效（物理 / 火焰 / 冰冷 / 闪电 / 腐蚀 / 通用 / 击中）；
+            // 「受到的持续伤害」类诅咒（如苦痛纠缠）只作用于持续秒伤，不计入直击。
+            double curseElementTaken = i switch
+            {
+                BasicFlatElements.Physical => curseTaken?.PhysicalTakenFactor ?? 1.0,
+                BasicFlatElements.Fire => curseTaken?.FireTakenFactor ?? 1.0,
+                BasicFlatElements.Cold => curseTaken?.ColdTakenFactor ?? 1.0,
+                BasicFlatElements.Lightning => curseTaken?.LightningTakenFactor ?? 1.0,
+                BasicFlatElements.Erosion => curseTaken?.ErosionTakenFactor ?? 1.0,
+                _ => 1.0,
+            };
             double curseHitTaken = curseTaken?.HitTakenFactor ?? 1.0;
             double takenFactor = (monster is not null && i < monster.DamageTakenFactors.Count
                 ? Math.Max(0, monster.DamageTakenFactors[i])
-                : 1.0) * (curseTaken?.TakenFactor ?? 1.0) * statusTaken * curseFireTaken * curseColdTaken * curseHitTaken;
+                : 1.0) * (curseTaken?.TakenFactor ?? 1.0) * curseElementTaken * statusTaken * curseHitTaken;
             double baseWithElementBonus = Math.Max(0, el.BonusAppliedReferenceValue);
             double frostbiteFactor = el.Index == BasicFlatElements.Cold && frostbite is { IsActive: true }
                 ? frostbite.Factor
@@ -459,12 +514,16 @@ public static class DpsCalculator
                 : 1.0;
             // 转化后的参考点伤已含各来源元素加成；通用增伤只乘未加成点伤，避免交叉乘项。
             double normalFlat = Math.Max(0, baseWithElementBonus + el.FinalValue * (genericPct + supportNormalPct) / 100.0);
-            double dpsSingle = normalFlat * speed * extraFactor * takenFactor * frostbiteFactor * paralysisFactor * critExpectation * skillLevelFactor * phantomFactor * selfBuffFactor * tangleAttachFactor;
-            if (double.IsNaN(dpsSingle) || double.IsInfinity(dpsSingle) || dpsSingle < 0)
+            // 每次击中伤害（单元素）= 基础点伤 × 全部每击适配倍率（不含每秒频率、不含恶化秒伤）；霰弹有效命中倍率属每击倍率。
+            double perHitSingle = normalFlat * extraFactor * takenFactor * frostbiteFactor * paralysisFactor * critExpectation * skillLevelFactor * phantomFactor * selfBuffFactor * tangleAttachFactor;
+            if (double.IsNaN(perHitSingle) || double.IsInfinity(perHitSingle) || perHitSingle < 0)
             {
-                dpsSingle = 0;
+                perHitSingle = 0;
             }
 
+            double hitSingle = perHitSingle * effectiveHit;
+            // 每秒（单元素）= 每次击中 × 速度（未计连续攻击；连续攻击在下方汇总时按每击倍率 × 频率倍率拆入）
+            double dpsSingle = perHitSingle * speed;
             double dps = dpsSingle * effectiveHit;
             var elementExtraList = new List<StatAffixContribution>(i < extra.ElementContributions.Count
                 ? extra.ElementContributions[i]
@@ -512,6 +571,12 @@ public static class DpsCalculator
                 elementExtraList.Add(burstElementContrib);
             }
 
+            // 技能自带「该技能额外 +N% 伤害」：作为本技能全部元素的额外乘区来源列出。
+            if (innateExtraContribs.Count > 0)
+            {
+                elementExtraList.AddRange(innateExtraContribs);
+            }
+
             IReadOnlyList<StatAffixContribution> elementExtras = elementExtraList;
             elements.Add(new DpsElementResult(
                 el.Index,
@@ -528,10 +593,28 @@ public static class DpsCalculator
                 frostbiteFactor,
                 paralysisFactor,
                 phantomFactor,
-                selfBuffFactor) { NormalFactor = el.FinalValue > 0 ? normalFlat / el.FinalValue : 1 });
+                selfBuffFactor,
+                hitSingle) { NormalFactor = el.FinalValue > 0 ? normalFlat / el.FinalValue : 1 });
         }
 
-        double totalDps = elements.Sum(e => e.Dps);
+        // 每次击中伤害合计 = Σ 各元素每次击中 × 连续攻击每击倍率（平均计数伤害倍率）× 技能自带重复命中次数。
+        // 每秒击中伤害 = 每次击中伤害 × 每秒频率（速度 × 连续攻击频率倍率：平均每轮攻击次数 ×（1 + 连续攻击攻速%））。
+        // 第七批（2027-01-01）：电火花「投射物每 0.25 秒打击一次 / 投射物持续 1.5 秒」等重复命中技能，
+        // 按 floor(持续 ÷ 间隔) 折算的命中次数（SkillInnateEffect.RepeatingHitCount）乘入每次施放伤害。
+        double innateRepeatHits = skillInnate is { HasAnyEffect: true } repeatInnate
+            ? repeatInnate.Sum(SkillInnateEffect.RepeatingHitCount)
+            : 0;
+        double repeatHitFactor = innateRepeatHits >= 1 ? innateRepeatHits : 1.0;
+        // 第八批：重复命中的来源既可能是「持续 ÷ 打击间隔」（电火花类），也可能是技能描述直接写明的打击次数（双刃斩两次）。
+        bool repeatFromStrikeCount = skillInnate is { HasAnyEffect: true } repeatSourceInnate
+            && repeatSourceInnate.Entries.Any(e => e.Effect == SkillInnateEffect.RepeatingHitCount
+                && e.Contribution.AffixName == "重复打击");
+        string repeatHitSourceNote = repeatFromStrikeCount
+            ? "技能描述打击次数"
+            : "持续 ÷ 打击间隔";
+        double hitDamageTotal = elements.Sum(e => e.HitDamage) * multistrikeHitFactor * repeatHitFactor;
+        double frequency = speed * multistrikeFrequencyFactor;
+        double totalDps = hitDamageTotal * frequency;
 
         // 额外乘区来源：只列适用于当前有基础点伤元素的「额外 …伤害」词缀（同一词缀作用于多个元素时只列一次）
         var presentExtras = new List<StatAffixContribution>();
@@ -580,7 +663,11 @@ public static class DpsCalculator
             ? "暴击率 0%（暴击期望 ×1）"
             : $"暴击率 {FormatNum(critChance)}% ×（暴击伤害 {FormatNum(critDamage)}% − 1）→ 暴击期望 ×{critExpectation.ToString("0.###", CultureInfo.InvariantCulture)}";
         string formulaHint = formulaBase
-            + $" 当前：{selectedSkill.Name}（{kindText} · Lv.{Math.Max(1, skillLevel)}），{speedLabel} = {speedText} 次/秒，普通增伤 {FormatSigned(genericPct)}%，{critText}"
+            + $" 当前：{selectedSkill.Name}（{kindText} · Lv.{Math.Max(1, skillLevel)}），{speedLabel} = {speedText} 次/秒"
+            + (Math.Abs(multistrikeHitFactor - 1.0) > 1e-9 || Math.Abs(multistrikeFrequencyFactor - 1.0) > 1e-9
+                ? $"，连续攻击：每击倍率 ×{FormatNum(multistrikeHitFactor)}、频率倍率 ×{FormatNum(multistrikeFrequencyFactor)} → 每秒频率 {FormatNum(frequency)} 次/秒"
+                : string.Empty)
+            + $"，普通增伤 {FormatSigned(genericPct)}%，{critText}"
             + (spellBurstMode
                 ? $"，法术迸发模式：额外乘区 × 法术迸发层数 {FormatNum(spellBurstCapStacks)} × 迸发专有增伤 {FormatNum(spellBurstExtraFactor)}（施法速度不再计入）"
                 : string.Empty)
@@ -614,13 +701,19 @@ public static class DpsCalculator
                 ? $"，已计入当前主技能辅助额外增伤乘区（各辅助独立相乘，逐元素见来源明细）"
                 : string.Empty)
             + (curseTaken is { HasCurseSource: true } ct
-                ? $"，敌人已被诅咒（自带诅咒来源）：诅咒承伤额外乘区 ×{FormatNum(ct.TakenFactor)}"
+                ? $"，敌人已被诅咒（自带诅咒来源）：诅咒承伤额外乘区 {DescribeCurseTaken(ct)}"
                 : string.Empty)
             + (Math.Abs(galeExtraFactor - 1.0) > 1e-9
                 ? $"，狂风：角色本身普通投射物速度（含光环，不计额外投射速度与被辅助技能带来的速度）按 60% 转为投射物额外伤害乘区 ×{FormatNum(galeExtraFactor)}"
                 : string.Empty)
             + (attributeContrib is not null
                 ? $"，主属性额外伤害：技能主属性合计 {FormatNum(mainAttrPoints)} 点 × 0.5% = 额外 +{FormatNum(attributeExtraPercent)}%（独立乘区 ×{FormatNum(attributeExtraFactor)}）"
+                : string.Empty)
+            + (Math.Abs(innateExtraFactor - 1.0) > 1e-9
+                ? $"，技能自带额外伤害：该技能额外 +N% 伤害合计 ×{FormatNum(innateExtraFactor)}（作用于全部元素）"
+                : string.Empty)
+            + (repeatHitFactor > 1.0 + 1e-9
+                ? $"，技能自带重复命中：每次施放按命中 {FormatNum(repeatHitFactor)} 次计（{repeatHitSourceNote}），每次施放伤害 ×{FormatNum(repeatHitFactor)}"
                 : string.Empty)
             + (tangleAttachFactor > 1.0
                 ? $"，纠缠附身数量：纠缠技能伤害按敌人最大附身数量 {tangleAttachCount} 乘算 ×{FormatNum(tangleAttachFactor)}"
@@ -632,7 +725,7 @@ public static class DpsCalculator
                 ? $"，编年史状态：{statuses.FormulaSummary}"
                 : string.Empty)
             + (bolt is null ? "" : $"，{bolt.Detail}，往程 {FormatDps(totalDps * bolt.Outgoing / bolt.Factor)}，召还 {FormatDps(totalDps * bolt.Returning / bolt.Factor)}")
-            + $"，秒伤 = {FormatDps(totalDps)}。";
+            + $"，每次击中伤害 = {FormatDps(hitDamageTotal)}，每秒击中伤害 = {FormatDps(totalDps)}。";
 
         return new DpsResult(
             HasSkill: true,
@@ -670,7 +763,11 @@ public static class DpsCalculator
             Frostbite: frostbite,
             Paralysis: paralysis,
             SkillLevel: skillLevels,
-            Phantom: phantoms);
+            Phantom: phantoms)
+        {
+            HitDamage = hitDamageTotal,
+            FrequencyPerSecond = frequency,
+        };
     }
 
     /// <summary>
@@ -718,6 +815,28 @@ public static class DpsCalculator
 
     private static string FormatUnit(double value, string unit)
         => value.ToString("0.00", CultureInfo.InvariantCulture) + unit;
+
+    /// <summary>诅咒承伤提示：列出当前生效的通用 / 击中 / 分元素承伤乘区。</summary>
+    private static string DescribeCurseTaken(CurseDamageTakenResult ct)
+    {
+        var parts = new List<string>();
+        void Add(string label, double factor)
+        {
+            if (Math.Abs(factor - 1.0) > 1e-9)
+            {
+                parts.Add($"{label} ×{FormatNum(factor)}");
+            }
+        }
+
+        Add("通用", ct.TakenFactor);
+        Add("击中", ct.HitTakenFactor);
+        Add("物理", ct.PhysicalTakenFactor);
+        Add("火焰", ct.FireTakenFactor);
+        Add("冰冷", ct.ColdTakenFactor);
+        Add("闪电", ct.LightningTakenFactor);
+        Add("腐蚀", ct.ErosionTakenFactor);
+        return parts.Count == 0 ? "无（当前诅咒无承伤效果）" : string.Join("、", parts);
+    }
 
     private static string FormatNum(double value)
     {

@@ -66,11 +66,12 @@ public sealed class AttributeAndLoadoutFixTests
     [Fact]
     public void AttributePoints_OnlyCountedForSkillMainAttributeTags()
     {
-        // 跃击只有「力量」主属性标签（无智慧/敏捷）：只加智慧和敏捷不应改变其 DPS
-        Skill leap = Skill("Leap_Attack");
-        double baseDps = Compute(BuildAffixList.Empty, leap, 100, 50, 50).Dps!.TotalDps;
-        double otherAttrDps = Compute(BuildAffixList.Empty, leap, 100, 999, 888).Dps!.TotalDps;
-        double strDps = Compute(BuildAffixList.Empty, leap, 150, 50, 50).Dps!.TotalDps;
+        // 灰烬之锤只有「力量」主属性标签（无智慧/敏捷）：只加智慧和敏捷不应改变其 DPS
+        // （位移技能如跃击不计算 DPS，见 SkillCalcModeRulesTests.MovementSkills_AreDetected_AndDoNotComputeDps）
+        Skill hammer = Skill("Hammer_of_Ash");
+        double baseDps = Compute(BuildAffixList.Empty, hammer, 100, 50, 50).Dps!.TotalDps;
+        double otherAttrDps = Compute(BuildAffixList.Empty, hammer, 100, 999, 888).Dps!.TotalDps;
+        double strDps = Compute(BuildAffixList.Empty, hammer, 150, 50, 50).Dps!.TotalDps;
 
         Assert.True(baseDps > 0);
         Assert.Equal(baseDps, otherAttrDps, 4);

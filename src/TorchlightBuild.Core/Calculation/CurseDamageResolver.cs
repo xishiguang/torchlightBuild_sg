@@ -5,13 +5,27 @@ using TorchlightBuild.Core.Items;
 namespace TorchlightBuild.Core.Calculation;
 
 /// <summary>诅咒条件与诅咒承伤解析结果。</summary>
+/// <param name="HasCurseSource">是否存在诅咒来源（敌人是否已被诅咒）。</param>
+/// <param name="TakenFactor">通用「被诅咒的敌人额外 ±N% 受到的伤害」承伤乘区（作用于全部伤害类型）。</param>
+/// <param name="Contributions">诅咒承伤来源明细。</param>
+/// <param name="FireTakenFactor">火焰承伤乘区（技能火焰诅咒 + 等级型炽热诅咒）。</param>
+/// <param name="ColdTakenFactor">冰冷承伤乘区（技能冰冷诅咒 + 等级型蚀骨之寒诅咒）。</param>
+/// <param name="HitTakenFactor">击中承伤乘区（技能胆怯「受到的击中伤害」+ 等级型胆怯诅咒）。</param>
+/// <param name="PhysicalTakenFactor">物理承伤乘区（技能物理诅咒）。</param>
+/// <param name="LightningTakenFactor">闪电承伤乘区（技能闪电诅咒）。</param>
+/// <param name="ErosionTakenFactor">腐蚀承伤乘区（技能腐蚀诅咒）。</param>
+/// <param name="DotTakenFactor">持续伤害承伤乘区（技能苦痛纠缠「受到的持续伤害」，仅作用于持续秒伤）。</param>
 public sealed record CurseDamageTakenResult(
     bool HasCurseSource,
     double TakenFactor,
     IReadOnlyList<StatAffixContribution> Contributions,
     double FireTakenFactor = 1.0,
     double ColdTakenFactor = 1.0,
-    double HitTakenFactor = 1.0)
+    double HitTakenFactor = 1.0,
+    double PhysicalTakenFactor = 1.0,
+    double LightningTakenFactor = 1.0,
+    double ErosionTakenFactor = 1.0,
+    double DotTakenFactor = 1.0)
 {
     public static CurseDamageTakenResult None { get; } = new(false, 1.0, Array.Empty<StatAffixContribution>());
 }
@@ -35,7 +49,7 @@ public static class CurseDamageResolver
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     private static readonly Regex CurseTakenPattern = new(
-        @"被诅咒的(?:敌人|目标)[^，,。；;\n]{0,12}?额外\s*(?<num>[+-]?\d+(?:\.\d+)?)\s*%",
+        @"被诅咒的(?:敌人|目标)[^，,。；;\n]{0,12}?额外\s*(?<num>[+-]?\d+(?:\.\d+)?)\s*%\s*(?<label>[\u4e00-\u9fff]*伤害)",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     public static bool ResolveHasCurseSource(BuildAffixList list, bool hasActiveCurseSkill = false)
@@ -130,7 +144,73 @@ public static class CurseDamageResolver
             return new CurseDamageTakenResult(false, 1.0, contributions, fireTaken, coldTaken, hitTaken);
         }
 
-        double factor = 1.0;
+        // 通用「受到的伤害」为总乘区；其余按诅咒文本的伤害类型分别累计：
+        // 击中（全部直击元素）/ 物理 / 火焰 / 冰冷 / 闪电 / 腐蚀 / 元素（火冰电）/ 持续（仅持续秒伤）。
+        double generalTaken = 1.0;
+        double physicalTaken = 1.0;
+        double lightningTaken = 1.0;
+        double erosionTaken = 1.0;
+        double dotTaken = 1.0;
+        void ApplyFactor(string label, double factor)
+        {
+            // 标签可能复合（「物理和元素伤害」「火焰与闪电伤害」），各伤害类型关键字独立累计，命中不到任何类型时按通用承伤计。
+            bool applied = false;
+            if (label.Contains("持续", StringComparison.Ordinal))
+            {
+                dotTaken *= factor;
+                applied = true;
+            }
+
+            if (label.Contains("击中", StringComparison.Ordinal))
+            {
+                hitTaken *= factor;
+                applied = true;
+            }
+
+            if (label.Contains("元素", StringComparison.Ordinal))
+            {
+                fireTaken *= factor;
+                coldTaken *= factor;
+                lightningTaken *= factor;
+                applied = true;
+            }
+
+            if (label.Contains("物理", StringComparison.Ordinal))
+            {
+                physicalTaken *= factor;
+                applied = true;
+            }
+
+            if (label.Contains("火焰", StringComparison.Ordinal))
+            {
+                fireTaken *= factor;
+                applied = true;
+            }
+
+            if (label.Contains("冰冷", StringComparison.Ordinal) || label.Contains("冰霜", StringComparison.Ordinal))
+            {
+                coldTaken *= factor;
+                applied = true;
+            }
+
+            if (label.Contains("闪电", StringComparison.Ordinal))
+            {
+                lightningTaken *= factor;
+                applied = true;
+            }
+
+            if (label.Contains("腐蚀", StringComparison.Ordinal))
+            {
+                erosionTaken *= factor;
+                applied = true;
+            }
+
+            if (!applied)
+            {
+                generalTaken *= factor;
+            }
+        }
+
         foreach (BuildAffixGroup group in list.Groups)
         {
             if (!string.Equals(group.SourceTab, "技能", StringComparison.Ordinal)
@@ -162,7 +242,8 @@ public static class CurseDamageResolver
                         continue;
                     }
 
-                    factor *= Math.Max(0, 1.0 + value / 100.0);
+                    double factor = Math.Max(0, 1.0 + value / 100.0);
+                    ApplyFactor(m.Groups["label"].Value, factor);
                     contributions.Add(new StatAffixContribution(
                         group.SourceTab, group.ItemTitle, group.SourceBadge, line.SlotLabel, line.TierBadge, line.Name,
                         segment, StatAffixContributionKind.Extra, value, 1, CustomLabel: "诅咒承伤"));
@@ -170,7 +251,9 @@ public static class CurseDamageResolver
             }
         }
 
-        if (double.IsNaN(factor) || double.IsInfinity(factor) || factor < 0) factor = 1.0;
-        return new CurseDamageTakenResult(true, factor, contributions, fireTaken, coldTaken, hitTaken);
+        static double Sanitize(double v) => double.IsNaN(v) || double.IsInfinity(v) || v < 0 ? 1.0 : v;
+        return new CurseDamageTakenResult(
+            true, Sanitize(generalTaken), contributions, Sanitize(fireTaken), Sanitize(coldTaken), Sanitize(hitTaken),
+            Sanitize(physicalTaken), Sanitize(lightningTaken), Sanitize(erosionTaken), Sanitize(dotTaken));
     }
 }

@@ -66,6 +66,11 @@ public static class DotDamageCalculator
         @"每秒造成\s*(?<n>\d+(?:\.\d+)?)\s*持续\s*(?<elem>物理|火焰|冰冷|冰霜|闪电|腐蚀)伤害",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
+    // 第八批（2027-01-01，纵火）：「造成68% 基础伤害的持续火焰伤害」→ 持续点伤 = 召唤物基础伤害（Minion 表 damage）× N%。
+    private static readonly Regex SummonBaseDotRegex = new(
+        @"造成\s*(?<pct>\d+(?:\.\d+)?)\s*%\s*基础伤害的持续\s*(?<elem>物理|火焰|冰冷|冰霜|闪电|腐蚀)伤害",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
     // 直接异常基础点伤：「附加 125 - 230 基础点燃伤害」「附加 (200-250) - (350-400) 基础点燃伤害」
     private static readonly Regex AnomalyBaseFlatRegex = new(
         @"(?<prefix>附加)\s*" + RangeToken1 + @"\s*[-–~]\s*" + RangeToken2 + @"\s*基础\s*(?<anom>创伤|点燃|凋零)伤害",
@@ -265,11 +270,16 @@ public static class DotDamageCalculator
         "几率", "上限", "固定为", "该技能", "被辅助技能", "暴击时", "范围内", "最多", "变本加厉",
     };
 
-    /// <summary>所选技能是否为持续伤害技能（当前有效等级描述含「每秒造成 X 持续 Y 伤害」）。</summary>
+    /// <summary>
+    /// 所选技能是否为持续伤害技能（当前有效等级描述含「每秒造成 X 持续 Y 伤害」，
+    /// 或召唤物技能行「造成 N% 基础伤害的持续 Y 伤害」如纵火；增益专属技能除外）。
+    /// </summary>
     public static bool IsDotSkill(Skill? skill, int level = 20)
     {
         if (skill is null) return false;
-        return SkillDotRegex.IsMatch(skill.TextAt(level));
+        string text = skill.TextAt(level);
+        if (SkillDotRegex.IsMatch(text)) return true;
+        return !SkillCalcModeRules.IsBuffOnly(skill) && SummonBaseDotRegex.IsMatch(text);
     }
 
     public static DotCalculationResult Calculate(
@@ -298,7 +308,9 @@ public static class DotDamageCalculator
         IReadOnlyList<StatAffixContribution>? supportAggravationContributions = null,
         LayerStateSnapshot? layerStates = null,
         int nearbyEnemyCount = 1,
-        bool hasBarrier = false)
+        bool hasBarrier = false,
+        SkillInnateAffixResult? skillInnate = null,
+        double curseDotTakenFactor = 1.0)
     {
         ArgumentNullException.ThrowIfNull(list);
         ArgumentNullException.ThrowIfNull(stats);
@@ -329,6 +341,19 @@ public static class DotDamageCalculator
                         "持续伤害", clause, StatAffixContributionKind.Flat, val, 1));
                 }
             }
+
+            // 第八批（2027-01-01，用户口径「纵火按持续技能处理」）：
+            // 「造成68% 基础伤害的持续火焰伤害」→ 持续点伤 = 召唤物基础伤害（Minion 表 damage 列）× N%。
+            SummonSkillDamageInfo? summonDot = SummonSkillDamageResolver.Resolve(
+                selectedSkill, selectedSkillLevel, SummonSkillDamageResolver.DotKind);
+            if (summonDot is not null)
+            {
+                elementFlat[summonDot.Element] += summonDot.Value;
+                elementContribs[summonDot.Element].Add(new StatAffixContribution(
+                    "技能", selectedSkill.Name, "主动技能", "技能描述", $"Lv.{selectedSkillLevel}",
+                    "持续伤害", summonDot.Line, StatAffixContributionKind.Flat, summonDot.Value, 1,
+                    CustomLabel: "召唤物基础持续伤害"));
+            }
         }
 
         CalcAffixStatRow[] elementRows =
@@ -341,7 +366,7 @@ public static class DotDamageCalculator
         {
             rows[elementRows[i]] = BuildFlatRow(
                 elementRows[i], $"{elementShortNames[i]}持续伤害", elementFlat[i], elementContribs[i],
-                "仅来自所选技能描述中的「每秒造成 X 持续 Y 伤害」，当前无法通过其他途径增加。");
+                "仅来自所选技能描述中的「每秒造成 X 持续 Y 伤害」（召唤物技能「造成 N% 基础伤害的持续 X 伤害」按召唤物基础伤害 × N% 计入），当前无法通过其他途径增加。");
         }
 
         // 2. 异常基础点伤（直接「附加 X - Y 基础 Z 伤害」 + 武器基础点伤转换）
@@ -406,6 +431,14 @@ public static class DotDamageCalculator
                     }
                 }
             }
+        }
+
+        // 技能自带「该技能附加 X - Y 基础创伤 / 点燃 / 凋零伤害」（2027-01-01）：区间均值直接计入对应异常基础点伤。
+        if (skillInnate is { HasAnyEffect: true } innateForFlat)
+        {
+            AddInnateAnomalyFlat(innateForFlat, SkillInnateEffect.AddedTraumaFlat, 0, anomalyBase, anomalyContribs);
+            AddInnateAnomalyFlat(innateForFlat, SkillInnateEffect.AddedIgniteFlat, 1, anomalyBase, anomalyContribs);
+            AddInnateAnomalyFlat(innateForFlat, SkillInnateEffect.AddedWitherFlat, 2, anomalyBase, anomalyContribs);
         }
 
         // 3. 异常层数上限（点燃默认 1 + 「+N 点燃上限」；凋零默认 30；创伤默认 1 + 「+N 创伤上限」）
@@ -774,6 +807,21 @@ public static class DotDamageCalculator
         // 「造成点燃时，扩散点燃，并额外 +N% 周围的敌人所受到的点燃伤害」（2027-01-01）：仅作用于点燃持续池（火焰异常池）的额外乘区。
         double igniteSpreadExtraFactor = dotAffixesActive ? CollectIgniteSpreadExtraFactor(segments) : 1.0;
 
+        // 技能自带「该技能额外 +N% 创伤 / 点燃 / 凋零伤害」（2027-01-01）：仅作用于对应异常持续池的独立额外乘区（仅持续模式生效，
+        // 与「持续伤害专属词缀只在持续模式生效」口径一致）；「该技能额外 +N% 伤害」已通过额外伤害加成行的合成贡献计入 extraDamageFactor。
+        double innateTraumaExtraFactor = 1.0, innateIgniteExtraFactor = 1.0, innateWitherExtraFactor = 1.0;
+        // 技能自带「每消耗 1 层地面蓄能，沼泽地面每次移动时的加成获得额外效果：额外 +N% 持续伤害（不对异常伤害生效）」（暗影之沼，第四批补充）：
+        // 按满层地面蓄能折算，仅作用于该技能自身的元素持续池，不作用于创伤 / 点燃 / 凋零异常伤害池。
+        double innateDotExtraFactor = dotAffixesActive && skillInnate is { HasAnyEffect: true } innateDotSkill
+            ? innateDotSkill.Factor(SkillInnateEffect.DotExtraDamage)
+            : 1.0;
+        if (dotAffixesActive && skillInnate is { HasAnyEffect: true } innateAnomaly)
+        {
+            innateTraumaExtraFactor = innateAnomaly.Factor(SkillInnateEffect.TraumaExtraDamage);
+            innateIgniteExtraFactor = innateAnomaly.Factor(SkillInnateEffect.IgniteExtraDamage);
+            innateWitherExtraFactor = innateAnomaly.Factor(SkillInnateEffect.WitherExtraDamage);
+        }
+
         rows[CalcAffixStatRow.DotDamageBonus] = BuildDotDamageBonusRow(dotNormalPct, dotNormalContribs, dotAffixesActive);
         rows[CalcAffixStatRow.DotExtraDamageBonus] = BuildDotExtraDamageBonusRow(
             dotExtraContribs, dotExtraFactor, dotAffixesActive);
@@ -819,7 +867,7 @@ public static class DotDamageCalculator
         double[] anomalyChanceConversionPct = new double[BasicFlatElements.Count];
         if (segments.Any(s => s.Segment.Contains("每拥有", StringComparison.Ordinal) && s.Segment.Contains("点燃、凋零、创伤几率", StringComparison.Ordinal)))
         {
-            AilmentChanceProfile roleChances = AilmentChanceCalculator.Calculate(list).Role;
+            AilmentChanceProfile roleChances = ResolveAilmentChances(list, skillInnate).Role;
             anomalyChanceConversionPct[BasicFlatElements.Fire] = Math.Floor(Math.Max(0, roleChances.Ignite.TotalPercent) / 2.0);
             anomalyChanceConversionPct[BasicFlatElements.Physical] = Math.Floor(Math.Max(0, roleChances.Bleed.TotalPercent) / 2.0);
             anomalyChanceConversionPct[BasicFlatElements.Erosion] = Math.Floor(Math.Max(0, roleChances.Wither.TotalPercent) / 2.0);
@@ -849,13 +897,16 @@ public static class DotDamageCalculator
             double stateFactor = sovereigntyChannelFactor * (i == BasicFlatElements.Cold ? cageColdFactor : 1.0);
             if (elementFlat[i] > 0)
             {
-                weightedFlat += elementFlat[i] * (1 + (normalBonusPct + elementDotNormalPct[i]) / 100.0) * stateFactor;
+                weightedFlat += elementFlat[i] * (1 + (normalBonusPct + elementDotNormalPct[i]) / 100.0) * stateFactor * innateDotExtraFactor;
             }
             if (anomalyPool[i] > 0)
             {
                 double doubleFactor = i == BasicFlatElements.Physical ? traumaDoubleFactor : 1.0;
                 double igniteSpreadFactor = i == BasicFlatElements.Fire ? igniteSpreadExtraFactor : 1.0;
-                weightedFlat += anomalyPool[i] * (1 + (normalBonusPct + anomalyNormalPct + elementDotNormalPct[i] + anomalyChanceConversionPct[i]) / 100.0) * anomalyTotalFactor * doubleFactor * stateFactor * igniteSpreadFactor;
+                double innateAnomalyFactor = i == BasicFlatElements.Physical ? innateTraumaExtraFactor
+                    : i == BasicFlatElements.Fire ? innateIgniteExtraFactor
+                    : i == BasicFlatElements.Erosion ? innateWitherExtraFactor : 1.0;
+                weightedFlat += anomalyPool[i] * (1 + (normalBonusPct + anomalyNormalPct + elementDotNormalPct[i] + anomalyChanceConversionPct[i]) / 100.0) * anomalyTotalFactor * doubleFactor * stateFactor * igniteSpreadFactor * innateAnomalyFactor;
             }
         }
 
@@ -896,7 +947,9 @@ public static class DotDamageCalculator
             AffixStatCalculator.AccumulateKinds(supportDotContributions, out _, out double sPct, out double sExtra, out _);
             supportDotFactor = Math.Max(0, 1 + sPct / 100.0) * Math.Max(0, sExtra);
         }
-        double continuousDps = weightedFlat * extraDamageFactor * reapCoefficient * aggravationExtraFactor * spacetimeFactor * talentDotFactor * supportDotFactor;
+        // 诅咒「被诅咒的敌人额外 ±N% 受到的持续伤害」只作用于持续模式（与持续专属词缀口径一致：直击 / 召唤模式下恒为 ×1）
+        double safeCurseDotTakenFactor = calcMode == DamageCalcMode.Dot ? Math.Max(0, curseDotTakenFactor) : 1.0;
+        double continuousDps = weightedFlat * extraDamageFactor * reapCoefficient * aggravationExtraFactor * spacetimeFactor * talentDotFactor * supportDotFactor * safeCurseDotTakenFactor;
         string? anomalyExtraNote = null;
         if (dotAffixesActive && enemyStatusCount > 0 && Math.Abs(enemyAilmentAnomalyFactor - 1) > 1e-9)
         {
@@ -909,6 +962,29 @@ public static class DotDamageCalculator
             anomalyExtraNote = anomalyExtraNote is null ? spreadNote : anomalyExtraNote + "；" + spreadNote;
         }
 
+        if (dotAffixesActive
+            && (Math.Abs(innateTraumaExtraFactor - 1) > 1e-9 || Math.Abs(innateIgniteExtraFactor - 1) > 1e-9 || Math.Abs(innateWitherExtraFactor - 1) > 1e-9))
+        {
+            var innateParts = new List<string>();
+            if (Math.Abs(innateTraumaExtraFactor - 1) > 1e-9) innateParts.Add($"创伤 ×{Num(innateTraumaExtraFactor)}");
+            if (Math.Abs(innateIgniteExtraFactor - 1) > 1e-9) innateParts.Add($"点燃 ×{Num(innateIgniteExtraFactor)}");
+            if (Math.Abs(innateWitherExtraFactor - 1) > 1e-9) innateParts.Add($"凋零 ×{Num(innateWitherExtraFactor)}");
+            string innateNote = "技能自带异常额外伤害：" + string.Join("、", innateParts) + "（仅作用于对应异常持续池）";
+            anomalyExtraNote = anomalyExtraNote is null ? innateNote : anomalyExtraNote + "；" + innateNote;
+        }
+
+        if (Math.Abs(innateDotExtraFactor - 1.0) > 1e-9)
+        {
+            string innateDotNote = $"技能自带地面蓄能持续伤害额外乘区 ×{Num(innateDotExtraFactor)}（仅作用于该技能自身持续伤害池，不作用于异常伤害）";
+            anomalyExtraNote = anomalyExtraNote is null ? innateDotNote : anomalyExtraNote + "；" + innateDotNote;
+        }
+
+        if (Math.Abs(safeCurseDotTakenFactor - 1.0) > 1e-9)
+        {
+            string curseNote = $"诅咒·受到持续伤害额外乘区 ×{Num(safeCurseDotTakenFactor)}（诅咒技能「被诅咒的敌人额外 ±N% 受到的持续伤害」，仅作用于持续秒伤）";
+            anomalyExtraNote = anomalyExtraNote is null ? curseNote : anomalyExtraNote + "；" + curseNote;
+        }
+
         rows[CalcAffixStatRow.ContinuousDps] = BuildContinuousDpsRow(
             continuousDps, totalFlat, damageFactor, extraDamageFactor, reapCoefficient, aggravationExtraFactor,
             normalBonusPct, dotNormalPct, effectiveElementDotPct, dotExtraFactor, spacetimeFactor,
@@ -919,7 +995,7 @@ public static class DotDamageCalculator
             spacetimeSedFactor, spacetimeTurbulenceFactor, calcMode);
 
         // 10. 点燃 / 创伤 / 凋零概率三行（所有计算模式都显示、可超过 100%）：直击 / 持续取角色条款，召唤物模式只取召唤物条款合计（A11 / A13 / A14）
-        AilmentChanceResult ailmentChances = AilmentChanceCalculator.Calculate(list);
+        AilmentChanceResult ailmentChances = ResolveAilmentChances(list, skillInnate);
         bool summonChanceProfile = calcMode == DamageCalcMode.Summon;
         AilmentChanceProfile ailmentProfile = ailmentChances.ForMode(calcMode);
         rows[CalcAffixStatRow.IgniteChance] = BuildAilmentChanceRow(
@@ -945,6 +1021,49 @@ public static class DotDamageCalculator
             totalFlat,
             continuousDps,
             rows);
+    }
+
+    /// <summary>技能自带「该技能附加 X - Y 基础 Z 伤害」：区间均值累计到对应异常基础点伤（0 创伤 / 1 点燃 / 2 凋零）。</summary>
+    private static void AddInnateAnomalyFlat(
+        SkillInnateAffixResult innate, SkillInnateEffect effect, int anomalyIndex,
+        double[] anomalyBase, List<StatAffixContribution>[] anomalyContribs)
+    {
+        foreach (StatAffixContribution c in innate.ContributionsOf(effect))
+        {
+            if (Math.Abs(c.TotalValue) < 1e-12) continue;
+            anomalyBase[anomalyIndex] += c.TotalValue;
+            anomalyContribs[anomalyIndex].Add(c);
+        }
+    }
+
+    /// <summary>
+    /// 异常几率 = 词缀列表解析结果 + 技能自带「该技能 +N% 点燃 / 创伤 / 凋零几率」（仅角色侧 Role；
+    /// 召唤物模式只取 Summon 条款，不叠加角色与技能自带几率）。
+    /// </summary>
+    private static AilmentChanceResult ResolveAilmentChances(BuildAffixList list, SkillInnateAffixResult? skillInnate)
+    {
+        AilmentChanceResult baseResult = AilmentChanceCalculator.Calculate(list);
+        if (skillInnate is not { HasAnyEffect: true }) return baseResult;
+
+        AilmentChanceValue Merge(AilmentChanceValue value, SkillInnateEffect effect)
+        {
+            IReadOnlyList<StatAffixContribution> extra = skillInnate.ContributionsOf(effect);
+            if (extra.Count == 0) return value;
+            var contribs = new List<StatAffixContribution>(value.Contributions.Count + extra.Count);
+            contribs.AddRange(value.Contributions);
+            contribs.AddRange(extra);
+            double add = 0;
+            foreach (StatAffixContribution c in extra) add += c.TotalValue;
+            return value with { SpecificPercent = value.SpecificPercent + add, Contributions = contribs };
+        }
+
+        AilmentChanceProfile role = baseResult.Role with
+        {
+            Ignite = Merge(baseResult.Role.Ignite, SkillInnateEffect.IgniteChance),
+            Bleed = Merge(baseResult.Role.Bleed, SkillInnateEffect.TraumaChance),
+            Wither = Merge(baseResult.Role.Wither, SkillInnateEffect.WitherChance),
+        };
+        return baseResult with { Role = role };
     }
 
     private static readonly string[] GenericDotTriggers =
