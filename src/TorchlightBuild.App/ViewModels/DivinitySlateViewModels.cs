@@ -523,20 +523,34 @@ public sealed class DivinityBoardCellViewModel
     public RelayCommand Command { get; }
 }
 
-/// <summary>已放置石板的石板图标（叠在棋盘格之上、不拦截鼠标；tlidb 物品卡只显示图标、不显示文字字样）。</summary>
+/// <summary>
+/// 已放置石板的图标叠层（不拦截鼠标）：图标裁掉透明留白后按石板占用形状铺满整块
+/// （L / T 等形状的彩色部分刚好覆盖占用的格子；旋转形状绕中心旋转对齐）。
+/// </summary>
 public sealed class DivinityBoardIconViewModel
 {
-    public DivinityBoardIconViewModel(double left, double top, ImageSource icon)
+    public DivinityBoardIconViewModel(double left, double top, double width, double height, double rotation, ImageSource icon)
     {
         Left = left;
         Top = top;
+        Width = width;
+        Height = height;
+        Rotation = rotation;
         Icon = icon;
     }
 
-    /// <summary>图标左上角在 528 × 528 棋盘中的坐标。</summary>
+    /// <summary>图标（未旋转时）左上角在 528 × 528 棋盘中的坐标。</summary>
     public double Left { get; }
 
     public double Top { get; }
+
+    /// <summary>图标（未旋转时）的绘制宽度；旋转 90° / 270° 时为旋转后包围盒的高。</summary>
+    public double Width { get; }
+
+    public double Height { get; }
+
+    /// <summary>绕图标中心顺时针旋转角度（0 / 90 / 180 / 270）。</summary>
+    public double Rotation { get; }
 
     public ImageSource Icon { get; }
 }

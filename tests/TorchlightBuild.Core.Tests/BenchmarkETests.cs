@@ -50,7 +50,7 @@ public class BenchmarkETests
         Assert.Equal(BasicFlatElements.Cold, cold.Index);
         // 2027-01-01：契灵改为 1~6 级，模板 3 只契灵按 6 级取累计外环属性（含铁铸雄狮 6 级「+14% 投射物速度」）
         // 2027-01-01：契灵词缀中状态层数按最大层数结算（星捕手移动/施法速度、织梦者抗性穿透等取满层）
-        Assert.Equal(2775903828.73, result.TotalDps, 2);
+        Assert.Equal(2598879975.53, result.TotalDps, 2);
         Assert.Equal(829.5, result.GenericIncreasePercent, 6);
         Assert.Equal(226, cold.ElementBonusPercent, 6);
         Assert.Equal(1 + (226 + result.GenericIncreasePercent) / 100, cold.NormalFactor, 6);
@@ -62,7 +62,7 @@ public class BenchmarkETests
         Assert.Equal(1.208 / 1.13, Compute(state).TotalDps / result.TotalDps, 6);
         state.ExcitementStacks = 0;
         var zeroExcitement = Compute(state);
-        Assert.Equal(2456552060.83, zeroExcitement.TotalDps, 2);
+        Assert.Equal(2299893783.66, zeroExcitement.TotalDps, 2);
         state.ExcitementStacks = 5;
         state.AutoFocusStacks = false;
         state.FocusBlessingStacks = 5;

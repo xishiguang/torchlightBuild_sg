@@ -1456,8 +1456,11 @@
                                     </TextBlock>
                                 </StackPanel>
 
-                                <!-- 5 个词条位：基础 1 + 固有 2 + 随机 2（区间型词缀可选 roll 值） -->
-                                <ItemsControl ItemsSource="{Binding MemoryEditor.AffixSlots}" Margin="0,12,0,0">
+                                <!-- 5 个词条位：基础 1 + 固有 2 + 随机 2（固有 / 随机可选 T 阶，受稀有度上限限制；区间型词缀可选 roll 值） -->
+                                <TextBlock Text="{Binding MemoryEditor.TierRuleHint}" FontSize="10.5"
+                                           Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap"
+                                           Margin="0,12,0,0" />
+                                <ItemsControl ItemsSource="{Binding MemoryEditor.AffixSlots}" Margin="0,6,0,0">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <Grid Margin="0,0,0,5">
@@ -1513,13 +1516,13 @@
                                                     </Grid>
                                                 </Button>
 
-                                                <!-- 固有词缀 T 阶选择 + 区间型词缀 roll 值选择 -->
+                                                <!-- 固有 / 随机词缀 T 阶选择 + 区间型词缀 roll 值选择 -->
                                                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
                                                     <ComboBox Style="{StaticResource RollComboBoxStyle}" Width="54"
                                                               ItemsSource="{Binding TierOptions}"
                                                               SelectedItem="{Binding SelectedTier, Mode=TwoWay}"
                                                               Visibility="{Binding HasTierSelection, Converter={StaticResource BoolToVisibility}}"
-                                                              ToolTip="选择固有词缀 T 阶档位（T1 ~ T3）">
+                                                              ToolTip="选择词缀 T 阶档位（稀有最高 T2 / 卓越最高 T1 / 至臻最高 T0）">
                                                         <ComboBox.ItemTemplate>
                                                             <DataTemplate>
                                                                 <TextBlock Text="{Binding Label}" Foreground="#FFFFFF" ToolTip="{Binding ToolTip}" />

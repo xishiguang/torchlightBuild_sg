@@ -656,12 +656,13 @@
   - 修复后：`CanContentScroll=False`，`ExtentH=801.1 / ViewportH=385.2 / ScrollableH=415.9`（单位均为像素），`LineDown×3` 平滑移动 `48px`，`PageDown` 翻页到 `415.9`，任意偏移与 `ScrollToBottom` 均准确到位。全量 **899 项**测试通过，桌面单文件 exe 已更新。
 
 
-## 43. 英雄追忆 2 固有 + 2 随机词缀不可同类型（2026-12-29）
+## 43. 英雄追忆 2 固有 + 2 随机词缀不可同类型（2026-12-29；2027-01-02 修订为仅同类互斥）
 
 - **需求**：英雄追忆的 2 条随机词缀与 2 条固有词缀不会出现两条相同类型词缀（如「冰冷伤害」出现在随机 1 后，随机 2 不会出现）；参考装备页词缀编辑功能设计。
+- **2027-01-02 修订（用户口径）**：**固有词条选择后，随机词条也可以选择相同的词条**——互斥范围缩小为「同词条位类别内部」：2 条固有之间不可同类型、2 条随机之间不可同类型；固有与随机之间互不影响，可各自选择同名 / 同属性键词缀（如固有 1「技能范围」+ 随机 1「技能范围」允许）。`MemoryState.FindAffixOccupiedSlotLabel` 只扫描与 `slot` 同类的槽位数组；`SetInherent` / `SetRandom` 报错文案分别改为「2 条固有词缀不可出现两条相同类型词缀」「2 条随机词缀不可出现两条相同类型词缀」；`BuildDataTransfer` 导入仅跳过同类别重复项，固有 + 随机同类型组合原样保留；界面候选仅在同类别占用时标「已选于{槽位}」并禁用，选择器标题注明「固有之间 / 随机之间不重复同类词缀，固有与随机可相同」。测试 `MemoryTests.InherentAndRandomAffixes_ExcludeSameTypeWithinCategory_ButAllowSameAcrossCategories` 与新增 `BuildDataTransfer_Import_KeepsInherentAndRandomOfSameType`。
 - **Core**：`MemoryState.IsSameAffixType` 按显示名或归属属性键判定同类型；`FindAffixOccupiedSlotLabel(definition, slot, index)` 在 2 固有 + 2 随机共 4 个槽位内查找除当前槽位自身外的占用标签（「固有 1 / 固有 2 / 随机 1 / 随机 2」），基础词条不参与；`IsAffixSelectedElsewhere` 供 UI 二次校验；`SetInherent` / `SetRandom` 装配同类型词缀时抛 `InvalidOperationException`，同槽位重选 / 换档不受限。`BuildDataTransfer.ApplyMemoryArray` 导入时检测占用冲突并写入警告后跳过，避免旧存档携带重复词缀。
 - **App**：`MemoryPickerCandidateViewModel` 新增 `OccupiedSlotLabel` / `IsDuplicateBlocked` / `CanPick` / `OccupiedBadgeText`（与装备页 `EquipmentAffixCandidateViewModel` 同构），选择命令在禁用时为空操作；`MemoryEditorViewModel.OpenPicker` 传入当前追忆其他槽位占用标签，`OnCandidatePicked` 二次校验；`CharacterView.xaml` 的 `MemoryPickerItemStyle` 增加 `IsEnabled=False` 置暗样式，候选模板新增「已选于{槽位}」红色徽标，选择器标题注明「固有 / 随机不重复同类词缀」。
-- **测试**：`MemoryTests` 新增 `InherentAndRandomAffixes_CannotRepeatSameType`、`BuildDataTransfer_Import_DropsDuplicateMemoryAffixTypes`；WPF 冒烟验证候选徽标 / 禁用与视图布局渲染。全量 **901 项**测试通过，App Release 编译 0 警告 0 错误，桌面单文件 exe 已更新。
+- **测试**：`MemoryTests` 新增 `InherentAndRandomAffixes_ExcludeSameTypeWithinCategory_ButAllowSameAcrossCategories`（原 `InherentAndRandomAffixes_CannotRepeatSameType` 已按修订重写）、`BuildDataTransfer_Import_DropsDuplicateMemoryAffixTypes`、`BuildDataTransfer_Import_KeepsInherentAndRandomOfSameType`；WPF 冒烟验证候选徽标 / 禁用与视图布局渲染。全量 **901 项**测试通过，App Release 编译 0 警告 0 错误，桌面单文件 exe 已更新。
 
 
 ## 44. 纠缠体系增伤与「法术纠缠 → 纠缠技能」核心规则（2026-12-29）

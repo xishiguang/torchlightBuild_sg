@@ -481,8 +481,14 @@
                         </ItemsControl.ItemContainerStyle>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Image Source="{Binding Icon}" Width="56" Height="80" Stretch="Uniform"
-                                       RenderOptions.BitmapScalingMode="HighQuality" />
+                                <!-- 图标裁掉透明留白后按石板占用形状铺满；Width / Height 为旋转前尺寸，绕中心顺时针旋转 -->
+                                <Image Source="{Binding Icon}" Width="{Binding Width}" Height="{Binding Height}" Stretch="Fill"
+                                       RenderOptions.BitmapScalingMode="HighQuality"
+                                       RenderTransformOrigin="0.5,0.5">
+                                    <Image.RenderTransform>
+                                        <RotateTransform Angle="{Binding Rotation}" />
+                                    </Image.RenderTransform>
+                                </Image>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>

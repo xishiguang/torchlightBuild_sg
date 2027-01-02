@@ -142,6 +142,67 @@ public sealed class MemoryAffixDefinition
         return ValueAt(TierIndexForRarity(rarity), ratio);
     }
 
+    /// <summary>档位标签中的 T 阶数字（如「T2」→ 2、「0」→ 0）；非数字标签（基础属性的「至臻 / 卓越 / 稀有」）返回 null。</summary>
+    public static int? TierNumber(MemoryAffixTier tier)
+    {
+        ArgumentNullException.ThrowIfNull(tier);
+        string label = tier.Label.Trim();
+        if (label.StartsWith("T", StringComparison.OrdinalIgnoreCase))
+        {
+            label = label[1..];
+        }
+
+        return int.TryParse(label, out int number) ? number : null;
+    }
+
+    /// <summary>
+    /// 指定稀有度下该词缀允许的最小档位下标（下标越小档位越好）：
+    /// 稀有最高 T2（下标跳到 T2）、卓越最高 T1、至臻最高 T0；档位标签非数字时返回 0（不限制）。
+    /// </summary>
+    public int FirstAllowedTierIndexForRarity(MemoryRarity rarity)
+    {
+        if (Slot == MemoryAffixSlot.Base)
+        {
+            return 0;
+        }
+
+        int bestAllowed = MemoryRules.BestAllowedTierNumber(rarity);
+        for (int i = 0; i < Tiers.Count; i++)
+        {
+            if (TierNumber(Tiers[i]) is not { } number || number >= bestAllowed)
+            {
+                return i;
+            }
+        }
+
+        return Tiers.Count - 1;
+    }
+
+    /// <summary>该稀有度下全部可选档位下标（由好到差）。</summary>
+    public IReadOnlyList<int> AllowedTierIndicesForRarity(MemoryRarity rarity)
+    {
+        int first = FirstAllowedTierIndexForRarity(rarity);
+        var indices = new List<int>(Tiers.Count - first);
+        for (int i = first; i < Tiers.Count; i++)
+        {
+            indices.Add(i);
+        }
+
+        return indices;
+    }
+
+    /// <summary>把档位下标按稀有度上限钳制：低于允许的最佳档位（更好）时降到该稀有度允许的最佳档位，其余保持（越界钳到首尾）。</summary>
+    public int ClampTierIndexForRarity(int tierIndex, MemoryRarity rarity)
+    {
+        int clamped = Math.Clamp(tierIndex, 0, Tiers.Count - 1);
+        int first = FirstAllowedTierIndexForRarity(rarity);
+        return clamped < first ? first : clamped;
+    }
+
+    /// <summary>该档位下标是否被指定稀有度允许。</summary>
+    public bool IsTierIndexAllowedForRarity(int tierIndex, MemoryRarity rarity)
+        => tierIndex >= FirstAllowedTierIndexForRarity(rarity) && tierIndex < Tiers.Count;
+
     /// <summary>
     /// 判断该词缀能否放入带有 <paramref name="containerTags"/> 标签的追忆词条位
     /// （追忆容器标签为 { 追忆, 本源的追忆, 基础词条 } 等）。规则见 <see cref="AffixTags.Matches"/>。

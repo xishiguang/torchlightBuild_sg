@@ -1312,12 +1312,20 @@ public static class BuildDataTransfer
                 continue;
             }
 
-            // 同一追忆的 2 条固有 + 2 条随机词缀不可出现两条同类型词缀（基础词条不参与）
+            // 2 条固有词缀之间 / 2 条随机词缀之间各自不可出现同类型词缀；固有与随机互不影响（可与固有相同）
             string? occupied = memory.FindAffixOccupiedSlotLabel(def, slotType, i);
             if (occupied is not null)
             {
                 warnings.Add($"追忆「{kind.DisplayName()}」{slotType.ShortLabel()}第 {i + 1} 槽词缀「{def.Name}」与{occupied}同类型，已跳过。");
                 continue;
+            }
+
+            int requestedTier = Math.Clamp(entry.TierIndex, 0, def.TierCount - 1);
+            int allowedTier = def.ClampTierIndexForRarity(requestedTier, memory.Rarity);
+            if (allowedTier != requestedTier)
+            {
+                warnings.Add(
+                    $"追忆「{kind.DisplayName()}」{slotType.ShortLabel()}第 {i + 1} 槽词缀「{def.Name}」档位 T{def.TierAt(requestedTier).Label} 超出{memory.Rarity.DisplayName()}品质上限（最高 {MemoryRules.BestAllowedTierLabel(memory.Rarity)}），已调整为 T{def.TierAt(allowedTier).Label}。");
             }
 
             if (slotType == MemoryAffixSlot.Inherent)

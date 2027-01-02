@@ -52,6 +52,8 @@ public class MemoryAttributeListTests
     public void Build_SumsSameStatAcrossMemories_AndKeepsFlatAndPercentSeparate()
     {
         var loadout = new MemoryLoadout();
+        loadout.Origin.SetRarity(MemoryRarity.Pinnacle); // 至臻最高 T0：固有 T1 可选
+        loadout.Discipline.SetRarity(MemoryRarity.Pinnacle);
         loadout.Origin.SetBaseAffix(Affix(Origin, MemoryAffixSlot.Base, "力量"));
         loadout.Origin.SetInherent(0, Affix(Origin, MemoryAffixSlot.Inherent, "暴击伤害"));
         loadout.Origin.SetInherent(1, Affix(Origin, MemoryAffixSlot.Inherent, "最大生命"));
@@ -59,9 +61,9 @@ public class MemoryAttributeListTests
         loadout.Discipline.SetInherent(0, Affix(Discipline, MemoryAffixSlot.Inherent, "暴击伤害"));
         loadout.Progress.SetBaseAffix(Affix(Progress, MemoryAffixSlot.Base, "攻击速度"));
 
-        // 两件追忆的「暴击伤害」T1（满值 42%）相加为 +84%；「最大生命」固定值 +257 与百分比 +14% 分开列出
+        // 两件至臻追忆的「暴击伤害」T1（满值 42%）相加为 +84%；「最大生命」固定值 +403（至臻基础）与百分比 +14% 分开列出
         Assert.Equal(
-            new[] { "+70 力量", "+84% 暴击伤害", "+14% 最大生命", "+257 最大生命", "+28% 攻击速度" },
+            new[] { "+110 力量", "+84% 暴击伤害", "+14% 最大生命", "+403 最大生命", "+28% 攻击速度" },
             Texts(loadout));
     }
 

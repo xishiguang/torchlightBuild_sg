@@ -1833,7 +1833,7 @@ public sealed class DivinitySlatesViewModel : ObservableObject
             || (_isActionModalOpen && _actionPlacement?.CategoryId == NetherKingDivinityTypeIds.Judgment)
             || (_isAffixEditorOpen && _editingPlacement?.CategoryId == NetherKingDivinityTypeIds.Judgment);
 
-        // 每块石板预先算好：最上一行 / 最左列（用于连续渐变与底部 / 左下角），以及图标位置（叠层单独绘制）。
+        // 每块石板预先算好：最上一行 / 最左列（用于连续渐变与底部 / 左下角），以及图标叠层（裁掉留白后铺满占用形状）。
         var blockInfo = new Dictionary<string, (int MinRow, int MinColumn, int MaxRow, int MaxColumn)>(StringComparer.Ordinal);
         var icons = new List<DivinityBoardIconViewModel>(Board.Placements.Count);
         foreach (DivinityPlacedSlate placed in Board.Placements)
@@ -1843,12 +1843,7 @@ public sealed class DivinitySlatesViewModel : ObservableObject
             int maxRow = placed.Cells.Max(c => c.Row);
             int maxColumn = placed.Cells.Max(c => c.Column);
             blockInfo[placed.InstanceId] = (minRow, minColumn, maxRow, maxColumn);
-
-            if (ActionPlacementIcon(placed) is { } icon)
-            {
-                (double left, double top) = ComputeSlateIconPosition(placed, minRow, minColumn, maxRow, maxColumn);
-                icons.Add(new DivinityBoardIconViewModel(left, top, icon));
-            }
+            icons.AddRange(BuildBoardIcons(placed, minRow, minColumn, maxRow, maxColumn));
         }
 
         var cells = new List<DivinityBoardCellViewModel>(36);
@@ -1915,60 +1910,104 @@ public sealed class DivinitySlatesViewModel : ObservableObject
         RefreshAffixSummary();
     }
 
-    /// <summary>棋盘石板图标尺寸（与 tlidb 物品卡比例一致的 7:10）。</summary>
-    private const double SlateIconWidth = 56;
+    /// <summary>棋盘单格边长（6 × 6 格铺满 528 × 528 棋盘）。</summary>
+    private const double BoardCellSize = 88.0;
 
-    private const double SlateIconHeight = 80;
+    /// <summary>格子与棋盘格边缘的缝隙（与 <see cref="CardCellMetrics"/> 的 gap 一致）。</summary>
+    private const double SlateCardGap = 2.5;
+
+    /// <summary>石板外边框厚度（与 <see cref="CardCellMetrics"/> 的非选中态厚度一致）。</summary>
+    private const double SlateCardBorder = 1.2;
+
+    /// <summary>石板底部品质色条高度（图标铺满时给色条留出的空间）。</summary>
+    private const double SlateCardBarHeight = 3.0;
 
     /// <summary>
-    /// 计算石板图标位置：优先整块居中（图标矩形完全落在石板占用格内，如 O / T / Z 型），
-    /// 否则退回到离石板质心最近的占用格中心（如 L 型与审判的分散格）。
+    /// 生成已放置石板的图标叠层：裁掉图标四周的透明留白，把彩色部分（本身就是 L / T 等形状）
+    /// 铺满石板占用的整个外接形状；形状带旋转时绕图标中心顺时针旋转到对应方向。
+    /// 冥王审判为 4×4 四个角落稀疏三格，改由 3 个独立方块分别贴到占用格（见 <see cref="BuildJudgmentBoardIcons"/>）。
     /// </summary>
-    private static (double Left, double Top) ComputeSlateIconPosition(
-        DivinityPlacedSlate placement, int minRow, int minColumn, int maxRow, int maxColumn)
+    private static IEnumerable<DivinityBoardIconViewModel> BuildBoardIcons(
+        DivinityPlacedSlate placed, int minRow, int minColumn, int maxRow, int maxColumn)
     {
-        const double cellSize = 88.0;
-        var occupied = new HashSet<DivinityBoardCell>(placement.Cells);
-
-        double centerX = (minColumn + (maxColumn - minColumn + 1) / 2.0) * cellSize;
-        double centerY = (minRow + (maxRow - minRow + 1) / 2.0) * cellSize;
-        double boxLeft = centerX - SlateIconWidth / 2.0;
-        double boxTop = centerY - SlateIconHeight / 2.0;
-
-        bool fitsInShape = true;
-        int firstRow = Math.Max(0, (int)Math.Floor(boxTop / cellSize));
-        int lastRow = Math.Min(5, (int)Math.Floor((boxTop + SlateIconHeight - 0.01) / cellSize));
-        int firstColumn = Math.Max(0, (int)Math.Floor(boxLeft / cellSize));
-        int lastColumn = Math.Min(5, (int)Math.Floor((boxLeft + SlateIconWidth - 0.01) / cellSize));
-        for (int r = firstRow; r <= lastRow && fitsInShape; r++)
+        if (DivinityNetherSlateShapes.IsJudgmentShape(placed.Shape.Id))
         {
-            for (int c = firstColumn; c <= lastColumn; c++)
-            {
-                double overlapWidth = Math.Min(boxLeft + SlateIconWidth, (c + 1) * cellSize) - Math.Max(boxLeft, c * cellSize);
-                double overlapHeight = Math.Min(boxTop + SlateIconHeight, (r + 1) * cellSize) - Math.Max(boxTop, r * cellSize);
-                if (overlapWidth > 0.01 && overlapHeight > 0.01 && !occupied.Contains(new DivinityBoardCell(r, c)))
-                {
-                    fitsInShape = false;
-                    break;
-                }
-            }
+            return BuildJudgmentBoardIcons(placed, minRow, minColumn);
         }
 
-        if (fitsInShape)
+        ImageSource? icon = placed.Kind == DivinitySlateKind.NetherKing
+            ? AssetImages.DivinityIconContent(placed.Icon)
+            : AssetImages.DivinitySlateIconContent(placed.Icon);
+        if (icon is null)
         {
-            return (boxLeft, boxTop);
+            return Array.Empty<DivinityBoardIconViewModel>();
         }
 
-        double centroidRow = placement.Cells.Average(c => c.Row + 0.5);
-        double centroidColumn = placement.Cells.Average(c => c.Column + 0.5);
-        DivinityBoardCell emblem = placement.Cells
-            .OrderBy(c => (c.Row + 0.5 - centroidRow) * (c.Row + 0.5 - centroidRow) + (c.Column + 0.5 - centroidColumn) * (c.Column + 0.5 - centroidColumn))
-            .ThenBy(c => c.Row)
-            .ThenBy(c => c.Column)
-            .First();
-        return (
-            (emblem.Column + 0.5) * cellSize - SlateIconWidth / 2.0,
-            (emblem.Row + 0.5) * cellSize - SlateIconHeight / 2.0);
+        int rowSpan = maxRow - minRow + 1;
+        int columnSpan = maxColumn - minColumn + 1;
+        double boxLeft = minColumn * BoardCellSize + SlateCardGap + SlateCardBorder;
+        double boxTop = minRow * BoardCellSize + SlateCardGap + SlateCardBorder;
+        double boxWidth = columnSpan * BoardCellSize - 2 * (SlateCardGap + SlateCardBorder);
+        double boxHeight = rowSpan * BoardCellSize - 2 * (SlateCardGap + SlateCardBorder) - SlateCardBarHeight;
+        double rotation = placed.Shape.RotationDegrees;
+        bool sideways = rotation is 90 or 270;
+        double width = sideways ? boxHeight : boxWidth;
+        double height = sideways ? boxWidth : boxHeight;
+
+        // 旋转 90° / 270° 时按旋转前的尺寸居中放入目标框，绕中心旋转后正好覆盖整个框。
+        var result = new DivinityBoardIconViewModel(
+            boxLeft + (boxWidth - width) / 2.0,
+            boxTop + (boxHeight - height) / 2.0,
+            width,
+            height,
+            rotation,
+            icon);
+        return new[] { result };
+    }
+
+    /// <summary>审判的四个角落格相对石板外接框左上角的偏移（左上 / 右上 / 左下 / 右下）。</summary>
+    private static readonly (int Row, int Column)[] JudgmentCornerOffsets =
+    {
+        (0, 0),
+        (0, 3),
+        (3, 0),
+        (3, 3),
+    };
+
+    /// <summary>
+    /// 审判图标只有一种（缺左下：方块位于左上 / 右上 / 右下）。缺格位置不同时，按镜像 / 旋转关系
+    /// 把 3 个图标方块对应到实际占用的角落格（每项为图标 3 个方块依次落到的四角索引）。
+    /// 索引顺序：0 缺左上（上下翻转）、1 缺右上（旋转 180°）、2 缺左下（原图）、3 缺右下（左右翻转）。
+    /// </summary>
+    private static readonly int[][] JudgmentTileCorners =
+    {
+        new[] { 2, 3, 1 },
+        new[] { 3, 2, 0 },
+        new[] { 0, 1, 3 },
+        new[] { 1, 0, 2 },
+    };
+
+    private static IReadOnlyList<DivinityBoardIconViewModel> BuildJudgmentBoardIcons(
+        DivinityPlacedSlate placed, int minRow, int minColumn)
+    {
+        IReadOnlyList<ImageSource> tiles = AssetImages.DivinityJudgmentTileIcons(placed.Icon);
+        if (tiles.Count == 0)
+        {
+            return Array.Empty<DivinityBoardIconViewModel>();
+        }
+
+        int[] corners = JudgmentTileCorners[GetJudgmentMissingIndex(placed.Shape.Id)];
+        double tileSize = BoardCellSize - 2 * (SlateCardGap + SlateCardBorder);
+        var icons = new List<DivinityBoardIconViewModel>(tiles.Count);
+        for (int i = 0; i < tiles.Count && i < corners.Length; i++)
+        {
+            (int rowOffset, int columnOffset) = JudgmentCornerOffsets[corners[i]];
+            double left = (minColumn + columnOffset) * BoardCellSize + SlateCardGap + SlateCardBorder;
+            double top = (minRow + rowOffset) * BoardCellSize + SlateCardGap + SlateCardBorder;
+            icons.Add(new DivinityBoardIconViewModel(left, top, tileSize, tileSize - SlateCardBarHeight, 0, tiles[i]));
+        }
+
+        return icons;
     }
 
     /// <summary>

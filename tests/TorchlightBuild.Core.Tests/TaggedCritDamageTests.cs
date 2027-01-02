@@ -233,16 +233,17 @@ public class TaggedCritDamageTests
     [Fact]
     public void MemoryRandomAffix_RealData_PhysicalSkillCritDamage_IsParsedIntoAttackCritDamage()
     {
-        // 真实词缀数据：本源的追忆 · 随机 · 物理技能暴击伤害（T1 文本 +(55-65)% 物理技能暴击伤害，默认满 roll 显示 +65%）
+        // 真实词缀数据：本源的追忆 · 随机 · 物理技能暴击伤害（T0 文本 +(55-65)%；卓越最高 T1 → 选中 T0 被钳制为 T1 +(43-53)%，默认满 roll 显示 +53%）
         var state = new BuildState();
         MemoryAffixDefinition affix = MemoryDatabase.Default.Affixes.Find("memory.origin.random.physical-skill-crit-damage")!;
+        state.Memories.Origin.SetRarity(MemoryRarity.Excellent); // 卓越最高 T1：随机 T0 超出上限被钳制为 T1
         state.Memories.Origin.SetRandom(0, affix, 0);
 
         BuildAffixList list = BuildAffixListBuilder.Build(state);
-        Assert.Contains(list.Groups.SelectMany(g => g.Lines), l => l.Text == "+65% 物理技能暴击伤害");
+        Assert.Contains(list.Groups.SelectMany(g => g.Lines), l => l.Text == "+53% 物理技能暴击伤害");
 
         IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> leap = AffixStatCalculator.Calculate(state, list, LeapAttack, 20);
-        Assert.Equal(215, leap[CalcAffixStatRow.AttackCritDamage].ResultValue, 6); // 150 + 65
+        Assert.Equal(203, leap[CalcAffixStatRow.AttackCritDamage].ResultValue, 6); // 150 + 53
 
         IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> hammer = AffixStatCalculator.Calculate(state, list, HammerOfAsh, 20);
         Assert.Equal(150, hammer[CalcAffixStatRow.AttackCritDamage].ResultValue, 6); // 灰烬之锤无物理 tag

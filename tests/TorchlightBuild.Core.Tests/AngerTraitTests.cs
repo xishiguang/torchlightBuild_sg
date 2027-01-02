@@ -160,6 +160,7 @@ public class AngerTraitTests
         BuildState state = NewAngerState(100, berserk: true);
         state.Memories.SetBaseTraitMemoryEnabled(true);
         MemoryState baseMemory = state.Memories.BaseTraitMemory!;
+        baseMemory.SetRarity(MemoryRarity.Pinnacle); // 至臻最高 T0：固有 T1 与随机 T0 可选
         MemoryAffixDefinition traitLevel = MemoryDatabase.Default.Affixes.Find("memory.origin.inherent.trait-level")!;
         baseMemory.SetInherent(0, traitLevel, 0);
         MemoryAffixDefinition randomDef = MemoryDatabase.Default.Affixes.FindBySlot(MemoryAffixSlot.Random)

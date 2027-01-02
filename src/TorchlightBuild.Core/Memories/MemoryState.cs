@@ -172,6 +172,7 @@ public sealed class MemoryState
 
     /// <summary>
     /// 设置稀有度：等级随稀有度自动变为绑定等级（稀有 30 / 卓越 40 / 至臻 50），并同步基础词条档位；
+    /// 固有 / 随机词条按新稀有度上限钳制（稀有最高 T2、卓越最高 T1、至臻最高 T0，超出的高档自动降到允许的最佳档并保留 roll 品质比例）；
     /// 切换到卓越（不可获得 20% 基础属性加成）时自动清除该可选栏。
     /// </summary>
     public void SetRarity(MemoryRarity rarity)
@@ -183,6 +184,7 @@ public sealed class MemoryState
         }
 
         SyncBaseTier();
+        ClampTieredAffixes();
     }
 
     /// <summary>
@@ -238,15 +240,15 @@ public sealed class MemoryState
 
     /// <summary>
     /// 判断两条追忆词缀是否属于同一类型：显示名相同（或归属属性键相同）。
-    /// 用于「同一追忆的 2 条固有词缀与 2 条随机词缀不会出现两条相同类型词缀」约束。
+    /// 用于「同一追忆的 2 条固有词缀之间、2 条随机词缀之间各自不会出现两条相同类型词缀」约束。
     /// </summary>
     public static bool IsSameAffixType(MemoryAffixDefinition a, MemoryAffixDefinition b)
         => string.Equals(a.Name, b.Name, StringComparison.Ordinal)
            || string.Equals(a.Stat, b.Stat, StringComparison.Ordinal);
 
     /// <summary>
-    /// 查找指定词缀已被当前追忆其他固有 / 随机槽位占用的槽位标签（如「固有 1」「随机 2」）；未被占用返回 <c>null</c>。
-    /// 仅 2 固有 + 2 随机共 4 个词条位参与互斥；基础词条（1 条）不参与。
+    /// 查找指定词缀已被当前追忆**同一词条位类别**其他槽位占用的槽位标签（如「固有 1」「随机 2」）；未被占用返回 <c>null</c>。
+    /// 仅 2 条固有词缀之间、2 条随机词缀之间各自互斥；固有与随机**互不影响**，随机词条可以选择与固有词条相同类型（同名 / 同属性键）的词缀；基础词条（1 条）不参与。
     /// <paramref name="slot"/> + <paramref name="index"/> 指定的当前槽位自身会被排除，允许原槽位重选或换档。
     /// </summary>
     public string? FindAffixOccupiedSlotLabel(MemoryAffixDefinition? definition, MemoryAffixSlot slot, int index)
@@ -256,22 +258,27 @@ public sealed class MemoryState
             return null;
         }
 
-        for (int i = 0; i < _inherent.Length; i++)
+        if (slot == MemoryAffixSlot.Inherent)
         {
-            if (slot == MemoryAffixSlot.Inherent && i == index)
+            for (int i = 0; i < _inherent.Length; i++)
             {
-                continue;
+                if (i == index)
+                {
+                    continue;
+                }
+
+                if (_inherent[i] is { } inherent && IsSameAffixType(inherent.Definition, definition))
+                {
+                    return $"固有 {i + 1}";
+                }
             }
 
-            if (_inherent[i] is { } inherent && IsSameAffixType(inherent.Definition, definition))
-            {
-                return $"固有 {i + 1}";
-            }
+            return null;
         }
 
         for (int i = 0; i < _random.Length; i++)
         {
-            if (slot == MemoryAffixSlot.Random && i == index)
+            if (i == index)
             {
                 continue;
             }
@@ -285,35 +292,69 @@ public sealed class MemoryState
         return null;
     }
 
-    /// <summary>指定词缀是否已被当前追忆其他固有 / 随机槽位选用（同类型不可重复）。</summary>
+    /// <summary>指定词缀是否已被当前追忆同一词条位类别的其他槽位选用（固有之间 / 随机之间各自互斥，固有与随机可相同）。</summary>
     public bool IsAffixSelectedElsewhere(MemoryAffixDefinition? definition, MemoryAffixSlot slot, int index)
         => FindAffixOccupiedSlotLabel(definition, slot, index) is not null;
 
-    /// <summary>装配 / 清空一条固有词条（<paramref name="index"/> 为 0 或 1；传 <c>null</c> 清空）。同类型词缀不可与其他固有 / 随机槽位重复。</summary>
+    /// <summary>按当前稀有度上限钳制档位下标（基础词条按稀有度取值，不在此处理）。</summary>
+    private int ClampTierIndex(MemoryAffixDefinition definition, int tierIndex)
+        => definition.Slot == MemoryAffixSlot.Base
+            ? Math.Clamp(tierIndex, 0, definition.TierCount - 1)
+            : definition.ClampTierIndexForRarity(tierIndex, Rarity);
+
+    /// <summary>稀有度变化后把已装配的固有 / 随机词条档位钳制到新稀有度允许的范围（保留 roll 品质比例）。</summary>
+    private void ClampTieredAffixes()
+    {
+        for (int i = 0; i < _inherent.Length; i++)
+        {
+            if (_inherent[i] is { } affix)
+            {
+                int clamped = ClampTierIndex(affix.Definition, affix.TierIndex);
+                if (clamped != affix.TierIndex)
+                {
+                    _inherent[i] = affix.With(clamped);
+                }
+            }
+        }
+
+        for (int i = 0; i < _random.Length; i++)
+        {
+            if (_random[i] is { } affix)
+            {
+                int clamped = ClampTierIndex(affix.Definition, affix.TierIndex);
+                if (clamped != affix.TierIndex)
+                {
+                    _random[i] = affix.With(clamped);
+                }
+            }
+        }
+    }
+
+    /// <summary>装配 / 清空一条固有词条（<paramref name="index"/> 为 0 或 1；传 <c>null</c> 清空）。2 条固有词缀之间不可重复同类型；与随机词缀互不影响。</summary>
     public void SetInherent(int index, MemoryAffixDefinition? definition, int tierIndex = 0, double ratio = MemoryAffixRef.DefaultRatio)
     {
         int target = ValidateIndex(index, MemoryRules.InherentAffixCount);
-        MemoryAffixRef? candidate = CreateRef(definition, MemoryAffixSlot.Inherent, tierIndex, ratio);
+        MemoryAffixRef? candidate = CreateRef(definition, MemoryAffixSlot.Inherent, definition is null ? tierIndex : ClampTierIndex(definition, tierIndex), ratio);
         string? occupied = FindAffixOccupiedSlotLabel(candidate?.Definition, MemoryAffixSlot.Inherent, target);
         if (occupied is not null)
         {
             throw new InvalidOperationException(
-                $"追忆的 2 条固有词缀与 2 条随机词缀不可出现两条相同类型词缀：「{definition!.Name}」已选于{occupied}。");
+                $"追忆的 2 条固有词缀不可出现两条相同类型词缀：「{definition!.Name}」已选于{occupied}。");
         }
 
         _inherent[target] = candidate;
     }
 
-    /// <summary>装配 / 清空一条随机词条（<paramref name="index"/> 为 0 或 1；传 <c>null</c> 清空）。同类型词缀不可与其他固有 / 随机槽位重复。</summary>
+    /// <summary>装配 / 清空一条随机词条（<paramref name="index"/> 为 0 或 1；传 <c>null</c> 清空）。2 条随机词缀之间不可重复同类型；与固有词缀互不影响（可与固有选择相同词条）。</summary>
     public void SetRandom(int index, MemoryAffixDefinition? definition, int tierIndex = 0, double ratio = MemoryAffixRef.DefaultRatio)
     {
         int target = ValidateIndex(index, MemoryRules.RandomAffixCount);
-        MemoryAffixRef? candidate = CreateRef(definition, MemoryAffixSlot.Random, tierIndex, ratio);
+        MemoryAffixRef? candidate = CreateRef(definition, MemoryAffixSlot.Random, definition is null ? tierIndex : ClampTierIndex(definition, tierIndex), ratio);
         string? occupied = FindAffixOccupiedSlotLabel(candidate?.Definition, MemoryAffixSlot.Random, target);
         if (occupied is not null)
         {
             throw new InvalidOperationException(
-                $"追忆的 2 条固有词缀与 2 条随机词缀不可出现两条相同类型词缀：「{definition!.Name}」已选于{occupied}。");
+                $"追忆的 2 条随机词缀不可出现两条相同类型词缀：「{definition!.Name}」已选于{occupied}。");
         }
 
         _random[target] = candidate;
@@ -354,6 +395,7 @@ public sealed class MemoryState
 
     /// <summary>
     /// 按词条位与序号设置已装配固有（或随机）词缀的 T 档位下标（0 = 最好档，如 T1；越界自动钳制），
+    /// 并按当前稀有度上限钳制（稀有最高 T2、卓越最高 T1、至臻最高 T0），
     /// 保持当前 roll 品质比例不变并更新数值与文本；未装配词缀或基础词条（档位随稀有度）时忽略。
     /// </summary>
     public void SetAffixTier(MemoryAffixSlot slot, int index, int tierIndex)
@@ -366,7 +408,7 @@ public sealed class MemoryState
                 int inherentIndex = ValidateIndex(index, MemoryRules.InherentAffixCount);
                 if (_inherent[inherentIndex] is { } inherent)
                 {
-                    _inherent[inherentIndex] = inherent.With(tierIndex);
+                    _inherent[inherentIndex] = inherent.With(ClampTierIndex(inherent.Definition, tierIndex));
                 }
 
                 break;
@@ -374,7 +416,7 @@ public sealed class MemoryState
                 int randomIndex = ValidateIndex(index, MemoryRules.RandomAffixCount);
                 if (_random[randomIndex] is { } random)
                 {
-                    _random[randomIndex] = random.With(tierIndex);
+                    _random[randomIndex] = random.With(ClampTierIndex(random.Definition, tierIndex));
                 }
 
                 break;

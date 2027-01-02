@@ -406,7 +406,7 @@ public class MemoryTests
     {
         var loadout = new MemoryLoadout();
 
-        // 本源的追忆：稀有 30 级 + 基础力量（稀有档 70）+ 固有暴击伤害 T1（42）+ 固有英雄特性等级（+2）+ 随机攻击暴击值 T2（60）
+        // 本源的追忆：稀有 30 级 + 基础力量（稀有档 70）+ 固有暴击伤害 T2（26，稀有最高 T2）+ 固有英雄特性等级（+2）+ 随机攻击暴击值 T2（60）
         MemoryState origin = loadout.Origin;
         origin.SetRarity(MemoryRarity.Rare);
         origin.SetBaseAffix(Affix(Origin, MemoryAffixSlot.Base, "力量"));
@@ -433,7 +433,7 @@ public class MemoryTests
         Assert.Equal(14, summary.LifeIncreasedPercent, 6);
         Assert.Equal(62, summary.AttackSpeedIncreasedPercent, 6); // 基础攻击速度 44% + 随机「攻击与施法速度」18%
         Assert.Equal(18, summary.CastSpeedIncreasedPercent, 6);
-        Assert.Equal(42, summary.CritDamageFlatPercent, 6);
+        Assert.Equal(26, summary.CritDamageFlatPercent, 6);
         Assert.Equal(60, summary.AttackCritValueIncreasedPercent, 6);
         Assert.Equal(3, summary.EquippedMemories);
         Assert.Equal(4, summary.TraitLevelFromMemoryLevel); // 30 级 +1、40 级 +1、50 级 +2
@@ -544,11 +544,11 @@ public class MemoryTests
         Assert.Equal(370, result.Damage.AttributePoints, 6);
         Assert.Equal(2.85, result.Damage.AttributeMultiplier, 6);
 
-        // 暴击值 = 500 × (1 + 60%) = 800 → 暴击率 8%；暴击伤害 = 150 + 42 = 192% → 1.92
+        // 暴击值 = 500 × (1 + 60%) = 800 → 暴击率 8%；暴击伤害 = 150 + 26 = 176% → 1.76（稀有最高 T2）
         Assert.Equal(800, result.Damage.FinalCritValue, 6);
         Assert.Equal(0.08, result.Damage.CritChance, 6);
-        Assert.Equal(1.92, result.Damage.CritDamageMultiplier, 6);
-        Assert.Equal(1.0 + 0.08 * 0.92, result.Damage.CritExpectedMultiplier, 6);
+        Assert.Equal(1.76, result.Damage.CritDamageMultiplier, 6);
+        Assert.Equal(1.0 + 0.08 * 0.76, result.Damage.CritExpectedMultiplier, 6);
 
         // 攻速 = 1.0 × (1 + 44% + 18%) = 1.62 → 间隔 1 / 1.62
         Assert.Equal(1.62, result.Damage.Speed, 6);
@@ -586,7 +586,7 @@ public class MemoryTests
         state.Memories.Progress.SetBaseAffix(Affix(Progress, MemoryAffixSlot.Base, "攻击速度"));
         state.Memories.Progress.SetRandom(0, Affix(Progress, MemoryAffixSlot.Random, "攻击与施法速度"), 0);
 
-        // 本源：随机法术暴击值 T1（+80%）生效、随机攻击暴击值 T0（+104%）对法术不生效
+        // 本源：稀有最高 T2 → 随机法术暴击值请求 T1 被钳制为 T2（+60%）生效、随机攻击暴击值请求 T0 被钳制为 T2（+60%）对法术不生效
         state.Memories.Origin.SetRarity(MemoryRarity.Rare);
         state.Memories.Origin.SetRandom(0, Affix(Origin, MemoryAffixSlot.Random, "法术暴击值"), 1);
         state.Memories.Origin.SetRandom(1, Affix(Origin, MemoryAffixSlot.Random, "攻击暴击值"), 0);
@@ -594,8 +594,8 @@ public class MemoryTests
         DamageResult damage = DamageCalculator.Calculate(state);
 
         Assert.Equal(1.18, damage.Speed, 6);            // 仅 +18% 施法速度
-        Assert.Equal(900, damage.FinalCritValue, 6);    // 500 × (1 + 80%)
-        Assert.Equal(0.09, damage.CritChance, 6);
+        Assert.Equal(800, damage.FinalCritValue, 6);    // 500 × (1 + 60%)
+        Assert.Equal(0.08, damage.CritChance, 6);
     }
 
     [Fact]
@@ -695,7 +695,7 @@ public class MemoryTests
             CritDamagePercent = 150,
         };
 
-        // 本源：随机持续伤害 T0（+68%）生效；随机攻击暴击值 / 暴击伤害不参与持续点伤
+        // 本源：稀有最高 T2 → 随机持续伤害请求 T0 被钳制为 T2（+42%）生效；随机攻击暴击值 / 暴击伤害不参与持续点伤
         state.Memories.Origin.SetRarity(MemoryRarity.Rare);
         state.Memories.Origin.SetRandom(0, Affix(Origin, MemoryAffixSlot.Random, "持续伤害"), 0);
         state.Memories.Origin.SetRandom(1, Affix(Origin, MemoryAffixSlot.Random, "攻击暴击值"), 0);
@@ -703,8 +703,8 @@ public class MemoryTests
 
         DamageResult damage = DamageCalculator.Calculate(state);
 
-        Assert.Equal(1.68, damage.IncreasedMultiplier, 6);
-        Assert.Equal(168, damage.ExpectedDps, 6);
+        Assert.Equal(1.42, damage.IncreasedMultiplier, 6);
+        Assert.Equal(142, damage.ExpectedDps, 6);
         Assert.Equal(0, damage.Speed, 6);
         Assert.Equal(1.0, damage.CritDamageMultiplier, 6);
         Assert.Equal(1.0, damage.CritExpectedMultiplier, 6);
@@ -799,17 +799,16 @@ public class MemoryTests
         Assert.Equal(2, state.TraitLevelForMemory(MemoryKind.Progress));
     }
 
-    // ---------- 2 固有 + 2 随机同类型互斥 ----------
+    // ---------- 2 固有之间 / 2 随机之间各自同类型互斥；固有与随机互不影响 ----------
 
     [Fact]
-    public void InherentAndRandomAffixes_CannotRepeatSameType()
+    public void InherentAndRandomAffixes_ExcludeSameTypeWithinCategory_ButAllowSameAcrossCategories()
     {
         var memory = new MemoryState(MemoryKind.Origin);
         MemoryAffixDefinition iceDamage = Affix(Origin, MemoryAffixSlot.Random, "冰冷伤害");
         MemoryAffixDefinition fireDamage = Affix(Origin, MemoryAffixSlot.Random, "火焰伤害");
         MemoryAffixDefinition inherentSkillArea = Affix(Origin, MemoryAffixSlot.Inherent, "技能范围");
         MemoryAffixDefinition randomSkillArea = Affix(Origin, MemoryAffixSlot.Random, "技能范围");
-        MemoryAffixDefinition inherentDamage = Affix(Origin, MemoryAffixSlot.Inherent, "伤害");
 
         // 随机 1 出现「冰冷伤害」后，随机 2 不能再选同类型（同名词缀）
         memory.SetRandom(0, iceDamage);
@@ -822,27 +821,45 @@ public class MemoryTests
         memory.SetRandom(1, fireDamage);
         Assert.Equal(fireDamage, memory.RandomAffixes[1]?.Definition);
 
-        // 固有 1 选「技能范围」后，随机槽（跨池同名同属性键）与固有 2 均不可再选同类型
+        // 固有 1 选「技能范围」后，固有 2 不可再选同类型；但随机槽可以选择与固有相同的「技能范围」
         memory.SetInherent(0, inherentSkillArea);
-        Assert.Equal("固有 1", memory.FindAffixOccupiedSlotLabel(randomSkillArea, MemoryAffixSlot.Random, 0));
-        Assert.Throws<InvalidOperationException>(() => memory.SetRandom(0, randomSkillArea));
+        Assert.Equal("固有 1", memory.FindAffixOccupiedSlotLabel(inherentSkillArea, MemoryAffixSlot.Inherent, 1));
         Assert.Throws<InvalidOperationException>(() => memory.SetInherent(1, inherentSkillArea));
-        Assert.Equal(iceDamage, memory.RandomAffixes[0]?.Definition);
+        Assert.Null(memory.FindAffixOccupiedSlotLabel(randomSkillArea, MemoryAffixSlot.Random, 0));
+        Assert.False(memory.IsAffixSelectedElsewhere(randomSkillArea, MemoryAffixSlot.Random, 0));
+        memory.SetRandom(0, randomSkillArea);
+        Assert.Equal(randomSkillArea, memory.RandomAffixes[0]?.Definition);
+        Assert.Equal(inherentSkillArea, memory.InherentAffixes[0]?.Definition);
+
+        // 反向：清空固有 0 后，随机 0 仍有「技能范围」，固有槽仍可选同类型的「技能范围」
+        memory.SetInherent(0, null);
+        Assert.Null(memory.FindAffixOccupiedSlotLabel(inherentSkillArea, MemoryAffixSlot.Inherent, 0));
+        Assert.False(memory.IsAffixSelectedElsewhere(inherentSkillArea, MemoryAffixSlot.Inherent, 0));
+        memory.SetInherent(0, inherentSkillArea);
+        Assert.Equal(inherentSkillArea, memory.InherentAffixes[0]?.Definition);
+        Assert.Equal(randomSkillArea, memory.RandomAffixes[0]?.Definition);
+
+        // 同类内部仍互斥：随机 1 不可再选「技能范围」，固有 1 不可再选「技能范围」
+        Assert.Equal("随机 1", memory.FindAffixOccupiedSlotLabel(randomSkillArea, MemoryAffixSlot.Random, 1));
+        Assert.Equal("固有 1", memory.FindAffixOccupiedSlotLabel(inherentSkillArea, MemoryAffixSlot.Inherent, 1));
 
         // 同槽位重选 / 换档不受自身占用限制
         memory.SetInherent(0, inherentSkillArea, 1);
         Assert.Equal(1, memory.InherentAffixes[0]?.TierIndex);
 
         // 清空占用槽后同类型可重新选入
-        memory.SetInherent(0, null);
+        memory.SetRandom(0, null);
+        Assert.Null(memory.FindAffixOccupiedSlotLabel(randomSkillArea, MemoryAffixSlot.Random, 0));
         memory.SetRandom(0, randomSkillArea);
         Assert.Equal(randomSkillArea, memory.RandomAffixes[0]?.Definition);
 
-        // 基础词条不参与 2 固有 + 2 随机互斥（基础属性池与随机 / 固有池存在同名属性）
+        // 基础词条不参与互斥（基础属性池与随机 / 固有池存在同名属性）
         memory.SetBaseAffix(Affix(Origin, MemoryAffixSlot.Base, "召唤物伤害"));
         Assert.Null(memory.FindAffixOccupiedSlotLabel(Affix(Origin, MemoryAffixSlot.Base, "召唤物伤害"), MemoryAffixSlot.Base, 0));
-        memory.SetInherent(1, inherentDamage);
-        Assert.Equal(inherentDamage, memory.InherentAffixes[1]?.Definition);
+        memory.SetInherent(1, Affix(Origin, MemoryAffixSlot.Inherent, "伤害"));
+        Assert.Equal("伤害", memory.InherentAffixes[1]?.Definition.Name);
+        memory.SetRandom(0, Affix(Origin, MemoryAffixSlot.Random, "召唤物伤害"));
+        Assert.Equal("召唤物伤害", memory.RandomAffixes[0]?.Definition.Name);
     }
 
     [Fact]
@@ -859,5 +876,23 @@ public class MemoryTests
 
         Assert.Equal("冰冷伤害", target.Memories.Origin.RandomAffixes[0]?.Definition.Name);
         Assert.Null(target.Memories.Origin.RandomAffixes[1]);
+    }
+
+    [Fact]
+    public void BuildDataTransfer_Import_KeepsInherentAndRandomOfSameType()
+    {
+        // 固有与随机互不影响：导出再导入后，固有 1「技能范围」与随机 1「技能范围」都应保留
+        var source = new BuildState();
+        source.Memories.Origin.SetInherent(0, Affix(Origin, MemoryAffixSlot.Inherent, "技能范围"));
+        source.Memories.Origin.SetRandom(0, Affix(Origin, MemoryAffixSlot.Random, "技能范围"));
+
+        string json = BuildDataTransfer.Serialize(source);
+        var target = new BuildState();
+        BuildDataTransfer.ImportJson(target, json);
+
+        Assert.Equal("技能范围", target.Memories.Origin.InherentAffixes[0]?.Definition.Name);
+        Assert.Equal("技能范围", target.Memories.Origin.RandomAffixes[0]?.Definition.Name);
+        Assert.Equal(MemoryAffixSlot.Inherent, target.Memories.Origin.InherentAffixes[0]?.Definition.Slot);
+        Assert.Equal(MemoryAffixSlot.Random, target.Memories.Origin.RandomAffixes[0]?.Definition.Slot);
     }
 }
