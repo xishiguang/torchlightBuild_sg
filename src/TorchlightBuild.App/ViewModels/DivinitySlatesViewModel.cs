@@ -22,7 +22,6 @@ public sealed class DivinitySlatesViewModel : ObservableObject
         public string Icon { get; init; } = string.Empty;
         public bool IconIsNether { get; init; }
         public ImageSource? IconSource { get; init; }
-        public string Glyph { get; init; } = string.Empty;
         public string CategoryId { get; init; } = string.Empty;
         public DivinitySlateShape Shape { get; init; } = null!;
         public IReadOnlyList<string> EffectLines { get; init; } = Array.Empty<string>();
@@ -51,6 +50,7 @@ public sealed class DivinitySlatesViewModel : ObservableObject
     private SelectedSlateInfo? _selectedInfo;
 
     private IReadOnlyList<DivinityBoardCellViewModel> _boardCells = Array.Empty<DivinityBoardCellViewModel>();
+    private IReadOnlyList<DivinityBoardIconViewModel> _boardIcons = Array.Empty<DivinityBoardIconViewModel>();
     private IReadOnlyList<DivinityBoardCellViewModel> _dragPreviewCells = Array.Empty<DivinityBoardCellViewModel>();
     private DivinityPlacedSlate? _dragPlacement;
     private int _dragOriginalRow;
@@ -233,6 +233,10 @@ public sealed class DivinitySlatesViewModel : ObservableObject
     };
 
     public IReadOnlyList<DivinityBoardCellViewModel> BoardCells => _boardCells;
+
+    /// <summary>已放置石板的图标（tlidb 物品卡样式：只显示图标，不再显示文字字样）。</summary>
+    public IReadOnlyList<DivinityBoardIconViewModel> BoardIcons => _boardIcons;
+
 
     /// <summary>拖动已放置石板时的 6×6 预览格（不改变实际棋盘，松手时才提交 / 退回）。</summary>
     public IReadOnlyList<DivinityBoardCellViewModel> DragPreviewCells => _dragPreviewCells;
@@ -716,7 +720,6 @@ public sealed class DivinitySlatesViewModel : ObservableObject
                         Subtitle = $"{type.Attribute} · {shape.Name}",
                         Icon = icon,
                         IconSource = AssetImages.DivinitySlateIcon(icon),
-                        Glyph = GlyphForNonLegendary(type.Id),
                         CategoryId = type.Id,
                         Shape = shape,
                         EffectLines = lines,
@@ -738,7 +741,6 @@ public sealed class DivinitySlatesViewModel : ObservableObject
                         Subtitle = $"{slate.ShapeName} · 当前 {shape.CellCount} 格",
                         Icon = slate.Icon,
                         IconSource = AssetImages.DivinitySlateIcon(slate.Icon),
-                        Glyph = "传",
                         CategoryId = "legendary",
                         Shape = shape,
                         EffectLines = slate.Effects,
@@ -778,7 +780,6 @@ public sealed class DivinitySlatesViewModel : ObservableObject
                         Icon = nether?.Icon ?? summary.Icon,
                         IconIsNether = true,
                         IconSource = AssetImages.DivinityIcon(nether?.Icon ?? summary.Icon),
-                        Glyph = GlyphForNether(summary.Id),
                         CategoryId = summary.Id,
                         Shape = shape,
                         EffectLines = lines,
@@ -926,10 +927,8 @@ public sealed class DivinitySlatesViewModel : ObservableObject
         bool valid)
     {
         var targetSet = new HashSet<DivinityBoardCell>(targetCells);
-        Brush background = DivinitySlatePalette.BackgroundBrush(placement.Kind, placement.CategoryId);
+        Brush background = valid ? DivinitySlatePalette.PreviewValidBackground : DivinitySlatePalette.PreviewInvalidBackground;
         Brush border = valid ? DivinitySlatePalette.SelectedBorder : DivinitySlatePalette.InvalidPreviewBorder;
-        Brush glyph = DivinitySlatePalette.GlyphBrush(placement.Kind, placement.CategoryId);
-        string glyphText = GlyphForPlacement(placement);
 
         var cells = new List<DivinityBoardCellViewModel>(36);
         for (int row = 0; row < 6; row++)
@@ -943,10 +942,8 @@ public sealed class DivinitySlatesViewModel : ObservableObject
                     row,
                     column,
                     preview,
-                    background,
+                    preview ? background : System.Windows.Media.Brushes.Transparent,
                     border,
-                    glyph,
-                    preview ? glyphText : string.Empty,
                     string.Empty,
                     static (_, _) => { },
                     borderThickness,
@@ -1836,6 +1833,24 @@ public sealed class DivinitySlatesViewModel : ObservableObject
             || (_isActionModalOpen && _actionPlacement?.CategoryId == NetherKingDivinityTypeIds.Judgment)
             || (_isAffixEditorOpen && _editingPlacement?.CategoryId == NetherKingDivinityTypeIds.Judgment);
 
+        // 每块石板预先算好：最上一行 / 最左列（用于连续渐变与底部 / 左下角），以及图标位置（叠层单独绘制）。
+        var blockInfo = new Dictionary<string, (int MinRow, int MinColumn, int MaxRow, int MaxColumn)>(StringComparer.Ordinal);
+        var icons = new List<DivinityBoardIconViewModel>(Board.Placements.Count);
+        foreach (DivinityPlacedSlate placed in Board.Placements)
+        {
+            int minRow = placed.Cells.Min(c => c.Row);
+            int minColumn = placed.Cells.Min(c => c.Column);
+            int maxRow = placed.Cells.Max(c => c.Row);
+            int maxColumn = placed.Cells.Max(c => c.Column);
+            blockInfo[placed.InstanceId] = (minRow, minColumn, maxRow, maxColumn);
+
+            if (ActionPlacementIcon(placed) is { } icon)
+            {
+                (double left, double top) = ComputeSlateIconPosition(placed, minRow, minColumn, maxRow, maxColumn);
+                icons.Add(new DivinityBoardIconViewModel(left, top, icon));
+            }
+        }
+
         var cells = new List<DivinityBoardCellViewModel>(36);
         for (int row = 0; row < 6; row++)
         {
@@ -1847,8 +1862,7 @@ public sealed class DivinitySlatesViewModel : ObservableObject
                         row, column, false,
                         DivinitySlatePalette.EmptyBackground,
                         DivinitySlatePalette.EmptyBorder,
-                        DivinitySlatePalette.EmptyGlyph,
-                        string.Empty, string.Empty, OnBoardCellClicked));
+                        string.Empty, OnBoardCellClicked));
                     continue;
                 }
 
@@ -1860,38 +1874,122 @@ public sealed class DivinitySlatesViewModel : ObservableObject
                         row, column, true,
                         DivinitySlatePalette.EmptyBackground,
                         isJudgmentMark ? DivinitySlatePalette.JudgmentMarkerBorder : DivinitySlatePalette.EmptyBorder,
-                        DivinitySlatePalette.EmptyGlyph,
-                        string.Empty,
                         isJudgmentMark ? "审判候选位置（四选三中的一个标记格）" : "黑色格子：可放置神格石板",
                         OnBoardCellClicked));
                     continue;
                 }
 
+                // 已放置石板：tlidb 物品卡样式（连续渐变底 + 右上 / 左下圆角 + 底部品质色条 + 中心格图标），不再显示文字字样。
                 bool selected = placement.InstanceId == selectedPlacementId;
                 string placementId = placement.InstanceId;
-                (Thickness border, Thickness margin, CornerRadius corners) = ConnectedCellMetrics(
+                (int minRow, int minColumn, int maxRow, int maxColumn) = blockInfo[placementId];
+                int blockRows = maxRow - minRow + 1;
+                (Thickness border, Thickness margin, CornerRadius corners) = CardCellMetrics(
                     (r, c) => Board.GetPlacementAt(r, c)?.InstanceId == placementId, row, column,
                     selected ? 2.0 : 1.2);
+                bool isBlockBottom = row == maxRow;
+                bool isBlockLeft = column == minColumn;
+                CornerRadius barCorners = isBlockBottom && isBlockLeft ? new CornerRadius(0, 0, 0, 12) : new CornerRadius(0);
                 cells.Add(new DivinityBoardCellViewModel(
                     row, column, true,
-                    DivinitySlatePalette.BackgroundBrush(placement.Kind, placement.CategoryId),
+                    DivinitySlatePalette.CardCellBackground(placement.Kind, row - minRow, blockRows),
                     selected
                         ? DivinitySlatePalette.SelectedBorder
-                        : DivinitySlatePalette.BorderBrush(placement.Kind, placement.CategoryId),
-                    DivinitySlatePalette.GlyphBrush(placement.Kind, placement.CategoryId),
-                    GlyphForPlacement(placement),
+                        : DivinitySlatePalette.CardBorder(placement.Kind),
                     $"{placement.DisplayName}\n{placement.Shape.Name} · 点击编辑词条 / 移除",
                     OnBoardCellClicked,
                     border,
                     margin,
-                    corners));
+                    corners,
+                    DivinitySlatePalette.CardBar(placement.Kind),
+                    isBlockBottom,
+                    barCorners));
             }
         }
 
         _boardCells = cells;
+        _boardIcons = icons;
         OnPropertyChanged(nameof(BoardCells));
+        OnPropertyChanged(nameof(BoardIcons));
         OnPropertyChanged(nameof(BoardSummaryText));
         RefreshAffixSummary();
+    }
+
+    /// <summary>棋盘石板图标尺寸（与 tlidb 物品卡比例一致的 7:10）。</summary>
+    private const double SlateIconWidth = 56;
+
+    private const double SlateIconHeight = 80;
+
+    /// <summary>
+    /// 计算石板图标位置：优先整块居中（图标矩形完全落在石板占用格内，如 O / T / Z 型），
+    /// 否则退回到离石板质心最近的占用格中心（如 L 型与审判的分散格）。
+    /// </summary>
+    private static (double Left, double Top) ComputeSlateIconPosition(
+        DivinityPlacedSlate placement, int minRow, int minColumn, int maxRow, int maxColumn)
+    {
+        const double cellSize = 88.0;
+        var occupied = new HashSet<DivinityBoardCell>(placement.Cells);
+
+        double centerX = (minColumn + (maxColumn - minColumn + 1) / 2.0) * cellSize;
+        double centerY = (minRow + (maxRow - minRow + 1) / 2.0) * cellSize;
+        double boxLeft = centerX - SlateIconWidth / 2.0;
+        double boxTop = centerY - SlateIconHeight / 2.0;
+
+        bool fitsInShape = true;
+        int firstRow = Math.Max(0, (int)Math.Floor(boxTop / cellSize));
+        int lastRow = Math.Min(5, (int)Math.Floor((boxTop + SlateIconHeight - 0.01) / cellSize));
+        int firstColumn = Math.Max(0, (int)Math.Floor(boxLeft / cellSize));
+        int lastColumn = Math.Min(5, (int)Math.Floor((boxLeft + SlateIconWidth - 0.01) / cellSize));
+        for (int r = firstRow; r <= lastRow && fitsInShape; r++)
+        {
+            for (int c = firstColumn; c <= lastColumn; c++)
+            {
+                double overlapWidth = Math.Min(boxLeft + SlateIconWidth, (c + 1) * cellSize) - Math.Max(boxLeft, c * cellSize);
+                double overlapHeight = Math.Min(boxTop + SlateIconHeight, (r + 1) * cellSize) - Math.Max(boxTop, r * cellSize);
+                if (overlapWidth > 0.01 && overlapHeight > 0.01 && !occupied.Contains(new DivinityBoardCell(r, c)))
+                {
+                    fitsInShape = false;
+                    break;
+                }
+            }
+        }
+
+        if (fitsInShape)
+        {
+            return (boxLeft, boxTop);
+        }
+
+        double centroidRow = placement.Cells.Average(c => c.Row + 0.5);
+        double centroidColumn = placement.Cells.Average(c => c.Column + 0.5);
+        DivinityBoardCell emblem = placement.Cells
+            .OrderBy(c => (c.Row + 0.5 - centroidRow) * (c.Row + 0.5 - centroidRow) + (c.Column + 0.5 - centroidColumn) * (c.Column + 0.5 - centroidColumn))
+            .ThenBy(c => c.Row)
+            .ThenBy(c => c.Column)
+            .First();
+        return (
+            (emblem.Column + 0.5) * cellSize - SlateIconWidth / 2.0,
+            (emblem.Row + 0.5) * cellSize - SlateIconHeight / 2.0);
+    }
+
+    /// <summary>
+    /// tlidb 物品卡样式的棋盘格连接外观：与同一块石板相邻的一侧不画边框、不留缝、内角去圆角；
+    /// 外缘仅右上角、左下角保留 12 圆角（与 tlidb 物品图标一致），左上 / 右下保持直角。
+    /// </summary>
+    private static (Thickness Border, Thickness Margin, CornerRadius Corners) CardCellMetrics(
+        Func<int, int, bool> sameSlateAt, int row, int column, double thickness)
+    {
+        bool up = sameSlateAt(row - 1, column);
+        bool down = sameSlateAt(row + 1, column);
+        bool left = sameSlateAt(row, column - 1);
+        bool right = sameSlateAt(row, column + 1);
+        const double gap = 2.5;
+        const double radius = 12;
+
+        var border = new Thickness(left ? 0 : thickness, up ? 0 : thickness, right ? 0 : thickness, down ? 0 : thickness);
+        var margin = new Thickness(left ? 0 : gap, up ? 0 : gap, right ? 0 : gap, down ? 0 : gap);
+        // CornerRadius(左上, 右上, 右下, 左下)：仅右上 / 左下保留圆角。
+        var corners = new CornerRadius(0, up || right ? 0 : radius, 0, down || left ? 0 : radius);
+        return (border, margin, corners);
     }
 
     private static int GetJudgmentMissingIndex(string shapeId)
@@ -1902,32 +2000,6 @@ public sealed class DivinitySlatesViewModel : ObservableObject
             "judgment_missing_lower_right" => 3,
             _ => DivinityNetherSlateShapes.DefaultJudgmentShapeIndex,
         };
-
-    private static string GlyphForNonLegendary(string categoryId) => categoryId switch
-    {
-        "hunting" => "狩",
-        "deception" => "欺",
-        "knowledge" => "知",
-        "war" => "征",
-        "machines" => "机",
-        "might" => "巨",
-        _ => "石",
-    };
-
-    private static string GlyphForNether(string typeId) => typeId switch
-    {
-        NetherKingDivinityTypeIds.Judgment => "审",
-        NetherKingDivinityTypeIds.Contamination => "侵",
-        NetherKingDivinityTypeIds.Banishment => "放",
-        _ => "冥",
-    };
-
-    private static string GlyphForPlacement(DivinityPlacedSlate placement) => placement.Kind switch
-    {
-        DivinitySlateKind.Legendary => "传",
-        DivinitySlateKind.NetherKing => GlyphForNether(placement.CategoryId),
-        _ => GlyphForNonLegendary(placement.CategoryId),
-    };
 
     private static ImageSource? ActionPlacementIcon(DivinityPlacedSlate placement)
         => placement.Kind == DivinitySlateKind.NetherKing
