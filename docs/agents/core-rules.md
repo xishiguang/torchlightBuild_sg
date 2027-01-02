@@ -718,3 +718,5 @@
 
 - `RecoveryCalculator.CollectRegainInterval` 解析「额外 -N% 生命返还间隔 / 护盾返还间隔 / 返还间隔」，多条之间**按叠乘结算**：`间隔 = 0.5 × Π(1 + 额外% ÷ 100)`（下限由 `GameConstants.RegainIntervalMinSeconds` 保护）。例如「额外 -16%」与「额外 -50%」叠乘为 `0.5 × 0.84 × 0.5 = 0.21 秒`，等效 `-58%`，**不是**百分点加算的 `-66%`（后者会算出 0.17 秒）。「先古憎恶」同步到生命返还间隔的额外加成同样按叠乘。
 - 明细贡献必须标为 `StatAffixContributionKind.Extra`（不是 `Percent`），使 `AffixContributionDetailViewModel.FromStatAffix` 设 `IsMultiplicativeValue = true`；`DetailContributionGroupViewModel` 对全为百分比的额外加成组显示叠乘等效百分比 `-58%`，并在 `SummaryHint` 中列出 `0.84 × 0.5 = ×0.42` 的叠乘过程；普通百分比仍按百分点相加。
+- **「先古憎恶」同步的护盾返还间隔减益属于「生命返还间隔」子类来源**：`CustomLabel` 仍为「生命返还间隔」，与其他生命返还间隔条目同组一起叠乘（不另起「先古憎恶·生命返还间隔」分组），明细 `Text` 加「先古憎恶（护盾返还间隔同步至生命返还间隔）：」前缀标明来源；上限 -65% 由 `ResolveInterval` 控制。
+- **「生命通道」核心天赋（24 点，用户口径 2027-01-02）**：「生命返还量翻倍」作用于**最终返还的生命值 ×2**（`lifeRegainPerSecond` 末尾乘 `lifeChannelFactor = 2`），**不是**把「生命返还」属性数值翻倍，因此不受「生命返还」属性 30% 封顶限制（先封顶 30%，再对最终返还量 ×2，等效 60%）。「生命返还仅在生命小于 50% 时生效」由 `RecoveryCalculator.Calculate` 的 `isLifeOrShieldAtLeastHalf` 参数控制（配置页勾选「生命或护盾≥50%」时不生效）。明细中作为独立项 `生命通道 · 最终返还量×2`（`StatAffixContributionKind.Extra`, `+100%` / `×2`）列示，并在 `PercentSubText` / `FormulaHint` 中注明「× 生命通道 2」。

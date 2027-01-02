@@ -88,7 +88,7 @@ public class CoreTalentTests
     }
 
     [Fact]
-    public void LifeChannel_DoublesLifeRegain_AndCapsAt30Percent()
+    public void LifeChannel_DoublesFinalRegainedLife_NotCappedBy30Percent()
     {
         BuildAffixList baseList = ListOf("+10% 生命返还");
         BuildAffixList talent = Talent("生命通道", "生命返还量翻倍\n生命返还仅在生命小于 50% 时生效");
@@ -97,14 +97,26 @@ public class CoreTalentTests
         var with = RecoveryCalculator.Calculate(withTalent, 1000, 500, 500);
         double baseRegain = without.LifeRegenPerSecond.ResultValue;
         double doubled = with.LifeRegenPerSecond.ResultValue;
-        // 返还部分 10% → 20%，每秒回复差额 = 10% × 1000 × 80% ÷ 0.5 = 160
+        // 返还部分 10% × 2，每秒回复差额 = 10% × 1000 × 80% ÷ 0.5 = 160
         Assert.Equal(160, doubled - baseRegain, 4);
 
+        // 用户口径：翻倍作用于最终返还生命值，不受「生命返还」属性 30% 封顶限制；
+        // 30% 封顶后仍 ×2 → 等效 60% 返还量（0.30 × 1000 × 80% ÷ 0.5 × 2 = 960）
         BuildAffixList capList = ListOf("+30% 生命返还");
         BuildAffixList capTalent = Talent("生命通道", "生命返还量翻倍\n生命返还仅在生命小于 50% 时生效");
         var capped = BuildAffixList.Empty with { Groups = capList.Groups.Concat(capTalent.Groups).ToArray() };
         var cappedResult = RecoveryCalculator.Calculate(capped, 1000, 500, 500);
         Assert.Contains("30%", cappedResult.LifeRegenPerSecond.PercentSubText);
+        Assert.Contains("× 生命通道 2", cappedResult.LifeRegenPerSecond.PercentSubText);
+        Assert.Equal(960, cappedResult.LifeRegenPerSecond.ResultValue, 4);
+        Assert.Single(cappedResult.LifeRegenPerSecond.Contributions,
+            c => c.CustomLabel == "生命通道 · 最终返还量×2");
+
+        // 配置页勾选「生命或护盾≥50%」时不满足「仅在生命小于 50% 时生效」，不翻倍
+        var halfLife = RecoveryCalculator.Calculate(capped, 1000, 500, 500, isLifeOrShieldAtLeastHalf: true);
+        Assert.Equal(480, halfLife.LifeRegenPerSecond.ResultValue, 4);
+        Assert.DoesNotContain(halfLife.LifeRegenPerSecond.Contributions,
+            c => c.CustomLabel == "生命通道 · 最终返还量×2");
     }
 
     [Fact]

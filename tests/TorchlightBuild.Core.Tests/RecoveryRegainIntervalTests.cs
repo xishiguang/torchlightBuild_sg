@@ -1,4 +1,5 @@
 using TorchlightBuild.Core.Calculation;
+using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Items;
 using Xunit;
 
@@ -37,6 +38,37 @@ public class RecoveryRegainIntervalTests
         Assert.Equal(0.42, factor, 6);
         Assert.Equal(-58.0, (factor - 1.0) * 100.0, 6);
         Assert.Contains("叠乘", life.FormulaHint);
+    }
+
+    [Fact]
+    public void AncientHatred_ConvertedInterval_BelongsToLifeRegainIntervalGroup()
+    {
+        // 「先古憎恶」把护盾返还间隔的额外 -8% 同步到生命返还间隔：属于「生命返还间隔」子类，
+        // 与 -16% / -50% 一起叠乘（0.84 × 0.5 × 0.92 = 0.3864 → 间隔 0.1932 秒，等效 -61.36%），
+        // 不另起「先古憎恶·生命返还间隔」分组。
+        var group = new BuildAffixGroup("天赋", "天赋板 3 · 德鲁伊", "德鲁伊", "", "#C478F2", new[]
+        {
+            new BuildAffixLine("传奇中型天赋", "1/1 点", "额外 -16% 返还间隔", "额外 -16% 返还间隔", false),
+            new BuildAffixLine("核心天赋", "24 门槛", "额外 -50% 返还间隔", "额外 -50% 返还间隔", false),
+            new BuildAffixLine("先古憎恶", "", "额外 -8% 护盾返还间隔", "额外 -8% 护盾返还间隔", false),
+        });
+        var list = new BuildAffixList(new[] { group }, Array.Empty<BuildAffixTab>(), 1, 1, 0);
+        HeroTraitSnapshot ancientHatred = new("", Array.Empty<ActiveHeroTrait>(), 0, false, 0)
+        {
+            HeroId = "Seething_Silhouette",
+            SelectedRevivalAffixId = SeethingSilhouetteTraitCalculator.AncientHatredId,
+        };
+
+        RecoveryCalculationResult result = RecoveryCalculator.Calculate(list, 2099.31, 0, 0, heroTraits: ancientHatred);
+        var intervalContribs = result.LifeRegenPerSecond.Contributions
+            .Where(c => c.CustomLabel == "生命返还间隔").ToList();
+
+        Assert.Equal(3, intervalContribs.Count);
+        Assert.All(intervalContribs, c => Assert.Equal(StatAffixContributionKind.Extra, c.Kind));
+        Assert.Contains(intervalContribs, c => c.Text.Contains("先古憎恶", StringComparison.Ordinal));
+        Assert.DoesNotContain(result.LifeRegenPerSecond.Contributions,
+            c => c.CustomLabel == "先古憎恶·生命返还间隔");
+        Assert.Equal(0.5 * 0.84 * 0.5 * 0.92, result.LifeRegainIntervalSeconds, 6);
     }
 
     private static double ExtractDouble(string text)

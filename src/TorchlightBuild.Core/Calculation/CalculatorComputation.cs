@@ -661,7 +661,8 @@ public static class CalculatorComputation
             isSpellBurstCharging: input.IsSpellBurstCharging,
             isMoving: input.IsMoving,
             recentCoreSkillCast: input.RecentCoreSkillCast,
-            statuses: statusConfig);
+            statuses: statusConfig,
+            isLifeOrShieldAtLeastHalf: input.IsLifeOrShieldAtLeastHalf);
 
         // 负面状态免疫 / 百分比避免（计算页「免疫」分组 12 行）：仅展示，不参与生存与秒伤计算。
         // 「每有 1% 有效腐蚀抗性 → +1% 几率避免元素异常状态」使用当前有效腐蚀抗性折算。
