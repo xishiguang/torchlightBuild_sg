@@ -18,7 +18,9 @@ public sealed record EffectiveSupport(
     bool IsGranted = false,
     string? SourceText = null,
     int Tier = 0,
-    IReadOnlyList<double>? RollRatios = null)
+    IReadOnlyList<double>? RollRatios = null,
+    string? SourceLabel = null,
+    string? SourceBadgeText = null)
 {
     /// <summary>夹到 [0, 1] 的覆盖率。</summary>
     public double EffectiveCoverage => Math.Clamp(Coverage, 0.0, 1.0);
@@ -32,8 +34,15 @@ public sealed record EffectiveSupport(
             ? $"Lv.{Level} · 轮换 {Math.Round(EffectiveCoverage * 100, MidpointRounding.AwayFromZero).ToString("0", System.Globalization.CultureInfo.InvariantCulture)}% 覆盖率"
             : $"Lv.{Level}";
 
-    /// <summary>明细来源名称：技能页辅助为「辅助 · XX」，词缀授予为「词缀授予 · XX」。</summary>
-    public string DisplayTitle => IsGranted ? $"词缀授予 · {Support.Name}" : $"辅助 · {Support.Name}";
+    /// <summary>明细来源名称：有自定义来源标签时用之；否则技能页辅助为「辅助 · XX」，词缀授予为「词缀授予 · XX」。</summary>
+    public string DisplayTitle => !string.IsNullOrWhiteSpace(SourceLabel)
+        ? $"{SourceLabel} · {Support.Name}"
+        : IsGranted ? $"词缀授予 · {Support.Name}" : $"辅助 · {Support.Name}";
+
+    /// <summary>明细来源徽标：有自定义徽标时用之；否则按是否授予显示「词缀授予」/「辅助」。</summary>
+    public string SourceBadge => !string.IsNullOrWhiteSpace(SourceBadgeText)
+        ? SourceBadgeText
+        : IsGranted ? "词缀授予" : "辅助";
 }
 
 /// <summary>

@@ -799,5 +799,15 @@ dotnet run --project src/TorchlightBuild.App
 - **用户口径**：「实现枪1特性的特殊辅助技能槽，一种只能放普通辅助，另一种还可以放投射物技能的崇高/华贵辅助（都只能放可以辅助某一个投射物技能的辅助）。点击对应的特性时显示插槽，像技能页一样可以选择辅助技能，只是可选择的技能库不同」；纠偏「配置位置放到英雄特性配置界面中，不用放在英雄特性界面」。
 - **Core 规则**：新增 `RangerSpecialAmmoSupportRules`（`HeroId = Ranger_of_Glory`；600011「弹药专家」2 个仅普通辅助槽、600032「有备无患」1 个允许投射物专属华贵 / 崇高辅助槽；两类槽均要求辅助能辅助库内至少一个带「投射物」标签的主动技能，`SkillSupportRules.CanSupport` 判定；`CandidatesFor` 生成专属候选库）。`SkillLoadout` 新增 3 槽存储与 `Get/SetRangerAmmoSupport`、等级 / Tier / roll、跨槽去重与清空校验；`BuildDataTransfer.SkillLoadoutSnapshot.RangerAmmoSupports` 支持 BD 存档往返（非法槽位 / 重复 / 不符跳过并警告）。
 - **UI**：`Themes/SupportPickerStyles.xaml` 提取技能页共享弹窗样式到全局资源字典（`App.xaml` 合并，`SkillView.xaml` 去重）；`CalculatorView.xaml`「英雄特性配置」卡片内按 600011 / 600032 激活状态分别显示两组槽位行；`RangerAmmoSlotViewModel` 展示当前辅助名称与 `Lv.N` / `Lv.N · T{N}` 徽标；`RangerAmmoSupportPickerViewModel` + `RangerAmmoSupportPickerOverlay.xaml` 复用技能页同款搜索 / 标签 / 卡片 / 清空 / 专属辅助 Lv.1~5 + T 阶 + roll 配置弹窗，候选库改用 `CandidatesFor(slot)`；顶层绑定 `IsOpen` / `HasHintText` 与 VM 一致。
-- **边界**：特殊弹药槽内辅助技能效果按 `docs/agents/core-rules.md` 既有口径沿用现有辅助体系，不在枪1 英雄特性算法中重复展开；本轮只提供配置与存档往返。
 - **测试与验证**：新增 `RangerSpecialAmmoSupportRulesTests` 3 项（候选库过滤、槽位类型限制、去重与等级/Tier/roll 复位）；Release 编译 0 警告 0 错误，全量 **1857 项**测试通过；单文件 exe 已发布并启动客户端。
+
+## 80. 2027-01-02 枪1 特殊弹药加入计算的期望模型
+
+- **用户口径**：「选择的特殊弹药要加入计算，计算方式为：1. 弹药槽一共为 6 个，弹药槽为空时禁用投射物技能，装填时每次装填一颗弹药；2. 装填间隔小于等于攻击间隔时即可一直持续攻击，否则每次弹药为空时都需要等待装填完成后才能攻击；3. 魔术射击期间装填间隔为 1 帧，即 1/30 秒；4. 顺序装填的意思是，每次装填的特殊弹药按照配置的顺序循环；5. 每次攻击消耗一颗弹药，魔术射击期间消耗三颗，如果消耗了特殊弹药则获得对应辅助技能的加成（需要辅助能匹配上技能），以及消耗特殊弹药时获得的加成，如果消耗的是普通弹药则无加成；6. 计算伤害时取期望值」。
+- **Core 模型 `RangerSpecialAmmoModel.Evaluate`**：
+  - `AttackIntervalSeconds = 1 / speed`；整匣装填 `0.6 ÷ (1 + 1.5 × 速度加成)`，每颗装填间隔 = 整匣装填 ÷ 6；魔术射击期间每颗装填间隔固定 `1/30` 秒（`MagicShotReloadIntervalSeconds`）。
+  - 持续射击判定：普通射击 `1 × 装填间隔 ≤ 攻击间隔`；魔术射击 `每发弹药消耗 × (1/30) ≤ 攻击间隔`（「倾泻」每发消耗整匣 6 枚）。不满足时循环为「打空弹匣的射击时长 + 整匣装填时长」，得 `FireFractionOutside` / `FireFractionInside` 与最终 `FireUptime`。
+  - 顺序装填循环仅包含「特性已解锁 + 槽位已装辅助」的槽位，按槽号 0 → 1 → 2 循环；每枚弹药落入某槽的概率 = `特殊弹药装填几率 ÷ 参与循环槽数`；`SkillSupportRules.CanSupport(所选技能, 槽位辅助)` 为匹配门禁，不匹配则覆盖为 0。
+  - 每次攻击期望生效次数 = `每槽概率 × (普通射击 1 枚 / 魔术射击 3 枚 / 倾泻整匣 6 枚，按普通与魔术射击时间占比加权)`；`ToEffectiveSupports()` 把覆盖 >1 拆成若干覆盖率 1 的条目 + 一个小数条目，使额外乘区按每枚叠乘、普通增伤按覆盖率线性累加，来源标签 `特殊弹药 · N 号槽`、徽标「特殊弹药」。
+- **接线**：`EffectiveSupport` 新增 `SourceLabel` / `SourceBadgeText` / `DisplayTitle` / `SourceBadge`，`AdditionalStatCalculator` 与 `SupportDamageResolver` 使用 `SourceBadge` 显示来源；`CalculatorComputationInput.RangerAmmoSupports` 传入 3 槽快照，在有效辅助解析前追加 `ammoEffective` 并重算 `resolvedSupportLevels`，`RangerOfGloryCalculator.Calculate` 接收 `ammoModel` 输出逐槽期望明细；`CalculatorViewModel` 枪1 tooltip 与 `docs/agents/core-rules.md` 7.13 同步。
+- **测试与验证**：新增 `RangerSpecialAmmoModelTests` 5 项（装填间隔与 `≤` 临界、魔术射击 1/30 秒与 3 枚消耗、顺序循环与匹配门禁、覆盖 >1 拆分、主 DPS 与枪1行纳入特殊弹药辅助）；Release 编译 0 警告 0 错误，全量 **1901 项**测试通过。

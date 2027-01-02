@@ -1480,3 +1480,10 @@
 - **DPS 注入**：`multistrikeHitFactor = multistrike.DamageMultiplier`（哨卫恒为 1），`multistrikeFrequencyFactor = 1.0`；`DpsResult.FrequencyPerSecond = DpsResult.Speed`，公式提示不再出现「连续攻击频率倍率」。
 - **配套修正**：`SeethingSpiritCalculator.BuildRows` 补齐 `CalcAffixStatRow.SeethingSpiritAttackSpeed`（愠怒之灵攻速）；英雄独立算法启用时核心「基础每秒击中伤害」改名「本体基础秒伤」并注明未计入英雄特性专属倍率；`CharacterView.xaml` 的 `LevelBoxStyle` 改为 `Height=28`、`Padding=4,0`、`VerticalContentAlignment=Center` 并去掉各输入框 `Height=26` 覆盖，根治怒气 / 角色等级 / 怒影三个参数框数字裁剪；神格 / 天赋 / 词缀库矮搜索框同步归零垂直内边距。
 - **验证**：Release 编译 0 警告 0 错误，全量 **1854 项**测试通过；详见 `AGENTS.md` 第 78 节。
+
+## 107. 枪1 特殊弹药加入计算的期望模型（2027-01-02）
+
+- **用户口径**：弹匣 6 发、空匣禁用投射物技能、每次装填 1 颗；装填间隔 `≤` 攻击间隔时可一直持续攻击，否则打空后等整匣装填完成；魔术射击期间装填间隔 1 帧 = 1/30 秒；顺序装填按已配置槽位顺序循环；每次攻击消耗 1 枚、魔术射击期间 3 枚（倾泻为整匣 6 枚），消耗特殊弹药才获得对应辅助加成（须匹配当前技能）与「消耗特殊弹药时」特性加成；伤害取期望值。
+- **期望模型 `Core/Calculation/RangerSpecialAmmoModel.cs`**：`Evaluate` 计算普通 / 魔术射击的持续射击判定、射击覆盖率、魔术射击期望覆盖率、每发特殊弹药期望，并输出 `SlotExpectations`；循环槽仅含已解锁且已装辅助的槽位，按槽号 0→1→2 循环，每枚命中某槽概率 = 特殊弹药装填几率 ÷ 循环槽数，匹配门禁由 `SkillSupportRules.CanSupport` 判定；每次攻击期望生效次数 = 每槽概率 × 加权每发弹药消耗。`ToEffectiveSupports()` 将覆盖 >1 拆为覆盖率 1 的多条 + 小数条目，使额外乘区逐枚叠乘、普通增伤线性累加。
+- **有效辅助来源**：`EffectiveSupport` 增加 `SourceLabel` / `SourceBadgeText` / `DisplayTitle` / `SourceBadge`，`AdditionalStatCalculator` 与 `SupportDamageResolver` 显示「特殊弹药」来源徽标；`CalculatorComputation` 在解析有效辅助前追加特殊弹药辅助并重算支持等级，`RangerOfGloryCalculator.Calculate` 接收模型输出逐槽期望明细；`CalculatorViewModel` 枪1 Tooltip 与 `docs/agents/core-rules.md` 7.13 同步。
+- **验证**：新增 `RangerSpecialAmmoModelTests` 5 项，Release 编译 0 警告 0 错误，全量 **1901 项**测试通过；详见 `AGENTS.md` 第 80 节。

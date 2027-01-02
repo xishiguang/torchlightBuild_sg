@@ -503,9 +503,9 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         _rangerStats.Add(LinkedStat(DetailStatKind.RangerDamageMultiplier, "枪1·特性倍率", "#F5BE55", "弹药基础额外伤害、45/75 特殊弹药额外伤害、60 倾泻每枚特殊弹药额外伤害、皇家军火库与有效射击覆盖率的乘积"));
         _rangerStats.Add(LinkedStat(DetailStatKind.RangerSpecialAmmoChance, "特殊弹药装填几率", "#58D6A4", "45 级 +30%、Lv.5 人造月亮 +20%、裂风扳机按攻击 / 施法速度加成的 15~31% 折算；上限 100%"));
         _rangerStats.Add(LinkedStat(DetailStatKind.RangerMagicShotUptime, "魔术射击覆盖率", "#58D6A4", "45 级消耗特殊弹药 50% 触发，间隔 8 秒，持续 4 秒（Lv.5 人造月亮 +20%）；永不停歇每枚特殊弹药延长"));
-        _rangerStats.Add(LinkedStat(DetailStatKind.RangerReloadTime, "装填时间", "#58C6FF", "基础 0.6 秒 ÷（1 + 攻击 / 施法速度加成 × 150%）；魔术射击期间装填立即完成"));
-        _rangerStats.Add(LinkedStat(DetailStatKind.RangerFireUptime, "有效射击覆盖率", "#7C8CFF", "普通射击装填停顿 + 魔术射击期间 100% 射击"));
-        _rangerStats.Add(LinkedStat(DetailStatKind.RangerSpecialAmmoPerShot, "每发特殊弹药期望", "#E8A33D", "普通射击 1 枚弹药/次、魔术射击 3 枚/次（倾泻时全部弹匣 6 枚），按特殊弹药装填几率折算"));
+        _rangerStats.Add(LinkedStat(DetailStatKind.RangerReloadTime, "装填时间", "#58C6FF", "整匣 0.6 秒 ÷（1 + 攻击 / 施法速度加成 × 150%）；每次装填 1 颗，魔术射击期间每颗 1/30 秒（1 帧）"));
+        _rangerStats.Add(LinkedStat(DetailStatKind.RangerFireUptime, "有效射击覆盖率", "#7C8CFF", "装填间隔 ≤ 攻击间隔（魔术射击按每发 3 枚消耗折算）时可一直持续攻击，否则弹匣打空后须等整匣装填完成"));
+        _rangerStats.Add(LinkedStat(DetailStatKind.RangerSpecialAmmoPerShot, "每发特殊弹药期望", "#E8A33D", "普通射击 1 枚弹药/次、魔术射击 3 枚/次（倾泻时全部弹匣 6 枚）；特殊弹药按已配置槽位顺序循环，其辅助加成按期望覆盖计入计算"));
         _rangerStats.Add(LinkedStat(DetailStatKind.RangerRevival, "追忆复苏·皇家军火库", "#F5BE55", "每激活一个华贵辅助 +50% 投射物速度（上限 150%），每激活一个崇高辅助额外 +10% 投射物伤害（上限 30%）"));
         _lethalFlashStats.Add(LinkedStat(DetailStatKind.LethalFlashFinalDps, "枪2·最终秒伤", "#F27A4A", "枪2最终秒伤：本体基础秒伤 × 特性倍率 × 自动装填循环有效射击覆盖率"));
         _lethalFlashStats.Add(LinkedStat(DetailStatKind.LethalFlashDamageMultiplier, "枪2·特性倍率", "#F5BE55", "消耗弹药、掠影弹匣、衔尾恶蛇 / 绝境迫近、掷地无声 / 向影而生、潜入夜色与 Lv5 散射的乘区"));
@@ -1407,6 +1407,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 WarcryEnemyCount: _state.WarcryEnemyCount,
                 SupportTiers: supportTiers,
                 SupportRolls: supportRolls,
+                RangerAmmoSupports: RangerSpecialAmmoSupportSnapshot.Capture(_state.Skills),
                 LostLifePercent: _state.LostLifePercent);
 
             // 3. 后台线程执行纯函数计算（不触碰 BuildState / Loadout 等可变对象），UI 线程保持响应

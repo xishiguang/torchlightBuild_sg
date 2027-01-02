@@ -163,7 +163,7 @@ public static class SupportDamageResolver
                     if (tierLine.Length == 0) continue;
                     StatAffixContribution MakeTierContribution(StatAffixContributionKind kind, double value, string? customLabel = null)
                         => new(
-                            "技能", entry.DisplayTitle, "辅助", "辅助效果",
+                            "技能", entry.DisplayTitle, entry.SourceBadge, "辅助效果",
                             tierBadge,
                             support.Name, tierLine, kind, value * coverage, 1, customLabel);
                     bool tierHandled = support.IsNobleSupport

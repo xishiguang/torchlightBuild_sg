@@ -116,4 +116,56 @@ public static class RangerSpecialAmmoSupportRules
         => slot == SpecialAllowedSlotIndex
             ? "可放普通辅助或投射物专属华贵 / 崇高辅助；均须能辅助某一个投射物技能。需激活「有备无患」后生效。"
             : "仅可放普通辅助，且须能辅助某一个投射物技能。需激活「弹药专家」后生效。";
+
+    /// <summary>按已激活的英雄特性返回可用的特殊弹药槽序号（0、1 来自弹药专家，2 来自有备无患）。</summary>
+    public static IReadOnlyList<int> ActiveSlotIndices(HeroTraitSnapshot? traits)
+    {
+        var slots = new List<int>(TotalSlotCount);
+        if (IsTraitActive(traits, NormalSlotsTraitId))
+        {
+            for (int slot = 0; slot < NormalSlotCount; slot++)
+            {
+                slots.Add(slot);
+            }
+        }
+
+        if (IsTraitActive(traits, SpecialAllowedTraitId))
+        {
+            slots.Add(SpecialAllowedSlotIndex);
+        }
+
+        return slots;
+    }
+}
+
+/// <summary>枪1 特殊弹药槽的不可变快照（供后台计算线程使用，不持有可变 Loadout）。</summary>
+public sealed record RangerSpecialAmmoSupportSnapshot(
+    string? SkillId,
+    int Level,
+    int Tier = 0,
+    IReadOnlyList<double>? Rolls = null)
+{
+    /// <summary>从技能装配中采集 3 个特殊弹药槽的当前配置。</summary>
+    public static IReadOnlyList<RangerSpecialAmmoSupportSnapshot?> Capture(SkillLoadout skills)
+    {
+        ArgumentNullException.ThrowIfNull(skills);
+        var result = new RangerSpecialAmmoSupportSnapshot?[RangerSpecialAmmoSupportRules.TotalSlotCount];
+        for (int slot = 0; slot < result.Length; slot++)
+        {
+            string? id = skills.GetRangerAmmoSupport(slot);
+            if (id is null)
+            {
+                continue;
+            }
+
+            IReadOnlyList<double> rolls = skills.GetRangerAmmoSupportRolls(slot);
+            result[slot] = new RangerSpecialAmmoSupportSnapshot(
+                id,
+                skills.GetRangerAmmoSupportLevel(slot),
+                skills.GetRangerAmmoSupportTier(slot),
+                rolls.Count > 0 ? rolls.ToArray() : null);
+        }
+
+        return result;
+    }
 }

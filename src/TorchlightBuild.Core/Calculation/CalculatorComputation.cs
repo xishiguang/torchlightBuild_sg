@@ -78,6 +78,8 @@ public sealed record CalculatorComputationInput(
     int ActiveCurseSkillCount = 0,
     IReadOnlyDictionary<string, int>? SupportTiers = null,
     IReadOnlyDictionary<string, IReadOnlyList<double>>? SupportRolls = null,
+    // 枪1 特殊弹药辅助槽快照（顺序装填并按期望覆盖率加入有效辅助计算）。
+    IReadOnlyList<RangerSpecialAmmoSupportSnapshot?>? RangerAmmoSupports = null,
     // LostLifePercent：已损失生命百分比（0~100，默认 50），按未封印生命的该比例折算生命返还。
     double LostLifePercent = GameConstants.DefaultLostLifePercent);
 
@@ -253,6 +255,33 @@ public static class CalculatorComputation
                 input.SupportTiers, input.SupportRolls);
         }
         IReadOnlyList<(Skill Support, int Level)> resolvedSupportLevels = EffectiveSupportResolver.ToSupportLevels(effectiveSupports);
+
+        // 枪1 特殊弹药辅助槽（2027-01-02）：按弹匣 / 装填 / 魔术射击 / 顺序装填期望模型折算各槽覆盖率，
+        // 作为有效辅助纳入全链路计算（期望值）。先以基础属性行估算攻速以定装填间隔，再与英雄特性明细共用同一模型。
+        RangerSpecialAmmoModel? rangerAmmoModel = null;
+        if (input.HeroTraits?.IsRangerOfGlory == true
+            && RangerOfGloryTraitCalculator.IsProjectileSkill(input.SelectedSkill)
+            && input.RangerAmmoSupports is { Count: > 0 } ammoSupports
+            && ammoSupports.Any(s => s is not null))
+        {
+            IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> preStats = AffixStatCalculator.Calculate(
+                list, input.Strength, input.Intelligence, input.Dexterity, input.SelectedSkill, selectedSkillLevel,
+                blessings, input.Weapon, traitEffects, skillInnate: skillInnate);
+            bool preIsAttackSkill = OutputRowVisibility.IsAttackSkill(input.SelectedSkill!);
+            StatAffixResult speedRow = preStats[preIsAttackSkill ? CalcAffixStatRow.AttackSpeed : CalcAffixStatRow.CastsPerSecond];
+            double preSpeed = Math.Max(0, speedRow.ResultValue);
+            double preSpeedBase = double.TryParse(speedRow.BaseValueText, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsedBase)
+                ? parsedBase : 0;
+            double preSpeedBonusFraction = preSpeedBase > 1e-9 ? preSpeed / preSpeedBase - 1.0 : 0;
+            rangerAmmoModel = RangerSpecialAmmoModel.Evaluate(
+                input.HeroTraits, ammoSupports, input.SelectedSkill, preSpeed, preSpeedBonusFraction);
+            IReadOnlyList<EffectiveSupport> ammoEffective = rangerAmmoModel.ToEffectiveSupports();
+            if (ammoEffective.Count > 0)
+            {
+                effectiveSupports = effectiveSupports.Concat(ammoEffective).ToList();
+                resolvedSupportLevels = EffectiveSupportResolver.ToSupportLevels(effectiveSupports);
+            }
+        }
 
         // 技能模式（2027-01-01 需求；2027-01-01 连携说明重算）：连携（平均 / 终结）、破击（普通 / 破击）、法术（普通 / 纠缠 / 迸发）。
         // 连携 / 破击决定基础点伤的等效倍率与技能普通增伤；法术模式决定是否视为纠缠 / 迸发。
@@ -962,7 +991,8 @@ public static class CalculatorComputation
 
         if (input.HeroTraits?.IsRangerOfGlory == true)
         {
-            ranger = RangerOfGloryCalculator.Calculate(input.HeroTraits, dps, input.SelectedSkill);
+            ranger = RangerOfGloryCalculator.Calculate(
+                input.HeroTraits, dps, input.SelectedSkill, input.RangerAmmoSupports, rangerAmmoModel);
             if (ranger.Rows.Count > 0)
             {
                 var mergedRanger = new Dictionary<CalcAffixStatRow, StatAffixResult>(combinedStats);

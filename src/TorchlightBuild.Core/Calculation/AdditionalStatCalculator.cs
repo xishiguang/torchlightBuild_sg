@@ -783,7 +783,7 @@ public static class AdditionalStatCalculator
                     result.Add(new StatAffixContribution(
                         SourceTab: "技能",
                         ItemTitle: entry.DisplayTitle,
-                        SourceBadge: entry.IsGranted ? "词缀授予" : "辅助",
+                        SourceBadge: entry.SourceBadge,
                         SlotLabel: "辅助效果",
                         TierBadge: entry.LevelBadge,
                         AffixName: "连携点",
@@ -898,7 +898,7 @@ public static class AdditionalStatCalculator
                     result.Add(new StatAffixContribution(
                         SourceTab: "技能",
                         ItemTitle: entry.DisplayTitle,
-                        SourceBadge: entry.IsGranted ? "词缀授予" : "辅助",
+                        SourceBadge: entry.SourceBadge,
                         SlotLabel: "辅助效果",
                         TierBadge: entry.LevelBadge,
                         AffixName: "连携终结技增幅",
