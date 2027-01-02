@@ -48,7 +48,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private SurvivalValueResult? _lastSurvivalValue;
     private DpsResult? _lastDps;
     private BurstSkillCalculationResult? _lastBurst;
-    private const string HitDamageGenericToolTip = "每次击中伤害 = 基础点伤 × 全部每击适配倍率（普通增伤、额外乘区、承伤系数、暴击期望、技能等级、幻影、冰结 / 麻痹、霰弹有效命中倍率、连续攻击伤害递增等），不含每秒频率与恶化秒伤；每秒击中伤害 = 每次击中伤害 × 每秒频率；未选择技能或召唤物模式显示 --";
+    private const string HitDamageGenericToolTip = "每次击中伤害 = 基础点伤 × 全部每击适配倍率（普通增伤、额外乘区、承伤系数、暴击期望、技能等级、幻影、冰结 / 麻痹、霰弹有效命中倍率、连续攻击综合倍率等），不含每秒频率与恶化秒伤；每秒击中伤害 = 每次击中伤害 × 每秒频率（连续攻击 +20% 攻速以普通提高计入「攻击速度加成」）；未选择技能或召唤物模式显示 --";
     private SeethingSpiritCalculationResult? _lastSeething;
     private RangerOfGloryCalculationResult? _lastRanger;
     private LethalFlashCalculationResult? _lastLethalFlash;
@@ -431,7 +431,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             DpsAccentHex,
             valueText: "--",
             isClickable: true,
-            toolTipText: "每秒击中伤害 = 每次击中伤害 × 每秒频率；每次击中伤害 = Σ 各元素 [ 基础点伤 ×（1 + 普通增伤% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 × 霰弹有效命中倍率 ]；每秒频率 = 速度（攻击 / 施法 / 迸发）× 连续攻击频率倍率；点击查看明细",
+            toolTipText: "每秒击中伤害 = 每次击中伤害 × 每秒频率；每次击中伤害 = Σ 各元素 [ 基础点伤 ×（1 + 普通增伤% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 × 霰弹有效命中倍率 × 连续攻击综合倍率 ]；每秒频率 = 速度（攻击 / 施法 / 迸发；连续攻击 +20% 攻速已计入攻击速度加成）；点击查看明细",
             onClick: () => OpenDetail(DetailStatKind.Dps));
         _dotDpsStat = LinkedStat(DetailStatKind.ContinuousDps, "持续伤害秒伤", "#E8C478",
             "持续伤害秒伤 = 持续点伤 × 伤害提升 × 额外伤害提升 × 收割系数 × 加剧额外增伤 ×（1 + 时空流逝·特性增伤）；仅「计算模式」选择持续时显示");
@@ -2741,7 +2741,10 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         _lastZealot = result.Zealot;
         _lastMultistrike = result.Multistrike;
         _lastWindStalker = result.WindStalker;
-        _dpsStat.SetName(result.Seething is not null || result.Ranger is { IsProjectileSkill: true } || result.LethalFlash is { IsProjectileSkill: true } || result.Zealot is { IsProjectileSkill: true } || result.WindStalker is { IsAttackSkill: true } ? "基础每秒击中伤害" : "每秒击中伤害");
+        bool hasHeroAlgorithm = result.Seething is not null || result.Ranger is { IsProjectileSkill: true }
+            || result.LethalFlash is { IsProjectileSkill: true } || result.Zealot is { IsProjectileSkill: true }
+            || result.WindStalker is { IsAttackSkill: true };
+        _dpsStat.SetName(hasHeroAlgorithm ? "本体基础秒伤" : "每秒击中伤害");
         _statResults = result.StatResults;
         HeroAlgorithmStats = BuildHeroAlgorithmStats();
         OnPropertyChanged(nameof(HeroAlgorithmTitle));
@@ -2899,7 +2902,12 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         string phantomNote = dps.Phantom is { IsPhantomSkill: true, HasAnyEffect: true } ph
             ? $" × 影袭幻影（{ph.DescribeShort()}）"
             : string.Empty;
-        _dpsStat.ToolTipText = $"每秒击中伤害 = 每次击中伤害 {FormatNumber(dps.HitDamage)} × 每秒频率 {dps.FrequencyPerSecond.ToString("0.###", CultureInfo.InvariantCulture)} 次/秒（{dps.SpeedKind} {FormatNumber(dps.Speed)} × 连续攻击频率倍率）；每次击中伤害 = Σ 各元素 [ 基础点伤 ×（1 + 普通增伤 {FormatSigned(dps.GenericIncreasePercent)}% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 ×{dps.CritExpectation.ToString("0.###", CultureInfo.InvariantCulture)} ]{shotNote}{frostbiteNote}{paralysisNote}{skillLevelNote}{phantomNote}（{dps.SkillName} · {kind}）；点击查看明细";
+        string heroBaseNote = _lastSeething is not null || _lastRanger is { IsProjectileSkill: true }
+            || _lastLethalFlash is { IsProjectileSkill: true } || _lastZealot is { IsProjectileSkill: true }
+            || _lastWindStalker is { IsAttackSkill: true }
+            ? "；本行为未计入英雄特性专属倍率的「本体基础秒伤」，右栏英雄算法行在此基础上叠加缴械 / 盛怒增伤 / 灵体复制等特性口径"
+            : string.Empty;
+        _dpsStat.ToolTipText = $"每秒击中伤害 = 每次击中伤害 {FormatNumber(dps.HitDamage)} × 每秒频率 {dps.FrequencyPerSecond.ToString("0.###", CultureInfo.InvariantCulture)} 次/秒（{dps.SpeedKind} {FormatNumber(dps.Speed)}；连续攻击不提供频率倍率，+20% 攻速已计入「攻击速度加成」）；每次击中伤害 = Σ 各元素 [ 基础点伤 ×（1 + 普通增伤 {FormatSigned(dps.GenericIncreasePercent)}% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 ×{dps.CritExpectation.ToString("0.###", CultureInfo.InvariantCulture)} ]{shotNote}{frostbiteNote}{paralysisNote}{skillLevelNote}{phantomNote}（{dps.SkillName} · {kind}）{heroBaseNote}；点击查看明细";
     }
 
     /// <summary>狂人1追忆复苏「英雄的多谋」装配后，爆裂专属输出行同步改名为「爆裂术」并更新口径提示。</summary>
@@ -3044,7 +3052,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         DetailResultLabel = "每秒击中伤害";
         DetailResultText = DpsCalculator.FormatDps(dps.TotalDps);
         // 公式只保留一行总式，具体加成看下方来源列表（2026-12-28 用户要求：公式简化、只写来源）
-        DetailFormulaHint = "公式：每秒击中伤害 = 每次击中伤害 × 每秒频率；每次击中伤害 = Σ 各元素 [ 基础点伤 ×（1 + 普通增伤% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 × 霰弹有效命中倍率 ]；每秒频率 = 速度 × 连续攻击频率倍率。";
+        DetailFormulaHint = "公式：每秒击中伤害 = 每次击中伤害 × 每秒频率；每次击中伤害 = Σ 各元素 [ 基础点伤 ×（1 + 普通增伤% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 × 霰弹有效命中倍率 × 连续攻击综合倍率 ]；每秒频率 = 速度（连续攻击 +20% 攻速已计入「攻击速度加成」，不提供频率倍率）。";
         DetailEmptyHint = dps.EmptyHint;
 
         string shotFactorText = dps.Shot is { UsesAllProjectiles: true }

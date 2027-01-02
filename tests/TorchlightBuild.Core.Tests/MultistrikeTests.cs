@@ -33,7 +33,8 @@ public class MultistrikeTests
         Assert.Equal(2.2, r.AverageAttacksPerUse, 6);
         Assert.Equal(20, r.AttackSpeedPercent, 6);
         Assert.Equal(1.27, r.AverageCountFactor, 6);
-        Assert.Equal(2.2 * 1.27 * 1.2, r.DamageMultiplier, 6);
+        // 连续攻击 +20% 攻速是普通提高（注入「每秒攻击速度」行），不再作为频率乘区
+        Assert.Equal(2.2 * 1.27, r.DamageMultiplier, 6);
     }
 
     [Fact]
@@ -54,6 +55,35 @@ public class MultistrikeTests
         Assert.Equal(1.15, r.AverageCountFactor, 6);
         Assert.Equal(0, r.AttackSpeedPercent, 6);
         Assert.Equal(1.4 * 1.15, r.DamageMultiplier, 6);
+    }
+
+    [Fact]
+    public void ContinuousAttackSpeed_IsInjectedAsNormalIncAttackSpeed_NotFrequencyMultiplier()
+    {
+        var weapon = new AttackWeaponSnapshot("测试武器", new[] { "100 - 100 物理伤害", "500 暴击值", "2 攻击速度" }, Array.Empty<WeaponAffixText>());
+        CalculatorComputationResult Compute(IReadOnlyList<(Skill Support, int Level)> supports)
+            => CalculatorComputation.Compute(new CalculatorComputationInput(
+                BuildAffixList.Empty, 95, 95, 100, 100, 100, FlameSlash.Id, 0, FlameSlash, 20, weapon,
+                SelectedSkillSupports: supports));
+
+        CalculatorComputationResult baseline = Compute(Array.Empty<(Skill, int)>());
+        CalculatorComputationResult boosted = Compute(new[] { (Support, 20) });
+
+        Assert.NotNull(baseline.Dps);
+        Assert.NotNull(boosted.Dps);
+        Assert.NotNull(boosted.Multistrike);
+
+        // 连续攻击 +20% 攻速以普通提高注入「每秒攻击速度」行，与攻击速度词缀同池加算
+        StatAffixResult speedRow = boosted.StatResults[CalcAffixStatRow.AttackSpeed];
+        Assert.Contains(speedRow.Contributions, c => c.AffixName == "连续攻击"
+            && c.Kind == StatAffixContributionKind.Percent && Math.Abs(c.TotalValue - 20) < 1e-6);
+        Assert.Equal(baseline.StatResults[CalcAffixStatRow.AttackSpeed].ResultValue * 1.2, speedRow.ResultValue, 6);
+        Assert.Equal(20, boosted.StatResults[CalcAffixStatRow.AttackSpeedBonus].ResultValue, 6);
+
+        // 连续攻击不提供频率倍率：每秒频率 = 攻速行速度本身
+        Assert.Equal(boosted.Dps.Speed, boosted.Dps.FrequencyPerSecond, 6);
+        Assert.Equal(baseline.Dps.HitDamage * boosted.Multistrike.DamageMultiplier, boosted.Dps.HitDamage, 4);
+        Assert.Equal(boosted.Dps.HitDamage * boosted.Dps.FrequencyPerSecond, boosted.Dps.TotalDps, 4);
     }
 
     [Fact]

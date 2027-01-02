@@ -704,6 +704,7 @@ public static class AffixStatCalculator
         MovementAffixEffects? movement = null,
         BlockStats? block = null,
         double swiftExtraSpeedPercent = 0,
+        double multistrikeAttackSpeedPercent = 0,
         bool isShieldNotFull = false,
         SkillInnateAffixResult? skillInnate = null,
         double comboPointTotal = 0,
@@ -860,6 +861,17 @@ public static class AffixStatCalculator
             {
                 taggedCooldownContribs.Add(swiftContribution with { CustomLabel = "迅捷·位移技能冷却回复速度" });
             }
+        }
+
+        // 连续攻击攻速（2027-01-02 口径修正）：连续攻击不提供频率倍率，默认 +20% 攻击速度（及词缀 / 技能自带的连续攻击攻速）
+        // 作为普通提高（inc）注入「每秒攻击速度」行，与「攻击速度」「攻击与施法速度」词缀同池加算。
+        if (multistrikeAttackSpeedPercent > 0)
+        {
+            var multistrikeSpeedContribution = new StatAffixContribution(
+                "技能", "连续攻击", "连续攻击", "辅助 / 词缀", string.Empty, "连续攻击",
+                $"连续攻击时，攻击速度提高 {Num(multistrikeAttackSpeedPercent)}%（普通提高，计入「攻击速度加成」；不提供频率倍率）",
+                StatAffixContributionKind.Percent, multistrikeAttackSpeedPercent, 1, CustomLabel: "连续攻击");
+            AddSyntheticContributions(synthetic, CalcAffixStatRow.AttackSpeed, new[] { multistrikeSpeedContribution });
         }
 
         // 「XX技能范围 / 幻影索敌范围」：按所选技能标签计入专用技能范围（幻影索敌范围视为影袭技能专用）。

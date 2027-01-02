@@ -29,7 +29,8 @@ public sealed record MultistrikeResult(
 /// 1) 连续攻击几率：超过 100% 每 100% 多一次额外攻击，不足 100% 按几率折算；平均每轮攻击次数 = 1 + 几率/100；
 /// 2) 最大连续攻击计数 = ceil(几率/100) + 1（含最大计数上限加成）；初始计数默认 1，按初始计数加成夹到最大计数；
 /// 3) 连续攻击伤害递增：第 N 次攻击享受 (N-1) 次递增；连续攻击伤害额外递增会乘算递增数值；
-/// 4) 连续攻击时默认 +20% 攻击速度；移动 / 使用其他技能会中断，猫1 追猎可防止计数中断；
+/// 4) 连续攻击时默认 +20% 攻击速度（普通提高，注入「每秒攻击速度」的攻击速度加成池；连续攻击本身不提供频率倍率）；
+///    移动 / 使用其他技能会中断，猫1 追猎可防止计数中断；
 /// 5) 自带辅助（如猫1 嬉戏的 10 级连续攻击辅助）与手动同名辅助不可并存，手动同名辅助无效（基础规则）。
 /// </summary>
 public static class MultistrikeCalculator
@@ -355,7 +356,7 @@ public static class MultistrikeCalculator
             result.DamageMultiplier,
             "连续攻击几率",
             $"{NumText(result.ChancePercent)}%",
-            "连续攻击几率 = 技能 / 辅助 / 词缀 / 特性提供几率之和；超过 100% 每 100% 多一次额外攻击，不足 100% 按几率折算；连续攻击时默认 +20% 攻击速度。",
+            "连续攻击几率 = 技能 / 辅助 / 词缀 / 特性提供几率之和；超过 100% 每 100% 多一次额外攻击，不足 100% 按几率折算；连续攻击时默认 +20% 攻击速度（普通提高，计入「攻击速度加成」，不提供频率倍率）。",
             "最大连续攻击计数",
             "ceil(几率/100) + 1 + 上限加成",
             $"{NumText(result.MaxCount)}",
@@ -364,7 +365,7 @@ public static class MultistrikeCalculator
             $"基础 {NumText(result.DamageIncrementPercent)}% / 额外 {NumText(result.ExtraIncrementPercent)}% → 有效 {NumText(result.EffectiveIncrementPercent)}%",
             "当前结果",
             $"平均伤害倍率 ×{NumText(result.AverageCountFactor)}；每轮平均 {NumText(result.AverageAttacksPerUse)} 次攻击；综合倍率 ×{NumText(result.DamageMultiplier)}",
-            "连续攻击综合倍率 = 平均每轮攻击次数 × 平均计数伤害倍率 ×（1 + 连续攻击攻速%）；默认连续攻击 +20% 攻击速度；持续资源不足 / 移动 / 使用其他技能会中断，猫1 追猎期间计数不中断。",
+            "连续攻击综合倍率 = 平均每轮攻击次数 × 平均计数伤害倍率（不提供频率倍率）；连续攻击默认 +20% 攻击速度作为普通提高计入「每秒攻击速度」行；持续资源不足 / 移动 / 使用其他技能会中断，猫1 追猎期间计数不中断。",
             "当前技能 / 辅助 / 词缀没有连续攻击几率。",
             result.Contributions);
     }
@@ -404,7 +405,9 @@ public static class MultistrikeCalculator
 
         double avgFactor = count > 0 ? sum / count : 1;
         double speed = chance > 0 ? 20 + attackSpeed : attackSpeed;
-        double damageMultiplier = averageAttacks * avgFactor * (1 + speed / 100.0);
+        // 连续攻击的 +20%（及额外连续攻击攻速）是普通攻击速度提高，已注入「每秒攻击速度」行；
+        // 这里只保留「平均每轮攻击次数 × 平均计数伤害倍率」，不再额外乘频率倍率，避免重复计算。
+        double damageMultiplier = averageAttacks * avgFactor;
         return new MultistrikeEvaluation(chance, maxCount, initial, averageAttacks, avgFactor, maxFactor, speed, damageMultiplier)
         {
             EffectiveIncrementPercent = effectiveIncrement,

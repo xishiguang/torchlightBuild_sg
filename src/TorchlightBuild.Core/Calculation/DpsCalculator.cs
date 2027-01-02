@@ -666,8 +666,8 @@ public static class DpsCalculator
                 hitSingle) { NormalFactor = el.FinalValue > 0 ? normalFlat / el.FinalValue : 1 });
         }
 
-        // 每次击中伤害合计 = Σ 各元素每次击中 × 连续攻击每击倍率（平均计数伤害倍率）× 技能自带重复命中次数。
-        // 每秒击中伤害 = 每次击中伤害 × 每秒频率（速度 × 连续攻击频率倍率：平均每轮攻击次数 ×（1 + 连续攻击攻速%））。
+        // 每次击中伤害合计 = Σ 各元素每次击中 × 连续攻击每击倍率（平均每轮攻击次数 × 平均计数伤害倍率）× 技能自带重复命中次数。
+        // 每秒击中伤害 = 每次击中伤害 × 每秒频率（速度；连续攻击 +20% 攻击速度以普通提高计入「每秒攻击速度」行，不提供频率倍率）。
         // 第七批（2027-01-01）：电火花「投射物每 0.25 秒打击一次 / 投射物持续 1.5 秒」等重复命中技能，
         // 按 floor(持续 ÷ 间隔) 折算的命中次数（SkillInnateEffect.RepeatingHitCount）乘入每次施放伤害。
         double innateRepeatHits = skillInnate is { HasAnyEffect: true } repeatInnate
@@ -766,7 +766,7 @@ public static class DpsCalculator
         string formulaHint = formulaBase
             + $" 当前：{selectedSkill.Name}（{kindText} · Lv.{Math.Max(1, skillLevel)}），{speedLabel} = {speedText} 次/秒"
             + (Math.Abs(multistrikeHitFactor - 1.0) > 1e-9 || Math.Abs(multistrikeFrequencyFactor - 1.0) > 1e-9
-                ? $"，连续攻击：每击倍率 ×{FormatNum(multistrikeHitFactor)}、频率倍率 ×{FormatNum(multistrikeFrequencyFactor)} → 每秒频率 {FormatNum(frequency)} 次/秒"
+                ? $"，连续攻击：每击倍率 ×{FormatNum(multistrikeHitFactor)}、频率倍率 ×{FormatNum(multistrikeFrequencyFactor)} → 每秒频率 {FormatNum(frequency)} 次/秒（连续攻击 +20% 攻速已计入「每秒攻击速度」行）"
                 : string.Empty)
             + $"，普通增伤 {FormatSigned(genericPct)}%，{critText}"
             + (spellBurstMode

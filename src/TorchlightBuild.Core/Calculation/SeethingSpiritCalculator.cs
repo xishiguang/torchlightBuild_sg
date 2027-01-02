@@ -183,7 +183,7 @@ public static class SeethingSpiritCalculator
 
         string itemTitle = $"英雄特性 · {snapshot.HeroName} · {snapshot.TraitName}";
         var rows = BuildRows(
-            values, snapshot, itemTitle, bodyDpsValue, playerDps, spiritDps, totalDps, spiritUptime,
+            values, snapshot, itemTitle, spiritEligible, bodyDpsValue, playerDps, spiritDps, totalDps, spiritUptime,
             spiritAttackSpeed, spiritCastRate, bodyAttackSpeed, doubleChance,
             spiritDamageMultiplier, spiritSpeedFactor, starfallProjectileFactor,
             playerMultiplier, playerDisarmed,
@@ -230,6 +230,7 @@ public static class SeethingSpiritCalculator
         SeethingSilhouetteValues values,
         HeroTraitSnapshot snapshot,
         string itemTitle,
+        bool spiritEligible,
         double bodyDps,
         double playerDps,
         double spiritDps,
@@ -263,7 +264,7 @@ public static class SeethingSpiritCalculator
         string playerText = playerDisarmed ? "0（缴械）" : DpsCalculator.FormatDps(playerDps);
         string totalText = DpsCalculator.FormatDps(totalDps);
         string uptimeText = Num(spiritUptime * 100.0) + "%";
-        string spiritSpeedText = Num(spiritAttackSpeed) + " 次/秒";
+        string spiritSpeedText = spiritEligible ? Num(spiritAttackSpeed) + " 次/秒" : "--";
         string rageText = $"获得 {Num(totalGain)} / 消耗 {Num(totalSpend)} / 净值 {Signed(netRage)} 每秒";
 
         var playerContribs = new List<StatAffixContribution>
@@ -380,6 +381,11 @@ public static class SeethingSpiritCalculator
                     : $"盛怒之下：持续 {Num(values.SpiritDurationSeconds)} 秒，由近战核心技能刷新；主技能攻速 {Num(bodyAttackSpeed)} 次/秒",
                 uptimeContribs,
                 "献身仪典覆盖率 = 100%（暴气期间）；盛怒之下覆盖率 = min(100%, 灵体持续时间 × 主技能攻击速度)。星坠荒原远程形态需要另有近战核心技能触发，当前按所选主技能攻速估算覆盖率。"),
+            [CalcAffixStatRow.SeethingSpiritAttackSpeed] = CreateRow(
+                CalcAffixStatRow.SeethingSpiritAttackSpeed, "愠怒之灵攻速", spiritSpeedText, spiritAttackSpeed,
+                "继承本体攻击速度", $"本体攻击速度 {Num(bodyAttackSpeed)} × 盛怒攻速系数 {Num(spiritSpeedFactor)}",
+                speedContribs,
+                "愠怒之灵完全继承玩家本体攻击速度；献身仪典无攻速惩罚，盛怒之下额外 -30% 灵体攻速；当前技能不可由灵体使用时显示 --。"),
             [CalcAffixStatRow.SeethingRageFlow] = CreateRow(
                 CalcAffixStatRow.SeethingRageFlow, "怒影怒气收支", rageText, netRage,
                 "怒气获得 / 消耗", $"获得 {Num(totalGain)}、消耗 {Num(totalSpend)}、净值 {Signed(netRage)} 每秒；最近 4 秒获得 {Num(snapshot.RecentRageGained)}",
