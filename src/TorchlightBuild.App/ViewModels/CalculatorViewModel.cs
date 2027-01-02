@@ -1600,7 +1600,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
 
             // 技能模式（法术 · 普通 / 纠缠 / 迸发）决定「法术迸发」「纠缠」菜单显隐
             UpdateOutputGroupVisibility();
-            if (IsDetailOpen && _openDetailKind is DetailStatKind.Dps)
+            if (IsDetailOpen)
             {
                 RefreshDetailContent();
             }
@@ -3374,6 +3374,29 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         SetDetailContributions(items, groupSummaryOverrides: summaryOverrides);
     }
 
+    /// <summary>打开 / 刷新明细前清空上一次弹窗的标题与数值，避免任何分支未命中时残留旧界面。</summary>
+    private void ResetDetailDisplay()
+    {
+        DetailTitle = "词缀影响明细";
+        DetailAccentBrush = ToBrush(DpsAccentHex);
+        DetailBaseLabel = "基础值合计";
+        DetailBaseValueText = "--";
+        DetailBaseFormulaText = string.Empty;
+        DetailFlatLabel = "基础值合计";
+        DetailFlatSubText = "所有固定值相加";
+        DetailFlatTotalText = "--";
+        DetailPercentLabel = "百分比合计";
+        DetailPercentSubText = "所有百分比相加";
+        DetailPercentTotalText = "--";
+        DetailResultLabel = "最终结果";
+        DetailResultText = "--";
+        DetailResultSubText = "四舍五入取整";
+        DetailFormulaHint = string.Empty;
+        DetailEmptyHint = "当前行暂无可展示的明细数据。";
+        DetailContributions = Array.Empty<AffixContributionDetailViewModel>();
+        DetailContributionGroups = Array.Empty<DetailContributionGroupViewModel>();
+    }
+
     private void RefreshDetailContent()
     {
         if (_openDetailKind != DetailStatKind.SurvivalValue && SurvivalEhpTiles.Count > 0)
@@ -3386,11 +3409,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             DpsElementRows = Array.Empty<DpsElementRowViewModel>();
         }
 
-        DetailFlatLabel = "基础值合计";
-        DetailFlatSubText = "所有固定值相加";
-        DetailPercentLabel = "百分比合计";
-        DetailPercentSubText = "所有百分比相加";
-        DetailResultSubText = "四舍五入取整";
+        ResetDetailDisplay();
 
         if (_openDetailKind == DetailStatKind.Dps)
         {
@@ -3494,6 +3513,12 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             {
                 ApplyResistanceDetail(res);
             }
+        }
+        else
+        {
+            DetailTitle = $"{_linkedStatVms[_openDetailKind].Name} · 词缀影响明细";
+            DetailAccentBrush = ToBrush(_linkedStatVms[_openDetailKind].AccentHexValue);
+            DetailResultText = _linkedStatVms[_openDetailKind].ValueText;
         }
     }
 
