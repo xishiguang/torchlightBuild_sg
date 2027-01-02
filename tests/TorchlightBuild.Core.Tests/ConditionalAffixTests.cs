@@ -78,9 +78,14 @@ public class ConditionalAffixTests
     {
         RecoveryCalculationResult lost = RecoveryCalculator.Calculate(
             ListOf("每秒回复 (12-15)% 已损生命和护盾"), 1000, 500, 1000);
-        // 15% × 80% × 1000 = 120；护盾行 = 20% × 1000 = 200 基础充能 + 120
-        Assert.Equal(120, lost.LifeRegenPerSecond.ResultValue, 6);
+        // 默认已损失生命 50%：15% × 50% × 1000 = 75；护盾行 = 20% × 1000 = 200 基础充能 + 15% × 80% × 1000 = 120
+        Assert.Equal(75, lost.LifeRegenPerSecond.ResultValue, 6);
         Assert.Equal(200 + 120, lost.ShieldRegenPerSecond.ResultValue, 6);
+
+        RecoveryCalculationResult lost80 = RecoveryCalculator.Calculate(
+            ListOf("每秒回复 (12-15)% 已损生命和护盾"), 1000, 500, 1000, lostLifePercent: 80);
+        Assert.Equal(120, lost80.LifeRegenPerSecond.ResultValue, 6);
+        Assert.Equal(200 + 120, lost80.ShieldRegenPerSecond.ResultValue, 6);
 
         RecoveryCalculationResult loss = RecoveryCalculator.Calculate(
             ListOf("每秒失去 50 点生命和 80 点护盾"), 1000, 500, 500);

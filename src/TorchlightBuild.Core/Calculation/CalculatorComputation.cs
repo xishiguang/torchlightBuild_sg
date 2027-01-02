@@ -75,7 +75,9 @@ public sealed record CalculatorComputationInput(
     int NearbyEnemyCount = 1,
     int WarcryEnemyCount = 5,
     int ActiveCurseSkillCount = 0,
-    IReadOnlyDictionary<string, int>? SupportTiers = null);
+    IReadOnlyDictionary<string, int>? SupportTiers = null,
+    // LostLifePercent：已损失生命百分比（0~100，默认 50），按未封印生命的该比例折算生命返还。
+    double LostLifePercent = GameConstants.DefaultLostLifePercent);
 
 /// <summary>「计算」页一轮全量计算的纯结果包（不含任何 WPF 对象，可安全跨线程传递）。</summary>
 public sealed record CalculatorComputationResult(
@@ -662,7 +664,8 @@ public static class CalculatorComputation
             isMoving: input.IsMoving,
             recentCoreSkillCast: input.RecentCoreSkillCast,
             statuses: statusConfig,
-            isLifeOrShieldAtLeastHalf: input.IsLifeOrShieldAtLeastHalf);
+            isLifeOrShieldAtLeastHalf: input.IsLifeOrShieldAtLeastHalf,
+            lostLifePercent: input.LostLifePercent);
 
         // 负面状态免疫 / 百分比避免（计算页「免疫」分组 12 行）：仅展示，不参与生存与秒伤计算。
         // 「每有 1% 有效腐蚀抗性 → +1% 几率避免元素异常状态」使用当前有效腐蚀抗性折算。

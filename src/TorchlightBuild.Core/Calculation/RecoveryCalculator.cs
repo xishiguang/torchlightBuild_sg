@@ -39,13 +39,13 @@ public sealed record RecoveryCalculationResult(
 /// <summary>
 /// 生命 / 魔力 / 护盾每秒回复计算（计算页「生存」分组三行，2026-12-30 用户口径）：
 /// <list type="bullet">
-///   <item>每秒生命回复 = 所有每秒自然回复（基础）+ 所有每秒自然回复百分比 × 生命最大值
-///     + min(生命返还合计, 30%) × 生命最大值 × 80% × (1 ÷ 生命返还间隔) + 灵药技能每秒生命回复。</item>
+///   <item>每秒生命回复 = 所有每秒自然回复（基础）+ 所有每秒自然回复百分比 × 未封印生命
+///     + min(生命返还合计, 30%) × 未封印生命 × 50% × (1 ÷ 生命返还间隔) × 生命通道 + 灵药技能每秒生命回复。</item>
 ///   <item>每秒魔力回复 =（角色基础魔力回复（7 + 1.75% × 最大魔力）+ 所有每秒自然回复魔力词条）× (1 + 魔力自然回复速度)
 ///     + 灵药技能每秒魔力回复；每秒自然回复魔力词条含固定值与百分比（百分比按最大魔力折算）。</item>
 ///   <item>每秒护盾回复 = 20% 基础护盾充能 × (1 + 护盾充能速度)
 ///     + min(护盾返还合计, 30%) × 护盾最大值 × 80% × (1 ÷ 护盾返还间隔)。</item>
-///   <item>返还基础 0%、上限 30%、基础间隔 0.5 秒（生命 / 护盾独立）；返还时已损失生命 / 护盾统一按最大值的 80% 估算。</item>
+///   <item>返还基础 0%、上限 30%、基础间隔 0.5 秒（生命 / 护盾独立）；已损失生命按未封印生命的 50% 估算（2027-01-02 用户口径），已损失护盾按最大护盾的 80% 估算。</item>
 ///   <item>只统计无条件数值行与可由配置项判定的祝福条件行；召唤物 / 触发 / 移动 / 受击等条件型回复暂不计入。</item>
 /// </list>
 /// </summary>
@@ -98,7 +98,7 @@ public static class RecoveryCalculator
         @"每\s*(?<sec>\d+(?:\.\d+)?)\s*秒回复\s*" + NumAlternation + @"\s*(?<pct>%?)\s*(?<target>最大生命和最大魔力|最大生命和魔力|生命和魔力|最大生命|最大魔力|生命|魔力)",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
-    // 「每秒回复 (12-15)% 已损生命和护盾」（2027-01-02）：已损生命 / 护盾按最大值的 80% 估算（与返还口径一致）。
+    // 「每秒回复 (12-15)% 已损生命和护盾」（2027-01-02）：已损生命按未封印生命的 50%、已损护盾按最大护盾的 80% 估算（与各自返还口径一致）。
     private static readonly Regex LostPoolRegenRegex = new(
         @"每秒回复\s*" + NumAlternation + @"\s*%\s*已损生命(?:和|与)护盾",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
@@ -130,7 +130,8 @@ public static class RecoveryCalculator
         bool IsMoving,
         bool RecentCoreSkillCast,
         bool HasBarrier,
-        bool HasFightingWill);
+        bool HasFightingWill,
+        double LostLifeRatio = GameConstants.LifeLostPoolRatio);
 
     private static readonly string[] ConditionalMarkers =
     {
@@ -155,18 +156,22 @@ public static class RecoveryCalculator
         bool isMoving = false,
         bool recentCoreSkillCast = false,
         StatusConfig? statuses = null,
-        bool isLifeOrShieldAtLeastHalf = false)
+        bool isLifeOrShieldAtLeastHalf = false,
+        double lostLifePercent = GameConstants.DefaultLostLifePercent)
     {
         ArgumentNullException.ThrowIfNull(affixList);
         maxLife = NonNegative(maxLife);
         maxMana = NonNegative(maxMana);
         maxShield = NonNegative(maxShield);
+        double lostLifeRatio = double.IsNaN(lostLifePercent) || double.IsInfinity(lostLifePercent)
+            ? GameConstants.LifeLostPoolRatio : Math.Clamp(lostLifePercent, 0, 100) / 100.0;
 
         var collect = new Collected();
         var regenContext = new RegenContext(
             isLifeNotFull, isSpellBurstCharging, isMoving, recentCoreSkillCast,
             HasBarrier: statuses?.CharacterBarrier ?? false,
-            HasFightingWill: statuses?.CharacterFightingWill ?? false);
+            HasFightingWill: statuses?.CharacterFightingWill ?? false,
+            LostLifeRatio: lostLifeRatio);
         AffixStatCalculator.SegmentItem[] segments = AffixStatCalculator.MaterializeSegments(affixList, blessings, traitEffects);
         bool ancientHatred = heroTraits?.IsSeethingSilhouette == true
             && string.Equals(heroTraits.SelectedRevivalAffixId, SeethingSilhouetteTraitCalculator.AncientHatredId, StringComparison.Ordinal);
@@ -215,7 +220,7 @@ public static class RecoveryCalculator
         double lifeChannelFactor = lifeChannelActive ? 2.0 : 1.0;
         double lifeInterval = ResolveInterval(collect.LifeRegainIntervalFactor, ancientHatred);
         double lifeRegainPerSecond = lifeRegainPercent / 100.0 * maxLife
-            * GameConstants.RegainLostPoolRatio * (1.0 / lifeInterval) * lifeChannelFactor;
+            * lostLifeRatio * (1.0 / lifeInterval) * lifeChannelFactor;
         if (lifeChannelActive)
         {
             collect.LifeContributions.Add(new StatAffixContribution(
@@ -242,12 +247,12 @@ public static class RecoveryCalculator
             FlatSubText: $"每秒自然回复百分比合计 {Signed(collect.LifePercentRegen)}% × 生命最大值 {Num(maxLife)}",
             FlatTotalText: Num(lifePercentPerSecond),
             PercentLabel: "生命返还折算",
-            PercentSubText: $"返还 {Num(lifeRegainPercent)}%（封顶 30%、基础 0%）× 已损比例 80% × 生命最大值 {Num(maxLife)} ÷ 间隔 {Num(lifeInterval)} 秒"
+            PercentSubText: $"返还 {Num(lifeRegainPercent)}%（封顶 30%、基础 0%）× 已损比例 {Num(lostLifePercent)}% × 未封印生命 {Num(maxLife)} ÷ 间隔 {Num(lifeInterval)} 秒"
                 + (lifeChannelActive ? " × 生命通道 2" : string.Empty),
             PercentTotalText: Num(lifeRegainPerSecond),
             ResultLabel: "每秒生命回复",
             ResultSubText: $"含灵药技能每秒生命回复 {Num(collect.ElixirLifePerSecond)}/秒",
-            FormulaHint: "公式：每秒生命回复 = 所有每秒自然回复 + 所有每秒自然回复百分比 × 生命最大值 + (生命返还(封顶 30%) × 生命最大值 × 80% × 1 ÷ 生命返还间隔 × 生命通道) + 灵药技能每秒生命回复。返还基础 0%、基础间隔 0.5 秒；「额外 -N% 生命/返还间隔」多条之间按叠乘结算（间隔 = 0.5 × Π(1 + 额外% ÷ 100)，含「先古憎恶」从护盾返还间隔同步的子类条目），等效百分比按 (乘区 − 1) × 100% 展示，不与普通百分点相加；「生命通道」核心天赋对最终返还生命值 ×2，不参与「生命返还」属性 30% 封顶，仅在生命小于 50% 时生效，明细中单独列示；已损失生命统一按最大生命的 80% 估算；「生命自然回复速度」按当前口径未乘入。",
+            FormulaHint: "公式：每秒生命回复 = 所有每秒自然回复 + 所有每秒自然回复百分比 × 未封印生命 + (生命返还(封顶 30%) × 未封印生命 × 已损失生命% × 1 ÷ 生命返还间隔 × 生命通道) + 灵药技能每秒生命回复。返还基础 0%、基础间隔 0.5 秒；「额外 -N% 生命/返还间隔」多条之间按叠乘结算（间隔 = 0.5 × Π(1 + 额外% ÷ 100)，含「先古憎恶」从护盾返还间隔同步的子类条目），等效百分比按 (乘区 − 1) × 100% 展示，不与普通百分点相加；「生命通道」核心天赋对最终返还生命值 ×2，不参与「生命返还」属性 30% 封顶，仅在生命小于 50% 时生效，明细中单独列示；已损失生命百分比默认 50%（可在配置页手动调整），按未封印生命的对应比例估算；「生命自然回复速度」按当前口径未乘入。",
             EmptyHint: "当前词缀列表中暂无每秒自然回复生命、生命返还或灵药技能生命回复（基础生命自然回复为 0，返还基础 0%）。",
             Contributions: collect.LifeContributions);
 
@@ -294,7 +299,7 @@ public static class RecoveryCalculator
         double shieldRegainPercent = Math.Min(collect.ShieldRegainRawPercent, GameConstants.RegainCapRatio * 100.0);
         double shieldInterval = ResolveInterval(collect.ShieldRegainIntervalFactor, ancientHatred: false);
         double shieldRegainPerSecond = shieldRegainPercent / 100.0 * maxShield
-            * GameConstants.RegainLostPoolRatio * (1.0 / shieldInterval);
+            * GameConstants.ShieldLostPoolRatio * (1.0 / shieldInterval);
         // 移动类词缀（2027-01-01）：「移动时，每秒回复 5% 护盾」→ 勾选「正在移动」时按最大护盾百分比直接加上。
         double movingShieldPerSecond = maxShield * (movement?.MovingShieldRecoverPercent ?? 0) / 100.0;
         if (movement is { ShieldRecoverContributions.Count: > 0 })
@@ -477,17 +482,20 @@ public static class RecoveryCalculator
             return true;
         }
 
-        // 「每秒回复 (12-15)% 已损生命和护盾」：已损比例按最大值的 80% 估算（与返还口径一致）。
+        // 「每秒回复 (12-15)% 已损生命和护盾」：已损生命按配置页「已损失生命百分比」（默认 50%）、已损护盾按最大护盾的 80% 估算。
         if (sub.Contains("已损生命", StringComparison.Ordinal))
         {
             foreach (Match m in LostPoolRegenRegex.Matches(sub))
             {
                 if (!TryReadValue(m, out double value)) continue;
-                double pct = value * GameConstants.RegainLostPoolRatio;
-                collect.LifeExtraPercentRegen += pct * scale;
-                collect.LifeContributions.Add(Make(item, StatAffixContributionKind.Percent, pct, "每秒回复已损生命（已损按 80% 估算）"));
-                collect.ShieldExtraPercentRegen += pct * scale;
-                collect.ShieldContributions.Add(Make(item, StatAffixContributionKind.Percent, pct, "每秒回复已损护盾（已损按 80% 估算）"));
+                double lifePct = value * ctx.LostLifeRatio;
+                double shieldPct = value * GameConstants.ShieldLostPoolRatio;
+                collect.LifeExtraPercentRegen += lifePct * scale;
+                collect.LifeContributions.Add(Make(item, StatAffixContributionKind.Percent, lifePct,
+                    $"每秒回复已损生命（已损按 {Num(ctx.LostLifeRatio * 100)}% 估算）"));
+                collect.ShieldExtraPercentRegen += shieldPct * scale;
+                collect.ShieldContributions.Add(Make(item, StatAffixContributionKind.Percent, shieldPct,
+                    "每秒回复已损护盾（已损按 80% 估算）"));
             }
 
             return true;

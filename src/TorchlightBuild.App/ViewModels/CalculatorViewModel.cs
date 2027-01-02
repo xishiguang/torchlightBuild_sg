@@ -670,7 +670,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
 
         // 4) 生存（17 行）
         var lifeRegenStat = LinkedStat(DetailStatKind.LifeRegenPerSecond, "生命回复", LifeAccentHex,
-            "生命回复 = 所有每秒自然回复 + 所有每秒自然回复百分比 × 生命最大值 + (生命返还(封顶 30%) × 生命最大值 × 80% × 1 ÷ 生命返还间隔) + 灵药技能每秒生命回复；返还基础 0%、间隔 0.5 秒；点击查看明细");
+            "生命回复 = 所有每秒自然回复 + 所有每秒自然回复百分比 × 未封印生命 + (生命返还(封顶 30%) × 未封印生命 × 已损失生命% × 1 ÷ 生命返还间隔 × 生命通道) + 灵药技能每秒生命回复；返还基础 0%、间隔 0.5 秒，已损失生命默认 50%（配置页可调整）；点击查看明细");
         var manaRegenStat = LinkedStat(DetailStatKind.ManaRegenPerSecond, "魔力回复", ManaAccentHex,
             "魔力回复 = (角色基础魔力回复 7 + 1.75% 最大魔力 + 所有每秒自然回复魔力词条) × (1 + 魔力自然回复速度) + 灵药技能每秒魔力回复；点击查看明细");
         var shieldRegenStat = LinkedStat(DetailStatKind.ShieldRegenPerSecond, "护盾回复", ShieldAccentHex,
@@ -1322,7 +1322,8 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 RecentCoreSkillCast: _state.RecentCoreSkillCast,
                 NearbyEnemyCount: _state.NearbyEnemyCount,
                 WarcryEnemyCount: _state.WarcryEnemyCount,
-                SupportTiers: supportTiers);
+                SupportTiers: supportTiers,
+                LostLifePercent: _state.LostLifePercent);
 
             // 3. 后台线程执行纯函数计算（不触碰 BuildState / Loadout 等可变对象），UI 线程保持响应
             CalculatorComputationResult result = await Task.Run(() => CalculatorComputation.Compute(input), cts.Token).ConfigureAwait(true);

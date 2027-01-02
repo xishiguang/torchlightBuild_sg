@@ -100,7 +100,7 @@ public class RecoveryCalculatorTests
     }
 
     [Fact]
-    public void Regain_CapsAt30Percent_Uses80PercentLostPool_AndDefaultOrModifiedInterval()
+    public void Regain_CapsAt30Percent_UsesConfigurableLostLifePercent_AndDefaultOrModifiedInterval()
     {
         BuildAffixList overCap = ListOf(
             ("后缀 1", "T0+", "生命返还", "+(23-25)% 生命返还"),
@@ -109,10 +109,14 @@ public class RecoveryCalculatorTests
         RecoveryCalculationResult r1 = RecoveryCalculator.Calculate(overCap, 1000, 500, 400);
         Assert.Equal(30, r1.LifeRegainPercent, 6);
         Assert.Equal(8, r1.ShieldRegainPercent, 6);
-        // 30% × 1000 × 80% × (1 / 0.5) = 480
-        Assert.Equal(480, r1.LifeRegenPerSecond.ResultValue, 6);
+        // 默认已损失生命 50%：30% × 1000 × 50% × (1 / 0.5) = 300
+        Assert.Equal(300, r1.LifeRegenPerSecond.ResultValue, 6);
         // 20% × 400 基础护盾充能 + 8% × 400 × 80% × (1 / 0.5) = 80 + 51.2 = 131.2
         Assert.Equal(80 + 51.2, r1.ShieldRegenPerSecond.ResultValue, 6);
+        // 手动调整「已损失生命百分比」为 80%：30% × 1000 × 80% × (1 / 0.5) = 480
+        RecoveryCalculationResult r1Lost80 = RecoveryCalculator.Calculate(overCap, 1000, 500, 400, lostLifePercent: 80);
+        Assert.Equal(480, r1Lost80.LifeRegenPerSecond.ResultValue, 6);
+        Assert.Equal(r1.ShieldRegenPerSecond.ResultValue, r1Lost80.ShieldRegenPerSecond.ResultValue, 6);
 
         BuildAffixList withInterval = ListOf(
             ("后缀 1", "T0+", "生命返还", "+25% 生命返还"),
@@ -122,10 +126,32 @@ public class RecoveryCalculatorTests
         Assert.Equal(0.25, r2.LifeRegainIntervalSeconds, 6);
         // 通用「额外 -50% 返还间隔」对生命与护盾同时生效；「额外 -8% 护盾返还间隔」再乘 0.92 → 0.5 × 0.5 × 0.92 = 0.23
         Assert.Equal(0.23, r2.ShieldRegainIntervalSeconds, 6);
-        // 25% × 1000 × 0.8 / 0.25 = 800
-        Assert.Equal(800, r2.LifeRegenPerSecond.ResultValue, 6);
+        // 25% × 1000 × 0.5 / 0.25 = 500
+        Assert.Equal(500, r2.LifeRegenPerSecond.ResultValue, 6);
         // 20% × 400 + 7% × 400 × 0.8 / 0.23
         Assert.Equal(80 + 7.0 / 100.0 * 400 * 0.8 / 0.23, r2.ShieldRegenPerSecond.ResultValue, 6);
+    }
+
+    [Fact]
+    public void LostLifePercent_DefaultsTo50_Clamps0To100_AndRoundTripsThroughBuildData()
+    {
+        var state = new BuildState();
+        Assert.Equal(GameConstants.DefaultLostLifePercent, state.LostLifePercent);
+        Assert.Equal(50, state.LostLifePercent);
+
+        state.LostLifePercent = 80;
+        Assert.Equal(80, state.LostLifePercent);
+        string json = BuildDataTransfer.Serialize(state);
+        var restored = new BuildState { LostLifePercent = 12 };
+        BuildDataTransfer.ImportJson(restored, json);
+        Assert.Equal(80, restored.LostLifePercent);
+
+        state.LostLifePercent = 130;
+        Assert.Equal(100, state.LostLifePercent);
+        state.LostLifePercent = -10;
+        Assert.Equal(0, state.LostLifePercent);
+        state.LostLifePercent = double.NaN;
+        Assert.Equal(GameConstants.DefaultLostLifePercent, state.LostLifePercent);
     }
 
     [Fact]

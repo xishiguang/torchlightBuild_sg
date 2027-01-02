@@ -184,8 +184,17 @@ public static class GameConstants
     /// <summary>返还间隔基础值：0.5 秒（生命返还与护盾返还的间隔独立）。</summary>
     public const double RegainIntervalSeconds = 0.5;
 
-    /// <summary>返还折算时「已损失生命 / 护盾」按最大值的 80% 估算（2026-12-30 用户确认口径）。</summary>
-    public const double RegainLostPoolRatio = 0.80;
+    /// <summary>配置项「已损失生命百分比」默认值：50%（2027-01-02 用户口径，可在配置页手动调整 0~100%）。</summary>
+    public const double DefaultLostLifePercent = 50.0;
+
+    /// <summary>生命返还 / 每秒回复已损生命折算时，「已损失生命」默认按未封印生命的 50% 估算（可由配置页调整）。</summary>
+    public const double LifeLostPoolRatio = DefaultLostLifePercent / 100.0;
+
+    /// <summary>护盾返还 / 每秒回复已损护盾折算时，「已损失护盾」按最大护盾的 80% 估算（2026-12-30 用户口径）。</summary>
+    public const double ShieldLostPoolRatio = 0.80;
+
+    /// <summary>护盾已损池旧别名（0.80）；生命已损池已独立为 <see cref="LifeLostPoolRatio"/>。</summary>
+    public const double RegainLostPoolRatio = ShieldLostPoolRatio;
 
     /// <summary>返还间隔下限（秒）：避免「额外 -N% 返还间隔」叠乘后导致除零。</summary>
     public const double MinRegainIntervalSeconds = 0.05;

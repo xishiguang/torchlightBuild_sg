@@ -26,8 +26,16 @@ public class RecoveryRegainIntervalTests
         Assert.Equal(0.21, result.LifeRegainIntervalSeconds, 6);
         Assert.Contains("间隔 0.21 秒", life.PercentSubText);
         Assert.Equal(0.21, ExtractDouble(life.PercentSubText), 6);
-        double expectedRegainPerSecond = 0.30 * 2099.31 * 0.80 / 0.21;
+        // 默认已损失生命 50%（未封印生命 × 50%）
+        double expectedRegainPerSecond = 0.30 * 2099.31 * 0.50 / 0.21;
         Assert.Equal(expectedRegainPerSecond, life.ResultValue, 2);
+        Assert.Contains("已损比例 50%", life.PercentSubText);
+        Assert.Contains("未封印生命", life.PercentSubText);
+
+        // 手动调整已损失生命 80%
+        var configured = RecoveryCalculator.Calculate(list, 2099.31, 0, 0, lostLifePercent: 80);
+        Assert.Equal(0.30 * 2099.31 * 0.80 / 0.21, configured.LifeRegenPerSecond.ResultValue, 2);
+        Assert.Contains("已损比例 80%", configured.LifeRegenPerSecond.PercentSubText);
 
         var intervalContribs = life.Contributions.Where(c => c.CustomLabel == "生命返还间隔").ToList();
         Assert.Equal(2, intervalContribs.Count);
