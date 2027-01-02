@@ -1357,3 +1357,13 @@
   - 无法折算的机制行（技能替换、新触发、爆炸 / 幻影 / 连携起手技限定等）只登记 `SupportMechanicNote`，不计为已实现。
 - **魔力封印补偿**：`ManaSealCalculator` 对被动行辅助读取 `EffectTextAt(supportLevel, entry.Tier)` 并解析 `PassiveSkillReservationInput.SupportTiers`（如「被辅助技能 -50% 魔力封印补偿」→ 狂猛 50% 固定保留变为 100%）；`ResolveAuraSupportEffect` 同样按档位拼接文本扫描光环效果。
 - **登记与测试**：`docs/未实现技能库.MD` 新增「已实现：华贵辅助技能」11 个（`Focused_Slash_Duel_Magnificent`、`Flame_Slash_Immediate_Threat_Magnificent`、`Berserking_Blade_Desperation_Magnificent`、`Frost_Terra_Rime_Magnificent`、`Summon_Frost_Magus_Piercing_Cold_Magnificent`、`Scorching_Beam_Supercharge_Magnificent`、`Scorching_Beam_Shockwave_Magnificent`、`Lightning_Beam_Relentless_Magnificent`、`Thunder_Focus_Quickstep_Magnificent`、`Acuteness_Focus_Sharpening_Magnificent`、`Gale_Slash_Onslaught_Magnificent`），其余 137 个含机制行保持未实现；`MagnificentSupportAffixTests` 10 项。
+
+
+## 93. 被动技能数值折算口径（2027-01-02）
+
+- **适用范围**：`skills.json` `passive` 55 个（全部取 40 级满级文本）：光环 40、贯注 10、魔灵 5。技能页被动栏各行直接以效果行进入词缀列表（`BuildSkillGroups` pass 1 / 4 / 5），无需额外解析器。
+- **光环被动**：光环行文本按实际光环效果缩放——`实际光环效果% = (100 + 通用光环效果% + 该光环专属% + 光环辅助普通%) × 光环辅助额外乘区 × 叠层额外乘区`；`AuraEffectBonus.ScaleText` 只缩放不含机制 token（「不受 / 该技能 / 被辅助技能 / 几率 / 上限 / 每 / 时， / 否则」）的行，其余原样展示且不放大。叠层行「每层增益使该技能额外 N% 光环效果，持续 T 秒，最多增加 M 次（不受光环效果影响）」按满层折算 `N% × M` 并入额外光环效果乘区（暴虐 / 精密暴虐 = 2.5% × 40 = +100%，与「前期光环效果」词缀 / 辅助乘区相乘），行文本本身不缩放。
+- **贯注被动**：只有「激活贯注，获得增益：」下的数值行进入计算：`额外 N% 元素伤害` → 额外伤害行（`ExtraDamageBonus`，按元素筛选进 DPS）；`+N% 创伤 / 凋零 / 点燃几率` → 对应异常几率行；`附加 A - B 基础创伤 / 凋零 / 点燃伤害` → 异常基础点伤行（`DotTraumaFlat` / `DotWitherFlat` / `DotIgniteFlat`，并计入 `DotTotalFlat`）。贯注值获取 / 满值触发 / 技能伤害说明行与精密版「该技能额外 +4% 伤害」不参与计算（`IncludeInCalculation = false`，仅展示）。
+- **魔灵被动**：仅「魔灵之源：」下的效果行参与计算；计算文本去掉「获得…之源，使召唤者」前缀后按 `魔灵之源效果倍率 = 1 + (Σ 词缀 / 辅助 / 宿命「+N% 魔灵之源效果」) ÷ 100` 放大每段第一个数值（按「，」分段），减伤行按「至多额外 -50%」封顶 50%。落点：攻击和法术暴击值 → `AttackBaseCritValue` / `SpellBaseCritValue`（固定值 +N）；「每秒回复 N% 最大生命和最大护盾」→ `RecoveryCalculator.LifeShieldRegenRegex`，同时进 `LifePercentRegen` 与 `ShieldExtraPercentRegen`；「攻击和施法速度」→ 普通攻速 / 施法速度（`AttackSpeed` / `CastsPerSecond`），「额外 +N% 伤害」→ 额外伤害行；「额外 -N% 受到的击中伤害」→ `HitDamageReduction`（`HitTakenLabel` 支持「击中」）；「额外 -N% 受到的持续伤害」→ `DotDamageReduction`。
+- **标签限定数值行**：`近战技能 N% 暴击值` 仅所选主技能带「近战」标签时计入攻击 / 法术暴击值（百分比提高，`CustomLabel = 近战技能暴击值`）；`+N% 近战攻击速度` 仅「近战」主技能计入攻击速度行；`额外 N% 投射物造成的异常伤害` / `额外 N% 范围技能造成的异常伤害` 在 `DotDamageCalculator.CollectAnomalyDamageAffixes` 中按「投射物」/「范围」标签计入异常伤害独立乘区（普通「异常伤害」与「攻击造成的异常伤害」口径不变）。
+- **登记口径**：只做数值折算、其余留未实现——仅「全部效果行均为可数值折算行、无未折算机制行」的 34 个光环被动登记已实现；含机制行的 21 个（激进号令 2：召唤物侵略性无对应计算行；暴虐 2：触发叠层描述；领域扩张 2：条件行中条件异常伤害行按条件分句跳过，其余条件行按常驻计入；贯注 10：贯注值机制；魔灵 5：召唤 / 重聚 / 技能列表）保留未实现，其数值行仍按上述口径参与计算。

@@ -122,6 +122,8 @@ public static class BuildAffixListBuilder
     private const string AuraAccentHex = "#58C6FF";
     private const string CurseAccentHex = "#C478F2";
     private const string ProtectionAccentHex = "#58D6A4";
+    private const string FocusAccentHex = "#7ED0B8";
+    private const string MagusAccentHex = "#D08CFF";
     private const string TalentAccentHex = "#B38CFF";
     private const string DivinityAccentHex = "#C478F2";
     private const string PactSpiritAccentHex = "#58C6FF";
@@ -520,14 +522,46 @@ public static class BuildAffixListBuilder
             selectedMainSkill = SkillDatabase.Default.Find(selectedMainSkillId);
         }
 
-        // 4 passes：0 激发主动（徽标「激发」）、1 光环被动（徽标「光环」）、2 诅咒主动（徽标「诅咒」）、3 防护主动（徽标「防护」）
-        for (int pass = 0; pass < 4; pass++)
+        // 6 passes：0 激发主动（徽标「激发」）、1 光环被动（徽标「光环」）、2 诅咒主动（徽标「诅咒」）、
+        // 3 防护主动（徽标「防护」）、4 贯注被动（徽标「贯注」，数值增益行接入计算）、5 魔灵被动（徽标「魔灵」，魔灵之源数值行接入计算）
+        for (int pass = 0; pass < 6; pass++)
         {
-            bool isPassive = pass == 1;
+            bool isPassive = pass is 1 or 4 or 5;
+            bool isAuraPass = pass == 1;
+            bool isFocusPass = pass == 4;
+            bool isMagusPass = pass == 5;
             int rowCount = isPassive ? SkillLoadout.PassiveRowCount : SkillLoadout.ActiveRowCount;
-            string tag = pass switch { 1 => "光环", 2 => "诅咒", 3 => "防护", _ => "激发" };
+            string tag = pass switch { 1 => "光环", 2 => "诅咒", 3 => "防护", 4 => "贯注", 5 => "魔灵", _ => "激发" };
             string kindLabel = isPassive ? "被动" : "主动";
-            string accent = pass switch { 1 => AuraAccentHex, 2 => CurseAccentHex, 3 => ProtectionAccentHex, _ => InspirationAccentHex };
+            string accent = pass switch
+            {
+                1 => AuraAccentHex,
+                2 => CurseAccentHex,
+                3 => ProtectionAccentHex,
+                4 => FocusAccentHex,
+                5 => MagusAccentHex,
+                _ => InspirationAccentHex,
+            };
+
+            // 被动行辅助（技能页辅助 ∪ 指向该被动栏的词缀授予辅助），供光环 / 魔灵之源放大计算
+            List<(Skill Support, int Level)> CollectPassiveRowSupports(int passiveRow)
+            {
+                var pageSupports = new List<(Skill Support, int Level)>();
+                for (int slot = 0; slot < SkillLoadout.SupportSlotCount; slot++)
+                {
+                    string? pageSupportId = loadout.GetSupport(isPassive: true, passiveRow, slot);
+                    if (pageSupportId is null || SkillDatabase.Default.Find(pageSupportId) is not { } pageSupport)
+                    {
+                        continue;
+                    }
+
+                    int pageSupportLevel = SkillLevelResolver.Resolve(
+                        pageSupport, loadout.GetSupportLevel(isPassive: true, passiveRow, slot), allSources: levelSources).EffectiveLevel;
+                    pageSupports.Add((pageSupport, pageSupportLevel));
+                }
+
+                return pageSupports;
+            }
 
             for (int row = 0; row < rowCount; row++)
             {
@@ -540,7 +574,8 @@ public static class BuildAffixListBuilder
                 int baseLevel = loadout.GetSkillLevel(isPassive, row);
                 int level = SkillLevelResolver.Resolve(skill, baseLevel, allSources: levelSources,
                     isCoreSkill: !isPassive && row == 0).EffectiveLevel;
-                List<string> effectLines = skill.TextAt(level)
+                string levelText = skill.TextAt(level);
+                List<string> effectLines = levelText
                     .Split('\n')
                     .Select(l => l.Trim())
                     .Where(IsSkillAffixEffectLine)
@@ -550,53 +585,84 @@ public static class BuildAffixListBuilder
                 double auraActualPercent = 100;
                 double supportNormalAura = 0;
                 double supportExtraAura = 1.0;
-                if (isPassive)
+                double auraStackExtraPercent = 0;
+                double spiritSourceFactor = 1.0;
+                if (isAuraPass)
                 {
                     // 光环行挂载辅助（技能页辅助 ∪ 指向该被动栏的词缀授予辅助，同名取等级高者）只放大该光环自身的实际光环效果
-                    var pageSupports = new List<(Skill Support, int Level)>();
-                    for (int slot = 0; slot < SkillLoadout.SupportSlotCount; slot++)
-                    {
-                        string? pageSupportId = loadout.GetSupport(isPassive: true, row, slot);
-                        if (pageSupportId is null || SkillDatabase.Default.Find(pageSupportId) is not { } pageSupport)
-                        {
-                            continue;
-                        }
-
-                        int pageSupportLevel = SkillLevelResolver.Resolve(
-                            pageSupport, loadout.GetSupportLevel(isPassive: true, row, slot), allSources: levelSources).EffectiveLevel;
-                        pageSupports.Add((pageSupport, pageSupportLevel));
-                    }
-
+                    List<(Skill Support, int Level)> pageSupports = CollectPassiveRowSupports(row);
                     IReadOnlyList<EffectiveSupport> rowSupports = EffectiveSupportResolver.ResolveForPassiveRow(pageSupports, grantedSupports, row);
                     (supportNormalAura, supportExtraAura) = SupportDamageResolver.ResolveAuraSupportEffect(rowSupports);
+                    // 叠层行（如暴虐「每层增益使该技能额外 N% 光环效果，最多增加 M 次」）按满层口径折算为额外光环效果乘区
+                    auraStackExtraPercent = ResolveAuraStackExtraPercent(levelText);
+                    double totalExtraAura = supportExtraAura * (1 + auraStackExtraPercent / 100.0);
                     double specificPercent = AuraEffectBonus.SumForSkill(specificAuraEffects, skill.Name, equippedAuraNames) + supportNormalAura;
-                    auraActualPercent = Math.Max(0, AuraEffectBonus.ResolveActualPercent(genericAuraEffect, specificPercent) * supportExtraAura);
+                    auraActualPercent = Math.Max(0, AuraEffectBonus.ResolveActualPercent(genericAuraEffect, specificPercent) * totalExtraAura);
+                }
+                else if (isMagusPass)
+                {
+                    // 魔灵之源：按实际「魔灵之源效果」放大（词缀合计 + 该被动行有效辅助「被辅助技能 +N% 提供的魔灵之源效果」）
+                    List<(Skill Support, int Level)> pageSupports = CollectPassiveRowSupports(row);
+                    IReadOnlyList<EffectiveSupport> rowSupports = EffectiveSupportResolver.ResolveForPassiveRow(pageSupports, grantedSupports, row);
+                    StatAffixResult spiritRow = SpiritSourceChannelCalculator.Calculate(skillLevelBasis, rowSupports)[CalcAffixStatRow.SpiritSourceEffect];
+                    spiritSourceFactor = Math.Max(0, 1 + spiritRow.ResultValue / 100.0);
                 }
 
                 double auraFactor = auraActualPercent / 100.0;
+                string? magusSourceLine = isMagusPass ? FindMagusSourceLine(levelText) : null;
                 var lines = new List<BuildAffixLine>(effectLines.Count);
                 for (int i = 0; i < effectLines.Count; i++)
                 {
-                    string effectText = isPassive ? AuraEffectBonus.ScaleText(effectLines[i], auraFactor) : effectLines[i];
-                    bool includeInCalculation = pass != 0
-                        || SkillTagLineFilter.IsApplicable(effectLines[i], selectedMainSkill);
+                    string effectText = isAuraPass ? AuraEffectBonus.ScaleText(effectLines[i], auraFactor) : effectLines[i];
+                    bool includeInCalculation;
+                    string? calculationText = null;
+                    if (isFocusPass)
+                    {
+                        // 贯注被动：只把「激活贯注，获得增益」的数值增益行接入计算，其余（贯注值 / 触发机制 / 技能说明）仅展示
+                        includeInCalculation = IsFocusGainLine(effectLines[i]);
+                    }
+                    else if (isMagusPass)
+                    {
+                        // 魔灵被动：只把「魔灵之源」数值行按魔灵之源效果倍率接入计算，其余（召唤描述 / 技能列表 / 重聚等）仅展示
+                        includeInCalculation = magusSourceLine is not null
+                            && string.Equals(effectLines[i], magusSourceLine, StringComparison.Ordinal);
+                        if (includeInCalculation)
+                        {
+                            calculationText = ConvertMagusSourceLine(effectLines[i], spiritSourceFactor);
+                        }
+                    }
+                    else
+                    {
+                        includeInCalculation = pass != 0
+                            || SkillTagLineFilter.IsApplicable(effectLines[i], selectedMainSkill);
+                    }
+
                     lines.Add(new BuildAffixLine(
                         SlotLabel: $"效果 {i + 1}",
                         TierBadge: $"Lv.{level}",
                         Name: skill.Name,
                         Text: effectText,
                         IsEmpty: false,
-                        IncludeInCalculation: includeInCalculation));
+                        IncludeInCalculation: includeInCalculation,
+                        CalculationText: calculationText));
                 }
 
                 string subtitle = $"{kindLabel}栏第 {row + 1} 槽 · Lv.{level}";
-                if (isPassive && Math.Abs(auraActualPercent - 100.0) > 1e-9)
+                if (isAuraPass && Math.Abs(auraActualPercent - 100.0) > 1e-9)
                 {
                     subtitle += $" · 实际光环效果 {FormatAuraNumber(auraActualPercent)}%（效果数值 ×{FormatAuraNumber(auraFactor)}）";
                 }
-                if (isPassive && (Math.Abs(supportNormalAura) > 1e-9 || Math.Abs(supportExtraAura - 1.0) > 1e-9))
+                if (isAuraPass && (Math.Abs(supportNormalAura) > 1e-9 || Math.Abs(supportExtraAura - 1.0) > 1e-9))
                 {
                     subtitle += $" · 含光环辅助效果（普通 +{FormatAuraNumber(supportNormalAura)}%）";
+                }
+                if (isAuraPass && auraStackExtraPercent > 0)
+                {
+                    subtitle += $" · 叠层按满层折算（额外光环效果 +{FormatAuraNumber(auraStackExtraPercent)}%）";
+                }
+                if (isMagusPass && Math.Abs(spiritSourceFactor - 1.0) > 1e-9)
+                {
+                    subtitle += $" · 魔灵之源效果 ×{FormatAuraNumber(spiritSourceFactor)}";
                 }
 
                 yield return new BuildAffixGroup(
@@ -608,6 +674,110 @@ public static class BuildAffixListBuilder
                     Lines: lines);
             }
         }
+    }
+
+    private static readonly Regex AuraStackExtraRegex = new(
+        @"每层增益使该技能额外\s*(?<per>\d+(?:\.\d+)?)\s*%\s*光环效果.*?最多增加\s*(?<cap>\d+)\s*次",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+
+    private static readonly Regex FocusExtraDamageGainRegex = new(
+        @"^额外\s*(?:[+-]\s*)?\d+(?:\.\d+)?\s*%\s*(?:物理|火焰|冰冷|闪电|腐蚀)伤害$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+
+    private static readonly Regex FocusAilmentChanceGainRegex = new(
+        @"^(?:\+\s*)?\d+(?:\.\d+)?\s*%\s*(?:创伤|凋零|点燃)几率$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+
+    private static readonly Regex FocusAddedAilmentFlatRegex = new(
+        @"^附加\s*\d+(?:\.\d+)?\s*-\s*\d+(?:\.\d+)?\s*基础(?:创伤|凋零|点燃)伤害$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+
+    private static readonly Regex MagusSourceNumberRegex = new(
+        @"(?<sign>[+-])?(?<num>\d+(?:\.\d+)?)",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+
+    /// <summary>光环被动叠层行（如暴虐「每层增益使该技能额外 2.5% 光环效果，持续 N 秒，最多增加 40 次」）按满层口径折算的额外光环效果百分比。</summary>
+    private static double ResolveAuraStackExtraPercent(string skillText)
+    {
+        double extra = 0;
+        foreach (Match m in AuraStackExtraRegex.Matches(skillText))
+        {
+            double per = double.Parse(m.Groups["per"].Value, CultureInfo.InvariantCulture);
+            int cap = int.Parse(m.Groups["cap"].Value, CultureInfo.InvariantCulture);
+            extra += per * cap;
+        }
+
+        return extra;
+    }
+
+    /// <summary>贯注被动「激活贯注，获得增益：」的数值增益行（额外元素伤害 / 异常几率 / 附加基础异常伤害）；机制与技能描述行不计入。</summary>
+    private static bool IsFocusGainLine(string line)
+        => FocusExtraDamageGainRegex.IsMatch(line)
+            || FocusAilmentChanceGainRegex.IsMatch(line)
+            || FocusAddedAilmentFlatRegex.IsMatch(line);
+
+    /// <summary>魔灵被动文本「魔灵之源：」后的效果行（如「获得烈火之源，使召唤者 +115 攻击和法术暴击值」）；没有时返回 null。</summary>
+    private static string? FindMagusSourceLine(string skillText)
+    {
+        string[] rawLines = skillText.Split('\n').Select(l => l.Trim()).ToArray();
+        for (int i = 0; i < rawLines.Length - 1; i++)
+        {
+            if (!rawLines[i].StartsWith("魔灵之源", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            for (int j = i + 1; j < rawLines.Length; j++)
+            {
+                if (rawLines[j].Length > 0)
+                {
+                    return rawLines[j];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// 把魔灵之源效果行改写为可被计算行解析的数值文本，并按「魔灵之源效果」倍率放大：
+    /// 「获得…之源，使召唤者 X」去掉来源前缀只保留对召唤者的数值效果；减伤行（「额外 -N% 受到的…伤害」）的数值按「至多额外 -50%」封顶。
+    /// </summary>
+    private static string ConvertMagusSourceLine(string sourceLine, double factor)
+    {
+        const double maxExtraMitigationPercent = 50;
+        string body = sourceLine;
+        int summonerIndex = sourceLine.IndexOf("使召唤者", StringComparison.Ordinal);
+        if (summonerIndex >= 0)
+        {
+            body = sourceLine[(summonerIndex + "使召唤者".Length)..].Trim();
+        }
+
+        bool isMitigation = body.Contains("受到的", StringComparison.Ordinal);
+        var segments = new List<string>();
+        foreach (string rawSegment in body.Split('，', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            Match m = MagusSourceNumberRegex.Match(rawSegment);
+            if (!m.Success)
+            {
+                segments.Add(rawSegment);
+                continue;
+            }
+
+            bool negative = m.Groups["sign"].Value == "-";
+            double value = double.Parse(m.Groups["num"].Value, CultureInfo.InvariantCulture);
+            double scaled = value * factor;
+            if (isMitigation && scaled > maxExtraMitigationPercent)
+            {
+                scaled = maxExtraMitigationPercent;
+            }
+
+            string replacement = (negative ? "-" : m.Groups["sign"].Value)
+                + scaled.ToString("0.####", CultureInfo.InvariantCulture);
+            segments.Add(rawSegment[..m.Index] + replacement + rawSegment[(m.Index + m.Length)..]);
+        }
+
+        return string.Join("\n", segments);
     }
 
     private static string FormatAuraNumber(double value)

@@ -536,14 +536,14 @@ public class BuildAffixListTests
 
         state.Skills.SetSkill(true, 0, "Weapon_Amplification"); // 武器增幅：光环
         state.Skills.SetSupport(true, 0, 0, auraSupport.Id); // 辅助槽的光环辅助技能不应单独列出
-        state.Skills.SetSkill(true, 1, nonAuraPassive.Id); // 非光环被动技能不列出
+        state.Skills.SetSkill(true, 1, nonAuraPassive.Id); // 魔灵被动：列出「魔灵」分组，仅魔灵之源行参与计算
 
         BuildAffixList list = BuildAffixListBuilder.Build(state);
         BuildAffixGroup[] skillGroups = list.Groups.Where(g => g.SourceTab == "技能").ToArray();
 
-        Assert.Equal(2, skillGroups.Length);
-        Assert.Equal(new[] { "公牛之怒", "武器增幅" }, skillGroups.Select(g => g.ItemTitle));
-        Assert.Equal(new[] { "激发", "光环" }, skillGroups.Select(g => g.SourceBadge));
+        Assert.Equal(3, skillGroups.Length);
+        Assert.Equal(new[] { "公牛之怒", "武器增幅", "召唤火焰之灵" }, skillGroups.Select(g => g.ItemTitle));
+        Assert.Equal(new[] { "激发", "光环", "魔灵" }, skillGroups.Select(g => g.SourceBadge));
 
         BuildAffixGroup inspiration = skillGroups[0];
         string[] expectedBullsLines = SkillDatabase.Default.Find("Bulls_Rage")!.TextAt(15)
@@ -563,8 +563,15 @@ public class BuildAffixListTests
         Assert.Contains(aura.Lines, l => l.Text.Contains("额外 +38.5% 物理伤害")); // 35% × 1.1（光环增幅 Lv.20 +10% 光环效果）
         Assert.Contains("含光环辅助效果", aura.ItemSubtitle);
 
+        BuildAffixGroup magus = skillGroups[2];
+        BuildAffixLine magusSource = Assert.Single(magus.Lines, l => l.IncludeInCalculation);
+        Assert.Contains("使召唤者", magusSource.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("使召唤者", magusSource.EffectiveCalculationText, StringComparison.Ordinal);
+        Assert.Contains(magus.Lines, l => !l.IncludeInCalculation && l.Text.Contains("魔灵无法被击败", StringComparison.Ordinal));
+        Assert.Contains("被动栏第 2 槽", magus.ItemSubtitle);
+
         BuildAffixTab skillTab = Assert.Single(list.Tabs, t => t.TabLabel == "技能");
-        Assert.Equal(2, skillTab.ItemCount);
+        Assert.Equal(3, skillTab.ItemCount);
         Assert.Equal(skillGroups.Sum(g => g.Lines.Count), skillTab.AffixCount);
     }
 

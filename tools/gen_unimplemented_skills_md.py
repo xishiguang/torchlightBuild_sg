@@ -1093,6 +1093,71 @@ MAGNIFICENT_SUPPORT_IMPLEMENTED = {
     'Gale_Slash_Onslaught_Magnificent': '被辅助技能额外 +20% 伤害（基础描述）；最近每移动 5 米，被辅助技能额外 +(5.0–6.8)% 伤害（叠乘），上限 5 层（Tier 2 / 1 / 0 取上限；条件：配置页「正在移动」；满层叠乘 ×(1+每层%)^5）',
 }
 
+# 2027-01-02 被动技能（55 个 = 光环 40 + 贯注 10 + 魔灵 5）中已实现的 34 个：
+# 口径（用户确认）：只做数值折算，其余留未实现——仅「全部效果行均为可数值折算行、无未折算机制行」的光环被动计入已实现；
+# 含机制行的其余 21 个（激进号令 2 / 暴虐 2 / 领域扩张 2 / 贯注 10 / 魔灵 5）保留未实现，其数值行折算见文末「已实现：被动技能」与下方 PASSIVE_SKILL_PARTIAL。
+PASSIVE_SKILL_IMPLEMENTED = {
+    'Fearless': '近战技能 90.5% 暴击值（仅所选主技能带「近战」标签时计入攻击 / 法术暴击值）；近战技能额外 40.5% 伤害',
+    'Weapon_Amplification': '额外 45.5% 物理伤害',
+    'Rejuvenation': '+464 生命每秒自然回复',
+    'Electric_Conversion': '额外 45.5% 闪电伤害',
+    'Frigid_Domain': '额外 45.5% 冰冷伤害',
+    'Nimbleness': '+7150 闪避值；额外 +20% 闪避值',
+    'Spell_Amplification': '额外 45.5% 法术伤害',
+    'Energy_Fortress': '396.7 最大护盾；额外 17.7% 最大护盾',
+    'Magical_Source': '+220 魔力每秒自然回复',
+    'Precise_Projectiles': '额外 45.5% 投射物伤害；额外 45.5% 投射物造成的异常伤害（按所选主技能「投射物」标签计入异常伤害独立乘区）；+10% 投射物速度',
+    'Elemental_Resistance': '11.05% 元素抗性；额外 -12% 受到的元素伤害（通用减伤）',
+    'Swiftness': '24.5% 移动速度',
+    'Deep_Pain': '额外 45.5% 持续伤害（仅持续模式）',
+    'Erosion_Amplification': '额外 45.5% 腐蚀伤害',
+    'Charged_Flames': '额外 45.5% 火焰伤害',
+    'Steadfast': '+7150 护甲值；额外 +20% 护甲值',
+    'Precise_Fearless': '近战技能 90.5% 暴击值；近战技能额外 40.5% 伤害；+8% 近战攻击速度（按所选主技能「近战」标签计入攻击速度）',
+    'Precise_Weapon_Amplification': '额外 50.5% 物理伤害',
+    'Precise_Rejuvenation': '每秒自然回复 14% 生命',
+    'Precise_Electric_Conversion': '额外 50.5% 闪电伤害',
+    'Precise_Frigid_Domain': '额外 50.5% 冰冷伤害',
+    'Precise_Nimbleness': '+7150 闪避值；额外 +30% 闪避值',
+    'Precise_Spell_Amplification': '额外 50.5% 法术伤害',
+    'Precise_Energy_Fortress': '396.7 最大护盾；额外 22.3% 最大护盾',
+    'Precise_Magical_Source': '+220 魔力每秒自然回复；+15% 魔力自然回复速度',
+    'Precise_Precise_Projectiles': '额外 50.5% 投射物伤害；额外 50.5% 投射物造成的异常伤害（按所选主技能「投射物」标签）；+10% 投射物速度',
+    'Precise_Elemental_Resistance': '11.05% 元素抗性；额外 -14% 受到的元素伤害；+15% 几率避免元素异常状态',
+    'Precise_Swiftness': '30.5% 移动速度',
+    'Precise_Deep_Pain': '额外 50.5% 持续伤害（仅持续模式）；+30 每秒施加加剧值',
+    'Precise_Erosion_Amplification': '额外 50.5% 腐蚀伤害',
+    'Precise_Charged_Flames': '额外 50.5% 火焰伤害',
+    'Precise_Steadfast': '+7150 护甲值；额外 +30% 护甲值',
+    'Ailment_Amplification': '额外 29.7% 异常伤害（仅持续模式异常池）；+10% 几率造成伤害型异常状态（创伤 / 点燃 / 凋零几率）；+10% 异常状态持续时间',
+    'Precise_Ailment_Amplification': '额外 31.2% 异常伤害（仅持续模式异常池）；+17% 几率造成伤害型异常状态；+10% 异常状态持续时间',
+}
+
+# 保留未实现的 21 个被动：数值行已按口径折算，但仍含无法折算的机制行（行能数值折算才计入已实现）。
+PASSIVE_SKILL_PARTIAL = {
+    'Radical_Order': '已折算：额外 45.5% 召唤物伤害；未折算：+25% 召唤物侵略性（无对应计算行）',
+    'Precise_Radical_Order': '已折算：额外 50.5% 召唤物伤害、额外 +10% 召唤物最大生命；未折算：+50% 召唤物侵略性（无对应计算行）',
+    'Cruelty': '已折算：额外 24.25% 攻击伤害；叠层行「每层增益使该技能额外 2.5% 光环效果，最多增加 40 次」按满层折算额外光环效果 +100%（实际光环效果 ×2）；未折算：击败 / 击中劲敌获得层数的触发描述',
+    'Precise_Cruelty': '已折算：额外 27.25% 攻击伤害；叠层行按满层折算额外光环效果 +100%（实际光环效果 ×2）；未折算：触发描述',
+    'Domain_Expansion': '已折算：额外 43.5% 范围伤害、额外 43.5% 范围技能造成的异常伤害（按「范围」标签）；条件行「10 米内至少有 8 个敌人时，+20% 技能范围」按常驻计入（条件未单独建模）',
+    'Precise_Domain_Expansion': '已折算：额外 43.5% 范围伤害、额外 43.5% 范围技能造成的异常伤害、条件行「10 米内至少有 5 个敌人时 +20% 技能范围 / 额外 +4% 范围伤害」按常驻计入；未折算：条件行「10 米内至少有 5 个敌人时，额外 +4% 范围技能造成的异常伤害」（持续模式按条件分句跳过）',
+    'Acuteness_Focus': '已折算：额外 19.5% 物理伤害、+10% 创伤几率、附加 5 - 5 基础创伤伤害；未折算：近战击中获取贯注值 / 贯注值满触发尖刺、锐利打击技能说明',
+    'Corrosion_Focus': '已折算：额外 19.5% 腐蚀伤害、+10% 凋零几率、附加 2 - 2 基础凋零伤害；未折算：贯注值获取 / 法球触发、侵蚀法球技能说明',
+    'Ice_Focus': '已折算：额外 19.5% 冰冷伤害；未折算：贯注值获取 / 寒冰风暴触发、寒冰尖刺技能说明',
+    'Thunder_Focus': '已折算：额外 19.5% 闪电伤害；未折算：物理转闪电、贯注值获取 / 触发、雷击技能说明',
+    'Flame_Focus': '已折算：额外 8.05% 火焰伤害、+10% 点燃几率、附加 2 - 2 基础点燃伤害；未折算：贯注值获取 / 点燃触发 / 技能范围叠层',
+    'Precise_Acuteness_Focus': '已折算：额外 23.6% 物理伤害、+15% 创伤几率、附加 5 - 5 基础创伤伤害；未折算：贯注机制行与「该技能额外 +4% 伤害」（属贯注技能自身，不计入）',
+    'Precise_Corrosion_Focus': '已折算：额外 23.6% 腐蚀伤害、+15% 凋零几率、附加 2 - 2 基础凋零伤害；未折算：贯注机制行与「该技能额外 +4% 伤害」',
+    'Precise_Ice_Focus': '已折算：额外 23.6% 冰冷伤害；未折算：贯注机制行与「该技能额外 +4% 伤害」',
+    'Precise_Thunder_Focus': '已折算：额外 23.6% 闪电伤害；未折算：贯注机制行与「该技能额外 +4% 伤害」',
+    'Precise_Flame_Focus': '已折算：额外 10.05% 火焰伤害、+15% 点燃几率、附加 2 - 2 基础点燃伤害；未折算：贯注机制行与「该技能额外 +4% 伤害」',
+    'Summon_Fire_Magus': '已折算：魔灵之源「获得烈火之源，使召唤者 +175 攻击和法术暴击值」（按魔灵之源效果倍率）；未折算：召唤 / 最多召唤 1 个 / 魔灵无法被击败 / 重聚、四个技能名称',
+    'Summon_Frost_Magus': '已折算：魔灵之源「使召唤者每秒回复 5.23% 最大生命和最大护盾」（按魔灵之源效果倍率）；未折算：召唤 / 冰结值上限继承 / 无法被击败 / 重聚、技能名称',
+    'Summon_Thunder_Magus': '已折算：魔灵之源「额外 +6% 攻击和施法速度，额外 12.25% 伤害」（按魔灵之源效果倍率）；未折算：召唤 / 物理转闪电 / 无法被击败 / 重聚、技能名称',
+    'Summon_Rock_Magus': '已折算：魔灵之源「额外 -8.2% 受到的击中伤害（至多额外 -50%）」（按魔灵之源效果倍率，减伤封顶 50%）；未折算：召唤 / 无法被击败 / 重聚、技能名称',
+    'Summon_Erosion_Magus': '已折算：魔灵之源「额外 -9.3% 受到的持续伤害（至多额外 -50%）」（按魔灵之源效果倍率，减伤封顶 50%）；未折算：召唤 / 物理转腐蚀 / 无法被击败 / 重聚、技能名称',
+}
+
 # 2027-01-01 复核结论（按标签列出技能与实现通道说明）。
 AUDIT_TAGS = [
     ("位移", "不计算 DPS：`CalculatorComputation` 对带「位移」标签的技能短路为 `DpsCalculator.NoDpsForMovement`（`HasSkill=false`、秒伤 0，计算页显示 `--`）；技能自带词缀仍进入属性行。按用户口径直接设为已实现。"),
@@ -1173,12 +1238,13 @@ def main():
     implemented_active = [s for label, _ in groups if label != "普通辅助技能"
                           for s in buckets[label] if s["id"] in IMPLEMENTED_SELF_AFFIX]
     implemented_magnificent = [s for s in buckets["华贵辅助技能"] if s["id"] in MAGNIFICENT_SUPPORT_IMPLEMENTED]
-    implemented = implemented_active + buckets["普通辅助技能"] + implemented_magnificent
+    implemented_passive = [s for s in buckets["被动技能"] if s["id"] in PASSIVE_SKILL_IMPLEMENTED]
+    implemented = implemented_active + buckets["普通辅助技能"] + implemented_magnificent + implemented_passive
     lines = [
         "# 未实现技能库",
         "",
         "> 生成日期：%s；由 `tools/gen_unimplemented_skills_md.py` 从 `src/TorchlightBuild.Core/Data/skills.json` 生成，请勿手改。" % time.strftime("%Y-%m-%d"),
-        "> 本文件把技能库全部 **%d** 个技能合计列出，作为后续逐条实现技能机制的清单；其中 **%d** 个技能已实现（主动技能 214 / 214 的技能自带词缀：2027-01-01 首批 + 第三批 ~ 第八批；普通辅助技能 155 / 155：2027-01-01 全量解析与计算链路接入；华贵辅助技能 %d / 148：2027-01-02 仅数值折算的 Tier 档位实现，见文末「已实现：技能自带词缀」「已实现：普通辅助技能」「已实现：华贵辅助技能」；含不计算 DPS 的 11 个位移技能），激发 / 防护 / 诅咒三类技能的复核结论见文末「技能复核」，崇高辅助、被动、触媒技能及上述技能除已登记行之外的专属机制仍待逐条实现。" % (total, len(implemented), len(implemented_magnificent)),
+        "> 本文件把技能库全部 **%d** 个技能合计列出，作为后续逐条实现技能机制的清单；其中 **%d** 个技能已实现（主动技能 214 / 214 的技能自带词缀：2027-01-01 首批 + 第三批 ~ 第八批；普通辅助技能 155 / 155：2027-01-01 全量解析与计算链路接入；华贵辅助技能 %d / 148：2027-01-02 仅数值折算的 Tier 档位实现；被动技能 %d / 55：2027-01-02 数值折算，含机制行的 21 个保留未实现，见文末「已实现：技能自带词缀」「已实现：普通辅助技能」「已实现：华贵辅助技能」「已实现：被动技能」；含不计算 DPS 的 11 个位移技能），激发 / 防护 / 诅咒三类技能的复核结论见文末「技能复核」，崇高辅助、触媒技能及上述技能除已登记行之外的专属机制仍待逐条实现。" % (total, len(implemented), len(implemented_magnificent), len(implemented_passive)),
         "> 数据来源：https://tlidb.com/cn/Active_Skill、Support_Skill、Passive_Skill、Magnificent_Support_Skill、Noble_Support_Skill、Activation_Medium_Skill（辅助兼容规则来自 TLI Companion）。",
         "",
         "## 汇总",
@@ -1197,7 +1263,7 @@ def main():
     }
     for label, _ in groups:
         count_done = sum(1 for s in buckets[label]
-                           if s["id"] in IMPLEMENTED_SELF_AFFIX or s["id"] in NORMAL_SUPPORT_IMPLEMENTED or s["id"] in MAGNIFICENT_SUPPORT_IMPLEMENTED)
+                           if s["id"] in IMPLEMENTED_SELF_AFFIX or s["id"] in NORMAL_SUPPORT_IMPLEMENTED or s["id"] in MAGNIFICENT_SUPPORT_IMPLEMENTED or s["id"] in PASSIVE_SKILL_IMPLEMENTED)
         lines.append("| %s | %d | %d | %s |" % (label, len(buckets[label]), count_done, source_map.get(label, "")))
     lines.append("| **合计** | **%d** | **%d** | — |" % (total, len(implemented)))
     lines.append("")
@@ -1209,6 +1275,7 @@ def main():
     lines.append("4. 「技能自带词缀」列：`已实现` 表示该技能的自指词缀（无条件「该技能 …」整行、第三批同名词缀「该技能 +N 穿透次数 / 弹射次数」「该技能发射的投射物永久穿透」「该技能引导时， -N% 移动速度」「每 +1 额外引导层数上限，该技能额外 N% 伤害」，以及第四批同名词缀「每消耗 1 地面蓄能，该次技能额外 +N% 伤害 / 地面内的敌人额外 +N% 受到的该技能伤害 / 沼泽地面每次移动加成额外 +N% 持续伤害（不对异常伤害生效）」「该技能的地面蓄能层数上限为 N」「无法 / 可以命中同一个敌人」，以及第五批机制说明行（「该技能每 0.5 秒获得一层地面蓄能」「该技能基础地面数量上限为 N」「该技能的地面蓄能未回满时，无法消耗地面蓄能」「该技能只能生成 N 片地面」「该技能造成的持续伤害状态无法扩散（不含异常状态）」「该技能基础哨卫数量上限为 N」「该技能最多只能放置 N 个哨卫」「该技能引导时可以移动 / 引导该技能时可以移动」「该技能无法被触媒技能辅助」「该技能和部分位移技能共享冷却时间」「射线条数 / 射线数量不受加成影响」，登记为 `MechanicNote`、不产生数值）与按行值换算的额外伤害（「每 +1% 攻击速度，该技能额外 N% 伤害」「该技能每 +1 投射物数量，额外 +N% 伤害」「该技能每 1 投射物穿透次数，额外 +N% 伤害」「每 1 射线条数，该技能额外 N% 伤害」，新增计算页「射线条数」行））已由 `SkillInnateAffixResolver`、`SkillShotProfileResolver`、`AdditionalStatCalculator`、`DotDamageCalculator` 解析并代入计算页（详见文末「已实现：技能自带词缀」）；第六批补全第二批机制说明行（效果标题行 / 周期说明 / 召唤上限 / 单句机制说明 / 投射物限制 / 同目标命中与霰弹衰减说明）与数值条件族（「每影响一个敌人…上限 N 层」按配置项「战吼影响敌人数量」默认 5 与上限取小折算；带上限层数 / 每 N 单位行按上限满层折算；阶数条件「至少为 N 阶时」视为始终满足；「每层引导层数使… +N% 范围」按「引导层数上限」行总值折算技能范围）；位移技能按「不计算 DPS」口径直接标为已实现；该技能其余专属机制仍列于本表待实现。激发 / 防护 / 诅咒的复核结论见文末「技能复核」。")
     lines.append("5. 普通辅助技能（155 个）的「已实现」表示描述中的辅助效果行已逐行接入计算链路（数值折算或登记为 `MechanicNote` 机制说明），详见文末「已实现：普通辅助技能」；由 `SupportDamageResolver` / `SupportSkillEffectParser` 与既有专项解析器按当前主技能有效辅助视图生效，条件行按配置 / 满层 / 常驻口径折算。")
     lines.append("6. 华贵辅助技能（148 个）2027-01-02 起在技能页辅助槽增加 Tier 档位下拉（默认 Tier 0，随技能装配导出 / 导入），Tier 效果行由 `MagnificentSupportEffectParser` 按所选档位逐行折算；口径（用户确认）为**只做数值折算、其余留未实现**——仅「基础描述 + 全部 Tier 效果行均可数值折算」的 %d 个标为「已实现」（详见文末「已实现：华贵辅助技能」），含技能替换 / 新触发 / 爆炸·幻影·连携起手技限定等机制行的其余 %d 个保持未实现。" % (len(implemented_magnificent), len(buckets["华贵辅助技能"]) - len(implemented_magnificent)))
+    lines.append("7. 被动技能（55 个 = 光环 40 + 贯注 10 + 魔灵 5）2027-01-02 起由 `BuildAffixList.BuildSkillGroups` 技能页分组接入词缀列表（光环徽标「光环」、贯注徽标「贯注」、魔灵徽标「魔灵」）；口径（用户确认）同为**只做数值折算、其余留未实现**——仅「全部效果行均为可数值折算行、无未折算机制行」的 %d 个光环被动标为「已实现」（详见文末「已实现：被动技能」）；含机制行的 %d 个（激进号令 2 / 暴虐 2 / 领域扩张 2 / 贯注 10 / 魔灵 5）保留未实现，其数值行（光环数值行与暴虐叠层满层、贯注增益行、魔灵之源行、领域扩张无条件与常驻条件行）已折算，机制行仅展示不计入。" % (len(implemented_passive), len(buckets["被动技能"]) - len(implemented_passive)))
     lines.append("")
 
     idx = 0
@@ -1225,7 +1292,7 @@ def main():
                 desc = desc[:900] + "…"
             tags = "、".join(s.get("tags", []))
             status = "已实现" if (s["id"] in IMPLEMENTED_SELF_AFFIX or s["id"] in NORMAL_SUPPORT_IMPLEMENTED
-                                  or s["id"] in MAGNIFICENT_SUPPORT_IMPLEMENTED) else "—"
+                                  or s["id"] in MAGNIFICENT_SUPPORT_IMPLEMENTED or s["id"] in PASSIVE_SKILL_IMPLEMENTED) else "—"
             lines.append("| %d | `%s` | %s | %s | %s | %s | %s |" % (
                 idx, s["id"], s.get("name", "").replace("|", "\\|"), tags, calc_mode(s), status, desc))
         lines.append("")
@@ -1329,6 +1396,33 @@ def main():
         lines.append("| %d | `%s` | %s | %s |" % (
             i, s["id"], s.get("name", "").replace("|", "\\|"),
             MAGNIFICENT_SUPPORT_IMPLEMENTED[s["id"]].replace("|", "\\|")))
+    lines.append("")
+
+    lines.append("## 已实现：被动技能（%d 个，2027-01-02）" % len(implemented_passive))
+    lines.append("")
+    lines.append("> 接入通道：`BuildAffixList.BuildSkillGroups` 技能页分组由 4 个 pass 扩为 6 个——1 光环被动（徽标「光环」）、4 贯注被动（徽标「贯注」）、5 魔灵被动（徽标「魔灵」），各效果行逐行进入词缀列表（**效果 N** 行，`CalculationText` 用于改写计算文本）。")
+    lines.append("> 光环被动：行文本按实际光环效果缩放（`AuraEffectBonus.ScaleText`：实际光环效果 =（100 + 通用普通 + 专属普通 + 光环辅助普通）× 辅助额外乘区 × 叠层额外乘区；含「不受 / 该技能 / 被辅助技能 / 几率 / 上限 / 每 / 时， / 否则」等 token 的行原样保留），分组副标题追加「实际光环效果 N%（效果数值 ×倍率）」；叠层行「每层增益使该技能额外 N% 光环效果，持续 T 秒，最多增加 M 次」按满层折算（N × M，暴虐 / 精密暴虐 = 2.5% × 40 = 额外 +100%）并入额外光环效果乘区，副标题追加「叠层按满层折算（额外光环效果 +100%）」。")
+    lines.append("> 贯注被动：仅「激活贯注，获得增益：」下的 3 类数值增益行（「额外 N% 物理 / 火焰 / 冰冷 / 闪电 / 腐蚀伤害」「+N% 创伤 / 凋零 / 点燃几率」「附加 A - B 基础创伤 / 凋零 / 点燃伤害」）参与计算（`IsFocusGainLine`），其余贯注值获取 / 触发机制 / 技能说明行与精密版「该技能额外 +4% 伤害」（属贯注技能自身）仅展示不计入。")
+    lines.append("> 魔灵被动：仅「魔灵之源：」后的效果行参与计算（`FindMagusSourceLine` + `ConvertMagusSourceLine`）：去掉「获得…之源，使召唤者」前缀，按实际「魔灵之源效果」倍率（`SpiritSourceChannelCalculator` 行值：1 + Σ 魔灵之源效果 ÷ 100，含词缀与「被辅助技能 +N% 提供的魔灵之源效果」）放大数值后改写计算文本（分组副标题追加「魔灵之源效果 ×倍率」），减伤行按「至多额外 -50%」封顶；其余召唤 / 最多召唤 1 个 / 魔灵无法被击败 / 重聚 / 四个技能名称行仅展示。")
+    lines.append("> 计算落点：`AffixStatCalculator`（新增「近战技能 N% 暴击值」按所选主技能「近战」标签计入攻击 / 法术暴击值、`+N% 近战攻击速度` 按「近战」标签计入攻击速度行；`HitTakenLabel` 增加「击中」以解析磐石之源「额外 -N% 受到的击中伤害」）、`RecoveryCalculator`（新增 `LifeShieldRegenRegex` 解析寒冰之源「每秒回复 N% 最大生命和最大护盾」，同时计入 LifePercentRegen 与 ShieldExtraPercentRegen）、`DotDamageCalculator`（异常伤害标签行「投射物造成的异常伤害」「范围技能造成的异常伤害」按所选技能标签计入异常伤害独立乘区，`AnomalyScopeApplies`）、`SummonDamageCalculator`（召唤物伤害 / 召唤物最大生命）及通用词缀行（额外伤害乘区、抗性、移动速度、护甲 / 闪避、生命 / 魔力自然回复、异常几率与持续时间、加剧值等）。")
+    lines.append("> 未实现口径：含机制行（无法折算为数值的行）的 %d 个被动保留未实现（见下表「保留未实现的被动技能」）；其数值行已按上列口径折算，机制行仅展示不计入。" % (len(buckets["被动技能"]) - len(implemented_passive)))
+    lines.append("")
+    lines.append("| # | 技能 ID | 名称 | 已实现效果（数值折算） |")
+    lines.append("| ---: | --- | --- | --- |")
+    for i, s in enumerate(implemented_passive, 1):
+        lines.append("| %d | `%s` | %s | %s |" % (
+            i, s["id"], s.get("name", "").replace("|", "\\|"),
+            PASSIVE_SKILL_IMPLEMENTED[s["id"]].replace("|", "\\|")))
+    lines.append("")
+    partial_passives = [s for s in buckets["被动技能"] if s["id"] in PASSIVE_SKILL_PARTIAL]
+    lines.append("### 保留未实现的被动技能（%d 个：数值行已折算、含机制行）" % len(partial_passives))
+    lines.append("")
+    lines.append("| # | 技能 ID | 名称 | 已折算数值行 / 未折算机制行 |")
+    lines.append("| ---: | --- | --- | --- |")
+    for i, s in enumerate(partial_passives, 1):
+        lines.append("| %d | `%s` | %s | %s |" % (
+            i, s["id"], s.get("name", "").replace("|", "\\|"),
+            PASSIVE_SKILL_PARTIAL[s["id"]].replace("|", "\\|")))
     lines.append("")
     active = data.get("active", [])
     lines.append("## 技能复核：位移 / 防护 / 诅咒 / 激发（2027-01-01）")

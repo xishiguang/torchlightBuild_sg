@@ -64,6 +64,11 @@ public static class RecoveryCalculator
         @"(?<num>\d+(?:\.\d+)?)\s*(?<target>生命|魔力)每秒自然回复",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
+    // 「使召唤者每秒回复 3.825% 最大生命和最大护盾」（魔灵·寒冰之源，2027-01-02）：同时计入生命与护盾的每秒回复。
+    private static readonly Regex LifeShieldRegenRegex = new(
+        @"每秒回复\s*" + NumAlternation + @"\s*(?<pct>%?)\s*(?<target>最大生命和最大护盾|最大生命和护盾|生命和护盾)(?!值|回复|速度|返还)",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
     private static readonly Regex RegainRegex = new(
         @"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*%\s*(?<target>生命返还(?:与|和)护盾返还|生命返还|护盾返还)(?!间隔|量|转换)",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
@@ -282,7 +287,7 @@ public static class RecoveryCalculator
             collect.ShieldContributions.AddRange(movement.ShieldRecoverContributions);
         }
         double shieldTotal = shieldChargePerSecond + shieldRegainPerSecond + movingShieldPerSecond
-            + collect.ShieldExtraPercentRegen / 100.0 * maxShield
+            + collect.ShieldExtraPercentRegen / 100.0 * maxShield + collect.ShieldFlatRegen
             - (collect.ShieldLossFlat + collect.ShieldLossPercent / 100.0 * maxShield);
 
         StatAffixResult shieldRow = new(
@@ -377,6 +382,36 @@ public static class RecoveryCalculator
             if (double.TryParse(m.Groups["num"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double value))
             {
                 Add(m.Groups["target"].Value, value, isPercent: false, "每秒基础回复");
+            }
+        }
+
+        // 「每秒回复 N% 最大生命和最大护盾」：生命百分比回复 + 护盾百分比回复（护盾按最大护盾折算）。
+        foreach (Match m in LifeShieldRegenRegex.Matches(sub))
+        {
+            if (!TryReadValue(m, out double value))
+            {
+                continue;
+            }
+
+            double total = value * item.Mult * item.StackScale * scale;
+            if (Math.Abs(total) < 1e-9)
+            {
+                continue;
+            }
+
+            if (m.Groups["pct"].Value == "%")
+            {
+                collect.LifePercentRegen += total;
+                collect.ShieldExtraPercentRegen += total;
+                collect.LifeContributions.Add(Make(item, StatAffixContributionKind.Percent, value * scale, "每秒百分比回复"));
+                collect.ShieldContributions.Add(Make(item, StatAffixContributionKind.Percent, value * scale, "每秒百分比回复"));
+            }
+            else
+            {
+                collect.LifeFlatRegen += total;
+                collect.ShieldFlatRegen += total;
+                collect.LifeContributions.Add(Make(item, StatAffixContributionKind.Flat, value * scale, "每秒基础回复"));
+                collect.ShieldContributions.Add(Make(item, StatAffixContributionKind.Flat, value * scale, "每秒基础回复"));
             }
         }
     }
@@ -494,7 +529,8 @@ public static class RecoveryCalculator
 
     private static int NaturalRegenSegmentScale(string sub, BlessingSnapshot? blessings, RegenContext ctx)
     {
-        if (sub.StartsWith("每秒自然回复", StringComparison.Ordinal) || AuraNaturalRegenRegex.IsMatch(sub))
+        if (sub.StartsWith("每秒自然回复", StringComparison.Ordinal) || AuraNaturalRegenRegex.IsMatch(sub)
+            || LifeShieldRegenRegex.IsMatch(sub))
         {
             return 1;
         }
@@ -938,6 +974,7 @@ public static class RecoveryCalculator
         public double LifeExtraPercentRegen;
         public double ManaExtraPercentRegen;
         public double ShieldExtraPercentRegen;
+        public double ShieldFlatRegen;
         public double LifeLossFlat;
         public double LifeLossPercent;
         public double ShieldLossFlat;

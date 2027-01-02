@@ -215,11 +215,21 @@ public static class DotDamageCalculator
         @"(?:(?<outer>[+-])\s*)?" + NumToken + @"\s*(?<pct>%)\s*(?<label>(?<elem>" + DotElementLabel + @")?持续伤害)(?![\u4e00-\u9fff])",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
-    // 异常伤害专属：「+9% 异常伤害」「额外 +25% 异常伤害」「额外 +30% 攻击造成的异常伤害」「+(78-85)% 异常伤害加深」
+    // 异常伤害专属：「+9% 异常伤害」「额外 +25% 异常伤害」「额外 +30% 攻击造成的异常伤害」「额外 45.5% 投射物造成的异常伤害」
+    // 「额外 43.5% 范围技能造成的异常伤害」「+(78-85)% 异常伤害加深」；带标签限定的按所选技能标签生效（光环被动·精准投射 / 领域扩张）
     private static readonly Regex AnomalyDamageBonusRegex = new(
         @"(?<extra>额外\s*)?(?:(?<outer>[+-])\s*)?" + NumToken +
-        @"\s*(?<pct>%)\s*(?<label>(?:攻击造成的)?异常伤害)(?![\u4e00-\u9fff])",
+        @"\s*(?<pct>%)\s*(?<label>(?:(?<scope>攻击|投射物|范围技能)造成的)?异常伤害)(?![\u4e00-\u9fff])",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    private static bool AnomalyScopeApplies(string scope, Skill? selectedSkill, bool isAttack)
+        => scope switch
+        {
+            "攻击" => isAttack,
+            "投射物" => selectedSkill is not null && selectedSkill.HasTag("投射物"),
+            "范围技能" => selectedSkill is not null && selectedSkill.HasTag("范围"),
+            _ => true,
+        };
 
     private static readonly Regex AnomalyDamageDeepenRegex = new(
         @"(?:(?<outer>[+-])\s*)?" + NumToken + @"\s*(?<pct>%)\s*(?<label>异常伤害加深)(?![\u4e00-\u9fff])",
@@ -1554,8 +1564,8 @@ public static class DotDamageCalculator
 
                 foreach (Match m in AnomalyDamageBonusRegex.Matches(clause))
                 {
-                    string label = m.Groups["label"].Value;
-                    if (label.StartsWith("攻击造成的", StringComparison.Ordinal) && !isAttack) continue;
+                    string scope = m.Groups["scope"].Value;
+                    if (!AnomalyScopeApplies(scope, selectedSkill, isAttack)) continue;
                     if (IsExcludedClause(clause, m, "受到", "魔灵", "召唤物", "强化技能", "终极技能", "智械", "宠物", "敌人")) continue;
                     if (!AffixStatCalculator.TryGetSignedValue(clause, m, out double value) || value == 0) continue;
                     bool isExtra = m.Groups["extra"].Success || AffixStatCalculator.IsExtraMatch(clause, m);

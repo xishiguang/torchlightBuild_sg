@@ -3178,6 +3178,17 @@ public static class AffixStatCalculator
                 }
             }
 
+            // 「近战技能 N% 暴击值」：仅所选技能带「近战」标签时计入（光环被动·狂猛 / 精密 狂猛）。
+            if (selectedSkill is not null && selectedSkill.HasTag("近战"))
+            {
+                foreach (Match m in MeleeSkillCritValueRegex.Matches(item.Segment))
+                {
+                    if (!double.TryParse(m.Groups["num"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double value) || value == 0) continue;
+                    if (m.Groups["outer"].Value == "-") value = -value;
+                    contributions.Add(CreateContribution(item, StatAffixContributionKind.Percent, value) with { CustomLabel = "近战技能暴击值" });
+                }
+            }
+
             // 法术投射物技能：投射物暴击值并入法术暴击值（仅对投射物技能生效，不影响非投射物法术）
             if (IsProjectileSkillOfKind(selectedSkill, isAttack: false))
             {
@@ -3371,6 +3382,16 @@ public static class AffixStatCalculator
         @"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*(?<pct>%?)\s*远程攻击暴击值(?![\u4e00-\u9fff])",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
+    // 「近战技能 N% 暴击值」（光环被动·狂猛 / 精密 狂猛）：仅所选技能带「近战」标签时计入暴击值（攻击 / 法术暴击率行均生效）
+    private static readonly Regex MeleeSkillCritValueRegex = new(
+        @"近战技能\s*(?:(?<outer>[+-])\s*)?(?<num>\d+(?:\.\d+)?)\s*(?<pct>%)\s*暴击值(?![\u4e00-\u9fff])",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
+    // 「+N% 近战攻击速度」（光环被动·精密 狂猛）：仅所选技能带「近战」标签时计入攻击速度行
+    private static readonly Regex MeleeAttackSpeedRegex = new(
+        @"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*(?<pct>%)\s*近战攻击速度(?![\u4e00-\u9fff])",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+
     private static readonly Regex MainHandWeaponCritValueRegex = new(
         @"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*(?<pct>%?)\s*主手武器暴击值(?![\u4e00-\u9fff])",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
@@ -3444,6 +3465,7 @@ public static class AffixStatCalculator
         var combinedAttackAdditional = new List<StatAffixContribution>();
         if (additional is { Count: > 0 }) combinedAttackAdditional.AddRange(additional);
         combinedAttackAdditional.AddRange(CollectChannelSkillSpeedContributions(segments, selectedSkill));
+        combinedAttackAdditional.AddRange(CollectMeleeAttackSpeedContributions(segments, selectedSkill));
         additional = combinedAttackAdditional;
 
         var localContribs = new List<StatAffixContribution>();
@@ -3724,6 +3746,17 @@ public static class AffixStatCalculator
                         ? StatAffixContributionKind.Flat
                         : IsExtraMatch(item.Segment, m) ? StatAffixContributionKind.Extra : StatAffixContributionKind.Percent;
                     contributions.Add(CreateContribution(item, kind, value) with { CustomLabel = "哨卫技能暴击值" });
+                }
+            }
+
+            // 「近战技能 N% 暴击值」：仅所选技能带「近战」标签时计入（光环被动·狂猛 / 精密 狂猛）。
+            if (selectedSkill is not null && selectedSkill.HasTag("近战"))
+            {
+                foreach (Match m in MeleeSkillCritValueRegex.Matches(item.Segment))
+                {
+                    if (!double.TryParse(m.Groups["num"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double value) || value == 0) continue;
+                    if (m.Groups["outer"].Value == "-") value = -value;
+                    contributions.Add(CreateContribution(item, StatAffixContributionKind.Percent, value) with { CustomLabel = "近战技能暴击值" });
                 }
             }
 
@@ -4461,7 +4494,7 @@ public static class AffixStatCalculator
     private const string CastSpeedLabel = @"(?:攻击[与和]施法速度|施法速度)";
 
     private const string HitTakenLabel =
-        @"受到的(?:物理|元素|火焰|冰冷|冰霜|闪电|腐蚀|攻击|法术)(?:[与和、](?:物理|元素|火焰|冰冷|冰霜|闪电|腐蚀))*伤害";
+        @"受到的(?:物理|元素|火焰|冰冷|冰霜|闪电|腐蚀|攻击|法术|击中)(?:[与和、](?:物理|元素|火焰|冰冷|冰霜|闪电|腐蚀|攻击|法术|击中))*伤害";
 
     private static Regex BuildPercentRegex(string label)
         => new(@"(?:(?<outer>[+-])\s*)?" + NumAlternation + @"\s*(?<pct>%)\s*(?<label>" + label + @")(?![\u4e00-\u9fff])",
@@ -4729,6 +4762,28 @@ public static class AffixStatCalculator
                     with { CustomLabel = $"{skillType}技能攻击与施法速度" });
             }
         }
+        return result;
+    }
+
+    /// <summary>「+N% 近战攻击速度」（光环被动·精密 狂猛）：仅所选技能带「近战」标签时计入攻击速度行（不影响施法速度）。</summary>
+    private static List<StatAffixContribution> CollectMeleeAttackSpeedContributions(SegmentItem[] segments, Skill? selectedSkill)
+    {
+        var result = new List<StatAffixContribution>();
+        if (selectedSkill is null || !selectedSkill.HasTag("近战")) return result;
+        foreach (SegmentItem item in segments)
+        {
+            if (!item.Segment.Contains("近战攻击速度", StringComparison.Ordinal)) continue;
+            foreach (Match m in MeleeAttackSpeedRegex.Matches(item.Segment))
+            {
+                if (!TryGetSignedValue(item.Segment, m, out double value) || value == 0) continue;
+                if (IsExcludedClause(item.Segment, m, "召唤物", "魔灵")) continue;
+                bool isExtra = IsExtraMatch(item.Segment, m);
+                result.Add(CreateContribution(item,
+                    isExtra ? StatAffixContributionKind.Extra : StatAffixContributionKind.Percent, value)
+                    with { CustomLabel = "近战攻击速度" });
+            }
+        }
+
         return result;
     }
 
