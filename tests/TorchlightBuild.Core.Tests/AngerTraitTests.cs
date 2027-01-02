@@ -449,7 +449,7 @@ public class AngerTraitTests
         HeroTraitSnapshot snapshot = Snapshot(state);
         MemoryRevivalEffects effects = MemoryRevivalCalculator.Evaluate(revival);
         Assert.Equal(MemoryRevivalCoverage.FullyCalculated, effects.Coverage);
-        Assert.Equal(1.0 / 0.3, effects.Burst.ExtraTriggerRate, 6);
+        Assert.Equal(1, effects.Burst.ExtraTriggersPerCooldown);
         Assert.Equal(0.8, effects.Burst.DamageFactor, 6);
 
         var list = new BuildAffixList(Array.Empty<BuildAffixGroup>(), Array.Empty<BuildAffixTab>(), 1, 0, 0);
@@ -466,9 +466,43 @@ public class AngerTraitTests
             revival: effects.Burst);
 
         Assert.Equal(withoutRevival.ExpectedHit * 0.8, withRevival.ExpectedHit, 6);
-        Assert.Equal(withoutRevival.TriggerRate + 1.0 / 0.3, withRevival.TriggerRate, 6);
+        Assert.Equal(withoutRevival.TriggerRate * 2, withRevival.TriggerRate, 6);
         Assert.Equal(withRevival.ExpectedHit * withRevival.TriggerRate, withRevival.ExpectedDps, 6);
-        Assert.Equal(3.3333333, withRevival.RevivalExtraTriggerRate, 4);
+        Assert.Equal(1.0 / withRevival.CooldownSeconds, withRevival.RevivalExtraTriggerRate, 6);
+    }
+
+    [Fact]
+    public void Revival_ShoutingWrath_ExtraTriggerAlsoBenefitsFromCooldownRecovery()
+    {
+        BuildState state = NewAngerState(100, berserk: true);
+        MemoryRevivalAffixDefinition revival = MemoryRevivalDatabase.Default.Find("500200200")!;
+        state.Memories.SetRevivalAffix(MemoryKind.Origin, revival, new double[] { 0 });
+        HeroTraitSnapshot snapshot = Snapshot(state);
+        MemoryRevivalEffects effects = MemoryRevivalCalculator.Evaluate(revival);
+
+        var group = new BuildAffixGroup("装备", "测试", "测试装备", "", "#FFFFFF", new[]
+        {
+            new BuildAffixLine("前缀 1", "T1", "测试", "+300% 攻击速度", false),
+        });
+        var list = new BuildAffixList(new[] { group }, Array.Empty<BuildAffixTab>(), 1, 1, 0);
+        Skill spellMain = SkillDatabase.Default.Find("Fire_Burst")!;
+        var weapon = new AttackWeaponSnapshot("主手", new[] { "100 - 100 物理伤害", "1.0 攻击速度" }, Array.Empty<WeaponAffixText>());
+        HeroTraitEffects traitEffects = HeroTraitEffectBuilder.Build(snapshot, list);
+        IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats =
+            AffixStatCalculator.Calculate(list, state.Strength, state.Intelligence, state.Dexterity, spellMain, 20, null, weapon, traitEffects);
+
+        BurstSkillCalculationResult burst = BurstSkillCalculator.Calculate(
+            list, SpecialSkillDatabase.Burst, snapshot, state.Level, spellMain, weapon, null, stats,
+            revival: effects.Burst);
+
+        Assert.True(burst.CooldownRecoveryPercent > 0);
+        Assert.True(burst.CooldownSeconds < 0.3);
+        // 额外触发同样吃冷却回复：频率 = 1 ÷ 有效冷却（> 1 ÷ 0.3 = 3.3333），而非固定 3.33 次/秒
+        Assert.Equal(1.0 / burst.CooldownSeconds, burst.RevivalExtraTriggerRate, 6);
+        Assert.True(burst.RevivalExtraTriggerRate > 1.0 / 0.3);
+        Assert.Equal(2.0 / burst.CooldownSeconds, burst.TriggerRate, 6);
+        Assert.Contains("冷却回复", burst.Rows[CalcAffixStatRow.BurstTriggerRate].Contributions
+            .Single(c => c.CustomLabel == "震怒高吼").Text);
     }
 
     [Fact]

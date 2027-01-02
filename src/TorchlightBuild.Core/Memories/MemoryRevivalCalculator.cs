@@ -25,14 +25,15 @@ public enum MemoryRevivalCoverage
 }
 
 /// <summary>追忆复苏词条对「爆裂 / 爆裂术」的专有修正。</summary>
-/// <param name="ExtraTriggerRate">
-/// 额外每秒触发次数。按用户口径：爆裂 / 爆裂术只看爆裂本身冷却上限，不看击中频率与暴击率；
-/// 「震怒高吼」的「额外触发一次爆裂（冷却 0.3 秒）」按每 0.3 秒多触发一次爆裂折算（1 ÷ 0.3 次/秒）。
+/// <param name="ExtraTriggersPerCooldown">
+/// 每个爆裂基础冷却周期（0.3 秒）额外触发的次数。按用户口径：爆裂 / 爆裂术只看爆裂本身冷却上限，不看击中频率与暴击率；
+/// 「震怒高吼」的「额外触发一次爆裂，冷却 0.3 秒」记 1，与爆裂本体同样吃冷却回复加成，
+/// 实际额外频率 = 1 ÷ 爆裂有效冷却（而非固定 1 ÷ 0.3）。
 /// </param>
 /// <param name="DamageFactor">爆裂 / 爆裂术单次伤害乘区（如「额外 -20% 爆裂伤害」→ 0.8）。</param>
 /// <param name="Note">明细说明文本。</param>
 public sealed record BurstRevivalModifier(
-    double ExtraTriggerRate = 0,
+    double ExtraTriggersPerCooldown = 0,
     double DamageFactor = 1.0,
     string Note = "")
 {
@@ -40,7 +41,7 @@ public sealed record BurstRevivalModifier(
     public static BurstRevivalModifier None { get; } = new();
 
     /// <summary>是否存在数值修正。</summary>
-    public bool HasEffect => Math.Abs(ExtraTriggerRate) > 1e-9 || Math.Abs(DamageFactor - 1.0) > 1e-9;
+    public bool HasEffect => Math.Abs(ExtraTriggersPerCooldown) > 1e-9 || Math.Abs(DamageFactor - 1.0) > 1e-9;
 }
 
 /// <summary>一轮追忆复苏计算所需的上下文（全部为纯值，可在后台线程使用）。</summary>
@@ -191,9 +192,9 @@ public static class MemoryRevivalCalculator
                 return Already(id, name, "爆裂更改为爆裂术并允许激活法术迸发；限定攻击触发改为击中触发；已由 SpecialSkillDatabase.ForHero / CalculatorViewModel 结算");
             case "500200200":
                 return Full(id, name, new BurstRevivalModifier(
-                    ExtraTriggerRate: 1.0 / 0.3,
+                    ExtraTriggersPerCooldown: 1,
                     DamageFactor: 0.8,
-                    Note: "「震怒高吼」：按爆裂口径不考虑攻击暴击率与击中频率，额外触发一次爆裂 = 每 0.3 秒多触发一次爆裂（+3.33 次/秒）；额外 -20% 爆裂伤害（×0.8）"));
+                    Note: "「震怒高吼」：按爆裂口径不考虑攻击暴击率与击中频率；额外触发一次爆裂（基础冷却 0.3 秒，与爆裂本体同样吃冷却回复加成）按 1 ÷ 爆裂有效冷却叠加；额外 -20% 爆裂伤害（×0.8）"));
             case "500200300":
                 return Already(id, name, "护盾返还间隔作用于生命返还间隔、愠怒之灵自伤与承伤加成；已由 RecoveryCalculator / SeethingSpiritCalculator 结算");
             case "500200400":
