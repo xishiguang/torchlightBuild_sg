@@ -216,6 +216,43 @@
             <Setter Property="FontSize" Value="10.5" />
         </Style>
 
+        <!-- 校准词缀选择器：分类筛选胶囊（与装备词条选择器 EquipFilterPillStyle 一致） -->
+        <Style x:Key="PrismFilterPillStyle" TargetType="Button">
+            <Setter Property="Foreground" Value="#C9D1E0" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Margin" Value="0,0,6,6" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="#1A2130" BorderBrush="#2E384C" BorderThickness="1"
+                                CornerRadius="11" Padding="10,3">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#E8A33D" />
+                            </Trigger>
+                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#332816" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#E8A33D" />
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 校准词缀选择器：「选择」按钮（金色描边深色底，与装备词条选择器 EquipAddButtonStyle 一致） -->
+        <Style x:Key="PrismAddButtonStyle" TargetType="Button" BasedOn="{StaticResource PrismSmallButtonStyle}">
+            <Setter Property="Foreground" Value="#F5BE55" />
+            <Setter Property="Background" Value="#231D12" />
+            <Setter Property="BorderBrush" Value="#7D5E28" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Padding" Value="13,4" />
+        </Style>
+
         <Style x:Key="PrismSelectCardStyle" TargetType="Button">
             <Setter Property="Foreground" Value="#F4F6FA" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -471,6 +508,10 @@
                                         <Border Width="4" Height="14" CornerRadius="2" Background="#38BDF8" VerticalAlignment="Center" />
                                         <TextBlock Text="逆像" FontSize="12" FontWeight="Bold" Foreground="#DDE3EE"
                                                    Margin="7,0,0,0" VerticalAlignment="Center" />
+                                        <Border Background="#3A2412" BorderBrush="#C97B2E" BorderThickness="1"
+                                                CornerRadius="5" Padding="5,1" Margin="7,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock Text="未完成" FontSize="9.5" FontWeight="SemiBold" Foreground="#F0A75A" />
+                                        </Border>
                                     </StackPanel>
                                     <Button Grid.Column="1" Content="配置" Style="{StaticResource PrismTinyButtonStyle}"
                                             Command="{Binding PrismConfig.OpenInverseCommand}" />
@@ -811,19 +852,24 @@
                                                                  Stroke="#FFE27A" StrokeThickness="2" Visibility="Collapsed"
                                                                  Effect="{StaticResource TalentNodeAllocatedGlow}" />
                                                         <!-- 类型圆盘 -->
-                                                        <Ellipse Fill="{Binding DiscFill}"
+                                                        <Ellipse x:Name="NodeDisc" Fill="{Binding DiscFill}"
                                                                  Stroke="{Binding DiscStroke}"
                                                                  StrokeThickness="{Binding DiscStrokeThickness}" />
                                                         <!-- 节点图标（黑色字形；未投入点数时半透明置灰） -->
-                                                        <Image Source="{Binding Icon}" Width="64" Height="64" Stretch="Uniform"
+                                                        <Image x:Name="NodeIcon" Source="{Binding Icon}" Width="64" Height="64" Stretch="Uniform"
                                                                Opacity="{Binding IconOpacity}"
                                                                RenderOptions.BitmapScalingMode="HighQuality" />
-                                                        <!-- 棱镜安装位置标记 -->
+                                                        <!-- 异度棱镜安装位置：用棱镜图标直接覆盖该位置 -->
+                                                        <Image x:Name="PrismHostCover" Source="{Binding PrismHostIcon}"
+                                                               Width="68" Height="68" Stretch="Uniform"
+                                                               RenderOptions.BitmapScalingMode="HighQuality"
+                                                               Visibility="{Binding ShowsPrismIcon, Converter={StaticResource BoolToVisibility}}" />
+                                                        <!-- 棱镜安装位置标记（仅图标缺失时兜底显示） -->
                                                         <Border Width="20" Height="20" CornerRadius="10"
                                                                 HorizontalAlignment="Left" VerticalAlignment="Top"
                                                                 Margin="-7,-7,0,0"
                                                                 Background="#F2332816" BorderBrush="#F5BE55" BorderThickness="1"
-                                                                Visibility="{Binding IsPrismHost, Converter={StaticResource BoolToVisibility}}"
+                                                                Visibility="{Binding ShowsHostBadge, Converter={StaticResource BoolToVisibility}}"
                                                                 ToolTip="该位置被异度棱镜覆盖，原本效果失效">
                                                             <TextBlock Text="镜" FontSize="10.5" FontWeight="Bold" Foreground="#F5BE55"
                                                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -839,7 +885,7 @@
                                                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                         </Border>
                                                         <!-- 右下角点数角标（始终显示 已投入/可点次数，未投入为 0/3、0/1） -->
-                                                        <Border MinWidth="22" Height="20" CornerRadius="10" Padding="4,0"
+                                                        <Border x:Name="PointsBadge" MinWidth="22" Height="20" CornerRadius="10" Padding="4,0"
                                                                 HorizontalAlignment="Right" VerticalAlignment="Bottom"
                                                                 Margin="0,0,-5,-4"
                                                                 Background="#E6121824" BorderBrush="#8A93A5" BorderThickness="1">
@@ -853,6 +899,12 @@
                                                 <DataTemplate.Triggers>
                                                     <DataTrigger Binding="{Binding IsAllocated}" Value="True">
                                                         <Setter TargetName="AllocatedRing" Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                    <!-- 宿主节点被棱镜图标覆盖：隐藏原节点圆盘、图标与点数角标 -->
+                                                    <DataTrigger Binding="{Binding ShowsPrismIcon}" Value="True">
+                                                        <Setter TargetName="NodeDisc" Property="Visibility" Value="Collapsed" />
+                                                        <Setter TargetName="NodeIcon" Property="Visibility" Value="Collapsed" />
+                                                        <Setter TargetName="PointsBadge" Property="Visibility" Value="Collapsed" />
                                                     </DataTrigger>
                                                 </DataTemplate.Triggers>
                                             </DataTemplate>
@@ -899,7 +951,7 @@
                                          Style="{StaticResource TabButtonStyle}"
                                          IsChecked="{Binding PrismConfig.IsEtherealMode, Mode=OneWay}"
                                          Command="{Binding PrismConfig.SwitchToEtherealCommand}" />
-                            <RadioButton Content="逆像"
+                            <RadioButton Content="逆像（未完成）"
                                          GroupName="PrismMode"
                                          Style="{StaticResource TabButtonStyle}"
                                          IsChecked="{Binding PrismConfig.IsInverseMode, Mode=OneWay}"
@@ -914,9 +966,19 @@
                     <TextBlock Grid.Row="1"
                                Text="{Binding PrismConfig.ModeSubtitle}"
                                FontSize="11.5"
-                               Foreground="#8C96AB"
                                Margin="2,8,0,10"
-                               TextWrapping="Wrap" />
+                               TextWrapping="Wrap">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="#8C96AB" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding PrismConfig.IsInverseMode}" Value="True">
+                                        <Setter Property="Foreground" Value="#E5A55C" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
 
                     <!-- 左：棱镜选择；右：所选棱镜详情 / 安装位置 / 校准 -->
                     <Grid Grid.Row="2">
@@ -931,6 +993,7 @@
                             <Grid>
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
                                     <RowDefinition Height="*" />
                                 </Grid.RowDefinitions>
                                 <StackPanel Margin="2,0,2,8">
@@ -940,41 +1003,52 @@
                                                FontSize="10.5" Foreground="#6E778C"
                                                TextWrapping="Wrap" Margin="0,4,0,0" />
                                 </StackPanel>
-                                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                                    <ItemsControl ItemsSource="{Binding PrismConfig.PrismOptions}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Button Style="{StaticResource PrismSelectCardStyle}"
-                                                        Command="{Binding SelectCommand}"
-                                                        AutomationProperties.Name="{Binding Name}"
-                                                        Margin="0,0,0,6"
-                                                        Padding="8,7"
-                                                        ToolTip="{Binding ToolTipText}">
-                                                    <Grid>
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="Auto" />
-                                                            <ColumnDefinition Width="*" />
-                                                        </Grid.ColumnDefinitions>
-                                                        <Border Width="40" Height="40" CornerRadius="8"
-                                                                Background="#09121D" BorderBrush="#3B5068" BorderThickness="1">
-                                                            <Image Source="{Binding Icon}" Stretch="Uniform" Margin="2" />
-                                                        </Border>
-                                                        <StackPanel Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center">
-                                                            <TextBlock Text="{Binding Name}"
-                                                                       FontSize="12" FontWeight="SemiBold" Foreground="#EDF1F8"
-                                                                       TextTrimming="CharacterEllipsis" />
-                                                            <TextBlock Text="{Binding KindName}"
-                                                                       FontSize="10" Foreground="#F5BE55" Margin="0,2,0,0" />
-                                                            <TextBlock Text="{Binding Summary}"
-                                                                       FontSize="10" Foreground="#8C96AB"
-                                                                       TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
-                                                        </StackPanel>
-                                                    </Grid>
-                                                </Button>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </ScrollViewer>
+                                <TextBox x:Name="PrismQueryBox" Grid.Row="1"
+                                         Style="{StaticResource InputBoxStyle}"
+                                         Height="30" Margin="0,0,0,8"
+                                         ToolTip="搜索棱镜：名称 / 简称 / 效果 / 核心"
+                                         TextChanged="OnPrismQueryTextChanged" />
+                                <Grid Grid.Row="2">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                        <ItemsControl ItemsSource="{Binding PrismConfig.PrismOptions}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Button Style="{StaticResource PrismSelectCardStyle}"
+                                                            Command="{Binding SelectCommand}"
+                                                            AutomationProperties.Name="{Binding Name}"
+                                                            Margin="0,0,0,6"
+                                                            Padding="8,7"
+                                                            ToolTip="{Binding ToolTipText}">
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="*" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <Border Width="40" Height="40" CornerRadius="8"
+                                                                    Background="#09121D" BorderBrush="#3B5068" BorderThickness="1">
+                                                                <Image Source="{Binding Icon}" Stretch="Uniform" Margin="2" />
+                                                            </Border>
+                                                            <StackPanel Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding Name}"
+                                                                           FontSize="12" FontWeight="SemiBold" Foreground="#EDF1F8"
+                                                                           TextTrimming="CharacterEllipsis" />
+                                                                <TextBlock Text="{Binding KindName}"
+                                                                           FontSize="10" Foreground="#F5BE55" Margin="0,2,0,0" />
+                                                                <TextBlock Text="{Binding Summary}"
+                                                                           FontSize="10" Foreground="#8C96AB"
+                                                                           TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+                                                            </StackPanel>
+                                                        </Grid>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                    <TextBlock Text="没有匹配的棱镜"
+                                               FontSize="11" Foreground="#6E778C"
+                                               HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,18,0,0"
+                                               Visibility="{Binding PrismConfig.HasNoPrismMatch, Converter={StaticResource BoolToVisibility}}" />
+                                </Grid>
                             </Grid>
                         </Border>
 
@@ -1120,53 +1194,138 @@
                                         </ItemsControl>
                                     </StackPanel>
 
-                                    <!-- 校准备选（显示 3 个随机词缀，可选择 / 刷新 1 次 / 取消） -->
-                                    <Border Background="#0F1B2C" BorderBrush="#4B5A78" BorderThickness="1"
-                                            CornerRadius="9" Padding="11,9" Margin="2,13,2,0"
-                                            Visibility="{Binding PrismConfig.IsCalibrating, Converter={StaticResource BoolToVisibility}}">
-                                        <StackPanel>
-                                            <TextBlock Text="{Binding PrismConfig.CalibrationTitle}"
-                                                       FontSize="13.5" FontWeight="Bold" Foreground="#F4F6FA" />
-                                            <TextBlock Text="{Binding PrismConfig.CalibrationSubtitle}"
-                                                       FontSize="11" Foreground="#8C96AB" TextWrapping="Wrap" Margin="0,4,0,0" />
-                                            <TextBlock Text="{Binding PrismConfig.CalibrationMaterialText}"
-                                                       FontSize="10.5" Foreground="#E8C478" TextWrapping="Wrap" Margin="0,4,0,0" />
-                                            <ItemsControl ItemsSource="{Binding PrismConfig.CalibrationOptions}" Margin="0,8,0,0">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <Button Style="{StaticResource PrismSelectCardStyle}"
-                                                                Command="{Binding SelectCommand}"
-                                                                AutomationProperties.Name="{Binding Text}"
-                                                                Padding="10,8" Margin="0,0,0,6"
-                                                                ToolTip="{Binding ToolTipText}">
-                                                            <StackPanel>
-                                                                <TextBlock Text="{Binding KindName}"
-                                                                           FontSize="10.5" FontWeight="SemiBold" Foreground="#F5BE55" />
-                                                                <TextBlock Text="{Binding Text}"
-                                                                           FontSize="12" Foreground="#DCE3F0"
-                                                                           TextWrapping="Wrap" LineHeight="18" Margin="0,3,0,0" />
-                                                                <TextBlock Text="{Binding ShapeRule}"
-                                                                           FontSize="10.5" Foreground="#8C96AB"
-                                                                           TextWrapping="Wrap" Margin="0,3,0,0" />
-                                                            </StackPanel>
-                                                        </Button>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                            <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
-                                                <Button Content="{Binding PrismConfig.RerollButtonText}"
-                                                        Style="{StaticResource PrismSmallButtonStyle}"
-                                                        Command="{Binding PrismConfig.RerollCalibrationCommand}" />
-                                                <Button Content="取消校准"
-                                                        Style="{StaticResource PrismSmallButtonStyle}"
-                                                        Command="{Binding PrismConfig.CancelCalibrationCommand}" Margin="8,0,0,0" />
-                                            </StackPanel>
-                                        </StackPanel>
-                                    </Border>
-
-
                                 </StackPanel>
                             </ScrollViewer>
+                        </Border>
+
+                        <!-- 右：随机词缀选择器（校准状态覆盖详情区，布局 / 配色对齐装备词条选择词缀） -->
+                        <Border Grid.Column="2" Panel.ZIndex="15"
+                                Background="#09121D" BorderBrush="#2B3D53" BorderThickness="1" CornerRadius="9" Padding="12,10"
+                                Visibility="{Binding PrismConfig.IsCalibrating, Converter={StaticResource BoolToVisibility}}">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding PrismConfig.CalibrationPickerTitle}"
+                                               FontSize="13.5" FontWeight="Bold" Foreground="#F4F6FA"
+                                               VerticalAlignment="Center" TextWrapping="Wrap" />
+                                    <Button Grid.Column="1" Content="返回棱镜"
+                                            Style="{StaticResource PrismSmallButtonStyle}"
+                                            Command="{Binding PrismConfig.CancelCalibrationCommand}"
+                                            Padding="11,4" Margin="10,0,0,0"
+                                            ToolTip="关闭词缀选择并返回棱镜配置（不改变已校准词缀）" />
+                                </Grid>
+
+                                <StackPanel Grid.Row="1" Margin="0,9,0,6">
+                                    <ItemsControl ItemsSource="{Binding PrismConfig.CalibrationFilters}"
+                                                  Visibility="{Binding PrismConfig.ShowCalibrationFilters, Converter={StaticResource BoolToVisibility}}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel Orientation="Horizontal" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Content="{Binding Label}" Style="{StaticResource PrismFilterPillStyle}"
+                                                        Command="{Binding SelectCommand}" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBox x:Name="CalibrationQueryBox" Height="31" Margin="0,4,0,0"
+                                             Background="#0B0E14" Foreground="#F4F6FA" CaretBrush="#FFFFFF"
+                                             BorderBrush="#3B4A63" BorderThickness="1" Padding="9,0" FontSize="12.5"
+                                             VerticalContentAlignment="Center"
+                                             ToolTip="输入词缀文本关键词搜索（支持中文，空格分隔多个关键词）"
+                                             TextChanged="OnCalibrationQueryTextChanged" />
+                                </StackPanel>
+
+                                <TextBlock Grid.Row="2" Text="{Binding PrismConfig.CalibrationSummaryText}"
+                                           FontSize="11.5" Foreground="#8C96AB" Margin="2,0,0,6" TextWrapping="Wrap" />
+
+                                <Grid Grid.Row="3">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                        <ItemsControl ItemsSource="{Binding PrismConfig.CalibrationOptions}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border Background="#0E121B" BorderBrush="#2A3446" BorderThickness="1" CornerRadius="7"
+                                                            Padding="10,6" Margin="0,0,0,5" ToolTip="{Binding MetaText}">
+                                                        <Border.Style>
+                                                            <Style TargetType="Border">
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                                                                        <Setter Property="Background" Value="#201B12" />
+                                                                        <Setter Property="BorderBrush" Value="#E8A33D" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Border.Style>
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="*" MinWidth="160" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+
+                                                            <!-- 词缀库与子类别徽标 -->
+                                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
+                                                                <Border Background="#231D12" BorderBrush="#7D5E28" BorderThickness="1" CornerRadius="6" Padding="6,1">
+                                                                    <TextBlock Text="{Binding LibraryName}" FontSize="10.5" Foreground="#F5BE55" />
+                                                                </Border>
+                                                                <Border Background="#1B2940" BorderBrush="#2F4A6E" BorderThickness="1" CornerRadius="6" Padding="6,1" Margin="6,0,0,0">
+                                                                    <TextBlock Text="{Binding CategoryTag}" FontSize="10.5" Foreground="#8CCBFF" />
+                                                                </Border>
+                                                            </StackPanel>
+
+                                                            <!-- 词缀文本（当前棱镜下的生效版本） -->
+                                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding Text}" FontSize="12.5" FontWeight="SemiBold"
+                                                                           Foreground="#F4F6FA" TextWrapping="Wrap" LineHeight="18" />
+                                                                <TextBlock Text="{Binding ShapeRule}" FontSize="10.5" Foreground="#8C96AB"
+                                                                           TextWrapping="Wrap" Margin="0,2,0,0"
+                                                                           Visibility="{Binding HasShapeRule, Converter={StaticResource BoolToVisibility}}" />
+                                                            </StackPanel>
+
+                                                            <!-- 状态徽标 + 选择按钮 -->
+                                                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                                                                <Border Background="#142A22" BorderBrush="#2E6B4E" BorderThickness="1" CornerRadius="6" Padding="6,1"
+                                                                        VerticalAlignment="Center" Margin="0,0,6,0"
+                                                                        Visibility="{Binding IsCurrent, Converter={StaticResource BoolToVisibility}}">
+                                                                    <TextBlock Text="当前" FontSize="10.5" FontWeight="SemiBold" Foreground="#8CE6A8" />
+                                                                </Border>
+                                                                <Border Background="#2A1F44" BorderBrush="#6D4FA8" BorderThickness="1" CornerRadius="6" Padding="6,1"
+                                                                        VerticalAlignment="Center" Margin="0,0,6,0"
+                                                                        Visibility="{Binding IsBoosted, Converter={StaticResource BoolToVisibility}}">
+                                                                    <TextBlock Text="诡幻 +75%" FontSize="10.5" FontWeight="SemiBold" Foreground="#C8A6FF" />
+                                                                </Border>
+                                                                <Button Content="{Binding SelectButtonText}"
+                                                                        Style="{StaticResource PrismAddButtonStyle}"
+                                                                        Command="{Binding SelectCommand}"
+                                                                        Padding="12,4" FontSize="12"
+                                                                        AutomationProperties.Name="{Binding Text}"
+                                                                        ToolTip="{Binding SelectButtonToolTip}" />
+                                                            </StackPanel>
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                    <TextBlock Text="{Binding PrismConfig.CalibrationEmptyHint}"
+                                               FontSize="12.5" Foreground="#8C96AB"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                                               TextWrapping="Wrap" TextAlignment="Center"
+                                               Visibility="{Binding PrismConfig.HasNoCalibrationMatch, Converter={StaticResource BoolToVisibility}}" />
+                                </Grid>
+                            </Grid>
                         </Border>
                     </Grid>
 

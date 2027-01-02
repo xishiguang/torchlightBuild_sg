@@ -1,5 +1,7 @@
 using TorchlightBuild.Core;
+using TorchlightBuild.Core.Calculation;
 using TorchlightBuild.Core.Divinities;
+using TorchlightBuild.Core.Items;
 using TorchlightBuild.Core.Prisms;
 using TorchlightBuild.Core.Talents;
 using Xunit;
@@ -16,8 +18,10 @@ public class EtherealPrismTests
     [Fact]
     public void Database_Loads_Page_Data_Counts()
     {
-        Assert.Equal(25, Db.PrismCount);
-        Assert.Equal(24, Db.EtherealPrisms.Count);
+        Assert.Equal(24, Db.PrismCount);
+        Assert.Equal(23, Db.EtherealPrisms.Count);
+        Assert.Null(Db.FindPrism("ethereal-prism-haze"));
+        Assert.DoesNotContain(Db.EtherealPrisms, p => p.ShortName == "朦胧");
         Assert.True(Db.InverseImage.IsInverse);
         Assert.Equal(6, Db.Materials.Count);
         Assert.Equal(8, Db.ShapeCount);
@@ -33,8 +37,6 @@ public class EtherealPrismTests
         Assert.Equal(3, Db.DefaultAffixSlotCount);
         Assert.Equal("1x1", Db.DefaultShape.Id);
         Assert.Contains(Db.Rules, r => r.Id == "affix-slots" && r.Text.Contains("影响范围词缀"));
-        Assert.Contains(Db.Rules, r => r.Id == "calibration" && r.Text.Contains("3 个随机备选"));
-        Assert.Contains(Db.Rules, r => r.Id == "leveler" && r.Text.Contains("刷新"));
     }
 
     [Fact]
@@ -74,16 +76,11 @@ public class EtherealPrismTests
     [Fact]
     public void Prisms_Match_Known_Items_And_Special_Cores()
     {
-        PrismDefinition haze = Db.FindPrism("ethereal-prism-haze")!;
-        Assert.Equal(PrismItemKind.Normal, haze.Kind);
-        Assert.False(haze.IsInverse);
-        Assert.Equal(string.Empty, haze.BaseEffectText);
-        Assert.False(haze.HasCoreReplacement);
-
         PrismDefinition phantasmagoria = Db.FindPrism("ethereal-prism-phantasmagoria")!;
         Assert.Equal(PrismItemKind.Special, phantasmagoria.Kind);
         Assert.Contains("+75%", phantasmagoria.BaseEffectText);
         Assert.Equal("ethereal-prism-phantasmagoria.png", phantasmagoria.Icon);
+        Assert.Same(phantasmagoria, Db.EtherealPrisms[0]);
 
         PrismDefinition oneForAll = Db.FindPrism("ethereal-prism-one-for-all")!;
         Assert.True(oneForAll.HasCoreReplacement);
@@ -177,36 +174,51 @@ public class EtherealPrismTests
     }
 
     [Fact]
-    public void Calibration_Rolls_Three_Distinct_Weighted_Options()
+    public void Calibration_Pools_Expose_Eligible_Affixes_And_Phantasm_Bonus_Resolves_Higher_Values()
     {
-        IReadOnlyList<PrismAffixDefinition> options = PrismCalibration.RollOptions(Db.RangeAffixes, new Random(12345));
-        Assert.Equal(3, options.Count);
-        Assert.Equal(3, options.Select(a => a.Id).Distinct().Count());
-        Assert.All(options, a => Assert.Equal(PrismAffixKind.Range, a.Kind));
+        // 校准直接选择池：只含普通版（排除诡幻专用 122 高值重复版），范围 7 / 稀有 66 / 传奇 26。
+        IReadOnlyList<PrismAffixDefinition> rangePool = Db.CalibrationPool(PrismAffixSlot.Range);
+        IReadOnlyList<PrismAffixDefinition> rarePool = Db.CalibrationPool(PrismAffixSlot.Rare);
+        IReadOnlyList<PrismAffixDefinition> legendaryPool = Db.CalibrationPool(PrismAffixSlot.Legendary);
+        Assert.Equal(7, rangePool.Count);
+        Assert.Equal(66, rarePool.Count);
+        Assert.Equal(26, legendaryPool.Count);
+        Assert.All(rangePool, a => Assert.Equal(PrismAffixKind.Range, a.Kind));
+        Assert.All(rarePool, a => Assert.Equal(PrismAffixKind.Rare, a.Kind));
+        Assert.All(legendaryPool, a => Assert.Equal(PrismAffixKind.Legendary, a.Kind));
+        Assert.DoesNotContain(rangePool.Concat(rarePool).Concat(legendaryPool), a => a.Id.StartsWith("122", StringComparison.Ordinal));
+        Assert.Equal(rarePool.Count, rarePool.Select(a => a.Id).Distinct().Count());
 
-        PrismAffixDefinition current = Db.RangeAffixes[0];
-        IReadOnlyList<PrismAffixDefinition> excluded = PrismCalibration.RollOptions(
-            Db.RangeAffixes, new Random(12345), excludeId: current.Id);
-        Assert.Equal(3, excluded.Count);
-        Assert.DoesNotContain(current, excluded);
+        PrismDefinition phantasmagoria = Db.FindPrism("ethereal-prism-phantasmagoria")!;
+        PrismDefinition oneForAll = Db.FindPrism("ethereal-prism-one-for-all")!;
+        PrismAffixDefinition normalRare = Db.FindAffix("1214300011")!; // +6% 攻击伤害（小型）
+        PrismAffixDefinition phantasmRare = Db.FindAffix("1224300011")!; // 10.5% 攻击伤害（小型）
+        Assert.True(PrismDatabase.HasRandomAffixBonus(phantasmagoria));
+        Assert.False(PrismDatabase.HasRandomAffixBonus(oneForAll));
+        Assert.Same(phantasmRare, Db.EffectiveAffix(phantasmagoria, normalRare));
+        Assert.Same(normalRare, Db.EffectiveAffix(oneForAll, normalRare));
+        Assert.Same(normalRare, Db.EffectiveAffix(null, normalRare));
+        Assert.Null(Db.EffectiveAffix(phantasmagoria, null));
 
-        Assert.Equal(
-            Db.RareAffixes.Count,
-            PrismCalibration.RollOptions(Db.RareAffixes, new Random(7), count: Db.RareAffixes.Count).Count);
+        // 范围词缀与无诡幻版词缀保持不变。
+        PrismAffixDefinition range = rangePool[0];
+        Assert.Same(range, Db.EffectiveAffix(phantasmagoria, range));
+        PrismAffixDefinition extraPoint = Db.FindAffix("1214305011")!;
+        Assert.Same(extraPoint, Db.EffectiveAffix(phantasmagoria, extraPoint));
     }
 
     [Fact]
     public void Loadout_Selects_Ethereal_And_Inverse_And_Applies_Slot_Validation()
     {
         var loadout = new PrismLoadout();
-        PrismDefinition haze = Db.FindPrism("ethereal-prism-haze")!;
         PrismDefinition phantasmagoria = Db.FindPrism("ethereal-prism-phantasmagoria")!;
+        PrismDefinition oneForAll = Db.FindPrism("ethereal-prism-one-for-all")!;
         PrismDefinition inverse = Db.InverseImage;
 
         Assert.Throws<ArgumentException>(() => loadout.Select(false, inverse));
-        Assert.Throws<ArgumentException>(() => loadout.Select(true, haze));
+        Assert.Throws<ArgumentException>(() => loadout.Select(true, phantasmagoria));
 
-        PrismInstance ethereal = loadout.Select(false, haze);
+        PrismInstance ethereal = loadout.Select(false, phantasmagoria);
         PrismInstance inverseInstance = loadout.Select(true, inverse);
         Assert.Same(ethereal, loadout.EtherealPrism);
         Assert.Same(inverseInstance, loadout.InverseImage);
@@ -214,8 +226,8 @@ public class EtherealPrismTests
         Assert.All(ethereal.AffixSlots, Assert.Null);
 
         PrismAffixDefinition range = Db.RangeAffixes[0];
-        PrismAffixDefinition rare = Db.RareAffixes[0];
-        PrismAffixDefinition legendary = Db.LegendaryAffixes[0];
+        PrismAffixDefinition rare = Db.CalibrationPool(PrismAffixSlot.Rare)[0];
+        PrismAffixDefinition legendary = Db.CalibrationPool(PrismAffixSlot.Legendary)[0];
         Assert.False(ethereal.SetAffix(PrismAffixSlot.Range, rare));
         Assert.False(ethereal.SetAffix(PrismAffixSlot.Rare, legendary));
         Assert.True(ethereal.SetAffix(PrismAffixSlot.Range, range));
@@ -224,17 +236,24 @@ public class EtherealPrismTests
         Assert.Equal(3, ethereal.AffixCount);
         Assert.Same(range.Shape, ethereal.RangeShape);
 
-        // 同物品重复选择返回同一实例；更换物品时保留安装位置并清空词缀。
+        // 同物品重复选择返回同一实例；切换异度棱镜类型保留安装位置与随机词缀（不重置随机词缀）。
         Assert.True(ethereal.Install(1, "n-0-2", 0, 2));
-        Assert.Same(ethereal, loadout.Select(false, haze));
-        PrismInstance changed = loadout.Select(false, phantasmagoria);
+        Assert.Same(ethereal, loadout.Select(false, phantasmagoria));
+        PrismInstance changed = loadout.Select(false, oneForAll);
         Assert.NotSame(ethereal, changed);
         Assert.Equal(1, changed.BoardSlotNumber);
         Assert.Equal("n-0-2", changed.NodeId);
-        Assert.Equal(0, changed.AffixCount);
-        Assert.Equal(PrismRangeShape.Default, changed.RangeShape);
+        Assert.Equal(0, changed.PrismColumn);
+        Assert.Equal(2, changed.PrismRow);
+        Assert.Equal(3, changed.AffixCount);
+        Assert.Same(range, changed.GetAffix(PrismAffixSlot.Range));
+        Assert.Same(rare, changed.GetAffix(PrismAffixSlot.Rare));
+        Assert.Same(legendary, changed.GetAffix(PrismAffixSlot.Legendary));
+        Assert.Same(range.Shape, changed.RangeShape);
 
-        Assert.False(changed.ClearAffix(PrismAffixSlot.Range));
+        Assert.True(changed.ClearAffix(PrismAffixSlot.Range));
+        Assert.Null(changed.GetAffix(PrismAffixSlot.Range));
+        Assert.Same(rare, changed.GetAffix(PrismAffixSlot.Rare));
         Assert.True(loadout.Remove(false));
         Assert.Null(loadout.EtherealPrism);
         Assert.NotNull(loadout.InverseImage);
@@ -247,10 +266,10 @@ public class EtherealPrismTests
         PrismAffixDefinition rareSmall = Db.RareAffixes.First(a =>
             a.TargetKind == TalentNodeKind.Small && a.Text.Contains("+6% 攻击伤害", StringComparison.Ordinal));
         PrismAffixDefinition smallBonus = Db.FindAffix("1214305011")!;
-        PrismDefinition haze = Db.FindPrism("ethereal-prism-haze")!;
+        PrismDefinition prismDefinition = Db.FindPrism("ethereal-prism-one-for-all")!;
 
         var loadout = new PrismLoadout();
-        PrismInstance prism = loadout.Select(false, haze);
+        PrismInstance prism = loadout.Select(false, prismDefinition);
         Assert.True(loadout.SetAffix(false, PrismAffixSlot.Range, shape3x3));
         Assert.True(loadout.SetAffix(false, PrismAffixSlot.Rare, rareSmall));
         Assert.True(loadout.SetAffix(false, PrismAffixSlot.Legendary, smallBonus));
@@ -291,8 +310,9 @@ public class EtherealPrismTests
     {
         var loadout = new TalentLoadout();
         TalentBoardAllocation allocation = loadout.SetBoard(1, MightBoard);
+        PrismAffixDefinition shape3x3 = Db.FindAffix("1214308011")!;
         PrismAffixDefinition smallBonus = Db.FindAffix("1214305011")!;
-        PrismDefinition haze = Db.FindPrism("ethereal-prism-haze")!;
+        PrismDefinition prismDefinition = Db.FindPrism("ethereal-prism-one-for-all")!;
 
         const string nodeId = "n-0-2";
         Assert.True(loadout.TryAllocate(1, nodeId, totalPoints: 50));
@@ -302,10 +322,12 @@ public class EtherealPrismTests
         Assert.False(loadout.TryAllocate(1, nodeId, totalPoints: 50));
 
         var prismLoadout = new PrismLoadout();
-        PrismInstance prism = prismLoadout.Select(false, haze);
+        PrismInstance prism = prismLoadout.Select(false, prismDefinition);
+        Assert.True(prismLoadout.SetAffix(false, PrismAffixSlot.Range, shape3x3));
         Assert.True(prismLoadout.SetAffix(false, PrismAffixSlot.Legendary, smallBonus));
-        Assert.True(prismLoadout.Install(false, 1, nodeId, 0, 2));
-        PrismBoardContext context = prismLoadout.ContextForBoard(1)!;
+        // 棱镜安装在 n-1-2（宿主位置），3×3 范围覆盖 (0,2) 的 n-0-2。
+        Assert.True(prismLoadout.Install(false, 1, "n-1-2", 1, 2));
+        PrismBoardContext context = prismLoadout.ContextForBoard(1, MightBoard.Tree)!;
 
         Assert.Equal(4, allocation.EffectiveMaxPoints(MightBoard.Tree.Nodes.Single(n => n.Id == nodeId), context));
         Assert.True(loadout.TryAllocate(1, nodeId, totalPoints: 50, prism: context));
@@ -339,12 +361,15 @@ public class EtherealPrismTests
         Assert.Equal(TalentAllocateBlock.Prerequisite, allocation.CanAllocate(legendaryId, totalPoints - allocation.Spent));
 
         var prismLoadout = new PrismLoadout();
-        PrismInstance prism = prismLoadout.Select(false, Db.FindPrism("ethereal-prism-haze")!);
+        PrismInstance prism = prismLoadout.Select(false, Db.FindPrism("ethereal-prism-one-for-all")!);
         Assert.True(prismLoadout.SetAffix(false, PrismAffixSlot.Legendary, Db.FindAffix("1214306011")!));
-        Assert.True(prismLoadout.Install(false, 1, legendaryId, 6, 3));
-        PrismBoardContext context = prismLoadout.ContextForBoard(1)!;
+        // 棱镜安装在 n-5-3（宿主位置），用范围形态覆盖传奇中型天赋 n-6-3（非宿主，仅受词缀影响）。
+        Assert.True(prismLoadout.SetAffix(false, PrismAffixSlot.Range, Db.FindAffix("1214308011")!));
+        Assert.True(prismLoadout.Install(false, 1, "n-5-3", 5, 3));
+        PrismBoardContext context = prismLoadout.ContextForBoard(1, MightBoard.Tree)!;
 
         TalentTreeNode legendary = MightBoard.Tree.Nodes.Single(n => n.Id == legendaryId);
+        Assert.False(context.IsHostNode(legendaryId));
         Assert.True(context.IgnoresPrerequisite(legendary));
         Assert.Equal(TalentAllocateBlock.None, allocation.CanAllocate(legendaryId, totalPoints - allocation.Spent, context));
         Assert.True(loadout.TryAllocate(1, legendaryId, totalPoints, context));
@@ -408,12 +433,101 @@ public class EtherealPrismTests
         var changed = new List<string?>();
         state.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
 
-        PrismInstance prism = state.Prisms.Select(false, Db.FindPrism("ethereal-prism-haze")!);
+        PrismInstance prism = state.Prisms.Select(false, Db.FindPrism("ethereal-prism-phantasmagoria")!);
         state.NotifyPrismsChanged();
 
         Assert.Same(prism, state.Prisms.EtherealPrism);
         Assert.Null(state.Prisms.InverseImage);
         Assert.Contains(nameof(BuildState.Prisms), changed);
+    }
+
+    [Fact]
+    public void Host_Node_Is_Covered_Cannot_Allocate_And_Dependents_Ignore_Prerequisite()
+    {
+        var loadout = new TalentLoadout();
+        TalentBoardAllocation allocation = loadout.SetBoard(1, MightBoard);
+        const int totalPoints = 60;
+
+        // n-0-2 为小型天赋（宿主位置候选），先点满它以解锁列门槛，再给它点满 3 次 n-1-1。
+        for (int i = 0; i < 3; i++)
+        {
+            Assert.True(loadout.TryAllocate(1, "n-0-2", totalPoints));
+        }
+
+        for (int i = 0; i < 3; i++)
+        {
+            Assert.True(loadout.TryAllocate(1, "n-1-1", totalPoints));
+        }
+
+        Assert.Equal(6, allocation.Spent);
+        Assert.Equal(3, allocation.PointsOf("n-0-2"));
+
+        var prismLoadout = new PrismLoadout();
+        prismLoadout.Select(false, Db.FindPrism("ethereal-prism-one-for-all")!);
+        Assert.True(prismLoadout.Install(false, 1, "n-0-2", 0, 2));
+        PrismBoardContext context = prismLoadout.ContextForBoard(1, MightBoard.Tree)!;
+
+        // 宿主位置不能加点；已投入点数退还。
+        Assert.Equal(TalentAllocateBlock.CoveredByPrism, allocation.CanAllocate("n-0-2", totalPoints - allocation.Spent, context));
+        Assert.False(loadout.TryAllocate(1, "n-0-2", totalPoints, context));
+        Assert.True(loadout.RefundNode(1, "n-0-2"));
+        Assert.Equal(0, allocation.PointsOf("n-0-2"));
+        Assert.Equal(3, allocation.Spent);
+        Assert.True(loadout.IsValidWithPrism(1, context));
+
+        // 宿主是 n-1-2 的前置：取消前置限制，可直接加点（此时已投入 3 点，满足列门槛）。
+        Assert.True(context.IgnoresPrerequisite(MightBoard.Tree.Nodes.Single(n => n.Id == "n-1-2")));
+        Assert.Contains(context.EffectLinesFor(MightBoard.Tree.Nodes.Single(n => n.Id == "n-1-2")), l => l.Contains("取消前置"));
+        Assert.Equal(TalentAllocateBlock.None, allocation.CanAllocate("n-1-2", totalPoints - allocation.Spent, context));
+        Assert.True(loadout.TryAllocate(1, "n-1-2", totalPoints, context));
+        Assert.Equal(1, allocation.PointsOf("n-1-2"));
+        Assert.True(loadout.IsValidWithPrism(1, context));
+        Assert.False(loadout.IsValidWithPrism(1, null));
+
+        // 宿主位置存在未退还加点时，棱镜规则校验不通过（由调用方退还 / 重置）。
+        var rawLoadout = new TalentLoadout();
+        TalentBoardAllocation rawAllocation = rawLoadout.SetBoard(1, MightBoard);
+        Assert.True(rawLoadout.TryAllocate(1, "n-0-2", totalPoints));
+        Assert.False(rawAllocation.ValidateWithPrism(context));
+    }
+
+    [Fact]
+    public void Rare_Affix_Applies_Per_Talent_Point_And_Phantasm_Boosts_By_75_Percent()
+    {
+        var state = new BuildState();
+        TalentBoardAllocation allocation = state.Talents.SetBoard(1, MightBoard);
+
+        // 先解锁列门槛，再投点：n-0-2 (3) + n-1-1 (3) + n-2-2 (2) = 8 点，均在随后 3×3 范围内的小型天赋上。
+        for (int i = 0; i < 3; i++) Assert.True(state.Talents.TryAllocate(1, "n-0-2", 100));
+        for (int i = 0; i < 3; i++) Assert.True(state.Talents.TryAllocate(1, "n-1-1", 100));
+        for (int i = 0; i < 2; i++) Assert.True(state.Talents.TryAllocate(1, "n-2-2", 100));
+        Assert.Equal(8, allocation.Spent);
+
+        PrismDefinition oneForAll = Db.FindPrism("ethereal-prism-one-for-all")!;
+        PrismInstance prism = state.Prisms.Select(false, oneForAll);
+        Assert.True(state.Prisms.SetAffix(false, PrismAffixSlot.Range, Db.FindAffix("1214308011")!)); // 3×3
+        Assert.True(state.Prisms.SetAffix(false, PrismAffixSlot.Rare, Db.FindAffix("1214300011")!));  // +6% 攻击伤害（小型）
+        Assert.True(state.Prisms.Install(false, 1, "n-1-2", 1, 2)); // 宿主 n-1-2（0 点），范围覆盖上述小型天赋
+
+        BuildAffixList normalList = BuildAffixListBuilder.Build(state);
+        BuildAffixLine normalLine = normalList.Groups.Single(g => g.SourceTab == "异度棱镜")
+            .Lines.Single(l => l.Text == "+6% 攻击伤害");
+        Assert.Equal("8/8 点", normalLine.TierBadge);
+        Assert.True(normalLine.IncludeInCalculation);
+        var normalResults = AffixStatCalculator.Calculate(state, normalList);
+        Assert.Equal(48d, normalResults[CalcAffixStatRow.AttackDamage].ResultValue, 4); // 6% × 8 点
+
+        // 切换为诡幻：随机词缀不重置，且基础词缀「+75% 该棱镜上的随机词缀的效果」生效（6% → 10.5%）。
+        PrismInstance boosted = state.Prisms.Select(false, Db.FindPrism("ethereal-prism-phantasmagoria")!);
+        Assert.Equal("1214300011", boosted.GetAffix(PrismAffixSlot.Rare)!.Id);
+        Assert.Equal("1214308011", boosted.GetAffix(PrismAffixSlot.Range)!.Id);
+
+        BuildAffixList boostedList = BuildAffixListBuilder.Build(state);
+        BuildAffixLine boostedLine = boostedList.Groups.Single(g => g.SourceTab == "异度棱镜")
+            .Lines.Single(l => l.Text == "10.5% 攻击伤害");
+        Assert.Equal("8/8 点", boostedLine.TierBadge);
+        var boostedResults = AffixStatCalculator.Calculate(state, boostedList);
+        Assert.Equal(84d, boostedResults[CalcAffixStatRow.AttackDamage].ResultValue, 4); // 10.5% × 8 点
     }
 
     [Fact]

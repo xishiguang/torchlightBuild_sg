@@ -38,7 +38,7 @@ public enum MovementDistanceMode
 /// </summary>
 public sealed class BuildState : INotifyPropertyChanged
 {
-    private int _level = 90;
+    private int _level = DefaultCharacterLevel;
 
     private double _strength;
     private double _dexterity;
@@ -94,10 +94,10 @@ public sealed class BuildState : INotifyPropertyChanged
     /// <summary>角色等级上限。</summary>
     public const int MaxCharacterLevel = 100;
 
-    /// <summary>角色等级默认值（超出 1 ~ 100 时重置为该值）。</summary>
-    public const int DefaultCharacterLevel = 90;
+    /// <summary>角色等级默认值（100；超出 1 ~ 100 时重置为该值）。</summary>
+    public const int DefaultCharacterLevel = 100;
 
-    /// <summary>角色等级：范围 1 ~ 100，超出重置为 90；最大生命 = 50 + 13 × (等级 − 1)</summary>
+    /// <summary>角色等级：默认 100，范围 1 ~ 100，超出重置为默认值；最大生命 = 50 + 13 × (等级 − 1)</summary>
     public int Level
     {
         get => _level;

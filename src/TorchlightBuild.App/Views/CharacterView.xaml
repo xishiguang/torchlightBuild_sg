@@ -712,7 +712,7 @@
                 <TextBlock Text="角色等级" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" />
                 <TextBox Margin="6,0,0,0"
                          Style="{StaticResource LevelBoxStyle}"
-                         ToolTip="角色等级：1 ~ 100，超出重置为 90；影响特性解锁（45 / 60 / 75 级）"
+                         ToolTip="角色等级：1 ~ 100，默认 100，超出重置为 100；影响特性解锁（45 / 60 / 75 级）"
                          Text="{Binding LevelText, UpdateSourceTrigger=PropertyChanged}" />
             </StackPanel>
         </StackPanel>

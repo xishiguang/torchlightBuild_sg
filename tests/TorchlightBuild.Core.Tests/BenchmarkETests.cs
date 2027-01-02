@@ -11,7 +11,7 @@ public class BenchmarkETests
     private static BuildState Load()
     {
         var state = new BuildState();
-        var json = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "全T2月1.json"));
+        var json = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "法系纠缠（T2）.json"));
         Assert.Empty(BuildDataTransfer.ImportJson(state, json).Warnings);
         return state;
     }

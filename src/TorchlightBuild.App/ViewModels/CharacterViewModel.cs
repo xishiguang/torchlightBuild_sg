@@ -255,7 +255,7 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// 角色等级输入文本：仅接受 1 ~ 100 的整数；超出范围或非数字时重置为 90（<see cref="BuildState.DefaultCharacterLevel"/>），
+    /// 角色等级输入文本：仅接受 1 ~ 100 的整数；超出范围或非数字时重置为默认等级 100（<see cref="BuildState.DefaultCharacterLevel"/>），
     /// 并把输入框文本同步刷新为重置后的值。
     /// </summary>
     public string LevelText

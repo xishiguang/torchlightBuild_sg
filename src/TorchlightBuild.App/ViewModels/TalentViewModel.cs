@@ -377,6 +377,7 @@ public sealed class TalentNodeViewModel
         bool isInPrismRange,
         bool isPrismMirrorTarget,
         IReadOnlyList<string> prismEffectLines,
+        ImageSource? prismHostIcon,
         Action<string> onAdd,
         Action<string> onRemove)
     {
@@ -391,6 +392,7 @@ public sealed class TalentNodeViewModel
         IsInPrismRange = isInPrismRange;
         IsPrismMirrorTarget = isPrismMirrorTarget;
         PrismEffectLines = prismEffectLines ?? Array.Empty<string>();
+        PrismHostIcon = prismHostIcon;
         Icon = AssetImages.TalentNodeIcon(node.Icon);
         CenterX = TalentLayout.ColumnX(node.Column);
         CenterY = TalentLayout.RowY(node.Row);
@@ -441,6 +443,15 @@ public sealed class TalentNodeViewModel
     /// <summary>是否是某个棱镜的安装位置（原本效果被覆盖）。</summary>
     public bool IsPrismHost { get; }
 
+    /// <summary>覆盖该位置的异度棱镜图标（安装后直接覆盖宿主节点可视化）。</summary>
+    public ImageSource? PrismHostIcon { get; }
+
+    /// <summary>是否有棱镜图标可覆盖宿主位置（图标缺失时退回显示原节点 +「镜」标记）。</summary>
+    public bool ShowsPrismIcon => IsPrismHost && PrismHostIcon is not null;
+
+    /// <summary>图标缺失时仍显示左上角「镜」标记。</summary>
+    public bool ShowsHostBadge => IsPrismHost && PrismHostIcon is null;
+
     /// <summary>是否是逆像映射目标（映射区域内的天赋无前置需求）。</summary>
     public bool IsPrismMirrorTarget { get; }
 
@@ -467,8 +478,8 @@ public sealed class TalentNodeViewModel
     /// <summary>未投入且当前不可加点。</summary>
     public bool IsDimmed => Points == 0 && Block != TalentAllocateBlock.None;
 
-    /// <summary>节点整体透明度：已投入 1.0；未投入可加 0.85；未投入不可加 0.55。</summary>
-    public double NodeOpacity => IsAllocated ? 1.0 : (IsDimmed ? 0.55 : 0.85);
+    /// <summary>节点整体透明度：已投入或被棱镜图标覆盖 1.0；未投入可加 0.85；未投入不可加 0.55。</summary>
+    public double NodeOpacity => IsAllocated || ShowsPrismIcon ? 1.0 : (IsDimmed ? 0.55 : 0.85);
 
     /// <summary>节点图标（黑色字形）透明度：未投入点数时半透明显示为灰色。</summary>
     public double IconOpacity => IsAllocated ? 1.0 : 0.55;
@@ -479,7 +490,9 @@ public sealed class TalentNodeViewModel
     public string KindName => TalentTreeRules.KindName(Node.Kind);
 
     /// <summary>供屏幕阅读器 / 自动化识别节点使用。</summary>
-    public string AccessibleName => $"{Name}（{KindName}）";
+    public string AccessibleName => IsPrismHost
+        ? $"{Name}（{KindName}，已被异度棱镜覆盖）"
+        : $"{Name}（{KindName}）";
 
     public ICommand AddCommand { get; }
 
@@ -532,6 +545,7 @@ public sealed class TalentNodeViewModel
             TalentAllocateBlock.Prerequisite => node.Kind == TalentNodeKind.Medium
                 ? $"需先点满前置小型天赋（{prerequisitePoints}/{prerequisite?.MaxPoints ?? 3}）才可以点中型天赋"
                 : "需先激活前置天赋（至少投入 1 点）",
+            TalentAllocateBlock.CoveredByPrism => "该位置被异度棱镜覆盖，无法加点",
             _ => string.Empty,
         });
 
@@ -1109,6 +1123,7 @@ public sealed class TalentViewModel : ObservableObject
         {
             TalentTreeNode? prerequisite = tree.FindNode(node.PrerequisiteId);
             int prerequisitePoints = prerequisite is null ? 0 : allocation.PointsOf(prerequisite.Id);
+            PrismInstance? hostPrism = prism?.Instances.FirstOrDefault(i => i.IsHostNode(node.Id));
             var vm = new TalentNodeViewModel(
                 node,
                 allocation.PointsOf(node.Id),
@@ -1121,6 +1136,7 @@ public sealed class TalentViewModel : ObservableObject
                 prism?.IsInAnyRange(node) ?? false,
                 prism?.IsMirrorTarget(node) ?? false,
                 prism?.EffectLinesFor(node) ?? Array.Empty<string>(),
+                hostPrism is null ? null : AssetImages.PrismIcon(hostPrism.Definition.Icon),
                 AddPoint,
                 RemovePoint);
             nodeVms[node.Id] = vm;
@@ -1166,6 +1182,7 @@ public sealed class TalentViewModel : ObservableObject
     private void OnPrismConfigurationChanged()
     {
         bool resetAny = false;
+        bool refundAny = false;
         for (int slotNumber = 1; slotNumber <= TalentRules.SlotCount; slotNumber++)
         {
             TalentBoardAllocation? allocation = _state.Talents.GetSlot(slotNumber);
@@ -1175,6 +1192,19 @@ public sealed class TalentViewModel : ObservableObject
             }
 
             PrismBoardContext? context = _state.Prisms.ContextForBoard(slotNumber, allocation.Tree);
+            if (context is not null)
+            {
+                // 棱镜所在位置的天赋被覆盖、不能加点：退还该位置已投入的点数。
+                foreach (TalentTreeNode node in allocation.Tree.Nodes)
+                {
+                    if (context.IsHostNode(node.Id) && allocation.PointsOf(node.Id) > 0
+                        && _state.Talents.RefundNode(slotNumber, node.Id))
+                    {
+                        refundAny = true;
+                    }
+                }
+            }
+
             if (!allocation.ValidateWithPrism(context))
             {
                 _state.Talents.ResetSlot(slotNumber);
@@ -1182,10 +1212,18 @@ public sealed class TalentViewModel : ObservableObject
             }
         }
 
-        if (resetAny)
+        if (refundAny || resetAny)
         {
             _state.NotifyTalentsChanged();
+        }
+
+        if (resetAny)
+        {
             PrismConfig.ReportStatus("异度棱镜规则变化导致部分天赋加点失效，相关天赋板加点已自动重置。");
+        }
+        else if (refundAny)
+        {
+            PrismConfig.ReportStatus("棱镜所在位置的天赋已被覆盖，该位置的加点已退还。");
         }
 
         RebuildTree();

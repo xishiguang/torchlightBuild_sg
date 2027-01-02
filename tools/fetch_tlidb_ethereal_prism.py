@@ -375,6 +375,9 @@ def parse_items(doc):
         base_modifier_ids = parse_modifier_ids(effect_div) if effect_div is not None else []
         is_inverse = slug == "Inverse_Image"
         is_prism = slug.startswith("Ethereal_Prism") or is_inverse
+        # 用户要求删除「异度棱镜：朦胧」，重新抓取时跳过该物品。
+        if slug == "Ethereal_Prism_Haze":
+            continue
         item = {
             "id": kebab(slug),
             "name": name,

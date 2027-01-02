@@ -62,13 +62,13 @@ public sealed class PrismDefinition
         CoreEffectText = coreEffectText ?? string.Empty;
     }
 
-    /// <summary>物品 id（如 <c>ethereal-prism-haze</c>、<c>inverse-image</c>）。</summary>
+    /// <summary>物品 id（如 <c>ethereal-prism-phantasmagoria</c>、<c>inverse-image</c>）。</summary>
     public string Id { get; }
 
     /// <summary>完整名称（如「异度棱镜：一荣俱荣」）。</summary>
     public string Name { get; }
 
-    /// <summary>简称（如「一荣俱荣」「朦胧」「逆像」）。</summary>
+    /// <summary>简称（如「一荣俱荣」「诡幻」「逆像」）。</summary>
     public string ShortName { get; }
 
     /// <summary>tlidb 页面 slug。</summary>

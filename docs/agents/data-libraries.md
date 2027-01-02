@@ -14,7 +14,7 @@
 torchlightBuild_sg/
 ├─ AGENTS.md                         # 本文件（开发规则，最高优先级）
 ├─ README.md
-├─ 计算模板/全T2月1.json               # 标准验证 BD 模板（见 1.1 节，新功能验证与计划默认基线）
+├─ 计算模板/法系纠缠（T2）.json               # 标准验证 BD 模板（见 1.1 节，新功能验证与计划默认基线）
 ├─ TorchlightBuild.sln
 ├─ docs/                          # 工作档案分类页（分类.md）与每日档案（工作档案/YYYY-MM-DD.md）
 ├─ src/

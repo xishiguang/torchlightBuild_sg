@@ -1029,6 +1029,7 @@ public static class BuildAffixListBuilder
     /// <summary>已安装的异度棱镜与逆像：基础效果与 3 个已校准词缀。</summary>
     private static IEnumerable<BuildAffixGroup> BuildPrismGroups(BuildState state)
     {
+        PrismDatabase database = PrismDatabase.Default;
         foreach (bool inverse in new[] { false, true })
         {
             if (state.Prisms.GetInstalled(inverse) is not { } instance)
@@ -1049,7 +1050,28 @@ public static class BuildAffixListBuilder
                     continue;
                 }
 
-                foreach (string line in affix.Text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                // 诡幻棱镜：随机词缀按 +75% 效果取诡幻高值版（普通版词缀 → 122 配对词缀）。
+                PrismAffixDefinition effective = database.EffectiveAffix(instance.Definition, affix) ?? affix;
+                if (affix.Kind == PrismAffixKind.Rare)
+                {
+                    // 稀有附加效果（「范围内的所有小型 / 中型 / 传奇中型天赋还获得：…」）：
+                    // 每点落在棱镜范围内、对应类型的天赋都会提供一次该效果（按已投入点数放大）。
+                    int points = CountRareAffixCoveredPoints(state, instance, effective.TargetKind);
+                    foreach (string line in effective.EffectText.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                    {
+                        lines.Add(new BuildAffixLine(
+                            $"校准 {slot + 1} · {affix.Kind.DisplayName()}",
+                            points > 0 ? $"{points}/{points} 点" : "0 点",
+                            instance.Definition.Name,
+                            line,
+                            IsEmpty: false,
+                            IncludeInCalculation: points > 0));
+                    }
+
+                    continue;
+                }
+
+                foreach (string line in effective.Text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                 {
                     lines.Add(new BuildAffixLine(
                         $"校准 {slot + 1}", affix.Kind.DisplayName(), instance.Definition.Name, line, IsEmpty: false));
@@ -1069,5 +1091,36 @@ public static class BuildAffixListBuilder
                 AccentHex: PrismAccentHex,
                 Lines: lines);
         }
+    }
+
+    /// <summary>
+    /// 统计棱镜范围内、指定类型天赋已投入的总点数（不含被棱镜覆盖的宿主位置）；
+    /// 稀有附加效果按「每点天赋 +一次词缀效果」结算时作为倍数使用。
+    /// </summary>
+    private static int CountRareAffixCoveredPoints(BuildState state, PrismInstance instance, TalentNodeKind? targetKind)
+    {
+        if (targetKind is not { } kind || instance.BoardSlotNumber is not { } boardSlotNumber)
+        {
+            return 0;
+        }
+
+        TalentBoardAllocation? allocation = state.Talents.GetSlot(boardSlotNumber);
+        if (allocation is null)
+        {
+            return 0;
+        }
+
+        int total = 0;
+        foreach (TalentTreeNode node in allocation.Tree.Nodes)
+        {
+            if (node.Kind != kind || instance.IsHostNode(node.Id) || !instance.Covers(node))
+            {
+                continue;
+            }
+
+            total += allocation.PointsOf(node.Id);
+        }
+
+        return total;
     }
 }

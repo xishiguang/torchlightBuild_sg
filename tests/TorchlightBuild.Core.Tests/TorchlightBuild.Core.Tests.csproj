@@ -15,7 +15,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="../../计算模板/全T2月1.json" Link="全T2月1.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../计算模板/法系纠缠（T2）.json" Link="法系纠缠（T2）.json" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="..\..\src\TorchlightBuild.Core\TorchlightBuild.Core.csproj" />
   </ItemGroup>
 

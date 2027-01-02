@@ -5,6 +5,7 @@ namespace TorchlightBuild.Core.Prisms;
 /// <summary>
 /// 角色携带的异度棱镜 / 逆像（各最多 1 件）及其校准、安装状态。
 /// <para>
+/// 切换异度棱镜类型时保留安装位置与已校准的随机词缀（不重置随机词缀）；
 /// 安装 / 更换 / 校准后由界面调用 <see cref="BuildState.NotifyPrismsChanged"/>；
 /// 安装位置只影响所在天赋板的加点规则。
 /// </para>
@@ -34,7 +35,8 @@ public sealed class PrismLoadout
     public bool HasInverse => _inverse is not null;
 
     /// <summary>
-    /// 为指定模式选择一件棱镜：已有同物品实例时直接返回；更换物品时保留原安装位置、清空随机词缀。
+    /// 为指定模式选择一件棱镜：已有同物品实例时直接返回；
+    /// 切换为另一件棱镜（同模式）时保留原安装位置与已校准的随机词缀（不重置随机词缀）。
     /// </summary>
     public PrismInstance Select(bool inverse, PrismDefinition definition)
     {
@@ -51,6 +53,17 @@ public sealed class PrismLoadout
         }
 
         var instance = new PrismInstance($"prism{++_nextSequence}", definition);
+        if (existing is not null)
+        {
+            foreach (PrismAffixSlot slot in PrismAffixSlots.All)
+            {
+                if (existing.GetAffix(slot) is { } affix)
+                {
+                    instance.SetAffix(slot, affix);
+                }
+            }
+        }
+
         if (existing is { IsInstalled: true })
         {
             instance.Install(existing.BoardSlotNumber!.Value, existing.NodeId!, existing.PrismColumn, existing.PrismRow);

@@ -204,7 +204,7 @@ public class SpellBurstCalculatorTests
     public void CalculatorComputation_BurstMode_UsesTriggerRateAndBurstExtraFactor()
     {
         BuildState state = new();
-        string templatePath = Path.Combine(FindRepoRoot(), "计算模板", "全T2月1.json");
+        string templatePath = Path.Combine(FindRepoRoot(), "计算模板", "法系纠缠（T2）.json");
         Assert.Empty(BuildDataTransfer.ImportJson(state, File.ReadAllText(templatePath)).Warnings);
 
         BuildAffixList baseList = BuildAffixListBuilder.Build(state);

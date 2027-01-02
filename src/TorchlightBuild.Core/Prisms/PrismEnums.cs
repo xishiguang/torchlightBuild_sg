@@ -3,7 +3,7 @@ namespace TorchlightBuild.Core.Prisms;
 /// <summary>异度棱镜物品类别：普通 / 特殊 / 逆像。材料不属于棱镜本体，单独存放。</summary>
 public enum PrismItemKind
 {
-    /// <summary>基础异度棱镜（如「朦胧」）。</summary>
+    /// <summary>基础异度棱镜（保留类别；朦胧删除后当前数据已无此类别）。</summary>
     Normal,
 
     /// <summary>特殊异度棱镜（如「诡幻」与 22 种核心替换棱镜）。</summary>

@@ -356,13 +356,13 @@ public sealed class AffixScopeFixTests
         Assert.Equal(3, legacyTarget.DivineGiftConsumedFocusStacks);
     }
 
-    // ==================== 8. 真实模板「全T2月1」回归 ====================
+    // ==================== 8. 真实模板「法系纠缠（T2）」回归 ====================
 
     [Fact]
     public void FullT2Template_BrokenAffixesNowTakeEffect()
     {
         string repoRoot = FindRepoRoot();
-        string templatePath = Path.Combine(repoRoot, "计算模板", "全T2月1.json");
+        string templatePath = Path.Combine(repoRoot, "计算模板", "法系纠缠（T2）.json");
         Assert.True(File.Exists(templatePath), $"模板文件应存在于仓库：{templatePath}");
 
         BuildState state = new();
