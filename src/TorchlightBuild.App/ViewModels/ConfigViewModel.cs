@@ -390,28 +390,44 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
 
     // ==================== 英雄独立变量 ====================
 
-    /// <summary>当前英雄 id（无英雄时为空）。</summary>
-    private string SelectedHeroId => _state.HeroTraits?.Hero.Id ?? string.Empty;
+    /// <summary>
+    /// 当前英雄是否激活指定特性：基础特性恒为激活（随英雄选择生效），
+    /// 非基础特性看是否已点亮。依赖英雄特性的变量区按此门控——
+    /// 选择对应特性后才显示，不是对应英雄特性时整块隐藏。
+    /// </summary>
+    private bool HasTraitActive(string traitId) =>
+        _state.HeroTraits is { } selection
+        && selection.Hero.FindTrait(traitId) is { } trait
+        && selection.IsActive(trait);
 
-    /// <summary>是否显示月1「众神之伟智」的神赐变量。</summary>
-    public bool ShowDivineGiftVariables => string.Equals(SelectedHeroId, "Wisdom_of_The_Gods", StringComparison.Ordinal);
+    /// <summary>是否显示月1「众神之伟智」的神赐变量（依赖基础特性众神之伟智）。</summary>
+    public bool ShowDivineGiftVariables => HasTraitActive(HeroTraitEffectBuilder.TraitRoot);
 
-    /// <summary>是否显示枪3「战火狂徒」的热量变量。</summary>
-    public bool ShowHeatVariables => string.Equals(SelectedHeroId, "Zealot_of_War", StringComparison.Ordinal);
+    /// <summary>是否显示枪3「战火狂徒」的热量变量（依赖基础特性战火狂徒）。</summary>
+    public bool ShowHeatVariables => HasTraitActive(ZealotOfWarTraitCalculator.BaseTraitId);
+
+    /// <summary>是否显示众神之化身的神域变量（依赖基础特性众神之化身）。</summary>
+    public bool ShowDivineRealmVariables => HasTraitActive(OracleTraitCalculator.IncarnationBaseId);
+
+    /// <summary>是否显示渎神的目标已损生命变量（依赖基础特性渎神）。</summary>
+    public bool ShowBlasphemerVariables => HasTraitActive(OracleTraitCalculator.BlasphemerBaseId);
+
+    /// <summary>是否显示与海潮同歌的高歌状态变量（依赖基础特性与海潮同歌）。</summary>
+    public bool ShowHighSongVariables => HasTraitActive(SelenaTraitCalculator.TideBaseId);
 
     /// <summary>当前英雄是否拥有独立变量。</summary>
-    public bool HasHeroVariables => ShowDivineGiftVariables || ShowHeatVariables;
+    public bool HasHeroVariables => ShowDivineGiftVariables || ShowHeatVariables || ShowDivineRealmVariables || ShowBlasphemerVariables || ShowHighSongVariables;
 
     /// <summary>当前英雄没有独立变量时显示提示。</summary>
     public bool ShowNoHeroVariables => !HasHeroVariables;
 
     /// <summary>当前英雄独立变量区标题。</summary>
     public string HeroVariablesTitle => _state.HeroTraits is { } selection
-        ? $"英雄独立变量 · {selection.Hero.Name} · {selection.Hero.TraitName}"
+        ? $"英雄独立变量 · {selection.Hero.Name}"
         : "英雄独立变量";
 
     /// <summary>没有独立变量时的提示。</summary>
-    public string NoHeroVariablesHint => "当前英雄没有可配置的独立变量；变量区按所选英雄自动切换，后续登记的英雄同样在此登记可选变量。";
+    public string NoHeroVariablesHint => "当前英雄没有可配置的独立变量；变量区按所选英雄及其激活的特性自动切换，依赖英雄特性的机制只有选择对应特性后才会显示，后续登记的英雄同样在此登记可选变量。";
 
     /// <summary>配置项·枪3：是否手动覆盖有效升温层数。</summary>
     public bool EnableManualHeat
@@ -1758,6 +1774,9 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
     {
         OnPropertyChanged(nameof(ShowDivineGiftVariables));
         OnPropertyChanged(nameof(ShowHeatVariables));
+        OnPropertyChanged(nameof(ShowDivineRealmVariables));
+        OnPropertyChanged(nameof(ShowBlasphemerVariables));
+        OnPropertyChanged(nameof(ShowHighSongVariables));
         OnPropertyChanged(nameof(HasHeroVariables));
         OnPropertyChanged(nameof(ShowNoHeroVariables));
         OnPropertyChanged(nameof(HeroVariablesTitle));

@@ -508,22 +508,7 @@
                                                      Text="{Binding WarcryEnemyCountText, UpdateSourceTrigger=PropertyChanged}"
                                                      LostFocus="OnConfigInputLostFocus" AutomationProperties.Name="战吼影响敌人数量输入框" />
                                         </StackPanel>
-                                        <CheckBox IsChecked="{Binding IsInsideDivineRealm, Mode=TwoWay}" Content="在神域范围内（众神之化身）" Margin="16,3,16,3"
-                                                  FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}" Cursor="Hand"
-                                                  ToolTip="神谕者·众神之化身：勾选视为在神域内（灵动→坚韧、神力流转/神域威能/化身降身/圣者神行按神域内生效），不勾选视为神域外"
-                                                  AutomationProperties.Name="在神域范围内勾选" />
-                                        <CheckBox IsChecked="{Binding IsHighSongStance, Mode=TwoWay}" Content="高歌状态（与海潮同歌）" Margin="16,3,16,3"
-                                                  FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}" Cursor="Hand"
-                                                  ToolTip="汐语·赛琳娜·与海潮同歌：勾选视为高歌状态（+80% 海潮效果、-20% 攻击和施法速度、-20% 移动速度），不勾选视为吟游状态"
-                                                  AutomationProperties.Name="高歌状态勾选" />
-                                        <StackPanel Orientation="Horizontal" Margin="0,3,0,3" VerticalAlignment="Center">
-                                            <TextBlock Text="目标已损生命" FontSize="12.5" Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center"
-                                                       ToolTip="神谕者·渎神「亵渎已极」：目标每损失 5% 生命额外增加腐蚀承伤（0~99）" />
-                                            <TextBox Style="{StaticResource ConfigNumberBoxStyle}" Width="46" Margin="8,0,0,0"
-                                                     Text="{Binding EnemyMissingLifePercentText, UpdateSourceTrigger=PropertyChanged}"
-                                                     LostFocus="OnConfigInputLostFocus" AutomationProperties.Name="目标已损生命输入框" />
-                                            <TextBlock Text="%" FontSize="12" Foreground="{StaticResource Brush.TextSecondary}" Margin="4,0,0,0" VerticalAlignment="Center" />
-                                        </StackPanel>
+                                        <!-- 依赖英雄特性的开关（神域 / 高歌 / 渎神）已移入「英雄独立变量 · 英雄名」区，按对应特性选择显示 -->
                                     </WrapPanel>
                                 </StackPanel>
                             </Border>
@@ -537,7 +522,7 @@
 
             <!-- 右：怪物属性（压缩为一行） -->
             <StackPanel Grid.Column="2">
-                <!-- 英雄独立变量：按当前选择英雄显示，目前月1神赐 / 枪3热量；后续登记英雄在此扩展 -->
+                <!-- 英雄独立变量：依赖英雄特性的变量按对应特性选择显示（月1神赐 / 枪3热量 / 化身神域 / 渎神已损生命 / 赛琳娜高歌）；后续登记英雄在此扩展 -->
                 <Border Style="{StaticResource CardStyle}" Padding="20,16" Margin="0,0,0,14">
                     <StackPanel>
                         <Grid Margin="0,0,0,6">
@@ -597,6 +582,56 @@
                                         </StackPanel>
                                         <TextBlock Text="{Binding ManualHeatSummaryText}" FontSize="12" Foreground="{StaticResource Brush.TextSecondary}"
                                                    TextWrapping="Wrap" Margin="0,4,0,0" />
+                                    </StackPanel>
+                                </Border>
+                                <!-- 众神之化身：神域范围（勾选 = 神域内；核心侧按英雄特性门控生效） -->
+                                <Border Background="{StaticResource Brush.PanelInset}" BorderBrush="{StaticResource Brush.Border}"
+                                        BorderThickness="1" CornerRadius="5" Padding="11,8" Margin="0,0,0,7"
+                                        MouseLeftButtonDown="OnCheckBoxRowClick"
+                                        Visibility="{Binding ShowDivineRealmVariables, Converter={StaticResource BoolToVisibility}}">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <CheckBox IsChecked="{Binding IsInsideDivineRealm, Mode=TwoWay}"
+                                                      Cursor="Hand" VerticalAlignment="Center"
+                                                      AutomationProperties.Name="在神域范围内勾选"
+                                                      ToolTip="神谕者·众神之化身：勾选视为在神域内（灵动→坚韧、神力流转/神域威能/化身降身/圣者神行按神域内生效），不勾选视为神域外" />
+                                            <TextBlock Text="在神域范围内" FontSize="14" FontWeight="SemiBold"
+                                                       Foreground="{StaticResource Brush.TextPrimary}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                                <!-- 渎神：目标已损生命百分比（亵渎已极按每 5% 一档） -->
+                                <Border Background="{StaticResource Brush.PanelInset}" BorderBrush="{StaticResource Brush.Border}"
+                                        BorderThickness="1" CornerRadius="5" Padding="11,8" Margin="0,0,0,7"
+                                        Visibility="{Binding ShowBlasphemerVariables, Converter={StaticResource BoolToVisibility}}">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="目标已损生命" FontSize="14" FontWeight="SemiBold"
+                                                       Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center"
+                                                       ToolTip="神谕者·渎神「亵渎已极」：目标每损失 5% 生命额外增加腐蚀承伤（0~99）" />
+                                            <TextBox Style="{StaticResource ConfigNumberBoxStyle}" Width="46" Margin="14,0,0,0"
+                                                     Text="{Binding EnemyMissingLifePercentText, UpdateSourceTrigger=PropertyChanged}"
+                                                     LostFocus="OnConfigInputLostFocus"
+                                                     AutomationProperties.Name="目标已损生命输入框"
+                                                     ToolTip="目标已损生命百分比（0~99）；「亵渎已极」按每损失 5% 生命一档额外增加腐蚀承伤" />
+                                            <TextBlock Text="%" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}" Margin="4,0,0,0" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                                <!-- 与海潮同歌：高歌 / 吟游状态 -->
+                                <Border Background="{StaticResource Brush.PanelInset}" BorderBrush="{StaticResource Brush.Border}"
+                                        BorderThickness="1" CornerRadius="5" Padding="11,8" Margin="0,0,0,7"
+                                        MouseLeftButtonDown="OnCheckBoxRowClick"
+                                        Visibility="{Binding ShowHighSongVariables, Converter={StaticResource BoolToVisibility}}">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <CheckBox IsChecked="{Binding IsHighSongStance, Mode=TwoWay}"
+                                                      Cursor="Hand" VerticalAlignment="Center"
+                                                      AutomationProperties.Name="高歌状态勾选"
+                                                      ToolTip="汐语·赛琳娜·与海潮同歌：勾选视为高歌状态（+80% 海潮效果、-20% 攻击和施法速度、-20% 移动速度），不勾选视为吟游状态" />
+                                            <TextBlock Text="高歌状态（不勾选为吟游）" FontSize="14" FontWeight="SemiBold"
+                                                       Foreground="{StaticResource Brush.TextPrimary}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                        </StackPanel>
                                     </StackPanel>
                                 </Border>
                     </StackPanel>

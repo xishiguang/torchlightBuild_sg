@@ -562,3 +562,10 @@ dotnet run --project src/TorchlightBuild.App
 - **Core**：`SkillRules` 新增 `MagnificentTag = "华贵"` / `NobleTag = "崇高"` 常量；`SkillSearch.NativeTagCounts` 在原生标签之前固定插入「华贵」「崇高」两个类型标签（按 `IsMagnificentSupport` / `IsNobleSupport` 统计候选数量，数量为 0 时不显示——主动 / 被动弹窗不出现）；`SkillSearch.Matches` 标签胶囊精确匹配时对这两个标签改按辅助类型判定，其余仍走 `HasTag`。关键词搜索无需改动：华贵 / 崇高技能名称均带「（华贵）/（崇高）」后缀，天然命中。
 - **UI**：无需改动（标签栏为 WrapPanel 数据驱动，新标签直接显示；支持辅助弹窗中最前展示，辅助候选同时按 `SkillSupportRules.CanSupport` 预过滤，计数为过滤后的候选数量）。
 - **测试**：`SkillSearchTests` 更新（主动技能不含类型标签、辅助标签前两位固定为华贵 / 崇高且计数按类型统计）并新增 `TypeTagFilter_SelectsMagnificentAndNobleSupports`（类型标签过滤数量与判定一致、与原生标签 AND 组合收窄）；SkillSearch 5 / 5 通过。
+
+## 52. 2027-01-02 配置页：英雄独立变量区按特性门控并收纳特性依赖开关
+
+- **口径（用户确认）**：依赖英雄特性的机制统一收纳进「英雄独立变量 · 英雄名」区，且**选择对应特性后才显示**；不是对应英雄特性时整块隐藏。标题简化为「英雄独立变量 · {英雄名}」（原为 英雄名 · 特性名）。
+- **门控实现（`ConfigViewModel`）**：新增 `HasTraitActive(traitId)`（`HeroTraitSelection.IsActive`：基础特性恒激活、非基础看是否点亮），五个显示开关全部改为特性门控——神赐（`HeroTraitEffectBuilder.TraitRoot` 1100001）、枪3 热量（`ZealotOfWarTraitCalculator.BaseTraitId` 620001）、神域（`OracleTraitCalculator.IncarnationBaseId` 1110001）、渎神（`OracleTraitCalculator.BlasphemerBaseId` 1120001）、高歌（`SelenaTraitCalculator.TideBaseId` 1700001）；`HasHeroVariables` 汇总五个，`NotifyHeroVariablesChanged` 同步刷新。
+- **UI 收纳（`ConfigView.xaml`）**：从「条件类词缀开关」区移除三个**此前无条件显示**的特性依赖开关——在神域范围内（众神之化身）、高歌状态（与海潮同歌）、目标已损生命 %（渎神「亵渎已极」），移入英雄独立变量卡按各自开关显示；卡内顺序：神赐（月1）→ 手动热量（枪3）→ 神域范围（化身）→ 目标已损生命（渎神）→ 高歌状态（赛琳娜）。核心侧计算本就按英雄特性门控（`HeroTraitEffects` / `OracleTraitCalculator` / `SelenaTraitCalculator`），UI 隐藏不影响计算正确性。
+- **验证**：Debug 0 警告 0 错误；全量 **1803 项**测试通过。
