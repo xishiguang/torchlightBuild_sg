@@ -150,7 +150,7 @@ public static class BasicFlatDamageCalculator
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     private static readonly Regex SkillPanelFlatPattern = new(
-        @"造成\s*(?<lo>\d+(?:\.\d+)?)\s*[-–~]\s*(?<hi>\d+(?:\.\d+)?)\s*(?:法术)?(?<elem>" + ElemAlternation + @")伤害",
+        @"造成\s*(?<lo>\d+(?:\.\d+)?)\s*[-–~]\s*(?<hi>\d+(?:\.\d+)?)\s*点?\s*(?:法术)?(?<elem>" + ElemAlternation + @")伤害",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
     private static readonly Regex MultiplierPercentPattern = new(

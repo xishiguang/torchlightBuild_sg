@@ -19,7 +19,12 @@ public sealed class SpecialSkillDefinition
         double cooldownSeconds,
         double areaRadiusMeters,
         double skillLevelExtraDamagePercent,
-        string description)
+        string description,
+        double panelBaseMin = 0,
+        double panelBaseMax = 0,
+        double damageEffectivenessPercent = 0,
+        bool allowsSpellBurst = false,
+        bool triggersOnHit = false)
     {
         if (string.IsNullOrWhiteSpace(id))
         {
@@ -49,6 +54,11 @@ public sealed class SpecialSkillDefinition
         CooldownSeconds = Math.Max(0.0, cooldownSeconds);
         AreaRadiusMeters = Math.Max(0.0, areaRadiusMeters);
         SkillLevelExtraDamagePercent = Math.Max(0.0, skillLevelExtraDamagePercent);
+        PanelBaseMin = Math.Max(0.0, panelBaseMin);
+        PanelBaseMax = Math.Max(PanelBaseMin, panelBaseMax);
+        DamageEffectivenessPercent = Math.Max(0.0, damageEffectivenessPercent);
+        AllowsSpellBurst = allowsSpellBurst;
+        TriggersOnHit = triggersOnHit;
         Description = description ?? string.Empty;
     }
 
@@ -74,6 +84,27 @@ public sealed class SpecialSkillDefinition
     /// <summary>每 +1 技能等级的额外伤害百分比（10 表示额外 +10%，按叠乘计算）。</summary>
     public double SkillLevelExtraDamagePercent { get; }
 
+    /// <summary>技能面板基础点伤下限（爆裂术为 1166；0 表示走武器伤害倍率口径）。</summary>
+    public double PanelBaseMin { get; }
+
+    /// <summary>技能面板基础点伤上限（爆裂术为 1944；0 表示走武器伤害倍率口径）。</summary>
+    public double PanelBaseMax { get; }
+
+    /// <summary>伤害效用百分比（爆裂术为 288%，仅作用于附加点伤；武器伤害倍率口径为 0）。</summary>
+    public double DamageEffectivenessPercent { get; }
+
+    /// <summary>该特殊技能是否允许激活法术迸发（爆裂术因带「法术」标签而允许）。</summary>
+    public bool AllowsSpellBurst { get; }
+
+    /// <summary>是否由「击中」触发（爆裂术：攻击或法术技能的击中均可触发，不再限定攻击击中）。</summary>
+    public bool TriggersOnHit { get; }
+
+    /// <summary>是否为面板固定点伤的法术型特殊技能（爆裂术）。</summary>
+    public bool IsPanelBaseSpell => PanelBaseMax > 0;
+
+    /// <summary>面板伤害倍率：法术技能取伤害效用，武器伤害技能取武器伤害倍率。</summary>
+    public double EffectiveMultiplierPercent => IsPanelBaseSpell ? DamageEffectivenessPercent : WeaponDamagePercent;
+
     public string Description { get; }
 
     /// <summary>构造供现有基础点伤 / 标签计算管线复用的 <see cref="Skill"/> 视图（不加入技能库与技能栏）。</summary>
@@ -89,7 +120,7 @@ public sealed class SpecialSkillDefinition
         var stats = new List<SkillStat>
         {
             new("主属性", "力量, 敏捷"),
-            new("伤害倍率", $"{WeaponDamagePercent.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}%"),
+            new("伤害倍率", $"{EffectiveMultiplierPercent.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}%"),
         };
 
         return new Skill(
@@ -102,5 +133,8 @@ public sealed class SpecialSkillDefinition
             stats: stats);
     }
 
-    public override string ToString() => $"{Name}（基础 Lv.{BaseLevel} · 标签 {string.Join("/", Tags)}）";
+    public override string ToString()
+        => IsPanelBaseSpell
+            ? $"{Name}（基础 Lv.{BaseLevel} · {PanelBaseMin}-{PanelBaseMax} 点法术物理伤害 · 伤害效用 {DamageEffectivenessPercent}% · 标签 {string.Join("/", Tags)}）"
+            : $"{Name}（基础 Lv.{BaseLevel} · 标签 {string.Join("/", Tags)}）";
 }
