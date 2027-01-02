@@ -695,7 +695,7 @@
                                 Cursor="Hand" Foreground="{StaticResource Brush.TextPrimary}"
                                 Background="#22324A" BorderBrush="{StaticResource Brush.Accent}" BorderThickness="1"
                                 Command="{Binding ExportEffectiveAffixesCommand}"
-                                ToolTip="导出本次模拟所有词条（含不生效词条：被替换/未解锁/超上限/未安装/非主技能等；不含未点亮特性和未加点天赋）为 Excel（含 全部词条 / 选择的词条 / 默认词条 / 配置与技能选择 4 个工作表，可按「生效状态」筛选）">
+                                ToolTip="导出本次模拟所有词条（含不生效词条：超上限/未激活宿命/未安装/非主技能等；不含未点亮特性和未加点天赋）为 Excel（含 全部词条 / 选择的词条 / 默认词条 / 配置与技能选择 4 个工作表，可按「生效状态」筛选）">
                             <Button.Template>
                                 <ControlTemplate TargetType="Button">
                                     <Border x:Name="ExportBtnBd" Background="{TemplateBinding Background}"

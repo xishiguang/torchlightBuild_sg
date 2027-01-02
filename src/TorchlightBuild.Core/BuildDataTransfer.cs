@@ -123,6 +123,7 @@ public static class BuildDataTransfer
             WarcryEnemyCount = state.WarcryEnemyCount,
             IsInsideDivineRealm = state.IsInsideDivineRealm,
             EnemyMissingLifePercent = state.EnemyMissingLifePercent,
+            LostLifePercent = state.LostLifePercent,
             IsHighSongStance = state.IsHighSongStance,
         };
         snapshot.SageTraits = new SageTraitsSnapshot
@@ -1067,6 +1068,7 @@ public static class BuildDataTransfer
         if (cfg.WarcryEnemyCount.HasValue) state.WarcryEnemyCount = cfg.WarcryEnemyCount.Value;
         if (cfg.IsInsideDivineRealm.HasValue) state.IsInsideDivineRealm = cfg.IsInsideDivineRealm.Value;
         if (cfg.EnemyMissingLifePercent.HasValue) state.EnemyMissingLifePercent = cfg.EnemyMissingLifePercent.Value;
+        if (cfg.LostLifePercent.HasValue) state.LostLifePercent = cfg.LostLifePercent.Value;
         if (cfg.IsHighSongStance.HasValue) state.IsHighSongStance = cfg.IsHighSongStance.Value;
     }
 
@@ -1613,6 +1615,9 @@ public sealed class ConfigurationSnapshot
 
     /// <summary>目标已损生命百分比（神谕者·渎神「亵渎已极」；0~99）。</summary>
     public double? EnemyMissingLifePercent { get; set; }
+
+    /// <summary>角色已损失生命百分比（生命返还 / 每秒回复已损生命折算，0~100，默认 50）。</summary>
+    public double? LostLifePercent { get; set; }
 
     /// <summary>是否处于高歌状态（汐语·赛琳娜「与海潮同歌」；默认 true）。</summary>
     public bool? IsHighSongStance { get; set; }

@@ -384,6 +384,7 @@ public sealed class BuildState : INotifyPropertyChanged
     private int _warcryEnemyCount = 5;
     private bool _isInsideDivineRealm = true;
     private double _enemyMissingLifePercent;
+    private double _lostLifePercent = GameConstants.DefaultLostLifePercent;
     private bool _hasDeflection;
     private int _deflectionStacks;
     private bool _hasFortitude;
@@ -1040,6 +1041,18 @@ public sealed class BuildState : INotifyPropertyChanged
         {
             double normalized = double.IsNaN(value) || double.IsInfinity(value) ? 0 : Math.Clamp(value, 0, 99);
             if (Set(ref _enemyMissingLifePercent, normalized)) OnConfigurationChanged();
+        }
+    }
+
+    /// <summary>配置项：角色已损失生命百分比（0 ~ 100，默认 50；生命返还 / 每秒回复已损生命按未封印生命的该比例估算）。</summary>
+    public double LostLifePercent
+    {
+        get => _lostLifePercent;
+        set
+        {
+            double normalized = double.IsNaN(value) || double.IsInfinity(value)
+                ? GameConstants.DefaultLostLifePercent : Math.Clamp(value, 0, 100);
+            if (Set(ref _lostLifePercent, normalized)) OnConfigurationChanged();
         }
     }
 

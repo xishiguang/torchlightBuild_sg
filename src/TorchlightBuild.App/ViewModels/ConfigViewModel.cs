@@ -41,6 +41,7 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
     private string _summonCountText = "0";
     private string _nearbyEnemyCountText = "1";
     private string _warcryEnemyCountText = "5";
+    private string _lostLifePercentText = "50";
     private double _paralysisEffectNetPercent;
     private int _deflectionCap = GameConstants.DeflectionBaseMaxStacks;
     private int _fortitudeCap = GameConstants.FortitudeBaseMaxStacks;
@@ -90,6 +91,7 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         _summonCountText = _state.SummonCount.ToString(CultureInfo.InvariantCulture);
         _nearbyEnemyCountText = _state.NearbyEnemyCount.ToString(CultureInfo.InvariantCulture);
         _warcryEnemyCountText = _state.WarcryEnemyCount.ToString(CultureInfo.InvariantCulture);
+        _lostLifePercentText = FormatNumber(_state.LostLifePercent);
         RefreshLuckLock();
         RefreshStatusCaps();
         _state.PropertyChanged += OnStateChanged;
@@ -1170,6 +1172,22 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         set { if (_state.RecentCoreSkillCast != value) { _state.RecentCoreSkillCast = value; OnPropertyChanged(); } }
     }
 
+    /// <summary>角色已损失生命百分比（0~100，默认 50）：生命返还 / 每秒回复已损生命按未封印生命的该比例估算。</summary>
+    public string LostLifePercentText
+    {
+        get => _lostLifePercentText;
+        set
+        {
+            string text = value ?? string.Empty;
+            if (!SetProperty(ref _lostLifePercentText, text)) return;
+            if (TryParseDouble(text, out double v))
+            {
+                _state.LostLifePercent = Math.Clamp(v, 0, 100);
+                OnPropertyChanged(nameof(LostLifePercentText));
+            }
+        }
+    }
+
     /// <summary>周围敌人数量：供「周围 20 米内每有一个敌人，+N% 加剧效果，上限 +N%」等词缀使用。</summary>
     public string NearbyEnemyCountText
     {
@@ -1373,6 +1391,8 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         _summonCountText = _state.SummonCount.ToString(CultureInfo.InvariantCulture);
         _nearbyEnemyCountText = _state.NearbyEnemyCount.ToString(CultureInfo.InvariantCulture);
         _warcryEnemyCountText = _state.WarcryEnemyCount.ToString(CultureInfo.InvariantCulture);
+        _lostLifePercentText = FormatNumber(_state.LostLifePercent);
+        OnPropertyChanged(nameof(LostLifePercentText));
         OnPropertyChanged(nameof(FocusStacksText));
         OnPropertyChanged(nameof(TenacityStacksText));
         OnPropertyChanged(nameof(AgilityStacksText));
@@ -1390,6 +1410,7 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(SummonCountText));
         OnPropertyChanged(nameof(NearbyEnemyCountText));
         OnPropertyChanged(nameof(WarcryEnemyCountText));
+        OnPropertyChanged(nameof(LostLifePercentText));
     }
 
     public void Dispose()
@@ -1453,6 +1474,7 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(RecentCoreSkillCast));
             OnPropertyChanged(nameof(NearbyEnemyCountText));
             OnPropertyChanged(nameof(WarcryEnemyCountText));
+            OnPropertyChanged(nameof(LostLifePercentText));
             NotifyMovementChanged();
             OnPropertyChanged(nameof(SpellBurstSummaryText));
             NotifyStatusFlagsChanged();

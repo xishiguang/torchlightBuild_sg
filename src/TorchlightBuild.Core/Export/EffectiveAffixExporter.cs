@@ -33,7 +33,7 @@ public sealed record EffectiveAffixExportSummary(
 /// 词条来源 = <see cref="BuildAffixListBuilder.Build(BuildState)"/> 的全部非空词条（含装备 / 天赋 / 追忆 / 英雄特性 / 技能 / 神格 / 契灵 / 宿命 / 异度棱镜），
 /// 并额外补充本次模拟中已配置但因各种原因未生效、先前未导出的词条：
 /// 神格复制超上限无效词条与复制方向说明、
-/// 被命运替换的契灵原节点与未达升阶档位的升阶奖励、未激活双生命运、已选未安装棱镜的基础与校准词缀、
+/// 未激活双生命运、已选未安装棱镜的基础与校准词缀、
 /// 非当前主技能的其他主动/被动技能自身效果与其辅助槽效果（辅助只作用于所属技能），以及旧版独立冥王神格实例词缀。
 /// 每条词条用「生效状态」（生效 / 不生效）与「生效说明 / 不生效原因」两列标明，便于在 Excel 中筛选。
 /// </summary>
@@ -90,7 +90,6 @@ public static class EffectiveAffixExporter
 
         // 2. 本次模拟已配置但不生效 / 先前未列入词缀总览的词条
         AppendDivinityIneffective(state, entries, seen);
-        AppendPactSpiritIneffective(state, entries, seen);
         AppendInactiveDestinies(state, entries, seen);
         AppendUninstalledPrisms(state, entries, seen);
         AppendSkillAndSupportRows(state, list, entries, seen);
@@ -214,58 +213,6 @@ public static class EffectiveAffixExporter
                     "独立冥王神格实例孔位词缀（未接入石板棋盘词缀池）",
                     $"冥王孔位 {i + 1}", affix.Kind.ShortName(), netherInstance.DisplayName, text,
                     "否", "独立冥王神格实例词缀未写入石板棋盘词缀池，当前不参与通用计算"));
-            }
-        }
-    }
-
-    private static void AppendPactSpiritIneffective(BuildState state, List<Entry> entries, HashSet<string> seen)
-    {
-        foreach (PactSpiritSlot slot in state.PactSpiritLoadout.BattleSlots)
-        {
-            if (slot.PactSpirit is not { } definition)
-            {
-                continue;
-            }
-
-            int level = slot.Level;
-            string itemTitle = $"{slot.DisplayName} · {definition.Name}";
-            string subtitle = $"契灵未生效部分（契灵 {level}/6 级 · 非当前等级外环属性 / 被命运替换节点）";
-
-            // 非当前等级的外环属性不生效（按等级累计，只展示当前等级未包含的差异行）
-            var activeOuterLines = new HashSet<string>(definition.GetLevelEffectLines(level), StringComparer.Ordinal);
-            var reportedOtherLines = new HashSet<string>(StringComparer.Ordinal);
-            for (int otherLevel = PactSpiritLevelRules.MinLevel; otherLevel <= PactSpiritLevelRules.MaxLevel; otherLevel++)
-            {
-                if (otherLevel == level || !definition.TryGetLevelEffectLines(otherLevel, out IReadOnlyList<string> otherLines))
-                {
-                    continue;
-                }
-
-                foreach (string otherLine in otherLines)
-                {
-                    if (string.IsNullOrWhiteSpace(otherLine) || activeOuterLines.Contains(otherLine) || !reportedOtherLines.Add(otherLine))
-                    {
-                        continue;
-                    }
-
-                    AddTextLines(entries, seen, otherLine, text => new Entry(
-                        CategoryDefaultText, StatusIneffectiveText, "契灵", slot.DisplayName, itemTitle, subtitle,
-                        $"外环 · {otherLevel} 级（未生效）", string.Empty, definition.Name, text,
-                        "否", $"当前契灵等级为 {level} 级，{otherLevel} 级外环属性不生效"));
-                }
-            }
-
-            foreach (PactContractNodeDefinition node in definition.GainNodes.Where(n => n.IsInnerNode || n.IsMiddleNode))
-            {
-                if (slot.GetNodeDestiny(node.Index) is not { } destiny)
-                {
-                    continue;
-                }
-
-                AddTextLines(entries, seen, node.EffectText, text => new Entry(
-                    CategoryDefaultText, StatusIneffectiveText, "契灵", slot.DisplayName, itemTitle, subtitle,
-                    $"{node.RingDisplayName} · {node.Name}", string.Empty, node.Name, text,
-                    "否", $"原节点已被命运「{destiny.Name}」替换（被替换的原效果不生效）"));
             }
         }
     }
@@ -525,7 +472,7 @@ public static class EffectiveAffixExporter
 
         Add("词条统计", "全部导出词条数（含不生效）", summary.AllCount, "不含空槽位占位行");
         Add("词条统计", "生效词条数", summary.EffectiveCount, "可在「生效状态」列筛选");
-        Add("词条统计", "不生效词条数", summary.IneffectiveCount, "被替换/未解锁/超上限/未激活宿命/未安装/非主技能等作用域外词条");
+        Add("词条统计", "不生效词条数", summary.IneffectiveCount, "超上限/未激活宿命/未安装/非主技能等作用域外词条");
         Add("词条统计", "选择词条数", summary.SelectedCount);
         Add("词条统计", "默认词条数", summary.DefaultCount);
         Add("词条统计", "词缀列表非空词条数（不含主技能/辅助及不生效补充行）", list.AffixCount);
