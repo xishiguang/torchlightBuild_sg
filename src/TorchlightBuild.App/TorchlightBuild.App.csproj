@@ -9,7 +9,7 @@
     <RootNamespace>TorchlightBuild.App</RootNamespace>
     <AssemblyName>TorchlightBuild.App</AssemblyName>
     <LangVersion>latest</LangVersion>
-    <Version>0.1.0</Version>
+    <Version>0.1</Version>
     <Product>TorchlightBuild_sg</Product>
     <AssemblyTitle>火炬之光：无限 BD 模拟器（骨架版）</AssemblyTitle>
     <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>

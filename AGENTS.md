@@ -569,3 +569,9 @@ dotnet run --project src/TorchlightBuild.App
 - **门控实现（`ConfigViewModel`）**：新增 `HasTraitActive(traitId)`（`HeroTraitSelection.IsActive`：基础特性恒激活、非基础看是否点亮），五个显示开关全部改为特性门控——神赐（`HeroTraitEffectBuilder.TraitRoot` 1100001）、枪3 热量（`ZealotOfWarTraitCalculator.BaseTraitId` 620001）、神域（`OracleTraitCalculator.IncarnationBaseId` 1110001）、渎神（`OracleTraitCalculator.BlasphemerBaseId` 1120001）、高歌（`SelenaTraitCalculator.TideBaseId` 1700001）；`HasHeroVariables` 汇总五个，`NotifyHeroVariablesChanged` 同步刷新。
 - **UI 收纳（`ConfigView.xaml`）**：从「条件类词缀开关」区移除三个**此前无条件显示**的特性依赖开关——在神域范围内（众神之化身）、高歌状态（与海潮同歌）、目标已损生命 %（渎神「亵渎已极」），移入英雄独立变量卡按各自开关显示；卡内顺序：神赐（月1）→ 手动热量（枪3）→ 神域范围（化身）→ 目标已损生命（渎神）→ 高歌状态（赛琳娜）。核心侧计算本就按英雄特性门控（`HeroTraitEffects` / `OracleTraitCalculator` / `SelenaTraitCalculator`），UI 隐藏不影响计算正确性。
 - **验证**：Debug 0 警告 0 错误；全量 **1803 项**测试通过。
+
+## 53. 2027-01-02 打包命名规则：火炬BD模拟器{版本号}（测试版）_年月日时
+
+- **规则（用户确认）**：打包输出的 exe 命名为 `火炬BD模拟器{版本号}（测试版）_{yyyyMMddHH}.exe`（当前年月日时，精确到小时；同一小时重复打包覆盖旧文件）；当前版本号 **0.1**（`TorchlightBuild.App.csproj` 的 `<Version>0.1</Version>`，程序集内部名仍为 `TorchlightBuild.App` 不变）。示例：`火炬BD模拟器0.1（测试版）_2027010213.exe`。
+- **脚本统一**：桌面 `build_exe_to_desktop.bat`（自包含单文件）与仓库 `build_exe.bat`（框架依赖单文件）均改为按本规则命名输出到桌面，版本号取脚本头部 `APP_VERSION` 变量（变更版本号时同步修改 csproj `<Version>` 与该变量）；桌面脚本补 `chcp 65001` 并改为 UTF-8 编码（与仓库脚本一致，避免中文文件名乱码）；复制失败时重试 5 次（目标 exe 运行中被占用时提示先关闭）。
+- **说明**：两脚本发布参数不同（自包含 ~150MB 双击即用 vs 框架依赖 ~40MB 需 .NET 8 运行时），命名规则相同；日常由会话直接打包时也按本规则输出。
