@@ -1143,6 +1143,8 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             (AttackWeaponSnapshot? weapon, AttackWeaponSnapshot? offhandWeapon) = AttackWeaponSnapshot.CaptureDualWield(_state.Equipment);
 
             var supports = new List<(Skill Support, int Level)>();
+            // 专属辅助（华贵 / 崇高）所选 Tier 档位：SkillId -> Tier（按所选技能的技能页辅助槽采集）
+            var supportTiers = new Dictionary<string, int>(StringComparer.Ordinal);
             if (selected is not null && specialSkill is null)
             {
                 for (int slot = 0; slot < SkillLoadout.SupportSlotCount; slot++)
@@ -1154,6 +1156,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                     if (supportId is not null && SkillDatabase.Default.Find(supportId) is { } support)
                     {
                         supports.Add((support, _state.Skills.GetSupportLevel(skillIsPassive, selected.RowIndex, slot)));
+                        supportTiers[support.Id] = _state.Skills.GetSupportTier(skillIsPassive, selected.RowIndex, slot);
                     }
                 }
             }
@@ -1215,6 +1218,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                     passiveSkill, _state.Skills.GetSkillLevel(isPassive: true, passiveRow),
                     allSources: levelSources).EffectiveLevel;
                 var passiveSupports = new List<(string SupportId, int Level)>();
+                var passiveSupportTiers = new Dictionary<string, int>(StringComparer.Ordinal);
                 for (int slot = 0; slot < SkillLoadout.SupportSlotCount; slot++)
                 {
                     string? supportId = _state.Skills.GetSupport(isPassive: true, passiveRow, slot);
@@ -1225,9 +1229,11 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                             supportSkill, _state.Skills.GetSupportLevel(isPassive: true, passiveRow, slot),
                             allSources: levelSources).EffectiveLevel;
                         passiveSupports.Add((supportId, supportLevel));
+                        passiveSupportTiers[supportId] = _state.Skills.GetSupportTier(isPassive: true, passiveRow, slot);
                     }
                 }
-                passiveReservationInputs.Add(new PassiveSkillReservationInput(passiveId, passiveLevel, passiveSupports, passiveRow));
+                passiveReservationInputs.Add(new PassiveSkillReservationInput(
+                    passiveId, passiveLevel, passiveSupports, passiveRow, passiveSupportTiers));
             }
 
             var input = new CalculatorComputationInput(
@@ -1315,7 +1321,8 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 IsLifeOrShieldAtLeastHalf: _state.IsLifeOrShieldAtLeastHalf,
                 RecentCoreSkillCast: _state.RecentCoreSkillCast,
                 NearbyEnemyCount: _state.NearbyEnemyCount,
-                WarcryEnemyCount: _state.WarcryEnemyCount);
+                WarcryEnemyCount: _state.WarcryEnemyCount,
+                SupportTiers: supportTiers);
 
             // 3. 后台线程执行纯函数计算（不触碰 BuildState / Loadout 等可变对象），UI 线程保持响应
             CalculatorComputationResult result = await Task.Run(() => CalculatorComputation.Compute(input), cts.Token).ConfigureAwait(true);

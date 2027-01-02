@@ -173,4 +173,38 @@ public class SageTraitCalculationTests
         Assert.Contains(result.SurvivalValue.ReductionContributions, c => c.AffixName == "甘草前调 · 韧苔");
         Assert.Equal(1 - 0.06 * 1.10, result.SurvivalValue.GeneralReductionFactor, 6);
     }
+
+    [Fact]
+    public void SageTraits_RoundTripThroughBuildDataTransfer_AndHeroIsRegisteredImplemented()
+    {
+        Assert.True(HeroImplementation.IsImplemented(SageTraitCalculator.HeroId));
+        Assert.Equal(HeroImplementation.CompletedLabel,
+            HeroImplementation.LabelFor(HeroDatabase.Default.Find(SageTraitCalculator.HeroId)!));
+
+        BuildState state = CreateSageState();
+        state.SageTraits.DamageHerb = SageDamageHerb.DiffuseSpore;
+        state.SageTraits.DefenseHerb = SageDefenseHerb.GhostFlowerCore;
+        state.SageTraits.UtilityHerb = SageUtilityHerb.GladiolusLeaf;
+        state.SageTraits.SpecialHerb = SageSpecialHerb.DragonScale;
+        state.SageTraits.ExtraElixirEffectBonusPercent = 25.5;
+        state.SageTraits.MaxManaIncreasedPercent = 40;
+        state.SageTraits.HasSummon = false;
+        state.SageTraits.TemporaryResourcePercent = 30;
+        state.SageTraits.MaxShield = 3600;
+
+        string json = BuildDataTransfer.Serialize(state, "0.1.0");
+        var target = new BuildState();
+        BuildImportSummary summary = BuildDataTransfer.ImportJson(target, json);
+        Assert.Empty(summary.Warnings);
+
+        Assert.Equal(SageDamageHerb.DiffuseSpore, target.SageTraits.DamageHerb);
+        Assert.Equal(SageDefenseHerb.GhostFlowerCore, target.SageTraits.DefenseHerb);
+        Assert.Equal(SageUtilityHerb.GladiolusLeaf, target.SageTraits.UtilityHerb);
+        Assert.Equal(SageSpecialHerb.DragonScale, target.SageTraits.SpecialHerb);
+        Assert.Equal(25.5, target.SageTraits.ExtraElixirEffectBonusPercent, 6);
+        Assert.Equal(40, target.SageTraits.MaxManaIncreasedPercent, 6);
+        Assert.False(target.SageTraits.HasSummon);
+        Assert.Equal(30, target.SageTraits.TemporaryResourcePercent, 6);
+        Assert.Equal(3600, target.SageTraits.MaxShield, 6);
+    }
 }

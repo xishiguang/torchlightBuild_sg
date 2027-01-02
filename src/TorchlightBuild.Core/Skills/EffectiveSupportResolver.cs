@@ -15,7 +15,8 @@ public sealed record EffectiveSupport(
     int Level,
     double Coverage = 1.0,
     bool IsGranted = false,
-    string? SourceText = null)
+    string? SourceText = null,
+    int Tier = 0)
 {
     /// <summary>夹到 [0, 1] 的覆盖率。</summary>
     public double EffectiveCoverage => Math.Clamp(Coverage, 0.0, 1.0);
@@ -68,12 +69,13 @@ public static class EffectiveSupportResolver
         IReadOnlyList<(Skill Support, int Level)>? pageSupports,
         Skill? selectedSkill,
         int selectedRowIndex,
-        bool selectedIsPassive)
+        bool selectedIsPassive,
+        IReadOnlyDictionary<string, int>? supportTiers = null)
     {
         IReadOnlyList<GrantedSupportGrant> grants = affixList is null
             ? Array.Empty<GrantedSupportGrant>()
             : GrantedSupportAffixResolver.Resolve(affixList);
-        return ResolveForSkill(pageSupports, selectedSkill, selectedRowIndex, selectedIsPassive, grants);
+        return ResolveForSkill(pageSupports, selectedSkill, selectedRowIndex, selectedIsPassive, grants, supportTiers);
     }
 
     /// <summary>使用已解析的授予列表构造当前所选技能的有效辅助列表。</summary>
@@ -82,14 +84,16 @@ public static class EffectiveSupportResolver
         Skill? selectedSkill,
         int selectedRowIndex,
         bool selectedIsPassive,
-        IReadOnlyList<GrantedSupportGrant>? grants)
+        IReadOnlyList<GrantedSupportGrant>? grants,
+        IReadOnlyDictionary<string, int>? supportTiers = null)
     {
         var map = new Dictionary<string, EffectiveSupport>(StringComparer.Ordinal);
         if (pageSupports is not null)
         {
             foreach ((Skill support, int level) in pageSupports)
             {
-                Merge(map, new EffectiveSupport(support, level, 1.0, false));
+                int tier = supportTiers is not null && supportTiers.TryGetValue(support.Id, out int t) ? t : 0;
+                Merge(map, new EffectiveSupport(support, level, 1.0, false, null, tier));
             }
         }
 
@@ -113,14 +117,16 @@ public static class EffectiveSupportResolver
     public static IReadOnlyList<EffectiveSupport> ResolveForPassiveRow(
         IReadOnlyList<(Skill Support, int Level)>? pageSupports,
         IReadOnlyList<GrantedSupportGrant>? grants,
-        int passiveRow)
+        int passiveRow,
+        IReadOnlyDictionary<string, int>? supportTiers = null)
     {
         var map = new Dictionary<string, EffectiveSupport>(StringComparer.Ordinal);
         if (pageSupports is not null)
         {
             foreach ((Skill support, int level) in pageSupports)
             {
-                Merge(map, new EffectiveSupport(support, level, 1.0, false));
+                int tier = supportTiers is not null && supportTiers.TryGetValue(support.Id, out int t) ? t : 0;
+                Merge(map, new EffectiveSupport(support, level, 1.0, false, null, tier));
             }
         }
 

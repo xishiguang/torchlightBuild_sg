@@ -4,7 +4,8 @@ namespace TorchlightBuild.Core.Skills;
 /// 技能页的技能装配：主动技能 5 行 + 被动技能 4 行，每行 1 个主技能（主动 / 被动）+ 5 个辅助技能槽。
 /// <para>
 /// 只存技能 id（未选择时为 null），并校验技能类型：主动行只能放主动技能、被动行只能放被动技能、
-/// 辅助槽只能放辅助技能；**同一行技能为一组，组内不能重复使用相同的辅助技能**。
+/// 辅助槽只能放辅助技能；**同一行技能为一组，组内不能重复使用相同的辅助技能**；
+/// 华贵专属辅助仅限第 3 个辅助技能槽、崇高专属辅助仅限第 5 个辅助技能槽（见 <see cref="SkillSupportRules.CanEquipInSlot"/>）。
 /// </para>
 /// <para>
 /// 能量：每位已放入的辅助技能按所在槽位提供能量 —— 主动行 0 / 10 / 15 / 50 / 100，
@@ -26,6 +27,9 @@ public sealed class SkillLoadout
     /// <summary>选择技能后默认带入的技能等级（20 级）。</summary>
     public const int DefaultSkillLevel = 20;
 
+    /// <summary>专属辅助（华贵 / 崇高）默认 Tier 档位：Tier 0（数值最好档）。</summary>
+    public const int DefaultSupportTier = 0;
+
     private static readonly int[] ActiveEnergyCosts = { 0, 10, 15, 50, 100 };
     private static readonly int[] PassiveEnergyCosts = { 10, 10, 15, 50, 100 };
 
@@ -38,6 +42,8 @@ public sealed class SkillLoadout
     private readonly int[] _passiveSkillLevels = new int[PassiveRowCount];
     private readonly int[,] _activeSupportLevels = new int[ActiveRowCount, SupportSlotCount];
     private readonly int[,] _passiveSupportLevels = new int[PassiveRowCount, SupportSlotCount];
+    private readonly int[,] _activeSupportTiers = new int[ActiveRowCount, SupportSlotCount];
+    private readonly int[,] _passiveSupportTiers = new int[PassiveRowCount, SupportSlotCount];
     private string? _firstActiveDefaultSkillId;
 
     public SkillLoadout(SkillDatabase? database = null)
@@ -107,6 +113,7 @@ public sealed class SkillLoadout
                 {
                     _passiveSupports[row, slot] = null;
                     _passiveSupportLevels[row, slot] = DefaultSkillLevel;
+                    _passiveSupportTiers[row, slot] = DefaultSupportTier;
                 }
             }
         }
@@ -120,6 +127,7 @@ public sealed class SkillLoadout
                 {
                     _activeSupports[row, slot] = null;
                     _activeSupportLevels[row, slot] = DefaultSkillLevel;
+                    _activeSupportTiers[row, slot] = DefaultSupportTier;
                 }
             }
         }
@@ -135,6 +143,7 @@ public sealed class SkillLoadout
     {
         string?[,] supports = isPassive ? _passiveSupports : _activeSupports;
         int[,] levels = isPassive ? _passiveSupportLevels : _activeSupportLevels;
+        int[,] tiers = isPassive ? _passiveSupportTiers : _activeSupportTiers;
         for (int slot = 0; slot < SupportSlotCount; slot++)
         {
             string? supportId = supports[row, slot];
@@ -144,13 +153,14 @@ public sealed class SkillLoadout
             }
 
             Skill? support = _database.Find(supportId);
-            if (support is not null && SkillSupportRules.CanSupport(mainSkill, support))
+            if (support is not null && SkillSupportRules.CanEquipInSlot(mainSkill, support, slot))
             {
                 continue;
             }
 
             supports[row, slot] = null;
             levels[row, slot] = DefaultSkillLevel;
+            tiers[row, slot] = DefaultSupportTier;
         }
     }
 
@@ -213,7 +223,8 @@ public sealed class SkillLoadout
 
     /// <summary>
     /// 设置某一行某个辅助技能槽的辅助技能（传 null 清空）。只接受 <see cref="SkillKind.Support"/>，
-    /// 放主动 / 被动技能、id 不存在，或该辅助技能已在本组其他辅助槽中使用时抛 <see cref="ArgumentException"/>。
+    /// 放主动 / 被动技能、id 不存在、不兼容当前主技能、专属辅助槽位不符（华贵第 3 槽 / 崇高第 5 槽），
+    /// 或该辅助技能已在本组其他辅助槽中使用时抛 <see cref="ArgumentException"/>。
     /// </summary>
     public void SetSupport(bool isPassive, int row, int slot, string? skillId)
     {
@@ -241,6 +252,13 @@ public sealed class SkillLoadout
                         $"辅助技能「{skill.Name}」不能辅助当前{(isPassive ? "被动" : "主动")}技能「{mainSkill.Name}」。",
                         nameof(skillId));
                 }
+
+                if (!SkillSupportRules.CanEquipInSlot(mainSkill, skill, slot))
+                {
+                    throw new ArgumentException(
+                        $"专属辅助技能「{skill.Name}」仅限装备在第 {SkillSupportRules.RequiredSlotNumber(skill)} 个辅助技能槽位（当前为第 {slot + 1} 个）。",
+                        nameof(skillId));
+                }
             }
 
             for (int other = 0; other < SupportSlotCount; other++)
@@ -258,11 +276,13 @@ public sealed class SkillLoadout
         {
             _passiveSupports[row, slot] = skillId;
             _passiveSupportLevels[row, slot] = DefaultSkillLevel;
+            _passiveSupportTiers[row, slot] = DefaultSupportTier;
         }
         else
         {
             _activeSupports[row, slot] = skillId;
             _activeSupportLevels[row, slot] = DefaultSkillLevel;
+            _activeSupportTiers[row, slot] = DefaultSupportTier;
         }
     }
 
@@ -288,6 +308,40 @@ public sealed class SkillLoadout
         else
         {
             _activeSupportLevels[row, slot] = clamped;
+        }
+    }
+
+    /// <summary>
+    /// 某一行第 <paramref name="slot"/> 个辅助槽当前专属辅助的 Tier 档位（0 最好；普通辅助无档位，固定返回 0）。
+    /// </summary>
+    public int GetSupportTier(bool isPassive, int row, int slot)
+    {
+        ValidateRow(isPassive, row);
+        ValidateSlot(slot);
+        return isPassive ? _passiveSupportTiers[row, slot] : _activeSupportTiers[row, slot];
+    }
+
+    /// <summary>
+    /// 设置辅助槽专属辅助（华贵 / 崇高）的 Tier 档位：夹到该辅助技能实际收录的 Tier 范围（如华贵 2 ~ 0、触媒 3 ~ 0）；
+    /// 该槽位未选择技能时抛 <see cref="InvalidOperationException"/>；普通辅助（无 Tier 文本）仅允许设为 0。
+    /// </summary>
+    public void SetSupportTier(bool isPassive, int row, int slot, int tier)
+    {
+        ValidateRow(isPassive, row);
+        ValidateSlot(slot);
+        string skillId = GetSupport(isPassive, row, slot)
+            ?? throw new InvalidOperationException("该辅助技能槽尚未选择技能，不能设置 Tier 档位。");
+        Skill skill = _database.Find(skillId)!;
+        int minTier = skill.HasTierTexts ? skill.TierTexts[0].Tier : 0;
+        int maxTier = skill.HasTierTexts ? skill.MaxTier : 0;
+        int clamped = skill.HasTierTexts ? Math.Clamp(tier, minTier, maxTier) : 0;
+        if (isPassive)
+        {
+            _passiveSupportTiers[row, slot] = clamped;
+        }
+        else
+        {
+            _activeSupportTiers[row, slot] = clamped;
         }
     }
 

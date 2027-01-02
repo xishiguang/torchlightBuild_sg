@@ -1,5 +1,6 @@
 ﻿using System.Globalization;
 using System.Text.RegularExpressions;
+using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Items;
 
 namespace TorchlightBuild.Core.Calculation;
@@ -116,14 +117,17 @@ public static class ResistanceCalculator
     public static ResistanceCalculationResult Calculate(BuildState state)
     {
         ArgumentNullException.ThrowIfNull(state);
-        return Calculate(state.Level, BuildAffixListBuilder.Build(state), BlessingSnapshot.Capture(state));
+        BuildAffixList list = BuildAffixListBuilder.Build(state);
+        BlessingSnapshot blessings = BlessingSnapshot.Capture(state);
+        HeroTraitEffects traits = HeroTraitEffectBuilder.Build(HeroTraitSnapshot.Capture(state), list, blessings);
+        return Calculate(state.Level, list, blessings, traitEffects: traits);
     }
 
     /// <summary>
     /// <paramref name="blessings"/> 为祝福快照（可选）：勾选对应祝福时，「每有 1 层 X 祝福，…抗性」类词缀按当前层数放大
     /// （带上限时取 min(层数, 上限)），0 层 / 阈值不满足的分段跳过；<c>null</c> 或未勾选时按原文本常驻计一次。
     /// </summary>
-    public static ResistanceCalculationResult Calculate(int level, BuildAffixList affixList, BlessingSnapshot? blessings = null, double extraCapPercent = 0)
+    public static ResistanceCalculationResult Calculate(int level, BuildAffixList affixList, BlessingSnapshot? blessings = null, double extraCapPercent = 0, HeroTraitEffects? traitEffects = null)
     {
         ArgumentNullException.ThrowIfNull(affixList);
 
@@ -212,6 +216,40 @@ public static class ResistanceCalculator
                         }
                     }
                 }
+            }
+        }
+
+        // 冰焰特性：冰火融合·冰火相拥 +10% 火焰和冰冷抗性。
+        if (traitEffects?.Gemma is { } gemma)
+        {
+            if (Math.Abs(gemma.FireResistancePercent) > 1e-9)
+            {
+                valueLists[ResistanceElement.Fire].Add(new ResistanceContribution(
+                    "角色", "英雄特性 · 冰焰·吉玛 · 冰火融合", "特性", "45 级", "冰火相拥", "冰火相拥",
+                    $"+{gemma.FireResistancePercent:0.##}% 火焰和冰冷抗性", ResistanceContributionKind.Value, gemma.FireResistancePercent, 1));
+            }
+            if (Math.Abs(gemma.ColdResistancePercent) > 1e-9)
+            {
+                valueLists[ResistanceElement.Cold].Add(new ResistanceContribution(
+                    "角色", "英雄特性 · 冰焰·吉玛 · 冰火融合", "特性", "45 级", "冰火相拥", "冰火相拥",
+                    $"+{gemma.ColdResistancePercent:0.##}% 火焰和冰冷抗性", ResistanceContributionKind.Value, gemma.ColdResistancePercent, 1));
+            }
+        }
+
+        // 神谕者·渎神：玷辱孤臣 +10%~30% 腐蚀抗性与 +3%~5% 腐蚀抗性上限。
+        if (traitEffects?.Oracle is { IsBlasphemer: true } oracle)
+        {
+            if (Math.Abs(oracle.ErosionResistancePercent) > 1e-9)
+            {
+                valueLists[ResistanceElement.Erosion].Add(new ResistanceContribution(
+                    "角色", "英雄特性 · 神谕者·希雅 · 渎神", "特性", "60 级", "玷辱孤臣", "玷辱孤臣",
+                    $"+{oracle.ErosionResistancePercent:0.##}% 腐蚀抗性", ResistanceContributionKind.Value, oracle.ErosionResistancePercent, 1));
+            }
+            if (Math.Abs(oracle.ErosionResistanceCapPercent) > 1e-9)
+            {
+                valueLists[ResistanceElement.Erosion].Add(new ResistanceContribution(
+                    "角色", "英雄特性 · 神谕者·希雅 · 渎神", "特性", "60 级", "玷辱孤臣", "玷辱孤臣",
+                    $"+{oracle.ErosionResistanceCapPercent:0.##}% 腐蚀抗性上限", ResistanceContributionKind.Cap, oracle.ErosionResistanceCapPercent, 1));
             }
         }
 

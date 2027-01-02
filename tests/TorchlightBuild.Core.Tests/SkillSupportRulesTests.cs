@@ -104,4 +104,73 @@ public class SkillSupportRulesTests
         Assert.Equal("Cost_Conversion", loadout.GetSupport(false, 0, 0));
         Assert.Null(loadout.GetSupport(false, 0, 1));
     }
+
+    [Fact]
+    public void Magnificent_And_Noble_Supports_Have_Fixed_Slot_Restrictions()
+    {
+        Assert.Equal(2, SkillSupportRules.MagnificentSupportSlotIndex);
+        Assert.Equal(4, SkillSupportRules.NobleSupportSlotIndex);
+        Assert.All(Db.SupportSkills.Where(s => s.IsMagnificentSupport),
+            s => Assert.Equal(2, SkillSupportRules.RequiredSlotIndex(s)));
+        Assert.All(Db.SupportSkills.Where(s => s.IsNobleSupport),
+            s => Assert.Equal(4, SkillSupportRules.RequiredSlotIndex(s)));
+        Assert.All(Db.SupportSkills.Where(s => !s.IsSpecialSupport),
+            s => Assert.Null(SkillSupportRules.RequiredSlotIndex(s)));
+    }
+
+    [Fact]
+    public void Exclusive_Supports_Only_Equip_In_Third_And_Fifth_Slot()
+    {
+        Skill focused = Assert.IsType<Skill>(Db.Find("Focused_Shot"));
+        Skill magnificent = Assert.IsType<Skill>(Db.Find("Focused_Shot_Aspire_Magnificent"));
+        Skill noble = Assert.IsType<Skill>(Db.Find("Focused_Shot_Building_Momentum_Noble"));
+        Skill normal = Assert.IsType<Skill>(Db.Find("Cost_Conversion"));
+
+        Assert.True(SkillSupportRules.CanSupport(focused, magnificent));
+        Assert.True(SkillSupportRules.CanSupport(focused, noble));
+        Assert.False(SkillSupportRules.CanEquipInSlot(focused, magnificent, 0));
+        Assert.False(SkillSupportRules.CanEquipInSlot(focused, magnificent, 4));
+        Assert.True(SkillSupportRules.CanEquipInSlot(focused, magnificent, 2));
+        Assert.False(SkillSupportRules.CanEquipInSlot(focused, noble, 0));
+        Assert.False(SkillSupportRules.CanEquipInSlot(focused, noble, 2));
+        Assert.True(SkillSupportRules.CanEquipInSlot(focused, noble, 4));
+        for (int slot = 0; slot < SkillLoadout.SupportSlotCount; slot++)
+        {
+            Assert.True(SkillSupportRules.CanEquipInSlot(focused, normal, slot));
+        }
+
+        var loadout = new SkillLoadout(Db);
+        loadout.SetSkill(false, 0, focused.Id);
+        ArgumentException magError = Assert.Throws<ArgumentException>(() => loadout.SetSupport(false, 0, 0, magnificent.Id));
+        Assert.Contains("第 3 个辅助技能槽位", magError.Message);
+        ArgumentException nobleError = Assert.Throws<ArgumentException>(() => loadout.SetSupport(false, 0, 2, noble.Id));
+        Assert.Contains("第 5 个辅助技能槽位", nobleError.Message);
+
+        loadout.SetSupport(false, 0, 2, magnificent.Id);
+        loadout.SetSupport(false, 0, 4, noble.Id);
+        Assert.Equal(magnificent.Id, loadout.GetSupport(false, 0, 2));
+        Assert.Equal(noble.Id, loadout.GetSupport(false, 0, 4));
+
+        // 切换为不兼容主技能时清理专属辅助。
+        loadout.SetSkill(false, 0, "Leap_Attack");
+        Assert.Null(loadout.GetSupport(false, 0, 2));
+        Assert.Null(loadout.GetSupport(false, 0, 4));
+    }
+
+    [Fact]
+    public void Passive_Row_Exclusive_Supports_Follow_Same_Slot_Rule()
+    {
+        Skill passive = Assert.IsType<Skill>(Db.Find("Summon_Thunder_Magus"));
+        Skill magnificent = Assert.IsType<Skill>(Db.Find("Summon_Thunder_Magus_Lightning_Ward_Magnificent"));
+        Skill noble = Assert.IsType<Skill>(Db.Find("Summon_Thunder_Magus_Heavy_Arrow_Noble"));
+
+        var loadout = new SkillLoadout(Db);
+        loadout.SetSkill(true, 0, passive.Id);
+        Assert.Throws<ArgumentException>(() => loadout.SetSupport(true, 0, 0, magnificent.Id));
+        Assert.Throws<ArgumentException>(() => loadout.SetSupport(true, 0, 2, noble.Id));
+        loadout.SetSupport(true, 0, 2, magnificent.Id);
+        loadout.SetSupport(true, 0, 4, noble.Id);
+        Assert.Equal(magnificent.Id, loadout.GetSupport(true, 0, 2));
+        Assert.Equal(noble.Id, loadout.GetSupport(true, 0, 4));
+    }
 }

@@ -72,7 +72,8 @@ public sealed record CalculatorComputationInput(
     bool RecentCoreSkillCast = false,
     int NearbyEnemyCount = 1,
     int WarcryEnemyCount = 5,
-    int ActiveCurseSkillCount = 0);
+    int ActiveCurseSkillCount = 0,
+    IReadOnlyDictionary<string, int>? SupportTiers = null);
 
 /// <summary>「计算」页一轮全量计算的纯结果包（不含任何 WPF 对象，可安全跨线程传递）。</summary>
 public sealed record CalculatorComputationResult(
@@ -197,8 +198,26 @@ public static class CalculatorComputation
 
         // 有效辅助视图（R11 / T-12）：技能页辅助 ∪ 词缀授予辅助（A7 目标范围 / A8 条件与轮换覆盖率 / A9 同名取等级高）。
         // 仅用于计算，不写回 SkillLoadout、不占槽、不影响能量 / 校验 / 导出。
-        IReadOnlyList<EffectiveSupport> effectiveSupports = EffectiveSupportResolver.ResolveForSkill(
-            list, resolvedSupports, input.SelectedSkill, input.SelectedSkillRowIndex, input.SelectedSkillIsPassive);
+        // 冰焰·冰火融合专属追忆复苏「三窍的心相」（500202500）：核心技能被 40 级高阶元素冲击辅助（不占辅助槽）。
+        IReadOnlyList<EffectiveSupport> effectiveSupports;
+        if (input.HeroTraits is { IsIceFireFusion: true } fusionTraits
+            && string.Equals(fusionTraits.SelectedRevivalAffixId, GemmaTraitCalculator.ThreeMindsRevivalId, StringComparison.Ordinal)
+            && !input.SelectedSkillIsPassive && input.SelectedSkillRowIndex == 0
+            && SkillDatabase.Default.Find("Elemental_Impact") is { } elementalImpact)
+        {
+            List<GrantedSupportGrant> grants = GrantedSupportAffixResolver.Resolve(list).ToList();
+            grants.Add(new GrantedSupportGrant(elementalImpact, 40, GrantedSupportTargetKind.CoreActive, null,
+                Array.Empty<int>(), 1.0, false, "追忆复苏 · 三窍的心相"));
+            effectiveSupports = EffectiveSupportResolver.ResolveForSkill(
+                resolvedSupports, input.SelectedSkill, input.SelectedSkillRowIndex, input.SelectedSkillIsPassive, grants,
+                input.SupportTiers);
+        }
+        else
+        {
+            effectiveSupports = EffectiveSupportResolver.ResolveForSkill(
+                list, resolvedSupports, input.SelectedSkill, input.SelectedSkillRowIndex, input.SelectedSkillIsPassive,
+                input.SupportTiers);
+        }
         IReadOnlyList<(Skill Support, int Level)> resolvedSupportLevels = EffectiveSupportResolver.ToSupportLevels(effectiveSupports);
 
         // 技能模式（2027-01-01 需求；2027-01-01 连携说明重算）：连携（平均 / 终结）、破击（普通 / 破击）、法术（普通 / 纠缠 / 迸发）。
@@ -233,7 +252,10 @@ public static class CalculatorComputation
             ? 1.0
             : comboPanelFactor > 1e-9 ? comboAbsoluteFactor / comboPanelFactor : comboAbsoluteFactor;
         double skillModeMultiplier = comboMultiplierFactor * Math.Max(0.0, breakProfile.MultiplierFactor);
-        SpellSkillMode effectiveSpellMode = isSpellSkill ? input.SpellSkillMode : SpellSkillMode.Normal;
+        // 最终之人基础特性：非核心技能（主动第 1 行以外的技能 / 被动）无法纠缠化或激活法术迸发。
+        bool ultimateOneNonCoreBlock = input.HeroTraits is { IsTheUltimateOne: true }
+            && (input.SelectedSkillIsPassive || input.SelectedSkillRowIndex != 0);
+        SpellSkillMode effectiveSpellMode = isSpellSkill && !ultimateOneNonCoreBlock ? input.SpellSkillMode : SpellSkillMode.Normal;
         string spellModeNote = effectiveSpellMode switch
         {
             SpellSkillMode.Tangle => "法术·纠缠模式：视为纠缠法术，计入纠缠词条与附身数量增伤",
@@ -259,14 +281,76 @@ public static class CalculatorComputation
             || CoreTalentRules.HasCoreTalent(list, "在劫难逃");
         // 诅咒承伤（按伤害类型分乘区）：直击伤害（DpsCalculator）与持续秒伤（DotDamageCalculator）共用同一解析结果。
         CurseDamageTakenResult curseTaken = CurseDamageResolver.ResolveCurseTaken(list, hasCurseSource);
-        TangleSnapshot tangle = TangleResolver.Resolve(list);
+        TangleSnapshot tangle = TangleResolver.Resolve(list, traitEffects);
         // 纠缠同调：拥有该状态时按（纠缠数量上限 − 敌人最大可附身数量）× 40% 提供额外伤害
         StatAffixContribution? tangleHarmony = TangleResolver.ResolveHarmonyContribution(list, tangle);
         // 纠缠技能判定（2027-01-01 技能模式改版）：仅「法术技能 + 技能模式 = 纠缠」时视为纠缠技能
         // （适配纠缠伤害加深、纠缠同调与附身数量乘算）；时钟机制保留；旧「被法术纠缠辅助即视为纠缠」逻辑已删除。
-        bool isTangleSkill = clock || (isSpellSkill && effectiveSpellMode == SpellSkillMode.Tangle);
+        bool isTangleSkill = !ultimateOneNonCoreBlock && (clock || (isSpellSkill && effectiveSpellMode == SpellSkillMode.Tangle));
+        SpellBurstCalculator.SpellBurstResult spellBurst = SpellBurstCalculator.Resolve(list, input.SpellBurstTriggersPerSecond, blessings, traitEffects);
+        int supportEnemyStatusCount =
+            (input.IsMonsterFrostbitten ? 1 : 0) + (input.IsMonsterParalyzed ? 1 : 0)
+            + (statusConfig.MonsterFrozen ? 1 : 0) + (statusConfig.MonsterIgnited ? 1 : 0)
+            + (statusConfig.MonsterTrauma ? 1 : 0) + (statusConfig.MonsterWithered ? 1 : 0);
+        var supportCtx = new SupportEffectContext(
+            MaxMana: ManaCalculator.Calculate(input.Level, list, input.Intelligence).MaxMana,
+            FocusBlessingStacks: blessings is { IsFocusEnabled: true } ? blessings.FocusStacks : 0,
+            AgilityBlessingStacks: blessings is { IsAgilityEnabled: true } ? blessings.AgilityStacks : 0,
+            HasFightingWill: hasFightingWill,
+            FightingWillEffectFactor: fightingWillEffectFactor,
+            IsStationary: input.IsStationary,
+            IsMoving: input.IsMoving,
+            IsLifeNotFull: input.IsLifeNotFull,
+            IsManaNotFull: input.IsManaNotFull,
+            HasSwift: statusSnapshot.Get(StatusSnapshot.Swift).IsActive,
+            HasAggression: statusSnapshot.Get(StatusSnapshot.AttackAggression).IsActive
+                || statusSnapshot.Get(StatusSnapshot.SpellAggression).IsActive,
+            IsBlurActive: statusConfig.CharacterBlur,
+            HasCurseSource: hasCurseSource,
+            HasNearbyEnemy: input.IsNearEnemyCombat,
+            NearbyEnemyCount: Math.Max(1, input.NearbyEnemyCount),
+            ActiveTangleCount: tangle.ActiveCount,
+            SpellBurstStacks: (int)spellBurst.CapStacks,
+            ExcitementStackCount: input.ExcitementStacks,
+            SummonCount: input.SummonCount,
+            Dominance: input.Dominance,
+            WeaponBaseDamage: EstimateWeaponBaseMean(input.Weapon),
+            IsTwoHanded: input.Weapon is null && input.OffhandWeapon is null,
+            IsDualWielding: input.Weapon is not null && input.OffhandWeapon is not null,
+            HasShield: input.Weapon is null,
+            EnemyParalysisStacks: input.MonsterParalysisStacks,
+            IsMonsterParalyzed: input.IsMonsterParalyzed,
+            IsMonsterFrozen: statusConfig.MonsterFrozen,
+            EnemyStatusCount: supportEnemyStatusCount,
+            SpellSkillMode: effectiveSpellMode,
+            ComboSkillMode: input.ComboSkillMode,
+            IsChannelSkill: input.SelectedSkill?.HasTag("引导") == true,
+            GuideLayerCount: (int)Math.Round(AdditionalStatCalculator.CalculateGuideLayerUpperTotal(
+                list, input.SelectedSkill?.TextAt(selectedSkillLevel), blessings, traitEffects)));
         SupportDamageResult supportDamage = SupportDamageResolver.Resolve(
-            effectiveSupports, input.SelectedSkill, hasCurseSource, input.IsNearEnemyCombat, tangle.ActiveCount, isTangleSkill);
+            effectiveSupports, input.SelectedSkill, hasCurseSource, input.IsNearEnemyCombat, tangle.ActiveCount, isTangleSkill, supportCtx);
+        // 普通辅助技能（155 个）的派生行贡献按归属拆分：非专项行由 AffixStatCalculator 合成，专项行由
+        // AdditionalStatCalculator / DotDamageCalculator 结算，附加点伤与转化由 BasicFlatDamageCalculator 结算。
+        var supportNonSpecialRows = new Dictionary<CalcAffixStatRow, IReadOnlyList<StatAffixContribution>>();
+        var supportSpecialRows = new Dictionary<CalcAffixStatRow, IReadOnlyList<StatAffixContribution>>();
+        if (supportDamage.RowContributions is { Count: > 0 })
+        {
+            // 增益模式由 BuffCalculationCalculator 统一读取辅助充能点数 / 持续时间 / 冷却回复 / 回复效果，
+            // 此处剔除对应行贡献避免重复计入；其余模式仍由属性行展示辅助的对应修正。
+            HashSet<CalcAffixStatRow>? buffHandled = input.CalcMode == DamageCalcMode.Buff
+                ? new HashSet<CalcAffixStatRow>
+                {
+                    CalcAffixStatRow.ChargePointCap, CalcAffixStatRow.CooldownRecoverySpeed,
+                    CalcAffixStatRow.SkillEffectDuration, CalcAffixStatRow.ElixirSkillEffect,
+                }
+                : null;
+            foreach ((CalcAffixStatRow row, IReadOnlyList<StatAffixContribution> contribs) in supportDamage.RowContributions)
+            {
+                if (buffHandled is not null && buffHandled.Contains(row)) continue;
+                if (AffixStatCalculator.IsSpecialStatRow(row)) supportSpecialRows[row] = contribs;
+                else supportNonSpecialRows[row] = contribs;
+            }
+        }
 
         // 伤害幸运 / 特别幸运：配置项 + 特性 + 词缀列表 + 当前所选主动技能及其挂载辅助技能文本
         var luckTexts = new List<string>();
@@ -286,7 +370,7 @@ public static class CalculatorComputation
             && string.Equals(input.HeroTraits.SelectedRevivalAffixId, ZealotOfWarTraitCalculator.SelfBindingId, StringComparison.Ordinal)
             ? -ZealotOfWarTraitCalculator.SelfBindingResistanceCapPenaltyPercent
             : 0;
-        ResistanceCalculationResult resistances = ResistanceCalculator.Calculate(input.Level, list, blessings, extraResistanceCap);
+        ResistanceCalculationResult resistances = ResistanceCalculator.Calculate(input.Level, list, blessings, extraResistanceCap, traitEffects);
         // 角色状态「迅捷」：激活时额外提高 8% × 「迅捷效果」倍率的攻击 / 施法 / 移动速度与位移技能冷却回复速度，
         // 由 AffixStatCalculator 注入对应速度行；未激活时为 0（不注入）。
         double swiftExtraSpeedPercent = statusSnapshot.Get(StatusSnapshot.Swift).IsActive
@@ -303,7 +387,7 @@ public static class CalculatorComputation
                 excitementStacks: input.ExcitementStacks, movement: movement,
                 block: block, swiftExtraSpeedPercent: swiftExtraSpeedPercent,
                 isShieldNotFull: input.IsShieldNotFull, skillInnate: innate,
-                comboPointTotal: comboPointTotal);
+                comboPointTotal: comboPointTotal, supportRowContributions: supportNonSpecialRows);
         IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats = CalculateStats(skillInnate);
         // 第五批（2027-01-01）：按属性行值换算的额外伤害（每 +1% 攻击速度 / 每 +1 投射物数量 / 每 1 穿透次数 / 每 1 射线条数 → 该技能额外 +N% 伤害）：
         // 首轮属性行结算后取基数（「攻击速度加成」普通攻速提高% / 「投射物数量」实际总数 / 「穿透次数」合计 / 「射线条数」实际条数），
@@ -317,6 +401,17 @@ public static class CalculatorComputation
             skillInnate = rowScaledInnate;
             stats = CalculateStats(skillInnate);
         }
+        // 汐语·赛琳娜两系：按已结算的「技能范围」行净增益与引导层数上限折算海潮效果倍率；
+        // 「与深海共舞·层染的裙裾」另将法术迸发上限增量转入地面蓄能层数上限。
+        groundChargeStacks += SelenaTraitCalculator.DyedSkirtBurstCapBonusAt(
+            input.HeroTraits?.RankOf(SelenaTraitCalculator.DyedSkirtId) ?? 0, spellBurst.CapStacks);
+        SelenaTideResult tide = SelenaTraitCalculator.ResolveTide(
+            input.HeroTraits,
+            stats.TryGetValue(CalcAffixStatRow.SkillRange, out StatAffixResult? selenaRangeRow) ? selenaRangeRow.PercentTotal : 0,
+            AdditionalStatCalculator.CalculateGuideLayerUpperTotal(list, input.SelectedSkill?.TextAt(selectedSkillLevel), blessings, traitEffects),
+            input.SealedLife,
+            spellBurst.CapStacks);
+
         double finalStrength = stats.TryGetValue(CalcAffixStatRow.Strength, out StatAffixResult? strStat) ? strStat.ResultValue : input.Strength;
         double finalIntelligence = stats.TryGetValue(CalcAffixStatRow.Intelligence, out StatAffixResult? intStat0) ? intStat0.ResultValue : input.Intelligence;
         LifeCalculationResult life = LifeCalculator.Calculate(input.Level, list, traitEffects, finalStrength);
@@ -340,19 +435,28 @@ public static class CalculatorComputation
             list, input.SelectedSkill, selectedSkillLevel, input.Weapon, luck, input.OffhandWeapon,
             blessings: blessings, traitEffects: traitEffects, focusConvertedPhysicalFlat: focusConvertedPhysicalFlat,
             strength: finalStrength, dexterity: finalDexterity, intelligence: finalIntelligence,
-            modeMultiplier: skillModeMultiplier, modeNote: skillModeNote);
+            modeMultiplier: skillModeMultiplier, modeNote: skillModeNote,
+            supportAddedFlat: supportDamage.AddedFlatDamage,
+            supportAddedContributions: supportDamage.AddedFlatContributions,
+            supportConversions: supportDamage.Conversions);
         // 2027-01-01 计算页菜单重构：攻击 / 法术菜单的「基础五系伤害」按菜单口径各自独立计算（不看所选技能类型）：
         // 攻击口径 =（武器基础伤害 + 攻击附加点伤）× 伤害倍率；法术口径 = 技能面板基础点伤 + 法术附加点伤 × 伤害倍率；均含输出转化。
         BasicFlatDamageResult basicFlatAttack = BasicFlatDamageCalculator.Calculate(
             list, input.SelectedSkill, selectedSkillLevel, input.Weapon, luck, input.OffhandWeapon,
             blessings: blessings, traitEffects: traitEffects, focusConvertedPhysicalFlat: focusConvertedPhysicalFlat,
             strength: finalStrength, dexterity: finalDexterity, intelligence: finalIntelligence, forceIsAttack: true,
-            modeMultiplier: skillModeMultiplier, modeNote: skillModeNote);
+            modeMultiplier: skillModeMultiplier, modeNote: skillModeNote,
+            supportAddedFlat: supportDamage.AddedFlatDamage,
+            supportAddedContributions: supportDamage.AddedFlatContributions,
+            supportConversions: supportDamage.Conversions);
         BasicFlatDamageResult basicFlatSpell = BasicFlatDamageCalculator.Calculate(
             list, input.SelectedSkill, selectedSkillLevel, input.Weapon, luck, input.OffhandWeapon,
             blessings: blessings, traitEffects: traitEffects, focusConvertedPhysicalFlat: focusConvertedPhysicalFlat,
             strength: finalStrength, dexterity: finalDexterity, intelligence: finalIntelligence, forceIsAttack: false,
-            modeMultiplier: skillModeMultiplier, modeNote: skillModeNote);
+            modeMultiplier: skillModeMultiplier, modeNote: skillModeNote,
+            supportAddedFlat: supportDamage.AddedFlatDamage,
+            supportAddedContributions: supportDamage.AddedFlatContributions,
+            supportConversions: supportDamage.Conversions);
         int enemyDamageAilmentCount =
             (statusConfig.MonsterIgnited ? 1 : 0) + (statusConfig.MonsterTrauma ? 1 : 0) + (statusConfig.MonsterWithered ? 1 : 0);
         int enemyStatusCount =
@@ -422,11 +526,15 @@ public static class CalculatorComputation
             nearbyEnemyCount: input.NearbyEnemyCount,
             hasBarrier: effectiveStatusConfig.CharacterBarrier,
             skillInnate: skillInnate,
-            curseDotTakenFactor: curseTaken.DotTakenFactor);
+            curseDotTakenFactor: curseTaken.DotTakenFactor,
+            supportRowContributions: supportSpecialRows,
+            supportAilmentChanceContributions: supportDamage.AilmentChanceContributions,
+            tide: tide);
 
         MonsterMitigationResult monster = MonsterMitigationCalculator.Calculate(
             list, input.MonsterArmor, input.MonsterResistancePercent, blessings,
-            statuses: statusConfig, isBombardSkill: input.SelectedSkill?.HasTag("轰炸") == true);
+            statuses: statusConfig, isBombardSkill: input.SelectedSkill?.HasTag("轰炸") == true,
+            traitEffects: traitEffects, isMonsterFrostbitten: input.IsMonsterFrostbitten);
 
         // 召唤物体系：仅召唤物模式 + 白名单召唤技能时计算；基础点伤读取召唤物编年史（SummonMinionDatabase）。
         // 召唤物模式下怪物承伤使用召唤物穿透词缀（不再使用角色穿透）。
@@ -436,12 +544,40 @@ public static class CalculatorComputation
             && SkillCalcModeRules.IsSummonOnly(summonSkill.Id))
         {
             MonsterMitigationResult summonMonster = MonsterMitigationCalculator.Calculate(
-                list, input.MonsterArmor, input.MonsterResistancePercent, blessings, summonMode: true);
+                list, input.MonsterArmor, input.MonsterResistancePercent, blessings, summonMode: true,
+                traitEffects: traitEffects, isMonsterFrostbitten: input.IsMonsterFrostbitten);
             double summonTakenFactor = 1.0;
+            int summonElement = -1;
             if (SummonMinionDatabase.Default.Find(summonSkill.Id) is { DamageTypes.Count: > 0 } summonDef)
             {
                 int idx = BasicFlatElements.FromLabel(summonDef.DamageTypes[0]);
+                summonElement = idx;
                 if (idx >= 0) summonTakenFactor = summonMonster.DamageTakenFactors[idx];
+            }
+            // 冰焰特性：敌人额外受到伤害（炼狱 / 裙下之臣通用 + 按元素）+ 寒夜凝冰（冰冷）。
+            if (traitEffects?.Gemma is { } summonGemma)
+            {
+                summonTakenFactor *= 1 + summonGemma.EnemyGeneralTakenPercent / 100.0;
+                if (summonElement >= 0 && summonElement < summonGemma.EnemyElementTakenPercent.Length)
+                {
+                    summonTakenFactor *= 1 + summonGemma.EnemyElementTakenPercent[summonElement] / 100.0;
+                }
+                if (summonElement == BasicFlatElements.Cold && summonGemma.HasCondensedFrost && input.IsMonsterFrostbitten)
+                {
+                    double condensed = GemmaTraitCalculator.ResolveCondensedFrostColdTakenPercent(input.HeroTraits,
+                        stats[CalcAffixStatRow.FrostbiteValue].ResultValue);
+                    summonTakenFactor *= 1 + condensed / 100.0;
+                }
+            }
+            // 赛琳娜：海潮 / 赤潮 / 不祥诅咒敌人额外受到伤害（召唤物同样受益）。
+            if (tide.IsActive && tide.EnemyTakenPercent != 0)
+            {
+                summonTakenFactor *= Math.Max(0, 1 + tide.EnemyTakenPercent / 100.0);
+            }
+            // 神谕者·渎神：亵渎 / 弃子 / 亵渎已极使敌人额外受到腐蚀伤害（腐蚀召唤物同样受益）。
+            if (traitEffects?.Oracle is { EnemyErosionTakenPercent: not 0 } summonOracle && summonElement == BasicFlatElements.Erosion)
+            {
+                summonTakenFactor *= Math.Max(0, 1 + summonOracle.EnemyErosionTakenPercent / 100.0);
             }
             summon = SummonDamageCalculator.Calculate(
                 list, summonSkill, selectedSkillLevel,
@@ -457,7 +593,7 @@ public static class CalculatorComputation
 
         SurvivalValueResult survival = SurvivalValueCalculator.Calculate(
             stats[CalcAffixStatRow.Armor].ResultValue, resistances, list, unreservedLife + shield.RoundedMaxShield,
-            blessings, traitEffects.DamageReduction, block, statusProfile, layerStates, hasCurseSource);
+            blessings, traitEffects!.DamageReduction, block, statusProfile, layerStates, hasCurseSource);
 
         // 格挡生存行：由 BlockCalculator 填充，并参与 SurvivalValue 的击中承伤因子。
         var elixirSkillsForRecovery = new List<ElixirRegenSkillSnapshot>();
@@ -493,7 +629,6 @@ public static class CalculatorComputation
         ImmunityResult immunity = ImmunityCalculator.Calculate(
             list, resistances.Erosion.EffectiveValue, blessings, traitEffects);
 
-        SpellBurstCalculator.SpellBurstResult spellBurst = SpellBurstCalculator.Resolve(list, input.SpellBurstTriggersPerSecond, blessings, traitEffects);
         var combinedStats = new Dictionary<CalcAffixStatRow, StatAffixResult>(stats)
         {
             [CalcAffixStatRow.Block] = BlockCalculator.BuildRow(block),
@@ -525,7 +660,10 @@ public static class CalculatorComputation
         bool isBombardSkill = input.SelectedSkill?.HasTag("轰炸") == true;
         foreach ((CalcAffixStatRow key, StatAffixResult value) in AdditionalStatCalculator.Calculate(
                      list, blessings, traitEffects, blurAvoidPercent, selectedSkillText, isCoreSpellHit, isBombardSkill, input.SelectedSkill,
-                     skillInnate, effectiveSupports))
+                     skillInnate, effectiveSupports, supportSpecialRows,
+                     (traitEffects?.Selena?.GroundChargeStackCapBonus ?? 0)
+                     + SelenaTraitCalculator.DyedSkirtBurstCapBonusAt(
+                         input.HeroTraits?.RankOf(SelenaTraitCalculator.DyedSkirtId) ?? 0, spellBurst.CapStacks)))
         {
             combinedStats[key] = value;
         }
@@ -624,6 +762,18 @@ public static class CalculatorComputation
             ? multistrike.DamageMultiplier / multistrikeHitFactor
             : 1.0;
 
+        // 时空见证者·尤加「时空幻象」：按「冷却回复速度」与「施法速度加成 / 额外施法速度加成」行折算幻象施法频率与伤害倍率，
+        // 在 DpsCalculator 中与本体每次击中伤害共同结算总 DPS。
+        SpacetimeIllusionResult? illusion = SpacetimeIllusionTraitCalculator.Resolve(
+            input.HeroTraits,
+            stats.TryGetValue(CalcAffixStatRow.CooldownRecoverySpeed, out StatAffixResult? illusionCdrRow)
+                ? illusionCdrRow.FlatTotal : 0,
+            illusionCdrRow is not null ? (illusionCdrRow.ExtraFactor - 1.0) * 100.0 : 0,
+            (stats.TryGetValue(CalcAffixStatRow.CastSpeedBonus, out StatAffixResult? illusionCastSpeedRow)
+                ? illusionCastSpeedRow.ResultValue : 0)
+            + (stats.TryGetValue(CalcAffixStatRow.ExtraCastSpeedBonus, out StatAffixResult? illusionExtraSpeedRow)
+                ? illusionExtraSpeedRow.ResultValue : 0));
+
         DpsResult dps = SkillCalcModeRules.IsMovementSkill(input.SelectedSkill)
             ? DpsCalculator.NoDpsForMovement(input.SelectedSkill!)
             : DpsCalculator.Calculate(
@@ -643,7 +793,7 @@ public static class CalculatorComputation
             hasCurseSource,
             supportDamage,
             curseTaken,
-            ResolveGaleExtraFactor(list, blessings, traitEffects, input.SelectedSkill,
+            ResolveGaleExtraFactor(list, blessings, traitEffects!, input.SelectedSkill,
                 stats.TryGetValue(CalcAffixStatRow.SkillRange, out StatAffixResult? galeRangeRow) ? galeRangeRow.PercentTotal : 0,
                 out List<StatAffixContribution> galeContribs),
             galeContribs, isTangleSkill, tangle.AttachLimitPerEnemy, tangleHarmony,
@@ -652,7 +802,10 @@ public static class CalculatorComputation
             combinedStats.TryGetValue(CalcAffixStatRow.CoreSpellExtraCastChance, out StatAffixResult? coreExtraCastRow)
                 ? coreExtraCastRow.ResultValue : 0,
             enemyStatusCount,
-            clock ? input.HeroTraits : null, input.FrostBolt,
+            clock ? input.HeroTraits : null,
+            input.FrostBolt is { } frostBoltInput
+                ? frostBoltInput with { SentryCapDelta = TangleResolver.ComputeSentryCapDelta(list) }
+                : new FrostBoltConditions(SentryCapDelta: TangleResolver.ComputeSentryCapDelta(list)),
             resolvedSupportLevels.Any(s => s.Support.Id == HomingFrostBolt.Barb), input.ExcitementStacks, movement,
             layerStates,
             spellSkillMode: effectiveSpellMode,
@@ -662,7 +815,9 @@ public static class CalculatorComputation
             skillModeNote: skillModeNote,
             multistrikeHitFactor: multistrikeHitFactor,
             multistrikeFrequencyFactor: multistrikeFrequencyFactor,
-            skillInnate: skillInnate);
+            skillInnate: skillInnate,
+            illusion: illusion,
+            tide: tide);
         // 连续攻击是通用底层概念，拆成两部分注入：
         //   每击倍率 = 平均计数伤害倍率（连续攻击伤害递增，计入「每次击中伤害」）；
         //   频率倍率 = 平均每轮攻击次数 ×（1 + 连续攻击攻速%）（计入「每秒频率」，进而计入「每秒击中伤害」）。
@@ -1254,5 +1409,22 @@ public static class CalculatorComputation
             sourceLine.Name, sourceLine.Text, StatAffixContributionKind.Extra,
             Math.Round(extraPercent, 4, MidpointRounding.AwayFromZero), 1, CustomLabel: $"狂风（角色速度×{ratio:0.#}%）"));
         return factor;
+    }
+
+    /// <summary>估算武器固有基础点伤均值（供「砥砺锋刃」持双手武器时每 45 点基础伤害 +9% 暴击值折算）。</summary>
+    private static double EstimateWeaponBaseMean(AttackWeaponSnapshot? weapon)
+    {
+        if (weapon is null) return 0;
+        double sum = 0;
+        foreach (string text in weapon.InherentTexts)
+        {
+            System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(
+                text, @"(\d+(?:\.\d+)?)\s*[-~–—]\s*(\d+(?:\.\d+)?)\s*物理伤害");
+            if (!m.Success) continue;
+            double lo = double.Parse(m.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture);
+            double hi = double.Parse(m.Groups[2].Value, NumberStyles.Float, CultureInfo.InvariantCulture);
+            sum += (lo + hi) / 2.0;
+        }
+        return sum;
     }
 }

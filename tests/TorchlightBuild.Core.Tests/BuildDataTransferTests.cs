@@ -360,4 +360,27 @@ public class BuildDataTransferTests
         Assert.All(invalidTarget.Equipment.Library, i => Assert.Equal(i.DefaultDisplayName, i.DisplayName));
         Assert.Contains(summary.Warnings, w => w.Contains("备注名", StringComparison.Ordinal) && w.Contains("已忽略", StringComparison.Ordinal));
     }
+
+    [Fact]
+    public void Import_Skips_Exclusive_Support_In_Wrong_Slot_With_Warning()
+    {
+        var source = new BuildState();
+        source.Skills.SetSkill(false, 0, "Focused_Shot");
+        source.Skills.SetSupport(false, 0, 2, "Focused_Shot_Aspire_Magnificent");
+        source.Skills.SetSupport(false, 0, 4, "Focused_Shot_Building_Momentum_Noble");
+        string json = BuildDataTransfer.Serialize(source, "0.1.0");
+
+        var node = System.Text.Json.Nodes.JsonNode.Parse(json)!;
+        var supports = node["skills"]!["rows"]![0]!["supports"]!.AsArray();
+        var magnificent = supports[2]!.DeepClone();
+        supports[2] = null;
+        supports[0] = magnificent; // 把华贵专属辅助挪到第 1 槽（非法）
+
+        var target = new BuildState();
+        BuildImportSummary summary = BuildDataTransfer.ImportJson(target, node.ToJsonString());
+        Assert.Null(target.Skills.GetSupport(false, 0, 0));
+        Assert.Null(target.Skills.GetSupport(false, 0, 2));
+        Assert.Equal("Focused_Shot_Building_Momentum_Noble", target.Skills.GetSupport(false, 0, 4));
+        Assert.Contains(summary.Warnings, w => w.Contains("仅限装备在第 3 个辅助技能槽", StringComparison.Ordinal));
+    }
 }

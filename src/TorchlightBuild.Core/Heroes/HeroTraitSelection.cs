@@ -57,6 +57,8 @@ public sealed class HeroTraitSelection
     private readonly Hero _hero;
     private readonly Func<MemoryKind, bool> _isMemoryCarried;
     private readonly HashSet<string> _selected = new(StringComparer.Ordinal);
+    private readonly List<string> _selectedOrder = new();
+    private bool _extraTraitSlot;
 
     /// <param name="hero">当前英雄。</param>
     /// <param name="characterLevel">当前角色等级（决定需求等级是否满足）。</param>
@@ -64,13 +66,36 @@ public sealed class HeroTraitSelection
     /// 指定追忆是否被携带（1 本源的追忆 / 2 守己的追忆 / 3 奋进的追忆）。
     /// 传入 <c>null</c> 表示三个追忆都携带（默认 3 点特性点、45 / 60 / 75 各分组均已激活）。
     /// </param>
-    public HeroTraitSelection(Hero hero, int characterLevel, Func<MemoryKind, bool>? isMemoryCarried = null)
+    /// <param name="extraTraitSlot">最终之人追忆复苏「+1 全宇宙尤加存在上限」：树状特性额外 +1 特性点（可支配第四个特性）。</param>
+    public HeroTraitSelection(Hero hero, int characterLevel, Func<MemoryKind, bool>? isMemoryCarried = null, bool extraTraitSlot = false)
     {
         _hero = hero ?? throw new ArgumentNullException(nameof(hero));
         _isMemoryCarried = isMemoryCarried ?? (_ => true);
+        _extraTraitSlot = extraTraitSlot;
         CharacterLevel = Math.Max(1, characterLevel);
         AutoSelectForcedGroups();
     }
+
+    /// <summary>
+    /// 追忆复苏「+1 全宇宙尤加存在上限」（500204800，最终之人专属）：额外特性点 +1（可支配第四个英雄特性），
+    /// 且第四个选中的特性直接视为满级（见 <see cref="IsExtraSlotTrait"/>）。
+    /// </summary>
+    public bool ExtraTraitSlotEnabled => _extraTraitSlot;
+
+    /// <summary>追忆携带 / 复苏词缀变化后更新额外特性点开关，并裁剪超出点数的选择。</summary>
+    public void SetExtraTraitSlot(bool enabled)
+    {
+        if (_extraTraitSlot == enabled) return;
+        _extraTraitSlot = enabled;
+        PruneInvalidSelections();
+    }
+
+    /// <summary>该特性是否为「额外支配的第四个英雄特性」（按选择顺序第 4 个，直接荣升满级）。</summary>
+    public bool IsExtraSlotTrait(string traitId)
+        => _extraTraitSlot && _selectedOrder.Count >= 4 && string.Equals(_selectedOrder[3], traitId, StringComparison.Ordinal);
+
+    /// <summary>当前已选特性的选择顺序（用于确定额外特性点对应的第四个特性）。</summary>
+    public IReadOnlyList<string> SelectionOrder => _selectedOrder;
 
     public Hero Hero => _hero;
 
@@ -89,7 +114,7 @@ public sealed class HeroTraitSelection
     /// 创想鬼才同等级分大特性 / 小特性两组 → 最多 6），每个分组最多选 1 个。
     /// </summary>
     public int PointsTotal => _hero.IsTree
-        ? Math.Min(CarriedMemoryCount, MaxPoints)
+        ? Math.Min(CarriedMemoryCount, MaxPoints) + (_extraTraitSlot ? 1 : 0)
         : _hero.ChoiceGroups.Count(IsGroupActivated);
 
     /// <summary>已使用的特性点 = 已点亮 / 已激活的非基础特性数（创想鬼才最多 6 个：3 个大特性 + 3 个小特性）。</summary>
@@ -104,7 +129,7 @@ public sealed class HeroTraitSelection
     public int ActivatedCount => 1 + _selected.Count;
 
     /// <summary>已点亮（不含基础特性）的特性 id 集合。</summary>
-    public IReadOnlyCollection<string> SelectedTraitIds => _selected;
+    public IReadOnlyCollection<string> SelectedTraitIds => _selectedOrder;
 
     /// <summary>是否已点亮（不含基础特性）。</summary>
     public bool IsSelected(string traitId) => _selected.Contains(traitId);
@@ -199,6 +224,7 @@ public sealed class HeroTraitSelection
             }
 
             _selected.Add(traitId);
+            _selectedOrder.Add(traitId);
             return true;
         }
 
@@ -218,7 +244,9 @@ public sealed class HeroTraitSelection
         if (existing is not null)
         {
             _selected.Remove(existing.Id);
+            _selectedOrder.Remove(existing.Id);
             _selected.Add(traitId);
+            _selectedOrder.Add(traitId);
             return true;
         }
 
@@ -228,6 +256,7 @@ public sealed class HeroTraitSelection
         }
 
         _selected.Add(traitId);
+        _selectedOrder.Add(traitId);
         return true;
     }
 
@@ -259,6 +288,7 @@ public sealed class HeroTraitSelection
             return false;
         }
 
+        _selectedOrder.Remove(traitId);
         return _selected.Remove(traitId);
     }
 
@@ -310,6 +340,7 @@ public sealed class HeroTraitSelection
     public void Reset()
     {
         _selected.Clear();
+        _selectedOrder.Clear();
         AutoSelectForcedGroups();
     }
 
@@ -384,6 +415,7 @@ public sealed class HeroTraitSelection
         {
             string current = queue.Dequeue();
             _selected.Remove(current);
+            _selectedOrder.Remove(current);
             foreach (HeroTrait child in _hero.ChildrenOf(current))
             {
                 queue.Enqueue(child.Id);
@@ -411,6 +443,7 @@ public sealed class HeroTraitSelection
                 if (invalid)
                 {
                     _selected.Remove(id);
+                    _selectedOrder.Remove(id);
                     changed = true;
                 }
             }
@@ -428,6 +461,7 @@ public sealed class HeroTraitSelection
             foreach (HeroTrait extra in group.Traits.Where(t => _selected.Contains(t.Id)).Skip(1))
             {
                 _selected.Remove(extra.Id);
+                _selectedOrder.Remove(extra.Id);
             }
         }
     }
@@ -448,6 +482,7 @@ public sealed class HeroTraitSelection
             }
 
             _selected.Remove(leaf.Id);
+            _selectedOrder.Remove(leaf.Id);
         }
     }
 
@@ -477,6 +512,7 @@ public sealed class HeroTraitSelection
             }
 
             _selected.Add(only.Id);
+            _selectedOrder.Add(only.Id);
         }
     }
 }

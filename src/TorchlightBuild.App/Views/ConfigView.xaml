@@ -508,6 +508,22 @@
                                                      Text="{Binding WarcryEnemyCountText, UpdateSourceTrigger=PropertyChanged}"
                                                      LostFocus="OnConfigInputLostFocus" AutomationProperties.Name="战吼影响敌人数量输入框" />
                                         </StackPanel>
+                                        <CheckBox IsChecked="{Binding IsInsideDivineRealm, Mode=TwoWay}" Content="在神域范围内（众神之化身）" Margin="16,3,16,3"
+                                                  FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}" Cursor="Hand"
+                                                  ToolTip="神谕者·众神之化身：勾选视为在神域内（灵动→坚韧、神力流转/神域威能/化身降身/圣者神行按神域内生效），不勾选视为神域外"
+                                                  AutomationProperties.Name="在神域范围内勾选" />
+                                        <CheckBox IsChecked="{Binding IsHighSongStance, Mode=TwoWay}" Content="高歌状态（与海潮同歌）" Margin="16,3,16,3"
+                                                  FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}" Cursor="Hand"
+                                                  ToolTip="汐语·赛琳娜·与海潮同歌：勾选视为高歌状态（+80% 海潮效果、-20% 攻击和施法速度、-20% 移动速度），不勾选视为吟游状态"
+                                                  AutomationProperties.Name="高歌状态勾选" />
+                                        <StackPanel Orientation="Horizontal" Margin="0,3,0,3" VerticalAlignment="Center">
+                                            <TextBlock Text="目标已损生命" FontSize="12.5" Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center"
+                                                       ToolTip="神谕者·渎神「亵渎已极」：目标每损失 5% 生命额外增加腐蚀承伤（0~99）" />
+                                            <TextBox Style="{StaticResource ConfigNumberBoxStyle}" Width="46" Margin="8,0,0,0"
+                                                     Text="{Binding EnemyMissingLifePercentText, UpdateSourceTrigger=PropertyChanged}"
+                                                     LostFocus="OnConfigInputLostFocus" AutomationProperties.Name="目标已损生命输入框" />
+                                            <TextBlock Text="%" FontSize="12" Foreground="{StaticResource Brush.TextSecondary}" Margin="4,0,0,0" VerticalAlignment="Center" />
+                                        </StackPanel>
                                     </WrapPanel>
                                 </StackPanel>
                             </Border>

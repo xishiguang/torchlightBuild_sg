@@ -382,6 +382,8 @@ public sealed class BuildState : INotifyPropertyChanged
     private bool _recentCoreSkillCast;
     private int _nearbyEnemyCount = 1;
     private int _warcryEnemyCount = 5;
+    private bool _isInsideDivineRealm = true;
+    private double _enemyMissingLifePercent;
     private bool _hasDeflection;
     private int _deflectionStacks;
     private bool _hasFortitude;
@@ -1014,6 +1016,33 @@ public sealed class BuildState : INotifyPropertyChanged
         set { if (Set(ref _warcryEnemyCount, Math.Clamp(value, 0, 99))) OnConfigurationChanged(); }
     }
 
+    /// <summary>配置项：是否在神域范围内（神谕者·众神之化身；默认在神域内）。</summary>
+    public bool IsInsideDivineRealm
+    {
+        get => _isInsideDivineRealm;
+        set { if (Set(ref _isInsideDivineRealm, value)) OnConfigurationChanged(); }
+    }
+
+    private bool _isHighSongStance = true;
+
+    /// <summary>配置项：是否处于高歌状态（汐语·赛琳娜「与海潮同歌」；默认高歌，取消勾选为吟游）。</summary>
+    public bool IsHighSongStance
+    {
+        get => _isHighSongStance;
+        set { if (Set(ref _isHighSongStance, value)) OnConfigurationChanged(); }
+    }
+
+    /// <summary>配置项：目标（怪物）已损生命百分比（0 ~ 99，默认 0；供神谕者·渎神「亵渎已极」每损失 5% 生命折算使用）。</summary>
+    public double EnemyMissingLifePercent
+    {
+        get => _enemyMissingLifePercent;
+        set
+        {
+            double normalized = double.IsNaN(value) || double.IsInfinity(value) ? 0 : Math.Clamp(value, 0, 99);
+            if (Set(ref _enemyMissingLifePercent, normalized)) OnConfigurationChanged();
+        }
+    }
+
     // ==================== 英雄与英雄特性 ====================
 
     /// <summary>默认英雄 id：神谕者 希雅 · 众神之伟智（用户口语常称“众生之伟智”）。</summary>
@@ -1131,6 +1160,13 @@ public sealed class BuildState : INotifyPropertyChanged
     /// </summary>
     public bool IsMemoryCarried(MemoryKind kind) => _memories.IsCarried(kind);
 
+    /// <summary>
+    /// 最终之人专属追忆复苏「+1 全宇宙尤加存在上限」（500204800）是否生效：
+    /// 生效时树状特性额外 +1 特性点（可支配第四个特性），且第四个选中的特性直接满级。
+    /// </summary>
+    public bool IsUniversalYugaExtraSlotEnabled => string.Equals(SelectedHeroId, UltimateOneTraitCalculator.HeroId, StringComparison.Ordinal)
+        && string.Equals(_memories.RevivedMemory?.RevivalAffix?.Id, UltimateOneTraitCalculator.UniversalYugaRevivalId, StringComparison.Ordinal);
+
     /// <summary>携带的追忆数量（1 / 2 / 3 号槽位各 1 件，当前固定为 3；树状特性每携带一个追忆天赋点 +1）。</summary>
     public int CarriedMemoryCount => _memories.CarriedCount;
 
@@ -1158,13 +1194,19 @@ public sealed class BuildState : INotifyPropertyChanged
             return Math.Clamp(1 + _memories.BaseTraitLevelBonus, 1, baseMax);
         }
 
+        int max = Math.Max(1, trait.MaxTier);
+        // 追忆复苏「+1 全宇宙尤加存在上限」：第四个选中的特性直接荣升满级。
+        if (_heroTraits is { ExtraTraitSlotEnabled: true } selection && selection.IsExtraSlotTrait(trait.Id))
+        {
+            return max;
+        }
+
         MemoryKind? kind = _heroTraits?.Hero.MemoryKindForTrait(trait);
         if (kind is null || !IsMemoryCarried(kind.Value))
         {
             return 1;
         }
 
-        int max = Math.Max(1, trait.MaxTier);
         return Math.Clamp(1 + MemoryTraitLevelBonusFor(kind.Value), 1, max);
     }
 

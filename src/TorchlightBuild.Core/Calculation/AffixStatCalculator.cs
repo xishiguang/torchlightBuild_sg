@@ -706,16 +706,17 @@ public static class AffixStatCalculator
         double swiftExtraSpeedPercent = 0,
         bool isShieldNotFull = false,
         SkillInnateAffixResult? skillInnate = null,
-        double comboPointTotal = 0)
+        double comboPointTotal = 0,
+        IReadOnlyDictionary<CalcAffixStatRow, IReadOnlyList<StatAffixContribution>>? supportRowContributions = null)
     {
         ArgumentNullException.ThrowIfNull(affixList);
 
         luck ??= DamageLuckResolver.Resolve(affixList, traitEffects, configLucky: false, configSuperLucky: false);
         SegmentItem[] segments = MaterializeSegments(affixList, blessings, traitEffects);
-        bool frozen = isFrostbitten && CalcFrostbiteValueRow(segments).ResultValue >= GameConstants.FreezeThresholdFrostbiteValue;
+        bool frozen = isFrostbitten && CalcFrostbiteValueRow(segments, traitEffects).ResultValue >= GameConstants.FreezeThresholdFrostbiteValue;
         segments = FilterHitConditions(segments, isNearEnemy, frozen, excitementStacks, selectedSkill);
         segments = AppendNonFullShieldSpeedSegments(segments, isShieldNotFull);
-        TangleSnapshot tangle = TangleResolver.Resolve(affixList);
+        TangleSnapshot tangle = TangleResolver.Resolve(affixList, traitEffects);
         List<StatAffixContribution> doubleChanceContribs = CollectDoubleDamageChance(segments, out double doubleRawSum);
         List<StatAffixContribution> taggedCooldownContribs = CollectTaggedCooldownRecovery(segments, selectedSkill);
         if (traitEffects is { DoubleChance.Count: > 0 })
@@ -727,6 +728,13 @@ public static class AffixStatCalculator
         Dictionary<CalcAffixStatRow, List<StatAffixContribution>> synthetic = BuildBlessingBaseContributions(blessings, CoreTalentRules.HasCoreTalent(affixList, "聚气凝神"));
         var blessingRows = new HashSet<CalcAffixStatRow>(synthetic.Keys);
         MergeTraitContributions(synthetic, traitEffects, doubleRawSum);
+        if (supportRowContributions is { Count: > 0 })
+        {
+            foreach ((CalcAffixStatRow row, IReadOnlyList<StatAffixContribution> contribs) in supportRowContributions)
+            {
+                if (!IsSpecialStatRow(row) && contribs.Count > 0) AddSyntheticContributions(synthetic, row, contribs);
+            }
+        }
         int supportExtraCount = MergeSupportExtraDamage(synthetic, supportDamage);
         double finalStrengthForDouble = CalcAttributeRow(CalcAffixStatRow.Strength, "力量", Math.Max(0, strength), segments).ResultValue;
         foreach (SegmentItem item in segments)
@@ -774,6 +782,10 @@ public static class AffixStatCalculator
             // 辅助技能提供的攻击/施法速度（如速决辅助）计入当前所选技能速度。
             AddSyntheticContributions(synthetic, CalcAffixStatRow.AttackSpeed, supportSpeedContributions);
             AddSyntheticContributions(synthetic, CalcAffixStatRow.CastsPerSecond, supportSpeedContributions);
+            List<StatAffixContribution> extraSpeed = supportSpeedContributions
+                .Where(c => c.Kind == StatAffixContributionKind.Extra).ToList();
+            if (extraSpeed.Count > 0)
+                AddSyntheticContributions(synthetic, CalcAffixStatRow.ExtraCastSpeedBonus, extraSpeed);
         }
 
         // 移动类词缀触发效果（2027-01-01）：静止时触发瞄准（-16% 攻击和施法速度）、开始移动时触发迅疾之风（+N 闪避值 / +N% 移动速度）。
@@ -935,6 +947,27 @@ public static class AffixStatCalculator
             }
 
             synthetic.TryGetValue(row, out List<StatAffixContribution>? additional);
+            // 电光猫影·710021「野性电光」：每有 +1% 移动速度，额外 0.4% 麻痹效果（上限 80%~120%），
+            // 取已结算的「移动速度」行最终总加成折算后并入「麻痹效果」行。
+            if (row == CalcAffixStatRow.ParalysisEffect
+                && traitEffects?.Erica is { WildParalysisPerMoveSpeedPercent: > 0 } ericaWild
+                && result.TryGetValue(CalcAffixStatRow.MoveSpeed, out StatAffixResult? moveSpeedRow))
+            {
+                double moveBonusPercent = (moveSpeedRow.ResultValue / GameConstants.BaseMovementSpeed - 1.0) * 100.0;
+                double wildBonus = EricaTraitCalculator.WildSparkParalysisBonusAt(ericaWild.WildSparkRank, moveBonusPercent);
+                if (wildBonus > 0)
+                {
+                    var wildContribution = new StatAffixContribution(
+                        "角色", $"英雄特性 · 艾瑞卡 · 电光猫影", "电光猫影", "60 级",
+                        $"Lv.{ericaWild.WildSparkRank}", "野性电光",
+                        $"每有 +1% 移动速度，额外 {Num(EricaTraitCalculator.WildSparkRatioPerMoveSpeedPercent)}% 麻痹效果" +
+                        $"（移动速度总加成 {Num(moveBonusPercent)}% × 0.4% = +{Num(wildBonus)}%，上限 +{Num(ericaWild.WildParalysisCapPercent)}%）",
+                        StatAffixContributionKind.Percent, wildBonus, 1, "野性电光");
+                    additional = additional is null
+                        ? new List<StatAffixContribution> { wildContribution }
+                        : new List<StatAffixContribution>(additional) { wildContribution };
+                }
+            }
             // 「技能范围的增加和减少的 N% 同样作用于投射物速度」（2027-01-01）：按「技能范围」行已结算的普通提高%转换，
             // 转换值作为投射物速度普通提高%并入「投射物速度」行（枚举顺序中技能范围先于投射物速度）。
             if (row == CalcAffixStatRow.ProjectileSpeed
@@ -973,7 +1006,7 @@ public static class AffixStatCalculator
                 row, segments, strength, intelligence, dexterity,
                 selectedSkill, selectedSkillLevel, doubleChanceContribs, doubleRawSum, additional, weapon, quadConversion, critLucky,
                 supportProjectileCountBonus, supportProjectileContributions, tangle, tangleDeepenSources, tangleHarmony, scopedDefense, affixList, finalDexterityForConversion,
-                statuses, hasCurseSource, taggedCooldownContribs, comboPointTotal);
+                statuses, hasCurseSource, taggedCooldownContribs, comboPointTotal, traitEffects);
             if (blessingRows.Contains(row))
             {
                 computed = computed with
@@ -1032,7 +1065,7 @@ public static class AffixStatCalculator
                         critRow, segments, strength, intelligence, dexterity,
                         selectedSkill, selectedSkillLevel, doubleChanceContribs, doubleRawSum, critAdditional, weapon, quadConversion, critLucky,
                         supportProjectileCountBonus, supportProjectileContributions, tangle, tangleDeepenSources, tangleHarmony, scopedDefense, affixList, finalDexterityForConversion,
-                        statuses, hasCurseSource, taggedCooldownContribs, comboPointTotal);
+                        statuses, hasCurseSource, taggedCooldownContribs, comboPointTotal, traitEffects);
                 }
             }
         }
@@ -1552,6 +1585,32 @@ public static class AffixStatCalculator
         Add(map, CalcAffixStatRow.DamageReduction, traits.DamageReduction);
         Add(map, CalcAffixStatRow.HitDamageReduction, traits.StatusHitReduction);
         Add(map, CalcAffixStatRow.ProjectileCount, traits.ProjectileCountBonus);
+        if (traits.Gemma is { } gemma)
+        {
+            // 冰焰特性：元素额外伤害 / 淘汰增伤 / 机制说明展示到「额外伤害加成」行；冰结效果行；持续减伤行（甜痛魔灵之源）。
+            Add(map, CalcAffixStatRow.ExtraDamageBonus, gemma.ExtraDamageRowContributions);
+            Add(map, CalcAffixStatRow.FrostbiteEffect, gemma.FrostbiteEffectContributions);
+            Add(map, CalcAffixStatRow.DotDamageReduction, gemma.DotReductionContributions);
+        }
+        if (traits.Oracle is { } oracle)
+        {
+            // 神谕者特性：额外伤害 / 机制说明展示到「额外伤害加成」行；攻击和施法速度同时作用于攻击速度与施法速度行。
+            Add(map, CalcAffixStatRow.ExtraDamageBonus, oracle.ExtraDamageRowContributions);
+        }
+        if (traits.UltimateOne is { } ultimateOne)
+        {
+            // 最终之人：机制说明 / 追忆复苏明细展示到「额外伤害加成」行（0 值额外贡献不改变乘区）。
+            Add(map, CalcAffixStatRow.ExtraDamageBonus, ultimateOne.SummaryContributions);
+        }
+        Add(map, CalcAffixStatRow.CooldownRecoverySpeed, traits.CooldownRecoverySpeedPercent);
+        Add(map, CalcAffixStatRow.ParalysisEffect, traits.ParalysisEffectContributions);
+        Add(map, CalcAffixStatRow.GroundChargeRecoverySpeed, traits.GroundChargeRecoverySpeedPercent);
+        Add(map, CalcAffixStatRow.ManaSealCompensation, traits.ManaSealCompensationPercent);
+        if (traits.AttackAndCastSpeedPercent.Count > 0)
+        {
+            Add(map, CalcAffixStatRow.AttackSpeed, traits.AttackAndCastSpeedPercent);
+            Add(map, CalcAffixStatRow.CastsPerSecond, traits.AttackAndCastSpeedPercent);
+        }
     }
 
     /// <summary>构造已勾选祝福的基础效果合成贡献（供对应计算行并入普通百分比 / 额外乘区 / 减伤乘区）。</summary>
@@ -1671,7 +1730,8 @@ public static class AffixStatCalculator
         StatusConfig? statuses = null,
         bool hasCurseSource = false,
         IReadOnlyList<StatAffixContribution>? taggedCooldown = null,
-        double comboPointTotal = 0)
+        double comboPointTotal = 0,
+        HeroTraitEffects? traitEffects = null)
     {
         return row switch
         {
@@ -1712,7 +1772,8 @@ public static class AffixStatCalculator
             CalcAffixStatRow.DotDamageReduction => CalcReductionRow(
                 row, "持续减伤", segments, MatchDotDamageReduction, s => s.Contains("受到的持续伤害", StringComparison.Ordinal),
                 "受到的持续伤害",
-                "公式：有效减伤率 = [1 − Π（1 − 减伤词缀百分点 ÷ 100）] × 100%。统计「受到的持续伤害」为负值的词缀（如「额外 -15% 受到的持续伤害」）。"),
+                "公式：有效减伤率 = [1 − Π（1 − 减伤词缀百分点 ÷ 100）] × 100%。统计「受到的持续伤害」为负值的词缀（如「额外 -15% 受到的持续伤害」）。",
+                additional),
 
             CalcAffixStatRow.SpellDamage => CalcDamageBonusRow(
                 row, "法术伤害", segments, MatchCommonPercent, HasSpellDamageText,
@@ -1766,7 +1827,8 @@ public static class AffixStatCalculator
                 additional),
             CalcAffixStatRow.ExtraCastSpeedBonus => CalcExtraOnlyRow(
                 row, "额外施法速度加成", segments, MatchCastSpeed, HasCastSpeedText,
-                formulaHint: "公式：额外施法速度总加成 = [Π（1 + 各额外词缀% ÷ 100） − 1] × 100%。统计带「额外」的施法速度 / 攻击与施法速度词缀（含「额外 +N% 施法速度」与「+N% 额外施法速度」写法），各自独立相乘。"),
+                formulaHint: "公式：额外施法速度总加成 = [Π（1 + 各额外词缀% ÷ 100） − 1] × 100%。统计带「额外」的施法速度 / 攻击与施法速度词缀（含「额外 +N% 施法速度」与「+N% 额外施法速度」写法），各自独立相乘。",
+                additional: additional),
 
             CalcAffixStatRow.SpellCritChance => CalcSpellCritChance(segments, critLucky, additional, selectedSkill),
             CalcAffixStatRow.SpellCritDamage => CalcSpellCritDamage(segments, selectedSkill, additional),
@@ -1777,12 +1839,15 @@ public static class AffixStatCalculator
             CalcAffixStatRow.AuraEffect => CalcOtherPercentRow(
                 row, "光环效果", segments, AuraEffectRegex, HasAuraEffectText, AuraEffectCapRegex),
             CalcAffixStatRow.ManaSealCompensation => CalcOtherPercentRow(
-                row, "魔力封印补偿", segments, ManaSealCompensationRegex, HasManaSealCompensationText, ManaSealCompensationCapRegex),
+                row, "魔力封印补偿", segments, ManaSealCompensationRegex, HasManaSealCompensationText, ManaSealCompensationCapRegex,
+                additional: additional),
             CalcAffixStatRow.SkillEffectDuration => CalcOtherPercentRow(
                 row, "技能效果持续时间", segments, SkillEffectDurationRegex, HasSkillEffectDurationText, SkillEffectDurationCapRegex, additional: additional),
             CalcAffixStatRow.CooldownRecoverySpeed => CalcOtherPercentRow(
                 row, "冷却回复速度", segments, CooldownRecoverySpeedRegex, HasCooldownRecoverySpeedText, CooldownRecoverySpeedCapRegex,
-                additional: taggedCooldown),
+                additional: taggedCooldown is { Count: > 0 }
+                    ? (additional is { Count: > 0 } ? taggedCooldown.Concat(additional).ToList() : taggedCooldown)
+                    : additional),
             CalcAffixStatRow.DivineGiftCooldownRecoverySpeed => CalcOtherPercentRow(
                 row, "神赐冷却回复速度", segments, DivineGiftCooldownRecoverySpeedRegex, HasDivineGiftCooldownRecoverySpeedText, DivineGiftCooldownRecoverySpeedCapRegex, additional: additional),
             CalcAffixStatRow.ProjectileCount => CalcProjectileCountRow(segments, selectedSkill, selectedSkillLevel, additional, supportProjectileCountBonus, supportProjectileContributions),
@@ -1793,10 +1858,12 @@ public static class AffixStatCalculator
                 CalcAffixStatRow.ProjectileBounce, "弹射次数", segments, ProjectileBounceRegex, additional),
             CalcAffixStatRow.TangleCount => CalcTangleCountRow(tangle ?? TangleSnapshot.Empty),
             CalcAffixStatRow.FrostbiteEffect => CalcOtherPercentRow(
-                row, "冰结效果", segments, FrostbiteEffectRegex, HasFrostbiteEffectText, FrostbiteEffectCapRegex, MatchFrostbiteEffect),
-            CalcAffixStatRow.FrostbiteValue => CalcFrostbiteValueRow(segments),
+                row, "冰结效果", segments, FrostbiteEffectRegex, HasFrostbiteEffectText, FrostbiteEffectCapRegex, MatchFrostbiteEffect,
+                additional: additional),
+            CalcAffixStatRow.FrostbiteValue => CalcFrostbiteValueRow(segments, traitEffects),
             CalcAffixStatRow.ParalysisEffect => CalcOtherPercentRow(
-                row, "麻痹效果", segments, ParalysisEffectRegex, HasParalysisEffectText, ParalysisEffectCapRegex, MatchParalysisEffect),
+                row, "麻痹效果", segments, ParalysisEffectRegex, HasParalysisEffectText, ParalysisEffectCapRegex, MatchParalysisEffect,
+                additional: additional),
             CalcAffixStatRow.WarcryCooldownRecoverySpeed => CalcOtherPercentRow(
                 row, "战吼技能冷却回复速度", segments, WarcryCooldownRecoverySpeedRegex,
                 HasWarcryCooldownRecoverySpeedText, null, MatchWarcryOtherStat),
@@ -2336,9 +2403,11 @@ public static class AffixStatCalculator
     }
 
     private static StatAffixResult CalcExtraOnlyRow(
-        CalcAffixStatRow row, string name, SegmentItem[] segments, SegmentMatcher matcher, Func<string, bool> prefilter, string formulaHint)
+        CalcAffixStatRow row, string name, SegmentItem[] segments, SegmentMatcher matcher, Func<string, bool> prefilter, string formulaHint,
+        IReadOnlyList<StatAffixContribution>? additional = null)
     {
         var contributions = new List<StatAffixContribution>();
+        if (additional is { Count: > 0 }) contributions.AddRange(additional);
         Regex regex = MatcherRegexFor(row);
         foreach (SegmentItem item in segments)
         {
@@ -2760,7 +2829,7 @@ public static class AffixStatCalculator
     /// 冰结值：最终冰结值 = min(基础 10 + 通用「+N 冰结值上限」词缀合计, 冰结值上限)；
     /// 上限默认 120，词缀列表中持有「冰结值可以突破最大上限，最高 200 点」时取 200；行值直接显示最终冰结值。
     /// </summary>
-    private static StatAffixResult CalcFrostbiteValueRow(SegmentItem[] segments)
+    private static StatAffixResult CalcFrostbiteValueRow(SegmentItem[] segments, HeroTraitEffects? traitEffects = null)
     {
         var contributions = new List<StatAffixContribution>();
         foreach (SegmentItem item in segments)
@@ -2794,6 +2863,21 @@ public static class AffixStatCalculator
         }
 
         double flat = contributions.Sum(c => c.TotalValue);
+        // 冰焰·冰结之心：基础 / 雪上加霜 / 冰花盛放 / 追忆复苏「第一片畸雪飘落时」的冰结值上限加成与突破上限。
+        if (traitEffects?.Gemma is { } gemma && Math.Abs(gemma.FrostbiteValueFlatBonus) > 1e-9)
+        {
+            flat += gemma.FrostbiteValueFlatBonus;
+            contributions.Add(new StatAffixContribution(
+                "角色", "英雄特性 · 冰焰·吉玛", "特性", "冰结值上限", "特性加成", "冰结值上限加成",
+                $"冰焰特性冰结值上限合计 {Signed(gemma.FrostbiteValueFlatBonus)}",
+                StatAffixContributionKind.Flat, gemma.FrostbiteValueFlatBonus, 1, "冰焰冰结值"));
+        }
+        if (traitEffects?.Gemma is { FrostbiteCapOverride: double capOverride })
+        {
+            cap = Math.Max(cap, capOverride);
+            capSource = $"冰焰特性突破上限（最高 {Num(cap)} 点）";
+        }
+
         double raw = baseValue + flat;
         double actual = Math.Clamp(raw, 0, cap);
         bool capped = raw > cap;
@@ -3892,6 +3976,8 @@ public static class AffixStatCalculator
         }
 
         // 英雄特性贡献（通用额外伤害 + 伤害幸运 / 最大伤害 / 双倍溢出转四倍）同样作用于全部元素
+        // （冰焰特性的按元素额外伤害由 DpsCalculator 直接按元素乘入 GemmaTraitEffects.PlayerElementExtra，
+        //   此处不重复加入 perElement，避免同一乘区被计算两次；展示明细由 ExtraDamageBonus 行提供）
         if (traitEffects is not null)
         {
             var traitExtras = new List<StatAffixContribution>(traitEffects.GenericExtraDamage.Count + traitEffects.ExtraDamageOnly.Count + 1);
@@ -5514,7 +5600,7 @@ public static class AffixStatCalculator
             ? traitEffects?.EffectiveCaps ?? BlessingSegmentEvaluator.ComputeCaps(list)
             : null;
         var result = new List<SegmentItem>();
-        TangleSnapshot tangle = TangleResolver.Resolve(list);
+        TangleSnapshot tangle = TangleResolver.Resolve(list, traitEffects);
         foreach (BuildAffixGroup group in list.Groups)
         {
             if (BuildAffixListBuilder.IsHeroTraitGroup(group))
@@ -5673,6 +5759,9 @@ public static class AffixStatCalculator
                 sum += v * item.Mult * item.StackScale;
             }
         }
+
+        // 电光猫影·猫猫灵影：每有 1 层电光施加 1 层麻痹（710032 蓄电方程按叠满 10 层计）
+        sum += traitEffects?.Erica?.ExtraParalysisStacks ?? 0;
 
         return (int)Math.Round(sum, MidpointRounding.AwayFromZero);
     }

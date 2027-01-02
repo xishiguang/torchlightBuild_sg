@@ -381,10 +381,18 @@
                             Visibility="{Binding HasSkill, Converter={StaticResource BoolToVisibility}}">
                     <TextBlock Text="{Binding SupportName}" FontSize="11" FontWeight="SemiBold"
                                Foreground="#EEF5FF" LineHeight="14" TextTrimming="CharacterEllipsis" />
-                    <ComboBox Style="{StaticResource SkillLevelComboBoxStyle}" Margin="0,1,0,0"
-                              ItemsSource="{Binding SkillLevelOptions}"
-                              SelectedItem="{Binding SelectedSkillLevelOption, Mode=TwoWay}"
-                              ToolTip="{Binding ToolTipContent}" />
+                    <!-- 等级下拉 + 专属辅助（华贵 / 崇高）Tier 档位下拉：普通辅助只显示等级 -->
+                    <StackPanel Orientation="Horizontal" Margin="0,1,0,0">
+                        <ComboBox Style="{StaticResource SkillLevelComboBoxStyle}"
+                                  ItemsSource="{Binding SkillLevelOptions}"
+                                  SelectedItem="{Binding SelectedSkillLevelOption, Mode=TwoWay}"
+                                  ToolTip="{Binding ToolTipContent}" />
+                        <ComboBox Style="{StaticResource SkillLevelComboBoxStyle}" Width="52" Margin="3,0,0,0"
+                                  Visibility="{Binding HasTierOptions, Converter={StaticResource BoolToVisibility}}"
+                                  ItemsSource="{Binding SupportTierOptions}"
+                                  SelectedItem="{Binding SelectedSupportTierOption, Mode=TwoWay}"
+                                  ToolTip="{Binding ToolTipContent}" />
+                    </StackPanel>
                 </StackPanel>
             </Grid>
         </DataTemplate>

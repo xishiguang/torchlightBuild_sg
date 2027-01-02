@@ -18,7 +18,13 @@ public sealed record SupportDamageResult(
     IReadOnlyList<StatAffixContribution>? DotContributions = null,
     double AggravationPerSecond = 0,
     double AggravationEffectExtraFactor = 1.0,
-    IReadOnlyList<StatAffixContribution>? AggravationContributions = null)
+    IReadOnlyList<StatAffixContribution>? AggravationContributions = null,
+    IReadOnlyDictionary<CalcAffixStatRow, IReadOnlyList<StatAffixContribution>>? RowContributions = null,
+    double[]? AddedFlatDamage = null,
+    IReadOnlyList<IReadOnlyList<StatAffixContribution>>? AddedFlatContributions = null,
+    IReadOnlyList<SupportConversionEntry>? Conversions = null,
+    IReadOnlyList<StatAffixContribution>? AilmentChanceContributions = null,
+    IReadOnlyList<SupportMechanicNote>? MechanicNotes = null)
 {
     public static SupportDamageResult Empty { get; } = CreateEmpty();
 
@@ -84,12 +90,13 @@ public static class SupportDamageResolver
         bool hasCurseSource,
         bool isNearEnemy,
         int activeTangleCount = 1,
-        bool isTangleSkill = false)
+        bool isTangleSkill = false,
+        SupportEffectContext? context = null)
     {
         IReadOnlyList<EffectiveSupport>? effective = supports?
             .Select(s => new EffectiveSupport(s.Support, s.Level))
             .ToList();
-        return Resolve(effective, selectedSkill, hasCurseSource, isNearEnemy, activeTangleCount, isTangleSkill);
+        return Resolve(effective, selectedSkill, hasCurseSource, isNearEnemy, activeTangleCount, isTangleSkill, context);
     }
 
     /// <summary>
@@ -102,13 +109,15 @@ public static class SupportDamageResolver
         bool hasCurseSource,
         bool isNearEnemy,
         int activeTangleCount = 1,
-        bool isTangleSkill = false)
+        bool isTangleSkill = false,
+        SupportEffectContext? context = null)
     {
         if (supports is null || supports.Count == 0 || selectedSkill is null)
         {
             return SupportDamageResult.Empty;
         }
 
+        SupportEffectContext ctx = context ?? new SupportEffectContext();
         bool isAttack = OutputRowVisibility.IsAttackSkill(selectedSkill);
         var extraFactors = new[] { 1.0, 1.0, 1.0, 1.0, 1.0 };
         var extraContribs = new List<StatAffixContribution>[BasicFlatElements.Count];
@@ -127,34 +136,66 @@ public static class SupportDamageResolver
         var aggravationContribs = new List<StatAffixContribution>();
         double aggravationPerSecond = 0;
         double aggravationEffectExtraFactor = 1.0;
+        var accumulator = new SupportEffectAccumulator(
+            extraFactors, extraContribs, normalPercents, normalContribs,
+            speedContribs, dotContribs, aggravationContribs, projectileContribs,
+            label => AffixStatCalculator.ExtraDamageLabelApplies(label, selectedSkill, isAttack, out bool[] mask, isTangleSkill)
+                ? mask : new bool[BasicFlatElements.Count]);
 
         foreach (EffectiveSupport entry in supports)
         {
             Skill support = entry.Support;
             int safeLevel = Math.Max(1, entry.Level);
             double coverage = entry.EffectiveCoverage;
+            accumulator.CurrentCoverage = coverage;
             string text = support.TextAt(safeLevel);
+            // 特别分支（2027-01-02）：专属辅助（华贵 / 崇高）的 Tier 档位效果行只由专属解析器处理：
+            // 能数值折算的计入对应通道；无法折算的登记为机制说明（不视为已实现，继续留在未实现技能库）。
+            string? tierText = support.HasTierTexts ? support.TierTextAt(entry.Tier) : null;
+            if (!string.IsNullOrWhiteSpace(tierText))
+            {
+                string tierBadge = $"{entry.LevelBadge} · Tier {entry.Tier}";
+                foreach (string rawTierLine in tierText.Split('\n'))
+                {
+                    string tierLine = rawTierLine.Trim();
+                    if (tierLine.Length == 0) continue;
+                    StatAffixContribution MakeTierContribution(StatAffixContributionKind kind, double value, string? customLabel = null)
+                        => new(
+                            "技能", entry.DisplayTitle, "辅助", "辅助效果",
+                            tierBadge,
+                            support.Name, tierLine, kind, value * coverage, 1, customLabel);
+                    if (!MagnificentSupportEffectParser.TryApply(tierLine, ctx, accumulator, MakeTierContribution))
+                    {
+                        accumulator.MechanicNotes.Add(new SupportMechanicNote(support.Id, support.Name, safeLevel, tierLine));
+                    }
+                }
+            }
+
             foreach (string rawLine in text.Split('\n'))
             {
                 string line = rawLine.Trim();
-                if (line.Length == 0 || line.EndsWith('：') || line.EndsWith(':')
+                if (line.Length > 0 && (line.EndsWith('：') || line.EndsWith(':')
                     || line.Contains("无法辅助", StringComparison.Ordinal)
                     || line.Contains("该技能只能", StringComparison.Ordinal)
                     || line.Contains("被辅助技能以", StringComparison.Ordinal)
-                    || line.Contains("失去该", StringComparison.Ordinal))
+                    || line.Contains("失去该", StringComparison.Ordinal)))
                 {
+                    accumulator.MechanicNotes.Add(new SupportMechanicNote(support.Id, support.Name, safeLevel, line));
                     continue;
                 }
+                if (line.Length == 0) continue;
 
                 if ((line.Contains("对被诅咒", StringComparison.Ordinal) && !hasCurseSource)
                     || (line.Contains("近处", StringComparison.Ordinal) && !isNearEnemy))
                 {
+                    accumulator.MechanicNotes.Add(new SupportMechanicNote(support.Id, support.Name, safeLevel, line));
                     continue;
                 }
 
                 bool perActiveTangle = TangleResolver.IsPerActiveTangleSegment(line);
                 if (perActiveTangle && activeTangleCount <= 0)
                 {
+                    accumulator.MechanicNotes.Add(new SupportMechanicNote(support.Id, support.Name, safeLevel, line));
                     continue;
                 }
 
@@ -164,11 +205,43 @@ public static class SupportDamageResolver
                     badge += $" · 轮换 {Math.Round(coverage * 100, MidpointRounding.AwayFromZero).ToString("0", CultureInfo.InvariantCulture)}% 覆盖率";
                 }
 
-                StatAffixContribution MakeContribution(StatAffixContributionKind kind, double value)
+                int CountContribs() => extraContribs.Sum(l => l.Count) + normalContribs.Sum(l => l.Count)
+                    + speedContribs.Count + dotContribs.Count + aggravationContribs.Count + projectileContribs.Count
+                    + accumulator.RowContribs.Values.Sum(l => l.Count)
+                    + accumulator.AddedFlatContribs.Sum(l => l.Count)
+                    + accumulator.AilmentChanceContribs.Count + accumulator.Conversions.Count;
+                int contributionsBefore = CountContribs();
+
+                StatAffixContribution MakeContribution(StatAffixContributionKind kind, double value, string? customLabel = null)
                     => new(
                         "技能", entry.DisplayTitle, "辅助", "辅助效果",
                         badge,
-                        support.Name, line, kind, value, 1);
+                        support.Name, line, kind, value, 1, customLabel);
+
+                StatAffixContribution MakeExtendedContribution(StatAffixContributionKind kind, double value, string? customLabel = null)
+                    => MakeContribution(kind, value * coverage, customLabel);
+
+                // 召唤物归属行（「被辅助技能召唤的召唤物…」）由扩展解析器按召唤物通道处理，
+                // 不进入当前主技能的通用额外伤害乘区。
+                if (line.Contains("被辅助技能召唤的召唤物", StringComparison.Ordinal))
+                {
+                    SupportSkillEffectParser.TryApply(line, ctx, accumulator, MakeExtendedContribution);
+                    if (CountContribs() == contributionsBefore)
+                    {
+                        accumulator.MechanicNotes.Add(new SupportMechanicNote(support.Id, support.Name, safeLevel, line));
+                    }
+                    continue;
+                }
+
+                if (SupportSkillEffectParser.IsConditionalDamageLine(line))
+                {
+                    SupportSkillEffectParser.TryApply(line, ctx, accumulator, MakeExtendedContribution);
+                    if (CountContribs() == contributionsBefore)
+                    {
+                        accumulator.MechanicNotes.Add(new SupportMechanicNote(support.Id, support.Name, safeLevel, line));
+                    }
+                    continue;
+                }
 
                 foreach (Match m in SupportDamagePercentRegex.Matches(line))
                 {
@@ -291,11 +364,23 @@ public static class SupportDamageResolver
                         if (pm.Groups["outer"].Value == "-") count = -Math.Abs(count);
                         count *= coverage;
                         projectileCountBonus += count;
+                        accumulator.ProjectileCountBonus += count;
                         projectileContribs.Add(MakeContribution(StatAffixContributionKind.Flat, count));
+                    }
+                }
+
+                if (CountContribs() == contributionsBefore)
+                {
+                    if (!SupportSkillEffectParser.TryApply(line, ctx, accumulator, MakeExtendedContribution))
+                    {
+                        accumulator.MechanicNotes.Add(new SupportMechanicNote(support.Id, support.Name, safeLevel, line));
                     }
                 }
             }
         }
+
+        aggravationPerSecond += accumulator.AggravationPerSecond;
+        aggravationEffectExtraFactor *= accumulator.AggravationEffectExtraFactor;
 
         var factorsReadOnly = new IReadOnlyList<StatAffixContribution>[BasicFlatElements.Count];
         var normalReadOnly = new IReadOnlyList<StatAffixContribution>[BasicFlatElements.Count];
@@ -306,9 +391,24 @@ public static class SupportDamageResolver
             if (double.IsNaN(extraFactors[e]) || double.IsInfinity(extraFactors[e])) extraFactors[e] = 1.0;
         }
 
+        Dictionary<CalcAffixStatRow, IReadOnlyList<StatAffixContribution>>? rowsReadOnly = null;
+        if (accumulator.RowContribs.Count > 0)
+        {
+            rowsReadOnly = accumulator.RowContribs.ToDictionary(
+                kv => kv.Key, kv => (IReadOnlyList<StatAffixContribution>)kv.Value);
+        }
+
+        IReadOnlyList<IReadOnlyList<StatAffixContribution>>? addedFlatContribs = accumulator.AddedFlat.Any(v => Math.Abs(v) > 1e-9)
+            ? accumulator.AddedFlatContribs.Select(l => (IReadOnlyList<StatAffixContribution>)l).ToArray()
+            : null;
+
         return new SupportDamageResult(
             extraFactors, factorsReadOnly, normalPercents, normalReadOnly, projectileCountBonus, projectileContribs,
-            speedContribs, dotContribs, aggravationPerSecond, aggravationEffectExtraFactor, aggravationContribs);
+            speedContribs, dotContribs, aggravationPerSecond, aggravationEffectExtraFactor, aggravationContribs,
+            rowsReadOnly, accumulator.AddedFlat.Any(v => Math.Abs(v) > 1e-9) ? accumulator.AddedFlat : null,
+            addedFlatContribs, accumulator.Conversions.Count > 0 ? accumulator.Conversions : null,
+            accumulator.AilmentChanceContribs.Count > 0 ? accumulator.AilmentChanceContribs : null,
+            accumulator.MechanicNotes.Count > 0 ? accumulator.MechanicNotes : null);
     }
 
     /// <summary>
@@ -330,7 +430,8 @@ public static class SupportDamageResolver
 
             int baseLevel = loadout.GetSupportLevel(isPassive: true, passiveRow, slot);
             int level = SkillLevelResolver.Resolve(support, baseLevel, allSources: levelSources).EffectiveLevel;
-            supports.Add(new EffectiveSupport(support, level));
+            int tier = loadout.GetSupportTier(isPassive: true, passiveRow, slot);
+            supports.Add(new EffectiveSupport(support, level, 1.0, false, null, tier));
         }
 
         return ResolveAuraSupportEffect(supports);
@@ -358,7 +459,9 @@ public static class SupportDamageResolver
             Skill support = entry.Support;
             int level = Math.Max(1, entry.Level);
             double coverage = entry.EffectiveCoverage;
-            foreach (string rawLine in support.TextAt(level).Split('\n'))
+            // 专属辅助（华贵 / 崇高）：基础描述 + 所选 Tier 档位效果行一并参与「光环效果」扫描
+            string auraText = support.EffectTextAt(level, entry.Tier);
+            foreach (string rawLine in auraText.Split('\n'))
             {
                 string line = rawLine.Trim();
                 if (!line.Contains("光环效果", StringComparison.Ordinal) || !line.Contains("被辅助技能", StringComparison.Ordinal))

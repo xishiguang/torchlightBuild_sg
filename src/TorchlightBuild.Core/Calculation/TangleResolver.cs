@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Items;
 using TorchlightBuild.Core.Skills;
 
@@ -102,7 +103,7 @@ public static class TangleResolver
     public static bool IsPerActiveTangleSegment(string segment)
         => !string.IsNullOrEmpty(segment) && PerActiveTanglePattern.IsMatch(segment);
 
-    public static TangleSnapshot Resolve(BuildAffixList? list)
+    public static TangleSnapshot Resolve(BuildAffixList? list, HeroTraitEffects? traitEffects = null)
     {
         if (list is null || list.Groups.Count == 0)
         {
@@ -187,6 +188,20 @@ public static class TangleResolver
         }
 
         int capBonus = (int)Math.Round(capContribs.Sum(c => c.TotalValue), MidpointRounding.AwayFromZero);
+        // 时空见证者·尤加「最终之人」基础 Lv.5 人造月亮：每拥有 +1 哨卫数量上限，+1 纠缠数量上限。
+        if (traitEffects?.IsUltimateOneBaseLv5 == true)
+        {
+            int ultimateSentryDelta = ComputeSentryCapDelta(list);
+            if (ultimateSentryDelta > 0)
+            {
+                double bonus = ultimateSentryDelta * UltimateOneTraitCalculator.SentryToTangleRate;
+                capBonus += (int)Math.Round(bonus, MidpointRounding.AwayFromZero);
+                capContribs.Add(new StatAffixContribution(
+                    "角色", "英雄特性 · 时空见证者 尤加 · 最终之人", "最终之人", "基础 · 人造月亮", "Lv.5", "人造月亮",
+                    $"每拥有 +1 哨卫数量上限，+1 纠缠数量上限（哨卫数量上限增量 {ultimateSentryDelta}）",
+                    StatAffixContributionKind.Flat, bonus, 1, "哨卫转换"));
+            }
+        }
         int cap = Math.Clamp(BaseMaxCap + capBonus, 0, AbsoluteMaxCap);
         int extraAttach = (int)Math.Round(attachContribs.Sum(c => c.TotalValue), MidpointRounding.AwayFromZero);
         int attachLimit = Math.Max(0, BaseAttachPerEnemy + extraAttach);
@@ -249,7 +264,7 @@ public static class TangleResolver
             CustomLabel: "纠缠同调");
     }
 
-    private static int ComputeSentryCapDelta(BuildAffixList list)
+    public static int ComputeSentryCapDelta(BuildAffixList list)
     {
         double sum = 0;
         foreach (BuildAffixGroup group in list.Groups)

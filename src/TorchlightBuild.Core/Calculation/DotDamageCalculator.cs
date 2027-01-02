@@ -310,7 +310,10 @@ public static class DotDamageCalculator
         int nearbyEnemyCount = 1,
         bool hasBarrier = false,
         SkillInnateAffixResult? skillInnate = null,
-        double curseDotTakenFactor = 1.0)
+        double curseDotTakenFactor = 1.0,
+        IReadOnlyDictionary<CalcAffixStatRow, IReadOnlyList<StatAffixContribution>>? supportRowContributions = null,
+        IReadOnlyList<StatAffixContribution>? supportAilmentChanceContributions = null,
+        TorchlightBuild.Core.Heroes.SelenaTideResult? tide = null)
     {
         ArgumentNullException.ThrowIfNull(list);
         ArgumentNullException.ThrowIfNull(stats);
@@ -375,6 +378,14 @@ public static class DotDamageCalculator
         double[] anomalyBase = new double[3]; // 创伤 / 点燃 / 凋零
         var anomalyContribs = new List<StatAffixContribution>[3];
         for (int i = 0; i < 3; i++) anomalyContribs[i] = new List<StatAffixContribution>();
+        // 冰焰·欢愉之焰 追忆复苏「甜痛」：拥有 20 级精密 侵蚀贯注增益 → 附加基础凋零伤害。
+        if (traitEffects?.Gemma is { AddedWitherFlatMean: > 0 } gemmaWitherFlat)
+        {
+            anomalyBase[2] += gemmaWitherFlat.AddedWitherFlatMean;
+            anomalyContribs[2].Add(new StatAffixContribution("角色", "追忆复苏 · 甜痛", "追忆复苏", "复苏词缀", "Lv.20", "精密 侵蚀贯注增益",
+                $"拥有 20 级精密 侵蚀贯注增益：附加基础凋零伤害（均值 {Num(gemmaWitherFlat.AddedWitherFlatMean)}）",
+                StatAffixContributionKind.BaseDamage, gemmaWitherFlat.AddedWitherFlatMean, 1, "侵蚀贯注增益"));
+        }
 
         foreach (AffixStatCalculator.SegmentItem item in segments)
         {
@@ -463,6 +474,17 @@ public static class DotDamageCalculator
 
         // 3.5 异常持续时间：点燃 / 创伤基础 4 秒，凋零基础 1.5 秒；通用「异常状态持续时间」同时作用于三类。
         (double genericNormal, double genericExtra, List<StatAffixContribution> genericContribs) = CollectDurationAffixes(segments, "异常状态持续时间");
+        if (supportRowContributions is not null
+            && supportRowContributions.TryGetValue(CalcAffixStatRow.DotAilmentDuration, out IReadOnlyList<StatAffixContribution>? supportAilmentDuration)
+            && supportAilmentDuration.Count > 0)
+        {
+            genericContribs.AddRange(supportAilmentDuration);
+            foreach (StatAffixContribution c in supportAilmentDuration)
+            {
+                if (c.Kind == StatAffixContributionKind.Extra) genericExtra *= Math.Max(0, 1 + c.TotalValue / 100.0);
+                else genericNormal += c.TotalValue;
+            }
+        }
         (double igniteNormal, double igniteExtra, List<StatAffixContribution> igniteContribs) = CollectDurationAffixes(segments, "点燃持续时间");
         (double traumaNormal, double traumaExtra, List<StatAffixContribution> traumaContribs) = CollectDurationAffixes(segments, "创伤持续时间");
         (double witherNormal, double witherExtra, List<StatAffixContribution> witherContribs) = CollectDurationAffixes(segments, "凋零持续时间");
@@ -739,6 +761,36 @@ public static class DotDamageCalculator
                 out _, out _, strength, intelligence, dexterity);
         }
 
+        if (supportRowContributions is not null
+            && supportRowContributions.TryGetValue(CalcAffixStatRow.GroundChargeRecoverySpeed, out IReadOnlyList<StatAffixContribution>? supportGroundCharge)
+            && supportGroundCharge.Count > 0)
+        {
+            double add = supportGroundCharge.Sum(c => c.TotalValue);
+            var contribList = new List<StatAffixContribution>(groundChargeRow.Contributions);
+            contribList.AddRange(supportGroundCharge);
+            groundChargeRow = groundChargeRow with
+            {
+                Contributions = contribList,
+                ResultValue = groundChargeRow.ResultValue + add,
+                PercentTotal = groundChargeRow.PercentTotal + add,
+                ValueText = Signed(groundChargeRow.ResultValue + add) + "%",
+            };
+        }
+
+        if (traitEffects?.Selena is { GroundChargeRecoveryContributions.Count: > 0 } selenaRecovery)
+        {
+            var contribList = new List<StatAffixContribution>(groundChargeRow.Contributions);
+            contribList.AddRange(selenaRecovery.GroundChargeRecoveryContributions);
+            double add = selenaRecovery.GroundChargeRecoveryContributions.Sum(c => c.TotalValue);
+            groundChargeRow = groundChargeRow with
+            {
+                Contributions = contribList,
+                ResultValue = groundChargeRow.ResultValue + add,
+                PercentTotal = groundChargeRow.PercentTotal + add,
+                ValueText = Signed(groundChargeRow.ResultValue + add) + "%",
+            };
+        }
+
         rows[CalcAffixStatRow.GroundChargeRecoverySpeed] = groundChargeRow;
 
         // 7. 持续伤害专属词缀（仅持续模式生效）：+N% 持续伤害 / +N% 火焰持续伤害（普通提高，与通用增伤同池相加）、
@@ -891,10 +943,15 @@ public static class DotDamageCalculator
         double cageColdFactor = states.CageColdExtraFactor;
         double sovereigntyChannelFactor = states.SovereigntyChannelDamageFactor(LayerStateSnapshot.IsChanneledSkill(selectedSkill));
 
+        // 神谕者·渎神：腐蚀伤害额外乘区（额外腐蚀伤害）与敌人额外受到腐蚀伤害（亵渎 / 弃子 / 亵渎已极）作用于腐蚀持续池（元素与凋零）。
+        OracleTraitEffects? oracleDot = traitEffects?.Oracle;
+        double oracleErosionExtra = oracleDot is not null ? oracleDot.ElementExtraFactor(BasicFlatElements.Erosion) : 1.0;
+        double oracleErosionTaken = oracleDot is not null ? Math.Max(0, 1 + oracleDot.EnemyErosionTakenPercent / 100.0) : 1.0;
         double weightedFlat = 0;
         for (int i = 0; i < elementPool.Length; i++)
         {
-            double stateFactor = sovereigntyChannelFactor * (i == BasicFlatElements.Cold ? cageColdFactor : 1.0);
+            double stateFactor = sovereigntyChannelFactor * (i == BasicFlatElements.Cold ? cageColdFactor : 1.0)
+                * (i == BasicFlatElements.Erosion ? oracleErosionExtra * oracleErosionTaken : 1.0);
             if (elementFlat[i] > 0)
             {
                 weightedFlat += elementFlat[i] * (1 + (normalBonusPct + elementDotNormalPct[i]) / 100.0) * stateFactor * innateDotExtraFactor;
@@ -949,7 +1006,11 @@ public static class DotDamageCalculator
         }
         // 诅咒「被诅咒的敌人额外 ±N% 受到的持续伤害」只作用于持续模式（与持续专属词缀口径一致：直击 / 召唤模式下恒为 ×1）
         double safeCurseDotTakenFactor = calcMode == DamageCalcMode.Dot ? Math.Max(0, curseDotTakenFactor) : 1.0;
-        double continuousDps = weightedFlat * extraDamageFactor * reapCoefficient * aggravationExtraFactor * spacetimeFactor * talentDotFactor * supportDotFactor * safeCurseDotTakenFactor;
+        // 冰焰·欢愉之焰：炼狱 / 裙下之臣「敌人额外 +X% 受到的伤害」同样作用于持续伤害（通用承伤乘区）。
+        double gemmaEnemyTakenFactor = traitEffects?.Gemma is { EnemyGeneralTakenPercent: not 0 } gemmaTaken
+            ? Math.Max(0, 1 + gemmaTaken.EnemyGeneralTakenPercent / 100.0) : 1.0;
+        double tideEnemyTakenFactor = tide is { IsActive: true } ? Math.Max(0, 1 + tide.EnemyTakenPercent / 100.0) : 1.0;
+        double continuousDps = weightedFlat * extraDamageFactor * reapCoefficient * aggravationExtraFactor * spacetimeFactor * talentDotFactor * supportDotFactor * safeCurseDotTakenFactor * gemmaEnemyTakenFactor * tideEnemyTakenFactor;
         string? anomalyExtraNote = null;
         if (dotAffixesActive && enemyStatusCount > 0 && Math.Abs(enemyAilmentAnomalyFactor - 1) > 1e-9)
         {
@@ -985,17 +1046,20 @@ public static class DotDamageCalculator
             anomalyExtraNote = anomalyExtraNote is null ? curseNote : anomalyExtraNote + "；" + curseNote;
         }
 
+        var dpsContributions = new List<StatAffixContribution>();
+        if (supportDotContributions is { Count: > 0 }) dpsContributions.AddRange(supportDotContributions);
+        if (supportAggravationContributions is { Count: > 0 }) dpsContributions.AddRange(supportAggravationContributions);
         rows[CalcAffixStatRow.ContinuousDps] = BuildContinuousDpsRow(
             continuousDps, totalFlat, damageFactor, extraDamageFactor, reapCoefficient, aggravationExtraFactor,
             normalBonusPct, dotNormalPct, effectiveElementDotPct, dotExtraFactor, spacetimeFactor,
             anomalyNormalPct, anomalyExtraFactor, anomalyDeepenSum,
-            anomalyExtraNote);
+            anomalyExtraNote, dpsContributions);
         rows[CalcAffixStatRow.SpacetimeElapseBonus] = BuildSpacetimeElapseBonusRow(
             spacetime, spacetimeFactor, spacetimeRecordPct, spacetimeShare1, spacetimeShare2,
             spacetimeSedFactor, spacetimeTurbulenceFactor, calcMode);
 
         // 10. 点燃 / 创伤 / 凋零概率三行（所有计算模式都显示、可超过 100%）：直击 / 持续取角色条款，召唤物模式只取召唤物条款合计（A11 / A13 / A14）
-        AilmentChanceResult ailmentChances = ResolveAilmentChances(list, skillInnate);
+        AilmentChanceResult ailmentChances = ResolveAilmentChances(list, skillInnate, supportAilmentChanceContributions, traitEffects?.Gemma);
         bool summonChanceProfile = calcMode == DamageCalcMode.Summon;
         AilmentChanceProfile ailmentProfile = ailmentChances.ForMode(calcMode);
         rows[CalcAffixStatRow.IgniteChance] = BuildAilmentChanceRow(
@@ -1040,29 +1104,73 @@ public static class DotDamageCalculator
     /// 异常几率 = 词缀列表解析结果 + 技能自带「该技能 +N% 点燃 / 创伤 / 凋零几率」（仅角色侧 Role；
     /// 召唤物模式只取 Summon 条款，不叠加角色与技能自带几率）。
     /// </summary>
-    private static AilmentChanceResult ResolveAilmentChances(BuildAffixList list, SkillInnateAffixResult? skillInnate)
+    private static AilmentChanceResult ResolveAilmentChances(
+        BuildAffixList list, SkillInnateAffixResult? skillInnate,
+        IReadOnlyList<StatAffixContribution>? supportChances = null,
+        GemmaTraitEffects? gemma = null)
     {
         AilmentChanceResult baseResult = AilmentChanceCalculator.Calculate(list);
-        if (skillInnate is not { HasAnyEffect: true }) return baseResult;
-
-        AilmentChanceValue Merge(AilmentChanceValue value, SkillInnateEffect effect)
+        var extraByLabel = new Dictionary<string, List<StatAffixContribution>>(StringComparer.Ordinal);
+        if (supportChances is { Count: > 0 })
         {
-            IReadOnlyList<StatAffixContribution> extra = skillInnate.ContributionsOf(effect);
+            foreach (StatAffixContribution c in supportChances)
+            {
+                string label = c.CustomLabel ?? string.Empty;
+                if (!extraByLabel.TryGetValue(label, out List<StatAffixContribution>? bucket))
+                {
+                    bucket = new List<StatAffixContribution>();
+                    extraByLabel[label] = bucket;
+                }
+                bucket.Add(c);
+            }
+        }
+
+        AilmentChanceValue Merge(AilmentChanceValue value, IReadOnlyList<StatAffixContribution> extra, bool generic = false)
+        {
             if (extra.Count == 0) return value;
             var contribs = new List<StatAffixContribution>(value.Contributions.Count + extra.Count);
             contribs.AddRange(value.Contributions);
             contribs.AddRange(extra);
-            double add = 0;
-            foreach (StatAffixContribution c in extra) add += c.TotalValue;
-            return value with { SpecificPercent = value.SpecificPercent + add, Contributions = contribs };
+            double add = extra.Sum(c => c.TotalValue);
+            return generic
+                ? value with { GenericPercent = value.GenericPercent + add, Contributions = contribs }
+                : value with { SpecificPercent = value.SpecificPercent + add, Contributions = contribs };
         }
 
-        AilmentChanceProfile role = baseResult.Role with
+        AilmentChanceProfile role = baseResult.Role;
+        if (skillInnate is { HasAnyEffect: true })
         {
-            Ignite = Merge(baseResult.Role.Ignite, SkillInnateEffect.IgniteChance),
-            Bleed = Merge(baseResult.Role.Bleed, SkillInnateEffect.TraumaChance),
-            Wither = Merge(baseResult.Role.Wither, SkillInnateEffect.WitherChance),
-        };
+            role = role with
+            {
+                Ignite = Merge(role.Ignite, skillInnate.ContributionsOf(SkillInnateEffect.IgniteChance)),
+                Bleed = Merge(role.Bleed, skillInnate.ContributionsOf(SkillInnateEffect.TraumaChance)),
+                Wither = Merge(role.Wither, skillInnate.ContributionsOf(SkillInnateEffect.WitherChance)),
+            };
+        }
+        if (extraByLabel.Count > 0)
+        {
+            IReadOnlyList<StatAffixContribution> EmptyContribs = Array.Empty<StatAffixContribution>();
+            role = role with
+            {
+                Ignite = Merge(role.Ignite, extraByLabel.GetValueOrDefault("点燃几率") ?? EmptyContribs),
+                Bleed = Merge(role.Bleed, extraByLabel.GetValueOrDefault("创伤几率") ?? EmptyContribs),
+                Wither = Merge(role.Wither, extraByLabel.GetValueOrDefault("凋零几率") ?? EmptyContribs),
+            };
+            IReadOnlyList<StatAffixContribution> generic = extraByLabel.GetValueOrDefault("伤害型异常状态几率") ?? EmptyContribs;
+            if (generic.Count > 0)
+            {
+                role = role with
+                {
+                    Ignite = Merge(role.Ignite, generic, generic: true),
+                    Bleed = Merge(role.Bleed, generic, generic: true),
+                    Wither = Merge(role.Wither, generic, generic: true),
+                };
+            }
+        }
+        if (gemma is { WitherChancePercent: not 0 } && gemma.WitherChanceContributions.Count > 0)
+        {
+            role = role with { Wither = Merge(role.Wither, gemma.WitherChanceContributions) };
+        }
         return baseResult with { Role = role };
     }
 
@@ -1312,7 +1420,8 @@ public static class DotDamageCalculator
         double dps, double flat, double damageFactor, double extraFactor, double reapCoefficient, double aggravationFactor,
         double normalBonusPct, double dotNormalPct, double dotElementNormalPct, double dotExtraFactor,
         double spacetimeFactor = 1.0, double anomalyNormalPct = 0, double anomalyExtraFactor = 1.0, double anomalyDeepenSum = 0,
-        string? anomalyExtraNote = null)
+        string? anomalyExtraNote = null,
+        IReadOnlyList<StatAffixContribution>? extraContributions = null)
     {
         string normalDetail = $"（+{Num(normalBonusPct)}%" + (Math.Abs(dotNormalPct) > 1e-9 ? $"（含持续伤害加成 +{Num(dotNormalPct)}%）" : string.Empty)
             + (Math.Abs(dotElementNormalPct) > 1e-9 ? $"、元素限定持续伤害 +{Num(dotElementNormalPct)}%（仅作用于对应元素持续池）" : string.Empty)
@@ -1329,7 +1438,7 @@ public static class DotDamageCalculator
             "额外伤害提升", "通用额外伤害乘区 × 额外持续伤害乘区（× 时空流逝·特性增伤）", extraText,
             "收割 × 加剧", $"收割系数 ×{Num(reapCoefficient)} × 加剧额外增伤 ×{Num(aggravationFactor)} = ×{Num(reapCoefficient * aggravationFactor)}",
             "公式：持续秒伤 = Σ_元素 元素持续池 ×（1 +（通用/标签普通增伤 + 「持续伤害」普通提高 + 该元素限定持续伤害）÷ 100）× 通用额外伤害乘区 × 额外持续伤害乘区 × 收割系数 × 加剧额外增伤 ×（1 + 时空流逝·特性增伤）；元素持续池 = 该元素技能持续点伤 + 归属异常点伤（创伤→物理、点燃→火焰、凋零→腐蚀）。「+N% / 额外 +N% 持续伤害」词缀与时空流逝特性增伤仅在「计算模式」为持续时生效，直击 / 召唤模式不计入；仅「计算模式」选择持续时显示。",
-            "当前无持续点伤来源：持续秒伤 = 0。", Array.Empty<StatAffixContribution>());
+            "当前无持续点伤来源：持续秒伤 = 0。", extraContributions ?? Array.Empty<StatAffixContribution>());
     }
 
     /// <summary>

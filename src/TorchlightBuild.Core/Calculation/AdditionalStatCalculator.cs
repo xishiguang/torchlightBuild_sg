@@ -237,6 +237,9 @@ public static class AdditionalStatCalculator
             }
         }
 
+        // 与深海共舞·绝音断骨：+1 地面蓄能层数上限
+        bonus += traitEffects?.Selena?.GroundChargeStackCapBonus ?? 0;
+
         return Math.Max(0, baseStacks + bonus);
     }
 
@@ -326,7 +329,9 @@ public static class AdditionalStatCalculator
         bool isBombardSkill = false,
         Skill? selectedSkill = null,
         SkillInnateAffixResult? skillInnate = null,
-        IReadOnlyList<EffectiveSupport>? effectiveSupports = null)
+        IReadOnlyList<EffectiveSupport>? effectiveSupports = null,
+        IReadOnlyDictionary<CalcAffixStatRow, IReadOnlyList<StatAffixContribution>>? supportRowContributions = null,
+        double selenaExtraGroundChargeStackCap = 0)
     {
         ArgumentNullException.ThrowIfNull(list);
 
@@ -510,6 +515,45 @@ public static class AdditionalStatCalculator
                 StatAffixContributionKind.Percent, blurAvoidDamagePercent, 1, "迷踪"));
         }
 
+        // 普通辅助技能提供的专项行贡献（如弹射 / 分裂 / 破击蓄能 / 引导层数 / 地面蓄能 / 充能点数等）
+        // 按行并入各专项列表，沿用同一套行结算公式与明细格式。
+        if (supportRowContributions is { Count: > 0 })
+        {
+            foreach ((CalcAffixStatRow row, IReadOnlyList<StatAffixContribution> contribs) in supportRowContributions)
+            {
+                List<StatAffixContribution>? target = row switch
+                {
+                    CalcAffixStatRow.KnockbackDistance => knockback,
+                    CalcAffixStatRow.BreakChargeRecoverySpeed => breakCharge,
+                    CalcAffixStatRow.SlashChance => slash,
+                    CalcAffixStatRow.CurseEffect => curse,
+                    CalcAffixStatRow.ElixirChargeProgressPerSecond => elixir,
+                    CalcAffixStatRow.ManaDamagePriority => manaPriority,
+                    CalcAffixStatRow.DominancePerSecond => dominance,
+                    CalcAffixStatRow.EnhancedSkillChance => enhanced,
+                    CalcAffixStatRow.UltimateSkillCooldownRecoverySpeed => ultimateCd,
+                    CalcAffixStatRow.UltimateSkillDamage or CalcAffixStatRow.UltimateSkillAilmentDamage => ultimateDamage,
+                    CalcAffixStatRow.DeflectionCap => deflectionCap,
+                    CalcAffixStatRow.FortitudeCap => fortitudeCap,
+                    CalcAffixStatRow.DamageBuffer => damageBuffer,
+                    CalcAffixStatRow.AvoidDamageChance => avoidDamage,
+                    CalcAffixStatRow.CritDamageReduction => critDamageReduction,
+                    CalcAffixStatRow.MarkEffect => markEffect,
+                    CalcAffixStatRow.ElixirSkillEffect => elixirEffect,
+                    CalcAffixStatRow.ProjectileSplitCount => projectileSplit,
+                    CalcAffixStatRow.CoreSpellExtraCastChance => coreSpellExtraCast,
+                    CalcAffixStatRow.GuideLayerUpper => guideUpper,
+                    CalcAffixStatRow.GuideLayerLower => guideLower,
+                    CalcAffixStatRow.DamageTransferToSummon => damageTransfer,
+                    CalcAffixStatRow.ChargePointCap => chargePointCap,
+                    CalcAffixStatRow.GroundChargeStackCap => groundChargeStackCap,
+                    CalcAffixStatRow.RayCount => rayCount,
+                    _ => null,
+                };
+                target?.AddRange(contribs);
+            }
+        }
+
         return new Dictionary<CalcAffixStatRow, StatAffixResult>
         {
             [CalcAffixStatRow.KnockbackDistance] = BuildPercentRow(CalcAffixStatRow.KnockbackDistance, "击退距离", knockback,
@@ -549,7 +593,16 @@ public static class AdditionalStatCalculator
                 "当前词缀列表中暂无「魔灵终极技能异常伤害」词缀。"),
             [CalcAffixStatRow.DeflectionCap] = BuildDeflectionCapRow(deflectionCap),
             [CalcAffixStatRow.FortitudeCap] = BuildFortitudeCapRow(fortitudeCap),
-            [CalcAffixStatRow.GroundChargeStackCap] = BuildGroundChargeStackCapRow(groundChargeStackCap, skillGroundChargeStackCap),
+            [CalcAffixStatRow.GroundChargeStackCap] = BuildGroundChargeStackCapRow(
+                selenaExtraGroundChargeStackCap > 0
+                    ? new List<StatAffixContribution>(groundChargeStackCap)
+                    {
+                        new("角色", $"英雄特性 · 赛琳娜 · 与深海共舞", "与深海共舞", "绝音断骨 / 层染的裙裾", "Lv.5", "地面蓄能层数上限",
+                            $"+{selenaExtraGroundChargeStackCap.ToString("0.##", CultureInfo.InvariantCulture)} 地面蓄能层数上限（绝音断骨 +1 与层染的裙裾法术迸发上限转移）",
+                            StatAffixContributionKind.Flat, selenaExtraGroundChargeStackCap, 1, "与深海共舞")
+                    }
+                    : groundChargeStackCap,
+                skillGroundChargeStackCap),
             [CalcAffixStatRow.RayCount] = BuildRayCountRow(rayBaseCount, rayBonusBlocked, rayCount),
             [CalcAffixStatRow.DamageBuffer] = BuildSimpleSumRow(CalcAffixStatRow.DamageBuffer, "受伤缓冲", damageBuffer,
                 "公式：受伤缓冲 = Σ「+N% 受伤缓冲」百分比合计（区间取上限、天赋按投入点数放大）；排除「敌人 +N% 受伤缓冲」与最近条件词缀。",

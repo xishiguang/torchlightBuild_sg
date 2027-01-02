@@ -706,6 +706,26 @@ public static class SummonDamageCalculator
             }
         }
 
+        // 冰焰特性：召唤物通用额外伤害（欢愉之焰·狱火沉沦）与按召唤物伤害类型匹配的元素额外伤害（冰结之心·你和召唤物额外 +X% 冰冷伤害）。
+        if (traitEffects?.Gemma is { } gemma)
+        {
+            foreach (StatAffixContribution c in gemma.SummonExtraDamageContributions)
+            {
+                if (Math.Abs(c.TotalValue) <= 1e-9) continue;
+                damageExtraFactor *= Math.Max(0, 1 + c.TotalValue / 100.0);
+                extraDamageContribs.Add(c);
+            }
+            for (int e = 0; e < BasicFlatElements.Count; e++)
+            {
+                double elementFactor = gemma.SummonElementExtraFactor(e);
+                if (Math.Abs(elementFactor - 1.0) <= 1e-9) continue;
+                bool matchesType = def.DamageTypes.Any(t => BasicFlatElements.FromLabel(t) == e);
+                if (!matchesType) continue;
+                damageExtraFactor *= elementFactor;
+                foreach (StatAffixContribution c in gemma.SummonElementExtra[e]) extraDamageContribs.Add(c);
+            }
+        }
+
         double dpsPerMinion = baseFlat * (skillMultiplier / 100.0) * speed * damageFactor * damageExtraFactor * critExpectation * summonDoubleFactor;
         double dps = dpsPerMinion * count * Math.Max(0, monsterTakenFactor);
 

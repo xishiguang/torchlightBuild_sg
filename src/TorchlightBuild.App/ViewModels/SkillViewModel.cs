@@ -125,7 +125,7 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
     public IReadOnlyList<SkillSlotRowViewModel> PassiveSkillRows { get; }
 
     private SkillSlotRowViewModel Row(bool isPassive, int rowIndex, params SkillNodeState[] nodes)
-        => new(isPassive, rowIndex, nodes, OnPickSkill, OnPickSupport, OnMainSkillLevelChanged, OnSupportLevelChanged);
+        => new(isPassive, rowIndex, nodes, OnPickSkill, OnPickSupport, OnMainSkillLevelChanged, OnSupportLevelChanged, OnSupportTierChanged);
 
     private void OnMainSkillLevelChanged(SkillSlotRowViewModel row, int level)
     {
@@ -141,6 +141,15 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
         if (node.SupportSkill is not null)
         {
             Loadout.SetSupportLevel(node.Row.IsPassive, node.Row.RowIndex, node.Column, level);
+            _state.NotifySkillsChanged();
+        }
+    }
+
+    private void OnSupportTierChanged(SkillNodeViewModel node, int tier)
+    {
+        if (node.SupportSkill is not null)
+        {
+            Loadout.SetSupportTier(node.Row.IsPassive, node.Row.RowIndex, node.Column, tier);
             _state.NotifySkillsChanged();
         }
     }
@@ -162,7 +171,7 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
         _ => "选择辅助技能",
     };
 
-    /// <summary>弹窗提示文案：选择辅助技能时提示同组不可重复，并说明当前主技能的标签筛选。</summary>
+    /// <summary>弹窗提示文案：选择辅助技能时提示同组不可重复、专属辅助槽位限制与当前主技能的标签筛选。</summary>
     public string PickerHintText
     {
         get
@@ -172,9 +181,15 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
                 return string.Empty;
             }
 
+            string slotHint = _pickerTargetNode?.Column switch
+            {
+                SkillSupportRules.MagnificentSupportSlotIndex => "第 3 辅助槽：华贵专属辅助仅限此槽",
+                SkillSupportRules.NobleSupportSlotIndex => "第 5 辅助槽：崇高专属辅助仅限此槽",
+                _ => "华贵专属辅助仅限第 3 槽、崇高专属辅助仅限第 5 槽",
+            };
             return _pickerRow?.Skill is { } skill
-                ? $"已按当前{(_pickerRow.IsPassive ? "被动" : "主动")}技能「{skill.Name}」筛选可用辅助技能"
-                : "选择主技能后仅显示可用辅助技能";
+                ? $"已按当前{(_pickerRow.IsPassive ? "被动" : "主动")}技能「{skill.Name}」筛选可用辅助技能；{slotHint}"
+                : $"选择主技能后仅显示可用辅助技能；{slotHint}";
         }
     }
 
@@ -415,11 +430,19 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
         }
 
         _pickerItems = candidates
-            .Select(skill => new SkillPickerItemViewModel(
-                skill,
-                skill.Id == currentId,
-                OnPickerItemSelected,
-                supportMode && Loadout.IsSupportInRow(row!.IsPassive, row.RowIndex, skill.Id, targetNode!.Column)))
+            .Select(skill =>
+            {
+                bool duplicate = supportMode && Loadout.IsSupportInRow(row!.IsPassive, row.RowIndex, skill.Id, targetNode!.Column);
+                int? requiredSlot = SkillSupportRules.RequiredSlotNumber(skill);
+                int slotNum = requiredSlot ?? 0;
+                bool wrongSlot = supportMode && requiredSlot is not null && slotNum != targetNode!.Column + 1;
+                bool unavailable = duplicate || wrongSlot;
+                string? badge = wrongSlot ? $"仅限第 {slotNum} 槽" : null;
+                string? reason = wrongSlot
+                    ? $"专属辅助技能「{skill.Name}」仅限装备在第 {slotNum} 个辅助技能槽位，当前为第 {targetNode!.Column + 1} 个"
+                    : null;
+                return new SkillPickerItemViewModel(skill, skill.Id == currentId, OnPickerItemSelected, unavailable, badge, reason);
+            })
             .ToList();
         PickerTags = SkillSearch.NativeTagCounts(candidates)
             .Select(tagCount => new SkillPickerTagViewModel(tagCount, OnPickerTagSelectionChanged))
@@ -487,9 +510,13 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
     /// <summary>
     /// 选择辅助技能时的实际落点：从被点击槽位向左看（能耗相同或更低），有空的辅助槽时取最左侧的空槽；
     /// 左侧（含自身）无空槽时才落到被点击的槽位本身。
+    /// 例外：点击第 3 / 5 专属辅助槽（或该槽当前装有专属辅助）时直接落在该槽，便于装配华贵 / 崇高专属辅助。
     /// </summary>
     private static SkillNodeViewModel ResolveSupportTargetNode(SkillSlotRowViewModel row, SkillNodeViewModel clicked)
-        => row.Nodes.Take(clicked.Column + 1).FirstOrDefault(n => n.SupportSkill is null) ?? clicked;
+        => SkillSupportRules.IsExclusiveSupportSlot(clicked.Column)
+            || (clicked.SupportSkill is { } current && SkillSupportRules.RequiredSlotIndex(current) is not null)
+            ? clicked
+            : row.Nodes.Take(clicked.Column + 1).FirstOrDefault(n => n.SupportSkill is null) ?? clicked;
 
     private void OnPickerItemSelected(SkillPickerItemViewModel item)
     {
@@ -537,6 +564,7 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
             if (support is not null)
             {
                 node.SetSkillLevelSilent(Loadout.GetSupportLevel(row.IsPassive, row.RowIndex, node.Column));
+                node.SetSupportTierSilent(Loadout.GetSupportTier(row.IsPassive, row.RowIndex, node.Column));
             }
         }
     }
@@ -590,6 +618,7 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
                 if (support is not null)
                 {
                     node.SetSkillLevelSilent(Loadout.GetSupportLevel(row.IsPassive, row.RowIndex, node.Column));
+                    node.SetSupportTierSilent(Loadout.GetSupportTier(row.IsPassive, row.RowIndex, node.Column));
                 }
             }
         }

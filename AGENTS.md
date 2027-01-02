@@ -417,3 +417,113 @@ dotnet run --project src/TorchlightBuild.App
 - **App `CalculatorViewModel`**：`DetailStatKind.ComboFinisherAmp` + `LinkedCalcRowMap`；新增 `comboGroup`（「连携」：连携点 + 连携终结技增幅，排在 `tangleGroup` 之后、`deteriorationGroup` 之前，`SetMenu(CalculatorMenu.Combo)`）；「连携点」由「其他」移入（其他恢复 11 行）。
 - **测试**：`SkillModeTests` 连携 Lv20 倍率表更新（碎月弧光斩 4.9333 / 4.80；流焰炎蛇引 1.20 / 1.60；疾风裂地斩 4.884 / 6.512；分身灵爆斩 3.7904 / 3.2512）并新增 `ComboSkillMode_ComboPointsScaleExtraHitsClonesAndFinisherAmp`（+1 连携点 → 4 点 → 碎月终结 11.0、分身 4 个 6.1468）与 `ComboFinisherAmp_AffixSupportAndInnate_FoldIntoFinisherDamage`（词缀 80% → 行 110%；调息 Lv.20 → 连携点 4、行 43%、终结段 ×2.72）；`CalculatorMenuVisibilityTests` `DocOrder` 插入 `Combo` 并新增显隐与顺序测试。全量 **1705 项**通过（0 失败），构建 0 警告 0 错误。
 - **文档**：`docs/计算页设计.md`（22 菜单 / 174 行、菜单显示条件表新增第 10 行、第三节新增「10. 连携（2 行）」并顺延后续编号、「其他」恢复 11 行、变更记录追加）；`docs/agents/mechanics.md` 第 68 节连携倍率口径更新并新增第 83 节；`docs/功能现状.md` / `docs/当前进度.md` 同步。
+
+
+## 38. 2027-01-01 普通辅助技能（155 个）全量实现
+
+- **口径**：按 `docs/未实现技能库.MD`「普通辅助技能（155）」逐行实现。数值行按当前主技能有效辅助视图折算进计算页；条件行按上下文（配置勾选、祝福 / 战意 / 迷踪层数、最大魔力、移动 / 静止、附近敌人、异常状态、法术迸发 / 连携模式、统御值 / 召唤物数量等）取满层或常驻；纯展示 / 兼容说明与无对应计算行的行登记为 `SupportMechanicNote`（不产生数值，与主动技能 `MechanicNote` 同口径）。
+- **Core**：
+  - 新增 `Calculation/SupportSkillEffectParser.cs`（`SupportEffectContext` / `SupportEffectAccumulator` / `SupportConversionEntry` / `SupportMechanicNote` / `SupportSkillEffectParser`），解析 155 个普通辅助技能全部 468 行描述：附加基础点伤（区间取均值）、输出转化与「附加 N% A 伤害的 B 伤害」、条件额外伤害族、技能范围 / 暴击值 / 冷却回复 / 持续时间 / 投射物速度 / 穿透 / 弹射 / 分裂 / 射线条数 / 异常几率与持续额外伤害 / 加剧 / 召唤物与哨卫 / 增益 / 光环 / 灵药 / 引导层数 / 地面蓄能 / 连携点等。
+  - `SupportDamageResolver` 扩展 `SupportDamageResult`（`RowContributions` / `AddedFlatDamage` / `AddedFlatContributions` / `Conversions` / `AilmentChanceContributions` / `MechanicNotes`），全部描述行均归类为数值折算或机制说明；新增 `context` 入参，召唤物归属行不再误入当前主技能通用额外伤害乘区。
+  - `CalculatorComputation` 构建 `SupportEffectContext` 并按行归属分流：非专项行 → `AffixStatCalculator.Calculate` 合成贡献；专项行 → `AdditionalStatCalculator.Calculate` / `DotDamageCalculator.Calculate`；附加点伤与转化 → `BasicFlatDamageCalculator.Calculate`；异常几率 → `DotDamageCalculator.ResolveAilmentChances`；持续额外伤害明细并入「持续伤害秒伤」行；增益模式剔除 `BuffCalculationCalculator` 已负责的充能 / 持续时间 / 冷却回复 / 回复效果行避免重复计入。
+  - `AffixStatCalculator.CalcExtraOnlyRow` 支持 `additional`，辅助「额外」速度同时进入「额外施法速度加成」行；`DotDamageCalculator` 合并辅助异常持续时间与地面蓄能回复速度贡献。
+- **文档**：`tools/gen_unimplemented_skills_md.py` 新增 `NORMAL_SUPPORT_IMPLEMENTED`（155 技能逐行登记）并重生成 `docs/未实现技能库.MD`（已实现 214 主动 + 155 普通辅助 = 369 / 766）；新增 `tests/TorchlightBuild.Core.Tests/NormalSupportSkillTests.cs` 7 项（含 155 技能全行归类校验）；全量 **1712 项**测试通过，Debug / Release 构建 0 警告 0 错误。
+
+
+## 39. 2027-01-01 华贵 / 崇高专属辅助技能槽位限制
+
+- **规则**：华贵专属辅助（148 个）仅限装备在与同名主动 / 被动技能相连的第 3 个辅助技能槽（索引 2）；崇高专属辅助（165 个）仅限第 5 个辅助技能槽（索引 4）。普通辅助不受槽位限制；已由词缀授予的专属辅助不占技能页槽位，仍按有效辅助视图生效。
+- **Core**：`SkillSupportRules` 新增 `MagnificentSupportSlotIndex = 2` / `NobleSupportSlotIndex = 4`、`RequiredSlotIndex` / `RequiredSlotNumber` / `IsExclusiveSupportSlot` / `CanEquipInSlot`；`SkillLoadout.SetSupport` 与 `PruneIncompatibleSupports` 改用 `CanEquipInSlot`；`BuildDataTransfer` 导入槽位不符的专属辅助时跳过并给出警告（不再抛异常）。
+- **App 技能页**：`SkillViewModel.ResolveSupportTargetNode` 点击第 3 / 5 专属槽（或该槽已装专属辅助）时直接落在该槽，不再按「左侧低耗能空槽优先」跳转；`OpenPicker` 保留当前主技能的全部兼容辅助卡片，槽位不符的专属辅助置灰并标注「仅限第 3 / 槽」「仅限第 5 槽」及原因提示；`PickerHintText` 与 `SkillNodeViewModel.ToolTipText` 同步说明华贵 / 崇高槽位限制；`SkillPickerItemViewModel` 支持自定义不可选角标与原因。
+- **验证**：`SkillSupportRulesTests` 新增 3 项（148 华贵 / 165 崇高全量槽位要求、主动与被动行装配与切换清理）、`BuildDataTransferTests` 新增 1 项（非法槽位导入跳过并警告）；离屏 WPF 冒烟 `tools/.cache/slot_smoke` 10 项断言通过；全量 **1716 项**测试通过，Debug / Release 0 警告 0 错误。
+
+
+## 40. 2027-01-01 药香师·甘草前调复核登记
+
+- **复核结论**：`Licorice_Note` 特性数值与面板此前已实现，本次复核通过并完成登记，`HeroImplementation.ImplementedHeroIds` 由 8 个增至 **9 个**（英雄选择弹窗徽标由「未实现」变为「已完成」）。
+- **已实现范围**：基础特性「甘草前调」（需技能页第 2 主动技能栏配置「灵药」标签技能才生效）、伤害药材（锐叶草 / 双棘花 / 弥散孢子）与防御药材（韧苔 / 幽灵花蕊 / 变色藤）三选一互斥、灵药技能效果加成（人造月亮 Lv.5 +12%、野心家香氛常驻、不凋花蜜露按最大生命 / 魔力加成折算、手动补充）、45 级辛味通窍盐功能药材与预备说明、60 级长生不老药 / 野心家香氛互斥、75 级复调甘草酊特殊药材（妖精的眼泪 / 雷龙的鳞片 / 石像鬼的犄角，不受灵药技能效果影响）；数值经 `SageTraitCalculator.BuildContributions` 并入 `HeroTraitEffectBuilder`（核心输出 / 额外伤害 / 通用减伤）与 `RecoveryCalculator`（灵药技能效果系数）；计算页药香师面板见 `SageTraitPanelViewModel`。
+- **本次补齐**：`BuildDataTransfer` 新增 `SageTraitsSnapshot`（四类药材选择、额外灵药技能效果、最大魔力提高、召唤物 / 临时资源 / 最大护盾），导出与导入往返（旧模板缺失时保持当前药材配置）；`ApplySageTraitsSnapshot` 夹取非负值并 `NotifySageTraitsChanged()`。
+- **测试与验证**：`SageTraitCalculationTests` 新增 BD 药材往返与实现状态登记用例；`HeroImplementationTests` 更新为 9 个已实现 / 19 个未实现；离屏 WPF 冒烟 `tools/.cache/sage_smoke` 7 项断言通过（徽标「已完成」、面板显示与状态文案、药材选择写回）；全量测试通过，Debug / Release 0 警告 0 错误。
+- **遗留口径**：双棘花（收割双次概率）、幽灵花蕊（优先抵扣魔力）、变色藤（物理转元素）、辛味通窍盐（随机预备技能）、石像鬼的犄角（格挡几率）为机制型效果，仅在面板展示、不折算进静态属性行；`ExtraElixirEffectBonusPercent` 的手动补充与灵药技能效果加成为加算。
+
+
+## 41. 2027-01-01 冰焰·吉玛三系特性（欢愉之焰 / 冰结之心 / 冰火融合）
+
+- **口径**：条件类增益按常驻 / 满层折算；冰火暴走按持续时间 / 冷却（含冷却回复速度）折算期望覆盖率；炼狱按常驻（跟随玩家、自动释放）并按满持续时间叠满狱火沉沦；凝冰按冰结值超过 120 的部分每点 +0.35% 受到冰冷伤害（至多 +28%，每点数值与上限同乘凝冰效果）；机制说明类行（脉冲范围 / 额外释放脉冲 / 炼狱充能 / 额外诅咒 / 防御向转化 / 周围敌人减伤 / 击败回复）仅展示不产生数值。
+- **Core**：
+  - 新增 `Heroes/GemmaTraitCalculator.cs`（`GemmaTraitEffects` / `GemmaConversion` / `GemmaAddedPercentDamage` / `GemmaTraitCalculator`）：三系特性 `BuildEffects` 与数值表；`ResolveCondensedFrostColdTakenPercent` 供凝冰折算。
+  - `HeroTraitSnapshot` 新增 `IsFlameOfPleasure` / `IsFrostbittenHeart` / `IsIceFireFusion` 与 `EnemyControlAilmentCurseCount`（配置勾选状态 + 已装配诅咒技能种类数，供「第一片畸雪飘落时」折算冰结值）。
+  - `HeroTraitEffects` 新增 `Gemma` 属性（由 `HeroTraitEffectBuilder.Build` 构建）；通用额外伤害（狱火沉沦 / 淘汰增伤）与移速并入既有字段；`AffixStatCalculator.MergeTraitContributions` 将冰焰元素额外伤害 / 冰结效果 / 持续减伤贡献并入对应行；`CalcFrostbiteValueRow` 支持冰焰冰结值加成与上限突破；`FrostbiteEffect` 行接受合成贡献。
+  - `DpsCalculator` 按元素应用 `GemmaTraitEffects.PlayerElementExtra` 额外乘区、敌人通用 / 元素承伤（炼狱 / 裙下之臣 / 极乐狂宴炽热诅咒 / 霜染舞步）与寒夜凝冰（冰结值超 120）；`DotDamageCalculator` 应用敌人通用承伤、甜痛凋零几率 / 附加基础凋零伤害；`SummonDamageCalculator` 应用召唤物元素额外（冰结之心）与召唤物额外伤害（狱火沉沦）；`CalculatorComputation` 在召唤物承伤中叠加敌人通用 / 元素承伤与凝冰。
+  - `BasicFlatDamageCalculator` 应用 `GemmaTraitEffects.Conversions`（焚冰继火 99% 冰→火、甜痛 99% 火→腐蚀）与 `AddedPercentDamages`（刺骨灼心 附加冰冷伤害 N% 的火焰伤害）；`MonsterMitigationCalculator` 应用元素穿透（躁动冰火按覆盖率加权、苦寒浸染冰冷抗性降低）与焚冰继火被冰结敌人火焰抗性固定；`ResistanceCalculator` 应用冰火相拥 +10% 火焰 / 冰冷抗性；`RecoveryCalculator` 应用冰火辉映期望每秒生命 / 魔力回复。
+  - `CalculatorComputation` 对冰火融合追忆复苏「三窍的心相」为核心主动技能追加 40 级元素冲击授予辅助（不占槽）。
+- **登记**：`HeroImplementation.ImplementedHeroIds` 加入 `Flame_of_Pleasure` / `Frostbitten_Heart` / `Ice-Fire_Fusion`（9 → 12 / 28）；`HeroImplementationTests` 同步 12 已实现 / 16 未实现。
+- **测试与验证**：新增 `tests/TorchlightBuild.Core.Tests/GemmaTraitTests.cs` 13 项（三系数值、覆盖率、凝冰、穿透、抗性固定、转化、追忆复苏、端到端 DPS 比值）；全量 **1730 项**测试通过，Debug / Release 构建 0 警告 0 错误。
+
+
+## 42. 2027-01-01 神谕者·希雅剩余两系特性（众神之化身 / 渎神）
+
+- **新增配置项**：`BuildState.IsInsideDivineRealm`（是否在神域范围内，默认 true）与 `BuildState.EnemyMissingLifePercent`（目标已损生命 0~99，默认 0）；`HeroTraitSnapshot` 捕获 `IsInsideDivineRealm` / `EnemyMissingLifePercent` / `IsLifeNotFull` / `NearbyEnemyCount`；`BuildDataTransfer` 配置快照新增对应可空字段；`ConfigViewModel` / `ConfigView.xaml` 在「条件」区块新增「在神域范围内（众神之化身）」勾选与「目标已损生命%」输入。
+- **Core**：
+  - 新增 `Heroes/OracleTraitCalculator.cs`（`OracleTraitEffects` / `OracleTraitCalculator`）：众神之化身（神域每层祝福增伤 / 人造月亮 / 神权稳固 / 神性空灵 / 神力流转 / 神域威能 / 化身降身 / 圣者神行 / 迈过神域之槛）与渎神（亵渎层数上限与每层 +15% 腐蚀承伤叠乘 / 污秽洗礼 / 玷辱孤臣与弃子 / 群贤蒙垢 / 堕落之始与如山罪愆 / 亵渎已极 / 倒置神龛）。
+  - `HeroTraitEffects` 新增 `Oracle` 属性与 `AttackAndCastSpeedPercent`（同时作用于攻击速度与施法速度行）；`HeroTraitEffectBuilder.AdjustBlessingCaps` 新增众神之化身祝福上限转移（神域内灵动增减作用于坚韧、神域外坚韧作用于灵动、迈过神域之槛神域外 +1 全部上限）与渎神祝福上限转为降低（基础 4 − 加成，下限 0）。
+  - `DpsCalculator` 应用神谕者按元素额外伤害（渎神腐蚀增伤）与敌人额外受到腐蚀伤害（亵渎 / 弃子 / 亵渎已极）；`DotDamageCalculator` 对腐蚀持续池应用同一额外乘区与承伤；`MonsterMitigationCalculator` 应用如山罪愆腐蚀穿透 +20；`ResistanceCalculator` 应用玷辱孤臣腐蚀抗性与上限；`ImmunityCalculator` 应用迈过神域之槛神域内完全免疫控制类状态与诅咒；`CalculatorComputation` 召唤物承伤叠加渎神腐蚀承伤；`AffixStatCalculator.MergeTraitContributions` 将神谕者贡献并入额外伤害加成行与攻速 / 施法速度行。
+- **登记**：`HeroImplementation.ImplementedHeroIds` 加入 `Incarnation_of_the_Gods` / `Blasphemer`（12 → 14 / 28）；`HeroImplementationTests` 同步 14 已实现 / 14 未实现。
+- **测试与验证**：新增 `tests/TorchlightBuild.Core.Tests/OracleTraitTests.cs` 12 项（神域增伤与端到端 DPS 比值、祝福上限转移与追忆复苏、神权稳固 / 神性空灵阈值、神力流转 / 神域威能 / 圣者神行、神域内免疫；渎神亵渎层数与腐蚀乘区、祝福上限降低、玷辱孤臣 / 弃子 / 群贤蒙垢、堕落之始 / 亵渎已极、倒置神龛）；全量 **1742 项**测试通过，Debug / Release 构建 0 警告 0 错误。
+
+
+## 43. 2027-01-01 时空见证者·尤加「最终之人」完整实现与登记
+
+- **既有基础**：`HomingFrostBolt` 已实现追迹冰矢 + 发条核心 / 静滞天穹 / 诸我之我分支（1320011 / 1320012 / 1320013 / 1320021）。
+- **本次补齐**：
+  - 新增 `Heroes/UltimateOneTraitCalculator.cs`（`UltimateOneTraitEffects` / `UltimateOneTraitCalculator`）：1320012 +7%~28% 冷却回复速度、1320013 +7%~28% 技能效果持续时间、1320025 -30% 移动速度与诸我之我期间 +7%~27% 发条核心伤害、1320024 时间尺度系数（每 +2% 冷却回复速度效果 +5%~8%，上限 100%~160%）；1320022 / 1320023 / 1320031 / 1320032 / 追忆复苏「+1 全宇宙尤加存在上限」登记为明细说明（0 值）。
+  - `HeroTraitEffects` 新增 `UltimateOne` / `CooldownRecoverySpeedPercent` / `IsUltimateOneBaseLv5`；`HeroTraitEffectBuilder.Build` 注入冷却回复速度、技能效果持续时间与移动速度行；`AffixStatCalculator.MergeTraitContributions` 将 1320012 冷却回复贡献并入 `CooldownRecoverySpeed` 行（该行原仅取 taggedCooldown，已与合成贡献合并）与明细说明并入额外伤害加成行。
+  - `HomingFrostBolt`：`FrostBoltConditions.SentryCapDelta`；基础 Lv5 人造月亮每 +1 哨卫上限额外 +20% 发条核心伤害（不受 36%~48% 上限限制）；1320024 使诸我之我冷却回复速度改为延长冷却（`1 / (1 + CDR)`）、持续时间延长按 200% 作用、每 +2% 冷却回复速度提高其效果（上限 100%~160%，作用于 FrostBonus）；1320025 按诸我之我覆盖率乘入发条核心伤害。
+  - `TangleResolver.Resolve(list, traitEffects)` 新增重载：最终之人基础 Lv5 人造月亮「每拥有 +1 哨卫数量上限，+1 纠缠数量上限」按 `ComputeSentryCapDelta(list)` 计入纠缠上限；`AffixStatCalculator` / `CalculatorComputation` 传入 `traitEffects`。
+  - `CalculatorComputation`：最终之人下非核心技能（主动第 1 行以外 / 被动）强制法术模式回普通且不视为纠缠技能（无法纠缠化或激活法术迸发）；发条核心计算传入哨卫上限增量。
+  - 追忆复苏「+1 全宇宙尤加存在上限」（500204800）：`HeroTraitSelection` 新增 `extraTraitSlot` 开关、`_selectedOrder` 选择顺序、`IsExtraSlotTrait`；`PointsTotal` 树状特性额外 +1（可支配第 4 个特性）；`BuildState.IsUniversalYugaExtraSlotEnabled` 判定；`BuildState.TraitRankFor` 第 4 个选中特性直接返回满级；`BuildDataTransfer` / `CharacterViewModel` 在构造与追忆变化时同步该开关。
+- **登记**：`HeroImplementation.ImplementedHeroIds` 加入 `The_Ultimate_One`（14 → 15 / 28）；`HeroImplementationTests` 同步 15 已实现 / 13 未实现。
+- **测试与验证**：新增 `tests/TorchlightBuild.Core.Tests/UltimateOneTraitTests.cs` 9 项（1320012/1320013/1320025 属性行、基础 Lv5 哨卫上限转纠缠与发条核心伤害、1320024 时间尺度与覆盖率、1320025 发条核心增伤、1320011/1320021 召还伤害与次数、非核心技能禁止纠缠化/迸发、追忆复苏第 4 特性点与满级、其余节点机制说明）；全量 **1751 项**测试通过，Debug / Release 构建 0 警告 0 错误。
+
+
+## 44. 2027-01-01 猫眼·艾瑞卡两系特性（电光猫影 / 寻仇之刺）完整实现与登记
+
+- **新增 `Heroes/EricaTraitCalculator.cs`**（`EricaTraitEffects` / `EricaTraitCalculator`）：
+  - 电光猫影（710001 ~ 710032）：电光层数满层 = 3 + 710011 上限增量（3~7）；710032 蓄电方程按持续触发叠满 10 层麻痹；基础 +18%~68%、710012 +20%~40%、710032 10 层 × 3%~5% 麻痹效果进入「麻痹效果」行；710021 野性电光每 +1% 移动速度 +0.4% 麻痹效果（上限 80%~120%）在属性行结算后按「移动速度」行总加成注入；基础 Lv5 人造月亮 +15% 移速、710011 每层 +3%~7% 移速、710031 猫驰电掣 10 层满层 +20% 移速与额外 +10%~30% 伤害；猫猫灵影范围、麻痹持续时间翻倍、追忆复苏「猫尾充电中」登记机制说明。
+  - 寻仇之刺（720001 ~ 720032）：以「寻仇触发核心近战攻击技能」为常驻口径；基础 +5%~25% + 人造月亮 +10% 攻击伤害乘凌厉效果倍率（720022 +99%、720032 每灵动祝福 +40% 上限 6~10 层）；720011 双持 +10%~30% 攻击伤害；720021 拥有迅捷时寻仇 +5%~20% 攻击速度；720022 无尽寻仇期间对劲敌额外 +30%~90% 伤害；720031 双持同类型 +150 攻击暴击值 / 不同类型暴击 +20% 攻击伤害；近身受伤、触发 / 溢出暴击、手动核心 -80% 伤害、追忆复苏「复仇夜凶灵」登记机制说明。
+- **接入**：`HeroTraitEffects` 新增 `Erica` / `ParalysisEffectContributions` 并注入麻痹效果、移动速度、攻击伤害、攻击速度、攻击暴击值与额外伤害行；`HeroTraitSnapshot` 新增 `IsLightningShadow` / `IsVendettasSting` 与双持武器（同类型 / 不同类型）、「角色状态·迅捷」配置捕获；`AffixStatCalculator` 的 `ParalysisEffect` 行接收合成贡献与野性电光换算，`ResolveExtraParalysisStacks` 叠加电光层数对应的额外麻痹层数。
+- **登记**：`HeroImplementation.ImplementedHeroIds` 加入 `Lightning_Shadow` / `Vendettas_Sting`（15 → 17 / 28）；`HeroImplementationTests` 同步 17 已实现 / 11 未实现。
+- **测试与验证**：新增 `tests/TorchlightBuild.Core.Tests/EricaTraitTests.cs` 9 项；全量 **1760 项**测试通过，Debug / Release 构建 0 警告 0 错误。
+
+
+## 45. 2027-01-01 时空见证者·尤加「时空幻象」完整实现与登记
+
+- **新增 `Heroes/SpacetimeIllusionTraitCalculator.cs`**：
+  - `SpacetimeIllusionResult`：幻象数量、每幻象施法频率 / 是否使用核心技能频率、本体频率因子（1300031 为 0）、幻象伤害倍率、基础法术伤害倍率；`EquivalentFrequency(playerFrequency)` 返回计入幻象伤害倍率后的等效施法频率。
+  - `SpacetimeIllusionTraitEffects`：人造月亮 +15% 冷却回复速度、1300031 -30% 移动速度、1300032 满层额外 +50%~100% 通用额外伤害，以及全部节点 / 两条专属追忆复苏的 0 值机制说明。
+  - `Resolve(snapshot, normalCdrPercent, extraCdrPercent, totalCastSpeedBonusPercent)`：1300011 施法频率 = 1 + 60% + floor((普通冷却回复 + 2 × 额外冷却回复) ÷ 5) × 5%~13%；1300021 施法速度加成 50%~70%（上限 300%）转幻象伤害；1300022 每 +4% 施法频率 +1%~1.6% 幻象伤害且改用核心技能频率；1300031 +1 幻象上限（共 2 个）与幻象伤害 -5%/-1%/+3%/+7%/+11%。
+- **接入**：`HeroTraitEffects` 新增 `Illusion`；`DpsCalculator` 新增可选 `illusion` 参数，总 DPS = 每次击中伤害 ×（本体频率因子 × 本体频率 + 幻象等效频率），并对法术技能乘基础额外 +5%~20% 法术伤害；`CalculatorComputation` 从「冷却回复速度」行（`FlatTotal` 普通 + `ExtraFactor` 额外）与「施法速度加成 / 额外施法速度加成」行折算后传入。
+- **修正**：同步移除 `EricaTraitCalculator` / `SpacetimeIllusionTraitCalculator` 中数值贡献重复写入说明列表导致的额外伤害行重复计入。
+- **登记**：`HeroImplementation.ImplementedHeroIds` 加入 `Spacetime_Illusion`（17 → 18 / 28）；`HeroImplementationTests` 同步 18 已实现 / 10 未实现。
+- **测试与验证**：新增 `tests/TorchlightBuild.Core.Tests/SpacetimeIllusionTraitTests.cs` 7 项；全量 **1767 项**测试通过，Debug / Release 构建 0 警告 0 错误。
+
+
+## 46. 2027-01-01 汐语·赛琳娜两系特性（与海潮同歌 / 与深海共舞）完整实现与登记
+
+- **新增 `Heroes/SelenaTraitCalculator.cs`**（`SelenaTideResult` / `SelenaTraitEffects` / `SelenaTraitCalculator`）：
+  - 与海潮同歌：高歌 / 吟游状态由配置项「高歌状态」控制；海潮效果倍率汇总高歌 +80%、1700011 技能范围净增益、1700021 引导层数上限/下限 × 16%~24%（最多 5 次）、1700031 高歌持续 2 秒 ×2 档 35%~75%、1700032 吟游 +60%~100%；玩家接触海潮 +15% × 倍率与 1700022 满 15 层 × 1%~2.2% × 倍率；海潮上敌人承伤（基础 +5%~20% + 1700012 +10%~22%）× 倍率；高歌 -20% 攻击和施法速度 / -20% 移动速度；追忆复苏「海潮永不息」视为高歌且取消高歌移速惩罚。
+  - 与深海共舞：基础 Lv1~5 地面技能伤害 -20%~+1%、Lv5 人造月亮 32%（通用特性文本解析已覆盖）；1710011 赤潮 +35%~75% 与 1710031 诅咒 +10%~30% 敌人承伤；1710012 +50%~150% 地面蓄能回复速度与法术迸发上限增量转地面蓄能层数上限（最多 +2/+3）；1710021 +1 地面蓄能层数上限与 Lv2~5 +5%~20% 魔力封印补偿；1710022 按已封印生命每 3% 转额外伤害；赤影 / 舞步 / 收割 / 追忆复苏「残忍红舞鞋」登记为说明。
+- **接入**：`HeroTraitEffects` 新增 `Selena` / 地面蓄能回复与魔力封印补偿贡献；`DpsCalculator` / `DotDamageCalculator` / `CalculatorComputation` / `AdditionalStatCalculator` 接入海潮与赤潮承伤、地面技能伤害、地面蓄能回复与层数上限；`BuildState.IsHighSongStance`、`BuildDataTransfer`、`ConfigViewModel`、`ConfigView.xaml` 新增「高歌状态（与海潮同歌）」勾选与 BD 往返。
+- **同步修正**：`AffixStatCalculator` 的「魔力封印补偿」行接收合成贡献（与麻痹效果行同口径）。
+- **登记**：`HeroImplementation.ImplementedHeroIds` 加入 `Sing_with_the_Tide` / `Dance_of_the_Deep`（18 → 20 / 28）；`HeroImplementationTests` 同步 20 已实现 / 8 未实现。
+- **测试与验证**：新增 `tests/TorchlightBuild.Core.Tests/SelenaTraitTests.cs` 8 项；全量 **1775 项**测试通过，Debug / Release 构建 0 警告 0 错误。
+
+## 47. 2027-01-02 华贵辅助技能 Tier 档位与数值折算
+
+- **技能库 Tier 文本**：`Skill.cs` 新增 `SkillTierText`（`Tier` / `Text`）与 `TierTexts` / `HasTierTexts` / `MaxTier` / `DefaultTier` / `TierTextAt(tier)`（越界夹到最近档位）/ `EffectTextAt(level, tier)`（基础描述 + 所选档位效果文本）；`SkillDatabase` 解析 `skills.json` 的 `tierTexts`（此前 C# 侧未读取）。148 个华贵辅助均有 Tier 0 / 1 / 2 三档（Tier 0 最好）。
+- **装配与导出**：`SkillLoadout` 新增 `DefaultSupportTier = 0`、`_activeSupportTiers` / `_passiveSupportTiers`、`GetSupportTier` / `SetSupportTier`（夹到该辅助实际 Tier 范围，普通辅助恒为 0；重新放入或清空辅助时重置为 Tier 0）；`BuildDataTransfer.SkillSupportSnapshot.Tier` 随 BD 导出 / 导入（旧快照缺省 Tier 0）。
+- **计算链路**：`EffectiveSupport.Tier`、`EffectiveSupportResolver` 的 `supportTiers` 字典参数、`CalculatorComputationInput.SupportTiers`、`SupportEffectContext.GuideLayerCount`（引导层数上限行总值）接通；`CalculatorViewModel` 采集所选技能行与被动行的辅助档位；`ManaSealCalculator` / `SupportDamageResolver.ResolveAuraSupportEffect` 按档位读取 `EffectTextAt`（华贵 Tier「被辅助技能 -50% 魔力封印补偿」生效）。
+- **新增 `MagnificentSupportEffectParser`**：在 `SupportDamageResolver` 中对 Tier 效果行逐行分流——无条件额外伤害 / 冷却回复速度·贯注速度·技能范围·投射物速度行 / 召唤物伤害与生命 / 冰封敌人 / 周围只有一个敌人 / 距离衰减上限 / 移动叠乘满层 / 释放叠层 / 已损生命满上限 / 每层引导层数 / 爆炸次数满上限；无法折算的机制行只登记 `MechanicNote`（不视为已实现）。
+- **技能页 Tier 下拉**：`SkillNodeViewModel` 新增 `SupportTierOptions` / `SelectedSupportTierOption` / `SupportTier` / `HasTierOptions` / `SetSupportTierSilent`；`SkillView.xaml` 的 `SkillNodeTemplate` 在等级下拉旁增加 Tier 下拉（仅专属辅助显示）；`SkillTooltipViewModel.Create` 支持档位（标题显示 `Tier N`，正文为基础描述 + 所选档位效果）。
+- **登记**：`tools/gen_unimplemented_skills_md.py` 新增 `MAGNIFICENT_SUPPORT_IMPLEMENTED`（11 个：基础描述 + 全部 Tier 行均可数值折算）；重生成 `docs/未实现技能库.MD`（已实现 369 → **380 / 766**，华贵 0 → **11 / 148**；其余 137 个含机制行按用户口径留未实现）。
+- **测试与验证**：新增 `tests/TorchlightBuild.Core.Tests/MagnificentSupportAffixTests.cs` 10 项；全量 **1785 项**测试通过，Debug / Release 构建 0 警告 0 错误。

@@ -25,23 +25,29 @@ public enum SkillNodeState
 public sealed class SkillNodeViewModel : ObservableObject
 {
     private readonly Action<SkillNodeViewModel, int>? _onLevelChanged;
+    private readonly Action<SkillNodeViewModel, int>? _onTierChanged;
     private Skill? _support;
     private ImageBrush? _supportBrush;
     private bool _isHighlighted;
     private int _skillLevel = SkillLoadout.DefaultSkillLevel;
     private SkillLevelOptionViewModel? _selectedSkillLevelOption;
+    private int _supportTier = SkillLoadout.DefaultSupportTier;
+    private IReadOnlyList<SkillTierOptionViewModel> _supportTierOptions = Array.Empty<SkillTierOptionViewModel>();
+    private SkillTierOptionViewModel? _selectedSupportTierOption;
 
     public SkillNodeViewModel(
         SkillSlotRowViewModel row,
         int column,
         SkillNodeState baseState,
         Action<SkillNodeViewModel> onPick,
-        Action<SkillNodeViewModel, int>? onLevelChanged = null)
+        Action<SkillNodeViewModel, int>? onLevelChanged = null,
+        Action<SkillNodeViewModel, int>? onTierChanged = null)
     {
         Row = row;
         Column = column;
         BaseState = baseState;
         _onLevelChanged = onLevelChanged;
+        _onTierChanged = onTierChanged;
         SkillLevelOptions = Enumerable.Range(1, SkillRules.MaxLevel(SkillKind.Support))
             .Select(level => new SkillLevelOptionViewModel(level))
             .ToList();
@@ -101,10 +107,39 @@ public sealed class SkillNodeViewModel : ObservableObject
 
     public string SkillLevelText => $"Lv.{_skillLevel}";
 
-    /// <summary>悬浮提示内容：已选辅助技能时为该等级的属性面板，未选时为基础提示文本。</summary>
+    /// <summary>专属辅助（华贵 / 崇高）的 Tier 档位下拉选项（按 Tier 升序，Tier 0 最好）；普通辅助为空。</summary>
+    public IReadOnlyList<SkillTierOptionViewModel> SupportTierOptions => _supportTierOptions;
+
+    /// <summary>当前辅助技能是否带 Tier 档位（界面据此显示档位下拉）。</summary>
+    public bool HasTierOptions => _supportTierOptions.Count > 0;
+
+    public SkillTierOptionViewModel? SelectedSupportTierOption
+    {
+        get => _selectedSupportTierOption;
+        set
+        {
+            if (value is null || ReferenceEquals(_selectedSupportTierOption, value))
+            {
+                return;
+            }
+
+            _selectedSupportTierOption = value;
+            _supportTier = value.Tier;
+            OnPropertyChanged();
+            NotifyTierChanged();
+            _onTierChanged?.Invoke(this, _supportTier);
+        }
+    }
+
+    /// <summary>当前所选 Tier 档位（普通辅助恒为 0）。</summary>
+    public int SupportTier => _supportTier;
+
+    public string SupportTierText => $"Tier {_supportTier}";
+
+    /// <summary>悬浮提示内容：已选辅助技能时为该等级 / 档位的属性面板，未选时为基础提示文本。</summary>
     public SkillTooltipViewModel ToolTipContent => _support is null
         ? SkillTooltipViewModel.CreateHint("辅助技能槽", ToolTipText)
-        : SkillTooltipViewModel.Create(_support, _skillLevel);
+        : SkillTooltipViewModel.Create(_support, _skillLevel, _support.HasTierTexts ? _supportTier : null);
 
     /// <summary>是否为当前高亮的辅助技能槽（仅记录状态，样式已与主技能框统一）。</summary>
     public bool IsHighlighted
@@ -124,9 +159,18 @@ public sealed class SkillNodeViewModel : ObservableObject
 
     public string SkillFallbackText => SupportFallbackText;
 
+    /// <summary>专属辅助槽提示（第 3 槽华贵、第 5 槽崇高）。</summary>
+    private string ExclusiveSlotHint => Column switch
+    {
+        SkillSupportRules.MagnificentSupportSlotIndex => "第 3 辅助槽：华贵专属辅助仅限此槽",
+        SkillSupportRules.NobleSupportSlotIndex => "第 5 辅助槽：崇高专属辅助仅限此槽",
+        _ => string.Empty,
+    };
+
     public string ToolTipText => _support is null
-        ? $"左键选择辅助技能（耗能 {EnergyCost}，左侧低耗能空槽优先）\n右键快速清空该辅助槽"
-        : $"{_support.Name} · 耗能 {EnergyCost}\n左键更换（左侧空槽优先） · 右键快速清空";
+        ? $"左键选择辅助技能（耗能 {EnergyCost}，左侧低耗能空槽优先）\n{ExclusiveSlotHint}\n右键快速清空该辅助槽".Replace("\n\n", "\n")
+        : $"{_support.Name} · 耗能 {EnergyCost}\n左键更换（左侧空槽优先） · 右键快速清空"
+            + (ExclusiveSlotHint.Length > 0 ? $"\n{ExclusiveSlotHint}" : string.Empty);
 
     /// <summary>该辅助槽提供的能量（主动行 0 / 10 / 15 / 50 / 100；被动行 10 / 10 / 15 / 50 / 100）。</summary>
     public int EnergyCost => SkillLoadout.SupportEnergyCost(Row.IsPassive, Column);
@@ -137,8 +181,17 @@ public sealed class SkillNodeViewModel : ObservableObject
         _supportBrush = skill is null ? null : AssetImages.SkillIconBrush(skill.IconFileName);
         _skillLevel = SkillLoadout.DefaultSkillLevel;
         _selectedSkillLevelOption = SkillLevelOptions.First(o => o.Level == _skillLevel);
+        _supportTierOptions = skill is { HasTierTexts: true }
+            ? skill.TierTexts.Select(t => new SkillTierOptionViewModel(t.Tier, t.Text)).ToList()
+            : Array.Empty<SkillTierOptionViewModel>();
+        _supportTier = skill is { HasTierTexts: true } ? skill.DefaultTier : SkillLoadout.DefaultSupportTier;
+        _selectedSupportTierOption = _supportTierOptions.FirstOrDefault(o => o.Tier == _supportTier);
         OnPropertyChanged(nameof(SelectedSkillLevelOption));
+        OnPropertyChanged(nameof(SupportTierOptions));
+        OnPropertyChanged(nameof(HasTierOptions));
+        OnPropertyChanged(nameof(SelectedSupportTierOption));
         NotifyLevelChanged();
+        NotifyTierChanged();
         OnPropertyChanged(nameof(SupportSkill));
         OnPropertyChanged(nameof(HasSupport));
         OnPropertyChanged(nameof(SupportBrush));
@@ -162,12 +215,58 @@ public sealed class SkillNodeViewModel : ObservableObject
         NotifyLevelChanged();
     }
 
+    /// <summary>静默同步 Tier 档位（导入 / 重载时用，不触发回写回调）。</summary>
+    internal void SetSupportTierSilent(int tier)
+    {
+        if (_supportTierOptions.Count == 0)
+        {
+            _supportTier = SkillLoadout.DefaultSupportTier;
+            _selectedSupportTierOption = null;
+        }
+        else
+        {
+            int clamped = Math.Clamp(tier, _supportTierOptions[0].Tier, _supportTierOptions[^1].Tier);
+            _selectedSupportTierOption = _supportTierOptions.FirstOrDefault(o => o.Tier == clamped) ?? _supportTierOptions[0];
+            _supportTier = _selectedSupportTierOption.Tier;
+        }
+
+        OnPropertyChanged(nameof(SelectedSupportTierOption));
+        NotifyTierChanged();
+    }
+
     private void NotifyLevelChanged()
     {
         OnPropertyChanged(nameof(SkillLevel));
         OnPropertyChanged(nameof(SkillLevelText));
         OnPropertyChanged(nameof(ToolTipContent));
     }
+
+    private void NotifyTierChanged()
+    {
+        OnPropertyChanged(nameof(SupportTier));
+        OnPropertyChanged(nameof(SupportTierText));
+        OnPropertyChanged(nameof(ToolTipContent));
+    }
+}
+
+/// <summary>专属辅助 Tier 档位下拉选项（显示如 Tier 0）。</summary>
+public sealed class SkillTierOptionViewModel
+{
+    public SkillTierOptionViewModel(int tier, string effectText)
+    {
+        Tier = tier;
+        EffectText = effectText ?? string.Empty;
+    }
+
+    /// <summary>Tier 档位（0 最好）。</summary>
+    public int Tier { get; }
+
+    /// <summary>该档位的效果文本（用于悬浮提示 / 说明）。</summary>
+    public string EffectText { get; }
+
+    public string Label => $"Tier {Tier}";
+
+    public override string ToString() => Label;
 }
 
 /// <summary>技能等级下拉选项（显示如 Lv.20）。</summary>
@@ -213,7 +312,7 @@ public sealed class SkillTooltipViewModel
     public static SkillTooltipViewModel CreateHint(string headerText, string bodyText)
         => new(headerText, Array.Empty<string>(), bodyText, string.Empty);
 
-    public static SkillTooltipViewModel Create(Skill skill, int level)
+    public static SkillTooltipViewModel Create(Skill skill, int level, int? tier = null)
     {
         ArgumentNullException.ThrowIfNull(skill);
         int clamped = Math.Clamp(level, 1, skill.MaxLevel);
@@ -234,11 +333,18 @@ public sealed class SkillTooltipViewModel
             }
         }
 
-        string body = skill.TextAt(clamped).Trim();
-        string footnote = skill.HasLevels
-            ? string.Empty
-            : "该技能为固定描述（无逐级成长表），说明文本不随等级变化。";
-        return new SkillTooltipViewModel($"{skill.Name} · Lv.{clamped}（{skill.KindTag}）", stats, body, footnote);
+        bool useTier = skill.HasTierTexts;
+        int effectiveTier = tier ?? skill.DefaultTier;
+        string body = (useTier ? skill.EffectTextAt(clamped, effectiveTier) : skill.TextAt(clamped)).Trim();
+        string footnote = useTier
+            ? "专属辅助（华贵 / 崇高）：正文为「基础描述 + 所选 Tier 档位效果」，数值随档位变化（Tier 0 最好）。"
+            : skill.HasLevels
+                ? string.Empty
+                : "该技能为固定描述（无逐级成长表），说明文本不随等级变化。";
+        string header = useTier
+            ? $"{skill.Name} · Tier {effectiveTier}（{skill.KindTag}）"
+            : $"{skill.Name} · Lv.{clamped}（{skill.KindTag}）";
+        return new SkillTooltipViewModel(header, stats, body, footnote);
     }
 }
 
@@ -261,7 +367,8 @@ public sealed class SkillSlotRowViewModel : ObservableObject
         Action<SkillSlotRowViewModel> onPickSkill,
         Action<SkillNodeViewModel> onPickSupport,
         Action<SkillSlotRowViewModel, int>? onSkillLevelChanged = null,
-        Action<SkillNodeViewModel, int>? onSupportLevelChanged = null)
+        Action<SkillNodeViewModel, int>? onSupportLevelChanged = null,
+        Action<SkillNodeViewModel, int>? onSupportTierChanged = null)
     {
         IsPassive = isPassive;
         RowIndex = rowIndex;
@@ -271,7 +378,7 @@ public sealed class SkillSlotRowViewModel : ObservableObject
             .ToList();
         _selectedSkillLevelOption = SkillLevelOptions.First(o => o.Level == _skillLevel);
         Nodes = baseStates
-            .Select((state, index) => new SkillNodeViewModel(this, index, state, onPickSupport, onSupportLevelChanged))
+            .Select((state, index) => new SkillNodeViewModel(this, index, state, onPickSupport, onSupportLevelChanged, onSupportTierChanged))
             .ToList();
         PickSkillCommand = new RelayCommand(() => onPickSkill(this));
     }
@@ -383,11 +490,19 @@ public sealed class SkillPickerItemViewModel : ObservableObject
 {
     private bool _isCurrent;
 
-    public SkillPickerItemViewModel(Skill skill, bool isCurrent, Action<SkillPickerItemViewModel> onSelect, bool isUnavailable = false)
+    public SkillPickerItemViewModel(
+        Skill skill,
+        bool isCurrent,
+        Action<SkillPickerItemViewModel> onSelect,
+        bool isUnavailable = false,
+        string? unavailableBadgeText = null,
+        string? unavailableReason = null)
     {
         Skill = skill;
         _isCurrent = isCurrent;
         IsUnavailable = isUnavailable;
+        UnavailableBadgeText = unavailableBadgeText ?? "本组已用";
+        UnavailableReason = unavailableReason ?? "该辅助技能已在本组其他槽位使用，不能重复装配";
         IconBrush = AssetImages.SkillIconBrush(skill.IconFileName);
         SelectCommand = new RelayCommand(() =>
         {
@@ -408,7 +523,7 @@ public sealed class SkillPickerItemViewModel : ObservableObject
         }
 
         ToolTipText = IsUnavailable
-            ? $"{skill.Name}\n该辅助技能已在本组其他槽位使用，不能重复装配"
+            ? $"{skill.Name}\n{UnavailableReason}"
             : firstLine.Length > 0 ? $"{skill.Name}\n{firstLine}" : skill.Name;
     }
 
@@ -419,8 +534,11 @@ public sealed class SkillPickerItemViewModel : ObservableObject
     /// <summary>辅助技能选择时：该技能已在本组（同一行）的其他辅助槽中使用，不可重复选择。</summary>
     public bool IsUnavailable { get; }
 
-    /// <summary>卡片右上角「本组已用」角标文案。</summary>
-    public string UnavailableBadgeText => "本组已用";
+    /// <summary>卡片右上角不可选角标文案（「本组已用」或「仅限第 3 / 5 槽」）。</summary>
+    public string UnavailableBadgeText { get; }
+
+    /// <summary>不可选原因（悬浮提示）。</summary>
+    public string UnavailableReason { get; }
 
     /// <summary>技能图标画刷；缺失图标时为 null（界面用首字占位）。</summary>
     public ImageBrush? IconBrush { get; }
@@ -438,7 +556,7 @@ public sealed class SkillPickerItemViewModel : ObservableObject
 
     /// <summary>选择弹窗卡片悬浮提示：本组已用时给出去重说明，其余展示该技能默认 20 级的属性。</summary>
     public SkillTooltipViewModel TooltipContent => IsUnavailable
-        ? SkillTooltipViewModel.CreateHint($"{Skill.Name} · 本组已用", "该辅助技能已在本组其他槽位使用，不能重复装配。")
+        ? SkillTooltipViewModel.CreateHint($"{Skill.Name} · {UnavailableBadgeText}", UnavailableReason + "。")
         : SkillTooltipViewModel.Create(Skill, SkillLoadout.DefaultSkillLevel);
 
     /// <summary>是否为当前槽位已选的技能（绿色边框 + 右上角 ✔）。</summary>

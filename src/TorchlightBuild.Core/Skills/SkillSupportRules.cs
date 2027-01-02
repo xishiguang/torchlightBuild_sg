@@ -12,6 +12,28 @@ namespace TorchlightBuild.Core.Skills;
 /// </summary>
 public static class SkillSupportRules
 {
+    /// <summary>华贵专属辅助的固定辅助技能槽（0 起，游戏内第 3 个辅助技能栏位）。</summary>
+    public const int MagnificentSupportSlotIndex = 2;
+
+    /// <summary>崇高专属辅助的固定辅助技能槽（0 起，游戏内第 5 个辅助技能栏位）。</summary>
+    public const int NobleSupportSlotIndex = 4;
+
+    /// <summary>专属辅助技能要求装配的固定辅助槽序号（0 起）；普通辅助技能为 null（任意槽位）。</summary>
+    public static int? RequiredSlotIndex(Skill support)
+    {
+        ArgumentNullException.ThrowIfNull(support);
+        if (support.IsMagnificentSupport) return MagnificentSupportSlotIndex;
+        if (support.IsNobleSupport) return NobleSupportSlotIndex;
+        return null;
+    }
+
+    /// <summary>专属辅助技能要求的游戏内辅助槽序号（1 起，华贵 = 3、崇高 = 5）；普通辅助技能为 null。</summary>
+    public static int? RequiredSlotNumber(Skill support) => RequiredSlotIndex(support) is int index ? index + 1 : null;
+
+    /// <summary>该辅助槽是否为专属辅助槽（第 3 槽华贵、第 5 槽崇高）。</summary>
+    public static bool IsExclusiveSupportSlot(int slot)
+        => slot == MagnificentSupportSlotIndex || slot == NobleSupportSlotIndex;
+
     /// <summary>目标技能（主动 / 被动）是否可以使用该辅助技能。</summary>
     public static bool CanSupport(Skill target, Skill support)
     {
@@ -57,6 +79,13 @@ public static class SkillSupportRules
             .ToList();
         return requiredTags.Count == 0 || requiredTags.All(target.HasTag);
     }
+
+    /// <summary>
+    /// 目标技能是否可以在指定辅助槽装配该辅助技能：除 <see cref="CanSupport"/> 外，
+    /// 华贵专属辅助仅限第 3 个辅助技能槽、崇高专属辅助仅限第 5 个辅助技能槽。
+    /// </summary>
+    public static bool CanEquipInSlot(Skill target, Skill support, int slot)
+        => CanSupport(target, support) && (RequiredSlotIndex(support) is not int required || required == slot);
 
     private static bool Matches(Skill target, IReadOnlyList<int> group)
         => group.Count > 0 && group.All(tag => target.GameTags.Contains(tag));

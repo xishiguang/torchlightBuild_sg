@@ -40,7 +40,18 @@ public sealed class HeroTraitEffects
         IReadOnlyList<StatAffixContribution>? maxLifeExtra = null,
         IReadOnlyList<StatAffixContribution>? projectileCountBonus = null,
         double? groundChargePerStackPercent = null,
-        IReadOnlyList<StatAffixContribution>? guideLayerUpperExtra = null)
+        IReadOnlyList<StatAffixContribution>? guideLayerUpperExtra = null,
+        GemmaTraitEffects? gemma = null,
+        OracleTraitEffects? oracle = null,
+        IReadOnlyList<StatAffixContribution>? attackAndCastSpeedPercent = null,
+        UltimateOneTraitEffects? ultimateOne = null,
+        IReadOnlyList<StatAffixContribution>? cooldownRecoverySpeedPercent = null,
+        EricaTraitEffects? erica = null,
+        IReadOnlyList<StatAffixContribution>? paralysisEffectContributions = null,
+        SpacetimeIllusionTraitEffects? illusion = null,
+        SelenaTraitEffects? selena = null,
+        IReadOnlyList<StatAffixContribution>? groundChargeRecoverySpeedPercent = null,
+        IReadOnlyList<StatAffixContribution>? manaSealCompensationPercent = null)
     {
         EffectiveCaps = effectiveCaps;
         GenericExtraDamage = genericExtraDamage;
@@ -66,7 +77,54 @@ public sealed class HeroTraitEffects
         ProjectileCountBonus = projectileCountBonus ?? Array.Empty<StatAffixContribution>();
         GroundChargePerStackPercent = groundChargePerStackPercent;
         GuideLayerUpperExtra = guideLayerUpperExtra ?? Array.Empty<StatAffixContribution>();
+        Gemma = gemma;
+        Oracle = oracle;
+        AttackAndCastSpeedPercent = attackAndCastSpeedPercent ?? Array.Empty<StatAffixContribution>();
+        UltimateOne = ultimateOne;
+        CooldownRecoverySpeedPercent = cooldownRecoverySpeedPercent ?? Array.Empty<StatAffixContribution>();
+        Erica = erica;
+        ParalysisEffectContributions = paralysisEffectContributions ?? Array.Empty<StatAffixContribution>();
+        Illusion = illusion;
+        Selena = selena;
+        GroundChargeRecoverySpeedPercent = groundChargeRecoverySpeedPercent ?? Array.Empty<StatAffixContribution>();
+        ManaSealCompensationPercent = manaSealCompensationPercent ?? Array.Empty<StatAffixContribution>();
     }
+
+    /// <summary>冰焰·吉玛三系特性（欢愉之焰 / 冰结之心 / 冰火融合）的跨计算器效果；非冰焰为 <c>null</c>。</summary>
+    public GemmaTraitEffects? Gemma { get; }
+
+    /// <summary>神谕者·希雅两系特性（众神之化身 / 渎神）的跨计算器效果；非神谕者对应特性为 <c>null</c>。</summary>
+    public OracleTraitEffects? Oracle { get; }
+
+    /// <summary>时空见证者·尤加「最终之人」特性效果；非最终之人或未选基础特性为 <c>null</c>。</summary>
+    public UltimateOneTraitEffects? UltimateOne { get; }
+
+    /// <summary>最终之人基础特性 Lv.5（人造月亮：哨卫上限转纠缠上限 / 发条核心伤害）是否生效。</summary>
+    public bool IsUltimateOneBaseLv5 => UltimateOne?.IsBaseLv5 == true;
+
+    /// <summary>冷却回复速度（普通百分比）贡献：最终之人「我与命运一同降临」。</summary>
+    public IReadOnlyList<StatAffixContribution> CooldownRecoverySpeedPercent { get; }
+
+    /// <summary>攻击和施法速度（额外乘区）贡献：同时作用于攻击速度与施法速度行（众神之化身 / 渎神）。</summary>
+    public IReadOnlyList<StatAffixContribution> AttackAndCastSpeedPercent { get; }
+
+    /// <summary>猫眼 艾瑞卡两系特性（电光猫影 / 寻仇之刺）的跨计算器效果；非艾瑞卡对应特性为 <c>null</c>。</summary>
+    public EricaTraitEffects? Erica { get; }
+
+    /// <summary>「麻痹效果」行特性贡献（电光猫影）。</summary>
+    public IReadOnlyList<StatAffixContribution> ParalysisEffectContributions { get; }
+
+    /// <summary>时空见证者·尤加「时空幻象」的属性行合成贡献与机制说明；非时空幻象为 <c>null</c>。</summary>
+    public SpacetimeIllusionTraitEffects? Illusion { get; }
+
+    /// <summary>汐语·赛琳娜两系特性（与海潮同歌 / 与深海共舞）的属性行合成贡献与机制说明；非对应关系为 <c>null</c>。</summary>
+    public SelenaTraitEffects? Selena { get; }
+
+    /// <summary>「地面蓄能回复速度」行特性贡献（与深海共舞·层染的裙裾）。</summary>
+    public IReadOnlyList<StatAffixContribution> GroundChargeRecoverySpeedPercent { get; }
+
+    /// <summary>「魔力封印补偿」行特性贡献（与深海共舞·绝音断骨）。</summary>
+    public IReadOnlyList<StatAffixContribution> ManaSealCompensationPercent { get; }
 
     /// <summary>考虑「公正预言」后的三种祝福有效层数上限（聚能上限取三种上限加成的最大值）。</summary>
     public BlessingCaps EffectiveCaps { get; }
@@ -224,12 +282,42 @@ public static class HeroTraitEffectBuilder
     /// </summary>
     public static BlessingCaps AdjustBlessingCaps(BlessingCaps raw, HeroTraitSnapshot? snapshot)
     {
-        if (snapshot is null || !HasActiveTrait(snapshot, TraitJustice))
+        if (snapshot is null) return raw;
+        int baseStacks = GameConstants.BaseBlessingMaxStacks;
+        // 神谕者·众神之化身：神域内灵动上限增减同样作用于坚韧；神域外坚韧上限增减同样作用于灵动；
+        // 追忆复苏「迈过神域之槛」：神域外 +1 所有祝福层数上限。
+        if (snapshot.IsIncarnationOfTheGods && snapshot.BaseTraitRank > 0)
+        {
+            int incFocus = raw.Focus, incTenacity = raw.Tenacity, incAgility = raw.Agility;
+            if (snapshot.IsInsideDivineRealm)
+            {
+                incTenacity = Math.Max(0, incTenacity + (incAgility - baseStacks));
+            }
+            else
+            {
+                incAgility = Math.Max(0, incAgility + (incTenacity - baseStacks));
+                if (string.Equals(snapshot.SelectedRevivalAffixId, OracleTraitCalculator.BeyondDivineThresholdRevivalId, StringComparison.Ordinal))
+                {
+                    incFocus += 1;
+                    incTenacity += 1;
+                    incAgility += 1;
+                }
+            }
+            return new BlessingCaps(Math.Max(0, incFocus), Math.Max(0, incTenacity), Math.Max(0, incAgility));
+        }
+        // 神谕者·渎神：提高祝福层数上限的词缀效果变为降低祝福层数上限（基础 4 − 加成，下限 0）。
+        if (snapshot.IsBlasphemer && snapshot.BaseTraitRank > 0)
+        {
+            int blaFocus = Math.Max(0, baseStacks - Math.Max(0, raw.Focus - baseStacks));
+            int blaTenacity = Math.Max(0, baseStacks - Math.Max(0, raw.Tenacity - baseStacks));
+            int blaAgility = Math.Max(0, baseStacks - Math.Max(0, raw.Agility - baseStacks));
+            return new BlessingCaps(blaFocus, blaTenacity, blaAgility);
+        }
+        if (!HasActiveTrait(snapshot, TraitJustice))
         {
             return raw;
         }
 
-        int baseStacks = GameConstants.BaseBlessingMaxStacks;
         int focusBonus = raw.Focus - baseStacks;
         int tenacityBonus = raw.Tenacity - baseStacks;
         int agilityBonus = raw.Agility - baseStacks;
@@ -283,6 +371,7 @@ public static class HeroTraitEffectBuilder
     public static HeroTraitEffects Build(HeroTraitSnapshot? snapshot, BlessingCaps rawCaps, BlessingSnapshot? blessings)
     {
         BlessingCaps caps = AdjustBlessingCaps(rawCaps, snapshot);
+        // 注：众神之化身的祝福层数上限转移与渎神的「上限提高变为降低」均在 AdjustBlessingCaps 内完成。
         if (snapshot is null)
         {
             return new HeroTraitEffects(caps, None, None, None, None, None, None, None);
@@ -317,6 +406,13 @@ public static class HeroTraitEffectBuilder
         IReadOnlyList<StatAffixContribution> attackDamageExtra = None;
         IReadOnlyList<StatAffixContribution> maxLifeExtra = None;
         IReadOnlyList<StatAffixContribution> projectileCount = None;
+        IReadOnlyList<StatAffixContribution> attackAndCastSpeed = None;
+        IReadOnlyList<StatAffixContribution> cooldownRecoverySpeed = None;
+        UltimateOneTraitEffects? ultimateOne = null;
+        EricaTraitEffects? erica = null;
+        IReadOnlyList<StatAffixContribution> paralysisEffect = None;
+        SpacetimeIllusionTraitEffects? illusion = null;
+        SelenaTraitEffects? selena = null;
 
         if (snapshot.IsAnger)
         {
@@ -753,6 +849,100 @@ public static class HeroTraitEffectBuilder
                 overflow, StatAffixContributionKind.Extra, "四倍伤害");
         }
 
+        // 冰焰·吉玛三系特性（欢愉之焰 / 冰结之心 / 冰火融合）：通用额外伤害与移速并入对应字段，
+        // 其余跨计算器效果（元素额外伤害 / 敌人承伤 / 穿透 / 冰结值修正 / 转化等）由 HeroTraitEffects.Gemma 提供。
+        GemmaTraitEffects? gemma = null;
+        if (GemmaTraitCalculator.IsGemmaHero(snapshot) && snapshot.BaseTraitRank > 0)
+        {
+            gemma = GemmaTraitCalculator.BuildEffects(snapshot);
+            if (gemma is not null)
+            {
+                if (gemma.GenericExtraContributions.Count > 0) genericExtra.AddRange(gemma.GenericExtraContributions);
+                if (gemma.MoveSpeedContributions.Count > 0) moveSpeed = gemma.MoveSpeedContributions;
+            }
+        }
+
+        // 神谕者·希雅两系特性（众神之化身 / 渎神）：通用额外伤害 / 减伤 / 移速 / 攻速施法速并入对应字段，
+        // 其余跨计算器效果（按元素额外伤害 / 敌人腐蚀承伤 / 穿透 / 腐蚀抗性 / 免疫等）由 HeroTraitEffects.Oracle 提供。
+        OracleTraitEffects? oracle = null;
+        if (OracleTraitCalculator.IsOracleHero(snapshot) && snapshot.BaseTraitRank > 0)
+        {
+            oracle = OracleTraitCalculator.BuildEffects(snapshot, rawCaps, blessings);
+            if (oracle is not null)
+            {
+                if (oracle.GenericExtraContributions.Count > 0) genericExtra.AddRange(oracle.GenericExtraContributions);
+                if (oracle.DamageReductionContributions.Count > 0) reduction.AddRange(oracle.DamageReductionContributions);
+                if (oracle.MoveSpeedContributions.Count > 0) moveSpeed = oracle.MoveSpeedContributions;
+                if (oracle.SpeedContributions.Count > 0) attackAndCastSpeed = oracle.SpeedContributions;
+            }
+        }
+
+        // 时空见证者·尤加「最终之人」：1320012 冷却回复速度 / 1320013 技能效果持续时间 / 1320025 移动速度计入属性行，
+        // 其余节点明细（机制说明 / 追忆复苏）展示到额外伤害加成行；发条核心 / 追迹冰矢专属机制由 HomingFrostBolt 与 TangleResolver 结算。
+        if (UltimateOneTraitCalculator.IsUltimateOne(snapshot) && snapshot.BaseTraitRank > 0)
+        {
+            ultimateOne = UltimateOneTraitCalculator.BuildEffects(snapshot);
+            if (ultimateOne is not null)
+            {
+                if (ultimateOne.CooldownRecoveryContributions.Count > 0) cooldownRecoverySpeed = ultimateOne.CooldownRecoveryContributions;
+                if (ultimateOne.SkillEffectDurationContributions.Count > 0) duration.AddRange(ultimateOne.SkillEffectDurationContributions);
+                if (ultimateOne.MoveSpeedContributions.Count > 0) moveSpeed = ultimateOne.MoveSpeedContributions;
+            }
+        }
+
+        // 猫眼 艾瑞卡「电光猫影 / 寻仇之刺」：麻痹效果 / 移动速度 / 攻击伤害 / 攻击速度 / 攻击暴击值 / 额外伤害按各自属性行注入，
+        // 其余节点明细登记到额外伤害加成行。
+        if ((snapshot.IsLightningShadow || snapshot.IsVendettasSting) && snapshot.BaseTraitRank > 0)
+        {
+            erica = EricaTraitCalculator.BuildEffects(snapshot, blessings);
+            if (erica is not null)
+            {
+                if (erica.ParalysisEffectContributions.Count > 0) paralysisEffect = erica.ParalysisEffectContributions;
+                if (erica.MoveSpeedContributions.Count > 0) moveSpeed = erica.MoveSpeedContributions;
+                if (erica.GenericExtraDamageContributions.Count > 0) genericExtra.AddRange(erica.GenericExtraDamageContributions);
+                if (erica.AttackDamageContributions.Count > 0) attackDamageExtra = erica.AttackDamageContributions;
+                if (erica.AttackSpeedContributions.Count > 0) attackSpeed = erica.AttackSpeedContributions;
+                if (erica.AttackCritChanceContributions.Count > 0) attackCrit = erica.AttackCritChanceContributions;
+                if (erica.SummaryContributions.Count > 0) extraOnly.AddRange(erica.SummaryContributions);
+            }
+        }
+
+        // 时空见证者·尤加「时空幻象」：人造月亮冷却回复速度、我成幻象了移动速度、我没蓝了通用额外伤害与机制说明；
+        // 幻象施法频率 / 伤害倍率由 SpacetimeIllusionTraitCalculator.Resolve 结算并在 DpsCalculator 中叠加到总 DPS。
+        if (SpacetimeIllusionTraitCalculator.IsSpacetimeIllusion(snapshot) && snapshot.BaseTraitRank > 0)
+        {
+            illusion = SpacetimeIllusionTraitCalculator.BuildEffects(snapshot);
+            if (illusion is not null)
+            {
+                if (illusion.CooldownRecoveryContributions.Count > 0) cooldownRecoverySpeed = illusion.CooldownRecoveryContributions;
+                if (illusion.MoveSpeedContributions.Count > 0) moveSpeed = illusion.MoveSpeedContributions;
+                if (illusion.GenericExtraDamageContributions.Count > 0) genericExtra.AddRange(illusion.GenericExtraDamageContributions);
+                if (illusion.SummaryContributions.Count > 0) extraOnly.AddRange(illusion.SummaryContributions);
+            }
+        }
+
+        // 汐语·赛琳娜「与海潮同歌 / 与深海共舞」：高歌减速 / 地面蓄能回复速度 / 魔力封印补偿 / 机制说明；
+        // 海潮效果倍率与承伤加成由 SelenaTraitCalculator.ResolveTide 在属性行结算后计算并传入 DpsCalculator / DotDamageCalculator。
+        IReadOnlyList<StatAffixContribution> selenaGroundRecovery = None;
+        IReadOnlyList<StatAffixContribution> selenaManaSeal = None;
+        if ((snapshot.IsTideSong || snapshot.IsDeepDance) && snapshot.BaseTraitRank > 0)
+        {
+            selena = SelenaTraitCalculator.BuildEffects(snapshot);
+            if (selena is not null)
+            {
+                if (selena.GroundChargeRecoveryContributions.Count > 0)
+                    selenaGroundRecovery = selena.GroundChargeRecoveryContributions;
+                if (selena.ManaSealCompensationContributions.Count > 0)
+                    selenaManaSeal = selena.ManaSealCompensationContributions;
+                if (selena.AttackAndCastSpeedContributions.Count > 0)
+                    attackAndCastSpeed = attackAndCastSpeed.Concat(selena.AttackAndCastSpeedContributions).ToList();
+                if (selena.MoveSpeedContributions.Count > 0)
+                    moveSpeed = moveSpeed.Concat(selena.MoveSpeedContributions).ToList();
+                if (selena.SummaryContributions.Count > 0)
+                    extraOnly.AddRange(selena.SummaryContributions);
+            }
+        }
+
         return new HeroTraitEffects(
             caps,
             genericExtra,
@@ -775,7 +965,18 @@ public static class HeroTraitEffectBuilder
             maxLifeExtra: maxLifeExtra,
             projectileCountBonus: projectileCount,
             groundChargePerStackPercent: groundChargePerStack,
-            guideLayerUpperExtra: guideLayerUpperExtra);
+            guideLayerUpperExtra: guideLayerUpperExtra,
+            gemma: gemma,
+            oracle: oracle,
+            attackAndCastSpeedPercent: attackAndCastSpeed,
+            ultimateOne: ultimateOne,
+            cooldownRecoverySpeedPercent: cooldownRecoverySpeed,
+            erica: erica,
+            paralysisEffectContributions: paralysisEffect,
+            illusion: illusion,
+            selena: selena,
+            groundChargeRecoverySpeedPercent: selenaGroundRecovery,
+            manaSealCompensationPercent: selenaManaSeal);
     }
 
     /// <summary>

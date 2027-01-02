@@ -563,6 +563,7 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         // 装上该词缀即自动开放 0 号槽（可直接放入 / 编辑对应英雄追忆），失去该词缀即自动关闭并清空
         _state.Memories.SyncBaseTraitMemory(_state.Memories.HasBaseTraitSlotRevivalAffix);
         _state.NotifyMemoriesChanged();
+        _selection.SetExtraTraitSlot(_state.IsUniversalYugaExtraSlotEnabled);
         _selection.RefreshMemories(); // 追忆携带状态变化 → 树状点数 / 非树状分组激活与等级同步
         NotifyMemoryRevivalVisibility();
         RefreshMemorySlots();
@@ -814,7 +815,8 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
 
         _selection = _state.HeroTraits is { } selection && ReferenceEquals(selection.Hero, hero)
             ? selection
-            : new HeroTraitSelection(hero, _state.Level, _state.IsMemoryCarried);
+            : new HeroTraitSelection(hero, _state.Level, _state.IsMemoryCarried, _state.IsUniversalYugaExtraSlotEnabled);
+        _selection.SetExtraTraitSlot(_state.IsUniversalYugaExtraSlotEnabled);
         _selection.SetCharacterLevel(_state.Level);
         _selection.RefreshMemories();
         _state.HeroTraits = _selection;
@@ -882,7 +884,7 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         // 英雄限定的追忆复苏词缀仅对限定英雄及基础特性生效：切换英雄后移除不适用的已选复苏词缀
         bool revivalRemoved = _state.Memories.RemoveUnusableRevivalAffixes(hero.Name, hero.TraitName).Count > 0;
 
-        _selection = new HeroTraitSelection(hero, _state.Level, _state.IsMemoryCarried);
+        _selection = new HeroTraitSelection(hero, _state.Level, _state.IsMemoryCarried, _state.IsUniversalYugaExtraSlotEnabled);
         _selection.SelectDefaults(); // 英雄特性默认选择第一个（普通英雄每组第一个 / 树状特性按顺序补满点数）
         _focusedTrait = hero.BaseTrait;
 

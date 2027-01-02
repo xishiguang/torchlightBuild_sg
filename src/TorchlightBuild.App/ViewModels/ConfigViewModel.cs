@@ -43,6 +43,7 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
     private string _summonCountText = "0";
     private string _nearbyEnemyCountText = "1";
     private string _warcryEnemyCountText = "5";
+    private string _enemyMissingLifePercentText = "0";
     private double _paralysisEffectNetPercent;
     private int _deflectionCap = GameConstants.DeflectionBaseMaxStacks;
     private int _fortitudeCap = GameConstants.FortitudeBaseMaxStacks;
@@ -107,6 +108,7 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         _summonCountText = _state.SummonCount.ToString(CultureInfo.InvariantCulture);
         _nearbyEnemyCountText = _state.NearbyEnemyCount.ToString(CultureInfo.InvariantCulture);
         _warcryEnemyCountText = _state.WarcryEnemyCount.ToString(CultureInfo.InvariantCulture);
+        _enemyMissingLifePercentText = FormatNumber(_state.EnemyMissingLifePercent);
         RefreshLuckLock();
         RefreshStatusCaps();
         _state.PropertyChanged += OnStateChanged;
@@ -1340,6 +1342,36 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         set { if (_state.RecentCoreSkillCast != value) { _state.RecentCoreSkillCast = value; OnPropertyChanged(); } }
     }
 
+    /// <summary>是否在神域范围内（神谕者·众神之化身；默认在神域内）。</summary>
+    public bool IsInsideDivineRealm
+    {
+        get => _state.IsInsideDivineRealm;
+        set { if (_state.IsInsideDivineRealm != value) { _state.IsInsideDivineRealm = value; OnPropertyChanged(); } }
+    }
+
+    /// <summary>是否处于高歌状态（汐语·赛琳娜「与海潮同歌」；默认高歌，取消勾选为吟游）。</summary>
+    public bool IsHighSongStance
+    {
+        get => _state.IsHighSongStance;
+        set { if (_state.IsHighSongStance != value) { _state.IsHighSongStance = value; OnPropertyChanged(); } }
+    }
+
+    /// <summary>目标已损生命百分比（神谕者·渎神「亵渎已极」；0~99）。</summary>
+    public string EnemyMissingLifePercentText
+    {
+        get => _enemyMissingLifePercentText;
+        set
+        {
+            string text = value ?? string.Empty;
+            if (!SetProperty(ref _enemyMissingLifePercentText, text)) return;
+            if (TryParseDouble(text, out double v))
+            {
+                _state.EnemyMissingLifePercent = Math.Clamp(v, 0, 99);
+                OnPropertyChanged(nameof(EnemyMissingLifePercentText));
+            }
+        }
+    }
+
     /// <summary>周围敌人数量：供「周围 20 米内每有一个敌人，+N% 加剧效果，上限 +N%」等词缀使用。</summary>
     public string NearbyEnemyCountText
     {
@@ -1544,6 +1576,10 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         _summonCountText = _state.SummonCount.ToString(CultureInfo.InvariantCulture);
         _nearbyEnemyCountText = _state.NearbyEnemyCount.ToString(CultureInfo.InvariantCulture);
         _warcryEnemyCountText = _state.WarcryEnemyCount.ToString(CultureInfo.InvariantCulture);
+        _enemyMissingLifePercentText = FormatNumber(_state.EnemyMissingLifePercent);
+        OnPropertyChanged(nameof(IsInsideDivineRealm));
+        OnPropertyChanged(nameof(IsHighSongStance));
+        OnPropertyChanged(nameof(EnemyMissingLifePercentText));
         OnPropertyChanged(nameof(FocusStacksText));
         OnPropertyChanged(nameof(TenacityStacksText));
         OnPropertyChanged(nameof(AgilityStacksText));
@@ -1562,6 +1598,9 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(SummonCountText));
         OnPropertyChanged(nameof(NearbyEnemyCountText));
         OnPropertyChanged(nameof(WarcryEnemyCountText));
+        OnPropertyChanged(nameof(IsInsideDivineRealm));
+        OnPropertyChanged(nameof(IsHighSongStance));
+        OnPropertyChanged(nameof(EnemyMissingLifePercentText));
     }
 
     public void Dispose()
@@ -1632,6 +1671,9 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(RecentCoreSkillCast));
             OnPropertyChanged(nameof(NearbyEnemyCountText));
             OnPropertyChanged(nameof(WarcryEnemyCountText));
+            OnPropertyChanged(nameof(IsInsideDivineRealm));
+            OnPropertyChanged(nameof(IsHighSongStance));
+            OnPropertyChanged(nameof(EnemyMissingLifePercentText));
             NotifyMovementChanged();
             OnPropertyChanged(nameof(SpellBurstSummaryText));
             NotifyStatusFlagsChanged();

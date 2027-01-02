@@ -1,3 +1,5 @@
+using TorchlightBuild.Core.Calculation;
+using TorchlightBuild.Core.Equipment;
 using TorchlightBuild.Core.Memories;
 using TorchlightBuild.Core.Skills;
 using TorchlightBuild.Core.Talents;
@@ -64,6 +66,9 @@ public sealed record HeroTraitSnapshot(
     /// <summary>时空见证者 尤加 · 时空流逝（基础特性 1310001）：持续伤害特性增伤、时空乱流持续时间等。</summary>
     public bool IsSpacetimeElapse => string.Equals(HeroId, SpacetimeElapseTraitCalculator.HeroId, StringComparison.Ordinal);
 
+    /// <summary>时空见证者 尤加 · 时空幻象（基础特性 1300001）：幻象协同施法 / 冷却回复 / 施法频率。</summary>
+    public bool IsSpacetimeIllusion => SpacetimeIllusionTraitCalculator.IsSpacetimeIllusion(this);
+
     /// <summary>配置项：当前偏斜层数（通用防御状态）。</summary>
     public int DeflectionStacks { get; init; }
 
@@ -87,8 +92,88 @@ public sealed record HeroTraitSnapshot(
 
     public bool IsSage => string.Equals(HeroId, SageTraitCalculator.HeroId, StringComparison.Ordinal);
 
+    /// <summary>冰焰·吉玛 · 欢愉之焰（炼狱）。</summary>
+    public bool IsFlameOfPleasure => string.Equals(HeroId, GemmaTraitCalculator.FlameOfPleasureId, StringComparison.Ordinal);
+
+    /// <summary>冰焰·吉玛 · 冰结之心（冰霜脉冲 / 凝冰）。</summary>
+    public bool IsFrostbittenHeart => string.Equals(HeroId, GemmaTraitCalculator.FrostbittenHeartId, StringComparison.Ordinal);
+
+    /// <summary>冰焰·吉玛 · 冰火融合（冰火暴走）。</summary>
+    public bool IsIceFireFusion => string.Equals(HeroId, GemmaTraitCalculator.IceFireFusionId, StringComparison.Ordinal);
+
+    /// <summary>神谕者 希雅 · 众神之化身（神域 / 祝福转化）。</summary>
+    public bool IsIncarnationOfTheGods => string.Equals(HeroId, OracleTraitCalculator.IncarnationHeroId, StringComparison.Ordinal);
+
+    /// <summary>神谕者 希雅 · 渎神（亵渎 / 弃子 / 如山罪愆）。</summary>
+    public bool IsBlasphemer => string.Equals(HeroId, OracleTraitCalculator.BlasphemerHeroId, StringComparison.Ordinal);
+
+    /// <summary>时空见证者 尤加 · 最终之人（发条核心 / 追迹冰矢 / 诸我之我 / 静滞天穹）。</summary>
+    public bool IsTheUltimateOne => string.Equals(HeroId, UltimateOneTraitCalculator.HeroId, StringComparison.Ordinal);
+
+    /// <summary>猫眼 艾瑞卡 · 电光猫影（电光 / 猫猫灵影 / 麻痹效果）。</summary>
+    public bool IsLightningShadow => EricaTraitCalculator.IsLightningShadow(this);
+
+    /// <summary>猫眼 艾瑞卡 · 寻仇之刺（寻仇 / 凌厉 / 双持）。</summary>
+    public bool IsVendettasSting => EricaTraitCalculator.IsVendettasSting(this);
+
+    /// <summary>配置项：是否双持两把武器（寻仇之刺 · 双刃齐下 / 猫不可忍）。</summary>
+    public bool IsDualWielding { get; init; }
+
+    /// <summary>配置项：双持的两把武器是否为同一类型（寻仇之刺 · 猫不可忍）。</summary>
+    public bool IsDualWieldSameType { get; init; }
+
+    /// <summary>配置项：角色是否拥有「迅捷」（寻仇之刺 · 袖手悠游）。</summary>
+    public bool HasSwift { get; init; }
+
+    /// <summary>配置项：是否在神域范围内（众神之化身；默认 true）。</summary>
+    public bool IsInsideDivineRealm { get; init; } = true;
+
+    /// <summary>配置项：是否处于高歌状态（与海潮同歌；默认 true 高歌，false 吟游）。</summary>
+    public bool IsHighSongStance { get; init; } = true;
+
+    /// <summary>汐语 赛琳娜 · 与海潮同歌（吟游 / 高歌 / 海潮效果）。</summary>
+    public bool IsTideSong => SelenaTraitCalculator.IsTideSong(this);
+
+    /// <summary>汐语 赛琳娜 · 与深海共舞（地面技能跟随 / 赤潮 / 舞步）。</summary>
+    public bool IsDeepDance => SelenaTraitCalculator.IsDeepDance(this);
+
+    /// <summary>配置项：目标（怪物）已损生命百分比（渎神·亵渎已极；默认 0）。</summary>
+    public double EnemyMissingLifePercent { get; init; }
+
+    /// <summary>配置项：生命未满（众神之化身「生命濒危」条件口径）。</summary>
+    public bool IsLifeNotFull { get; init; }
+
+    /// <summary>配置项：周围敌人数量（渎神·弃子判定：≤ 1 视为亵渎目标 6 米内无其他敌人）。</summary>
+    public int NearbyEnemyCount { get; init; } = 1;
+
+    /// <summary>冰焰·吉玛 · 冰结之心追忆复苏「第一片畸雪飘落时」：敌人身上控制类状态 / 异常状态 / 诅咒种类数（由配置项勾选与已装配诅咒技能折算）。</summary>
+    public int EnemyControlAilmentCurseCount { get; init; }
+
     /// <summary>药香师专属配置与技能栏位快照（非药香师为 <c>null</c>）。</summary>
     public SageTraitSnapshot? Sage { get; init; }
+
+    /// <summary>统计敌人身上的控制类状态 / 异常状态 / 诅咒种类数（用于冰结之心追忆复苏「第一片畸雪飘落时」）。</summary>
+    private static int CountEnemyControlAilmentCurse(BuildState state)
+    {
+        int count = 0;
+        if (state.IsMonsterFrostbitten) count++;
+        if (state.IsMonsterFrozen) count++;
+        if (state.IsMonsterParalyzed) count++;
+        if (state.IsMonsterParalysisControl) count++;
+        if (state.IsMonsterFrail) count++;
+        if (state.IsMonsterIgnited) count++;
+        if (state.IsMonsterTrauma) count++;
+        if (state.IsMonsterWithered) count++;
+        for (int row = 0; row < SkillLoadout.ActiveRowCount; row++)
+        {
+            string? id = state.Skills.GetSkill(false, row);
+            if (id is not null && SkillDatabase.Default.Find(id) is { } skill && skill.HasTag("诅咒"))
+            {
+                count++;
+            }
+        }
+        return count;
+    }
 
     public int RankOf(string traitId)
     {
@@ -202,6 +287,31 @@ public sealed record HeroTraitSnapshot(
             Sage = string.Equals(hero.Id, SageTraitCalculator.HeroId, StringComparison.Ordinal)
                 ? SageTraitSnapshot.Capture(state)
                 : null,
+            EnemyControlAilmentCurseCount = CountEnemyControlAilmentCurse(state),
+            IsInsideDivineRealm = state.IsInsideDivineRealm,
+            EnemyMissingLifePercent = state.EnemyMissingLifePercent,
+            IsHighSongStance = state.IsHighSongStance,
+            IsLifeNotFull = state.IsLifeNotFull,
+            NearbyEnemyCount = state.NearbyEnemyCount,
+            IsDualWielding = CaptureDualWield(state, out bool sameType),
+            IsDualWieldSameType = sameType,
+            HasSwift = state.IsCharacterSwift,
         };
+    }
+
+    private static bool CaptureDualWield(BuildState state, out bool sameType)
+    {
+        sameType = false;
+        EquipmentInstance? w1 = state.Equipment.GetEquipped(EquipmentLoadout.Weapon1Slot);
+        EquipmentInstance? w2 = state.Equipment.GetEquipped(EquipmentLoadout.Weapon2Slot);
+        if (w1 is null || w2 is null
+            || !EquipmentLoadout.IsWeaponCategory(w1.Definition.Category)
+            || !EquipmentLoadout.IsWeaponCategory(w2.Definition.Category))
+        {
+            return false;
+        }
+
+        sameType = string.Equals(w1.Definition.Id, w2.Definition.Id, StringComparison.Ordinal);
+        return true;
     }
 }

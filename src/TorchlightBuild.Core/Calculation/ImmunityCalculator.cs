@@ -204,6 +204,20 @@ public static class ImmunityCalculator
             }
         }
 
+        // 神谕者·众神之化身 追忆复苏「迈过神域之槛」：在神域内时完全免疫控制类状态和诅咒。
+        if (traitEffects?.Oracle is { ImmuneControlAndCurse: true })
+        {
+            var oracleContrib = new StatAffixContribution(
+                "角色", "追忆复苏 · 迈过神域之槛", "追忆复苏", "复苏词缀", "追忆复苏", "迈过神域之槛",
+                "在神域内时，免疫控制类状态和诅咒", StatAffixContributionKind.Percent, 100.0, 1, "完全免疫");
+            foreach (NegativeStatusKind kind in ControlStatuses.Concat(new[] { NegativeStatusKind.Curse }))
+            {
+                int i = (int)kind;
+                full[i] = true;
+                contribs[i].Add(oracleContrib);
+            }
+        }
+
         var statuses = new Dictionary<NegativeStatusKind, ImmunityStatusValue>();
         foreach ((NegativeStatusKind kind, string name, _) in Definitions)
         {

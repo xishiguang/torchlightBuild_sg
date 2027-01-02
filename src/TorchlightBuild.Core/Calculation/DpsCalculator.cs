@@ -1,4 +1,5 @@
 using System.Globalization;
+using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Items;
 using TorchlightBuild.Core.Skills;
 
@@ -96,7 +97,9 @@ public sealed record DpsResult(
     FrostbiteSnapshot? Frostbite = null,
     ParalysisSnapshot? Paralysis = null,
     SkillLevelSnapshot? SkillLevel = null,
-    PhantomSnapshot? Phantom = null)
+    PhantomSnapshot? Phantom = null,
+    TorchlightBuild.Core.Heroes.SpacetimeIllusionResult? Illusion = null,
+    TorchlightBuild.Core.Heroes.SelenaTideResult? Tide = null)
 {
     /// <summary>是否已选择技能（未选择技能时秒伤行显示 "--"）。</summary>
     public bool HasValue => HasSkill;
@@ -217,7 +220,9 @@ public static class DpsCalculator
         string? skillModeNote = null,
         double multistrikeHitFactor = 1.0,
         double multistrikeFrequencyFactor = 1.0,
-        SkillInnateAffixResult? skillInnate = null)
+        SkillInnateAffixResult? skillInnate = null,
+        TorchlightBuild.Core.Heroes.SpacetimeIllusionResult? illusion = null,
+        TorchlightBuild.Core.Heroes.SelenaTideResult? tide = null)
     {
         ArgumentNullException.ThrowIfNull(list);
         ArgumentNullException.ThrowIfNull(basicFlat);
@@ -446,6 +451,8 @@ public static class DpsCalculator
             : null;
 
         var elements = new List<DpsElementResult>(BasicFlatElements.Count);
+        GemmaTraitEffects? gemma = traitEffects?.Gemma;
+        OracleTraitEffects? oracle = traitEffects?.Oracle;
         LayerStateSnapshot layerStatesEffective = layerStates ?? LayerStateSnapshot.None;
         double sovereigntyChannelFactor = layerStatesEffective.SovereigntyChannelDamageFactor(LayerStateSnapshot.IsChanneledSkill(selectedSkill));
         double cageColdFactor = layerStatesEffective.CageColdExtraFactor;
@@ -467,7 +474,9 @@ public static class DpsCalculator
             double statusTaken = statuses is not null && i < statuses.ElementTakenFactors.Count ? statuses.ElementTakenFactors[i] : 1.0;
             // 新状态（2027-01-01）：王权「每层额外 +1% 引导技能伤害」（仅引导技能）与樊笼「每层额外 +14% 冰冷伤害」（叠乘，冰冷元素）。
             double layerElementExtra = sovereigntyChannelFactor * (i == BasicFlatElements.Cold ? cageColdFactor : 1.0);
-            double extraFactor = (i < extra.Factors.Count ? extra.Factors[i] : 1.0) * supportExtra * galeExtraFactor * harmonyFactor * attributeExtraFactor * statusExtra * (bolt?.Factor ?? 1) * (movement?.AimDamageFactor ?? 1.0) * layerElementExtra * burstElementFactor * innateExtraFactor;
+            double gemmaElementExtraFactor = gemma is not null ? gemma.PlayerElementExtraFactor(i) : 1.0;
+            double oracleElementExtraFactor = oracle is not null ? oracle.ElementExtraFactor(i) : 1.0;
+            double extraFactor = (i < extra.Factors.Count ? extra.Factors[i] : 1.0) * supportExtra * galeExtraFactor * harmonyFactor * attributeExtraFactor * statusExtra * (bolt?.Factor ?? 1) * (movement?.AimDamageFactor ?? 1.0) * layerElementExtra * burstElementFactor * innateExtraFactor * gemmaElementExtraFactor * oracleElementExtraFactor;
             if (i == BasicFlatElements.Fire && isMonsterIgnited && aggravationExtraPercent > 0
                 && CoreTalentRules.HasCoreTalent(list, "真实之焰"))
             {
@@ -499,9 +508,25 @@ public static class DpsCalculator
                 _ => 1.0,
             };
             double curseHitTaken = curseTaken?.HitTakenFactor ?? 1.0;
+            // 冰焰特性：敌人额外受到伤害（炼狱 / 裙下之臣通用、裙下之臣 / 极乐狂宴火焰、霜染舞步冰冷）+ 寒夜凝冰（冰结值超过 120 的部分）。
+            double gemmaGeneralTaken = gemma is not null ? 1 + gemma.EnemyGeneralTakenPercent / 100.0 : 1.0;
+            double gemmaElementTaken = gemma is not null && i < gemma.EnemyElementTakenPercent.Length
+                ? 1 + gemma.EnemyElementTakenPercent[i] / 100.0 : 1.0;
+            double condensedFrostTaken = 1.0;
+            if (gemma is { HasCondensedFrost: true } && i == BasicFlatElements.Cold && frostbite is { IsActive: true })
+            {
+                double over = Math.Max(0, frostbite.Value - GemmaTraitCalculator.CondensedFrostThreshold);
+                double effect = 1 + gemma.CondensedFrostEffectPercent / 100.0;
+                double condensedPercent = Math.Min(GemmaTraitCalculator.CondensedFrostCapPercent * effect, over * GemmaTraitCalculator.CondensedFrostPercentPerPoint * effect);
+                condensedFrostTaken = 1 + condensedPercent / 100.0;
+            }
+            // 神谕者·渎神：亵渎 / 弃子 / 亵渎已极 使敌人额外受到腐蚀伤害（仅腐蚀元素）。
+            double oracleErosionTaken = oracle is not null && i == BasicFlatElements.Erosion
+                ? Math.Max(0, 1 + oracle.EnemyErosionTakenPercent / 100.0) : 1.0;
+            double tideEnemyTaken = tide is { IsActive: true } ? Math.Max(0, 1 + tide.EnemyTakenPercent / 100.0) : 1.0;
             double takenFactor = (monster is not null && i < monster.DamageTakenFactors.Count
                 ? Math.Max(0, monster.DamageTakenFactors[i])
-                : 1.0) * (curseTaken?.TakenFactor ?? 1.0) * curseElementTaken * statusTaken * curseHitTaken;
+                : 1.0) * (curseTaken?.TakenFactor ?? 1.0) * curseElementTaken * statusTaken * curseHitTaken * gemmaGeneralTaken * gemmaElementTaken * condensedFrostTaken * oracleErosionTaken * tideEnemyTaken;
             double baseWithElementBonus = Math.Max(0, el.BonusAppliedReferenceValue);
             double frostbiteFactor = el.Index == BasicFlatElements.Cold && frostbite is { IsActive: true }
                 ? frostbite.Factor
@@ -515,7 +540,9 @@ public static class DpsCalculator
             // 转化后的参考点伤已含各来源元素加成；通用增伤只乘未加成点伤，避免交叉乘项。
             double normalFlat = Math.Max(0, baseWithElementBonus + el.FinalValue * (genericPct + supportNormalPct) / 100.0);
             // 每次击中伤害（单元素）= 基础点伤 × 全部每击适配倍率（不含每秒频率、不含恶化秒伤）；霰弹有效命中倍率属每击倍率。
-            double perHitSingle = normalFlat * extraFactor * takenFactor * frostbiteFactor * paralysisFactor * critExpectation * skillLevelFactor * phantomFactor * selfBuffFactor * tangleAttachFactor;
+            double spellIllusionFactor = !isAttack && illusion is { IsActive: true } ? illusion.SpellDamageExtraFactor : 1.0;
+            double tidePlayerFactor = tide is { IsActive: true } ? Math.Max(0, 1 + (tide.PlayerExtraDamagePercent + (selectedSkill.HasTag("地面") ? tide.GroundSkillDamageExtraPercent : 0)) / 100.0) : 1.0;
+            double perHitSingle = normalFlat * extraFactor * takenFactor * frostbiteFactor * paralysisFactor * critExpectation * skillLevelFactor * phantomFactor * selfBuffFactor * tangleAttachFactor * spellIllusionFactor * tidePlayerFactor;
             if (double.IsNaN(perHitSingle) || double.IsInfinity(perHitSingle) || perHitSingle < 0)
             {
                 perHitSingle = 0;
@@ -577,6 +604,25 @@ public static class DpsCalculator
                 elementExtraList.AddRange(innateExtraContribs);
             }
 
+            // 冰焰特性：本元素额外伤害贡献 + 敌人额外受到伤害说明。
+            if (gemma is not null)
+            {
+                if (i < gemma.PlayerElementExtra.Length) elementExtraList.AddRange(gemma.PlayerElementExtra[i]);
+                foreach (StatAffixContribution c in gemma.EnemyTakenContributions)
+                {
+                    if (i == BasicFlatElements.Fire && c.CustomLabel == "炽热诅咒") elementExtraList.Add(c);
+                    else if (i == BasicFlatElements.Cold && c.CustomLabel == "霜染舞步承伤") elementExtraList.Add(c);
+                    else if (c.CustomLabel is "炼狱承伤" or "裙下之臣承伤") elementExtraList.Add(c);
+                }
+            }
+
+            // 神谕者特性：本元素额外伤害贡献（渎神腐蚀增伤）+ 亵渎 / 弃子 / 亵渎已极 腐蚀承伤说明。
+            if (oracle is not null)
+            {
+                if (i < oracle.ElementExtra.Length) elementExtraList.AddRange(oracle.ElementExtra[i]);
+                if (i == BasicFlatElements.Erosion) elementExtraList.AddRange(oracle.EnemyTakenContributions);
+            }
+
             IReadOnlyList<StatAffixContribution> elementExtras = elementExtraList;
             elements.Add(new DpsElementResult(
                 el.Index,
@@ -614,7 +660,9 @@ public static class DpsCalculator
             : "持续 ÷ 打击间隔";
         double hitDamageTotal = elements.Sum(e => e.HitDamage) * multistrikeHitFactor * repeatHitFactor;
         double frequency = speed * multistrikeFrequencyFactor;
-        double totalDps = hitDamageTotal * frequency;
+        double playerFrequencyFactor = illusion is { IsActive: true } ? illusion.PlayerFrequencyFactor : 1.0;
+        double illusionCasts = illusion?.EquivalentFrequency(frequency) ?? 0;
+        double totalDps = hitDamageTotal * (playerFrequencyFactor * frequency + illusionCasts);
 
         // 额外乘区来源：只列适用于当前有基础点伤元素的「额外 …伤害」词缀（同一词缀作用于多个元素时只列一次）
         var presentExtras = new List<StatAffixContribution>();
@@ -694,6 +742,10 @@ public static class DpsCalculator
             + (phantoms is { IsPhantomSkill: true, HasAnyEffect: true } ph
                 ? $"，影袭幻影：{ph.Describe()}"
                 : string.Empty)
+            + (illusion is { IsActive: true } il
+                ? $"，{il.Detail}（等效频率 ×{FormatNum(il.EquivalentFrequency(frequency) / (frequency > 0 ? frequency : 1))}）"
+                : string.Empty)
+            + (tide is { IsActive: true } td ? $"，{td.Detail}" : string.Empty)
             + (Math.Abs(taggedNormalSum) > 1e-9
                 ? $"，标签普通增伤（投射物伤害等）合计 {FormatSigned(taggedNormalSum)}% 已计入普通增伤"
                 : string.Empty)
@@ -763,7 +815,9 @@ public static class DpsCalculator
             Frostbite: frostbite,
             Paralysis: paralysis,
             SkillLevel: skillLevels,
-            Phantom: phantoms)
+            Phantom: phantoms,
+            Illusion: illusion,
+            Tide: tide)
         {
             HitDamage = hitDamageTotal,
             FrequencyPerSecond = frequency,

@@ -24,6 +24,30 @@ public sealed class SkillStat
     public string Value { get; }
 }
 
+/// <summary>
+/// 专属辅助（华贵 / 崇高，或触媒）的一个 Tier 档位效果文本。
+/// Tier 0 数值最好（如华贵辅助 Tier 0 / 1 / 2 三档），与 <see cref="Skill.TierTexts"/> 一一对应。
+/// </summary>
+public sealed class SkillTierText
+{
+    public SkillTierText(int tier, string text)
+    {
+        if (tier < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(tier), tier, "Tier 档位不能为负数。");
+        }
+
+        Tier = tier;
+        Text = text?.Trim() ?? string.Empty;
+    }
+
+    /// <summary>Tier 档位（0 最好）。</summary>
+    public int Tier { get; }
+
+    /// <summary>该档位的效果文本（纯文本，换行符为 \n）。</summary>
+    public string Text { get; }
+}
+
 /// <summary>技能在某一级的数据：该等级的完整描述文本 + 可选的伤害倍率摘要。</summary>
 public sealed class SkillLevel
 {
@@ -92,7 +116,8 @@ public sealed class Skill
         IReadOnlyList<int>? gameTags = null,
         IReadOnlyList<IReadOnlyList<int>>? supportNeeds = null,
         IReadOnlyList<IReadOnlyList<int>>? supportExcludes = null,
-        string boundSkillId = "")
+        string boundSkillId = "",
+        IReadOnlyList<SkillTierText>? tierTexts = null)
     {
         if (string.IsNullOrWhiteSpace(id))
         {
@@ -180,6 +205,22 @@ public sealed class Skill
         SupportExcludes = CopyTagGroups(supportExcludes);
         BoundSkillId = boundSkillId ?? string.Empty;
         PrimaryAttributes = ParsePrimaryAttributes(Stats);
+        var tiers = new List<SkillTierText>();
+        if (tierTexts is not null)
+        {
+            foreach (SkillTierText tier in tierTexts)
+            {
+                if (tier is null || tier.Text.Length == 0)
+                {
+                    continue;
+                }
+
+                tiers.Add(tier);
+            }
+        }
+
+        tiers.Sort((a, b) => a.Tier.CompareTo(b.Tier));
+        TierTexts = tiers;
     }
 
     /// <summary>tlidb 页面 slug（如 <c>Leap_Attack</c>），三类技能之间全局唯一。</summary>
@@ -256,6 +297,69 @@ public sealed class Skill
 
     /// <summary>是否有逐级成长数据（页面存在「成长」表）。</summary>
     public bool HasLevels => Levels.Count > 0;
+
+    /// <summary>
+    /// 专属辅助（华贵 / 崇高 / 触媒）的 Tier 档位效果文本（按 Tier 升序，0 最好）；普通技能为空。
+    /// 这些技能页面「成长 /3」为 Tier / name 档位表，不映射 1 ~ 40 级。
+    /// </summary>
+    public IReadOnlyList<SkillTierText> TierTexts { get; }
+
+    /// <summary>是否有 Tier 档位效果文本（华贵 / 崇高专属辅助与触媒）。</summary>
+    public bool HasTierTexts => TierTexts.Count > 0;
+
+    /// <summary>最低档（最差）Tier 号；没有档位文本时返回 0。</summary>
+    public int MaxTier => TierTexts.Count > 0 ? TierTexts[^1].Tier : 0;
+
+    /// <summary>默认档位（Tier 0，最好档）；没有档位文本时返回 0。</summary>
+    public int DefaultTier => HasTierTexts ? TierTexts[0].Tier : 0;
+
+    /// <summary>取指定 Tier 档位的效果文本；没有该档位时回退到最接近的档位（夹到已有序号范围），无档位文本时返回 null。</summary>
+    public string? TierTextAt(int tier)
+    {
+        if (TierTexts.Count == 0)
+        {
+            return null;
+        }
+
+        foreach (SkillTierText item in TierTexts)
+        {
+            if (item.Tier == tier)
+            {
+                return item.Text;
+            }
+        }
+
+        int clamped = Math.Clamp(tier, TierTexts[0].Tier, TierTexts[^1].Tier);
+        SkillTierText fallback = TierTexts[0];
+        int bestDistance = int.MaxValue;
+        foreach (SkillTierText item in TierTexts)
+        {
+            int distance = Math.Abs(item.Tier - clamped);
+            if (distance < bestDistance)
+            {
+                bestDistance = distance;
+                fallback = item;
+            }
+        }
+
+        return fallback.Text;
+    }
+
+    /// <summary>
+    /// 组合文本：普通技能等同 <see cref="TextAt"/>；带 Tier 档位文本的专属辅助返回「基础描述 + 所选档位效果行」，
+    /// 供辅助解析器按档位折算（华贵 / 崇高 / 触媒）。
+    /// </summary>
+    public string EffectTextAt(int level, int tier)
+    {
+        string baseText = TextAt(level);
+        string? tierText = TierTextAt(tier);
+        if (string.IsNullOrEmpty(tierText) || baseText.Contains(tierText, StringComparison.Ordinal))
+        {
+            return baseText;
+        }
+
+        return baseText + "\n" + tierText;
+    }
 
     /// <summary>武器限定说明（如「限定空手、剑、斧、锤、武杖、锡杖」）；没有时为空字符串。</summary>
     public string WeaponRestriction { get; }

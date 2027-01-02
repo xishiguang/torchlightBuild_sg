@@ -121,6 +121,21 @@ public static class BuildDataTransfer
             RecentCoreSkillCast = state.RecentCoreSkillCast,
             NearbyEnemyCount = state.NearbyEnemyCount,
             WarcryEnemyCount = state.WarcryEnemyCount,
+            IsInsideDivineRealm = state.IsInsideDivineRealm,
+            EnemyMissingLifePercent = state.EnemyMissingLifePercent,
+            IsHighSongStance = state.IsHighSongStance,
+        };
+        snapshot.SageTraits = new SageTraitsSnapshot
+        {
+            DamageHerb = state.SageTraits.DamageHerb,
+            DefenseHerb = state.SageTraits.DefenseHerb,
+            UtilityHerb = state.SageTraits.UtilityHerb,
+            SpecialHerb = state.SageTraits.SpecialHerb,
+            ExtraElixirEffectBonusPercent = state.SageTraits.ExtraElixirEffectBonusPercent,
+            MaxManaIncreasedPercent = state.SageTraits.MaxManaIncreasedPercent,
+            HasSummon = state.SageTraits.HasSummon,
+            TemporaryResourcePercent = state.SageTraits.TemporaryResourcePercent,
+            MaxShield = state.SageTraits.MaxShield,
         };
         foreach (MemoryState memory in state.Memories.All)
         {
@@ -194,6 +209,7 @@ public static class BuildDataTransfer
                         {
                             SkillId = supportId,
                             Level = state.Skills.GetSupportLevel(isPassive, row, s),
+                            Tier = state.Skills.GetSupportTier(isPassive, row, s),
                         });
                 }
 
@@ -472,14 +488,19 @@ public static class BuildDataTransfer
         }
 
         // 特性选择（新实例不含默认点亮，按快照顺序补齐前置后点亮）
-        var traitSelection = new HeroTraitSelection(hero, state.Level, state.IsMemoryCarried);
-        var desiredTraitIds = new HashSet<string>(snapshot.Character.SelectedTraitIds.Where(id => !string.IsNullOrWhiteSpace(id)), StringComparer.Ordinal);
-        for (int pass = 0; pass < 5 && desiredTraitIds.Count > 0; pass++)
+        var traitSelection = new HeroTraitSelection(hero, state.Level, state.IsMemoryCarried, state.IsUniversalYugaExtraSlotEnabled);
+        // 按快照中的选择顺序补齐（保留追忆复苏「+1 全宇宙尤加存在上限」第四个特性的顺序语义）。
+        var orderedDesiredTraitIds = snapshot.Character.SelectedTraitIds
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        for (int pass = 0; pass < 5 && orderedDesiredTraitIds.Count > 0; pass++)
         {
             int usedBefore = traitSelection.PointsUsed;
-            foreach (HeroTrait trait in hero.Traits)
+            foreach (string id in orderedDesiredTraitIds)
             {
-                if (!trait.IsBase && desiredTraitIds.Contains(trait.Id))
+                if (traitSelection.IsSelected(id)) continue;
+                if (hero.FindTrait(id) is { IsBase: false } trait)
                 {
                     traitSelection.Select(trait.Id);
                 }
@@ -560,9 +581,12 @@ public static class BuildDataTransfer
                     Skill? mainSkill = state.Skills.GetSkill(isPassive, row) is { Length: > 0 } currentMainId
                         ? skillsDb.Find(currentMainId)
                         : null;
-                    if (mainSkill is not null && !SkillSupportRules.CanSupport(mainSkill, supportSkill))
+                    if (mainSkill is not null && !SkillSupportRules.CanEquipInSlot(mainSkill, supportSkill, s))
                     {
-                        warnings.Add($"第 {row + 1} 行辅助技能「{supportSkill.Name}」不能辅助「{mainSkill.Name}」，已跳过。");
+                        string reason = SkillSupportRules.RequiredSlotNumber(supportSkill) is int required
+                            ? $"「{supportSkill.Name}」仅限装备在第 {required} 个辅助技能槽（当前第 {s + 1} 槽）"
+                            : $"「{supportSkill.Name}」不能辅助「{mainSkill.Name}」";
+                        warnings.Add($"第 {row + 1} 行辅助技能{reason}，已跳过。");
                         state.Skills.SetSupport(isPassive, row, s, null);
                         continue;
                     }
@@ -576,6 +600,8 @@ public static class BuildDataTransfer
 
                     state.Skills.SetSupport(isPassive, row, s, supportSkill.Id);
                     state.Skills.SetSupportLevel(isPassive, row, s, Math.Clamp(supportDto.Level, 1, supportSkill.MaxLevel));
+                    // 专属辅助（华贵 / 崇高）Tier 档位：旧快照无该字段时默认 Tier 0
+                    state.Skills.SetSupportTier(isPassive, row, s, supportDto.Tier);
                 }
             }
         }
@@ -909,6 +935,7 @@ public static class BuildDataTransfer
 
         // ==================== 5.5 配置项快照（旧 JSON 缺失时保持当前默认值，不覆盖） ====================
         ApplyConfigurationSnapshot(state, snapshot.Configuration);
+        ApplySageTraitsSnapshot(state, snapshot.SageTraits);
 
         // ==================== 6. 通知全部订阅者 ====================
         state.NotifyMemoriesChanged();
@@ -943,6 +970,21 @@ public static class BuildDataTransfer
             hero,
             state.Level,
             warnings);
+    }
+
+    private static void ApplySageTraitsSnapshot(BuildState state, SageTraitsSnapshot? sage)
+    {
+        if (sage is null) return;
+        state.SageTraits.DamageHerb = sage.DamageHerb;
+        state.SageTraits.DefenseHerb = sage.DefenseHerb;
+        state.SageTraits.UtilityHerb = sage.UtilityHerb;
+        state.SageTraits.SpecialHerb = sage.SpecialHerb;
+        state.SageTraits.ExtraElixirEffectBonusPercent = Math.Max(0, sage.ExtraElixirEffectBonusPercent);
+        state.SageTraits.MaxManaIncreasedPercent = Math.Max(0, sage.MaxManaIncreasedPercent);
+        state.SageTraits.HasSummon = sage.HasSummon;
+        state.SageTraits.TemporaryResourcePercent = Math.Max(0, sage.TemporaryResourcePercent);
+        state.SageTraits.MaxShield = Math.Max(0, sage.MaxShield);
+        state.NotifySageTraitsChanged();
     }
 
     private static void ApplyConfigurationSnapshot(BuildState state, ConfigurationSnapshot? cfg)
@@ -1015,6 +1057,9 @@ public static class BuildDataTransfer
         if (cfg.RecentCoreSkillCast.HasValue) state.RecentCoreSkillCast = cfg.RecentCoreSkillCast.Value;
         if (cfg.NearbyEnemyCount.HasValue) state.NearbyEnemyCount = cfg.NearbyEnemyCount.Value;
         if (cfg.WarcryEnemyCount.HasValue) state.WarcryEnemyCount = cfg.WarcryEnemyCount.Value;
+        if (cfg.IsInsideDivineRealm.HasValue) state.IsInsideDivineRealm = cfg.IsInsideDivineRealm.Value;
+        if (cfg.EnemyMissingLifePercent.HasValue) state.EnemyMissingLifePercent = cfg.EnemyMissingLifePercent.Value;
+        if (cfg.IsHighSongStance.HasValue) state.IsHighSongStance = cfg.IsHighSongStance.Value;
     }
 
     private static EquipmentInstance? CreateEquipmentInstance(
@@ -1347,6 +1392,9 @@ public sealed class BuildDataSnapshot
     /// <summary>配置页战斗状态（祝福勾选与层数、神赐消耗聚能层数、冻伤/麻痹/幸运、近处作战等）；旧模板无此字段时导入不改动配置。</summary>
     public ConfigurationSnapshot? Configuration { get; set; }
 
+    /// <summary>药香师｜甘草前调药材与派生输入；为 null（旧模板）时不改动当前药材配置。</summary>
+    public SageTraitsSnapshot? SageTraits { get; set; }
+
     /// <summary>神格棋盘已放置石板与词条选择；为 null（旧模板）时不改动当前棋盘，非 null（含空列表）时清空后恢复。</summary>
     public List<DivinityPlacedSlateSnapshot>? DivinitySlates { get; set; }
 
@@ -1355,6 +1403,19 @@ public sealed class BuildDataSnapshot
 
     /// <summary>异度棱镜 / 逆像实例与校准词缀；为 null 时保持原有导入行为（卸下棱镜），非 null 时恢复。</summary>
     public List<PrismInstanceSnapshot>? Prisms { get; set; }
+}
+
+public sealed class SageTraitsSnapshot
+{
+    public SageDamageHerb DamageHerb { get; set; } = SageDamageHerb.SharpLeaf;
+    public SageDefenseHerb DefenseHerb { get; set; } = SageDefenseHerb.ToughMoss;
+    public SageUtilityHerb UtilityHerb { get; set; } = SageUtilityHerb.PodShell;
+    public SageSpecialHerb SpecialHerb { get; set; } = SageSpecialHerb.FairyTear;
+    public double ExtraElixirEffectBonusPercent { get; set; }
+    public double MaxManaIncreasedPercent { get; set; }
+    public bool HasSummon { get; set; } = true;
+    public double TemporaryResourcePercent { get; set; }
+    public double MaxShield { get; set; }
 }
 
 public sealed class DivinityPlacedSlateSnapshot
@@ -1530,6 +1591,15 @@ public sealed class ConfigurationSnapshot
     /// <summary>周围敌人数量（2027-01-02 新增）。</summary>
     public int? NearbyEnemyCount { get; set; }
     public int? WarcryEnemyCount { get; set; }
+
+    /// <summary>是否在神域范围内（神谕者·众神之化身；默认在神域内）。</summary>
+    public bool? IsInsideDivineRealm { get; set; }
+
+    /// <summary>目标已损生命百分比（神谕者·渎神「亵渎已极」；0~99）。</summary>
+    public double? EnemyMissingLifePercent { get; set; }
+
+    /// <summary>是否处于高歌状态（汐语·赛琳娜「与海潮同歌」；默认 true）。</summary>
+    public bool? IsHighSongStance { get; set; }
 }
 
 public sealed class CharacterSnapshot
@@ -1650,6 +1720,9 @@ public sealed class SkillSupportSnapshot
 {
     public string? SkillId { get; set; }
     public int Level { get; set; } = SkillLoadout.DefaultSkillLevel;
+
+    /// <summary>专属辅助（华贵 / 崇高）所选 Tier 档位（0 最好）；普通辅助恒为 0。</summary>
+    public int Tier { get; set; } = SkillLoadout.DefaultSupportTier;
 }
 
 public sealed class TalentSnapshot

@@ -179,6 +179,21 @@ public static class RecoveryCalculator
 
         CollectElixirSkills(elixirSkills, heroTraits, maxLife, maxMana, collect, affixList, skillEffectDurationNetPct);
 
+        // 冰焰·冰火融合 60 级「冰火辉映」：进入冰火暴走时每秒自然回复 10% 生命和魔力（3 秒内逐渐衰减至 0），
+        // 按冰火暴走循环折算为期望每秒百分比回复。
+        if (heroTraits is not null && GemmaTraitCalculator.IsGemmaHero(heroTraits)
+            && GemmaTraitCalculator.BuildEffects(heroTraits) is { LifeManaRegenPerSecondPercent: > 0 } gemmaRegen)
+        {
+            collect.LifeExtraPercentRegen += gemmaRegen.LifeManaRegenPerSecondPercent;
+            collect.ManaExtraPercentRegen += gemmaRegen.LifeManaRegenPerSecondPercent;
+            var gemmaRegenContrib = new StatAffixContribution(
+                "角色", "英雄特性 · 冰焰·吉玛 · 冰火融合", "冰火辉映", "60 级", "冰火暴走循环", "冰火辉映",
+                $"进入冰火暴走时每秒自然回复 {GemmaTraitCalculator.RadiantRegenPercentPerSecond:0.##}% 生命和魔力（3 秒内衰减至 0）→ 期望每秒回复 {gemmaRegen.LifeManaRegenPerSecondPercent:0.##}% 最大生命 / 魔力",
+                StatAffixContributionKind.Percent, gemmaRegen.LifeManaRegenPerSecondPercent, 1, "冰火辉映回复");
+            collect.LifeContributions.Add(gemmaRegenContrib);
+            collect.ManaContributions.Add(gemmaRegenContrib);
+        }
+
         // ---------- 每秒生命回复 ----------
         double lifeFlatPerSecond = collect.LifeFlatRegen;
         double lifePercentPerSecond = collect.LifePercentRegen / 100.0 * maxLife;

@@ -243,6 +243,19 @@ public sealed class SkillDatabase
             IReadOnlyList<IReadOnlyList<int>>? supportExcludes = dto.SupportExcludes?
                 .Select(g => (IReadOnlyList<int>)(g ?? new List<int>()))
                 .ToList();
+            var tierTexts = new List<SkillTierText>();
+            if (dto.TierTexts is not null)
+            {
+                foreach (TierTextDto tier in dto.TierTexts)
+                {
+                    if (tier is null || string.IsNullOrWhiteSpace(tier.Text))
+                    {
+                        continue;
+                    }
+
+                    tierTexts.Add(new SkillTierText(tier.Tier, tier.Text));
+                }
+            }
 
             yield return new Skill(
                 dto.Id ?? string.Empty,
@@ -260,7 +273,8 @@ public sealed class SkillDatabase
                 gameTags,
                 supportNeeds,
                 supportExcludes,
-                dto.BoundSkillId ?? string.Empty);
+                dto.BoundSkillId ?? string.Empty,
+                tierTexts);
         }
     }
 
@@ -331,6 +345,16 @@ public sealed class SkillDatabase
         public List<StatDto>? Stats { get; set; }
 
         public List<LevelDto>? Levels { get; set; }
+
+        /// <summary>专属辅助（华贵 / 崇高）与触媒的 Tier 档位文本（tier 0 最好）。</summary>
+        public List<TierTextDto>? TierTexts { get; set; }
+    }
+
+    private sealed class TierTextDto
+    {
+        public int Tier { get; set; }
+
+        public string? Text { get; set; }
     }
 
     private sealed class StatDto

@@ -175,10 +175,10 @@ public static class BasicFlatDamageCalculator
     private static readonly char[] ClauseSeparators = { '，', ',', '；', ';', '：', ':', '\n', '、' };
 
     private sealed record ConversionEntry(
-        int Src, int Dst, double PctPerPoint, int Points, StatAffixContribution Contribution);
+        int Src, int Dst, double PctPerPoint, double Points, StatAffixContribution Contribution);
 
     private sealed record AddedPercentDamageEntry(
-        int Src, int Dst, double Pct, int Points, BuildAffixGroup Group, BuildAffixLine Line, string Text, bool AppliesAttack, bool AppliesSpell);
+        int Src, int Dst, double Pct, int Points, BuildAffixGroup? Group, BuildAffixLine? Line, string Text, bool AppliesAttack, bool AppliesSpell);
 
     private static readonly Regex AddedPercentOfDamageRegex = new(
         @"附加\s*(?<pct>" + NumToken + @")\s*%\s*(?<src>物理|火焰|冰冷|冰霜|闪电|腐蚀|元素)伤害的(?<dst>(?:物理|火焰|冰冷|冰霜|闪电|腐蚀|元素)(?:[，,、和与](?:物理|火焰|冰冷|冰霜|闪电|腐蚀|元素))*?)伤害",
@@ -209,7 +209,10 @@ public static class BasicFlatDamageCalculator
         double focusConvertedPhysicalFlat = 0,
         double strength = 0, double dexterity = 0, double intelligence = 0,
         bool? forceIsAttack = null,
-        double modeMultiplier = 1.0, string? modeNote = null)
+        double modeMultiplier = 1.0, string? modeNote = null,
+        double[]? supportAddedFlat = null,
+        IReadOnlyList<IReadOnlyList<StatAffixContribution>>? supportAddedContributions = null,
+        IReadOnlyList<SupportConversionEntry>? supportConversions = null)
     {
         ArgumentNullException.ThrowIfNull(list);
 
@@ -253,6 +256,22 @@ public static class BasicFlatDamageCalculator
 
         var conversions = new List<ConversionEntry>();
         var addedPercentDamage = new List<AddedPercentDamageEntry>();
+        // 冰焰特性：输出转化（焚冰继火 99% 冰冷→火焰、甜痛 99% 火焰→腐蚀）与附加百分比伤害（刺骨灼心 附加冰冷伤害 N% 的火焰伤害）。
+        if (traitEffects?.Gemma is { } gemmaTrait)
+        {
+            foreach (GemmaConversion conv in gemmaTrait.Conversions)
+            {
+                if (conv.SourceElement < 0 || conv.TargetElement < 0 || conv.SourceElement == conv.TargetElement || conv.Percent <= 0) continue;
+                conversions.Add(new ConversionEntry(conv.SourceElement, conv.TargetElement, 1.0, conv.Percent, conv.Contribution));
+            }
+            foreach (GemmaAddedPercentDamage added in gemmaTrait.AddedPercentDamages)
+            {
+                if (added.SourceElement < 0 || added.TargetElement < 0 || added.Percent <= 0) continue;
+                addedPercentDamage.Add(new AddedPercentDamageEntry(
+                    added.SourceElement, added.TargetElement, added.Percent, 1, null, null, added.Text,
+                    AppliesAttack: true, AppliesSpell: true));
+            }
+        }
         var bonusContribs = new List<StatAffixContribution>[BasicFlatElements.Count];
         double[] elementIncPercent = new double[BasicFlatElements.Count];
         for (int i = 0; i < BasicFlatElements.Count; i++)
@@ -590,6 +609,43 @@ public static class BasicFlatDamageCalculator
             }
         }
 
+        // 普通辅助技能的附加基础点伤（如「附加火焰伤害」「附加物理伤害」，区间取均值）与输出转化
+        // （如「100% 物理伤害转化为火焰伤害」「附加 35% 物理伤害的火焰伤害」），仅作用于当前所选主技能。
+        if (supportAddedFlat is not null)
+        {
+            for (int i = 0; i < BasicFlatElements.Count && i < supportAddedFlat.Length; i++)
+            {
+                double flat = supportAddedFlat[i];
+                if (Math.Abs(flat) < 1e-9) continue;
+                addedAttack[i] += flat;
+                addedSpell[i] += flat;
+                IReadOnlyList<StatAffixContribution>? srcContribs = supportAddedContributions is not null && i < supportAddedContributions.Count
+                    ? supportAddedContributions[i] : null;
+                if (srcContribs is not null)
+                {
+                    addedContribsAttack[i].AddRange(srcContribs);
+                    addedContribsSpell[i].AddRange(srcContribs);
+                }
+            }
+        }
+        if (supportConversions is not null)
+        {
+            foreach (SupportConversionEntry entry in supportConversions)
+            {
+                if (entry.SourceElement < 0)
+                {
+                    int src = -1 - entry.SourceElement;
+                    addedPercentDamage.Add(new AddedPercentDamageEntry(
+                        src, entry.TargetElement, entry.Percent, 1, null, null, entry.Contribution.Text,
+                        AppliesAttack: true, AppliesSpell: true));
+                }
+                else if (entry.SourceElement != entry.TargetElement && entry.Percent > 0)
+                {
+                    conversions.Add(new ConversionEntry(entry.SourceElement, entry.TargetElement, 1.0, entry.Percent, entry.Contribution));
+                }
+            }
+        }
+
         var preConversion = new double[BasicFlatElements.Count];
         var addedMeans = new double[BasicFlatElements.Count];
         var baseParts = new double[BasicFlatElements.Count];
@@ -634,8 +690,10 @@ public static class BasicFlatDamageCalculator
             if (generated == 0) continue;
             preConversion[entry.Dst] += generated;
             generatedBonusExtra[entry.Dst] += generated * srcInc / 100.0;
-            bonusContribs[entry.Dst].Add(CreateContribution(
-                entry.Group, entry.Line, "附加百分比伤害", entry.Text, StatAffixContributionKind.BaseDamage, generated, 1));
+            bonusContribs[entry.Dst].Add(entry.Group is not null && entry.Line is not null
+                ? CreateContribution(entry.Group, entry.Line, "附加百分比伤害", entry.Text, StatAffixContributionKind.BaseDamage, generated, 1)
+                : new StatAffixContribution("技能", "辅助技能", "辅助", "辅助效果", "辅助", "附加百分比伤害",
+                    entry.Text, StatAffixContributionKind.BaseDamage, generated, 1));
         }
 
         // 转换比例矩阵（行和恒为 1，只转换一次）

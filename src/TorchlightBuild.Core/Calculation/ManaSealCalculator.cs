@@ -5,12 +5,13 @@ using TorchlightBuild.Core.Skills;
 
 namespace TorchlightBuild.Core.Calculation;
 
-/// <summary>一条被动技能栏快照（供魔力封印保留计算）。<paramref name="Row"/> 为被动技能栏行号（0 基，用于匹配「前两个 / 后两个 / 所有被动技能栏被 N 级 XX 辅助」词缀）。</summary>
+/// <summary>一条被动技能栏快照（供魔力封印保留计算）。<paramref name="Row"/> 为被动技能栏行号（0 基，用于匹配「前两个 / 后两个 / 所有被动技能栏被 N 级 XX 辅助」词缀）；<paramref name="SupportTiers"/> 为专属辅助（华贵 / 崇高）所选 Tier 档位（SkillId → Tier）。</summary>
 public sealed record PassiveSkillReservationInput(
     string SkillId,
     int Level,
     IReadOnlyList<(string SupportId, int Level)> Supports,
-    int Row = -1);
+    int Row = -1,
+    IReadOnlyDictionary<string, int>? SupportTiers = null);
 
 /// <summary>魔力封印 / 生命封印保留结果。</summary>
 public sealed record ManaSealResult(
@@ -131,13 +132,15 @@ public static class ManaSealCalculator
             }
 
             IReadOnlyList<EffectiveSupport> effectiveSupports =
-                EffectiveSupportResolver.ResolveForPassiveRow(pageSupports, grants, passiveRow);
+                EffectiveSupportResolver.ResolveForPassiveRow(pageSupports, grants, passiveRow, input.SupportTiers);
             foreach (EffectiveSupport entry in effectiveSupports)
             {
                 Skill support = entry.Support;
                 int supportLevel = Math.Max(1, entry.Level);
                 double coverage = entry.EffectiveCoverage;
-                string text = support.TextAt(supportLevel);
+                // 专属辅助（华贵 / 崇高）：按所选 Tier 档位拼接效果文本（普通辅助等同 TextAt）
+                string text = support.EffectTextAt(supportLevel, entry.Tier);
+                string badge = support.HasTierTexts ? $"{entry.LevelBadge} · Tier {entry.Tier}" : entry.LevelBadge;
                 if (text.Contains("魔力封印被替代为生命封印", StringComparison.Ordinal)
                     || text.Contains("替代为生命封印", StringComparison.Ordinal))
                 {
@@ -155,7 +158,7 @@ public static class ManaSealCalculator
                     bool isExtra = m.Groups["extraBefore"].Success || m.Groups["extraAfter"].Success;
                     AddComp(value, isExtra);
                     contributions.Add(new StatAffixContribution(
-                        "技能", entry.DisplayTitle, "辅助", "辅助效果", entry.LevelBadge,
+                        "技能", entry.DisplayTitle, "辅助", "辅助效果", badge,
                         support.Name, rawLine.Trim(),
                         isExtra ? StatAffixContributionKind.Extra : StatAffixContributionKind.Percent,
                         value, 1, "魔力封印补偿"));

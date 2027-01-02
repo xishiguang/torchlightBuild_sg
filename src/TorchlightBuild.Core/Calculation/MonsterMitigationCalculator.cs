@@ -77,7 +77,8 @@ public static class MonsterMitigationCalculator
 
     public static MonsterMitigationResult Calculate(
         BuildAffixList list, double monsterArmor, double monsterResistancePercent, BlessingSnapshot? blessings = null, bool summonMode = false,
-        StatusConfig? statuses = null, bool isBombardSkill = false)
+        StatusConfig? statuses = null, bool isBombardSkill = false,
+        HeroTraitEffects? traitEffects = null, bool isMonsterFrostbitten = false)
     {
         ArgumentNullException.ThrowIfNull(list);
 
@@ -277,7 +278,24 @@ public static class MonsterMitigationCalculator
             }
         }
 
+        // 冰焰特性：元素穿透（冰火融合·躁动冰火按覆盖率加权的元素穿透、冰结之心·苦寒浸染冰冷抗性降低）。
+        if (traitEffects?.Gemma is { } gemma)
+        {
+            for (int i = 0; i < BasicFlatElements.Count; i++)
+            {
+                if (i >= gemma.ElementPenetrationPercent.Length || Math.Abs(gemma.ElementPenetrationPercent[i]) < 1e-9) continue;
+                resPenContribs[i].AddRange(gemma.ElementPenetrationContributions[i]);
+            }
+        }
+
+        // 神谕者·渎神：如山罪愆（亵渎目标拥有控制类状态时腐蚀抗性降低 20%）→ 计入腐蚀抗性穿透。
+        if (traitEffects?.Oracle is { ErosionResistancePenetrationPercent: not 0 } oracle)
+        {
+            resPenContribs[BasicFlatElements.Erosion].AddRange(oracle.PenetrationContributions);
+        }
+
         bool fireResistanceFixedZero = CoreTalentRules.HasCoreTalent(list, "火上浇油");
+        double? gemmaFixedFireResistance = traitEffects?.Gemma?.FrostbiteFireResistanceFixedPercent;
         for (int i = 0; i < BasicFlatElements.Count; i++)
         {
             resPenLists[i] = resPenContribs[i];
@@ -288,6 +306,12 @@ public static class MonsterMitigationCalculator
                 // 核心天赋「火上浇油」：周围 10 米内敌人火焰抗性固定为 0，不再承受抗性下降 / 穿透词缀。
                 resPenValues[i] = 0;
                 effRes[i] = 0;
+            }
+            if (gemmaFixedFireResistance is double fixedFire && isMonsterFrostbitten && i == BasicFlatElements.Fire)
+            {
+                // 冰火融合·焚冰继火：被冰结的敌人火焰抗性固定为 N%，不再承受火焰穿透 / 抗性下降。
+                resPenValues[i] = 0;
+                effRes[i] = fixedFire;
             }
             if (i == BasicFlatElements.Physical)
             {
