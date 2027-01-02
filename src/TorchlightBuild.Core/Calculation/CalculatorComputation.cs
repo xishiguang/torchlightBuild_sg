@@ -5,6 +5,7 @@ using TorchlightBuild.Core.Items;
 using TorchlightBuild.Core.Memories;
 using TorchlightBuild.Core.Skills;
 using TorchlightBuild.Core.Summons;
+using TorchlightBuild.Core.Talents;
 
 namespace TorchlightBuild.Core.Calculation;
 
@@ -1041,6 +1042,28 @@ public static class CalculatorComputation
         // 2027-01-01 计算页菜单重构：新增行（口径见 docs/计算页设计.md 第四、五节），在全部专项结果合并之后填充。
         AddMenuConfigRows(combinedStats, input, list, stats, dps, monster, multistrike, isSentrySkill, spellBurst,
             tangle, tangleHarmony, phantoms, skillInnate, burst, weaponRequirement);
+
+        // 2027-01-02「贯注」菜单 5 行：仅选择贯注技能时由界面显示，Core 始终按所选贯注技能建模。
+        if (TalentUnlockRules.IsFocusSkill(input.SelectedSkill))
+        {
+            double speedBonus = stats.TryGetValue(CalcAffixStatRow.CastSpeedBonus, out StatAffixResult? castBonusRow)
+                ? castBonusRow.ResultValue : 0;
+            double extraSpeedNet = stats.TryGetValue(CalcAffixStatRow.ExtraCastSpeedBonus, out StatAffixResult? extraSpeedRow)
+                ? extraSpeedRow.ResultValue : 0;
+            double genericSpeedFactor = (100.0 + speedBonus) / 100.0 * (1.0 + extraSpeedNet / 100.0);
+            double actionRate = dps.FrequencyPerSecond > 1e-9 ? dps.FrequencyPerSecond : Math.Max(0, genericSpeedFactor);
+            double moveSpeed = stats.TryGetValue(CalcAffixStatRow.MoveSpeed, out StatAffixResult? moveSpeedRow)
+                && moveSpeedRow.ResultValue > 1e-9 ? moveSpeedRow.ResultValue : GameConstants.BaseMovementSpeed;
+            double igniteChance = combinedStats.TryGetValue(CalcAffixStatRow.IgniteChance, out StatAffixResult? igniteRow)
+                ? igniteRow.ResultValue : 0;
+            combinedStats.TryGetValue(CalcAffixStatRow.ChannelSpeed, out StatAffixResult? channelSpeedRow);
+            foreach ((CalcAffixStatRow key, StatAffixResult value) in FocusChannelCalculator.BuildRows(
+                         list, input.SelectedSkill, selectedSkillLevel, effectiveSupports, blessings, traitEffects,
+                         new FocusChannelCombatContext(actionRate, moveSpeed, igniteChance), channelSpeedRow).Rows)
+            {
+                combinedStats[key] = value;
+            }
+        }
 
         return new CalculatorComputationResult(
             list,

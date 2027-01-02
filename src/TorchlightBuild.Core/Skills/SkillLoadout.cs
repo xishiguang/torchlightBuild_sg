@@ -1,10 +1,12 @@
+using TorchlightBuild.Core.Talents;
+
 namespace TorchlightBuild.Core.Skills;
 
 /// <summary>
 /// 技能页的技能装配：主动技能 5 行 + 被动技能 4 行，每行 1 个主技能（主动 / 被动）+ 5 个辅助技能槽。
 /// <para>
-/// 只存技能 id（未选择时为 null），并校验技能类型：主动行只能放主动技能、被动行只能放被动技能、
-/// 辅助槽只能放辅助技能；**同一行技能为一组，组内不能重复使用相同的辅助技能**；
+/// 只存技能 id（未选择时为 null），并校验技能类型：主动行只能放主动技能（点出天赋「博闻强识」后还可放「贯注」被动技能，2027-01-02）、
+/// 被动行只能放被动技能、辅助槽只能放辅助技能；**同一行技能为一组，组内不能重复使用相同的辅助技能**；
 /// 华贵专属辅助仅限第 3 个辅助技能槽、崇高专属辅助仅限第 5 个辅助技能槽（见 <see cref="SkillSupportRules.CanEquipInSlot"/>）。
 /// </para>
 /// <para>
@@ -34,6 +36,7 @@ public sealed class SkillLoadout
     private static readonly int[] PassiveEnergyCosts = { 10, 10, 15, 50, 100 };
 
     private readonly SkillDatabase _database;
+    private readonly Func<bool>? _focusInActiveSlotsUnlocked;
     private readonly string?[] _activeSkills = new string?[ActiveRowCount];
     private readonly string?[] _passiveSkills = new string?[PassiveRowCount];
     private readonly string?[,] _activeSupports = new string?[ActiveRowCount, SupportSlotCount];
@@ -48,9 +51,15 @@ public sealed class SkillLoadout
     private readonly double[]?[,] _passiveSupportRolls = new double[]?[PassiveRowCount, SupportSlotCount];
     private string? _firstActiveDefaultSkillId;
 
-    public SkillLoadout(SkillDatabase? database = null)
+    /// <param name="database">技能数据库，缺省为 <see cref="SkillDatabase.Default"/>。</param>
+    /// <param name="focusInActiveSlotsUnlocked">
+    /// 「主动技能槽位可装备贯注技能」解锁判定（博闻强识，见 <see cref="TalentUnlockRules.AllowsFocusInActiveSlots"/>）；
+    /// 由 <see cref="BuildState"/> 传入实时查询天赋状态的委托，缺省恒为未解锁（主动槽只接受主动技能）。
+    /// </param>
+    public SkillLoadout(SkillDatabase? database = null, Func<bool>? focusInActiveSlotsUnlocked = null)
     {
         _database = database ?? SkillDatabase.Default;
+        _focusInActiveSlotsUnlocked = focusInActiveSlotsUnlocked;
         for (int row = 0; row < ActiveRowCount; row++)
         {
             _activeSkillLevels[row] = DefaultSkillLevel;
@@ -70,6 +79,12 @@ public sealed class SkillLoadout
         }
     }
 
+    /// <summary>
+    /// 是否已解锁「主动技能槽位可装备贯注技能」（实时查询：已点出核心天赋「博闻强识」时为 true）；
+    /// 未传入解锁判定（如单元测试直接构造）时恒为 false。
+    /// </summary>
+    public bool FocusInActiveSlotsUnlocked => _focusInActiveSlotsUnlocked?.Invoke() == true;
+
     /// <summary>某一行当前的主技能 id（<paramref name="isPassive"/> 为 false 时是主动技能槽，true 时是被动技能槽）；未选择时为 null。</summary>
     public string? GetSkill(bool isPassive, int row)
     {
@@ -82,7 +97,9 @@ public sealed class SkillLoadout
     /// 传 <c>null</c> 为清空主技能（<b>连带清空该行全部 5 个辅助技能槽</b>）；
     /// 例外：第 1 主动技能栏（<paramref name="isPassive"/> = false 且 <paramref name="row"/> = 0）设置了
     /// <see cref="FirstActiveDefaultSkillId"/> 时，清空不会留空，而是立即回填该默认技能并保留辅助技能。
-    /// 主动行只接受 <see cref="SkillKind.Active"/>，被动行只接受 <see cref="SkillKind.Passive"/>，类型不符或 id 不存在时抛 <see cref="ArgumentException"/>。
+    /// 主动行只接受 <see cref="SkillKind.Active"/>，被动行只接受 <see cref="SkillKind.Passive"/>；
+    /// 例外（2027-01-02 博闻强识）：已点出核心天赋「博闻强识」（<see cref="FocusInActiveSlotsUnlocked"/> 为 true）时，
+    /// 主动行还接受带「贯注」标签的被动技能（含第 1 行核心技能位）；类型不符或 id 不存在时抛 <see cref="ArgumentException"/>。
     /// </summary>
     public void SetSkill(bool isPassive, int row, string? skillId)
     {
@@ -96,12 +113,21 @@ public sealed class SkillLoadout
         {
             Skill? skill = _database.Find(skillId)
                 ?? throw new ArgumentException($"技能库中不存在技能：{skillId}", nameof(skillId));
-            SkillKind expected = isPassive ? SkillKind.Passive : SkillKind.Active;
-            if (skill.Kind != expected)
+            if (isPassive)
             {
-                throw new ArgumentException(
-                    $"{(isPassive ? "被动" : "主动")}技能槽只能放{(isPassive ? "被动" : "主动")}技能，不能放「{skill.Name}」（{skill.KindTag}）。",
-                    nameof(skillId));
+                if (skill.Kind != SkillKind.Passive)
+                {
+                    throw new ArgumentException($"被动技能槽只能放被动技能，不能放「{skill.Name}」（{skill.KindTag}）。", nameof(skillId));
+                }
+            }
+            else if (!TalentUnlockRules.CanEquipInActiveSlot(skill, FocusInActiveSlotsUnlocked))
+            {
+                // 2027-01-02 博闻强识：点出「博闻强识」后主动技能槽（含核心技能位）可装备贯注被动技能
+                string message = TalentUnlockRules.IsFocusSkill(skill)
+                    ? $"主动技能槽装备贯注技能「{skill.Name}」需点出天赋「{TalentUnlockRules.BroadKnowledgeName}」"
+                      + $"（{TalentUnlockRules.AllowFocusInActiveSlotsText}），当前未点出。"
+                    : $"主动技能槽只能放主动技能，不能放「{skill.Name}」（{skill.KindTag}）。";
+                throw new ArgumentException(message, nameof(skillId));
             }
         }
 
@@ -141,6 +167,39 @@ public sealed class SkillLoadout
         {
             PruneIncompatibleSupports(isPassive, row, _database.Find(skillId)!);
         }
+    }
+
+    /// <summary>
+    /// 未解锁「主动技能槽位可装备贯注技能」（未点出「博闻强识」）时，清空主动技能行里的贯注被动技能：
+    /// 连带清空该行 5 个辅助槽；第 1 主动栏按 <see cref="SetSkill"/> 规则回填默认技能并清理不兼容辅助。
+    /// 返回是否发生了清空。由 <see cref="BuildState.NotifyTalentsChanged"/> 在天赋核心选择变化后调用。
+    /// </summary>
+    public bool RemoveFocusFromActiveSlotsIfLocked()
+    {
+        if (FocusInActiveSlotsUnlocked)
+        {
+            return false;
+        }
+
+        bool changed = false;
+        for (int row = 0; row < ActiveRowCount; row++)
+        {
+            string? id = _activeSkills[row];
+            if (id is null)
+            {
+                continue;
+            }
+
+            if (!TalentUnlockRules.IsFocusSkill(_database.Find(id)))
+            {
+                continue;
+            }
+
+            SetSkill(false, row, null);
+            changed = true;
+        }
+
+        return changed;
     }
 
     private void PruneIncompatibleSupports(bool isPassive, int row, Skill mainSkill)

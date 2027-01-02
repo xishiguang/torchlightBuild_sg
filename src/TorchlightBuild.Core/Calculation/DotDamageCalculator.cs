@@ -338,6 +338,9 @@ public static class DotDamageCalculator
         if (selectedSkill is not null)
         {
             string skillText = selectedSkill.TextAt(selectedSkillLevel);
+            // 熔火贯注：火石（华贵）派生（熔火打击）：描述原文「然后对这些敌人每秒造成 498 持续火焰伤害」，
+            // 需放宽「敌人」排除词，使 498 计入火焰持续点伤（2027-01-02）。
+            bool flintDerived = FlameFocusFlintSkill.IsDerivedSkill(selectedSkill);
             foreach (string rawLine in skillText.Split('\n'))
             {
                 string line = rawLine.Trim();
@@ -345,7 +348,9 @@ public static class DotDamageCalculator
                 {
                     int elem = BasicFlatElements.FromLabel(m.Groups["elem"].Value);
                     if (elem < 0) continue;
-                    if (AffixStatCalculator.IsExcludedClause(line, m, "受到", "敌人", "召唤物")) continue;
+                    if (flintDerived
+                        ? AffixStatCalculator.IsExcludedClause(line, m, "受到", "召唤物")
+                        : AffixStatCalculator.IsExcludedClause(line, m, "受到", "敌人", "召唤物")) continue;
                     double val = ParseDouble(m.Groups["n"].Value);
                     elementFlat[elem] += val;
                     string clause = AffixStatCalculator.ClauseAround(line, m);

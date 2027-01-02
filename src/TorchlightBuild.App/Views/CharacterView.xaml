@@ -549,11 +549,31 @@
                                     CornerRadius="{Binding RadiusCorner}"
                                     Background="{Binding IconBrush}"
                                     BorderBrush="{StaticResource Brush.Border}"
-                                    BorderThickness="2" />
+                                    BorderThickness="2">
+                                <!-- 节点名称：椭圆铭牌覆盖在图标底部（形状与圆形节点相容），最多两行，随节点缩放；
+                                     主窗口全局 TextFormattingMode=Display 会把小号中文基线整像素对齐导致字形下缘被裁，铭牌内改回 Ideal 渲染 -->
+                                <Grid x:Name="NamePlate"
+                                      Width="{Binding NamePlateWidth}" Height="{Binding NamePlateHeight}"
+                                      Margin="{Binding NamePlateMargin}"
+                                      HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                                      IsHitTestVisible="False"
+                                      TextOptions.TextFormattingMode="Ideal"
+                                      UseLayoutRounding="False">
+                                    <Ellipse Fill="#CC0A0F1E" />
+                                    <TextBlock Text="{Binding Name}"
+                                               FontSize="{Binding NameFontSize}"
+                                               FontWeight="SemiBold"
+                                               Foreground="#F3EFE6"
+                                               TextAlignment="Center"
+                                               TextWrapping="Wrap"
+                                               Margin="8,2"
+                                               VerticalAlignment="Center" />
+                                </Grid>
+                            </Border>
                             <Border x:Name="Badge"
                                     Width="18" Height="18" CornerRadius="9"
                                     Background="{StaticResource Brush.Accent}"
-                                    HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                    HorizontalAlignment="Right" VerticalAlignment="Top"
                                     Visibility="Collapsed">
                                 <TextBlock Text="✓" FontSize="11" FontWeight="Bold" Foreground="#1A1206"
                                            HorizontalAlignment="Center" VerticalAlignment="Center" />

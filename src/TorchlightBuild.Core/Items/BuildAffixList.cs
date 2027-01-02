@@ -551,7 +551,6 @@ public static class BuildAffixListBuilder
             bool isMagusPass = pass == 5;
             int rowCount = isPassive ? SkillLoadout.PassiveRowCount : SkillLoadout.ActiveRowCount;
             string tag = pass switch { 1 => "光环", 2 => "诅咒", 3 => "防护", 4 => "贯注", 5 => "魔灵", _ => "激发" };
-            string kindLabel = isPassive ? "被动" : "主动";
             string accent = pass switch
             {
                 1 => AuraAccentHex,
@@ -582,17 +581,33 @@ public static class BuildAffixListBuilder
                 return pageSupports;
             }
 
+            // 扫描目标行：常规为该类技能行；2027-01-02「博闻强识」解锁后，贯注被动也可装在主动技能槽，
+            // 故「贯注」分段还要追加主动 5 行（仅当已点出博闻强识，且行内技能带「贯注」标签时命中）。
+            var rowTargets = new List<(bool RowIsPassive, int Row)>(rowCount + (isFocusPass ? SkillLoadout.ActiveRowCount : 0));
             for (int row = 0; row < rowCount; row++)
             {
-                string? skillId = loadout.GetSkill(isPassive, row);
+                rowTargets.Add((isPassive, row));
+            }
+
+            if (isFocusPass && TalentUnlockRules.AllowsFocusInActiveSlots(state.Talents))
+            {
+                for (int row = 0; row < SkillLoadout.ActiveRowCount; row++)
+                {
+                    rowTargets.Add((false, row));
+                }
+            }
+
+            foreach ((bool rowIsPassive, int row) in rowTargets)
+            {
+                string? skillId = loadout.GetSkill(rowIsPassive, row);
                 if (string.IsNullOrEmpty(skillId) || SkillDatabase.Default.Find(skillId) is not { } skill || !skill.HasTag(tag))
                 {
                     continue;
                 }
 
-                int baseLevel = loadout.GetSkillLevel(isPassive, row);
+                int baseLevel = loadout.GetSkillLevel(rowIsPassive, row);
                 int level = SkillLevelResolver.Resolve(skill, baseLevel, allSources: levelSources,
-                    isCoreSkill: !isPassive && row == 0).EffectiveLevel;
+                    isCoreSkill: !rowIsPassive && row == 0).EffectiveLevel;
                 string levelText = skill.TextAt(level);
                 List<string> effectLines = levelText
                     .Split('\n')
@@ -666,7 +681,7 @@ public static class BuildAffixListBuilder
                         CalculationText: calculationText));
                 }
 
-                string subtitle = $"{kindLabel}栏第 {row + 1} 槽 · Lv.{level}";
+                string subtitle = $"{(rowIsPassive ? "被动" : "主动")}栏第 {row + 1} 槽 · Lv.{level}";
                 if (isAuraPass && Math.Abs(auraActualPercent - 100.0) > 1e-9)
                 {
                     subtitle += $" · 实际光环效果 {FormatAuraNumber(auraActualPercent)}%（效果数值 ×{FormatAuraNumber(auraFactor)}）";

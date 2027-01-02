@@ -5,14 +5,15 @@ using TorchlightBuild.Core.Skills;
 
 namespace TorchlightBuild.Core.Calculation;
 
-/// <summary>一条被动技能栏快照（供魔力封印保留计算）。<paramref name="Row"/> 为被动技能栏行号（0 基，用于匹配「前两个 / 后两个 / 所有被动技能栏被 N 级 XX 辅助」词缀）；<paramref name="SupportTiers"/> 为专属辅助（华贵 / 崇高）所选 Tier 档位（SkillId → Tier）。</summary>
+/// <summary>一条被动技能栏快照（供魔力封印保留计算）。<paramref name="Row"/> 为被动技能栏行号（0 基，用于匹配「前两个 / 后两个 / 所有被动技能栏被 N 级 XX 辅助」词缀）；<paramref name="SupportTiers"/> 为专属辅助（华贵 / 崇高）所选 Tier 档位（SkillId → Tier）。<paramref name="IsActiveSlot"/> 为 true 表示该条来自主动技能槽（2027-01-02 博闻强识：主动槽可装备贯注被动），此时不参与指向被动技能栏的词缀授予辅助。</summary>
 public sealed record PassiveSkillReservationInput(
     string SkillId,
     int Level,
     IReadOnlyList<(string SupportId, int Level)> Supports,
     int Row = -1,
     IReadOnlyDictionary<string, int>? SupportTiers = null,
-    IReadOnlyDictionary<string, IReadOnlyList<double>>? SupportRolls = null);
+    IReadOnlyDictionary<string, IReadOnlyList<double>>? SupportRolls = null,
+    bool IsActiveSlot = false);
 
 /// <summary>魔力封印 / 生命封印保留结果。</summary>
 public sealed record ManaSealResult(
@@ -132,8 +133,9 @@ public static class ManaSealCalculator
                 }
             }
 
+            // 主动技能槽中的贯注被动不参与指向被动技能栏的词缀授予辅助（仅使用该主动行自身辅助）
             IReadOnlyList<EffectiveSupport> effectiveSupports =
-                EffectiveSupportResolver.ResolveForPassiveRow(pageSupports, grants, passiveRow, input.SupportTiers, input.SupportRolls);
+                EffectiveSupportResolver.ResolveForPassiveRow(pageSupports, input.IsActiveSlot ? null : grants, passiveRow, input.SupportTiers, input.SupportRolls);
             foreach (EffectiveSupport entry in effectiveSupports)
             {
                 Skill support = entry.Support;

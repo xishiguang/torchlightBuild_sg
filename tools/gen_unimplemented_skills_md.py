@@ -1128,6 +1128,12 @@ MAGNIFICENT_SUPPORT_IMPLEMENTED = {
     'Gale_Slash_Onslaught_Magnificent': '被辅助技能额外 +20% 伤害（基础描述）；最近每移动 5 米，被辅助技能额外 +(5.0–6.8)% 伤害（叠乘），上限 5 层（Tier 2 / 1 / 0 取上限；条件：配置页「正在移动」；满层叠乘 ×(1+每层%)^5）',
 }
 
+# 2027-01-02 华贵辅助专项：携带「熔火贯注：火石（华贵）」后「熔火贯注」（含精密版）视为持续技能 + 改用 tlidb 熔火打击（Melting_Strike）描述。
+# 其余机制行（击败不再消耗贯注值 / 不再爆炸改为熔火打击触发 / 贯注值 100 触发 / 持续伤害状态无法扩散 / 基础暴击值为 0）仍留未实现。
+MAGNIFICENT_SUPPORT_PARTIAL = {
+    'Flame_Focus_Flint_Magnificent': '已实现：携带后「熔火贯注 / 精密 熔火贯注」视为持续技能（计算模式仅「持续」、默认「持续」），技能描述改用 tlidb 熔火打击（Melting_Strike）——「向敌人坠落一颗陨石，落地后对半径 4 米内的敌人造成 20-20 法术火焰伤害，然后对这些敌人每秒造成 498 持续火焰伤害，持续 1 秒。该技能的基础暴击值为 0。」（基础持续火焰点伤 498 计入火焰持续点伤；派生技能带「击中 / 持续 / 持续伤害」标签）；基础 +20% 伤害与 Tier 额外伤害（Tier 2 +(24–26)% / Tier 1 +(28–30)% / Tier 0 +(32–36)% 取上限）照常计入额外伤害乘区；未折算：击败不再消耗贯注值 / 不再爆炸而是发动熔火打击的触发机制 / 贯注值 100 后其他技能击中消耗并触发 / 持续伤害状态无法扩散 / 基础暴击值为 0',
+}
+
 # 2027-01-02 被动技能（55 个 = 光环 40 + 贯注 10 + 魔灵 5）中已实现的 34 个：
 # 口径（用户确认）：只做数值折算，其余留未实现——仅「全部效果行均为可数值折算行、无未折算机制行」的光环被动计入已实现；
 # 含机制行的其余 21 个（激进号令 2 / 暴虐 2 / 领域扩张 2 / 贯注 10 / 魔灵 5）保留未实现，其数值行折算见文末「已实现：被动技能」与下方 PASSIVE_SKILL_PARTIAL。
@@ -1441,6 +1447,16 @@ def main():
         lines.append("| %d | `%s` | %s | %s |" % (
             i, s["id"], s.get("name", "").replace("|", "\\|"),
             MAGNIFICENT_SUPPORT_IMPLEMENTED[s["id"]].replace("|", "\\|")))
+    lines.append("")
+    partial_magnificent = [s for s in buckets["华贵辅助技能"] if s["id"] in MAGNIFICENT_SUPPORT_PARTIAL]
+    lines.append("### 保留未实现的华贵辅助（%d 个：部分机制已实现）" % len(partial_magnificent))
+    lines.append("")
+    lines.append("| # | 技能 ID | 名称 | 已实现机制 / 未折算机制 |")
+    lines.append("| ---: | --- | --- | --- |")
+    for i, s in enumerate(partial_magnificent, 1):
+        lines.append("| %d | `%s` | %s | %s |" % (
+            i, s["id"], s.get("name", "").replace("|", "\\|"),
+            MAGNIFICENT_SUPPORT_PARTIAL[s["id"]].replace("|", "\\|")))
     lines.append("")
 
     lines.append("## 已实现：崇高辅助技能（%d 个，2027-01-02）" % len(implemented_noble))

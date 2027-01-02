@@ -522,99 +522,6 @@ public static class BuildDataTransfer
             state.Skills.SetFirstActiveDefaultSkill(defaultFirstId, applyNow: false);
         }
 
-        // ==================== 3. 技能 ====================
-        for (int pass = 0; pass < 2; pass++)
-        {
-            bool isPassive = pass == 1;
-            int rowCount = isPassive ? SkillLoadout.PassiveRowCount : SkillLoadout.ActiveRowCount;
-            for (int row = 0; row < rowCount; row++)
-            {
-                SkillRowSnapshot? rowDto = snapshot.Skills.Rows.FirstOrDefault(r => r.IsPassive == isPassive && r.Row == row);
-                string? mainSkillId = null;
-
-                if (rowDto?.SkillId is { Length: > 0 } sid)
-                {
-                    Skill? skill = skillsDb.Find(sid);
-                    SkillKind expectedKind = isPassive ? SkillKind.Passive : SkillKind.Active;
-                    if (skill is not null && skill.Kind == expectedKind)
-                    {
-                        state.Skills.SetSkill(isPassive, row, skill.Id);
-                        state.Skills.SetSkillLevel(isPassive, row, Math.Clamp(rowDto.Level, 1, skill.MaxLevel));
-                        mainSkillId = skill.Id;
-                    }
-                    else
-                    {
-                        warnings.Add($"技能栏第 {row + 1} 行未找到有效{(isPassive ? "被动" : "主动")}技能「{sid}」，已留空/默认。");
-                        state.Skills.SetSkill(isPassive, row, null);
-                    }
-                }
-
-                if (mainSkillId is null && rowDto?.SkillId is null)
-                {
-                    state.Skills.SetSkill(isPassive, row, null);
-                }
-
-                // 该行当前无有效主技能（仅第 1 主动栏可能按规则回填了默认技能，此时继续应用辅助槽）
-                if (state.Skills.GetSkill(isPassive, row) is null)
-                {
-                    for (int s = 0; s < SkillLoadout.SupportSlotCount; s++)
-                    {
-                        state.Skills.SetSupport(isPassive, row, s, null);
-                    }
-
-                    continue;
-                }
-
-                for (int s = 0; s < SkillLoadout.SupportSlotCount; s++)
-                {
-                    SkillSupportSnapshot? supportDto = rowDto?.Supports is { Count: > 0 } list && s < list.Count ? list[s] : null;
-                    if (supportDto?.SkillId is not { Length: > 0 } supportId)
-                    {
-                        state.Skills.SetSupport(isPassive, row, s, null);
-                        continue;
-                    }
-
-                    Skill? supportSkill = skillsDb.Find(supportId);
-                    if (supportSkill is null || supportSkill.Kind != SkillKind.Support)
-                    {
-                        warnings.Add($"第 {row + 1} 行第 {s + 1} 辅助槽未找到辅助技能「{supportId}」，已跳过。");
-                        state.Skills.SetSupport(isPassive, row, s, null);
-                        continue;
-                    }
-
-                    Skill? mainSkill = state.Skills.GetSkill(isPassive, row) is { Length: > 0 } currentMainId
-                        ? skillsDb.Find(currentMainId)
-                        : null;
-                    if (mainSkill is not null && !SkillSupportRules.CanEquipInSlot(mainSkill, supportSkill, s))
-                    {
-                        string reason = SkillSupportRules.RequiredSlotNumber(supportSkill) is int required
-                            ? $"「{supportSkill.Name}」仅限装备在第 {required} 个辅助技能槽（当前第 {s + 1} 槽）"
-                            : $"「{supportSkill.Name}」不能辅助「{mainSkill.Name}」";
-                        warnings.Add($"第 {row + 1} 行辅助技能{reason}，已跳过。");
-                        state.Skills.SetSupport(isPassive, row, s, null);
-                        continue;
-                    }
-
-                    if (state.Skills.IsSupportInRow(isPassive, row, supportSkill.Id, s))
-                    {
-                        warnings.Add($"第 {row + 1} 行重复辅助技能「{supportSkill.Name}」已跳过重复项。");
-                        state.Skills.SetSupport(isPassive, row, s, null);
-                        continue;
-                    }
-
-                    state.Skills.SetSupport(isPassive, row, s, supportSkill.Id);
-                    state.Skills.SetSupportLevel(isPassive, row, s, Math.Clamp(supportDto.Level, 1, supportSkill.MaxLevel));
-                    // 专属辅助（华贵 / 崇高）Tier 档位：旧快照无该字段时默认 Tier 0
-                    state.Skills.SetSupportTier(isPassive, row, s, supportDto.Tier);
-                    // Tier 档位文本数值区间的 roll 比例：旧快照无该字段时默认满值（空）
-                    if (supportDto.Rolls is { Count: > 0 } rolls)
-                    {
-                        state.Skills.SetSupportRolls(isPassive, row, s, rolls);
-                    }
-                }
-            }
-        }
-
         // 棱镜可能改变节点前置与可投入点数，须在恢复加点前装好。
         if (snapshot.Prisms is not null)
         {
@@ -648,7 +555,7 @@ public static class BuildDataTransfer
             }
         }
 
-        // ==================== 4. 天赋 ====================
+        // ==================== 3. 天赋（在技能之前应用：先确定博闻强识等解锁规则） ====================
         foreach (TalentSlotSnapshot slotDto in snapshot.Talents.Slots)
         {
             int slot = slotDto.SlotNumber;
@@ -719,6 +626,111 @@ public static class BuildDataTransfer
                     if (!state.Talents.TrySelectCore(slot, coreId))
                     {
                         warnings.Add($"天赋板「{board.Name}」核心天赋 {coreId} 未达到选择门槛，已跳过。");
+                    }
+                }
+            }
+        }
+
+        // ==================== 4. 技能（在天赋之后应用：博闻强识解锁主动槽贯注技能） ====================
+        for (int pass = 0; pass < 2; pass++)
+        {
+            bool isPassive = pass == 1;
+            int rowCount = isPassive ? SkillLoadout.PassiveRowCount : SkillLoadout.ActiveRowCount;
+            for (int row = 0; row < rowCount; row++)
+            {
+                SkillRowSnapshot? rowDto = snapshot.Skills.Rows.FirstOrDefault(r => r.IsPassive == isPassive && r.Row == row);
+                string? mainSkillId = null;
+
+                if (rowDto?.SkillId is { Length: > 0 } sid)
+                {
+                    Skill? skill = skillsDb.Find(sid);
+                    SkillKind expectedKind = isPassive ? SkillKind.Passive : SkillKind.Active;
+                    // 2027-01-02 博闻强识：天赋已在技能之前应用；已点出时主动技能槽可还原贯注被动技能
+                    bool kindAllowed = skill is not null
+                        && (skill.Kind == expectedKind
+                            || (!isPassive && TalentUnlockRules.IsFocusSkill(skill) && state.Skills.FocusInActiveSlotsUnlocked));
+                    if (kindAllowed)
+                    {
+                        state.Skills.SetSkill(isPassive, row, skill!.Id);
+                        state.Skills.SetSkillLevel(isPassive, row, Math.Clamp(rowDto.Level, 1, skill.MaxLevel));
+                        mainSkillId = skill.Id;
+                    }
+                    else
+                    {
+                        if (!isPassive && skill is not null && TalentUnlockRules.IsFocusSkill(skill))
+                        {
+                            warnings.Add($"主动技能栏第 {row + 1} 行装备贯注技能「{skill.Name}」需点出天赋「{TalentUnlockRules.BroadKnowledgeName}」，已留空/默认。");
+                        }
+                        else
+                        {
+                            warnings.Add($"技能栏第 {row + 1} 行未找到有效{(isPassive ? "被动" : "主动")}技能「{sid}」，已留空/默认。");
+                        }
+
+                        state.Skills.SetSkill(isPassive, row, null);
+                    }
+                }
+
+                if (mainSkillId is null && rowDto?.SkillId is null)
+                {
+                    state.Skills.SetSkill(isPassive, row, null);
+                }
+
+                // 该行当前无有效主技能（仅第 1 主动栏可能按规则回填了默认技能，此时继续应用辅助槽）
+                if (state.Skills.GetSkill(isPassive, row) is null)
+                {
+                    for (int s = 0; s < SkillLoadout.SupportSlotCount; s++)
+                    {
+                        state.Skills.SetSupport(isPassive, row, s, null);
+                    }
+
+                    continue;
+                }
+
+                for (int s = 0; s < SkillLoadout.SupportSlotCount; s++)
+                {
+                    SkillSupportSnapshot? supportDto = rowDto?.Supports is { Count: > 0 } list && s < list.Count ? list[s] : null;
+                    if (supportDto?.SkillId is not { Length: > 0 } supportId)
+                    {
+                        state.Skills.SetSupport(isPassive, row, s, null);
+                        continue;
+                    }
+
+                    Skill? supportSkill = skillsDb.Find(supportId);
+                    if (supportSkill is null || supportSkill.Kind != SkillKind.Support)
+                    {
+                        warnings.Add($"第 {row + 1} 行第 {s + 1} 辅助槽未找到辅助技能「{supportId}」，已跳过。");
+                        state.Skills.SetSupport(isPassive, row, s, null);
+                        continue;
+                    }
+
+                    Skill? mainSkill = state.Skills.GetSkill(isPassive, row) is { Length: > 0 } currentMainId
+                        ? skillsDb.Find(currentMainId)
+                        : null;
+                    if (mainSkill is not null && !SkillSupportRules.CanEquipInSlot(mainSkill, supportSkill, s))
+                    {
+                        string reason = SkillSupportRules.RequiredSlotNumber(supportSkill) is int required
+                            ? $"「{supportSkill.Name}」仅限装备在第 {required} 个辅助技能槽（当前第 {s + 1} 槽）"
+                            : $"「{supportSkill.Name}」不能辅助「{mainSkill.Name}」";
+                        warnings.Add($"第 {row + 1} 行辅助技能{reason}，已跳过。");
+                        state.Skills.SetSupport(isPassive, row, s, null);
+                        continue;
+                    }
+
+                    if (state.Skills.IsSupportInRow(isPassive, row, supportSkill.Id, s))
+                    {
+                        warnings.Add($"第 {row + 1} 行重复辅助技能「{supportSkill.Name}」已跳过重复项。");
+                        state.Skills.SetSupport(isPassive, row, s, null);
+                        continue;
+                    }
+
+                    state.Skills.SetSupport(isPassive, row, s, supportSkill.Id);
+                    state.Skills.SetSupportLevel(isPassive, row, s, Math.Clamp(supportDto.Level, 1, supportSkill.MaxLevel));
+                    // 专属辅助（华贵 / 崇高）Tier 档位：旧快照无该字段时默认 Tier 0
+                    state.Skills.SetSupportTier(isPassive, row, s, supportDto.Tier);
+                    // Tier 档位文本数值区间的 roll 比例：旧快照无该字段时默认满值（空）
+                    if (supportDto.Rolls is { Count: > 0 } rolls)
+                    {
+                        state.Skills.SetSupportRolls(isPassive, row, s, rolls);
                     }
                 }
             }

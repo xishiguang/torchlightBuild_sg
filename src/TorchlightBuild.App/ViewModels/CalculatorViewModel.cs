@@ -13,11 +13,12 @@ using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Items;
 using TorchlightBuild.Core.Skills;
 using TorchlightBuild.Core.Summons;
+using TorchlightBuild.Core.Talents;
 
 namespace TorchlightBuild.App.ViewModels;
 
 /// <summary>
-/// 「计算」页：左半边为「计算」层级树（计算 → 22 个分类（核心 / 攻击 / 法术 / 持续 / … / 免疫）→ 各计算项，配置基线见 docs/计算页设计.md），
+/// 「计算」页：左半边为「计算」层级树（计算 → 22 个常驻/场景分类（核心 / 攻击 / 法术 / 持续 / … / 免疫）与「贯注」分类 → 各计算项，配置基线见 docs/计算页设计.md），
 /// 右半边为汇总各来源页签物品词缀的三级可折叠列表（来源页签 → 实际物品 → 物品上的词条）。
 /// 各分类计算行已关联词缀列表中的相关词缀并计算数值，点击任意行可查看影响该行的词缀来源明细；
 /// 持续 25 行已接入（含时空流逝·特性增伤）；其他 7 行（光环效果 / 魔力封印补偿 / 技能效果持续时间 / 冷却回复速度 / 投射物数量 / 冰结效果 / 冰结值）已接入计算。
@@ -82,6 +83,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private readonly CalculatorStatValueViewModel _dotDpsStat;
     private readonly CalculatorStatGroupViewModel _coreGroup;
     private readonly CalculatorStatGroupViewModel _buffGroup;
+    private readonly CalculatorStatGroupViewModel _focusGroup;
     private readonly IReadOnlyList<CalculatorStatGroupViewModel> _normalCalculationGroups;
     private readonly CalculatorStatValueViewModel[] _coreStatItems;
     private readonly CalculatorStatValueViewModel _witherDamageStat;
@@ -362,6 +364,12 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         [DetailStatKind.PhantomCount] = CalcAffixStatRow.PhantomCount,
         [DetailStatKind.GroundChargePerStackExtra] = CalcAffixStatRow.GroundChargePerStackExtra,
         [DetailStatKind.ElixirSkillDuration] = CalcAffixStatRow.ElixirSkillDuration,
+        // 2027-01-02「贯注」菜单 5 行
+        [DetailStatKind.FocusChannelSpeedSum] = CalcAffixStatRow.FocusChannelSpeedSum,
+        [DetailStatKind.FocusExtraChannelSpeedFactor] = CalcAffixStatRow.FocusExtraChannelSpeedFactor,
+        [DetailStatKind.FocusExtraTriggerChance] = CalcAffixStatRow.FocusExtraTriggerChance,
+        [DetailStatKind.FocusChargePerGain] = CalcAffixStatRow.FocusChargePerGain,
+        [DetailStatKind.FocusTriggersPerSecond] = CalcAffixStatRow.FocusTriggersPerSecond,
     };
     private IReadOnlyList<CalculatorSkillOptionViewModel> _skillOptions = Array.Empty<CalculatorSkillOptionViewModel>();
     private CalculatorSkillOptionViewModel? _selectedSkill;
@@ -946,9 +954,29 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         magusGroup.SetMenu(CalculatorMenu.Magus);
         immuneGroup.SetMenu(CalculatorMenu.Immune);
 
+        // 2027-01-02「贯注」菜单：仅选择贯注技能时显示；与普通菜单及增益模式并存，复用同一实例保留折叠状态
+        _focusGroup = new CalculatorStatGroupViewModel("贯注", "#58C6FF", new[]
+        {
+            LinkedStat(DetailStatKind.FocusChannelSpeedSum, "贯注速度", "#58C6FF",
+                "贯注速度 = Σ 词缀「+N% 贯注速度」+ 所选技能有效辅助「被辅助技能 +N% 贯注速度」；行值为普通提高合计百分点，不含额外乘区；点击查看明细"),
+            LinkedStat(DetailStatKind.FocusExtraChannelSpeedFactor, "额外贯注速度", "#C478F2",
+                "额外贯注速度 = Π(1 + 每条「额外 +N% 贯注速度」÷ 100) 的乘积；与「贯注速度合」共同决定实际贯注速度倍率；点击查看明细"),
+            LinkedStat(DetailStatKind.FocusExtraTriggerChance, "额外贯注几率", "#E8C478",
+                "额外贯注几率 = 凡夫的梦「触发贯注技能时有 N% 几率额外触发一次；对贯注速度加成的 M% 作用于额外触发几率」按实际贯注速度净增益换算，封顶 100%；点击查看明细"),
+            LinkedStat(DetailStatKind.FocusChargePerGain, "每次贯注值", "#F27A4A",
+                "每次贯注值 = min(100, 技能描述基础获得贯注值 × 有效贯注速度倍率)；贯注值上限 100，溢出值无效；寒冰贯注充能倍率最多 +200%；点击查看明细"),
+            LinkedStat(DetailStatKind.FocusTriggersPerSecond, "每秒触发次数", "#58D6A4",
+                "每秒触发次数按技能描述建模：充满 100 点所需充能次数 = ceil(100 ÷ 每次贯注值)，有效充能速率 = 充能事件频率 × (100 ÷ 所需次数)，再按消耗 / 内置间隔 / 凡夫的梦额外触发几率折算；点击查看明细"),
+        })
+        {
+            IsExpanded = true,
+        };
+        _focusGroup.SetMenu(CalculatorMenu.Focus);
+
         CalculationGroups = new[]
         {
             _coreGroup,
+            _focusGroup,
             _attackGroup,
             _spellGroup,
             _dotGroup,
@@ -1149,7 +1177,8 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             SpecialSkillDefinition? specialSkill = selected?.SpecialSkill;
             Skill? skill = selected is null
                 ? null
-                : specialSkill is not null ? specialSkill.ToSkillView() : SkillDatabase.Default.Find(selected.SkillId);
+                : specialSkill is not null ? specialSkill.ToSkillView()
+                : selected.DerivedSkill ?? SkillDatabase.Default.Find(selected.SkillId);
             bool skillIsPassive = selected?.IsPassive ?? false;
             int skillLevel = selected is null
                 ? 0
@@ -1226,42 +1255,68 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 }
             }
 
-            var passiveReservationInputs = new List<PassiveSkillReservationInput>();
-            IReadOnlyList<SkillLevelBonusSource> levelSources = SkillLevelResolver.CollectSources(list);
-            for (int passiveRow = 0; passiveRow < SkillLoadout.PassiveRowCount; passiveRow++)
+        var passiveReservationInputs = new List<PassiveSkillReservationInput>();
+        IReadOnlyList<SkillLevelBonusSource> levelSources = SkillLevelResolver.CollectSources(list);
+        PassiveSkillReservationInput? BuildReservationInput(bool isPassiveRow, int row, bool isActiveSlot)
+        {
+            string? rowSkillId = _state.Skills.GetSkill(isPassiveRow, row);
+            if (string.IsNullOrEmpty(rowSkillId)) return null;
+            Skill? rowSkill = SkillDatabase.Default.Find(rowSkillId);
+            if (rowSkill is null) return null;
+            int rowLevel = SkillLevelResolver.Resolve(
+                rowSkill, _state.Skills.GetSkillLevel(isPassiveRow, row),
+                allSources: levelSources, isCoreSkill: !isPassiveRow && row == 0).EffectiveLevel;
+            var rowSupports = new List<(string SupportId, int Level)>();
+            var rowSupportTiers = new Dictionary<string, int>(StringComparer.Ordinal);
+            var rowSupportRolls = new Dictionary<string, IReadOnlyList<double>>(StringComparer.Ordinal);
+            for (int slot = 0; slot < SkillLoadout.SupportSlotCount; slot++)
             {
-                string? passiveId = _state.Skills.GetSkill(isPassive: true, passiveRow);
-                if (string.IsNullOrEmpty(passiveId)) continue;
-                Skill? passiveSkill = SkillDatabase.Default.Find(passiveId);
-                if (passiveSkill is null) continue;
-                int passiveLevel = SkillLevelResolver.Resolve(
-                    passiveSkill, _state.Skills.GetSkillLevel(isPassive: true, passiveRow),
-                    allSources: levelSources).EffectiveLevel;
-                var passiveSupports = new List<(string SupportId, int Level)>();
-                var passiveSupportTiers = new Dictionary<string, int>(StringComparer.Ordinal);
-                var passiveSupportRolls = new Dictionary<string, IReadOnlyList<double>>(StringComparer.Ordinal);
-                for (int slot = 0; slot < SkillLoadout.SupportSlotCount; slot++)
+                string? supportId = _state.Skills.GetSupport(isPassiveRow, row, slot);
+                if (!string.IsNullOrEmpty(supportId)
+                    && SkillDatabase.Default.Find(supportId) is { } supportSkill)
                 {
-                    string? supportId = _state.Skills.GetSupport(isPassive: true, passiveRow, slot);
-                    if (!string.IsNullOrEmpty(supportId)
-                        && SkillDatabase.Default.Find(supportId) is { } supportSkill)
+                    int supportLevel = SkillLevelResolver.Resolve(
+                        supportSkill, _state.Skills.GetSupportLevel(isPassiveRow, row, slot),
+                        allSources: levelSources).EffectiveLevel;
+                    rowSupports.Add((supportId, supportLevel));
+                    rowSupportTiers[supportId] = _state.Skills.GetSupportTier(isPassiveRow, row, slot);
+                    IReadOnlyList<double> rolls = _state.Skills.GetSupportRolls(isPassiveRow, row, slot);
+                    if (rolls.Count > 0)
                     {
-                        int supportLevel = SkillLevelResolver.Resolve(
-                            supportSkill, _state.Skills.GetSupportLevel(isPassive: true, passiveRow, slot),
-                            allSources: levelSources).EffectiveLevel;
-                        passiveSupports.Add((supportId, supportLevel));
-                        passiveSupportTiers[supportId] = _state.Skills.GetSupportTier(isPassive: true, passiveRow, slot);
-                        IReadOnlyList<double> rolls = _state.Skills.GetSupportRolls(isPassive: true, passiveRow, slot);
-                        if (rolls.Count > 0)
-                        {
-                            passiveSupportRolls[supportId] = rolls;
-                        }
+                        rowSupportRolls[supportId] = rolls;
                     }
                 }
-
-                passiveReservationInputs.Add(new PassiveSkillReservationInput(
-                    passiveId, passiveLevel, passiveSupports, passiveRow, passiveSupportTiers, passiveSupportRolls));
             }
+
+            return new PassiveSkillReservationInput(
+                rowSkillId, rowLevel, rowSupports, row, rowSupportTiers, rowSupportRolls, isActiveSlot);
+        }
+
+        for (int passiveRow = 0; passiveRow < SkillLoadout.PassiveRowCount; passiveRow++)
+        {
+            if (BuildReservationInput(isPassiveRow: true, passiveRow, isActiveSlot: false) is { } passiveInput)
+            {
+                passiveReservationInputs.Add(passiveInput);
+            }
+        }
+
+        // 2027-01-02 博闻强识：主动技能槽（含核心技能位）装备的贯注被动同样保留 20% 魔力封印，
+        // 并受「+50% 贯注技能魔力封印补偿」影响；不参与指向被动技能栏的词缀授予辅助（IsActiveSlot）。
+        for (int activeRow = 0; activeRow < SkillLoadout.ActiveRowCount; activeRow++)
+        {
+            string? activeSkillId = _state.Skills.GetSkill(isPassive: false, activeRow);
+            if (string.IsNullOrEmpty(activeSkillId)
+                || SkillDatabase.Default.Find(activeSkillId) is not { } activeSlotSkill
+                || !TalentUnlockRules.IsFocusSkill(activeSlotSkill))
+            {
+                continue;
+            }
+
+            if (BuildReservationInput(isPassiveRow: false, activeRow, isActiveSlot: true) is { } activeInput)
+            {
+                passiveReservationInputs.Add(activeInput);
+            }
+        }
 
             var input = new CalculatorComputationInput(
                 list,
@@ -1574,7 +1629,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
 
         return option.SpecialSkill is { } special
             ? special.ToSkillView()
-            : SkillDatabase.Default.Find(option.SkillId);
+            : option.DerivedSkill ?? SkillDatabase.Default.Find(option.SkillId);
     }
 
     /// <summary>
@@ -1727,6 +1782,9 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     {
         string? prevId = SelectedSkill?.SkillId;
         int? prevRow = SelectedSkill?.RowIndex;
+        // 2027-01-02 博闻强识：主动槽可同时出现「熔火贯注」（增益）与携带火石后的「熔火打击」派生（持续）选项，
+        // 两者 SkillId / RowIndex 相同，保留选择时必须同时比对 IsFlintDerived。
+        bool prevDerived = SelectedSkill?.IsFlintDerived ?? false;
 
         var db = SkillDatabase.Default;
         IReadOnlyList<SkillLevelBonusSource> levelSources = SkillLevelResolver.CollectSources(affixList);
@@ -1737,28 +1795,52 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             if (id is null) continue;
             Skill? skill = db.Find(id);
             if (skill is null) continue;
-            bool isAttack = OutputRowVisibility.IsAttackSkill(skill);
-            string kindText = isAttack ? "攻击" : skill.HasTag("法术") ? "法术" : "其他";
+            // 2027-01-02 博闻强识：主动技能槽（含核心技能位）可装备贯注被动技能，按「被动 · 增益」口径显示与计算
+            bool isFocusPassive = TalentUnlockRules.IsFocusSkill(skill);
+            bool isAttack = !isFocusPassive && OutputRowVisibility.IsAttackSkill(skill);
+            string kindText = isFocusPassive ? "被动" : isAttack ? "攻击" : skill.HasTag("法术") ? "法术" : "其他";
             int baseLevel = _state.Skills.GetSkillLevel(isPassive: false, row);
             SkillLevelSnapshot levelInfo = SkillLevelResolver.Resolve(skill, baseLevel, allSources: levelSources, isCoreSkill: row == 0);
             list.Add(new CalculatorSkillOptionViewModel(
                 id, row, skill.Name, levelInfo.EffectiveLevel, isAttack, kindText, levelInfo.BaseLevel, levelInfo.BonusLevel,
                 isPassive: false));
+            // 主动技能槽中的「熔火贯注 / 精密 熔火贯注」辅助槽携带「熔火贯注：火石（华贵）」时，追加熔火打击派生选项
+            if (isFocusPassive
+                && FlameFocusFlintSkill.TryBuildForRow(_state.Skills, isPassive: false, row) is { } derived)
+            {
+                list.Add(new CalculatorSkillOptionViewModel(
+                    id, row, skill.Name, levelInfo.EffectiveLevel, isAttack: false, kindText: "被动",
+                    levelInfo.BaseLevel, levelInfo.BonusLevel, isPassive: false, derivedSkill: derived));
+            }
         }
 
         // 被动技能栏中的召唤物技能（召唤火焰之灵 / 雷霆 / 寒冰 / 磐石 / 腐化之灵，kind=Passive）同样需要可在计算页选中；
         // 仅纳入召唤白名单内的被动技能，其他被动技能不进入计算页技能下拉。
+        // 2027-01-02：被动「熔火贯注 / 精密 熔火贯注」所在行的辅助槽携带「熔火贯注：火石（华贵）」时，
+        // 追加由熔火打击描述构造的派生选项（视为持续技能，仅可选「持续」模式）。
         for (int row = 0; row < SkillLoadout.PassiveRowCount; row++)
         {
             string? id = _state.Skills.GetSkill(isPassive: true, row);
-            if (id is null || !SkillCalcModeRules.IsBuffModeById(id)) continue;
+            if (id is null) continue;
             Skill? skill = db.Find(id);
             if (skill is null) continue;
             int baseLevel = _state.Skills.GetSkillLevel(isPassive: true, row);
             SkillLevelSnapshot levelInfo = SkillLevelResolver.Resolve(skill, baseLevel, allSources: levelSources, isCoreSkill: false);
-            list.Add(new CalculatorSkillOptionViewModel(
-                id, row, skill.Name, levelInfo.EffectiveLevel, isAttack: false, kindText: "被动",
-                levelInfo.BaseLevel, levelInfo.BonusLevel, isPassive: true));
+            if (SkillCalcModeRules.IsBuffModeById(id))
+            {
+                list.Add(new CalculatorSkillOptionViewModel(
+                    id, row, skill.Name, levelInfo.EffectiveLevel, isAttack: false, kindText: "被动",
+                    levelInfo.BaseLevel, levelInfo.BonusLevel, isPassive: true));
+            }
+
+            if (FlameFocusFlintSkill.RowHasFlintSupport(_state.Skills, row)
+                && FlameFocusFlintSkill.IsFlameFocusPassive(skill))
+            {
+                list.Add(new CalculatorSkillOptionViewModel(
+                    id, row, skill.Name, levelInfo.EffectiveLevel, isAttack: false, kindText: "被动",
+                    levelInfo.BaseLevel, levelInfo.BonusLevel, isPassive: true,
+                    derivedSkill: FlameFocusFlintSkill.BuildDerivedSkill(skill)));
+            }
         }
 
         // 爆裂 / 爆裂术等英雄特性特殊技能：选择狂人1（Anger）时默认并入「选择技能」选项，不再单独列「特殊技能」下拉。
@@ -1780,7 +1862,12 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             _ => prevId,
         };
         CalculatorSkillOptionViewModel? next =
-            (mappedPrevId is not null ? list.FirstOrDefault(o => o.SkillId == mappedPrevId && o.RowIndex == prevRow) ?? list.FirstOrDefault(o => o.SkillId == mappedPrevId) : null)
+            (mappedPrevId is not null
+                ? list.FirstOrDefault(o => o.SkillId == mappedPrevId && o.RowIndex == prevRow && o.IsFlintDerived == prevDerived)
+                    ?? list.FirstOrDefault(o => o.SkillId == mappedPrevId && o.IsFlintDerived == prevDerived)
+                    ?? list.FirstOrDefault(o => o.SkillId == mappedPrevId && o.RowIndex == prevRow)
+                    ?? list.FirstOrDefault(o => o.SkillId == mappedPrevId)
+                : null)
             ?? list.FirstOrDefault();
         return (list, next);
     }
@@ -1894,9 +1981,19 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         if (SelectedCalcMode.Mode == DamageCalcMode.Buff)
         {
             _buffGroup.UpdateItems(BuildBuffItems());
-            CalculationGroups = new[] { _buffGroup };
+            bool isFocus = SelectedSkill is { } buffFocusSel
+                && TalentUnlockRules.IsFocusSkill(SkillDatabase.Default.Find(buffFocusSel.SkillId));
+            IReadOnlyList<CalculatorStatGroupViewModel> buffVisible = isFocus
+                ? new[] { _focusGroup, _buffGroup }
+                : new[] { _buffGroup };
+            if (!_calculationGroups.SequenceEqual(buffVisible))
+            {
+                CalculationGroups = buffVisible;
+            }
             SkillSelectionHint = SelectedSkill is { } buffSel
-                ? $"当前技能：{buffSel.Name}（增益计算模式，仅显示增益菜单）"
+                ? isFocus
+                    ? $"当前技能：{buffSel.Name}（贯注技能增益模式，显示「贯注」与「增益」菜单）"
+                    : $"当前技能：{buffSel.Name}（增益计算模式，仅显示增益菜单）"
                 : "未选择技能（增益计算模式，仅显示增益菜单）";
             CalcRootSummary = $"{CalculationGroups.Count} 个分类 · {CalculationGroups.Sum(g => g.Items.Count)} 项指标";
             return;
@@ -2559,6 +2656,12 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         SpellBaseColdDamage,
         SpellBaseLightningDamage,
         SpellBaseErosionDamage,
+        // 2027-01-02「贯注」菜单 5 行
+        FocusChannelSpeedSum,
+        FocusExtraChannelSpeedFactor,
+        FocusExtraTriggerChance,
+        FocusChargePerGain,
+        FocusTriggersPerSecond,
     }
 
     private static bool TryGetBaseFlatTarget(DetailStatKind kind, out bool isAttackBase, out int index)
@@ -2665,7 +2768,8 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 if (SkillOptions[i].SkillId != options[i].SkillId
                     || SkillOptions[i].RowIndex != options[i].RowIndex
                     || SkillOptions[i].IsPassive != options[i].IsPassive
-                    || SkillOptions[i].Level != options[i].Level)
+                    || SkillOptions[i].Level != options[i].Level
+                    || SkillOptions[i].IsFlintDerived != options[i].IsFlintDerived)
                 {
                     sameOptions = false;
                     break;
@@ -2678,7 +2782,8 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         {
             effectiveSelected = selected is null
                 ? null
-                : SkillOptions.FirstOrDefault(o => o.SkillId == selected.SkillId && o.RowIndex == selected.RowIndex) ?? SkillOptions.FirstOrDefault();
+                : SkillOptions.FirstOrDefault(o => o.SkillId == selected.SkillId && o.RowIndex == selected.RowIndex
+                    && o.IsFlintDerived == selected.IsFlintDerived) ?? SkillOptions.FirstOrDefault();
         }
         else
         {
@@ -4100,7 +4205,8 @@ public sealed class CalculatorSkillOptionViewModel
 {
     public CalculatorSkillOptionViewModel(
         string skillId, int rowIndex, string name, int level, bool isAttack, string kindText,
-        int baseLevel = 0, int bonusLevel = 0, SpecialSkillDefinition? specialSkill = null, bool isPassive = false)
+        int baseLevel = 0, int bonusLevel = 0, SpecialSkillDefinition? specialSkill = null, bool isPassive = false,
+        Skill? derivedSkill = null)
     {
         SkillId = skillId;
         RowIndex = rowIndex;
@@ -4112,7 +4218,13 @@ public sealed class CalculatorSkillOptionViewModel
         IsPassive = isPassive;
         KindText = kindText;
         SpecialSkill = specialSkill;
+        DerivedSkill = derivedSkill;
         string position = specialSkill is not null ? "怒火" : isPassive ? $"被动{rowIndex + 1}号位" : $"{rowIndex + 1}号位";
+        if (derivedSkill is not null)
+        {
+            position += " · 熔火打击";
+        }
+
         DisplayName = bonusLevel != 0
             ? $"{name}（{kindText} · 实际 Lv.{level} = 面板 Lv.{BaseLevel} {(bonusLevel > 0 ? "+" : "-")} {Math.Abs(bonusLevel)} · {position}）"
             : $"{name}（{kindText} · Lv.{level} · {position}）";
@@ -4145,6 +4257,15 @@ public sealed class CalculatorSkillOptionViewModel
     public SpecialSkillDefinition? SpecialSkill { get; }
 
     public bool IsSpecialSkill => SpecialSkill is not null;
+
+    /// <summary>
+    /// 火石派生技能视图（「熔火贯注：火石（华贵）」改写的熔火打击，见 <see cref="FlameFocusFlintSkill"/>）；
+    /// 非派生选项为 null。
+    /// </summary>
+    public Skill? DerivedSkill { get; }
+
+    /// <summary>是否为「熔火贯注：火石（华贵）」派生选项（熔火打击）。</summary>
+    public bool IsFlintDerived => DerivedSkill is not null;
 
     public string DisplayName { get; }
 
