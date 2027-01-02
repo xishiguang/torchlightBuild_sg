@@ -126,7 +126,7 @@
                                 BorderThickness="{TemplateBinding BorderThickness}"
                                 CornerRadius="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
                                 Margin="{TemplateBinding Margin}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
@@ -452,9 +452,43 @@
                                         Visibility="{Binding Visibility}"
                                         ToolTip="{Binding ToolTipText}"
                                         Command="{Binding Command}">
-                                    <TextBlock Text="{Binding DisplayGlyph}" FontSize="27" FontWeight="SemiBold"
-                                               Foreground="{Binding GlyphBrush}" />
+                                    <Grid>
+                                        <!-- tlidb 物品卡底部品质色条（仅石板最下方一行） -->
+                                        <Border Height="3" VerticalAlignment="Bottom"
+                                                Background="{Binding BottomBarBrush}"
+                                                CornerRadius="{Binding BottomBarCornerRadius}"
+                                                Visibility="{Binding ShowsBottomBar, Converter={StaticResource BoolToVisibility}}" />
+                                    </Grid>
                                 </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <!-- 棋盘石板图标（tlidb 物品卡样式：只显示图标，不显示文字字样；不拦截鼠标） -->
+                    <ItemsControl Grid.Row="1" Panel.ZIndex="3" ItemsSource="{Binding BoardIcons}"
+                                  Width="528" Height="528" Margin="0,8,0,0" HorizontalAlignment="Center"
+                                  IsHitTestVisible="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <Canvas Width="528" Height="528" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemContainerStyle>
+                            <Style TargetType="ContentPresenter">
+                                <Setter Property="Canvas.Left" Value="{Binding Left}" />
+                                <Setter Property="Canvas.Top" Value="{Binding Top}" />
+                            </Style>
+                        </ItemsControl.ItemContainerStyle>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <!-- 图标裁掉透明留白后按石板占用形状铺满；Width / Height 为旋转前尺寸，绕中心顺时针旋转 -->
+                                <Image Source="{Binding Icon}" Width="{Binding Width}" Height="{Binding Height}" Stretch="Fill"
+                                       RenderOptions.BitmapScalingMode="HighQuality"
+                                       RenderTransformOrigin="0.5,0.5">
+                                    <Image.RenderTransform>
+                                        <RotateTransform Angle="{Binding Rotation}" />
+                                    </Image.RenderTransform>
+                                </Image>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
@@ -474,10 +508,7 @@
                                         BorderThickness="{Binding BorderThickness}"
                                         CornerRadius="{Binding CornerRadius}"
                                         Margin="{Binding CellMargin}"
-                                        Visibility="{Binding Visibility}">
-                                    <TextBlock Text="{Binding DisplayGlyph}" FontSize="27" FontWeight="SemiBold"
-                                               Foreground="{Binding GlyphBrush}" />
-                                </Border>
+                                        Visibility="{Binding Visibility}" />
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>

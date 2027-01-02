@@ -120,6 +120,21 @@ public static class MemoryRules
     }
 
     /// <summary>
+    /// 追忆词条（固有 / 随机）按稀有度允许的最佳 T 阶数字：稀有最高 T2、卓越最高 T1、至臻最高 T0。
+    /// 档位数字越小越好，故允许的档位为「数字 &gt;= 返回值」的所有档（如稀有可用 T2 / T3，至臻可用 T0 ~ T3）。
+    /// </summary>
+    public static int BestAllowedTierNumber(MemoryRarity rarity) => rarity switch
+    {
+        MemoryRarity.Rare => 2,
+        MemoryRarity.Excellent => 1,
+        MemoryRarity.Pinnacle => 0,
+        _ => 2,
+    };
+
+    /// <summary>该稀有度允许的最佳 T 阶标签（稀有 T2 / 卓越 T1 / 至臻 T0）。</summary>
+    public static string BestAllowedTierLabel(MemoryRarity rarity) => "T" + BestAllowedTierNumber(rarity);
+
+    /// <summary>
     /// 基础属性档位：按追忆稀有度取（至臻 = 第 1 档 = 索引 0 最好，卓越 = 第 2 档，稀有 = 第 3 档最差）。
     /// 基础属性数据固定为 3 档（档位标签：至臻 / 卓越 / 稀有）；若档位数不是 3，按 [0, tierCount - 1] 等比映射兜底。
     /// </summary>

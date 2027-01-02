@@ -80,10 +80,10 @@ public class BuildAffixListTests
 
         BuildAffixLine critDamage = group.Lines[1];
         Assert.Equal("固有 1", critDamage.SlotLabel);
-        Assert.Equal("T1", critDamage.TierBadge);
+        Assert.Equal("T2", critDamage.TierBadge); // 稀有最高 T2：默认 T1 被钳制到 T2
         Assert.Equal("暴击伤害", critDamage.Name);
-        // 默认取上限 roll（42）；改 roll 后展示所选数值
-        Assert.Equal("+42% 暴击伤害", critDamage.Text);
+        // 默认取上限 roll（26）；改 roll 后展示所选数值
+        Assert.Equal("+26% 暴击伤害", critDamage.Text);
 
         BuildAffixLine traitLevel = group.Lines[2];
         Assert.Equal("固有 2", traitLevel.SlotLabel);

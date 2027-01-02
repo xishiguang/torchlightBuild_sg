@@ -443,7 +443,11 @@ public sealed class DivinityEquippedSlateGroupViewModel
 }
 
 
-/// <summary>棋盘的 36 个 6×6 网格位置（其中 24 个是黑色可放置格，其余 12 个隐藏）。</summary>
+/// <summary>
+/// 棋盘的 36 个 6×6 网格位置（其中 24 个是黑色可放置格，其余 12 个隐藏）。
+/// 已放置石板采用 tlidb 物品卡样式：纵向渐变底（顶 #303030 → 底品质色）、右上 / 左下圆角、
+/// 底部品质色条与格内石板图标；不再显示文字字样。
+/// </summary>
 public sealed class DivinityBoardCellViewModel
 {
     public DivinityBoardCellViewModel(
@@ -452,27 +456,29 @@ public sealed class DivinityBoardCellViewModel
         bool isBoardCell,
         Brush background,
         Brush borderBrush,
-        Brush glyphBrush,
-        string glyph,
         string toolTipText,
         Action<int, int> onClick,
         Thickness? borderThickness = null,
         Thickness? cellMargin = null,
-        CornerRadius? cornerRadius = null)
+        CornerRadius? cornerRadius = null,
+        Brush? bottomBarBrush = null,
+        bool showsBottomBar = false,
+        CornerRadius? bottomBarCornerRadius = null)
     {
         Row = row;
         Column = column;
         IsBoardCell = isBoardCell;
         Background = background;
         BorderBrush = borderBrush;
-        GlyphBrush = glyphBrush;
-        DisplayGlyph = glyph;
         ToolTipText = toolTipText;
         Visibility = isBoardCell ? Visibility.Visible : Visibility.Collapsed;
         // 占多格的石板与同石板相邻的一侧：不画边框、不留缝、去圆角，使格子连成一个整体色块。
         BorderThickness = borderThickness ?? new Thickness(1.2);
         CellMargin = cellMargin ?? new Thickness(2.5);
         CornerRadius = cornerRadius ?? new CornerRadius(4);
+        BottomBarBrush = bottomBarBrush ?? System.Windows.Media.Brushes.Transparent;
+        ShowsBottomBar = showsBottomBar;
+        BottomBarCornerRadius = bottomBarCornerRadius ?? new CornerRadius(0);
         Command = new RelayCommand(_ =>
         {
             if (isBoardCell)
@@ -500,16 +506,53 @@ public sealed class DivinityBoardCellViewModel
     /// <summary>逐侧外边距（与同石板相邻的一侧为 0，使相邻格贴合）。</summary>
     public Thickness CellMargin { get; }
 
-    /// <summary>逐角圆角（内角为 0，仅外凸角保留）。</summary>
+    /// <summary>逐角圆角（tlidb 物品卡只保留右上 / 左下圆角）。</summary>
     public CornerRadius CornerRadius { get; }
 
-    public Brush GlyphBrush { get; }
+    /// <summary>底部品质色条画刷（仅石板最下方一行的格子显示）。</summary>
+    public Brush BottomBarBrush { get; }
 
-    public string DisplayGlyph { get; }
+    /// <summary>是否显示底部品质色条（石板最下方一行）。</summary>
+    public bool ShowsBottomBar { get; }
+
+    /// <summary>底部品质色条圆角（左下角格保留左下圆角）。</summary>
+    public CornerRadius BottomBarCornerRadius { get; }
 
     public string ToolTipText { get; }
 
     public RelayCommand Command { get; }
+}
+
+/// <summary>
+/// 已放置石板的图标叠层（不拦截鼠标）：图标裁掉透明留白后按石板占用形状铺满整块
+/// （L / T 等形状的彩色部分刚好覆盖占用的格子；旋转形状绕中心旋转对齐）。
+/// </summary>
+public sealed class DivinityBoardIconViewModel
+{
+    public DivinityBoardIconViewModel(double left, double top, double width, double height, double rotation, ImageSource icon)
+    {
+        Left = left;
+        Top = top;
+        Width = width;
+        Height = height;
+        Rotation = rotation;
+        Icon = icon;
+    }
+
+    /// <summary>图标（未旋转时）左上角在 528 × 528 棋盘中的坐标。</summary>
+    public double Left { get; }
+
+    public double Top { get; }
+
+    /// <summary>图标（未旋转时）的绘制宽度；旋转 90° / 270° 时为旋转后包围盒的高。</summary>
+    public double Width { get; }
+
+    public double Height { get; }
+
+    /// <summary>绕图标中心顺时针旋转角度（0 / 90 / 180 / 270）。</summary>
+    public double Rotation { get; }
+
+    public ImageSource Icon { get; }
 }
 
 /// <summary>神格石板 / 棋盘格配色（按六神、传奇、冥王与空位区分）。</summary>
@@ -517,29 +560,40 @@ public static class DivinitySlatePalette
 {
     private static readonly Dictionary<string, Brush> BorderBrushes = new(StringComparer.Ordinal);
     private static readonly Dictionary<string, Brush> BackgroundBrushes = new(StringComparer.Ordinal);
-    private static readonly Dictionary<string, Brush> GlyphBrushes = new(StringComparer.Ordinal);
 
     public static readonly Brush EmptyBackground = Hex("#0E141D");
     public static readonly Brush EmptyBorder = Hex("#263245");
-    public static readonly Brush EmptyGlyph = Hex("#8C96AB");
     public static readonly Brush SelectedBorder = Hex("#FFE0A0");
     public static readonly Brush InvalidPreviewBorder = Hex("#FF6B6B");
     public static readonly Brush SelectedBackground = Hex("#223044");
     public static readonly Brush JudgmentMarkerBorder = Hex("#8B6FD6");
 
+    // tlidb 物品卡（#Item）品质底色：非传奇 = quality1 灰，传奇 = quality100 橙；冥王沿用紫色系。
+    public static readonly Brush NonLegendaryCardBar = Hex("#FFFFFF");
+    public static readonly Brush LegendaryCardBar = Hex("#F5BE75");
+    public static readonly Brush NetherCardBar = Hex("#C9B6FF");
+
+    // 拖动预览格：有效为金色半透明、无效为红色半透明。
+    public static readonly Brush PreviewValidBackground = Translucent("#E8C26A", 0x55);
+    public static readonly Brush PreviewInvalidBackground = Translucent("#FF6B6B", 0x55);
+
+    private static readonly Brush NonLegendaryCardBorder = Hex("#C9CDD6");
+    private static readonly Brush LegendaryCardBorder = Hex("#F5BE75");
+    private static readonly Brush NetherCardBorder = Hex("#A695FF");
+
     static DivinitySlatePalette()
     {
-        Add("hunting", "#1F3D36", "#4E8C78", "#B7F1DB");
-        Add("deception", "#332A4D", "#7C69B8", "#DCCBFF");
-        Add("knowledge", "#1D3554", "#4A7EB5", "#BED9FF");
-        Add("war", "#4A2624", "#B56760", "#FFD0C9");
-        Add("machines", "#3E341B", "#AD8A45", "#FFE0A6");
-        Add("might", "#4A3018", "#B47435", "#FFD3A8");
-        Add("legendary", "#4B3E1C", "#D8B45B", "#FFF1C4");
-        Add("judgment", "#2B2A5A", "#8174D6", "#D8D5FF");
-        Add("contamination", "#2B2A5A", "#8174D6", "#D8D5FF");
-        Add("banishment", "#2B2A5A", "#8174D6", "#D8D5FF");
-        Add("nether", "#2B2A5A", "#8174D6", "#D8D5FF");
+        Add("hunting", "#1F3D36", "#4E8C78");
+        Add("deception", "#332A4D", "#7C69B8");
+        Add("knowledge", "#1D3554", "#4A7EB5");
+        Add("war", "#4A2624", "#B56760");
+        Add("machines", "#3E341B", "#AD8A45");
+        Add("might", "#4A3018", "#B47435");
+        Add("legendary", "#4B3E1C", "#D8B45B");
+        Add("judgment", "#2B2A5A", "#8174D6");
+        Add("contamination", "#2B2A5A", "#8174D6");
+        Add("banishment", "#2B2A5A", "#8174D6");
+        Add("nether", "#2B2A5A", "#8174D6");
     }
 
     public static Brush BackgroundBrush(DivinitySlateKind kind, string categoryId)
@@ -554,11 +608,49 @@ public static class DivinitySlatePalette
         return BorderBrushes.TryGetValue(key, out Brush? brush) ? brush : EmptyBorder;
     }
 
-    public static Brush GlyphBrush(DivinitySlateKind kind, string categoryId)
+    /// <summary>
+    /// 同一块石板某一格的底色：跨整块连续的纵向渐变（顶 #303030 → 底品质色）。
+    /// 使用绝对坐标映射与「距块顶 / 整块高度」计算起止点，使各格拼起来是一条渐变而非逐格重复。
+    /// </summary>
+    /// <param name="kind">石板类别（决定底部品质色）。</param>
+    /// <param name="rowsFromTop">当前格距石板最上一行的行数（0 起）。</param>
+    /// <param name="blockRows">石板占用的总行数。</param>
+    public static Brush CardCellBackground(DivinitySlateKind kind, int rowsFromTop, int blockRows)
     {
-        string key = Key(kind, categoryId);
-        return GlyphBrushes.TryGetValue(key, out Brush? brush) ? brush : EmptyGlyph;
+        const double cellSize = 88.0;
+        Color bottom = kind switch
+        {
+            DivinitySlateKind.Legendary => Color.FromRgb(0xDD, 0x6E, 0x25),
+            DivinitySlateKind.NetherKing => Color.FromRgb(0x6A, 0x4F, 0xC7),
+            _ => Color.FromRgb(0xB8, 0xB8, 0xB8),
+        };
+        var brush = new LinearGradientBrush
+        {
+            MappingMode = BrushMappingMode.Absolute,
+            StartPoint = new Point(0, -rowsFromTop * cellSize),
+            EndPoint = new Point(0, (blockRows - rowsFromTop) * cellSize),
+        };
+        brush.GradientStops.Add(new GradientStop(Color.FromRgb(0x30, 0x30, 0x30), 0));
+        brush.GradientStops.Add(new GradientStop(bottom, 1));
+        brush.Freeze();
+        return brush;
     }
+
+    /// <summary>棋盘石板格子底部品质色条。</summary>
+    public static Brush CardBar(DivinitySlateKind kind) => kind switch
+    {
+        DivinitySlateKind.Legendary => LegendaryCardBar,
+        DivinitySlateKind.NetherKing => NetherCardBar,
+        _ => NonLegendaryCardBar,
+    };
+
+    /// <summary>棋盘石板格子常态描边。</summary>
+    public static Brush CardBorder(DivinitySlateKind kind) => kind switch
+    {
+        DivinitySlateKind.Legendary => LegendaryCardBorder,
+        DivinitySlateKind.NetherKing => NetherCardBorder,
+        _ => NonLegendaryCardBorder,
+    };
 
     private static string Key(DivinitySlateKind kind, string categoryId) => kind switch
     {
@@ -568,16 +660,23 @@ public static class DivinitySlatePalette
         _ => "unknown",
     };
 
-    private static void Add(string key, string background, string border, string glyph)
+    private static void Add(string key, string background, string border)
     {
         BackgroundBrushes[key] = Hex(background);
         BorderBrushes[key] = Hex(border);
-        GlyphBrushes[key] = Hex(glyph);
     }
 
     private static Brush Hex(string hex)
     {
         var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
+        brush.Freeze();
+        return brush;
+    }
+
+    private static Brush Translucent(string hex, byte alpha)
+    {
+        Color color = (Color)ColorConverter.ConvertFromString(hex);
+        var brush = new SolidColorBrush(Color.FromArgb(alpha, color.R, color.G, color.B));
         brush.Freeze();
         return brush;
     }

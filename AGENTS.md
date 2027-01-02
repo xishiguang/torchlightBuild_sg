@@ -607,3 +607,36 @@ dotnet run --project src/TorchlightBuild.App
 - **诡幻 +75% 与「每点天赋都加」生效**：`PrismDatabase.EffectiveAffix(prism, affix)` 把普通版词缀按数字掩码文本配对解析为 122 前缀诡幻高值版（普通 +6% → 诡幻 10.5%），`HasRandomAffixBonus` 判定 `random-affix-bonus`；`BuildAffixListBuilder.BuildPrismGroups` 对稀有附加词缀按「棱镜范围内对应类型天赋的已投入总点数（不含宿主）」生成 `TierBadge = N/N 点` 的生效文本行并计入计算（0 点不计入）；属性面板 / 校准列表 / 已选词缀槽位均展示生效文本。
 - **角色默认等级 100**：`BuildState.DefaultCharacterLevel` 90 → 100（`_level` 初始值改为该常量，超范围重置值同步为 100）；同步更新等级校验注释 / ToolTip、`TalentPointsTests` 越界断言（重置为 100、天赋点 115）与文档。
 - **验证**：`dotnet build TorchlightBuild.sln` 0 警告 0 错误；全量 `dotnet test tests/TorchlightBuild.Core.Tests/TorchlightBuild.Core.Tests.csproj` **1806 项通过**（失败 0、跳过 0）；新增 / 更新 `EtherealPrismTests`（15 项，含宿主覆盖、每点天赋 8 点 ×6% = 48%、诡幻 10.5% ×8 点 = 84%、切换保留词缀）与 `HomingFrostBoltTests` 棱镜定义替换。
+
+## 57. 2027-01-02 神格石板棋盘样式改为 tlidb 物品卡样式（不显示文字字样）
+
+- **棋盘石板物品卡样式**：`DivinitySlatePalette` 移除 `GlyphBrush` / `EmptyGlyph` 与字形色表，新增 `CardCellBackground(kind, rowsFromTop, blockRows)`（绝对坐标映射的纵向渐变：顶 `#303030` → 底品质色，非传奇 `#B8B8B8` 灰 / 传奇 `#DD6E25` 橙 / 冥王 `#6A4FC7` 紫，同块相邻格连续渐变）、`CardBar(kind)`（底部 3px 品质色条：白 / `#F5BE75` / `#C9B6FF`）、`CardBorder(kind)`（非传奇 `#C9CDD6` / 传奇 `#F5BE75` / 冥王 `#A695FF`）、`PreviewValidBackground` / `PreviewInvalidBackground`（拖动预览半透明金 / 红）。
+- **不再显示文字字样**：`DivinityBoardCellViewModel` 删除 `GlyphBrush` / `DisplayGlyph`，新增 `BottomBarBrush` / `ShowsBottomBar` / `BottomBarCornerRadius`；`DivinitySlatesViewModel` 删除 `GlyphForNonLegendary` / `GlyphForNether` / `GlyphForPlacement` 与 `SelectedSlateInfo.Glyph`，原「狩 / 欺 / 知 / 征 / 机 / 巨 / 传 / 审 / 侵 / 放」字形全部移除。
+- **圆角与色条**：`CardCellMetrics` 外缘仅右上 / 左下保留 12 圆角（左上 / 右下直角，与 tlidb 物品卡一致），石板最下方一行格显示底部色条、左下角格色条带左下圆角；选中态描边 `#FFE0A0` 2px。
+- **石板图标叠层**：新增 `DivinityBoardIconViewModel { Left, Top, Icon }` 与 `DivinitySlatesViewModel.BoardIcons`；`ComputeSlateIconPosition` 先尝试整块居中（56×80 图标矩形完全落在石板占用格内，O / T / Z 型适用），否则退回到离质心最近的占用格中心（L 型与审判的分散格）；`DivinitySlatesView.xaml` 新增 528×528 `Canvas` 图标叠层（`Panel.ZIndex=3`、`IsHitTestVisible=False`，不拦截点击 / 拖动），棋盘格模板移除字形 `TextBlock`，`DivBoardCellButtonStyle` 的 `ContentPresenter` 改为 Stretch 以便底部色条贴底。
+- **拖动预览**：`BuildDragPreviewCells` 只画半透明金（有效）/ 红（无效）无字预览格，不再带字形。
+- **验证**：`dotnet build TorchlightBuild.sln` 0 警告 0 错误；全量 `dotnet test tests/TorchlightBuild.Core.Tests/TorchlightBuild.Core.Tests.csproj` **1818 项通过**；临时 WPF 渲染脚本（`tools/.cache/render`，未入库）截取棋盘确认非传奇灰色 L / 2×2 石板、传奇橙色单格、冥王紫色审判格均按物品卡样式显示且仅显示图标。
+
+## 58. 2027-01-02 神格石板图标裁掉留白并按占用形状铺满
+
+- **图标留白**：tlidb 石板图标（112×160）四周留有大量透明区域，彩色内容（本身即 L / T / Z / 4×4 等形状）只占中间一小块；新增 `AssetImages.DivinitySlateIconContent` / `DivinityIconContent`（`LoadContent` 以 alpha > 16 扫描彩色包围盒并用 `CroppedBitmap` 裁切，按 `folder/文件名` 缓存），只保留彩色部分。
+- **铺满占用形状**：`DivinitySlatesViewModel.BuildBoardIcons` 取代原 `ComputeSlateIconPosition` 与 56×80 固定尺寸：以石板占用格的外接矩形为框，内缩格子缝隙 2.5 + 外边框 1.2，底部预留 3px 品质色条高度，把裁好的图标拉伸铺满整个框；`DivinityBoardIconViewModel` 改为 `Left / Top / Width / Height / Rotation / Icon`，`DivinitySlatesView.xaml` 图标叠层改为 `Width="{Binding Width}" Height="{Binding Height}" Stretch="Fill"` 并加 `RotateTransform Angle="{Binding Rotation}"`（`RenderTransformOrigin=0.5,0.5`）。
+- **旋转对齐**：形状带 `_r1 / _r2 / _r3` 时 `Shape.RotationDegrees`（90 / 180 / 270）绕图标中心顺时针旋转，旋转 90° / 270° 时按旋转前尺寸（框的高 × 宽）居中放入目标框，使旋转后的彩色形状与占用格方向一致。
+- **冥王审判稀疏格**：审判占 4×4 的 3 个角落格，图标为 2×2 排列的 3 个方块（默认缺左下）且格距与棋盘不一致，改为 `AssetImages.DivinityJudgmentTileIcons` 按透明空白带切成左上 / 右上 / 右下 3 块（按行优先），`BuildJudgmentBoardIcons` 按缺格方向做镜像 / 旋转映射（缺左上上下翻转、缺右上旋转 180°、缺右下左右翻转、缺左下原图），逐块贴到实际占用的角落格；冥王侵染（3 格直线）/ 放逐（3 格斜线）仍走通用铺满路径。
+- **验证**：`dotnet build TorchlightBuild.sln` 0 警告 0 错误；全量 **1819 项**测试通过；临时 WPF 渲染脚本（`tools/.cache/render`，未入库）截取棋盘确认非传奇 L / T（含 90° 旋转）/ Z / O、传奇单格 / 直线 / 折角 / 神之谱系（保留 2 个空格）/ 众星归所、冥王审判（缺左下、缺右上）、侵染 / 放逐均按占用格铺满且对齐。
+
+## 59. 2027-01-02 追忆词条按稀有度限制最高 T 阶（稀有 T2 / 卓越 T1 / 至臻 T0）
+
+- **规则（用户口径）**：追忆固有 / 随机词条可选的最好 T 阶随追忆稀有度变化 —— 稀有最高 T2、卓越最高 T1、至臻最高 T0（数字越小越好；即稀有可选 T2 / T3，卓越可选 T1 ~ T3，至臻可选 T0 ~ T3）。基础描述词条不受影响，仍按稀有度取「至臻 / 卓越 / 稀有」三档。
+- **Core**：`MemoryRules.BestAllowedTierNumber(rarity)`（2 / 1 / 0）与 `BestAllowedTierLabel`（`T2` / `T1` / `T0`）；`MemoryAffixDefinition` 新增 `TierNumber`（从档位标签解析 T 数字，基础档位标签非数字返回 null）、`FirstAllowedTierIndexForRarity`（找首个 T 数字 ≥ 允许值的档位下标；无则末位）、`AllowedTierIndicesForRarity`、`ClampTierIndexForRarity`、`IsTierIndexAllowedForRarity`。`MemoryState` 在 `SetInherent` / `SetRandom` 装配、`SetAffixTier` 调档、`SetRarity` 切换稀有度三处统一钳制档位并保留 `Ratio`（切稀有度只把超标档位降到新上限，不会自动升档；再切回高稀有度不还原）。`BuildDataTransfer.ApplyMemoryArray` 导入时同样钳制越界档位并写入警告（「…档位 T0 超出卓越品质上限（最高 T1），已调整为 T1。」）。
+- **App**：`MemoryAffixSlotViewModel.HasTierSelection` 对固有与随机词条都显示 T 阶下拉，`TierOptions` 只列出该稀有度允许的档位（`Update` 新增 `firstAllowedTierIndex` 参数，越界选中回退到允许的最好档）；`MemoryEditorViewModel.Refresh` 传入各追忆当前稀有度的最低允许下标，新增 `TierRuleHint`（「{稀有度}品质词缀最高 Tn（固有 / 随机词缀选中后可在词条位切换允许的 T 阶）」）显示在编辑弹窗词条位上方；`MemoryPickerCandidateViewModel` 按当前追忆稀有度默认取允许的最好档（`DefaultTierIndex` / `Rarity`），徽标与候选说明同步显示「{稀有度}品质最高 Tn」。`CharacterView.xaml` 的 T 阶下拉 ToolTip 改为「选择词缀 T 阶档位（稀有最高 T2 / 卓越最高 T1 / 至臻最高 T0）」。
+- **模板与测试**：`计算模板/法系纠缠（T2）.json` 三个追忆均为卓越 40 级，随机词缀档位由 T0 调整为 T1（卓越上限）；`BenchmarkETests.TemplateUsesSavedStacksAndAdditiveDamage` 秒伤按新档位更新为 `2598879975.53`（5 层亢奋）/ `2299893783.66`（0 层），`GenericIncreasePercent 829.5` 与寒冷加成 `226` 不变；同步更新受影响的既有追忆 / 特性 / 暴击 / 计算测试，新增 `MemoryAffixTierSelectionTests` 4 项（稀有度上限与可选下标、装配与调档钳制、切换稀有度钳制并保留 Ratio、导入钳制与警告）。`dotnet build TorchlightBuild.sln` 0 警告 0 错误，全量 **1823 项**测试通过。
+- **范围确认（用户口径）**：T 阶只适用于追忆的固有词缀与随机词缀；**神格石板没有 T 阶**（数据中每条词条只有一条固定数值），异度棱镜随机词缀也不做 T 阶选择，本次未改动神格 / 棱镜相关代码。
+
+
+## 60. 2027-01-02 追忆固有与随机词缀互不影响（随机可选与固有相同的词条）
+
+- **规则（用户口径）**：追忆的固有词条选择后，随机词条也可以选择相同的词条 —— 互斥范围缩小为同一词条位类别内部：**2 条固有之间**不可出现同名 / 同属性键词缀，**2 条随机之间**不可出现同名 / 同属性键词缀；**固有与随机之间互不影响**，可各自选择相同类型词缀（如固有 1「技能范围」+ 随机 1「技能范围」允许）；基础词条（1 条）仍不参与互斥。
+- **Core**：`MemoryState.FindAffixOccupiedSlotLabel` 只扫描与入参 `slot` 同类的槽位数组（Inherent 只查 `_inherent`、Random 只查 `_random`），`IsAffixSelectedElsewhere` 同步；`SetInherent` / `SetRandom` 冲突异常文案改为「追忆的 2 条固有词缀不可出现两条相同类型词缀…」/「追忆的 2 条随机词缀不可出现两条相同类型词缀…」；`BuildDataTransfer.ApplyMemoryArray` 导入检查沿用该方法，仅跳过同类别重复项，固有 + 随机同类型组合原样保留。
+- **App**：选择器标题改为「选择词缀 · {追忆名} · {槽位}（固有之间 / 随机之间不重复同类词缀，固有与随机可相同）」；候选占用徽标 / 禁用（`MemoryPickerCandidateViewModel.OccupiedSlotLabel` / `IsDuplicateBlocked`）仅在同类其他槽位占用时出现，固有与随机不再互相禁用。
+- **测试**：`MemoryTests` 重写 `InherentAndRandomAffixes_ExcludeSameTypeWithinCategory_ButAllowSameAcrossCategories`（随机之间互斥、固有之间互斥、固有与随机双向可选相同词条、清空后可重选、基础词条不参与），保留 `BuildDataTransfer_Import_DropsDuplicateMemoryAffixTypes`，新增 `BuildDataTransfer_Import_KeepsInherentAndRandomOfSameType`。`dotnet build TorchlightBuild.sln` 0 警告 0 错误，全量 **1824 项**测试通过。

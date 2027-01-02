@@ -110,7 +110,7 @@ public class MemoryRollTests
     {
         var memory = new MemoryState(MemoryKind.Origin);
         MemoryAffixDefinition def = FireMaxResistance;
-        memory.SetRarity(MemoryRarity.Rare);
+        memory.SetRarity(MemoryRarity.Excellent); // 卓越最高 T1：固有 T1 可选
         memory.SetInherent(0, def, 0);
 
         // 默认满值：上限 4
@@ -167,6 +167,7 @@ public class MemoryRollTests
     {
         var state = new BuildState();
         MemoryState origin = state.Memories.Origin;
+        origin.SetRarity(MemoryRarity.Pinnacle); // 至臻最高 T0：固有 T1 可选
         origin.SetInherent(0, FireMaxResistance, 0);
         origin.SetInherent(1, Affix(MemoryAffixSlot.Inherent, "暴击伤害"), 0);
 

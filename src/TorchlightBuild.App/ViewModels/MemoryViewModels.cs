@@ -89,7 +89,7 @@ public sealed class MemoryTierOptionViewModel
 /// <summary>
 /// 追忆上的一个词条位（基础 / 固有 1 / 固有 2 / 随机 1 / 随机 2）：
 /// 显示已选词缀的名称、效果文本与档位徽标；点击打开候选列表，可清除；
-/// 多档固有词缀可在 T 阶下拉框选择档位（T1 ~ T3），区间型词缀可在可选 roll 值中选择具体数值。
+/// 多档固有 / 随机词缀可在 T 阶下拉框选择档位（受追忆稀有度上限限制），区间型词缀可在可选 roll 值中选择具体数值。
 /// </summary>
 public sealed class MemoryAffixSlotViewModel : ObservableObject
 {
@@ -192,8 +192,8 @@ public sealed class MemoryAffixSlotViewModel : ObservableObject
     /// <summary>是否在右侧 T 阶下拉框中展示档位（有多档可切换的固有词缀显示下拉框时隐藏静态徽标，避免重复）。</summary>
     public bool ShowBadge => HasBadge && !HasTierSelection;
 
-    /// <summary>是否显示 T 阶选择下拉框：仅有多于 1 个档位的固有词缀显示（基础词条随稀有度、单档固有固定徽标）。</summary>
-    public bool HasTierSelection => Slot == MemoryAffixSlot.Inherent && HasSelection && _tierOptions.Count > 1;
+    /// <summary>是否显示 T 阶选择下拉框：有多于 1 个可选档位的固有 / 随机词缀显示（基础词条随稀有度、单档词缀固定徽标）。</summary>
+    public bool HasTierSelection => Slot is MemoryAffixSlot.Inherent or MemoryAffixSlot.Random && HasSelection && _tierOptions.Count > 1;
 
     /// <summary>可选 T 阶列表（如 T1 / T2 / T3）。</summary>
     public IReadOnlyList<MemoryTierOptionViewModel> TierOptions
@@ -278,7 +278,8 @@ public sealed class MemoryAffixSlotViewModel : ObservableObject
         MemoryAffixTier? tier = null,
         double? rollValue = null,
         IReadOnlyList<MemoryAffixTier>? tierChoices = null,
-        int selectedTierIndex = 0)
+        int selectedTierIndex = 0,
+        int firstAllowedTierIndex = 0)
     {
         HasSelection = name is not null;
         Name = name ?? "未选择";
@@ -288,7 +289,10 @@ public sealed class MemoryAffixSlotViewModel : ObservableObject
         _suppressTierCallback = true;
         try
         {
-            if (Slot != MemoryAffixSlot.Inherent || name is null || tierChoices is null || tierChoices.Count == 0)
+            if (Slot is not (MemoryAffixSlot.Inherent or MemoryAffixSlot.Random)
+                || name is null
+                || tierChoices is null
+                || tierChoices.Count == 0)
             {
                 TierOptions = Array.Empty<MemoryTierOptionViewModel>();
                 SelectedTier = null;
@@ -296,9 +300,11 @@ public sealed class MemoryAffixSlotViewModel : ObservableObject
             else
             {
                 TierOptions = tierChoices
-                    .Select((t, i) => new MemoryTierOptionViewModel(i, "T" + t.Label, $"档位 T{t.Label}：{t.Text}"))
+                    .Select((t, i) => (Tier: t, Index: i))
+                    .Where(x => x.Index >= firstAllowedTierIndex)
+                    .Select(x => new MemoryTierOptionViewModel(x.Index, "T" + x.Tier.Label, $"档位 T{x.Tier.Label}：{x.Tier.Text}"))
                     .ToList();
-                SelectedTier = _tierOptions.FirstOrDefault(o => o.TierIndex == selectedTierIndex) ?? _tierOptions[0];
+                SelectedTier = _tierOptions.FirstOrDefault(o => o.TierIndex == selectedTierIndex) ?? _tierOptions.FirstOrDefault();
             }
         }
         finally
@@ -347,14 +353,22 @@ public sealed class MemoryPickerCandidateViewModel
     public MemoryPickerCandidateViewModel(
         MemoryAffixDefinition definition,
         Action<MemoryAffixDefinition> onPick,
-        string? occupiedSlotLabel = null)
+        string? occupiedSlotLabel = null,
+        MemoryRarity rarity = MemoryRarity.Pinnacle)
     {
         Definition = definition;
         Name = definition.Name;
-        SampleText = definition.TextAt(0);
-        Badge = definition.Slot == MemoryAffixSlot.Base ? string.Empty : "T" + definition.TierAt(0).Label;
+        Rarity = rarity;
+        DefaultTierIndex = definition.Slot == MemoryAffixSlot.Base
+            ? 0
+            : definition.FirstAllowedTierIndexForRarity(rarity);
+        SampleText = definition.TextAt(DefaultTierIndex);
+        Badge = definition.Slot == MemoryAffixSlot.Base ? string.Empty : "T" + definition.TierAt(DefaultTierIndex).Label;
         OccupiedSlotLabel = occupiedSlotLabel;
         FullText = $"{Name}：{SampleText}"
+            + (definition.Slot == MemoryAffixSlot.Base
+                ? string.Empty
+                : $"\n{rarity.DisplayName()}品质最高 {MemoryRules.BestAllowedTierLabel(rarity)}；选中后可在词条位下拉切换允许的 T 阶")
             + (IsDuplicateBlocked ? $"\n不可重复选择：同类型词缀已选于{OccupiedSlotLabel}" : string.Empty);
         SelectCommand = new RelayCommand(() =>
         {
@@ -370,7 +384,13 @@ public sealed class MemoryPickerCandidateViewModel
 
     public string Name { get; }
 
-    /// <summary>最优档位下的效果文本（选择后默认按该档上限计；单行省略显示）。</summary>
+    /// <summary>当前追忆稀有度下允许的最佳档位下标（稀有 T2 / 卓越 T1 / 至臻 T0）。</summary>
+    public int DefaultTierIndex { get; }
+
+    /// <summary>当前追忆稀有度。</summary>
+    public MemoryRarity Rarity { get; }
+
+    /// <summary>当前稀有度允许的最佳档位下的效果文本（选择后默认按该档上限计；单行省略显示）。</summary>
     public string SampleText { get; }
 
     /// <summary>悬停提示的完整文本（含多行原文，弥补单行省略）。</summary>
@@ -378,10 +398,10 @@ public sealed class MemoryPickerCandidateViewModel
 
     public string Badge { get; }
 
-    /// <summary>该词缀类型已被当前追忆其他固有 / 随机槽位占用的槽位标签（如「固有 1」「随机 2」）。</summary>
+    /// <summary>该词缀类型已被当前追忆同一词条位类别（固有 / 随机）其他槽位占用的槽位标签（如「固有 1」「随机 2」）。</summary>
     public string? OccupiedSlotLabel { get; }
 
-    /// <summary>已被其他槽位选用：同一追忆的 2 固有 + 2 随机不可出现两条相同类型词缀，卡片不可重复选入。</summary>
+    /// <summary>已被同类别其他槽位选用：2 条固有之间、2 条随机之间不可出现两条相同类型词缀；固有与随机互不影响。</summary>
     public bool IsDuplicateBlocked => OccupiedSlotLabel is not null;
 
     /// <summary>是否允许选入当前槽位。</summary>
@@ -722,6 +742,15 @@ public sealed class MemoryEditorViewModel : ObservableObject
 
     public bool HasAllowedRarityHint => AllowedRarityHint.Length > 0;
 
+    private string _tierRuleHint = string.Empty;
+
+    /// <summary>当前稀有度下的词缀 T 阶上限说明（稀有最高 T2 / 卓越最高 T1 / 至臻最高 T0）。</summary>
+    public string TierRuleHint
+    {
+        get => _tierRuleHint;
+        private set => SetProperty(ref _tierRuleHint, value);
+    }
+
     /// <summary>五个词条位：基础 1 + 固有 2 + 随机 2。</summary>
     public IReadOnlyList<MemoryAffixSlotViewModel> AffixSlots { get; }
 
@@ -943,6 +972,7 @@ public sealed class MemoryEditorViewModel : ObservableObject
             HasBaseAttributeBonus20 = false;
             CanSelectBaseAttributeBonus = false;
             AllowedRarityHint = string.Empty;
+            TierRuleHint = string.Empty;
             foreach (MemoryRarityOptionViewModel option in RarityOptions)
             {
                 option.IsVisible = true;
@@ -973,6 +1003,7 @@ public sealed class MemoryEditorViewModel : ObservableObject
                     ? $"（roll {EquipmentAffixRange.FormatNumber(roll)}%）"
                     : string.Empty)
             : string.Empty;
+        TierRuleHint = $"{memory.Rarity.DisplayName()}品质词缀最高 {MemoryRules.BestAllowedTierLabel(memory.Rarity)}（固有 / 随机词缀选中后可在词条位切换允许的 T 阶）";
         OnPropertyChanged(nameof(HasAllowedRarityHint));
         OnPropertyChanged(nameof(Level));
         OnPropertyChanged(nameof(LevelText));
@@ -1032,7 +1063,7 @@ public sealed class MemoryEditorViewModel : ObservableObject
             else
             {
                 MemoryAffixRef? affix = memory.GetAffix(slot.Slot, slot.Index);
-                bool canPickTier = slot.Slot == MemoryAffixSlot.Inherent;
+                bool canPickTier = slot.Slot is MemoryAffixSlot.Inherent or MemoryAffixSlot.Random;
                 slot.Update(
                     affix?.Definition.Name,
                     affix is null ? null : memory.EffectiveAffixDisplayText(affix),
@@ -1040,7 +1071,8 @@ public sealed class MemoryEditorViewModel : ObservableObject
                     affix?.Tier,
                     affix?.Value,
                     canPickTier ? affix?.Definition.Tiers : null,
-                    affix?.TierIndex ?? 0);
+                    affix?.TierIndex ?? 0,
+                    affix is null ? 0 : affix.Definition.FirstAllowedTierIndexForRarity(memory.Rarity));
             }
         }
     }
@@ -1103,13 +1135,15 @@ public sealed class MemoryEditorViewModel : ObservableObject
 
         _pickerSlot = slot.Slot;
         _pickerIndex = slot.Index;
-        PickerTitle = $"选择词缀 · {_definition.Name} · {slot.SlotLabel}（固有 / 随机不重复同类词缀）";
+        PickerTitle = $"选择词缀 · {_definition.Name} · {slot.SlotLabel}（固有之间 / 随机之间不重复同类词缀，固有与随机可相同）";
         // 按标签过滤：只用词缀库中同时带 { 追忆, 追忆名, 词条位 } 标签的词缀；
-        // 与装备页词缀选择一致，已被当前追忆其他固有 / 随机槽位占用的同类型词缀标记「已选于…」并禁用。
+        // 与装备页词缀选择一致，已被当前追忆同一类别（固有 / 随机）其他槽位占用的同类型词缀标记「已选于…」并禁用；
+        // 固有与随机互不影响，随机词条可选与固有相同类型（同名 / 同属性键）的词缀。
         PickerCandidates = _definition.Eligible(_pickerSlot)
             .Select(definition => (object)new MemoryPickerCandidateViewModel(
                 definition, OnCandidatePicked,
-                _memory.FindAffixOccupiedSlotLabel(definition, _pickerSlot, _pickerIndex)))
+                _memory.FindAffixOccupiedSlotLabel(definition, _pickerSlot, _pickerIndex),
+                _memory.Rarity))
             .ToList();
         IsPickerOpen = true;
     }
