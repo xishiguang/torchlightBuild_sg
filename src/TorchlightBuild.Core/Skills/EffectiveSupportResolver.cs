@@ -8,6 +8,7 @@ namespace TorchlightBuild.Core.Skills;
 /// <paramref name="Coverage"/> 为期望覆盖率：常驻辅助 / 常驻词缀授予为 1.0；
 /// 轮换型词缀（「间隔 N 秒，轮流获得以下效果」）每组为 1 / 组数（如 0.5），数值效果按覆盖率折算（期望值）。
 /// 该视图只用于计算，不写回 <see cref="SkillLoadout"/>、不占辅助槽、不影响能量 / 校验 / 导出。
+/// <paramref name="RollRatios"/> 为专属辅助 Tier 档位文本各数值区间的 roll 比例（空 = 全部满值）。
 /// </para>
 /// </summary>
 public sealed record EffectiveSupport(
@@ -16,7 +17,8 @@ public sealed record EffectiveSupport(
     double Coverage = 1.0,
     bool IsGranted = false,
     string? SourceText = null,
-    int Tier = 0)
+    int Tier = 0,
+    IReadOnlyList<double>? RollRatios = null)
 {
     /// <summary>夹到 [0, 1] 的覆盖率。</summary>
     public double EffectiveCoverage => Math.Clamp(Coverage, 0.0, 1.0);
@@ -62,7 +64,9 @@ public static class EffectiveSupportResolver
     }
 
     /// <summary>
-    /// 构造当前所选技能的有效辅助列表（技能页辅助 <paramref name="pageSupports"/> 等级应已按技能等级加成解析）。
+    /// 构造当前所选技能的有效辅助列表（技能页辅助 <paramref name="pageSupports"/> 等级应已按技能等级加成解析）；
+    /// <paramref name="supportTiers"/> 为技能页专属辅助的 Tier 档位（SkillId → Tier），
+    /// <paramref name="supportRolls"/> 为专属辅助 Tier 文本各数值区间的 roll 比例列表（SkillId → 比例列表）。
     /// </summary>
     public static IReadOnlyList<EffectiveSupport> ResolveForSkill(
         BuildAffixList? affixList,
@@ -70,12 +74,13 @@ public static class EffectiveSupportResolver
         Skill? selectedSkill,
         int selectedRowIndex,
         bool selectedIsPassive,
-        IReadOnlyDictionary<string, int>? supportTiers = null)
+        IReadOnlyDictionary<string, int>? supportTiers = null,
+        IReadOnlyDictionary<string, IReadOnlyList<double>>? supportRolls = null)
     {
         IReadOnlyList<GrantedSupportGrant> grants = affixList is null
             ? Array.Empty<GrantedSupportGrant>()
             : GrantedSupportAffixResolver.Resolve(affixList);
-        return ResolveForSkill(pageSupports, selectedSkill, selectedRowIndex, selectedIsPassive, grants, supportTiers);
+        return ResolveForSkill(pageSupports, selectedSkill, selectedRowIndex, selectedIsPassive, grants, supportTiers, supportRolls);
     }
 
     /// <summary>使用已解析的授予列表构造当前所选技能的有效辅助列表。</summary>
@@ -85,7 +90,8 @@ public static class EffectiveSupportResolver
         int selectedRowIndex,
         bool selectedIsPassive,
         IReadOnlyList<GrantedSupportGrant>? grants,
-        IReadOnlyDictionary<string, int>? supportTiers = null)
+        IReadOnlyDictionary<string, int>? supportTiers = null,
+        IReadOnlyDictionary<string, IReadOnlyList<double>>? supportRolls = null)
     {
         var map = new Dictionary<string, EffectiveSupport>(StringComparer.Ordinal);
         if (pageSupports is not null)
@@ -93,7 +99,8 @@ public static class EffectiveSupportResolver
             foreach ((Skill support, int level) in pageSupports)
             {
                 int tier = supportTiers is not null && supportTiers.TryGetValue(support.Id, out int t) ? t : 0;
-                Merge(map, new EffectiveSupport(support, level, 1.0, false, null, tier));
+                IReadOnlyList<double>? rolls = LookupRolls(supportRolls, support.Id);
+                Merge(map, new EffectiveSupport(support, level, 1.0, false, null, tier, rolls));
             }
         }
 
@@ -118,7 +125,8 @@ public static class EffectiveSupportResolver
         IReadOnlyList<(Skill Support, int Level)>? pageSupports,
         IReadOnlyList<GrantedSupportGrant>? grants,
         int passiveRow,
-        IReadOnlyDictionary<string, int>? supportTiers = null)
+        IReadOnlyDictionary<string, int>? supportTiers = null,
+        IReadOnlyDictionary<string, IReadOnlyList<double>>? supportRolls = null)
     {
         var map = new Dictionary<string, EffectiveSupport>(StringComparer.Ordinal);
         if (pageSupports is not null)
@@ -126,7 +134,8 @@ public static class EffectiveSupportResolver
             foreach ((Skill support, int level) in pageSupports)
             {
                 int tier = supportTiers is not null && supportTiers.TryGetValue(support.Id, out int t) ? t : 0;
-                Merge(map, new EffectiveSupport(support, level, 1.0, false, null, tier));
+                IReadOnlyList<double>? rolls = LookupRolls(supportRolls, support.Id);
+                Merge(map, new EffectiveSupport(support, level, 1.0, false, null, tier, rolls));
             }
         }
 
@@ -152,6 +161,11 @@ public static class EffectiveSupportResolver
         ArgumentNullException.ThrowIfNull(supports);
         return supports.Select(s => (s.Support, s.Level)).ToList();
     }
+
+    private static IReadOnlyList<double>? LookupRolls(IReadOnlyDictionary<string, IReadOnlyList<double>>? rolls, string supportId)
+        => rolls is not null && rolls.TryGetValue(supportId, out IReadOnlyList<double>? values) && values.Count > 0
+            ? values
+            : null;
 
     private static void Merge(Dictionary<string, EffectiveSupport> map, EffectiveSupport candidate)
     {

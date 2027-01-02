@@ -75,7 +75,8 @@ public sealed record CalculatorComputationInput(
     int NearbyEnemyCount = 1,
     int WarcryEnemyCount = 5,
     int ActiveCurseSkillCount = 0,
-    IReadOnlyDictionary<string, int>? SupportTiers = null);
+    IReadOnlyDictionary<string, int>? SupportTiers = null,
+    IReadOnlyDictionary<string, IReadOnlyList<double>>? SupportRolls = null);
 
 /// <summary>「计算」页一轮全量计算的纯结果包（不含任何 WPF 对象，可安全跨线程传递）。</summary>
 public sealed record CalculatorComputationResult(
@@ -237,13 +238,13 @@ public static class CalculatorComputation
                 Array.Empty<int>(), 1.0, false, "追忆复苏 · 三窍的心相"));
             effectiveSupports = EffectiveSupportResolver.ResolveForSkill(
                 resolvedSupports, input.SelectedSkill, input.SelectedSkillRowIndex, input.SelectedSkillIsPassive, grants,
-                input.SupportTiers);
+                input.SupportTiers, input.SupportRolls);
         }
         else
         {
             effectiveSupports = EffectiveSupportResolver.ResolveForSkill(
                 list, resolvedSupports, input.SelectedSkill, input.SelectedSkillRowIndex, input.SelectedSkillIsPassive,
-                input.SupportTiers);
+                input.SupportTiers, input.SupportRolls);
         }
         IReadOnlyList<(Skill Support, int Level)> resolvedSupportLevels = EffectiveSupportResolver.ToSupportLevels(effectiveSupports);
 
@@ -393,7 +394,7 @@ public static class CalculatorComputation
 
         foreach (EffectiveSupport supportEntry in effectiveSupports)
         {
-            luckTexts.Add(supportEntry.Support.EffectTextAt(Math.Max(1, supportEntry.Level), supportEntry.Tier));
+            luckTexts.Add(supportEntry.Support.EffectTextAt(Math.Max(1, supportEntry.Level), supportEntry.Tier, supportEntry.RollRatios));
         }
 
         DamageLuckState luck = DamageLuckResolver.Resolve(
@@ -1596,7 +1597,7 @@ public static class CalculatorComputation
         {
             foreach (EffectiveSupport entry in effectiveSupports)
             {
-                if (entry.Support.EffectTextAt(Math.Max(1, entry.Level), entry.Tier)
+                if (entry.Support.EffectTextAt(Math.Max(1, entry.Level), entry.Tier, entry.RollRatios)
                     .Contains("被辅助技能必定斩击", StringComparison.Ordinal))
                 {
                     slashChance = 100; // 专注斩：斩首（崇高）必定斩击 → 斩击形态数值行满值生效

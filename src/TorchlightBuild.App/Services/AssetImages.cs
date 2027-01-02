@@ -116,22 +116,30 @@ public static class AssetImages
     /// <summary>技能图标（文件名如 <c>Icon_Skill_Leapslam_128.png</c>，位于 Assets/Skills 下；个别 CDN 缺失的图标返回 null）。</summary>
     public static ImageSource? SkillIcon(string? fileName) => Load("Skills", fileName);
 
-    /// <summary>冥王神格图标（文件名如 <c>divinity_judgment.png</c>，位于 Assets/Divinities 下）。</summary>
-    public static ImageSource? DivinityIcon(string? fileName) => Load("Divinities", fileName);
-
-    /// <summary>神格石板图标（文件名如 <c>slate_hunting_O1.png</c> / <c>legendary_sparks_of_moth_fire.png</c>，位于 Assets/DivinitySlates 下）。</summary>
-    public static ImageSource? DivinitySlateIcon(string? fileName) => Load("DivinitySlates", fileName);
+    /// <summary>
+    /// 冥王神格图标（文件名如 <c>divinity_judgment.png</c>，位于 Assets/Divinities 下）。
+    /// 返回清除底部 / 右侧暗色投影阴影与灰白残边后的原画布位图（保留 112×160 画布比例）。
+    /// </summary>
+    public static ImageSource? DivinityIcon(string? fileName)
+        => PrepareContent("Divinities/" + fileName, Load("Divinities", fileName))?.Full;
 
     /// <summary>
-    /// 神格石板图标的彩色内容：裁掉四周透明留白，只保留占满 L / T 等形状的彩色部分
+    /// 神格石板图标（文件名如 <c>slate_hunting_O1.png</c> / <c>legendary_sparks_of_moth_fire.png</c>，位于 Assets/DivinitySlates 下）。
+    /// 返回清除底部 / 右侧暗色投影阴影与灰白残边后的原画布位图（保留 112×160 画布比例）。
+    /// </summary>
+    public static ImageSource? DivinitySlateIcon(string? fileName)
+        => PrepareContent("DivinitySlates/" + fileName, Load("DivinitySlates", fileName))?.Full;
+
+    /// <summary>
+    /// 神格石板图标的彩色内容：裁掉四周透明留白与底部 / 右侧投影阴影，只保留占满 L / T 等形状的彩色实心部分
     /// （供棋盘上按石板占用的格子整块铺满显示；找不到资源返回 <c>null</c>）。
     /// </summary>
     public static ImageSource? DivinitySlateIconContent(string? fileName)
-        => LoadContent("DivinitySlates", fileName, DivinitySlateIcon(fileName));
+        => LoadContent("DivinitySlates", fileName, Load("DivinitySlates", fileName));
 
-    /// <summary>冥王神格图标的彩色内容（裁掉四周透明留白）。</summary>
+    /// <summary>冥王神格图标的彩色内容（裁掉四周透明留白与阴影）。</summary>
     public static ImageSource? DivinityIconContent(string? fileName)
-        => LoadContent("Divinities", fileName, DivinityIcon(fileName));
+        => LoadContent("Divinities", fileName, Load("Divinities", fileName));
 
     /// <summary>
     /// 冥王审判图标的 3 个方块内容图（按图标内位置顺序：左上、右上、右下；图标默认缺左下）。
@@ -153,10 +161,9 @@ public static class AssetImages
         }
 
         IReadOnlyList<ImageSource> result = Array.Empty<ImageSource>();
-        if (DecodeBgra(DivinityIcon(fileName)) is { } data
-            && TryContentBounds(data.Pixels, data.Width, data.Height, out Int32Rect content))
+        if (PrepareContent("Divinities/" + fileName, Load("Divinities", fileName)) is { } content)
         {
-            result = SplitOpaqueTiles(data.Source, data.Pixels, data.Width, data.Height, content);
+            result = SplitOpaqueTiles(content.Full, content.Pixels, content.Width, content.Height, content.Bounds);
         }
 
         lock (TileCache)
@@ -190,8 +197,25 @@ public static class AssetImages
 
     private const byte ContentAlphaThreshold = 16;
 
+    /// <summary>阴影 / 残边判定的不透明度上限：达到或超过该值视为实心图案内容。</summary>
+    private const byte HaloAlphaThreshold = 200;
+
+    /// <summary>阴影判定的通道亮度上限：低于该值的半透明像素视为暗色投影阴影。</summary>
+    private const byte HaloMaxChannel = 64;
+
     private static readonly Dictionary<string, ImageSource?> ContentCache = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Dictionary<string, IReadOnlyList<ImageSource>> TileCache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, ContentImage?> ContentImageCache = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>清理过背景（透明留白 + 底部 / 右侧阴影）后的完整内容图与其彩色内容包围盒。</summary>
+    private sealed class ContentImage
+    {
+        public required BitmapSource Full { get; init; }
+        public required byte[] Pixels { get; init; }
+        public required int Width { get; init; }
+        public required int Height { get; init; }
+        public required Int32Rect Bounds { get; init; }
+    }
 
     private static ImageSource? LoadContent(string folder, string? fileName, ImageSource? source)
     {
@@ -210,9 +234,9 @@ public static class AssetImages
         }
 
         ImageSource? result = null;
-        if (DecodeBgra(source) is { } data && TryContentBounds(data.Pixels, data.Width, data.Height, out Int32Rect bounds))
+        if (PrepareContent(key, source) is { } content)
         {
-            var cropped = new CroppedBitmap(data.Source, bounds);
+            var cropped = new CroppedBitmap(content.Full, content.Bounds);
             cropped.Freeze();
             result = cropped;
         }
@@ -223,6 +247,130 @@ public static class AssetImages
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// 解码图标、清除与图片边缘连通的透明留白 / 暗色投影阴影 / 灰白残边，并计算剩余彩色内容的包围盒。
+    /// 结果按 <paramref name="key"/> 缓存（同一图标在棋盘、审判切块处共用一次处理）。
+    /// </summary>
+    private static ContentImage? PrepareContent(string key, ImageSource? source)
+    {
+        lock (ContentImageCache)
+        {
+            if (ContentImageCache.TryGetValue(key, out ContentImage? cached))
+            {
+                return cached;
+            }
+        }
+
+        ContentImage? result = null;
+        if (DecodeBgra(source) is { } data)
+        {
+            var pixels = (byte[])data.Pixels.Clone();
+            ClearOutsideHalo(pixels, data.Width, data.Height);
+            if (TryContentBounds(pixels, data.Width, data.Height, out Int32Rect bounds))
+            {
+                BitmapSource full = BitmapSource.Create(
+                    data.Width, data.Height, 96, 96, PixelFormats.Bgra32, null, pixels, data.Width * 4);
+                full.Freeze();
+                result = new ContentImage
+                {
+                    Full = full,
+                    Pixels = pixels,
+                    Width = data.Width,
+                    Height = data.Height,
+                    Bounds = bounds,
+                };
+            }
+        }
+
+        lock (ContentImageCache)
+        {
+            ContentImageCache[key] = result;
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// 清除图标的背景：暗色半透明投影阴影（底部 / 右侧阴影带、格子缝隙与 O 形中空孔洞内的阴影）
+    /// 全局清理；与图片边缘连通的全透明噪点、半透明灰白残边一并从外向内清除。
+    /// 图案实心彩色与内部被包围的暗部、高光不受影响。
+    /// </summary>
+    private static void ClearOutsideHalo(byte[] pixels, int width, int height)
+    {
+        // 1) 暗色半透明阴影：RGB 接近纯黑且 alpha 未达到实心阈值。O 形等中空形状孔洞里的阴影与
+        //    外部阴影不连通，因此按颜色全局清理（实心图案 alpha ≥ 200，彩色半透明边缘 max > 64 均保留）。
+        for (int i = 0; i < pixels.Length; i += 4)
+        {
+            byte a = pixels[i + 3];
+            if (a <= ContentAlphaThreshold || a >= HaloAlphaThreshold)
+            {
+                continue;
+            }
+
+            int max = Math.Max(pixels[i + 2], Math.Max(pixels[i + 1], pixels[i]));
+            if (max <= HaloMaxChannel)
+            {
+                pixels[i + 3] = 0;
+            }
+        }
+
+        // 2) 与图片边缘连通的透明噪点（alpha ≤ 16）与半透明灰白残边，从四周向内洪水清除。
+        var visited = new bool[width * height];
+        var queue = new Queue<int>(width * 2 + height * 2);
+        void TryEnqueue(int index)
+        {
+            if (visited[index] || !IsEdgeBackgroundCandidate(pixels, index))
+            {
+                return;
+            }
+
+            visited[index] = true;
+            queue.Enqueue(index);
+        }
+
+        for (int x = 0; x < width; x++)
+        {
+            TryEnqueue(x);
+            TryEnqueue((height - 1) * width + x);
+        }
+
+        for (int y = 0; y < height; y++)
+        {
+            TryEnqueue(y * width);
+            TryEnqueue(y * width + width - 1);
+        }
+
+        while (queue.Count > 0)
+        {
+            int index = queue.Dequeue();
+            pixels[index * 4 + 3] = 0;
+            int x = index % width;
+            int y = index / width;
+            if (x > 0) TryEnqueue(index - 1);
+            if (x < width - 1) TryEnqueue(index + 1);
+            if (y > 0) TryEnqueue(index - width);
+            if (y < height - 1) TryEnqueue(index + width);
+        }
+    }
+
+    /// <summary>该像素是否属于与边缘连通的背景：近全透明噪点或半透明灰白残边。</summary>
+    private static bool IsEdgeBackgroundCandidate(byte[] pixels, int index)
+    {
+        int i = index * 4;
+        byte b = pixels[i];
+        byte g = pixels[i + 1];
+        byte r = pixels[i + 2];
+        byte a = pixels[i + 3];
+        if (a <= ContentAlphaThreshold)
+        {
+            return true;
+        }
+
+        int max = Math.Max(r, Math.Max(g, b));
+        int min = Math.Min(r, Math.Min(g, b));
+        return a < HaloAlphaThreshold && min >= 170 && max - min <= 40;
     }
 
     private static (BitmapSource Source, byte[] Pixels, int Width, int Height)? DecodeBgra(ImageSource? source)

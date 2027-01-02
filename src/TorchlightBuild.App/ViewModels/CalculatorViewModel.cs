@@ -33,6 +33,9 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
 
     private readonly BuildState _state;
     public SageTraitPanelViewModel SagePanel { get; }
+
+    /// <summary>「英雄特性配置」卡片（原「配置项」页的英雄独立变量：神赐 / 枪3 手动热量 / 神域 / 渎神 / 高歌；后续英雄特性配置统一登记于此）。</summary>
+    public HeroTraitConfigViewModel HeroTraitConfig { get; }
     private readonly CalculatorStatValueViewModel _lifeStat;
     private readonly CalculatorStatValueViewModel _shieldStat;
     private readonly CalculatorStatValueViewModel _manaStat;
@@ -1001,6 +1004,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         // 药香师特性数值与计算规则面板（仅在当期英雄为药香师时显示）
         SagePanel = new SageTraitPanelViewModel(_state);
         _state.SageTraits.PropertyChanged += OnSageTraitsChanged;
+        HeroTraitConfig = new HeroTraitConfigViewModel(_state);
 
         // 性能优化：不在构造时全量计算词缀，等首次切换到「计算」页签时再按需计算
         _state.PropertyChanged += OnStateChanged;
@@ -1143,8 +1147,9 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             (AttackWeaponSnapshot? weapon, AttackWeaponSnapshot? offhandWeapon) = AttackWeaponSnapshot.CaptureDualWield(_state.Equipment);
 
             var supports = new List<(Skill Support, int Level)>();
-            // 专属辅助（华贵 / 崇高）所选 Tier 档位：SkillId -> Tier（按所选技能的技能页辅助槽采集）
+            // 专属辅助（华贵 / 崇高）所选 Tier 档位与 roll 比例：SkillId -> Tier / 各区间比例（按所选技能的技能页辅助槽采集）
             var supportTiers = new Dictionary<string, int>(StringComparer.Ordinal);
+            var supportRolls = new Dictionary<string, IReadOnlyList<double>>(StringComparer.Ordinal);
             if (selected is not null && specialSkill is null)
             {
                 for (int slot = 0; slot < SkillLoadout.SupportSlotCount; slot++)
@@ -1157,6 +1162,11 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                     {
                         supports.Add((support, _state.Skills.GetSupportLevel(skillIsPassive, selected.RowIndex, slot)));
                         supportTiers[support.Id] = _state.Skills.GetSupportTier(skillIsPassive, selected.RowIndex, slot);
+                        IReadOnlyList<double> rolls = _state.Skills.GetSupportRolls(skillIsPassive, selected.RowIndex, slot);
+                        if (rolls.Count > 0)
+                        {
+                            supportRolls[support.Id] = rolls;
+                        }
                     }
                 }
             }
@@ -1219,6 +1229,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                     allSources: levelSources).EffectiveLevel;
                 var passiveSupports = new List<(string SupportId, int Level)>();
                 var passiveSupportTiers = new Dictionary<string, int>(StringComparer.Ordinal);
+                var passiveSupportRolls = new Dictionary<string, IReadOnlyList<double>>(StringComparer.Ordinal);
                 for (int slot = 0; slot < SkillLoadout.SupportSlotCount; slot++)
                 {
                     string? supportId = _state.Skills.GetSupport(isPassive: true, passiveRow, slot);
@@ -1230,10 +1241,16 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                             allSources: levelSources).EffectiveLevel;
                         passiveSupports.Add((supportId, supportLevel));
                         passiveSupportTiers[supportId] = _state.Skills.GetSupportTier(isPassive: true, passiveRow, slot);
+                        IReadOnlyList<double> rolls = _state.Skills.GetSupportRolls(isPassive: true, passiveRow, slot);
+                        if (rolls.Count > 0)
+                        {
+                            passiveSupportRolls[supportId] = rolls;
+                        }
                     }
                 }
+
                 passiveReservationInputs.Add(new PassiveSkillReservationInput(
-                    passiveId, passiveLevel, passiveSupports, passiveRow, passiveSupportTiers));
+                    passiveId, passiveLevel, passiveSupports, passiveRow, passiveSupportTiers, passiveSupportRolls));
             }
 
             var input = new CalculatorComputationInput(
@@ -1322,7 +1339,8 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 RecentCoreSkillCast: _state.RecentCoreSkillCast,
                 NearbyEnemyCount: _state.NearbyEnemyCount,
                 WarcryEnemyCount: _state.WarcryEnemyCount,
-                SupportTiers: supportTiers);
+                SupportTiers: supportTiers,
+                SupportRolls: supportRolls);
 
             // 3. 后台线程执行纯函数计算（不触碰 BuildState / Loadout 等可变对象），UI 线程保持响应
             CalculatorComputationResult result = await Task.Run(() => CalculatorComputation.Compute(input), cts.Token).ConfigureAwait(true);
@@ -2251,6 +2269,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     {
         _state.PropertyChanged -= OnStateChanged;
         _state.SageTraits.PropertyChanged -= OnSageTraitsChanged;
+        HeroTraitConfig.Dispose();
         _isTabActive = false;
         CancelPendingRefresh();
     }

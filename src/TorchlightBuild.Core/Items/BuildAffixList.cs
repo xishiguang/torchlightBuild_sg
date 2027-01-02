@@ -218,6 +218,25 @@ public static class BuildAffixListBuilder
     }
 
     /// <summary>
+    /// 装备页「查看明细」用：按 10 个槽位顺序返回当前已装备装备的词缀分组（复用计算页词缀列表的装备分组规则，
+    /// 含固有 / 基础 / 前缀 / 后缀 / 传奇固定词缀 / 高塔序列 / 调香 / 缝合传奇词缀与档位徽标）。
+    /// </summary>
+    public static IReadOnlyList<BuildAffixGroup> BuildEquippedEquipmentGroups(EquipmentLoadout loadout)
+    {
+        ArgumentNullException.ThrowIfNull(loadout);
+        var groups = new List<BuildAffixGroup>();
+        for (int slot = 0; slot < EquipmentLoadout.SlotCount; slot++)
+        {
+            if (loadout.GetEquipped(slot) is { } item)
+            {
+                groups.Add(BuildEquipmentGroup(slot, item));
+            }
+        }
+
+        return groups;
+    }
+
+    /// <summary>
     /// 角色页 · 英雄特性分组：把当前生效的特性（基础特性 + 已点亮 / 已选中的特性）逐个做成词条。
     /// 尚未选择英雄（<see cref="BuildState.HeroTraits"/> 为 null）或没有任何生效特性时不生成分组。
     /// </summary>

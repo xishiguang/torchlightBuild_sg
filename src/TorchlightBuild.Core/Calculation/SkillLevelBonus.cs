@@ -202,7 +202,9 @@ public static class SkillLevelResolver
         }
 
         int bonus = (int)Math.Round(total, MidpointRounding.AwayFromZero);
-        int effective = Math.Clamp(baseClamped + bonus, 1, GameConstants.MaxEffectiveSkillLevel);
+        // 专属辅助（华贵 / 崇高）只有 Lv.1 ~ Lv.5：词缀等级加成同样夹到 1 ~ 5（不会超过 5 级）
+        int maxEffective = skill.IsSpecialSupport ? skill.MaxLevel : GameConstants.MaxEffectiveSkillLevel;
+        int effective = Math.Clamp(baseClamped + bonus, 1, maxEffective);
         int dataLevel = Math.Clamp(effective, 1, skill.MaxLevel);
         return new SkillLevelSnapshot(
             skill.Name,

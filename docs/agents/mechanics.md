@@ -1380,3 +1380,11 @@
   - 必定斩击（「被辅助技能必定斩击」）：斩击几率行按 100% 生效（上下文 SlashChance 与属性行覆盖双通道）；
   - 伤害幸运（「被辅助技能伤害幸运」）：经 `DamageLuckResolver` luckTexts 解析为 roll 2 次取高。
 - **登记口径**：全部 165 个逐行折算或登记机制并消费，标为「已实现」（`gen_unimplemented_skills_md.py` 的 `NOBLE_SUPPORT_ALL_IMPLEMENTED`，判定口径第 8 条，已实现 414 → 579 / 766）。
+
+
+## 95. 专属辅助（华贵 / 崇高）等级 Lv.1~5 与 Tier roll 值口径（2027-01-02）
+
+- **等级**：华贵 / 崇高专属辅助（313 个）只有 Lv.1 ~ Lv.5，默认 Lv.5；每级使被辅助技能额外 +4% 伤害（`SkillRules.SpecialSupportMinLevel = 1` / `SpecialSupportMaxLevel = 5` / `SpecialSupportDefaultLevel = 5` / `SpecialSupportExtraDamagePerLevel = 4`）。`Skill.MaxLevel` 对专属辅助返回 5；`Skill.TextAt(level)` 走 `SpecialSupportTextAt`，把「被辅助技能额外 +N% 伤害」或「被辅助技能召唤的召唤物额外 +N% 伤害」行改写为 `Lv × 4%`（Lv.5 = +20%，与原满级文本一致）；无该行的「寒冰传送：履冰（崇高）」保持原文；`SkillLevelBonus.Resolve` 有效等级上限对该类技能为 5。
+- **Tier roll 值**：Tier 档位文本里的括注数值区间（如 `(75–85)%`、`(-8–-6)%`、`(6.5–7.0)%`）与装备词缀保持一致支持 roll：`SkillTierRoll.ExtractRanges` 按出现顺序提取区间，`SkillTierRoll.RollValues` 生成可选值（整数区间跨度 ≤ 100 列全部整数，否则 10 等分取点，固定值无选项），`SkillTierRoll.Materialize(text, ratios)` 按比例 [0, 1] 线性插值替换为具体数值（缺省比例 / 超界按 1 = 上限满值，未传入的后续区间保持比例 1）；`Skill.TierTextAt(tier, rollRatios?)` / `EffectTextAt(level, tier, rollRatios?)` 接收比例，不传时返回含区间原文。
+- **装配 / 透传 / 存档**：`SkillLoadout.GetSupportRolls` / `SetSupportRolls`（钳到 [0, 1]，空 = 满值；`SetSupportTier` 换档位与重放 / 清空辅助时 roll 复位为满值）；`EffectiveSupport.RollRatios` 由 `EffectiveSupportResolver`（`supportRolls`）、`SupportDamageResolver`、`ManaSealCalculator`（`PassiveSkillReservationInput.SupportRolls`）、`CalculatorComputation`（`CalculatorComputationInput.SupportRolls`）、`CalculatorViewModel` 采集透传；BD 快照 `SkillSupportSnapshot.Rolls` 导出 / 导入，旧快照缺省按满值。
+- **界面**：技能页选中专属辅助时先弹出配置弹窗（等级 Lv.1~5 / T 阶 Tier 0~2 / roll 逐区间下拉 / 效果预览，默认 Lv.5、Tier 0、满值），确认后才写入 Loadout；已装配专属辅助卡片名称下显示「编辑」按钮（不再显示等级 / 档位下拉），点击以当前配置重新打开弹窗。

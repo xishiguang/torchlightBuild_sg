@@ -11,7 +11,8 @@ public sealed record PassiveSkillReservationInput(
     int Level,
     IReadOnlyList<(string SupportId, int Level)> Supports,
     int Row = -1,
-    IReadOnlyDictionary<string, int>? SupportTiers = null);
+    IReadOnlyDictionary<string, int>? SupportTiers = null,
+    IReadOnlyDictionary<string, IReadOnlyList<double>>? SupportRolls = null);
 
 /// <summary>魔力封印 / 生命封印保留结果。</summary>
 public sealed record ManaSealResult(
@@ -132,14 +133,14 @@ public static class ManaSealCalculator
             }
 
             IReadOnlyList<EffectiveSupport> effectiveSupports =
-                EffectiveSupportResolver.ResolveForPassiveRow(pageSupports, grants, passiveRow, input.SupportTiers);
+                EffectiveSupportResolver.ResolveForPassiveRow(pageSupports, grants, passiveRow, input.SupportTiers, input.SupportRolls);
             foreach (EffectiveSupport entry in effectiveSupports)
             {
                 Skill support = entry.Support;
                 int supportLevel = Math.Max(1, entry.Level);
                 double coverage = entry.EffectiveCoverage;
-                // 专属辅助（华贵 / 崇高）：按所选 Tier 档位拼接效果文本（普通辅助等同 TextAt）
-                string text = support.EffectTextAt(supportLevel, entry.Tier);
+                // 专属辅助（华贵 / 崇高）：按所选 Tier 档位与 roll 比例拼接效果文本（普通辅助等同 TextAt）
+                string text = support.EffectTextAt(supportLevel, entry.Tier, entry.RollRatios);
                 string badge = support.HasTierTexts ? $"{entry.LevelBadge} · Tier {entry.Tier}" : entry.LevelBadge;
                 if (text.Contains("魔力封印被替代为生命封印", StringComparison.Ordinal)
                     || text.Contains("替代为生命封印", StringComparison.Ordinal))

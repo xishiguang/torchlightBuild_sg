@@ -63,6 +63,9 @@ public sealed class DivinitySlatesViewModel : ObservableObject
     private bool _isAffixSummaryExpanded;
     private IReadOnlyList<DivinityEquippedSlateGroupViewModel> _affixSummaryGroups = Array.Empty<DivinityEquippedSlateGroupViewModel>();
     private string _affixSummaryEmptyText = "尚未装备神格石板。";
+    private bool _isEquippedDetailOpen;
+    private IReadOnlyList<DivinityEquippedSlateGroupViewModel> _equippedDetailGroups = Array.Empty<DivinityEquippedSlateGroupViewModel>();
+    private string _equippedDetailSummaryText = string.Empty;
 
     private bool _isShapePickerOpen;
     private IReadOnlyList<DivinityShapeOptionCardViewModel> _shapeCards = Array.Empty<DivinityShapeOptionCardViewModel>();
@@ -117,6 +120,8 @@ public sealed class DivinitySlatesViewModel : ObservableObject
 
         ClearBoardCommand = new RelayCommand(ClearBoard);
         ToggleAffixSummaryCommand = new RelayCommand(() => IsAffixSummaryExpanded = !IsAffixSummaryExpanded);
+        OpenEquippedDetailCommand = new RelayCommand(OpenEquippedDetail);
+        CloseEquippedDetailCommand = new RelayCommand(() => IsEquippedDetailOpen = false);
         PlaceJudgmentCommand = new RelayCommand(TryPlaceSelectedJudgment);
         CloseActionModalCommand = new RelayCommand(CloseActionModal);
         RemoveActionPlacementCommand = new RelayCommand(RemoveActionPlacement);
@@ -404,6 +409,36 @@ public sealed class DivinitySlatesViewModel : ObservableObject
     public string AffixSummaryEmptyText => _affixSummaryEmptyText;
 
     public string AffixSummaryHintText => "点击卡片右上角「编辑词条」会弹出与左侧棋盘一致的词条编辑弹窗进行修改。含复制效果：核心天赋不可复制；复制后达到神格生效上限的词条仍显示，但标记为已复制但无效。";
+
+    // ==================== 新神的造像 · 查看明细弹窗 ====================
+
+    /// <summary>「新神的造像」标题右侧「查看明细」弹窗是否打开。</summary>
+    public bool IsEquippedDetailOpen
+    {
+        get => _isEquippedDetailOpen;
+        private set => SetProperty(ref _isEquippedDetailOpen, value);
+    }
+
+    /// <summary>已装备神格石板分组（全部，不受右侧「已装备词条」分类筛选影响）。</summary>
+    public IReadOnlyList<DivinityEquippedSlateGroupViewModel> EquippedDetailGroups => _equippedDetailGroups;
+
+    public bool HasEquippedDetailGroups => _equippedDetailGroups.Count > 0;
+
+    public string EquippedDetailSummaryText
+    {
+        get => _equippedDetailSummaryText;
+        private set => SetProperty(ref _equippedDetailSummaryText, value);
+    }
+
+    public RelayCommand OpenEquippedDetailCommand { get; }
+
+    public RelayCommand CloseEquippedDetailCommand { get; }
+
+    private void OpenEquippedDetail()
+    {
+        RefreshAffixSummary();
+        IsEquippedDetailOpen = true;
+    }
 
     // ==================== 词条编辑弹窗 ====================
 
@@ -1420,58 +1455,41 @@ public sealed class DivinitySlatesViewModel : ObservableObject
     private void RefreshAffixSummary()
     {
         DivinityBoardAffixResolution resolution = BuildAffixResolution();
-        string filter = _selectedAffixSummaryCategory.Key;
-        var groups = new List<DivinityEquippedSlateGroupViewModel>();
+        var allGroups = new List<DivinityEquippedSlateGroupViewModel>();
         foreach (DivinityPlacedSlate placement in Board.Placements)
         {
             DivinitySlateAffixResolution? slateResolution = resolution.Slates
                 .FirstOrDefault(s => string.Equals(s.Placement.InstanceId, placement.InstanceId, StringComparison.Ordinal));
             IReadOnlyList<DivinityAffixLineViewModel> allLines = BuildAffixLines(placement, slateResolution);
-            IReadOnlyList<DivinityAffixLineViewModel> lines;
-            if (filter == "nonlegendary")
-            {
-                if (placement.Kind != DivinitySlateKind.NonLegendary)
-                {
-                    continue;
-                }
-
-                lines = allLines;
-            }
-            else if (filter == "legendary")
-            {
-                if (placement.Kind != DivinitySlateKind.Legendary)
-                {
-                    continue;
-                }
-
-                lines = allLines;
-            }
-            else if (filter == "nether")
-            {
-                if (placement.Kind != DivinitySlateKind.NetherKing)
-                {
-                    continue;
-                }
-
-                lines = allLines;
-            }
-            else
-            {
-                lines = allLines;
-            }
-
-            groups.Add(new DivinityEquippedSlateGroupViewModel(
+            allGroups.Add(new DivinityEquippedSlateGroupViewModel(
                 placement.DisplayName,
                 $"{placement.Kind.ShortName()} · {placement.Shape.Name}",
                 ActionPlacementIcon(placement),
-                lines,
-                lines.Count > 0 ? string.Empty : AffixEmptyTextForPlacement(placement),
+                allLines,
+                allLines.Count > 0 ? string.Empty : AffixEmptyTextForPlacement(placement),
                 placement,
                 RulesFor(placement).Count > 0,
                 group => OpenAffixEditorForPlacement(group.Placement),
                 RemoveSummaryPlacement,
                 BuildJudgmentOptionsForPlacement(placement)));
         }
+
+        // 「查看明细」弹窗：展示全部已装备石板词条（不受右侧「已装备词条」分类筛选影响）
+        _equippedDetailGroups = allGroups;
+        EquippedDetailSummaryText = allGroups.Count == 0
+            ? "尚未装备神格石板。"
+            : $"已装备 {allGroups.Count} 块石板 · 词缀 {allGroups.Sum(g => g.Lines.Count)} 条";
+        OnPropertyChanged(nameof(EquippedDetailGroups));
+        OnPropertyChanged(nameof(HasEquippedDetailGroups));
+
+        string filter = _selectedAffixSummaryCategory.Key;
+        IReadOnlyList<DivinityEquippedSlateGroupViewModel> groups = filter switch
+        {
+            "nonlegendary" => allGroups.Where(g => g.Placement.Kind == DivinitySlateKind.NonLegendary).ToList(),
+            "legendary" => allGroups.Where(g => g.Placement.Kind == DivinitySlateKind.Legendary).ToList(),
+            "nether" => allGroups.Where(g => g.Placement.Kind == DivinitySlateKind.NetherKing).ToList(),
+            _ => allGroups,
+        };
 
         _affixSummaryGroups = groups;
         _affixSummaryEmptyText = groups.Count == 0

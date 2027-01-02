@@ -210,6 +210,9 @@ public static class BuildDataTransfer
                             SkillId = supportId,
                             Level = state.Skills.GetSupportLevel(isPassive, row, s),
                             Tier = state.Skills.GetSupportTier(isPassive, row, s),
+                            Rolls = state.Skills.GetSupportRolls(isPassive, row, s) is { Count: > 0 } rolls
+                                ? rolls.ToList()
+                                : null,
                         });
                 }
 
@@ -602,6 +605,11 @@ public static class BuildDataTransfer
                     state.Skills.SetSupportLevel(isPassive, row, s, Math.Clamp(supportDto.Level, 1, supportSkill.MaxLevel));
                     // 专属辅助（华贵 / 崇高）Tier 档位：旧快照无该字段时默认 Tier 0
                     state.Skills.SetSupportTier(isPassive, row, s, supportDto.Tier);
+                    // Tier 档位文本数值区间的 roll 比例：旧快照无该字段时默认满值（空）
+                    if (supportDto.Rolls is { Count: > 0 } rolls)
+                    {
+                        state.Skills.SetSupportRolls(isPassive, row, s, rolls);
+                    }
                 }
             }
         }
@@ -1731,6 +1739,9 @@ public sealed class SkillSupportSnapshot
 
     /// <summary>专属辅助（华贵 / 崇高）所选 Tier 档位（0 最好）；普通辅助恒为 0。</summary>
     public int Tier { get; set; } = SkillLoadout.DefaultSupportTier;
+
+    /// <summary>专属辅助 Tier 档位文本各数值区间的 roll 比例（0 ~ 1；缺省 / 空 = 全部满值）。</summary>
+    public List<double>? Rolls { get; set; }
 }
 
 public sealed class TalentSnapshot

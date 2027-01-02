@@ -33,6 +33,18 @@ public static class SkillRules
     /// <summary>辅助技能收录等级上限（1 ~ 40）。</summary>
     public const int SupportMaxLevel = 40;
 
+    /// <summary>专属辅助（华贵 / 崇高）等级下限（Lv.1 ~ Lv.5）。</summary>
+    public const int SpecialSupportMinLevel = 1;
+
+    /// <summary>专属辅助（华贵 / 崇高）等级上限；只有 Lv.1 ~ Lv.5，不映射 1 ~ 40 级。</summary>
+    public const int SpecialSupportMaxLevel = 5;
+
+    /// <summary>专属辅助（华贵 / 崇高）选择后默认等级（Lv.5，满级）。</summary>
+    public const int SpecialSupportDefaultLevel = SpecialSupportMaxLevel;
+
+    /// <summary>专属辅助（华贵 / 崇高）每级使被辅助技能额外 +4% 伤害（Lv.5 = +20%，与页面满级文本一致）。</summary>
+    public const int SpecialSupportExtraDamagePerLevel = 4;
+
     /// <summary>被动技能收录等级上限（1 ~ 40）。</summary>
     public const int PassiveMaxLevel = 40;
 

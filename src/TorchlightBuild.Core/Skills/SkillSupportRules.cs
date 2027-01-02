@@ -18,6 +18,12 @@ public static class SkillSupportRules
     /// <summary>崇高专属辅助的固定辅助技能槽（0 起，游戏内第 5 个辅助技能栏位）。</summary>
     public const int NobleSupportSlotIndex = 4;
 
+    /// <summary>华贵专属辅助的辅助技能槽序号（1 起，与界面显示一致）。</summary>
+    public const int MagnificentSupportSlotNumber = MagnificentSupportSlotIndex + 1;
+
+    /// <summary>崇高专属辅助的辅助技能槽序号（1 起，与界面显示一致）。</summary>
+    public const int NobleSupportSlotNumber = NobleSupportSlotIndex + 1;
+
     /// <summary>专属辅助技能要求装配的固定辅助槽序号（0 起）；普通辅助技能为 null（任意槽位）。</summary>
     public static int? RequiredSlotIndex(Skill support)
     {
@@ -33,6 +39,22 @@ public static class SkillSupportRules
     /// <summary>该辅助槽是否为专属辅助槽（第 3 槽华贵、第 5 槽崇高）。</summary>
     public static bool IsExclusiveSupportSlot(int slot)
         => slot == MagnificentSupportSlotIndex || slot == NobleSupportSlotIndex;
+
+    /// <summary>
+    /// 选择辅助技能时的候选排序：第 3 辅助槽把华贵专属辅助排在最前、第 5 辅助槽把崇高专属辅助排在最前；
+    /// 其它槽位或不存在对应专属辅助时保持原有顺序（稳定排序）。
+    /// </summary>
+    public static IReadOnlyList<Skill> OrderCandidatesForSlot(IEnumerable<Skill> candidates, int slotIndex)
+    {
+        ArgumentNullException.ThrowIfNull(candidates);
+        IReadOnlyList<Skill> list = candidates as IReadOnlyList<Skill> ?? candidates.ToList();
+        return slotIndex switch
+        {
+            MagnificentSupportSlotIndex => list.OrderByDescending(skill => skill.IsMagnificentSupport).ToList(),
+            NobleSupportSlotIndex => list.OrderByDescending(skill => skill.IsNobleSupport).ToList(),
+            _ => list,
+        };
+    }
 
     /// <summary>目标技能（主动 / 被动）是否可以使用该辅助技能。</summary>
     public static bool CanSupport(Skill target, Skill support)

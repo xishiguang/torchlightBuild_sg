@@ -26,6 +26,7 @@ public sealed class SkillNodeViewModel : ObservableObject
 {
     private readonly Action<SkillNodeViewModel, int>? _onLevelChanged;
     private readonly Action<SkillNodeViewModel, int>? _onTierChanged;
+    private readonly Action<SkillNodeViewModel>? _onEditSupport;
     private Skill? _support;
     private ImageBrush? _supportBrush;
     private bool _isHighlighted;
@@ -34,6 +35,7 @@ public sealed class SkillNodeViewModel : ObservableObject
     private int _supportTier = SkillLoadout.DefaultSupportTier;
     private IReadOnlyList<SkillTierOptionViewModel> _supportTierOptions = Array.Empty<SkillTierOptionViewModel>();
     private SkillTierOptionViewModel? _selectedSupportTierOption;
+    private IReadOnlyList<double> _supportRolls = Array.Empty<double>();
 
     public SkillNodeViewModel(
         SkillSlotRowViewModel row,
@@ -41,18 +43,21 @@ public sealed class SkillNodeViewModel : ObservableObject
         SkillNodeState baseState,
         Action<SkillNodeViewModel> onPick,
         Action<SkillNodeViewModel, int>? onLevelChanged = null,
-        Action<SkillNodeViewModel, int>? onTierChanged = null)
+        Action<SkillNodeViewModel, int>? onTierChanged = null,
+        Action<SkillNodeViewModel>? onEditSupport = null)
     {
         Row = row;
         Column = column;
         BaseState = baseState;
         _onLevelChanged = onLevelChanged;
         _onTierChanged = onTierChanged;
+        _onEditSupport = onEditSupport;
         SkillLevelOptions = Enumerable.Range(1, SkillRules.MaxLevel(SkillKind.Support))
             .Select(level => new SkillLevelOptionViewModel(level))
             .ToList();
         _selectedSkillLevelOption = SkillLevelOptions.First(o => o.Level == _skillLevel);
         PickCommand = new RelayCommand(() => onPick(this));
+        EditSupportCommand = new RelayCommand(() => _onEditSupport?.Invoke(this));
     }
 
     /// <summary>所属技能行（主动第 1 ~ 5 行 / 被动第 1 ~ 4 行）。</summary>
@@ -66,6 +71,35 @@ public sealed class SkillNodeViewModel : ObservableObject
 
     /// <summary>点击节点：打开辅助技能选择弹窗。</summary>
     public ICommand PickCommand { get; }
+
+    /// <summary>专属辅助（华贵 / 崇高）卡片上的「编辑」按钮：打开等级 / T 阶 / roll 配置弹窗。</summary>
+    public ICommand EditSupportCommand { get; }
+
+    /// <summary>是否为专属辅助（华贵 / 崇高）：卡片名称下不显示等级 / 阶位下拉，改为「编辑」按钮。</summary>
+    public bool IsSpecialSupport => _support is { IsSpecialSupport: true };
+
+    /// <summary>普通辅助：卡片名称下显示等级下拉（专属辅助为 false）。</summary>
+    public bool ShowStandardSelectors => _support is not null && !_support.IsSpecialSupport;
+
+    /// <summary>专属辅助：卡片名称下显示「编辑」按钮。</summary>
+    public bool ShowSpecialEditor => _support is { IsSpecialSupport: true };
+
+    public string EditButtonToolTip
+    {
+        get
+        {
+            if (_support is not { IsSpecialSupport: true })
+            {
+                return string.Empty;
+            }
+
+            bool allFull = _supportRolls.Count == 0 || _supportRolls.All(r => r >= 1.0 - 1e-9);
+            string roll = allFull
+                ? "满值"
+                : $"已调整 {_supportRolls.Count(r => r < 1.0 - 1e-9)} 项";
+            return $"编辑专属辅助：当前 Lv.{_skillLevel} · Tier {_supportTier} · roll {roll}\n点击选择等级（Lv.1~5）、T 阶与 roll 值";
+        }
+    }
 
     /// <summary>当前放入的辅助技能；未选择时为 null。</summary>
     public Skill? SupportSkill => _support;
@@ -136,10 +170,14 @@ public sealed class SkillNodeViewModel : ObservableObject
 
     public string SupportTierText => $"Tier {_supportTier}";
 
+    /// <summary>专属辅助 Tier 档位文本各数值区间的 roll 比例（空 = 全部满值）。</summary>
+    public IReadOnlyList<double> SupportRolls => _supportRolls;
+
     /// <summary>悬浮提示内容：已选辅助技能时为该等级 / 档位的属性面板，未选时为基础提示文本。</summary>
     public SkillTooltipViewModel ToolTipContent => _support is null
         ? SkillTooltipViewModel.CreateHint("辅助技能槽", ToolTipText)
-        : SkillTooltipViewModel.Create(_support, _skillLevel, _support.HasTierTexts ? _supportTier : null);
+        : SkillTooltipViewModel.Create(_support, _skillLevel, _support.HasTierTexts ? _supportTier : null,
+            _supportRolls.Count > 0 ? _supportRolls : null);
 
     /// <summary>是否为当前高亮的辅助技能槽（仅记录状态，样式已与主技能框统一）。</summary>
     public bool IsHighlighted
@@ -179,17 +217,19 @@ public sealed class SkillNodeViewModel : ObservableObject
     {
         _support = skill;
         _supportBrush = skill is null ? null : AssetImages.SkillIconBrush(skill.IconFileName);
-        _skillLevel = SkillLoadout.DefaultSkillLevel;
+        _skillLevel = SkillLoadout.DefaultLevelFor(skill);
         _selectedSkillLevelOption = SkillLevelOptions.First(o => o.Level == _skillLevel);
         _supportTierOptions = skill is { HasTierTexts: true }
             ? skill.TierTexts.Select(t => new SkillTierOptionViewModel(t.Tier, t.Text)).ToList()
             : Array.Empty<SkillTierOptionViewModel>();
         _supportTier = skill is { HasTierTexts: true } ? skill.DefaultTier : SkillLoadout.DefaultSupportTier;
         _selectedSupportTierOption = _supportTierOptions.FirstOrDefault(o => o.Tier == _supportTier);
+        _supportRolls = Array.Empty<double>();
         OnPropertyChanged(nameof(SelectedSkillLevelOption));
         OnPropertyChanged(nameof(SupportTierOptions));
         OnPropertyChanged(nameof(HasTierOptions));
         OnPropertyChanged(nameof(SelectedSupportTierOption));
+        OnPropertyChanged(nameof(SupportRolls));
         NotifyLevelChanged();
         NotifyTierChanged();
         OnPropertyChanged(nameof(SupportSkill));
@@ -199,6 +239,10 @@ public sealed class SkillNodeViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowSupportFallback));
         OnPropertyChanged(nameof(SupportFallbackText));
         OnPropertyChanged(nameof(SupportName));
+        OnPropertyChanged(nameof(IsSpecialSupport));
+        OnPropertyChanged(nameof(ShowStandardSelectors));
+        OnPropertyChanged(nameof(ShowSpecialEditor));
+        OnPropertyChanged(nameof(EditButtonToolTip));
         OnPropertyChanged(nameof(HasSkill));
         OnPropertyChanged(nameof(SkillBrush));
         OnPropertyChanged(nameof(ShowSkillFallback));
@@ -208,7 +252,8 @@ public sealed class SkillNodeViewModel : ObservableObject
 
     internal void SetSkillLevelSilent(int level)
     {
-        int clamped = Math.Clamp(level, 1, SkillRules.MaxLevel(SkillKind.Support));
+        int maxLevel = _support?.MaxLevel ?? SkillRules.MaxLevel(SkillKind.Support);
+        int clamped = Math.Clamp(level, 1, maxLevel);
         _skillLevel = clamped;
         _selectedSkillLevelOption = SkillLevelOptions.First(o => o.Level == clamped);
         OnPropertyChanged(nameof(SelectedSkillLevelOption));
@@ -234,11 +279,21 @@ public sealed class SkillNodeViewModel : ObservableObject
         NotifyTierChanged();
     }
 
+    /// <summary>静默同步 Tier 档位文本各数值区间的 roll 比例（导入 / 重载 / 弹窗确认时用，不触发回写回调）。</summary>
+    internal void SetSupportRollsSilent(IReadOnlyList<double>? rolls)
+    {
+        _supportRolls = rolls is { Count: > 0 } ? rolls.ToArray() : Array.Empty<double>();
+        OnPropertyChanged(nameof(SupportRolls));
+        OnPropertyChanged(nameof(ToolTipContent));
+        OnPropertyChanged(nameof(EditButtonToolTip));
+    }
+
     private void NotifyLevelChanged()
     {
         OnPropertyChanged(nameof(SkillLevel));
         OnPropertyChanged(nameof(SkillLevelText));
         OnPropertyChanged(nameof(ToolTipContent));
+        OnPropertyChanged(nameof(EditButtonToolTip));
     }
 
     private void NotifyTierChanged()
@@ -246,6 +301,7 @@ public sealed class SkillNodeViewModel : ObservableObject
         OnPropertyChanged(nameof(SupportTier));
         OnPropertyChanged(nameof(SupportTierText));
         OnPropertyChanged(nameof(ToolTipContent));
+        OnPropertyChanged(nameof(EditButtonToolTip));
     }
 }
 
@@ -312,7 +368,7 @@ public sealed class SkillTooltipViewModel
     public static SkillTooltipViewModel CreateHint(string headerText, string bodyText)
         => new(headerText, Array.Empty<string>(), bodyText, string.Empty);
 
-    public static SkillTooltipViewModel Create(Skill skill, int level, int? tier = null)
+    public static SkillTooltipViewModel Create(Skill skill, int level, int? tier = null, IReadOnlyList<double>? rollRatios = null)
     {
         ArgumentNullException.ThrowIfNull(skill);
         int clamped = Math.Clamp(level, 1, skill.MaxLevel);
@@ -335,14 +391,18 @@ public sealed class SkillTooltipViewModel
 
         bool useTier = skill.HasTierTexts;
         int effectiveTier = tier ?? skill.DefaultTier;
-        string body = (useTier ? skill.EffectTextAt(clamped, effectiveTier) : skill.TextAt(clamped)).Trim();
+        string body = (useTier ? skill.EffectTextAt(clamped, effectiveTier, rollRatios) : skill.TextAt(clamped)).Trim();
         string footnote = useTier
-            ? "专属辅助（华贵 / 崇高）：正文为「基础描述 + 所选 Tier 档位效果」，数值随档位变化（Tier 0 最好）。"
+            ? skill.IsSpecialSupport
+                ? "专属辅助（华贵 / 崇高）：Lv.1~5，每级使被辅助技能额外 +4% 伤害（Lv.5 为 +20%）；正文为「基础描述 + 所选 Tier 档位效果（按 roll 值折算）」，Tier 0 最好。"
+                : "专属辅助（华贵 / 崇高 / 触媒）：正文为「基础描述 + 所选 Tier 档位效果」，数值随档位变化（Tier 0 最好）。"
             : skill.HasLevels
                 ? string.Empty
                 : "该技能为固定描述（无逐级成长表），说明文本不随等级变化。";
         string header = useTier
-            ? $"{skill.Name} · Tier {effectiveTier}（{skill.KindTag}）"
+            ? skill.IsSpecialSupport
+                ? $"{skill.Name} · Lv.{clamped} · Tier {effectiveTier}（{skill.KindTag}）"
+                : $"{skill.Name} · Tier {effectiveTier}（{skill.KindTag}）"
             : $"{skill.Name} · Lv.{clamped}（{skill.KindTag}）";
         return new SkillTooltipViewModel(header, stats, body, footnote);
     }
@@ -368,7 +428,8 @@ public sealed class SkillSlotRowViewModel : ObservableObject
         Action<SkillNodeViewModel> onPickSupport,
         Action<SkillSlotRowViewModel, int>? onSkillLevelChanged = null,
         Action<SkillNodeViewModel, int>? onSupportLevelChanged = null,
-        Action<SkillNodeViewModel, int>? onSupportTierChanged = null)
+        Action<SkillNodeViewModel, int>? onSupportTierChanged = null,
+        Action<SkillNodeViewModel>? onEditSupport = null)
     {
         IsPassive = isPassive;
         RowIndex = rowIndex;
@@ -378,7 +439,7 @@ public sealed class SkillSlotRowViewModel : ObservableObject
             .ToList();
         _selectedSkillLevelOption = SkillLevelOptions.First(o => o.Level == _skillLevel);
         Nodes = baseStates
-            .Select((state, index) => new SkillNodeViewModel(this, index, state, onPickSupport, onSupportLevelChanged, onSupportTierChanged))
+            .Select((state, index) => new SkillNodeViewModel(this, index, state, onPickSupport, onSupportLevelChanged, onSupportTierChanged, onEditSupport))
             .ToList();
         PickSkillCommand = new RelayCommand(() => onPickSkill(this));
     }

@@ -62,7 +62,7 @@ dotnet test  tests/TorchlightBuild.Core.Tests/TorchlightBuild.Core.Tests.csproj
 dotnet run --project src/TorchlightBuild.App
 ```
 
-提交前必须 `dotnet build` 零错误、`dotnet test` 全部通过。改动只需**本地 `git commit`**，不需要每次修改后都推送到 GitHub（除非用户明确要求）。
+提交前必须 `dotnet build` 零错误、`dotnet test` 全部通过。改动只需**本地 `git commit`**，不需要每次修改后都推送到 GitHub（除非用户明确要求）；用户要求推送时按第 9 节「推送前必须合并 main」规则执行。
 
 打包：在 `D:\Game\GameMaker\源码\TorchlightBuild_sg` 下执行 `dotnet publish src/TorchlightBuild.App/TorchlightBuild.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:DebugSymbols=false -o "D:\Game\GameMaker\构建\publish"`，然后把 `D:\Game\GameMaker\构建\publish\TorchlightBuild.App.exe` 复制覆盖为 `D:\Game\GameMaker\TorchlightBuild.App.exe`（固定名，不再向桌面输出）。如需留档，可在 `D:\Game\GameMaker\构建\历史版本\` 另存带时间戳的副本。
 
@@ -70,6 +70,7 @@ dotnet run --project src/TorchlightBuild.App
 ## 9. 开发约定
 
 - **整合开发分支**：`0.1.0相关改动`（已合并 `origin/main` 与线上 `feature/ethereal-prism`、`feature/nether-kings-divinity`、`feature/ui-art-refresh`）；后续开发统一在此分支进行，不再直接在 `main` / 旧 feature 分支上提交；开始新任务前先 `git fetch` 并确认是否同步 `origin/main`，合并前运行完整构建与测试。
+- **推送前必须合并 main（硬性规则）**：**任何分支**（不论 `main` 还是 feature / 开发分支）每次 `git push` 前，都必须先 `git fetch origin` 拉取 `origin/main` 最新代码并合并进当前分支（`git merge origin/main`）；出现冲突须先解决冲突，再重新 `dotnet build` 零错误、`dotnet test` 全部通过，才允许推送。**禁止未合并 `origin/main` 最新代码就直接推送**；合并后若当前分支不是 `main`，按用户要求推送对应分支，合并产生的提交与冲突解决结果一并提交。
 - 不新增 NuGet 包（xUnit 测试包除外）；不引入 MVVM / DI 框架；`TorchlightBuild.Core` 不得引用 WPF。
 - 数值计算只写在 `Core`，界面只做绑定与展示；新增计算必须配单元测试。
 - 修改词条规则、公式、系数、种子数据 → 同步更新 `AGENTS.md` 与本文件提到的测试；`dotnet test` 通过后再提交。
@@ -556,14 +557,14 @@ dotnet run --project src/TorchlightBuild.App
 - **登记**：`tools/gen_unimplemented_skills_md.py` 新增 `NOBLE_SUPPORT_ALL_IMPLEMENTED`（165 / 165，判定口径第 8 条）；重生成 `docs/未实现技能库.MD`（已实现 414 → **579 / 766**，崇高 **165 / 165**，文末新增「已实现：崇高辅助技能」表）。
 - **测试**：新增 `tests/TorchlightBuild.Core.Tests/NobleSupportMechanicsTests.cs` 6 项（全量 165 技能 × 3 档逐行归类验证、Tier 档位递减强度、投射物固定与必定斩击、冷却覆盖 / 霰弹衰减 / 伤害幸运、条件与叠层档位效果、被动授予崇高辅助）；临时探针（`ZzNobleProbeTests` / `.noble_*.txt`）已删除。全量 **1802 项**测试通过，Debug / Release 0 警告 0 错误。脱身艺术家特性仍为未提交的在途改动（4 项测试失败），未包含在本节提交中。
 
-## 51. 2027-01-02 技能选择弹窗标签栏新增「华贵 / 崇高」类型标签
+## 51. 2027-01-02 技能选择弹窗标签栏新增「华贵 / 崇高」类型标签（已由第 64 节撤销）
 
 - **背景**：技能选择弹窗搜索栏下方的标签胶囊此前只来自技能原生标签（`skill.Tags`），华贵 / 崇高是辅助类型（`SkillSupportType`）而非原生标签，无法按类型筛选。
 - **Core**：`SkillRules` 新增 `MagnificentTag = "华贵"` / `NobleTag = "崇高"` 常量；`SkillSearch.NativeTagCounts` 在原生标签之前固定插入「华贵」「崇高」两个类型标签（按 `IsMagnificentSupport` / `IsNobleSupport` 统计候选数量，数量为 0 时不显示——主动 / 被动弹窗不出现）；`SkillSearch.Matches` 标签胶囊精确匹配时对这两个标签改按辅助类型判定，其余仍走 `HasTag`。关键词搜索无需改动：华贵 / 崇高技能名称均带「（华贵）/（崇高）」后缀，天然命中。
 - **UI**：无需改动（标签栏为 WrapPanel 数据驱动，新标签直接显示；支持辅助弹窗中最前展示，辅助候选同时按 `SkillSupportRules.CanSupport` 预过滤，计数为过滤后的候选数量）。
 - **测试**：`SkillSearchTests` 更新（主动技能不含类型标签、辅助标签前两位固定为华贵 / 崇高且计数按类型统计）并新增 `TypeTagFilter_SelectsMagnificentAndNobleSupports`（类型标签过滤数量与判定一致、与原生标签 AND 组合收窄）；SkillSearch 5 / 5 通过。
 
-## 52. 2027-01-02 配置页：英雄独立变量区按特性门控并收纳特性依赖开关
+## 52. 2027-01-02 配置页：英雄独立变量区按特性门控并收纳特性依赖开关（该区已整体移至计算页，见第 65 节）
 
 - **口径（用户确认）**：依赖英雄特性的机制统一收纳进「英雄独立变量 · 英雄名」区，且**选择对应特性后才显示**；不是对应英雄特性时整块隐藏。标题简化为「英雄独立变量 · {英雄名}」（原为 英雄名 · 特性名）。
 - **门控实现（`ConfigViewModel`）**：新增 `HasTraitActive(traitId)`（`HeroTraitSelection.IsActive`：基础特性恒激活、非基础看是否点亮），五个显示开关全部改为特性门控——神赐（`HeroTraitEffectBuilder.TraitRoot` 1100001）、枪3 热量（`ZealotOfWarTraitCalculator.BaseTraitId` 620001）、神域（`OracleTraitCalculator.IncarnationBaseId` 1110001）、渎神（`OracleTraitCalculator.BlasphemerBaseId` 1120001）、高歌（`SelenaTraitCalculator.TideBaseId` 1700001）；`HasHeroVariables` 汇总五个，`NotifyHeroVariablesChanged` 同步刷新。
@@ -640,3 +641,51 @@ dotnet run --project src/TorchlightBuild.App
 - **Core**：`MemoryState.FindAffixOccupiedSlotLabel` 只扫描与入参 `slot` 同类的槽位数组（Inherent 只查 `_inherent`、Random 只查 `_random`），`IsAffixSelectedElsewhere` 同步；`SetInherent` / `SetRandom` 冲突异常文案改为「追忆的 2 条固有词缀不可出现两条相同类型词缀…」/「追忆的 2 条随机词缀不可出现两条相同类型词缀…」；`BuildDataTransfer.ApplyMemoryArray` 导入检查沿用该方法，仅跳过同类别重复项，固有 + 随机同类型组合原样保留。
 - **App**：选择器标题改为「选择词缀 · {追忆名} · {槽位}（固有之间 / 随机之间不重复同类词缀，固有与随机可相同）」；候选占用徽标 / 禁用（`MemoryPickerCandidateViewModel.OccupiedSlotLabel` / `IsDuplicateBlocked`）仅在同类其他槽位占用时出现，固有与随机不再互相禁用。
 - **测试**：`MemoryTests` 重写 `InherentAndRandomAffixes_ExcludeSameTypeWithinCategory_ButAllowSameAcrossCategories`（随机之间互斥、固有之间互斥、固有与随机双向可选相同词条、清空后可重选、基础词条不参与），保留 `BuildDataTransfer_Import_DropsDuplicateMemoryAffixTypes`，新增 `BuildDataTransfer_Import_KeepsInherentAndRandomOfSameType`。`dotnet build TorchlightBuild.sln` 0 警告 0 错误，全量 **1824 项**测试通过。
+
+
+## 61. 2027-01-02 装备页自动装备 / 查看明细 + 神格页查看明细
+
+- **装备新增自动装备（用户口径）**：新增装备时如果装备对应的位置为空，则直接装备上。Core 新增 `EquipmentLoadout.EquipAutoIfSlotEmpty(instanceId)`：按槽位顺序找第一个可兼容的空槽位装备（单手武器可补入空的武器2；戒指可放空的戒指槽）；对应槽位都已占用返回 `false` 且不替换已有装备；双手武器因占武器1并会顶掉武器2，只要武器槽任一有装备即视为已占用不自动装；仍跳过被渴瘾唯一规则禁止的槽位。App 在 `EquipmentViewModel.TrySaveEditorDraft`（新打造 / 新渴瘾草稿保存入库）与 `AddLegendaryToLibrary`（新增传奇入库）后调用，状态栏相应显示「已保存并自动装备」/「对应部位已有装备，未替换」；导入配置不触发自动装备。
+- **装备页「已装备 · 查看明细」**：左侧「已装备」标题右侧新增按钮（`OpenEquippedDetailCommand`），弹窗 `IsEquippedDetailOpen` 以紧凑布局列出当前已装备的全部装备词缀（槽位徽标 + 品质色装备名 + 副标题 + 词缀行：词缀位标签 / T 阶徽标 / 文本，空位不列出，无词缀显示「（无词缀）」），顶部显示「已装备 N 件 · 词缀 M 条」。Core 新增 `BuildAffixListBuilder.BuildEquippedEquipmentGroups(EquipmentLoadout)` 复用装备分组构建（固有 / 基础 / 前缀 / 后缀 / 传奇固定词缀 / 高塔序列 / 调香 / 缝合传奇与档位徽标），App 映射为 `EquipmentDetailGroupViewModel` / `EquipmentDetailLineViewModel`。
+- **神格页「新神的造像 · 查看明细」**：棋盘标题「新神的造像」右侧新增按钮（`OpenEquippedDetailCommand`），弹窗 `IsEquippedDetailOpen` 以紧凑布局列出全部已装备神格石板词缀（复用 `AffixSummaryGroups` 数据构建全部石板分组 `EquippedDetailGroups`，不受右侧「已装备词条」分类筛选影响；含复制词条、生效状态与上限徽标），顶部显示「已装备 N 块石板 · 词缀 M 条」；`RefreshAffixSummary` 同时刷新弹窗数据（全部分组 + 分类筛选切片），紧凑模板 `DivAffixCompactLineTemplate`（字号 9 ~ 11、行距收紧）。
+- **验证**：新增测试 `EquipmentLoadoutTests.EquipAutoIfSlotEmpty_EquipsOnlyIntoEmptyCompatibleSlot_WithoutReplacing`、`BuildAffixListTests.BuildEquippedEquipmentGroups_MatchesEquippedAffixList_AndSkipsLibraryOnlyItems`；`dotnet build TorchlightBuild.sln` 0 警告 0 错误，全量 **1835 项**测试通过。
+
+
+## 62. 2027-01-02 神格图片扣图（去掉底部白色与阴影）并位置对齐
+
+- **需求（用户口径）**：神格图片扣一下图，把图片底部白色和阴影去掉，然后位置对齐。
+- **原因**：tlidb 神格石板 / 冥王图标（112×160）在彩色主体外带暗色半透明投影阴影（纯黑系，alpha 峰值约 0.5~0.7），位于每格底部与右侧 3~6px、格子缝隙以及 O 形中空孔洞内；此前 `TryContentBounds` 以 `alpha > 16` 求包围盒把阴影算入内容（如 L1 包围盒 96×67，实心彩色 93×61），按占用外接框铺满时彩色偏左上、底部 / 右侧露出阴影和卡片亮色渐变底（白条），错位明显。
+- **Core 无改动**，全部在 `src/TorchlightBuild.App/Services/AssetImages.cs`：
+  - 新增 `PrepareContent(key, source)`：解码 BGRA → `ClearOutsideHalo` → `TryContentBounds`（alpha > 16）→ 缓存 `ContentImage { Full（清理后整画布位图）, Pixels, Width, Height, Bounds }`（`ContentImageCache`，按 `folder/fileName` 缓存，棋盘的 content / 审判切块共用）。
+  - `ClearOutsideHalo`：① 全局清除暗色半透明投影阴影 —— `a < 200 && max(R,G,B) <= 64` 置 `alpha = 0`（覆盖底部 / 右侧阴影带、格子缝隙与 O 形孔洞内阴影；`alpha ≥ 200` 的实心图案与 `max > 64` 的彩色半透明边缘不受影响）；② 从图片四边向内洪水清除全透明噪点（`alpha <= 16`）与半透明灰白残边（`a < 200 && min(R,G,B) >= 170 && max-min <= 40`）。
+  - `DivinitySlateIcon` / `DivinityIcon` 改为返回清理后的完整 112×160 原画布位图（形状卡片、选中信息、明细弹窗等所有展示位一并去阴影）；`LoadContent` 用清理后的 `Bounds` 裁 `CroppedBitmap`（棋盘铺满用）；`DivinityJudgmentTileIcons` 基于清理后的像素切 3 个方块。
+  - 裁出的彩色内容尺寸：L1 93×62、T1 91×61、Z1 61×94、O1 78×78、审判 102×98、侵染 37×120；铺满几何（`BuildBoardIcons`：占用外接框内缩 2.5 缝隙 + 1.2 边框 + 3px 品质色条）保持不变。
+- **验证**：临时 WPF 脚本 `tools/.cache/div_render`（未入库）—— 43 张石板 + 3 张冥王图标处理后 `darkHalo=0 / lightHalo=0`，contact sheet 检查各形状干净无白边/阴影；棋盘几何与真实 `DivinitySlatesView` 渲染 11 组用例（狩猎 L1/T1/Z1/O1/L1_r1、传奇神之谱系 3×3 / 众星归所 4×4 / 寰空神隙 1×6、冥王审判三块 / 侵染 1×3 / 放逐斜三格）占用格内部覆盖率 94%~100%、未占用格溢出 0%。`dotnet build TorchlightBuild.sln` 0 警告 0 错误；全量 1835 项测试通过。
+
+
+## 63. 2027-01-02 华贵 / 崇高专属辅助 Lv.1~5 与配置弹窗（等级 / T 阶 / roll 值）
+
+- **规则（用户口径）**：华贵 / 崇高专属辅助（313 个）等级只有 Lv.1 ~ Lv.5，每级使被辅助技能额外 +4% 伤害（Lv.5 = +20%），选择后默认 Lv.5；选择专属辅助后先弹出配置弹窗（参考装备选词缀）：选等级、T 阶（Tier 0 ~ 2，默认 Tier 0 最好档）与 roll 值（Tier 文本括号区间，默认满值上限）；已装配的专属辅助卡片名称下不再显示等级 / T 阶下拉，改为「编辑」按钮，点击以当前配置重新打开同一弹窗。
+- **Core 等级规则**：`SkillRules` 新增 `SpecialSupportMinLevel = 1` / `SpecialSupportMaxLevel = 5` / `SpecialSupportDefaultLevel = 5` / `SpecialSupportExtraDamagePerLevel = 4`；`Skill.MaxLevel` 对专属辅助恒为 5；`Skill.TextAt` 对专属辅助走 `SpecialSupportTextAt`，把「被辅助技能（召唤的召唤物）额外 +N% 伤害」行改写为 `Lv × 4%`（Lv.5 = +20%，与原满级文本一致；无该行的「寒冰传送：履冰（崇高）」保持原文）；`SkillLevelBonus.Resolve` 对专属辅助有效等级上限 5。
+- **roll 值**：新增 `Core/Skills/SkillTierRoll.cs` —— `ExtractRanges(text)` 提取括注区间（支持负数与小数，lo > hi 自动交换）、`Materialize(text, ratios)` 按 [0, 1] 线性插值替换为具体数值（缺省 / 超界按 1 满值，未传入区间保持原文）、`RollValues(range)` 与装备词缀一致（整数区间跨度 ≤ 100 列全部整数，否则 10 等分取点，固定值返回空）、`FormatNumber`（整数不带小数点，其余最多 3 位小数）；`Skill.TierTextAt(tier, rollRatios?)` / `EffectTextAt(level, tier, rollRatios?)` 透传；`EffectiveSupport` 新增 `RollRatios`；`EffectiveSupportResolver`（`supportRolls`）/ `SupportDamageResolver` / `ManaSealCalculator`（`PassiveSkillReservationInput.SupportRolls`）/ `CalculatorComputation`（`CalculatorComputationInput.SupportRolls`）/ `CalculatorViewModel` 全链路透传。
+- **装配与存档**：`SkillLoadout` 新增 `_activeSupportRolls` / `_passiveSupportRolls`、`GetSupportRolls` / `SetSupportRolls`（钳到 [0, 1]，NaN 按 1，空列表 = 满值，空槽抛异常）、`DefaultLevelFor(skill)`（专属辅助默认 5，其余 20）；`SetSupport` / `SetSupportTier` / 清理槽位时 roll 复位（换档位重新按满值）；`BuildDataTransfer.SkillSupportSnapshot` 新增 `Rolls`（导出 / 导入往返，旧快照缺省按满值）。
+- **App 技能页**：`SkillViewModel` 新增 `SpecialSupportDialog` / `IsSpecialSupportDialogOpen`、`OnEditSpecialSupport`、`OpenSpecialSupportDialog` / `ConfirmSpecialSupportDialog` / `CloseSpecialSupportDialog`；`OnPickerItemSelected` 选中专属辅助时先关闭选择弹窗并打开配置弹窗（默认 Lv.5 / Tier 0 / 满值 roll），确认后才写入 Loadout 与节点（取消不改槽位）；`SyncRowSupportsFromLoadout` / `ReloadFromState` 同步 roll 并关闭弹窗；`SkillNodeViewModel` 新增 `IsSpecialSupport` / `ShowStandardSelectors` / `ShowSpecialEditor` / `EditSupportCommand` / `EditButtonToolTip` / `SupportRolls` / `SetSupportRollsSilent`，`SkillTooltipViewModel.Create` 支持 roll 比例并为专属辅助追加 Lv.1~5 脚注；新建 `SpecialSupportDialogViewModel`（`SpecialSupportTierOptionViewModel` / `SpecialSupportRollOptionViewModel` / `SpecialSupportRollFieldViewModel` / `SpecialSupportConfig`：等级下拉 Lv.1~5、T 阶下拉直接列出各档完整效果文本、roll 逐区间下拉默认满值、切换 T 阶复位满值、效果预览实时折算）；`SkillView.xaml` 的 `SkillNodeTemplate` 普通辅助仍为等级下拉，专属辅助显示「编辑」按钮（金色小按钮），新增配置弹窗（深底金边，T 阶 / roll 下拉参考 `EquipmentView.xaml` 的 `EquipTierComboBoxStyle` / `EquipRollComboBoxStyle` 样式）。
+- **测试**：新增 `tests/TorchlightBuild.Core.Tests/SpecialSupportLevelRollTests.cs` 7 项（Lv.1~5 × 4% 与越界夹取 + 全量 313 专属辅助上限 5 + 召唤物与无增伤行例外、Tier 区间提取 / 折算 / 未传比例原文、多区间负数与小数、`RollValues` 口径、Loadout 默认 Lv.5 / 等级夹取 / roll 钳制 / 换档复位 / 空槽异常、存档往返与旧快照、计算链路 Lv.1 roll 下限 1.04 × 1.75 与 Lv.5 满值 1.2 × 1.85）；`dotnet build TorchlightBuild.sln` 0 警告 0 错误，全量 **1842 项**测试通过。
+
+## 64. 2027-01-02 选择辅助技能：第 3 / 5 槽专属辅助置顶 + 取消华贵 / 崇高搜索标签
+
+- **用户口径**：选择辅助技能时若目标是第 3 / 第 5 个辅助技能槽，默认把对应的华贵（第 3 槽）/ 崇高（第 5 槽）专属辅助排在最前；搜索条件中的「华贵」「崇高」标签取消。
+- **Core**：
+  - `SkillSupportRules.OrderCandidatesForSlot(candidates, slotIndex)`：`slotIndex == MagnificentSupportSlotIndex(2)` 时 `OrderByDescending(IsMagnificentSupport)`，`slotIndex == NobleSupportSlotIndex(4)` 时 `OrderByDescending(IsNobleSupport)`（LINQ 稳定排序，其余候选保持原顺序），其它槽位原样返回。
+  - `SkillSearch.NativeTagCounts`：删除固定插入的「华贵 / 崇高」派生标签（`AddTypeTag` 一并移除），标签栏只统计技能原生标签；`SkillSearch.Matches` 仍保留这两个标签值的判定（兼容旧调用 / 测试），界面已无入口。
+- **App**：`SkillViewModel.OpenPicker` 在辅助候选经 `CanSupport` 过滤后调用 `SkillSupportRules.OrderCandidatesForSlot(…, targetNode!.Column)`，之后再按搜索词 / 已选标签过滤（过滤保持顺序，专属辅助始终在候选最前）。
+- **测试**：`SkillSearchTests.NativeTagCounts_ExcludeKindTags_AndSortByFrequency` 更新为断言辅助标签不含华贵 / 崇高且按数量降序；新增 `SupportCandidateOrder_PutMagnificentFirstInSlot3_AndNobleFirstInSlot5`（第 3 槽华贵置顶、第 5 槽崇高置顶、其余相对顺序不变、普通槽位与主动技能原序）；离屏冒烟（`tools/.cache/special_smoke`，未入库）追加两条断言（第 3 槽首项为华贵、第 5 槽首项为崇高、标签栏无华贵 / 崇高）。`dotnet build TorchlightBuild.sln` 0 警告 0 错误，全量 **1843 项**测试通过。
+
+## 65. 2027-01-02 英雄特性配置统一移至「计算」页（参考药香师面板）
+
+- **用户口径**：配置页的「英雄独立变量」配置整体移到「计算」页，风格参考计算页现有「药香师」菜单卡片；后续英雄特性配置统一登记到计算页该卡片。
+- **新增 `HeroTraitConfigViewModel`（App）**：承接原 `ConfigViewModel` 中的全部英雄变量逻辑——可见性（`HasTraitActive` / `ShowDivineGiftVariables` / `ShowHeatVariables` / `ShowDivineRealmVariables` / `ShowBlasphemerVariables` / `ShowHighSongVariables` / `HasHeroVariables` / `ShowNoHeroVariables` / `HeroVariablesTitle`（改为「英雄特性配置 · {英雄名}」）/ `NoHeroVariablesHint`）、属性（`EnableDivineGift` / `DivineGiftStacksText` / `DivineGiftCapText` / `DivineGiftSummaryText`、`EnableManualHeat` / `ManualHeatStacksText` / `ManualHeatSummaryText`、`IsInsideDivineRealm`、`IsHighSongStance`、`EnemyMissingLifePercentText`）、神赐默认层数取聚能祝福上限（`RefreshCaps` 计算 `BlessingSegmentEvaluator.ComputeCaps` + `HeroTraitEffectBuilder.AdjustBlessingCaps` 的聚能上限，随上限自动跟随 / 超限收敛）、`FormatInputTexts` 失焦回填、`Memories / HeroTraits / Equipment / Talents / Skills` 变更时刷新上限与可见性、`ConfigurationPropertyName` 变更时同步文本与勾选（BD 导入 / 外部修改）。
+- **`ConfigViewModel` 精简**：删除已迁移的英雄变量区、神赐区、`IsInsideDivineRealm / IsHighSongStance / EnemyMissingLifePercentText` 及对应字段（`_divineStacksText` / `_manualHeatStacksText` / `_enemyMissingLifePercentText` / `_divineAuto`）、`SetDivineGiftStacks`、`NotifyHeroVariablesChanged`；祝福上限 / 幸运锁定 / 其余配置项逻辑不变。`ConfigView.xaml` 移除「英雄独立变量」卡片（条件区注释改为「已统一移至计算页」）。
+- **`CalculatorViewModel`**：新增 `HeroTraitConfig` 属性（构造创建、`Dispose` 时释放）；状态变更已走既有 `OnStateChanged`（`ConfigurationPropertyName` / `HeroTraits` 等）触发去抖后台重算。
+- **`CalculatorView.xaml`**：右栏顶部新增「英雄特性配置」卡片（`CardStyle` + `PanelInset` 子块，样式与「药香师」卡一致；`Visibility` 绑定 `HeroTraitConfig.HasHeroVariables`，无变量英雄隐藏），子块顺序：神赐 → 手动热量 → 在神域范围内 → 目标已损生命 → 高歌状态；新增 `CalcHeroNumberBoxStyle`（原 `ConfigNumberBoxStyle`）与 `CalculatorView.xaml.cs` 的 `OnHeroConfigInputLostFocus` / `OnHeroConfigRowClick`（点击行切换勾选）。
+- **验证**：离屏 WPF 冒烟（`tools/.cache/hero_cfg_smoke`，未入库）通过——默认无变量且神赐消耗默认 4；月1 神赐开关 / 层数写入与超限夹取 / 失焦回填；枪3 手动热量开关与 0~200 夹取；众神之化身神域开关；渎神目标已损生命 0~99 夹取与失焦回填；赛琳娜高歌开关；`ConfigViewModel` 不再含英雄变量属性且 `ConfigView` 可正常布局。`dotnet build TorchlightBuild.sln` 0 警告 0 错误，全量 **1843 项**测试通过。

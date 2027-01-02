@@ -9,6 +9,17 @@
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
 
+        <!-- 英雄特性配置输入框（原配置页 ConfigNumberBoxStyle） -->
+        <Style x:Key="CalcHeroNumberBoxStyle" TargetType="TextBox" BasedOn="{StaticResource InputBoxStyle}">
+            <Setter Property="Width" Value="108" />
+            <Setter Property="Height" Value="21" />
+            <Setter Property="Padding" Value="3,0" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+
         <!-- 选择技能下拉框 -->
         <Style x:Key="CalcSkillComboItemStyle" TargetType="ComboBoxItem">
             <Setter Property="Foreground" Value="{StaticResource Brush.TextPrimary}" />
@@ -378,6 +389,128 @@
 
             <!-- 右半边：词缀列表 -->
             <StackPanel Grid.Column="2">
+                <!-- 英雄特性配置（原「配置项」页「英雄独立变量」统一移入计算页；按所选英雄及其激活特性显示，后续英雄特性配置统一登记于此） -->
+                <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14" Padding="14,12"
+                        Visibility="{Binding HeroTraitConfig.HasHeroVariables, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,8">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border Width="4" Height="16" CornerRadius="2" Background="{StaticResource Brush.Teal}" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding HeroTraitConfig.HeroVariablesTitle}" FontSize="14.5" FontWeight="SemiBold"
+                                           Foreground="{StaticResource Brush.TextPrimary}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <TextBlock Text="后续英雄特性配置统一在此" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}"
+                                       HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        </Grid>
+
+                        <!-- 月1 神赐（众神之伟智） -->
+                        <Border Background="{StaticResource Brush.PanelInset}" BorderBrush="{StaticResource Brush.Border}"
+                                BorderThickness="1" CornerRadius="5" Padding="11,8" Margin="0,0,0,7"
+                                MouseLeftButtonDown="OnHeroConfigRowClick"
+                                Visibility="{Binding HeroTraitConfig.ShowDivineGiftVariables, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <CheckBox IsChecked="{Binding HeroTraitConfig.EnableDivineGift, Mode=TwoWay}"
+                                              Cursor="Hand" VerticalAlignment="Center"
+                                              AutomationProperties.Name="神赐生效勾选"
+                                              ToolTip="默认常驻：勾选后按本次神赐消耗的聚能祝福层数计算神赐相关特性增益" />
+                                    <TextBlock Text="神赐" FontSize="14" FontWeight="SemiBold"
+                                               Foreground="{StaticResource Brush.TextPrimary}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                    <TextBlock Text="本次消耗聚能祝福" FontSize="13" Foreground="{StaticResource Brush.TextSecondary}" Margin="16,0,0,0" VerticalAlignment="Center" />
+                                    <TextBox Style="{StaticResource CalcHeroNumberBoxStyle}" Width="46" Margin="10,0,0,0"
+                                             Text="{Binding HeroTraitConfig.DivineGiftStacksText, UpdateSourceTrigger=PropertyChanged}"
+                                             LostFocus="OnHeroConfigInputLostFocus"
+                                             AutomationProperties.Name="神赐消耗聚能祝福层数输入框"
+                                             ToolTip="神赐会消耗所有聚能祝福：默认取聚能祝福上限层数（自动跟随上限）；可手动调低，输入超过上限时按上限计。实际消耗层数 = min(输入值, 当前聚能祝福层数)，未勾选聚能祝福时按 0 层计" />
+                                    <TextBlock Text="层" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}" Margin="4,0,0,0" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding HeroTraitConfig.DivineGiftCapText}" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" Margin="12,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <TextBlock Text="{Binding HeroTraitConfig.DivineGiftSummaryText}" FontSize="12" Foreground="{StaticResource Brush.TextSecondary}"
+                                           TextWrapping="Wrap" Margin="0,4,0,0" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 枪3 手动热量（战火狂徒） -->
+                        <Border Background="{StaticResource Brush.PanelInset}" BorderBrush="{StaticResource Brush.Border}"
+                                BorderThickness="1" CornerRadius="5" Padding="11,8" Margin="0,0,0,7"
+                                MouseLeftButtonDown="OnHeroConfigRowClick"
+                                Visibility="{Binding HeroTraitConfig.ShowHeatVariables, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <CheckBox IsChecked="{Binding HeroTraitConfig.EnableManualHeat, Mode=TwoWay}"
+                                              Cursor="Hand" VerticalAlignment="Center"
+                                              AutomationProperties.Name="枪3手动热量勾选"
+                                              ToolTip="勾选后用下方有效升温层数覆盖枪3自动温度循环的升温层数；不改变温度循环 / 红温覆盖率。" />
+                                    <TextBlock Text="手动热量" FontSize="14" FontWeight="SemiBold"
+                                               Foreground="{StaticResource Brush.TextPrimary}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                    <TextBlock Text="有效升温层数" FontSize="13" Foreground="{StaticResource Brush.TextSecondary}" Margin="16,0,0,0" VerticalAlignment="Center" />
+                                    <TextBox Style="{StaticResource CalcHeroNumberBoxStyle}" Width="66" Margin="10,0,0,0"
+                                             Text="{Binding HeroTraitConfig.ManualHeatStacksText, UpdateSourceTrigger=PropertyChanged}"
+                                             LostFocus="OnHeroConfigInputLostFocus"
+                                             AutomationProperties.Name="枪3手动热量层数输入框"
+                                             ToolTip="手动有效升温层数（0 ~ 200）；仅在勾选「手动热量」后生效" />
+                                    <TextBlock Text="层" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}" Margin="4,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <TextBlock Text="{Binding HeroTraitConfig.ManualHeatSummaryText}" FontSize="12" Foreground="{StaticResource Brush.TextSecondary}"
+                                           TextWrapping="Wrap" Margin="0,4,0,0" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 众神之化身：神域范围 -->
+                        <Border Background="{StaticResource Brush.PanelInset}" BorderBrush="{StaticResource Brush.Border}"
+                                BorderThickness="1" CornerRadius="5" Padding="11,8" Margin="0,0,0,7"
+                                MouseLeftButtonDown="OnHeroConfigRowClick"
+                                Visibility="{Binding HeroTraitConfig.ShowDivineRealmVariables, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <CheckBox IsChecked="{Binding HeroTraitConfig.IsInsideDivineRealm, Mode=TwoWay}"
+                                              Cursor="Hand" VerticalAlignment="Center"
+                                              AutomationProperties.Name="在神域范围内勾选"
+                                              ToolTip="神谕者·众神之化身：勾选视为在神域内（灵动→坚韧、神力流转/神域威能/化身降身/圣者神行按神域内生效），不勾选视为神域外" />
+                                    <TextBlock Text="在神域范围内" FontSize="14" FontWeight="SemiBold"
+                                               Foreground="{StaticResource Brush.TextPrimary}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 渎神：目标已损生命百分比 -->
+                        <Border Background="{StaticResource Brush.PanelInset}" BorderBrush="{StaticResource Brush.Border}"
+                                BorderThickness="1" CornerRadius="5" Padding="11,8" Margin="0,0,0,7"
+                                Visibility="{Binding HeroTraitConfig.ShowBlasphemerVariables, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="目标已损生命" FontSize="14" FontWeight="SemiBold"
+                                               Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center"
+                                               ToolTip="神谕者·渎神「亵渎已极」：目标每损失 5% 生命额外增加腐蚀承伤（0~99）" />
+                                    <TextBox Style="{StaticResource CalcHeroNumberBoxStyle}" Width="46" Margin="14,0,0,0"
+                                             Text="{Binding HeroTraitConfig.EnemyMissingLifePercentText, UpdateSourceTrigger=PropertyChanged}"
+                                             LostFocus="OnHeroConfigInputLostFocus"
+                                             AutomationProperties.Name="目标已损生命输入框"
+                                             ToolTip="目标已损生命百分比（0~99）；「亵渎已极」按每损失 5% 生命一档额外增加腐蚀承伤" />
+                                    <TextBlock Text="%" FontSize="12.5" Foreground="{StaticResource Brush.TextSecondary}" Margin="4,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 与海潮同歌：高歌 / 吟游状态 -->
+                        <Border Background="{StaticResource Brush.PanelInset}" BorderBrush="{StaticResource Brush.Border}"
+                                BorderThickness="1" CornerRadius="5" Padding="11,8"
+                                MouseLeftButtonDown="OnHeroConfigRowClick"
+                                Visibility="{Binding HeroTraitConfig.ShowHighSongVariables, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <CheckBox IsChecked="{Binding HeroTraitConfig.IsHighSongStance, Mode=TwoWay}"
+                                              Cursor="Hand" VerticalAlignment="Center"
+                                              AutomationProperties.Name="高歌状态勾选"
+                                              ToolTip="汐语·赛琳娜·与海潮同歌：勾选视为高歌状态（+80% 海潮效果、-20% 攻击和施法速度、-20% 移动速度），不勾选视为吟游状态" />
+                                    <TextBlock Text="高歌状态（不勾选为吟游）" FontSize="14" FontWeight="SemiBold"
+                                               Foreground="{StaticResource Brush.TextPrimary}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
                 <!-- 药香师｜赛琪 特性数值与计算规则（仅在选中药香师时显示） -->
                 <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14" Padding="14,12"
                         Visibility="{Binding SagePanel.IsVisible, Converter={StaticResource BoolToVisibility}}">

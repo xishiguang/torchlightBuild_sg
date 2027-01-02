@@ -44,6 +44,8 @@ public sealed class SkillLoadout
     private readonly int[,] _passiveSupportLevels = new int[PassiveRowCount, SupportSlotCount];
     private readonly int[,] _activeSupportTiers = new int[ActiveRowCount, SupportSlotCount];
     private readonly int[,] _passiveSupportTiers = new int[PassiveRowCount, SupportSlotCount];
+    private readonly double[]?[,] _activeSupportRolls = new double[]?[ActiveRowCount, SupportSlotCount];
+    private readonly double[]?[,] _passiveSupportRolls = new double[]?[PassiveRowCount, SupportSlotCount];
     private string? _firstActiveDefaultSkillId;
 
     public SkillLoadout(SkillDatabase? database = null)
@@ -114,6 +116,7 @@ public sealed class SkillLoadout
                     _passiveSupports[row, slot] = null;
                     _passiveSupportLevels[row, slot] = DefaultSkillLevel;
                     _passiveSupportTiers[row, slot] = DefaultSupportTier;
+                    _passiveSupportRolls[row, slot] = null;
                 }
             }
         }
@@ -128,6 +131,7 @@ public sealed class SkillLoadout
                     _activeSupports[row, slot] = null;
                     _activeSupportLevels[row, slot] = DefaultSkillLevel;
                     _activeSupportTiers[row, slot] = DefaultSupportTier;
+                    _activeSupportRolls[row, slot] = null;
                 }
             }
         }
@@ -144,6 +148,7 @@ public sealed class SkillLoadout
         string?[,] supports = isPassive ? _passiveSupports : _activeSupports;
         int[,] levels = isPassive ? _passiveSupportLevels : _activeSupportLevels;
         int[,] tiers = isPassive ? _passiveSupportTiers : _activeSupportTiers;
+        double[]?[,] rolls = isPassive ? _passiveSupportRolls : _activeSupportRolls;
         for (int slot = 0; slot < SupportSlotCount; slot++)
         {
             string? supportId = supports[row, slot];
@@ -161,6 +166,7 @@ public sealed class SkillLoadout
             supports[row, slot] = null;
             levels[row, slot] = DefaultSkillLevel;
             tiers[row, slot] = DefaultSupportTier;
+            rolls[row, slot] = null;
         }
     }
 
@@ -230,10 +236,12 @@ public sealed class SkillLoadout
     {
         ValidateRow(isPassive, row);
         ValidateSlot(slot);
+        Skill? assignedSkill = null;
         if (skillId is not null)
         {
             Skill? skill = _database.Find(skillId)
                 ?? throw new ArgumentException($"技能库中不存在技能：{skillId}", nameof(skillId));
+            assignedSkill = skill;
             if (skill.Kind != SkillKind.Support)
             {
                 throw new ArgumentException(
@@ -275,16 +283,22 @@ public sealed class SkillLoadout
         if (isPassive)
         {
             _passiveSupports[row, slot] = skillId;
-            _passiveSupportLevels[row, slot] = DefaultSkillLevel;
+            _passiveSupportLevels[row, slot] = DefaultLevelFor(assignedSkill);
             _passiveSupportTiers[row, slot] = DefaultSupportTier;
+            _passiveSupportRolls[row, slot] = null;
         }
         else
         {
             _activeSupports[row, slot] = skillId;
-            _activeSupportLevels[row, slot] = DefaultSkillLevel;
+            _activeSupportLevels[row, slot] = DefaultLevelFor(assignedSkill);
             _activeSupportTiers[row, slot] = DefaultSupportTier;
+            _activeSupportRolls[row, slot] = null;
         }
     }
+
+    /// <summary>已装配辅助的默认等级：专属辅助（华贵 / 崇高）为 Lv.5，其余辅助为 Lv.20。</summary>
+    public static int DefaultLevelFor(Skill? skill)
+        => skill is { IsSpecialSupport: true } ? SkillRules.SpecialSupportDefaultLevel : DefaultSkillLevel;
 
     /// <summary>某一行第 <paramref name="slot"/> 个辅助槽当前技能等级（未选择时为默认 20 级）。</summary>
     public int GetSupportLevel(bool isPassive, int row, int slot)
@@ -338,10 +352,47 @@ public sealed class SkillLoadout
         if (isPassive)
         {
             _passiveSupportTiers[row, slot] = clamped;
+            _passiveSupportRolls[row, slot] = null;
         }
         else
         {
             _activeSupportTiers[row, slot] = clamped;
+            _activeSupportRolls[row, slot] = null;
+        }
+    }
+
+    /// <summary>
+    /// 某一行第 <paramref name="slot"/> 个辅助槽当前 Tier 档位文本各数值区间的 roll 比例（与
+    /// <see cref="SkillTierRoll.ExtractRanges"/> 返回的区间顺序一一对应；未设置时为空，表示全部满值）。
+    /// </summary>
+    public IReadOnlyList<double> GetSupportRolls(bool isPassive, int row, int slot)
+    {
+        ValidateRow(isPassive, row);
+        ValidateSlot(slot);
+        double[]? stored = isPassive ? _passiveSupportRolls[row, slot] : _activeSupportRolls[row, slot];
+        return stored is null ? Array.Empty<double>() : stored;
+    }
+
+    /// <summary>
+    /// 设置辅助槽 Tier 档位文本各数值区间的 roll 比例（0 = 下限，1 = 上限）：每项夹到 [0, 1]；
+    /// 传空表示恢复全部满值；该槽位未选择技能时抛 <see cref="InvalidOperationException"/>。
+    /// </summary>
+    public void SetSupportRolls(bool isPassive, int row, int slot, IReadOnlyList<double>? ratios)
+    {
+        ValidateRow(isPassive, row);
+        ValidateSlot(slot);
+        _ = GetSupport(isPassive, row, slot)
+            ?? throw new InvalidOperationException("该辅助技能槽尚未选择技能，不能设置 roll 值。");
+        double[]? stored = ratios is { Count: > 0 }
+            ? ratios.Select(r => double.IsNaN(r) ? 1.0 : Math.Clamp(r, 0.0, 1.0)).ToArray()
+            : null;
+        if (isPassive)
+        {
+            _passiveSupportRolls[row, slot] = stored;
+        }
+        else
+        {
+            _activeSupportRolls[row, slot] = stored;
         }
     }
 

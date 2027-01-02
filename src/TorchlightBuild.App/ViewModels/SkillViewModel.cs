@@ -35,6 +35,13 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
     private bool _suppressTagCallback;
     private SkillNodeViewModel? _highlightedNode;
 
+    // ---------- 专属辅助（华贵 / 崇高）配置弹窗状态 ----------
+    private SpecialSupportDialogViewModel? _specialSupportDialog;
+    private SkillSlotRowViewModel? _specialSupportRow;
+    private SkillNodeViewModel? _specialSupportNode;
+    private Skill? _specialSupportSkill;
+    private bool _specialSupportIsEdit;
+
     public SkillViewModel(BuildState state)
     {
         _state = state;
@@ -125,7 +132,7 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
     public IReadOnlyList<SkillSlotRowViewModel> PassiveSkillRows { get; }
 
     private SkillSlotRowViewModel Row(bool isPassive, int rowIndex, params SkillNodeState[] nodes)
-        => new(isPassive, rowIndex, nodes, OnPickSkill, OnPickSupport, OnMainSkillLevelChanged, OnSupportLevelChanged, OnSupportTierChanged);
+        => new(isPassive, rowIndex, nodes, OnPickSkill, OnPickSupport, OnMainSkillLevelChanged, OnSupportLevelChanged, OnSupportTierChanged, OnEditSpecialSupport);
 
     private void OnMainSkillLevelChanged(SkillSlotRowViewModel row, int level)
     {
@@ -152,6 +159,112 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
             Loadout.SetSupportTier(node.Row.IsPassive, node.Row.RowIndex, node.Column, tier);
             _state.NotifySkillsChanged();
         }
+    }
+
+    // ---------- 专属辅助（华贵 / 崇高）配置弹窗 ----------
+
+    /// <summary>专属辅助配置弹窗（未打开时为 null；DataContext 直接绑定它）。</summary>
+    public SpecialSupportDialogViewModel? SpecialSupportDialog
+    {
+        get => _specialSupportDialog;
+        private set
+        {
+            if (SetProperty(ref _specialSupportDialog, value))
+            {
+                OnPropertyChanged(nameof(IsSpecialSupportDialogOpen));
+            }
+        }
+    }
+
+    /// <summary>专属辅助配置弹窗是否展开。</summary>
+    public bool IsSpecialSupportDialogOpen => _specialSupportDialog is not null;
+
+    /// <summary>卡片上的「编辑」按钮：重新打开该专属辅助的等级 / T 阶 / roll 配置弹窗（以当前配置为初值）。</summary>
+    private void OnEditSpecialSupport(SkillNodeViewModel node)
+    {
+        if (node.SupportSkill is not { IsSpecialSupport: true } skill)
+        {
+            return;
+        }
+
+        bool isPassive = node.Row.IsPassive;
+        int rowIndex = node.Row.RowIndex;
+        OpenSpecialSupportDialog(
+            node,
+            skill,
+            Loadout.GetSupportLevel(isPassive, rowIndex, node.Column),
+            Loadout.GetSupportTier(isPassive, rowIndex, node.Column),
+            Loadout.GetSupportRolls(isPassive, rowIndex, node.Column),
+            isEdit: true);
+    }
+
+    private void OpenSpecialSupportDialog(
+        SkillNodeViewModel node,
+        Skill skill,
+        int level,
+        int tier,
+        IReadOnlyList<double>? rolls,
+        bool isEdit)
+    {
+        _specialSupportRow = node.Row;
+        _specialSupportNode = node;
+        _specialSupportSkill = skill;
+        _specialSupportIsEdit = isEdit;
+        SpecialSupportDialog = new SpecialSupportDialogViewModel(
+            skill,
+            level,
+            tier,
+            rolls,
+            isEdit ? "保存修改" : "装配",
+            ConfirmSpecialSupportDialog,
+            CloseSpecialSupportDialog);
+    }
+
+    private void ConfirmSpecialSupportDialog(SpecialSupportConfig config)
+    {
+        SkillSlotRowViewModel? row = _specialSupportRow;
+        SkillNodeViewModel? node = _specialSupportNode;
+        Skill? skill = _specialSupportSkill;
+        if (row is null || node is null || skill is null)
+        {
+            CloseSpecialSupportDialog();
+            return;
+        }
+
+        bool isPassive = row.IsPassive;
+        int rowIndex = row.RowIndex;
+        int column = node.Column;
+        if (!_specialSupportIsEdit)
+        {
+            Loadout.SetSupport(isPassive, rowIndex, column, skill.Id);
+        }
+
+        Loadout.SetSupportLevel(isPassive, rowIndex, column, config.Level);
+        Loadout.SetSupportTier(isPassive, rowIndex, column, config.Tier);
+        Loadout.SetSupportRolls(isPassive, rowIndex, column, config.RollRatios);
+
+        if (!_specialSupportIsEdit)
+        {
+            node.SetSupport(skill);
+        }
+
+        node.SetSkillLevelSilent(config.Level);
+        node.SetSupportTierSilent(config.Tier);
+        node.SetSupportRollsSilent(config.RollRatios);
+        SetHighlight(node);
+        CloseSpecialSupportDialog();
+        RefreshEnergy();
+        // 专属辅助的等级 / 档位 / roll 都会影响计算与封印，必须通知刷新
+        _state.NotifySkillsChanged();
+    }
+
+    private void CloseSpecialSupportDialog()
+    {
+        _specialSupportRow = null;
+        _specialSupportNode = null;
+        _specialSupportSkill = null;
+        _specialSupportIsEdit = false;
+        SpecialSupportDialog = null;
     }
 
     // ---------- 技能选择弹窗（主动 / 被动 / 辅助共用） ----------
@@ -424,9 +537,9 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
         IReadOnlyList<Skill> candidates = Database.ByKind(_pickerKind);
         if (supportMode && row!.Skill is { } mainSkill)
         {
-            candidates = candidates
-                .Where(skill => SkillSupportRules.CanSupport(mainSkill, skill))
-                .ToList();
+            candidates = SkillSupportRules.OrderCandidatesForSlot(
+                candidates.Where(skill => SkillSupportRules.CanSupport(mainSkill, skill)),
+                targetNode!.Column);
         }
 
         _pickerItems = candidates
@@ -528,6 +641,21 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
         if (_pickerNode is not null)
         {
             SkillNodeViewModel target = _pickerTargetNode ?? _pickerNode;
+            if (item.Skill.IsSpecialSupport)
+            {
+                // 专属辅助（华贵 / 崇高）：先关闭选择弹窗并弹出配置弹窗选择等级 / T 阶 / roll 值，
+                // 确认后才写入 Loadout（取消则不改动当前槽位）
+                IsPickerOpen = false;
+                OpenSpecialSupportDialog(
+                    target,
+                    item.Skill,
+                    SkillRules.SpecialSupportDefaultLevel,
+                    item.Skill.DefaultTier,
+                    null,
+                    isEdit: false);
+                return;
+            }
+
             Loadout.SetSupport(_pickerRow.IsPassive, _pickerRow.RowIndex, target.Column, item.Skill.Id);
             target.SetSupport(item.Skill);
             SetHighlight(target);
@@ -565,6 +693,7 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
             {
                 node.SetSkillLevelSilent(Loadout.GetSupportLevel(row.IsPassive, row.RowIndex, node.Column));
                 node.SetSupportTierSilent(Loadout.GetSupportTier(row.IsPassive, row.RowIndex, node.Column));
+                node.SetSupportRollsSilent(Loadout.GetSupportRolls(row.IsPassive, row.RowIndex, node.Column));
             }
         }
     }
@@ -600,6 +729,7 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
     public void ReloadFromState()
     {
         ClosePicker();
+        CloseSpecialSupportDialog();
         foreach (SkillSlotRowViewModel row in ActiveSkillRows.Concat(PassiveSkillRows))
         {
             Skill? skill = Loadout.GetSkill(row.IsPassive, row.RowIndex) is { Length: > 0 } sid ? Database.Find(sid) : null;
@@ -619,6 +749,7 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
                 {
                     node.SetSkillLevelSilent(Loadout.GetSupportLevel(row.IsPassive, row.RowIndex, node.Column));
                     node.SetSupportTierSilent(Loadout.GetSupportTier(row.IsPassive, row.RowIndex, node.Column));
+                    node.SetSupportRollsSilent(Loadout.GetSupportRolls(row.IsPassive, row.RowIndex, node.Column));
                 }
             }
         }

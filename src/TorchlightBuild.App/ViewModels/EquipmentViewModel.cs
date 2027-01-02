@@ -3,6 +3,7 @@ using System.Windows.Media;
 using TorchlightBuild.App.Services;
 using TorchlightBuild.Core;
 using TorchlightBuild.Core.Equipment;
+using TorchlightBuild.Core.Items;
 
 namespace TorchlightBuild.App.ViewModels;
 
@@ -45,6 +46,9 @@ public sealed class EquipmentViewModel : ObservableObject
     private EquipmentInstance? _editingRemarkInstance;
     private string _remarkDialogInput = string.Empty;
     private string _remarkDialogErrorText = string.Empty;
+    private bool _isEquippedDetailOpen;
+    private IReadOnlyList<EquipmentDetailGroupViewModel> _equippedDetailGroups = Array.Empty<EquipmentDetailGroupViewModel>();
+    private string _equippedDetailSummaryText = string.Empty;
 
     public EquipmentViewModel()
         : this(EquipmentDatabase.Default, EquipmentBaseDatabase.Default, LegendaryEquipmentDatabase.Default)
@@ -116,6 +120,8 @@ public sealed class EquipmentViewModel : ObservableObject
         SaveRemarkDialogCommand = new RelayCommand(SaveRemarkDialog);
         ClearRemarkDialogCommand = new RelayCommand(ClearRemarkDialog);
         CloseRemarkDialogCommand = new RelayCommand(CloseRemarkDialog);
+        OpenEquippedDetailCommand = new RelayCommand(OpenEquippedDetail);
+        CloseEquippedDetailCommand = new RelayCommand(() => IsEquippedDetailOpen = false);
         ToggleExpandAllLibraryCommand = new RelayCommand(ToggleExpandAllLibrary);
         RefreshAll();
     }
@@ -299,6 +305,56 @@ public sealed class EquipmentViewModel : ObservableObject
 
     public RelayCommand CloseRemarkDialogCommand { get; }
 
+    /// <summary>左侧「已装备」标题右侧「查看明细」弹窗是否打开。</summary>
+    public bool IsEquippedDetailOpen
+    {
+        get => _isEquippedDetailOpen;
+        private set => SetProperty(ref _isEquippedDetailOpen, value);
+    }
+
+    /// <summary>已装备装备的词缀明细分组（按槽位顺序，仅含实际已选词缀行）。</summary>
+    public IReadOnlyList<EquipmentDetailGroupViewModel> EquippedDetailGroups => _equippedDetailGroups;
+
+    public bool HasEquippedDetailGroups => _equippedDetailGroups.Count > 0;
+
+    /// <summary>已装备明细摘要（件数与词缀条数）。</summary>
+    public string EquippedDetailSummaryText
+    {
+        get => _equippedDetailSummaryText;
+        private set => SetProperty(ref _equippedDetailSummaryText, value);
+    }
+
+    public RelayCommand OpenEquippedDetailCommand { get; }
+
+    public RelayCommand CloseEquippedDetailCommand { get; }
+
+    private void OpenEquippedDetail()
+    {
+        var groups = new List<EquipmentDetailGroupViewModel>();
+        int affixCount = 0;
+        foreach (BuildAffixGroup group in BuildAffixListBuilder.BuildEquippedEquipmentGroups(Loadout))
+        {
+            string slotLabel = group.SourceBadge;
+            string itemName = group.ItemTitle.StartsWith(slotLabel + " · ", StringComparison.Ordinal)
+                ? group.ItemTitle[(slotLabel.Length + 3)..]
+                : group.ItemTitle;
+            var lines = group.Lines
+                .Where(line => !line.IsEmpty)
+                .Select(line => new EquipmentDetailLineViewModel(line.SlotLabel, line.TierBadge, line.Text))
+                .ToList();
+            affixCount += lines.Count;
+            groups.Add(new EquipmentDetailGroupViewModel(slotLabel, itemName, group.ItemSubtitle, group.AccentHex, lines));
+        }
+
+        _equippedDetailGroups = groups;
+        _equippedDetailSummaryText = groups.Count == 0
+            ? "尚未装备任何装备。"
+            : $"已装备 {groups.Count} 件 · 词缀 {affixCount} 条";
+        OnPropertyChanged(nameof(EquippedDetailGroups));
+        OnPropertyChanged(nameof(HasEquippedDetailGroups));
+        IsEquippedDetailOpen = true;
+    }
+
     /// <summary>打开装备库 / 已穿戴装备的词缀编辑窗口（在草稿副本上修改，保存后才写回原实例）。</summary>
     public void OpenAffixEditor(EquipmentInstance instance)
     {
@@ -338,7 +394,10 @@ public sealed class EquipmentViewModel : ObservableObject
             }
 
             IsAffixEditorOpen = false;
-            AddStatusText = $"已保存装备：{saved.DisplayName}（{saved.Definition.Name} · 物品等级 {saved.ItemLevel} · 至臻 {saved.PinnacleCount}/2 · 进阶 {saved.AdvancedCount}/2）→ 装备库";
+            bool autoEquipped = Loadout.EquipAutoIfSlotEmpty(saved.InstanceId);
+            AddStatusText = autoEquipped
+                ? $"已保存并自动装备：{saved.DisplayName}（{saved.Definition.Name} · 物品等级 {saved.ItemLevel} · 至臻 {saved.PinnacleCount}/2 · 进阶 {saved.AdvancedCount}/2）"
+                : $"已保存装备：{saved.DisplayName}（{saved.Definition.Name} · 物品等级 {saved.ItemLevel} · 至臻 {saved.PinnacleCount}/2 · 进阶 {saved.AdvancedCount}/2）→ 装备库（对应部位已有装备，未替换）";
             RefreshAll();
             return true;
         }
@@ -800,7 +859,10 @@ public sealed class EquipmentViewModel : ObservableObject
         try
         {
             EquipmentInstance saved = Loadout.AddLegendary(definition, LegendaryAffixTier.NormalTier);
-            AddStatusText = $"已加入传奇装备：{saved.DisplayName}（默认 T1 普通档，可在「词缀阶级」中逐条修改 T1 / T0）→ 装备库";
+            bool autoEquipped = Loadout.EquipAutoIfSlotEmpty(saved.InstanceId);
+            AddStatusText = autoEquipped
+                ? $"已加入并自动装备传奇装备：{saved.DisplayName}（默认 T1 普通档，可在「词缀阶级」中逐条修改 T1 / T0）"
+                : $"已加入传奇装备：{saved.DisplayName}（默认 T1 普通档，可在「词缀阶级」中逐条修改 T1 / T0）→ 装备库（对应部位已有装备，未替换）";
             IsLegendaryDialogOpen = false;
             RefreshAll();
             OpenLegendaryAffixTierEditor(saved);
@@ -1857,6 +1919,60 @@ internal static class EquipmentBrushHelper
         brush.Freeze();
         return brush;
     }
+}
+
+/// <summary>装备页「查看明细」弹窗中的一条词缀行（词条位标签 + 档位徽标 + 生效文本）。</summary>
+public sealed class EquipmentDetailLineViewModel
+{
+    public EquipmentDetailLineViewModel(string slotLabel, string? tierBadge, string? text)
+    {
+        SlotLabel = slotLabel ?? string.Empty;
+        TierBadge = tierBadge ?? string.Empty;
+        Text = text ?? string.Empty;
+    }
+
+    public string SlotLabel { get; }
+
+    public string TierBadge { get; }
+
+    public bool HasTierBadge => TierBadge.Length > 0;
+
+    public string Text { get; }
+}
+
+/// <summary>装备页「查看明细」弹窗中的一件已装备装备（槽位 + 名称 + 品质 / 类型副标题 + 词缀行列表）。</summary>
+public sealed class EquipmentDetailGroupViewModel
+{
+    public EquipmentDetailGroupViewModel(
+        string slotLabel,
+        string itemName,
+        string subtitle,
+        string accentHex,
+        IReadOnlyList<EquipmentDetailLineViewModel> lines)
+    {
+        SlotLabel = slotLabel;
+        ItemName = itemName;
+        Subtitle = subtitle;
+        AccentHex = accentHex;
+        NameBrush = EquipmentBrushHelper.FromHex(accentHex);
+        Lines = lines;
+    }
+
+    public string SlotLabel { get; }
+
+    public string ItemName { get; }
+
+    public string Subtitle { get; }
+
+    public string AccentHex { get; }
+
+    public SolidColorBrush NameBrush { get; }
+
+    public IReadOnlyList<EquipmentDetailLineViewModel> Lines { get; }
+
+    public bool HasLines => Lines.Count > 0;
+
+    public string EmptyText => "（无词缀）";
 }
 
 internal static class EquipmentFormatHelper

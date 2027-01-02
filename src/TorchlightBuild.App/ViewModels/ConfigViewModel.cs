@@ -23,7 +23,6 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
     private string _focusStacksText;
     private string _tenacityStacksText;
     private string _agilityStacksText;
-    private string _divineStacksText;
     private string _monsterArmorText;
     private string _monsterResistanceText;
     private string _spellBurstTriggersText;
@@ -33,7 +32,6 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
     private string _meditationStacksText = string.Empty;
     private string _sovereigntyStacksText = string.Empty;
     private string _cageStacksText = string.Empty;
-    private string _manualHeatStacksText;
     private string _dominanceText = "0";
     private string _recentManaConsumedText = "0";
     private string _recentLifeConsumedText = "0";
@@ -43,7 +41,6 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
     private string _summonCountText = "0";
     private string _nearbyEnemyCountText = "1";
     private string _warcryEnemyCountText = "5";
-    private string _enemyMissingLifePercentText = "0";
     private double _paralysisEffectNetPercent;
     private int _deflectionCap = GameConstants.DeflectionBaseMaxStacks;
     private int _fortitudeCap = GameConstants.FortitudeBaseMaxStacks;
@@ -59,7 +56,6 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
 
     private bool _tenacityAuto;
     private bool _agilityAuto;
-    private bool _divineAuto;
     private bool _damageLuckyLocked;
     private bool _damageSuperLuckyLocked;
     private bool _lastLockLuckyFlag;
@@ -76,19 +72,6 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         _tenacityStacksText = _state.TenacityBlessingStacks.ToString(CultureInfo.InvariantCulture);
         _agilityStacksText = _state.AgilityBlessingStacks.ToString(CultureInfo.InvariantCulture);
 
-        // 神赐默认常驻：本次消耗聚能祝福层数默认取聚能祝福上限（并随上限自动跟随，除非手动调低）；
-        // 若已从模板恢复了非 0 的消耗层数（如手动设的 4 层），保留恢复值不强行覆盖为上限。
-        if (_state.DivineGiftConsumedFocusStacks <= 0)
-        {
-            _state.DivineGiftConsumedFocusStacks = _focusCap;
-            _divineAuto = true;
-        }
-        else
-        {
-            _divineAuto = _state.DivineGiftConsumedFocusStacks == _focusCap;
-        }
-
-        _divineStacksText = _state.DivineGiftConsumedFocusStacks.ToString(CultureInfo.InvariantCulture);
         _monsterArmorText = FormatNumber(_state.MonsterArmor);
         _monsterResistanceText = FormatNumber(_state.MonsterResistancePercent);
         _spellBurstTriggersText = FormatNumber(_state.SpellBurstTriggersPerSecond);
@@ -98,7 +81,6 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         _meditationStacksText = _state.MeditationStacks.ToString(CultureInfo.InvariantCulture);
         _sovereigntyStacksText = _state.SovereigntyStacks.ToString(CultureInfo.InvariantCulture);
         _cageStacksText = _state.CageStacks.ToString(CultureInfo.InvariantCulture);
-        _manualHeatStacksText = FormatNumber(_state.ManualHeatStacks);
         _dominanceText = FormatNumber(_state.Dominance);
         _recentManaConsumedText = FormatNumber(_state.RecentManaConsumed);
         _recentLifeConsumedText = FormatNumber(_state.RecentLifeConsumed);
@@ -108,7 +90,6 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         _summonCountText = _state.SummonCount.ToString(CultureInfo.InvariantCulture);
         _nearbyEnemyCountText = _state.NearbyEnemyCount.ToString(CultureInfo.InvariantCulture);
         _warcryEnemyCountText = _state.WarcryEnemyCount.ToString(CultureInfo.InvariantCulture);
-        _enemyMissingLifePercentText = FormatNumber(_state.EnemyMissingLifePercent);
         RefreshLuckLock();
         RefreshStatusCaps();
         _state.PropertyChanged += OnStateChanged;
@@ -388,90 +369,6 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         }
     }
 
-    // ==================== 英雄独立变量 ====================
-
-    /// <summary>
-    /// 当前英雄是否激活指定特性：基础特性恒为激活（随英雄选择生效），
-    /// 非基础特性看是否已点亮。依赖英雄特性的变量区按此门控——
-    /// 选择对应特性后才显示，不是对应英雄特性时整块隐藏。
-    /// </summary>
-    private bool HasTraitActive(string traitId) =>
-        _state.HeroTraits is { } selection
-        && selection.Hero.FindTrait(traitId) is { } trait
-        && selection.IsActive(trait);
-
-    /// <summary>是否显示月1「众神之伟智」的神赐变量（依赖基础特性众神之伟智）。</summary>
-    public bool ShowDivineGiftVariables => HasTraitActive(HeroTraitEffectBuilder.TraitRoot);
-
-    /// <summary>是否显示枪3「战火狂徒」的热量变量（依赖基础特性战火狂徒）。</summary>
-    public bool ShowHeatVariables => HasTraitActive(ZealotOfWarTraitCalculator.BaseTraitId);
-
-    /// <summary>是否显示众神之化身的神域变量（依赖基础特性众神之化身）。</summary>
-    public bool ShowDivineRealmVariables => HasTraitActive(OracleTraitCalculator.IncarnationBaseId);
-
-    /// <summary>是否显示渎神的目标已损生命变量（依赖基础特性渎神）。</summary>
-    public bool ShowBlasphemerVariables => HasTraitActive(OracleTraitCalculator.BlasphemerBaseId);
-
-    /// <summary>是否显示与海潮同歌的高歌状态变量（依赖基础特性与海潮同歌）。</summary>
-    public bool ShowHighSongVariables => HasTraitActive(SelenaTraitCalculator.TideBaseId);
-
-    /// <summary>当前英雄是否拥有独立变量。</summary>
-    public bool HasHeroVariables => ShowDivineGiftVariables || ShowHeatVariables || ShowDivineRealmVariables || ShowBlasphemerVariables || ShowHighSongVariables;
-
-    /// <summary>当前英雄没有独立变量时显示提示。</summary>
-    public bool ShowNoHeroVariables => !HasHeroVariables;
-
-    /// <summary>当前英雄独立变量区标题。</summary>
-    public string HeroVariablesTitle => _state.HeroTraits is { } selection
-        ? $"英雄独立变量 · {selection.Hero.Name}"
-        : "英雄独立变量";
-
-    /// <summary>没有独立变量时的提示。</summary>
-    public string NoHeroVariablesHint => "当前英雄没有可配置的独立变量；变量区按所选英雄及其激活的特性自动切换，依赖英雄特性的机制只有选择对应特性后才会显示，后续登记的英雄同样在此登记可选变量。";
-
-    /// <summary>配置项·枪3：是否手动覆盖有效升温层数。</summary>
-    public bool EnableManualHeat
-    {
-        get => _state.UseManualHeat;
-        set
-        {
-            if (_state.UseManualHeat == value)
-            {
-                return;
-            }
-
-            _state.UseManualHeat = value;
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(ManualHeatSummaryText));
-        }
-    }
-
-    /// <summary>配置项·枪3：手动有效升温层数（0 ~ 200）。</summary>
-    public string ManualHeatStacksText
-    {
-        get => _manualHeatStacksText;
-        set
-        {
-            _manualHeatStacksText = value;
-            if (double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed))
-            {
-                double clamped = Math.Clamp(parsed, 0, 200);
-                if (Math.Abs(_state.ManualHeatStacks - clamped) > 1e-9)
-                {
-                    _state.ManualHeatStacks = clamped;
-                }
-            }
-
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(ManualHeatSummaryText));
-        }
-    }
-
-    /// <summary>枪3 手动热量变量说明。</summary>
-    public string ManualHeatSummaryText => _state.UseManualHeat
-        ? $"手动覆盖生效：枪3 有效升温层数按 {FormatNumber(_state.ManualHeatStacks)} 层参与 45 / 75 级升温伤害与战火永燃攻速；不改变温度循环 / 红温覆盖率。"
-        : "未启用手动热量：枪3 使用自动温度循环（升温满层 / 红温 / 过热按自动温度循环长期期望计算）。";
-
     /// <summary>配置项「移动和距离」（多选，2027-01-01 起）：停止移动 / 正在移动 / 近处作战相互独立。</summary>
     public bool IsMovementStationary
     {
@@ -727,91 +624,6 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(FortitudeSummaryText));
         OnPropertyChanged(nameof(HasSpellBurstStacks));
         OnPropertyChanged(nameof(SpellBurstSummaryText));
-    }
-
-    // ==================== 神赐（英雄特性：众神之伟智） ====================
-
-    /// <summary>神赐是否生效（默认常驻）。勾选后按「本次消耗的聚能祝福层数」计算神赐相关特性增益。</summary>
-    public bool EnableDivineGift
-    {
-        get => _state.IsDivineGiftEnabled;
-        set
-        {
-            if (_state.IsDivineGiftEnabled == value)
-            {
-                return;
-            }
-
-            _state.IsDivineGiftEnabled = value;
-            if (value)
-            {
-                RefreshCaps(applyToStacks: false);
-                SetDivineGiftStacks(_focusCap, auto: true);
-            }
-
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(DivineGiftSummaryText));
-        }
-    }
-
-    /// <summary>本次神赐消耗的聚能祝福层数（默认 = 聚能祝福上限，手动输入不超过上限）。</summary>
-    public string DivineGiftStacksText
-    {
-        get => _divineStacksText;
-        set
-        {
-            string text = value ?? string.Empty;
-            if (!SetProperty(ref _divineStacksText, text))
-            {
-                return;
-            }
-
-            if (TryParseNonNegativeInt(text, out int n))
-            {
-                int clamped = Math.Min(n, _focusCap);
-                _divineAuto = clamped >= _focusCap;
-                if (_state.DivineGiftConsumedFocusStacks != clamped)
-                {
-                    _state.DivineGiftConsumedFocusStacks = clamped;
-                }
-
-                if (clamped != n)
-                {
-                    _divineStacksText = clamped.ToString(CultureInfo.InvariantCulture);
-                    OnPropertyChanged(nameof(DivineGiftStacksText));
-                }
-
-                OnPropertyChanged(nameof(DivineGiftSummaryText));
-            }
-        }
-    }
-
-    /// <summary>神赐消耗层数的默认值说明（取聚能祝福上限，含公正预言的上限转移修正）。</summary>
-    public string DivineGiftCapText => $"默认取聚能祝福上限 {_focusCap} 层";
-
-    /// <summary>神赐区块状态汇总。</summary>
-    public string DivineGiftSummaryText
-    {
-        get
-        {
-            if (!_state.IsDivineGiftEnabled)
-            {
-                return "未启用神赐：神赐相关增益（满层聚能额外伤害 / 轮回·告别每层叠层 / 人造月亮等）不计入计算。";
-            }
-
-            if (!_state.IsFocusBlessingEnabled)
-            {
-                return "神赐常驻生效：未勾选聚能祝福（当前 0 层），神赐实际消耗 0 层；勾选聚能祝福后按 min(神赐消耗, 当前聚能祝福层数) 计算满层额外伤害与轮回 / 告别叠层。";
-            }
-
-            int configured = _state.DivineGiftConsumedFocusStacks;
-            int available = Math.Max(0, _state.FocusBlessingStacks);
-            int consumed = Math.Min(configured, available);
-            bool full = _focusCap > 0 && consumed >= _focusCap;
-            string clamp = configured > consumed ? $"（配置消耗 {configured} 层，按当前聚能祝福 {available} 层计）" : string.Empty;
-            return $"神赐常驻生效：本次消耗聚能祝福 {consumed} 层{clamp}（聚能上限 {_focusCap} 层{(full ? "，聚能祝福满层触发满层额外伤害" : string.Empty)}）；"
-                + "每消耗一层驱动轮回预言（额外伤害，最多 5 层）、告别预言（双倍几率，最多 8 次）等叠层。";
-        }
     }
 
     // ==================== 伤害幸运 / 伤害特别幸运 ====================
@@ -1358,36 +1170,6 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         set { if (_state.RecentCoreSkillCast != value) { _state.RecentCoreSkillCast = value; OnPropertyChanged(); } }
     }
 
-    /// <summary>是否在神域范围内（神谕者·众神之化身；默认在神域内）。</summary>
-    public bool IsInsideDivineRealm
-    {
-        get => _state.IsInsideDivineRealm;
-        set { if (_state.IsInsideDivineRealm != value) { _state.IsInsideDivineRealm = value; OnPropertyChanged(); } }
-    }
-
-    /// <summary>是否处于高歌状态（汐语·赛琳娜「与海潮同歌」；默认高歌，取消勾选为吟游）。</summary>
-    public bool IsHighSongStance
-    {
-        get => _state.IsHighSongStance;
-        set { if (_state.IsHighSongStance != value) { _state.IsHighSongStance = value; OnPropertyChanged(); } }
-    }
-
-    /// <summary>目标已损生命百分比（神谕者·渎神「亵渎已极」；0~99）。</summary>
-    public string EnemyMissingLifePercentText
-    {
-        get => _enemyMissingLifePercentText;
-        set
-        {
-            string text = value ?? string.Empty;
-            if (!SetProperty(ref _enemyMissingLifePercentText, text)) return;
-            if (TryParseDouble(text, out double v))
-            {
-                _state.EnemyMissingLifePercent = Math.Clamp(v, 0, 99);
-                OnPropertyChanged(nameof(EnemyMissingLifePercentText));
-            }
-        }
-    }
-
     /// <summary>周围敌人数量：供「周围 20 米内每有一个敌人，+N% 加剧效果，上限 +N%」等词缀使用。</summary>
     public string NearbyEnemyCountText
     {
@@ -1578,7 +1360,6 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         _focusStacksText = _state.FocusBlessingStacks.ToString(CultureInfo.InvariantCulture);
         _tenacityStacksText = _state.TenacityBlessingStacks.ToString(CultureInfo.InvariantCulture);
         _agilityStacksText = _state.AgilityBlessingStacks.ToString(CultureInfo.InvariantCulture);
-        _divineStacksText = _state.DivineGiftConsumedFocusStacks.ToString(CultureInfo.InvariantCulture);
         _monsterArmorText = FormatNumber(_state.MonsterArmor);
         _monsterResistanceText = FormatNumber(_state.MonsterResistancePercent);
         _spellBurstTriggersText = FormatNumber(_state.SpellBurstTriggersPerSecond);
@@ -1592,14 +1373,9 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         _summonCountText = _state.SummonCount.ToString(CultureInfo.InvariantCulture);
         _nearbyEnemyCountText = _state.NearbyEnemyCount.ToString(CultureInfo.InvariantCulture);
         _warcryEnemyCountText = _state.WarcryEnemyCount.ToString(CultureInfo.InvariantCulture);
-        _enemyMissingLifePercentText = FormatNumber(_state.EnemyMissingLifePercent);
-        OnPropertyChanged(nameof(IsInsideDivineRealm));
-        OnPropertyChanged(nameof(IsHighSongStance));
-        OnPropertyChanged(nameof(EnemyMissingLifePercentText));
         OnPropertyChanged(nameof(FocusStacksText));
         OnPropertyChanged(nameof(TenacityStacksText));
         OnPropertyChanged(nameof(AgilityStacksText));
-        OnPropertyChanged(nameof(DivineGiftStacksText));
         OnPropertyChanged(nameof(MonsterArmorText));
         OnPropertyChanged(nameof(MonsterResistanceText));
         OnPropertyChanged(nameof(SpellBurstTriggersPerSecondText));
@@ -1614,9 +1390,6 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(SummonCountText));
         OnPropertyChanged(nameof(NearbyEnemyCountText));
         OnPropertyChanged(nameof(WarcryEnemyCountText));
-        OnPropertyChanged(nameof(IsInsideDivineRealm));
-        OnPropertyChanged(nameof(IsHighSongStance));
-        OnPropertyChanged(nameof(EnemyMissingLifePercentText));
     }
 
     public void Dispose()
@@ -1640,7 +1413,6 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
             RefreshCaps(applyToStacks: true);
             RefreshStatusCaps();
             RefreshLuckLock();
-            NotifyHeroVariablesChanged();
             return;
         }
 
@@ -1652,17 +1424,11 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
                 RefreshLuckLock();
             }
 
-            OnPropertyChanged(nameof(DivineGiftSummaryText));
-            OnPropertyChanged(nameof(EnableManualHeat));
-            OnPropertyChanged(nameof(ManualHeatSummaryText));
-
             // 外部（如 BD 导入配置快照）修改配置项时，同步文本框缓存与勾选框绑定通知，确保已打开的配置页即时刷新
             FormatInputTexts();
-            _divineAuto = _state.DivineGiftConsumedFocusStacks == _focusCap;
             OnPropertyChanged(nameof(EnableFocusBlessing));
             OnPropertyChanged(nameof(EnableTenacityBlessing));
             OnPropertyChanged(nameof(EnableAgilityBlessing));
-            OnPropertyChanged(nameof(EnableDivineGift));
             OnPropertyChanged(nameof(EnableDamageLuck));
             OnPropertyChanged(nameof(EnableDamageSuperLucky));
             OnPropertyChanged(nameof(IsMonsterFrostbitten));
@@ -1687,9 +1453,6 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(RecentCoreSkillCast));
             OnPropertyChanged(nameof(NearbyEnemyCountText));
             OnPropertyChanged(nameof(WarcryEnemyCountText));
-            OnPropertyChanged(nameof(IsInsideDivineRealm));
-            OnPropertyChanged(nameof(IsHighSongStance));
-            OnPropertyChanged(nameof(EnemyMissingLifePercentText));
             NotifyMovementChanged();
             OnPropertyChanged(nameof(SpellBurstSummaryText));
             NotifyStatusFlagsChanged();
@@ -1768,21 +1531,6 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsMovementStationary));
         OnPropertyChanged(nameof(IsMovementMoving));
         OnPropertyChanged(nameof(IsMovementNearCombat));
-    }
-
-    private void NotifyHeroVariablesChanged()
-    {
-        OnPropertyChanged(nameof(ShowDivineGiftVariables));
-        OnPropertyChanged(nameof(ShowHeatVariables));
-        OnPropertyChanged(nameof(ShowDivineRealmVariables));
-        OnPropertyChanged(nameof(ShowBlasphemerVariables));
-        OnPropertyChanged(nameof(ShowHighSongVariables));
-        OnPropertyChanged(nameof(HasHeroVariables));
-        OnPropertyChanged(nameof(ShowNoHeroVariables));
-        OnPropertyChanged(nameof(HeroVariablesTitle));
-        OnPropertyChanged(nameof(NoHeroVariablesHint));
-        OnPropertyChanged(nameof(EnableManualHeat));
-        OnPropertyChanged(nameof(ManualHeatSummaryText));
     }
 
     /// <summary>
@@ -1875,8 +1623,6 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(FocusStacksToolTip));
         OnPropertyChanged(nameof(TenacityStacksToolTip));
         OnPropertyChanged(nameof(AgilityStacksToolTip));
-        OnPropertyChanged(nameof(DivineGiftCapText));
-        OnPropertyChanged(nameof(DivineGiftSummaryText));
         RefreshParalysisEffect();
 
         if (!applyToStacks)
@@ -1898,24 +1644,6 @@ public sealed class ConfigViewModel : ObservableObject, IDisposable
         {
             SetAgilityStacks(_agilityCap, auto: true);
         }
-
-        if (_state.IsDivineGiftEnabled && (_divineAuto || _state.DivineGiftConsumedFocusStacks > _focusCap))
-        {
-            SetDivineGiftStacks(_focusCap, auto: true);
-        }
-    }
-
-    private void SetDivineGiftStacks(int value, bool auto)
-    {
-        _divineAuto = auto;
-        if (_state.DivineGiftConsumedFocusStacks != value)
-        {
-            _state.DivineGiftConsumedFocusStacks = value;
-        }
-
-        _divineStacksText = value.ToString(CultureInfo.InvariantCulture);
-        OnPropertyChanged(nameof(DivineGiftStacksText));
-        OnPropertyChanged(nameof(DivineGiftSummaryText));
     }
 
     private void SetFocusStacks(int value, bool auto)

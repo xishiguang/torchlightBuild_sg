@@ -1638,6 +1638,46 @@ public sealed class EquipmentLoadout
         return firstCompatible >= 0 && Equip(instanceId, firstCompatible);
     }
 
+    /// <summary>
+    /// 仅在存在可兼容的**空槽位**时自动装备（用于新增装备入库后）：按槽位顺序找第一个可穿戴且未占用的槽位放入；
+    /// 对应槽位都已被占用时返回 <c>false</c>，不替换已有装备；被双手 / 渴瘾唯一规则禁止的槽位跳过。
+    /// </summary>
+    public bool EquipAutoIfSlotEmpty(string instanceId)
+    {
+        int libraryIndex = FindLibraryIndex(instanceId);
+        if (libraryIndex < 0)
+        {
+            return false;
+        }
+
+        EquipmentInstance item = _library[libraryIndex];
+        EquipmentCategory category = item.Definition.Category;
+        if (category == EquipmentCategory.TwoHand
+            && (_equipped[Weapon1Slot] is not null || _equipped[Weapon2Slot] is not null))
+        {
+            // 双手武器占武器1并会顶掉武器2：武器槽任一有装备都视为对应位置已占用，不自动替换
+            return false;
+        }
+
+        for (int slot = 0; slot < SlotCount; slot++)
+        {
+            if (_equipped[slot] is not null
+                || !IsCategoryAllowed(slot, category)
+                || IsBlockedByTwoHandRule(slot, category)
+                || IsBlockedByVoraxRule(item, slot))
+            {
+                continue;
+            }
+
+            if (Equip(instanceId, slot))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>卸下某槽位的装备（装备本来就保留在装备库中，卸下不会产生重复项）；槽位为空返回 <c>null</c>。</summary>
     public EquipmentInstance? Unequip(int slot)
     {

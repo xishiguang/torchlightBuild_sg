@@ -349,6 +349,46 @@ public class EquipmentLoadoutTests
     }
 
     [Fact]
+    public void EquipAutoIfSlotEmpty_EquipsOnlyIntoEmptyCompatibleSlot_WithoutReplacing()
+    {
+        var loadout = new EquipmentLoadout(Db);
+        EquipmentInstance claw1 = loadout.Add("claw");
+        EquipmentInstance dagger = loadout.Add("dagger");
+        EquipmentInstance claw2 = loadout.Add("claw");
+        EquipmentInstance bow = loadout.Add("bow");
+
+        // 武器1为空：直接装备到武器1
+        Assert.True(loadout.EquipAutoIfSlotEmpty(claw1.InstanceId));
+        Assert.Same(claw1, loadout.GetEquipped(EquipmentLoadout.Weapon1Slot));
+        Assert.Null(loadout.GetEquipped(EquipmentLoadout.Weapon2Slot));
+
+        // 武器1已占用、武器2为空：放入武器2，不顶掉武器1
+        Assert.True(loadout.EquipAutoIfSlotEmpty(dagger.InstanceId));
+        Assert.Same(claw1, loadout.GetEquipped(EquipmentLoadout.Weapon1Slot));
+        Assert.Same(dagger, loadout.GetEquipped(EquipmentLoadout.Weapon2Slot));
+
+        // 两个武器槽都已占用：返回 false 且不替换已有装备
+        Assert.False(loadout.EquipAutoIfSlotEmpty(claw2.InstanceId));
+        Assert.Same(claw1, loadout.GetEquipped(EquipmentLoadout.Weapon1Slot));
+        Assert.Same(dagger, loadout.GetEquipped(EquipmentLoadout.Weapon2Slot));
+
+        // 双手武器：任一武器槽有装备即视为对应位置已占用，不自动装也不顶掉武器2
+        Assert.False(loadout.EquipAutoIfSlotEmpty(bow.InstanceId));
+        Assert.Same(claw1, loadout.GetEquipped(EquipmentLoadout.Weapon1Slot));
+        Assert.Same(dagger, loadout.GetEquipped(EquipmentLoadout.Weapon2Slot));
+
+        // 戒指空槽依次自动装备；两槽已满后第三枚不替换（与 EquipAuto 的替换行为不同）
+        EquipmentInstance ring1 = loadout.Add("ring");
+        EquipmentInstance ring2 = loadout.Add("ring");
+        EquipmentInstance ring3 = loadout.Add("ring");
+        Assert.True(loadout.EquipAutoIfSlotEmpty(ring1.InstanceId));
+        Assert.True(loadout.EquipAutoIfSlotEmpty(ring2.InstanceId));
+        Assert.False(loadout.EquipAutoIfSlotEmpty(ring3.InstanceId));
+        Assert.Same(ring1, loadout.GetEquipped(EquipmentLoadout.Ring1Slot));
+        Assert.Same(ring2, loadout.GetEquipped(EquipmentLoadout.Ring2Slot));
+    }
+
+    [Fact]
     public void EquipAuto_Fills_Empty_Compatible_Slots_First_Then_Replaces()
     {
         var loadout = new EquipmentLoadout(Db);

@@ -118,6 +118,158 @@
             </Setter>
         </Style>
 
+        <!-- ============ 专属辅助「编辑」按钮（卡片名称下，取代等级 / 阶位下拉） ============ -->
+        <Style x:Key="SpecialSupportEditButtonStyle" TargetType="Button">
+            <Setter Property="Height" Value="19" />
+            <Setter Property="MinWidth" Value="62" />
+            <Setter Property="Padding" Value="8,0" />
+            <Setter Property="FontSize" Value="10.5" />
+            <Setter Property="Foreground" Value="#FFE3A0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="#1E1808" BorderBrush="#7A5C2E" BorderThickness="1" CornerRadius="5">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#2E2410" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#E8A33D" />
+                                <Setter Property="Foreground" Value="#FFF1D2" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ============ 专属辅助配置弹窗：下拉框（参考装备选词缀的 T 阶 / roll 下拉样式） ============ -->
+        <Style x:Key="SpecialSupportComboItemStyle" TargetType="ComboBoxItem">
+            <Setter Property="Foreground" Value="#F4F6FA" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBoxItem">
+                        <Border x:Name="Bd" Background="Transparent" CornerRadius="4" Padding="8,4">
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#1B2D43" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#243A53" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="SpecialSupportComboBoxStyle" TargetType="ComboBox">
+            <Setter Property="Background" Value="#07101B" />
+            <Setter Property="Foreground" Value="#F4F6FA" />
+            <Setter Property="BorderBrush" Value="#3A4F67" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="MaxDropDownHeight" Value="280" />
+            <Setter Property="ItemContainerStyle" Value="{StaticResource SpecialSupportComboItemStyle}" />
+            <Setter Property="ItemTemplate">
+                <Setter.Value>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding}" Foreground="#F4F6FA" FontSize="12.5"
+                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </DataTemplate>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid>
+                            <Border x:Name="MainBorder" Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="6" />
+                            <ToggleButton Focusable="False" ClickMode="Press"
+                                          IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border Background="Transparent">
+                                            <Path Data="M0,0 L5,6 L10,0 Z" Fill="#D5DBE6" Width="10" Height="7"
+                                                  HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,9,0" />
+                                        </Border>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <ContentPresenter IsHitTestVisible="False"
+                                              Content="{TemplateBinding SelectedItem}"
+                                              ContentTemplate="{TemplateBinding ItemTemplate}"
+                                              HorizontalAlignment="Left" VerticalAlignment="Center" Margin="10,0,30,0" />
+                            <Popup Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}"
+                                   AllowsTransparency="True" Focusable="False" StaysOpen="False">
+                                <Grid MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}"
+                                      MaxHeight="{TemplateBinding MaxDropDownHeight}">
+                                    <Border Background="#09131F" BorderBrush="#7A5C2E" BorderThickness="1"
+                                            CornerRadius="6" Margin="0,2,0,0" SnapsToDevicePixels="True">
+                                        <ScrollViewer CanContentScroll="True" SnapsToDevicePixels="True"
+                                                      VerticalScrollBarVisibility="Auto">
+                                            <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Contained" />
+                                        </ScrollViewer>
+                                    </Border>
+                                </Grid>
+                            </Popup>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="MainBorder" Property="BorderBrush" Value="#8FA6C0" />
+                            </Trigger>
+                            <Trigger Property="IsDropDownOpen" Value="True">
+                                <Setter TargetName="MainBorder" Property="BorderBrush" Value="#E8A33D" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="SpecialSupportTierComboBoxStyle" TargetType="ComboBox" BasedOn="{StaticResource SpecialSupportComboBoxStyle}">
+            <Setter Property="MaxDropDownHeight" Value="320" />
+            <Setter Property="ItemTemplate">
+                <Setter.Value>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding DisplayText}" Foreground="#F4F6FA" FontSize="12"
+                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                   ToolTip="{Binding ToolTipText}" />
+                    </DataTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="SpecialSupportConfirmButtonStyle" TargetType="Button">
+            <Setter Property="Foreground" Value="#1A1206" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Padding" Value="18,7" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="#E8A33D" BorderBrush="#F5C46B" BorderThickness="1"
+                                CornerRadius="4" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#F5BE55" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#FFE3A0" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#C98828" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- ============ 几何 ============ -->
         <!-- 加号按钮的大六边形（52 × 58，尖角朝上/下） -->
         <StreamGeometry x:Key="HexPlusGeometry">M25,0 L50,14 L50,42 L25,56 L0,42 L0,14 Z</StreamGeometry>
@@ -381,8 +533,9 @@
                             Visibility="{Binding HasSkill, Converter={StaticResource BoolToVisibility}}">
                     <TextBlock Text="{Binding SupportName}" FontSize="11" FontWeight="SemiBold"
                                Foreground="#EEF5FF" LineHeight="14" TextTrimming="CharacterEllipsis" />
-                    <!-- 等级下拉 + 专属辅助（华贵 / 崇高）Tier 档位下拉：普通辅助只显示等级 -->
-                    <StackPanel Orientation="Horizontal" Margin="0,1,0,0">
+                    <!-- 普通辅助：等级下拉 + 特殊辅助（带 Tier 文本的触媒等）Tier 下拉；专属辅助（华贵 / 崇高）改为「编辑」按钮 -->
+                    <StackPanel Orientation="Horizontal" Margin="0,1,0,0"
+                                Visibility="{Binding ShowStandardSelectors, Converter={StaticResource BoolToVisibility}}">
                         <ComboBox Style="{StaticResource SkillLevelComboBoxStyle}"
                                   ItemsSource="{Binding SkillLevelOptions}"
                                   SelectedItem="{Binding SelectedSkillLevelOption, Mode=TwoWay}"
@@ -393,6 +546,12 @@
                                   SelectedItem="{Binding SelectedSupportTierOption, Mode=TwoWay}"
                                   ToolTip="{Binding ToolTipContent}" />
                     </StackPanel>
+                    <!-- 专属辅助（华贵 / 崇高）：名称下只显示「编辑」按钮，点击弹出等级 / T 阶 / roll 配置弹窗 -->
+                    <Button Content="编辑" Margin="0,1,0,0" HorizontalAlignment="Left"
+                            Style="{StaticResource SpecialSupportEditButtonStyle}"
+                            Command="{Binding EditSupportCommand}"
+                            ToolTip="{Binding EditButtonToolTip}"
+                            Visibility="{Binding ShowSpecialEditor, Converter={StaticResource BoolToVisibility}}" />
                 </StackPanel>
             </Grid>
         </DataTemplate>
@@ -990,6 +1149,129 @@
                                        Visibility="{Binding HasNoPickerMatch, Converter={StaticResource BoolToVisibility}}" />
                         </Grid>
                     </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- ==================== 专属辅助（华贵 / 崇高）配置弹窗：等级 Lv.1~5 + T 阶 + roll 值（数据来自 SpecialSupportDialog） ==================== -->
+        <Grid Panel.ZIndex="80" Background="#C0000000"
+              Visibility="{Binding IsSpecialSupportDialogOpen, Converter={StaticResource BoolToVisibility}}">
+            <Border Width="580" MaxHeight="660" Margin="16"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Background="#0E1A2A" BorderBrush="#E8A33D" BorderThickness="1.2" CornerRadius="6" Padding="18,16">
+                <Grid DataContext="{Binding SpecialSupportDialog}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- 标题栏：技能名 + 专属辅助槽位说明 + 关闭 -->
+                    <Grid Grid.Row="0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border Width="4" Height="18" CornerRadius="2" Background="#E8A33D" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding TitleText}" FontSize="16" FontWeight="Bold" Foreground="#F4F6FA"
+                                           Margin="9,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding SubtitleText}" FontSize="11.5" Foreground="#8CCBFF"
+                                       Margin="13,4,0,0" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="关闭" Style="{StaticResource GameButtonStyle}" Padding="12,4"
+                                Command="{Binding CancelCommand}" ToolTip="取消本次配置并关闭窗口" />
+                    </Grid>
+
+                    <!-- 主体：等级 / T 阶 / roll 值 / 效果预览 -->
+                    <ScrollViewer Grid.Row="1" Margin="0,12,0,0" VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                        <StackPanel>
+                            <!-- 等级（Lv.1 ~ Lv.5，每级 +4% 被辅助技能额外伤害，默认 Lv.5） -->
+                            <Border Background="#0D1420" BorderBrush="#2A3A54" BorderThickness="1" CornerRadius="8"
+                                    Padding="12,10" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="等级" Width="56" FontSize="13" FontWeight="Bold" Foreground="#F5BE55"
+                                                   VerticalAlignment="Center" />
+                                        <ComboBox Width="120" Style="{StaticResource SpecialSupportComboBoxStyle}"
+                                                  ItemsSource="{Binding LevelOptions}"
+                                                  SelectedItem="{Binding SelectedLevelOption, Mode=TwoWay}"
+                                                  ToolTip="专属辅助等级 Lv.1 ~ Lv.5：每级使被辅助技能额外 +4% 伤害（Lv.5 = +20%，默认 Lv.5）" />
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding LevelRuleText}" FontSize="11.5" Foreground="#C9D4E6"
+                                               Margin="0,7,0,0" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- T 阶（下拉直接列出各档效果文本，Tier 0 最好） -->
+                            <Border Background="#0D1420" BorderBrush="#2A3A54" BorderThickness="1" CornerRadius="8"
+                                    Padding="12,10" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="T 阶" Width="56" FontSize="13" FontWeight="Bold" Foreground="#F5BE55"
+                                                   VerticalAlignment="Center" />
+                                        <ComboBox Width="440" Style="{StaticResource SpecialSupportTierComboBoxStyle}"
+                                                  ItemsSource="{Binding TierOptions}"
+                                                  SelectedItem="{Binding SelectedTierOption, Mode=TwoWay}"
+                                                  ToolTip="选择 T 阶：下拉项直接展示该档位的完整效果，数字区间为 roll 可调范围（Tier 0 最好）" />
+                                    </StackPanel>
+                                    <TextBlock Text="Tier 0 最好；切换 T 阶后，下面 roll 值恢复默认满值。" FontSize="11.5"
+                                               Foreground="#9AB0CA" Margin="0,7,0,0" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- roll 值（当前 T 阶文本里的每个数值区间各一个下拉，默认满值） -->
+                            <Border Background="#0D1420" BorderBrush="#2A3A54" BorderThickness="1" CornerRadius="8"
+                                    Padding="12,10" Margin="0,0,0,10"
+                                    Visibility="{Binding HasRollFields, Converter={StaticResource BoolToVisibility}}">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding RollSectionTitle}" FontSize="13" FontWeight="Bold"
+                                               Foreground="#7FD3F2" Margin="0,0,0,8" />
+                                    <ItemsControl ItemsSource="{Binding RollFields}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                                                            Margin="0,0,14,8" ToolTip="{Binding ToolTipText}">
+                                                    <TextBlock Text="{Binding LabelText}" FontSize="12" Foreground="#C9D4E6"
+                                                               VerticalAlignment="Center" Margin="0,0,6,0"
+                                                               FontFamily="{StaticResource Font.Numeric}" />
+                                                    <ComboBox Width="96" Style="{StaticResource SpecialSupportComboBoxStyle}"
+                                                              ItemsSource="{Binding Options}"
+                                                              SelectedItem="{Binding SelectedOption, Mode=TwoWay}" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- 效果预览：当前等级基础文本 + 当前 T 阶按 roll 值折算后的效果 -->
+                            <Border Background="#0B1320" BorderBrush="#3D5B80" BorderThickness="1" CornerRadius="8"
+                                    Padding="12,10">
+                                <StackPanel>
+                                    <TextBlock Text="效果预览" FontSize="12.5" FontWeight="Bold" Foreground="#8ADCF7" />
+                                    <TextBlock Text="{Binding PreviewText}" FontSize="12" Foreground="#EEF4FF"
+                                               LineHeight="18" TextWrapping="Wrap" Margin="0,6,0,0" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- 底部操作：取消 / 确认（确认按钮文案：装配 / 保存修改） -->
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+                        <Button Content="取消" Style="{StaticResource GameButtonStyle}" Padding="16,7" Margin="0,0,10,0"
+                                Command="{Binding CancelCommand}" ToolTip="放弃本次修改并关闭窗口" />
+                        <Button Content="{Binding ConfirmButtonText}" Style="{StaticResource SpecialSupportConfirmButtonStyle}"
+                                Command="{Binding ConfirmCommand}" ToolTip="确认当前等级、T 阶与 roll 值" />
+                    </StackPanel>
                 </Grid>
             </Border>
         </Grid>

@@ -463,6 +463,32 @@ public class BuildAffixListTests
     }
 
     [Fact]
+    public void BuildEquippedEquipmentGroups_MatchesEquippedAffixList_AndSkipsLibraryOnlyItems()
+    {
+        var state = new BuildState();
+        LegendaryEquipmentDefinition moonDef = LegendaryEquipmentDatabase.Default.Find("eternal-moon")!;
+        LegendaryEquipmentDefinition bootsDef = LegendaryEquipmentDatabase.Default.Find("lone-walkers-boots")!;
+        EquipmentInstance moon = state.Equipment.AddLegendary(moonDef);
+        EquipmentInstance boots = state.Equipment.AddLegendary(bootsDef);
+        Assert.True(state.Equipment.EquipAutoIfSlotEmpty(moon.InstanceId));
+        Assert.True(state.Equipment.EquipAutoIfSlotEmpty(boots.InstanceId));
+        EquipmentInstance libraryOnly = state.Equipment.AddLegendary(moonDef);
+        Assert.NotEqual(moon.InstanceId, libraryOnly.InstanceId);
+
+        IReadOnlyList<BuildAffixGroup> equipped = BuildAffixListBuilder.BuildEquippedEquipmentGroups(state.Equipment);
+        IReadOnlyList<BuildAffixGroup> fromList = BuildAffixListBuilder.Build(state).Groups
+            .Where(g => g.SourceTab == "装备")
+            .ToList();
+
+        Assert.Equal(2, equipped.Count);
+        Assert.Equal(fromList.Select(g => g.ItemTitle), equipped.Select(g => g.ItemTitle));
+        Assert.Equal(fromList.Select(g => g.Lines.Count), equipped.Select(g => g.Lines.Count));
+        Assert.Equal(1, equipped.Count(g => g.ItemTitle.Contains(moonDef.Name, StringComparison.Ordinal)));
+        Assert.Equal(1, equipped.Count(g => g.ItemTitle.Contains(bootsDef.Name, StringComparison.Ordinal)));
+        Assert.Equal(1, fromList.Count(g => g.ItemTitle.Contains(moonDef.Name, StringComparison.Ordinal)));
+    }
+
+    [Fact]
     public void Build_TalentChoices_ListsAllocatedNodesAndSelectedCores()
     {
         var state = new BuildState();

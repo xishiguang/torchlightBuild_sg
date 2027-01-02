@@ -445,6 +445,10 @@
                     <StackPanel Orientation="Horizontal">
                         <Border Width="4" Height="18" CornerRadius="2" Background="#E8A33D" VerticalAlignment="Center" />
                         <TextBlock Text="已装备" FontSize="16" FontWeight="Bold" Foreground="#F4F6FA" Margin="9,0,0,0" VerticalAlignment="Center" />
+                        <Button Content="查看明细" Style="{StaticResource EquipSmallButtonStyle}" Command="{Binding OpenEquippedDetailCommand}"
+                                Padding="8,2" Margin="10,0,0,0" FontSize="11" VerticalAlignment="Center"
+                                AutomationProperties.Name="已装备查看明细按钮"
+                                ToolTip="弹窗查看当前已装备的全部装备词缀明细" />
                     </StackPanel>
                     <TextBlock Grid.Column="1" Text="{Binding EquippedCountText}" FontSize="12" Foreground="#E8A33D"
                                VerticalAlignment="Center" FontFamily="{StaticResource Font.Numeric}" />
@@ -1925,6 +1929,120 @@
                     </ScrollViewer>
                     <Button Grid.Row="2" Content="关闭" Style="{StaticResource EquipSmallButtonStyle}" HorizontalAlignment="Right"
                             Command="{Binding CloseSequenceDialogCommand}" Padding="14,4" />
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- ==================== 已装备明细弹窗（左侧「已装备」标题右侧「查看明细」按钮打开） ==================== -->
+        <Grid Panel.ZIndex="140" Background="#D8000000"
+              Visibility="{Binding IsEquippedDetailOpen, Converter={StaticResource BoolToVisibility}}">
+            <Border Width="760" MaxHeight="620" Margin="20" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Background="#0E1A2A" BorderBrush="#4CC2FF" BorderThickness="1.2" CornerRadius="8" Padding="14,11">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Border Width="4" Height="16" CornerRadius="2" Background="#4CC2FF" VerticalAlignment="Center" />
+                            <TextBlock Text="已装备明细" FontSize="14.5" FontWeight="Bold" Foreground="#F4F6FA"
+                                       Margin="8,0,10,0" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding EquippedDetailSummaryText}" FontSize="11" Foreground="#8C96AB"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="关闭" Style="{StaticResource EquipSmallButtonStyle}"
+                                Command="{Binding CloseEquippedDetailCommand}" Padding="12,3" />
+                    </Grid>
+
+                    <Grid Grid.Row="1" Margin="0,8,0,0">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                      Visibility="{Binding HasEquippedDetailGroups, Converter={StaticResource BoolToVisibility}}">
+                            <ItemsControl ItemsSource="{Binding EquippedDetailGroups}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="#111D2E" BorderBrush="#24364B" BorderThickness="1"
+                                                CornerRadius="6" Padding="8,5" Margin="0,0,0,5">
+                                            <StackPanel>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Border Background="#1B2B44" CornerRadius="4" Padding="5,1" Margin="0,0,6,0"
+                                                            VerticalAlignment="Top">
+                                                        <TextBlock Text="{Binding SlotLabel}" FontSize="9.5" FontWeight="SemiBold"
+                                                                   Foreground="#7FD3F2" />
+                                                    </Border>
+                                                    <StackPanel Grid.Column="1">
+                                                        <TextBlock Text="{Binding ItemName}" FontSize="11.5" FontWeight="SemiBold"
+                                                                   Foreground="{Binding NameBrush}" TextWrapping="Wrap" />
+                                                        <TextBlock Text="{Binding Subtitle}" FontSize="9.5" Foreground="#8C96AB"
+                                                                   TextWrapping="Wrap" Margin="0,1,0,0" />
+                                                    </StackPanel>
+                                                </Grid>
+
+                                                <ItemsControl ItemsSource="{Binding Lines}" Margin="0,4,0,0"
+                                                              Visibility="{Binding HasLines, Converter={StaticResource BoolToVisibility}}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Grid Margin="0,0,0,1.5">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="46" />
+                                                                    <ColumnDefinition Width="Auto" />
+                                                                    <ColumnDefinition Width="*" />
+                                                                </Grid.ColumnDefinitions>
+                                                                <TextBlock Text="{Binding SlotLabel}" FontSize="9.5" Foreground="#8C96AB"
+                                                                           VerticalAlignment="Top" Margin="0,1,0,0" />
+                                                                <Border Grid.Column="1" Background="#1E2A3D" CornerRadius="3"
+                                                                        Padding="4,0" Margin="0,0,5,0" VerticalAlignment="Top"
+                                                                        Visibility="{Binding HasTierBadge, Converter={StaticResource BoolToVisibility}}">
+                                                                    <TextBlock Text="{Binding TierBadge}" FontSize="9" Foreground="#E8C26A" />
+                                                                </Border>
+                                                                <TextBlock Grid.Column="2" Text="{Binding Text}" FontSize="10.5"
+                                                                           Foreground="#D5DCE8" TextWrapping="Wrap" LineHeight="14" />
+                                                            </Grid>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+
+                                                <TextBlock Text="{Binding EmptyText}" FontSize="10" Foreground="#6E778C" Margin="0,3,0,0">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding HasLines}" Value="False">
+                                                                    <Setter Property="Visibility" Value="Visible" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                        <TextBlock Text="尚未装备任何装备。" FontSize="11.5" Foreground="#6E778C"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasEquippedDetailGroups}" Value="True">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
                 </Grid>
             </Border>
         </Grid>

@@ -23,12 +23,35 @@ public class SkillSearchTests
         });
 
         IReadOnlyList<SkillTagCount> supportTags = SkillSearch.NativeTagCounts(Db.SupportSkills);
-        // 华贵 / 崇高类型标签固定在最前（数量 > 0 时），其后为原生标签
-        Assert.Equal(SkillRules.MagnificentTag, supportTags[0].Tag);
-        Assert.Equal(Db.SupportSkills.Count(s => s.IsMagnificentSupport), supportTags[0].Count);
-        Assert.Equal(SkillRules.NobleTag, supportTags[1].Tag);
-        Assert.Equal(Db.SupportSkills.Count(s => s.IsNobleSupport), supportTags[1].Count);
-        Assert.All(supportTags.Skip(2), t => Assert.True(t.Count >= 1 && Db.SupportSkills.Any(s => s.HasTag(t.Tag))));
+        // 华贵 / 崇高不再作为搜索标签；辅助技能标签只剩原生标签，按数量降序
+        Assert.DoesNotContain(supportTags, t => t.Tag is SkillRules.MagnificentTag or SkillRules.NobleTag);
+        Assert.Equal(supportTags.Max(t => t.Count), supportTags[0].Count);
+        Assert.All(supportTags, t => Assert.True(t.Count >= 1 && Db.SupportSkills.Any(s => s.HasTag(t.Tag))));
+    }
+
+    [Fact]
+    public void SupportCandidateOrder_PutMagnificentFirstInSlot3_AndNobleFirstInSlot5()
+    {
+        Skill target = Db.ActiveSkills.First(s => Db.SupportSkills.Any(x => x.IsMagnificentSupport && SkillSupportRules.CanSupport(s, x))
+                                                   && Db.SupportSkills.Any(x => x.IsNobleSupport && SkillSupportRules.CanSupport(s, x)));
+        List<Skill> candidates = Db.SupportSkills.Where(s => SkillSupportRules.CanSupport(target, s)).ToList();
+
+        IReadOnlyList<Skill> slot2 = SkillSupportRules.OrderCandidatesForSlot(candidates, SkillSupportRules.MagnificentSupportSlotIndex);
+        Assert.Equal(candidates.Count, slot2.Count);
+        Assert.True(slot2[0].IsMagnificentSupport);
+        Assert.Equal(candidates.Count(s => s.IsMagnificentSupport),
+            slot2.TakeWhile(s => s.IsMagnificentSupport).Count());
+        // 其余候选保持原有相对顺序
+        Assert.Equal(candidates.Where(s => !s.IsMagnificentSupport), slot2.SkipWhile(s => s.IsMagnificentSupport));
+
+        IReadOnlyList<Skill> slot4 = SkillSupportRules.OrderCandidatesForSlot(candidates, SkillSupportRules.NobleSupportSlotIndex);
+        Assert.True(slot4[0].IsNobleSupport);
+        Assert.Equal(candidates.Where(s => !s.IsNobleSupport), slot4.SkipWhile(s => s.IsNobleSupport));
+
+        // 普通槽位或主动技能选择保持原顺序
+        Assert.Equal(candidates, SkillSupportRules.OrderCandidatesForSlot(candidates, 0));
+        IReadOnlyList<Skill> active = SkillSupportRules.OrderCandidatesForSlot(Db.ActiveSkills, SkillSupportRules.MagnificentSupportSlotIndex);
+        Assert.Equal(Db.ActiveSkills, active);
     }
 
     [Fact]

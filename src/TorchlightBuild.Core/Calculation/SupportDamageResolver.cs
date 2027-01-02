@@ -153,7 +153,7 @@ public static class SupportDamageResolver
             string text = support.TextAt(safeLevel);
             // 特别分支（2027-01-02）：专属辅助（华贵 / 崇高）的 Tier 档位效果行只由专属解析器处理：
             // 能数值折算的计入对应通道；无法折算的登记为机制说明（不视为已实现，继续留在未实现技能库）。
-            string? tierText = support.HasTierTexts ? support.TierTextAt(entry.Tier) : null;
+            string? tierText = support.HasTierTexts ? support.TierTextAt(entry.Tier, entry.RollRatios) : null;
             if (!string.IsNullOrWhiteSpace(tierText))
             {
                 string tierBadge = $"{entry.LevelBadge} · Tier {entry.Tier}";
@@ -446,7 +446,8 @@ public static class SupportDamageResolver
             int baseLevel = loadout.GetSupportLevel(isPassive: true, passiveRow, slot);
             int level = SkillLevelResolver.Resolve(support, baseLevel, allSources: levelSources).EffectiveLevel;
             int tier = loadout.GetSupportTier(isPassive: true, passiveRow, slot);
-            supports.Add(new EffectiveSupport(support, level, 1.0, false, null, tier));
+            IReadOnlyList<double> rolls = loadout.GetSupportRolls(isPassive: true, passiveRow, slot);
+            supports.Add(new EffectiveSupport(support, level, 1.0, false, null, tier, rolls.Count > 0 ? rolls : null));
         }
 
         return ResolveAuraSupportEffect(supports);
@@ -474,8 +475,8 @@ public static class SupportDamageResolver
             Skill support = entry.Support;
             int level = Math.Max(1, entry.Level);
             double coverage = entry.EffectiveCoverage;
-            // 专属辅助（华贵 / 崇高）：基础描述 + 所选 Tier 档位效果行一并参与「光环效果」扫描
-            string auraText = support.EffectTextAt(level, entry.Tier);
+            // 专属辅助（华贵 / 崇高）：基础描述 + 所选 Tier 档位效果行（按 roll 比例折算）一并参与「光环效果」扫描
+            string auraText = support.EffectTextAt(level, entry.Tier, entry.RollRatios);
             foreach (string rawLine in auraText.Split('\n'))
             {
                 string line = rawLine.Trim();

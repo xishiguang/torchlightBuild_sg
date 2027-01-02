@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace TorchlightBuild.Core.Skills;
 
 /// <summary>
@@ -99,6 +101,14 @@ public sealed class SkillLevel
 public sealed class Skill
 {
     private readonly Dictionary<int, SkillLevel> _levelsByNumber;
+
+    private static readonly TimeSpan SpecialTextRegexTimeout = TimeSpan.FromSeconds(1);
+
+    /// <summary>专属辅助基础文本里的「被辅助技能（召唤的召唤物）额外 +N% 伤害」行：数值按等级 × 4% 重写。</summary>
+    private static readonly Regex SpecialBaseDamageLineRegex = new(
+        @"^(?<prefix>被辅助技能(?:召唤的召唤物)?额外)\s*[+-]?\d+(?:\.\d+)?\s*%\s*伤害$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant,
+        SpecialTextRegexTimeout);
 
     public Skill(
         string id,
@@ -235,8 +245,8 @@ public sealed class Skill
     /// <summary>类型标签：主动 / 辅助 / 被动（每个技能的 <see cref="Tags"/> 都包含它）。</summary>
     public string KindTag => SkillRules.TagName(Kind);
 
-    /// <summary>收录的等级上限：主动 21，辅助 / 被动 40。</summary>
-    public int MaxLevel => SkillRules.MaxLevel(Kind);
+    /// <summary>收录的等级上限：主动 21，普通辅助 / 被动 40；专属辅助（华贵 / 崇高）只有 Lv.1 ~ Lv.5。</summary>
+    public int MaxLevel => IsSpecialSupport ? SkillRules.SpecialSupportMaxLevel : SkillRules.MaxLevel(Kind);
 
     /// <summary>页面上的原生标签（保持页面顺序）+ 类型标签（主动 / 辅助 / 被动）。</summary>
     public IReadOnlyList<string> Tags { get; }
@@ -313,46 +323,53 @@ public sealed class Skill
     /// <summary>默认档位（Tier 0，最好档）；没有档位文本时返回 0。</summary>
     public int DefaultTier => HasTierTexts ? TierTexts[0].Tier : 0;
 
-    /// <summary>取指定 Tier 档位的效果文本；没有该档位时回退到最接近的档位（夹到已有序号范围），无档位文本时返回 null。</summary>
-    public string? TierTextAt(int tier)
+    /// <summary>
+    /// 取指定 Tier 档位的效果文本；没有该档位时回退到最接近的档位（夹到已有序号范围），无档位文本时返回 null。
+    /// <paramref name="rollRatios"/> 为各数值区间的 roll 比例（0 = 下限，1 = 上限），为空时返回原文（含区间）。
+    /// </summary>
+    public string? TierTextAt(int tier, IReadOnlyList<double>? rollRatios = null)
     {
         if (TierTexts.Count == 0)
         {
             return null;
         }
 
+        SkillTierText selected = TierTexts[0];
         foreach (SkillTierText item in TierTexts)
         {
             if (item.Tier == tier)
             {
-                return item.Text;
+                selected = item;
+                break;
             }
         }
 
-        int clamped = Math.Clamp(tier, TierTexts[0].Tier, TierTexts[^1].Tier);
-        SkillTierText fallback = TierTexts[0];
-        int bestDistance = int.MaxValue;
-        foreach (SkillTierText item in TierTexts)
+        if (selected.Tier != tier)
         {
-            int distance = Math.Abs(item.Tier - clamped);
-            if (distance < bestDistance)
+            int clamped = Math.Clamp(tier, TierTexts[0].Tier, TierTexts[^1].Tier);
+            int bestDistance = int.MaxValue;
+            foreach (SkillTierText item in TierTexts)
             {
-                bestDistance = distance;
-                fallback = item;
+                int distance = Math.Abs(item.Tier - clamped);
+                if (distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    selected = item;
+                }
             }
         }
 
-        return fallback.Text;
+        return rollRatios is { Count: > 0 } ? SkillTierRoll.Materialize(selected.Text, rollRatios) : selected.Text;
     }
 
     /// <summary>
     /// 组合文本：普通技能等同 <see cref="TextAt"/>；带 Tier 档位文本的专属辅助返回「基础描述 + 所选档位效果行」，
-    /// 供辅助解析器按档位折算（华贵 / 崇高 / 触媒）。
+    /// 供辅助解析器按档位折算（华贵 / 崇高 / 触媒）；<paramref name="rollRatios"/> 按 roll 比例替换档位文本里的数值区间。
     /// </summary>
-    public string EffectTextAt(int level, int tier)
+    public string EffectTextAt(int level, int tier, IReadOnlyList<double>? rollRatios = null)
     {
         string baseText = TextAt(level);
-        string? tierText = TierTextAt(tier);
+        string? tierText = TierTextAt(tier, rollRatios);
         if (string.IsNullOrEmpty(tierText) || baseText.Contains(tierText, StringComparison.Ordinal))
         {
             return baseText;
@@ -439,6 +456,11 @@ public sealed class Skill
     /// </summary>
     public string TextAt(int level)
     {
+        if (IsSpecialSupport)
+        {
+            return SpecialSupportTextAt(level);
+        }
+
         if (!HasLevels)
         {
             return string.IsNullOrWhiteSpace(DetailsText) ? SimpleText : DetailsText;
@@ -446,6 +468,29 @@ public sealed class Skill
 
         int clamped = Math.Clamp(level, 1, MaxLevel);
         return _levelsByNumber[clamped].Text;
+    }
+
+    /// <summary>
+    /// 专属辅助（华贵 / 崇高）基础文本：只有 Lv.1 ~ Lv.5，每级使「被辅助技能（召唤的召唤物）额外 +N% 伤害」行的数值 +4%
+    /// （Lv.5 = +20%，与页面满级文本一致）；无该行的专属辅助（如寒冰传送：履冰）保持原文。
+    /// </summary>
+    private string SpecialSupportTextAt(int level)
+    {
+        string baseText = string.IsNullOrWhiteSpace(DetailsText) ? SimpleText : DetailsText;
+        int clamped = Math.Clamp(level, SkillRules.SpecialSupportMinLevel, SkillRules.SpecialSupportMaxLevel);
+        int percent = clamped * SkillRules.SpecialSupportExtraDamagePerLevel;
+        string[] lines = baseText.Split('\n');
+        for (int i = 0; i < lines.Length; i++)
+        {
+            string trimmed = lines[i].Trim();
+            Match match = SpecialBaseDamageLineRegex.Match(trimmed);
+            if (match.Success)
+            {
+                lines[i] = $"{match.Groups["prefix"].Value} +{percent}% 伤害";
+            }
+        }
+
+        return string.Join('\n', lines);
     }
 
     /// <summary>取某一级的伤害倍率摘要（如「伤害倍率 130%」）；没有成长表或该级没有摘要时返回 null。</summary>
