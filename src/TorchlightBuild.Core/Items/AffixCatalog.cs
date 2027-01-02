@@ -2,6 +2,7 @@ using System.Globalization;
 using TorchlightBuild.Core.Affix;
 using TorchlightBuild.Core.Equipment;
 using TorchlightBuild.Core.Memories;
+using TorchlightBuild.Core.Skills;
 using TorchlightBuild.Core.Talents;
 
 namespace TorchlightBuild.Core.Items;
@@ -14,7 +15,8 @@ public sealed record AffixCatalogTier(string Label, string Text);
 /// 覆盖六个真实来源词缀库（不收录无来源的通用占位词条）：追忆词缀库（<see cref="MemoryAffixLibrary"/>，234 条）、
 /// 天赋词缀库（<see cref="TalentAffixLibrary"/>，1014 条）、装备词缀库（<see cref="EquipmentAffixDatabase"/>，2534 条）、
 /// 武器高塔序列词缀库（<see cref="TowerSequenceAffixDatabase"/>，111 条）、传奇装备库（<see cref="LegendaryEquipmentDatabase"/>，
-/// 1437 条固定词缀 + 233 条占位文本候选词缀 = 1670 条）与追忆复苏词缀库（<see cref="MemoryRevivalDatabase"/>，83 条；只作用于英雄追忆，最多只生效一条）。
+/// 1437 条固定词缀 + 233 条占位文本候选词缀 = 1670 条）、追忆复苏词缀库（<see cref="MemoryRevivalDatabase"/>，83 条；只作用于英雄追忆，最多只生效一条）
+/// 与技能库（<see cref="SkillDatabase"/>，766 条：主动 214 / 辅助 468（普通 155 + 华贵 148 + 崇高 165）/ 被动 55 / 触媒 29；展示满级文本与 Tier 档位）。
 /// </summary>
 public sealed record AffixCatalogEntry(
     string Id,
@@ -68,6 +70,30 @@ public static class AffixCatalogBuilder
     /// <summary>追忆复苏词缀条目的词缀库名（只作用于英雄追忆，最多生效一条）。</summary>
     public const string MemoryRevivalLibraryLabel = "追忆复苏";
 
+    /// <summary>技能库条目的词缀库名（主动 / 辅助 / 被动 / 触媒技能，只读展示满级文本与 Tier 档位）。</summary>
+    public const string SkillLibraryLabel = "技能库";
+
+    /// <summary>技能库来源列：主动技能 / 被动技能。</summary>
+    public const string SkillActiveCategory = "主动技能";
+
+    /// <summary>技能库来源列：被动技能。</summary>
+    public const string SkillPassiveCategory = "被动技能";
+
+    /// <summary>技能库来源列：普通辅助。</summary>
+    public const string SkillNormalSupportCategory = "普通辅助";
+
+    /// <summary>技能库来源列：华贵辅助。</summary>
+    public const string SkillMagnificentSupportCategory = "华贵辅助";
+
+    /// <summary>技能库来源列：崇高辅助。</summary>
+    public const string SkillNobleSupportCategory = "崇高辅助";
+
+    /// <summary>技能库来源列：触媒。</summary>
+    public const string SkillActivationMediumCategory = "触媒";
+
+    /// <summary>技能库的展开面板标题：基础（满级）文本 + 各 Tier 档位，或逐行效果词条。</summary>
+    public const string SkillTierPanelTitle = "技能文本与档位";
+
     /// <summary>传奇装备词缀展开面板里侵蚀档（T0）的档位标签。</summary>
     public const string LegendaryCorrodedTierLabel = "T0 侵蚀";
 
@@ -93,7 +119,8 @@ public static class AffixCatalogBuilder
     /// 再列武器高塔序列词缀库（按序列顺序（中阶序列 → 高阶序列）→ 序列内按 tlidb 页面顺序），
     /// 再列传奇装备词缀（先固定词缀：按 38 种装备类型顺序 → 页面内传奇装备卡片顺序 → 卡片上的词缀顺序；
     /// 再占位文本候选词缀：按装备顺序 → 候选词缀去重顺序，共 233 条），
-    /// 最后列追忆复苏词缀（按 tlidb「追忆复苏 Affix /83」页面顺序；只作用于英雄追忆，最多只生效一条）。
+    /// 再列追忆复苏词缀（按 tlidb「追忆复苏 Affix /83」页面顺序；只作用于英雄追忆，最多只生效一条），
+    /// 最后列技能库（按 skills.json 顺序：主动 → 辅助（普通 → 华贵 → 崇高）→ 被动 → 触媒）。
     /// </summary>
     /// <param name="memoryLibrary">追忆词缀库；为 <c>null</c> 时使用内嵌追忆数据。</param>
     /// <param name="talentLibrary">天赋词缀库；为 <c>null</c> 时使用内嵌天赋数据派生的天赋词缀库。</param>
@@ -101,13 +128,15 @@ public static class AffixCatalogBuilder
     /// <param name="towerSequenceLibrary">武器高塔序列词缀库；为 <c>null</c> 时使用内嵌高塔序列词缀库（tower_sequence_affixes.json）。</param>
     /// <param name="legendaryLibrary">传奇装备库；为 <c>null</c> 时使用内嵌传奇装备库（legendary_equipment.json）。</param>
     /// <param name="memoryRevivalLibrary">追忆复苏词缀库；为 <c>null</c> 时使用内嵌追忆复苏数据（memory_revival.json）。</param>
+    /// <param name="skillLibrary">技能库；为 <c>null</c> 时使用内嵌技能库（skills.json）。</param>
     public static IReadOnlyList<AffixCatalogEntry> Build(
         MemoryAffixLibrary? memoryLibrary = null,
         TalentAffixLibrary? talentLibrary = null,
         EquipmentAffixDatabase? equipmentAffixLibrary = null,
         TowerSequenceAffixDatabase? towerSequenceLibrary = null,
         LegendaryEquipmentDatabase? legendaryLibrary = null,
-        MemoryRevivalDatabase? memoryRevivalLibrary = null)
+        MemoryRevivalDatabase? memoryRevivalLibrary = null,
+        SkillDatabase? skillLibrary = null)
     {
         memoryLibrary ??= MemoryDatabase.Default.Affixes;
         talentLibrary ??= TalentAffixLibrary.Default;
@@ -115,12 +144,13 @@ public static class AffixCatalogBuilder
         towerSequenceLibrary ??= TowerSequenceAffixDatabase.Default;
         legendaryLibrary ??= LegendaryEquipmentDatabase.Default;
         memoryRevivalLibrary ??= MemoryRevivalDatabase.Default;
+        skillLibrary ??= SkillDatabase.Default;
 
         var entries = new List<AffixCatalogEntry>(
             memoryLibrary.Count + talentLibrary.Count
             + equipmentAffixLibrary.AffixCount + towerSequenceLibrary.AffixCount
             + legendaryLibrary.AffixCount + legendaryLibrary.ChoiceAffixCount
-            + memoryRevivalLibrary.Count);
+            + memoryRevivalLibrary.Count + skillLibrary.Count);
 
         foreach (MemoryAffixDefinition definition in memoryLibrary.All)
         {
@@ -164,6 +194,11 @@ public static class AffixCatalogBuilder
         foreach (MemoryRevivalAffixDefinition definition in memoryRevivalLibrary.All)
         {
             entries.Add(FromMemoryRevivalAffix(definition));
+        }
+
+        foreach (Skill skill in skillLibrary.AllSkills)
+        {
+            entries.Add(FromSkill(skill));
         }
 
         return entries;
@@ -454,6 +489,75 @@ public static class AffixCatalogBuilder
             Tags: tags,
             Tiers: tiers,
             TierPanelTitle: TalentTierPanelTitle);
+    }
+
+    /// <summary>
+    /// 技能库：技能库里的一条技能（主动 214 / 辅助 468（普通 155 + 华贵 148 + 崇高 165）/ 被动 55 / 触媒 29）。
+    /// 来源列 = 技能类别（主动技能 / 被动技能 / 普通辅助 / 华贵辅助 / 崇高辅助 / 触媒）；
+    /// 效果取满级文本（<see cref="Skill.TextAt"/>，固定描述技能为其 SimpleText / DetailsText）；档位列：
+    /// 带 Tier 档位文本的专属辅助（华贵 / 崇高 / 触媒）为「N 档（Tier 0 最好）」，有成长表的技能为「满级 N 级」，固定描述技能为「固定描述」。
+    /// 展开面板（标题「技能文本与档位」）：带档位技能先列「基础」（满级文本）再逐档 Tier 0 → N；
+    /// 其余技能逐行列效果词条（单行标「效果」，多行标「词条 1 / 词条 2 …」）。
+    /// 条目 ID 加 <c>skill.</c> 前缀（与追忆复苏的 <c>memory_revival.</c> 前缀一致）；标签 = 技能库 + 类别 + 技能原生标签（去重）。
+    /// </summary>
+    private static AffixCatalogEntry FromSkill(Skill skill)
+    {
+        string category = skill.Kind switch
+        {
+            SkillKind.Active => SkillActiveCategory,
+            SkillKind.Passive => SkillPassiveCategory,
+            _ => skill.SupportType switch
+            {
+                SkillSupportType.Magnificent => SkillMagnificentSupportCategory,
+                SkillSupportType.Noble => SkillNobleSupportCategory,
+                SkillSupportType.ActivationMedium => SkillActivationMediumCategory,
+                _ => SkillNormalSupportCategory,
+            },
+        };
+
+        string effectText = skill.TextAt(skill.MaxLevel);
+        List<AffixCatalogTier> tiers;
+        string tierText;
+        if (skill.HasTierTexts)
+        {
+            tierText = $"{skill.TierTexts.Count} 档（Tier 0 最好）";
+            tiers = [new AffixCatalogTier("基础", effectText)];
+            tiers.AddRange(skill.TierTexts
+                .OrderBy(t => t.Tier)
+                .Select(t => new AffixCatalogTier($"Tier {t.Tier}", t.Text)));
+        }
+        else
+        {
+            tierText = skill.HasLevels ? $"满级 {skill.MaxLevel} 级" : "固定描述";
+            List<string> lines = effectText.Split('\n')
+                .Select(line => line.Trim())
+                .Where(line => line.Length > 0)
+                .ToList();
+            tiers = lines.Count == 1
+                ? [new AffixCatalogTier("效果", lines[0])]
+                : lines.Select((line, index) => new AffixCatalogTier($"词条 {index + 1}", line)).ToList();
+        }
+
+        var tags = new List<string> { SkillLibraryLabel, category };
+        foreach (string tag in skill.Tags)
+        {
+            if (!tags.Contains(tag))
+            {
+                tags.Add(tag);
+            }
+        }
+
+        return new AffixCatalogEntry(
+            Id: $"skill.{skill.Id}",
+            Name: skill.Name,
+            Library: SkillLibraryLabel,
+            Category: category,
+            IsExtra: false,
+            EffectText: effectText,
+            TierText: tierText,
+            Tags: tags,
+            Tiers: tiers,
+            TierPanelTitle: SkillTierPanelTitle);
     }
 
     private static string FormatNumber(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);

@@ -2,12 +2,13 @@ using TorchlightBuild.Core.Affix;
 using TorchlightBuild.Core.Equipment;
 using TorchlightBuild.Core.Items;
 using TorchlightBuild.Core.Memories;
+using TorchlightBuild.Core.Skills;
 using TorchlightBuild.Core.Talents;
 using Xunit;
 
 namespace TorchlightBuild.Core.Tests;
 
-/// <summary>校验「词缀库」页的词缀总览：六个真实来源词缀库（追忆 / 天赋 / 装备 / 高塔序列 / 传奇装备（固定词缀 + 占位文本候选词缀）/ 追忆复苏）全部登记、字段映射与关键词搜索；不收录无来源的通用占位词条。</summary>
+/// <summary>校验「词缀库」页的词缀总览：六个真实来源词缀库（追忆 / 天赋 / 装备 / 高塔序列 / 传奇装备（固定词缀 + 占位文本候选词缀）/ 追忆复苏）与技能库（主动 / 辅助 / 被动 / 触媒）全部登记、字段映射与关键词搜索；不收录无来源的通用占位词条。</summary>
 public class AffixCatalogTests
 {
     private static readonly MemoryDatabase Db = MemoryDatabase.Default;
@@ -16,6 +17,7 @@ public class AffixCatalogTests
     private static readonly TowerSequenceAffixDatabase TowerSequences = TowerSequenceAffixDatabase.Default;
     private static readonly LegendaryEquipmentDatabase Legendary = LegendaryEquipmentDatabase.Default;
     private static readonly MemoryRevivalDatabase Revival = MemoryRevivalDatabase.Default;
+    private static readonly SkillDatabase Skills = SkillDatabase.Default;
     private static readonly IReadOnlyList<AffixCatalogEntry> All = AffixCatalogBuilder.Build();
 
     private static AffixCatalogEntry ById(string id) => All.Single(e => e.Id == id);
@@ -24,10 +26,10 @@ public class AffixCatalogTests
     public void Build_ListsEveryAffixFromAllLibraries()
     {
         // 追忆词缀库 234 条 + 天赋词缀库 1014 条 + 装备词缀库 2534 条 + 武器高塔序列词缀库 111 条
-        // + 传奇装备词缀 1670 条（固定词缀 1437 + 占位文本候选词缀 233）+ 追忆复苏词缀 83 条
-        Assert.Equal(Db.Affixes.Count + Talent.Count + EquipmentAffixes.AffixCount + TowerSequences.AffixCount + Legendary.AffixCount + Legendary.ChoiceAffixCount + Revival.Count, All.Count);
-        Assert.Equal(234 + 1014 + 2534 + 111 + 1437 + 233 + 83, All.Count);
-        Assert.Equal(5646, All.Count);
+        // + 传奇装备词缀 1670 条（固定词缀 1437 + 占位文本候选词缀 233）+ 追忆复苏词缀 83 条 + 技能库 766 条
+        Assert.Equal(Db.Affixes.Count + Talent.Count + EquipmentAffixes.AffixCount + TowerSequences.AffixCount + Legendary.AffixCount + Legendary.ChoiceAffixCount + Revival.Count + Skills.Count, All.Count);
+        Assert.Equal(234 + 1014 + 2534 + 111 + 1437 + 233 + 83 + 766, All.Count);
+        Assert.Equal(6412, All.Count);
 
         Assert.Equal(Db.Affixes.Count, All.Count(e => e.Library == AffixCatalogBuilder.MemoryLibraryLabel));
         Assert.Equal(Talent.Count, All.Count(e => e.Library == AffixCatalogBuilder.TalentLibraryLabel));
@@ -43,6 +45,23 @@ public class AffixCatalogTests
         Assert.Equal(1437, All.Count(e => e.Library == AffixCatalogBuilder.LegendaryLibraryLabel && !e.Tags.Contains(AffixCatalogBuilder.LegendaryChoicePoolTag)));
         Assert.Equal(233, All.Count(e => e.Library == AffixCatalogBuilder.LegendaryLibraryLabel && e.Tags.Contains(AffixCatalogBuilder.LegendaryChoicePoolTag)));
         Assert.Equal(83, All.Count(e => e.Library == AffixCatalogBuilder.MemoryRevivalLibraryLabel));
+
+        // 技能库 766 条：主动 214 / 被动 55 / 普通辅助 155 / 华贵辅助 148 / 崇高辅助 165 / 触媒 29
+        Assert.Equal(Skills.Count, All.Count(e => e.Library == AffixCatalogBuilder.SkillLibraryLabel));
+        Assert.Equal(766, All.Count(e => e.Library == AffixCatalogBuilder.SkillLibraryLabel));
+        Assert.Equal(214, All.Count(e => e.Category == AffixCatalogBuilder.SkillActiveCategory));
+        Assert.Equal(55, All.Count(e => e.Category == AffixCatalogBuilder.SkillPassiveCategory));
+        Assert.Equal(155, All.Count(e => e.Category == AffixCatalogBuilder.SkillNormalSupportCategory));
+        Assert.Equal(148, All.Count(e => e.Category == AffixCatalogBuilder.SkillMagnificentSupportCategory));
+        Assert.Equal(165, All.Count(e => e.Category == AffixCatalogBuilder.SkillNobleSupportCategory));
+        Assert.Equal(29, All.Count(e => e.Category == AffixCatalogBuilder.SkillActivationMediumCategory));
+        Assert.All(All.Where(e => e.Library == AffixCatalogBuilder.SkillLibraryLabel), e =>
+        {
+            Assert.StartsWith("skill.", e.Id);
+            Assert.False(e.IsExtra);
+            Assert.Equal("普通", e.KindLabel);
+            Assert.Equal(AffixCatalogBuilder.SkillTierPanelTitle, e.TierPanelTitle);
+        });
 
         // 全部条目 id 唯一、展示字段不为空
         Assert.Equal(All.Count, All.Select(e => e.Id).Distinct(StringComparer.Ordinal).Count());
@@ -329,16 +348,19 @@ public class AffixCatalogTests
         Assert.Equal(233, AffixCatalogBuilder.Filter(All, "随机词缀").Count(e => e.Library == AffixCatalogBuilder.LegendaryLibraryLabel));
 
         // 「侵蚀」会同时命中装备词缀库的「侵蚀基底」（352 条）、项链基础词缀「邪恶侵蚀诅咒」（1 条）、
-        // 追忆复苏词缀「[甜痛] 拥有 20 级精密 侵蚀贯注增益」（1 条）与传奇装备固定 + 候选词缀 1670 条
+        // 追忆复苏词缀「[甜痛] 拥有 20 级精密 侵蚀贯注增益」（1 条）、传奇装备固定 + 候选词缀 1670 条
+        // 与技能库满级文本含「侵蚀」的 15 条技能
         IReadOnlyList<AffixCatalogEntry> corrosion = AffixCatalogBuilder.Filter(All, "侵蚀");
-        Assert.Equal(1670 + 353 + 1, corrosion.Count);
+        Assert.Equal(1670 + 353 + 1 + 15, corrosion.Count);
         Assert.Equal(1670, corrosion.Count(e => e.Library == AffixCatalogBuilder.LegendaryLibraryLabel));
         Assert.Equal(352 + 1, corrosion.Count(e => e.Library == AffixCatalogBuilder.EquipmentLibraryLabel));
         Assert.Equal(1, corrosion.Count(e => e.Library == AffixCatalogBuilder.MemoryRevivalLibraryLabel));
+        Assert.Equal(15, corrosion.Count(e => e.Library == AffixCatalogBuilder.SkillLibraryLabel));
         Assert.All(corrosion, e => Assert.True(
             e.Library == AffixCatalogBuilder.LegendaryLibraryLabel
             || e.Library == AffixCatalogBuilder.EquipmentLibraryLabel
-            || e.Library == AffixCatalogBuilder.MemoryRevivalLibraryLabel));
+            || e.Library == AffixCatalogBuilder.MemoryRevivalLibraryLabel
+            || e.Library == AffixCatalogBuilder.SkillLibraryLabel));
     }
 
     [Fact]
@@ -861,7 +883,7 @@ public class AffixCatalogTests
     {
         const int start = 234 + 1014 + 2534 + 111 + 1437 + 233;
         Assert.Equal(3893 + 1437 + 233, start);
-        Assert.Equal(Revival.All.Select(a => $"memory_revival.{a.Id}"), All.Skip(start).Select(e => e.Id));
+        Assert.Equal(Revival.All.Select(a => $"memory_revival.{a.Id}"), All.Skip(start).Take(Revival.Count).Select(e => e.Id));
         Assert.All(Revival.All.Select((definition, index) => (definition, entry: All[start + index])), pair =>
         {
             Assert.Equal($"memory_revival.{pair.definition.Id}", pair.entry.Id);
@@ -881,6 +903,11 @@ public class AffixCatalogTests
                 Assert.DoesNotContain(MemoryRevivalRules.HeroLimitedNote, pair.entry.Tags);
             }
         });
+
+        // 追忆复苏之后是技能库（与技能库同顺序），最后一条为触媒技能
+        Assert.Equal(Skills.AllSkills.Select(s => $"skill.{s.Id}"), All.Skip(start + Revival.Count).Select(e => e.Id));
+        Assert.Equal(AffixCatalogBuilder.SkillLibraryLabel, All[start + Revival.Count].Library);
+        Assert.Equal(AffixCatalogBuilder.SkillActivationMediumCategory, All[^1].Category);
         Assert.Equal(1, MemoryRevivalRules.MaxActiveAffixes);
         Assert.Equal(1, MemoryRevivalRules.MaxInstalledRevivedMemories);
         Assert.Equal(36, Revival.RevivalAffixes.Count);
@@ -925,5 +952,128 @@ public class AffixCatalogTests
         Assert.Equal(37, AffixCatalogBuilder.Filter(All, MemoryRevivalRules.HeroLimitedNote).Count);
         Assert.Equal(35, Revival.All.Count(a =>
             !MemoryRevivalRules.IsUsableBy(a, "药香师·赛琪", "甘草前调")));
+    }
+
+    [Fact]
+    public void Build_MapsSkillEntries()
+    {
+        // 主动技能（有成长表）：专注斩，效果 = 21 级满级文本，档位 = 满级 21 级，展开面板逐行列效果词条
+        Skill focusedSlash = Skills.Find("Focused_Slash")!;
+        AffixCatalogEntry active = ById("skill.Focused_Slash");
+        Assert.Equal("专注斩", active.Name);
+        Assert.Equal(AffixCatalogBuilder.SkillLibraryLabel, active.Library);
+        Assert.Equal(AffixCatalogBuilder.SkillActiveCategory, active.Category);
+        Assert.False(active.IsExtra);
+        Assert.Equal(focusedSlash.TextAt(focusedSlash.MaxLevel), active.EffectText);
+        Assert.Equal("满级 21 级", active.TierText);
+        Assert.Equal(new[] { "技能库", "主动技能" }, active.Tags.Take(2));
+        Assert.Contains("主动", active.Tags);
+        List<string> activeLines = active.EffectText.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
+        Assert.Equal(activeLines.Count, active.Tiers.Count);
+        Assert.Equal(activeLines, active.Tiers.Select(t => t.Text));
+        Assert.All(active.Tiers.Select(t => t.Label), label => Assert.Matches(@"^(效果|词条 \d+)$", label));
+        Assert.Equal(AffixCatalogBuilder.SkillTierPanelTitle, active.TierPanelTitle);
+
+        // 主动技能（固定描述）：复仇，档位 = 固定描述，展开面板逐行列效果词条
+        Skill vendetta = Skills.Find("Vendetta")!;
+        AffixCatalogEntry fixedText = ById("skill.Vendetta");
+        Assert.Equal(vendetta.Name, fixedText.Name);
+        Assert.Equal(vendetta.SimpleText, fixedText.EffectText);
+        Assert.Equal("固定描述", fixedText.TierText);
+        Assert.NotEmpty(fixedText.Tiers);
+        Assert.All(fixedText.Tiers, t => Assert.False(string.IsNullOrWhiteSpace(t.Text)));
+
+        // 被动技能：狂猛，满级 40 级
+        Skill fearless = Skills.Find("Fearless")!;
+        AffixCatalogEntry passive = ById("skill.Fearless");
+        Assert.Equal("狂猛", passive.Name);
+        Assert.Equal(AffixCatalogBuilder.SkillPassiveCategory, passive.Category);
+        Assert.Equal(fearless.TextAt(40), passive.EffectText);
+        Assert.Equal("满级 40 级", passive.TierText);
+        Assert.Contains("被动", passive.Tags);
+
+        // 普通辅助：提高暴击伤害，满级 40 级
+        AffixCatalogEntry normalSupport = ById("skill.Critical_Strike_Damage_Increase");
+        Assert.Equal(AffixCatalogBuilder.SkillNormalSupportCategory, normalSupport.Category);
+        Assert.Equal("满级 40 级", normalSupport.TierText);
+
+        // 华贵辅助：展开面板 = 基础（满级文本）+ Tier 0 → 2，档位 = 3 档（Tier 0 最好）
+        Skill magnificent = Skills.AllSkills.First(s => s.IsMagnificentSupport && s.TierTexts.Count == 3);
+        AffixCatalogEntry mag = ById($"skill.{magnificent.Id}");
+        Assert.Equal(AffixCatalogBuilder.SkillMagnificentSupportCategory, mag.Category);
+        Assert.Equal(magnificent.TextAt(magnificent.MaxLevel), mag.EffectText);
+        Assert.Equal("3 档（Tier 0 最好）", mag.TierText);
+        Assert.Equal(new[] { "基础", "Tier 0", "Tier 1", "Tier 2" }, mag.Tiers.Select(t => t.Label));
+        Assert.Equal(mag.EffectText, mag.Tiers[0].Text);
+        Assert.Equal(magnificent.TierTextAt(0), mag.Tiers[1].Text);
+        Assert.Equal(magnificent.TierTextAt(2), mag.Tiers[^1].Text);
+
+        // 崇高辅助：同样基础 + 三档
+        Skill noble = Skills.AllSkills.First(s => s.IsNobleSupport && s.TierTexts.Count == 3);
+        AffixCatalogEntry nob = ById($"skill.{noble.Id}");
+        Assert.Equal(AffixCatalogBuilder.SkillNobleSupportCategory, nob.Category);
+        Assert.Equal("3 档（Tier 0 最好）", nob.TierText);
+        Assert.Equal(new[] { "基础", "Tier 0", "Tier 1", "Tier 2" }, nob.Tiers.Select(t => t.Label));
+        Assert.Equal(noble.TierTextAt(1), nob.Tiers[2].Text);
+
+        // 触媒：四档（Tier 0 ~ 3）
+        Skill medium = Skills.ActivationMediumSkills.First(s => s.HasTierTexts && s.TierTexts.Count == 4);
+        AffixCatalogEntry mediumEntry = ById($"skill.{medium.Id}");
+        Assert.Equal(AffixCatalogBuilder.SkillActivationMediumCategory, mediumEntry.Category);
+        Assert.Equal("4 档（Tier 0 最好）", mediumEntry.TierText);
+        Assert.Equal(new[] { "基础", "Tier 0", "Tier 1", "Tier 2", "Tier 3" }, mediumEntry.Tiers.Select(t => t.Label));
+
+        // 触媒（固定描述，无档位）：按固定描述技能处理
+        Assert.Equal(2, All.Count(e => e.Category == AffixCatalogBuilder.SkillActivationMediumCategory && e.TierText == "固定描述"));
+
+        // 全部技能条目：ID 与技能库一一对应（skill. 前缀）、效果文本非空、标签以 技能库 + 类别 开头
+        Assert.Equal(Skills.AllSkills.Select(s => $"skill.{s.Id}"),
+            All.Where(e => e.Library == AffixCatalogBuilder.SkillLibraryLabel).Select(e => e.Id));
+        Assert.All(All.Where(e => e.Library == AffixCatalogBuilder.SkillLibraryLabel), e =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(e.EffectText));
+            Assert.Equal(AffixCatalogBuilder.SkillLibraryLabel, e.Tags[0]);
+            Assert.Equal(e.Category, e.Tags[1]);
+            Assert.NotEmpty(e.Tiers);
+        });
+    }
+
+    [Fact]
+    public void Filter_BySkillKeywords_MatchesLibraryCategoryNameAndEffect()
+    {
+        // 词缀库名「技能库」：全部 766 条
+        IReadOnlyList<AffixCatalogEntry> skills = AffixCatalogBuilder.Filter(All, "技能库");
+        Assert.Equal(Skills.Count, skills.Count);
+        Assert.Equal(766, skills.Count);
+        Assert.All(skills, e => Assert.Equal(AffixCatalogBuilder.SkillLibraryLabel, e.Library));
+
+        // 类别计数不走文本过滤（「主动技能」等词大量出现在技能正文中），直接按 Category 统计
+        Assert.Equal(214, All.Count(e => e.Category == AffixCatalogBuilder.SkillActiveCategory));
+        Assert.Equal(55, All.Count(e => e.Category == AffixCatalogBuilder.SkillPassiveCategory));
+        Assert.Equal(155, All.Count(e => e.Category == AffixCatalogBuilder.SkillNormalSupportCategory));
+        Assert.Equal(148, All.Count(e => e.Category == AffixCatalogBuilder.SkillMagnificentSupportCategory));
+        Assert.Equal(165, All.Count(e => e.Category == AffixCatalogBuilder.SkillNobleSupportCategory));
+        Assert.Equal(29, All.Count(e => e.Category == AffixCatalogBuilder.SkillActivationMediumCategory));
+
+        // 技能名：狂猛（被动）、专注斩（主动）、蹈火（崇高燃烧射击）
+        Assert.Contains(AffixCatalogBuilder.Filter(All, "狂猛"), e => e.Id == "skill.Fearless");
+        Assert.Contains(AffixCatalogBuilder.Filter(All, "专注斩"), e => e.Id == "skill.Focused_Slash");
+        Assert.Contains(AffixCatalogBuilder.Filter(All, "蹈火"), e => e.Id == "skill.Burning_Shot_Through_Fire_Noble");
+
+        // 库名 + 技能名组合：命中专注斩本体与引用它的相关变体，至少包含本体
+        IReadOnlyList<AffixCatalogEntry> combos = AffixCatalogBuilder.Filter(All, "技能库 专注斩");
+        Assert.Contains(combos, e => e.Id == "skill.Focused_Slash" && e.Category == AffixCatalogBuilder.SkillActiveCategory);
+
+        // Tier 档位文本命中：技能库 Tier 0 = 全部带档位技能（华贵 148 + 崇高 165 + 触媒 27）
+        Assert.Equal(148 + 165 + 27, AffixCatalogBuilder.Filter(All, "技能库 Tier 0").Count);
+        Assert.Equal(340, AffixCatalogBuilder.Filter(All, "技能库 档（Tier 0 最好）").Count);
+
+        // 成长表技能的档位文本（直接按 TierText 字段计数；「满级 N 级」字样也会出现在个别技能正文里，不适合文本过滤）：
+        // 满级 21 级（主动 203）/ 满级 40 级（被动 55 + 普通辅助 152）/ 固定描述（主动 11 + 普通辅助 3 + 触媒 2）
+        Assert.Equal(203, All.Count(e => e.TierText == "满级 21 级"));
+        Assert.Equal(55 + 152, All.Count(e => e.TierText == "满级 40 级"));
+        Assert.Equal(410, All.Count(e => e.TierText.StartsWith("满级", StringComparison.Ordinal)));
+        Assert.Equal(11 + 3 + 2, All.Count(e => e.TierText == "固定描述"));
+        Assert.Equal(340, All.Count(e => e.TierText.EndsWith("档（Tier 0 最好）", StringComparison.Ordinal)));
     }
 }
