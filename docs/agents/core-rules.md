@@ -46,7 +46,7 @@
 | 分组 | 标签 |
 | --- | --- |
 | `Source` 来源 | `追忆` `装备` `天赋` `神格` `天命` `宠物` |
-| `EquipmentSlot` 装备位置 | `匕首` `法杖` `长杖` `单手剑` `单手斧` `单手锤` `双手剑` `双手斧` `双手锤` `弓` `盾`（起始示例集，可扩展） |
+| `EquipmentSlot` 装备位置 | `匕首` `法杖` `单手剑` `单手斧` `单手锤` `双手剑` `双手斧` `双手锤` `弓` `盾`（起始示例集，可扩展） |
 
 - 标签必须先在 `AffixTags` 注册（新位置用 `AffixTags.Register(AffixTagGroup.EquipmentSlot, "新位置")`）；词条定义若使用未注册标签会在构造时报错。
 - **匹配规则（`AffixDefinition.IsEligibleFor(容器标签)`）**：按分组逐组判断——
@@ -710,7 +710,8 @@
 
 ## 9. 技能武器要求与双持轮流攻击（用户口径 2027-01-02）
 
-- **武器要求匹配**：`Skill.WeaponRestriction`（`skills.json` 的 `weaponRestriction`，41 种文本）必须与实际装备武器匹配，装备类型取 `EquipmentDefinition.Name`（如「单手剑」「双手斧」「弓」），由 `AttackWeaponSnapshot.Capture` 采集到快照的 `WeaponType` / `Category`。`WeaponRestrictionRules.Evaluate` 展开泛称：「剑」= 单手剑 + 双手剑、「斧」= 单手斧 + 双手斧、「锤」= 单手锤 + 双手锤、「枪」= 火枪、「炮」= 火炮、「长杖」= 武杖 + 锡杖、「远程武器」= 弓 + 弩 + 火枪 + 火炮 + 手枪，其余按装备类型精确匹配；「空手」为独立标记。
+- **武器要求匹配**：`Skill.WeaponRestriction`（`skills.json` 的 `weaponRestriction`，41 种文本）必须与实际装备武器匹配，装备类型取 `EquipmentDefinition.Name`（如「单手剑」「双手斧」「弓」），由 `AttackWeaponSnapshot.Capture` 采集到快照的 `WeaponType` / `Category`。`WeaponRestrictionRules.Evaluate` 展开泛称：「剑」= 单手剑 + 双手剑、「斧」= 单手斧 + 双手斧、「锤」= 单手锤 + 双手锤、「枪」= 手枪 + 火枪、「炮」= 火炮、「远程武器」= 弓 + 弩 + 火枪 + 火炮 + 手枪，其余按装备类型精确匹配；「空手」为独立标记。「长杖」「杖」为多余分类（2027-01-02 删除，不展开）。
+- **法术技能永远没有武器类别限制（用户口径 2027-01-02）**：带「法术」标签的技能（`Skill.IsSpellSkill`）不应有 `WeaponRestriction`；若数据中再次出现（例如抓取脚本重新生成 `skills.json` 带回官方错误），`WeaponRestrictionRules.Evaluate(..., isSpellSkill: true)` 直接判定为**官方失误**（`SkillWeaponRequirementResult.IsOfficialError = true` / `OfficialErrorNote`），**忽略该限制、不归零伤害**，并在计算页核心行「计算口径」提示中显示「官方失误：…」。已把唯一命中该情况的「月之黎明」（原 `限定法杖、长杖、手杖、魔杖、剑`）在 `skills.json` 中注释停用。
 - **双持两把都要符合**：非「限定双持 …」的武器要求下，双持时主手与副手两把武器**都必须**属于允许类型；带「限定双持 …」时必须同时装备两把单手武器且均符合。未装备武器时仅允许集合含「空手」才可用。
 - **技能仍可触发、伤害归零**：武器不符合时**不从可选技能列表移除**（`CanTrigger = true`），但没有可用的伤害触发机制（`HasDamageTrigger = false`），所选技能的基础点伤、核心「每次 / 每秒击中伤害」与秒伤全部归零（`CalculatorComputation.ZeroBasicFlat`、`DpsCalculator.NoDpsForWeaponRestriction`、`AddMenuConfigRows` 显示 `0` 并附原因提示）。位移技能本就不计算 DPS，保留原「位移技能不计算每秒伤害」口径。武器类型未知的旧快照跳过判定以保持兼容。
 - **双持主副手轮流攻击**：`DualWieldAttackRules` + `AffixStatCalculator.CalcAttackSpeedRow` 实现：一轮 = 主手 1 次 + 副手 1 次，轮耗时 = 1/主手自身基础攻速 + 1/副手自身基础攻速，总攻击频率 = `2ab/(a+b)`（各自含局部「该装备攻击速度」后的调和平均 × 2）；每次命中基础点伤取主副手平均值（各占 50% 命中次数）。两把武器基础攻速相同时与旧「双持平均」一致。核心天赋「合力」或传奇「附加 N% 副手武器伤害至主手武器最终伤害」生效时副手不参与轮流攻击，仅按 N% 附加副手基础伤害，攻速只取主手。

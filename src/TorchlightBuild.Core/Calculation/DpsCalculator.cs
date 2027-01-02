@@ -112,7 +112,7 @@ public sealed record DpsResult(
     public double HitDamage { get; init; }
 
     /// <summary>
-    /// 每秒频率（次/秒）：攻击 / 施法速度（或迸发频率）× 连续攻击频率倍率（平均每轮攻击次数 ×（1 + 连续攻击攻速%））。
+    /// 每秒频率（次/秒）：攻击 / 施法速度（或迸发频率）；连续攻击不提供频率倍率，其 +20% 攻速作为普通提高计入「每秒攻击速度」行。
     /// </summary>
     public double FrequencyPerSecond { get; init; }
 
@@ -138,7 +138,7 @@ public static class DpsCalculator
     private const string FormulaBase =
         "公式：每秒击中伤害 = 每次击中伤害 × 每秒频率；每次击中伤害 = Σ 各元素 [ 基础点伤 ×（1 + 普通增伤% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 × 霰弹有效命中倍率 ]。"
         + "基础点伤 = 各元素基础点伤（已含技能面板伤害倍率、武器 / 面板基础点伤 + 附加点伤与一次输出伤害转化；元素专项普通增伤与通用、技能及辅助普通增伤加算）。"
-        + "每秒频率 = 速度（攻击速度 / 施法速度 / 迸发频率）× 连续攻击频率倍率（平均每轮攻击次数 ×（1 + 连续攻击攻速%））；连续攻击伤害递增属每击倍率，计入每次击中伤害。"
+        + "每秒频率 = 速度（攻击速度 / 施法速度 / 迸发频率）；连续攻击不提供频率倍率，其综合倍率（平均每轮攻击次数 × 平均计数伤害倍率）计入每次击中伤害，默认 +20% 攻击速度为普通提高计入「每秒攻击速度」行。"
         + "速度：攻击技能 = 每秒攻击速度（武器基础攻击速度 × 攻击速度提高% × 额外乘区）；法术技能 = 每秒施法速度（技能面板施法速度 × 施法速度提高% × 额外乘区）。"
         + " " + DualWieldAttackRules.AlternatingFormulaNote
         + " 武器要求：所选技能带「限定…」武器要求时，当前武器须符合（双持需两把都符合）；不符合时技能仍可触发，但没有可用的伤害触发机制，伤害归零。"
@@ -666,8 +666,8 @@ public static class DpsCalculator
                 hitSingle) { NormalFactor = el.FinalValue > 0 ? normalFlat / el.FinalValue : 1 });
         }
 
-        // 每次击中伤害合计 = Σ 各元素每次击中 × 连续攻击每击倍率（平均计数伤害倍率）× 技能自带重复命中次数。
-        // 每秒击中伤害 = 每次击中伤害 × 每秒频率（速度 × 连续攻击频率倍率：平均每轮攻击次数 ×（1 + 连续攻击攻速%））。
+        // 每次击中伤害合计 = Σ 各元素每次击中 × 连续攻击每击倍率（平均每轮攻击次数 × 平均计数伤害倍率）× 技能自带重复命中次数。
+        // 每秒击中伤害 = 每次击中伤害 × 每秒频率（速度；连续攻击 +20% 攻击速度以普通提高计入「每秒攻击速度」行，不提供频率倍率）。
         // 第七批（2027-01-01）：电火花「投射物每 0.25 秒打击一次 / 投射物持续 1.5 秒」等重复命中技能，
         // 按 floor(持续 ÷ 间隔) 折算的命中次数（SkillInnateEffect.RepeatingHitCount）乘入每次施放伤害。
         double innateRepeatHits = skillInnate is { HasAnyEffect: true } repeatInnate
@@ -766,7 +766,7 @@ public static class DpsCalculator
         string formulaHint = formulaBase
             + $" 当前：{selectedSkill.Name}（{kindText} · Lv.{Math.Max(1, skillLevel)}），{speedLabel} = {speedText} 次/秒"
             + (Math.Abs(multistrikeHitFactor - 1.0) > 1e-9 || Math.Abs(multistrikeFrequencyFactor - 1.0) > 1e-9
-                ? $"，连续攻击：每击倍率 ×{FormatNum(multistrikeHitFactor)}、频率倍率 ×{FormatNum(multistrikeFrequencyFactor)} → 每秒频率 {FormatNum(frequency)} 次/秒"
+                ? $"，连续攻击：每击倍率 ×{FormatNum(multistrikeHitFactor)}、频率倍率 ×{FormatNum(multistrikeFrequencyFactor)} → 每秒频率 {FormatNum(frequency)} 次/秒（连续攻击 +20% 攻速已计入「每秒攻击速度」行）"
                 : string.Empty)
             + $"，普通增伤 {FormatSigned(genericPct)}%，{critText}"
             + (spellBurstMode

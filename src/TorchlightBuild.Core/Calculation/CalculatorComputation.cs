@@ -128,7 +128,8 @@ public static class CalculatorComputation
         // 技能武器要求（用户口径 2027-01-02）：按 Skill.WeaponRestriction 匹配主 / 副手武器类型；
         // 双持需要两把武器都符合。不符合时技能仍可触发（不从可选列表移除），但没有可用的伤害触发机制，伤害归零。
         SkillWeaponRequirementResult weaponRequirement = WeaponRestrictionRules.Evaluate(
-            input.SelectedSkill?.WeaponRestriction, input.Weapon, input.OffhandWeapon);
+            input.SelectedSkill?.WeaponRestriction, input.Weapon, input.OffhandWeapon,
+            isSpellSkill: input.SelectedSkill?.IsSpellSkill ?? false);
         // 位移技能本就不计算 DPS（保留「位移技能不计算每秒伤害」口径），武器要求归零仅作用于输出技能。
         bool skillUnusableByWeapon = !weaponRequirement.IsUsable
             && !(input.SelectedSkill is not null && SkillCalcModeRules.IsMovementSkill(input.SelectedSkill));
@@ -435,6 +436,7 @@ public static class CalculatorComputation
                 isNearEnemy: input.IsNearEnemyCombat, isFrostbitten: input.IsMonsterFrostbitten,
                 excitementStacks: input.ExcitementStacks, movement: movement,
                 block: block, swiftExtraSpeedPercent: swiftExtraSpeedPercent,
+                multistrikeAttackSpeedPercent: multistrike.AttackSpeedPercent,
                 isShieldNotFull: input.IsShieldNotFull, skillInnate: innate,
                 comboPointTotal: comboPointTotal, supportRowContributions: supportNonSpecialRows,
                 offhandWeapon: input.OffhandWeapon);
@@ -825,13 +827,12 @@ public static class CalculatorComputation
         SkillShotProfile shot = SkillShotProfileResolver.Resolve(
             input.SelectedSkill, selectedSkillLevel, input.SkillHitMode, actualProjectiles, effectiveSupports);
 
-        // 连续攻击拆分（哨卫技能无法激活连续攻击，倍率恒为 1）：
-        //   每击倍率 = 平均计数伤害倍率（计入「每次击中伤害」）；频率倍率 = 综合倍率 ÷ 每击倍率 = 平均每轮攻击次数 ×（1 + 连续攻击攻速%）。
+        // 连续攻击倍率（哨卫技能无法激活连续攻击，倍率恒为 1）：
+        //   连续攻击不提供频率倍率；综合倍率 = 平均每轮攻击次数 × 平均计数伤害倍率，全部计入「每次击中伤害」的每击倍率。
+        //   连续攻击默认 +20% 攻击速度以普通提高注入「每秒攻击速度」行，频率本身不再额外乘区。
         bool isSentrySkill = input.SelectedSkill?.HasTag("哨卫") == true;
-        double multistrikeHitFactor = isSentrySkill ? 1.0 : multistrike.AverageCountFactor;
-        double multistrikeFrequencyFactor = !isSentrySkill && multistrikeHitFactor > 1e-9
-            ? multistrike.DamageMultiplier / multistrikeHitFactor
-            : 1.0;
+        double multistrikeHitFactor = isSentrySkill ? 1.0 : multistrike.DamageMultiplier;
+        double multistrikeFrequencyFactor = 1.0;
 
         // 时空见证者·尤加「时空幻象」：按「冷却回复速度」与「施法速度加成 / 额外施法速度加成」行折算幻象施法频率与伤害倍率，
         // 在 DpsCalculator 中与本体每次击中伤害共同结算总 DPS。
@@ -891,9 +892,8 @@ public static class CalculatorComputation
             skillInnate: skillInnate,
             illusion: illusion,
             tide: tide);
-        // 连续攻击是通用底层概念，拆成两部分注入：
-        //   每击倍率 = 平均计数伤害倍率（连续攻击伤害递增，计入「每次击中伤害」）；
-        //   频率倍率 = 平均每轮攻击次数 ×（1 + 连续攻击攻速%）（计入「每秒频率」，进而计入「每秒击中伤害」）。
+        // 连续攻击是通用底层概念：综合倍率 = 平均每轮攻击次数 × 平均计数伤害倍率，全部计入「每次击中伤害」；
+        // 连续攻击默认 +20% 攻击速度为普通提高，已注入「每秒攻击速度」行，不提供频率倍率。
         // 哨卫技能无法激活连续攻击：不乘连续攻击倍率、不展示连续攻击行。
         // 恶化秒伤（仅直击模式）：实际腐蚀秒伤 × 0.6 × 恶化概率 × 恶化伤害；非击中伤害，不计入「每次 / 每秒击中伤害」，单独展示。
         double deteriorationDps = 0;
@@ -1237,7 +1237,7 @@ public static class CalculatorComputation
         }
 
         // 1) 核心 · 每次击中伤害 = 基础点伤 × 全部每击适配倍率（不含每秒频率、不含恶化秒伤）；
-        //    每秒击中伤害 = 每次击中伤害 × 每秒频率（速度 × 连续攻击频率倍率）；未选技能或召唤物模式显示 --。
+        //    每秒击中伤害 = 每次击中伤害 × 每秒频率（速度；连续攻击 +20% 攻速已计入速度本身）；未选技能或召唤物模式显示 --。
         bool hitAvailable = dps.HasSkill && input.CalcMode != DamageCalcMode.Summon;
         // 选中「爆裂」/「爆裂术」特殊技能时，核心「每次 / 每秒击中伤害」与右侧英雄独立算法保持同一口径：
         // 每次 = 爆裂单次期望伤害，每秒 = 爆裂 DPS = 单次 × 触发频率；避免核心行沿用通用直击单次伤害导致两行不匹配。
@@ -1247,6 +1247,8 @@ public static class CalculatorComputation
         double hitDps = unusableByWeapon ? 0 : useBurst ? burst!.ExpectedDps : (hitAvailable ? dps.TotalDps : 0);
         double hitFrequency = unusableByWeapon ? 0 : useBurst ? burst!.TriggerRate : (hitAvailable ? dps.FrequencyPerSecond : 0);
         string burstName = burst?.SkillName ?? "爆裂";
+        string officialErrorSuffix = weaponRequirement is { IsOfficialError: true }
+            ? " " + weaponRequirement.OfficialErrorNote : string.Empty;
         target[CalcAffixStatRow.HitDamage] = MenuRow(
             CalcAffixStatRow.HitDamage, "每次击中伤害",
             unusableByWeapon ? "0" : hitAvailable || useBurst ? DpsCalculator.FormatDps(perHit) : "--", perHit,
@@ -1259,7 +1261,7 @@ public static class CalculatorComputation
                 : hitAvailable || useBurst
                 ? useBurst
                     ? $"{MenuFmt(hitFrequency)} 次/秒（{burstName}冷却 {MenuFmt(burst!.CooldownSeconds)} 秒，暴气状态击中触发）"
-                    : $"{MenuFmt(hitFrequency)} 次/秒（{dps.SpeedKind} × 连续攻击频率倍率）"
+                    : $"{MenuFmt(hitFrequency)} 次/秒（{dps.SpeedKind}）"
                 : "--",
             "计算口径", unusableByWeapon
                 ? "武器要求不满足，伤害归零（技能仍可触发）"
@@ -1269,8 +1271,8 @@ public static class CalculatorComputation
                 ? weaponRequirement!.FormulaHint
                 : useBurst
                 ? $"选中「{burstName}」特殊技能：每次击中伤害 = {burstName}单次期望伤害（与英雄独立算法同值）；每秒击中伤害 = {burstName}单次期望伤害 × {burstName}触发频率 = {burstName} DPS。"
-                : "公式：每次击中伤害 = Σ 各元素 [ 基础点伤 ×（1 + 普通增伤% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 × 霰弹有效命中倍率 × … ]；每秒击中伤害 = 每次击中伤害 × 每秒频率；未选择技能或召唤物模式显示 --。",
-            unusableByWeapon ? weaponRequirement!.FormulaHint : "未选择技能或召唤物模式。", Array.Empty<StatAffixContribution>());
+                : "公式：每次击中伤害 = Σ 各元素 [ 基础点伤 ×（1 + 普通增伤% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 × 霰弹有效命中倍率 × … ]；每秒击中伤害 = 每次击中伤害 × 每秒频率；未选择技能或召唤物模式显示 --。" + officialErrorSuffix,
+            unusableByWeapon ? weaponRequirement!.FormulaHint : "未选择技能或召唤物模式。" + officialErrorSuffix, Array.Empty<StatAffixContribution>());
 
         // 2) 攻击 / 法术 · 护甲穿透 = 怪物护甲减伤穿透合计
         target[CalcAffixStatRow.ArmorPenetration] = MenuRow(
@@ -1442,15 +1444,15 @@ public static class CalculatorComputation
             CalcAffixStatRow.MultistrikeDamage, "连续攻击增伤",
             msAvailable ? MenuSigned(msDamagePct) + "%" : "--", msDamagePct,
             "平均伤害倍数", msAvailable ? "×" + MenuFmt(multistrike.DamageMultiplier) : "--",
-            "平均每轮攻击次数 × 平均计数伤害倍率 × 连续攻击攻速乘区（默认 +20%）× 英雄特性倍率",
+            "平均每轮攻击次数 × 平均计数伤害倍率（不提供频率倍率）",
             "平均每轮攻击次数", msAvailable ? MenuFmt(multistrike.AverageAttacksPerUse) + " 次" : "--",
             "连续攻击攻速", msAvailable ? MenuSigned(multistrike.AttackSpeedPercent) + "%" : "--",
             "连续攻击增伤", "行值 =（平均伤害倍数 − 1）× 100%",
-            "公式：连续攻击增伤 =（连续攻击综合倍率 − 1）× 100%；综合倍率 = 平均每轮攻击次数 × 平均计数伤害倍率 ×（1 + 连续攻击攻速%）× 英雄特性倍率，已乘入核心每秒击中伤害。",
+            "公式：连续攻击增伤 =（连续攻击综合倍率 − 1）× 100%；综合倍率 = 平均每轮攻击次数 × 平均计数伤害倍率，已乘入核心每次击中伤害；连续攻击默认 +20% 攻击速度为普通提高，计入「每秒攻击速度」行，不再作为独立频率乘区。",
             msEmpty, msContribs,
             percentTotal: msAvailable ? multistrike.DamageMultiplier : 1, extraFactor: msAvailable ? multistrike.DamageMultiplier : 1,
             flatTotal: msAvailable ? 1 : 0,
-            flatSub: "见「连续攻击几率」", percentSub: "连续攻击时默认 +20% 攻击速度");
+            flatSub: "见「连续攻击几率」", percentSub: "连续攻击时默认 +20% 攻击速度（普通提高，计入「攻击速度加成」）");
 
         // 7) 冰结&麻痹 · 每层麻痹额外增伤 = 5% × 实际麻痹效果（100% + 麻痹效果净增益%）
         double paraEffectPercent = 100 + (stats.TryGetValue(CalcAffixStatRow.ParalysisEffect, out StatAffixResult? paraRow) ? paraRow.ResultValue : 0);

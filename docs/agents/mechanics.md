@@ -1472,3 +1472,4 @@
 - **熔火贯注火焰持续秒伤**（仅限 `Flame_Focus` / `Precise_Flame_Focus`，含火石派生）：`492 × 每秒触发次数 × (1 + 额外贯注几率) × 技能效果持续时间系数`。因「贯注」菜单「每秒触发次数」行 `TriggersPerSecond` 已等于 `基本触发次数 × (1 + 额外贯注几率 ÷ 100)`，实际实现取 `492 × TriggersPerSecond × (1 + 「技能效果持续时间」行净增益% ÷ 100)`，额外贯注几率不重复乘算。该数值直接并入主秒伤与「持续伤害秒伤」（`CalcAffixStatRow.ContinuousDps` / `DotCalculationResult.ContinuousDps`），不新增行位；明细公式与 tooltip 注明熔火贯注专属来源。
 - **独辟蹊径魔力保留叠乘**：核心天赋「独辟蹊径」（巫妖 `Lich` · `c-24-2`，特征行「辅助技能魔力倍率固定为 95%」）生效时，每条带魔力保留的被动技能在补偿后保留比例基础上，按该行有效辅助条数 `n = effectiveSupports.Count` 乘 `0.95^n`（含词缀授予辅助，同名取等级高者；轮换辅助按一条计）。贡献明细记录「独辟蹊径魔力保留倍率」。
 - **被动栏贯注技能辅助候选**：贯注被动（`TalentUnlockRules.IsFocusSkill`）在 `SkillSupportRules.CanSupport` 匹配 `SupportNeeds` / `SupportExcludes` 时，按其已带「法术」(6001100) 或「攻击」(6001090) 数值标签补齐主动技能通用标签 `6000200`（主动）与 `6001060`（击中/伤害），从而可选过载、附加火焰伤害、元素冲击、连续攻击、附加物理伤害等法术/攻击通用辅助；专属辅助绑定目标与第 3 / 第 5 辅助槽限制保持原样。技能页选辅助候选与 `SkillLoadout.SetSupport` 同步放行。
+

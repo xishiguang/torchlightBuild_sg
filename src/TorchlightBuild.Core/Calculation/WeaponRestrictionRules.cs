@@ -18,7 +18,9 @@ public sealed record SkillWeaponRequirementResult(
     string OffhandWeaponType,
     bool RequiresDualWield,
     string Reason,
-    string FormulaHint)
+    string FormulaHint,
+    bool IsOfficialError = false,
+    string OfficialErrorNote = "")
 {
     /// <summary>无武器要求或当前装备满足要求。</summary>
     public static SkillWeaponRequirementResult Unrestricted { get; } = new(
@@ -42,7 +44,9 @@ public sealed record SkillWeaponRequirementResult(
 ///   <item>「限定双持 …」：必须同时装备主手与副手两把单手武器，且两把都属于允许类型。</item>
 ///   <item>非双持限制：若双持，主手与副手两把武器都必须属于允许类型；单持 / 双手武器时该武器必须属于允许类型；未装备武器时仅允许集合含「空手」才可用。</item>
 ///   <item>泛称展开：「剑」= 单手剑 + 双手剑，「斧」= 单手斧 + 双手斧，「锤」= 单手锤 + 双手锤，
-///   「枪」= 火枪，「炮」= 火炮，「长杖」= 武杖 + 锡杖，「远程武器」= 弓 + 弩 + 火枪 + 火炮 + 手枪；其余按装备类型精确匹配。</item>
+///   「枪」= 手枪 + 火枪，「炮」= 火炮，「远程武器」= 弓 + 弩 + 火枪 + 火炮 + 手枪；其余按装备类型精确匹配。</item>
+///   <item>法术技能永远没有武器类别限制（用户口径 2027-01-02）：若带「法术」标签的技能再次出现
+///   <see cref="Skill.WeaponRestriction"/>，直接判定为官方失误并忽略该限制，不归零伤害。</item>
 /// </list>
 /// </summary>
 public static class WeaponRestrictionRules
@@ -91,8 +95,25 @@ public static class WeaponRestrictionRules
     public static SkillWeaponRequirementResult Evaluate(
         string? restriction,
         AttackWeaponSnapshot? main,
-        AttackWeaponSnapshot? offhand)
+        AttackWeaponSnapshot? offhand,
+        bool isSpellSkill = false)
     {
+        // 法术技能永远没有武器类别限制：若数据再次出现武器要求，直接判定为官方失误并忽略（不归零伤害）。
+        if (isSpellSkill && !string.IsNullOrWhiteSpace(restriction))
+        {
+            string note = $"官方失误：技能含「法术」标签，不应存在武器类别限制（原限制「{restriction.Trim()}」已忽略）。";
+            return new SkillWeaponRequirementResult(
+                true,
+                string.Empty,
+                main?.WeaponType ?? string.Empty,
+                offhand?.WeaponType ?? string.Empty,
+                false,
+                string.Empty,
+                note,
+                IsOfficialError: true,
+                OfficialErrorNote: note);
+        }
+
         // 武器类型未知（旧调用方构造的快照未填 WeaponType，或单元测试的简化快照）时不做限制判定，保持兼容。
         if (string.IsNullOrWhiteSpace(restriction)
             || (main is not null && string.IsNullOrWhiteSpace(main.WeaponType))
@@ -169,10 +190,8 @@ public static class WeaponRestrictionRules
         "剑" => new[] { "单手剑", "双手剑" },
         "斧" => new[] { "单手斧", "双手斧" },
         "锤" => new[] { "单手锤", "双手锤" },
-        "枪" => new[] { "火枪" },
+        "枪" => new[] { "手枪", "火枪" },
         "炮" => new[] { "火炮" },
-        "长杖" => new[] { "武杖", "锡杖" },
-        "杖" => new[] { "法杖", "灵杖", "魔杖", "手杖", "武杖", "锡杖" },
         _ => new[] { token },
     };
 

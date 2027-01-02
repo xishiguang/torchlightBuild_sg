@@ -1005,7 +1005,7 @@
                                 </StackPanel>
                                 <TextBox x:Name="PrismQueryBox" Grid.Row="1"
                                          Style="{StaticResource InputBoxStyle}"
-                                         Height="30" Margin="0,0,0,8"
+                                         Height="30" Padding="10,0" Margin="0,0,0,8"
                                          ToolTip="搜索棱镜：名称 / 简称 / 效果 / 核心"
                                          TextChanged="OnPrismQueryTextChanged" />
                                 <Grid Grid.Row="2">

@@ -39,7 +39,6 @@ public static class AffixTags
 
     public const string Dagger = "匕首";
     public const string Staff = "法杖";
-    public const string LongStaff = "长杖";
     public const string OneHandSword = "单手剑";
     public const string OneHandAxe = "单手斧";
     public const string OneHandMace = "单手锤";
@@ -69,7 +68,7 @@ public static class AffixTags
         Register(AffixTagGroup.Source, Reminiscence, Equipment, Talent, Divinity, Destiny, Pet);
         Register(
             AffixTagGroup.EquipmentSlot,
-            Dagger, Staff, LongStaff, OneHandSword, OneHandAxe, OneHandMace, TwoHandSword, TwoHandAxe, TwoHandMace, Bow, Shield);
+            Dagger, Staff, OneHandSword, OneHandAxe, OneHandMace, TwoHandSword, TwoHandAxe, TwoHandMace, Bow, Shield);
         Register(AffixTagGroup.MemoryKind, MemoryOrigin, MemoryDiscipline, MemoryProgress);
         Register(AffixTagGroup.MemorySlot, MemoryBaseAffix, MemoryInherentAffix, MemoryRandomAffix);
     }

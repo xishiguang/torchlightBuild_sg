@@ -415,6 +415,9 @@ public sealed class Skill
     /// <summary>是否带有某个标签（精确匹配，区分大小写）。</summary>
     public bool HasTag(string tag) => tag is not null && Tags.Contains(tag, StringComparer.Ordinal);
 
+    /// <summary>是否带「法术」标签；法术技能永远没有武器类别限制（再次出现判定为官方失误）。</summary>
+    public bool IsSpellSkill => HasTag("法术");
+
     private static IReadOnlyList<IReadOnlyList<int>> CopyTagGroups(IReadOnlyList<IReadOnlyList<int>>? groups)
     {
         if (groups is null || groups.Count == 0)

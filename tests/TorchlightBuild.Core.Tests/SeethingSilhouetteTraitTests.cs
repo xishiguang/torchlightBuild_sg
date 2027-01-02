@@ -164,6 +164,10 @@ public class SeethingSilhouetteTraitTests
         Assert.True(seething.PlayerDps > seething.SpiritDps);
         Assert.Equal(100, seething.SpiritUptimePercent, 6);
         Assert.Equal(0.7 * seething.BodyAttackSpeed, seething.SpiritAttackSpeed, 6);
+        // 计算页「愠怒之灵攻速」行必须有实际数值，不能停留在 "--"
+        Assert.True(result.StatResults.TryGetValue(CalcAffixStatRow.SeethingSpiritAttackSpeed, out StatAffixResult? spiritSpeedRow));
+        Assert.Equal(seething.SpiritAttackSpeed, spiritSpeedRow.ResultValue, 6);
+        Assert.Contains(spiritSpeedRow.Contributions, c => c.CustomLabel == "灵体攻速");
     }
 
     [Fact]
