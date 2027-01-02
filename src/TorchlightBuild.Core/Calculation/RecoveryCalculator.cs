@@ -232,7 +232,7 @@ public static class RecoveryCalculator
             PercentTotalText: Num(lifeRegainPerSecond),
             ResultLabel: "每秒生命回复",
             ResultSubText: $"含灵药技能每秒生命回复 {Num(collect.ElixirLifePerSecond)}/秒",
-            FormulaHint: "公式：每秒生命回复 = 所有每秒自然回复 + 所有每秒自然回复百分比 × 生命最大值 + (生命返还(封顶 30%) × 生命最大值 × 80% × 1 ÷ 生命返还间隔) + 灵药技能每秒生命回复。返还基础 0%、基础间隔 0.5 秒；已损失生命统一按最大生命的 80% 估算；「生命自然回复速度」按当前口径未乘入。",
+            FormulaHint: "公式：每秒生命回复 = 所有每秒自然回复 + 所有每秒自然回复百分比 × 生命最大值 + (生命返还(封顶 30%) × 生命最大值 × 80% × 1 ÷ 生命返还间隔) + 灵药技能每秒生命回复。返还基础 0%、基础间隔 0.5 秒；「额外 -N% 生命/返还间隔」多条之间按叠乘结算（间隔 = 0.5 × Π(1 + 额外% ÷ 100)），等效百分比按 (乘区 − 1) × 100% 展示，不与普通百分点相加；已损失生命统一按最大生命的 80% 估算；「生命自然回复速度」按当前口径未乘入。",
             EmptyHint: "当前词缀列表中暂无每秒自然回复生命、生命返还或灵药技能生命回复（基础生命自然回复为 0，返还基础 0%）。",
             Contributions: collect.LifeContributions);
 
@@ -310,7 +310,7 @@ public static class RecoveryCalculator
             PercentTotalText: Num(shieldRegainPerSecond + movingShieldPerSecond),
             ResultLabel: "每秒护盾回复",
             ResultSubText: "20% 基础护盾充能 × (1 + 护盾充能速度) + 护盾返还折算 + 移动时每秒回复护盾；最大护盾为 0 时无法充能",
-            FormulaHint: "公式：每秒护盾回复 = 20% 基础护盾充能 × (1 + 护盾充能速度) + (护盾返还(封顶 30%) × 护盾最大值 × 80% × 1 ÷ 护盾返还间隔) + 移动时每秒回复护盾%（勾选「正在移动」时按最大护盾折算）。「额外 +N% 护盾充能速度」独立相乘，「额外 -N% 护盾充能间隔」按间隔缩短比例提高每秒充能；返还基础 0%、基础间隔 0.5 秒，已损失护盾按最大护盾的 80% 估算。",
+            FormulaHint: "公式：每秒护盾回复 = 20% 基础护盾充能 × (1 + 护盾充能速度) + (护盾返还(封顶 30%) × 护盾最大值 × 80% × 1 ÷ 护盾返还间隔) + 移动时每秒回复护盾%（勾选「正在移动」时按最大护盾折算）。「额外 +N% 护盾充能速度」独立相乘，「额外 -N% 护盾充能间隔」按间隔缩短比例提高每秒充能；「额外 -N% 护盾/返还间隔」多条之间按叠乘结算（间隔 = 0.5 × Π(1 + 额外% ÷ 100)），等效百分比按 (乘区 − 1) × 100% 展示；返还基础 0%、基础间隔 0.5 秒，已损失护盾按最大护盾的 80% 估算。",
             EmptyHint: "当前最大护盾为 0 且无护盾充能速度 / 护盾返还词缀；最大护盾为 0 时无法获得护盾充能。",
             Contributions: collect.ShieldContributions);
 
@@ -699,6 +699,8 @@ public static class RecoveryCalculator
                 continue;
             }
 
+            // 「额外 -N% 生命/护盾返还间隔」多条之间按叠乘结算（LifeRegainIntervalFactor *= factor），
+            // 明细贡献须标为 Extra，否则同类合并会按百分点相加显示错误的合计（如 -16% 与 -50% 显示 -66%，实际叠乘等效 -58%）。
             double factor = Math.Max(0.05, 1.0 + value / 100.0);
             string scope = m.Groups["scope"].Value;
             bool affectsLife = scope is "返还间隔" or "生命返还间隔";
@@ -706,20 +708,20 @@ public static class RecoveryCalculator
             if (affectsLife)
             {
                 collect.LifeRegainIntervalFactor *= factor;
-                collect.LifeContributions.Add(Make(item, StatAffixContributionKind.Percent, value, "生命返还间隔"));
+                collect.LifeContributions.Add(Make(item, StatAffixContributionKind.Extra, value, "生命返还间隔"));
             }
 
             if (affectsShield)
             {
                 collect.ShieldRegainIntervalFactor *= factor;
-                collect.ShieldContributions.Add(Make(item, StatAffixContributionKind.Percent, value, "护盾返还间隔"));
+                collect.ShieldContributions.Add(Make(item, StatAffixContributionKind.Extra, value, "护盾返还间隔"));
             }
 
             // 「先古憎恶」：对护盾返还间隔的额外加成同步作用于生命返还间隔（上限 -65%）
             if (ancientHatred && scope == "护盾返还间隔")
             {
                 collect.LifeRegainIntervalFactor *= factor;
-                collect.LifeContributions.Add(Make(item, StatAffixContributionKind.Percent, value, "先古憎恶·生命返还间隔"));
+                collect.LifeContributions.Add(Make(item, StatAffixContributionKind.Extra, value, "先古憎恶·生命返还间隔"));
             }
         }
     }

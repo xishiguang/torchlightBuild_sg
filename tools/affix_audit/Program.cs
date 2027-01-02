@@ -368,6 +368,12 @@ var configLayerStateSpecialIds = new Dictionary<string, string>(StringComparer.O
     ["legendary.supreme-throne.51340841"] = "special-config-layer-state",
     ["legendary.circular-clearing.52230251"] = "special-config-layer-state",
 };
+// 「英雄的多谋」在 App 层由 SpecialSkillDatabase.ForHero(heroId, SelectedRevivalAffixId) 把爆裂替换为爆裂术，
+// 不走 Core 词缀文本解析；审计按特殊实现登记（对应 AngerTraitTests 已固化）。
+var revivalAppSwitchSpecialIds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+{
+    ["memory_revival.500200100"] = "special-revival-burst-spell",
+};
 
 string[] baselines = contexts.Select(c =>
 {
@@ -406,6 +412,81 @@ Parallel.For(0, catalog.Count, new ParallelOptions { MaxDegreeOfParallelism = En
     if (configLayerStateSpecialIds.TryGetValue(e.Id, out string? layerVia))
     {
         results[i] = new EntryResult(i, e.Id, e.Name, e.Library, e.Category, e.TierText, e.EffectText, e.IsExtra, e.Tags, true, layerVia, true);
+        return;
+    }
+    if (revivalAppSwitchSpecialIds.TryGetValue(e.Id, out string? revivalVia))
+    {
+        results[i] = new EntryResult(i, e.Id, e.Name, e.Library, e.Category, e.TierText, e.EffectText, e.IsExtra, e.Tags, true, revivalVia, true);
+        return;
+    }
+    // 追忆复苏词缀不是把文本放进 BuildAffixList 生效，而是装配到英雄追忆后由 HeroTraitSnapshot.SelectedRevivalAffixId
+    // 触发 MemoryRevivalCalculator / 英雄特性 / 特殊技能模块。因此按「装配该复苏词条 vs 不装配」比较计算输出。
+    if (e.Library == AffixCatalogBuilder.MemoryRevivalLibraryLabel
+        && e.Id.StartsWith("memory_revival.", StringComparison.Ordinal))
+    {
+        string revivalId = e.Id["memory_revival.".Length..];
+        MemoryRevivalAffixDefinition? revivalDef = MemoryRevivalDatabase.Default.Find(revivalId);
+        if (revivalDef is null)
+        {
+            results[i] = new EntryResult(i, e.Id, e.Name, e.Library, e.Category, e.TierText, e.EffectText, e.IsExtra, e.Tags, false, "", false);
+            return;
+        }
+
+        bool participated = false;
+        string via = string.Empty;
+        foreach (Ctx ctx in contexts)
+        {
+            if (ctx.Hero is null)
+            {
+                continue;
+            }
+
+            HeroTraitSnapshot hero = ctx.Hero;
+            if (!MemoryRevivalRules.IsUsableBy(revivalDef, hero.HeroName, hero.TraitName))
+            {
+                continue;
+            }
+
+            var extraLines = (ctx.ExtraLines ?? Array.Empty<string>())
+                .Select(t => new BuildAffixLine("词条", "", "固定测试", t, IsEmpty: false))
+                .ToArray();
+            var g0 = new BuildAffixGroup(ctx.SourceTab, ctx.Badge, ctx.ItemTitle, "", "#FFFFFF", extraLines);
+            var groups = new List<BuildAffixGroup>();
+            if (ctx.ExtraGroups is { Count: > 0 }) groups.AddRange(ctx.ExtraGroups);
+            groups.Add(g0);
+            var list = new BuildAffixList(groups, new[] { new BuildAffixTab(ctx.SourceTab, groups) },
+                groups.Count, extraLines.Length, 0);
+
+            Ctx without = ctx with { Hero = hero with { SelectedRevivalAffixId = string.Empty } };
+            Ctx with = ctx with { Hero = hero with { SelectedRevivalAffixId = revivalId } };
+            if (without.Compute(list) != with.Compute(list))
+            {
+                participated = true;
+                via = ctx.Name + " · 追忆复苏装配";
+                break;
+            }
+        }
+
+        // 部分复苏词缀需要特定条件开关（冰结 / 创伤 / 生命护盾 ≥50% / 最近释放核心技能 / 周围敌人数 / 腐蚀加成）才折算虚拟词缀，
+        // 126 组通用上下文未必同时满足；以 MemoryRevivalCalculator 的权威覆盖分类兜底判定。
+        if (!participated)
+        {
+            MemoryRevivalEffects effects = MemoryRevivalCalculator.Evaluate(revivalDef, new MemoryRevivalContext(
+                Intelligence: 1000,
+                NearbyEnemyCount: 5,
+                IsMonsterFrostbitten: true,
+                IsMonsterTrauma: true,
+                IsLifeOrShieldAtLeastHalf: true,
+                RecentCoreSkillCast: true));
+            if (effects.Coverage != MemoryRevivalCoverage.MechanismOnly)
+            {
+                participated = true;
+                via = "MemoryRevivalCalculator · " + effects.Coverage;
+            }
+        }
+
+        results[i] = new EntryResult(i, e.Id, e.Name, e.Library, e.Category, e.TierText, e.EffectText, e.IsExtra, e.Tags,
+            participated, via, false);
         return;
     }
     var lines = e.EffectText.Split('\n', StringSplitOptions.RemoveEmptyEntries)

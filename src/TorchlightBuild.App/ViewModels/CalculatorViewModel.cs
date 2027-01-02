@@ -4354,8 +4354,22 @@ public sealed class DetailContributionGroupViewModel : ObservableObject
             if (items.All(i => i.IsMultiplicativeValue) && items.All(i => i.NumericTotalValue > -100))
             {
                 double factor = items.Aggregate(1.0, (acc, i) => acc * (1.0 + i.NumericTotalValue / 100.0));
-                SummaryValueText = "×" + factor.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
-                SummaryHint = "合并额外乘区参考积（各元素按实际适用乘区结算；点击展开查看来源）";
+                string factorText = "×" + factor.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+                if (items.All(i => i.ValueUnit == "%"))
+                {
+                    // 额外加成按叠乘合并：显示等效百分比（如 -16% 与 -50% → 0.84 × 0.5 = ×0.42 → -58%），不再加算成 -66%。
+                    double equivalentPercent = (factor - 1.0) * 100.0;
+                    SummaryValueText = (equivalentPercent > 0 ? "+" : string.Empty)
+                        + equivalentPercent.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "%";
+                    string factors = string.Join(" × ", items.Select(i =>
+                        (1.0 + i.NumericTotalValue / 100.0).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)));
+                    SummaryHint = $"额外加成叠乘合并：{factors} = {factorText}，等效 {SummaryValueText}（点击展开查看每条来源）";
+                }
+                else
+                {
+                    SummaryValueText = factorText;
+                    SummaryHint = "合并额外乘区参考积（各元素按实际适用乘区结算；点击展开查看来源）";
+                }
             }
             else
             {
