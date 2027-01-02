@@ -4065,20 +4065,6 @@ public static class AffixStatCalculator
             }
         }
 
-        // 「额外 +X% 法术伤害」类特性贡献只在法术技能上作为额外乘区（如创想鬼才基础）。
-        if (traitEffects is not null && !isAttack && traitEffects.SpellDamageExtra.Count > 0)
-        {
-            foreach (StatAffixContribution c in traitEffects.SpellDamageExtra)
-            {
-                for (int e = 0; e < BasicFlatElements.Count; e++)
-                {
-                    perElement[e].Add(c);
-                }
-
-                all.Add(c);
-            }
-        }
-
         // 「淘汰」词条理论收益（100 / (100 − N) − 1）：通用额外增伤，作用于全部 5 个元素
         foreach (StatAffixContribution c in EliminationCalculator.CollectContributions(segments))
         {
