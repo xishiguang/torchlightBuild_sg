@@ -221,6 +221,23 @@ public static class BuildDataTransfer
             }
         }
 
+        // ---------- 枪1 特性特殊弹药辅助槽（弹药专家 2 普通槽 + 有备无患 1 专属可选槽） ----------
+        for (int slot = 0; slot < RangerSpecialAmmoSupportRules.TotalSlotCount; slot++)
+        {
+            string? supportId = state.Skills.GetRangerAmmoSupport(slot);
+            snapshot.Skills.RangerAmmoSupports.Add(supportId is null
+                ? null
+                : new SkillSupportSnapshot
+                {
+                    SkillId = supportId,
+                    Level = state.Skills.GetRangerAmmoSupportLevel(slot),
+                    Tier = state.Skills.GetRangerAmmoSupportTier(slot),
+                    Rolls = state.Skills.GetRangerAmmoSupportRolls(slot) is { Count: > 0 } rolls
+                        ? rolls.ToList()
+                        : null,
+                });
+        }
+
         // ---------- 天赋（4 槽天赋板 + 节点加点 + 核心天赋） ----------
         for (int slot = 1; slot <= TalentRules.SlotCount; slot++)
         {
@@ -382,6 +399,7 @@ public static class BuildDataTransfer
         snapshot.Equipment.Library ??= new List<EquipmentItemSnapshot>();
         snapshot.Equipment.Equipped ??= new List<string?>();
         snapshot.Skills.Rows ??= new List<SkillRowSnapshot>();
+        snapshot.Skills.RangerAmmoSupports ??= new List<SkillSupportSnapshot?>();
         snapshot.Talents.Slots ??= new List<TalentSlotSnapshot>();
 
         return snapshot;
@@ -424,6 +442,8 @@ public static class BuildDataTransfer
                 state.Skills.SetSkill(isPassive, row, null);
             }
         }
+
+        state.Skills.ClearRangerAmmoSupports();
 
         state.Talents.ResetAll();
         bool prismChanged = state.Prisms.Uninstall(false);
@@ -612,6 +632,39 @@ public static class BuildDataTransfer
                         state.Skills.SetSupportRolls(isPassive, row, s, rolls);
                     }
                 }
+            }
+        }
+
+        // 枪1 特殊弹药辅助槽：槽位不符 / 非投射物辅助 / 重复时跳过并记录警告
+        for (int slot = 0; slot < RangerSpecialAmmoSupportRules.TotalSlotCount; slot++)
+        {
+            SkillSupportSnapshot? supportDto = slot < snapshot.Skills.RangerAmmoSupports.Count
+                ? snapshot.Skills.RangerAmmoSupports[slot]
+                : null;
+            if (supportDto?.SkillId is not { Length: > 0 } supportId)
+            {
+                continue;
+            }
+
+            Skill? supportSkill = skillsDb.Find(supportId);
+            if (supportSkill is null || !RangerSpecialAmmoSupportRules.IsEligible(slot, supportSkill, skillDb))
+            {
+                warnings.Add($"{RangerSpecialAmmoSupportRules.SlotTitle(slot)} 的辅助技能「{supportSkill?.Name ?? supportId}」不可用，已跳过。");
+                continue;
+            }
+
+            if (state.Skills.IsRangerAmmoSupportUsed(slot, supportSkill.Id))
+            {
+                warnings.Add($"{RangerSpecialAmmoSupportRules.SlotTitle(slot)} 重复辅助技能「{supportSkill.Name}」已跳过。");
+                continue;
+            }
+
+            state.Skills.SetRangerAmmoSupport(slot, supportSkill.Id);
+            state.Skills.SetRangerAmmoSupportLevel(slot, Math.Clamp(supportDto.Level, 1, supportSkill.MaxLevel));
+            state.Skills.SetRangerAmmoSupportTier(slot, supportDto.Tier);
+            if (supportDto.Rolls is { Count: > 0 } rolls)
+            {
+                state.Skills.SetRangerAmmoSupportRolls(slot, rolls);
             }
         }
 
@@ -1731,6 +1784,9 @@ public sealed class EquipmentChoiceSnapshot
 public sealed class SkillSnapshot
 {
     public List<SkillRowSnapshot> Rows { get; set; } = new();
+
+    /// <summary>枪1 特性特殊弹药辅助槽（0~1 为弹药专家普通辅助槽，2 为有备无患可装投射物专属华贵/崇高槽）。</summary>
+    public List<SkillSupportSnapshot?> RangerAmmoSupports { get; set; } = new();
 }
 
 public sealed class SkillRowSnapshot

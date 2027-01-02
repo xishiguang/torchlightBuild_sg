@@ -46,6 +46,11 @@ public sealed class SkillLoadout
     private readonly int[,] _passiveSupportTiers = new int[PassiveRowCount, SupportSlotCount];
     private readonly double[]?[,] _activeSupportRolls = new double[]?[ActiveRowCount, SupportSlotCount];
     private readonly double[]?[,] _passiveSupportRolls = new double[]?[PassiveRowCount, SupportSlotCount];
+    // 枪1（荣光游侠）英雄特性提供的特殊弹药辅助槽（600011 两普通辅助 + 600032 一可装投射物专属华贵/崇高）
+    private readonly string?[] _rangerAmmoSupports = new string?[RangerSpecialAmmoSupportRules.TotalSlotCount];
+    private readonly int[] _rangerAmmoSupportLevels = new int[RangerSpecialAmmoSupportRules.TotalSlotCount];
+    private readonly int[] _rangerAmmoSupportTiers = new int[RangerSpecialAmmoSupportRules.TotalSlotCount];
+    private readonly double[]?[] _rangerAmmoSupportRolls = new double[]?[RangerSpecialAmmoSupportRules.TotalSlotCount];
     private string? _firstActiveDefaultSkillId;
 
     public SkillLoadout(SkillDatabase? database = null)
@@ -67,6 +72,11 @@ public sealed class SkillLoadout
             {
                 _passiveSupportLevels[row, slot] = DefaultSkillLevel;
             }
+        }
+
+        for (int slot = 0; slot < RangerSpecialAmmoSupportRules.TotalSlotCount; slot++)
+        {
+            _rangerAmmoSupportLevels[slot] = DefaultSkillLevel;
         }
     }
 
@@ -507,6 +517,149 @@ public sealed class SkillLoadout
             }
 
             return total;
+        }
+    }
+
+    // ==================== 枪1 特性特殊弹药辅助槽 ====================
+
+    /// <summary>枪1 特殊弹药槽 <paramref name="slot"/> 的辅助技能 id（0 ~ 2）；未选择时为 null。</summary>
+    public string? GetRangerAmmoSupport(int slot)
+    {
+        ValidateRangerAmmoSlot(slot);
+        return _rangerAmmoSupports[slot];
+    }
+
+    /// <summary>
+    /// 设置枪1 特殊弹药槽的辅助技能（传 null 清空）。只接受可辅助某一个投射物技能的辅助；
+    /// 前 2 槽（弹药专家）仅限普通辅助，第 3 槽（有备无患）还可放投射物专属华贵 / 崇高辅助；
+    /// 3 个特殊弹药槽之间不可重复选择同一辅助。
+    /// </summary>
+    public void SetRangerAmmoSupport(int slot, string? skillId)
+    {
+        ValidateRangerAmmoSlot(slot);
+        Skill? assignedSkill = null;
+        if (skillId is not null)
+        {
+            Skill skill = _database.Find(skillId)
+                ?? throw new ArgumentException($"技能库中不存在技能：{skillId}", nameof(skillId));
+            if (!RangerSpecialAmmoSupportRules.IsEligible(slot, skill, _database))
+            {
+                throw new ArgumentException(
+                    $"辅助技能「{skill.Name}」不能装配在{RangerSpecialAmmoSupportRules.SlotTitle(slot)}：该槽位只能放"
+                    + (RangerSpecialAmmoSupportRules.KindOf(slot) == RangerSpecialAmmoSlotKind.NormalOnly ? "普通辅助，" : "普通辅助或投射物专属华贵 / 崇高辅助，")
+                    + "且须能辅助某一个投射物技能。",
+                    nameof(skillId));
+            }
+
+            for (int other = 0; other < RangerSpecialAmmoSupportRules.TotalSlotCount; other++)
+            {
+                if (other != slot && string.Equals(_rangerAmmoSupports[other], skillId, StringComparison.Ordinal))
+                {
+                    throw new ArgumentException(
+                        $"特殊弹药槽中不能重复使用相同的辅助技能：「{skill.Name}」已在{RangerSpecialAmmoSupportRules.SlotTitle(other)}。",
+                        nameof(skillId));
+                }
+            }
+
+            assignedSkill = skill;
+        }
+
+        _rangerAmmoSupports[slot] = skillId;
+        _rangerAmmoSupportLevels[slot] = DefaultLevelFor(assignedSkill);
+        _rangerAmmoSupportTiers[slot] = DefaultSupportTier;
+        _rangerAmmoSupportRolls[slot] = null;
+    }
+
+    /// <summary>枪1 特殊弹药槽当前辅助等级（未选择时为默认 20 级）。</summary>
+    public int GetRangerAmmoSupportLevel(int slot)
+    {
+        ValidateRangerAmmoSlot(slot);
+        return _rangerAmmoSupportLevels[slot];
+    }
+
+    /// <summary>设置枪1 特殊弹药槽辅助等级：夹到 1 ~ 该辅助 MaxLevel。</summary>
+    public void SetRangerAmmoSupportLevel(int slot, int level)
+    {
+        string skillId = GetRangerAmmoSupport(slot)
+            ?? throw new InvalidOperationException("该特殊弹药槽尚未选择技能，不能设置技能等级。");
+        Skill skill = _database.Find(skillId)!;
+        _rangerAmmoSupportLevels[slot] = Math.Clamp(level, 1, skill.MaxLevel);
+    }
+
+    /// <summary>枪1 特殊弹药槽当前专属辅助 Tier 档位（0 最好；普通辅助固定 0）。</summary>
+    public int GetRangerAmmoSupportTier(int slot)
+    {
+        ValidateRangerAmmoSlot(slot);
+        return _rangerAmmoSupportTiers[slot];
+    }
+
+    /// <summary>设置枪1 特殊弹药槽专属辅助 Tier 档位。</summary>
+    public void SetRangerAmmoSupportTier(int slot, int tier)
+    {
+        ValidateRangerAmmoSlot(slot);
+        string skillId = GetRangerAmmoSupport(slot)
+            ?? throw new InvalidOperationException("该特殊弹药槽尚未选择技能，不能设置 Tier 档位。");
+        Skill skill = _database.Find(skillId)!;
+        int minTier = skill.HasTierTexts ? skill.TierTexts[0].Tier : 0;
+        int maxTier = skill.HasTierTexts ? skill.MaxTier : 0;
+        _rangerAmmoSupportTiers[slot] = skill.HasTierTexts ? Math.Clamp(tier, minTier, maxTier) : 0;
+        _rangerAmmoSupportRolls[slot] = null;
+    }
+
+    /// <summary>枪1 特殊弹药槽当前 Tier 档位文本各数值区间的 roll 比例（空 = 全部满值）。</summary>
+    public IReadOnlyList<double> GetRangerAmmoSupportRolls(int slot)
+    {
+        ValidateRangerAmmoSlot(slot);
+        double[]? stored = _rangerAmmoSupportRolls[slot];
+        return stored is null ? Array.Empty<double>() : stored;
+    }
+
+    /// <summary>设置枪1 特殊弹药槽 Tier 档位文本各数值区间的 roll 比例。</summary>
+    public void SetRangerAmmoSupportRolls(int slot, IReadOnlyList<double>? ratios)
+    {
+        ValidateRangerAmmoSlot(slot);
+        _ = GetRangerAmmoSupport(slot)
+            ?? throw new InvalidOperationException("该特殊弹药槽尚未选择技能，不能设置 roll 值。");
+        _rangerAmmoSupportRolls[slot] = ratios is { Count: > 0 }
+            ? ratios.Select(r => double.IsNaN(r) ? 1.0 : Math.Clamp(r, 0.0, 1.0)).ToArray()
+            : null;
+    }
+
+    /// <summary>某辅助是否已在其他特殊弹药槽使用（用于选择弹窗标记不可重复）。</summary>
+    public bool IsRangerAmmoSupportUsed(int slot, string? supportId)
+    {
+        ValidateRangerAmmoSlot(slot);
+        if (string.IsNullOrEmpty(supportId))
+        {
+            return false;
+        }
+
+        for (int other = 0; other < RangerSpecialAmmoSupportRules.TotalSlotCount; other++)
+        {
+            if (other != slot && string.Equals(_rangerAmmoSupports[other], supportId, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>清空全部枪1 特殊弹药辅助槽（导入配置时先清空）。</summary>
+    public void ClearRangerAmmoSupports()
+    {
+        for (int slot = 0; slot < RangerSpecialAmmoSupportRules.TotalSlotCount; slot++)
+        {
+            SetRangerAmmoSupport(slot, null);
+        }
+    }
+
+    private static void ValidateRangerAmmoSlot(int slot)
+    {
+        if (slot < 0 || slot >= RangerSpecialAmmoSupportRules.TotalSlotCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(slot), slot,
+                $"枪1 特殊弹药槽序号应在 0 ~ {RangerSpecialAmmoSupportRules.TotalSlotCount - 1} 之间。");
         }
     }
 

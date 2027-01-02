@@ -761,3 +761,11 @@ dotnet run --project src/TorchlightBuild.App
 - **核心本体秒伤口径**：英雄独立算法启用时，核心原「基础每秒击中伤害」改名为「本体基础秒伤」，Tooltip 明确是未计入英雄特性专属倍率的本体基础 DPS（怒影右栏「怒影·玩家秒伤 = 本体基础秒伤 × 盛怒玩家增伤」「愠怒之灵秒伤 = 本体基础秒伤 × 灵体来源增伤 × 攻速系数 × 覆盖率」）。
 - **愠怒之灵攻速行**：`SeethingSpiritCalculator.BuildRows` 补齐 `CalcAffixStatRow.SeethingSpiritAttackSpeed`（此前该行只在 `_seethingStats` 声明、从未填充，导致显示 `--`），使用已计算的 `SpiritAttackSpeed` 与 `speedContribs`，技能不可由灵体使用时显示 `--`。
 - **测试与验证**：`MultistrikeTests` 更新综合倍率断言并新增 `ContinuousAttackSpeed_IsInjectedAsNormalIncAttackSpeed_NotFrequencyMultiplier`；`SeethingSilhouetteTraitTests` 追加灵体攻速行断言；Release 编译 0 警告 0 错误，全量 **1854 项**测试通过。
+
+## 75. 2027-01-02 枪1 特殊弹药辅助槽（配置位置：计算页「英雄特性配置」）
+
+- **用户口径**：「实现枪1特性的特殊辅助技能槽，一种只能放普通辅助，另一种还可以放投射物技能的崇高/华贵辅助（都只能放可以辅助某一个投射物技能的辅助）。点击对应的特性时显示插槽，像技能页一样可以选择辅助技能，只是可选择的技能库不同」；纠偏「配置位置放到英雄特性配置界面中，不用放在英雄特性界面」。
+- **Core 规则**：新增 `RangerSpecialAmmoSupportRules`（`HeroId = Ranger_of_Glory`；600011「弹药专家」2 个仅普通辅助槽、600032「有备无患」1 个允许投射物专属华贵 / 崇高辅助槽；两类槽均要求辅助能辅助库内至少一个带「投射物」标签的主动技能，`SkillSupportRules.CanSupport` 判定；`CandidatesFor` 生成专属候选库）。`SkillLoadout` 新增 3 槽存储与 `Get/SetRangerAmmoSupport`、等级 / Tier / roll、跨槽去重与清空校验；`BuildDataTransfer.SkillLoadoutSnapshot.RangerAmmoSupports` 支持 BD 存档往返（非法槽位 / 重复 / 不符跳过并警告）。
+- **UI**：`Themes/SupportPickerStyles.xaml` 提取技能页共享弹窗样式到全局资源字典（`App.xaml` 合并，`SkillView.xaml` 去重）；`CalculatorView.xaml`「英雄特性配置」卡片内按 600011 / 600032 激活状态分别显示两组槽位行；`RangerAmmoSlotViewModel` 展示当前辅助名称与 `Lv.N` / `Lv.N · T{N}` 徽标；`RangerAmmoSupportPickerViewModel` + `RangerAmmoSupportPickerOverlay.xaml` 复用技能页同款搜索 / 标签 / 卡片 / 清空 / 专属辅助 Lv.1~5 + T 阶 + roll 配置弹窗，候选库改用 `CandidatesFor(slot)`；顶层绑定 `IsOpen` / `HasHintText` 与 VM 一致。
+- **边界**：特殊弹药槽内辅助技能效果按 `docs/agents/core-rules.md` 既有口径沿用现有辅助体系，不在枪1 英雄特性算法中重复展开；本轮只提供配置与存档往返。
+- **测试与验证**：新增 `RangerSpecialAmmoSupportRulesTests` 3 项（候选库过滤、槽位类型限制、去重与等级/Tier/roll 复位）；Release 编译 0 警告 0 错误，全量 **1857 项**测试通过；单文件 exe 已发布并启动客户端。

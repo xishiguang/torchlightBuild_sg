@@ -4,6 +4,7 @@ using TorchlightBuild.Core;
 using TorchlightBuild.Core.Calculation;
 using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Items;
+using TorchlightBuild.Core.Skills;
 
 namespace TorchlightBuild.App.ViewModels;
 
@@ -43,6 +44,14 @@ public sealed class HeroTraitConfigViewModel : ObservableObject, IDisposable
         }
 
         _divineStacksText = _state.DivineGiftConsumedFocusStacks.ToString(CultureInfo.InvariantCulture);
+        RangerAmmoPicker = new RangerAmmoSupportPickerViewModel(_state, OnRangerAmmoSupportChanged);
+        RangerAmmoNormalSlots = Enumerable.Range(0, RangerSpecialAmmoSupportRules.NormalSlotCount)
+            .Select(slot => new RangerAmmoSlotViewModel(_state, slot, RangerAmmoPicker.Open))
+            .ToArray();
+        RangerAmmoSpecialSlots = Enumerable.Range(RangerSpecialAmmoSupportRules.SpecialAllowedSlotIndex,
+                RangerSpecialAmmoSupportRules.SpecialAllowedSlotCount)
+            .Select(slot => new RangerAmmoSlotViewModel(_state, slot, RangerAmmoPicker.Open))
+            .ToArray();
         _state.PropertyChanged += OnStateChanged;
     }
 
@@ -73,8 +82,24 @@ public sealed class HeroTraitConfigViewModel : ObservableObject, IDisposable
     /// <summary>是否显示与海潮同歌的高歌状态变量（依赖基础特性与海潮同歌）。</summary>
     public bool ShowHighSongVariables => HasTraitActive(SelenaTraitCalculator.TideBaseId);
 
+    /// <summary>是否显示枪1 弹药专家的 2 个特殊弹药辅助槽（仅普通辅助，依赖 600011）。</summary>
+    public bool ShowRangerAmmoNormalSlots => HasTraitActive(RangerSpecialAmmoSupportRules.NormalSlotsTraitId);
+
+    /// <summary>是否显示枪1 有备无患的特殊弹药辅助槽（可装投射物专属华贵 / 崇高，依赖 600032）。</summary>
+    public bool ShowRangerAmmoSpecialSlot => HasTraitActive(RangerSpecialAmmoSupportRules.SpecialAllowedTraitId);
+
+    /// <summary>枪1 特殊弹药辅助槽（弹药专家 2 槽）。</summary>
+    public IReadOnlyList<RangerAmmoSlotViewModel> RangerAmmoNormalSlots { get; }
+
+    /// <summary>枪1 特殊弹药辅助槽（有备无患 1 槽）。</summary>
+    public IReadOnlyList<RangerAmmoSlotViewModel> RangerAmmoSpecialSlots { get; }
+
+    /// <summary>特殊弹药辅助选择弹窗（与技能页选择器同款交互，候选库不同）。</summary>
+    public RangerAmmoSupportPickerViewModel RangerAmmoPicker { get; }
+
     /// <summary>当前英雄是否拥有可配置的英雄特性变量（决定计算页「英雄特性配置」卡片是否显示）。</summary>
-    public bool HasHeroVariables => ShowDivineGiftVariables || ShowHeatVariables || ShowDivineRealmVariables || ShowBlasphemerVariables || ShowHighSongVariables;
+    public bool HasHeroVariables => ShowDivineGiftVariables || ShowHeatVariables || ShowDivineRealmVariables
+        || ShowBlasphemerVariables || ShowHighSongVariables || ShowRangerAmmoNormalSlots || ShowRangerAmmoSpecialSlot;
 
     /// <summary>当前英雄没有独立变量时显示提示。</summary>
     public bool ShowNoHeroVariables => !HasHeroVariables;
@@ -296,6 +321,9 @@ public sealed class HeroTraitConfigViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(ShowDivineRealmVariables));
         OnPropertyChanged(nameof(ShowBlasphemerVariables));
         OnPropertyChanged(nameof(ShowHighSongVariables));
+        OnPropertyChanged(nameof(ShowRangerAmmoNormalSlots));
+        OnPropertyChanged(nameof(ShowRangerAmmoSpecialSlot));
+        RefreshRangerAmmoSlots();
         OnPropertyChanged(nameof(HasHeroVariables));
         OnPropertyChanged(nameof(ShowNoHeroVariables));
         OnPropertyChanged(nameof(HeroVariablesTitle));
@@ -331,6 +359,22 @@ public sealed class HeroTraitConfigViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(ManualHeatSummaryText));
             OnPropertyChanged(nameof(DivineGiftSummaryText));
         }
+    }
+
+    private void RefreshRangerAmmoSlots()
+    {
+        foreach (RangerAmmoSlotViewModel slot in RangerAmmoNormalSlots.Concat(RangerAmmoSpecialSlots))
+        {
+            slot.Refresh();
+        }
+
+        OnPropertyChanged(nameof(RangerAmmoPicker.HasPickerSelection));
+    }
+
+    private void OnRangerAmmoSupportChanged()
+    {
+        _state.NotifySkillsChanged();
+        RefreshRangerAmmoSlots();
     }
 
     /// <summary>读取词缀列表计算聚能祝福层数上限（含「公正预言」上限转移修正）；<paramref name="applyToStacks"/> 为 true 时把神赐消耗层数按新上限收敛 / 跟随。</summary>

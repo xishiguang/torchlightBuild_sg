@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:views="clr-namespace:TorchlightBuild.App.Views"
              mc:Ignorable="d"
              d:DesignHeight="900" d:DesignWidth="1180">
 
@@ -506,6 +507,86 @@
                                     <TextBlock Text="高歌状态（不勾选为吟游）" FontSize="14" FontWeight="SemiBold"
                                                Foreground="{StaticResource Brush.TextPrimary}" Margin="8,0,0,0" VerticalAlignment="Center" />
                                 </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 枪1·荣光游侠「弹药专家」：2 个只能放普通辅助的特殊弹药槽位 -->
+                        <Border Background="{StaticResource Brush.PanelInset}" BorderBrush="{StaticResource Brush.Border}"
+                                BorderThickness="1" CornerRadius="5" Padding="11,8" Margin="0,0,0,7"
+                                Visibility="{Binding HeroTraitConfig.ShowRangerAmmoNormalSlots, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel>
+                                <TextBlock Text="特殊弹药辅助槽 · 弹药专家（仅普通辅助）" FontSize="13" FontWeight="SemiBold"
+                                           Foreground="{StaticResource Brush.TextPrimary}" />
+                                <TextBlock Text="仅可放能辅助某一个投射物技能的普通辅助；点击「选择」打开辅助技能列表" FontSize="11"
+                                           Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap" Margin="0,3,0,0" />
+                                <ItemsControl ItemsSource="{Binding HeroTraitConfig.RangerAmmoNormalSlots}" Margin="0,6,0,0">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,0,0,5">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="0" Text="{Binding Title}" FontSize="11.5"
+                                                           Foreground="{StaticResource Brush.TextSecondary}"
+                                                           VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                <TextBlock Grid.Column="1" Text="{Binding SupportName}" FontSize="12" FontWeight="SemiBold"
+                                                           Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center"
+                                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding ToolTipText}" />
+                                                <TextBlock Grid.Column="2" Text="{Binding BadgeText}" FontSize="11"
+                                                           Foreground="{StaticResource Brush.Accent}" VerticalAlignment="Center" Margin="6,0,0,0" />
+                                                <Button Grid.Column="3" Content="选择" Style="{StaticResource PickerClearButtonStyle}"
+                                                        Command="{Binding SelectCommand}" ToolTip="{Binding ToolTipText}" Margin="8,0,0,0" />
+                                                <Button Grid.Column="4" Content="清空" Style="{StaticResource PickerClearButtonStyle}"
+                                                        Command="{Binding ClearCommand}" Margin="5,0,0,0"
+                                                        Visibility="{Binding HasSupport, Converter={StaticResource BoolToVisibility}}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 枪1·荣光游侠「有备无患」：1 个可放投射物专属华贵 / 崇高的特殊弹药槽位 -->
+                        <Border Background="{StaticResource Brush.PanelInset}" BorderBrush="{StaticResource Brush.Border}"
+                                BorderThickness="1" CornerRadius="5" Padding="11,8"
+                                Visibility="{Binding HeroTraitConfig.ShowRangerAmmoSpecialSlot, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel>
+                                <TextBlock Text="特殊弹药辅助槽 · 有备无患（可装投射物专属华贵 / 崇高）" FontSize="13" FontWeight="SemiBold"
+                                           Foreground="{StaticResource Brush.TextPrimary}" />
+                                <TextBlock Text="可放普通辅助或投射物专属华贵 / 崇高辅助；均须能辅助某一个投射物技能" FontSize="11"
+                                           Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap" Margin="0,3,0,0" />
+                                <ItemsControl ItemsSource="{Binding HeroTraitConfig.RangerAmmoSpecialSlots}" Margin="0,6,0,0">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,0,0,5">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="0" Text="{Binding Title}" FontSize="11.5"
+                                                           Foreground="{StaticResource Brush.TextSecondary}"
+                                                           VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                <TextBlock Grid.Column="1" Text="{Binding SupportName}" FontSize="12" FontWeight="SemiBold"
+                                                           Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center"
+                                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding ToolTipText}" />
+                                                <TextBlock Grid.Column="2" Text="{Binding BadgeText}" FontSize="11"
+                                                           Foreground="{StaticResource Brush.Accent}" VerticalAlignment="Center" Margin="6,0,0,0" />
+                                                <Button Grid.Column="3" Content="选择" Style="{StaticResource PickerClearButtonStyle}"
+                                                        Command="{Binding SelectCommand}" ToolTip="{Binding ToolTipText}" Margin="8,0,0,0" />
+                                                <Button Grid.Column="4" Content="清空" Style="{StaticResource PickerClearButtonStyle}"
+                                                        Command="{Binding ClearCommand}" Margin="5,0,0,0"
+                                                        Visibility="{Binding HasSupport, Converter={StaticResource BoolToVisibility}}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -1317,5 +1398,8 @@
                 </StackPanel>
             </Border>
         </Grid>
+
+        <!-- 枪1 特殊弹药辅助槽：辅助选择弹窗 + 专属辅助配置弹窗 -->
+        <views:RangerAmmoSupportPickerOverlay DataContext="{Binding HeroTraitConfig.RangerAmmoPicker}" />
     </Grid>
 </UserControl>

@@ -9,6 +9,7 @@
                 <ResourceDictionary Source="pack://application:,,,/TorchlightBuild.App;component/Themes/Art.xaml" />
                 <ResourceDictionary Source="pack://application:,,,/TorchlightBuild.App;component/Themes/Controls.xaml" />
                 <ResourceDictionary Source="pack://application:,,,/TorchlightBuild.App;component/Themes/Templates.xaml" />
+                <ResourceDictionary Source="pack://application:,,,/TorchlightBuild.App;component/Themes/SupportPickerStyles.xaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>
