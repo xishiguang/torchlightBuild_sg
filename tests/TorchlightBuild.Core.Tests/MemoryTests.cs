@@ -799,10 +799,10 @@ public class MemoryTests
         Assert.Equal(2, state.TraitLevelForMemory(MemoryKind.Progress));
     }
 
-    // ---------- 2 固有 + 2 随机同类型互斥 ----------
+    // ---------- 2 固有 + 2 随机同类别互斥（固有与随机允许同条） ----------
 
     [Fact]
-    public void InherentAndRandomAffixes_CannotRepeatSameType()
+    public void InherentAndRandomAffixes_CannotRepeatSameTypeWithinSameCategory()
     {
         var memory = new MemoryState(MemoryKind.Origin);
         MemoryAffixDefinition iceDamage = Affix(Origin, MemoryAffixSlot.Random, "冰冷伤害");
@@ -818,46 +818,53 @@ public class MemoryTests
         Assert.Throws<InvalidOperationException>(() => memory.SetRandom(1, iceDamage));
         Assert.Null(memory.RandomAffixes[1]);
 
-        // 不同类型可正常选入
+        // 同类别内不同类型可正常选入
         memory.SetRandom(1, fireDamage);
         Assert.Equal(fireDamage, memory.RandomAffixes[1]?.Definition);
 
-        // 固有 1 选「技能范围」后，随机槽（跨池同名同属性键）与固有 2 均不可再选同类型
+        // 固有 1 选「技能范围」后，固有 2 不可再选同类型；随机槽可出现同类型的「技能范围」（跨池同名同属性键）
         memory.SetInherent(0, inherentSkillArea);
-        Assert.Equal("固有 1", memory.FindAffixOccupiedSlotLabel(randomSkillArea, MemoryAffixSlot.Random, 0));
-        Assert.Throws<InvalidOperationException>(() => memory.SetRandom(0, randomSkillArea));
+        Assert.Equal("固有 1", memory.FindAffixOccupiedSlotLabel(inherentSkillArea, MemoryAffixSlot.Inherent, 1));
         Assert.Throws<InvalidOperationException>(() => memory.SetInherent(1, inherentSkillArea));
-        Assert.Equal(iceDamage, memory.RandomAffixes[0]?.Definition);
+        Assert.Null(memory.FindAffixOccupiedSlotLabel(randomSkillArea, MemoryAffixSlot.Random, 0));
+        memory.SetRandom(0, randomSkillArea);
+        Assert.Equal(randomSkillArea, memory.RandomAffixes[0]?.Definition);
+        Assert.Equal(inherentSkillArea, memory.InherentAffixes[0]?.Definition);
 
         // 同槽位重选 / 换档不受自身占用限制
         memory.SetInherent(0, inherentSkillArea, 1);
         Assert.Equal(1, memory.InherentAffixes[0]?.TierIndex);
 
-        // 清空占用槽后同类型可重新选入
+        // 清空占用槽后同类别内同类型可重新选入
         memory.SetInherent(0, null);
-        memory.SetRandom(0, randomSkillArea);
-        Assert.Equal(randomSkillArea, memory.RandomAffixes[0]?.Definition);
+        memory.SetInherent(1, null);
+        memory.SetInherent(1, inherentSkillArea);
+        Assert.Equal(inherentSkillArea, memory.InherentAffixes[1]?.Definition);
 
         // 基础词条不参与 2 固有 + 2 随机互斥（基础属性池与随机 / 固有池存在同名属性）
         memory.SetBaseAffix(Affix(Origin, MemoryAffixSlot.Base, "召唤物伤害"));
         Assert.Null(memory.FindAffixOccupiedSlotLabel(Affix(Origin, MemoryAffixSlot.Base, "召唤物伤害"), MemoryAffixSlot.Base, 0));
-        memory.SetInherent(1, inherentDamage);
-        Assert.Equal(inherentDamage, memory.InherentAffixes[1]?.Definition);
+        memory.SetInherent(0, inherentDamage);
+        Assert.Equal(inherentDamage, memory.InherentAffixes[0]?.Definition);
     }
 
     [Fact]
-    public void BuildDataTransfer_Import_DropsDuplicateMemoryAffixTypes()
+    public void BuildDataTransfer_Import_DropsDuplicateMemoryAffixTypesWithinSameCategory()
     {
         var source = new BuildState();
+        source.Memories.Origin.SetInherent(0, Affix(Origin, MemoryAffixSlot.Inherent, "技能范围"));
         source.Memories.Origin.SetRandom(0, Affix(Origin, MemoryAffixSlot.Random, "冰冷伤害"));
         source.Memories.Origin.SetRandom(1, Affix(Origin, MemoryAffixSlot.Random, "火焰伤害"));
 
+        // 固有与随机同类型「技能范围」允许共存（跨池同名同属性键）；随机 1 与随机 2 同条则丢弃随机 2
         string json = BuildDataTransfer.Serialize(source)
             .Replace("memory.origin.random.fire-damage", "memory.origin.random.ice-damage", StringComparison.Ordinal);
         var target = new BuildState();
-        BuildDataTransfer.ImportJson(target, json);
+        BuildImportSummary summary = BuildDataTransfer.ImportJson(target, json);
 
+        Assert.Equal("技能范围", target.Memories.Origin.InherentAffixes[0]?.Definition.Name);
         Assert.Equal("冰冷伤害", target.Memories.Origin.RandomAffixes[0]?.Definition.Name);
         Assert.Null(target.Memories.Origin.RandomAffixes[1]);
+        Assert.Contains(summary.Warnings, w => w.Contains("同类型", StringComparison.Ordinal));
     }
 }

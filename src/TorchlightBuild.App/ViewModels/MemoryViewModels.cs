@@ -385,10 +385,10 @@ public sealed class MemoryPickerCandidateViewModel
 
     public string Badge { get; }
 
-    /// <summary>该词缀类型已被当前追忆其他固有 / 随机槽位占用的槽位标签（如「固有 1」「随机 2」）。</summary>
+    /// <summary>该词缀类型已被当前追忆同类别其他槽位占用的槽位标签（如「固有 1」「随机 2」）。</summary>
     public string? OccupiedSlotLabel { get; }
 
-    /// <summary>已被其他槽位选用：同一追忆的 2 固有 + 2 随机不可出现两条相同类型词缀，卡片不可重复选入。</summary>
+    /// <summary>已被同类别其他槽位选用：2 条固有之间 / 2 条随机之间不可出现两条相同类型词缀，卡片不可重复选入（固有与随机互不限制）。</summary>
     public bool IsDuplicateBlocked => OccupiedSlotLabel is not null;
 
     /// <summary>是否允许选入当前槽位。</summary>
@@ -1133,10 +1133,10 @@ public sealed class MemoryEditorViewModel : ObservableObject
         _pickerIndex = slot.Index;
         string pickerHint = _pickerSlot == MemoryAffixSlot.Base
             ? $"（按当前{_memory.Rarity.DisplayName()} · {_memory.Level} 级显示对应档位数值）"
-            : "（固有 / 随机不重复同类词缀）";
+            : "（同类别 2 槽不重复同类词缀；固有与随机可出现同一条）";
         PickerTitle = $"选择词缀 · {_definition.Name} · {slot.SlotLabel}{pickerHint}";
         // 按标签过滤：只用词缀库中同时带 { 追忆, 追忆名, 词条位 } 标签的词缀；
-        // 与装备页词缀选择一致，已被当前追忆其他固有 / 随机槽位占用的同类型词缀标记「已选于…」并禁用。
+        // 与装备页词缀选择一致，已被当前追忆同类别其他槽位占用的同类型词缀标记「已选于…」并禁用（固有与随机互不限制）。
         PickerCandidates = _definition.Eligible(_pickerSlot)
             .Select(definition => (object)new MemoryPickerCandidateViewModel(
                 definition, OnCandidatePicked,

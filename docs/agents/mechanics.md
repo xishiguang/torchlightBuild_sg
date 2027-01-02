@@ -656,7 +656,7 @@
   - 修复后：`CanContentScroll=False`，`ExtentH=801.1 / ViewportH=385.2 / ScrollableH=415.9`（单位均为像素），`LineDown×3` 平滑移动 `48px`，`PageDown` 翻页到 `415.9`，任意偏移与 `ScrollToBottom` 均准确到位。全量 **899 项**测试通过，桌面单文件 exe 已更新。
 
 
-## 43. 英雄追忆 2 固有 + 2 随机词缀不可同类型（2026-12-29）
+## 43. 英雄追忆 2 固有 + 2 随机词缀不可同类型（2026-12-29；2027-01-02 口径修正见第 97 节）
 
 - **需求**：英雄追忆的 2 条随机词缀与 2 条固有词缀不会出现两条相同类型词缀（如「冰冷伤害」出现在随机 1 后，随机 2 不会出现）；参考装备页词缀编辑功能设计。
 - **Core**：`MemoryState.IsSameAffixType` 按显示名或归属属性键判定同类型；`FindAffixOccupiedSlotLabel(definition, slot, index)` 在 2 固有 + 2 随机共 4 个槽位内查找除当前槽位自身外的占用标签（「固有 1 / 固有 2 / 随机 1 / 随机 2」），基础词条不参与；`IsAffixSelectedElsewhere` 供 UI 二次校验；`SetInherent` / `SetRandom` 装配同类型词缀时抛 `InvalidOperationException`，同槽位重选 / 换档不受限。`BuildDataTransfer.ApplyMemoryArray` 导入时检测占用冲突并写入警告后跳过，避免旧存档携带重复词缀。
@@ -1393,3 +1393,10 @@
 - **界面**：`CharacterView.xaml` 在「英雄特性」卡片里、特性图标（节点图）上方新增药香师｜赛琪专属一行四组药材三选一下拉框（伤害 / 防御 / 功能·辛味通窍盐 / 特殊·复调甘草酊），仅 `SagePanel.IsVisible` 为真时显示；下拉样式 `SageHerbComboBoxStyle` 复用角色页 `RollComboBoxStyle`。
 - **状态联动**：`CharacterViewModel` 新增 `SagePanel`（`SageTraitPanelViewModel`），与 `CalculatorViewModel.SagePanel` 共用同一 `BuildState.SageTraits`；订阅 `SageTraits.PropertyChanged` 与 `SelectedHeroId` 变化刷新，导入配置 `ReloadFromState` 同步刷新，`Dispose` 注销订阅。角色页与「计算」页任一处选择药材均实时双向同步并触发计算刷新。
 - **验证**：全量 Release **1805 项**测试通过，App Release 编译 0 警告 0 错误。
+
+## 97. 英雄追忆同类别互斥修正（2027-01-02）
+
+- **规则修正**：用户确认「英雄追忆的固有词缀可以和随机词缀出同一条词缀」，但「两条固有词缀、两条随机词缀不会出现相同词条」。互斥范围由 2 固有 + 2 随机共 4 槽收敛为**同类别内互斥**：2 条固有之间、2 条随机之间不可同类型（同名 / 同属性键）；**固有与随机之间允许出现同一条词缀**；基础词条仍不参与。
+- **Core**：`MemoryState.FindAffixOccupiedSlotLabel` 仅在 `slot == Inherent` 时遍历 `_inherent`、在 `slot == Random` 时遍历 `_random`；`SetInherent` / `SetRandom` 异常文案与 `BuildDataTransfer.ApplyMemoryArray` 导入注释同步；导入时仅丢弃同类别重复项。
+- **App**：`MemoryViewModels` 的候选 `OccupiedSlotLabel` / `IsDuplicateBlocked` 注释与 `OpenPicker` 标题提示更新为「同类别 2 槽不重复同类词缀；固有与随机可出现同一条」。
+- **测试**：`MemoryTests` 更新 `InherentAndRandomAffixes_CannotRepeatSameTypeWithinSameCategory` 与 `BuildDataTransfer_Import_DropsDuplicateMemoryAffixTypesWithinSameCategory`，覆盖固有与随机同名同属性键共存、同类别重复拒绝、同槽位重选与导入去重；全量 Release **1805 项**测试通过，App Release 编译 0 警告 0 错误。

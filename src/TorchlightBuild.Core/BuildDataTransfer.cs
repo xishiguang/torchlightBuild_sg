@@ -1317,7 +1317,7 @@ public static class BuildDataTransfer
                 continue;
             }
 
-            // 同一追忆的 2 条固有 + 2 条随机词缀不可出现两条同类型词缀（基础词条不参与）
+            // 同一追忆的 2 条固有之间、2 条随机之间不可出现两条同类型词缀；固有与随机允许同一条词缀（基础词条不参与）
             string? occupied = memory.FindAffixOccupiedSlotLabel(def, slotType, i);
             if (occupied is not null)
             {
