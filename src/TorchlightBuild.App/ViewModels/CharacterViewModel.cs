@@ -154,6 +154,9 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         Hero initial = _database.Find(state.SelectedHeroId) ?? _database.Find(BuildState.DefaultHeroId) ?? _database.Heroes[0];
         LoadHero(initial);
 
+        // 药香师药材三选一配置：与「计算」页共用同一 BuildState.SageTraits，任一侧修改均实时联动
+        SagePanel = new SageTraitPanelViewModel(_state);
+        _state.SageTraits.PropertyChanged += OnSageTraitsChanged;
         _state.PropertyChanged += OnStatePropertyChanged;
     }
 
@@ -161,6 +164,9 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
 
     /// <summary>共享的构建状态（角色等级经 <see cref="LevelText"/> 校验后写入 <see cref="BuildState.Level"/>）。</summary>
     public BuildState State => _state;
+
+    /// <summary>药香师｜赛琪 甘草前调：药材三选一配置与特性面板（位于特性图标上方，与计算页联动）。</summary>
+    public SageTraitPanelViewModel SagePanel { get; }
 
     /// <summary>当前英雄是否为狂人·雷恩「怒火」。</summary>
     public bool IsAngerHero => string.Equals(_currentHero.Id, "Anger", StringComparison.Ordinal);
@@ -505,7 +511,11 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
     /// <summary>当前查看的槽位编号（1 ~ 3；0 号槽位不可选）。</summary>
     public int SelectedMemorySlotIndex => _selectedMemorySlot;
 
-    public void Dispose() => _state.PropertyChanged -= OnStatePropertyChanged;
+    public void Dispose()
+    {
+        _state.SageTraits.PropertyChanged -= OnSageTraitsChanged;
+        _state.PropertyChanged -= OnStatePropertyChanged;
+    }
 
     // ---------- 内部逻辑 ----------
 
@@ -757,8 +767,19 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         return $"特性等级 {rank}（{string.Join(" + ", parts)} · 来自「{kind.Value.DisplayName()}」）";
     }
 
+    private void OnSageTraitsChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        SagePanel.Refresh();
+    }
+
     private void OnStatePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(BuildState.SelectedHeroId))
+        {
+            SagePanel.Refresh();
+            return;
+        }
+
         if (e.PropertyName == nameof(BuildState.Rage))
         {
             OnPropertyChanged(nameof(Rage));
@@ -858,6 +879,7 @@ public sealed class CharacterViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(BerserkElapsedSeconds));
         OnPropertyChanged(nameof(RecentRageGained));
         NotifyMemoryRevivalVisibility();
+        SagePanel.Refresh();
 
         RefreshMemorySlots();
         MemoryEditor.SetHeroContext(_currentHero.Name, _currentHero.TraitName);

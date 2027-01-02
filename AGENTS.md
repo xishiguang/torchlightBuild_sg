@@ -721,10 +721,10 @@ dotnet run --project src/TorchlightBuild.App
 - **图标铺满**：去掉底部品质色条预留的 3px（删除 `SlateCardBarHeight`），`BuildBoardIcons` / `BuildJudgmentBoardIcons` 的高度恢复为整格：`rowSpan * 88 − 2 × (2.5 + 1.2)`、审判单块 `tileSize`，透明缝隙与边缘直接透出棋盘深色底。
 - **验证**：离屏渲染 `tools/.cache/div_render`（`ui` 模式，未入库）重出 11 组棋盘截图（L1 / T1 / Z1 / O1 / L1_r1 / 传奇 7 种 / 冥王三块），白色网格线与白边全部消失、石板彩色部分仍与占用格对齐；`dotnet build TorchlightBuild.sln` 0 警告 0 错误，全量 1846 项测试通过。
 
-## 67. 2027-01-02 未实现技能库：纯描述文本词条移至「无需实现」
+## 71. 2027-01-02 未实现技能库：纯描述文本词条移至「无需实现」
 
 - **用户口径**：「辅助激发技能。」「辅助位移技能。」「辅助被动技能。」「辅助光环技能。」等纯描述文本词条不产生数值、不属于待实现机制，移至无需实现；并列出其他类似的「辅助XX技能」词条一并列入。
-- **修改**：`tools/gen_unimplemented_skills_md.py` 新增纯描述文本行识别与剔除逻辑（`is_pure_description_line` / `strip_pure_description_segments`，覆盖 `辅助…技能。`、`无法辅助…`、`该技能只能安装在…`、`被辅助技能无法…` 等兼容 / 槽位限制说明）；重生成 `docs/未实现技能库.MD`：普通辅助技能「已实现效果」列剔除纯描述文本行，文末新增「无需实现：纯描述文本词条」节按词条原文归并列出出现技能数与技能 ID；判定口径第 5 条同步说明。`docs/agents/mechanics.md` 新增第 97 节。
+- **修改**：`tools/gen_unimplemented_skills_md.py` 新增纯描述文本行识别与剔除逻辑（`is_pure_description_line` / `strip_pure_description_segments`，覆盖 `辅助…技能。`、`无法辅助…`、`该技能只能安装在…`、`被辅助技能无法…` 等兼容 / 槽位限制说明）；重生成 `docs/未实现技能库.MD`：普通辅助技能「已实现效果」列剔除纯描述文本行，文末新增「无需实现：纯描述文本词条」节按词条原文归并列出出现技能数与技能 ID；判定口径第 5 条同步说明。`docs/agents/mechanics.md` 新增第 98 节。
 
 ## 70. 2027-01-02 计算页技能模式：纠缠 / 迸发可选门槛
 
@@ -733,3 +733,12 @@ dotnet run --project src/TorchlightBuild.App
 - **Core 计算回落（`CalculatorComputation.Compute`）**：`SpellBurstCalculator.Resolve` 提前到技能模式判定之前；有效辅助（`resolvedSupportLevels`，含辅助槽与词缀授予）是否含 `Spell_Tangle` 判定 `hasSpellTangleSupport`；传入的 `SpellSkillMode.Tangle` / `Burst` 不满足门槛时回落为 `Normal`（普通模式，不再计入纠缠 / 迸发词缀与附身数量增伤）。
 - **App（`CalculatorViewModel` / `SkillModeOption`）**：`SkillModeOption.Build(projectile, magus, combo, breakSkill, spell, allowTangle, allowBurst)` 新增法术选项过滤——`BuildSpellOptions` 恒含「普通」，仅允许时追加「纠缠」「迸发」，多维度组合随之过滤（如无迸发层数上限时不再出现「所有投射物 · 迸发」）；`ApplySkillModeKind(option)` 每次刷新按 `HeroTraitSnapshot.Capture(_state)?.IsTheUltimateOne`、选中技能辅助槽是否装备 `Spell_Tangle`（`HasSpellTangleSupportEquipped`）与最近一次计算的 `_lastSpellBurstCapStacks`（取 `StatResults[SpellBurstCapStacks].ResultValue`）重建选项；当前模式失效时优先保留其他维度（投射物 / 魔灵 / 连携 / 破击）并回落法术「普通」，否则取首项。`ApplyComputationResult` 每次结果应用后都收敛选项；若当前法术模式因条件不再满足被回退（卸下法术纠缠 / 切换英雄 / 迸发层数上限归零），立即更新菜单显隐并按新模式补算一次。`CalculatorView.xaml` 技能模式 ToolTip 同步门槛说明。
 - **测试与验证**：`SkillModeTests` 新增 `SpellModeRules_AllowedSpellModes_TangleNeedsSupportOrUltimateOne_BurstNeedsNonZeroCap`、`SpellMode_Tangle_RequiresSpellTangleSupportOrUltimateOne`、`SpellMode_Burst_RequiresNonZeroSpellBurstCapStacks`，并更新纠缠模式既有用例（装备 `Spell_Tangle` 后与同样装备该辅助的普通模式对比）；`UltimateOneTraitTests` 新增 `CoreSkill_CanUseTangleAndBurstModes_WithoutSpellTangleSupport`；离屏冒烟（`tools/.cache/mode_smoke`，未入库）验证模板（核心 Chromatic_Shot + 法术纠缠、无迸发上限）仅出现纠缠选项、卸下辅助后回退「所有投射物 · 普通」并补算、最终之人核心技能无辅助可选纠缠、迸发层数上限为 2 时出现迸发选项；`dotnet build TorchlightBuild.sln` 0 警告 0 错误，全量 **1850 项**测试通过。
+
+## 72. 2027-01-02 合并 origin/0.1.0相关改动（药香师药材三选一 + 英雄追忆同类别互斥）
+
+- **先提交本地累积改动**（`59a16b7`）：计算页菜单默认仅展开核心、神格棋盘石板透明化、技能模式纠缠 / 迸发门槛、未实现技能库纯描述词条整理（文档与脚本）。
+- **合并来源**：`origin/0.1.0相关改动` 领先 main 的 2 个提交——`0659576` 角色页特性图标上方新增药香师药材三选一配置并与计算页联动（`CharacterView.xaml` / `CharacterViewModel.cs`，共用 `BuildState.SageTraits`，自动合并无冲突）；`3362f7a` 英雄追忆词缀互斥改为同类别内不重复、固有与随机可出现同一条词缀。
+- **冲突解决**：
+  - 追忆互斥（`MemoryState.cs` / `MemoryViewModels.cs` / `MemoryTests.cs` / `BuildDataTransfer.cs` / `docs/agents/core-rules.md`）：main 此前已实现同类别互斥语义（并含稀有度 T 阶上限等 `ClampTierIndex` / `ClampTieredAffixes` 逻辑），全部取 HEAD；仅把 `MemoryState` 类注释口径改为「固有之间 / 随机之间互斥，固有与随机允许同一条」。
+  - `docs/agents/mechanics.md`：8.3 / 第 43 节取 HEAD（保留稀有度 T 阶上限行）；追加 0.1.0 的「药香师药材三选一配置」「英雄追忆同类别互斥修正」两节，统一重编号为第 100 / 101 节（原重复编号的「未实现技能库」改第 98 节、「技能模式门槛」改第 99 节，并同步 `AGENTS.md` 第 71 节引用）。
+- **验证**：`dotnet build TorchlightBuild.sln` 0 警告 0 错误；`dotnet test` 全量 **1850 项**通过。

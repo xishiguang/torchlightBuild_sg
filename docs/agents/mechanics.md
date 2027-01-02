@@ -1406,15 +1406,28 @@
 - **测试与验证**：更新 `MemoryOptionalSlotsTests` 稀有度与复苏绑定断言，新增 `BaseAttributeBonus20_OnlyFollowsRevivedHeroMemory`；全量 Release **1805 项**测试通过，App Release 编译 0 警告 0 错误，桌面单文件 exe 已更新。
 
 
-## 97. 未实现技能库：纯描述文本词条移至「无需实现」（2027-01-02）
+## 98. 未实现技能库：纯描述文本词条移至「无需实现」（2027-01-02）
 
 - **用户口径**：「辅助激发技能。」「辅助位移技能。」「辅助被动技能。」「辅助光环技能。」等属于纯描述文本词条，不产生数值、也不属于待实现机制，应移至「无需实现」；同时列出其他类似的「辅助XX技能」词条一并列入无需实现。
 - **修改**：`tools/gen_unimplemented_skills_md.py` 新增纯描述文本判定（`is_pure_description_line` / `strip_pure_description_segments`），识别 `辅助…技能。`、`无法辅助…`、`该技能只能安装在…`、`被辅助技能无法…` 等纯兼容 / 槽位限制说明行；重生成 `docs/未实现技能库.MD` 时从「已实现：普通辅助技能」的已实现效果列中剔除这些行，并在文末新增「无需实现：纯描述文本词条」节按词条原文归并列出（含出现技能数与技能 ID）；判定口径第 5 条补充说明。
 - **结果**：生成「无需实现：纯描述文本词条」共 95+ 条（含辅助激发 / 位移 / 被动 / 光环 / 投射物 / 攻击 / 法术 / 召唤 / 防护 / 诅咒 / 连携 / 灵药 / 魔灵 / 智械 / 触媒槽位限制等全部类似纯描述行），各技能已实现效果列不再包含纯描述文本行。
 
-## 98. 计算页技能模式：纠缠 / 迸发可选门槛（2027-01-02）
+## 99. 计算页技能模式：纠缠 / 迸发可选门槛（2027-01-02）
 
 - **用户口径**：纠缠——选中技能必须装备了「法术纠缠」辅助技能时才允许选择，或者英雄特性为「最终之人」；迸发——玩家法术迸发层数上限不为 0。
 - **Core 规则（`SkillModeRules.AllowedSpellModes`）**：非法术主动技能 `(false, false)`；`isUltimateOne && !isCoreActiveSkill`（最终之人被动 / 主动第 1 行以外技能）`(false, false)`；其余返回 `(isUltimateOne || hasSpellTangleSupport, spellBurstCapStacks > 0)`。
 - **Core 计算**：`CalculatorComputation.Compute` 将 `SpellBurstCalculator.Resolve` 提前到技能模式判定之前；`hasSpellTangleSupport = TangleResolver.HasSpellTangleSupport(resolvedSupportLevels)`（有效辅助视图，含辅助槽与词缀授予）；`effectiveSpellMode` 仅在接受且满足门槛时取 `Tangle / Burst`，否则 `Normal`（纠缠模式不再在未装备法术纠缠且非最终之人时生效；迸发模式在层数上限 0 时回落普通）。
 - **App**：`SkillModeOption.BuildSpellOptions(allowTangle, allowBurst)`（恒含普通），`SkillModeOption.Build` 末尾两个可选参数默认 true；`CalculatorViewModel._lastSpellBurstCapStacks` 取计算结果 `StatResults[CalcAffixStatRow.SpellBurstCapStacks].ResultValue`；`ApplySkillModeKind` 每次调用（技能切换与每次结果应用）按当前英雄（`HeroTraitSnapshot.Capture(_state)?.IsTheUltimateOne`）、选中技能辅助槽 `Spell_Tangle`（`HasSpellTangleSupportEquipped`）与层数上限重建 `SkillModeOptions`（`SequenceEqual` 未变不通知），当前模式失效时优先匹配保留其他维度 + 法术「普通」的组合，否则首项；`ApplyComputationResult` 检测 `_selectedSkillMode.SpellMode` 被回退时调用 `UpdateOutputGroupVisibility` 并 `ScheduleRefresh` 补算。
+
+## 100. 角色页药香师药材三选一配置（2027-01-02）
+
+- **界面**：`CharacterView.xaml` 在「英雄特性」卡片里、特性图标（节点图）上方新增药香师｜赛琪专属一行四组药材三选一下拉框（伤害 / 防御 / 功能·辛味通窍盐 / 特殊·复调甘草酊），仅 `SagePanel.IsVisible` 为真时显示；下拉样式 `SageHerbComboBoxStyle` 复用角色页 `RollComboBoxStyle`。
+- **状态联动**：`CharacterViewModel` 新增 `SagePanel`（`SageTraitPanelViewModel`），与 `CalculatorViewModel.SagePanel` 共用同一 `BuildState.SageTraits`；订阅 `SageTraits.PropertyChanged` 与 `SelectedHeroId` 变化刷新，导入配置 `ReloadFromState` 同步刷新，`Dispose` 注销订阅。角色页与「计算」页任一处选择药材均实时双向同步并触发计算刷新。
+- **验证**：全量 Release **1805 项**测试通过，App Release 编译 0 警告 0 错误。
+
+## 101. 英雄追忆同类别互斥修正（2027-01-02）
+
+- **规则修正**：用户确认「英雄追忆的固有词缀可以和随机词缀出同一条词缀」，但「两条固有词缀、两条随机词缀不会出现相同词条」。互斥范围由 2 固有 + 2 随机共 4 槽收敛为**同类别内互斥**：2 条固有之间、2 条随机之间不可同类型（同名 / 同属性键）；**固有与随机之间允许出现同一条词缀**；基础词条仍不参与。
+- **Core**：`MemoryState.FindAffixOccupiedSlotLabel` 仅在 `slot == Inherent` 时遍历 `_inherent`、在 `slot == Random` 时遍历 `_random`；`SetInherent` / `SetRandom` 异常文案与 `BuildDataTransfer.ApplyMemoryArray` 导入注释同步；导入时仅丢弃同类别重复项。
+- **App**：`MemoryViewModels` 的候选 `OccupiedSlotLabel` / `IsDuplicateBlocked` 注释与 `OpenPicker` 标题提示更新为「同类别 2 槽不重复同类词缀；固有与随机可出现同一条」。
+- **测试**：`MemoryTests` 更新 `InherentAndRandomAffixes_CannotRepeatSameTypeWithinSameCategory` 与 `BuildDataTransfer_Import_DropsDuplicateMemoryAffixTypesWithinSameCategory`，覆盖固有与随机同名同属性键共存、同类别重复拒绝、同槽位重选与导入去重；全量 Release **1805 项**测试通过，App Release 编译 0 警告 0 错误。

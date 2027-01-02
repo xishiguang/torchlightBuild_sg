@@ -330,6 +330,14 @@
             </Setter>
         </Style>
 
+        <!-- 药香师药材三选一下拉框（特性图标上方，与计算页联动） -->
+        <Style x:Key="SageHerbComboBoxStyle" TargetType="ComboBox" BasedOn="{StaticResource RollComboBoxStyle}">
+            <Setter Property="Width" Value="Auto" />
+            <Setter Property="Height" Value="26" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="MaxDropDownHeight" Value="220" />
+        </Style>
+
         <!-- 追忆复苏 T 阶下拉框：闭合时单行省略，下拉项支持换行展示完整效果文本 -->
         <Style x:Key="RevivalTierComboBoxStyle" TargetType="ComboBox">
             <Setter Property="Foreground" Value="{StaticResource Brush.TextPrimary}" />
@@ -915,6 +923,7 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
@@ -971,8 +980,58 @@
                         </WrapPanel>
                     </StackPanel>
 
+                    <!-- 药香师｜赛琪 甘草前调：四组药材三选一配置（特性图标上方，与「计算」页共用同一 SageTraits 状态联动） -->
+                    <Border Grid.Row="2" Margin="0,8,0,0" Padding="10,8" CornerRadius="8"
+                            Background="{StaticResource Brush.SurfaceElevated}"
+                            BorderBrush="{StaticResource Brush.Border}" BorderThickness="1"
+                            Visibility="{Binding SagePanel.IsVisible, Converter={StaticResource BoolToVisibility}}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="10" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="10" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="10" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="伤害药材（三选一）" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" Margin="0,0,0,3" />
+                                <ComboBox ItemsSource="{Binding SagePanel.DamageHerbOptions}" DisplayMemberPath="Label"
+                                          SelectedValuePath="Value" SelectedValue="{Binding SagePanel.SelectedDamageHerb, Mode=TwoWay}"
+                                          Style="{StaticResource SageHerbComboBoxStyle}"
+                                          ToolTip="锐叶草 / 双棘花 / 弥散孢子三选一；效果受灵药技能效果加成" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="防御药材（三选一）" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" Margin="0,0,0,3" />
+                                <ComboBox ItemsSource="{Binding SagePanel.DefenseHerbOptions}" DisplayMemberPath="Label"
+                                          SelectedValuePath="Value" SelectedValue="{Binding SagePanel.SelectedDefenseHerb, Mode=TwoWay}"
+                                          Style="{StaticResource SageHerbComboBoxStyle}"
+                                          ToolTip="韧苔 / 幽灵花蕊 / 变色藤三选一；效果受灵药技能效果加成" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="4">
+                                <TextBlock Text="功能药材 · 辛味通窍盐（三选一）" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" Margin="0,0,0,3" />
+                                <ComboBox ItemsSource="{Binding SagePanel.UtilityHerbOptions}" DisplayMemberPath="Label"
+                                          SelectedValuePath="Value" SelectedValue="{Binding SagePanel.SelectedUtilityHerb, Mode=TwoWay}"
+                                          Style="{StaticResource SageHerbComboBoxStyle}"
+                                          ToolTip="荚果壳 / 剑兰叶片 / 风滚草种籽三选一；充能进度不受灵药技能效果影响" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="6">
+                                <TextBlock Text="特殊药材 · 复调甘草酊（三选一）" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" Margin="0,0,0,3" />
+                                <ComboBox ItemsSource="{Binding SagePanel.SpecialHerbOptions}" DisplayMemberPath="Label"
+                                          SelectedValuePath="Value" SelectedValue="{Binding SagePanel.SelectedSpecialHerb, Mode=TwoWay}"
+                                          Style="{StaticResource SageHerbComboBoxStyle}"
+                                          ToolTip="妖精的眼泪 / 雷龙的鳞片 / 石像鬼的犄角三选一；不受灵药技能效果影响" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
                     <!-- 特性内容 -->
-                    <Grid Grid.Row="2" Margin="0,10,0,0">
+                    <Grid Grid.Row="3" Margin="0,10,0,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="14" />
