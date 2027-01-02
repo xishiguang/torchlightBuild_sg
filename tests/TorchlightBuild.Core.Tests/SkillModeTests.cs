@@ -31,14 +31,20 @@ public sealed class SkillModeTests
         ComboSkillMode comboMode = ComboSkillMode.Average,
         BreakSkillMode breakMode = BreakSkillMode.Normal,
         SpellSkillMode spellMode = SpellSkillMode.Normal,
-        double burstTriggersPerSecond = 5)
+        double burstTriggersPerSecond = 5,
+        IReadOnlyList<(Skill Support, int Level)>? supports = null,
+        int rowIndex = 0)
         => CalculatorComputation.Compute(new CalculatorComputationInput(
-            list, 95, 90, 100, 100, 100, skill.Id, 0, skill, 20, TestWeapon,
+            list, 95, 90, 100, 100, 100, skill.Id, rowIndex, skill, 20, TestWeapon,
             SkillHitMode: SkillHitMode.OneProjectile,
+            SelectedSkillSupports: supports,
             SpellBurstTriggersPerSecond: burstTriggersPerSecond,
             ComboSkillMode: comboMode,
             BreakSkillMode: breakMode,
             SpellSkillMode: spellMode));
+
+    private static readonly (Skill Support, int Level)[] SpellTangleSupports =
+        { (Skill("Spell_Tangle"), 20) };
 
     [Fact]
     public void SkillModeRules_ClassifiesByTags()
@@ -248,15 +254,17 @@ public sealed class SkillModeTests
 
         CalculatorComputationResult baseline = Compute(BuildAffixList.Empty, chromatic);
         CalculatorComputationResult normal = Compute(deepenOnly, chromatic, spellMode: SpellSkillMode.Normal);
-        CalculatorComputationResult tangle = Compute(deepenOnly, chromatic, spellMode: SpellSkillMode.Tangle);
-        CalculatorComputationResult tangleWithBurst = Compute(deepenAndBurst, chromatic, spellMode: SpellSkillMode.Tangle);
+        // 普通模式同样装备「法术纠缠」（辅助自带额外 +25% 伤害，但不算纠缠技能）：用于剥离辅助本身的增伤
+        CalculatorComputationResult normalWithSupport = Compute(deepenOnly, chromatic, spellMode: SpellSkillMode.Normal, supports: SpellTangleSupports);
+        CalculatorComputationResult tangle = Compute(deepenOnly, chromatic, spellMode: SpellSkillMode.Tangle, supports: SpellTangleSupports);
+        CalculatorComputationResult tangleWithBurst = Compute(deepenAndBurst, chromatic, spellMode: SpellSkillMode.Tangle, supports: SpellTangleSupports);
 
         // 纠缠模式：纠缠伤害加深进入额外乘区 ×1.5，普通模式不计入
         Assert.Equal(baseline.Dps!.TotalDps, normal.Dps!.TotalDps, 4);
         Assert.Equal("施法速度", tangle.Dps!.SpeedKind);
         Assert.Equal(1.5, tangle.StatResults[CalcAffixStatRow.ExtraDamageBonus].ExtraFactor
-            / normal.StatResults[CalcAffixStatRow.ExtraDamageBonus].ExtraFactor, 5);
-        Assert.Equal(1.5, tangle.Dps.TotalDps / normal.Dps.TotalDps, 4);
+            / normalWithSupport.StatResults[CalcAffixStatRow.ExtraDamageBonus].ExtraFactor, 5);
+        Assert.Equal(1.5, tangle.Dps.TotalDps / normalWithSupport.Dps!.TotalDps, 4);
 
         // 纠缠模式不计入迸发词缀
         Assert.Equal(tangle.Dps.TotalDps, tangleWithBurst.Dps!.TotalDps, 4);
@@ -305,5 +313,67 @@ public sealed class SkillModeTests
         CalculatorComputationResult burst = Compute(BuildAffixList.Empty, hammer, spellMode: SpellSkillMode.Burst);
         Assert.Equal(normal.Dps!.TotalDps, burst.Dps!.TotalDps, 6);
         Assert.Equal("攻击速度", burst.Dps.SpeedKind);
+    }
+
+    // ---- 法术技能模式门槛（2027-01-02 用户口径） ----
+    [Fact]
+    public void SpellModeRules_AllowedSpellModes_TangleNeedsSupportOrUltimateOne_BurstNeedsNonZeroCap()
+    {
+        Skill chromatic = Skill("Chromatic_Shot");
+        Skill hammer = Skill("Hammer_of_Ash");
+
+        // 非法术主动技能两项均不可选
+        Assert.Equal((false, false), SkillModeRules.AllowedSpellModes(null, true, true, true, 3));
+        Assert.Equal((false, false), SkillModeRules.AllowedSpellModes(hammer, true, true, true, 3));
+
+        // 普通英雄：纠缠必须已装备「法术纠缠」辅助；迸发必须法术迸发层数上限不为 0
+        Assert.Equal((false, false), SkillModeRules.AllowedSpellModes(chromatic, false, false, true, 0));
+        Assert.Equal((true, false), SkillModeRules.AllowedSpellModes(chromatic, true, false, true, 0));
+        Assert.Equal((false, true), SkillModeRules.AllowedSpellModes(chromatic, false, false, true, 2));
+        Assert.Equal((true, true), SkillModeRules.AllowedSpellModes(chromatic, true, false, true, 2));
+
+        // 最终之人：核心主动法术技能无需法术纠缠辅助即可纠缠；非核心技能被基础特性禁止纠缠化与迸发
+        Assert.Equal((true, false), SkillModeRules.AllowedSpellModes(chromatic, false, true, true, 0));
+        Assert.Equal((false, false), SkillModeRules.AllowedSpellModes(chromatic, false, true, false, 3));
+        Assert.Equal((false, false), SkillModeRules.AllowedSpellModes(chromatic, true, true, false, 3));
+    }
+
+    [Fact]
+    public void SpellMode_Tangle_RequiresSpellTangleSupportOrUltimateOne()
+    {
+        Skill chromatic = Skill("Chromatic_Shot");
+        BuildAffixList deepen = ListOf("+(40-50)% 纠缠伤害加深");
+        CalculatorComputationResult normal = Compute(deepen, chromatic);
+
+        // 未装备「法术纠缠」辅助且英雄特性不是最终之人：「纠缠」模式回落为普通模式
+        CalculatorComputationResult tangleWithoutSupport = Compute(deepen, chromatic, spellMode: SpellSkillMode.Tangle);
+        Assert.Equal(normal.Dps!.TotalDps, tangleWithoutSupport.Dps!.TotalDps, 6);
+        Assert.Equal("施法速度", tangleWithoutSupport.Dps.SpeedKind);
+        Assert.DoesNotContain("纠缠模式", tangleWithoutSupport.Dps.FormulaHint ?? string.Empty, StringComparison.Ordinal);
+
+        // 装备「法术纠缠」辅助后「纠缠」模式生效（与同样装备该辅助的普通模式相比：纠缠伤害加深 ×1.5）
+        CalculatorComputationResult normalWithSupport = Compute(deepen, chromatic, spellMode: SpellSkillMode.Normal, supports: SpellTangleSupports);
+        CalculatorComputationResult tangleWithSupport = Compute(deepen, chromatic, spellMode: SpellSkillMode.Tangle, supports: SpellTangleSupports);
+        Assert.Equal(1.5, tangleWithSupport.Dps!.TotalDps / normalWithSupport.Dps!.TotalDps, 4);
+        Assert.Contains("纠缠模式", tangleWithSupport.Dps.FormulaHint ?? string.Empty, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SpellMode_Burst_RequiresNonZeroSpellBurstCapStacks()
+    {
+        Skill chromatic = Skill("Chromatic_Shot");
+        BuildAffixList extraOnly = ListOf("法术迸发释放的技能额外 +(140-146)% 击中伤害");
+        CalculatorComputationResult normal = Compute(extraOnly, chromatic);
+
+        // 法术迸发层数上限为 0（仅迸发专有增伤词缀）：「迸发」模式回落为普通模式
+        CalculatorComputationResult burstWithoutCap = Compute(extraOnly, chromatic, spellMode: SpellSkillMode.Burst);
+        Assert.Equal(normal.Dps!.TotalDps, burstWithoutCap.Dps!.TotalDps, 6);
+        Assert.Equal("施法速度", burstWithoutCap.Dps.SpeedKind);
+        Assert.DoesNotContain("迸发模式", burstWithoutCap.Dps.FormulaHint ?? string.Empty, StringComparison.Ordinal);
+
+        // 法术迸发层数上限不为 0（+1 层）：「迸发」模式生效，速度改用每秒迸发触发次数
+        CalculatorComputationResult burstWithCap = Compute(ListOf("法术迸发上限 +1"), chromatic, spellMode: SpellSkillMode.Burst);
+        Assert.Equal("迸发频率", burstWithCap.Dps!.SpeedKind);
+        Assert.Equal(5, burstWithCap.Dps.Speed, 9);
     }
 }

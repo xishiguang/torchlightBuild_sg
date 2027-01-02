@@ -706,3 +706,30 @@ dotnet run --project src/TorchlightBuild.App
   - 文档：`docs/agents/core-rules.md` 8.7 取 HEAD 的「作用范围与上限」行（词缀库只读 + `MemoryRevivalCalculator` 参与计算）+ 0.1.0 的「角色页独立可选栏」行（基础+ 仅带复苏词缀的稀有 / 卓越可获得）；`docs/agents/mechanics.md` 保留第 95 节（专属辅助 Lv.1~5）与第 96 节（契灵导出修复），0.1.0 的 95 节（追忆复苏 +20% 作用范围与稀有度）重编为第 97 节；`docs/功能现状.md` 取 HEAD 新版内容并把 20% 加成措辞改为「仅带追忆复苏词缀的稀有 / 卓越英雄追忆可获得，至臻不适用」，配置项行补「已损失生命百分比（0 ~ 100，默认 50）」。
 - **测试口径修正**：`MemoryOptionalSlotsTests.BaseAttributeBonus20_DirectlyScalesBaseAffixDisplayAndCalculation` 的随机词条基准值由 `randomAffix.ValueAt(0, …)` 改为按实际钳制档位 `origin.RandomAffixes[0]!.TierIndex` 取值（新规则下卓越随机词条最高 T1，值为 32 而非 T0 的 45）。
 - **验证**：`dotnet build TorchlightBuild.sln` 0 警告 0 错误；`dotnet test` 全量 **1846 项**通过；fetch 后 `origin/main`（a415b9d）已是祖先，推送前无需再合并。
+
+## 68. 2027-01-02 计算页菜单默认仅展开「核心」
+
+- **用户口径**：计算页左侧「计算」层级树中的各菜单，除「核心」外其余菜单默认收起。
+- **实现**：`CalculatorStatGroupViewModel._isExpanded` 默认值由 `true` 改为 `false`；`CalculatorViewModel` 构造时 `_coreGroup` 显式 `IsExpanded = true`（唯一默认展开的普通菜单），`_buffGroup`（增益模式仅显示该菜单）同样显式 `IsExpanded = true`，避免增益模式下页面无可视内容。分组实例复用不变（切技能 / 切模式时展开状态仍然保留；首次进入时只有核心展开）。
+- **验证**：离屏冒烟（`tools/.cache/menu_smoke`，未入库）确认 22 个普通分组中只有「核心」为展开、其余均为收起；`dotnet build TorchlightBuild.sln` 0 警告 0 错误，全量 1846 项测试通过。
+
+## 69. 2027-01-02 神格棋盘石板格子透明化（去掉白色底卡 / 白条 / 浅灰描边）
+
+- **用户口径**：神格石板的白色部分应为透明（类似 PNG 透明图），透出棋盘深色底。
+- **原因**：棋盘上已放置石板的格子此前按 tlidb 物品卡样式绘制了灰 / 橙 / 紫渐变底卡、底部 3px 品质色条（非传奇为纯白 `#FFFFFF`）与浅灰描边（`#C9CDD6`）；上层石板图标按占用外接框铺满但图标自身格子之间有透明缝隙，这些缝隙与边缘透出下方白色色条 / 浅灰描边 / 灰色渐变，棋盘上出现白色网格线与白边。
+- **改动（`DivinitySlatesViewModel.RefreshBoardCells`）**：已放置石板的格子 `Background = Brushes.Transparent`、`BorderBrush = 选中 ? SelectedBorder : Brushes.Transparent`、底部色条 `Brushes.Transparent` 且 `ShowsBottomBar = false`（保留逐侧边框厚度 / 外边距 / 圆角与 `CardCellMetrics` 几何以保证图标铺满位置不变，保留悬停金边与选中金边 `#FFE0A0`）。
+- **图标铺满**：去掉底部品质色条预留的 3px（删除 `SlateCardBarHeight`），`BuildBoardIcons` / `BuildJudgmentBoardIcons` 的高度恢复为整格：`rowSpan * 88 − 2 × (2.5 + 1.2)`、审判单块 `tileSize`，透明缝隙与边缘直接透出棋盘深色底。
+- **验证**：离屏渲染 `tools/.cache/div_render`（`ui` 模式，未入库）重出 11 组棋盘截图（L1 / T1 / Z1 / O1 / L1_r1 / 传奇 7 种 / 冥王三块），白色网格线与白边全部消失、石板彩色部分仍与占用格对齐；`dotnet build TorchlightBuild.sln` 0 警告 0 错误，全量 1846 项测试通过。
+
+## 67. 2027-01-02 未实现技能库：纯描述文本词条移至「无需实现」
+
+- **用户口径**：「辅助激发技能。」「辅助位移技能。」「辅助被动技能。」「辅助光环技能。」等纯描述文本词条不产生数值、不属于待实现机制，移至无需实现；并列出其他类似的「辅助XX技能」词条一并列入。
+- **修改**：`tools/gen_unimplemented_skills_md.py` 新增纯描述文本行识别与剔除逻辑（`is_pure_description_line` / `strip_pure_description_segments`，覆盖 `辅助…技能。`、`无法辅助…`、`该技能只能安装在…`、`被辅助技能无法…` 等兼容 / 槽位限制说明）；重生成 `docs/未实现技能库.MD`：普通辅助技能「已实现效果」列剔除纯描述文本行，文末新增「无需实现：纯描述文本词条」节按词条原文归并列出出现技能数与技能 ID；判定口径第 5 条同步说明。`docs/agents/mechanics.md` 新增第 97 节。
+
+## 70. 2027-01-02 计算页技能模式：纠缠 / 迸发可选门槛
+
+- **用户口径**：法术技能模式中，「纠缠」只有选中技能已装备「法术纠缠」辅助技能时才允许选择，或者英雄特性为「最终之人」；「迸发」只有玩家法术迸发层数上限不为 0 时才允许选择。
+- **Core（`SkillModeRules.AllowedSpellModes(skill, hasSpellTangleSupport, isUltimateOne, isCoreActiveSkill, spellBurstCapStacks)`）**：非法术主动技能两项均不可选；最终之人非核心技能（主动第 1 行以外的主动 / 被动）两项均不可选（沿用基础特性「非核心技能无法纠缠化或者激活法术迸发」）；其余情况纠缠 = `isUltimateOne || hasSpellTangleSupport`、迸发 = `spellBurstCapStacks > 0`（0 层基础 0，仅由「法术迸发上限」词缀获得）。
+- **Core 计算回落（`CalculatorComputation.Compute`）**：`SpellBurstCalculator.Resolve` 提前到技能模式判定之前；有效辅助（`resolvedSupportLevels`，含辅助槽与词缀授予）是否含 `Spell_Tangle` 判定 `hasSpellTangleSupport`；传入的 `SpellSkillMode.Tangle` / `Burst` 不满足门槛时回落为 `Normal`（普通模式，不再计入纠缠 / 迸发词缀与附身数量增伤）。
+- **App（`CalculatorViewModel` / `SkillModeOption`）**：`SkillModeOption.Build(projectile, magus, combo, breakSkill, spell, allowTangle, allowBurst)` 新增法术选项过滤——`BuildSpellOptions` 恒含「普通」，仅允许时追加「纠缠」「迸发」，多维度组合随之过滤（如无迸发层数上限时不再出现「所有投射物 · 迸发」）；`ApplySkillModeKind(option)` 每次刷新按 `HeroTraitSnapshot.Capture(_state)?.IsTheUltimateOne`、选中技能辅助槽是否装备 `Spell_Tangle`（`HasSpellTangleSupportEquipped`）与最近一次计算的 `_lastSpellBurstCapStacks`（取 `StatResults[SpellBurstCapStacks].ResultValue`）重建选项；当前模式失效时优先保留其他维度（投射物 / 魔灵 / 连携 / 破击）并回落法术「普通」，否则取首项。`ApplyComputationResult` 每次结果应用后都收敛选项；若当前法术模式因条件不再满足被回退（卸下法术纠缠 / 切换英雄 / 迸发层数上限归零），立即更新菜单显隐并按新模式补算一次。`CalculatorView.xaml` 技能模式 ToolTip 同步门槛说明。
+- **测试与验证**：`SkillModeTests` 新增 `SpellModeRules_AllowedSpellModes_TangleNeedsSupportOrUltimateOne_BurstNeedsNonZeroCap`、`SpellMode_Tangle_RequiresSpellTangleSupportOrUltimateOne`、`SpellMode_Burst_RequiresNonZeroSpellBurstCapStacks`，并更新纠缠模式既有用例（装备 `Spell_Tangle` 后与同样装备该辅助的普通模式对比）；`UltimateOneTraitTests` 新增 `CoreSkill_CanUseTangleAndBurstModes_WithoutSpellTangleSupport`；离屏冒烟（`tools/.cache/mode_smoke`，未入库）验证模板（核心 Chromatic_Shot + 法术纠缠、无迸发上限）仅出现纠缠选项、卸下辅助后回退「所有投射物 · 普通」并补算、最终之人核心技能无辅助可选纠缠、迸发层数上限为 2 时出现迸发选项；`dotnet build TorchlightBuild.sln` 0 警告 0 错误，全量 **1850 项**测试通过。

@@ -111,6 +111,41 @@ IMPLEMENTED_SELF_AFFIX = {
 # + 新增计算页「射线条数」行（供毁灭光炮「每 1 射线条数，该技能额外 21.5% 伤害」折算）。
 _MECH = "（机制说明，不产生数值）"
 _RAY_IMMUNE = "（机制说明；射线条数按基础条数封顶，不产生数值）"
+
+# 纯描述文本词条（辅助兼容 / 槽位限制说明，如「辅助激发技能。」「辅助位移技能。」「无法辅助位移技能。」
+# 「该技能只能安装在每个主动技能的第 1 个辅助技能栏位。」）不产生任何数值，也不属于需要实现的机制，
+# 统一归入「无需实现：纯描述文本词条」节，不计入「已实现效果」。
+_PURE_DESC_CLAUSE_PREFIXES = ("辅助", "无法辅助", "该技能只能安装在", "被辅助技能无法")
+
+
+def _is_pure_description_clause(clause):
+    text = clause.strip().rstrip("。")
+    if not text:
+        return True
+    if text.startswith("辅助") and text.endswith("技能"):
+        return True
+    return text.startswith(_PURE_DESC_CLAUSE_PREFIXES[1:])
+
+
+def is_pure_description_line(text):
+    raw = (text or "").strip()
+    if raw.endswith(_MECH):
+        raw = raw[:-len(_MECH)].strip()
+    if not raw:
+        return False
+    clauses = [c for c in raw.split("。") if c.strip()]
+    return bool(clauses) and all(_is_pure_description_clause(c) for c in clauses)
+
+
+def strip_pure_description_segments(impl_text):
+    kept = []
+    for seg in impl_text.split("；"):
+        seg = seg.strip()
+        if not seg:
+            continue
+        if not is_pure_description_line(seg):
+            kept.append(seg)
+    return "；".join(kept)
 _ASPD_CONV = "每 +1% 攻击速度，该技能额外 0.2% 伤害（按计算页「攻击速度加成」行的普通攻击速度提高% 折算（不含额外攻速乘区），同源加算单一额外伤害乘区 ×(1 + 合计% ÷ 100)）"
 _GROUND_GAIN = "该技能每 0.5 秒获得一层地面蓄能" + _MECH
 _GROUND_CAP = "该技能基础地面数量上限为 1" + _MECH
@@ -1280,7 +1315,7 @@ def main():
     lines.append("2. 「计算模式」列对应 `SkillCalcModeRules` 的技能白名单：战吼 / 激发 / 防护 / 诅咒 / 光环 / 灵药仅「增益」；魔灵「增益 / 召唤物」；位移技能不计算 DPS（秒伤 0、计算页显示 `--`）；其余按「直击 / 持续」或专属模式。")
     lines.append("3. 描述取当前展示等级文本（主动 / 辅助 / 被动取最高收录等级，触媒取 Tier 0~3 档位文本）；完整逐级文本见 `skills.json`。")
     lines.append("4. 「技能自带词缀」列：`已实现` 表示该技能的自指词缀（无条件「该技能 …」整行、第三批同名词缀「该技能 +N 穿透次数 / 弹射次数」「该技能发射的投射物永久穿透」「该技能引导时， -N% 移动速度」「每 +1 额外引导层数上限，该技能额外 N% 伤害」，以及第四批同名词缀「每消耗 1 地面蓄能，该次技能额外 +N% 伤害 / 地面内的敌人额外 +N% 受到的该技能伤害 / 沼泽地面每次移动加成额外 +N% 持续伤害（不对异常伤害生效）」「该技能的地面蓄能层数上限为 N」「无法 / 可以命中同一个敌人」，以及第五批机制说明行（「该技能每 0.5 秒获得一层地面蓄能」「该技能基础地面数量上限为 N」「该技能的地面蓄能未回满时，无法消耗地面蓄能」「该技能只能生成 N 片地面」「该技能造成的持续伤害状态无法扩散（不含异常状态）」「该技能基础哨卫数量上限为 N」「该技能最多只能放置 N 个哨卫」「该技能引导时可以移动 / 引导该技能时可以移动」「该技能无法被触媒技能辅助」「该技能和部分位移技能共享冷却时间」「射线条数 / 射线数量不受加成影响」，登记为 `MechanicNote`、不产生数值）与按行值换算的额外伤害（「每 +1% 攻击速度，该技能额外 N% 伤害」「该技能每 +1 投射物数量，额外 +N% 伤害」「该技能每 1 投射物穿透次数，额外 +N% 伤害」「每 1 射线条数，该技能额外 N% 伤害」，新增计算页「射线条数」行））已由 `SkillInnateAffixResolver`、`SkillShotProfileResolver`、`AdditionalStatCalculator`、`DotDamageCalculator` 解析并代入计算页（详见文末「已实现：技能自带词缀」）；第六批补全第二批机制说明行（效果标题行 / 周期说明 / 召唤上限 / 单句机制说明 / 投射物限制 / 同目标命中与霰弹衰减说明）与数值条件族（「每影响一个敌人…上限 N 层」按配置项「战吼影响敌人数量」默认 5 与上限取小折算；带上限层数 / 每 N 单位行按上限满层折算；阶数条件「至少为 N 阶时」视为始终满足；「每层引导层数使… +N% 范围」按「引导层数上限」行总值折算技能范围）；位移技能按「不计算 DPS」口径直接标为已实现；该技能其余专属机制仍列于本表待实现。激发 / 防护 / 诅咒的复核结论见文末「技能复核」。")
-    lines.append("5. 普通辅助技能（155 个）的「已实现」表示描述中的辅助效果行已逐行接入计算链路（数值折算或登记为 `MechanicNote` 机制说明），详见文末「已实现：普通辅助技能」；由 `SupportDamageResolver` / `SupportSkillEffectParser` 与既有专项解析器按当前主技能有效辅助视图生效，条件行按配置 / 满层 / 常驻口径折算。")
+    lines.append("5. 普通辅助技能（155 个）的「已实现」表示描述中的辅助效果行已逐行接入计算链路（数值折算或登记为 `MechanicNote` 机制说明），详见文末「已实现：普通辅助技能」；由 `SupportDamageResolver` / `SupportSkillEffectParser` 与既有专项解析器按当前主技能有效辅助视图生效，条件行按配置 / 满层 / 常驻口径折算。纯描述文本行（如「辅助激发技能。」「辅助位移技能。」「辅助被动技能。」「辅助光环技能。」「无法辅助位移技能。」及槽位限制说明）不产生数值、不属于待实现机制，统一移至文末「无需实现：纯描述文本词条」节，不计入各技能已实现效果。")
     lines.append("6. 华贵辅助技能（148 个）2027-01-02 起在技能页辅助槽增加 Tier 档位下拉（默认 Tier 0，随技能装配导出 / 导入），Tier 效果行由 `MagnificentSupportEffectParser` 按所选档位逐行折算；口径（用户确认）为**只做数值折算、其余留未实现**——仅「基础描述 + 全部 Tier 效果行均可数值折算」的 %d 个标为「已实现」（详见文末「已实现：华贵辅助技能」），含技能替换 / 新触发 / 爆炸·幻影·连携起手技限定等机制行的其余 %d 个保持未实现。" % (len(implemented_magnificent), len(buckets["华贵辅助技能"]) - len(implemented_magnificent)))
     lines.append("7. 被动技能（55 个 = 光环 40 + 贯注 10 + 魔灵 5）2027-01-02 起由 `BuildAffixList.BuildSkillGroups` 技能页分组接入词缀列表（光环徽标「光环」、贯注徽标「贯注」、魔灵徽标「魔灵」）；口径（用户确认）同为**只做数值折算、其余留未实现**——仅「全部效果行均为可数值折算行、无未折算机制行」的 %d 个光环被动标为「已实现」（详见文末「已实现：被动技能」）；含机制行的 %d 个（激进号令 2 / 暴虐 2 / 领域扩张 2 / 贯注 10 / 魔灵 5）保留未实现，其数值行（光环数值行与暴虐叠层满层、贯注增益行、魔灵之源行、领域扩张无条件与常驻条件行）已折算，机制行仅展示不计入。" % (len(implemented_passive), len(buckets["被动技能"]) - len(implemented_passive)))
     lines.append("8. 崇高辅助技能（165 个）2027-01-02 起逐条实现专属机制（用户确认口径：**全部 165 个逐条实现**，条件行沿用华贵条件口径——条件从配置 / 计算上下文 / 属性行取值，带上限按满层，距离衰减按上限，区间取上限）：每行由 `NobleSupportEffectParser`（Tier 效果行 + 基础机制行）折算为对应通道数值，或登记为结构化 `NobleMechanicEffect` 并在计算链路消费——冷却时间覆盖（燃烧射击：蹈火，`DpsCalculator` 频率封顶）、投射物数量固定（炽炎穿弹：双响等，`AffixStatCalculator` 投射物行封顶）、同目标霰弹衰减 × 弹射次数（闪电链：合流，`DpsCalculator` 每次施放多次命中倍率 + `SkillShotProfileResolver` 衰减登记）、必定斩击（专注斩：斩首，斩击几率行 100%）、伤害幸运（闪电链：幸运，`DamageLuckResolver`）、霰弹衰减 / 次级爆炸衰减（`SkillShotProfileResolver` / 霰弹衰减）、封印最大魔力、战意叠层、条件 / 叠层与召唤物折算等；槽位与兼容说明行登记为机制说明。全部 165 个标为「已实现」（详见文末「已实现：崇高辅助技能」）。")
@@ -1375,9 +1410,10 @@ def main():
     lines.append("| # | 技能 ID | 名称 | 已实现效果（数值折算 / 机制说明） |")
     lines.append("| ---: | --- | --- | --- |")
     for i, s in enumerate(buckets["普通辅助技能"], 1):
+        impl_text = strip_pure_description_segments(NORMAL_SUPPORT_IMPLEMENTED[s["id"]])
         lines.append("| %d | `%s` | %s | %s |" % (
             i, s["id"], s.get("name", "").replace("|", "\\|"),
-            NORMAL_SUPPORT_IMPLEMENTED[s["id"]].replace("|", "\\|")))
+            impl_text.replace("|", "\\|")))
     lines.append("")
     lines.append("### 普通辅助技能实现通道（专项解析器）")
     lines.append("")
@@ -1446,6 +1482,37 @@ def main():
             i, s["id"], s.get("name", "").replace("|", "\\|"),
             PASSIVE_SKILL_PARTIAL[s["id"]].replace("|", "\\|")))
     lines.append("")
+
+    # 收集全部技能文本中的纯描述文本词条（辅助兼容 / 槽位限制说明），按词条原文归并列出。
+    pure_desc_skills = {}
+    for key in ("active", "support", "passive", "activationMedium"):
+        for s in data.get(key, []):
+            texts = [s.get("simpleText") or "", s.get("detailsText") or ""]
+            levels = s.get("levels") or []
+            if levels:
+                texts.append(levels[-1].get("text") or "")
+            for tier in s.get("tierTexts") or []:
+                texts.append(tier.get("text") or "")
+            for text in texts:
+                for raw_line in text.split("\n"):
+                    line = raw_line.strip()
+                    if line and is_pure_description_line(line):
+                        pure_desc_skills.setdefault(line, [])
+                        if s["id"] not in pure_desc_skills[line]:
+                            pure_desc_skills[line].append(s["id"])
+
+    lines.append("## 无需实现：纯描述文本词条（%d 条）" % len(pure_desc_skills))
+    lines.append("")
+    lines.append("> 口径：以下词条均为辅助技能的纯描述文本（辅助兼容说明 / 槽位限制说明），不产生任何数值，也不属于需要实现的技能机制，因此归入「无需实现」，不再计入各技能「已实现效果」列。")
+    lines.append("")
+    lines.append("| # | 纯描述文本词条 | 出现技能数 | 技能 ID |")
+    lines.append("| ---: | --- | ---: | --- |")
+    for i, (text, skill_ids) in enumerate(pure_desc_skills.items(), 1):
+        lines.append("| %d | %s | %d | %s |" % (
+            i, text.replace("|", "\\|"), len(skill_ids),
+            "、".join("`%s`" % sid for sid in skill_ids)))
+    lines.append("")
+
     active = data.get("active", [])
     lines.append("## 技能复核：位移 / 防护 / 诅咒 / 激发（2027-01-01）")
     lines.append("")

@@ -64,6 +64,29 @@ public static class SkillModeRules
         SpellSkillMode.Burst => "迸发",
         _ => "普通",
     };
+
+    /// <summary>
+    /// 法术技能模式可选性（2027-01-02 用户口径）：
+    /// 纠缠——选中法术主动技能必须已装备「法术纠缠」辅助技能，或英雄特性为「最终之人」
+    /// （最终之人基础特性仍禁止非核心技能纠缠化 / 激活法术迸发）；
+    /// 迸发——玩家法术迸发层数上限不为 0（基础 0 层，仅由「法术迸发上限」词缀获得层数）。
+    /// 非法术主动技能两项恒为不可选。UI 下拉选项过滤与计算回落共用此判定。
+    /// </summary>
+    public static (bool Tangle, bool Burst) AllowedSpellModes(
+        Skill? skill, bool hasSpellTangleSupport, bool isUltimateOne, bool isCoreActiveSkill, double spellBurstCapStacks)
+    {
+        if (!IsSpellSkill(skill))
+        {
+            return (false, false);
+        }
+
+        if (isUltimateOne && !isCoreActiveSkill)
+        {
+            return (false, false);
+        }
+
+        return (isUltimateOne || hasSpellTangleSupport, spellBurstCapStacks > 0);
+    }
 }
 
 /// <summary>连携技能三段倍率解析结果（相对技能面板倍率的等效倍率）。</summary>

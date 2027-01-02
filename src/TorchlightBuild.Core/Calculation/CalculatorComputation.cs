@@ -283,9 +283,21 @@ public static class CalculatorComputation
             : comboPanelFactor > 1e-9 ? comboAbsoluteFactor / comboPanelFactor : comboAbsoluteFactor;
         double skillModeMultiplier = comboMultiplierFactor * Math.Max(0.0, breakProfile.MultiplierFactor);
         // 最终之人基础特性：非核心技能（主动第 1 行以外的技能 / 被动）无法纠缠化或激活法术迸发。
-        bool ultimateOneNonCoreBlock = input.HeroTraits is { IsTheUltimateOne: true }
-            && (input.SelectedSkillIsPassive || input.SelectedSkillRowIndex != 0);
-        SpellSkillMode effectiveSpellMode = isSpellSkill && !ultimateOneNonCoreBlock ? input.SpellSkillMode : SpellSkillMode.Normal;
+        bool isCoreActiveSkill = !input.SelectedSkillIsPassive && input.SelectedSkillRowIndex == 0;
+        bool ultimateOneNonCoreBlock = input.HeroTraits is { IsTheUltimateOne: true } && !isCoreActiveSkill;
+        // 法术迸发解析提前：技能模式「迸发」可选性依赖法术迸发层数上限不为 0。
+        SpellBurstCalculator.SpellBurstResult spellBurst = SpellBurstCalculator.Resolve(list, input.SpellBurstTriggersPerSecond, blessings, traitEffects);
+        // 法术技能模式门槛（2027-01-02 用户口径）：纠缠需已装备「法术纠缠」辅助技能或英雄特性为最终之人；
+        // 迸发需玩家法术迸发层数上限不为 0；不满足时即使传入该模式也回落为「普通」。
+        (bool tangleModeAllowed, bool burstModeAllowed) = SkillModeRules.AllowedSpellModes(
+            input.SelectedSkill, TangleResolver.HasSpellTangleSupport(resolvedSupportLevels),
+            input.HeroTraits is { IsTheUltimateOne: true }, isCoreActiveSkill, spellBurst.CapStacks);
+        SpellSkillMode effectiveSpellMode = input.SpellSkillMode switch
+        {
+            SpellSkillMode.Tangle when tangleModeAllowed => SpellSkillMode.Tangle,
+            SpellSkillMode.Burst when burstModeAllowed => SpellSkillMode.Burst,
+            _ => SpellSkillMode.Normal,
+        };
         string spellModeNote = effectiveSpellMode switch
         {
             SpellSkillMode.Tangle => "法术·纠缠模式：视为纠缠法术，计入纠缠词条与附身数量增伤",
@@ -317,7 +329,6 @@ public static class CalculatorComputation
         // 纠缠技能判定（2027-01-01 技能模式改版）：仅「法术技能 + 技能模式 = 纠缠」时视为纠缠技能
         // （适配纠缠伤害加深、纠缠同调与附身数量乘算）；时钟机制保留；旧「被法术纠缠辅助即视为纠缠」逻辑已删除。
         bool isTangleSkill = !ultimateOneNonCoreBlock && (clock || (isSpellSkill && effectiveSpellMode == SpellSkillMode.Tangle));
-        SpellBurstCalculator.SpellBurstResult spellBurst = SpellBurstCalculator.Resolve(list, input.SpellBurstTriggersPerSecond, blessings, traitEffects);
         int supportEnemyStatusCount =
             (input.IsMonsterFrostbitten ? 1 : 0) + (input.IsMonsterParalyzed ? 1 : 0)
             + (statusConfig.MonsterFrozen ? 1 : 0) + (statusConfig.MonsterIgnited ? 1 : 0)

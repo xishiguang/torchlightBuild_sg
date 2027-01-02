@@ -133,6 +133,8 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private readonly CalculatorStatValueViewModel _monsterArmorReductionStat;
     private readonly CalculatorStatValueViewModel _monsterResistanceStat;
     private BuildAffixList _lastAffixList = BuildAffixList.Empty;
+    /// <summary>最近一次计算得到的「法术迸发层数上限」（技能模式「迸发」可选性判定：不为 0 才可选）。</summary>
+    private double _lastSpellBurstCapStacks;
     private readonly List<CalculatorStatValueViewModel> _burstStats = new();
     private readonly List<CalculatorStatValueViewModel> _seethingStats = new();
     private readonly List<CalculatorStatValueViewModel> _rangerStats = new();
@@ -548,7 +550,11 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             intelligenceStat,
             dexterityStat,
         };
-        _coreGroup = new CalculatorStatGroupViewModel("核心", "#C478F2", _coreStatItems);
+        _coreGroup = new CalculatorStatGroupViewModel("核心", "#C478F2", _coreStatItems)
+        {
+            // 默认展开状态：仅「核心」菜单默认展开，其余菜单默认收起（减少首屏信息量）
+            IsExpanded = true,
+        };
 
         // 跨菜单共用的同名行实例（同一 VM：值、明细、刷新逻辑完全一致）
         var damageBonusStat = LinkedStat(DetailStatKind.DamageBonus, "伤害加成", "#E8C478", MergedDamageBonusToolTip);
@@ -997,7 +1003,11 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             "增益模式每秒魔力回复：技能「在 N 秒内回复 X% 最大魔力 / X 魔力」按持续时间折算为每秒回复量；位于「增益」菜单；点击查看明细");
 
         _normalCalculationGroups = CalculationGroups;
-        _buffGroup = new CalculatorStatGroupViewModel("增益", "#E8C478", Array.Empty<CalculatorStatValueViewModel>());
+        _buffGroup = new CalculatorStatGroupViewModel("增益", "#E8C478", Array.Empty<CalculatorStatValueViewModel>())
+        {
+            // 增益模式仅显示「增益」一个菜单，默认展开（否则页面无可见内容）
+            IsExpanded = true,
+        };
         _buffGroup.SetMenu(CalculatorMenu.Buff);
         CalcRootSummary = $"{CalculationGroups.Count} 个分类 · {CalculationGroups.Sum(g => g.Items.Count)} 项指标";
 
@@ -1469,7 +1479,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             if (SetProperty(ref _selectedSkill, value))
             {
                 _state.SetSelectedCalculatorSkill(value?.SkillId, value?.RowIndex ?? -1, value?.IsPassive ?? false);
-                ApplySkillModeKind(ResolveSkillForMode(value));
+                ApplySkillModeKind(value);
                 OnPropertyChanged(nameof(HasSelectedSkill));
                 ApplyModeRulesForSkill(ResolveSkillForMode(value));
                 UpdateOutputGroupVisibility();
@@ -1643,29 +1653,67 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             && _selectedCalcMode.Mode != DamageCalcMode.Buff;
 
     /// <summary>
-    /// 按所选技能切换「技能模式」下拉选项并收敛当前模式（2027-01-01）：
+    /// 按所选技能切换「技能模式」下拉选项并收敛当前模式（2027-01-01；2027-01-02 增加法术模式门槛）：
     /// 投射物（1 个投射物 / 所有投射物）、魔灵（普通 / 强化 / 终极）、连携（平均 / 终结）、破击（普通 / 破击）、
-    /// 法术（普通 / 纠缠 / 迸发）；同时满足多个标签的技能合并为一个下拉，选项为各模式组合（如「所有投射物 · 纠缠」）。
+    /// 法术（普通 / 纠缠 / 迸发）；多标签技能合并为一个下拉，选项为各模式组合（如「所有投射物 · 纠缠」）。
+    /// 法术模式门槛：纠缠——选中技能已装备「法术纠缠」辅助，或英雄特性为最终之人（非核心技能仍被特性禁止）；
+    /// 迸发——玩家法术迸发层数上限不为 0。不满足的模式从下拉选项移除，当前模式失效时回退（保留其他维度，优先回落「普通」）。
     /// </summary>
-    private void ApplySkillModeKind(Skill? skill)
+    private void ApplySkillModeKind(CalculatorSkillOptionViewModel? option)
     {
+        Skill? skill = ResolveSkillForMode(option);
         IsProjectileSkill = skill is not null && skill.HasTag("投射物");
         IsMagusSkill = skill is not null && SummonMinionDatabase.Default.Find(skill.Id)?.IsMagus == true;
         IsComboSkill = SkillModeRules.IsComboSkill(skill);
         IsBreakSkill = SkillModeRules.IsBreakSkill(skill);
         IsSpellSkill = SkillModeRules.IsSpellSkill(skill);
+
+        bool isUltimateOne = HeroTraitSnapshot.Capture(_state)?.IsTheUltimateOne == true;
+        bool isCoreActiveSkill = option is not null && !option.IsPassive && option.RowIndex == 0;
+        bool hasSpellTangle = HasSpellTangleSupportEquipped(option);
+        (bool allowTangle, bool allowBurst) = SkillModeRules.AllowedSpellModes(
+            skill, hasSpellTangle, isUltimateOne, isCoreActiveSkill, _lastSpellBurstCapStacks);
         IReadOnlyList<SkillModeOption> options = SkillModeOption.Build(
-            IsProjectileSkill, IsMagusSkill, IsComboSkill, IsBreakSkill, IsSpellSkill);
-        _skillModeOptions = options;
-        OnPropertyChanged(nameof(SkillModeOptions));
+            IsProjectileSkill, IsMagusSkill, IsComboSkill, IsBreakSkill, IsSpellSkill, allowTangle, allowBurst);
+        if (!_skillModeOptions.SequenceEqual(options))
+        {
+            _skillModeOptions = options;
+            OnPropertyChanged(nameof(SkillModeOptions));
+        }
 
         if (options.Count > 0 && !options.Contains(_selectedSkillMode))
         {
-            _selectedSkillMode = options[0];
+            // 当前模式失效：优先保留其他维度（投射物 / 魔灵 / 连携 / 破击）并回落法术「普通」，找不到再取首个选项
+            _selectedSkillMode = options.FirstOrDefault(o =>
+                    o.Mode == _selectedSkillMode.Mode
+                    && o.MagusMode == _selectedSkillMode.MagusMode
+                    && o.ComboMode == _selectedSkillMode.ComboMode
+                    && o.BreakMode == _selectedSkillMode.BreakMode
+                    && o.SpellMode == SpellSkillMode.Normal)
+                ?? options[0];
             OnPropertyChanged(nameof(SelectedSkillMode));
         }
 
         OnPropertyChanged(nameof(ShowSkillModeSelector));
+    }
+
+    /// <summary>选中技能的辅助槽是否装备了「法术纠缠」辅助技能（Spell_Tangle）。</summary>
+    private bool HasSpellTangleSupportEquipped(CalculatorSkillOptionViewModel? option)
+    {
+        if (option is null || option.IsSpecialSkill || option.RowIndex < 0)
+        {
+            return false;
+        }
+
+        for (int slot = 0; slot < SkillLoadout.SupportSlotCount; slot++)
+        {
+            if (TangleResolver.IsSpellTangleSupportId(_state.Skills.GetSupport(option.IsPassive, option.RowIndex, slot)))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public string SkillSelectionHint
@@ -2637,14 +2685,31 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             SkillOptions = options;
         }
 
-        if (!ReferenceEquals(_selectedSkill, effectiveSelected))
+        bool skillChanged = !ReferenceEquals(_selectedSkill, effectiveSelected);
+        if (skillChanged)
         {
             _selectedSkill = effectiveSelected;
             _state.SetSelectedCalculatorSkill(effectiveSelected?.SkillId, effectiveSelected?.RowIndex ?? -1, effectiveSelected?.IsPassive ?? false);
-            ApplySkillModeKind(ResolveSkillForMode(effectiveSelected));
             OnPropertyChanged(nameof(SelectedSkill));
             OnPropertyChanged(nameof(HasSelectedSkill));
+        }
+
+        // 法术迸发层数上限（本轮计算结果）→ 技能模式「迸发」可选性；与所选技能 / 已装备辅助 / 英雄特性一并收敛技能模式选项。
+        _lastSpellBurstCapStacks = result.StatResults.TryGetValue(CalcAffixStatRow.SpellBurstCapStacks, out StatAffixResult? spellBurstCapRow)
+            ? spellBurstCapRow.ResultValue
+            : 0;
+        SpellSkillMode spellModeBefore = _selectedSkillMode.SpellMode;
+        ApplySkillModeKind(effectiveSelected);
+        bool spellModeReset = _selectedSkillMode.SpellMode != spellModeBefore;
+        if (skillChanged || spellModeReset)
+        {
             UpdateOutputGroupVisibility();
+            if (spellModeReset && _isTabActive)
+            {
+                // 当前模式因条件不再满足（卸下法术纠缠 / 切换英雄 / 迸发层数上限归零）回退为「普通」，
+                // 本轮结果仍按旧模式计算，需按新模式补算一次。
+                ScheduleRefresh(TabSwitchDelay, showLoading: false);
+            }
         }
 
         DamageCalcMode modeBeforeRules = _selectedCalcMode.Mode;
@@ -3953,17 +4018,44 @@ public sealed record SkillModeOption(
     };
 
     /// <summary>
+    /// 法术模式选项（2027-01-02 门槛）：always 含「普通」；「纠缠」「迸发」仅在允许时出现
+    /// （纠缠 = 已装备法术纠缠辅助或英雄特性为最终之人；迸发 = 法术迸发层数上限不为 0）。
+    /// </summary>
+    public static IReadOnlyList<SkillModeOption> BuildSpellOptions(bool allowTangle, bool allowBurst)
+    {
+        if (allowTangle && allowBurst)
+        {
+            return SpellOptions;
+        }
+
+        var options = new List<SkillModeOption>(3) { SpellNormalOption };
+        if (allowTangle)
+        {
+            options.Add(SpellTangleOption);
+        }
+
+        if (allowBurst)
+        {
+            options.Add(SpellBurstOption);
+        }
+
+        return options;
+    }
+
+    /// <summary>
     /// 按技能适用维度生成技能模式选项：单维度直接返回该维度选项（保持原显示名）；多维度返回笛卡尔积组合，
     /// 显示名用「 · 」连接（如「所有投射物 · 纠缠」「平均 · 迸发」）。无适用维度返回空列表（下拉隐藏）。
     /// </summary>
-    public static IReadOnlyList<SkillModeOption> Build(bool projectile, bool magus, bool combo, bool breakSkill, bool spell)
+    public static IReadOnlyList<SkillModeOption> Build(
+        bool projectile, bool magus, bool combo, bool breakSkill, bool spell,
+        bool allowTangle = true, bool allowBurst = true)
     {
         var dims = new List<(int Kind, IReadOnlyList<SkillModeOption> Options)>();
         if (projectile) dims.Add((0, ProjectileOptions));
         if (magus) dims.Add((1, MagusOptions));
         if (combo) dims.Add((2, ComboOptions));
         if (breakSkill) dims.Add((3, BreakOptions));
-        if (spell) dims.Add((4, SpellOptions));
+        if (spell) dims.Add((4, BuildSpellOptions(allowTangle, allowBurst)));
         if (dims.Count == 0)
         {
             return Array.Empty<SkillModeOption>();
@@ -4062,7 +4154,8 @@ public sealed class CalculatorSkillOptionViewModel
 /// <summary>「计算」树的一级分类节点（22 个分类，见 docs/计算页设计.md），默认展开。</summary>
 public sealed class CalculatorStatGroupViewModel : ObservableObject
 {
-    private bool _isExpanded = true;
+    // 计算页菜单默认收起，仅「核心」菜单默认展开（由 CalculatorViewModel 构造时显式设置）
+    private bool _isExpanded;
 
     public CalculatorStatGroupViewModel(string name, string accentHex, IReadOnlyList<CalculatorStatValueViewModel> items)
     {

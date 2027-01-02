@@ -61,12 +61,14 @@ public sealed class UltimateOneTraitTests
     }
 
     private static CalculatorComputationResult Compute(
-        HeroTraitSnapshot? snapshot, string skillId, int rowIndex = 0, SpellSkillMode spellMode = SpellSkillMode.Normal)
+        HeroTraitSnapshot? snapshot, string skillId, int rowIndex = 0, SpellSkillMode spellMode = SpellSkillMode.Normal,
+        BuildAffixList? list = null, double burstTriggersPerSecond = 0)
     {
         Skill skill = SkillDatabase.Default.Find(skillId)!;
         return CalculatorComputation.Compute(new CalculatorComputationInput(
-            BuildAffixList.Empty, 95, 90, 100, 100, 100, skill.Id, rowIndex, skill, 20, TestWeapon,
-            SkillHitMode: SkillHitMode.OneProjectile, HeroTraits: snapshot, SpellSkillMode: spellMode));
+            list ?? BuildAffixList.Empty, 95, 90, 100, 100, 100, skill.Id, rowIndex, skill, 20, TestWeapon,
+            SkillHitMode: SkillHitMode.OneProjectile, HeroTraits: snapshot, SpellSkillMode: spellMode,
+            SpellBurstTriggersPerSecond: burstTriggersPerSecond));
     }
 
     [Fact]
@@ -181,6 +183,23 @@ public sealed class UltimateOneTraitTests
         Assert.Equal(normal.Dps.TotalDps, burst.Dps!.TotalDps, 6);
         Assert.DoesNotContain("纠缠模式", tangle.Dps.FormulaHint, StringComparison.Ordinal);
         Assert.DoesNotContain("迸发模式", burst.Dps.FormulaHint, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void CoreSkill_CanUseTangleAndBurstModes_WithoutSpellTangleSupport()
+    {
+        // 2027-01-02 用户口径：英雄特性为最终之人时，核心主动法术技能无需装备「法术纠缠」辅助即可选「纠缠」；
+        // 「迸发」仍需玩家法术迸发层数上限不为 0。
+        HeroTraitSnapshot snap = Snapshot(CreateState());
+        BuildAffixList list = ListOf("+(40-50)% 纠缠伤害加深", "法术迸发上限 +1");
+        CalculatorComputationResult normal = Compute(snap, "Chromatic_Shot", list: list);
+        CalculatorComputationResult tangle = Compute(snap, "Chromatic_Shot", spellMode: SpellSkillMode.Tangle, list: list);
+        CalculatorComputationResult burst = Compute(snap, "Chromatic_Shot", spellMode: SpellSkillMode.Burst, list: list, burstTriggersPerSecond: 5);
+
+        Assert.Equal(1.5, tangle.Dps!.TotalDps / normal.Dps!.TotalDps, 4);
+        Assert.Contains("纠缠模式", tangle.Dps.FormulaHint ?? string.Empty, StringComparison.Ordinal);
+        Assert.Equal("迸发频率", burst.Dps!.SpeedKind);
+        Assert.Equal(5, burst.Dps.Speed, 9);
     }
 
     [Fact]

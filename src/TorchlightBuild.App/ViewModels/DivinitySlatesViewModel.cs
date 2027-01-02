@@ -1892,31 +1892,27 @@ public sealed class DivinitySlatesViewModel : ObservableObject
                     continue;
                 }
 
-                // 已放置石板：tlidb 物品卡样式（连续渐变底 + 右上 / 左下圆角 + 底部品质色条 + 中心格图标），不再显示文字字样。
+                // 已放置石板：格子本身透明（不画灰色渐变底卡 / 白色品质色条 / 浅灰描边），
+                // 只由上层 PNG 图标（裁掉留白后按占用形状铺满）呈现石板画面；透明处直接透出棋盘深色底（类似 PNG 透明图）。
+                // 仅选中时保留金色描边以便识别当前操作的格子。
                 bool selected = placement.InstanceId == selectedPlacementId;
                 string placementId = placement.InstanceId;
                 (int minRow, int minColumn, int maxRow, int maxColumn) = blockInfo[placementId];
-                int blockRows = maxRow - minRow + 1;
                 (Thickness border, Thickness margin, CornerRadius corners) = CardCellMetrics(
                     (r, c) => Board.GetPlacementAt(r, c)?.InstanceId == placementId, row, column,
                     selected ? 2.0 : 1.2);
-                bool isBlockBottom = row == maxRow;
-                bool isBlockLeft = column == minColumn;
-                CornerRadius barCorners = isBlockBottom && isBlockLeft ? new CornerRadius(0, 0, 0, 12) : new CornerRadius(0);
                 cells.Add(new DivinityBoardCellViewModel(
                     row, column, true,
-                    DivinitySlatePalette.CardCellBackground(placement.Kind, row - minRow, blockRows),
-                    selected
-                        ? DivinitySlatePalette.SelectedBorder
-                        : DivinitySlatePalette.CardBorder(placement.Kind),
+                    Brushes.Transparent,
+                    selected ? DivinitySlatePalette.SelectedBorder : Brushes.Transparent,
                     $"{placement.DisplayName}\n{placement.Shape.Name} · 点击编辑词条 / 移除",
                     OnBoardCellClicked,
                     border,
                     margin,
                     corners,
-                    DivinitySlatePalette.CardBar(placement.Kind),
-                    isBlockBottom,
-                    barCorners));
+                    Brushes.Transparent,
+                    false,
+                    new CornerRadius(0)));
             }
         }
 
@@ -1936,9 +1932,6 @@ public sealed class DivinitySlatesViewModel : ObservableObject
 
     /// <summary>石板外边框厚度（与 <see cref="CardCellMetrics"/> 的非选中态厚度一致）。</summary>
     private const double SlateCardBorder = 1.2;
-
-    /// <summary>石板底部品质色条高度（图标铺满时给色条留出的空间）。</summary>
-    private const double SlateCardBarHeight = 3.0;
 
     /// <summary>
     /// 生成已放置石板的图标叠层：裁掉图标四周的透明留白，把彩色部分（本身就是 L / T 等形状）
@@ -1966,7 +1959,7 @@ public sealed class DivinitySlatesViewModel : ObservableObject
         double boxLeft = minColumn * BoardCellSize + SlateCardGap + SlateCardBorder;
         double boxTop = minRow * BoardCellSize + SlateCardGap + SlateCardBorder;
         double boxWidth = columnSpan * BoardCellSize - 2 * (SlateCardGap + SlateCardBorder);
-        double boxHeight = rowSpan * BoardCellSize - 2 * (SlateCardGap + SlateCardBorder) - SlateCardBarHeight;
+        double boxHeight = rowSpan * BoardCellSize - 2 * (SlateCardGap + SlateCardBorder);
         double rotation = placed.Shape.RotationDegrees;
         bool sideways = rotation is 90 or 270;
         double width = sideways ? boxHeight : boxWidth;
@@ -2022,7 +2015,7 @@ public sealed class DivinitySlatesViewModel : ObservableObject
             (int rowOffset, int columnOffset) = JudgmentCornerOffsets[corners[i]];
             double left = (minColumn + columnOffset) * BoardCellSize + SlateCardGap + SlateCardBorder;
             double top = (minRow + rowOffset) * BoardCellSize + SlateCardGap + SlateCardBorder;
-            icons.Add(new DivinityBoardIconViewModel(left, top, tileSize, tileSize - SlateCardBarHeight, 0, tiles[i]));
+            icons.Add(new DivinityBoardIconViewModel(left, top, tileSize, tileSize, 0, tiles[i]));
         }
 
         return icons;
