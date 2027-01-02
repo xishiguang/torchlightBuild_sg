@@ -555,3 +555,10 @@ dotnet run --project src/TorchlightBuild.App
 - **修复的缺陷**：冷却正则原用无名 `\d+` 导致 `Value(m)` 恒为 0（覆盖率修复为 `Num` 命名组）；测试 `Assert.Contains` 参数顺序颠倒（xUnit 签名为 `Contains(expected, actual)`）。
 - **登记**：`tools/gen_unimplemented_skills_md.py` 新增 `NOBLE_SUPPORT_ALL_IMPLEMENTED`（165 / 165，判定口径第 8 条）；重生成 `docs/未实现技能库.MD`（已实现 414 → **579 / 766**，崇高 **165 / 165**，文末新增「已实现：崇高辅助技能」表）。
 - **测试**：新增 `tests/TorchlightBuild.Core.Tests/NobleSupportMechanicsTests.cs` 6 项（全量 165 技能 × 3 档逐行归类验证、Tier 档位递减强度、投射物固定与必定斩击、冷却覆盖 / 霰弹衰减 / 伤害幸运、条件与叠层档位效果、被动授予崇高辅助）；临时探针（`ZzNobleProbeTests` / `.noble_*.txt`）已删除。全量 **1802 项**测试通过，Debug / Release 0 警告 0 错误。脱身艺术家特性仍为未提交的在途改动（4 项测试失败），未包含在本节提交中。
+
+## 51. 2027-01-02 技能选择弹窗标签栏新增「华贵 / 崇高」类型标签
+
+- **背景**：技能选择弹窗搜索栏下方的标签胶囊此前只来自技能原生标签（`skill.Tags`），华贵 / 崇高是辅助类型（`SkillSupportType`）而非原生标签，无法按类型筛选。
+- **Core**：`SkillRules` 新增 `MagnificentTag = "华贵"` / `NobleTag = "崇高"` 常量；`SkillSearch.NativeTagCounts` 在原生标签之前固定插入「华贵」「崇高」两个类型标签（按 `IsMagnificentSupport` / `IsNobleSupport` 统计候选数量，数量为 0 时不显示——主动 / 被动弹窗不出现）；`SkillSearch.Matches` 标签胶囊精确匹配时对这两个标签改按辅助类型判定，其余仍走 `HasTag`。关键词搜索无需改动：华贵 / 崇高技能名称均带「（华贵）/（崇高）」后缀，天然命中。
+- **UI**：无需改动（标签栏为 WrapPanel 数据驱动，新标签直接显示；支持辅助弹窗中最前展示，辅助候选同时按 `SkillSupportRules.CanSupport` 预过滤，计数为过滤后的候选数量）。
+- **测试**：`SkillSearchTests` 更新（主动技能不含类型标签、辅助标签前两位固定为华贵 / 崇高且计数按类型统计）并新增 `TypeTagFilter_SelectsMagnificentAndNobleSupports`（类型标签过滤数量与判定一致、与原生标签 AND 组合收窄）；SkillSearch 5 / 5 通过。

@@ -45,6 +45,12 @@ public static class SkillRules
     /// <summary>被动技能标签（每个被动技能都带此标签）。</summary>
     public const string PassiveTag = "被动";
 
+    /// <summary>华贵专属辅助类型标签（非技能原生标签，由 <see cref="SkillSupportType.Magnificent"/> 推导，用于技能选择弹窗标签栏）。</summary>
+    public const string MagnificentTag = "华贵";
+
+    /// <summary>崇高专属辅助类型标签（非技能原生标签，由 <see cref="SkillSupportType.Noble"/> 推导，用于技能选择弹窗标签栏）。</summary>
+    public const string NobleTag = "崇高";
+
     /// <summary>某类技能的收录等级上限：主动 21，辅助 / 被动 40。</summary>
     public static int MaxLevel(SkillKind kind) => kind switch
     {

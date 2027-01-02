@@ -10,12 +10,14 @@ public sealed record SkillTagCount(string Tag, int Count);
 public static class SkillSearch
 {
     /// <summary>
-    /// 统计技能集合中的原生标签（排除「主动 / 辅助 / 被动」类型标签），
-    /// 按技能数量从多到少排序，数量相同按标签名排序。
+    /// 统计技能集合中的筛选标签，按技能数量从多到少排序，数量相同按标签名排序。
+    /// 「华贵 / 崇高」类型标签（由辅助类型推导，非技能原生标签）固定排在最前；
+    /// 其余为原生标签（排除「主动 / 辅助 / 被动」类型标签）。
     /// </summary>
     public static IReadOnlyList<SkillTagCount> NativeTagCounts(IEnumerable<Skill> skills)
     {
         ArgumentNullException.ThrowIfNull(skills);
+        IReadOnlyList<Skill> list = skills as IReadOnlyList<Skill> ?? skills.ToList();
         var kindTags = new HashSet<string>(StringComparer.Ordinal)
         {
             SkillRules.ActiveTag,
@@ -23,14 +25,34 @@ public static class SkillSearch
             SkillRules.PassiveTag,
         };
 
-        return skills
+        List<SkillTagCount> tags = new();
+        AddTypeTag(tags, list, SkillRules.MagnificentTag, skill => skill.IsMagnificentSupport);
+        AddTypeTag(tags, list, SkillRules.NobleTag, skill => skill.IsNobleSupport);
+        tags.AddRange(list
             .SelectMany(skill => skill.Tags)
             .Where(tag => !kindTags.Contains(tag))
             .GroupBy(tag => tag, StringComparer.Ordinal)
             .Select(group => new SkillTagCount(group.Key, group.Count()))
             .OrderByDescending(item => item.Count)
-            .ThenBy(item => item.Tag, StringComparer.Ordinal)
-            .ToList();
+            .ThenBy(item => item.Tag, StringComparer.Ordinal));
+        return tags;
+    }
+
+    private static void AddTypeTag(List<SkillTagCount> tags, IReadOnlyList<Skill> skills, string tag, Func<Skill, bool> predicate)
+    {
+        int count = 0;
+        foreach (Skill skill in skills)
+        {
+            if (predicate(skill))
+            {
+                count++;
+            }
+        }
+
+        if (count > 0)
+        {
+            tags.Add(new SkillTagCount(tag, count));
+        }
     }
 
     /// <summary>把搜索词按空格（含中文全角空格）拆成关键词列表。</summary>
@@ -61,7 +83,13 @@ public static class SkillSearch
         {
             foreach (string tag in selectedTags)
             {
-                if (!skill.HasTag(tag))
+                bool hit = tag switch
+                {
+                    SkillRules.MagnificentTag => skill.IsMagnificentSupport,
+                    SkillRules.NobleTag => skill.IsNobleSupport,
+                    _ => skill.HasTag(tag),
+                };
+                if (!hit)
                 {
                     return false;
                 }

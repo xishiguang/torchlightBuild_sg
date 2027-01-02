@@ -14,6 +14,7 @@ public class SkillSearchTests
 
         Assert.NotEmpty(tags);
         Assert.DoesNotContain(tags, t => t.Tag is "主动" or "辅助" or "被动");
+        Assert.DoesNotContain(tags, t => t.Tag is SkillRules.MagnificentTag or SkillRules.NobleTag); // 主动技能无华贵 / 崇高类型标签
         Assert.Equal(tags.Max(t => t.Count), tags[0].Count);
         Assert.Equal("范围", tags[0].Tag); // 主动技能里「范围」最多（144）
         Assert.All(tags, t =>
@@ -22,7 +23,37 @@ public class SkillSearchTests
         });
 
         IReadOnlyList<SkillTagCount> supportTags = SkillSearch.NativeTagCounts(Db.SupportSkills);
-        Assert.All(supportTags, t => Assert.True(t.Count >= 1 && Db.SupportSkills.Any(s => s.HasTag(t.Tag))));
+        // 华贵 / 崇高类型标签固定在最前（数量 > 0 时），其后为原生标签
+        Assert.Equal(SkillRules.MagnificentTag, supportTags[0].Tag);
+        Assert.Equal(Db.SupportSkills.Count(s => s.IsMagnificentSupport), supportTags[0].Count);
+        Assert.Equal(SkillRules.NobleTag, supportTags[1].Tag);
+        Assert.Equal(Db.SupportSkills.Count(s => s.IsNobleSupport), supportTags[1].Count);
+        Assert.All(supportTags.Skip(2), t => Assert.True(t.Count >= 1 && Db.SupportSkills.Any(s => s.HasTag(t.Tag))));
+    }
+
+    [Fact]
+    public void TypeTagFilter_SelectsMagnificentAndNobleSupports()
+    {
+        List<Skill> magnificent = Db.SupportSkills
+            .Where(s => SkillSearch.Matches(s, "", new[] { SkillRules.MagnificentTag }))
+            .ToList();
+        Assert.NotEmpty(magnificent);
+        Assert.All(magnificent, s => Assert.True(s.IsMagnificentSupport));
+        Assert.Equal(Db.SupportSkills.Count(s => s.IsMagnificentSupport), magnificent.Count);
+
+        List<Skill> noble = Db.SupportSkills
+            .Where(s => SkillSearch.Matches(s, "", new[] { SkillRules.NobleTag }))
+            .ToList();
+        Assert.Equal(Db.SupportSkills.Count(s => s.IsNobleSupport), noble.Count);
+        Assert.All(noble, s => Assert.True(s.IsNobleSupport));
+
+        // 与原生标签组合（AND）进一步收窄
+        string nativeTag = noble[0].Tags.First(t => t is not "辅助" && t is not SkillRules.NobleTag);
+        List<Skill> combined = Db.SupportSkills
+            .Where(s => SkillSearch.Matches(s, "", new[] { SkillRules.NobleTag, nativeTag }))
+            .ToList();
+        Assert.All(combined, s => Assert.True(s.IsNobleSupport && s.HasTag(nativeTag)));
+        Assert.True(combined.Count < noble.Count);
     }
 
     [Fact]
