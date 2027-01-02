@@ -86,7 +86,7 @@ public static class MemoryRevivalRules
 }
 
 /// <summary>
-/// tlidb「追忆复苏 Affix」里的一条词缀（只读展示，不参与数值计算）。
+/// tlidb「追忆复苏 Affix」里的一条词缀（装配后由 <see cref="MemoryRevivalCalculator"/> 参与计算）。
 /// 共 83 条：<c>复苏词缀</c> 36 条 + <c>特殊随机词缀</c> 47 条。
 /// </summary>
 public sealed record MemoryRevivalAffixDefinition(

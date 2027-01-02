@@ -366,7 +366,7 @@ public class AngerTraitTests
     }
 
     [Fact]
-    public void BurstSpell_UsesSpellDamageAndSpellCrit_AndSpellBurstMultiplier()
+    public void BurstSpell_UsesSpellDamageAndSpellBurstMultiplier_WithoutCritExpectation()
     {
         BuildState state = NewAngerState(100, berserk: true);
         var group = new BuildAffixGroup("装备", "测试", "测试装备", "", "#FFFFFF", new[]
@@ -406,7 +406,69 @@ public class AngerTraitTests
         BurstSkillCalculationResult originalBurst = BurstSkillCalculator.Calculate(
             list, SpecialSkillDatabase.Burst, snapshot, state.Level, spellMain, weapon, null, stats);
         Assert.False(originalBurst.IsSpell);
-        Assert.Equal(0, originalBurst.TriggerRate); // 爆裂仍要求攻击主技能
+        // 用户口径：爆裂 / 爆裂术频率只看冷却上限，不看击中频率与暴击率
+        Assert.Equal(1.0 / originalBurst.CooldownSeconds, originalBurst.TriggerRate, 6);
+        Assert.Equal(1.0 / plain.CooldownSeconds, plain.TriggerRate, 6);
+        Assert.Equal(plain.ExpectedHit * plain.TriggerRate, plain.ExpectedDps, 6);
+    }
+
+    [Fact]
+    public void BurstTriggersAtCooldownCap_IgnoringHitSpeedAndCrit()
+    {
+        BuildState state = NewAngerState(100, berserk: true);
+        var group = new BuildAffixGroup("装备", "测试", "测试装备", "", "#FFFFFF", new[]
+        {
+            new BuildAffixLine("前缀 1", "T1", "测试", "+500 暴击值", false),
+            new BuildAffixLine("前缀 2", "T1", "测试", "+300% 暴击伤害", false),
+            new BuildAffixLine("前缀 3", "T1", "测试", "+500% 攻击速度", false),
+        });
+        var list = new BuildAffixList(new[] { group }, Array.Empty<BuildAffixTab>(), 1, 3, 0);
+        Skill spellMain = SkillDatabase.Default.Find("Fire_Burst")!;
+        var weapon = new AttackWeaponSnapshot("主手", new[] { "100 - 100 物理伤害", "1.0 攻击速度" }, Array.Empty<WeaponAffixText>());
+        HeroTraitSnapshot snapshot = Snapshot(state);
+        HeroTraitEffects effects = HeroTraitEffectBuilder.Build(snapshot, list);
+        IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats =
+            AffixStatCalculator.Calculate(list, state.Strength, state.Intelligence, state.Dexterity, spellMain, 20, null, weapon, effects);
+
+        BurstSkillCalculationResult burst = BurstSkillCalculator.Calculate(
+            list, SpecialSkillDatabase.Burst, snapshot, state.Level, spellMain, weapon, null, stats);
+
+        Assert.True(burst.CritChancePercent > 0);
+        Assert.True(stats[CalcAffixStatRow.AttackSpeed].PercentTotal > 100);
+        Assert.Equal(1.0 / burst.CooldownSeconds, burst.TriggerRate, 6);
+        Assert.Contains("冷却上限", burst.Rows[CalcAffixStatRow.BurstTriggerRate].BaseFormulaText);
+        Assert.DoesNotContain("× 暴击期望", burst.Rows[CalcAffixStatRow.BurstDamage].BaseFormulaText);
+    }
+
+    [Fact]
+    public void Revival_ShoutingWrath_AddsExtraBurstTriggerAndReducesBurstDamage()
+    {
+        BuildState state = NewAngerState(100, berserk: true);
+        MemoryRevivalAffixDefinition revival = MemoryRevivalDatabase.Default.Find("500200200")!;
+        state.Memories.SetRevivalAffix(MemoryKind.Origin, revival, new double[] { 0 });
+        HeroTraitSnapshot snapshot = Snapshot(state);
+        MemoryRevivalEffects effects = MemoryRevivalCalculator.Evaluate(revival);
+        Assert.Equal(MemoryRevivalCoverage.FullyCalculated, effects.Coverage);
+        Assert.Equal(1.0 / 0.3, effects.Burst.ExtraTriggerRate, 6);
+        Assert.Equal(0.8, effects.Burst.DamageFactor, 6);
+
+        var list = new BuildAffixList(Array.Empty<BuildAffixGroup>(), Array.Empty<BuildAffixTab>(), 1, 0, 0);
+        Skill spellMain = SkillDatabase.Default.Find("Fire_Burst")!;
+        var weapon = new AttackWeaponSnapshot("主手", new[] { "100 - 100 物理伤害", "1.0 攻击速度" }, Array.Empty<WeaponAffixText>());
+        HeroTraitEffects traitEffects = HeroTraitEffectBuilder.Build(snapshot, list);
+        IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats =
+            AffixStatCalculator.Calculate(list, state.Strength, state.Intelligence, state.Dexterity, spellMain, 20, null, weapon, traitEffects);
+
+        BurstSkillCalculationResult withoutRevival = BurstSkillCalculator.Calculate(
+            list, SpecialSkillDatabase.Burst, snapshot, state.Level, spellMain, weapon, null, stats);
+        BurstSkillCalculationResult withRevival = BurstSkillCalculator.Calculate(
+            list, SpecialSkillDatabase.Burst, snapshot, state.Level, spellMain, weapon, null, stats,
+            revival: effects.Burst);
+
+        Assert.Equal(withoutRevival.ExpectedHit * 0.8, withRevival.ExpectedHit, 6);
+        Assert.Equal(withoutRevival.TriggerRate + 1.0 / 0.3, withRevival.TriggerRate, 6);
+        Assert.Equal(withRevival.ExpectedHit * withRevival.TriggerRate, withRevival.ExpectedDps, 6);
+        Assert.Equal(3.3333333, withRevival.RevivalExtraTriggerRate, 4);
     }
 
     [Fact]

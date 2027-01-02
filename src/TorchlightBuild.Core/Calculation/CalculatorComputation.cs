@@ -2,6 +2,7 @@
 using System.Text.RegularExpressions;
 using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Items;
+using TorchlightBuild.Core.Memories;
 using TorchlightBuild.Core.Skills;
 using TorchlightBuild.Core.Summons;
 
@@ -120,6 +121,22 @@ public static class CalculatorComputation
             input.SelectedSkillRowIndex, input.SelectedSkillIsPassive);
         BuildAffixList list = input.AffixList.HasClockwork == clock
             ? input.AffixList : input.AffixList with { HasClockwork = clock };
+        StatusConfig statusConfig = input.Statuses ?? StatusConfig.None;
+        // 追忆复苏词条（最多生效一条，英雄限定已由 HeroTraitSnapshot 校验）：
+        // 把可折算为静态数值的复苏词条作为虚拟词缀注入本轮词缀列表，使属性 / 伤害 / 持续 / 祝福 / 召唤物等
+        // 既有解析器统一结算并保留「追忆复苏 · 词条名」来源明细；爆裂与恶化等专有乘区另行带入。
+        MemoryRevivalEffects revivalEffects = MemoryRevivalCalculator.Evaluate(
+            MemoryRevivalDatabase.Default.Find(input.HeroTraits?.SelectedRevivalAffixId ?? string.Empty),
+            new MemoryRevivalContext(
+                Intelligence: input.Intelligence,
+                NearbyEnemyCount: input.NearbyEnemyCount,
+                IsMonsterFrostbitten: input.IsMonsterFrostbitten,
+                IsMonsterTrauma: statusConfig.MonsterTrauma,
+                IsLifeOrShieldAtLeastHalf: input.IsLifeOrShieldAtLeastHalf,
+                RecentCoreSkillCast: input.RecentCoreSkillCast,
+                IsSentryOrChannelSkill: input.SelectedSkill?.HasTag("哨卫") == true
+                    || input.SelectedSkill?.HasTag("引导") == true));
+        list = MemoryRevivalCalculator.Inject(list, revivalEffects);
         // 聚能祝福层数默认按有效层数上限计算（基础 4 + 全部「聚能祝福层数上限」词缀，含公正预言上限转移修正）；
         // 手动模式尊重输入的层数，最多取当前有效上限。
         BlessingCaps rawBlessingCaps = BlessingSegmentEvaluator.ComputeCaps(list);
@@ -162,7 +179,6 @@ public static class CalculatorComputation
             list, input.SelectedSkill?.TextAt(selectedSkillLevel), blessings, traitEffects);
         // 角色状态快照（原位于本方法后段）提前解析：选中技能自带条件行（第七批：专注射击「拥有战意」、
         // 「每 10 点战意值…受到战意效果影响」等）解析时需要战意勾选与「战意效果」倍率。
-        StatusConfig statusConfig = input.Statuses ?? StatusConfig.None;
         bool hotHands = CoreTalentRules.HasCoreTalent(list, "炙手可热");
         StatusConfig effectiveStatusConfig = statusConfig;
         if (hotHands) effectiveStatusConfig = effectiveStatusConfig with { CharacterSpellAggression = true };
@@ -757,7 +773,7 @@ public static class CalculatorComputation
         {
             burst = BurstSkillCalculator.Calculate(
                 list, specialSkill, input.HeroTraits, input.Level, input.SelectedSkill,
-                input.Weapon, input.OffhandWeapon, stats, luck, blessings, spellBurst);
+                input.Weapon, input.OffhandWeapon, stats, luck, blessings, spellBurst, revivalEffects.Burst);
             var merged = new Dictionary<CalcAffixStatRow, StatAffixResult>(combinedStats);
             foreach ((CalcAffixStatRow row, StatAffixResult value) in burst.Rows)
             {
@@ -853,6 +869,15 @@ public static class CalculatorComputation
             if (combinedStats.TryGetValue(CalcAffixStatRow.DeteriorationDamage, out StatAffixResult? detDamageRow))
             {
                 detFactor = Math.Max(0, (100 + detDamageRow.FlatTotal) / 100.0) * detDamageRow.ExtraFactor;
+            }
+            // 追忆复苏「对腐蚀伤害加成的 N% 同样作用于恶化伤害」（500101500/501/502，带上限）
+            if (revivalEffects.DeteriorationFromCorrosionPercent > 0)
+            {
+                double corrosionBonusPercent = dps.GenericIncreasePercent
+                    + (dps.Elements.FirstOrDefault(e => e.Index == BasicFlatElements.Erosion)?.ElementBonusPercent ?? 0);
+                double shared = Math.Min(revivalEffects.DeteriorationFromCorrosionCapPercent,
+                    Math.Max(0, corrosionBonusPercent) * revivalEffects.DeteriorationFromCorrosionPercent / 100.0);
+                detFactor *= 1.0 + shared / 100.0;
             }
             deteriorationDps = erosionDps * 0.6 * detChance * detFactor;
             combinedStats[CalcAffixStatRow.DeteriorationDps] = new StatAffixResult(

@@ -1,6 +1,7 @@
 using System.Globalization;
 using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Items;
+using TorchlightBuild.Core.Memories;
 using TorchlightBuild.Core.Skills;
 
 namespace TorchlightBuild.Core.Calculation;
@@ -28,7 +29,10 @@ public sealed record BurstSkillCalculationResult(
     double BurstAreaExtraPercent,
     double BurstAreaDamagePercent,
     IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> Rows,
-    bool IsSpell = false);
+    bool IsSpell = false,
+    double RevivalExtraTriggerRate = 0,
+    double RevivalDamageFactor = 1.0,
+    string RevivalNote = "");
 
 /// <summary>
 /// 特殊技能「爆裂」/「爆裂术」计算器（狂人·雷恩 怒火）。
@@ -39,8 +43,9 @@ public sealed record BurstSkillCalculationResult(
 /// </para>
 /// <para>
 /// 两者共同口径：每 +1 技能等级额外 +10% 伤害（叠乘，基础等级 20）；
-/// 标签带入力量 / 敏捷属性、通用 / 额外增伤、技能对应类型增伤与暴击；
-/// 怒火基础特性按角色等级额外提高爆裂伤害；顾此失彼 / 暴怒原罪 / 尽情挥发 / 人造月亮按特性等级生效。
+/// 标签带入力量 / 敏捷属性、通用 / 额外增伤与技能对应类型增伤；
+/// 按用户口径，爆裂 / 爆裂术的期望伤害不乘暴击期望，触发频率只看爆裂自身冷却上限（1 ÷ 冷却）与追忆复苏额外触发，
+/// 不考虑主技能击中频率与暴击率；怒火基础特性按角色等级额外提高爆裂伤害；顾此失彼 / 暴怒原罪 / 尽情挥发 / 人造月亮按特性等级生效。
 /// </para>
 /// </summary>
 public static class BurstSkillCalculator
@@ -56,7 +61,8 @@ public static class BurstSkillCalculator
         IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats,
         DamageLuckState? damageLuck = null,
         BlessingSnapshot? blessings = null,
-        SpellBurstCalculator.SpellBurstResult? spellBurst = null)
+        SpellBurstCalculator.SpellBurstResult? spellBurst = null,
+        BurstRevivalModifier? revival = null)
     {
         ArgumentNullException.ThrowIfNull(affixList);
         ArgumentNullException.ThrowIfNull(definition);
@@ -106,7 +112,7 @@ public static class BurstSkillCalculator
             stats[isSpell ? CalcAffixStatRow.SpellCritChance : CalcAffixStatRow.AttackCritChance].ResultValue, 0.0, 100.0);
         double critDamagePercent = Math.Max(100.0,
             stats[isSpell ? CalcAffixStatRow.SpellCritDamage : CalcAffixStatRow.AttackCritDamage].ResultValue);
-        double critExpectedMultiplier = 1.0 + (critChancePercent / 100.0) * (critDamagePercent / 100.0 - 1.0);
+        // 按用户口径：爆裂 / 爆裂术的期望伤害不乘暴击期望（暴击率与暴击伤害仅保留展示值，不参与本技能伤害与频率）。
 
         // 「英雄的多谋」允许爆裂术激活法术迸发：爆裂术作为法术技能被迸发释放时，
         // 按迸发层数 × 迸发专有增伤乘区折算额外伤害因子（与普通法术「迸发」模式一致）。
@@ -116,14 +122,18 @@ public static class BurstSkillCalculator
             spellBurstFactor = Math.Max(0.0, spellBurst.CapStacks) * Math.Max(0.0, spellBurst.ExtraFactor);
         }
 
+        BurstRevivalModifier revivalModifier = revival ?? BurstRevivalModifier.None;
+        double revivalDamageFactor = Math.Max(0.0, revivalModifier.DamageFactor);
+        double revivalExtraTriggerRate = Math.Max(0.0, revivalModifier.ExtraTriggerRate);
+
         double expectedHit = baseFlat
             * attributeMultiplier
             * genericMultiplier
             * typeMultiplier
             * traitDamageMultiplier
             * skillLevelMultiplier
-            * critExpectedMultiplier
-            * spellBurstFactor;
+            * spellBurstFactor
+            * revivalDamageFactor;
 
         double cooldownRecoveryPercent = 0.0;
         if (anger.IsActive && anger.HasRampaging)
@@ -142,15 +152,11 @@ public static class BurstSkillCalculator
         double cooldownSeconds = definition.CooldownSeconds / (1.0 + Math.Max(-99.0, cooldownRecoveryPercent) / 100.0);
         cooldownSeconds = Math.Max(0.0, cooldownSeconds);
 
-        bool isAttackMain = mainSkill is not null && OutputRowVisibility.IsAttackSkill(mainSkill);
-        double attackSpeed = isAttackMain ? Math.Max(0.0, stats[CalcAffixStatRow.AttackSpeed].ResultValue) : 0.0;
-        // 「英雄的多谋」：所有限定攻击触发的条件改为由击中触发，爆裂术不限主技能是攻击还是法术，
-        // 按当前主技能每秒击中频率（攻击取攻速、法术取施法速度）与 1 ÷ 冷却取较小值。
-        double hitSpeed = isSpell && mainSkill is not null
-            ? Math.Max(0.0, stats[isAttackMain ? CalcAffixStatRow.AttackSpeed : CalcAffixStatRow.CastsPerSecond].ResultValue)
-            : attackSpeed;
+        // 用户口径：爆裂 / 爆裂术触发频率只看爆裂本身最高可到多少（1 ÷ 冷却），
+        // 不考虑主技能击中频率与暴击率；追忆复苏「震怒高吼」的额外触发按每 0.3 秒多触发一次爆裂叠加。
+        double cooldownCapRate = cooldownSeconds > 0 ? 1.0 / cooldownSeconds : 0.0;
         double triggerRate = anger.IsActive && anger.IsBerserk && cooldownSeconds > 0
-            ? Math.Min(hitSpeed, 1.0 / cooldownSeconds)
+            ? cooldownCapRate + revivalExtraTriggerRate
             : 0.0;
         double expectedDps = expectedHit * triggerRate;
 
@@ -173,6 +179,9 @@ public static class BurstSkillCalculator
         string spellBurstNote = spellBurstFactor > 1.0
             ? $" × 法术迸发 {spellBurstFactor:0.###}"
             : string.Empty;
+        string revivalDamageNote = Math.Abs(revivalDamageFactor - 1.0) > 1e-9
+            ? $" × 追忆复苏 {revivalDamageFactor:0.###}"
+            : string.Empty;
         string typeLabel = isSpell ? "法术" : "攻击";
         string levelTagHint = isSpell
             ? "全部技能等级 / 主动 / 法术 / 物理 / 触发 / 范围 / 力量 / 敏捷技能等级"
@@ -187,11 +196,11 @@ public static class BurstSkillCalculator
                 $"公式：{skillName}基础等级 20，加上词缀列表中适用于{skillName}的「{levelTagHint}」加成；技能等级超过 20 级后按 21~30 级每级 ×1.10、31 级起每级 ×1.08 提供额外增伤。"),
             [CalcAffixStatRow.BurstDamage] = CreateRow(
                 CalcAffixStatRow.BurstDamage, $"{skillName}单次期望伤害", Num(expectedHit), expectedHit,
-                baseDamageLabel, $"基础 {Num(baseFlat)} × 属性 {attributeMultiplier:0.###} × 通用 {genericMultiplier:0.###} × {typeLabel} {typeMultiplier:0.###} × 特性 {traitDamageMultiplier:0.###} × 技能等级 {skillLevelMultiplier:0.###} × 暴击期望 {critExpectedMultiplier:0.###}{spellBurstNote}",
-                BuildDamageContributions(definition, heroTraits, anger, characterLevel, skillLevel, skillLevelMultiplier, tunnelExtra, areaBurstExtra, baseBurstPerLevel, spellBurstFactor),
+                baseDamageLabel, $"基础 {Num(baseFlat)} × 属性 {attributeMultiplier:0.###} × 通用 {genericMultiplier:0.###} × {typeLabel} {typeMultiplier:0.###} × 特性 {traitDamageMultiplier:0.###} × 技能等级 {skillLevelMultiplier:0.###}{spellBurstNote}{revivalDamageNote}（不计暴击期望）",
+                BuildDamageContributions(definition, heroTraits, anger, characterLevel, skillLevel, skillLevelMultiplier, tunnelExtra, areaBurstExtra, baseBurstPerLevel, spellBurstFactor, revivalModifier),
                 isSpell
-                    ? "面板固定 1166-1944 点法术物理伤害（均值 1555，不吃武器），伤害效用 288% 仅作用于法术 / 攻击和法术附加点伤；每 +1 技能等级额外 +10%（叠乘）；含力量 / 敏捷属性、通用 / 额外增伤、法术增伤、法术暴击、怒火特性增伤；允许激活法术迸发时按「法术迸发层数上限 × 迸发专有增伤」计入额外乘区。"
-                    : "340% 武器伤害；双持取两把武器平均值；每 +1 技能等级额外 +10%（叠乘）；含力量 / 敏捷属性、通用 / 额外增伤、攻击增伤、攻击暴击与怒火特性增伤。"),
+                    ? "面板固定 1166-1944 点法术物理伤害（均值 1555，不吃武器），伤害效用 288% 仅作用于法术 / 攻击和法术附加点伤；每 +1 技能等级额外 +10%（叠乘）；含力量 / 敏捷属性、通用 / 额外增伤、法术增伤、怒火特性增伤；不计暴击期望（用户口径：爆裂 / 爆裂术不考虑暴击率）；允许激活法术迸发时按「法术迸发层数上限 × 迸发专有增伤」计入额外乘区。"
+                    : "340% 武器伤害；双持取两把武器平均值；每 +1 技能等级额外 +10%（叠乘）；含力量 / 敏捷属性、通用 / 额外增伤、攻击增伤与怒火特性增伤；不计暴击期望（用户口径：爆裂 / 爆裂术不考虑暴击率）。"),
             [CalcAffixStatRow.BurstCooldown] = CreateRow(
                 CalcAffixStatRow.BurstCooldown, $"{skillName}冷却", Num(cooldownSeconds) + " 秒", cooldownSeconds,
                 "基础冷却 0.3 秒", $"冷却回复 +{Num(cooldownRecoveryPercent)}% → 0.3 ÷ (1 + {Num(cooldownRecoveryPercent)}%)",
@@ -199,14 +208,16 @@ public static class BurstSkillCalculator
                 "公式：冷却 = 0.3 秒 ÷（1 + 冷却回复速度合计 ÷ 100）；尽情挥发将攻击速度与额外攻击速度加成的 70%~110% 作用于冷却回复；基础特性 Lv5「人造月亮」每 10 点怒气提供 1.5% 冷却回复。"),
             [CalcAffixStatRow.BurstTriggerRate] = CreateRow(
                 CalcAffixStatRow.BurstTriggerRate, $"{skillName}触发频率", Num(triggerRate) + " 次/秒", triggerRate,
-                isSpell ? "暴气状态下由击中触发（不限攻击）" : "暴气状态下攻击命中触发",
+                "暴气状态下按爆裂冷却上限触发",
                 triggerRate > 0
-                    ? $"击中频率 {Num(hitSpeed)} 次/秒，冷却上限 {Num(1.0 / Math.Max(1e-9, cooldownSeconds))} 次/秒，取较小值"
-                    : isSpell ? "未暴气 / 主技能无法击中 / 无击中频率" : "未暴气 / 主技能不是攻击技能 / 无攻击速度",
-                Array.Empty<StatAffixContribution>(),
+                    ? $"冷却上限 {Num(cooldownCapRate)} 次/秒" + (revivalExtraTriggerRate > 0
+                        ? $" + 追忆复苏额外触发 {Num(revivalExtraTriggerRate)} 次/秒 = {Num(triggerRate)} 次/秒"
+                        : "（不考虑击中频率与暴击率）")
+                    : "未暴气（触发频率为 0）",
+                BuildTriggerRateContributions(heroTraits, anger, cooldownCapRate, revivalModifier),
                 isSpell
-                    ? "「英雄的多谋」：所有限定攻击触发的条件改为由击中触发；爆裂术触发频率 = min(当前主技能每秒击中频率（攻击取攻速、法术取施法速度）, 1 ÷ 爆裂术冷却)；只有暴气且主技能可击中时触发。"
-                    : "爆裂触发频率 = min(当前攻击技能每秒攻击速度, 1 ÷ 爆裂冷却)；只有暴气且主技能为攻击技能时触发。"),
+                    ? "「英雄的多谋」：爆裂术触发频率只看自身冷却上限（1 ÷ 爆裂术冷却）与追忆复苏额外触发，不考虑主技能击中频率与暴击率；暴气状态下触发。追忆复苏「震怒高吼」额外触发一次爆裂按每 0.3 秒多触发一次爆裂叠加。"
+                    : "爆裂触发频率只看自身冷却上限（1 ÷ 爆裂冷却）与追忆复苏额外触发，不考虑攻击速度、击中频率与暴击率；暴气状态下触发。追忆复苏「震怒高吼」额外触发一次爆裂按每 0.3 秒多触发一次爆裂叠加。"),
             [CalcAffixStatRow.BurstDps] = CreateRow(
                 CalcAffixStatRow.BurstDps, $"{skillName} DPS", Num(expectedDps), expectedDps,
                 "单次期望伤害 × 触发频率", $"{Num(expectedHit)} × {Num(triggerRate)}", Array.Empty<StatAffixContribution>(),
@@ -245,13 +256,16 @@ public static class BurstSkillCalculator
             anger.BurstAreaExtraPercent,
             anger.IsActive && anger.HasUncontrolledAnger ? Math.Min(anger.BurstAreaDamageCapPercent, skillAreaBonusPercent / 2.0) : 0.0,
             rows,
-            isSpell);
+            isSpell,
+            revivalExtraTriggerRate,
+            revivalDamageFactor,
+            revivalModifier.Note);
     }
 
     private static IReadOnlyList<StatAffixContribution> BuildDamageContributions(
         SpecialSkillDefinition definition, HeroTraitSnapshot? snapshot, AngerTraitValues anger, int characterLevel,
         int skillLevel, double skillLevelMultiplier, double tunnelExtra, double areaBurstExtra, double baseBurstPerLevel,
-        double spellBurstFactor)
+        double spellBurstFactor, BurstRevivalModifier revival)
     {
         var list = new List<StatAffixContribution>
         {
@@ -269,6 +283,13 @@ public static class BurstSkillCalculator
                 "技能", $"特殊技能 · {definition.Name}", "法术迸发", "迸发释放", string.Empty, "法术迸发",
                 $"法术迸发层数上限 × 迸发专有增伤乘区 = ×{spellBurstFactor:0.###}",
                 StatAffixContributionKind.Extra, (spellBurstFactor - 1.0) * 100.0, 1, CustomLabel: "法术迸发"));
+        }
+
+        if (Math.Abs(revival.DamageFactor - 1.0) > 1e-9)
+        {
+            list.Add(new StatAffixContribution(
+                "角色", "追忆复苏", "追忆复苏", "复苏词缀", string.Empty, "震怒高吼",
+                revival.Note, StatAffixContributionKind.Extra, (revival.DamageFactor - 1.0) * 100.0, 1, CustomLabel: "追忆复苏"));
         }
 
         if (Math.Abs(skillLevelMultiplier - 1.0) > 1e-9)
@@ -305,6 +326,31 @@ public static class BurstSkillCalculator
                     $"每 +2% 技能范围额外 +1% 爆裂伤害（上限 {anger.BurstAreaDamageCapPercent:0.##}%），当前 +{areaBurstExtra * 100:0.##}%",
                     StatAffixContributionKind.Extra, areaBurstExtra * 100.0, 1, CustomLabel: "暴怒原罪"));
             }
+        }
+
+        return list;
+    }
+
+    private static IReadOnlyList<StatAffixContribution> BuildTriggerRateContributions(
+        HeroTraitSnapshot? snapshot, AngerTraitValues anger, double cooldownCapRate, BurstRevivalModifier revival)
+    {
+        var list = new List<StatAffixContribution>();
+        if (snapshot is not { } s || !anger.IsActive)
+        {
+            return list;
+        }
+
+        string title = $"英雄特性 · {s.HeroName} · {s.TraitName}";
+        list.Add(new StatAffixContribution(
+            "角色", title, "怒火", "暴气", string.Empty, "冷却上限",
+            $"1 ÷ 爆裂冷却 = {Num(cooldownCapRate)} 次/秒（不考虑击中频率与暴击率）",
+            StatAffixContributionKind.Flat, cooldownCapRate, 1, CustomLabel: "冷却上限"));
+        if (revival.ExtraTriggerRate > 0)
+        {
+            list.Add(new StatAffixContribution(
+                "角色", "追忆复苏", "追忆复苏", "复苏词缀", string.Empty, "震怒高吼",
+                $"额外触发一次爆裂（冷却 0.3 秒）→ 每 0.3 秒多触发一次 = +{Num(revival.ExtraTriggerRate)} 次/秒",
+                StatAffixContributionKind.Flat, revival.ExtraTriggerRate, 1, CustomLabel: "震怒高吼"));
         }
 
         return list;

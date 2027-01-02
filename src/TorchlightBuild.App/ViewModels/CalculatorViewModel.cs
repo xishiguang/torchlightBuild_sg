@@ -473,7 +473,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             toolTipText: "扣除抗性穿透后的怪物抗性（四系共用配置项基准抗性；不同时按 火/冰/电/腐 顺序列出）；点击查看明细",
             onClick: () => OpenDetail(DetailStatKind.MonsterResistance));
         _burstStats.Add(LinkedStat(DetailStatKind.BurstSkillLevel, "爆裂技能等级", "#F5BE55", "爆裂技能等级 = 基础 20 + 适用于爆裂的技能等级加成；每超过 20 级提供额外增伤"));
-        _burstStats.Add(LinkedStat(DetailStatKind.BurstDamage, "爆裂单次期望伤害", "#F27A4A", "爆裂单次期望伤害 = 340% 武器伤害（双持平均）× 属性 × 通用增伤 × 攻击增伤 × 怒火特性 × 技能等级额外增伤 × 暴击期望"));
+        _burstStats.Add(LinkedStat(DetailStatKind.BurstDamage, "爆裂单次期望伤害", "#F27A4A", "爆裂单次期望伤害 = 340% 武器伤害（双持平均）× 属性 × 通用增伤 × 攻击增伤 × 怒火特性 × 技能等级额外增伤（不计暴击期望）"));
         _burstStats.Add(LinkedStat(DetailStatKind.BurstCooldown, "爆裂冷却", "#58C6FF", "爆裂冷却 = 0.3 秒 ÷（1 + 冷却回复速度%）；尽情挥发将攻击速度加成按比例转为冷却回复，基础特性 Lv.5 人造月亮每 10 点怒气提供 1.5% 冷却回复"));
         _burstStats.Add(LinkedStat(DetailStatKind.BurstTriggerRate, "爆裂触发频率", "#7C8CFF", "暴气状态下攻击命中触发；触发频率 = min(攻击速度, 1 ÷ 爆裂冷却)"));
         _burstStats.Add(LinkedStat(DetailStatKind.BurstDps, "爆裂 DPS", "#F5BE55", "爆裂 DPS = 爆裂单次期望伤害 × 爆裂触发频率"));
@@ -2770,7 +2770,10 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         if (SelectedSkill?.IsSpecialSkill == true && _lastBurst is { } burstSelected)
         {
             string name = burstSelected.SkillName;
-            string triggerText = burstSelected.IsSpell ? "仅暴气状态下由击中触发（不限攻击）" : "仅暴气状态下由攻击命中触发";
+            string revivalRateText = burstSelected.RevivalExtraTriggerRate > 0
+                ? $"，追忆复苏额外触发 +{FormatNumber(burstSelected.RevivalExtraTriggerRate)} 次/秒"
+                : string.Empty;
+            string triggerText = $"仅暴气状态下按冷却上限触发，不考虑击中频率与暴击率{revivalRateText}";
             _dpsStat.ValueText = DpsCalculator.FormatDps(burstSelected.ExpectedDps);
             _dpsStat.ToolTipText = $"{name} DPS = {name}单次期望伤害 {FormatNumber(burstSelected.ExpectedHit)} × 触发频率 {FormatNumber(burstSelected.TriggerRate)} 次/秒（{name}冷却 {FormatNumber(burstSelected.CooldownSeconds)} 秒，{triggerText}）；点击查看明细";
             if (_linkedStatVms.TryGetValue(DetailStatKind.HitDamage, out var burstHitStat))
@@ -2823,12 +2826,12 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             ? "1166-1944 点法术物理伤害（均值 1555，伤害效用 288%）"
             : "340% 武器伤害（双持平均）";
         string triggerText = isSpell
-            ? "「英雄的多谋」：暴气状态下由击中触发（不限攻击），触发频率 = min(主技能每秒击中频率, 1 ÷ 爆裂术冷却)"
-            : "暴气状态下攻击命中触发；触发频率 = min(攻击速度, 1 ÷ 爆裂冷却)";
+            ? "「英雄的多谋」：暴气状态下按爆裂术冷却上限触发（1 ÷ 冷却），不考虑击中频率与暴击率；追忆复苏「震怒高吼」额外触发按每 0.3 秒多触发一次叠加"
+            : "暴气状态下按爆裂冷却上限触发（1 ÷ 冷却），不考虑击中频率与暴击率；追忆复苏「震怒高吼」额外触发按每 0.3 秒多触发一次叠加";
         _burstStats[0].SetName($"{name}技能等级");
         _burstStats[0].ToolTipText = $"{name}技能等级 = 基础 20 + 适用于{name}的技能等级加成；每超过 20 级提供额外增伤";
         _burstStats[1].SetName($"{name}单次期望伤害");
-        _burstStats[1].ToolTipText = $"{name}单次期望伤害 = {baseText} × 属性 × 通用增伤 × {typeLabel}增伤 × 怒火特性 × 技能等级额外增伤 × 暴击期望" + (isSpell ? " × 法术迸发层数 × 迸发专有增伤" : string.Empty);
+        _burstStats[1].ToolTipText = $"{name}单次期望伤害 = {baseText} × 属性 × 通用增伤 × {typeLabel}增伤 × 怒火特性 × 技能等级额外增伤（不计暴击期望）" + (isSpell ? " × 法术迸发层数 × 迸发专有增伤" : string.Empty);
         _burstStats[2].SetName($"{name}冷却");
         _burstStats[2].ToolTipText = $"{name}冷却 = 0.3 秒 ÷（1 + 冷却回复速度%）；尽情挥发将攻击速度加成按比例转为冷却回复，基础特性 Lv.5 人造月亮每 10 点怒气提供 1.5% 冷却回复";
         _burstStats[3].SetName($"{name}触发频率");
@@ -2861,11 +2864,9 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         DetailResultLabel = "每秒击中伤害";
         DetailResultText = DpsCalculator.FormatDps(burst.ExpectedDps);
         DetailResultSubText = string.Empty;
-        DetailFormulaHint = $"公式：{name} DPS = {name}单次期望伤害 × 触发频率。";
+        DetailFormulaHint = $"公式：{name} DPS = {name}单次期望伤害 × 触发频率；触发频率只看冷却上限（1 ÷ 冷却）与追忆复苏额外触发，不考虑击中频率与暴击率。" + (burst.RevivalNote.Length > 0 ? $" {burst.RevivalNote}" : string.Empty);
         DetailEmptyHint = burst.TriggerRate <= 0
-            ? (burst.IsSpell
-                ? $"当前{name}触发频率为 0（未暴气、主技能无法击中或无击中频率）；{name}需要在「角色」页勾选暴气并在「技能」页配置可击中的主技能。"
-                : $"当前{name}触发频率为 0（未暴气、没有武器攻击速度或主技能不是攻击技能）；{name}需要在「角色」页勾选暴气并在「装备」页配置武器。")
+            ? $"当前{name}触发频率为 0（未暴气）；{name}需要在「角色」页勾选暴气。"
             : $"{name}当前可触发：DPS = 单次期望伤害 × 触发频率。";
         DpsElementRows = Array.Empty<DpsElementRowViewModel>();
 
