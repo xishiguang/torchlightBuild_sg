@@ -1379,3 +1379,11 @@
   - 必定斩击（「被辅助技能必定斩击」）：斩击几率行按 100% 生效（上下文 SlashChance 与属性行覆盖双通道）；
   - 伤害幸运（「被辅助技能伤害幸运」）：经 `DamageLuckResolver` luckTexts 解析为 roll 2 次取高。
 - **登记口径**：全部 165 个逐行折算或登记机制并消费，标为「已实现」（`gen_unimplemented_skills_md.py` 的 `NOBLE_SUPPORT_ALL_IMPLEMENTED`，判定口径第 8 条，已实现 414 → 579 / 766）。
+
+## 95. 追忆复苏 +20% 基础属性加成的作用范围与稀有度（2027-01-02）
+
+- **规则修正**：三档基底数值表不变（稀有 30 级 +70 / 卓越 40 级 +90 / 至臻 50 级 +110）；游戏内「追忆复苏概率获得的 +20% 基础属性加成」仅作用于**带有追忆复苏词缀的那件英雄追忆**，且仅**稀有（30 级）与卓越（40 级）**可获得，**至臻（50 级）不适用**。
+- **Core**：`MemoryRules.BaseAttributeBonusRarities` / `CanHaveBaseAttributeBonus` 改为 Rare / Excellent；`MemoryState.CanHaveBaseAttributeBonus` 增加 `RevivalAffix is not null` 门禁；`SetBaseAttributeBonus20(true)` 对无复苏词缀或至臻追忆抛异常；`SetRevivalAffix(null)` 与 `SetRarity` 自动清除已开启的加成；`MemoryLoadout.SetRevivalAffix` 转移复苏词缀时随之清除原槽位加成，`RebuildBaseTraitMemory` 不再向 0 号基础特性槽复制该加成；`BuildDataTransfer.ApplyMemorySlot` 先应用复苏词缀再校验并应用 `BaseAttributeBonus20`，无复苏词缀 / 至臻存档标记忽略并写入警告。
+- **App**：`MemoryEditorViewModel.CanSelectBaseAttributeBonus` 改绑 `memory.CanHaveBaseAttributeBonus`，`BaseAttributeBonusText` 按「未装配复苏词缀 / 0 号槽 / 至臻 / 可获得的稀有·卓越」分别给出提示；角色页底部说明同步。
+- **App 基础词条候选数值**：`MemoryPickerCandidateViewModel` 新增稀有度参数，基础词条 `SampleText` 改用 `definition.TextAt(definition.TierIndexForRarity(rarity))` 与稀有度徽标（不再固定 `TextAt(0)` 显示至臻最高值 +110），固有 / 随机候选仍取最优档；选择器标题同步提示当前稀有度与等级。
+- **测试与验证**：更新 `MemoryOptionalSlotsTests` 稀有度与复苏绑定断言，新增 `BaseAttributeBonus20_OnlyFollowsRevivedHeroMemory`；全量 Release **1805 项**测试通过，App Release 编译 0 警告 0 错误，桌面单文件 exe 已更新。

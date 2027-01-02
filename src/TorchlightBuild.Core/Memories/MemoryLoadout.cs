@@ -370,7 +370,7 @@ public sealed class MemoryLoadout
         target.SetRevivalAffix(definition, rollValues);
     }
 
-    /// <summary>已开启「+20% 基础属性加成」独立可选栏的追忆数量（仅稀有 / 至臻可选）。</summary>
+    /// <summary>已开启「+20% 基础属性加成」独立可选栏的追忆数量（仅装配追忆复苏词缀的稀有 / 卓越英雄追忆可获得，至臻不适用）。</summary>
     public int BaseAttributeBonusCount => All.Count(m => m.HasBaseAttributeBonus20);
 
     /// <summary>清空全部词条（保留稀有度与等级）。</summary>
@@ -415,11 +415,7 @@ public sealed class MemoryLoadout
             }
         }
 
-        if (source.HasBaseAttributeBonus20 && MemoryRules.CanHaveBaseAttributeBonus(copy.Rarity))
-        {
-            copy.SetBaseAttributeBonus20(true);
-        }
-
+        // 0 号基础特性槽追忆不是装配了追忆复苏词缀的英雄追忆，不继承 +20% 基础属性加成
         return copy;
     }
 }

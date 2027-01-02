@@ -1237,18 +1237,6 @@ public static class BuildDataTransfer
             : MemoryRarity.Rare;
         memory.SetRarity(rarity);
 
-        if (memoryDto.BaseAttributeBonus20)
-        {
-            if (MemoryRules.CanHaveBaseAttributeBonus(rarity))
-            {
-                memory.SetBaseAttributeBonus20(true);
-            }
-            else
-            {
-                warnings.Add($"追忆「{label}」为 {rarity.DisplayName()} 品质，不可获得 +{MemoryRules.BaseAttributeBonusPercent}% 基础属性加成，已忽略。");
-            }
-        }
-
         if (!string.IsNullOrEmpty(memoryDto.BaseAffixId))
         {
             MemoryAffixDefinition? baseDef = memoryAffixes.Find(memoryDto.BaseAffixId);
@@ -1279,6 +1267,23 @@ public static class BuildDataTransfer
             else
             {
                 memory.SetRevivalAffix(revival, memoryDto.RevivalRollValues);
+            }
+        }
+
+        // +20% 基础属性加成仅作用于带有追忆复苏词缀的稀有 / 卓越英雄追忆，必须先于本栏应用复苏词缀
+        if (memoryDto.BaseAttributeBonus20)
+        {
+            if (memory.RevivalAffix is null)
+            {
+                warnings.Add($"追忆「{label}」未装配追忆复苏词缀，不可获得 +{MemoryRules.BaseAttributeBonusPercent}% 基础属性加成，已忽略。");
+            }
+            else if (!MemoryRules.CanHaveBaseAttributeBonus(rarity))
+            {
+                warnings.Add($"追忆「{label}」为 {rarity.DisplayName()} 品质，不可获得 +{MemoryRules.BaseAttributeBonusPercent}% 基础属性加成，已忽略。");
+            }
+            else
+            {
+                memory.SetBaseAttributeBonus20(true);
             }
         }
     }
@@ -1658,7 +1663,7 @@ public sealed class MemorySlotSnapshot
     /// <summary>复苏词缀各数值区间的 roll 值（与区间顺序对齐；为空时默认满值）。</summary>
     public List<double>? RevivalRollValues { get; set; }
 
-    /// <summary>稀有 / 至臻追忆概率获得的 +20% 基础属性加成（直接计入该追忆基础词条数值）。</summary>
+    /// <summary>装配追忆复苏词缀的稀有 / 卓越英雄追忆概率获得的 +20% 基础属性加成（直接计入该追忆基础词条数值）。</summary>
     public bool BaseAttributeBonus20 { get; set; }
 }
 
