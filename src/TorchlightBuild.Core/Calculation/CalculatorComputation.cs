@@ -600,7 +600,7 @@ public static class CalculatorComputation
         {
             burst = BurstSkillCalculator.Calculate(
                 list, specialSkill, input.HeroTraits, input.Level, input.SelectedSkill,
-                input.Weapon, input.OffhandWeapon, stats, luck, blessings);
+                input.Weapon, input.OffhandWeapon, stats, luck, blessings, spellBurst);
             var merged = new Dictionary<CalcAffixStatRow, StatAffixResult>(combinedStats);
             foreach ((CalcAffixStatRow row, StatAffixResult value) in burst.Rows)
             {

@@ -1129,7 +1129,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             BuildAffixList list = BuildAffixListBuilder.Build(_state);
             HeroTraitSnapshot? heroTraits = HeroTraitSnapshot.Capture(_state);
             (IReadOnlyList<CalculatorSkillOptionViewModel> options, CalculatorSkillOptionViewModel? selected) =
-                ResolveSkillSelection(list, heroTraits?.HeroId ?? _state.SelectedHeroId);
+                ResolveSkillSelection(list, heroTraits?.HeroId ?? _state.SelectedHeroId, heroTraits?.SelectedRevivalAffixId);
             // 记录当前所选技能，供幸运来源识别（当前技能及其挂载辅助技能文本）与配置页锁定刷新
             _state.SetSelectedCalculatorSkill(selected?.SkillId, selected?.RowIndex ?? -1, selected?.IsPassive ?? false);
             SpecialSkillDefinition? specialSkill = selected?.SpecialSkill;
@@ -1649,7 +1649,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     }
 
     private (IReadOnlyList<CalculatorSkillOptionViewModel> Options, CalculatorSkillOptionViewModel? Selected) ResolveSkillSelection(
-        BuildAffixList affixList, string? heroId)
+        BuildAffixList affixList, string? heroId, string? revivalAffixId = null)
     {
         string? prevId = SelectedSkill?.SkillId;
         int? prevRow = SelectedSkill?.RowIndex;
@@ -1687,8 +1687,9 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 levelInfo.BaseLevel, levelInfo.BonusLevel, isPassive: true));
         }
 
-        // 爆裂等英雄特性特殊技能：选择狂人1（Anger）时默认并入「选择技能」选项，不再单独列「特殊技能」下拉。
-        foreach (SpecialSkillDefinition special in SpecialSkillDatabase.ForHero(heroId))
+        // 爆裂 / 爆裂术等英雄特性特殊技能：选择狂人1（Anger）时默认并入「选择技能」选项，不再单独列「特殊技能」下拉。
+        // 装配追忆复苏「英雄的多谋」（500200100）时「爆裂」替换为「爆裂术」。
+        foreach (SpecialSkillDefinition special in SpecialSkillDatabase.ForHero(heroId, revivalAffixId))
         {
             Skill view = special.ToSkillView();
             SkillLevelSnapshot levelInfo = SkillLevelResolver.Resolve(view, special.BaseLevel, allSources: levelSources);
@@ -1697,8 +1698,15 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
                 "特殊技能", levelInfo.BaseLevel, levelInfo.BonusLevel, special));
         }
 
+        // 追忆复苏装配 / 卸下「英雄的多谋」后，若原选中的是「爆裂」/「爆裂术」，自动切换到替换后的特殊技能。
+        string? mappedPrevId = prevId switch
+        {
+            SpecialSkillDatabase.BurstId when list.Any(o => o.SkillId == SpecialSkillDatabase.BurstSpellId) => SpecialSkillDatabase.BurstSpellId,
+            SpecialSkillDatabase.BurstSpellId when list.Any(o => o.SkillId == SpecialSkillDatabase.BurstId) => SpecialSkillDatabase.BurstId,
+            _ => prevId,
+        };
         CalculatorSkillOptionViewModel? next =
-            (prevId is not null ? list.FirstOrDefault(o => o.SkillId == prevId && o.RowIndex == prevRow) ?? list.FirstOrDefault(o => o.SkillId == prevId) : null)
+            (mappedPrevId is not null ? list.FirstOrDefault(o => o.SkillId == mappedPrevId && o.RowIndex == prevRow) ?? list.FirstOrDefault(o => o.SkillId == mappedPrevId) : null)
             ?? list.FirstOrDefault();
         return (list, next);
     }
@@ -2634,6 +2642,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         _lastMonsterMitigation = result.MonsterMitigation;
         _lastDps = result.Dps;
         _lastBurst = result.Burst;
+        UpdateBurstStatLabels(result.Burst?.IsSpell == true);
         _lastSeething = result.Seething;
         _lastRanger = result.Ranger;
         _lastLethalFlash = result.LethalFlash;
@@ -2753,8 +2762,10 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         // 不再使用通用直接攻击 DPS（通用 DpsCalculator 仍为爆裂计算基础点伤 / 技能等级等）。
         if (SelectedSkill?.IsSpecialSkill == true && _lastBurst is { } burstSelected)
         {
+            string name = burstSelected.SkillName;
+            string triggerText = burstSelected.IsSpell ? "仅暴气状态下由击中触发（不限攻击）" : "仅暴气状态下由攻击命中触发";
             _dpsStat.ValueText = DpsCalculator.FormatDps(burstSelected.ExpectedDps);
-            _dpsStat.ToolTipText = $"爆裂 DPS = 爆裂单次期望伤害 {FormatNumber(burstSelected.ExpectedHit)} × 触发频率 {FormatNumber(burstSelected.TriggerRate)} 次/秒（爆裂冷却 {FormatNumber(burstSelected.CooldownSeconds)} 秒，仅暴气状态下由攻击命中触发）；点击查看明细";
+            _dpsStat.ToolTipText = $"{name} DPS = {name}单次期望伤害 {FormatNumber(burstSelected.ExpectedHit)} × 触发频率 {FormatNumber(burstSelected.TriggerRate)} 次/秒（{name}冷却 {FormatNumber(burstSelected.CooldownSeconds)} 秒，{triggerText}）；点击查看明细";
             return;
         }
 
@@ -2787,11 +2798,39 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         _dpsStat.ToolTipText = $"每秒击中伤害 = 每次击中伤害 {FormatNumber(dps.HitDamage)} × 每秒频率 {dps.FrequencyPerSecond.ToString("0.###", CultureInfo.InvariantCulture)} 次/秒（{dps.SpeedKind} {FormatNumber(dps.Speed)} × 连续攻击频率倍率）；每次击中伤害 = Σ 各元素 [ 基础点伤 ×（1 + 普通增伤 {FormatSigned(dps.GenericIncreasePercent)}% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 ×{dps.CritExpectation.ToString("0.###", CultureInfo.InvariantCulture)} ]{shotNote}{frostbiteNote}{paralysisNote}{skillLevelNote}{phantomNote}（{dps.SkillName} · {kind}）；点击查看明细";
     }
 
-    /// <summary>选中爆裂（狂人1 特殊技能）时的秒伤明细：四卡 = 爆裂基础伤害 / 触发频率 / 单次伤害乘区 / 秒伤。</summary>
+    /// <summary>狂人1追忆复苏「英雄的多谋」装配后，爆裂专属输出行同步改名为「爆裂术」并更新口径提示。</summary>
+    private void UpdateBurstStatLabels(bool isSpell)
+    {
+        string name = isSpell ? "爆裂术" : "爆裂";
+        string typeLabel = isSpell ? "法术" : "攻击";
+        string baseText = isSpell
+            ? "1166-1944 点法术物理伤害（均值 1555，伤害效用 288%）"
+            : "340% 武器伤害（双持平均）";
+        string triggerText = isSpell
+            ? "「英雄的多谋」：暴气状态下由击中触发（不限攻击），触发频率 = min(主技能每秒击中频率, 1 ÷ 爆裂术冷却)"
+            : "暴气状态下攻击命中触发；触发频率 = min(攻击速度, 1 ÷ 爆裂冷却)";
+        _burstStats[0].SetName($"{name}技能等级");
+        _burstStats[0].ToolTipText = $"{name}技能等级 = 基础 20 + 适用于{name}的技能等级加成；每超过 20 级提供额外增伤";
+        _burstStats[1].SetName($"{name}单次期望伤害");
+        _burstStats[1].ToolTipText = $"{name}单次期望伤害 = {baseText} × 属性 × 通用增伤 × {typeLabel}增伤 × 怒火特性 × 技能等级额外增伤 × 暴击期望" + (isSpell ? " × 法术迸发层数 × 迸发专有增伤" : string.Empty);
+        _burstStats[2].SetName($"{name}冷却");
+        _burstStats[2].ToolTipText = $"{name}冷却 = 0.3 秒 ÷（1 + 冷却回复速度%）；尽情挥发将攻击速度加成按比例转为冷却回复，基础特性 Lv.5 人造月亮每 10 点怒气提供 1.5% 冷却回复";
+        _burstStats[3].SetName($"{name}触发频率");
+        _burstStats[3].ToolTipText = triggerText;
+        _burstStats[4].SetName($"{name} DPS");
+        _burstStats[4].ToolTipText = $"{name} DPS = {name}单次期望伤害 × {name}触发频率";
+        _burstStats[5].SetName($"{name}范围加成");
+        _burstStats[5].ToolTipText = $"{name}基础范围 3 米；暴怒原罪额外 +200% {name}范围";
+        _burstStats[6].SetName($"{name}怒气收支");
+        _burstStats[6].ToolTipText = $"暴气状态下基础特性每秒消耗 15 点怒气；义愤填膺改为每秒生成 18~40 点怒气，同时{name}每次消耗 8~4 点怒气";
+    }
+
+    /// <summary>选中爆裂 / 爆裂术（狂人1 特殊技能）时的秒伤明细：四卡 = 基础伤害 / 触发频率 / 单次伤害乘区 / 秒伤。</summary>
     private void ApplyBurstDpsDetail(BurstSkillCalculationResult burst)
     {
-        DetailTitle = "每秒击中伤害 · 计算明细（爆裂 · 特殊技能）";
-        DetailBaseLabel = "爆裂基础伤害";
+        string name = burst.SkillName;
+        DetailTitle = $"每秒击中伤害 · 计算明细（{name} · 特殊技能）";
+        DetailBaseLabel = $"{name}基础伤害";
         DetailBaseValueText = FormatNumber(burst.BaseFlatDamage);
         DetailBaseFormulaText = string.Empty;
         DetailFlatLabel = "触发频率";
@@ -2806,10 +2845,12 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         DetailResultLabel = "每秒击中伤害";
         DetailResultText = DpsCalculator.FormatDps(burst.ExpectedDps);
         DetailResultSubText = string.Empty;
-        DetailFormulaHint = "公式：爆裂 DPS = 爆裂单次期望伤害 × 触发频率。";
+        DetailFormulaHint = $"公式：{name} DPS = {name}单次期望伤害 × 触发频率。";
         DetailEmptyHint = burst.TriggerRate <= 0
-            ? "当前爆裂触发频率为 0（未暴气、没有武器攻击速度或主技能不是攻击技能）；爆裂需要在「角色」页勾选暴气并在「装备」页配置武器。"
-            : "爆裂当前可触发：DPS = 单次期望伤害 × 触发频率。";
+            ? (burst.IsSpell
+                ? $"当前{name}触发频率为 0（未暴气、主技能无法击中或无击中频率）；{name}需要在「角色」页勾选暴气并在「技能」页配置可击中的主技能。"
+                : $"当前{name}触发频率为 0（未暴气、没有武器攻击速度或主技能不是攻击技能）；{name}需要在「角色」页勾选暴气并在「装备」页配置武器。")
+            : $"{name}当前可触发：DPS = 单次期望伤害 × 触发频率。";
         DpsElementRows = Array.Empty<DpsElementRowViewModel>();
 
         var items = new List<AffixContributionDetailViewModel>();
