@@ -124,7 +124,6 @@ public static class BurstSkillCalculator
 
         BurstRevivalModifier revivalModifier = revival ?? BurstRevivalModifier.None;
         double revivalDamageFactor = Math.Max(0.0, revivalModifier.DamageFactor);
-        double revivalExtraTriggerRate = Math.Max(0.0, revivalModifier.ExtraTriggerRate);
 
         double expectedHit = baseFlat
             * attributeMultiplier
@@ -152,9 +151,11 @@ public static class BurstSkillCalculator
         double cooldownSeconds = definition.CooldownSeconds / (1.0 + Math.Max(-99.0, cooldownRecoveryPercent) / 100.0);
         cooldownSeconds = Math.Max(0.0, cooldownSeconds);
 
-        // 用户口径：爆裂 / 爆裂术触发频率只看爆裂本身最高可到多少（1 ÷ 冷却），
-        // 不考虑主技能击中频率与暴击率；追忆复苏「震怒高吼」的额外触发按每 0.3 秒多触发一次爆裂叠加。
+        // 用户口径：爆裂 / 爆裂术触发频率只看爆裂本身最高可到多少（1 ÷ 有效冷却），
+        // 不考虑主技能击中频率与暴击率；追忆复苏「震怒高吼」的「额外触发一次爆裂，冷却 0.3 秒」
+        // 与爆裂本体基础冷却相同，同样吃冷却回复加成，因此按同一个有效冷却叠加。
         double cooldownCapRate = cooldownSeconds > 0 ? 1.0 / cooldownSeconds : 0.0;
+        double revivalExtraTriggerRate = Math.Max(0.0, revivalModifier.ExtraTriggersPerCooldown) * cooldownCapRate;
         double triggerRate = anger.IsActive && anger.IsBerserk && cooldownSeconds > 0
             ? cooldownCapRate + revivalExtraTriggerRate
             : 0.0;
@@ -210,14 +211,14 @@ public static class BurstSkillCalculator
                 CalcAffixStatRow.BurstTriggerRate, $"{skillName}触发频率", Num(triggerRate) + " 次/秒", triggerRate,
                 "暴气状态下按爆裂冷却上限触发",
                 triggerRate > 0
-                    ? $"冷却上限 {Num(cooldownCapRate)} 次/秒" + (revivalExtraTriggerRate > 0
-                        ? $" + 追忆复苏额外触发 {Num(revivalExtraTriggerRate)} 次/秒 = {Num(triggerRate)} 次/秒"
+                    ? $"冷却上限 1 ÷ {Num(cooldownSeconds)} 秒 = {Num(cooldownCapRate)} 次/秒" + (revivalExtraTriggerRate > 0
+                        ? $" + 追忆复苏额外触发（同吃冷却回复）{Num(revivalExtraTriggerRate)} 次/秒 = {Num(triggerRate)} 次/秒"
                         : "（不考虑击中频率与暴击率）")
                     : "未暴气（触发频率为 0）",
-                BuildTriggerRateContributions(heroTraits, anger, cooldownCapRate, revivalModifier),
+                BuildTriggerRateContributions(heroTraits, anger, cooldownCapRate, cooldownSeconds, cooldownRecoveryPercent, revivalModifier),
                 isSpell
-                    ? "「英雄的多谋」：爆裂术触发频率只看自身冷却上限（1 ÷ 爆裂术冷却）与追忆复苏额外触发，不考虑主技能击中频率与暴击率；暴气状态下触发。追忆复苏「震怒高吼」额外触发一次爆裂按每 0.3 秒多触发一次爆裂叠加。"
-                    : "爆裂触发频率只看自身冷却上限（1 ÷ 爆裂冷却）与追忆复苏额外触发，不考虑攻击速度、击中频率与暴击率；暴气状态下触发。追忆复苏「震怒高吼」额外触发一次爆裂按每 0.3 秒多触发一次爆裂叠加。"),
+                    ? "「英雄的多谋」：爆裂术触发频率只看自身冷却上限（1 ÷ 爆裂术有效冷却）与追忆复苏额外触发，不考虑主技能击中频率与暴击率；暴气状态下触发。追忆复苏「震怒高吼」额外触发一次爆裂（基础冷却 0.3 秒，与爆裂术同样吃冷却回复加成）按同一个有效冷却叠加。"
+                    : "爆裂触发频率只看自身冷却上限（1 ÷ 爆裂有效冷却）与追忆复苏额外触发，不考虑攻击速度、击中频率与暴击率；暴气状态下触发。追忆复苏「震怒高吼」额外触发一次爆裂（基础冷却 0.3 秒，与爆裂同样吃冷却回复加成）按同一个有效冷却叠加。"),
             [CalcAffixStatRow.BurstDps] = CreateRow(
                 CalcAffixStatRow.BurstDps, $"{skillName} DPS", Num(expectedDps), expectedDps,
                 "单次期望伤害 × 触发频率", $"{Num(expectedHit)} × {Num(triggerRate)}", Array.Empty<StatAffixContribution>(),
@@ -332,7 +333,8 @@ public static class BurstSkillCalculator
     }
 
     private static IReadOnlyList<StatAffixContribution> BuildTriggerRateContributions(
-        HeroTraitSnapshot? snapshot, AngerTraitValues anger, double cooldownCapRate, BurstRevivalModifier revival)
+        HeroTraitSnapshot? snapshot, AngerTraitValues anger, double cooldownCapRate,
+        double cooldownSeconds, double cooldownRecoveryPercent, BurstRevivalModifier revival)
     {
         var list = new List<StatAffixContribution>();
         if (snapshot is not { } s || !anger.IsActive)
@@ -343,14 +345,15 @@ public static class BurstSkillCalculator
         string title = $"英雄特性 · {s.HeroName} · {s.TraitName}";
         list.Add(new StatAffixContribution(
             "角色", title, "怒火", "暴气", string.Empty, "冷却上限",
-            $"1 ÷ 爆裂冷却 = {Num(cooldownCapRate)} 次/秒（不考虑击中频率与暴击率）",
+            $"1 ÷ 爆裂有效冷却 = 1 ÷ {Num(cooldownSeconds)} 秒 = {Num(cooldownCapRate)} 次/秒（不考虑击中频率与暴击率）",
             StatAffixContributionKind.Flat, cooldownCapRate, 1, CustomLabel: "冷却上限"));
-        if (revival.ExtraTriggerRate > 0)
+        if (revival.ExtraTriggersPerCooldown > 0)
         {
+            double extraRate = revival.ExtraTriggersPerCooldown * cooldownCapRate;
             list.Add(new StatAffixContribution(
                 "角色", "追忆复苏", "追忆复苏", "复苏词缀", string.Empty, "震怒高吼",
-                $"额外触发一次爆裂（冷却 0.3 秒）→ 每 0.3 秒多触发一次 = +{Num(revival.ExtraTriggerRate)} 次/秒",
-                StatAffixContributionKind.Flat, revival.ExtraTriggerRate, 1, CustomLabel: "震怒高吼"));
+                $"额外触发一次爆裂（基础冷却 0.3 秒，同吃冷却回复 +{Num(cooldownRecoveryPercent)}% → 有效冷却 {Num(cooldownSeconds)} 秒）→ +{Num(extraRate)} 次/秒",
+                StatAffixContributionKind.Flat, extraRate, 1, CustomLabel: "震怒高吼"));
         }
 
         return list;

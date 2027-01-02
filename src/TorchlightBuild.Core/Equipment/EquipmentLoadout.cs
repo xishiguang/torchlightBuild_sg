@@ -86,7 +86,8 @@ public sealed class EquipmentAffixChoice
 /// + 3 个前缀槽 + 3 个后缀槽。物品等级 100 为珍品装备：<see cref="DefaultDisplayName"/> 带「（珍品）」，仅珍品可选至臻词缀并拥有 2 个基础词条槽位。
 /// 每件装备可设置自定义备注名（<see cref="SetRemarkName"/>）：设置后 <see cref="DisplayName"/> 优先显示备注名，否则显示 <see cref="DefaultDisplayName"/>。
 /// 保存限制：至臻词缀最多 <see cref="MaxPinnacleCount"/> 条、进阶词缀最多 <see cref="MaxAdvancedCount"/> 条，
-/// 且同一词缀（同词缀族或同文本模板，跨基础词条 / 前缀 / 后缀池同样算重复）最多选择 1 次（固有词条由基底固定，不参与去重）。
+/// 且同一类别内同一词缀（同词缀族或同文本模板）最多选择 1 次；用户口径「词条不冲突，基础 / 固有 / 前缀 / 后缀 / 序列互不影响」，
+/// 基础词条 / 前缀 / 后缀 / 固有词条（基底固定）/ 高塔序列词缀之间互不互斥（渴瘾装备缝合传奇来源词缀另有专有去重规则）。
 /// 违反规则时 <see cref="CanSave"/> 为 <c>false</c>，不允许保存装备。
 /// </para>
 /// </summary>
@@ -722,6 +723,13 @@ public sealed class EquipmentInstance
         {
             for (int j = 0; j < i; j++)
             {
+                // 用户口径：词条不冲突，基础 / 固有 / 前缀 / 后缀 / 序列互不影响；
+                // 仅同一类别内（如两个前缀槽、两个基础词条槽）做同词缀去重，不跨类别拦截。
+                if (occupied[i].Category != occupied[j].Category)
+                {
+                    continue;
+                }
+
                 EquipmentAffixDefinition currentAffix = occupied[i].Choice!.Affix;
                 EquipmentAffixDefinition earlierAffix = occupied[j].Choice!.Affix;
                 if (IsSameAffix(currentAffix, earlierAffix))
@@ -740,15 +748,16 @@ public sealed class EquipmentInstance
         return errors;
     }
 
-    /// <summary>判断两条词缀是否视为同一条词缀：同词缀族（Id 相同，含不同 T 阶）或同文本模板（跨基础 / 前 / 后缀池）。</summary>
+    /// <summary>判断两条词缀是否视为同一条词缀：同词缀族（Id 相同，含不同 T 阶）或同文本模板；仅用于同一类别内去重。</summary>
     public static bool IsSameAffix(EquipmentAffixDefinition a, EquipmentAffixDefinition b)
         => ReferenceEquals(a, b)
            || string.Equals(a.Id, b.Id, StringComparison.Ordinal)
            || string.Equals(a.Template, b.Template, StringComparison.Ordinal);
 
     /// <summary>
-    /// 查找指定词缀已被其他槽位占用的槽位名称（如「前缀 1」「基础词条 2」）；未被其他槽位占用返回 <c>null</c>。
-    /// 排除 <paramref name="excludeCategory"/> + <paramref name="excludeSlotIndex"/> 指定的当前编辑槽位自身（允许原槽位换档或重选）。
+    /// 查找指定词缀已被<strong>同一类别</strong>其他槽位占用的槽位名称（如「前缀 1」「基础词条 2」）；未被占用返回 <c>null</c>。
+    /// 用户口径「词条不冲突，基础 / 固有 / 前缀 / 后缀 / 序列互不影响」：跨类别（如基础词条与前缀 / 后缀）永不互相禁用；
+    /// 同时排除 <paramref name="excludeCategory"/> + <paramref name="excludeSlotIndex"/> 指定的当前编辑槽位自身（允许原槽位换档或重选）。
     /// </summary>
     public string? FindAffixOccupiedSlotLabel(
         EquipmentAffixDefinition? affix,
@@ -762,7 +771,12 @@ public sealed class EquipmentInstance
 
         foreach ((string label, EquipmentAffixCategory category, int index, EquipmentAffixChoice? choice) in AllCraftSlots())
         {
-            if (category == excludeCategory && index == excludeSlotIndex)
+            if (category != excludeCategory)
+            {
+                continue;
+            }
+
+            if (index == excludeSlotIndex)
             {
                 continue;
             }
@@ -776,11 +790,11 @@ public sealed class EquipmentInstance
         return null;
     }
 
-    /// <summary>指定词缀是否已被其他槽位选用（同一装备不能重复选择两条相同词缀）。</summary>
+    /// <summary>指定词缀是否已被同一类别的其他槽位选用（跨类别互不影响）。</summary>
     public bool IsAffixSelectedElsewhere(EquipmentAffixDefinition? affix, EquipmentAffixCategory excludeCategory, int excludeSlotIndex)
         => FindAffixOccupiedSlotLabel(affix, excludeCategory, excludeSlotIndex) is not null;
 
-    /// <summary>设置指定基础词条槽（0 ~ 1）的词缀（必须来自该装备词缀库的 <c>BaseAffixes</c>、未被其他槽位选用，且槽位对当前物品等级已解锁），可指定各区间 roll 值。</summary>
+    /// <summary>设置指定基础词条槽（0 ~ 1）的词缀（必须来自该装备词缀库的 <c>BaseAffixes</c>、未被同类别其他槽位选用，且槽位对当前物品等级已解锁），可指定各区间 roll 值。</summary>
     public bool SetBaseAffix(int slotIndex, EquipmentAffixDefinition affix, IReadOnlyList<double>? rollValues = null)
     {
         if (slotIndex < 0 || slotIndex >= MaxBaseAffixCount || !IsInPool(affix, EquipmentAffixCategory.Base)
@@ -995,6 +1009,19 @@ public sealed class EquipmentInstance
         if (slotTier is null || IsAffixSelectedElsewhere(definition, expectedCategory, slotIndex))
         {
             return false;
+        }
+
+        // 渴瘾装备缝合传奇的专有规则：同一条传奇词缀（不论 T1 / T0、前缀或后缀）只能选用一次；
+        // 与通用「基础 / 固有 / 前缀 / 后缀 / 序列互不影响」相独立，仅约束缝合传奇来源的词缀。
+        foreach (EquipmentAffixChoice? existing in _prefixes.Concat(_suffixes))
+        {
+            if (!ReferenceEquals(existing, target[slotIndex])
+                && existing is not null
+                && existing.Affix.IsStitchedLegendary
+                && string.Equals(existing.Affix.Template, definition.Template, StringComparison.Ordinal))
+            {
+                return false;
+            }
         }
 
         target[slotIndex] = new EquipmentAffixChoice(definition, slotTier, rollValues);

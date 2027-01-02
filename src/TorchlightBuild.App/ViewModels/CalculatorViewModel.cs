@@ -475,7 +475,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         _burstStats.Add(LinkedStat(DetailStatKind.BurstSkillLevel, "爆裂技能等级", "#F5BE55", "爆裂技能等级 = 基础 20 + 适用于爆裂的技能等级加成；每超过 20 级提供额外增伤"));
         _burstStats.Add(LinkedStat(DetailStatKind.BurstDamage, "爆裂单次期望伤害", "#F27A4A", "爆裂单次期望伤害 = 340% 武器伤害（双持平均）× 属性 × 通用增伤 × 攻击增伤 × 怒火特性 × 技能等级额外增伤（不计暴击期望）"));
         _burstStats.Add(LinkedStat(DetailStatKind.BurstCooldown, "爆裂冷却", "#58C6FF", "爆裂冷却 = 0.3 秒 ÷（1 + 冷却回复速度%）；尽情挥发将攻击速度加成按比例转为冷却回复，基础特性 Lv.5 人造月亮每 10 点怒气提供 1.5% 冷却回复"));
-        _burstStats.Add(LinkedStat(DetailStatKind.BurstTriggerRate, "爆裂触发频率", "#7C8CFF", "暴气状态下攻击命中触发；触发频率 = min(攻击速度, 1 ÷ 爆裂冷却)"));
+        _burstStats.Add(LinkedStat(DetailStatKind.BurstTriggerRate, "爆裂触发频率", "#7C8CFF", "暴气状态下按爆裂冷却上限触发（1 ÷ 有效冷却），不考虑击中频率与暴击率；追忆复苏「震怒高吼」额外触发同吃冷却回复"));
         _burstStats.Add(LinkedStat(DetailStatKind.BurstDps, "爆裂 DPS", "#F5BE55", "爆裂 DPS = 爆裂单次期望伤害 × 爆裂触发频率"));
         _burstStats.Add(LinkedStat(DetailStatKind.BurstArea, "爆裂范围加成", "#58C6FF", "爆裂基础范围 3 米；暴怒原罪额外 +200% 爆裂范围"));
         _burstStats.Add(LinkedStat(DetailStatKind.BurstRageFlow, "爆裂怒气收支", "#E8A33D", "暴气状态下基础特性每秒消耗 15 点怒气；义愤填膺改为每秒生成 18~40 点怒气，同时爆裂每次消耗 8~4 点怒气"));
@@ -2826,8 +2826,8 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             ? "1166-1944 点法术物理伤害（均值 1555，伤害效用 288%）"
             : "340% 武器伤害（双持平均）";
         string triggerText = isSpell
-            ? "「英雄的多谋」：暴气状态下按爆裂术冷却上限触发（1 ÷ 冷却），不考虑击中频率与暴击率；追忆复苏「震怒高吼」额外触发按每 0.3 秒多触发一次叠加"
-            : "暴气状态下按爆裂冷却上限触发（1 ÷ 冷却），不考虑击中频率与暴击率；追忆复苏「震怒高吼」额外触发按每 0.3 秒多触发一次叠加";
+            ? "「英雄的多谋」：暴气状态下按爆裂术冷却上限触发（1 ÷ 有效冷却），不考虑击中频率与暴击率；追忆复苏「震怒高吼」额外触发一次爆裂（基础冷却 0.3 秒，同吃冷却回复加成）按同一个有效冷却叠加"
+            : "暴气状态下按爆裂冷却上限触发（1 ÷ 有效冷却），不考虑击中频率与暴击率；追忆复苏「震怒高吼」额外触发一次爆裂（基础冷却 0.3 秒，同吃冷却回复加成）按同一个有效冷却叠加";
         _burstStats[0].SetName($"{name}技能等级");
         _burstStats[0].ToolTipText = $"{name}技能等级 = 基础 20 + 适用于{name}的技能等级加成；每超过 20 级提供额外增伤";
         _burstStats[1].SetName($"{name}单次期望伤害");

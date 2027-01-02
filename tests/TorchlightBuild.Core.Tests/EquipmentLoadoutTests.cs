@@ -653,7 +653,7 @@ public class EquipmentLoadoutTests
     }
 
     [Fact]
-    public void Same_Template_Across_Base_And_Crafted_Pools_Is_Also_Duplicate()
+    public void Same_Template_Across_Base_And_Crafted_Pools_Does_Not_Conflict()
     {
         var loadout = new EquipmentLoadout(Db);
         EquipmentInstance helmet = loadout.Add("str-helmet");
@@ -664,15 +664,18 @@ public class EquipmentLoadoutTests
         EquipmentAffixDefinition prefixStrength = set.Prefixes.First(a => a.Template == "# 力量");
         Assert.NotEqual(baseStrength.Id, prefixStrength.Id);
 
+        // 用户口径：词条不冲突，基础 / 固有 / 前缀 / 后缀 / 序列互不影响
         Assert.True(helmet.SetBaseAffix(0, baseStrength));
-        Assert.False(helmet.SetPrefix(0, prefixStrength));
-        Assert.Equal("基础词条 1", helmet.FindAffixOccupiedSlotLabel(prefixStrength, EquipmentAffixCategory.Prefix, 0));
+        Assert.True(helmet.SetPrefix(0, prefixStrength));
+        Assert.Null(helmet.FindAffixOccupiedSlotLabel(prefixStrength, EquipmentAffixCategory.Base, 0));
+        Assert.Null(helmet.FindAffixOccupiedSlotLabel(baseStrength, EquipmentAffixCategory.Prefix, 0));
+        // 同类别内仍保持去重
+        Assert.Equal("基础词条 1", helmet.FindAffixOccupiedSlotLabel(baseStrength, EquipmentAffixCategory.Base, 1));
+        Assert.Equal("前缀 1", helmet.FindAffixOccupiedSlotLabel(prefixStrength, EquipmentAffixCategory.Prefix, 1));
 
         Assert.True(helmet.ClearBaseAffix(0));
         Assert.True(helmet.SetPrefix(0, prefixStrength));
-        Assert.False(helmet.SetBaseAffix(1, baseStrength)); // 反向同样拦截
-        Assert.Equal("前缀 1", helmet.FindAffixOccupiedSlotLabel(baseStrength, EquipmentAffixCategory.Base, 1));
-
+        Assert.True(helmet.SetBaseAffix(1, baseStrength)); // 反向同样允许
         Assert.Empty(helmet.ValidateCraftLimits());
         Assert.True(helmet.CanSave);
     }
