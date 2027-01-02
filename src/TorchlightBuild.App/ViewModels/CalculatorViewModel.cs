@@ -48,6 +48,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private ResistanceCalculationResult? _lastResistances;
     private SurvivalValueResult? _lastSurvivalValue;
     private DpsResult? _lastDps;
+    private double _flameFocusDotDps;
     private BurstSkillCalculationResult? _lastBurst;
     private const string HitDamageGenericToolTip = "每次击中伤害 = 基础点伤 × 全部每击适配倍率（普通增伤、额外乘区、承伤系数、暴击期望、技能等级、幻影、冰结 / 麻痹、霰弹有效命中倍率、连续攻击伤害递增等），不含每秒频率与恶化秒伤；每秒击中伤害 = 每次击中伤害 × 每秒频率；未选择技能或召唤物模式显示 --";
     private SeethingSpiritCalculationResult? _lastSeething;
@@ -2838,6 +2839,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         _lastSurvivalValue = result.SurvivalValue;
         _lastMonsterMitigation = result.MonsterMitigation;
         _lastDps = result.Dps;
+        _flameFocusDotDps = result.FlameFocusDotDps;
         _lastBurst = result.Burst;
         UpdateBurstStatLabels(result.Burst?.IsSpell == true);
         _lastSeething = result.Seething;
@@ -2926,8 +2928,11 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         ApplyDpsRow(result.Dps);
         if (result.Dot is { } dot)
         {
+            string flameFocusNote = result.FlameFocusDotDps > 1e-9
+                ? $"；另含熔火贯注专属火焰持续秒伤 {FormatNumber(result.FlameFocusDotDps)}（492 × 每秒触发次数 × 技能效果持续时间系数，额外贯注几率不重复乘算）"
+                : string.Empty;
             _linkedStatVms[DetailStatKind.ContinuousDps].ToolTipText =
-                $"持续伤害秒伤 = Σ_元素 元素持续池（持续点伤 {FormatNumber(dot.TotalFlatDotDamage)}）×（1 +（通用普通增伤 + 持续伤害加成 + 该元素持续伤害）÷ 100）× 通用额外伤害乘区 × 额外持续伤害乘区 × 收割系数 {dot.ReapCoefficient.ToString("0.###", CultureInfo.InvariantCulture)} × 加剧额外增伤 ×{(1 + dot.AggravationExtraDamagePercent / 100.0).ToString("0.###", CultureInfo.InvariantCulture)}（加剧值 {FormatNumber(dot.AggravationPerSecond)} 点、加剧效果 +{FormatNumber(dot.AggravationEffectNetPercent)}%、额外加剧效果 +{FormatNumber(dot.ExtraAggravationEffectNetPercent)}%）× 时空流逝·特性增伤 ×{(dot.Rows.TryGetValue(CalcAffixStatRow.SpacetimeElapseBonus, out StatAffixResult? spacetimeRow) ? spacetimeRow.ExtraFactor.ToString("0.###", CultureInfo.InvariantCulture) : "1")}（仅时空流逝·持续模式）；「持续伤害」专属词缀仅在计算模式为持续时生效，仅「计算模式」选择持续时显示；点击查看明细";
+                $"持续伤害秒伤 = Σ_元素 元素持续池（持续点伤 {FormatNumber(dot.TotalFlatDotDamage)}）×（1 +（通用普通增伤 + 持续伤害加成 + 该元素持续伤害）÷ 100）× 通用额外伤害乘区 × 额外持续伤害乘区 × 收割系数 {dot.ReapCoefficient.ToString("0.###", CultureInfo.InvariantCulture)} × 加剧额外增伤 ×{(1 + dot.AggravationExtraDamagePercent / 100.0).ToString("0.###", CultureInfo.InvariantCulture)}（加剧值 {FormatNumber(dot.AggravationPerSecond)} 点、加剧效果 +{FormatNumber(dot.AggravationEffectNetPercent)}%、额外加剧效果 +{FormatNumber(dot.ExtraAggravationEffectNetPercent)}%）× 时空流逝·特性增伤 ×{(dot.Rows.TryGetValue(CalcAffixStatRow.SpacetimeElapseBonus, out StatAffixResult? spacetimeRow) ? spacetimeRow.ExtraFactor.ToString("0.###", CultureInfo.InvariantCulture) : "1")}（仅时空流逝·持续模式）{flameFocusNote}；「持续伤害」专属词缀仅在计算模式为持续时生效，仅「计算模式」选择持续时显示；点击查看明细";
         }
 
         if (result.Summon is { } summon)
@@ -2976,6 +2981,21 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
         if (_linkedStatVms.TryGetValue(DetailStatKind.HitDamage, out var genericHitStat))
         {
             genericHitStat.ToolTipText = HitDamageGenericToolTip;
+        }
+
+        // 熔火贯注专属火焰持续秒伤（492 × 每秒触发次数（含 1 + 额外贯注几率）× 技能效果持续时间系数）
+        // 并入主秒伤：贯注被动通常为「增益」模式、通用击中 DPS 为 0，故直接展示该专属秒伤；
+        // 携带火石的持续派生若仍有击中 DPS，则两者相加（该数值同时已并入「持续伤害秒伤」行）。
+        if (_flameFocusDotDps > 1e-9)
+        {
+            double hitPart = dps is { HasSkill: true } ? Math.Max(0, dps.TotalDps) : 0;
+            double total = hitPart + _flameFocusDotDps;
+            _dpsStat.ValueText = DpsCalculator.FormatDps(total);
+            string flameNote = $"熔火贯注火焰持续秒伤 = 492 × 每秒触发次数（已含 1 + 额外贯注几率）× 技能效果持续时间系数 = {FormatNumber(_flameFocusDotDps)}";
+            _dpsStat.ToolTipText = hitPart > 1e-9
+                ? $"每秒伤害 = 每秒击中伤害 {FormatNumber(hitPart)} + {flameNote} = {FormatNumber(total)}；该火焰持续秒伤同时已计入「持续伤害秒伤」，额外贯注几率不重复乘算；点击查看明细"
+                : $"{flameNote} = {FormatNumber(total)}；该火焰持续秒伤同时已计入「持续伤害秒伤」，额外贯注几率不重复乘算；点击查看明细";
+            return;
         }
 
         if (dps is null || !dps.HasSkill)

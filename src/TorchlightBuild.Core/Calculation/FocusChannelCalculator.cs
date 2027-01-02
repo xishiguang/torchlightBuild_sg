@@ -30,7 +30,9 @@ public sealed record FocusChannelResult(
     double ExtraTriggerChancePercent,
     double ChargePerGain,
     double TriggersPerSecond,
-    string ModelSummary);
+    string ModelSummary,
+    bool IsFlameFocus = false,
+    double BaseTriggersPerSecond = 0);
 
 /// <summary>
 /// 「贯注」菜单逐行建模（2027-01-02 用户口径）。
@@ -54,6 +56,9 @@ public static class FocusChannelCalculator
     private const string Num2 =
         @"(?:\(\s*(?<lo2>[+-]?\d+(?:\.\d+)?)\s*[-~–—]\s*(?<hi2>[+-]?\d+(?:\.\d+)?)\s*\)|(?<num2>[+-]?\d+(?:\.\d+)?))";
     private const double ChargeCap = 100.0;
+
+    /// <summary>熔火贯注火焰持续秒伤的技能基础秒伤（2027-01-02 用户口径）。</summary>
+    public const double FlameFocusBaseDotDps = 492.0;
 
     // 凡夫的梦传奇项链：超凡状态下，触发贯注技能时有 (30-40)% 几率额外触发一次；对贯注速度加成的 50% 作用于额外触发几率
     private static readonly Regex MortalsReverieRegex = new(
@@ -245,7 +250,21 @@ public static class FocusChannelCalculator
         };
 
         return new FocusChannelResult(
-            rows, sumPercent, extraFactor, extraChance, gain, triggersPerSecond, modelSummary);
+            rows, sumPercent, extraFactor, extraChance, gain, triggersPerSecond, modelSummary,
+            model.Family == FocusFamily.Flame, baseTriggersPerSecond);
+    }
+
+    /// <summary>
+    /// 熔火贯注专属火焰持续秒伤（仅限熔火贯注 / 精密 熔火贯注，2027-01-02 用户口径）：
+    /// 基础秒伤 492 × 每秒触发次数 × (1 + 额外贯注几率) × 技能效果持续时间系数。
+    /// 因 <see cref="FocusChannelResult.TriggersPerSecond"/> 已含 (1 + 额外贯注几率 ÷ 100)，
+    /// 这里直接取 492 × TriggersPerSecond × (1 + 技能效果持续时间净增益% ÷ 100)，避免额外几率被重复乘算。
+    /// </summary>
+    public static double CalculateFlameFocusDotDps(FocusChannelResult focus, double skillEffectDurationNetPercent)
+    {
+        if (focus is null || !focus.IsFlameFocus) return 0;
+        double durationFactor = Math.Max(0, 1 + skillEffectDurationNetPercent / 100.0);
+        return FlameFocusBaseDotDps * Math.Max(0, focus.TriggersPerSecond) * durationFactor;
     }
 
     private static double ResolveEventRate(FocusModel model, FocusChannelCombatContext combat)

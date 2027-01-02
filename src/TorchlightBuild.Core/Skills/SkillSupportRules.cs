@@ -1,3 +1,5 @@
+using TorchlightBuild.Core.Talents;
+
 namespace TorchlightBuild.Core.Skills;
 
 /// <summary>
@@ -23,6 +25,12 @@ public static class SkillSupportRules
 
     /// <summary>崇高专属辅助的辅助技能槽序号（1 起，与界面显示一致）。</summary>
     public const int NobleSupportSlotNumber = NobleSupportSlotIndex + 1;
+
+    /// <summary>主动伤害技能数值标签（6000200）：贯注被动缺少该标签，匹配法术 / 攻击辅助需求时补齐。</summary>
+    private const int ActiveSkillGameTag = 6000200;
+
+    /// <summary>击中 / 伤害数值标签（6001060）：贯注被动（熔火贯注）缺少该标签，匹配法术 / 攻击辅助需求时补齐。</summary>
+    private const int HitDamageGameTag = 6001060;
 
     /// <summary>专属辅助技能要求装配的固定辅助槽序号（0 起）；普通辅助技能为 null（任意槽位）。</summary>
     public static int? RequiredSlotIndex(Skill support)
@@ -80,14 +88,21 @@ public static class SkillSupportRules
             return bound is not null && SkillNameRules.AreSameSkill(target, bound);
         }
 
-        if (support.SupportNeeds.Count > 0 && target.GameTags.Count > 0)
+        // 贯注技能在被动栏时，辅助技能也可选择法术或攻击技能对应的辅助技能（2027-01-02 用户口径）：
+        // 贯注被动已带「法术」(6001100) 或「攻击」(6001090) 与元素标签，但缺少主动技能的
+        // 「主动」(6000200) 与「击中 / 伤害」(6001060) 数值标签，按需求组匹配时补齐这两个标签。
+        IReadOnlyList<int> effectiveGameTags = TalentUnlockRules.IsFocusSkill(target)
+            ? target.GameTags.Concat(new[] { ActiveSkillGameTag, HitDamageGameTag }).Distinct().ToList()
+            : target.GameTags;
+
+        if (support.SupportNeeds.Count > 0 && effectiveGameTags.Count > 0)
         {
-            if (!support.SupportNeeds.Any(group => Matches(target, group)))
+            if (!support.SupportNeeds.Any(group => Matches(effectiveGameTags, group)))
             {
                 return false;
             }
 
-            if (support.SupportExcludes.Any(group => Matches(target, group)))
+            if (support.SupportExcludes.Any(group => Matches(effectiveGameTags, group)))
             {
                 return false;
             }
@@ -109,8 +124,8 @@ public static class SkillSupportRules
     public static bool CanEquipInSlot(Skill target, Skill support, int slot)
         => CanSupport(target, support) && (RequiredSlotIndex(support) is not int required || required == slot);
 
-    private static bool Matches(Skill target, IReadOnlyList<int> group)
-        => group.Count > 0 && group.All(tag => target.GameTags.Contains(tag));
+    private static bool Matches(IReadOnlyList<int> gameTags, IReadOnlyList<int> group)
+        => group.Count > 0 && group.All(gameTags.Contains);
 
     private static bool IsKindTag(string tag)
         => string.Equals(tag, SkillRules.ActiveTag, StringComparison.Ordinal)

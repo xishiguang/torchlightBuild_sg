@@ -44,6 +44,15 @@ public static class CoreTalentRules
     public const double BondDamageTakenReductionPerStackPercent = 50;
     public const int DeflectionBaseMaxStacks = GameConstants.DeflectionBaseMaxStacks;
 
+    /// <summary>核心天赋「独辟蹊径」（巫妖 Lich · c-24-2）：每有一个辅助技能，魔力保留 ×0.95（叠乘）。</summary>
+    public const string UniquePathCoreTalentName = "独辟蹊径";
+
+    /// <summary>「独辟蹊径」天赋描述特征文本。</summary>
+    public const string UniquePathManaMultiplierText = "辅助技能魔力倍率固定为 95%";
+
+    /// <summary>「独辟蹊径」单个辅助技能带来的魔力保留乘数。</summary>
+    public const double UniquePathSupportManaMultiplier = 0.95;
+
     public static bool HasCoreTalent(BuildAffixList? list, string name)
     {
         if (list is null) return false;

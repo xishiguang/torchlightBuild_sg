@@ -183,4 +183,47 @@ public class FocusChannelCalculatorTests
         Assert.Equal(37.5, result.StatResults[CalcAffixStatRow.FocusChargePerGain].ResultValue, 6);
         Assert.True(result.StatResults[CalcAffixStatRow.FocusTriggersPerSecond].ResultValue > 0);
     }
+
+    [Fact]
+    public void FlameFocusDotDps_Uses492_TimesTriggers_TimesDuration_WithoutDoubleCountingExtraChance()
+    {
+        BuildAffixList list = ListOf(
+            "+100% 贯注速度", "额外 +40% 贯注速度", MortalsReverieLine,
+            "+15% 点燃几率", "+50% 技能效果持续时间");
+        FocusChannelResult focus = FocusChannelCalculator.BuildRows(
+            list, FlameFocus, 20, new[] { new EffectiveSupport(FlintSupport, 5) }, null, null,
+            Combat(actionRate: 2.0, igniteChance: 30.0));
+
+        // 额外贯注几率封顶 100%，TriggersPerSecond 已含 ×(1+100%)=×2，不可再乘一次
+        Assert.Equal(100, focus.ExtraTriggerChancePercent, 6);
+        // 速度倍率 (100+100)% × 1.4 = 2.8；每次贯注值 15 × 2.8 = 42 → ceil(100/42)=3 次 → 平均有效 33.333 点/次
+        // 点燃事件频率 2 × 30% = 0.6/s → 有效充能 20 点/秒 → 基本触发 0.2/s → 额外几率封顶 100% → 0.4/s
+        Assert.Equal(0.4, focus.TriggersPerSecond, 6);
+        Assert.Equal(0.2, focus.BaseTriggersPerSecond, 6);
+        // 492 × 0.4 × (1 + 50%) = 295.2（额外几率不重复乘算）
+        Assert.Equal(295.2, FocusChannelCalculator.CalculateFlameFocusDotDps(focus, 50), 6);
+        // 无技能效果持续时间词缀：492 × 0.4 × 1 = 196.8
+        Assert.Equal(196.8, FocusChannelCalculator.CalculateFlameFocusDotDps(focus, 0), 6);
+
+        FocusChannelResult ice = FocusChannelCalculator.BuildRows(
+            list, IceFocus, 20, null, null, null, Combat());
+        Assert.Equal(0, FocusChannelCalculator.CalculateFlameFocusDotDps(ice, 50), 6);
+    }
+
+    [Fact]
+    public void Computation_MergesFlameFocusDotDpsIntoContinuousDps_AndMainResult()
+    {
+        BuildAffixList list = ListOf("+100% 贯注速度", "额外 +25% 贯注速度", MortalsReverieLine, "+15% 点燃几率");
+        CalculatorComputationResult result = CalculatorComputation.Compute(new CalculatorComputationInput(
+            list, 95, 90, 100, 100, 100, FlameFocus.Id, 2, FlameFocus, 20, null,
+            SelectedSkillSupports: new[] { (FlintSupport, 5) },
+            CalcMode: DamageCalcMode.Buff));
+
+        double triggers = result.StatResults[CalcAffixStatRow.FocusTriggersPerSecond].ResultValue;
+        double expected = FocusChannelCalculator.FlameFocusBaseDotDps * triggers;
+        Assert.True(expected > 0);
+        Assert.Equal(expected, result.FlameFocusDotDps, 6);
+        Assert.Contains("熔火贯注专属", result.StatResults[CalcAffixStatRow.ContinuousDps].FormulaHint, StringComparison.Ordinal);
+        Assert.Contains("熔火贯注专属", result.Dot!.Rows[CalcAffixStatRow.ContinuousDps].FormulaHint, StringComparison.Ordinal);
+    }
 }

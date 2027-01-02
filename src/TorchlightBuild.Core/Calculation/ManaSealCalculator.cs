@@ -29,6 +29,7 @@ public sealed record ManaSealResult(
 /// 最终保留 = 技能固定保留 / (1 + 魔力封印补偿% ÷ 100) / Π(1 + 额外魔力封印补偿% ÷ 100)；
 /// 默认保留魔力；辅助技能「封印转化 / 精密 封印转化」将魔力封印替代为生命封印（按最大生命结算保留），
 /// 其「被辅助技能额外 -X% 魔力封印补偿」作为额外补偿乘区一并计入（负值即放大封印比例）。
+/// 核心天赋「独辟蹊径」生效时，带魔力保留的技能每有一个有效辅助技能，保留 ×0.95（按条数叠乘）。
 /// 技能名匹配统一走 <see cref="SkillNameRules"/>：精密同名被动技能与非精密版本适用同一套专属词条。
 /// </summary>
 public static class ManaSealCalculator
@@ -170,6 +171,25 @@ public static class ManaSealCalculator
 
             double finalPct = fixedPct / Math.Max(0.0001, 1 + compNormal / 100.0) / Math.Max(0.0001, compExtraFactor);
             if (finalPct < 0) finalPct = 0;
+
+            // 核心天赋「独辟蹊径」（巫妖 Lich · c-24-2）：带魔力保留的技能每有一个有效辅助技能，
+            // 魔力保留 ×0.95（按有效辅助条数叠乘，含词缀授予辅助，同名取等级高者）。
+            if (CoreTalentRules.HasCoreTalent(
+                    list, CoreTalentRules.UniquePathCoreTalentName, CoreTalentRules.UniquePathManaMultiplierText)
+                && effectiveSupports.Count > 0)
+            {
+                int supportCount = effectiveSupports.Count;
+                double uniquePathFactor = Math.Pow(CoreTalentRules.UniquePathSupportManaMultiplier, supportCount);
+                finalPct *= uniquePathFactor;
+                contributions.Add(new StatAffixContribution(
+                    "天赋", CoreTalentRules.UniquePathCoreTalentName, "核心天赋",
+                    "魔力保留", "辅助技能魔力倍率",
+                    CoreTalentRules.UniquePathCoreTalentName,
+                    $"{supportCount} 个有效辅助技能：魔力保留 ×{CoreTalentRules.UniquePathSupportManaMultiplier:0.##}^{supportCount} = ×{uniquePathFactor:0.####}",
+                    StatAffixContributionKind.Percent, (uniquePathFactor - 1.0) * 100.0, 1,
+                    "独辟蹊径魔力保留倍率"));
+            }
+
             double reserved = (convertToLife ? maxLife : maxMana) * finalPct / 100.0;
             if (convertToLife) reservedLife += reserved; else reservedMana += reserved;
 

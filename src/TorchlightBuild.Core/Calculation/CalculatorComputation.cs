@@ -114,7 +114,9 @@ public sealed record CalculatorComputationResult(
     BasicFlatDamageResult? BasicFlatAttack = null,
     BasicFlatDamageResult? BasicFlatSpell = null,
     // SkillWeaponRequirement：所选技能的武器要求判定结果（不符合时技能仍可触发，但伤害归零）。
-    SkillWeaponRequirementResult? SkillWeaponRequirement = null);
+    SkillWeaponRequirementResult? SkillWeaponRequirement = null,
+    // 熔火贯注专属火焰持续秒伤（已并入持续伤害秒伤与主秒伤，见 FocusChannelCalculator.CalculateFlameFocusDotDps）。
+    double FlameFocusDotDps = 0);
 
 /// <summary>组合各专项计算器的一次性纯函数入口（供「计算」页后台任务调用）。</summary>
 public static class CalculatorComputation
@@ -1044,6 +1046,7 @@ public static class CalculatorComputation
             tangle, tangleHarmony, phantoms, skillInnate, burst, weaponRequirement);
 
         // 2027-01-02「贯注」菜单 5 行：仅选择贯注技能时由界面显示，Core 始终按所选贯注技能建模。
+        double flameFocusDps = 0;
         if (TalentUnlockRules.IsFocusSkill(input.SelectedSkill))
         {
             double speedBonus = stats.TryGetValue(CalcAffixStatRow.CastSpeedBonus, out StatAffixResult? castBonusRow)
@@ -1057,11 +1060,49 @@ public static class CalculatorComputation
             double igniteChance = combinedStats.TryGetValue(CalcAffixStatRow.IgniteChance, out StatAffixResult? igniteRow)
                 ? igniteRow.ResultValue : 0;
             combinedStats.TryGetValue(CalcAffixStatRow.ChannelSpeed, out StatAffixResult? channelSpeedRow);
-            foreach ((CalcAffixStatRow key, StatAffixResult value) in FocusChannelCalculator.BuildRows(
-                         list, input.SelectedSkill, selectedSkillLevel, effectiveSupports, blessings, traitEffects,
-                         new FocusChannelCombatContext(actionRate, moveSpeed, igniteChance), channelSpeedRow).Rows)
+            FocusChannelResult focus = FocusChannelCalculator.BuildRows(
+                list, input.SelectedSkill, selectedSkillLevel, effectiveSupports, blessings, traitEffects,
+                new FocusChannelCombatContext(actionRate, moveSpeed, igniteChance), channelSpeedRow);
+            foreach ((CalcAffixStatRow key, StatAffixResult value) in focus.Rows)
             {
                 combinedStats[key] = value;
+            }
+
+            // 熔火贯注专属：492 × 每秒触发次数（已含 1 + 额外贯注几率）× 技能效果持续时间系数，
+            // 直接并入「持续伤害秒伤」行与 Dot 结果（主秒伤由界面按同一数值合并展示，避免重复乘算额外几率）。
+            double durationNetPct = combinedStats.TryGetValue(CalcAffixStatRow.SkillEffectDuration, out StatAffixResult? sedRow)
+                ? sedRow.ResultValue : 0;
+            double flameFocusDotDps = FocusChannelCalculator.CalculateFlameFocusDotDps(focus, durationNetPct);
+            if (flameFocusDotDps > 1e-9)
+            {
+                string formula = $"熔火贯注专属：{FocusChannelCalculator.FlameFocusBaseDotDps:0.##} × 每秒触发次数 "
+                    + $"{focus.TriggersPerSecond:0.###}（基本 {focus.BaseTriggersPerSecond:0.###} × (1 + 额外贯注几率 {focus.ExtraTriggerChancePercent:0.##}%))"
+                    + $" × 技能效果持续时间系数 {(100 + durationNetPct) / 100.0:0.###} = {DpsCalculator.FormatDps(flameFocusDotDps)}；"
+                    + "已并入本行持续伤害秒伤与主秒伤，额外贯注几率不重复乘算。";
+                if (combinedStats.TryGetValue(CalcAffixStatRow.ContinuousDps, out StatAffixResult? continuousRow))
+                {
+                    double mergedDps = continuousRow.ResultValue + flameFocusDotDps;
+                    combinedStats[CalcAffixStatRow.ContinuousDps] = continuousRow with
+                    {
+                        ValueText = DpsCalculator.FormatDps(mergedDps),
+                        ResultValue = mergedDps,
+                        ResultSubText = string.IsNullOrWhiteSpace(continuousRow.ResultSubText)
+                            ? formula : continuousRow.ResultSubText + "；" + formula,
+                        FormulaHint = continuousRow.FormulaHint + "；" + formula,
+                    };
+                }
+
+                var dotRows = new Dictionary<CalcAffixStatRow, StatAffixResult>(dot.Rows)
+                {
+                    [CalcAffixStatRow.ContinuousDps] = dot.Rows[CalcAffixStatRow.ContinuousDps] with
+                    {
+                        ValueText = DpsCalculator.FormatDps(dot.ContinuousDps + flameFocusDotDps),
+                        ResultValue = dot.ContinuousDps + flameFocusDotDps,
+                        FormulaHint = dot.Rows[CalcAffixStatRow.ContinuousDps].FormulaHint + "；" + formula,
+                    },
+                };
+                dot = dot with { ContinuousDps = dot.ContinuousDps + flameFocusDotDps, Rows = dotRows };
+                flameFocusDps = flameFocusDotDps;
             }
         }
 
@@ -1096,7 +1137,8 @@ public static class CalculatorComputation
             manaSeal,
             basicFlatAttack,
             basicFlatSpell,
-            weaponRequirement);
+            weaponRequirement,
+            flameFocusDps);
     }
 
     private static BasicFlatDamageResult ZeroBasicFlat(BasicFlatDamageResult source, string reason)
