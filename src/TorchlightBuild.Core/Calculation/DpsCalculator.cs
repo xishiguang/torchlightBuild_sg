@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Items;
 using TorchlightBuild.Core.Skills;
@@ -129,6 +130,11 @@ public sealed record DpsResult(
 /// </summary>
 public static class DpsCalculator
 {
+    /// <summary>技能描述的弹射次数（如闪电链「闪电链可以弹射 2 次」），供崇高同目标衰减折算多次命中倍率。</summary>
+    private static readonly Regex NobleChainBounceRegex = new(
+        @"弹射次数\s*(?<n>\d+)",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+
     private const string FormulaBase =
         "公式：每秒击中伤害 = 每次击中伤害 × 每秒频率；每次击中伤害 = Σ 各元素 [ 基础点伤 ×（1 + 普通增伤% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 × 霰弹有效命中倍率 ]。"
         + "基础点伤 = 各元素基础点伤（已含技能面板伤害倍率、武器 / 面板基础点伤 + 附加点伤与一次输出伤害转化；元素专项普通增伤与通用、技能及辅助普通增伤加算）。"
@@ -659,7 +665,37 @@ public static class DpsCalculator
             ? "技能描述打击次数"
             : "持续 ÷ 打击间隔";
         double hitDamageTotal = elements.Sum(e => e.HitDamage) * multistrikeHitFactor * repeatHitFactor;
+        // 崇高辅助「被辅助技能释放的多条闪电链会以同一个敌人为目标…霰弹效应衰减系数为 N%」（闪电链：合流）：
+        // 弹射全部命中同一目标，每次施放命中倍率 = 1 + 弹射次数 ×（1 − 衰减%），乘入每次施放伤害（投射物技能由霰弹快照折算，不重复乘算）。
+        double nobleChainHitFactor = 1.0;
+        int nobleChainBounces = 0;
+        if (supportDamage?.NobleMechanics is { Count: > 0 } nobleChainMechanics && !selectedSkill.HasTag("投射物"))
+        {
+            foreach (NobleMechanicEffect mech in nobleChainMechanics)
+            {
+                if (!string.Equals(mech.Kind, "霰弹衰减", StringComparison.Ordinal) || mech.Value <= 0) continue;
+                if (!mech.Text.Contains("以同一个敌人为目标", StringComparison.Ordinal)) continue;
+                Match bounceMatch = NobleChainBounceRegex.Match(selectedSkill.TextAt(Math.Max(1, skillLevel)));
+                if (!bounceMatch.Success) continue;
+                int bounces = int.Parse(bounceMatch.Groups["n"].Value, CultureInfo.InvariantCulture);
+                double factor = 1 + bounces * Math.Clamp(1 - mech.Value / 100.0, 0, 1);
+                if (factor > nobleChainHitFactor)
+                {
+                    nobleChainHitFactor = factor;
+                    nobleChainBounces = bounces;
+                }
+            }
+        }
+
+        if (nobleChainHitFactor > 1.0) hitDamageTotal *= nobleChainHitFactor;
         double frequency = speed * multistrikeFrequencyFactor;
+        // 崇高辅助「被辅助技能现在拥有 N 秒冷却时间」（燃烧射击：蹈火）：限制技能每秒释放频率上限
+        double nobleCooldownOverride = supportDamage?.NobleMechanics?
+            .Where(m => string.Equals(m.Kind, "冷却时间覆盖", StringComparison.Ordinal) && m.Value > 0)
+            .Select(m => m.Value)
+            .DefaultIfEmpty(0)
+            .Max() ?? 0;
+        if (nobleCooldownOverride > 0) frequency = Math.Min(frequency, 1.0 / nobleCooldownOverride);
         double playerFrequencyFactor = illusion is { IsActive: true } ? illusion.PlayerFrequencyFactor : 1.0;
         double illusionCasts = illusion?.EquivalentFrequency(frequency) ?? 0;
         double totalDps = hitDamageTotal * (playerFrequencyFactor * frequency + illusionCasts);
@@ -766,6 +802,9 @@ public static class DpsCalculator
                 : string.Empty)
             + (repeatHitFactor > 1.0 + 1e-9
                 ? $"，技能自带重复命中：每次施放按命中 {FormatNum(repeatHitFactor)} 次计（{repeatHitSourceNote}），每次施放伤害 ×{FormatNum(repeatHitFactor)}"
+                : string.Empty)
+            + (nobleChainHitFactor > 1.0 + 1e-9
+                ? $"，崇高辅助「多条闪电链以同一个敌人为目标」：弹射 {nobleChainBounces} 次全部命中同一敌人，每次施放伤害 ×{FormatNum(nobleChainHitFactor)}（首击 100%，后续每击按霰弹衰减系数折算）"
                 : string.Empty)
             + (tangleAttachFactor > 1.0
                 ? $"，纠缠附身数量：纠缠技能伤害按敌人最大附身数量 {tangleAttachCount} 乘算 ×{FormatNum(tangleAttachFactor)}"

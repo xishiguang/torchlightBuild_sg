@@ -24,7 +24,8 @@ public sealed record SupportDamageResult(
     IReadOnlyList<IReadOnlyList<StatAffixContribution>>? AddedFlatContributions = null,
     IReadOnlyList<SupportConversionEntry>? Conversions = null,
     IReadOnlyList<StatAffixContribution>? AilmentChanceContributions = null,
-    IReadOnlyList<SupportMechanicNote>? MechanicNotes = null)
+    IReadOnlyList<SupportMechanicNote>? MechanicNotes = null,
+    IReadOnlyList<NobleMechanicEffect>? NobleMechanics = null)
 {
     public static SupportDamageResult Empty { get; } = CreateEmpty();
 
@@ -136,6 +137,7 @@ public static class SupportDamageResolver
         var aggravationContribs = new List<StatAffixContribution>();
         double aggravationPerSecond = 0;
         double aggravationEffectExtraFactor = 1.0;
+        var nobleMechanics = new List<NobleMechanicEffect>();
         var accumulator = new SupportEffectAccumulator(
             extraFactors, extraContribs, normalPercents, normalContribs,
             speedContribs, dotContribs, aggravationContribs, projectileContribs,
@@ -164,7 +166,11 @@ public static class SupportDamageResolver
                             "技能", entry.DisplayTitle, "辅助", "辅助效果",
                             tierBadge,
                             support.Name, tierLine, kind, value * coverage, 1, customLabel);
-                    if (!MagnificentSupportEffectParser.TryApply(tierLine, ctx, accumulator, MakeTierContribution))
+                    bool tierHandled = support.IsNobleSupport
+                        && NobleSupportEffectParser.TryApplyTier(
+                            tierLine, ctx, accumulator, MakeTierContribution,
+                            support.Id, support.Name, safeLevel, entry.Tier, nobleMechanics);
+                    if (!tierHandled && !MagnificentSupportEffectParser.TryApply(tierLine, ctx, accumulator, MakeTierContribution))
                     {
                         accumulator.MechanicNotes.Add(new SupportMechanicNote(support.Id, support.Name, safeLevel, tierLine));
                     }
@@ -223,20 +229,19 @@ public static class SupportDamageResolver
 
                 // 召唤物归属行（「被辅助技能召唤的召唤物…」）由扩展解析器按召唤物通道处理，
                 // 不进入当前主技能的通用额外伤害乘区。
-                if (line.Contains("被辅助技能召唤的召唤物", StringComparison.Ordinal))
+                if (line.Contains("被辅助技能召唤的召唤物", StringComparison.Ordinal)
+                    || SupportSkillEffectParser.IsConditionalDamageLine(line))
                 {
                     SupportSkillEffectParser.TryApply(line, ctx, accumulator, MakeExtendedContribution);
-                    if (CountContribs() == contributionsBefore)
+                    bool nobleHandled = false;
+                    if (CountContribs() == contributionsBefore && support.IsNobleSupport)
                     {
-                        accumulator.MechanicNotes.Add(new SupportMechanicNote(support.Id, support.Name, safeLevel, line));
+                        nobleHandled = NobleSupportEffectParser.TryApplyBase(
+                            line, ctx, accumulator, MakeExtendedContribution,
+                            support.Id, support.Name, safeLevel, nobleMechanics);
                     }
-                    continue;
-                }
 
-                if (SupportSkillEffectParser.IsConditionalDamageLine(line))
-                {
-                    SupportSkillEffectParser.TryApply(line, ctx, accumulator, MakeExtendedContribution);
-                    if (CountContribs() == contributionsBefore)
+                    if (CountContribs() == contributionsBefore && !nobleHandled)
                     {
                         accumulator.MechanicNotes.Add(new SupportMechanicNote(support.Id, support.Name, safeLevel, line));
                     }
@@ -371,7 +376,16 @@ public static class SupportDamageResolver
 
                 if (CountContribs() == contributionsBefore)
                 {
-                    if (!SupportSkillEffectParser.TryApply(line, ctx, accumulator, MakeExtendedContribution))
+                    bool baseHandled = SupportSkillEffectParser.TryApply(line, ctx, accumulator, MakeExtendedContribution);
+                    bool nobleHandled = false;
+                    if (support.IsNobleSupport)
+                    {
+                        nobleHandled = NobleSupportEffectParser.TryApplyBase(
+                            line, ctx, accumulator, MakeExtendedContribution,
+                            support.Id, support.Name, safeLevel, nobleMechanics);
+                    }
+
+                    if (!baseHandled && !nobleHandled)
                     {
                         accumulator.MechanicNotes.Add(new SupportMechanicNote(support.Id, support.Name, safeLevel, line));
                     }
@@ -408,7 +422,8 @@ public static class SupportDamageResolver
             rowsReadOnly, accumulator.AddedFlat.Any(v => Math.Abs(v) > 1e-9) ? accumulator.AddedFlat : null,
             addedFlatContribs, accumulator.Conversions.Count > 0 ? accumulator.Conversions : null,
             accumulator.AilmentChanceContribs.Count > 0 ? accumulator.AilmentChanceContribs : null,
-            accumulator.MechanicNotes.Count > 0 ? accumulator.MechanicNotes : null);
+            accumulator.MechanicNotes.Count > 0 ? accumulator.MechanicNotes : null,
+            nobleMechanics.Count > 0 ? nobleMechanics : null);
     }
 
     /// <summary>

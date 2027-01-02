@@ -1,4 +1,5 @@
 ﻿using System.Globalization;
+using System.Text.RegularExpressions;
 using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Items;
 using TorchlightBuild.Core.Skills;
@@ -327,8 +328,13 @@ public static class CalculatorComputation
             IsChannelSkill: input.SelectedSkill?.HasTag("引导") == true,
             GuideLayerCount: (int)Math.Round(AdditionalStatCalculator.CalculateGuideLayerUpperTotal(
                 list, input.SelectedSkill?.TextAt(selectedSkillLevel), blessings, traitEffects)));
+        // 崇高辅助（165 个）的条件行与属性行换算需要当前基础属性上下文（技能范围、投射物 / 分裂 / 射线 / 斩击几率等）。
+        SupportEffectContext nobleSupportCtx = EnrichNobleSupportContext(
+            supportCtx, list, input.SelectedSkill, input.SelectedSkill?.TextAt(selectedSkillLevel),
+            input.Weapon, groundChargeStacks, comboPointTotal, input.ActiveCurseSkillCount,
+            input.Blessings, traitEffects, effectiveSupports);
         SupportDamageResult supportDamage = SupportDamageResolver.Resolve(
-            effectiveSupports, input.SelectedSkill, hasCurseSource, input.IsNearEnemyCombat, tangle.ActiveCount, isTangleSkill, supportCtx);
+            effectiveSupports, input.SelectedSkill, hasCurseSource, input.IsNearEnemyCombat, tangle.ActiveCount, isTangleSkill, nobleSupportCtx);
         // 普通辅助技能（155 个）的派生行贡献按归属拆分：非专项行由 AffixStatCalculator 合成，专项行由
         // AdditionalStatCalculator / DotDamageCalculator 结算，附加点伤与转化由 BasicFlatDamageCalculator 结算。
         var supportNonSpecialRows = new Dictionary<CalcAffixStatRow, IReadOnlyList<StatAffixContribution>>();
@@ -361,7 +367,7 @@ public static class CalculatorComputation
 
         foreach (EffectiveSupport supportEntry in effectiveSupports)
         {
-            luckTexts.Add(supportEntry.Support.TextAt(Math.Max(1, supportEntry.Level)));
+            luckTexts.Add(supportEntry.Support.EffectTextAt(Math.Max(1, supportEntry.Level), supportEntry.Tier));
         }
 
         DamageLuckState luck = DamageLuckResolver.Resolve(
@@ -667,6 +673,19 @@ public static class CalculatorComputation
         {
             combinedStats[key] = value;
         }
+        // 崇高辅助「被辅助技能必定斩击」（专注斩：斩首）：斩击几率行按 100% 生效
+        if (supportDamage.NobleMechanics is { Count: > 0 } nobleSlashMechanics
+            && nobleSlashMechanics.Any(m => string.Equals(m.Kind, "必定斩击", StringComparison.Ordinal))
+            && combinedStats.TryGetValue(CalcAffixStatRow.SlashChance, out StatAffixResult? nobleSlashRow))
+        {
+            combinedStats[CalcAffixStatRow.SlashChance] = nobleSlashRow with
+            {
+                ValueText = "100%",
+                ResultValue = 100,
+                PercentTotal = 100,
+                FormulaHint = "崇高辅助「被辅助技能必定斩击」：斩击几率按 100% 生效。" + nobleSlashRow.FormulaHint,
+            };
+        }
         foreach ((CalcAffixStatRow key, StatAffixResult value) in recovery.ToRowMap())
         {
             combinedStats[key] = value;
@@ -752,7 +771,7 @@ public static class CalculatorComputation
         StatAffixResult projectileRow = stats[CalcAffixStatRow.ProjectileCount];
         double actualProjectiles = Math.Max(1, projectileRow.ActualValue ?? projectileRow.ResultValue);
         SkillShotProfile shot = SkillShotProfileResolver.Resolve(
-            input.SelectedSkill, selectedSkillLevel, input.SkillHitMode, actualProjectiles, resolvedSupportLevels);
+            input.SelectedSkill, selectedSkillLevel, input.SkillHitMode, actualProjectiles, effectiveSupports);
 
         // 连续攻击拆分（哨卫技能无法激活连续攻击，倍率恒为 1）：
         //   每击倍率 = 平均计数伤害倍率（计入「每次击中伤害」）；频率倍率 = 综合倍率 ÷ 每击倍率 = 平均每轮攻击次数 ×（1 + 连续攻击攻速%）。
@@ -1412,6 +1431,128 @@ public static class CalculatorComputation
     }
 
     /// <summary>估算武器固有基础点伤均值（供「砥砺锋刃」持双手武器时每 45 点基础伤害 +9% 暴击值折算）。</summary>
+    /// <summary>
+    /// 为崇高辅助（165 个）的条件行与属性行换算补齐基础上下文：从词缀片段与所选技能文本取
+    /// 技能范围 / 移动速度 / 护甲 / 投射物与分裂数量 / 弹射与穿透次数 / 额外点燃层数等净增益。
+    /// 口径与华贵一致：区间取上限、带层数按满层、无明确数值的条件按常驻。
+    /// </summary>
+    private static SupportEffectContext EnrichNobleSupportContext(
+        SupportEffectContext ctx,
+        BuildAffixList list,
+        Skill? selectedSkill,
+        string? selectedSkillText,
+        AttackWeaponSnapshot? weapon,
+        double groundChargeStacks,
+        double comboPointTotal,
+        int activeCurseSkillCount,
+        BlessingSnapshot? blessings,
+        HeroTraitEffects? traitEffects,
+        IReadOnlyList<EffectiveSupport>? effectiveSupports = null)
+    {
+        const RegexOptions opts = RegexOptions.Compiled | RegexOptions.CultureInvariant;
+        var pctRegex = new Regex(@"(?<sign>[+-])?\s*(?<n>\d+(?:\.\d+)?)\s*%", opts);
+        var flatRegex = new Regex(@"(?<sign>[+-])?\s*(?<n>\d+(?:\.\d+)?)", opts);
+        double skillRange = 100, moveSpeed = 0, armor = 0, projectileDelta = 0, splitDelta = 0, extraIgnite = 0;
+        foreach (AffixStatCalculator.SegmentItem item in AffixStatCalculator.MaterializeSegments(list))
+        {
+            string s = item.Segment;
+            int mult = item.Mult * item.StackScale;
+            if (s.Contains("技能范围", StringComparison.Ordinal)
+                && !s.Contains("范围技能造成", StringComparison.Ordinal)
+                && !s.Contains("不受", StringComparison.Ordinal))
+            {
+                Match m = pctRegex.Match(s);
+                if (m.Success) skillRange += Signed(m) * mult;
+            }
+            else if (s.Contains("移动速度", StringComparison.Ordinal))
+            {
+                Match m = pctRegex.Match(s);
+                if (m.Success) moveSpeed += Signed(m) * mult;
+            }
+            else if (s.Contains("护甲值", StringComparison.Ordinal)
+                && !s.Contains("护甲值提高", StringComparison.Ordinal))
+            {
+                Match m = flatRegex.Match(s);
+                if (m.Success) armor += Signed(m) * mult;
+            }
+            else if (s.Contains("投射物数量", StringComparison.Ordinal)
+                && !s.Contains("上限", StringComparison.Ordinal) && !s.Contains("固定", StringComparison.Ordinal)
+                && !s.Contains("穿透", StringComparison.Ordinal) && !s.Contains("分裂", StringComparison.Ordinal))
+            {
+                Match m = flatRegex.Match(s);
+                if (m.Success) projectileDelta += Signed(m) * mult;
+            }
+            else if (s.Contains("分裂数量", StringComparison.Ordinal))
+            {
+                Match m = flatRegex.Match(s);
+                if (m.Success) splitDelta += Signed(m) * mult;
+            }
+            else if (s.Contains("额外施加", StringComparison.Ordinal) && s.Contains("点燃", StringComparison.Ordinal))
+            {
+                Match m = flatRegex.Match(s);
+                if (m.Success) extraIgnite += Math.Abs(Signed(m)) * mult;
+            }
+        }
+
+        int guideUpper = (int)Math.Round(AdditionalStatCalculator.CalculateGuideLayerUpperTotal(
+            list, selectedSkillText, blessings, traitEffects));
+        double rayCount = Math.Max(1, AdditionalStatCalculator.CalculateRayCount(list, selectedSkillText));
+        double slashChance = AdditionalStatCalculator.CalculateSlashChanceTotal(list, selectedSkillText);
+        if (effectiveSupports is not null)
+        {
+            foreach (EffectiveSupport entry in effectiveSupports)
+            {
+                if (entry.Support.EffectTextAt(Math.Max(1, entry.Level), entry.Tier)
+                    .Contains("被辅助技能必定斩击", StringComparison.Ordinal))
+                {
+                    slashChance = 100; // 专注斩：斩首（崇高）必定斩击 → 斩击形态数值行满值生效
+                    break;
+                }
+            }
+        }
+        int bounce = 1, penetration = 1;
+        if (!string.IsNullOrWhiteSpace(selectedSkillText))
+        {
+            Match bm = Regex.Match(selectedSkillText, @"弹射次数\s*(?<n>\d+)", opts);
+            if (bm.Success) bounce = Math.Max(1, int.Parse(bm.Groups["n"].Value, CultureInfo.InvariantCulture));
+            Match pm = Regex.Match(selectedSkillText, @"穿透次数\s*(?<n>\d+)", opts);
+            if (pm.Success) penetration = Math.Max(1, int.Parse(pm.Groups["n"].Value, CultureInfo.InvariantCulture));
+        }
+
+        string weaponName = weapon?.WeaponName ?? string.Empty;
+        bool isGun = weaponName.Contains("枪", StringComparison.Ordinal)
+            || (!string.IsNullOrWhiteSpace(weaponName) && !weaponName.Contains("炮", StringComparison.Ordinal));
+        bool isCannon = weaponName.Contains("炮", StringComparison.Ordinal);
+
+        return ctx with
+        {
+            SkillRangePercent = skillRange,
+            ProjectileCount = Math.Max(1, 1 + projectileDelta),
+            SplitCount = Math.Max(1, 1 + splitDelta),
+            RayCount = (int)Math.Round(rayCount),
+            SlashChance = slashChance,
+            ExtraIgniteStacks = Math.Max(1, (int)Math.Round(extraIgnite)),
+            GroundChargeStacks = Math.Max(1, (int)Math.Round(groundChargeStacks)),
+            ComboPoints = Math.Max(1, (int)Math.Round(comboPointTotal)),
+            GuideLayerUpper = Math.Max(1, guideUpper),
+            FocusValue = 100,
+            BounceCount = bounce,
+            PenetrationCount = penetration,
+            SummonArmor = Math.Max(0, armor),
+            IsUsingGun = isGun,
+            IsUsingCannon = isCannon,
+            IsEliteEnemy = true,
+            CursesOnSelf = activeCurseSkillCount,
+            MovementSpeedPercent = moveSpeed,
+        };
+    }
+
+    private static double Signed(Match m)
+    {
+        double v = double.Parse(m.Groups["n"].Value, NumberStyles.Float, CultureInfo.InvariantCulture);
+        return m.Groups["sign"].Value == "-" ? -v : v;
+    }
+
     private static double EstimateWeaponBaseMean(AttackWeaponSnapshot? weapon)
     {
         if (weapon is null) return 0;

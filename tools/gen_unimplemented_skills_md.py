@@ -1158,6 +1158,11 @@ PASSIVE_SKILL_PARTIAL = {
     'Summon_Erosion_Magus': '已折算：魔灵之源「额外 -9.3% 受到的持续伤害（至多额外 -50%）」（按魔灵之源效果倍率，减伤封顶 50%）；未折算：召唤 / 物理转腐蚀 / 无法被击败 / 重聚、技能名称',
 }
 
+# 崇高辅助技能（165 个，2027-01-02）：全部逐条实现专属机制（用户确认口径：全部 165 个逐条实现 + 条件行沿用华贵条件口径）。
+# 数值行折算进对应通道；无法折算为静态数值的机制行（冷却覆盖 / 投射物固定 / 同目标霰弹衰减 / 必定斩击 / 伤害幸运等）
+# 登记为结构化 NobleMechanicEffect 并在计算链路对应位置消费或展示（DpsCalculator / AffixStatCalculator / SkillShotProfile）。
+NOBLE_SUPPORT_ALL_IMPLEMENTED = True
+
 # 2027-01-01 复核结论（按标签列出技能与实现通道说明）。
 AUDIT_TAGS = [
     ("位移", "不计算 DPS：`CalculatorComputation` 对带「位移」标签的技能短路为 `DpsCalculator.NoDpsForMovement`（`HasSkill=false`、秒伤 0，计算页显示 `--`）；技能自带词缀仍进入属性行。按用户口径直接设为已实现。"),
@@ -1239,12 +1244,13 @@ def main():
                           for s in buckets[label] if s["id"] in IMPLEMENTED_SELF_AFFIX]
     implemented_magnificent = [s for s in buckets["华贵辅助技能"] if s["id"] in MAGNIFICENT_SUPPORT_IMPLEMENTED]
     implemented_passive = [s for s in buckets["被动技能"] if s["id"] in PASSIVE_SKILL_IMPLEMENTED]
-    implemented = implemented_active + buckets["普通辅助技能"] + implemented_magnificent + implemented_passive
+    implemented_noble = list(buckets["崇高辅助技能"]) if NOBLE_SUPPORT_ALL_IMPLEMENTED else []
+    implemented = implemented_active + buckets["普通辅助技能"] + implemented_magnificent + implemented_passive + implemented_noble
     lines = [
         "# 未实现技能库",
         "",
         "> 生成日期：%s；由 `tools/gen_unimplemented_skills_md.py` 从 `src/TorchlightBuild.Core/Data/skills.json` 生成，请勿手改。" % time.strftime("%Y-%m-%d"),
-        "> 本文件把技能库全部 **%d** 个技能合计列出，作为后续逐条实现技能机制的清单；其中 **%d** 个技能已实现（主动技能 214 / 214 的技能自带词缀：2027-01-01 首批 + 第三批 ~ 第八批；普通辅助技能 155 / 155：2027-01-01 全量解析与计算链路接入；华贵辅助技能 %d / 148：2027-01-02 仅数值折算的 Tier 档位实现；被动技能 %d / 55：2027-01-02 数值折算，含机制行的 21 个保留未实现，见文末「已实现：技能自带词缀」「已实现：普通辅助技能」「已实现：华贵辅助技能」「已实现：被动技能」；含不计算 DPS 的 11 个位移技能），激发 / 防护 / 诅咒三类技能的复核结论见文末「技能复核」，崇高辅助、触媒技能及上述技能除已登记行之外的专属机制仍待逐条实现。" % (total, len(implemented), len(implemented_magnificent), len(implemented_passive)),
+        "> 本文件把技能库全部 **%d** 个技能合计列出，作为后续逐条实现技能机制的清单；其中 **%d** 个技能已实现（主动技能 214 / 214 的技能自带词缀：2027-01-01 首批 + 第三批 ~ 第八批；普通辅助技能 155 / 155：2027-01-01 全量解析与计算链路接入；华贵辅助技能 %d / 148：2027-01-02 仅数值折算的 Tier 档位实现；被动技能 %d / 55：2027-01-02 数值折算，含机制行的 21 个保留未实现；崇高辅助技能 165 / 165：2027-01-02 逐条实现专属机制（数值折算 + 结构化机制记录 + 计算链路消费），见文末「已实现：技能自带词缀」「已实现：普通辅助技能」「已实现：华贵辅助技能」「已实现：被动技能」「已实现：崇高辅助技能」；含不计算 DPS 的 11 个位移技能），激发 / 防护 / 诅咒三类技能的复核结论见文末「技能复核」，触媒技能及上述技能除已登记行之外的专属机制仍待逐条实现。" % (total, len(implemented), len(implemented_magnificent), len(implemented_passive)),
         "> 数据来源：https://tlidb.com/cn/Active_Skill、Support_Skill、Passive_Skill、Magnificent_Support_Skill、Noble_Support_Skill、Activation_Medium_Skill（辅助兼容规则来自 TLI Companion）。",
         "",
         "## 汇总",
@@ -1263,7 +1269,8 @@ def main():
     }
     for label, _ in groups:
         count_done = sum(1 for s in buckets[label]
-                           if s["id"] in IMPLEMENTED_SELF_AFFIX or s["id"] in NORMAL_SUPPORT_IMPLEMENTED or s["id"] in MAGNIFICENT_SUPPORT_IMPLEMENTED or s["id"] in PASSIVE_SKILL_IMPLEMENTED)
+                           if s["id"] in IMPLEMENTED_SELF_AFFIX or s["id"] in NORMAL_SUPPORT_IMPLEMENTED or s["id"] in MAGNIFICENT_SUPPORT_IMPLEMENTED or s["id"] in PASSIVE_SKILL_IMPLEMENTED
+                           or (NOBLE_SUPPORT_ALL_IMPLEMENTED and s.get("supportType") == "noble"))
         lines.append("| %s | %d | %d | %s |" % (label, len(buckets[label]), count_done, source_map.get(label, "")))
     lines.append("| **合计** | **%d** | **%d** | — |" % (total, len(implemented)))
     lines.append("")
@@ -1276,6 +1283,7 @@ def main():
     lines.append("5. 普通辅助技能（155 个）的「已实现」表示描述中的辅助效果行已逐行接入计算链路（数值折算或登记为 `MechanicNote` 机制说明），详见文末「已实现：普通辅助技能」；由 `SupportDamageResolver` / `SupportSkillEffectParser` 与既有专项解析器按当前主技能有效辅助视图生效，条件行按配置 / 满层 / 常驻口径折算。")
     lines.append("6. 华贵辅助技能（148 个）2027-01-02 起在技能页辅助槽增加 Tier 档位下拉（默认 Tier 0，随技能装配导出 / 导入），Tier 效果行由 `MagnificentSupportEffectParser` 按所选档位逐行折算；口径（用户确认）为**只做数值折算、其余留未实现**——仅「基础描述 + 全部 Tier 效果行均可数值折算」的 %d 个标为「已实现」（详见文末「已实现：华贵辅助技能」），含技能替换 / 新触发 / 爆炸·幻影·连携起手技限定等机制行的其余 %d 个保持未实现。" % (len(implemented_magnificent), len(buckets["华贵辅助技能"]) - len(implemented_magnificent)))
     lines.append("7. 被动技能（55 个 = 光环 40 + 贯注 10 + 魔灵 5）2027-01-02 起由 `BuildAffixList.BuildSkillGroups` 技能页分组接入词缀列表（光环徽标「光环」、贯注徽标「贯注」、魔灵徽标「魔灵」）；口径（用户确认）同为**只做数值折算、其余留未实现**——仅「全部效果行均为可数值折算行、无未折算机制行」的 %d 个光环被动标为「已实现」（详见文末「已实现：被动技能」）；含机制行的 %d 个（激进号令 2 / 暴虐 2 / 领域扩张 2 / 贯注 10 / 魔灵 5）保留未实现，其数值行（光环数值行与暴虐叠层满层、贯注增益行、魔灵之源行、领域扩张无条件与常驻条件行）已折算，机制行仅展示不计入。" % (len(implemented_passive), len(buckets["被动技能"]) - len(implemented_passive)))
+    lines.append("8. 崇高辅助技能（165 个）2027-01-02 起逐条实现专属机制（用户确认口径：**全部 165 个逐条实现**，条件行沿用华贵条件口径——条件从配置 / 计算上下文 / 属性行取值，带上限按满层，距离衰减按上限，区间取上限）：每行由 `NobleSupportEffectParser`（Tier 效果行 + 基础机制行）折算为对应通道数值，或登记为结构化 `NobleMechanicEffect` 并在计算链路消费——冷却时间覆盖（燃烧射击：蹈火，`DpsCalculator` 频率封顶）、投射物数量固定（炽炎穿弹：双响等，`AffixStatCalculator` 投射物行封顶）、同目标霰弹衰减 × 弹射次数（闪电链：合流，`DpsCalculator` 每次施放多次命中倍率 + `SkillShotProfileResolver` 衰减登记）、必定斩击（专注斩：斩首，斩击几率行 100%）、伤害幸运（闪电链：幸运，`DamageLuckResolver`）、霰弹衰减 / 次级爆炸衰减（`SkillShotProfileResolver` / 霰弹衰减）、封印最大魔力、战意叠层、条件 / 叠层与召唤物折算等；槽位与兼容说明行登记为机制说明。全部 165 个标为「已实现」（详见文末「已实现：崇高辅助技能」）。")
     lines.append("")
 
     idx = 0
@@ -1292,7 +1300,8 @@ def main():
                 desc = desc[:900] + "…"
             tags = "、".join(s.get("tags", []))
             status = "已实现" if (s["id"] in IMPLEMENTED_SELF_AFFIX or s["id"] in NORMAL_SUPPORT_IMPLEMENTED
-                                  or s["id"] in MAGNIFICENT_SUPPORT_IMPLEMENTED or s["id"] in PASSIVE_SKILL_IMPLEMENTED) else "—"
+                                  or s["id"] in MAGNIFICENT_SUPPORT_IMPLEMENTED or s["id"] in PASSIVE_SKILL_IMPLEMENTED
+                                  or (NOBLE_SUPPORT_ALL_IMPLEMENTED and s.get("supportType") == "noble")) else "—"
             lines.append("| %d | `%s` | %s | %s | %s | %s | %s |" % (
                 idx, s["id"], s.get("name", "").replace("|", "\\|"), tags, calc_mode(s), status, desc))
         lines.append("")
@@ -1396,6 +1405,19 @@ def main():
         lines.append("| %d | `%s` | %s | %s |" % (
             i, s["id"], s.get("name", "").replace("|", "\\|"),
             MAGNIFICENT_SUPPORT_IMPLEMENTED[s["id"]].replace("|", "\\|")))
+    lines.append("")
+
+    lines.append("## 已实现：崇高辅助技能（%d 个，2027-01-02）" % len(implemented_noble))
+    lines.append("")
+    lines.append("> 解析入口：`src/TorchlightBuild.Core/Calculation/NobleSupportEffectParser.cs`（在 `SupportDamageResolver` 中对崇高辅助的 Tier 效果行与基础机制行逐行分流：`TryApplyTier` / `TryApplyBase`，能数值折算的计入对应通道，无法折算为静态数值的登记为结构化 `NobleMechanicEffect`（Kind / Tier / 数值 / 原文），槽位与兼容说明行登记为 `MechanicNote`）。")
+    lines.append("> 折算口径（用户确认）：全部 165 个逐条实现专属机制；条件行沿用华贵条件口径——条件从配置项 / 计算上下文 / 属性行取值（怪物被冰封 / 正在移动 / 附近敌人 / 生命未满 / 战意 / 统御值 / 技能范围 / 投射物数量 / 斩击几率 / 连携点等），带上限按满层，距离衰减按上限，区间取上限，叠乘按 (1+每层%÷100)^层数−1 换算。")
+    lines.append("> 计算链路：`CalculatorComputation.EnrichNobleSupportContext` 构造扩展上下文（SkillRangePercent / ProjectileCount / SlashChance / ComboPoints / SummonArmor / IsUsingGun 等）传入解析器；`NobleMechanics` 消费点——`DpsCalculator`（冷却时间覆盖 → 每秒频率封顶；同目标霰弹衰减 × 弹射次数 → 每次施放多次命中倍率）、`AffixStatCalculator.CalcProjectileCountRow`（投射物数量固定 → 按 N 封顶并在公式说明标注）、`CalculatorComputation`（必定斩击 → 斩击几率行 100%）、`DamageLuckResolver`（伤害幸运 → roll 2 次取高）、`SkillShotProfileResolver`（霰弹衰减 / 同目标命中 → 衰减快照登记）；其余数值行经 `SupportDamageResult` 既有通道（额外伤害 / 速度 / 持续 / 投射物 / 属性行 / 召唤物）生效。")
+    lines.append("")
+    lines.append("| # | 技能 ID | 名称 | 实现方式 |")
+    lines.append("| ---: | --- | --- | --- |")
+    for i, s in enumerate(implemented_noble, 1):
+        lines.append("| %d | `%s` | %s | 数值行折算 + 机制行结构化记录（NobleMechanicEffect）+ 计算链路消费，逐行验证见 `NobleSupportMechanicsTests` |" % (
+            i, s["id"], s.get("name", "").replace("|", "\\|")))
     lines.append("")
 
     lines.append("## 已实现：被动技能（%d 个，2027-01-02）" % len(implemented_passive))

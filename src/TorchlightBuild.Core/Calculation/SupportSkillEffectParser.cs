@@ -53,7 +53,25 @@ public sealed record SupportEffectContext(
     SpellSkillMode SpellSkillMode = SpellSkillMode.Normal,
     ComboSkillMode ComboSkillMode = ComboSkillMode.Average,
     bool IsChannelSkill = false,
-    int GuideLayerCount = 0);
+    int GuideLayerCount = 0,
+    double SkillRangePercent = 0,
+    double ProjectileCount = 0,
+    double SplitCount = 0,
+    double RayCount = 0,
+    double SlashChance = 0,
+    int ExtraIgniteStacks = 0,
+    int GroundChargeStacks = 0,
+    int ComboPoints = 0,
+    int GuideLayerUpper = 0,
+    int FocusValue = 0,
+    int BounceCount = 0,
+    int PenetrationCount = 0,
+    double SummonArmor = 0,
+    bool IsUsingGun = false,
+    bool IsUsingCannon = false,
+    bool IsEliteEnemy = false,
+    int CursesOnSelf = 0,
+    double MovementSpeedPercent = 0);
 
 /// <summary>
 /// 辅助技能解析共享累加器：常规伤害 / 速度 / 持续伤害 / 加剧 / 投射物数量沿用 <see cref="SupportDamageResult"/> 的通道，

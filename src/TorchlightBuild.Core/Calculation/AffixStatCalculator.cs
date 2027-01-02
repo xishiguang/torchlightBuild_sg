@@ -1006,7 +1006,7 @@ public static class AffixStatCalculator
                 row, segments, strength, intelligence, dexterity,
                 selectedSkill, selectedSkillLevel, doubleChanceContribs, doubleRawSum, additional, weapon, quadConversion, critLucky,
                 supportProjectileCountBonus, supportProjectileContributions, tangle, tangleDeepenSources, tangleHarmony, scopedDefense, affixList, finalDexterityForConversion,
-                statuses, hasCurseSource, taggedCooldownContribs, comboPointTotal, traitEffects);
+                statuses, hasCurseSource, taggedCooldownContribs, comboPointTotal, traitEffects, supportDamage);
             if (blessingRows.Contains(row))
             {
                 computed = computed with
@@ -1065,7 +1065,7 @@ public static class AffixStatCalculator
                         critRow, segments, strength, intelligence, dexterity,
                         selectedSkill, selectedSkillLevel, doubleChanceContribs, doubleRawSum, critAdditional, weapon, quadConversion, critLucky,
                         supportProjectileCountBonus, supportProjectileContributions, tangle, tangleDeepenSources, tangleHarmony, scopedDefense, affixList, finalDexterityForConversion,
-                        statuses, hasCurseSource, taggedCooldownContribs, comboPointTotal, traitEffects);
+                        statuses, hasCurseSource, taggedCooldownContribs, comboPointTotal, traitEffects, supportDamage);
                 }
             }
         }
@@ -1731,7 +1731,8 @@ public static class AffixStatCalculator
         bool hasCurseSource = false,
         IReadOnlyList<StatAffixContribution>? taggedCooldown = null,
         double comboPointTotal = 0,
-        HeroTraitEffects? traitEffects = null)
+        HeroTraitEffects? traitEffects = null,
+        SupportDamageResult? supportDamage = null)
     {
         return row switch
         {
@@ -1778,7 +1779,8 @@ public static class AffixStatCalculator
             CalcAffixStatRow.SpellDamage => CalcDamageBonusRow(
                 row, "法术伤害", segments, MatchCommonPercent, HasSpellDamageText,
                 includeBaseKeyword: null,
-                formulaHint: "公式：综合增伤% = [(1 + 普通增伤% ÷ 100) × Π（1 + 额外增伤% ÷ 100） − 1] × 100%。仅统计标签为「法术伤害」的词缀（元素/属性专项增伤与通用伤害加成不含在内）。"),
+                formulaHint: "公式：综合增伤% = [(1 + 普通增伤% ÷ 100) × Π（1 + 额外增伤% ÷ 100） − 1] × 100%。仅统计标签为「法术伤害」的词缀（元素/属性专项增伤与通用伤害加成不含在内）。",
+                additional: additional),
             CalcAffixStatRow.AttackDamage => CalcDamageBonusRow(
                 row, "攻击伤害", segments, MatchCommonPercent, HasAttackDamageText,
                 includeBaseKeyword: null,
@@ -1850,7 +1852,7 @@ public static class AffixStatCalculator
                     : additional),
             CalcAffixStatRow.DivineGiftCooldownRecoverySpeed => CalcOtherPercentRow(
                 row, "神赐冷却回复速度", segments, DivineGiftCooldownRecoverySpeedRegex, HasDivineGiftCooldownRecoverySpeedText, DivineGiftCooldownRecoverySpeedCapRegex, additional: additional),
-            CalcAffixStatRow.ProjectileCount => CalcProjectileCountRow(segments, selectedSkill, selectedSkillLevel, additional, supportProjectileCountBonus, supportProjectileContributions),
+            CalcAffixStatRow.ProjectileCount => CalcProjectileCountRow(segments, selectedSkill, selectedSkillLevel, additional, supportProjectileCountBonus, supportProjectileContributions, supportDamage),
             CalcAffixStatRow.ProjectileSpeed => CalcProjectileSpeedRow(segments, additional),
             CalcAffixStatRow.ProjectilePenetration => CalcProjectileStackCountRow(
                 CalcAffixStatRow.ProjectilePenetration, "穿透次数", segments, ProjectilePenetrationRegex, additional),
@@ -2682,7 +2684,8 @@ public static class AffixStatCalculator
         SegmentItem[] segments, Skill? selectedSkill, int selectedSkillLevel,
         IReadOnlyList<StatAffixContribution>? additional = null,
         double supportProjectileCountBonus = 0,
-        IReadOnlyList<StatAffixContribution>? supportProjectileContributions = null)
+        IReadOnlyList<StatAffixContribution>? supportProjectileContributions = null,
+        SupportDamageResult? supportDamage = null)
     {
         var contributions = new List<StatAffixContribution>();
         foreach (SegmentItem item in segments)
@@ -2784,6 +2787,20 @@ public static class AffixStatCalculator
             }
         }
 
+        // 崇高辅助「被辅助技能发射的投射物数量固定为 N」（炽炎穿弹：双响 / 爆裂燧星：引爆）：按固定值封顶投射物数量
+        if (supportDamage?.NobleMechanics is { Count: > 0 } nobleMechanics)
+        {
+            foreach (NobleMechanicEffect mech in nobleMechanics)
+            {
+                if (!string.Equals(mech.Kind, "投射物数量固定", StringComparison.Ordinal)) continue;
+                if (cap is null || mech.Value < cap.Value)
+                {
+                    cap = mech.Value;
+                    capSource = $"辅助「{mech.SupportName}」· {mech.Text}";
+                }
+            }
+        }
+
         // 辅助「被辅助技能 +N 投射物数量」（如散射）作为额外固定加成并入 flat（若未通过明细传入则直接加数值），同样受技能/词缀上限封顶
         double flat = contributions.Sum(c => c.TotalValue);
         if (supportProjectileContributions is not { Count: > 0 } && Math.Abs(supportProjectileCountBonus) > 1e-9)
@@ -2810,7 +2827,9 @@ public static class AffixStatCalculator
             "行值直接显示实际投射物总数（含技能基础、技能自身与辅助技能本身提供的数量，不只显示词缀增量）。" +
             "通用词缀只统计通用「+N 投射物数量」（区间取上限并乘天赋点数），不计入「分裂数量」「穿透次数」「技能等级」与条件 / 几率 / 专属归属文本；" +
             "若词缀列表或所选技能中出现「投射物数量上限为 N」「投射物数量固定为 N」则按 N 封顶；" +
-            "技能声明「不受投射物数量加成影响 / 投射物数量不会增加」时通用词缀与辅助数量不生效（按技能基础数量封顶）。";
+            "技能声明「不受投射物数量加成影响 / 投射物数量不会增加」时通用词缀与辅助数量不生效（按技能基础数量封顶）。" +
+            (cap is not null && capSource is not null && capSource.Contains("投射物数量固定", StringComparison.Ordinal)
+                ? $" 当前投射物数量由辅助固定为 {Num(cap.Value)}（{capSource}）。" : string.Empty);
 
         return new StatAffixResult(
             CalcAffixStatRow.ProjectileCount, "投射物数量", Num(display), display, flat, display, 1,
@@ -4036,6 +4055,20 @@ public static class AffixStatCalculator
         if (traitEffects is not null && isAttack && traitEffects.AttackDamageExtra.Count > 0)
         {
             foreach (StatAffixContribution c in traitEffects.AttackDamageExtra)
+            {
+                for (int e = 0; e < BasicFlatElements.Count; e++)
+                {
+                    perElement[e].Add(c);
+                }
+
+                all.Add(c);
+            }
+        }
+
+        // 「额外 +X% 法术伤害」类特性贡献只在法术技能上作为额外乘区（如创想鬼才基础）。
+        if (traitEffects is not null && !isAttack && traitEffects.SpellDamageExtra.Count > 0)
+        {
+            foreach (StatAffixContribution c in traitEffects.SpellDamageExtra)
             {
                 for (int e = 0; e < BasicFlatElements.Count; e++)
                 {

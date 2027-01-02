@@ -79,6 +79,16 @@ public static class SkillShotProfileResolver
         @"无法命中同一个敌人",
         RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
 
+    /// <summary>有效辅助重载（2027-01-02：与崇高辅助统一入口，按所选 Tier 档位读取基础描述）。</summary>
+    public static SkillShotProfile Resolve(
+        Skill? selectedSkill,
+        int selectedSkillLevel,
+        SkillHitMode mode,
+        double actualProjectileCount,
+        IReadOnlyList<EffectiveSupport>? effectiveSupports)
+        => Resolve(selectedSkill, selectedSkillLevel, mode, actualProjectileCount,
+            effectiveSupports?.Select(s => (s.Support, Math.Max(1, s.Level))).ToList());
+
     /// <summary>
     /// 解析投射物技能的霰弹快照。
     /// <paramref name="actualProjectileCount"/> 为计算页「投射物数量」行给出的实际数量
@@ -91,7 +101,11 @@ public static class SkillShotProfileResolver
         double actualProjectileCount,
         IReadOnlyList<(Skill Support, int Level)>? supports = null)
     {
-        if (selectedSkill is null || !selectedSkill.HasTag("投射物"))
+        // 崇高辅助「被辅助技能释放的多条闪电链会以同一个敌人为目标…霰弹效应衰减系数为 N%」（闪电链：合流）：
+        // 非投射物的连锁技能也按同目标衰减口径解析快照（有效命中倍率恒为 1，多次命中乘区由 DpsCalculator 按弹射次数折算）。
+        bool nobleSameTargetDecay = supports is not null && supports.Any(s =>
+            s.Support.TextAt(Math.Max(1, s.Level)).Contains("以同一个敌人为目标", StringComparison.Ordinal));
+        if (selectedSkill is null || (!selectedSkill.HasTag("投射物") && !nobleSameTargetDecay))
         {
             return SkillShotProfile.None;
         }
@@ -192,8 +206,14 @@ public static class SkillShotProfileResolver
                 : string.Empty)
             + $" 来源：{sourceText}";
 
+        if (nobleSameTargetDecay && !selectedSkill.HasTag("投射物"))
+        {
+            sourceText += (string.IsNullOrEmpty(sourceText) ? string.Empty : "；")
+                + "崇高辅助同目标衰减：连锁技能的多次命中按霰弹衰减口径登记（每次施放伤害乘区由秒伤公式按弹射次数折算）";
+        }
+
         return new SkillShotProfile(
-            true, mode, count, decayPercent, subsequent, effective, sourceText, formulaHint, canHitSameEnemy);
+            selectedSkill.HasTag("投射物"), mode, count, decayPercent, subsequent, effective, sourceText, formulaHint, canHitSameEnemy);
     }
 
     private static bool TryParseDecay(string text, out double decay, out string line)
@@ -201,6 +221,8 @@ public static class SkillShotProfileResolver
         foreach (string raw in text.Split('\n'))
         {
             string candidate = raw.Trim();
+            // 次级爆炸 / 冰凌等子效果的局部霰弹衰减不覆盖主投射物的衰减系数
+            if (candidate.Contains("次级爆炸", StringComparison.Ordinal)) continue;
             Match m = DecayRegex.Match(candidate);
             if (!m.Success)
             {

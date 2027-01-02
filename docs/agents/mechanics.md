@@ -1367,3 +1367,15 @@
 - **魔灵被动**：仅「魔灵之源：」下的效果行参与计算；计算文本去掉「获得…之源，使召唤者」前缀后按 `魔灵之源效果倍率 = 1 + (Σ 词缀 / 辅助 / 宿命「+N% 魔灵之源效果」) ÷ 100` 放大每段第一个数值（按「，」分段），减伤行按「至多额外 -50%」封顶 50%。落点：攻击和法术暴击值 → `AttackBaseCritValue` / `SpellBaseCritValue`（固定值 +N）；「每秒回复 N% 最大生命和最大护盾」→ `RecoveryCalculator.LifeShieldRegenRegex`，同时进 `LifePercentRegen` 与 `ShieldExtraPercentRegen`；「攻击和施法速度」→ 普通攻速 / 施法速度（`AttackSpeed` / `CastsPerSecond`），「额外 +N% 伤害」→ 额外伤害行；「额外 -N% 受到的击中伤害」→ `HitDamageReduction`（`HitTakenLabel` 支持「击中」）；「额外 -N% 受到的持续伤害」→ `DotDamageReduction`。
 - **标签限定数值行**：`近战技能 N% 暴击值` 仅所选主技能带「近战」标签时计入攻击 / 法术暴击值（百分比提高，`CustomLabel = 近战技能暴击值`）；`+N% 近战攻击速度` 仅「近战」主技能计入攻击速度行；`额外 N% 投射物造成的异常伤害` / `额外 N% 范围技能造成的异常伤害` 在 `DotDamageCalculator.CollectAnomalyDamageAffixes` 中按「投射物」/「范围」标签计入异常伤害独立乘区（普通「异常伤害」与「攻击造成的异常伤害」口径不变）。
 - **登记口径**：只做数值折算、其余留未实现——仅「全部效果行均为可数值折算行、无未折算机制行」的 34 个光环被动登记已实现；含机制行的 21 个（激进号令 2：召唤物侵略性无对应计算行；暴虐 2：触发叠层描述；领域扩张 2：条件行中条件异常伤害行按条件分句跳过，其余条件行按常驻计入；贯注 10：贯注值机制；魔灵 5：召唤 / 重聚 / 技能列表）保留未实现，其数值行仍按上述口径参与计算。
+
+## 94. 崇高辅助技能逐条实现口径（2027-01-02）
+
+- **适用范围**：`skills.json` `supportType == "noble"` 165 个（全部带 3 档 TierTexts：Tier 0 最好）。解析入口 `NobleSupportEffectParser`（`TryApplyTier` / `TryApplyBase`），在 `SupportDamageResolver` 中对 Tier 行与基础行分流；识别的机制行登记为结构化 `NobleMechanicEffect`（`SupportDamageResult.NobleMechanics`），未识别行进 `MechanicNotes`。
+- **条件口径（沿用华贵）**：条件从配置项 / 计算上下文 / 属性行取值（`SupportEffectContext` 新增 SkillRangePercent / ProjectileCount / SlashChance / ComboPoints / SummonArmor / IsUsingGun / MovementSpeedPercent 等 19 个字段，由 `CalculatorComputation.EnrichNobleSupportContext` 构造）；带上限按满层，距离衰减按上限，区间取上限，叠乘按 (1+每层%÷100)^层数−1 换算。
+- **结构化机制消费点**：
+  - 冷却时间覆盖（「被辅助技能现在拥有 N 秒冷却时间」）：`DpsCalculator` 每秒频率按 `1/N` 封顶；
+  - 投射物数量固定（「被辅助技能发射的投射物数量固定为 N」）：`AffixStatCalculator.CalcProjectileCountRow` 按 N 封顶，公式说明标注；
+  - 同目标霰弹衰减（「多条闪电链会以同一个敌人为目标…霰弹效应衰减系数为 N%」）：`DpsCalculator` 每次施放命中倍率 = 1 + 弹射次数 × (1 − N%)（仅非投射物技能）；`SkillShotProfileResolver` 对声明同目标的连锁技能也解析衰减快照；
+  - 必定斩击（「被辅助技能必定斩击」）：斩击几率行按 100% 生效（上下文 SlashChance 与属性行覆盖双通道）；
+  - 伤害幸运（「被辅助技能伤害幸运」）：经 `DamageLuckResolver` luckTexts 解析为 roll 2 次取高。
+- **登记口径**：全部 165 个逐行折算或登记机制并消费，标为「已实现」（`gen_unimplemented_skills_md.py` 的 `NOBLE_SUPPORT_ALL_IMPLEMENTED`，判定口径第 8 条，已实现 414 → 579 / 766）。
