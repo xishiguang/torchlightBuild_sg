@@ -689,3 +689,9 @@ dotnet run --project src/TorchlightBuild.App
 - **`CalculatorViewModel`**：新增 `HeroTraitConfig` 属性（构造创建、`Dispose` 时释放）；状态变更已走既有 `OnStateChanged`（`ConfigurationPropertyName` / `HeroTraits` 等）触发去抖后台重算。
 - **`CalculatorView.xaml`**：右栏顶部新增「英雄特性配置」卡片（`CardStyle` + `PanelInset` 子块，样式与「药香师」卡一致；`Visibility` 绑定 `HeroTraitConfig.HasHeroVariables`，无变量英雄隐藏），子块顺序：神赐 → 手动热量 → 在神域范围内 → 目标已损生命 → 高歌状态；新增 `CalcHeroNumberBoxStyle`（原 `ConfigNumberBoxStyle`）与 `CalculatorView.xaml.cs` 的 `OnHeroConfigInputLostFocus` / `OnHeroConfigRowClick`（点击行切换勾选）。
 - **验证**：离屏 WPF 冒烟（`tools/.cache/hero_cfg_smoke`，未入库）通过——默认无变量且神赐消耗默认 4；月1 神赐开关 / 层数写入与超限夹取 / 失焦回填；枪3 手动热量开关与 0~200 夹取；众神之化身神域开关；渎神目标已损生命 0~99 夹取与失焦回填；赛琳娜高歌开关；`ConfigViewModel` 不再含英雄变量属性且 `ConfigView` 可正常布局。`dotnet build TorchlightBuild.sln` 0 警告 0 错误，全量 **1843 项**测试通过。
+
+## 66. 2027-01-02 导出 Excel 不再输出契灵「不生效」词条
+
+- **原因**：`EffectiveAffixExporter.AppendPactSpiritIneffective` 误把非当前契灵等级的外环历史档位差异行与已被命运替换的内/中环原节点补充为「不生效」行；实际契灵不存在未生效词条（节点被命运替换后原效果不存在，外环只按当前等级取一组生效属性）。
+- **修复**：移除 `AppendPactSpiritIneffective` 及其调用，契灵仅通过 `BuildAffixList.BuildPactSpiritGroups` 导出当前生效外环属性与未被替换的契约盘节点；「宿命」页签逻辑不变（未激活双生命运仍标不生效）。
+- **同步**：更新 `EffectiveAffixExporter` 注释与统计说明、`CalculatorView.xaml` 导出按钮 ToolTip、`EffectiveAffixExportTests` 断言（契灵无不生效行、不导出被替换节点与非当前等级外环）；`docs/agents/mechanics.md` 新增第 96 节。

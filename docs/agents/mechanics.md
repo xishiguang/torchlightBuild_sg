@@ -1388,3 +1388,11 @@
 - **Tier roll 值**：Tier 档位文本里的括注数值区间（如 `(75–85)%`、`(-8–-6)%`、`(6.5–7.0)%`）与装备词缀保持一致支持 roll：`SkillTierRoll.ExtractRanges` 按出现顺序提取区间，`SkillTierRoll.RollValues` 生成可选值（整数区间跨度 ≤ 100 列全部整数，否则 10 等分取点，固定值无选项），`SkillTierRoll.Materialize(text, ratios)` 按比例 [0, 1] 线性插值替换为具体数值（缺省比例 / 超界按 1 = 上限满值，未传入的后续区间保持比例 1）；`Skill.TierTextAt(tier, rollRatios?)` / `EffectTextAt(level, tier, rollRatios?)` 接收比例，不传时返回含区间原文。
 - **装配 / 透传 / 存档**：`SkillLoadout.GetSupportRolls` / `SetSupportRolls`（钳到 [0, 1]，空 = 满值；`SetSupportTier` 换档位与重放 / 清空辅助时 roll 复位为满值）；`EffectiveSupport.RollRatios` 由 `EffectiveSupportResolver`（`supportRolls`）、`SupportDamageResolver`、`ManaSealCalculator`（`PassiveSkillReservationInput.SupportRolls`）、`CalculatorComputation`（`CalculatorComputationInput.SupportRolls`）、`CalculatorViewModel` 采集透传；BD 快照 `SkillSupportSnapshot.Rolls` 导出 / 导入，旧快照缺省按满值。
 - **界面**：技能页选中专属辅助时先弹出配置弹窗（等级 Lv.1~5 / T 阶 Tier 0~2 / roll 逐区间下拉 / 效果预览，默认 Lv.5、Tier 0、满值），确认后才写入 Loadout；已装配专属辅助卡片名称下显示「编辑」按钮（不再显示等级 / 档位下拉），点击以当前配置重新打开弹窗。
+
+
+## 96. 导出 Excel 不再输出契灵「不生效」词条（2027-01-02）
+
+- **用户反馈**：「计算页导出 excel 中，导出了契灵未生效词条；实际契灵不存在未生效词条」。
+- **原因**：`EffectiveAffixExporter.AppendPactSpiritIneffective` 此前把两类并非契灵实际词条的内容补成「不生效」行：一是非当前契灵等级的外环历史档位差异行（升阶奖励表低等级数值，仅用于展示等级成长，不是当前生效词条）；二是已被命运替换的内/中环原节点（节点已被命运替换，原节点效果不存在，并非一条不生效词条）。
+- **修复**：删除 `AppendPactSpiritIneffective` 及其调用，导出工作簿不再包含来源页签为「契灵」的「不生效」行；契灵当前等级外环属性与未被命运替换的契约盘节点仍经 `BuildAffixList.BuildPactSpiritGroups` 正常导出为「生效」行，已安装命运仍由「宿命」页签单独导出（未激活双生命运仍标「不生效」）。
+- **同步**：更新 `EffectiveAffixExporter` 类注释与统计说明、计算页导出按钮 ToolTip；更新 `EffectiveAffixExportTests.ExportWorkbook_IncludesIneffectiveEntries_WithStatusAndReasonColumns` 断言契灵无「不生效」行且不包含被替换节点/非当前等级外环说明。
