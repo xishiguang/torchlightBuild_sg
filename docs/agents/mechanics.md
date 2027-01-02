@@ -13,7 +13,7 @@
 - [x] 词缀库页签（顶栏右侧，计算左侧）：只读展示 6 个真实来源共 5646 条（追忆 234 + 天赋 1014 + 装备 2534 + 高塔序列 111 + 传奇装备 1670 + 追忆复苏 83），支持关键词搜索与逐词条档位展开；无来源的 13 条通用占位示例词条已从词缀库删除
 - [x] 技能库 / 技能页：主动 214 / 辅助 468 / 被动 55；主动 5 组 + 被动 4 组、每组 5 个辅助槽；同组去重、辅助兼容筛选、能量上限 430 + 角色等级；主技能与辅助技能等级可调（默认 Lv.20）
 - [x] 技能数值与技能等级接入计算页 / 伤害计算：按实际等级（面板 + 词缀等级，第 17 节）读取技能与辅助文本、点伤 / 倍率；被动激发 / 光环技能效果行进入词缀列表（第 19 节）
-- [x] 天赋页：4 槽位真实天赋树（30 块板）、加点 / 减点 / 核心天赋规则、异度棱镜 / 逆像（24 + 1）配置与范围规则；已加点节点 / 核心天赋与棱镜词缀进入计算页词缀列表
+- [x] 天赋页：4 槽位真实天赋树（30 块板）、加点 / 减点 / 核心天赋规则、异度棱镜 / 逆像（23 + 1）配置与范围规则；已加点节点 / 核心天赋与棱镜词缀进入计算页词缀列表
 - [x] 装备：三栏装备页；627 个具体基底（含固有词条）与 38 类基础装备（785 条基础词条）；打造词缀库 2534 条（前缀 713 / 后缀 684 全 T 阶 + 基础 785 + 侵蚀基底 352）；338 件传奇装备（T1 / T0 + roll）；10 个渴瘾肢体与缝合传奇；高塔序列 111 条；文本解析链路进入计算页
 - [x] 神格（24 格棋盘 / 传奇 / 冥王 / 复制结算 / 生效上限）、契灵 / 命运（三槽契约盘 / 未定宿命 / 双生天命）、配置项（祝福 / 神赐 / 怪物 / 伤害幸运与特别幸运 / 麻痹）、BD 导出 / 导入
 - [x] 英雄特性计算：已完成「狂人 雷恩 · 怒火」（`Anger`）、「圣枪 卡里诺 · 荣光游侠」（`Ranger_of_Glory`）、「圣枪 卡里诺 · 至暗掠影」（`Lethal_Flash`）、「圣枪 卡里诺 · 战火狂徒」（`Zealot_of_War`）、「狂人 雷恩 · 怒影」（`Seething_Silhouette`）与「神谕者 希雅 · 众神之伟智」（`Wisdom_of_The_Gods`）；选择英雄特性弹窗按 `HeroImplementation.ImplementedHeroIds` 显示「已完成 / 未实现」徽标（第 20 节）
@@ -90,7 +90,7 @@
 
 - **暗蓝金 UI 主题**（`feature/ui-art-refresh`）：新增 `Themes/Art.xaml`（矢量图标 `Icon.*` / 魔纹底 / 光效画刷），重制 `Colors.xaml` / `Controls.xaml` 与 `MainWindow.xaml`；各 View 已换用新画刷与圆角（如 `Brush.HeaderSurface` / `Brush.BorderStrong`），并已核对全部 StaticResource 键存在。
 - **冥王神格页**（`DivinityView` / `DivinityViewModel`，Core `Divinities/NetherKingDivinity*`）：左侧已安装神格与移除，右侧「新增冥王神格」选审判 / 侵染 / 放逐三种之一，孔位词缀来自 `nether_kings_divinity.json` 116 条词缀库；每名角色最多 1 枚、完整神格 3 孔；神格词缀暂未折算进计算页。
-- **异度棱镜 / 逆像**（`TalentView` 内入口 + `PrismConfigViewModel`，Core `Prisms/*`）：24 件棱镜 + 逆像、7 种范围形状、3 个随机词缀孔位校准（3 选 1 / 水平仪刷新 / 还原）、词缀图鉴、22 个特殊核心效果与传奇词缀加点/无视前置规则；数据在 `ethereal_prism.json`，暂未折算进计算页。
+- **异度棱镜 / 逆像**（`TalentView` 内入口 + `PrismConfigViewModel`，Core `Prisms/*`）：23 件异度棱镜 + 逆像（已删除朦胧）、7 种范围形状、3 个随机词缀孔位直接从符合条件的词缀库选择（支持搜索，切换棱镜类型不重置；诡幻 +75% 按高值版生效）、词缀图鉴、22 个特殊核心效果与传奇词缀加点/无视前置规则；数据在 `ethereal_prism.json`，棱镜基础效果与校准词缀（稀有附加按覆盖天赋点数放大）已进入计算页词缀列表。
 
 ### 4.1 视觉主题（暗蓝 / 青绿 / 暖金）
 
@@ -106,32 +106,32 @@
 
 ### 7.9 异度棱镜 / 逆像（天赋页）
 
-- 数据来源：[tlidb.com/cn/Ethereal_Prism](https://tlidb.com/cn/Ethereal_Prism)、范围页、校准帮助手册与 22 个特殊核心页，由 `tools/fetch_tlidb_ethereal_prism.py`（带缓存 `tools/.cache/equip/`，支持 `--offline`）生成 `src/TorchlightBuild.Core/Data/ethereal_prism.json`（内嵌资源，逻辑名 `TorchlightBuild.Core.Data.ethereal_prism.json`）与 `src/TorchlightBuild.App/Assets/Prisms/*.png`（25 张 256px PNG）。页面共 31 件物品 = 25 件棱镜（24 件异度棱镜 + 1 件逆像）+ 6 件校准 / 还原材料（不当作棱镜）。
-- **数据规模**：范围词缀 7（均权重 3，对应 7 种矩形范围）、稀有附加效果 132、传奇机制 42、基础词缀 33（核心替换 22 / 核心附加 10 / 随机词缀加成 1）、异化核心词缀 66（22 个核心 × 3 种负面效果）、特殊核心效果 22、规则 9。页面 393 条原始词缀行按效果文本去重为词缀池并保留权重 / modifierIds；10 条核心附加基础词缀未挂到任何已列物品，仍保留在基础词缀池供图鉴查阅。
+- 数据来源：[tlidb.com/cn/Ethereal_Prism](https://tlidb.com/cn/Ethereal_Prism)、范围页、校准帮助手册与 22 个特殊核心页，由 `tools/fetch_tlidb_ethereal_prism.py`（带缓存 `tools/.cache/equip/`，支持 `--offline`）生成 `src/TorchlightBuild.Core/Data/ethereal_prism.json`（内嵌资源，逻辑名 `TorchlightBuild.Core.Data.ethereal_prism.json`）与 `src/TorchlightBuild.App/Assets/Prisms/*.png`（24 张 256px PNG，已删除朦胧与对应图标；抓取脚本已排除该物品）。页面共 31 件物品 = 25 件棱镜（24 件异度棱镜 + 1 件逆像）+ 6 件校准 / 还原材料（不当作棱镜）；按用户要求删除「异度棱镜：朦胧」后，本工具实际收录 23 件异度棱镜 + 1 件逆像。
+- **数据规模**：范围词缀 7（均权重 3，对应 7 种矩形范围）、稀有附加效果 132（普通版 66 + 诡幻高值版 66）、传奇机制 42（普通版 26 + 诡幻高值版 16）、基础词缀 33（核心替换 22 / 核心附加 10 / 随机词缀加成 1）、异化核心词缀 66（22 个核心 × 3 种负面效果）、特殊核心效果 22、规则 9。页面 393 条原始词缀行按效果文本去重为词缀池并保留权重 / modifierIds；10 条核心附加基础词缀未挂到任何已列物品，仍保留在基础词缀池供图鉴查阅。**校准可选池 `CalibrationPool(slot)` 只暴露普通版（排除 id 前缀 122 的诡幻专用高值重复版）：范围 7 / 稀有 66 / 传奇 26**；诡幻棱镜的「+75% 随机词缀效果」由 `EffectiveAffix(prism, affix)` 按数字掩码文本配对解析为高值版（普通 +6% → 诡幻 10.5%）。
 - **Core 模型（`Core/Prisms/`）**：
   - `PrismRangeShape`：`Width` / `Height` / `AnchorRow` / `AnchorColumn`（1 起），`OriginColumn` / `OriginRow`、`Contains`、`CellsInBoard`；`PrismRangeShape.Default` 为 1×1。7 种形状：2×2 锚点(1,1)、3×3(2,2)、3×4(2,2)、4×3(2,2)、2×4(2,1)、4×2(1,2)、7×1(1,4)（行,列）；宽 / 高按 tlidb 矩形列数、行数。
   - `PrismDefinition`：`Id` / `Name` / `ShortName` / `Kind`（Normal / Special / Inverse）/ `Icon` / `BaseAffixId` / `BaseAffixKind` / `BaseEffectText` / `BaseEffectLines` / `Description` / `CoreName` / `CoreEffectText` / `FullBaseEffectText`；`IsInverse`、`HasCoreReplacement`。
   - `PrismAffixDefinition`：`Kind`（Range / Rare / Legendary / Base / AlteredCore）、`Text` / `Lines` / `Weight` / `ModifierIds`、`Shape`、`TargetKind`、`EffectText`、`ExtraPointBonuses`（`PrismExtraPointBonus`）、`IgnorePrerequisiteKinds`、`RequiresTwoLegendaryInRange`、`PenaltyText`、`CoreName`、`CoreEffectText`、`BaseKind`；`GrantsExtraPointsTo` / `IgnoresPrerequisiteFor` / `IsCompatibleWith(slot)`。
   - `PrismInstance`：物品定义 + 3 个随机词缀孔位（`AffixSlots`，`SetAffix` 校验孔位类别，范围词缀决定 `RangeShape`）+ 安装位置（`BoardSlotNumber` 1~4、`NodeId`、`PrismColumn` 0~6、`PrismRow` 0~4）；`Covers`、`IsHostNode`、`Install` / `Uninstall` / `ClearAffixes`、`CreateCopy`。
-  - `PrismLoadout`：角色携带的异度棱镜与逆像各最多 1 件（`EtherealPrism` / `InverseImage`、`Select` 保留安装位置 / 换物品清空词缀、`SetAffix` / `ClearAffix` / `ClearAffixes`、`Install` / `Uninstall` / `Remove`、`InstalledOnBoard`、`UninstallFromBoard`、`ContextForBoard(slot, tree?)`）。
+  - `PrismLoadout`：角色携带的异度棱镜与逆像各最多 1 件（`EtherealPrism` / `InverseImage`、`Select` 同物品返回原实例；切换异度棱镜类型保留安装位置与已校准随机词缀（不重置随机词缀）、`SetAffix` / `ClearAffix` / `ClearAffixes`、`Install` / `Uninstall` / `Remove`、`InstalledOnBoard`、`UninstallFromBoard`、`ContextForBoard(slot, tree?)`）。
   - `PrismBoardContext`：`Instances`、`IsHostNode`、`CoveringInstances`、`BonusMaxPoints`、`IgnoresPrerequisite`、`IsMirrorTarget` / `IsMirrorTargetOf`、`EffectLinesFor`、`MirrorColumn`（`6 − column`）。
-  - `PrismCalibration.RollOptions(pool, random, count = 3, excludeId?)`：按权重无放回抽 3 个不同词缀；池内不足时回退整池。
-- **校准与养成规则（UI 模拟，不扣材料库存）**：第 1 孔位范围（池 7，棱镜校尺-稀有，棱镜水平仪 I）、第 2 孔位稀有附加（池 132，棱镜校尺-稀有，水平仪 II）、第 3 孔位传奇机制（池 42，棱镜校尺-传奇，水平仪 III）。每次校准生成 3 个备选（`PrismCalibration.OptionCount`），点击一个写入；每次打开校准时可用水平仪刷新 1 次（`_calibrationRerollUsed`）；「还原全部词缀」清空 3 个孔位（模拟棱镜修复仪）。页面 6 件材料 `PrismDatabase.Materials`。
+  - `PrismDatabase.CalibrationPool(slot)`：校准可选词缀池（普通版，范围 7 / 稀有 66 / 传奇 26）；`EffectiveAffix(prism, affix)` 解析诡幻 +75% 生效版本（无配对或非诡幻返回原词缀）；`HasRandomAffixBonus(prism)` 判定基础词缀是否为 `random-affix-bonus`。已删除 `PrismCalibration` 随机抽取逻辑。
+- **校准与养成规则（UI 模拟，不扣材料库存）**：校准改为**直接从符合条件的词缀库中选择 1 条**（第 1 孔位范围 7 / 第 2 孔位稀有附加 66 / 第 3 孔位传奇机制 26），不再随机生成 3 个备选、不再消耗棱镜水平仪刷新。词缀选择器**覆盖右侧详情区独立成视图，样式与装备词条选择器一致**：标题「选择随机词缀（棱镜名 · 孔位词缀池）」+「返回棱镜」、分类筛选胶囊（稀有：全部 / 小型天赋 / 中型天赋 / 传奇中型天赋；传奇：全部 / 额外加点 / 无视前置 / 2 传奇条件；范围仅 7 条不显示筛选）、同款深底搜索框（文本 / 类别 / 范围名称）、`匹配 N 条 · 孔位 · 当前 已校准 N / 3 个随机词缀` 摘要、行卡（左「范围 / 稀有 / 传奇词缀」金色徽标 + 蓝色子类别徽标 + 生效文本 + 范围规则；右侧「当前 / 诡幻 +75%」徽标与金色「选择」按钮；当前词缀行金色描边）、无结果居中提示。写入实例的是普通版定义（切换棱镜类型不重置），展示与计算取 `EffectiveAffix` 生效文本；「还原全部词缀」清空 3 个孔位（模拟棱镜修复仪）。页面 6 件材料 `PrismDatabase.Materials` 仅作展示。
 - **天赋加点联动（必须保持）**：
-  - `TalentBoardAllocation.CanAllocate(nodeId, remainingPoints, prism?)` / `TryAllocate` 用 `EffectiveMaxPoints(node, prism)` 判别加满：基础 `MaxPoints` + 范围内传奇词缀「额外加点 N 次」之和；`IsPrerequisiteActive(node, prism)` 在传奇词缀 / 逆像映射目标命中时无视前置；`CanDeallocate` / `TryDeallocate` 支持 prism（依赖节点被无视时可减前置）；`ValidateWithPrism(prism)` 校验当前加点仍合法。
-  - `TalentLoadout.TryAllocate(slot, nodeId, totalPoints, prism?)` / `TryDeallocate(..., prism?)` / `IsValidWithPrism(slot, prism?)`；`BuildState.Prisms`（`PrismLoadout`）+ `NotifyPrismsChanged()`。
-  - `TalentViewModel` 每次加点 / 减点 / 重建树取 `ContextForBoard(slot, tree)`；安装 / 移除 / 校准后回调 `OnPrismConfigurationChanged`：若某已加点天赋板在新规则下不合法则 `ResetSlot` 并提示；范围覆盖层 `PrismOverlays`、宿主节点「镜」、逆像映射目标「映」。
+  - `TalentBoardAllocation.CanAllocate(nodeId, remainingPoints, prism?)` / `TryAllocate` 用 `EffectiveMaxPoints(node, prism)` 判别加满：基础 `MaxPoints` + 范围内传奇词缀「额外加点 N 次」之和；**棱镜宿主节点返回 `TalentAllocateBlock.CoveredByPrism`（不能加点）**；`IsPrerequisiteActive(node, prism)` 在传奇词缀 / 逆像映射目标命中、或节点的前置节点是棱镜宿主时无视前置（前置被覆盖后取消前置限制，不要求范围覆盖该后继节点）；`CanDeallocate` / `TryDeallocate` 支持 prism（依赖节点被无视时可减前置）；`ValidateWithPrism(prism)` 校验当前加点仍合法（宿主节点不得保留任何点数）。
+  - `TalentLoadout.TryAllocate(slot, nodeId, totalPoints, prism?)` / `TryDeallocate(..., prism?)` / `IsValidWithPrism(slot, prism?)` / `RefundNode(slot, nodeId)`（退还宿主节点已投入点数）；`BuildState.Prisms`（`PrismLoadout`）+ `NotifyPrismsChanged()`。
+  - `TalentViewModel` 每次加点 / 减点 / 重建树取 `ContextForBoard(slot, tree)`；安装 / 移除 / 校准后回调 `OnPrismConfigurationChanged`：先退还宿主节点已投入点数，再对仍不合法的天赋板 `ResetSlot` 并提示；宿主节点试图加点时 ToolTip 显示「该位置被异度棱镜覆盖，无法加点」；范围覆盖层 `PrismOverlays`、宿主节点以已安装棱镜的图标覆盖（`TalentNodeViewModel.PrismHostIcon` / `ShowsPrismIcon`，图标缺失时退回「镜」标记，同时隐藏原节点圆盘 / 图标 / 点数角标）、逆像映射目标「映」；逆像模式在摘要卡 / 弹窗页签 / 副标题标「未完成」。
   - **逆像范围**：映射目标以 `IsMirrorTarget` 按几何镜像（列 6−列）与源位置是否存在节点判断；映射目标无视前置，并在 ToolTip 说明「无前置需求；映射后的基础效果 -100%」。本工具暂不模拟逆像映射后的天赋数值，逆像的「随机 1~3 个词缀栏被淬亮」与映射后效果未做数值模拟，仅按规则 / 说明展示。
-- **UI**：`Assets/Prisms` 图标由 `AssetImages.PrismIcon` 加载。`TalentView` 左侧 4 个槽位下方新增异度棱镜 / 逆像摘要卡（图标 / 名称 / 状态 +「配置」）；主树 `Canvas` 在连线与节点之间叠 `PrismOverlays` 矩形覆盖层；弹窗 `PrismConfigViewModel`（`Views/TalentView.xaml` 内 `Panel.ZIndex=100`）包含：24 件棱镜 / 1 件逆像选择列表、所选物品基础词缀 / 特殊核心 / 安装说明、当前天赋板 7×5 安装网格（宿主「镜」、范围色、逆像目标「映」、可访问名称）、卸下 / 移除、3 个词缀槽位（校准 / 移除）、校准 3 选 1 / 刷新 1 次 / 取消、还原全部词缀、6 类**词缀图鉴**（完整范围 / 稀有 / 传奇 / 基础 / 异化核心 / 特殊核心）与规则 / 来源。界面遵循深底浅字；节点 / 棱镜选项 / 校准候选 / 安装格均带 `AutomationProperties.Name`，节点额外带 `AutomationId`。
-- **测试**：`tests/TorchlightBuild.Core.Tests/EtherealPrismTests.cs`（数据库计数、形状锚点、物品 / 特殊核心映射、词缀池结构、校准、装载、范围上下文、额外加点、无视前置、逆像映射目标、状态通知）；合计 474 项测试。
-- **接入现状**：天赋节点效果经「天赋」、异度棱镜 / 逆像基础效果与校准词缀经「异度棱镜」进入计算页词缀列表（文本解析链路）；顶部「词缀库」页未收录棱镜 / 逆像词缀；尚未折算为 `AffixLibrary` 可聚合词条；逆像镜像只做到目标 / 前置规则，不模拟映射后的实际数值与淬亮孔位。
+- **UI**：`Assets/Prisms` 图标由 `AssetImages.PrismIcon` 加载。`TalentView` 左侧 4 个槽位下方新增异度棱镜 / 逆像摘要卡（图标 / 名称 / 状态 +「配置」）；主树 `Canvas` 在连线与节点之间叠 `PrismOverlays` 矩形覆盖层；弹窗 `PrismConfigViewModel`（`Views/TalentView.xaml` 内 `Panel.ZIndex=100`）包含：23 件异度棱镜 / 1 件逆像选择列表（带搜索框，名称 / 简称 / 效果 / 核心名匹配，无结果提示）、所选物品基础词缀 / 特殊核心 / 安装说明、当前天赋板 7×5 安装网格（宿主格「镜」、范围色、逆像目标「映」、可访问名称）、卸下 / 移除、3 个词缀槽位（校准 / 移除）、随机词缀选择器（覆盖右侧详情区的独立视图，布局 / 配色对齐装备词条选择器：标题 + 返回棱镜、分类筛选胶囊、搜索框、匹配摘要、带词缀库 / 子类别徽标与金色「选择」按钮的行卡、当前 / 诡幻 +75% 标记、无结果提示）、还原全部词缀、6 类**词缀图鉴**（完整范围 / 稀有 / 传奇 / 基础 / 异化核心 / 特殊核心）与规则 / 来源。界面遵循深底浅字；节点 / 棱镜选项 / 校准候选 / 安装格均带 `AutomationProperties.Name`，节点额外带 `AutomationId`。
+- **测试**：`tests/TorchlightBuild.Core.Tests/EtherealPrismTests.cs`（15 项：数据库计数与朦胧删除、形状锚点、物品 / 特殊核心映射、词缀池结构与校准可选池、诡幻 +75% 配对解析、切换棱镜保留词缀、宿主节点覆盖不可加点与后继取消前置、额外加点、无视前置、逆像映射目标、稀有附加按覆盖点数放大并计入计算、状态通知）；全量 1806 项测试通过。
+- **接入现状**：天赋节点效果经「天赋」、异度棱镜 / 逆像基础效果与校准词缀经「异度棱镜」进入计算页词缀列表（文本解析链路）；稀有附加效果的生效文本按「棱镜范围内对应类型天赋的已投入总点数」放大（`TierBadge = N/N 点`，0 点不计入计算），诡幻棱镜取 +75% 高值版并参与解析；顶部「词缀库」页已收录神格棱镜参考条目（不参与计算）；尚未折算为 `AffixLibrary` 可聚合词条；逆像镜像只做到目标 / 前置规则，不模拟映射后的实际数值与淬亮孔位。
 
 
 ## 合并分支补充说明（冥王神格 / 异度棱镜 / 暗蓝金主题）
 
 - **暗蓝金 UI 主题**（`feature/ui-art-refresh`）：新增 `Themes/Art.xaml`（矢量图标 `Icon.*` / 魔纹底 / 光效画刷），重制 `Colors.xaml` / `Controls.xaml` 与 `MainWindow.xaml`；各 View 已换用新画刷与圆角（如 `Brush.HeaderSurface` / `Brush.BorderStrong`），并已核对全部 StaticResource 键存在。
 - **冥王神格页**（`DivinityView` / `DivinityViewModel`，Core `Divinities/NetherKingDivinity*`）：左侧已安装神格与移除，右侧「新增冥王神格」选审判 / 侵染 / 放逐三种之一，孔位词缀来自 `nether_kings_divinity.json` 116 条词缀库；每名角色最多 1 枚、完整神格 3 孔；神格词缀暂未折算进计算页。
-- **异度棱镜 / 逆像**（`TalentView` 内入口 + `PrismConfigViewModel`，Core `Prisms/*`）：24 件棱镜 + 逆像、7 种范围形状、3 个随机词缀孔位校准（3 选 1 / 水平仪刷新 / 还原）、词缀图鉴、22 个特殊核心效果与传奇词缀加点/无视前置规则；数据在 `ethereal_prism.json`，暂未折算进计算页。
+- **异度棱镜 / 逆像**（`TalentView` 内入口 + `PrismConfigViewModel`，Core `Prisms/*`）：23 件异度棱镜 + 逆像（已删除朦胧）、7 种范围形状、3 个随机词缀孔位直接从符合条件的词缀库选择（支持搜索，切换棱镜类型不重置；诡幻 +75% 按高值版生效）、词缀图鉴、22 个特殊核心效果与传奇词缀加点/无视前置规则；数据在 `ethereal_prism.json`，棱镜基础效果与校准词缀（稀有附加按覆盖天赋点数放大）已进入计算页词缀列表。
 
 ### 4.1 视觉主题（暗蓝 / 青绿 / 暖金）
 
@@ -147,25 +147,25 @@
 
 ### 7.9 异度棱镜 / 逆像（天赋页）
 
-- 数据来源：[tlidb.com/cn/Ethereal_Prism](https://tlidb.com/cn/Ethereal_Prism)、范围页、校准帮助手册与 22 个特殊核心页，由 `tools/fetch_tlidb_ethereal_prism.py`（带缓存 `tools/.cache/equip/`，支持 `--offline`）生成 `src/TorchlightBuild.Core/Data/ethereal_prism.json`（内嵌资源，逻辑名 `TorchlightBuild.Core.Data.ethereal_prism.json`）与 `src/TorchlightBuild.App/Assets/Prisms/*.png`（25 张 256px PNG）。页面共 31 件物品 = 25 件棱镜（24 件异度棱镜 + 1 件逆像）+ 6 件校准 / 还原材料（不当作棱镜）。
-- **数据规模**：范围词缀 7（均权重 3，对应 7 种矩形范围）、稀有附加效果 132、传奇机制 42、基础词缀 33（核心替换 22 / 核心附加 10 / 随机词缀加成 1）、异化核心词缀 66（22 个核心 × 3 种负面效果）、特殊核心效果 22、规则 9。页面 393 条原始词缀行按效果文本去重为词缀池并保留权重 / modifierIds；10 条核心附加基础词缀未挂到任何已列物品，仍保留在基础词缀池供图鉴查阅。
+- 数据来源：[tlidb.com/cn/Ethereal_Prism](https://tlidb.com/cn/Ethereal_Prism)、范围页、校准帮助手册与 22 个特殊核心页，由 `tools/fetch_tlidb_ethereal_prism.py`（带缓存 `tools/.cache/equip/`，支持 `--offline`）生成 `src/TorchlightBuild.Core/Data/ethereal_prism.json`（内嵌资源，逻辑名 `TorchlightBuild.Core.Data.ethereal_prism.json`）与 `src/TorchlightBuild.App/Assets/Prisms/*.png`（24 张 256px PNG，已删除朦胧与对应图标；抓取脚本已排除该物品）。页面共 31 件物品 = 25 件棱镜（24 件异度棱镜 + 1 件逆像）+ 6 件校准 / 还原材料（不当作棱镜）；按用户要求删除「异度棱镜：朦胧」后，本工具实际收录 23 件异度棱镜 + 1 件逆像。
+- **数据规模**：范围词缀 7（均权重 3，对应 7 种矩形范围）、稀有附加效果 132（普通版 66 + 诡幻高值版 66）、传奇机制 42（普通版 26 + 诡幻高值版 16）、基础词缀 33（核心替换 22 / 核心附加 10 / 随机词缀加成 1）、异化核心词缀 66（22 个核心 × 3 种负面效果）、特殊核心效果 22、规则 9。页面 393 条原始词缀行按效果文本去重为词缀池并保留权重 / modifierIds；10 条核心附加基础词缀未挂到任何已列物品，仍保留在基础词缀池供图鉴查阅。**校准可选池 `CalibrationPool(slot)` 只暴露普通版（排除 id 前缀 122 的诡幻专用高值重复版）：范围 7 / 稀有 66 / 传奇 26**；诡幻棱镜的「+75% 随机词缀效果」由 `EffectiveAffix(prism, affix)` 按数字掩码文本配对解析为高值版（普通 +6% → 诡幻 10.5%）。
 - **Core 模型（`Core/Prisms/`）**：
   - `PrismRangeShape`：`Width` / `Height` / `AnchorRow` / `AnchorColumn`（1 起），`OriginColumn` / `OriginRow`、`Contains`、`CellsInBoard`；`PrismRangeShape.Default` 为 1×1。7 种形状：2×2 锚点(1,1)、3×3(2,2)、3×4(2,2)、4×3(2,2)、2×4(2,1)、4×2(1,2)、7×1(1,4)（行,列）；宽 / 高按 tlidb 矩形列数、行数。
   - `PrismDefinition`：`Id` / `Name` / `ShortName` / `Kind`（Normal / Special / Inverse）/ `Icon` / `BaseAffixId` / `BaseAffixKind` / `BaseEffectText` / `BaseEffectLines` / `Description` / `CoreName` / `CoreEffectText` / `FullBaseEffectText`；`IsInverse`、`HasCoreReplacement`。
   - `PrismAffixDefinition`：`Kind`（Range / Rare / Legendary / Base / AlteredCore）、`Text` / `Lines` / `Weight` / `ModifierIds`、`Shape`、`TargetKind`、`EffectText`、`ExtraPointBonuses`（`PrismExtraPointBonus`）、`IgnorePrerequisiteKinds`、`RequiresTwoLegendaryInRange`、`PenaltyText`、`CoreName`、`CoreEffectText`、`BaseKind`；`GrantsExtraPointsTo` / `IgnoresPrerequisiteFor` / `IsCompatibleWith(slot)`。
   - `PrismInstance`：物品定义 + 3 个随机词缀孔位（`AffixSlots`，`SetAffix` 校验孔位类别，范围词缀决定 `RangeShape`）+ 安装位置（`BoardSlotNumber` 1~4、`NodeId`、`PrismColumn` 0~6、`PrismRow` 0~4）；`Covers`、`IsHostNode`、`Install` / `Uninstall` / `ClearAffixes`、`CreateCopy`。
-  - `PrismLoadout`：角色携带的异度棱镜与逆像各最多 1 件（`EtherealPrism` / `InverseImage`、`Select` 保留安装位置 / 换物品清空词缀、`SetAffix` / `ClearAffix` / `ClearAffixes`、`Install` / `Uninstall` / `Remove`、`InstalledOnBoard`、`UninstallFromBoard`、`ContextForBoard(slot, tree?)`）。
+  - `PrismLoadout`：角色携带的异度棱镜与逆像各最多 1 件（`EtherealPrism` / `InverseImage`、`Select` 同物品返回原实例；切换异度棱镜类型保留安装位置与已校准随机词缀（不重置随机词缀）、`SetAffix` / `ClearAffix` / `ClearAffixes`、`Install` / `Uninstall` / `Remove`、`InstalledOnBoard`、`UninstallFromBoard`、`ContextForBoard(slot, tree?)`）。
   - `PrismBoardContext`：`Instances`、`IsHostNode`、`CoveringInstances`、`BonusMaxPoints`、`IgnoresPrerequisite`、`IsMirrorTarget` / `IsMirrorTargetOf`、`EffectLinesFor`、`MirrorColumn`（`6 − column`）。
-  - `PrismCalibration.RollOptions(pool, random, count = 3, excludeId?)`：按权重无放回抽 3 个不同词缀；池内不足时回退整池。
-- **校准与养成规则（UI 模拟，不扣材料库存）**：第 1 孔位范围（池 7，棱镜校尺-稀有，棱镜水平仪 I）、第 2 孔位稀有附加（池 132，棱镜校尺-稀有，水平仪 II）、第 3 孔位传奇机制（池 42，棱镜校尺-传奇，水平仪 III）。每次校准生成 3 个备选（`PrismCalibration.OptionCount`），点击一个写入；每次打开校准时可用水平仪刷新 1 次（`_calibrationRerollUsed`）；「还原全部词缀」清空 3 个孔位（模拟棱镜修复仪）。页面 6 件材料 `PrismDatabase.Materials`。
+  - `PrismDatabase.CalibrationPool(slot)`：校准可选词缀池（普通版，范围 7 / 稀有 66 / 传奇 26）；`EffectiveAffix(prism, affix)` 解析诡幻 +75% 生效版本（无配对或非诡幻返回原词缀）；`HasRandomAffixBonus(prism)` 判定基础词缀是否为 `random-affix-bonus`。已删除 `PrismCalibration` 随机抽取逻辑。
+- **校准与养成规则（UI 模拟，不扣材料库存）**：校准改为**直接从符合条件的词缀库中选择 1 条**（第 1 孔位范围 7 / 第 2 孔位稀有附加 66 / 第 3 孔位传奇机制 26），不再随机生成 3 个备选、不再消耗棱镜水平仪刷新。词缀选择器**覆盖右侧详情区独立成视图，样式与装备词条选择器一致**：标题「选择随机词缀（棱镜名 · 孔位词缀池）」+「返回棱镜」、分类筛选胶囊（稀有：全部 / 小型天赋 / 中型天赋 / 传奇中型天赋；传奇：全部 / 额外加点 / 无视前置 / 2 传奇条件；范围仅 7 条不显示筛选）、同款深底搜索框（文本 / 类别 / 范围名称）、`匹配 N 条 · 孔位 · 当前 已校准 N / 3 个随机词缀` 摘要、行卡（左「范围 / 稀有 / 传奇词缀」金色徽标 + 蓝色子类别徽标 + 生效文本 + 范围规则；右侧「当前 / 诡幻 +75%」徽标与金色「选择」按钮；当前词缀行金色描边）、无结果居中提示。写入实例的是普通版定义（切换棱镜类型不重置），展示与计算取 `EffectiveAffix` 生效文本；「还原全部词缀」清空 3 个孔位（模拟棱镜修复仪）。页面 6 件材料 `PrismDatabase.Materials` 仅作展示。
 - **天赋加点联动（必须保持）**：
-  - `TalentBoardAllocation.CanAllocate(nodeId, remainingPoints, prism?)` / `TryAllocate` 用 `EffectiveMaxPoints(node, prism)` 判别加满：基础 `MaxPoints` + 范围内传奇词缀「额外加点 N 次」之和；`IsPrerequisiteActive(node, prism)` 在传奇词缀 / 逆像映射目标命中时无视前置；`CanDeallocate` / `TryDeallocate` 支持 prism（依赖节点被无视时可减前置）；`ValidateWithPrism(prism)` 校验当前加点仍合法。
-  - `TalentLoadout.TryAllocate(slot, nodeId, totalPoints, prism?)` / `TryDeallocate(..., prism?)` / `IsValidWithPrism(slot, prism?)`；`BuildState.Prisms`（`PrismLoadout`）+ `NotifyPrismsChanged()`。
-  - `TalentViewModel` 每次加点 / 减点 / 重建树取 `ContextForBoard(slot, tree)`；安装 / 移除 / 校准后回调 `OnPrismConfigurationChanged`：若某已加点天赋板在新规则下不合法则 `ResetSlot` 并提示；范围覆盖层 `PrismOverlays`、宿主节点「镜」、逆像映射目标「映」。
+  - `TalentBoardAllocation.CanAllocate(nodeId, remainingPoints, prism?)` / `TryAllocate` 用 `EffectiveMaxPoints(node, prism)` 判别加满：基础 `MaxPoints` + 范围内传奇词缀「额外加点 N 次」之和；**棱镜宿主节点返回 `TalentAllocateBlock.CoveredByPrism`（不能加点）**；`IsPrerequisiteActive(node, prism)` 在传奇词缀 / 逆像映射目标命中、或节点的前置节点是棱镜宿主时无视前置（前置被覆盖后取消前置限制，不要求范围覆盖该后继节点）；`CanDeallocate` / `TryDeallocate` 支持 prism（依赖节点被无视时可减前置）；`ValidateWithPrism(prism)` 校验当前加点仍合法（宿主节点不得保留任何点数）。
+  - `TalentLoadout.TryAllocate(slot, nodeId, totalPoints, prism?)` / `TryDeallocate(..., prism?)` / `IsValidWithPrism(slot, prism?)` / `RefundNode(slot, nodeId)`（退还宿主节点已投入点数）；`BuildState.Prisms`（`PrismLoadout`）+ `NotifyPrismsChanged()`。
+  - `TalentViewModel` 每次加点 / 减点 / 重建树取 `ContextForBoard(slot, tree)`；安装 / 移除 / 校准后回调 `OnPrismConfigurationChanged`：先退还宿主节点已投入点数，再对仍不合法的天赋板 `ResetSlot` 并提示；宿主节点试图加点时 ToolTip 显示「该位置被异度棱镜覆盖，无法加点」；范围覆盖层 `PrismOverlays`、宿主节点以已安装棱镜的图标覆盖（`TalentNodeViewModel.PrismHostIcon` / `ShowsPrismIcon`，图标缺失时退回「镜」标记，同时隐藏原节点圆盘 / 图标 / 点数角标）、逆像映射目标「映」；逆像模式在摘要卡 / 弹窗页签 / 副标题标「未完成」。
   - **逆像范围**：映射目标以 `IsMirrorTarget` 按几何镜像（列 6−列）与源位置是否存在节点判断；映射目标无视前置，并在 ToolTip 说明「无前置需求；映射后的基础效果 -100%」。本工具暂不模拟逆像映射后的天赋数值，逆像的「随机 1~3 个词缀栏被淬亮」与映射后效果未做数值模拟，仅按规则 / 说明展示。
-- **UI**：`Assets/Prisms` 图标由 `AssetImages.PrismIcon` 加载。`TalentView` 左侧 4 个槽位下方新增异度棱镜 / 逆像摘要卡（图标 / 名称 / 状态 +「配置」）；主树 `Canvas` 在连线与节点之间叠 `PrismOverlays` 矩形覆盖层；弹窗 `PrismConfigViewModel`（`Views/TalentView.xaml` 内 `Panel.ZIndex=100`）包含：24 件棱镜 / 1 件逆像选择列表、所选物品基础词缀 / 特殊核心 / 安装说明、当前天赋板 7×5 安装网格（宿主「镜」、范围色、逆像目标「映」、可访问名称）、卸下 / 移除、3 个词缀槽位（校准 / 移除）、校准 3 选 1 / 刷新 1 次 / 取消、还原全部词缀、6 类**词缀图鉴**（完整范围 / 稀有 / 传奇 / 基础 / 异化核心 / 特殊核心）与规则 / 来源。界面遵循深底浅字；节点 / 棱镜选项 / 校准候选 / 安装格均带 `AutomationProperties.Name`，节点额外带 `AutomationId`。
-- **测试**：`tests/TorchlightBuild.Core.Tests/EtherealPrismTests.cs`（数据库计数、形状锚点、物品 / 特殊核心映射、词缀池结构、校准、装载、范围上下文、额外加点、无视前置、逆像映射目标、状态通知）；合计 474 项测试。
-- **接入现状**：天赋节点效果经「天赋」、异度棱镜 / 逆像基础效果与校准词缀经「异度棱镜」进入计算页词缀列表（文本解析链路）；顶部「词缀库」页未收录棱镜 / 逆像词缀；尚未折算为 `AffixLibrary` 可聚合词条；逆像镜像只做到目标 / 前置规则，不模拟映射后的实际数值与淬亮孔位。
+- **UI**：`Assets/Prisms` 图标由 `AssetImages.PrismIcon` 加载。`TalentView` 左侧 4 个槽位下方新增异度棱镜 / 逆像摘要卡（图标 / 名称 / 状态 +「配置」）；主树 `Canvas` 在连线与节点之间叠 `PrismOverlays` 矩形覆盖层；弹窗 `PrismConfigViewModel`（`Views/TalentView.xaml` 内 `Panel.ZIndex=100`）包含：23 件异度棱镜 / 1 件逆像选择列表（带搜索框，名称 / 简称 / 效果 / 核心名匹配，无结果提示）、所选物品基础词缀 / 特殊核心 / 安装说明、当前天赋板 7×5 安装网格（宿主格「镜」、范围色、逆像目标「映」、可访问名称）、卸下 / 移除、3 个词缀槽位（校准 / 移除）、随机词缀选择器（覆盖右侧详情区的独立视图，布局 / 配色对齐装备词条选择器：标题 + 返回棱镜、分类筛选胶囊、搜索框、匹配摘要、带词缀库 / 子类别徽标与金色「选择」按钮的行卡、当前 / 诡幻 +75% 标记、无结果提示）、还原全部词缀、6 类**词缀图鉴**（完整范围 / 稀有 / 传奇 / 基础 / 异化核心 / 特殊核心）与规则 / 来源。界面遵循深底浅字；节点 / 棱镜选项 / 校准候选 / 安装格均带 `AutomationProperties.Name`，节点额外带 `AutomationId`。
+- **测试**：`tests/TorchlightBuild.Core.Tests/EtherealPrismTests.cs`（15 项：数据库计数与朦胧删除、形状锚点、物品 / 特殊核心映射、词缀池结构与校准可选池、诡幻 +75% 配对解析、切换棱镜保留词缀、宿主节点覆盖不可加点与后继取消前置、额外加点、无视前置、逆像映射目标、稀有附加按覆盖点数放大并计入计算、状态通知）；全量 1806 项测试通过。
+- **接入现状**：天赋节点效果经「天赋」、异度棱镜 / 逆像基础效果与校准词缀经「异度棱镜」进入计算页词缀列表（文本解析链路）；稀有附加效果的生效文本按「棱镜范围内对应类型天赋的已投入总点数」放大（`TierBadge = N/N 点`，0 点不计入计算），诡幻棱镜取 +75% 高值版并参与解析；顶部「词缀库」页已收录神格棱镜参考条目（不参与计算）；尚未折算为 `AffixLibrary` 可聚合词条；逆像镜像只做到目标 / 前置规则，不模拟映射后的实际数值与淬亮孔位。
 
 
 ## 词缀明细四块汇总、防御值% 与该装备护盾局部结算（2026-12-27）
@@ -476,7 +476,7 @@
 
 ## 29. 未生效词条修复：核心技能槽位、辅助增伤、诅咒承伤、投射物与配置持久化（2026-12-28）
 
-依据桌面报告《全T2月1-未生效词条检查报告.md》对模板「全T2月1」（神谕者·希雅众神之伟智、主技能五彩魔矢、第 5 槽胆怯、4 光环挂节流+光环增幅，修复前 DPS `378,571.03`）逐项修复，口径均经用户确认：
+依据桌面报告《法系纠缠（T2）-未生效词条检查报告.md》对模板「法系纠缠（T2）」（神谕者·希雅众神之伟智、主技能五彩魔矢、第 5 槽胆怯、4 光环挂节流+光环增幅，修复前 DPS `378,571.03`）逐项修复，口径均经用户确认：
 
 - **核心技能槽位判定（`SkillLevelResolver.Matches/Resolve`）**：新增可选参数 `bool isCoreSkill = false`；「核心」= `isCoreSkill && skill.Kind == SkillKind.Active`（官方 Wiki《技能栏位》：第 1 个技能栏装备的主技能为核心技能），不再使用魔灵「基础技能/强化技能/终极技能」标签。调用点按主动第 1 栏（`SelectedSkillRowIndex == 0` / `row == 0`）传入：`CalculatorComputation`、`BuildAffixList.BuildSkillGroups`、`CalculatorViewModel` 技能选项。
 - **辅助增伤与投射物数量（`SupportDamageResolver.cs`，新增）**：作用域隔离——只解析**当前选中主技能**挂载的辅助（等级经 `SkillLevelResolver.Resolve` 得有效等级，含 `+4 辅助技能等级` 等），`TextAt(effectiveLevel)` 读取数值；不写入全局 `BuildAffixList`，避免污染其他技能行或被光环效果二次放大。
@@ -498,14 +498,14 @@
   - **狂风**（神射手核心天赋，`CalculatorComputation.ResolveGaleExtraFactor`）：投射物技能时汇总 `对投射物速度加成的 60%` 比例 `ratio`，以 **`AffixStatCalculator.CalculateGaleProjectileSpeedPercent` 解析的角色本身普通投射物速度百分点**（含装备 / 天赋 / 追忆 / 契灵与光环提供的速度，如「精准投射」+11.25%；**排除「额外投射物速度」与挂载辅助技能带来的投射物速度**，并按 `StackScale × Mult` 计入天赋点数）× `ratio/100` 作为投射物额外伤害（`1 + extraPercent/100`，贡献 `CustomLabel = "狂风（角色速度×N%）"`）乘入各元素额外乘区；非投射物技能不生效。面板「投射物速度」行仍展示含额外乘区的净增益，但不作为狂风输入。
 - **配置随 BD JSON 导入导出（`BuildDataTransfer`）**：`BuildDataSnapshot` 根级新增可空 `ConfigurationSnapshot? Configuration`（16 个可空字段 `bool?/int?/double?`，含近处作战、三祝福开关、聚能/灵动/坚韧层数、神赐开关与消耗层数、伤害幸运/特别幸运、冰结/麻痹开关与摘要等；不含已在 `CharacterSnapshot` 的停止移动/偏斜等）。`Capture` 填充；`Import` 在第 6 步 `Notify*Changed()` 之前调 `ApplyConfigurationSnapshot` 逐字段 `HasValue` 恢复（旧 JSON `Configuration` 为 null 时不改现有配置，也不会被后续 `RefreshCaps` 覆盖）。`ConfigViewModel.OnStateChanged` 的 `ConfigurationPropertyName` 分支末尾调用 `FormatInputTexts()` 并通知所有配置显示属性（含 `IsNearEnemyCombat`），且构造函数仅在 `DivineGiftConsumedFocusStacks <= 0` 时置为满层并开启自动，否则保留导入的非满层值。
 - **本次暂缓（未建模）**：奇幻莫测/法术纠缠的完整形态与多目标吸附模拟（辅助词面无条件额外伤害已计入；纠缠数量上限/激活纠缠与「每有 1 个激活纠缠」放大已建模，见第 34 节）、迅法幻身残影爆炸、蓝耗与魔力封印模型（因此节流魔力封印补偿与独辟蹊径魔力倍率仍只展示/不计 DPS；独辟蹊径 `+4 辅助技能等级` 已通过有效等级生效）、穿透/弹射对单体 DPS 的多次命中折算。
-- **测试**：新增 `tests/TorchlightBuild.Core.Tests/AffixScopeFixTests.cs`（14 个 `[Fact]`：核心仅第 1 栏、投射物普通伤害与 3/3 放大及非投射物不吃、近处开关、投射物暴击作用域、辅助随等级与 +4 辅助等级提升、散射投射物数量与封顶、幽怨诅咒门控、光环增幅只放大本行光环、诅咒来源判定、胆怯入列表与承伤、速度/穿透/弹射汇总、狂风转换、配置 JSON 往返与旧 JSON 保留、真实模板 `计算模板/全T2月1.json` 回归）；`SkillLevelBonusTests` 核心槽断言更新；`BuildAffixListTests` 非激发改非激发非诅咒、光环辅助断言更新为放大后 `+38.5%`。全量 **894 项**（Debug / Release 全部通过）。
+- **测试**：新增 `tests/TorchlightBuild.Core.Tests/AffixScopeFixTests.cs`（14 个 `[Fact]`：核心仅第 1 栏、投射物普通伤害与 3/3 放大及非投射物不吃、近处开关、投射物暴击作用域、辅助随等级与 +4 辅助等级提升、散射投射物数量与封顶、幽怨诅咒门控、光环增幅只放大本行光环、诅咒来源判定、胆怯入列表与承伤、速度/穿透/弹射汇总、狂风转换、配置 JSON 往返与旧 JSON 保留、真实模板 `计算模板/法系纠缠（T2）.json` 回归）；`SkillLevelBonusTests` 核心槽断言更新；`BuildAffixListTests` 非激发改非激发非诅咒、光环辅助断言更新为放大后 `+38.5%`。全量 **894 项**（Debug / Release 全部通过）。
 
 
 ## 30. 主属性转额外伤害、聚能满层计算与宠物/神格/棱镜快照（2026-12-28）
 
-用户在「全T2月1」复核后拍板的 8 条口径中，2/3/4/5 为确认现状（魔力封印补偿只显示、异常伤害不计击中 DPS、穿透/弹射只显示、烈焰充能火额外伤害不加纯物理五彩魔矢 DPS），其余落实如下：
+用户在「法系纠缠（T2）」复核后拍板的 8 条口径中，2/3/4/5 为确认现状（魔力封印补偿只显示、异常伤害不计击中 DPS、穿透/弹射只显示、烈焰充能火额外伤害不加纯物理五彩魔矢 DPS），其余落实如下：
 
-- **主属性点转额外伤害（`DpsCalculator.Calculate`）**：读取 `stats` 中 `Strength / Intelligence / Dexterity` 三行 `ResultValue`（基础属性输入 + 词缀合计后的最终属性值），只累加所选技能标签含 `力量` / `敏捷` / `智慧` 的属性点，按每点 `GameConstants.DamageBonusPerAttributePoint`（0.5%）计算额外伤害乘区 `attributeExtraFactor = 1 + 0.005 × 主属性点合计`，独立乘入各元素 `extraFactor`，并加入元素 `ExtraContributions` 与「主属性点转化」合成贡献（`Kind=Extra, CustomLabel="主属性额外"`），`FormulaHint` 同步说明。此前主 DPS 漏乘属性乘区（仅旧 `DamageCalculator` 与 `BurstSkillCalculator` 有），修复后属性词缀真正提升主技能 DPS（全T2月1 默认配置 DPS 由约 `5414.76 万` 升至约 `1.62 亿`）。
+- **主属性点转额外伤害（`DpsCalculator.Calculate`）**：读取 `stats` 中 `Strength / Intelligence / Dexterity` 三行 `ResultValue`（基础属性输入 + 词缀合计后的最终属性值），只累加所选技能标签含 `力量` / `敏捷` / `智慧` 的属性点，按每点 `GameConstants.DamageBonusPerAttributePoint`（0.5%）计算额外伤害乘区 `attributeExtraFactor = 1 + 0.005 × 主属性点合计`，独立乘入各元素 `extraFactor`，并加入元素 `ExtraContributions` 与「主属性点转化」合成贡献（`Kind=Extra, CustomLabel="主属性额外"`），`FormulaHint` 同步说明。此前主 DPS 漏乘属性乘区（仅旧 `DamageCalculator` 与 `BurstSkillCalculator` 有），修复后属性词缀真正提升主技能 DPS（法系纠缠（T2） 默认配置 DPS 由约 `5414.76 万` 升至约 `1.62 亿`）。
 - **聚能祝福默认按最大层数（`CalculatorComputation.Compute` / `ComputeCaps` / `ConfigViewModel`）**：`Compute` 先算 `rawCaps = ComputeCaps(list)` 与 `effectiveCaps = AdjustBlessingCaps(rawCaps, input.HeroTraits)`，勾选聚能时以 `blessings with { FocusStacks = max(0, effectiveCaps.Focus) }` 覆盖快照层数，并统一传给 `HeroTraitEffectBuilder.Build(snapshot, rawCaps, blessings)`、基础点伤、抗性、护盾、生存、附加行、`DpsCalculator` 等全部下游（局部变量 `blessings` 替换原 `input.Blessings`）。`ConfigViewModel._focusAuto` 初始默认 `true`。`CapAffixPattern` 支持 `+N 所有/全部祝福层数上限`（三种祝福同时加）。
 - **宠物（契灵）词条去重与升阶替换（`BuildPactSpiritGroups` / `PactSpiritSlot.AscensionRank`）**：删除无数值的类别摘要 `Overview` 行；外环节点与 `EnhancementModifiers`（进攻强化）为同一效果不再重复计入；`AscensionRank`（`int`，0~3，默认 3 满阶）控制升阶奖励——`rank>=1` 用 `AscensionRewards[0]` 替换基础外环文本（如 `+5%`→`+7%`，`rank=0` 用 `OuterNode` 基础版），`rank>=2` 追加 `AscensionRewards[1]`，`rank>=3` 追加 `AscensionRewards[2]`。内环 6 / 中环 3 未被命运替换节点与已安装命运（`SourceTab=契灵` / `宿命`）照旧进入 `BuildAffixList` 并参与计算。`AffixStatCalculator.MaterializeSegments` 增加 `!line.IncludeInCalculation` 过滤，与专项计算器一致。
 - **BD JSON 补齐神格棋盘、契灵/宿命、异度棱镜导入导出（`BuildDataTransfer`）**：此前快照只导出装备/技能/天赋板/配置，导致导入后神格石板丢失（例如石板上的聚能祝福层数上限只剩天赋板 1 条）、契灵与棱镜丢失。现新增 3 个可空根字段（`null` = 旧模板或缺字段，不改动现有对应数据；非 `null` 含空列表 = 清空后恢复）：
@@ -651,7 +651,7 @@
 - **现象**：计算页「额外伤害加成」词缀影响明细弹窗展开「额外」分组后，滚动条异常（滚轮 / LineDown 直接整组跳走、PageDown 几乎不动、滚到底也看不到分组下方的来源词条）。
 - **根因**：底部合并分组列表使用 `ListBox`，WPF `ListBox` 默认 `ScrollViewer.CanContentScroll="True"`（按项滚动）且开启虚拟化。折叠时每个分组行高度相近；展开「额外」等含十几~几十条来源的大组后，**单个 ListBoxItem 高度达数千像素**，而按项滚动的 `ExtentHeight / ViewportHeight` 以“组数（条目索引）”为单位计算（实测 4 个分组时 ExtentH=4、ViewportH=1、ScrollableH=3，`VerticalOffset` 只能取 0/1/2/3 整数项索引），无法在一个超高条目内部做像素级滚动，导致滚轮按组跳、PageDown 失效、底部内容不可达。
 - **修复（`CalculatorView.xaml`）**：将底部合并分组列表由 `ListBox`（虚拟化 + ItemContainerStyle）改为 **`ScrollViewer`（`VerticalScrollBarVisibility="Auto"`、`HorizontalScrollBarVisibility="Disabled"`）+ `ItemsControl`**（保留 `AutomationProperties.Name="词缀明细合并分组列表"` 与 `DetailContributionGroups` 绑定、原分组卡片与展开行模板不变），纯像素滚动且高度按真实像素计算，分组卡片总数量级（几十到几百行）一次性布局开销很小。
-- **验证**（按 1.1 节标准模板 `计算模板/全T2月1.json`，真实 WPF `Window` 挂载 `CalculatorView` 实测）：
+- **验证**（按 1.1 节标准模板 `计算模板/法系纠缠（T2）.json`，真实 WPF `Window` 挂载 `CalculatorView` 实测）：
   - 修复前：展开「额外」后 `CanContentScroll=True`，`ExtentH=4 / ViewportH=1`，`LineDown×3` 后 `VerticalOffset=1.00`，`PageDown` 后仍为 `1.00`，`ScrollToBottom` 后仍为 `1.00`（无法向下查看展开组内部）。
   - 修复后：`CanContentScroll=False`，`ExtentH=801.1 / ViewportH=385.2 / ScrollableH=415.9`（单位均为像素），`LineDown×3` 平滑移动 `48px`，`PageDown` 翻页到 `415.9`，任意偏移与 `ScrollToBottom` 均准确到位。全量 **899 项**测试通过，桌面单文件 exe 已更新。
 
@@ -684,7 +684,7 @@
 - **怪物附身与激活纠缠数量（`TangleResolver`）**：
   - 基础怪物附身 `BaseAttachPerEnemy = 1`（默认对单怪物附身 1 个纠缠）。
   - `ExtraAttachBonus` = Σ「你可以对敌人附着 N 个额外纠缠」（如知识之神 12 点核心天赋「奇幻莫测」`+1`、项链至臻前缀「你可以对敌人附着 1 个额外纠缠」`+1`；保留召唤物/魔灵与条件分句排除）。
-  - 怪物可附身纠缠数量（对单可附着数）`AttachLimitPerEnemy = max(0, 1 + ExtraAttachBonus)`。默认 1，点出奇幻莫测后为 2（标准模板 `全T2月1.json` 已点奇幻莫测 → 激活纠缠数量 = 2）。
+  - 怪物可附身纠缠数量（对单可附着数）`AttachLimitPerEnemy = max(0, 1 + ExtraAttachBonus)`。默认 1，点出奇幻莫测后为 2（标准模板 `法系纠缠（T2）.json` 已点奇幻莫测 → 激活纠缠数量 = 2）。
   - **激活纠缠数量 `ActiveCount = AttachLimitPerEnemy`**（等于敌人最大附身数量），**不按纠缠数量上限 `Cap` 截断**。
   - **纠缠技能伤害按敌人最大附身数量乘算**（`DpsCalculator.Calculate(..., isTangleSkill, tangleAttachCount: tangle.AttachLimitPerEnemy)`）：默认附身 1 → ×1，核心天赋「奇幻莫测」/ 项链前缀等额外附着 +1 后附身 2 → 纠缠技能整体伤害 ×2；非纠缠技能不受该乘算影响。「每有 1 个激活纠缠，…」类词缀与辅助仍按 `ActiveCount` 独立放大，与附身乘算叠乘。
   - **纠缠同调机制（`TangleResolver.HasTangleHarmony` / `ResolveHarmonyContribution`）**：词缀列表含「拥有纠缠同调」（知识之神核心天赋「似曾相识」/ 同名神格石板核心）时，除该行自带的「额外 +25% 法术伤害」外，再按 **`(纠缠数量上限 Cap − 敌人最大可附身数量 AttachLimitPerEnemy) × 40%`** 提供独立额外伤害乘区（`1 + percent/100`），同时计入面板「额外伤害加成」行与秒伤明细（贡献 `CustomLabel = "纠缠同调"`）。基础 `Cap = 2`、可附身 1 → 额外 +40%；点出奇幻莫测后可附身 2 → +0%；上限 +2（Cap = 4）、可附身 1 → +120%。`Cap = clamp(2 + CapBonus, 0, 4)`（含哨卫上限转换），仅决定同调剩余空位，不改变附身数量。
@@ -698,8 +698,8 @@
 ### 44.3 测试与验证
 
 - 新增 `tests/TorchlightBuild.Core.Tests/TangleSystemDamageTests.cs` **5 个 `[Fact]`**：法术纠缠赋予纠缠技能身份并适配 `+9% 纠缠伤害`（进普通池与合并行、DPS 按普通池放大）；默认激活 1、奇幻莫测后 2、数量上限 0~4 均不改变激活数与 DPS、每激活纠缠词缀按新激活数放大；纠缠伤害加深作为单乘区（×1.70 而非逐条乘积）仅对纠缠技能进额外行与 DPS（DPS 比值严格 1.70）且不进普通池；`ExtraDamageLabelApplies` 纠缠标签判断；项链双行前缀（额外附着 + 加深）同时解析且多条额外附着叠加正确。
-- 全量 **906 项**测试通过（合并远端追忆改动后 901 + 本节新增 5），Release 构建 0 警告 0 错误；按标准模板 `计算模板/全T2月1.json` 验证模板默认含法术纠缠（激活纠缠 = 2）且注入 T2 纠缠加深词缀后额外伤害加成明细出现可展开的「纠缠伤害加深」分组、DPS 同步放大。桌面单文件 exe 已更新。
-- **2026-12-29 追加验证（覆盖上文「上限不影响伤害」旧断言）**：`TangleSystemDamageTests` 新增 `TangleSkillDamage_MultipliesByEnemyMaxAttachCount_FantasticFableDoublesDamage` 与 `TangleHarmony_GrantsFortyPercentPerUnusedAttachSlot_IndependentMultiplier`；`AffixScopeFixTests` 新增 `GaleTalent_ExcludesExtraAndSupportSpeed_ButKeepsAuraSpeed` 并更新投射物数量行显示断言（`OtherCalculationRowsTests` 同步），全量 **909 项**测试通过。按标准模板 `计算模板/全T2月1.json` 改动前后基线对比：投射物数量行 **4 → 7**（技能基础 3 + 散射辅助 2 + 契灵 2）、投射物速度 +268.25% 与狂风 ×2.61 **不变**（模板无额外 / 辅助投射物速度，光环「精准投射」+11.25% 计入）、纠缠附身数量 ×1 → ×2 → 秒伤 **4.89亿 → 9.77亿**（模板未点「似曾相识」，同调不生效）。Release 构建 0 警告 0 错误，桌面单文件 exe 已更新。
+- 全量 **906 项**测试通过（合并远端追忆改动后 901 + 本节新增 5），Release 构建 0 警告 0 错误；按标准模板 `计算模板/法系纠缠（T2）.json` 验证模板默认含法术纠缠（激活纠缠 = 2）且注入 T2 纠缠加深词缀后额外伤害加成明细出现可展开的「纠缠伤害加深」分组、DPS 同步放大。桌面单文件 exe 已更新。
+- **2026-12-29 追加验证（覆盖上文「上限不影响伤害」旧断言）**：`TangleSystemDamageTests` 新增 `TangleSkillDamage_MultipliesByEnemyMaxAttachCount_FantasticFableDoublesDamage` 与 `TangleHarmony_GrantsFortyPercentPerUnusedAttachSlot_IndependentMultiplier`；`AffixScopeFixTests` 新增 `GaleTalent_ExcludesExtraAndSupportSpeed_ButKeepsAuraSpeed` 并更新投射物数量行显示断言（`OtherCalculationRowsTests` 同步），全量 **909 项**测试通过。按标准模板 `计算模板/法系纠缠（T2）.json` 改动前后基线对比：投射物数量行 **4 → 7**（技能基础 3 + 散射辅助 2 + 契灵 2）、投射物速度 +268.25% 与狂风 ×2.61 **不变**（模板无额外 / 辅助投射物速度，光环「精准投射」+11.25% 计入）、纠缠附身数量 ×1 → ×2 → 秒伤 **4.89亿 → 9.77亿**（模板未点「似曾相识」，同调不生效）。Release 构建 0 警告 0 错误，桌面单文件 exe 已更新。
 
 
 
@@ -715,7 +715,7 @@
   4. **冰结增伤**（原「冰结增伤」+「冰结值」，并纳入冰结效果来源）：仅在怪物被冰结（`Frostbite.IsActive`）时显示；冰结值行与冰结效果行的词缀贡献均用 `CustomLabel = "冰结增伤"` 并入，组头汇总显示冰结增伤乘区 `×Factor`（提示给出冰结值、实际冰结效果与额外%公式）。
   5. **速度组**（`dps.SpeedKind`：法术为「施法速度」、攻击为「攻击速度」）：普通速度%与额外速度词缀均归入该组（`CustomLabel = dps.SpeedKind`），组头汇总改为显示**最终速度** `dps.Speed 次/秒`（提示给出基础速度 ×(1+普通提高%)×额外乘区 = 最终速度）。
 - **通用支撑**：`SetDetailContributions` 与 `DetailContributionGroupViewModel` 新增可选参数 `groupSummaryOverrides`（按组名覆盖 `SummaryValueText` 与 `SummaryHint`），未传入时完全走原有自动合计/参考积逻辑，不影响其他属性明细弹窗。
-- **验证**：导入标准模板 `计算模板/全T2月1.json` 实测打开「秒伤」明细，分组由 11 个收敛为 7 个：`普通增伤 +810.5%`、`元素增伤 +214%`、`额外乘区 ×997.529（28 条）`、`施法速度 5.59 次/秒`、`暴击 +125.43%`、`对怪物额外 对怪承伤 ×0.806`、`冰结增伤 ×1.81`；全量测试通过，桌面单文件 exe 已更新。
+- **验证**：导入标准模板 `计算模板/法系纠缠（T2）.json` 实测打开「秒伤」明细，分组由 11 个收敛为 7 个：`普通增伤 +810.5%`、`元素增伤 +214%`、`额外乘区 ×997.529（28 条）`、`施法速度 5.59 次/秒`、`暴击 +125.43%`、`对怪物额外 对怪承伤 ×0.806`、`冰结增伤 ×1.81`；全量测试通过，桌面单文件 exe 已更新。
 
 
 
@@ -753,7 +753,7 @@
 ### 46.3 测试与标准模板验证
 
 - 新增 `tests/TorchlightBuild.Core.Tests/RecoveryCalculatorTests.cs` **8 个 `[Fact]`**：空词缀游戏基础值；自然回复固定 / 百分比 / 光环 / 天赋点数；条件与召唤物排除且祝福条件生效；返还 30% 封顶 + 80% 已损池 + 默认 / 修改间隔；护盾充能速度与充能间隔乘算；灵药技能按时长折算与药香师加成；标准模板三行有限值与祝福来源；**`CalculatorComputation.Compute` 全链路 `StatResults` 三行集成断言**。
-- 标准模板 `计算模板/全T2月1.json` 改动前基线不受影响，改动后通过 `CalculatorComputation.Compute` 验证：最大生命 1959 / 最大魔力 510 / 最大护盾 6289 → `每秒生命回复 0`、`每秒魔力回复 17.965`（`7 + 1.75%×510 + 聚能祝福 0.4%×510`）、`每秒护盾回复 1257.8`（`20%×6289`）。
+- 标准模板 `计算模板/法系纠缠（T2）.json` 改动前基线不受影响，改动后通过 `CalculatorComputation.Compute` 验证：最大生命 1959 / 最大魔力 510 / 最大护盾 6289 → `每秒生命回复 0`、`每秒魔力回复 17.965`（`7 + 1.75%×510 + 聚能祝福 0.4%×510`）、`每秒护盾回复 1257.8`（`20%×6289`）。
 - 真实 WPF `Window` 挂载 `CalculatorView` + `MainViewModel.ImportFromJson` 加载标准模板冒烟：生存分组按「生命 / 护盾 / 魔力 → 每秒生命回复 0/秒 → 每秒魔力回复 17.97/秒 → 每秒护盾回复 1257.8/秒 → 护甲」显示，点击「每秒魔力回复」打开明细弹窗（标题「每秒魔力回复 · 词缀影响明细」，四卡 `角色基础魔力回复 15.93` / `每秒自然回复魔力词条 2.04` / `魔力自然回复速度乘区 ×1` / `每秒魔力回复 17.97/秒`，含聚能祝福 1 条来源），窗口渲染无异常。
 - 全量 **917 项**测试通过（本功能前 909 → 新增 7 项单测 + 1 项集成测试），Debug / Release `dotnet build TorchlightBuild.sln` 均 0 警告 0 错误；按第 3 节命令发布压缩单文件 `TorchlightBuild.App.exe`（`artifacts/publish`）。
 
@@ -1002,7 +1002,7 @@
 - **无需实现追加（T-17）**：用户指定 28 条负面状态 / 触发类词缀移入无需实现（天赋 22 条 + 装备腐蚀手套 6 条：无法被打断、格挡回复、保留 1 点生命、获得战意 / 迷踪 / 坚韧 / 攻击激进 / 强硬 / 灵动、位移速度转换、返还延伸、麻痹施加 / 闪电渗透、法术迸发 / 纠缠触发护盾充能与聚能、施加软弱、低护盾充能等）。
 - **无需实现追加（T-18）**：用户指定 26 组词缀文本 + 所有「获得…祝福」词缀移入无需实现，共新增 **79** 条（未实现 71 条 + 已实现 8 条；其中「获得…祝福」39 条，含祝福层数由配置页控制口径）；`无需实现.json` 共 **110** 条。剩余相关未实现：`免疫诅咒`（2 条，不在本次 12 项列表）、`魔灵免疫元素伤害`（召唤物伤害免疫）、`memory_revival.500204500`（溢出避免元素异常转换机制）。
 
-### 全T2月1回归与击中伤害规则
+### 法系纠缠（T2）回归与击中伤害规则
 
 - 击中秒伤用转化加权后的参考点伤加上未加成点伤乘共用普通增伤，避免两部分交叉相乘。明细使用每个元素的 NormalFactor。此规则更新上文的普通增伤口径。
 - 聚能默认自动跟随上限。旧档明确保存层数时按手动值读取并限制到当前上限，新档保存 AutoFocusStacks。亢奋以 ExcitementStacks 指定，0～8 层。

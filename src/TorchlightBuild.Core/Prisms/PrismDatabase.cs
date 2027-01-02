@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using TorchlightBuild.Core.Talents;
 
 namespace TorchlightBuild.Core.Prisms;
@@ -25,6 +26,7 @@ public sealed class PrismDatabase
     private readonly Dictionary<string, PrismDefinition> _prismsById;
     private readonly Dictionary<string, PrismRangeShape> _shapesById;
     private readonly Dictionary<string, PrismAffixDefinition> _affixesById;
+    private readonly Dictionary<string, PrismAffixDefinition> _phantasmByNormalId;
 
     private PrismDatabase(
         IReadOnlyList<PrismDefinition> prisms,
@@ -101,15 +103,36 @@ public sealed class PrismDatabase
         InverseImage = prisms.FirstOrDefault(p => p.IsInverse)
             ?? throw new InvalidDataException("异度棱镜数据缺少逆像定义。");
         DefaultShape = shapes.FirstOrDefault(s => s.IsDefault) ?? _shapesById["1x1"];
+
+        // 诡幻版词缀（modifierId 前缀 122，数值为诡幻专用高值版）按「数字掩码文本」与普通版配对：
+        // 校准池只暴露普通版（id 非 122 开头），诡幻棱镜的效果按配对表解析为诡幻版；
+        // 切换棱镜类型时实例保留同一普通版词缀，由 EffectiveAffix 决定当前棱镜下的生效数值。
+        var phantomByKey = new Dictionary<string, PrismAffixDefinition>(StringComparer.Ordinal);
+        foreach (PrismAffixDefinition affix in rareAffixes.Concat(legendaryAffixes))
+        {
+            if (IsPhantasmAffix(affix))
+            {
+                phantomByKey.TryAdd(PhantasmPairKey(affix), affix);
+            }
+        }
+
+        _phantasmByNormalId = new Dictionary<string, PrismAffixDefinition>(StringComparer.Ordinal);
+        foreach (PrismAffixDefinition affix in rareAffixes.Concat(legendaryAffixes))
+        {
+            if (!IsPhantasmAffix(affix) && phantomByKey.TryGetValue(PhantasmPairKey(affix), out PrismAffixDefinition? phantom))
+            {
+                _phantasmByNormalId[affix.Id] = phantom;
+            }
+        }
     }
 
     /// <summary>默认数据库（程序集内嵌资源，只加载一次）。</summary>
     public static PrismDatabase Default => LazyDefault.Value;
 
-    /// <summary>全部棱镜与逆像（25 件）。</summary>
+    /// <summary>全部棱镜与逆像（24 件：23 件异度棱镜 + 1 件逆像；朦胧已从可选棱镜中删除）。</summary>
     public IReadOnlyList<PrismDefinition> Prisms { get; }
 
-    /// <summary>全部异度棱镜（不含逆像，24 件）。</summary>
+    /// <summary>全部异度棱镜（不含逆像，23 件：诡幻 + 22 件核心替换）。</summary>
     public IReadOnlyList<PrismDefinition> EtherealPrisms { get; }
 
     /// <summary>逆像（1 件）。</summary>
@@ -179,7 +202,7 @@ public sealed class PrismDatabase
     public PrismAffixDefinition? FindAffix(string? id)
         => !string.IsNullOrEmpty(id) && _affixesById.TryGetValue(id, out PrismAffixDefinition? affix) ? affix : null;
 
-    /// <summary>按孔位取校准词缀池。</summary>
+    /// <summary>按孔位取校准词缀池（原始数据，含普通版与诡幻高值版）。</summary>
     public IReadOnlyList<PrismAffixDefinition> AffixPool(PrismAffixSlot slot) => slot switch
     {
         PrismAffixSlot.Range => RangeAffixes,
@@ -187,6 +210,43 @@ public sealed class PrismDatabase
         PrismAffixSlot.Legendary => LegendaryAffixes,
         _ => throw new ArgumentOutOfRangeException(nameof(slot), slot, "未知的异度棱镜词缀孔位。"),
     };
+
+    /// <summary>
+    /// 校准可选词缀池（符合条件）：只含普通版词缀（排除诡幻专用 122 高值重复版）。
+    /// 范围 7 条 / 稀有 66 条 / 传奇 26 条；诡幻棱镜的 +75% 效果由 <see cref="EffectiveAffix"/> 解析为诡幻版数值。
+    /// </summary>
+    public IReadOnlyList<PrismAffixDefinition> CalibrationPool(PrismAffixSlot slot)
+        => AffixPool(slot).Where(a => !IsPhantasmAffix(a)).ToList();
+
+    /// <summary>该棱镜基础词缀是否为「+75% 该棱镜上的随机词缀的效果」（诡幻）。</summary>
+    public static bool HasRandomAffixBonus(PrismDefinition? prism)
+        => prism is not null && string.Equals(prism.BaseAffixKind, "random-affix-bonus", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// 指定词汇在当前棱镜下的生效版本：诡幻（基础词缀 +75% 随机词缀效果）返回配对的诡幻高值版，
+    /// 无配对或非诡幻时返回原词缀；<paramref name="affix"/> 为 <c>null</c> 返回 <c>null</c>。
+    /// </summary>
+    public PrismAffixDefinition? EffectiveAffix(PrismDefinition? prism, PrismAffixDefinition? affix)
+    {
+        if (affix is null)
+        {
+            return null;
+        }
+
+        if (HasRandomAffixBonus(prism) && !IsPhantasmAffix(affix)
+            && _phantasmByNormalId.TryGetValue(affix.Id, out PrismAffixDefinition? phantom))
+        {
+            return phantom;
+        }
+
+        return affix;
+    }
+
+    private static bool IsPhantasmAffix(PrismAffixDefinition affix)
+        => affix.Id.StartsWith("122", StringComparison.Ordinal);
+
+    private static string PhantasmPairKey(PrismAffixDefinition affix)
+        => affix.Kind + "|" + Regex.Replace(affix.Text, @"[+\-−]?\d+(?:\.\d+)?", "N");
 
     /// <summary>从 JSON 文本构造数据库（便于测试）。</summary>
     public static PrismDatabase FromJson(string json)

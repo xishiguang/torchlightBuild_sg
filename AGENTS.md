@@ -33,11 +33,11 @@
 - **英雄特性检视约定（2026-12-28 用户确认）**：用户发出 `检视XXX英雄特性` 时，表示需要先检查该英雄特性的当前实现、完整理解其运作机制并给出一份可量化的实现方案。流程：先查 tlidb 对应英雄页 / 相关机制页 / `heroes.json` 与现有代码；把每个节点拆成可计算公式、边界条件与未决问题；能自行查证的先查证，仍无法确定的再询问用户；方案需覆盖该英雄专属的追忆复苏词缀；实现后必须补测试、更新文档并同步记录。**“最近”在本规则库中统一指 4 秒内**（`SeethingSilhouetteTraitCalculator.RecentWindowSeconds = 4.0`）。
 - **Bilibili 视频检索辅助规则（2026-12-28 用户确认，纳入英雄特性检索底层算法）**：当解读 tlidb / 编年史后仍**无法完全理解**英雄特性运作逻辑时，可访问 `bilibili.com`，用英雄简称（如 `枪2`、`狂2`、`月1`、`时空2`）为关键词、**按时间排序**搜索相关介绍视频，从结果中选择**播放量相对最高的不超过 5 个**视频，尝试解读其内容以辅助理解。该手段只是编年史的辅助：如果已经能完全理解，或只是缺少某些核心规则需要确认，仍应**直接询问用户**，不得为了凑视频而浪费算力。
 
-### 1.1 标准验证 BD 模板：`计算模板/全T2月1.json`（2026-12-29 用户确认，硬性规则）
+### 1.1 标准验证 BD 模板：`计算模板/法系纠缠（T2）.json`（2026-12-29 用户确认，硬性规则）
 
-> 用户要求：「把计算模板里的全T2月1.json 写到核心MD规则里，后续各类新功能验证和计划可用这个模板」。
+> 用户要求：「把计算模板里的法系纠缠（T2）.json 写到核心MD规则里，后续各类新功能验证和计划可用这个模板」。
 
-- **定位**：`计算模板/全T2月1.json` 是本仓库**标准基准 BD 模板**（已纳入 git 版本控制，`formatVersion: 1`，通过 `BuildDataTransfer` 导出格式）。后续各类**新功能验证、机制回归检查、未生效词条排查、改动影响面评估与开发计划制定**，默认以该模板作为基准 BD，不要只在空的默认 `BuildState` 上做验证。
+- **定位**：`计算模板/法系纠缠（T2）.json` 是本仓库**标准基准 BD 模板**（已纳入 git 版本控制，`formatVersion: 1`，通过 `BuildDataTransfer` 导出格式）。后续各类**新功能验证、机制回归检查、未生效词条排查、改动影响面评估与开发计划制定**，默认以该模板作为基准 BD，不要只在空的默认 `BuildState` 上做验证。
 - **模板内容速览**（详细数值以 JSON 文件本身为准）：
   - 英雄：神谕者·希雅「众神之伟智」（`heroId = Wisdom_of_The_Gods`，俗称月1），Lv.95，已选特性 `1100031 / 1100032 / 1100033`；含追忆与 0 号槽基础特性追忆配置。
   - 装备：9 件入库、10 个槽位穿戴齐全（全 T2 打造词缀）。
@@ -45,13 +45,13 @@
   - 天赋：4 个天赋板槽位已选好并加点。
   - 神格石板 / 契灵：已放置多块神格石板（含部分已选词缀）与 3 只契灵（Starcatcher / Dreamweaver / Iron_Lion，升阶 3）；异度棱镜为空（`prisms: []`）。
   - 配置项默认勾选状态：聚能祝福 **已勾选 5 层**、坚韧祝福已勾选 4 层、灵动祝福已勾选 4 层、**神赐已开启且本次消耗聚能 5 层**（满层聚能 → 众神之伟智 / 无暇预言相关效果默认能触发）；伤害幸运 / 特别幸运未勾选；怪物冰结已勾选、麻痹未勾选（层数 10）、护甲 27273、抗性 30%；近身作战已勾选。
-- **加载方式**（仓库根目录相对路径 `计算模板/全T2月1.json`）：
+- **加载方式**（仓库根目录相对路径 `计算模板/法系纠缠（T2）.json`）：
   - **Core 测试 / 计算脚本**（不依赖 UI）：`BuildDataTransfer.ImportJson(state, File.ReadAllText(jsonPath))`。单元测试运行目录在 `bin/...` 下，需向上定位仓库根目录或使用绝对路径；导入后按正常链路触发 `AffixStatCalculator` / `DpsCalculator` 等计算。
   - **App / ViewModel 层验证（含真实 WPF 窗口冒烟）**：`MainViewModel.ImportFromJson(File.ReadAllText(jsonPath))`（内部调用 `BuildDataTransfer.Import`，并自动 `ReloadFromState` 刷新角色 / 装备 / 技能 / 天赋 / 神格 / 契灵各 VM 与恢复计算页激活态；若单独用 `BuildDataTransfer.ImportJson` 改 `BuildState`，需自行调用对应 VM 的 `ReloadFromState`）。
 - **使用纪律**：
   - 验证或规划新功能前，先导入模板跑出**改动前基线**（核心 DPS、关键生存指标、相关属性行与词缀明细），改动后用同一模板跑改动后结果对比差异，并解释每个差异来源；涉及特定分支（如幸运、麻痹、非主技能、棱镜、不同英雄特性）时可在导入后的 `BuildState` 内存副本上调整参数再测。
   - 模板数值随公式迭代会变化，**不要把某次历史 DPS 当成永久固定常数写死断言**；写单元测试断言时优先断言相对关系、区间或显式设定配置后的值。
-  - **未经用户明确要求，不得覆盖或手改 `计算模板/全T2月1.json`**；试验用变体请另存到 `tools/.cache/` 等 gitignored 临时目录。若模板数据引用的技能 / 词缀 ID 未来失效，`BuildDataTransfer` 会跳过并记入 `BuildImportSummary.Warnings`，验证时应检查警告列表不为非预期项。
+  - **未经用户明确要求，不得覆盖或手改 `计算模板/法系纠缠（T2）.json`**；试验用变体请另存到 `tools/.cache/` 等 gitignored 临时目录。若模板数据引用的技能 / 词缀 ID 未来失效，`BuildDataTransfer` 会跳过并记入 `BuildImportSummary.Warnings`，验证时应检查警告列表不为非预期项。
 
 
 ## 3. 构建 / 运行 / 测试
@@ -74,7 +74,7 @@ dotnet run --project src/TorchlightBuild.App
 - 数值计算只写在 `Core`，界面只做绑定与展示；新增计算必须配单元测试。
 - 修改词条规则、公式、系数、种子数据 → 同步更新 `AGENTS.md` 与本文件提到的测试；`dotnet test` 通过后再提交。
 - 不得把示例 / 占位数值表述为游戏真实数值；不确定的数据要明确标注“占位 / 待校准”。
-- **新功能验证与计划默认基线模板**：使用 `计算模板/全T2月1.json`（导入方式与纪律见 **1.1 节**），先跑改动前基线再对比改动后结果。
+- **新功能验证与计划默认基线模板**：使用 `计算模板/法系纠缠（T2）.json`（导入方式与纪律见 **1.1 节**），先跑改动前基线再对比改动后结果。
 - **界面字体颜色（硬性规则）**：界面基底为黑色，任何文字都必须使用白色 / 浅色字体（`Brush.TextPrimary` = `#ECEFF6` 或 `#FFFFFF`），**禁止默认黑色字体**。尤其是「词缀选择的 roll 值」—— 下拉框选中值（`RollComboBoxStyle` 模板里的 `TextBlock`）与下拉项（`ComboBox.ItemTemplate` 里的 `TextBlock`）都必须显式写 `Foreground="#FFFFFF"`（不要依赖继承，`ContentPresenter` / 自定义 `DataTemplate` 内的 `TextBlock` 不写 `Foreground` 会落到默认黑字，在黑色基底上看不见）。新增任何控件模板 / 下拉框 / 列表项时同样遵守。
 - **中文输入法（硬性规则）**：需要中文输入的搜索框 / 文本框**禁止用 `Text="{Binding ..., UpdateSourceTrigger=PropertyChanged}"` 双向绑定做实时过滤**（WPF + 微软拼音在输入法组合期间会被绑定回写打断，表现无法输入中文或丢字）。统一做法：`TextBox` 不绑 `Text`，在 code-behind 的 `TextChanged` 里把文本推给 ViewModel（如 `CharacterView.HeroQueryBox` → `HeroQuery`），输入法组合交给 `TextBox` 原生处理，只在字符提交后触发过滤。
 
@@ -83,7 +83,7 @@ dotnet run --project src/TorchlightBuild.App
 - **装备页弹窗**：装备编辑弹窗各悬浮层（缝合传奇、高塔序列、腰带调香）绑定 `IsXxxDialogOpen` 时统一附加 `FallbackValue=Collapsed, TargetNullValue=Collapsed`，避免 `AffixEditor` 为空时默认 `Visible` 导致进入装备页即弹出调香词条弹窗。
 - **技能页快捷等级**：头部能量徽章左侧新增「全部技能 20 级 / 21 级」按钮，`SkillLoadout.SetAllLevels(level)` 统一设置全部已装配技能（主动/被动主技能 + 辅助槽），空槽位不动，各项各自夹到 `1 ~ MaxLevel`（主动 21，被动/辅助 40）。
 - **配置页**：
-  - 迅法幻身默认 5 层，从配置页移除输入框；`BuildState.ExcitementStacks` 默认 5，旧档导入缺字段时也默认 5。标准模板 `全T2月1.json` 未保存该字段，基准 DPS 随默认 5 层 × 2.6% 额外法术伤害变化。
+  - 迅法幻身默认 5 层，从配置页移除输入框；`BuildState.ExcitementStacks` 默认 5，旧档导入缺字段时也默认 5。标准模板 `法系纠缠（T2）.json` 未保存该字段，基准 DPS 随默认 5 层 × 2.6% 额外法术伤害变化。
   - 偏斜 / 强硬：层数输入框右侧显示当前最大层数上限（`DeflectionMaxCapText` / `FortitudeMaxCapText`，随词缀刷新）；允许填写超过上限的层数（偏斜 0~99、强硬 0~20），两者减伤各自封顶 90%；贡献显示在「击中减伤」行（`StatusHitReduction`），实际折算由 `CalculatorComputation` 应用到击中承伤因子。
   - 怪物被冰结 / 怪物被冰封在同一个配置框内。
   - 法术迸发「每秒迸发触发次数」仅在 `SpellBurstCalculator.Resolve(list).CapStacks > 0`（法术迸发层数不为 0）时显示。
@@ -201,7 +201,7 @@ dotnet run --project src/TorchlightBuild.App
 - **Core**：新增 `Calculation/CalculatorMenuRules.cs`（`CalculatorMenu` 21 个菜单 + `Buff`、`CalculatorMenuContext`、`CreateContext`、`IsVisible`、`VisibleMenus`），纯规则不依赖 UI。
 - **App（`CalculatorViewModel`）**：`CalculatorStatGroupViewModel` 新增 `Menu` / `SetMenu`，21 个分组构造后逐组登记菜单标识；新增 `BuildCalculationMenuContext()` 组装上下文（所选技能、计算模式、法术技能模式 `_isSpellSkill ? SpellMode : Normal`、`_statResults[DeteriorationChance].ResultValue > 0`、`_lastMultistrike.ChancePercent > 0`、`HasWarcrySkillInRows()`）；`HasWarcrySkillInRows()` 扫描主动 / 被动技能行是否装配「战吼」技能；`UpdateOutputGroupVisibility()` 按规则过滤 `_normalCalculationGroups`（保持原顺序、分组实例复用、集合未变化时不替换列表），`CalcRootSummary` 按当前可见菜单实时统计；`SelectedSkillMode` setter 新增调用 `UpdateOutputGroupVisibility()`（切换迸发 / 纠缠 / 普通立即刷新菜单）；技能选择提示文案改为「菜单按技能类型与计算/技能模式显示」。
 - **顺带修复**：增益模式 5 个基础行（`BuffChargePoints / BuffDuration / BuffCooldown / BuffLifeRegenPerSecond / BuffManaRegenPerSecond`）此前未登记到 `_linkedStatVms`，导致任意一次计算应用结果在 `LinkedCalcRowMap` 回填时抛 `KeyNotFoundException`；现已在构造函数中登记为可点击行。
-- **测试与验证**：新增 `tests/TorchlightBuild.Core.Tests/CalculatorMenuVisibilityTests.cs`（14 项：永远显示菜单、无技能直击 / 召唤模式、法术直击 / 持续 / 迸发 / 纠缠 / 普通、攻击与连续攻击、恶化、地面、召唤物 / 魔灵、战吼、菜单顺序）；全量测试通过，Debug 构建 0 警告 0 错误；离屏 WPF 冒烟（`tools/.cache/menu_smoke`）以 `计算模板/全T2月1.json` 验证 8 个场景菜单集合与根节点汇总，全部通过。
+- **测试与验证**：新增 `tests/TorchlightBuild.Core.Tests/CalculatorMenuVisibilityTests.cs`（14 项：永远显示菜单、无技能直击 / 召唤模式、法术直击 / 持续 / 迸发 / 纠缠 / 普通、攻击与连续攻击、恶化、地面、召唤物 / 魔灵、战吼、菜单顺序）；全量测试通过，Debug 构建 0 警告 0 错误；离屏 WPF 冒烟（`tools/.cache/menu_smoke`）以 `计算模板/法系纠缠（T2）.json` 验证 8 个场景菜单集合与根节点汇总，全部通过。
 
 ## 21. 2027-01-01 每次 / 每秒击中伤害逻辑调整
 
@@ -594,3 +594,16 @@ dotnet run --project src/TorchlightBuild.App
 - **诡幻版配对（`AddPrismEntries`）**：诡幻版条目（modifierId 前缀 122）与普通版按「数字掩码文本」（数值含 +/- 号与小数统一掩码为 N，`PrismPairKey`）配对——tlidb 两版 modifierId 后缀不连续，掩码文本结构一致；配对成功合并为单条目两档（「异度 / 朦胧」普通值 +「诡幻专用」×1.75），稀有附加类档位文本取去掉前缀的数值部分（`ValueLines`）；无普通版对应的诡幻版（2 条传奇机制，诡幻版无负词缀行）单独成条并打「诡幻专用」标签。
 - **条目数**：词缀库总条目 6412 → **6612**（+200：基础词缀 33 · 影响范围 7 · 天赋还获得 66 全部两档 · 传奇机制 28（14 两档 + 12 同值 + 2 诡幻专属）· 异化核心 66）。
 - **测试**：`AffixCatalogTests` 总数断言更新为 6612、追忆复苏尾部断言改为「技能库 766 条后接神格棱镜 200 条」；「基础词缀 / 核心天赋 / 小型天赋 / 中型天赋 / 巨力之神」等关键词过滤按库计数并动态计入棱镜文本交叉命中；新增 `Prism_PairsNormalAndPhantasmValues_IntoTwoTiers`（配对档位、经典样例 +6%↔10.5%、诡幻专属条目、三家族同值单档）；29 / 29 通过。
+
+## 56. 2027-01-02 计算模板改名 + 天赋页异度棱镜规则调整
+
+- **计算模板改名**：`计算模板/全T2月1.json` → `计算模板/法系纠缠（T2）.json`（`git mv`），同步更新 `AGENTS.md`、`README.md`、`docs/agents/data-libraries.md`、`docs/agents/mechanics.md`、`docs/工作档案/2026-12-30.md` 与 6 个测试文件 / 测试 csproj 中的路径引用。
+- **删除异度棱镜「朦胧」**：`ethereal_prism.json` 删除 `ethereal-prism-haze`（棱镜 25 → 24，异度棱镜 24 → 23），删除 `Assets/Prisms/ethereal-prism-haze.png`，`tools/fetch_tlidb_ethereal_prism.py` 重新抓取时跳过该物品；旧 BD JSON 引用该 id 时导入按「未找到棱镜定义」警告跳过。
+- **校准改为直接选词缀（样式对齐装备词条选择器）**：删除 `PrismCalibration`（随机 3 选 1 与水平仪刷新）；`PrismDatabase.CalibrationPool(slot)` 只暴露符合孔位条件的普通版词缀（范围 7 / 稀有 66 / 传奇 26，排除 122 前缀诡幻高值重复版）；`PrismConfigViewModel` 打开校准后列出整池并支持搜索，选中即写入。选择器改为**覆盖右侧详情区的独立视图**（`TalentView.xaml` 新增 `PrismFilterPillStyle` / `PrismAddButtonStyle`，与 `EquipmentView.xaml` 的 `EquipFilterPillStyle` / `EquipAddButtonStyle` 同色同形）：标题 `选择随机词缀（棱镜 · 孔位词缀池）` +「返回棱镜」、分类筛选胶囊（稀有：全部 / 小型天赋 / 中型天赋 / 传奇中型天赋；传奇：全部 / 额外加点 / 无视前置 / 2 传奇条件；范围不显示筛选）、深底搜索框（`#0B0E14` / `#3B4A63` / 31 高）、`匹配 N 条 · 当前 已校准 N / 3` 摘要、行卡（左词缀库与子类别徽标、中生效文本与范围规则、右「当前 / 诡幻 +75%」徽标 + 金色「选择」按钮，当前行金色描边）、居中无匹配提示（`CalibrationEmptyHint`）。
+- **切换棱镜类型不重置随机词缀**：`PrismLoadout.Select` 切换为另一件同模式棱镜时复制旧实例的 3 个词缀定义与安装位置，保留普通版词缀；只有「还原全部词缀」清空。
+- **选择棱镜增加搜索**：`PrismConfigViewModel` 新增 `PrismQuery` / `SetPrismQuery` / `HasNoPrismMatch`，按名称 / 简称 / 类别 / 基础效果 / 核心名匹配（空格分词全部命中）；`TalentView.xaml` 新增搜索框（中文输入法安全：`TextChanged` 推送，不双向绑定）。
+- **宿主节点被覆盖不可加点 + 后继取消前置**：`TalentAllocateBlock.CoveredByPrism`；`TalentBoardAllocation.CanAllocate` 对宿主直接返回该阻断，`ValidateWithPrism` 对宿主仍有加点返回不合法；`PrismBoardContext.IgnoresPrerequisite` 对「前置节点是棱镜宿主」的后继返回 `true`，`EffectLinesFor` 无论后继是否在范围内都输出「已取消前置加点要求」；`TalentBoardAllocation.RefundNode` / `TalentLoadout.RefundNode` 退还宿主已投入点数，`TalentViewModel.OnPrismConfigurationChanged` 先退点再校验重置；宿主节点加点的阻断提示为「该位置被异度棱镜覆盖，无法加点」；天赋树上宿主节点安装后改用已安装棱镜的图标覆盖（`TalentNodeViewModel.PrismHostIcon` / `ShowsPrismIcon`，隐藏原节点圆盘 / 图标 / 点数角标，图标缺失时退回「镜」标记），并保持 1.0 不透明度。
+- **逆像标记未完成**：左侧摘要卡「逆像」标题加「未完成」徽标，弹窗页签改为「逆像（未完成）」、模式标题与副标题提示未完成（橙色），`OpenMode(true)` 状态栏说明仅支持配置 / 安装 / 镜像与前置规则预览。
+- **诡幻 +75% 与「每点天赋都加」生效**：`PrismDatabase.EffectiveAffix(prism, affix)` 把普通版词缀按数字掩码文本配对解析为 122 前缀诡幻高值版（普通 +6% → 诡幻 10.5%），`HasRandomAffixBonus` 判定 `random-affix-bonus`；`BuildAffixListBuilder.BuildPrismGroups` 对稀有附加词缀按「棱镜范围内对应类型天赋的已投入总点数（不含宿主）」生成 `TierBadge = N/N 点` 的生效文本行并计入计算（0 点不计入）；属性面板 / 校准列表 / 已选词缀槽位均展示生效文本。
+- **角色默认等级 100**：`BuildState.DefaultCharacterLevel` 90 → 100（`_level` 初始值改为该常量，超范围重置值同步为 100）；同步更新等级校验注释 / ToolTip、`TalentPointsTests` 越界断言（重置为 100、天赋点 115）与文档。
+- **验证**：`dotnet build TorchlightBuild.sln` 0 警告 0 错误；全量 `dotnet test tests/TorchlightBuild.Core.Tests/TorchlightBuild.Core.Tests.csproj` **1806 项通过**（失败 0、跳过 0）；新增 / 更新 `EtherealPrismTests`（15 项，含宿主覆盖、每点天赋 8 点 ×6% = 48%、诡幻 10.5% ×8 点 = 84%、切换保留词缀）与 `HomingFrostBoltTests` 棱镜定义替换。

@@ -19,6 +19,9 @@ public enum TalentAllocateBlock
 
     /// <summary>前置节点未满足要求（中型天赋要求前置小型天赋加满；其余要求前置至少投入 1 点）。</summary>
     Prerequisite,
+
+    /// <summary>该节点被异度棱镜 / 逆像覆盖（宿主位置），不能加点。</summary>
+    CoveredByPrism,
 }
 
 /// <summary>
@@ -170,6 +173,11 @@ public sealed class TalentBoardAllocation
     {
         TalentTreeNode node = Node(nodeId);
         int index = _nodeIndex[node.Id];
+        if (prism is not null && prism.IsHostNode(node.Id))
+        {
+            return TalentAllocateBlock.CoveredByPrism;
+        }
+
         if (_points[index] >= EffectiveMaxPoints(node, prism))
         {
             return TalentAllocateBlock.Maxed;
@@ -221,6 +229,12 @@ public sealed class TalentBoardAllocation
             if (_points[i] <= 0)
             {
                 continue;
+            }
+
+            if (prism is not null && prism.IsHostNode(node.Id))
+            {
+                // 被棱镜覆盖的宿主位置不能保留任何加点。
+                return false;
             }
 
             if (_points[i] > EffectiveMaxPoints(node, prism))
@@ -366,6 +380,34 @@ public sealed class TalentBoardAllocation
 
         _coreSelection[group] = -1;
         return true;
+    }
+
+    /// <summary>
+    /// 清空指定节点的全部已投入点数（返还天赋点），用于棱镜安装到已有加点的宿主位置时退还点数。
+    /// 返回实际返还的点数；节点不存在抛 <see cref="ArgumentException"/>。
+    /// </summary>
+    public int RefundNode(string nodeId)
+    {
+        TalentTreeNode node = Node(nodeId);
+        int index = _nodeIndex[node.Id];
+        int removed = _points[index];
+        if (removed <= 0)
+        {
+            return 0;
+        }
+
+        _points[index] = 0;
+        Spent -= removed;
+        for (int i = _order.Count - 1; i >= 0; i--)
+        {
+            if (_order[i] == index)
+            {
+                _order.RemoveAt(i);
+            }
+        }
+
+        ClearCoreSelectionsAboveSpent();
+        return removed;
     }
 
     /// <summary>清空本板全部加点与核心天赋选择（保留天赋板本身）。</summary>
@@ -545,6 +587,21 @@ public sealed class TalentLoadout
             }
         }
 
+        return true;
+    }
+
+    /// <summary>
+    /// 清空指定槽位某个节点的全部点数（返还天赋点，用于棱镜覆盖宿主位置）；返回是否发生了返还。
+    /// </summary>
+    public bool RefundNode(int slotNumber, string nodeId)
+    {
+        TalentBoardAllocation? allocation = GetSlot(slotNumber);
+        if (allocation is null || allocation.RefundNode(nodeId) <= 0)
+        {
+            return false;
+        }
+
+        _history.RemoveAll(h => h.SlotNumber == slotNumber && string.Equals(h.NodeId, nodeId, StringComparison.Ordinal));
         return true;
     }
 

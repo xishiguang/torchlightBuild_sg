@@ -110,7 +110,7 @@ public class HomingFrostBoltTests
         snapshot.Talents.Slots.Add(board);
         snapshot.Prisms = [new PrismInstanceSnapshot
         {
-            DefinitionId = "ethereal-prism-haze", IsInstalled = true,
+            DefinitionId = "ethereal-prism-phantasmagoria", IsInstalled = true,
             BoardSlotNumber = 4, NodeId = "n-2-0", PrismColumn = 2, PrismRow = 0
         }];
         var state = new BuildState();

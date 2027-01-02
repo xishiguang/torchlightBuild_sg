@@ -173,7 +173,7 @@ public class RecoveryCalculatorTests
     public void StandardTemplate_ComputesThreeSurvivalRows()
     {
         string repoRoot = FindRepoRoot();
-        string templatePath = Path.Combine(repoRoot, "计算模板", "全T2月1.json");
+        string templatePath = Path.Combine(repoRoot, "计算模板", "法系纠缠（T2）.json");
         Assert.True(File.Exists(templatePath), $"模板文件应存在于仓库：{templatePath}");
 
         BuildState state = new();
@@ -205,7 +205,7 @@ public class RecoveryCalculatorTests
     [Fact]
     public void CalculatorComputation_MergesThreeRecoveryRowsIntoStatResults()
     {
-        string templatePath = Path.Combine(FindRepoRoot(), "计算模板", "全T2月1.json");
+        string templatePath = Path.Combine(FindRepoRoot(), "计算模板", "法系纠缠（T2）.json");
         BuildState state = new();
         Assert.Empty(BuildDataTransfer.ImportJson(state, File.ReadAllText(templatePath)).Warnings);
 

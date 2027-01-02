@@ -37,21 +37,21 @@ public class TalentPointsTests
         state.Level = 90;
         Assert.Equal(105, state.TalentPoints);
 
-        state.Level = 0; // 超出 1 ~ 100，重置为 90
-        Assert.Equal(90, state.Level);
-        Assert.Equal(105, state.TalentPoints);
+        state.Level = 0; // 超出 1 ~ 100，重置为默认等级 100
+        Assert.Equal(100, state.Level);
+        Assert.Equal(115, state.TalentPoints);
     }
 
     [Theory]
     [InlineData(1, 1)]
     [InlineData(45, 45)]
     [InlineData(100, 100)]
-    [InlineData(0, 90)]
-    [InlineData(-5, 90)]
-    [InlineData(101, 90)]
-    [InlineData(150, 90)]
-    [InlineData(99999, 90)]
-    public void BuildState_Level_OutOfRangeResetsToNinety(int input, int expected)
+    [InlineData(0, 100)]
+    [InlineData(-5, 100)]
+    [InlineData(101, 100)]
+    [InlineData(150, 100)]
+    [InlineData(99999, 100)]
+    public void BuildState_Level_OutOfRangeResetsToDefault(int input, int expected)
     {
         BuildState state = new() { Level = input };
         Assert.Equal(expected, state.Level);

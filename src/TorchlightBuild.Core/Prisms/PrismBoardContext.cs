@@ -168,6 +168,12 @@ public sealed class PrismBoardContext
                 lines.Add($"逆像（{instance.Definition.ShortName}）映射目标：无前置需求；映射后的天赋基础效果为 -100%");
             }
 
+            // 前置节点被棱镜覆盖时，后继节点无论是否在影响范围内都取消前置要求。
+            if (node.PrerequisiteId is { } parentId && instance.IsHostNode(parentId))
+            {
+                lines.Add("前置位置被异度棱镜覆盖，已取消前置加点要求");
+            }
+
             if (!instance.Covers(node))
             {
                 continue;
@@ -198,7 +204,7 @@ public sealed class PrismBoardContext
 
             if (instance.IsHostNode(node.Id))
             {
-                lines.Add($"该位置被异度棱镜「{instance.Definition.ShortName}」覆盖，原本效果失效");
+                lines.Add($"该位置被异度棱镜「{instance.Definition.ShortName}」覆盖，无法加点，原本效果失效");
             }
         }
 

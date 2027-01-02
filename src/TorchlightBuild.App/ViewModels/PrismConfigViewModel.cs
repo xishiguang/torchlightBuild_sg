@@ -8,15 +8,15 @@ namespace TorchlightBuild.App.ViewModels;
 
 /// <summary>
 /// 天赋页的「异度棱镜 / 逆像」配置与养成 ViewModel：
-/// 选择棱镜 / 逆像、查看基础词缀与特殊核心、在 7 × 5 天赋板上选择安装位置、
-/// 通过「校准」生成 3 个备选并选择 1 个、使用一次棱镜水平仪刷新、还原全部随机词缀。
+/// 选择棱镜 / 逆像（支持搜索）、查看基础词缀与特殊核心、在 7 × 5 天赋板上选择安装位置、
+/// 直接从符合条件的词缀库中选择 3 个随机词缀、还原全部随机词缀。
+/// 切换棱镜类型不会重置随机词缀；诡幻棱镜的 +75% 效果按生效文本展示。
 /// </summary>
 public sealed class PrismConfigViewModel : ObservableObject
 {
     private readonly BuildState _state;
     private readonly PrismDatabase _database;
     private readonly Action _onPrismChanged;
-    private readonly Random _random = new();
 
     private TalentBoard? _activeBoard;
     private int _activeBoardSlotNumber;
@@ -25,18 +25,19 @@ public sealed class PrismConfigViewModel : ObservableObject
     private bool _isInverseMode;
     private bool _isCalibrating;
     private PrismAffixSlot _calibrationSlot = PrismAffixSlot.Range;
-    private bool _calibrationRerollUsed;
+    private string _calibrationFilterKey = "all";
+    private string _prismQuery = string.Empty;
+    private string _calibrationQuery = string.Empty;
 
     private IReadOnlyList<PrismOptionViewModel> _prismOptions = Array.Empty<PrismOptionViewModel>();
     private PrismOptionViewModel? _selectedOption;
     private IReadOnlyList<PrismAffixSlotViewModel> _affixSlots = Array.Empty<PrismAffixSlotViewModel>();
     private IReadOnlyList<PrismPlacementCellViewModel> _placementCells = Array.Empty<PrismPlacementCellViewModel>();
+    private IReadOnlyList<PrismCalibrationFilterViewModel> _calibrationFilters = Array.Empty<PrismCalibrationFilterViewModel>();
     private IReadOnlyList<PrismCalibrationOptionViewModel> _calibrationOptions = Array.Empty<PrismCalibrationOptionViewModel>();
     private string _statusText = "选择一件棱镜，并在当前天赋板选择一个非核心位置进行安装。";
     private string _placementBoardText = "尚未选择天赋板";
     private string _installedStatusText = "未安装";
-    private string _calibrationTitle = string.Empty;
-    private string _calibrationSubtitle = string.Empty;
     private bool _isAffixLibraryOpen;
     private PrismLibraryCategory _selectedLibraryCategory = PrismLibraryCategory.Range;
     private IReadOnlyList<PrismLibraryCategoryViewModel> _affixLibraryCategories = Array.Empty<PrismLibraryCategoryViewModel>();
@@ -61,7 +62,6 @@ public sealed class PrismConfigViewModel : ObservableObject
         UninstallCommand = new RelayCommand(Uninstall, () => IsInstalled);
         ResetAffixesCommand = new RelayCommand(ResetAffixes, () => SelectedInstance is { AffixCount: > 0 });
         RemovePrismCommand = new RelayCommand(RemovePrism, () => SelectedInstance is not null);
-        RerollCalibrationCommand = new RelayCommand(RerollCalibration, () => IsCalibrating && CanReroll);
         CancelCalibrationCommand = new RelayCommand(CancelCalibration, () => IsCalibrating);
         OpenAffixLibraryCommand = new RelayCommand(OpenAffixLibrary);
         CloseAffixLibraryCommand = new RelayCommand(CloseAffixLibrary);
@@ -94,11 +94,50 @@ public sealed class PrismConfigViewModel : ObservableObject
 
     public bool IsEtherealMode => !IsInverseMode;
 
-    public string ModeTitle => IsInverseMode ? "逆像" : "异度棱镜";
+    public string ModeTitle => IsInverseMode ? "逆像（未完成）" : "异度棱镜";
 
     public string ModeSubtitle => IsInverseMode
-        ? "逆像与异度棱镜各最多安装 1 个；将范围内天赋镜像映射到另一侧。"
-        : "从 24 件异度棱镜中选择 1 件；每件可校准 3 个随机词缀孔位。";
+        ? "【未完成】逆像功能尚未完成：目前仅支持配置、安装位置与镜像 / 前置规则预览，映射后的实际效果尚未接入计算。逆像与异度棱镜各最多安装 1 个。"
+        : $"从 {_database.EtherealPrisms.Count} 件异度棱镜中选择 1 件；每件可校准 3 个随机词缀孔位。";
+
+    /// <summary>棱镜选择搜索关键词（名称 / 简称 / 效果 / 核心名均可匹配）；为空显示全部。</summary>
+    public string PrismQuery
+    {
+        get => _prismQuery;
+        set
+        {
+            if (SetProperty(ref _prismQuery, value ?? string.Empty))
+            {
+                RebuildOptions(SelectedInstance);
+            }
+        }
+    }
+
+    /// <summary>由界面搜索框（中文输入法安全，无双向绑定）推送棱镜搜索关键词。</summary>
+    public void SetPrismQuery(string? query) => PrismQuery = query ?? string.Empty;
+
+    /// <summary>当前模式下是否没有任何棱镜匹配搜索关键词。</summary>
+    public bool HasNoPrismMatch => PrismOptions.Count == 0;
+
+    /// <summary>校准词缀库搜索关键词；为空显示符合条件的全部词缀。</summary>
+    public string CalibrationQuery
+    {
+        get => _calibrationQuery;
+        set
+        {
+            if (SetProperty(ref _calibrationQuery, value ?? string.Empty))
+            {
+                RebuildCalibrationOptions();
+                OnPropertyChanged(nameof(CalibrationEmptyHint));
+            }
+        }
+    }
+
+    /// <summary>由界面搜索框推送校准词缀搜索关键词。</summary>
+    public void SetCalibrationQuery(string? query) => CalibrationQuery = query ?? string.Empty;
+
+    /// <summary>校准词缀库当前是否有匹配项。</summary>
+    public bool HasNoCalibrationMatch => IsCalibrating && CalibrationOptions.Count == 0;
 
     /// <summary>当前模式下的可选棱镜（逆像模式只有 1 件）。</summary>
     public IReadOnlyList<PrismOptionViewModel> PrismOptions
@@ -232,44 +271,73 @@ public sealed class PrismConfigViewModel : ObservableObject
             if (SetProperty(ref _isCalibrating, value))
             {
                 OnPropertyChanged(nameof(ShowAffixEditor));
-                OnPropertyChanged(nameof(CanReroll));
-                OnPropertyChanged(nameof(RerollButtonText));
+                OnPropertyChanged(nameof(HasNoCalibrationMatch));
+                OnPropertyChanged(nameof(CalibrationMaterialText));
+                OnPropertyChanged(nameof(CalibrationPickerTitle));
+                OnPropertyChanged(nameof(CalibrationSummaryText));
+                OnPropertyChanged(nameof(CalibrationEmptyHint));
             }
         }
     }
 
     public bool ShowAffixEditor => !IsCalibrating;
 
+    /// <summary>校准词缀选择器的分类筛选（全部 / 小型天赋 / 中型天赋 / 传奇天赋 等）；范围孔位只有「全部」时不显示筛选行。</summary>
+    public IReadOnlyList<PrismCalibrationFilterViewModel> CalibrationFilters
+    {
+        get => _calibrationFilters;
+        private set
+        {
+            if (SetProperty(ref _calibrationFilters, value))
+            {
+                OnPropertyChanged(nameof(ShowCalibrationFilters));
+            }
+        }
+    }
+
+    public bool ShowCalibrationFilters => CalibrationFilters.Count > 1;
+
+    /// <summary>词缀选择器标题（样式对齐装备词条选择：选择随机词缀（棱镜 · 孔位词缀池））。</summary>
+    public string CalibrationPickerTitle => SelectedInstance is { } instance
+        ? $"选择随机词缀（{instance.Definition.Name} · {_calibrationSlot.DisplayName()}词缀池）"
+        : "选择随机词缀";
+
     public IReadOnlyList<PrismCalibrationOptionViewModel> CalibrationOptions
     {
         get => _calibrationOptions;
-        private set => SetProperty(ref _calibrationOptions, value);
+        private set
+        {
+            if (SetProperty(ref _calibrationOptions, value))
+            {
+                OnPropertyChanged(nameof(HasNoCalibrationMatch));
+                OnPropertyChanged(nameof(CalibrationSummaryText));
+            }
+        }
     }
 
-    public string CalibrationTitle
+    /// <summary>选择器摘要（样式对齐装备词条选择：匹配 N 条 · 孔位 · 当前 …）。</summary>
+    public string CalibrationSummaryText => IsCalibrating
+        ? $"匹配 {CalibrationOptions.Count} 条 · {_calibrationSlot.DisplayName()} · 当前 {SelectedAffixSummary}"
+        : string.Empty;
+
+    /// <summary>无匹配时的提示文案（对齐装备词缀选择器）。</summary>
+    public string CalibrationEmptyHint
     {
-        get => _calibrationTitle;
-        private set => SetProperty(ref _calibrationTitle, value);
+        get
+        {
+            string label = _calibrationSlot.DisplayName();
+            return string.IsNullOrWhiteSpace(_calibrationQuery)
+                ? $"当前筛选条件下没有{label}词缀。"
+                : $"没有匹配「{_calibrationQuery}」的{label}词缀。";
+        }
     }
-
-    public string CalibrationSubtitle
-    {
-        get => _calibrationSubtitle;
-        private set => SetProperty(ref _calibrationSubtitle, value);
-    }
-
-    public bool CanReroll => IsCalibrating && !_calibrationRerollUsed;
-
-    public string RerollButtonText => _calibrationRerollUsed
-        ? "本次已使用棱镜水平仪"
-        : $"刷新备选（{_calibrationSlot.LevelerName()}）";
 
     public string CalibrationMaterialText => IsCalibrating
-        ? $"校准材料：{_calibrationSlot.GaugeName()} · 可刷新 1 次：{_calibrationSlot.LevelerName()}"
+        ? $"校准材料：{_calibrationSlot.GaugeName()} · 直接从符合条件的词缀库中选择 1 条"
         : string.Empty;
 
     public string AffixPoolSummaryText
-        => $"词缀库：范围 {_database.RangeAffixes.Count} · 稀有 {_database.RareAffixes.Count} · 传奇 {_database.LegendaryAffixes.Count} · 核心 {_database.CoreEffects.Count}";
+        => $"词缀库：范围 {_database.CalibrationPool(PrismAffixSlot.Range).Count} · 稀有 {_database.CalibrationPool(PrismAffixSlot.Rare).Count} · 传奇 {_database.CalibrationPool(PrismAffixSlot.Legendary).Count} · 核心 {_database.CoreEffects.Count}";
 
     public string RulesText => string.Join("\n", _database.Rules.Select(r => "· " + r.Text));
 
@@ -363,8 +431,6 @@ public sealed class PrismConfigViewModel : ObservableObject
 
     public RelayCommand RemovePrismCommand { get; }
 
-    public RelayCommand RerollCalibrationCommand { get; }
-
     public RelayCommand CancelCalibrationCommand { get; }
 
     public RelayCommand OpenAffixLibraryCommand { get; }
@@ -399,17 +465,26 @@ public sealed class PrismConfigViewModel : ObservableObject
         IsOpen = true;
         IsCalibrating = false;
         IsAffixLibraryOpen = false;
+        _prismQuery = string.Empty;
+        OnPropertyChanged(nameof(PrismQuery));
+        _calibrationQuery = string.Empty;
+        OnPropertyChanged(nameof(CalibrationQuery));
         if (_state.Prisms.Get(inverse) is null)
         {
             PrismDefinition definition = inverse ? _database.InverseImage : _database.EtherealPrisms[0];
             _state.Prisms.Select(inverse, definition);
             _state.NotifyPrismsChanged();
             _onPrismChanged();
-            StatusText = $"已选择：{definition.Name}。点击当前天赋板上的非核心天赋格进行安装。";
+            StatusText = $"已选择：{definition.Name}。点击当前天赋板上的天赋格进行安装。";
         }
         else
         {
             StatusText = "在左侧选择棱镜，在右侧选择安装位置或校准词缀。";
+        }
+
+        if (inverse)
+        {
+            StatusText = "逆像功能尚未完成：仅支持配置、安装与镜像 / 前置规则预览，实际映射效果尚未接入计算。";
         }
 
         RefreshAll();
@@ -434,7 +509,7 @@ public sealed class PrismConfigViewModel : ObservableObject
         }
 
         _state.Prisms.Select(IsInverseMode, option.Definition);
-        StatusText = $"已选择：{option.Definition.Name}（校准词缀已重置，安装位置保留）。";
+        StatusText = $"已选择：{option.Definition.Name}（随机词缀与安装位置保留）。";
         IsCalibrating = false;
         NotifyPrismChanged();
         RefreshAll();
@@ -505,42 +580,103 @@ public sealed class PrismConfigViewModel : ObservableObject
         }
 
         _calibrationSlot = slot;
-        _calibrationRerollUsed = false;
-        CalibrationTitle = $"校准 · {slot.Title()}";
-        CalibrationSubtitle = "每次校准生成 3 个随机备选，点击其中一个作为最终结果。";
-        RollCalibration();
+        _calibrationFilterKey = "all";
+        _calibrationQuery = string.Empty;
+        OnPropertyChanged(nameof(CalibrationQuery));
+        RebuildCalibrationFilters();
         IsCalibrating = true;
+        OnPropertyChanged(nameof(CalibrationPickerTitle));
+        RebuildCalibrationOptions();
         OnPropertyChanged(nameof(CalibrationMaterialText));
-        OnPropertyChanged(nameof(CalibrationTitle));
-        OnPropertyChanged(nameof(CalibrationSubtitle));
-        OnPropertyChanged(nameof(CanReroll));
-        OnPropertyChanged(nameof(RerollButtonText));
-        RerollCalibrationCommand.RaiseCanExecuteChanged();
+        OnPropertyChanged(nameof(CalibrationSummaryText));
+        OnPropertyChanged(nameof(CalibrationEmptyHint));
         CancelCalibrationCommand.RaiseCanExecuteChanged();
     }
 
-    private void RollCalibration()
+    /// <summary>按当前孔位重建词缀选择器的分类筛选（全部 + 该孔位词缀的子类别）。</summary>
+    private void RebuildCalibrationFilters()
     {
-        PrismAffixDefinition? current = SelectedInstance?.GetAffix(_calibrationSlot);
-        IReadOnlyList<PrismAffixDefinition> options = PrismCalibration.RollOptions(
-            _database.AffixPool(_calibrationSlot), _random, PrismCalibration.OptionCount, current?.Id);
-        CalibrationOptions = options
-            .Select(definition => new PrismCalibrationOptionViewModel(definition, SelectCalibrationOption))
-            .ToList();
+        var filters = new List<PrismCalibrationFilterViewModel>
+        {
+            new("all", "全部", _calibrationFilterKey == "all", SelectCalibrationFilter),
+        };
+        switch (_calibrationSlot)
+        {
+            case PrismAffixSlot.Rare:
+                filters.Add(new("small", "小型天赋", _calibrationFilterKey == "small", SelectCalibrationFilter));
+                filters.Add(new("medium", "中型天赋", _calibrationFilterKey == "medium", SelectCalibrationFilter));
+                filters.Add(new("legendary", "传奇中型天赋", _calibrationFilterKey == "legendary", SelectCalibrationFilter));
+                break;
+            case PrismAffixSlot.Legendary:
+                filters.Add(new("extra-points", "额外加点", _calibrationFilterKey == "extra-points", SelectCalibrationFilter));
+                filters.Add(new("ignore-prereq", "无视前置", _calibrationFilterKey == "ignore-prereq", SelectCalibrationFilter));
+                filters.Add(new("two-legendary", "2 传奇条件", _calibrationFilterKey == "two-legendary", SelectCalibrationFilter));
+                break;
+        }
+
+        CalibrationFilters = filters;
     }
 
-    private void RerollCalibration()
+    private void SelectCalibrationFilter(PrismCalibrationFilterViewModel filter)
     {
-        if (!IsCalibrating || _calibrationRerollUsed)
+        if (string.Equals(_calibrationFilterKey, filter.Key, StringComparison.Ordinal))
         {
             return;
         }
 
-        _calibrationRerollUsed = true;
-        RollCalibration();
-        OnPropertyChanged(nameof(CanReroll));
-        OnPropertyChanged(nameof(RerollButtonText));
-        RerollCalibrationCommand.RaiseCanExecuteChanged();
+        _calibrationFilterKey = filter.Key;
+        RebuildCalibrationFilters();
+        RebuildCalibrationOptions();
+        OnPropertyChanged(nameof(CalibrationEmptyHint));
+    }
+
+    /// <summary>当前孔位下词缀是否命中选中的分类筛选。</summary>
+    private bool MatchesCalibrationFilter(PrismAffixDefinition affix) => _calibrationFilterKey switch
+    {
+        "small" => affix.TargetKind == TalentNodeKind.Small,
+        "medium" => affix.TargetKind == TalentNodeKind.Medium,
+        "legendary" => affix.TargetKind == TalentNodeKind.Legendary,
+        "extra-points" => affix.ExtraPointBonuses.Count > 0,
+        "ignore-prereq" => affix.IgnorePrerequisiteKinds.Count > 0,
+        "two-legendary" => affix.RequiresTwoLegendaryInRange,
+        _ => true,
+    };
+
+    /// <summary>按当前孔位与所选棱镜类型，把符合条件的词缀库（含诡幻 +75% 生效文本）与搜索关键词刷新到列表。</summary>
+    private void RebuildCalibrationOptions()
+    {
+        if (!IsCalibrating || SelectedInstance is null)
+        {
+            CalibrationOptions = Array.Empty<PrismCalibrationOptionViewModel>();
+            return;
+        }
+
+        PrismDefinition? prism = SelectedDefinition;
+        PrismAffixDefinition? current = SelectedInstance.GetAffix(_calibrationSlot);
+        string[] tokens = _calibrationQuery.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        var options = new List<PrismCalibrationOptionViewModel>();
+        foreach (PrismAffixDefinition affix in _database.CalibrationPool(_calibrationSlot))
+        {
+            if (!MatchesCalibrationFilter(affix))
+            {
+                continue;
+            }
+
+            PrismAffixDefinition effective = _database.EffectiveAffix(prism, affix) ?? affix;
+            if (!MatchesPrismQuery(tokens, affix.Text, effective.Text, effective.KindName, effective.Shape?.Name, effective.Shape?.Rule))
+            {
+                continue;
+            }
+
+            options.Add(new PrismCalibrationOptionViewModel(
+                affix,
+                effective,
+                ReferenceEquals(current, affix) || string.Equals(current?.Id, affix.Id, StringComparison.Ordinal),
+                SelectCalibrationOption));
+        }
+
+        CalibrationOptions = options;
+        OnPropertyChanged(nameof(CalibrationEmptyHint));
     }
 
     private void SelectCalibrationOption(PrismCalibrationOptionViewModel option)
@@ -550,9 +686,17 @@ public sealed class PrismConfigViewModel : ObservableObject
             return;
         }
 
+        PrismAffixDefinition? current = SelectedInstance.GetAffix(_calibrationSlot);
+        if (string.Equals(current?.Id, option.Definition.Id, StringComparison.Ordinal))
+        {
+            IsCalibrating = false;
+            StatusText = $"{_calibrationSlot.Title()} 未改变：{option.Text}";
+            return;
+        }
+
         if (_state.Prisms.SetAffix(IsInverseMode, _calibrationSlot, option.Definition))
         {
-            StatusText = $"{_calibrationSlot.Title()} 已校准为：{option.Definition.Text.Replace('\n', ' ')}";
+            StatusText = $"{_calibrationSlot.Title()} 已校准为：{option.Text}";
             IsCalibrating = false;
             NotifyPrismChanged();
             RefreshAll();
@@ -696,11 +840,49 @@ public sealed class PrismConfigViewModel : ObservableObject
         IEnumerable<PrismDefinition> source = IsInverseMode
             ? new[] { _database.InverseImage }
             : _database.EtherealPrisms;
+        string[] tokens = _prismQuery.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
         string? selectedId = instance?.Definition.Id;
         PrismOptions = source
+            .Where(definition => MatchesPrismQuery(
+                tokens,
+                definition.Name,
+                definition.ShortName,
+                definition.KindName,
+                definition.FullBaseEffectText,
+                definition.CoreName,
+                definition.CoreEffectText))
             .Select(definition => new PrismOptionViewModel(definition, definition.Id == selectedId, SelectPrism))
             .ToList();
         SelectedOption = PrismOptions.FirstOrDefault(o => o.IsSelected);
+        OnPropertyChanged(nameof(HasNoPrismMatch));
+    }
+
+    private static bool MatchesPrismQuery(string[] tokens, params string?[] fields)
+    {
+        if (tokens.Length == 0)
+        {
+            return true;
+        }
+
+        foreach (string token in tokens)
+        {
+            bool hit = false;
+            foreach (string? field in fields)
+            {
+                if (!string.IsNullOrEmpty(field) && field.Contains(token, StringComparison.OrdinalIgnoreCase))
+                {
+                    hit = true;
+                    break;
+                }
+            }
+
+            if (!hit)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private void RebuildAffixSlots(PrismInstance? instance)
@@ -712,11 +894,13 @@ public sealed class PrismConfigViewModel : ObservableObject
         }
 
         AffixSlots = PrismAffixSlots.All
-            .Select(slot => new PrismAffixSlotViewModel(
-                slot,
-                instance.GetAffix(slot),
-                OpenCalibration,
-                ClearAffix))
+            .Select(slot =>
+            {
+                PrismAffixDefinition? affix = instance.GetAffix(slot);
+                // 诡幻棱镜：随机词缀展示按 +75% 生效后的高值版本。
+                PrismAffixDefinition? display = _database.EffectiveAffix(instance.Definition, affix);
+                return new PrismAffixSlotViewModel(slot, display, OpenCalibration, ClearAffix);
+            })
             .ToList();
     }
 
@@ -816,18 +1000,18 @@ public sealed class PrismConfigViewModel : ObservableObject
         OnPropertyChanged(nameof(ActiveBoardSlotNumber));
         OnPropertyChanged(nameof(IsCalibrating));
         OnPropertyChanged(nameof(ShowAffixEditor));
-        OnPropertyChanged(nameof(CanReroll));
-        OnPropertyChanged(nameof(RerollButtonText));
+        OnPropertyChanged(nameof(HasNoCalibrationMatch));
         OnPropertyChanged(nameof(CalibrationMaterialText));
-        OnPropertyChanged(nameof(CalibrationTitle));
-        OnPropertyChanged(nameof(CalibrationSubtitle));
+        OnPropertyChanged(nameof(CalibrationPickerTitle));
+        OnPropertyChanged(nameof(CalibrationSummaryText));
+        OnPropertyChanged(nameof(CalibrationEmptyHint));
         OnPropertyChanged(nameof(AffixPoolSummaryText));
+        OnPropertyChanged(nameof(ModeSubtitle));
         OnPropertyChanged(nameof(DataSourceText));
 
         UninstallCommand.RaiseCanExecuteChanged();
         ResetAffixesCommand.RaiseCanExecuteChanged();
         RemovePrismCommand.RaiseCanExecuteChanged();
-        RerollCalibrationCommand.RaiseCanExecuteChanged();
         CancelCalibrationCommand.RaiseCanExecuteChanged();
     }
 
@@ -920,13 +1104,13 @@ public sealed class PrismAffixSlotViewModel
 
     public string EmptyHint => Slot switch
     {
-        PrismAffixSlot.Range => "默认 1 × 1；点击校准选择 7 种范围形状",
-        PrismAffixSlot.Rare => "点击校准从 132 条稀有词缀中生成 3 个备选",
-        PrismAffixSlot.Legendary => "点击校准从 42 条传奇机制词缀中生成 3 个备选",
+        PrismAffixSlot.Range => "默认 1 × 1；点击校准直接从符合条件的范围词缀库中选择",
+        PrismAffixSlot.Rare => "点击校准，从符合条件的稀有附加词缀库中直接选择",
+        PrismAffixSlot.Legendary => "点击校准，从符合条件的传奇机制词缀库中直接选择",
         _ => "未校准",
     };
 
-    public string MaterialText => $"{Slot.GaugeName()} · 可刷新 1 次（{Slot.LevelerName()}）";
+    public string MaterialText => $"{Slot.GaugeName()} · 直接从符合条件的词缀库中选择";
 
     public string ToolTipText => Affix is null ? EmptyHint : $"{Title}\n{Affix.Text}";
 
@@ -935,26 +1119,108 @@ public sealed class PrismAffixSlotViewModel
     public RelayCommand ClearCommand { get; }
 }
 
-/// <summary>校准时的一个备选词缀。</summary>
+/// <summary>校准词缀选择器的一个分类筛选（样式对齐装备词条选择器的词缀库胶囊）。</summary>
+public sealed class PrismCalibrationFilterViewModel
+{
+    private readonly Action<PrismCalibrationFilterViewModel> _onSelect;
+
+    public PrismCalibrationFilterViewModel(
+        string key,
+        string label,
+        bool isSelected,
+        Action<PrismCalibrationFilterViewModel> onSelect)
+    {
+        Key = key ?? throw new ArgumentNullException(nameof(key));
+        Label = label ?? throw new ArgumentNullException(nameof(label));
+        IsSelected = isSelected;
+        _onSelect = onSelect ?? throw new ArgumentNullException(nameof(onSelect));
+        SelectCommand = new RelayCommand(() => _onSelect(this));
+    }
+
+    public string Key { get; }
+
+    public string Label { get; }
+
+    public bool IsSelected { get; }
+
+    public RelayCommand SelectCommand { get; }
+}
+
+/// <summary>
+/// 校准词缀库中的一个可选词缀（<see cref="Definition"/> 为写入棱镜的普通版词缀；Text / ShapeRule 为当前棱镜下的生效文本）。
+/// 行结构与装备词条选择器一致：左侧词缀库徽标 + 主文本 + 右侧「当前 / 诡幻 +75%」徽标与「选择」按钮。
+/// </summary>
 public sealed class PrismCalibrationOptionViewModel
 {
-    public PrismCalibrationOptionViewModel(PrismAffixDefinition definition, Action<PrismCalibrationOptionViewModel> onSelect)
+    public PrismCalibrationOptionViewModel(
+        PrismAffixDefinition definition,
+        PrismAffixDefinition effective,
+        bool isCurrent,
+        Action<PrismCalibrationOptionViewModel> onSelect)
     {
         Definition = definition ?? throw new ArgumentNullException(nameof(definition));
+        Effective = effective ?? definition;
+        IsCurrent = isCurrent;
         SelectCommand = new RelayCommand(() => onSelect(this));
     }
 
+    /// <summary>写入棱镜实例的词缀定义（普通版，切换棱镜类型时保持不变）。</summary>
     public PrismAffixDefinition Definition { get; }
 
-    public string KindName => Definition.KindName;
+    /// <summary>当前棱镜下的生效版本（诡幻为 +75% 高值版；其余与 Definition 相同）。</summary>
+    public PrismAffixDefinition Effective { get; }
 
-    public string Text => Definition.Text.Replace('\n', ' ');
+    public string KindName => Effective.KindName;
 
-    public string ShapeRule => Definition.Shape is null ? string.Empty : Definition.Shape.Rule;
+    /// <summary>左侧词缀库徽标文案。</summary>
+    public string LibraryName => Definition.Kind switch
+    {
+        PrismAffixKind.Range => "范围词缀",
+        PrismAffixKind.Rare => "稀有词缀",
+        PrismAffixKind.Legendary => "传奇词缀",
+        _ => Definition.KindName,
+    };
 
-    public string ToolTipText => Definition.Shape is null
-        ? Definition.Text
-        : $"{Definition.Text}\n{Definition.Shape.Rule}";
+    /// <summary>子类别徽标（稀有按作用天赋类型、传奇按机制类型、范围按矩形形状）。</summary>
+    public string CategoryTag => Definition.Kind switch
+    {
+        PrismAffixKind.Range => Definition.Shape?.Name ?? "影响范围",
+        PrismAffixKind.Rare => Definition.TargetKind is { } kind ? TalentTreeRules.KindName(kind) : "通用",
+        PrismAffixKind.Legendary => Definition.ExtraPointBonuses.Count > 0
+            ? "额外加点"
+            : Definition.IgnorePrerequisiteKinds.Count > 0
+                ? "无视前置"
+                : Definition.RequiresTwoLegendaryInRange ? "2 传奇条件" : "传奇机制",
+        _ => string.Empty,
+    };
+
+    public string Text => Effective.Text.Replace('\n', ' ');
+
+    public string ShapeRule => Effective.Shape is null ? string.Empty : Effective.Shape.Rule;
+
+    public bool HasShapeRule => !string.IsNullOrWhiteSpace(ShapeRule);
+
+    /// <summary>是否即当前已校准的词缀。</summary>
+    public bool IsCurrent { get; }
+
+    public bool IsBoosted => !ReferenceEquals(Definition, Effective);
+
+    public string SelectButtonText => "选择";
+
+    public string SelectButtonToolTip => IsCurrent
+        ? "当前已校准为该词缀；再次点击将保留原结果"
+        : IsBoosted
+            ? "选择该词缀作为最终校准结果（诡幻 +75% 生效文本）"
+            : "选择该词缀作为最终校准结果";
+
+    public string MetaText
+    {
+        get
+        {
+            string lines = string.IsNullOrEmpty(ShapeRule) ? Effective.Text : $"{Effective.Text}\n{ShapeRule}";
+            return $"{LibraryName} · {CategoryTag} · 权重 {Definition.Weight}\n{lines}";
+        }
+    }
 
     public RelayCommand SelectCommand { get; }
 }
