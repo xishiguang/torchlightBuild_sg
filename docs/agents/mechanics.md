@@ -1396,3 +1396,11 @@
 - **原因**：`EffectiveAffixExporter.AppendPactSpiritIneffective` 此前把两类并非契灵实际词条的内容补成「不生效」行：一是非当前契灵等级的外环历史档位差异行（升阶奖励表低等级数值，仅用于展示等级成长，不是当前生效词条）；二是已被命运替换的内/中环原节点（节点已被命运替换，原节点效果不存在，并非一条不生效词条）。
 - **修复**：删除 `AppendPactSpiritIneffective` 及其调用，导出工作簿不再包含来源页签为「契灵」的「不生效」行；契灵当前等级外环属性与未被命运替换的契约盘节点仍经 `BuildAffixList.BuildPactSpiritGroups` 正常导出为「生效」行，已安装命运仍由「宿命」页签单独导出（未激活双生命运仍标「不生效」）。
 - **同步**：更新 `EffectiveAffixExporter` 类注释与统计说明、计算页导出按钮 ToolTip；更新 `EffectiveAffixExportTests.ExportWorkbook_IncludesIneffectiveEntries_WithStatusAndReasonColumns` 断言契灵无「不生效」行且不包含被替换节点/非当前等级外环说明。
+
+## 97. 追忆复苏 +20% 基础属性加成的作用范围与稀有度（2027-01-02）
+
+- **规则修正**：三档基底数值表不变（稀有 30 级 +70 / 卓越 40 级 +90 / 至臻 50 级 +110）；游戏内「追忆复苏概率获得的 +20% 基础属性加成」仅作用于**带有追忆复苏词缀的那件英雄追忆**，且仅**稀有（30 级）与卓越（40 级）**可获得，**至臻（50 级）不适用**。
+- **Core**：`MemoryRules.BaseAttributeBonusRarities` / `CanHaveBaseAttributeBonus` 改为 Rare / Excellent；`MemoryState.CanHaveBaseAttributeBonus` 增加 `RevivalAffix is not null` 门禁；`SetBaseAttributeBonus20(true)` 对无复苏词缀或至臻追忆抛异常；`SetRevivalAffix(null)` 与 `SetRarity` 自动清除已开启的加成；`MemoryLoadout.SetRevivalAffix` 转移复苏词缀时随之清除原槽位加成，`RebuildBaseTraitMemory` 不再向 0 号基础特性槽复制该加成；`BuildDataTransfer.ApplyMemorySlot` 先应用复苏词缀再校验并应用 `BaseAttributeBonus20`，无复苏词缀 / 至臻存档标记忽略并写入警告。
+- **App**：`MemoryEditorViewModel.CanSelectBaseAttributeBonus` 改绑 `memory.CanHaveBaseAttributeBonus`，`BaseAttributeBonusText` 按「未装配复苏词缀 / 0 号槽 / 至臻 / 可获得的稀有·卓越」分别给出提示；角色页底部说明同步。
+- **App 基础词条候选数值**：`MemoryPickerCandidateViewModel` 新增稀有度参数，基础词条 `SampleText` 改用 `definition.TextAt(definition.TierIndexForRarity(rarity))` 与稀有度徽标（不再固定 `TextAt(0)` 显示至臻最高值 +110），固有 / 随机候选仍取最优档；选择器标题同步提示当前稀有度与等级。
+- **测试与验证**：更新 `MemoryOptionalSlotsTests` 稀有度与复苏绑定断言，新增 `BaseAttributeBonus20_OnlyFollowsRevivedHeroMemory`；全量 Release **1805 项**测试通过，App Release 编译 0 警告 0 错误，桌面单文件 exe 已更新。

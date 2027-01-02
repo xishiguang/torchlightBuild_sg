@@ -2,10 +2,11 @@ namespace TorchlightBuild.Core.Memories;
 
 /// <summary>
 /// 一个槽位上的追忆实例：种类（= 槽位）+ 稀有度 + 已选词条
-/// （1 基础词条、2 固有词条、2 随机词条）+ 两个独立可选栏（追忆复苏词缀、稀有/至臻 20% 基础属性加成）。
+/// （1 基础词条、2 固有词条、2 随机词条）+ 两个独立可选栏（追忆复苏词缀、20% 基础属性加成）。
 /// <para>两个独立可选栏<strong>不占用原本的 5 个词条位</strong>，不计入 <see cref="AllAffixes"/> 与 <see cref="HasAnyAffix"/>；
 /// 追忆复苏词缀最多 1 条且仅作用于英雄追忆，带「英雄特性限定」的仅限对应英雄/基础特性生效并使用；
-/// 20% 基础属性加成仅稀有与至臻追忆有概率获得（卓越不可选），开启后直接按 ×1.2 计入本件追忆基础（基底）词条的数值与展示。</para>
+/// +20% 基础属性加成仅作用于装配了追忆复苏词缀的那件英雄追忆（且仅限稀有 30 级 / 卓越 40 级，至臻 50 级不适用），
+/// 开启后直接按 ×1.2 计入本件追忆基础（基底）词条的数值与展示；清除或转移复苏词缀时自动清除该加成。</para>
 /// <para>
 /// 规则（见 AGENTS.md 第 8 节）：追忆等级与稀有度绑定且不可修改 —— 稀有 30 级 / 卓越 40 级 / 至臻 50 级
 /// （默认稀有 30 级）；追忆等级 30 级时该追忆提供的特性等级 +1、50 级再 +1（即稀有 / 卓越 +1、至臻 +2）；
@@ -33,7 +34,7 @@ public sealed class MemoryState
     public double BaseAndRandomValueScale { get; set; } = 1.0;
 
     /// <summary>
-    /// 稀有 / 至臻追忆「+20% 基础属性加成」对应的基底词条倍率（开启 ×1.2，否则 ×1.0）；
+    /// 装配追忆复苏词缀的稀有 / 卓越英雄追忆「+20% 基础属性加成」对应的基底词条倍率（开启 ×1.2，否则 ×1.0）；
     /// 直接作用于本件追忆的基础（基底）词条，与复苏 / 0 号槽的 <see cref="BaseAndRandomValueScale"/> 相乘叠加。
     /// </summary>
     public double BaseAttributeBonusScale
@@ -133,8 +134,15 @@ public sealed class MemoryState
     public string RevivalAffixEffectText => RevivalAffix?.EffectTextForRolls(_revivalAffixRollValues) ?? string.Empty;
 
     /// <summary>
-    /// 独立可选栏 2：稀有 / 至臻追忆有概率获得的「+20% 基础属性加成」（不占用原本 5 个词条位）。
-    /// 仅 <see cref="MemoryRules.CanHaveBaseAttributeBonus"/> 为真的稀有度可开启；
+    /// 本件追忆是否允许开启「+20% 基础属性加成」：必须装配了追忆复苏词缀（即游戏内带有追忆复苏词缀的那件英雄追忆），
+    /// 且稀有度满足 <see cref="MemoryRules.CanHaveBaseAttributeBonus"/>（稀有 / 卓越，至臻不适用）。
+    /// </summary>
+    public bool CanHaveBaseAttributeBonus
+        => RevivalAffix is not null && MemoryRules.CanHaveBaseAttributeBonus(Rarity);
+
+    /// <summary>
+    /// 独立可选栏 2：追忆复苏时有概率获得的「+20% 基础属性加成」（不占用原本 5 个词条位）。
+    /// 仅 <see cref="CanHaveBaseAttributeBonus"/> 为真时可开启；
     /// 开启后直接按 ×1.2 计入本件追忆基础（基底）词条的数值、展示文本与汇总计算（见 <see cref="BaseAttributeBonusScale"/>）。
     /// </summary>
     public bool HasBaseAttributeBonus20 { get; private set; }
@@ -173,7 +181,7 @@ public sealed class MemoryState
     /// <summary>
     /// 设置稀有度：等级随稀有度自动变为绑定等级（稀有 30 / 卓越 40 / 至臻 50），并同步基础词条档位；
     /// 固有 / 随机词条按新稀有度上限钳制（稀有最高 T2、卓越最高 T1、至臻最高 T0，超出的高档自动降到允许的最佳档并保留 roll 品质比例）；
-    /// 切换到卓越（不可获得 20% 基础属性加成）时自动清除该可选栏。
+    /// 切换到至臻（不可获得 20% 基础属性加成）时自动清除该可选栏。
     /// </summary>
     public void SetRarity(MemoryRarity rarity)
     {
@@ -195,6 +203,11 @@ public sealed class MemoryState
     {
         RevivalAffix = definition;
         _revivalAffixRollValues = definition is null ? Array.Empty<double>() : definition.NormalizeRollValues(rollValues);
+        // +20% 基础属性加成只作用于带有追忆复苏词缀的英雄追忆：失去复苏词缀（或稀有度不支持）时自动清除
+        if (!CanHaveBaseAttributeBonus)
+        {
+            HasBaseAttributeBonus20 = false;
+        }
     }
 
     /// <summary>调整当前复苏词缀第 <paramref name="rangeIndex"/> 个数值区间的 roll 值（越界忽略；钳制到该区间范围）。</summary>
@@ -209,13 +222,22 @@ public sealed class MemoryState
             _revivalAffixRollValues.Select((v, i) => i == rangeIndex ? value : v).ToArray());
     }
 
-    /// <summary>设置 / 清空「+20% 基础属性加成」可选栏（不占用原本词条位；仅稀有 / 至臻可选）。</summary>
+    /// <summary>
+    /// 设置 / 清空「+20% 基础属性加成」可选栏（不占用原本词条位）。
+    /// 仅装配了追忆复苏词缀的稀有（30 级）/ 卓越（40 级）英雄追忆可获得；至臻（50 级）与未装配复苏词缀的追忆不可开启。
+    /// </summary>
     public void SetBaseAttributeBonus20(bool enabled)
     {
+        if (enabled && RevivalAffix is null)
+        {
+            throw new InvalidOperationException(
+                $"仅装配了追忆复苏词缀的英雄追忆可获得 {MemoryRules.BaseAttributeBonusPercent}% 基础属性加成（当前追忆未装配复苏词缀）。");
+        }
+
         if (enabled && !MemoryRules.CanHaveBaseAttributeBonus(Rarity))
         {
             throw new InvalidOperationException(
-                $"{Rarity.DisplayName()}追忆不可获得 {MemoryRules.BaseAttributeBonusPercent}% 基础属性加成（仅稀有 / 至臻可选）。");
+                $"{Rarity.DisplayName()}追忆不可获得 {MemoryRules.BaseAttributeBonusPercent}% 基础属性加成（仅稀有 / 卓越可选，至臻不适用）。");
         }
 
         HasBaseAttributeBonus20 = enabled;

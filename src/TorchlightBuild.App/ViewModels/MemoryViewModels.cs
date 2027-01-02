@@ -173,7 +173,7 @@ public sealed class MemoryAffixSlotViewModel : ObservableObject
         private set => SetProperty(ref _detail, value);
     }
 
-    /// <summary>档位徽标：基础词条为「17 档」，固有 / 随机为「T1」等；未选择时为空。</summary>
+    /// <summary>档位徽标：基础词条为当前稀有度「稀有 / 卓越 / 至臻」，固有 / 随机为「T1」等；未选择时为空。</summary>
     public string Badge
     {
         get => _badge;
@@ -359,11 +359,15 @@ public sealed class MemoryPickerCandidateViewModel
         Definition = definition;
         Name = definition.Name;
         Rarity = rarity;
+        // 基础词条数值随追忆稀有度变化（稀有 / 卓越 / 至臻），候选列表按当前稀有度显示对应档位数值；
+        // 固有 / 随机词条受稀有度 T 阶上限约束，默认展示该稀有度允许的最佳档（稀有 T2 / 卓越 T1 / 至臻 T0）
         DefaultTierIndex = definition.Slot == MemoryAffixSlot.Base
-            ? 0
+            ? definition.TierIndexForRarity(rarity)
             : definition.FirstAllowedTierIndexForRarity(rarity);
         SampleText = definition.TextAt(DefaultTierIndex);
-        Badge = definition.Slot == MemoryAffixSlot.Base ? string.Empty : "T" + definition.TierAt(DefaultTierIndex).Label;
+        Badge = definition.Slot == MemoryAffixSlot.Base
+            ? rarity.DisplayName()
+            : "T" + definition.TierAt(DefaultTierIndex).Label;
         OccupiedSlotLabel = occupiedSlotLabel;
         FullText = $"{Name}：{SampleText}"
             + (definition.Slot == MemoryAffixSlot.Base
@@ -384,13 +388,13 @@ public sealed class MemoryPickerCandidateViewModel
 
     public string Name { get; }
 
-    /// <summary>当前追忆稀有度下允许的最佳档位下标（稀有 T2 / 卓越 T1 / 至臻 T0）。</summary>
+    /// <summary>当前追忆稀有度下候选默认展示的档位下标（基础词条按稀有度对应档位；固有 / 随机取允许的最佳档）。</summary>
     public int DefaultTierIndex { get; }
 
     /// <summary>当前追忆稀有度。</summary>
     public MemoryRarity Rarity { get; }
 
-    /// <summary>当前稀有度允许的最佳档位下的效果文本（选择后默认按该档上限计；单行省略显示）。</summary>
+    /// <summary>展示用效果文本：基础词条按当前稀有度对应档位显示，固有 / 随机词条取所允许的最佳档（单行省略显示）。</summary>
     public string SampleText { get; }
 
     /// <summary>悬停提示的完整文本（含多行原文，弥补单行省略）。</summary>
@@ -833,24 +837,45 @@ public sealed class MemoryEditorViewModel : ObservableObject
         ? $"{RevivalAffixName}（{RevivalAffixBadge}）\n{RevivalAffixDetail}\n\n{RevivalAffixHint}"
         : RevivalAffixHint;
 
-    /// <summary>独立可选栏 2：是否开启稀有 / 至臻追忆的「+20% 基础属性加成」。</summary>
+    /// <summary>独立可选栏 2：是否开启带有追忆复苏词缀的稀有 / 卓越英雄追忆的「+20% 基础属性加成」。</summary>
     public bool HasBaseAttributeBonus20
     {
         get => _hasBaseAttributeBonus20;
         private set => SetProperty(ref _hasBaseAttributeBonus20, value);
     }
 
-    /// <summary>独立可选栏 2 是否可选（仅稀有 / 至臻可选，卓越不可选）。</summary>
+    /// <summary>独立可选栏 2 是否可选（仅装配追忆复苏词缀的稀有 / 卓越英雄追忆可选，至臻与未装配复苏词缀不可选）。</summary>
     public bool CanSelectBaseAttributeBonus
     {
         get => _canSelectBaseAttributeBonus;
         private set => SetProperty(ref _canSelectBaseAttributeBonus, value);
     }
 
-    /// <summary>独立可选栏 2 的说明文案（明确已直接计入该追忆基底词条数值与计算）。</summary>
-    public string BaseAttributeBonusText => CanSelectBaseAttributeBonus
-        ? $"稀有 / 至臻追忆概率获得 +{MemoryRules.BaseAttributeBonusPercent}% 基础属性加成，已直接 ×{(1.0 + MemoryRules.BaseAttributeBonusPercent / 100.0):0.##} 计入本件追忆基底词条数值与计算（不占用原本词条）"
-        : "卓越追忆不可获得 +20% 基础属性加成（仅稀有 / 至臻）";
+    /// <summary>独立可选栏 2 的说明文案（明确仅作用于带有追忆复苏词缀的这件英雄追忆，并已直接计入基底词条）。</summary>
+    public string BaseAttributeBonusText
+    {
+        get
+        {
+            if (_memory is null)
+            {
+                return "仅装配追忆复苏词缀的稀有 / 卓越英雄追忆可获得 +20% 基础属性加成（至臻不适用）";
+            }
+
+            if (_kind is null)
+            {
+                return "基础特性追忆槽不是装配追忆复苏词缀的英雄追忆，不可获得 +20% 基础属性加成";
+            }
+
+            if (_memory.RevivalAffix is null)
+            {
+                return "仅装配追忆复苏词缀的那件英雄追忆可获得 +20% 基础属性加成；请先选择追忆复苏词缀";
+            }
+
+            return MemoryRules.CanHaveBaseAttributeBonus(_memory.Rarity)
+                ? $"稀有 / 卓越英雄追忆在追忆复苏时有概率获得 +{MemoryRules.BaseAttributeBonusPercent}% 基础属性加成，已直接 ×{(1.0 + MemoryRules.BaseAttributeBonusPercent / 100.0):0.##} 计入本件追忆基底词条数值与计算（不占用原本词条；仅作用于带有追忆复苏词缀的这件英雄追忆）"
+                : "至臻追忆不适用 +20% 基础属性加成（仅稀有 / 卓越可获得）";
+        }
+    }
 
     public ICommand OpenRevivalPickerCommand { get; }
 
@@ -1044,7 +1069,7 @@ public sealed class MemoryEditorViewModel : ObservableObject
                 : _loadout is not null && !CanSelectRevivalAffix && revivedElsewhere is not null
                     ? $"三个英雄追忆中仅一件可装配复苏词缀；当前已由「{revivedElsewhere.Kind.DisplayName()}」装配"
                     : "三个英雄追忆中仅一件可装配复苏词缀（最多生效一条）；英雄限定词条仅限对应英雄及基础特性生效并使用";
-        CanSelectBaseAttributeBonus = MemoryRules.CanHaveBaseAttributeBonus(memory.Rarity);
+        CanSelectBaseAttributeBonus = memory.CanHaveBaseAttributeBonus;
         HasBaseAttributeBonus20 = memory.HasBaseAttributeBonus20;
         OnPropertyChanged(nameof(BaseAttributeBonusText));
 
@@ -1135,7 +1160,10 @@ public sealed class MemoryEditorViewModel : ObservableObject
 
         _pickerSlot = slot.Slot;
         _pickerIndex = slot.Index;
-        PickerTitle = $"选择词缀 · {_definition.Name} · {slot.SlotLabel}（固有之间 / 随机之间不重复同类词缀，固有与随机可相同）";
+        string pickerHint = _pickerSlot == MemoryAffixSlot.Base
+            ? $"（按当前{_memory.Rarity.DisplayName()} · {_memory.Level} 级显示对应档位数值）"
+            : "（固有之间 / 随机之间不重复同类词缀，固有与随机可相同；按稀有度上限显示最高 T 阶）";
+        PickerTitle = $"选择词缀 · {_definition.Name} · {slot.SlotLabel}{pickerHint}";
         // 按标签过滤：只用词缀库中同时带 { 追忆, 追忆名, 词条位 } 标签的词缀；
         // 与装备页词缀选择一致，已被当前追忆同一类别（固有 / 随机）其他槽位占用的同类型词缀标记「已选于…」并禁用；
         // 固有与随机互不影响，随机词条可选与固有相同类型（同名 / 同属性键）的词缀。
