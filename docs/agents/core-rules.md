@@ -404,6 +404,7 @@
 - **装备图标**：`EquipmentBaseDefinition.IconFileName` / `LegendaryEquipmentDefinition.IconFileName` / `VoraxLimbDefinition.IconFileName` 由 `IconFileNaming.ToPngFileName(IconUrl)` 推导；`AssetImages.EquipmentBaseIcon` / `LegendaryEquipmentIcon` / `VoraxLimbIcon` / `EquipmentIcon(instance)` 从 `Assets/Equipment/Bases|Legendary|Vorax` 加载并缓存。所有图标保留原始宽高比，界面以 `Stretch="Uniform"` 等比缩放，不拉伸；全部 627 条基底、338 条传奇、10 条渴瘾肢体数据的 iconUrl 均已下载覆盖，见 `EquipmentIconMetadataTests`。
 - **界面文案收敛约定**：面向火炬之光玩家，不把编年史抓取来源、设计规则、操作教程以长段文字铺在页面上；这类内容保留在 Core、README / AGENTS 与 tooltip。只保留装备名 / 词缀 / 数值 / 品质 / 状态 / 按钮等玩家选择与识别所需信息。
 - 所有按钮 / 下拉项均为深底浅字（不出现黑底黑字）；Core 规则测试见 `EquipmentLoadoutTests`（含 3 项实例词缀槽位测试）。
+- **装备词缀不冲突（用户口径，必须遵守）**：「词条不冲突，基础 / 固有 / 前缀 / 后缀 / 序列互不影响」——`EquipmentInstance.FindAffixOccupiedSlotLabel` / `IsAffixSelectedElsewhere` / `ValidateCraftLimits` 只在**同一 `EquipmentAffixCategory` 内**做同词缀去重（如两个前缀槽、两个基础词条槽），跨类别（基础词条 / 前缀 / 后缀 / 基底固有词条 / 高塔序列词缀）永不互相禁用或标「已选于…」；仅渴瘾装备「缝合传奇」来源词缀保留专有规则（同一条传奇词缀不论 T1/T0、前缀或后缀只可选一次）。此规则只针对装备打造页，追忆页 2 固有 + 2 随机同类型互斥（第 8.3 节）是独立游戏规则，不在此列。
 
 ### 7.9 异度棱镜 / 逆像（天赋页）
 

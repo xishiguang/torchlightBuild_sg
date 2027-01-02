@@ -987,12 +987,12 @@ public sealed class EquipmentAffixPickOptionViewModel : ObservableObject
             : $"基础词条 · {Affix.BestTier.TierLabel}";
 
     public string SelectButtonToolTip => IsDuplicateBlocked
-        ? $"该词缀已在{OccupiedSlotLabel}选用，同一装备不能选择两条相同词缀；如需调整请先清空原槽位"
+        ? $"该词缀已在同类别的{OccupiedSlotLabel}选用，同一类别内不能重复选择；基础 / 固有 / 前缀 / 后缀 / 序列互不影响，如需调整请先清空原槽位"
         : !HasAllRollValuesSelected
             ? "必须为所有波动区间选定 roll 值后才能选择该词缀"
             : Affix.Category.IsCraftable()
-                ? $"按当前选定的 {SelectedTier.TierLabel} 档位加入该词缀；注意至臻 / 进阶各最多 2 条，且不可重复选同一词缀"
-                : "加入该基础词条槽位（最多 2 条，且不可与已有词缀重复）";
+                ? $"按当前选定的 {SelectedTier.TierLabel} 档位加入该词缀；注意至臻 / 进阶各最多 2 条，且同一类别内不可重复选同一词缀"
+                : "加入该基础词条槽位（最多 2 条，且基础词条内不可重复；与前缀 / 后缀互不影响）";
 
     public RelayCommand SelectCommand { get; }
 
