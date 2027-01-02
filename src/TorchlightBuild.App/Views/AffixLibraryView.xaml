@@ -105,12 +105,12 @@
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="380" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="380" />
                 </Grid.ColumnDefinitions>
 
                 <TextBlock Text="搜索" Style="{StaticResource FieldLabelStyle}" />
-                <TextBox x:Name="QueryBox" Grid.Column="1" Style="{StaticResource InputBoxStyle}" Margin="10,0,0,0"
+                <TextBox x:Name="QueryBox" Grid.Column="2" Style="{StaticResource InputBoxStyle}"
                          TextChanged="OnQueryTextChanged"
                          InputMethod.IsInputMethodEnabled="True"
                          ToolTip="按名称、来源、效果、档位、标签或 ID 搜索：空格分隔多个关键词时需同时命中（不区分大小写）" />
