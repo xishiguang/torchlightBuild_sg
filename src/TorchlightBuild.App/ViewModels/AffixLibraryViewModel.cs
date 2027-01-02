@@ -4,7 +4,7 @@ namespace TorchlightBuild.App.ViewModels;
 
 /// <summary>
 /// 「词缀库」页：展示词缀库中登记的全部词缀（追忆词缀 + 天赋词缀 + 装备词缀 + 高塔序列词缀 + 传奇装备词缀 + 追忆复苏词缀），并支持关键词搜索；不收录无来源的通用占位词条。
-/// 只读展示，不参与任何数值计算；追忆复苏词条仅作用于英雄追忆，三个英雄追忆中仅一件可装配且最多只生效一条。
+/// 词缀库页只读展示，不参与任何数值计算；追忆复苏词条装配后参与计算，仅作用于英雄追忆，三个英雄追忆中仅一件可装配且最多只生效一条。
 /// </summary>
 public sealed class AffixLibraryViewModel : ObservableObject
 {

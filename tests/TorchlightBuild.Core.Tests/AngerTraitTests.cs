@@ -323,4 +323,207 @@ public class AngerTraitTests
 
         Assert.Equal(20 + 5 + 1 + 2 + 7, SkillLevelResolver.Resolve(burst.ToSkillView(), burst.BaseLevel, list).EffectiveLevel);
     }
+
+    [Fact]
+    public void BurstSpell_Definition_MatchesHeroMultiSchemeRevivalScreenshot()
+    {
+        SpecialSkillDefinition spell = SpecialSkillDatabase.BurstSpell;
+        Assert.Equal("爆裂术", spell.Name);
+        Assert.Equal(20, spell.BaseLevel);
+        Assert.Equal(1166, spell.PanelBaseMin, 6);
+        Assert.Equal(1944, spell.PanelBaseMax, 6);
+        Assert.Equal(288, spell.DamageEffectivenessPercent, 6);
+        Assert.Equal(288, spell.EffectiveMultiplierPercent, 6);
+        Assert.True(spell.IsPanelBaseSpell);
+        Assert.True(spell.AllowsSpellBurst);
+        Assert.True(spell.TriggersOnHit);
+        Assert.Equal(new[] { "法术", "物理", "触发", "范围", "力量", "敏捷" }, spell.Tags);
+        Assert.Contains(spell.ToSkillView().Stats, s => s.Label == "伤害倍率" && s.Value == "288%");
+
+        var empty = new BuildAffixList(Array.Empty<BuildAffixGroup>(), Array.Empty<BuildAffixTab>(), 1, 0, 0);
+        BasicFlatDamageResult flat = BasicFlatDamageCalculator.Calculate(empty, spell.ToSkillView(), spell.BaseLevel, null);
+        Assert.Equal(false, flat.IsAttackSkill);
+        Assert.Equal(1555, flat.Elements.Sum(e => e.BonusAppliedReferenceValue), 6);
+
+        var group = new BuildAffixGroup("装备", "测试", "测试装备", "", "#FFFFFF", new[]
+        {
+            new BuildAffixLine("前缀 1", "T1", "测试", "+5 法术技能等级", false),
+            new BuildAffixLine("前缀 2", "T1", "测试", "+3 攻击技能等级", false),
+            new BuildAffixLine("前缀 3", "T1", "测试", "+1 全部技能等级", false),
+        });
+        var list = new BuildAffixList(new[] { group }, Array.Empty<BuildAffixTab>(), 1, 3, 0);
+        Assert.Equal(20 + 5 + 1, SkillLevelResolver.Resolve(spell.ToSkillView(), spell.BaseLevel, list).EffectiveLevel);
+    }
+
+    [Fact]
+    public void ForHero_WithHeroMultiSchemeRevival_ReplacesBurstWithBurstSpell()
+    {
+        Assert.Same(SpecialSkillDatabase.Burst, Assert.Single(SpecialSkillDatabase.ForHero(SpecialSkillDatabase.BurstHeroId)));
+        Assert.Same(SpecialSkillDatabase.BurstSpell,
+            Assert.Single(SpecialSkillDatabase.ForHero(SpecialSkillDatabase.BurstHeroId, SpecialSkillDatabase.HeroMultiSchemeRevivalId)));
+        Assert.Empty(SpecialSkillDatabase.ForHero(BuildState.DefaultHeroId, SpecialSkillDatabase.HeroMultiSchemeRevivalId));
+        Assert.Empty(SpecialSkillDatabase.ForHero(null, SpecialSkillDatabase.HeroMultiSchemeRevivalId));
+    }
+
+    [Fact]
+    public void BurstSpell_UsesSpellDamageAndSpellBurstMultiplier_WithoutCritExpectation()
+    {
+        BuildState state = NewAngerState(100, berserk: true);
+        var group = new BuildAffixGroup("装备", "测试", "测试装备", "", "#FFFFFF", new[]
+        {
+            new BuildAffixLine("前缀 1", "T1", "测试", "+100% 法术伤害", false),
+            new BuildAffixLine("前缀 2", "T1", "测试", "+200% 攻击伤害", false),
+            new BuildAffixLine("前缀 3", "T1", "测试", "法术迸发上限 +3", false),
+            new BuildAffixLine("前缀 4", "T1", "测试", "法术迸发释放的技能额外 +50% 击中伤害", false),
+        });
+        var list = new BuildAffixList(new[] { group }, Array.Empty<BuildAffixTab>(), 1, 4, 0);
+        Skill spellMain = SkillDatabase.Default.ActiveSkills.First(s => !OutputRowVisibility.IsAttackSkill(s) && s.HasTag("法术"));
+        var weapon = new AttackWeaponSnapshot("主手", new[] { "999 - 999 物理伤害", "1.0 攻击速度" }, Array.Empty<WeaponAffixText>());
+        HeroTraitSnapshot snapshot = Snapshot(state);
+        HeroTraitEffects effects = HeroTraitEffectBuilder.Build(snapshot, list);
+        IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats =
+            AffixStatCalculator.Calculate(list, state.Strength, state.Intelligence, state.Dexterity, spellMain, 20, null, weapon, effects);
+
+        var spellBurst = SpellBurstCalculator.Resolve(list, 5);
+        Assert.Equal(3, spellBurst.CapStacks);
+        Assert.Equal(50, spellBurst.ExtraDamagePercent, 6);
+        Assert.Equal(1.5, spellBurst.ExtraFactor, 6);
+
+        BurstSkillCalculationResult plain = BurstSkillCalculator.Calculate(
+            list, SpecialSkillDatabase.BurstSpell, snapshot, state.Level, spellMain, weapon, null, stats);
+        BurstSkillCalculationResult bursted = BurstSkillCalculator.Calculate(
+            list, SpecialSkillDatabase.BurstSpell, snapshot, state.Level, spellMain, weapon, null, stats, spellBurst: spellBurst);
+
+        Assert.True(plain.IsSpell);
+        Assert.Equal(1555, plain.BaseFlatDamage, 6); // 不吃武器 999 点伤
+        Assert.Equal(2.0, plain.TypeDamageMultiplier, 6); // 只吃 +100% 法术伤害，不吃 +200% 攻击伤害
+        Assert.Equal("爆裂术单次期望伤害", plain.Rows[CalcAffixStatRow.BurstDamage].Name);
+        Assert.Equal("爆裂术触发频率", plain.Rows[CalcAffixStatRow.BurstTriggerRate].Name);
+        Assert.True(plain.TriggerRate > 0); // 法术主技能也能触发
+        Assert.Equal(plain.ExpectedHit * 3 * 1.5, bursted.ExpectedHit, 6); // 迸发层数 × 专有增伤
+        Assert.True(bursted.ExpectedDps > 0);
+
+        BurstSkillCalculationResult originalBurst = BurstSkillCalculator.Calculate(
+            list, SpecialSkillDatabase.Burst, snapshot, state.Level, spellMain, weapon, null, stats);
+        Assert.False(originalBurst.IsSpell);
+        // 用户口径：爆裂 / 爆裂术频率只看冷却上限，不看击中频率与暴击率
+        Assert.Equal(1.0 / originalBurst.CooldownSeconds, originalBurst.TriggerRate, 6);
+        Assert.Equal(1.0 / plain.CooldownSeconds, plain.TriggerRate, 6);
+        Assert.Equal(plain.ExpectedHit * plain.TriggerRate, plain.ExpectedDps, 6);
+    }
+
+    [Fact]
+    public void BurstTriggersAtCooldownCap_IgnoringHitSpeedAndCrit()
+    {
+        BuildState state = NewAngerState(100, berserk: true);
+        var group = new BuildAffixGroup("装备", "测试", "测试装备", "", "#FFFFFF", new[]
+        {
+            new BuildAffixLine("前缀 1", "T1", "测试", "+500 暴击值", false),
+            new BuildAffixLine("前缀 2", "T1", "测试", "+300% 暴击伤害", false),
+            new BuildAffixLine("前缀 3", "T1", "测试", "+500% 攻击速度", false),
+        });
+        var list = new BuildAffixList(new[] { group }, Array.Empty<BuildAffixTab>(), 1, 3, 0);
+        Skill spellMain = SkillDatabase.Default.Find("Fire_Burst")!;
+        var weapon = new AttackWeaponSnapshot("主手", new[] { "100 - 100 物理伤害", "1.0 攻击速度" }, Array.Empty<WeaponAffixText>());
+        HeroTraitSnapshot snapshot = Snapshot(state);
+        HeroTraitEffects effects = HeroTraitEffectBuilder.Build(snapshot, list);
+        IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats =
+            AffixStatCalculator.Calculate(list, state.Strength, state.Intelligence, state.Dexterity, spellMain, 20, null, weapon, effects);
+
+        BurstSkillCalculationResult burst = BurstSkillCalculator.Calculate(
+            list, SpecialSkillDatabase.Burst, snapshot, state.Level, spellMain, weapon, null, stats);
+
+        Assert.True(burst.CritChancePercent > 0);
+        Assert.True(stats[CalcAffixStatRow.AttackSpeed].PercentTotal > 100);
+        Assert.Equal(1.0 / burst.CooldownSeconds, burst.TriggerRate, 6);
+        Assert.Contains("冷却上限", burst.Rows[CalcAffixStatRow.BurstTriggerRate].BaseFormulaText);
+        Assert.DoesNotContain("× 暴击期望", burst.Rows[CalcAffixStatRow.BurstDamage].BaseFormulaText);
+    }
+
+    [Fact]
+    public void Revival_ShoutingWrath_AddsExtraBurstTriggerAndReducesBurstDamage()
+    {
+        BuildState state = NewAngerState(100, berserk: true);
+        MemoryRevivalAffixDefinition revival = MemoryRevivalDatabase.Default.Find("500200200")!;
+        state.Memories.SetRevivalAffix(MemoryKind.Origin, revival, new double[] { 0 });
+        HeroTraitSnapshot snapshot = Snapshot(state);
+        MemoryRevivalEffects effects = MemoryRevivalCalculator.Evaluate(revival);
+        Assert.Equal(MemoryRevivalCoverage.FullyCalculated, effects.Coverage);
+        Assert.Equal(1.0 / 0.3, effects.Burst.ExtraTriggerRate, 6);
+        Assert.Equal(0.8, effects.Burst.DamageFactor, 6);
+
+        var list = new BuildAffixList(Array.Empty<BuildAffixGroup>(), Array.Empty<BuildAffixTab>(), 1, 0, 0);
+        Skill spellMain = SkillDatabase.Default.Find("Fire_Burst")!;
+        var weapon = new AttackWeaponSnapshot("主手", new[] { "100 - 100 物理伤害", "1.0 攻击速度" }, Array.Empty<WeaponAffixText>());
+        HeroTraitEffects traitEffects = HeroTraitEffectBuilder.Build(snapshot, list);
+        IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats =
+            AffixStatCalculator.Calculate(list, state.Strength, state.Intelligence, state.Dexterity, spellMain, 20, null, weapon, traitEffects);
+
+        BurstSkillCalculationResult withoutRevival = BurstSkillCalculator.Calculate(
+            list, SpecialSkillDatabase.Burst, snapshot, state.Level, spellMain, weapon, null, stats);
+        BurstSkillCalculationResult withRevival = BurstSkillCalculator.Calculate(
+            list, SpecialSkillDatabase.Burst, snapshot, state.Level, spellMain, weapon, null, stats,
+            revival: effects.Burst);
+
+        Assert.Equal(withoutRevival.ExpectedHit * 0.8, withRevival.ExpectedHit, 6);
+        Assert.Equal(withoutRevival.TriggerRate + 1.0 / 0.3, withRevival.TriggerRate, 6);
+        Assert.Equal(withRevival.ExpectedHit * withRevival.TriggerRate, withRevival.ExpectedDps, 6);
+        Assert.Equal(3.3333333, withRevival.RevivalExtraTriggerRate, 4);
+    }
+
+    [Fact]
+    public void CalculatorComputation_WithHeroMultiSchemeRevival_ComputesBurstSpell()
+    {
+        BuildState state = NewAngerState(100, berserk: true);
+        MemoryRevivalAffixDefinition revival = MemoryRevivalDatabase.Default.Find(SpecialSkillDatabase.HeroMultiSchemeRevivalId)!;
+        state.Memories.SetRevivalAffix(MemoryKind.Origin, revival, new double[] { 0 });
+        HeroTraitSnapshot snapshot = Snapshot(state);
+        Assert.Equal(SpecialSkillDatabase.HeroMultiSchemeRevivalId, snapshot.SelectedRevivalAffixId);
+        Assert.Same(SpecialSkillDatabase.BurstSpell,
+            Assert.Single(SpecialSkillDatabase.ForHero(snapshot.HeroId, snapshot.SelectedRevivalAffixId)));
+
+        var group = new BuildAffixGroup("装备", "测试", "测试装备", "", "#FFFFFF", new[]
+        {
+            new BuildAffixLine("前缀 1", "T1", "测试", "法术迸发上限 +2", false),
+        });
+        var list = new BuildAffixList(new[] { group }, Array.Empty<BuildAffixTab>(), 1, 1, 0);
+        Skill spellMain = SkillDatabase.Default.Find("Fire_Burst")!;
+        SpellBurstCalculator.SpellBurstResult spellBurst = SpellBurstCalculator.Resolve(list, 5);
+        var input = new CalculatorComputationInput(
+            AffixList: list,
+            Level: state.Level,
+            EnemyLevel: state.EnemyLevel,
+            Strength: state.Strength,
+            Intelligence: state.Intelligence,
+            Dexterity: state.Dexterity,
+            SelectedSkillId: SpecialSkillDatabase.BurstSpellId,
+            SelectedSkillRowIndex: -1,
+            SelectedSkill: spellMain,
+            SelectedSkillLevel: 20,
+            Weapon: null,
+            HeroTraits: snapshot,
+            SpecialSkill: SpecialSkillDatabase.BurstSpell,
+            SpellBurstTriggersPerSecond: 5);
+
+        CalculatorComputationResult result = CalculatorComputation.Compute(input);
+
+        Assert.Equal(2, spellBurst.CapStacks);
+        Assert.NotNull(result.Burst);
+        Assert.True(result.Burst!.IsSpell);
+        Assert.Equal("爆裂术", result.Burst.SkillName);
+        Assert.Equal(1555, result.Burst.BaseFlatDamage, 6);
+        Assert.True(result.Burst.TriggerRate > 0);
+        Assert.Equal(result.Burst.ExpectedHit * result.Burst.TriggerRate, result.Burst.ExpectedDps, 6);
+        BurstSkillCalculationResult withoutSpellBurst = BurstSkillCalculator.Calculate(
+            list, SpecialSkillDatabase.BurstSpell, snapshot, state.Level, spellMain, null, null, result.StatResults);
+        Assert.Equal(withoutSpellBurst.ExpectedHit * spellBurst.CapStacks, result.Burst.ExpectedHit, 6);
+        Assert.Equal("爆裂术技能等级", result.StatResults[CalcAffixStatRow.BurstSkillLevel].Name);
+        Assert.Equal("爆裂术单次期望伤害", result.StatResults[CalcAffixStatRow.BurstDamage].Name);
+        // 核心「每次 / 每秒击中伤害」应与英雄独立算法的爆裂单次 / DPS 完全一致（避免 138 vs 9396.84 口径割裂）
+        StatAffixResult hitRow = result.StatResults[CalcAffixStatRow.HitDamage];
+        Assert.Equal(result.Burst.ExpectedHit, hitRow.ResultValue, 6);
+        Assert.Equal(DpsCalculator.FormatDps(result.Burst.ExpectedHit), hitRow.ValueText);
+        Assert.Equal(DpsCalculator.FormatDps(result.Burst.ExpectedDps), hitRow.BaseValueText);
+        Assert.Contains("次/秒", hitRow.FlatTotalText);
+    }
 }

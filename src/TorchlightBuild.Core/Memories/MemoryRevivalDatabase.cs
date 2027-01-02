@@ -9,7 +9,8 @@ namespace TorchlightBuild.Core.Memories;
 /// <para>
 /// 共 83 条 = 复苏词缀 36 条 + 特殊随机词缀 47 条（其中 37 条英雄专属、10 条无英雄限定）。
 /// 这些词条<strong>只会作用于英雄追忆，最多只生效一条</strong>（<see cref="MemoryRevivalRules"/>），
-/// 不属于英雄特性可直接获得的属性，词缀库页只读展示、不参与数值计算。
+/// 不属于英雄特性可直接获得的属性；装配生效的词条由 <see cref="MemoryRevivalCalculator"/> 参与数值计算，
+/// 词缀库页仍以只读方式展示全部 83 条定义。
 /// </para>
 /// </summary>
 public sealed class MemoryRevivalDatabase

@@ -2,6 +2,7 @@
 using System.Text.RegularExpressions;
 using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Items;
+using TorchlightBuild.Core.Memories;
 using TorchlightBuild.Core.Skills;
 using TorchlightBuild.Core.Summons;
 
@@ -120,6 +121,22 @@ public static class CalculatorComputation
             input.SelectedSkillRowIndex, input.SelectedSkillIsPassive);
         BuildAffixList list = input.AffixList.HasClockwork == clock
             ? input.AffixList : input.AffixList with { HasClockwork = clock };
+        StatusConfig statusConfig = input.Statuses ?? StatusConfig.None;
+        // 追忆复苏词条（最多生效一条，英雄限定已由 HeroTraitSnapshot 校验）：
+        // 把可折算为静态数值的复苏词条作为虚拟词缀注入本轮词缀列表，使属性 / 伤害 / 持续 / 祝福 / 召唤物等
+        // 既有解析器统一结算并保留「追忆复苏 · 词条名」来源明细；爆裂与恶化等专有乘区另行带入。
+        MemoryRevivalEffects revivalEffects = MemoryRevivalCalculator.Evaluate(
+            MemoryRevivalDatabase.Default.Find(input.HeroTraits?.SelectedRevivalAffixId ?? string.Empty),
+            new MemoryRevivalContext(
+                Intelligence: input.Intelligence,
+                NearbyEnemyCount: input.NearbyEnemyCount,
+                IsMonsterFrostbitten: input.IsMonsterFrostbitten,
+                IsMonsterTrauma: statusConfig.MonsterTrauma,
+                IsLifeOrShieldAtLeastHalf: input.IsLifeOrShieldAtLeastHalf,
+                RecentCoreSkillCast: input.RecentCoreSkillCast,
+                IsSentryOrChannelSkill: input.SelectedSkill?.HasTag("哨卫") == true
+                    || input.SelectedSkill?.HasTag("引导") == true));
+        list = MemoryRevivalCalculator.Inject(list, revivalEffects);
         // 聚能祝福层数默认按有效层数上限计算（基础 4 + 全部「聚能祝福层数上限」词缀，含公正预言上限转移修正）；
         // 手动模式尊重输入的层数，最多取当前有效上限。
         BlessingCaps rawBlessingCaps = BlessingSegmentEvaluator.ComputeCaps(list);
@@ -162,7 +179,6 @@ public static class CalculatorComputation
             list, input.SelectedSkill?.TextAt(selectedSkillLevel), blessings, traitEffects);
         // 角色状态快照（原位于本方法后段）提前解析：选中技能自带条件行（第七批：专注射击「拥有战意」、
         // 「每 10 点战意值…受到战意效果影响」等）解析时需要战意勾选与「战意效果」倍率。
-        StatusConfig statusConfig = input.Statuses ?? StatusConfig.None;
         bool hotHands = CoreTalentRules.HasCoreTalent(list, "炙手可热");
         StatusConfig effectiveStatusConfig = statusConfig;
         if (hotHands) effectiveStatusConfig = effectiveStatusConfig with { CharacterSpellAggression = true };
@@ -757,7 +773,7 @@ public static class CalculatorComputation
         {
             burst = BurstSkillCalculator.Calculate(
                 list, specialSkill, input.HeroTraits, input.Level, input.SelectedSkill,
-                input.Weapon, input.OffhandWeapon, stats, luck, blessings);
+                input.Weapon, input.OffhandWeapon, stats, luck, blessings, spellBurst, revivalEffects.Burst);
             var merged = new Dictionary<CalcAffixStatRow, StatAffixResult>(combinedStats);
             foreach ((CalcAffixStatRow row, StatAffixResult value) in burst.Rows)
             {
@@ -853,6 +869,15 @@ public static class CalculatorComputation
             if (combinedStats.TryGetValue(CalcAffixStatRow.DeteriorationDamage, out StatAffixResult? detDamageRow))
             {
                 detFactor = Math.Max(0, (100 + detDamageRow.FlatTotal) / 100.0) * detDamageRow.ExtraFactor;
+            }
+            // 追忆复苏「对腐蚀伤害加成的 N% 同样作用于恶化伤害」（500101500/501/502，带上限）
+            if (revivalEffects.DeteriorationFromCorrosionPercent > 0)
+            {
+                double corrosionBonusPercent = dps.GenericIncreasePercent
+                    + (dps.Elements.FirstOrDefault(e => e.Index == BasicFlatElements.Erosion)?.ElementBonusPercent ?? 0);
+                double shared = Math.Min(revivalEffects.DeteriorationFromCorrosionCapPercent,
+                    Math.Max(0, corrosionBonusPercent) * revivalEffects.DeteriorationFromCorrosionPercent / 100.0);
+                detFactor *= 1.0 + shared / 100.0;
             }
             deteriorationDps = erosionDps * 0.6 * detChance * detFactor;
             combinedStats[CalcAffixStatRow.DeteriorationDps] = new StatAffixResult(
@@ -979,7 +1004,7 @@ public static class CalculatorComputation
 
         // 2027-01-01 计算页菜单重构：新增行（口径见 docs/计算页设计.md 第四、五节），在全部专项结果合并之后填充。
         AddMenuConfigRows(combinedStats, input, list, stats, dps, monster, multistrike, isSentrySkill, spellBurst,
-            tangle, tangleHarmony, phantoms, skillInnate);
+            tangle, tangleHarmony, phantoms, skillInnate, burst);
 
         return new CalculatorComputationResult(
             list,
@@ -1072,7 +1097,8 @@ public static class CalculatorComputation
         TangleSnapshot tangle,
         StatAffixContribution? tangleHarmony,
         PhantomSnapshot phantoms,
-        SkillInnateAffixResult skillInnate)
+        SkillInnateAffixResult skillInnate,
+        BurstSkillCalculationResult? burst = null)
     {
         // 攻击速度加成 / 额外攻击速度加成 / 攻击与法术基础暴击值（由通用行派生，属专项行）
         foreach ((CalcAffixStatRow derivedRow, StatAffixResult derivedResult) in AffixStatCalculator.BuildMenuDerivedRows(stats))
@@ -1083,18 +1109,30 @@ public static class CalculatorComputation
         // 1) 核心 · 每次击中伤害 = 基础点伤 × 全部每击适配倍率（不含每秒频率、不含恶化秒伤）；
         //    每秒击中伤害 = 每次击中伤害 × 每秒频率（速度 × 连续攻击频率倍率）；未选技能或召唤物模式显示 --。
         bool hitAvailable = dps.HasSkill && input.CalcMode != DamageCalcMode.Summon;
-        double perHit = hitAvailable ? dps.HitDamage : 0;
-        double hitDps = hitAvailable ? dps.TotalDps : 0;
-        double hitFrequency = hitAvailable ? dps.FrequencyPerSecond : 0;
+        // 选中「爆裂」/「爆裂术」特殊技能时，核心「每次 / 每秒击中伤害」与右侧英雄独立算法保持同一口径：
+        // 每次 = 爆裂单次期望伤害，每秒 = 爆裂 DPS = 单次 × 触发频率；避免核心行沿用通用直击单次伤害导致两行不匹配。
+        bool useBurst = burst is not null;
+        double perHit = useBurst ? burst!.ExpectedHit : (hitAvailable ? dps.HitDamage : 0);
+        double hitDps = useBurst ? burst!.ExpectedDps : (hitAvailable ? dps.TotalDps : 0);
+        double hitFrequency = useBurst ? burst!.TriggerRate : (hitAvailable ? dps.FrequencyPerSecond : 0);
+        string burstName = burst?.SkillName ?? "爆裂";
         target[CalcAffixStatRow.HitDamage] = MenuRow(
             CalcAffixStatRow.HitDamage, "每次击中伤害",
-            hitAvailable ? DpsCalculator.FormatDps(perHit) : "--", perHit,
-            "每秒击中伤害", hitAvailable ? DpsCalculator.FormatDps(hitDps) : "--",
-            "每秒击中伤害 = 每次击中伤害 × 每秒频率（已含暴击期望、霰弹有效命中倍率、承伤系数与连续攻击倍率；不含恶化秒伤）",
-            "每秒频率", hitAvailable ? $"{MenuFmt(hitFrequency)} 次/秒（{dps.SpeedKind} × 连续攻击频率倍率）" : "--",
-            "计算口径", "每次击中伤害 = 基础点伤 × 全部每击适配倍率",
+            hitAvailable || useBurst ? DpsCalculator.FormatDps(perHit) : "--", perHit,
+            "每秒击中伤害", hitAvailable || useBurst ? DpsCalculator.FormatDps(hitDps) : "--",
+            useBurst
+                ? $"{burstName} DPS = {burstName}单次期望伤害 × {burstName}触发频率（与英雄独立算法一致）"
+                : "每秒击中伤害 = 每次击中伤害 × 每秒频率（已含暴击期望、霰弹有效命中倍率、承伤系数与连续攻击倍率；不含恶化秒伤）",
+            "每秒频率", hitAvailable || useBurst
+                ? useBurst
+                    ? $"{MenuFmt(hitFrequency)} 次/秒（{burstName}冷却 {MenuFmt(burst!.CooldownSeconds)} 秒，暴气状态击中触发）"
+                    : $"{MenuFmt(hitFrequency)} 次/秒（{dps.SpeedKind} × 连续攻击频率倍率）"
+                : "--",
+            "计算口径", useBurst ? $"{burstName}单次期望伤害" : "每次击中伤害 = 基础点伤 × 全部每击适配倍率",
             "每次击中伤害", "行值显示单次击中平均伤害（不含每秒频率）",
-            "公式：每次击中伤害 = Σ 各元素 [ 基础点伤 ×（1 + 普通增伤% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 × 霰弹有效命中倍率 × … ]；每秒击中伤害 = 每次击中伤害 × 每秒频率；未选择技能或召唤物模式显示 --。",
+            useBurst
+                ? $"选中「{burstName}」特殊技能：每次击中伤害 = {burstName}单次期望伤害（与英雄独立算法同值）；每秒击中伤害 = {burstName}单次期望伤害 × {burstName}触发频率 = {burstName} DPS。"
+                : "公式：每次击中伤害 = Σ 各元素 [ 基础点伤 ×（1 + 普通增伤% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 × 霰弹有效命中倍率 × … ]；每秒击中伤害 = 每次击中伤害 × 每秒频率；未选择技能或召唤物模式显示 --。",
             "未选择技能或召唤物模式。", Array.Empty<StatAffixContribution>());
 
         // 2) 攻击 / 法术 · 护甲穿透 = 怪物护甲减伤穿透合计
