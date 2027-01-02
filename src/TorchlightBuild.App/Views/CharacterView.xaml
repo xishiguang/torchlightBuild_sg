@@ -586,18 +586,14 @@
         </Style>
 
         <!-- 角色等级小输入框 -->
+        <!-- 角色等级 / 怒气 / 怒影特性参数等小数字输入框：垂直内边距为 0，避免 26~28px 高度下数字被 ScrollViewer 裁剪 -->
         <Style x:Key="LevelBoxStyle" TargetType="TextBox" BasedOn="{StaticResource InputBoxStyle}">
             <Setter Property="Width" Value="48" />
-            <Setter Property="Padding" Value="4,4" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Padding" Value="4,0" />
             <Setter Property="FontSize" Value="12.5" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="TextAlignment" Value="Center" />
-        </Style>
-
-        <!-- 英雄特性参数输入框：垂直内边距为 0，避免 26px 高度下数字被 ScrollViewer 裁剪 -->
-        <Style x:Key="HeroTraitBoxStyle" TargetType="TextBox" BasedOn="{StaticResource LevelBoxStyle}">
-            <Setter Property="Height" Value="28" />
-            <Setter Property="Padding" Value="2,0" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
 
@@ -953,7 +949,7 @@
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"
                                     Visibility="{Binding IsRageHero, Converter={StaticResource BoolToVisibility}}">
                             <TextBlock Text="怒气" FontSize="11.5" Foreground="{StaticResource Brush.TextSecondary}" VerticalAlignment="Center" Margin="0,0,7,0" />
-                            <TextBox Style="{StaticResource LevelBoxStyle}" Width="52" Height="26"
+                            <TextBox Style="{StaticResource LevelBoxStyle}" Width="52"
                                      Text="{Binding Rage, UpdateSourceTrigger=PropertyChanged}"
                                      AutomationProperties.Name="怒气值输入框" VerticalAlignment="Center" />
                             <ToggleButton Style="{StaticResource BerserkToggleStyle}" Margin="8,0,0,0"
@@ -968,19 +964,19 @@
                                 Visibility="{Binding IsSeethingSilhouetteHero, Converter={StaticResource BoolToVisibility}}">
                         <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock Text="已损生命" FontSize="11.5" Foreground="{StaticResource Brush.TextSecondary}" VerticalAlignment="Center" Margin="0,0,6,0" />
-                            <TextBox Style="{StaticResource HeroTraitBoxStyle}" Width="48"
+                            <TextBox Style="{StaticResource LevelBoxStyle}" Width="48"
                                      Text="{Binding MissingLifePercent, UpdateSourceTrigger=PropertyChanged}"
                                      ToolTip="当前已损生命百分比（0 ~ 99）；用于歇斯底里按已损生命提高攻击伤害" VerticalAlignment="Center"
                                      AutomationProperties.Name="已损生命百分比输入框" />
                             <TextBlock Text="%" FontSize="11.5" Foreground="{StaticResource Brush.TextSecondary}" VerticalAlignment="Center" Margin="3,0,14,0" />
                             <TextBlock Text="暴气已持续" FontSize="11.5" Foreground="{StaticResource Brush.TextSecondary}" VerticalAlignment="Center" Margin="0,0,6,0" />
-                            <TextBox Style="{StaticResource HeroTraitBoxStyle}" Width="48"
+                            <TextBox Style="{StaticResource LevelBoxStyle}" Width="48"
                                      Text="{Binding BerserkElapsedSeconds, UpdateSourceTrigger=PropertyChanged}"
                                      ToolTip="本次暴气已持续秒数；斗气化形维持 5 秒后不再被缴械并获得 +40% 怒气获取" VerticalAlignment="Center"
                                      AutomationProperties.Name="暴气持续秒数输入框" />
                             <TextBlock Text="秒" FontSize="11.5" Foreground="{StaticResource Brush.TextSecondary}" VerticalAlignment="Center" Margin="3,0,14,0" />
                             <TextBlock Text="最近4秒获得怒气" FontSize="11.5" Foreground="{StaticResource Brush.TextSecondary}" VerticalAlignment="Center" Margin="0,0,6,0" />
-                            <TextBox Style="{StaticResource HeroTraitBoxStyle}" Width="54"
+                            <TextBox Style="{StaticResource LevelBoxStyle}" Width="54"
                                      Text="{Binding RecentRageGained, UpdateSourceTrigger=PropertyChanged}"
                                      ToolTip="最近 4 秒内获得的怒气；斗气化形每 25 点折算 1 层（最多 4~8 层），每层额外 +5% 伤害" VerticalAlignment="Center"
                                      AutomationProperties.Name="最近四秒获得怒气输入框" />

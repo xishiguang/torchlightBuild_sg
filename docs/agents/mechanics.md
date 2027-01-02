@@ -1431,3 +1431,11 @@
 - **Core**：`MemoryState.FindAffixOccupiedSlotLabel` 仅在 `slot == Inherent` 时遍历 `_inherent`、在 `slot == Random` 时遍历 `_random`；`SetInherent` / `SetRandom` 异常文案与 `BuildDataTransfer.ApplyMemoryArray` 导入注释同步；导入时仅丢弃同类别重复项。
 - **App**：`MemoryViewModels` 的候选 `OccupiedSlotLabel` / `IsDuplicateBlocked` 注释与 `OpenPicker` 标题提示更新为「同类别 2 槽不重复同类词缀；固有与随机可出现同一条」。
 - **测试**：`MemoryTests` 更新 `InherentAndRandomAffixes_CannotRepeatSameTypeWithinSameCategory` 与 `BuildDataTransfer_Import_DropsDuplicateMemoryAffixTypesWithinSameCategory`，覆盖固有与随机同名同属性键共存、同类别重复拒绝、同槽位重选与导入去重；全量 Release **1805 项**测试通过，App Release 编译 0 警告 0 错误。
+
+## 102. 连续攻击攻速口径修正（2027-01-02，覆盖第 1083 行旧口径）
+
+- **用户口径**：「连续攻击并不提供频率倍率，连续攻击只提供 20% 攻击速度提高，是普通的 inc 攻速」。
+- **新口径**：`MultistrikeCalculator.Evaluate` 的 `DamageMultiplier = 平均每轮攻击次数 × 平均计数伤害倍率`，不再乘 `(1 + 连续攻击攻速%)`；`AttackSpeedPercent`（默认 20% + 词缀 / 技能自带连续攻击攻速）由 `CalculatorComputation` 传入 `AffixStatCalculator.Calculate(multistrikeAttackSpeedPercent)`，以普通提高（`StatAffixContributionKind.Percent`）注入「每秒攻击速度」合成贡献，与「攻击速度」「攻击与施法速度」同池加算，并自动反映到「攻击速度加成」行。
+- **DPS 注入**：`multistrikeHitFactor = multistrike.DamageMultiplier`（哨卫恒为 1），`multistrikeFrequencyFactor = 1.0`；`DpsResult.FrequencyPerSecond = DpsResult.Speed`，公式提示不再出现「连续攻击频率倍率」。
+- **配套修正**：`SeethingSpiritCalculator.BuildRows` 补齐 `CalcAffixStatRow.SeethingSpiritAttackSpeed`（愠怒之灵攻速）；英雄独立算法启用时核心「基础每秒击中伤害」改名「本体基础秒伤」并注明未计入英雄特性专属倍率；`CharacterView.xaml` 的 `LevelBoxStyle` 改为 `Height=28`、`Padding=4,0`、`VerticalContentAlignment=Center` 并去掉各输入框 `Height=26` 覆盖，根治怒气 / 角色等级 / 怒影三个参数框数字裁剪；神格 / 天赋 / 词缀库矮搜索框同步归零垂直内边距。
+- **验证**：Release 编译 0 警告 0 错误，全量 **1854 项**测试通过；详见 `AGENTS.md` 第 74 节。

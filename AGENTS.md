@@ -757,7 +757,7 @@ dotnet run --project src/TorchlightBuild.App
 
 - **用户口径**：「英雄特性上的输入框遮挡了数字」「连续攻击并不提供频率倍率，连续攻击只提供 20% 攻击速度提高，是普通的 inc 攻速」「左边既不是本体伤害又不是灵体伤害，也不是总伤，这到底是啥啊？」「愠怒之灵攻速依旧没计算。」
 - **连续攻击攻速口径**：`MultistrikeCalculator.Evaluate` 的 `DamageMultiplier` 改为 `平均每轮攻击次数 × 平均计数伤害倍率`，移除 `(1 + 连续攻击攻速%)` 频率乘区；`MultistrikeResult.AttackSpeedPercent`（默认 20% + 词缀 / 技能自带连续攻击攻速）由 `CalculatorComputation` 传入 `AffixStatCalculator.Calculate(multistrikeAttackSpeedPercent)`，以普通提高（`StatAffixContributionKind.Percent`）注入「每秒攻击速度」行，与「攻击速度」「攻击与施法速度」同池加算并自动反映到「攻击速度加成」行；`CalculatorComputation` 的 `multistrikeHitFactor = multistrike.DamageMultiplier`、`multistrikeFrequencyFactor = 1.0`；UI 与公式提示同步删除「连续攻击频率倍率」表述。
-- **输入框遮挡**：`CharacterView.xaml` 新增 `HeroTraitBoxStyle`（基于 `LevelBoxStyle`，`Height=28`、`Padding=2,0`、`VerticalContentAlignment=Center`），用于「已损生命」「暴气已持续」「最近4秒获得怒气」三个输入框，避免 26px 高度下 4px 垂直内边距把数字裁掉。
+- **输入框遮挡**：`CharacterView.xaml` 的 `LevelBoxStyle` 改为 `Height=28`、`Padding=4,0`、`VerticalContentAlignment=Center`，并移除怒气 / 已损生命 / 暴气已持续 / 最近4秒获得怒气输入框上的 `Height=26` 覆盖，根治「怒气」「角色等级」及怒影三个参数输入框数字下半截被 `ScrollViewer` 裁剪；`DivinitySlatesView` / `TalentView` / `AffixLibraryView` 矮搜索框同步将垂直内边距归零。
 - **核心本体秒伤口径**：英雄独立算法启用时，核心原「基础每秒击中伤害」改名为「本体基础秒伤」，Tooltip 明确是未计入英雄特性专属倍率的本体基础 DPS（怒影右栏「怒影·玩家秒伤 = 本体基础秒伤 × 盛怒玩家增伤」「愠怒之灵秒伤 = 本体基础秒伤 × 灵体来源增伤 × 攻速系数 × 覆盖率」）。
 - **愠怒之灵攻速行**：`SeethingSpiritCalculator.BuildRows` 补齐 `CalcAffixStatRow.SeethingSpiritAttackSpeed`（此前该行只在 `_seethingStats` 声明、从未填充，导致显示 `--`），使用已计算的 `SpiritAttackSpeed` 与 `speedContribs`，技能不可由灵体使用时显示 `--`。
 - **测试与验证**：`MultistrikeTests` 更新综合倍率断言并新增 `ContinuousAttackSpeed_IsInjectedAsNormalIncAttackSpeed_NotFrequencyMultiplier`；`SeethingSilhouetteTraitTests` 追加灵体攻速行断言；Release 编译 0 警告 0 错误，全量 **1854 项**测试通过。
