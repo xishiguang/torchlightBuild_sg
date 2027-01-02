@@ -1,0 +1,49 @@
+using TorchlightBuild.Core.Calculation;
+using TorchlightBuild.Core.Items;
+using Xunit;
+
+namespace TorchlightBuild.Core.Tests;
+
+/// <summary>「额外 -N% 生命/护盾返还间隔」多条叠乘与明细贡献分类测试（用户口径 2027-01-02）。</summary>
+public class RecoveryRegainIntervalTests
+{
+    [Fact]
+    public void Extra_RegainInterval_Modifiers_Multiply_And_AreMarkedExtra()
+    {
+        var group = new BuildAffixGroup("天赋", "天赋板 3 · 德鲁伊", "德鲁伊", "", "#C478F2", new[]
+        {
+            new BuildAffixLine("传奇中型天赋", "1/1 点", "额外 -16% 返还间隔", "额外 -16% 返还间隔", false),
+            new BuildAffixLine("核心天赋", "24 门槛", "额外 -50% 返还间隔", "额外 -50% 返还间隔", false),
+            new BuildAffixLine("基础", "", "30% 生命返还", "30% 生命返还", false),
+        });
+        var list = new BuildAffixList(new[] { group }, Array.Empty<BuildAffixTab>(), 1, 1, 0);
+
+        RecoveryCalculationResult result = RecoveryCalculator.Calculate(list, 2099.31, 0, 0);
+        StatAffixResult life = result.LifeRegenPerSecond;
+
+        // 0.5 × (1 − 16%) × (1 − 50%) = 0.21 秒（不是 0.5 × (1 − 66%) = 0.17 秒）
+        Assert.Equal(0.21, result.LifeRegainIntervalSeconds, 6);
+        Assert.Contains("间隔 0.21 秒", life.PercentSubText);
+        Assert.Equal(0.21, ExtractDouble(life.PercentSubText), 6);
+        double expectedRegainPerSecond = 0.30 * 2099.31 * 0.80 / 0.21;
+        Assert.Equal(expectedRegainPerSecond, life.ResultValue, 2);
+
+        var intervalContribs = life.Contributions.Where(c => c.CustomLabel == "生命返还间隔").ToList();
+        Assert.Equal(2, intervalContribs.Count);
+        Assert.All(intervalContribs, c => Assert.Equal(StatAffixContributionKind.Extra, c.Kind));
+
+        // 等效叠乘百分比 = (0.84 × 0.5 − 1) × 100% = −58%，而非百分点加算 −66%
+        double factor = intervalContribs.Aggregate(1.0, (acc, c) => acc * (1.0 + c.TotalValue / 100.0));
+        Assert.Equal(0.42, factor, 6);
+        Assert.Equal(-58.0, (factor - 1.0) * 100.0, 6);
+        Assert.Contains("叠乘", life.FormulaHint);
+    }
+
+    private static double ExtractDouble(string text)
+    {
+        var match = System.Text.RegularExpressions.Regex.Match(text, @"间隔\s*([\d.]+)\s*秒");
+        return match.Success && double.TryParse(match.Groups[1].Value,
+            System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double v)
+            ? v : 0;
+    }
+}

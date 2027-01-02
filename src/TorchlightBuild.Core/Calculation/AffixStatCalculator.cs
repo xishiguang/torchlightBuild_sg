@@ -707,7 +707,8 @@ public static class AffixStatCalculator
         bool isShieldNotFull = false,
         SkillInnateAffixResult? skillInnate = null,
         double comboPointTotal = 0,
-        IReadOnlyDictionary<CalcAffixStatRow, IReadOnlyList<StatAffixContribution>>? supportRowContributions = null)
+        IReadOnlyDictionary<CalcAffixStatRow, IReadOnlyList<StatAffixContribution>>? supportRowContributions = null,
+        AttackWeaponSnapshot? offhandWeapon = null)
     {
         ArgumentNullException.ThrowIfNull(affixList);
 
@@ -1006,7 +1007,7 @@ public static class AffixStatCalculator
                 row, segments, strength, intelligence, dexterity,
                 selectedSkill, selectedSkillLevel, doubleChanceContribs, doubleRawSum, additional, weapon, quadConversion, critLucky,
                 supportProjectileCountBonus, supportProjectileContributions, tangle, tangleDeepenSources, tangleHarmony, scopedDefense, affixList, finalDexterityForConversion,
-                statuses, hasCurseSource, taggedCooldownContribs, comboPointTotal, traitEffects, supportDamage);
+                statuses, hasCurseSource, taggedCooldownContribs, comboPointTotal, traitEffects, supportDamage, offhandWeapon);
             if (blessingRows.Contains(row))
             {
                 computed = computed with
@@ -1732,7 +1733,8 @@ public static class AffixStatCalculator
         IReadOnlyList<StatAffixContribution>? taggedCooldown = null,
         double comboPointTotal = 0,
         HeroTraitEffects? traitEffects = null,
-        SupportDamageResult? supportDamage = null)
+        SupportDamageResult? supportDamage = null,
+        AttackWeaponSnapshot? offhandWeapon = null)
     {
         return row switch
         {
@@ -1834,7 +1836,7 @@ public static class AffixStatCalculator
 
             CalcAffixStatRow.SpellCritChance => CalcSpellCritChance(segments, critLucky, additional, selectedSkill),
             CalcAffixStatRow.SpellCritDamage => CalcSpellCritDamage(segments, selectedSkill, additional),
-            CalcAffixStatRow.AttackSpeed => CalcAttackSpeedRow(segments, weapon, additional, selectedSkill),
+            CalcAffixStatRow.AttackSpeed => CalcAttackSpeedRow(segments, weapon, additional, selectedSkill, affixList, offhandWeapon),
             CalcAffixStatRow.AttackCritChance => CalcAttackCritChance(segments, weapon, critLucky, additional, selectedSkill),
             CalcAffixStatRow.AttackCritDamage => CalcAttackCritDamage(segments, selectedSkill, additional),
 
@@ -3429,7 +3431,8 @@ public static class AffixStatCalculator
     /// 未装备武器时基础攻击速度按 0 计。
     /// </summary>
     private static StatAffixResult CalcAttackSpeedRow(
-        SegmentItem[] segments, AttackWeaponSnapshot? weapon, IReadOnlyList<StatAffixContribution>? additional, Skill? selectedSkill = null)
+        SegmentItem[] segments, AttackWeaponSnapshot? weapon, IReadOnlyList<StatAffixContribution>? additional,
+        Skill? selectedSkill = null, BuildAffixList? affixList = null, AttackWeaponSnapshot? offhandWeapon = null)
     {
         double inherentSpeed = 0;
         string weaponName = weapon?.WeaponName ?? string.Empty;
@@ -3540,7 +3543,34 @@ public static class AffixStatCalculator
         }
 
         AccumulateKinds(globalContribs, out _, out double pct, out double extraFactor, out _);
-        double baseSpeed = Math.Max(0.0, inherentSpeed) * Math.Max(0.0, 1.0 + localPct / 100.0) * localExtraFactor;
+        double mainOwnBase = Math.Max(0.0, inherentSpeed) * Math.Max(0.0, 1.0 + localPct / 100.0) * localExtraFactor;
+        double baseSpeed = mainOwnBase;
+        bool alternatingDualWield = offhandWeapon is not null
+            && DualWieldAttackRules.IsAlternatingDualWield(affixList ?? BuildAffixList.Empty, weapon, offhandWeapon);
+        double offhandOwnBase = 0;
+        string baseText;
+        string formulaHint;
+        if (alternatingDualWield)
+        {
+            // 双持主副手轮流攻击：一轮 = 主手 1 次 + 副手 1 次，轮耗时 = 1/主手自身基础攻速 + 1/副手自身基础攻速，
+            // 总频率 = 2ab/(a+b)（调和平均 × 2）。局部「该装备攻击速度」已并入各自自身基础攻速，避免重复放大。
+            offhandOwnBase = ComputeOwnWeaponAttackSpeed(segments, offhandWeapon!, localContribs);
+            baseSpeed = DualWieldAttackRules.AlternatingBaseSpeed(mainOwnBase, offhandOwnBase);
+            baseText = $"双持轮流：主手 {weaponName} {Num(mainOwnBase)} 次/秒 + 副手 {offhandWeapon!.WeaponName} {Num(offhandOwnBase)} 次/秒"
+                + $" → 2ab/(a+b) = {Num(baseSpeed)} 次/秒";
+            formulaHint = "公式：每秒攻击速度 = 双持轮流基础攻击速度（2ab/(a+b)）×（1 + 普通提高% ÷ 100）× Π（1 + 额外攻击速度% ÷ 100）；"
+                + DualWieldAttackRules.AlternatingFormulaNote
+                + " 未装备武器时基础攻击速度为 0。";
+        }
+        else
+        {
+            baseText = weapon is null
+                ? "未装备武器（基础攻击速度按 0 计；可在装备页装备武器1 或武器2）"
+                : $"武器：{weaponName} 固有「攻击速度」{Num(inherentSpeed)} 次/秒"
+                    + (Math.Abs(localPct) > 1e-9 ? $" × 该装备攻击速度 {Signed(localPct)}% → {Num(baseSpeed)} 次/秒" : string.Empty);
+            formulaHint = "公式：每秒攻击速度 = 武器基础攻击速度（武器1 固有「N 攻击速度」，为空取武器2）×（1 + 该装备攻击速度% ÷ 100）×（1 + 攻击速度提高% ÷ 100）× Π（1 + 额外攻击速度% ÷ 100）。计入「攻击速度」「攻击与施法速度 / 攻击和施法速度」词缀（含条件触发词缀，天赋按投入点数放大；武器局部的「该装备攻击速度」只作用于所选武器；未装备武器时基础攻击速度为 0）。";
+        }
+
         double result = baseSpeed * (1 + pct / 100.0) * extraFactor;
         if (double.IsNaN(result) || result < 0) result = 0;
         string text = Num(result) + " 次/秒";
@@ -3551,16 +3581,51 @@ public static class AffixStatCalculator
 
         return new StatAffixResult(
             CalcAffixStatRow.AttackSpeed, "每秒攻击速度", text, result, 0, pct, extraFactor,
-            "武器基础攻击速度", Num(inherentSpeed),
-            weapon is null
-                ? "未装备武器（基础攻击速度按 0 计；可在装备页装备武器1 或武器2）"
-                : $"武器：{weaponName} 固有「攻击速度」{Num(inherentSpeed)} 次/秒" + (Math.Abs(localPct) > 1e-9 ? $" × 该装备攻击速度 {Signed(localPct)}% → {Num(baseSpeed)} 次/秒" : string.Empty),
-            "该装备攻击速度", "武器局部「该装备攻击速度」% 提高武器基础攻速", Signed(localPct) + "%",
+            "武器基础攻击速度", Num(alternatingDualWield ? baseSpeed : inherentSpeed),
+            baseText,
+            "该装备攻击速度", "武器局部「该装备攻击速度」% 提高武器基础攻速", alternatingDualWield ? "并入轮流基础攻速" : Signed(localPct) + "%",
             "普通提高合计", "「攻击速度」「攻击与施法速度 / 攻击和施法速度」非额外词缀相加", Signed(pct) + "%",
             "每秒攻击速度", "基础攻击速度 ×（1 + 普通提高%）× 额外乘区",
-            "公式：每秒攻击速度 = 武器基础攻击速度（武器1 固有「N 攻击速度」，为空取武器2）×（1 + 该装备攻击速度% ÷ 100）×（1 + 攻击速度提高% ÷ 100）× Π（1 + 额外攻击速度% ÷ 100）。计入「攻击速度」「攻击与施法速度 / 攻击和施法速度」词缀（含条件触发词缀，天赋按投入点数放大；武器局部的「该装备攻击速度」只作用于所选武器；未装备武器时基础攻击速度为 0）。",
+            formulaHint,
             "当前词缀列表中暂无影响攻击速度的词缀（如「+15% 攻击速度」「+(10-12)% 攻击与施法速度」）。",
             contributions);
+    }
+
+    /// <summary>
+    /// 副手武器自身基础攻速 = 固有「N 攻击速度」×（1 + 副手局部「该装备攻击速度」% ÷ 100）× 副手局部额外乘区；
+    /// 供双持主副手轮流攻击调和平均使用，副手局部攻速贡献同步写入明细。
+    /// </summary>
+    private static double ComputeOwnWeaponAttackSpeed(
+        SegmentItem[] segments, AttackWeaponSnapshot offhand, List<StatAffixContribution> localContribs)
+    {
+        double inherent = DualWieldAttackRules.InherentAttackSpeed(offhand);
+        double localPct = 0;
+        double localExtra = 1.0;
+        string offhandName = offhand.WeaponName;
+        foreach (SegmentItem item in segments)
+        {
+            if (!item.Segment.Contains("该装备攻击速度", StringComparison.Ordinal)) continue;
+            foreach (Match m in AttackSpeedPercentRegex.Matches(item.Segment))
+            {
+                if (m.Groups["label"].Value != "该装备攻击速度") continue;
+                if (!TryGetSignedValue(item.Segment, m, out double value) || value == 0) continue;
+                if (!IsSelectedWeaponGroup(item, offhandName)) continue;
+                bool isExtra = IsExtraMatch(item.Segment, m);
+                if (isExtra)
+                {
+                    localExtra *= Math.Max(0.0, 1.0 + value * item.StackScale * item.Mult / 100.0);
+                }
+                else
+                {
+                    localPct += value * item.StackScale * item.Mult;
+                }
+
+                localContribs.Add(CreateContribution(item, isExtra ? StatAffixContributionKind.Extra : StatAffixContributionKind.Percent, value)
+                    with { CustomLabel = "副手 · 该装备攻击速度" });
+            }
+        }
+
+        return Math.Max(0.0, inherent) * Math.Max(0.0, 1.0 + localPct / 100.0) * localExtra;
     }
 
     private static bool HasSentryReleaseFrequencyText(string s) => s.Contains("哨卫技能释放频率", StringComparison.Ordinal);

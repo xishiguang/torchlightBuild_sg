@@ -11,7 +11,10 @@ public sealed record WeaponAffixText(string Slot, string Text);
 public sealed record AttackWeaponSnapshot(
     string WeaponName,
     IReadOnlyList<string> InherentTexts,
-    IReadOnlyList<WeaponAffixText> LocalLines)
+    IReadOnlyList<WeaponAffixText> LocalLines,
+    // WeaponType：装备类型中文名（如「单手剑」「双手斧」「弓」），供技能武器要求 Skill.WeaponRestriction 匹配。
+    string WeaponType = "",
+    EquipmentCategory Category = EquipmentCategory.OneHand)
 {
     /// <summary>
     /// 同时捕获主手 / 副手武器（双持时用于爆裂的两把武器平均值；只有一把武器时副手为 null）。
@@ -79,6 +82,7 @@ public sealed record AttackWeaponSnapshot(
             }
         }
 
-        return new AttackWeaponSnapshot(weapon.DisplayName, inherent, local);
+        return new AttackWeaponSnapshot(
+            weapon.DisplayName, inherent, local, weapon.Definition.Name, weapon.Definition.Category);
     }
 }

@@ -140,6 +140,8 @@ public static class DpsCalculator
         + "基础点伤 = 各元素基础点伤（已含技能面板伤害倍率、武器 / 面板基础点伤 + 附加点伤与一次输出伤害转化；元素专项普通增伤与通用、技能及辅助普通增伤加算）。"
         + "每秒频率 = 速度（攻击速度 / 施法速度 / 迸发频率）× 连续攻击频率倍率（平均每轮攻击次数 ×（1 + 连续攻击攻速%））；连续攻击伤害递增属每击倍率，计入每次击中伤害。"
         + "速度：攻击技能 = 每秒攻击速度（武器基础攻击速度 × 攻击速度提高% × 额外乘区）；法术技能 = 每秒施法速度（技能面板施法速度 × 施法速度提高% × 额外乘区）。"
+        + " " + DualWieldAttackRules.AlternatingFormulaNote
+        + " 武器要求：所选技能带「限定…」武器要求时，当前武器须符合（双持需两把都符合）；不符合时技能仍可触发，但没有可用的伤害触发机制，伤害归零。"
         + "普通增伤% = 元素及转化加成 + 辅助普通增伤 + 通用「伤害」普通% + 对应技能类型（攻击伤害 / 法术伤害）普通增伤合计；额外乘区 = 按技能类型与元素筛选后的「额外 …伤害」词缀（通用 + 对应技能类型 + 对应元素 + 标签类）× 双倍几率独立乘区（上限 100%）。"
         + "承伤系数：物理 = max(0, 1 − 穿透后物理护甲减伤% ÷ 100)；火 / 冰 / 电 / 腐 = max(0, (1 − 穿透后非物理护甲减伤% ÷ 100) × (1 − 穿透后该系抗性% ÷ 100))。"
         + "暴击期望 = 1 + 暴击率 ×（暴击伤害% ÷ 100 − 1）；攻击技能取攻击暴击率 / 攻击暴击伤害，法术技能取法术暴击率 / 法术暴击伤害。";
@@ -156,6 +158,21 @@ public static class DpsCalculator
             skillName: skill.Name,
             formulaHint: FormulaBase + " " + hint,
             emptyHint: "位移技能不计算每秒伤害（DPS）。");
+    }
+
+    /// <summary>
+    /// 当前武器不符合所选技能的 <see cref="Skill.WeaponRestriction"/> 时的零伤害占位结果：
+    /// 技能仍可触发（不从可选列表移除），但当前没有可用的伤害触发机制，因此每次击中伤害 / 每秒击中伤害 / 秒伤全部归零。
+    /// </summary>
+    public static DpsResult NoDpsForWeaponRestriction(Skill skill, string reason)
+    {
+        ArgumentNullException.ThrowIfNull(skill);
+        string hint = reason + " 技能仍可触发，但当前没有可用的伤害触发机制，伤害归零。";
+        return CreateEmptyResult(
+            isAttackSkill: OutputRowVisibility.IsAttackSkill(skill),
+            skillName: skill.Name,
+            formulaHint: FormulaBase + " " + hint,
+            emptyHint: hint);
     }
 
     private static DpsResult CreateEmptyResult(bool? isAttackSkill, string? skillName, string formulaHint, string emptyHint)

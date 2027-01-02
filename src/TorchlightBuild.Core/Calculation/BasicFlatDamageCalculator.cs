@@ -604,7 +604,9 @@ public static class BasicFlatDamageCalculator
                         weaponBaseRows[i].AddRange(offhandRows[i]);
                     }
 
-                    weaponName = $"{weaponName} + {offhandName}（双持平均）";
+                    // 双持轮流攻击：主副手各承担 50% 命中次数，每次命中基础点伤取两把武器平均值；
+                    // 攻击频率由 AffixStatCalculator 按两把武器自身基础攻速的调和平均 × 2 修正（见 DualWieldAttackRules）。
+                    weaponName = $"{weaponName} + {offhandName}（双持轮流平均）";
                 }
             }
         }
@@ -830,6 +832,8 @@ public static class BasicFlatDamageCalculator
             + $" 当前所选技能：{result.SkillName ?? "未选择"}（Lv.{result.SkillLevel}），面板伤害倍率 = {multText}。"
             + (string.IsNullOrEmpty(result.ModeNote) ? string.Empty : $" 技能模式：{result.ModeNote}。")
             + (string.IsNullOrEmpty(result.SummonBaseNote) ? string.Empty : " " + result.SummonBaseNote)
+            + (result.IsAttackSkill == true && result.WeaponName.Contains("双持轮流平均", StringComparison.Ordinal)
+                ? " " + DualWieldAttackRules.AlternatingFormulaNote : string.Empty)
             + " 伤害转化：只统计词缀中不含「受到」的「X% A伤害转化为 B伤害」（带「受到」的是怪物对你的承伤转换，不参与输出转化）以及当前技能描述自身的「该技能/全部…转化」；同一源元素比例相加、超过 100% 等比缩放，只转换一次不连锁。"
             + " 转换后的点伤同时享受来源元素与目标元素的伤害加成（下方给出按普通元素增伤折算的加成后参考伤害；普通增伤排除「额外」与「转化」）。"
             + " 行显示值为基础点伤（未乘普通增伤），某元素基础点伤为 0 时该行不显示（勾选显示无关属性也不强制显示 0 点伤行）。";
@@ -1106,7 +1110,7 @@ public static class BasicFlatDamageCalculator
         _ => 0,
     };
 
-    private static double CollectOffhandToMainWeaponPercent(BuildAffixList list)
+    internal static double CollectOffhandToMainWeaponPercent(BuildAffixList list)
     {
         double total = 0;
         foreach (AffixStatCalculator.SegmentItem item in AffixStatCalculator.MaterializeSegments(list))
@@ -1119,6 +1123,10 @@ public static class BasicFlatDamageCalculator
         }
         return total;
     }
+
+    /// <summary>「合力」或「附加 N% 副手武器伤害至主手武器最终伤害」生效时副手不参与轮流攻击。</summary>
+    internal static bool HasOffhandMergedIntoMain(BuildAffixList list)
+        => CoreTalentRules.HasCoreTalent(list, "合力") || CollectOffhandToMainWeaponPercent(list) > 0;
 
     private static double ParseEndpointMean(string token)
     {

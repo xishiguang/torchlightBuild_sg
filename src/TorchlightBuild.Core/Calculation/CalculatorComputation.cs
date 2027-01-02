@@ -108,7 +108,9 @@ public sealed record CalculatorComputationResult(
     SummonCalculationResult? Summon = null,
     ManaSealResult? ManaSeal = null,
     BasicFlatDamageResult? BasicFlatAttack = null,
-    BasicFlatDamageResult? BasicFlatSpell = null);
+    BasicFlatDamageResult? BasicFlatSpell = null,
+    // SkillWeaponRequirement：所选技能的武器要求判定结果（不符合时技能仍可触发，但伤害归零）。
+    SkillWeaponRequirementResult? SkillWeaponRequirement = null);
 
 /// <summary>组合各专项计算器的一次性纯函数入口（供「计算」页后台任务调用）。</summary>
 public static class CalculatorComputation
@@ -116,6 +118,14 @@ public static class CalculatorComputation
     public static CalculatorComputationResult Compute(CalculatorComputationInput input)
     {
         ArgumentNullException.ThrowIfNull(input);
+
+        // 技能武器要求（用户口径 2027-01-02）：按 Skill.WeaponRestriction 匹配主 / 副手武器类型；
+        // 双持需要两把武器都符合。不符合时技能仍可触发（不从可选列表移除），但没有可用的伤害触发机制，伤害归零。
+        SkillWeaponRequirementResult weaponRequirement = WeaponRestrictionRules.Evaluate(
+            input.SelectedSkill?.WeaponRestriction, input.Weapon, input.OffhandWeapon);
+        // 位移技能本就不计算 DPS（保留「位移技能不计算每秒伤害」口径），武器要求归零仅作用于输出技能。
+        bool skillUnusableByWeapon = !weaponRequirement.IsUsable
+            && !(input.SelectedSkill is not null && SkillCalcModeRules.IsMovementSkill(input.SelectedSkill));
 
         bool clock = HomingFrostBolt.HasClock(input.HeroTraits, input.SelectedSkill?.Id,
             input.SelectedSkillRowIndex, input.SelectedSkillIsPassive);
@@ -409,7 +419,8 @@ public static class CalculatorComputation
                 excitementStacks: input.ExcitementStacks, movement: movement,
                 block: block, swiftExtraSpeedPercent: swiftExtraSpeedPercent,
                 isShieldNotFull: input.IsShieldNotFull, skillInnate: innate,
-                comboPointTotal: comboPointTotal, supportRowContributions: supportNonSpecialRows);
+                comboPointTotal: comboPointTotal, supportRowContributions: supportNonSpecialRows,
+                offhandWeapon: input.OffhandWeapon);
         IReadOnlyDictionary<CalcAffixStatRow, StatAffixResult> stats = CalculateStats(skillInnate);
         // 第五批（2027-01-01）：按属性行值换算的额外伤害（每 +1% 攻击速度 / 每 +1 投射物数量 / 每 1 穿透次数 / 每 1 射线条数 → 该技能额外 +N% 伤害）：
         // 首轮属性行结算后取基数（「攻击速度加成」普通攻速提高% / 「投射物数量」实际总数 / 「穿透次数」合计 / 「射线条数」实际条数），
@@ -479,6 +490,12 @@ public static class CalculatorComputation
             supportAddedFlat: supportDamage.AddedFlatDamage,
             supportAddedContributions: supportDamage.AddedFlatContributions,
             supportConversions: supportDamage.Conversions);
+        if (skillUnusableByWeapon)
+        {
+            // 武器不符合技能要求：技能仍可触发，但没有可用的伤害触发机制，所选技能基础点伤归零。
+            basicFlat = ZeroBasicFlat(basicFlat, weaponRequirement.Reason);
+        }
+
         int enemyDamageAilmentCount =
             (statusConfig.MonsterIgnited ? 1 : 0) + (statusConfig.MonsterTrauma ? 1 : 0) + (statusConfig.MonsterWithered ? 1 : 0);
         int enemyStatusCount =
@@ -809,7 +826,9 @@ public static class CalculatorComputation
             + (stats.TryGetValue(CalcAffixStatRow.ExtraCastSpeedBonus, out StatAffixResult? illusionExtraSpeedRow)
                 ? illusionExtraSpeedRow.ResultValue : 0));
 
-        DpsResult dps = SkillCalcModeRules.IsMovementSkill(input.SelectedSkill)
+        DpsResult dps = skillUnusableByWeapon && input.SelectedSkill is { } restrictedSkill
+            ? DpsCalculator.NoDpsForWeaponRestriction(restrictedSkill, weaponRequirement.Reason)
+            : SkillCalcModeRules.IsMovementSkill(input.SelectedSkill)
             ? DpsCalculator.NoDpsForMovement(input.SelectedSkill!)
             : DpsCalculator.Calculate(
             list, input.SelectedSkill, selectedSkillLevel, input.Weapon, basicFlat, stats, monster, blessings, shot,
@@ -859,7 +878,8 @@ public static class CalculatorComputation
         // 哨卫技能无法激活连续攻击：不乘连续攻击倍率、不展示连续攻击行。
         // 恶化秒伤（仅直击模式）：实际腐蚀秒伤 × 0.6 × 恶化概率 × 恶化伤害；非击中伤害，不计入「每次 / 每秒击中伤害」，单独展示。
         double deteriorationDps = 0;
-        if (input.CalcMode == DamageCalcMode.Hit
+        if (!skillUnusableByWeapon
+            && input.CalcMode == DamageCalcMode.Hit
             && combinedStats.TryGetValue(CalcAffixStatRow.DeteriorationChance, out StatAffixResult? detChanceRow)
             && detChanceRow.ResultValue > 0)
         {
@@ -1004,7 +1024,7 @@ public static class CalculatorComputation
 
         // 2027-01-01 计算页菜单重构：新增行（口径见 docs/计算页设计.md 第四、五节），在全部专项结果合并之后填充。
         AddMenuConfigRows(combinedStats, input, list, stats, dps, monster, multistrike, isSentrySkill, spellBurst,
-            tangle, tangleHarmony, phantoms, skillInnate, burst);
+            tangle, tangleHarmony, phantoms, skillInnate, burst, weaponRequirement);
 
         return new CalculatorComputationResult(
             list,
@@ -1036,7 +1056,35 @@ public static class CalculatorComputation
             summon,
             manaSeal,
             basicFlatAttack,
-            basicFlatSpell);
+            basicFlatSpell,
+            weaponRequirement);
+    }
+
+    private static BasicFlatDamageResult ZeroBasicFlat(BasicFlatDamageResult source, string reason)
+    {
+        var zeroed = new List<BasicFlatElementResult>(source.Elements.Count);
+        foreach (BasicFlatElementResult e in source.Elements)
+        {
+            zeroed.Add(e with
+            {
+                PanelOrWeaponBase = 0,
+                AddedFlatMean = 0,
+                PreConversionValue = 0,
+                ConversionIn = 0,
+                ConversionOut = 0,
+                FinalValue = 0,
+                FromPhysicalConverted = 0,
+                BonusAppliedReferenceValue = 0,
+                SourceRows = Array.Empty<BasicFlatSourceRow>(),
+                Contributions = Array.Empty<StatAffixContribution>(),
+            });
+        }
+
+        return source with
+        {
+            Elements = zeroed,
+            ModeNote = (string.IsNullOrEmpty(source.ModeNote) ? string.Empty : source.ModeNote + " ") + reason,
+        };
     }
 
     private static string MenuFmt(double value) => Math.Round(value, 2).ToString("0.##", CultureInfo.InvariantCulture);
@@ -1098,7 +1146,8 @@ public static class CalculatorComputation
         StatAffixContribution? tangleHarmony,
         PhantomSnapshot phantoms,
         SkillInnateAffixResult skillInnate,
-        BurstSkillCalculationResult? burst = null)
+        BurstSkillCalculationResult? burst = null,
+        SkillWeaponRequirementResult? weaponRequirement = null)
     {
         // 攻击速度加成 / 额外攻击速度加成 / 攻击与法术基础暴击值（由通用行派生，属专项行）
         foreach ((CalcAffixStatRow derivedRow, StatAffixResult derivedResult) in AffixStatCalculator.BuildMenuDerivedRows(stats))
@@ -1112,28 +1161,35 @@ public static class CalculatorComputation
         // 选中「爆裂」/「爆裂术」特殊技能时，核心「每次 / 每秒击中伤害」与右侧英雄独立算法保持同一口径：
         // 每次 = 爆裂单次期望伤害，每秒 = 爆裂 DPS = 单次 × 触发频率；避免核心行沿用通用直击单次伤害导致两行不匹配。
         bool useBurst = burst is not null;
-        double perHit = useBurst ? burst!.ExpectedHit : (hitAvailable ? dps.HitDamage : 0);
-        double hitDps = useBurst ? burst!.ExpectedDps : (hitAvailable ? dps.TotalDps : 0);
-        double hitFrequency = useBurst ? burst!.TriggerRate : (hitAvailable ? dps.FrequencyPerSecond : 0);
+        bool unusableByWeapon = weaponRequirement is { IsUsable: false };
+        double perHit = unusableByWeapon ? 0 : useBurst ? burst!.ExpectedHit : (hitAvailable ? dps.HitDamage : 0);
+        double hitDps = unusableByWeapon ? 0 : useBurst ? burst!.ExpectedDps : (hitAvailable ? dps.TotalDps : 0);
+        double hitFrequency = unusableByWeapon ? 0 : useBurst ? burst!.TriggerRate : (hitAvailable ? dps.FrequencyPerSecond : 0);
         string burstName = burst?.SkillName ?? "爆裂";
         target[CalcAffixStatRow.HitDamage] = MenuRow(
             CalcAffixStatRow.HitDamage, "每次击中伤害",
-            hitAvailable || useBurst ? DpsCalculator.FormatDps(perHit) : "--", perHit,
-            "每秒击中伤害", hitAvailable || useBurst ? DpsCalculator.FormatDps(hitDps) : "--",
+            unusableByWeapon ? "0" : hitAvailable || useBurst ? DpsCalculator.FormatDps(perHit) : "--", perHit,
+            "每秒击中伤害", unusableByWeapon ? "0" : hitAvailable || useBurst ? DpsCalculator.FormatDps(hitDps) : "--",
             useBurst
                 ? $"{burstName} DPS = {burstName}单次期望伤害 × {burstName}触发频率（与英雄独立算法一致）"
                 : "每秒击中伤害 = 每次击中伤害 × 每秒频率（已含暴击期望、霰弹有效命中倍率、承伤系数与连续攻击倍率；不含恶化秒伤）",
-            "每秒频率", hitAvailable || useBurst
+            "每秒频率", unusableByWeapon
+                ? "0 次/秒（武器不符合技能要求，伤害归零）"
+                : hitAvailable || useBurst
                 ? useBurst
                     ? $"{MenuFmt(hitFrequency)} 次/秒（{burstName}冷却 {MenuFmt(burst!.CooldownSeconds)} 秒，暴气状态击中触发）"
                     : $"{MenuFmt(hitFrequency)} 次/秒（{dps.SpeedKind} × 连续攻击频率倍率）"
                 : "--",
-            "计算口径", useBurst ? $"{burstName}单次期望伤害" : "每次击中伤害 = 基础点伤 × 全部每击适配倍率",
+            "计算口径", unusableByWeapon
+                ? "武器要求不满足，伤害归零（技能仍可触发）"
+                : useBurst ? $"{burstName}单次期望伤害" : "每次击中伤害 = 基础点伤 × 全部每击适配倍率",
             "每次击中伤害", "行值显示单次击中平均伤害（不含每秒频率）",
-            useBurst
+            unusableByWeapon
+                ? weaponRequirement!.FormulaHint
+                : useBurst
                 ? $"选中「{burstName}」特殊技能：每次击中伤害 = {burstName}单次期望伤害（与英雄独立算法同值）；每秒击中伤害 = {burstName}单次期望伤害 × {burstName}触发频率 = {burstName} DPS。"
                 : "公式：每次击中伤害 = Σ 各元素 [ 基础点伤 ×（1 + 普通增伤% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 × 霰弹有效命中倍率 × … ]；每秒击中伤害 = 每次击中伤害 × 每秒频率；未选择技能或召唤物模式显示 --。",
-            "未选择技能或召唤物模式。", Array.Empty<StatAffixContribution>());
+            unusableByWeapon ? weaponRequirement!.FormulaHint : "未选择技能或召唤物模式。", Array.Empty<StatAffixContribution>());
 
         // 2) 攻击 / 法术 · 护甲穿透 = 怪物护甲减伤穿透合计
         target[CalcAffixStatRow.ArmorPenetration] = MenuRow(
