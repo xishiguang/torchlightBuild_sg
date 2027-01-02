@@ -585,3 +585,12 @@ dotnet run --project src/TorchlightBuild.App
 - **新建中文 bat 的检查顺序**：写完先确认实际落盘字节编码（如 `data.decode('utf-8')` 探测），再决定是否保留 `chcp 65001`；不要假设编辑器 / 工具写入的编码。
 - **Python 工具脚本**：一律 UTF-8 源码 + 显式 `encoding='utf-8'` 读写；生成用户可见的中文文档（如 `docs/当前进度.md` / `docs/功能现状.md`）注意保持原有 BOM 与否不被破坏。
 - **背景**：2027-01-02 桌面 `build_exe_to_desktop.bat`（GBK 落盘却带 `chcp 65001`）中文全乱码，已按本规则修复（移除 chcp 行）；项目内脚本经全量排查无同类问题。
+\n
+## 55. 2027-01-02 神格棱镜词缀库加入词缀库页总览
+
+- **数据来源**：tlidb「异度棱镜 Affix /393」（https://tlidb.com/cn/Ethereal_Prism）；数据本体沿用 2026-12-27 抓取的内嵌 `Data/ethereal_prism.json`（`PrismDatabase`），本次只做词缀库总览接入（只读展示，不参与数值计算）。
+- **两种棱镜口径（用户确认）**：诡幻棱镜基础词缀不可选、固定为「+75% 该棱镜上的随机词缀的效果」；其他异度棱镜基础词缀为「用XXXX替换六神进阶天赋板的核心天赋」（22 种核心，含刚柔并济）与朦胧的「为当前天赋板核心天赋附加额外效果」。随机词缀 1 = 影响范围扩大至（7 种矩形）；随机词缀 2 =「范围内的所有小型 / 中型 / 传奇中型天赋还获得」；随机词缀 3 = 异化核心附加（朦胧专属，负词缀 + 异化核心天赋）+ 传奇机制（额外加点 / 无视前置 / 激活 2 个传奇中型时）。**所有随机词缀 2 有两版数值，数值更高者为诡幻专用（普通值 ×1.75）**。
+- **实现**：`AffixCatalogBuilder.Build` 新增 `PrismDatabase? prismLibrary` 参数（默认 `PrismDatabase.Default`，排在技能库之后）；新增 `PrismLibraryLabel`（「神格棱镜」）与 `PrismBaseCategory` / `PrismRangeCategory` / `PrismRareCategory` / `PrismLegendaryCategory` / `PrismAlteredCategory` 类别常量、`PrismTierPanelTitle`（「棱镜版本数值」）。
+- **诡幻版配对（`AddPrismEntries`）**：诡幻版条目（modifierId 前缀 122）与普通版按「数字掩码文本」（数值含 +/- 号与小数统一掩码为 N，`PrismPairKey`）配对——tlidb 两版 modifierId 后缀不连续，掩码文本结构一致；配对成功合并为单条目两档（「异度 / 朦胧」普通值 +「诡幻专用」×1.75），稀有附加类档位文本取去掉前缀的数值部分（`ValueLines`）；无普通版对应的诡幻版（2 条传奇机制，诡幻版无负词缀行）单独成条并打「诡幻专用」标签。
+- **条目数**：词缀库总条目 6412 → **6612**（+200：基础词缀 33 · 影响范围 7 · 天赋还获得 66 全部两档 · 传奇机制 28（14 两档 + 12 同值 + 2 诡幻专属）· 异化核心 66）。
+- **测试**：`AffixCatalogTests` 总数断言更新为 6612、追忆复苏尾部断言改为「技能库 766 条后接神格棱镜 200 条」；「基础词缀 / 核心天赋 / 小型天赋 / 中型天赋 / 巨力之神」等关键词过滤按库计数并动态计入棱镜文本交叉命中；新增 `Prism_PairsNormalAndPhantasmValues_IntoTwoTiers`（配对档位、经典样例 +6%↔10.5%、诡幻专属条目、三家族同值单档）；29 / 29 通过。

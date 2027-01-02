@@ -1,7 +1,9 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using TorchlightBuild.Core.Affix;
 using TorchlightBuild.Core.Equipment;
 using TorchlightBuild.Core.Memories;
+using TorchlightBuild.Core.Prisms;
 using TorchlightBuild.Core.Skills;
 using TorchlightBuild.Core.Talents;
 
@@ -94,6 +96,33 @@ public static class AffixCatalogBuilder
     /// <summary>技能库的展开面板标题：基础（满级）文本 + 各 Tier 档位，或逐行效果词条。</summary>
     public const string SkillTierPanelTitle = "技能文本与档位";
 
+    /// <summary>神格棱镜词缀条目的词缀库名（异度棱镜 / 逆像的词缀池，只读展示）。</summary>
+    public const string PrismLibraryLabel = "神格棱镜";
+
+    /// <summary>神格棱镜来源列：基础词缀（棱镜本体固有，含诡幻固定 +75% 与 22 种核心替换）。</summary>
+    public const string PrismBaseCategory = "基础词缀";
+
+    /// <summary>神格棱镜来源列：随机词缀1 · 影响范围（棱镜校尺-稀有）。</summary>
+    public const string PrismRangeCategory = "随机词缀1 · 影响范围";
+
+    /// <summary>神格棱镜来源列前缀：随机词缀2 · 天赋还获得（棱镜校尺-稀有；按小型 / 中型 / 传奇中型细分）。</summary>
+    public const string PrismRareCategory = "随机词缀2";
+
+    /// <summary>神格棱镜来源列：随机词缀3 · 传奇机制（棱镜校尺-传奇）。</summary>
+    public const string PrismLegendaryCategory = "随机词缀3 · 传奇机制";
+
+    /// <summary>神格棱镜来源列：随机词缀3 · 异化核心（朦胧棱镜：负词缀 + 异化核心天赋附加）。</summary>
+    public const string PrismAlteredCategory = "随机词缀3 · 异化核心";
+
+    /// <summary>神格棱镜词缀展开面板标题：普通异度 / 朦胧与诡幻专用的版本数值。</summary>
+    public const string PrismTierPanelTitle = "棱镜版本数值";
+
+    /// <summary>神格棱镜版本数值档位标签：普通异度与朦胧棱镜共用版本。</summary>
+    public const string PrismNormalTierLabel = "异度 / 朦胧";
+
+    /// <summary>神格棱镜版本数值档位标签：诡幻棱镜专用（基础词缀 +75%，数值为普通值 ×1.75）。</summary>
+    public const string PrismPhantasmTierLabel = "诡幻专用";
+
     /// <summary>传奇装备词缀展开面板里侵蚀档（T0）的档位标签。</summary>
     public const string LegendaryCorrodedTierLabel = "T0 侵蚀";
 
@@ -120,7 +149,8 @@ public static class AffixCatalogBuilder
     /// 再列传奇装备词缀（先固定词缀：按 38 种装备类型顺序 → 页面内传奇装备卡片顺序 → 卡片上的词缀顺序；
     /// 再占位文本候选词缀：按装备顺序 → 候选词缀去重顺序，共 233 条），
     /// 再列追忆复苏词缀（按 tlidb「追忆复苏 Affix /83」页面顺序；只作用于英雄追忆，最多只生效一条），
-    /// 最后列技能库（按 skills.json 顺序：主动 → 辅助（普通 → 华贵 → 崇高）→ 被动 → 触媒）。
+    /// 最后列技能库（按 skills.json 顺序：主动 → 辅助（普通 → 华贵 → 崇高）→ 被动 → 触媒），
+    /// 最后列神格棱镜词缀库（基础词缀 → 随机词缀1 · 影响范围 → 随机词缀2 · 天赋还获得（普通版与诡幻版合并为两档）→ 随机词缀3 · 传奇机制 → 随机词缀3 · 异化核心）。
     /// </summary>
     /// <param name="memoryLibrary">追忆词缀库；为 <c>null</c> 时使用内嵌追忆数据。</param>
     /// <param name="talentLibrary">天赋词缀库；为 <c>null</c> 时使用内嵌天赋数据派生的天赋词缀库。</param>
@@ -129,6 +159,7 @@ public static class AffixCatalogBuilder
     /// <param name="legendaryLibrary">传奇装备库；为 <c>null</c> 时使用内嵌传奇装备库（legendary_equipment.json）。</param>
     /// <param name="memoryRevivalLibrary">追忆复苏词缀库；为 <c>null</c> 时使用内嵌追忆复苏数据（memory_revival.json）。</param>
     /// <param name="skillLibrary">技能库；为 <c>null</c> 时使用内嵌技能库（skills.json）。</param>
+    /// <param name="prismLibrary">神格棱镜词缀库；为 <c>null</c> 时使用内嵌棱镜数据（ethereal_prism.json）。</param>
     public static IReadOnlyList<AffixCatalogEntry> Build(
         MemoryAffixLibrary? memoryLibrary = null,
         TalentAffixLibrary? talentLibrary = null,
@@ -136,7 +167,8 @@ public static class AffixCatalogBuilder
         TowerSequenceAffixDatabase? towerSequenceLibrary = null,
         LegendaryEquipmentDatabase? legendaryLibrary = null,
         MemoryRevivalDatabase? memoryRevivalLibrary = null,
-        SkillDatabase? skillLibrary = null)
+        SkillDatabase? skillLibrary = null,
+        PrismDatabase? prismLibrary = null)
     {
         memoryLibrary ??= MemoryDatabase.Default.Affixes;
         talentLibrary ??= TalentAffixLibrary.Default;
@@ -145,12 +177,16 @@ public static class AffixCatalogBuilder
         legendaryLibrary ??= LegendaryEquipmentDatabase.Default;
         memoryRevivalLibrary ??= MemoryRevivalDatabase.Default;
         skillLibrary ??= SkillDatabase.Default;
+        prismLibrary ??= PrismDatabase.Default;
 
         var entries = new List<AffixCatalogEntry>(
             memoryLibrary.Count + talentLibrary.Count
             + equipmentAffixLibrary.AffixCount + towerSequenceLibrary.AffixCount
             + legendaryLibrary.AffixCount + legendaryLibrary.ChoiceAffixCount
-            + memoryRevivalLibrary.Count + skillLibrary.Count);
+            + memoryRevivalLibrary.Count + skillLibrary.Count
+            + prismLibrary.BaseAffixes.Count + prismLibrary.RangeAffixes.Count
+            + prismLibrary.RareAffixes.Count + prismLibrary.LegendaryAffixes.Count
+            + prismLibrary.AlteredCoreAffixes.Count);
 
         foreach (MemoryAffixDefinition definition in memoryLibrary.All)
         {
@@ -201,8 +237,80 @@ public static class AffixCatalogBuilder
             entries.Add(FromSkill(skill));
         }
 
+        AddPrismEntries(entries, prismLibrary);
+
         return entries;
     }
+
+    /// <summary>
+    /// 追加神格棱镜词缀条目：基础词缀（33）→ 影响范围（7）→ 天赋还获得（普通版与诡幻版按 modifierId 后缀配对，合并为「异度 / 朦胧」与「诡幻专用」两档）→
+    /// 传奇机制（同上配对；无诡幻版或三家族同值的单档展示）→ 异化核心（66，朦胧专属）。
+    /// 诡幻版条目（modifierId 前缀 122）若没有普通版对应条目则单独成条并打「诡幻专用」标签。
+    /// </summary>
+    private static void AddPrismEntries(List<AffixCatalogEntry> entries, PrismDatabase library)
+    {
+        foreach (PrismAffixDefinition definition in library.BaseAffixes)
+        {
+            entries.Add(FromPrismBaseAffix(definition));
+        }
+
+        foreach (PrismAffixDefinition definition in library.RangeAffixes)
+        {
+            entries.Add(FromPrismRangeAffix(definition));
+        }
+
+        // 诡幻版词缀（modifierId 前缀 122，数值 = 普通值 ×1.75）按「数字掩码文本」与普通版配对
+        //（tlidb 两版的 modifierId 后缀不连续，但文本结构一致，仅数值与 +/- 号不同）；
+        // 额外加点等三家族同值条目已在库内合并为单条，天然无诡幻版对应
+        Dictionary<string, PrismAffixDefinition> phantoms = library.RareAffixes
+            .Concat(library.LegendaryAffixes)
+            .Where(a => a.Id.StartsWith("122", StringComparison.Ordinal))
+            .GroupBy(PrismPairKey, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+
+        foreach (PrismAffixDefinition definition in library.RareAffixes.Where(a => !a.Id.StartsWith("122", StringComparison.Ordinal)))
+        {
+            phantoms.Remove(PrismPairKey(definition), out PrismAffixDefinition? phantom);
+            entries.Add(FromPrismValueAffix(definition, phantom,
+                PrismRareCategory + " · " + TargetKindName(definition), PrismRareCategory));
+        }
+
+        foreach (PrismAffixDefinition definition in library.LegendaryAffixes.Where(a => !a.Id.StartsWith("122", StringComparison.Ordinal)))
+        {
+            phantoms.Remove(PrismPairKey(definition), out PrismAffixDefinition? phantom);
+            entries.Add(FromPrismValueAffix(definition, phantom,
+                PrismLegendaryCategory, PrismLegendaryCategory));
+        }
+
+        // 没有普通版对应的诡幻版（如诡幻版免疫控制无负词缀行）单独成条并打「诡幻专用」标签
+        foreach (PrismAffixDefinition phantom in phantoms.Values)
+        {
+            entries.Add(FromPrismValueAffix(definition: phantom, phantom: null,
+                category: phantom.Kind == PrismAffixKind.Rare
+                    ? PrismRareCategory + " · " + TargetKindName(phantom)
+                    : PrismLegendaryCategory,
+                tagCategory: phantom.Kind == PrismAffixKind.Rare ? PrismRareCategory : PrismLegendaryCategory,
+                phantomOnly: true));
+        }
+
+        foreach (PrismAffixDefinition definition in library.AlteredCoreAffixes)
+        {
+            entries.Add(FromPrismAlteredAffix(definition));
+        }
+    }
+
+    private static string TargetKindName(PrismAffixDefinition definition)
+        => definition.TargetKind is { } kind ? TalentTreeRules.KindName(kind) : "通用";
+
+    /// <summary>数值类词缀的档位文本：稀有附加类取去掉「范围内的所有…还获得：」前缀的数值文本，其余取完整文本。</summary>
+    private static IReadOnlyList<string> ValueLines(PrismAffixDefinition definition)
+        => definition.EffectText != definition.Text
+            ? new[] { definition.EffectText }
+            : definition.Lines;
+
+    /// <summary>诡幻版 / 普通版配对键：把文本中的数值（含 +/- 号与小数）掩码为 N，保留结构对比。</summary>
+    private static string PrismPairKey(PrismAffixDefinition definition)
+        => Regex.Replace(definition.Text, @"[+\-−]?\d+(?:\.\d+)?", "N", RegexOptions.Compiled);
 
     /// <summary>
     /// 按关键词过滤：不区分大小写；空格分隔多个关键词时要求全部命中
@@ -561,4 +669,167 @@ public static class AffixCatalogBuilder
     }
 
     private static string FormatNumber(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// 神格棱镜基础词缀：棱镜本体固有的词缀（33 条）。
+    /// 来源列 = 「基础词缀」；词缀名按种类取：替换核心（core-replace）=「替换核心 · {核心名}」、
+    /// 附加额外效果（core-bonus）=「附加效果 · {核心名}」、诡幻加成（random-affix-bonus）取首行文本；
+    /// 效果取完整文本；展开面板（标题「效果词条」）逐行列出并附适用说明。
+    /// </summary>
+    private static AffixCatalogEntry FromPrismBaseAffix(PrismAffixDefinition definition)
+    {
+        string name = definition.BaseKind switch
+        {
+            "core-replace" => $"替换核心 · {definition.CoreName}",
+            "core-bonus" => $"附加效果 · {(string.IsNullOrEmpty(definition.CoreName) ? "核心天赋" : definition.CoreName)}",
+            _ => definition.Lines[0],
+        };
+        var tiers = definition.Lines.Select((line, index) => new AffixCatalogTier(
+            definition.Lines.Count == 1 ? "效果" : $"词条 {index + 1}", line)).ToList();
+        tiers.Add(new AffixCatalogTier("适用规则", PrismBaseNote(definition)));
+
+        return new AffixCatalogEntry(
+            Id: definition.Id,
+            Name: name,
+            Library: PrismLibraryLabel,
+            Category: PrismBaseCategory,
+            IsExtra: AffixTextRules.HasExtraWording(definition.Text),
+            EffectText: definition.Text,
+            TierText: $"{definition.Lines.Count} 行",
+            Tags: new[] { PrismLibraryLabel, PrismBaseCategory, definition.BaseKind },
+            Tiers: tiers,
+            TierPanelTitle: "效果词条");
+    }
+
+    private static string PrismBaseNote(PrismAffixDefinition definition) => definition.BaseKind switch
+    {
+        "core-replace" => "用该核心天赋替换巨力之神/狩猎之神/知识之神/征战之神/欺诈之神/机械之神进阶天赋板的核心天赋；异度棱镜与逆像各最多安装 1 个，安装在非核心天赋位置并覆盖其原本效果。",
+        "core-bonus" => "为当前天赋板核心天赋附加的额外效果（朦胧棱镜基础词缀）；异度棱镜与逆像各最多安装 1 个，安装在非核心天赋位置并覆盖其原本效果。",
+        "random-affix-bonus" => "诡幻棱镜固定基础词缀：该棱镜上的全部随机词缀效果 +75%（随机词缀 2 / 3 的高数值版即诡幻专用）。",
+        _ => "异度棱镜与逆像各最多安装 1 个，安装在非核心天赋位置并覆盖其原本效果。",
+    };
+
+    /// <summary>神格棱镜影响范围词缀（7 种矩形）：来源列 = 「随机词缀1 · 影响范围」；名称 = 范围文本；展开面板列范围形状说明。</summary>
+    private static AffixCatalogEntry FromPrismRangeAffix(PrismAffixDefinition definition)
+    {
+        var tiers = new List<AffixCatalogTier> { new("影响范围", definition.Text) };
+        if (definition.Shape is { } shape)
+        {
+            if (!string.IsNullOrEmpty(shape.Rule))
+            {
+                tiers.Add(new AffixCatalogTier("范围规则", shape.Rule));
+            }
+        }
+
+        return new AffixCatalogEntry(
+            Id: definition.Id,
+            Name: definition.Text,
+            Library: PrismLibraryLabel,
+            Category: PrismRangeCategory,
+            IsExtra: false,
+            EffectText: definition.Text,
+            TierText: "7 种矩形（普通异度 / 朦胧 / 诡幻同池）",
+            Tags: new[] { PrismLibraryLabel, PrismRangeCategory, "影响范围" },
+            Tiers: tiers,
+            TierPanelTitle: PrismTierPanelTitle);
+    }
+
+    /// <summary>
+    /// 神格棱镜数值类词缀（随机词缀2「范围内的所有XX天赋还获得」与随机词缀3 传奇机制）：普通版与诡幻版配对为两档。
+    /// 诡幻版数值 = 普通值 ×1.75（诡幻基础词缀 +75%），更高；无诡幻版时单档展示，诡幻专属条目（phantomOnly）打「诡幻专用」标签。
+    /// </summary>
+    private static AffixCatalogEntry FromPrismValueAffix(
+        PrismAffixDefinition definition,
+        PrismAffixDefinition? phantom,
+        string category,
+        string tagCategory,
+        bool phantomOnly = false)
+    {
+        string name = definition.EffectText.Length <= definition.Text.Length ? definition.EffectText : definition.Lines[0];
+        var tags = new List<string> { PrismLibraryLabel, tagCategory };
+        List<AffixCatalogTier> tiers;
+        string tierText;
+        if (phantom is null && !phantomOnly)
+        {
+            tiers = ValueLines(definition).Select((line, index) => new AffixCatalogTier(
+                ValueLines(definition).Count == 1 ? "异度 / 朦胧 / 诡幻" : $"词条 {index + 1}", line)).ToList();
+            tierText = "同值（普通异度 / 朦胧 / 诡幻通用）";
+        }
+        else if (phantomOnly)
+        {
+            tiers = ValueLines(definition).Select((line, index) => new AffixCatalogTier(
+                ValueLines(definition).Count == 1 ? "诡幻专用" : $"词条 {index + 1}", line)).ToList();
+            tierText = "诡幻专用（无普通版对应）";
+            tags.Add("诡幻专用");
+        }
+        else
+        {
+            IReadOnlyList<string> normalLines = ValueLines(definition);
+            IReadOnlyList<string> phantomLines = ValueLines(phantom!);
+            tiers = normalLines.Select((line, index) => new AffixCatalogTier(
+                normalLines.Count == 1 ? PrismNormalTierLabel : $"普通 词条 {index + 1}", line)).ToList();
+            for (int i = 0; i < phantomLines.Count; i++)
+            {
+                tiers.Add(new AffixCatalogTier(
+                    phantomLines.Count == normalLines.Count ? PrismPhantasmTierLabel : $"{PrismPhantasmTierLabel} 词条 {i + 1}",
+                    phantomLines[i]));
+            }
+
+            tierText = "2 档（诡幻专用数值更高：普通值 ×1.75）";
+        }
+
+        if (definition.RequiresTwoLegendaryInRange)
+        {
+            tags.Add("激活2传奇中型");
+        }
+
+        return new AffixCatalogEntry(
+            Id: definition.Id,
+            Name: name,
+            Library: PrismLibraryLabel,
+            Category: category,
+            IsExtra: AffixTextRules.HasExtraWording(definition.Text) || AffixTextRules.HasExtraWording(phantom?.Text ?? string.Empty),
+            EffectText: definition.Text,
+            TierText: tierText,
+            Tags: tags,
+            Tiers: tiers,
+            TierPanelTitle: PrismTierPanelTitle);
+    }
+
+    /// <summary>
+    /// 神格棱镜异化核心词缀（朦胧专属，66 条）：负词缀 + 「异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加」。
+    /// 来源列 = 「随机词缀3 · 异化核心」；名称 = 核心名；展开面板逐行列出负词缀 / 附加效果与生效说明。
+    /// </summary>
+    private static AffixCatalogEntry FromPrismAlteredAffix(PrismAffixDefinition definition)
+    {
+        var tiers = new List<AffixCatalogTier>();
+        if (!string.IsNullOrEmpty(definition.PenaltyText))
+        {
+            tiers.Add(new AffixCatalogTier("负词缀（代价）", definition.PenaltyText));
+        }
+
+        tiers.Add(new AffixCatalogTier("异化附加效果", string.IsNullOrEmpty(definition.CoreEffectText)
+            ? definition.Text
+            : definition.CoreEffectText));
+        tiers.Add(new AffixCatalogTier("生效说明",
+            "异化核心天赋不再将原天赋替换，为当前天赋板核心天赋附加该效果（朦胧棱镜随机词缀）；负词缀同时生效。"));
+
+        var tags = new List<string> { PrismLibraryLabel, PrismAlteredCategory, "异化核心" };
+        if (!string.IsNullOrEmpty(definition.CoreName))
+        {
+            tags.Add(definition.CoreName);
+        }
+
+        return new AffixCatalogEntry(
+            Id: definition.Id,
+            Name: string.IsNullOrEmpty(definition.CoreName) ? definition.Lines[0] : definition.CoreName,
+            Library: PrismLibraryLabel,
+            Category: PrismAlteredCategory,
+            IsExtra: false,
+            EffectText: definition.Text,
+            TierText: "负词缀 + 异化附加",
+            Tags: tags,
+            Tiers: tiers,
+            TierPanelTitle: "效果词条");
+    }
 }

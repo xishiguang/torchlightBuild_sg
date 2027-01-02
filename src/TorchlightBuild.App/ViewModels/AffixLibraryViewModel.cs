@@ -89,7 +89,8 @@ public sealed class AffixLibraryViewModel : ObservableObject
             int legendaryCount = _all.Count(e => e.Library == AffixCatalogBuilder.LegendaryLibraryLabel);
             int revivalCount = _all.Count(e => e.Library == AffixCatalogBuilder.MemoryRevivalLibraryLabel);
             int skillCount = _all.Count(e => e.Library == AffixCatalogBuilder.SkillLibraryLabel);
-            SummaryText = $"共 {_all.Count} 条词缀（追忆 {memoryCount} · 天赋 {talentCount} · 装备 {equipmentCount} · 高塔序列 {towerSequenceCount} · 传奇装备 {legendaryCount} · 追忆复苏 {revivalCount} · 技能 {skillCount}）";
+            int prismCount = _all.Count(e => e.Library == AffixCatalogBuilder.PrismLibraryLabel);
+            SummaryText = $"共 {_all.Count} 条词缀（追忆 {memoryCount} · 天赋 {talentCount} · 装备 {equipmentCount} · 高塔序列 {towerSequenceCount} · 传奇装备 {legendaryCount} · 追忆复苏 {revivalCount} · 技能 {skillCount} · 神格棱镜 {prismCount}）";
         }
         else
         {
