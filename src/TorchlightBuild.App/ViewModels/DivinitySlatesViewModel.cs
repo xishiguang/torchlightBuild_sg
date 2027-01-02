@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Media;
 using TorchlightBuild.App.Services;
 using TorchlightBuild.Core;
@@ -936,6 +937,8 @@ public sealed class DivinitySlatesViewModel : ObservableObject
             for (int column = 0; column < 6; column++)
             {
                 bool preview = targetSet.Contains(new DivinityBoardCell(row, column));
+                (Thickness borderThickness, Thickness margin, CornerRadius corners) = ConnectedCellMetrics(
+                    (r, c) => targetSet.Contains(new DivinityBoardCell(r, c)), row, column, 2);
                 cells.Add(new DivinityBoardCellViewModel(
                     row,
                     column,
@@ -945,11 +948,41 @@ public sealed class DivinitySlatesViewModel : ObservableObject
                     glyph,
                     preview ? glyphText : string.Empty,
                     string.Empty,
-                    static (_, _) => { }));
+                    static (_, _) => { },
+                    borderThickness,
+                    margin,
+                    corners));
             }
         }
 
         return cells;
+    }
+
+    /// <summary>
+    /// 计算棋盘格的连接外观：与同一块石板相邻的一侧不画边框、不留缝、内角去圆角，
+    /// 使占多格的石板渲染为一个连续色块；外缘保留边框与圆角。
+    /// </summary>
+    /// <param name="sameSlateAt">判断指定格是否属于同一块石板（越界返回 false）。</param>
+    /// <param name="row">当前格行号。</param>
+    /// <param name="column">当前格列号。</param>
+    /// <param name="thickness">外缘边框厚度（选中态可加粗）。</param>
+    private static (Thickness Border, Thickness Margin, CornerRadius Corners) ConnectedCellMetrics(
+        Func<int, int, bool> sameSlateAt, int row, int column, double thickness = 1.2)
+    {
+        bool up = sameSlateAt(row - 1, column);
+        bool down = sameSlateAt(row + 1, column);
+        bool left = sameSlateAt(row, column - 1);
+        bool right = sameSlateAt(row, column + 1);
+        const double gap = 2.5;
+
+        var border = new Thickness(left ? 0 : thickness, up ? 0 : thickness, right ? 0 : thickness, down ? 0 : thickness);
+        var margin = new Thickness(left ? 0 : gap, up ? 0 : gap, right ? 0 : gap, down ? 0 : gap);
+        var corners = new CornerRadius(
+            up || left ? 0 : 4,
+            up || right ? 0 : 4,
+            down || right ? 0 : 4,
+            down || left ? 0 : 4);
+        return (border, margin, corners);
     }
 
     private void OnBoardCellClicked(int row, int column)
@@ -1835,6 +1868,10 @@ public sealed class DivinitySlatesViewModel : ObservableObject
                 }
 
                 bool selected = placement.InstanceId == selectedPlacementId;
+                string placementId = placement.InstanceId;
+                (Thickness border, Thickness margin, CornerRadius corners) = ConnectedCellMetrics(
+                    (r, c) => Board.GetPlacementAt(r, c)?.InstanceId == placementId, row, column,
+                    selected ? 2.0 : 1.2);
                 cells.Add(new DivinityBoardCellViewModel(
                     row, column, true,
                     DivinitySlatePalette.BackgroundBrush(placement.Kind, placement.CategoryId),
@@ -1844,7 +1881,10 @@ public sealed class DivinitySlatesViewModel : ObservableObject
                     DivinitySlatePalette.GlyphBrush(placement.Kind, placement.CategoryId),
                     GlyphForPlacement(placement),
                     $"{placement.DisplayName}\n{placement.Shape.Name} · 点击编辑词条 / 移除",
-                    OnBoardCellClicked));
+                    OnBoardCellClicked,
+                    border,
+                    margin,
+                    corners));
             }
         }
 

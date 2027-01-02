@@ -455,7 +455,10 @@ public sealed class DivinityBoardCellViewModel
         Brush glyphBrush,
         string glyph,
         string toolTipText,
-        Action<int, int> onClick)
+        Action<int, int> onClick,
+        Thickness? borderThickness = null,
+        Thickness? cellMargin = null,
+        CornerRadius? cornerRadius = null)
     {
         Row = row;
         Column = column;
@@ -466,6 +469,10 @@ public sealed class DivinityBoardCellViewModel
         DisplayGlyph = glyph;
         ToolTipText = toolTipText;
         Visibility = isBoardCell ? Visibility.Visible : Visibility.Collapsed;
+        // 占多格的石板与同石板相邻的一侧：不画边框、不留缝、去圆角，使格子连成一个整体色块。
+        BorderThickness = borderThickness ?? new Thickness(1.2);
+        CellMargin = cellMargin ?? new Thickness(2.5);
+        CornerRadius = cornerRadius ?? new CornerRadius(4);
         Command = new RelayCommand(_ =>
         {
             if (isBoardCell)
@@ -486,6 +493,15 @@ public sealed class DivinityBoardCellViewModel
     public Brush Background { get; }
 
     public Brush BorderBrush { get; }
+
+    /// <summary>逐侧边框厚度（与同石板相邻的一侧为 0）。</summary>
+    public Thickness BorderThickness { get; }
+
+    /// <summary>逐侧外边距（与同石板相邻的一侧为 0，使相邻格贴合）。</summary>
+    public Thickness CellMargin { get; }
+
+    /// <summary>逐角圆角（内角为 0，仅外凸角保留）。</summary>
+    public CornerRadius CornerRadius { get; }
 
     public Brush GlyphBrush { get; }
 

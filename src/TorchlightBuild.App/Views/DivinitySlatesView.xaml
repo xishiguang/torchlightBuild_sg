@@ -122,8 +122,10 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="Bd" Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1.2"
-                                CornerRadius="4" Margin="2.5">
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
+                                Margin="{TemplateBinding Margin}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
@@ -444,6 +446,9 @@
                                 <Button Style="{StaticResource DivBoardCellButtonStyle}"
                                         Background="{Binding Background}"
                                         BorderBrush="{Binding BorderBrush}"
+                                        BorderThickness="{Binding BorderThickness}"
+                                        Margin="{Binding CellMargin}"
+                                        Tag="{Binding CornerRadius}"
                                         Visibility="{Binding Visibility}"
                                         ToolTip="{Binding ToolTipText}"
                                         Command="{Binding Command}">
@@ -466,7 +471,9 @@
                             <DataTemplate>
                                 <Border Background="{Binding Background}"
                                         BorderBrush="{Binding BorderBrush}"
-                                        BorderThickness="2" CornerRadius="4"
+                                        BorderThickness="{Binding BorderThickness}"
+                                        CornerRadius="{Binding CornerRadius}"
+                                        Margin="{Binding CellMargin}"
                                         Visibility="{Binding Visibility}">
                                     <TextBlock Text="{Binding DisplayGlyph}" FontSize="27" FontWeight="SemiBold"
                                                Foreground="{Binding GlyphBrush}" />
