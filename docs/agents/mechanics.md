@@ -1387,3 +1387,9 @@
 - **App**：`MemoryEditorViewModel.CanSelectBaseAttributeBonus` 改绑 `memory.CanHaveBaseAttributeBonus`，`BaseAttributeBonusText` 按「未装配复苏词缀 / 0 号槽 / 至臻 / 可获得的稀有·卓越」分别给出提示；角色页底部说明同步。
 - **App 基础词条候选数值**：`MemoryPickerCandidateViewModel` 新增稀有度参数，基础词条 `SampleText` 改用 `definition.TextAt(definition.TierIndexForRarity(rarity))` 与稀有度徽标（不再固定 `TextAt(0)` 显示至臻最高值 +110），固有 / 随机候选仍取最优档；选择器标题同步提示当前稀有度与等级。
 - **测试与验证**：更新 `MemoryOptionalSlotsTests` 稀有度与复苏绑定断言，新增 `BaseAttributeBonus20_OnlyFollowsRevivedHeroMemory`；全量 Release **1805 项**测试通过，App Release 编译 0 警告 0 错误，桌面单文件 exe 已更新。
+
+## 96. 角色页药香师药材三选一配置（2027-01-02）
+
+- **界面**：`CharacterView.xaml` 在「英雄特性」卡片里、特性图标（节点图）上方新增药香师｜赛琪专属一行四组药材三选一下拉框（伤害 / 防御 / 功能·辛味通窍盐 / 特殊·复调甘草酊），仅 `SagePanel.IsVisible` 为真时显示；下拉样式 `SageHerbComboBoxStyle` 复用角色页 `RollComboBoxStyle`。
+- **状态联动**：`CharacterViewModel` 新增 `SagePanel`（`SageTraitPanelViewModel`），与 `CalculatorViewModel.SagePanel` 共用同一 `BuildState.SageTraits`；订阅 `SageTraits.PropertyChanged` 与 `SelectedHeroId` 变化刷新，导入配置 `ReloadFromState` 同步刷新，`Dispose` 注销订阅。角色页与「计算」页任一处选择药材均实时双向同步并触发计算刷新。
+- **验证**：全量 Release **1805 项**测试通过，App Release 编译 0 警告 0 错误。
