@@ -1432,10 +1432,51 @@
 - **App**：`MemoryViewModels` 的候选 `OccupiedSlotLabel` / `IsDuplicateBlocked` 注释与 `OpenPicker` 标题提示更新为「同类别 2 槽不重复同类词缀；固有与随机可出现同一条」。
 - **测试**：`MemoryTests` 更新 `InherentAndRandomAffixes_CannotRepeatSameTypeWithinSameCategory` 与 `BuildDataTransfer_Import_DropsDuplicateMemoryAffixTypesWithinSameCategory`，覆盖固有与随机同名同属性键共存、同类别重复拒绝、同槽位重选与导入去重；全量 Release **1805 项**测试通过，App Release 编译 0 警告 0 错误。
 
-## 102. 连续攻击攻速口径修正（2027-01-02，覆盖第 1083 行旧口径）
+## 102. 熔火贯注：火石（华贵）机制实现（2027-01-02）
+
+- **用户口径**：① 携带「熔火贯注：火石（华贵）」（`Flame_Focus_Flint_Magnificent`）后，被动「熔火贯注」（`Flame_Focus` / `Precise_Flame_Focus`）视为持续技能；② 「熔火贯注」改用 tlidb「熔火打击」（https://tlidb.com/cn/Melting_Strike）描述：「向敌人坠落一颗陨石，落地后对半径 4 米内的敌人造成 20-20 法术火焰伤害，然后对这些敌人每秒造成 498 持续火焰伤害，持续 1 秒。该技能的基础暴击值为 0。」，基础持续火焰伤害 = 498。
+- **Core 派生入口（新增 `src/TorchlightBuild.Core/Skills/FlameFocusFlintSkill.cs`）**：常量 `FlintSupportId / FlameFocusId / PreciseFlameFocusId / BaseDotFireDamage = 498 / MeltingStrikeDescription`；`IsFlameFocusPassive` / `IsFlintSupportId` / `IsFlintSupport` / `RowHasFlintSupport(loadout, passiveRow)`（遍历该被动行 5 个辅助槽）/ `TryBuildForPassiveRow(loadout, passiveRow)` / `BuildDerivedSkill(passive)` / `IsDerivedSkill(skill)`。派生技能视图保留原 id / 名称 / `SkillKind.Passive` / 原标签（范围、贯注、火焰、法术、力量、智慧、被动）与面板，追加「击中 / 持续 / 持续伤害」标签，`simpleText / detailsText` 替换为熔火打击原文（无成长表）。
+- **计算模式（`SkillCalcModeRules.AllowedModesById`）**：`FlameFocusFlintSkill.IsDerivedSkill(skill)` → 仅 `[Dot]`（默认 `Dot`）；未携带火石的「熔火贯注」保持 `[Hit, Dot]`、默认 `Hit`。
+- **持续点伤（`DotDamageCalculator.Calculate`）**：对派生技能放宽 `SkillDotRegex` 行的「敌人」排除词（仍保留「受到 / 召唤物」），使「然后对这些敌人每秒造成 498 持续火焰伤害」计入 `DotFireFlat`（贡献来源「技能描述 Lv.x」）；`IsDotSkill` 命中；派生技能带「持续」标签 → `StatusEffectResolver.IsDotSkill` 为真（折磨等持续向状态生效）。命中段「20-20 法术火焰伤害」按法术面板解析，不进入持续点伤池。
+- **辅助增伤**：火石基础「被辅助技能额外 +20% 伤害」与所选 Tier 额外伤害（Tier 0 +(32–36)% / Tier 1 +(28–30)% / Tier 2 +(24–26)%，区间取上限 → ×1.36 / ×1.30 / ×1.26）× 基础 ×1.20 计入额外伤害乘区（`ExtraDamageBonus` 行），并随通用额外乘区作用于持续秒伤。
+- **计算页（`CalculatorViewModel`）**：`ResolveSkillSelection` 被动循环中，若该行被动为熔火贯注 / 精密熔火贯注且辅助槽装备火石，追加派生选项（`CalculatorSkillOptionViewModel.DerivedSkill` / `IsFlintDerived`，显示位置后缀「· 熔火打击」）；`RunRefreshAsync` 以派生技能视图为该行 `SelectedSkill` 并照常读取该被动行 5 个辅助槽（含 Tier / rolls）；`ResolveSkillForMode` 返回派生视图使 `ApplyModeRulesForSkill` 将模式收敛为「持续」并作为默认模式；`ApplyComputationResult` 选项比较纳入 `IsFlintDerived`。
+- **未折算（登记于 `docs/未实现技能库.MD` 华贵辅助「保留未实现的华贵辅助（部分机制已实现）」表）**：击败敌人时不再消耗贯注值或触发被辅助技能、被辅助技能不再产生爆炸而是发动熔火打击的触发机制、贯注值达 100 后其他技能击中消耗并触发被辅助技能、持续伤害状态无法扩散、基础暴击值为 0（`SkillInnateAffixResolver` 仅解析主动技能，派生技能为被动）。
+- **测试**：新增 `tests/TorchlightBuild.Core.Tests/FlameFocusFlintTests.cs` 6 项（派生视图标签 / 描述、模式仅持续 + 默认持续、装配行派生判定、498 火焰持续点伤与持续秒伤、火石 +20% × Tier 上限进入额外乘区、端到端状态装配）；全量 **1856 项**测试通过，Debug 构建 0 警告 0 错误。
+- **文档**：`docs/未实现技能库.MD`（生成器新增 `MAGNIFICENT_SUPPORT_PARTIAL` 并重生成）、`AGENTS.md` 第 73 节、`docs/功能现状.md`、`docs/当前进度.md`。
+
+## 103. 核心天赋「博闻强识」：主动技能槽装备贯注技能（2027-01-02）
+
+- **用户口径**：「博闻强识机制实现，天赋点出博闻强识后，核心技能位可以带贯注技能」；按词缀原文生效范围覆盖全部主动技能 5 行（含第 1 行核心技能位）。
+- **词缀原文（修正断行）**：天赋板 `Steel_Vanguard`（钢铁先锋）核心天赋 `c-24-2`（词缀 id `talent.Steel_Vanguard.c-24-2`），`talents.json` 描述由 `+50% 贯注技能魔力封印补偿允许在主动技能槽位装备贯注技能`（两段被合并）修正为三段：`额外 +100% 贯注技能伤害` / `+50% 贯注技能魔力封印补偿` / `允许在主动技能槽位装备贯注技能` + 备注 `（神格生效上限：1）`；`tools/fetch_tlidb_talent_trees.py` 的 `clean_text` 同步补换行规则。`divinity_slates.json` 中神格词条文本未改（属另一来源）。
+- **解锁判定（新增 `src/TorchlightBuild.Core/Talents/TalentUnlockRules.cs`）**：常量 `BroadKnowledgeBoardId = "Steel_Vanguard"` / `BroadKnowledgeCoreId = "c-24-2"` / `BroadKnowledgeName = "博闻强识"` / `BroadKnowledgeAffixId` / `FocusTag = "贯注"` / `AllowFocusInActiveSlotsText`；`IsFocusSkill(skill)` = `SkillKind.Passive` 且带「贯注」标签（共 10 个：`Acuteness_Focus / Corrosion_Focus / Ice_Focus / Thunder_Focus / Flame_Focus` 及各自 `Precise_` 版）；`IsBroadKnowledgeSelected(allocation)` 同时校验天赋板 id 与核心天赋 id（其他天赋板的同名 `c-24-2` 不误触发）；`IsBroadKnowledgeSelected(loadout)` 遍历 4 个槽位；`AllowsFocusInActiveSlots(loadout)`；`CanEquipInActiveSlot(skill, unlocked)`。
+- **技能装配（`SkillLoadout`）**：构造新增可选 `Func<bool>? focusInActiveSlotsUnlocked`（缺省恒未解锁，独立构造的技能栏只接受主动技能）；新增 `FocusInActiveSlotsUnlocked` 属性实时查询；`SetSkill` 主动行允许 `SkillKind.Active`，解锁后额外允许 `IsFocusSkill`（含第 1 行核心技能位），未解锁放贯注被动抛 `ArgumentException`（文案提示需点出天赋「博闻强识」），其余被动 / 辅助仍拒绝；新增 `RemoveFocusFromActiveSlotsIfLocked()`（未解锁时清空主动行中的贯注被动，`SetSkill(..., null)` 连带清空该行辅助槽，第 1 行使按默认技能回填）。
+- **状态联动（`BuildState`）**：构造时把 `() => TalentUnlockRules.AllowsFocusInActiveSlots(_talents)` 传给 `SkillLoadout`；`NotifyTalentsChanged()` 先调用 `_skills.RemoveFocusFromActiveSlotsIfLocked()` 再通知属性变化（天赋加减点 / 取消核心 / 重置 / 导入后自动清理失去解锁的主动槽贯注）。
+- **导入导出（`BuildDataTransfer.Import`）**：天赋块移至技能块之前（注释：天赋先于技能，确定博闻强识等解锁规则）；技能还原类型校验允许主动行中的贯注被动（已解锁时还原并照常恢复等级、辅助、Tier、Rolls）；未解锁时跳过该行并警告「主动技能栏第 N 行装备贯注技能「XX」需点出天赋「博闻强识」，已留空/默认。」（第 1 行回填默认主动技能）。
+- **技能页（`SkillViewModel` / `SkillSlotRowViewModel`）**：已点出博闻强识时主动技能选择弹窗在主动技能列表末尾追加 10 个贯注被动（`PickerHintText` 提示「主动技能槽可装备贯注技能」）；监听 `BuildState.Talents` 变化，解锁状态切换时 `ReloadFromState()` 重新同步技能行；`SkillSlotRowViewModel.SkillLevelOptions` 改为随当前主技能动态重建（主动行放入贯注被动时上限 40 级，普通主动 21 级；缺省仍按行类型 21 / 40）。
+- **词缀列表（`BuildAffixList.BuildSkillGroups`）**：贯注分段（pass 4）解锁后追加扫描主动 5 行（副标题「主动栏第 N 槽 · Lv.x」），数值增益行仍按 `IsFocusGainLine` 接入计算（额外元素伤害 / 异常几率 / 附加基础异常伤害）。
+- **计算页（`CalculatorViewModel` / `SkillCalcModeRules`）**：`AllowedModesById` 对贯注被动返回仅 `[Buff]`（默认「增益」；携带火石的派生熔火打击仍优先判为仅 `[Dot]`）；`ResolveSkillSelection` 主动行选项对贯注被动按「被动」显示（`isAttack=false`、`kindText="被动"`，`IsPassive=false` 仍按主动行读取等级 / 辅助），主动行「熔火贯注 / 精密 熔火贯注」辅助槽携带火石时追加派生选项（`FlameFocusFlintSkill.TryBuildForRow(loadout, isPassive:false, row)`，位置「N号位 · 熔火打击」）；`ResolveSkillSelection` 保留原选择时同时比对 `IsFlintDerived`，避免刷新后从熔火打击派生选项（持续）被重置回普通熔火贯注（增益）；`RunRefreshAsync` 采集 `PassiveSkillReservationInput` 时，除被动 4 行外追加主动 5 行中的贯注被动（`IsActiveSlot: true`，等级按 `isCoreSkill: row == 0` 解析，辅助 / Tier / Rolls 读该主动行）；`ManaSealCalculator` 新增 `PassiveSkillReservationInput.IsActiveSlot`，为 true 时不参与「N 个被动技能栏被 N 级 XX 辅助」词缀授予辅助，但照常结算固定 20% 魔力封印与「+50% 贯注技能魔力封印补偿」（按技能「贯注」标签匹配）。
+- **伤害词缀**：`额外 +100% 贯注技能伤害` 经通用标签解析按所选技能 `贯注` 标签生效（直击额外乘区 `ComputeExtraDamageByElement` / 持续链路 `CollectTaggedNormalDamageContributions`、`CollectTaggedDeepenContributions` 既有逻辑，未改代码）；`+50% 贯注技能魔力封印补偿` 由 `ManaSealCalculator` 按标签计入普通补偿乘区。
+- **测试**：新增 `tests/TorchlightBuild.Core.Tests/TalentBroadKnowledgeTests.cs` 10 项（描述三段断行；仅 `Steel_Vanguard` + `c-24-2` 解锁；10 个贯注被动主动 5 行可装备且 40 级、非贯注被动 / 辅助仍拒绝；取消核心后主动槽清理与第 1 行默认技能回填；词缀列表主动栏分组与天赋板 2 核心词条；10 个贯注被动仅「增益」且火石派生仍仅「持续」；+100% 贯注技能伤害仅对贯注技能生效；主动槽贯注 20% 魔力封印 + 50% 补偿；`IsActiveSlot` 忽略被动行授予辅助；导入导出往返与未解锁警告）；`FlameFocusFlintTests` 中未携带火石的熔火贯注模式断言更新为仅「增益」；全量 **1866 项**测试通过，Debug 构建 0 警告 0 错误。
+
+## 104. 计算页「贯注」菜单逐行建模（2027-01-02）
+
+- **菜单显隐**：`CalculatorMenu.Focus` 仅在所选技能满足 `TalentUnlockRules.IsFocusSkill`（被动且带「贯注」标签，共 10 个：锐利 / 侵蚀 / 寒冰 / 雷霆 / 熔火贯注及精密版）时显示；普通计算模式位于「核心」之后，增益计算模式与「增益」菜单并列显示。
+- **贯注速度**：`SpiritSourceChannelCalculator` 的 `ChannelSpeed.FlatTotal`，即词缀「+N% 贯注速度」与所选技能有效辅助「被辅助技能 +N% 贯注速度」的普通百分点之和（区间取上限、天赋按投入点数、辅助按等级与轮换覆盖率折算），不含额外乘区。
+- **额外贯注速度**：`ChannelSpeed.ExtraFactor = Π(1 + 额外贯注速度% ÷ 100)`，含凡夫的梦「超凡状态下，额外 +(30-40)% 贯注速度」与华贵辅助「被辅助技能额外 +(24-36)% 贯注速度」。实际贯注速度倍率 = `(100 + 贯注速度合) ÷ 100 × 额外贯注速度乘积`。
+- **额外贯注几率**：凡夫的梦传奇项链 `legendary.mortals-reverie.51527941`「触发贯注技能时有 (30-40)% 几率额外触发一次；对贯注速度加成的 50% 作用于额外触发几率」换算为 `min(100%, 基础几率 + 实际贯注速度净增益% × 转换比例%)`，按超凡状态生效口径；每秒触发次数乘 `(1 + 额外贯注几率 ÷ 100)` 的期望乘区。
+- **每次贯注值**：按所选贯注技能描述基础获得贯注值 × 有效贯注速度倍率，封顶 100（超出 100 的溢出值无效）。寒冰贯注按技能描述「每 1% 贯注速度 +1% 获得的贯注值，最多 +200%」对倍率封顶 ×3。
+- **每秒触发次数**：`充满次数 = ceil(100 ÷ 每次贯注值)`，`平均有效每次贯注值 = 100 ÷ 充满次数`，`有效充能速率 = 充能事件频率 × 平均有效每次贯注值`，`基本触发 = min(有效充能速率 ÷ 每次触发消耗, 1 ÷ 技能内置间隔, 触发动作频率)`，最后乘 `(1 + 额外贯注几率 ÷ 100)`。五系事件建模：锐利（近战击中 25 点 / 0.2 秒间隔 / 消耗 100）、侵蚀（定时每 0.1 秒 6.5 点 / 首颗法球满 100，稳态爆炸消耗 50 / 0.15 秒间隔）、寒冰（冰结敌人受伤 30 点 / 0.4 秒间隔 / 风暴每 0.5 秒消耗 45）、雷霆（每移动 2 米 5 点 / 消耗 100）、熔火（造成点燃 15 点 / 0.5 秒至多 3 次；带「熔火贯注：火石（华贵）」时满 100 后其他技能击中消耗 100，否则按击败消耗 40 并按每次击中击败 1 个敌人假设）。
+- **溢出等价验证**：熔火贯注（火石）每次贯注值 99 → `ceil(100/99)=2` 次充能一次触发；每次 50 → `ceil(100/50)=2` 次充能一次触发，两者每秒触发次数相同，符合用户口径。
+## 105. 熔火贯注专属火焰持续秒伤 / 独辟蹊径魔力保留 / 被动贯注辅助候选（2027-01-02）
+
+- **熔火贯注火焰持续秒伤**（仅限 `Flame_Focus` / `Precise_Flame_Focus`，含火石派生）：`492 × 每秒触发次数 × (1 + 额外贯注几率) × 技能效果持续时间系数`。因「贯注」菜单「每秒触发次数」行 `TriggersPerSecond` 已等于 `基本触发次数 × (1 + 额外贯注几率 ÷ 100)`，实际实现取 `492 × TriggersPerSecond × (1 + 「技能效果持续时间」行净增益% ÷ 100)`，额外贯注几率不重复乘算。该数值直接并入主秒伤与「持续伤害秒伤」（`CalcAffixStatRow.ContinuousDps` / `DotCalculationResult.ContinuousDps`），不新增行位；明细公式与 tooltip 注明熔火贯注专属来源。
+- **独辟蹊径魔力保留叠乘**：核心天赋「独辟蹊径」（巫妖 `Lich` · `c-24-2`，特征行「辅助技能魔力倍率固定为 95%」）生效时，每条带魔力保留的被动技能在补偿后保留比例基础上，按该行有效辅助条数 `n = effectiveSupports.Count` 乘 `0.95^n`（含词缀授予辅助，同名取等级高者；轮换辅助按一条计）。贡献明细记录「独辟蹊径魔力保留倍率」。
+- **被动栏贯注技能辅助候选**：贯注被动（`TalentUnlockRules.IsFocusSkill`）在 `SkillSupportRules.CanSupport` 匹配 `SupportNeeds` / `SupportExcludes` 时，按其已带「法术」(6001100) 或「攻击」(6001090) 数值标签补齐主动技能通用标签 `6000200`（主动）与 `6001060`（击中/伤害），从而可选过载、附加火焰伤害、元素冲击、连续攻击、附加物理伤害等法术/攻击通用辅助；专属辅助绑定目标与第 3 / 第 5 辅助槽限制保持原样。技能页选辅助候选与 `SkillLoadout.SetSupport` 同步放行。
+
+## 106. 连续攻击攻速口径修正（2027-01-02，覆盖第 1083 行旧口径）
 
 - **用户口径**：「连续攻击并不提供频率倍率，连续攻击只提供 20% 攻击速度提高，是普通的 inc 攻速」。
 - **新口径**：`MultistrikeCalculator.Evaluate` 的 `DamageMultiplier = 平均每轮攻击次数 × 平均计数伤害倍率`，不再乘 `(1 + 连续攻击攻速%)`；`AttackSpeedPercent`（默认 20% + 词缀 / 技能自带连续攻击攻速）由 `CalculatorComputation` 传入 `AffixStatCalculator.Calculate(multistrikeAttackSpeedPercent)`，以普通提高（`StatAffixContributionKind.Percent`）注入「每秒攻击速度」合成贡献，与「攻击速度」「攻击与施法速度」同池加算，并自动反映到「攻击速度加成」行。
 - **DPS 注入**：`multistrikeHitFactor = multistrike.DamageMultiplier`（哨卫恒为 1），`multistrikeFrequencyFactor = 1.0`；`DpsResult.FrequencyPerSecond = DpsResult.Speed`，公式提示不再出现「连续攻击频率倍率」。
 - **配套修正**：`SeethingSpiritCalculator.BuildRows` 补齐 `CalcAffixStatRow.SeethingSpiritAttackSpeed`（愠怒之灵攻速）；英雄独立算法启用时核心「基础每秒击中伤害」改名「本体基础秒伤」并注明未计入英雄特性专属倍率；`CharacterView.xaml` 的 `LevelBoxStyle` 改为 `Height=28`、`Padding=4,0`、`VerticalContentAlignment=Center` 并去掉各输入框 `Height=26` 覆盖，根治怒气 / 角色等级 / 怒影三个参数框数字裁剪；神格 / 天赋 / 词缀库矮搜索框同步归零垂直内边距。
-- **验证**：Release 编译 0 警告 0 错误，全量 **1854 项**测试通过；详见 `AGENTS.md` 第 74 节。
+- **验证**：Release 编译 0 警告 0 错误，全量 **1854 项**测试通过；详见 `AGENTS.md` 第 78 节。

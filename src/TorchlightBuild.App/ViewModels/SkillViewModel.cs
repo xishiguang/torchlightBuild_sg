@@ -4,6 +4,7 @@ using TorchlightBuild.Core;
 using TorchlightBuild.Core.Calculation;
 using TorchlightBuild.Core.Heroes;
 using TorchlightBuild.Core.Skills;
+using TorchlightBuild.Core.Talents;
 
 namespace TorchlightBuild.App.ViewModels;
 
@@ -34,6 +35,9 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
     private IReadOnlyList<SkillPickerTagViewModel> _pickerTags = Array.Empty<SkillPickerTagViewModel>();
     private bool _suppressTagCallback;
     private SkillNodeViewModel? _highlightedNode;
+
+    // 上次同步时的「主动技能槽可装备贯注技能」解锁状态（博闻强识）；天赋变化导致解锁状态切换时重新同步技能行
+    private bool _focusInActiveSlotUnlocked;
 
     // ---------- 专属辅助（华贵 / 崇高）配置弹窗状态 ----------
     private SpecialSupportDialogViewModel? _specialSupportDialog;
@@ -76,6 +80,7 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
         SetAllSkillsLevel21Command = new RelayCommand(() => SetAllSkillLevels(21));
 
         ApplyHeroDefaultFirstSkill(_state.SelectedHeroId);
+        _focusInActiveSlotUnlocked = Loadout.FocusInActiveSlotsUnlocked;
 
         _state.PropertyChanged += OnStateChanged;
     }
@@ -284,11 +289,21 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
         _ => "选择辅助技能",
     };
 
-    /// <summary>弹窗提示文案：选择辅助技能时提示同组不可重复、专属辅助槽位限制与当前主技能的标签筛选。</summary>
+    /// <summary>
+    /// 弹窗提示文案：选择辅助技能时提示同组不可重复、专属辅助槽位限制与当前主技能的标签筛选；
+    /// 已点出「博闻强识」时选择主动技能提示主动技能槽可装备贯注技能。
+    /// </summary>
     public string PickerHintText
     {
         get
         {
+            if (_pickerKind == SkillKind.Active && _pickerRow is not null && _pickerNode is null)
+            {
+                return Loadout.FocusInActiveSlotsUnlocked
+                    ? $"已点出天赋「{TalentUnlockRules.BroadKnowledgeName}」：主动技能槽可装备贯注技能（追加在主动技能列表末尾）"
+                    : string.Empty;
+            }
+
             if (_pickerKind != SkillKind.Support)
             {
                 return string.Empty;
@@ -535,6 +550,13 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
         string? currentId = GetPickerCurrentSkillId();
         bool supportMode = _pickerKind == SkillKind.Support && row is not null && targetNode is not null;
         IReadOnlyList<Skill> candidates = Database.ByKind(_pickerKind);
+        if (_pickerKind == SkillKind.Active && row is not null && node is null
+            && Loadout.FocusInActiveSlotsUnlocked)
+        {
+            // 2027-01-02 博闻强识：主动技能槽位（含核心技能位）可装备带「贯注」标签的被动技能，追加在主动技能末尾
+            candidates = candidates.Concat(Database.PassiveSkills.Where(TalentUnlockRules.IsFocusSkill)).ToList();
+        }
+
         if (supportMode && row!.Skill is { } mainSkill)
         {
             candidates = SkillSupportRules.OrderCandidatesForSlot(
@@ -868,6 +890,17 @@ public sealed class SkillViewModel : ObservableObject, IDisposable
         else if (e.PropertyName == nameof(BuildState.SelectedHeroId))
         {
             ApplyHeroDefaultFirstSkill(_state.SelectedHeroId);
+        }
+        else if (e.PropertyName == nameof(BuildState.Talents))
+        {
+            // 2027-01-02 博闻强识：天赋核心选择变化可能切换「主动技能槽可装备贯注技能」；
+            // BuildState 已先按新状态清空/保留主动槽贯注技能，此处仅在解锁状态变化时重新同步技能行 UI
+            bool unlocked = Loadout.FocusInActiveSlotsUnlocked;
+            if (unlocked != _focusInActiveSlotUnlocked)
+            {
+                _focusInActiveSlotUnlocked = unlocked;
+                ReloadFromState();
+            }
         }
     }
 

@@ -605,6 +605,29 @@ public sealed class TraitNodeViewModel : ObservableObject
     /// <summary>圆形裁剪用的圆角（= 半径）。</summary>
     public CornerRadius RadiusCorner => new(Radius);
 
+    /// <summary>节点上名称标签的字号：基础特性节点更大（112px）；小节点按名称长度自适应，长名缩小字号保证两行内放下。</summary>
+    public double NameFontSize
+    {
+        get
+        {
+            if (Size >= 100)
+            {
+                return 13;
+            }
+
+            return Trait.Name.Length >= 7 ? 9 : 10.5;
+        }
+    }
+
+    /// <summary>节点底部名称铭牌（椭圆）宽度：按节点直径取比例，保证椭圆整体落在圆形节点内。</summary>
+    public double NamePlateWidth => Size >= 100 ? 84 : 64;
+
+    /// <summary>节点底部名称铭牌（椭圆）高度。</summary>
+    public double NamePlateHeight => Size >= 100 ? 46 : 40;
+
+    /// <summary>节点底部名称铭牌的外边距（贴住圆底再略上收）。</summary>
+    public Thickness NamePlateMargin => new(0, 0, 0, Size >= 100 ? 4 : 2);
+
     public double CenterX => Left + Radius;
 
     public double CenterY => Top + Radius;

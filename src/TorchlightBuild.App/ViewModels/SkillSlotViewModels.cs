@@ -418,6 +418,7 @@ public sealed class SkillSlotRowViewModel : ObservableObject
     private Skill? _skill;
     private ImageBrush? _skillBrush;
     private int _skillLevel = SkillLoadout.DefaultSkillLevel;
+    private IReadOnlyList<SkillLevelOptionViewModel> _skillLevelOptions;
     private SkillLevelOptionViewModel? _selectedSkillLevelOption;
 
     public SkillSlotRowViewModel(
@@ -434,10 +435,8 @@ public sealed class SkillSlotRowViewModel : ObservableObject
         IsPassive = isPassive;
         RowIndex = rowIndex;
         _onSkillLevelChanged = onSkillLevelChanged;
-        SkillLevelOptions = Enumerable.Range(1, SkillRules.MaxLevel(isPassive ? SkillKind.Passive : SkillKind.Active))
-            .Select(level => new SkillLevelOptionViewModel(level))
-            .ToList();
-        _selectedSkillLevelOption = SkillLevelOptions.First(o => o.Level == _skillLevel);
+        _skillLevelOptions = BuildLevelOptions(SkillRules.MaxLevel(isPassive ? SkillKind.Passive : SkillKind.Active));
+        _selectedSkillLevelOption = _skillLevelOptions.First(o => o.Level == _skillLevel);
         Nodes = baseStates
             .Select((state, index) => new SkillNodeViewModel(this, index, state, onPickSupport, onSupportLevelChanged, onSupportTierChanged, onEditSupport))
             .ToList();
@@ -477,8 +476,18 @@ public sealed class SkillSlotRowViewModel : ObservableObject
 
     public string SelectedSkillName => _skill?.Name ?? string.Empty;
 
-    /// <summary>主技能等级下拉选项（主动 1 ~ 21，被动 1 ~ 40，默认选中 20 级）。</summary>
-    public IReadOnlyList<SkillLevelOptionViewModel> SkillLevelOptions { get; }
+    /// <summary>
+    /// 主技能等级下拉选项：随当前主技能类型变化（主动 1 ~ 21，被动 1 ~ 40）。
+    /// 2027-01-02 博闻强识：主动技能槽可装备贯注被动技能，此时等级上限取该被动的 40 级。
+    /// </summary>
+    public IReadOnlyList<SkillLevelOptionViewModel> SkillLevelOptions => _skillLevelOptions;
+
+    /// <summary>当前主技能可选的最高等级：主技能自身的 MaxLevel（被动 40 / 主动 21）；未选技能时按行类型取 40 / 21。</summary>
+    private int MaxLevelForCurrentSkill
+        => _skill?.MaxLevel ?? SkillRules.MaxLevel(IsPassive ? SkillKind.Passive : SkillKind.Active);
+
+    private static IReadOnlyList<SkillLevelOptionViewModel> BuildLevelOptions(int maxLevel)
+        => Enumerable.Range(1, maxLevel).Select(level => new SkillLevelOptionViewModel(level)).ToList();
 
     public SkillLevelOptionViewModel? SelectedSkillLevelOption
     {
@@ -515,8 +524,11 @@ public sealed class SkillSlotRowViewModel : ObservableObject
     {
         _skill = skill;
         _skillBrush = skill is null ? null : AssetImages.SkillIconBrush(skill.IconFileName);
-        _skillLevel = SkillLoadout.DefaultSkillLevel;
-        _selectedSkillLevelOption = SkillLevelOptions.First(o => o.Level == _skillLevel);
+        int maxLevel = MaxLevelForCurrentSkill;
+        _skillLevelOptions = BuildLevelOptions(maxLevel);
+        _skillLevel = Math.Min(SkillLoadout.DefaultSkillLevel, maxLevel);
+        _selectedSkillLevelOption = _skillLevelOptions.First(o => o.Level == _skillLevel);
+        OnPropertyChanged(nameof(SkillLevelOptions));
         OnPropertyChanged(nameof(SelectedSkillLevelOption));
         NotifyLevelChanged();
         OnPropertyChanged(nameof(Skill));
@@ -531,9 +543,16 @@ public sealed class SkillSlotRowViewModel : ObservableObject
 
     internal void SetSkillLevelSilent(int level)
     {
-        int clamped = Math.Clamp(level, 1, SkillRules.MaxLevel(IsPassive ? SkillKind.Passive : SkillKind.Active));
+        int maxLevel = MaxLevelForCurrentSkill;
+        if (_skillLevelOptions.Count != maxLevel)
+        {
+            _skillLevelOptions = BuildLevelOptions(maxLevel);
+            OnPropertyChanged(nameof(SkillLevelOptions));
+        }
+
+        int clamped = Math.Clamp(level, 1, maxLevel);
         _skillLevel = clamped;
-        _selectedSkillLevelOption = SkillLevelOptions.First(o => o.Level == clamped);
+        _selectedSkillLevelOption = _skillLevelOptions.First(o => o.Level == clamped);
         OnPropertyChanged(nameof(SelectedSkillLevelOption));
         NotifyLevelChanged();
     }

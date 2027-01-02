@@ -99,6 +99,8 @@ def clean_text(fragment):
     """把 tlidb 的富文本片段转成纯文本：<br> 换行、去标签、反转义、压缩空行。"""
     text = re.sub(r"</?RichText[^>]*>", "", fragment)
     text = re.sub(r"</div>\s*（神格生效上限", "\n（神格生效上限", text)
+    # 核心天赋「博闻强识」（Steel_Vanguard c-24-2）：魔力封印补偿与「允许在主动技能槽位装备贯注技能」分属两段，补换行
+    text = text.replace("魔力封印补偿允许在主动技能槽位装备贯注技能", "魔力封印补偿\n允许在主动技能槽位装备贯注技能")
     text = re.sub(r"<br\s*/?>", "\n", text)
     text = re.sub(r"<[^>]+>", "", text)
     text = html_mod.unescape(text)

@@ -553,6 +553,21 @@ public enum CalcAffixStatRow
 
     /// <summary>灵药 - 灵药技能持续时间（未实现占位：行值显示「未实现」）。</summary>
     ElixirSkillDuration,
+
+    /// <summary>贯注 - 贯注速度合（Σ 普通贯注速度提高，含有效辅助；不含额外乘区）。</summary>
+    FocusChannelSpeedSum,
+
+    /// <summary>贯注 - 额外贯注速度（Π(1 + 额外贯注速度% ÷ 100) 的乘积）。</summary>
+    FocusExtraChannelSpeedFactor,
+
+    /// <summary>贯注 - 额外贯注几率（凡夫的梦按贯注速度转换，封顶 100%）。</summary>
+    FocusExtraTriggerChance,
+
+    /// <summary>贯注 - 每次贯注值（技能描述基础充能 × 贯注速度倍率，上限 100，溢出无效）。</summary>
+    FocusChargePerGain,
+
+    /// <summary>贯注 - 每秒触发次数（按技能描述充能 / 消耗建模，含凡夫的梦额外触发期望）。</summary>
+    FocusTriggersPerSecond,
 }
 
 /// <summary>统一词缀明细的加成类型（决定弹窗徽标文案、颜色与数值单位）。</summary>
@@ -1364,7 +1379,11 @@ public static class AffixStatCalculator
                or CalcAffixStatRow.MultistrikeChance or CalcAffixStatRow.MultistrikeDamageIncrement
                or CalcAffixStatRow.MultistrikeExtraIncrement or CalcAffixStatRow.MultistrikeCount or CalcAffixStatRow.MultistrikeDamage
                or CalcAffixStatRow.ParalysisPerStackExtra or CalcAffixStatRow.PhantomCount
-               or CalcAffixStatRow.GroundChargePerStackExtra or CalcAffixStatRow.ElixirSkillDuration;
+               or CalcAffixStatRow.GroundChargePerStackExtra or CalcAffixStatRow.ElixirSkillDuration
+               // 2027-01-02「贯注」菜单 5 行：由 FocusChannelCalculator 填充
+               or CalcAffixStatRow.FocusChannelSpeedSum or CalcAffixStatRow.FocusExtraChannelSpeedFactor
+               or CalcAffixStatRow.FocusExtraTriggerChance or CalcAffixStatRow.FocusChargePerGain
+               or CalcAffixStatRow.FocusTriggersPerSecond;
 
     /// <summary>
     /// 枪3 弹匣容量换算：统计词缀列表中非「技能」来源的 +投射物数量 与 +投射物分裂数量/次数；

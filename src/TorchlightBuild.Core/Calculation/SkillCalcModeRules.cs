@@ -1,4 +1,5 @@
 using TorchlightBuild.Core.Skills;
+using TorchlightBuild.Core.Talents;
 
 namespace TorchlightBuild.Core.Calculation;
 
@@ -22,9 +23,11 @@ public enum DamageCalcMode
 /// 计算模式权限规则（显式白名单）：
 /// <list type="bullet">
 ///   <item>10 个持续专属技能（暗影之沼 / 烈焰之径 / 摄念夺识 / 烈焰释放 / 寒霜地面 / 枯萎射线 / 黑洞 / 电光涟漪 / 荆棘之域 / 纵火）只能选择「持续」。</item>
+///   <item>携带「熔火贯注：火石（华贵）」的「熔火贯注」（含精密版）派生技能（熔火打击，见 <see cref="FlameFocusFlintSkill"/>）只能选择「持续」。</item>
 ///   <item>8 个召唤专属技能（召唤机械警卫 / 召唤蜘蛛坦克 / 召唤幽浮魅影 / 召唤火焰之灵 / 召唤雷霆之灵 / 召唤寒冰之灵 / 召唤磐石之灵 / 召唤腐化之灵）中，
 ///         5 个魔灵技能可选「增益 / 召唤物」，其余 3 个智械召唤物只能选择「召唤物」。</item>
 ///   <item>带「战吼 / 激发 / 防护 / 诅咒 / 光环 / 灵药」标签的技能只能选择「增益」。</item>
+///   <item>贯注被动技能（「贯注」标签的被动技能，如锐利贯注 / 熔火贯注，2027-01-02 博闻强识后可装入主动技能槽）只能选择「增益」（携带火石的熔火贯注派生技能按上条仅「持续」）。</item>
 ///   <item>带「位移」标签的技能不计算每秒伤害（DPS）：计算入口返回 <see cref="DpsResult.HasSkill"/> = false、秒伤 0（计算页显示 "--"）。</item>
 ///   <item>其余技能（含未选择 / 未知技能）可选「直击」与「持续」，默认「直击」。</item>
 /// </list>
@@ -126,6 +129,19 @@ public static class SkillCalcModeRules
         if (IsDotOnly(skillId))
         {
             return new[] { DamageCalcMode.Dot };
+        }
+
+        // 熔火贯注：火石（华贵）（2027-01-02）：携带该辅助后「熔火贯注」视为持续技能（熔火打击）。
+        if (FlameFocusFlintSkill.IsDerivedSkill(skill))
+        {
+            return new[] { DamageCalcMode.Dot };
+        }
+
+        // 博闻强识（2027-01-02）：贯注被动技能（锐利 / 侵蚀 / 寒冰 / 雷霆 / 熔火贯注，含精密版）
+        // 为「激活贯注，获得增益」型被动，装入主动技能槽后只能以「增益」模式计算。
+        if (TalentUnlockRules.IsFocusSkill(skill))
+        {
+            return new[] { DamageCalcMode.Buff };
         }
 
         if (IsMagus(skill))

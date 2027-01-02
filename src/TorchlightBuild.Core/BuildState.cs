@@ -38,6 +38,15 @@ public enum MovementDistanceMode
 /// </summary>
 public sealed class BuildState : INotifyPropertyChanged
 {
+    /// <summary>
+    /// 构造默认状态；技能栏的「主动槽可装备贯注技能」解锁判定实时读取本状态的 <see cref="Talents"/>
+    /// （核心天赋「博闻强识」，见 <see cref="TalentUnlockRules"/>）。
+    /// </summary>
+    public BuildState()
+    {
+        _skills = new SkillLoadout(focusInActiveSlotsUnlocked: () => TalentUnlockRules.AllowsFocusInActiveSlots(_talents));
+    }
+
     private int _level = DefaultCharacterLevel;
 
     private double _strength;
@@ -1262,15 +1271,18 @@ public sealed class BuildState : INotifyPropertyChanged
     /// </summary>
     public TalentLoadout Talents => _talents;
 
-    /// <summary>天赋加点状态发生变化后通知外部刷新。</summary>
+    /// <summary>天赋加点状态发生变化后通知外部刷新；未点出「博闻强识」时顺带清空主动技能槽中的贯注技能（连带该行辅助槽）。</summary>
     public void NotifyTalentsChanged()
-        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Talents)));
+    {
+        _skills.RemoveFocusFromActiveSlotsIfLocked();
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Talents)));
+    }
 
     // ==================== 技能（技能页） ====================
 
-    private readonly SkillLoadout _skills = new();
+    private readonly SkillLoadout _skills;
 
-    /// <summary>技能页技能栏装配（主动 5 行 + 被动 4 行），与「计算」页选择技能共享同一实例。</summary>
+    /// <summary>技能页技能栏装配（主动 5 行 + 被动 4 行），与「计算」页选择技能共享同一实例；主动行可装备贯注技能由「博闻强识」实时判定。</summary>
     public SkillLoadout Skills => _skills;
 
     /// <summary>技能栏主技能选择 / 清空后通知外部（计算页等）刷新可选技能列表。</summary>

@@ -542,7 +542,116 @@ public static class BuildDataTransfer
             state.Skills.SetFirstActiveDefaultSkill(defaultFirstId, applyNow: false);
         }
 
-        // ==================== 3. 技能 ====================
+        // 棱镜可能改变节点前置与可投入点数，须在恢复加点前装好。
+        if (snapshot.Prisms is not null)
+        {
+            PrismDatabase prismDb = PrismDatabase.Default;
+            foreach (PrismInstanceSnapshot dto in snapshot.Prisms)
+            {
+                state.Prisms.Remove(dto.IsInverse);
+                if (prismDb.FindPrism(dto.DefinitionId) is not { } prismDef || prismDef.IsInverse != dto.IsInverse)
+                {
+                    warnings.Add($"未找到棱镜定义「{dto.DefinitionId}」，已跳过。");
+                    continue;
+                }
+
+                state.Prisms.Select(dto.IsInverse, prismDef);
+                for (int i = 0; i < dto.AffixIds.Count && i < 3; i++)
+                {
+                    string? affixId = dto.AffixIds[i];
+                    if (!string.IsNullOrWhiteSpace(affixId) && prismDb.FindAffix(affixId) is { } affix)
+                    {
+                        state.Prisms.SetAffix(dto.IsInverse, (PrismAffixSlot)i, affix);
+                    }
+                }
+
+                if (dto.IsInstalled && dto.BoardSlotNumber is { } boardNo && !string.IsNullOrWhiteSpace(dto.NodeId))
+                {
+                    if (!state.Prisms.Install(dto.IsInverse, boardNo, dto.NodeId, dto.PrismColumn, dto.PrismRow))
+                    {
+                        warnings.Add($"棱镜「{prismDef.Name}」安装到天赋板 {boardNo} 失败（原位置可能已被其他棱镜占用）。");
+                    }
+                }
+            }
+        }
+
+        // ==================== 3. 天赋（在技能之前应用：先确定博闻强识等解锁规则） ====================
+        foreach (TalentSlotSnapshot slotDto in snapshot.Talents.Slots)
+        {
+            int slot = slotDto.SlotNumber;
+            if (!TalentRules.IsValidSlot(slot))
+            {
+                warnings.Add($"天赋槽位 {slot} 无效，已跳过。");
+                continue;
+            }
+
+            TalentBoard? board = talentDb.Find(slotDto.BoardId ?? string.Empty);
+            if (board is null || !talentDb.BoardsForSlot(slot).Any(b => string.Equals(b.Id, board.Id, StringComparison.Ordinal)))
+            {
+                warnings.Add($"天赋板「{slotDto.BoardId}」不能放入 {slot} 号槽位（或不存在），已留空。");
+                continue;
+            }
+
+            TalentBoardAllocation allocation = state.Talents.SetBoard(slot, board);
+            var desiredPoints = new Dictionary<string, int>(StringComparer.Ordinal);
+            if (slotDto.Nodes is not null)
+            {
+                foreach (TalentNodePointSnapshot nodeDto in slotDto.Nodes)
+                {
+                    if (!string.IsNullOrEmpty(nodeDto.NodeId) && nodeDto.Points > 0)
+                    {
+                        desiredPoints[nodeDto.NodeId] = nodeDto.Points;
+                    }
+                }
+            }
+
+            PrismBoardContext? prism = state.Prisms.ContextForBoard(slot, allocation.Tree);
+            int totalBudget = Math.Max(state.TalentPoints, desiredPoints.Values.Sum());
+            for (int pass = 0; pass < 4; pass++)
+            {
+                bool progressed = false;
+                foreach (TalentTreeNode node in board.Tree.Nodes)
+                {
+                    int want = desiredPoints.TryGetValue(node.Id, out int w) ? w : 0;
+                    while (allocation.PointsOf(node.Id) < want)
+                    {
+                        if (!state.Talents.TryAllocate(slot, node.Id, totalBudget, prism))
+                        {
+                            break;
+                        }
+
+                        progressed = true;
+                    }
+                }
+
+                if (!progressed)
+                {
+                    break;
+                }
+            }
+
+            foreach (TalentTreeNode node in board.Tree.Nodes)
+            {
+                int want = desiredPoints.TryGetValue(node.Id, out int w) ? w : 0;
+                if (allocation.PointsOf(node.Id) != want)
+                {
+                    warnings.Add($"天赋板「{board.Name}」节点 {node.Name} 加点受前置/点数限制未完全还原（{allocation.PointsOf(node.Id)}/{want}）。");
+                }
+            }
+
+            if (slotDto.CoreIds is not null)
+            {
+                foreach (string coreId in slotDto.CoreIds.Where(c => !string.IsNullOrEmpty(c)))
+                {
+                    if (!state.Talents.TrySelectCore(slot, coreId))
+                    {
+                        warnings.Add($"天赋板「{board.Name}」核心天赋 {coreId} 未达到选择门槛，已跳过。");
+                    }
+                }
+            }
+        }
+
+        // ==================== 4. 技能（在天赋之后应用：博闻强识解锁主动槽贯注技能） ====================
         for (int pass = 0; pass < 2; pass++)
         {
             bool isPassive = pass == 1;
@@ -556,15 +665,27 @@ public static class BuildDataTransfer
                 {
                     Skill? skill = skillsDb.Find(sid);
                     SkillKind expectedKind = isPassive ? SkillKind.Passive : SkillKind.Active;
-                    if (skill is not null && skill.Kind == expectedKind)
+                    // 2027-01-02 博闻强识：天赋已在技能之前应用；已点出时主动技能槽可还原贯注被动技能
+                    bool kindAllowed = skill is not null
+                        && (skill.Kind == expectedKind
+                            || (!isPassive && TalentUnlockRules.IsFocusSkill(skill) && state.Skills.FocusInActiveSlotsUnlocked));
+                    if (kindAllowed)
                     {
-                        state.Skills.SetSkill(isPassive, row, skill.Id);
+                        state.Skills.SetSkill(isPassive, row, skill!.Id);
                         state.Skills.SetSkillLevel(isPassive, row, Math.Clamp(rowDto.Level, 1, skill.MaxLevel));
                         mainSkillId = skill.Id;
                     }
                     else
                     {
-                        warnings.Add($"技能栏第 {row + 1} 行未找到有效{(isPassive ? "被动" : "主动")}技能「{sid}」，已留空/默认。");
+                        if (!isPassive && skill is not null && TalentUnlockRules.IsFocusSkill(skill))
+                        {
+                            warnings.Add($"主动技能栏第 {row + 1} 行装备贯注技能「{skill.Name}」需点出天赋「{TalentUnlockRules.BroadKnowledgeName}」，已留空/默认。");
+                        }
+                        else
+                        {
+                            warnings.Add($"技能栏第 {row + 1} 行未找到有效{(isPassive ? "被动" : "主动")}技能「{sid}」，已留空/默认。");
+                        }
+
                         state.Skills.SetSkill(isPassive, row, null);
                     }
                 }
@@ -647,7 +768,7 @@ public static class BuildDataTransfer
             }
 
             Skill? supportSkill = skillsDb.Find(supportId);
-            if (supportSkill is null || !RangerSpecialAmmoSupportRules.IsEligible(slot, supportSkill, skillDb))
+            if (supportSkill is null || !RangerSpecialAmmoSupportRules.IsEligible(slot, supportSkill, skillsDb))
             {
                 warnings.Add($"{RangerSpecialAmmoSupportRules.SlotTitle(slot)} 的辅助技能「{supportSkill?.Name ?? supportId}」不可用，已跳过。");
                 continue;
@@ -665,115 +786,6 @@ public static class BuildDataTransfer
             if (supportDto.Rolls is { Count: > 0 } rolls)
             {
                 state.Skills.SetRangerAmmoSupportRolls(slot, rolls);
-            }
-        }
-
-        // 棱镜可能改变节点前置与可投入点数，须在恢复加点前装好。
-        if (snapshot.Prisms is not null)
-        {
-            PrismDatabase prismDb = PrismDatabase.Default;
-            foreach (PrismInstanceSnapshot dto in snapshot.Prisms)
-            {
-                state.Prisms.Remove(dto.IsInverse);
-                if (prismDb.FindPrism(dto.DefinitionId) is not { } prismDef || prismDef.IsInverse != dto.IsInverse)
-                {
-                    warnings.Add($"未找到棱镜定义「{dto.DefinitionId}」，已跳过。");
-                    continue;
-                }
-
-                state.Prisms.Select(dto.IsInverse, prismDef);
-                for (int i = 0; i < dto.AffixIds.Count && i < 3; i++)
-                {
-                    string? affixId = dto.AffixIds[i];
-                    if (!string.IsNullOrWhiteSpace(affixId) && prismDb.FindAffix(affixId) is { } affix)
-                    {
-                        state.Prisms.SetAffix(dto.IsInverse, (PrismAffixSlot)i, affix);
-                    }
-                }
-
-                if (dto.IsInstalled && dto.BoardSlotNumber is { } boardNo && !string.IsNullOrWhiteSpace(dto.NodeId))
-                {
-                    if (!state.Prisms.Install(dto.IsInverse, boardNo, dto.NodeId, dto.PrismColumn, dto.PrismRow))
-                    {
-                        warnings.Add($"棱镜「{prismDef.Name}」安装到天赋板 {boardNo} 失败（原位置可能已被其他棱镜占用）。");
-                    }
-                }
-            }
-        }
-
-        // ==================== 4. 天赋 ====================
-        foreach (TalentSlotSnapshot slotDto in snapshot.Talents.Slots)
-        {
-            int slot = slotDto.SlotNumber;
-            if (!TalentRules.IsValidSlot(slot))
-            {
-                warnings.Add($"天赋槽位 {slot} 无效，已跳过。");
-                continue;
-            }
-
-            TalentBoard? board = talentDb.Find(slotDto.BoardId ?? string.Empty);
-            if (board is null || !talentDb.BoardsForSlot(slot).Any(b => string.Equals(b.Id, board.Id, StringComparison.Ordinal)))
-            {
-                warnings.Add($"天赋板「{slotDto.BoardId}」不能放入 {slot} 号槽位（或不存在），已留空。");
-                continue;
-            }
-
-            TalentBoardAllocation allocation = state.Talents.SetBoard(slot, board);
-            var desiredPoints = new Dictionary<string, int>(StringComparer.Ordinal);
-            if (slotDto.Nodes is not null)
-            {
-                foreach (TalentNodePointSnapshot nodeDto in slotDto.Nodes)
-                {
-                    if (!string.IsNullOrEmpty(nodeDto.NodeId) && nodeDto.Points > 0)
-                    {
-                        desiredPoints[nodeDto.NodeId] = nodeDto.Points;
-                    }
-                }
-            }
-
-            PrismBoardContext? prism = state.Prisms.ContextForBoard(slot, allocation.Tree);
-            int totalBudget = Math.Max(state.TalentPoints, desiredPoints.Values.Sum());
-            for (int pass = 0; pass < 4; pass++)
-            {
-                bool progressed = false;
-                foreach (TalentTreeNode node in board.Tree.Nodes)
-                {
-                    int want = desiredPoints.TryGetValue(node.Id, out int w) ? w : 0;
-                    while (allocation.PointsOf(node.Id) < want)
-                    {
-                        if (!state.Talents.TryAllocate(slot, node.Id, totalBudget, prism))
-                        {
-                            break;
-                        }
-
-                        progressed = true;
-                    }
-                }
-
-                if (!progressed)
-                {
-                    break;
-                }
-            }
-
-            foreach (TalentTreeNode node in board.Tree.Nodes)
-            {
-                int want = desiredPoints.TryGetValue(node.Id, out int w) ? w : 0;
-                if (allocation.PointsOf(node.Id) != want)
-                {
-                    warnings.Add($"天赋板「{board.Name}」节点 {node.Name} 加点受前置/点数限制未完全还原（{allocation.PointsOf(node.Id)}/{want}）。");
-                }
-            }
-
-            if (slotDto.CoreIds is not null)
-            {
-                foreach (string coreId in slotDto.CoreIds.Where(c => !string.IsNullOrEmpty(c)))
-                {
-                    if (!state.Talents.TrySelectCore(slot, coreId))
-                    {
-                        warnings.Add($"天赋板「{board.Name}」核心天赋 {coreId} 未达到选择门槛，已跳过。");
-                    }
-                }
             }
         }
 

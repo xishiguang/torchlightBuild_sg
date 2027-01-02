@@ -1,8 +1,9 @@
 using TorchlightBuild.Core.Skills;
+using TorchlightBuild.Core.Talents;
 
 namespace TorchlightBuild.Core.Calculation;
 
-/// <summary>计算页左侧菜单（分类）标识，与 <c>docs/计算页设计.md</c> 的 22 个菜单一一对应；<see cref="Buff"/> 为增益计算模式专用菜单。</summary>
+/// <summary>计算页左侧菜单（分类）标识，与 <c>docs/计算页设计.md</c> 的 22 个菜单及「贯注」菜单对应；<see cref="Buff"/> 为增益计算模式专用菜单。</summary>
 public enum CalculatorMenu
 {
     /// <summary>核心。</summary>
@@ -73,6 +74,9 @@ public enum CalculatorMenu
 
     /// <summary>增益（仅增益计算模式显示）。</summary>
     Buff,
+
+    /// <summary>贯注（仅所选技能为贯注技能时显示）。</summary>
+    Focus,
 }
 
 /// <summary>
@@ -91,7 +95,8 @@ public readonly record struct CalculatorMenuContext(
     SpellSkillMode SpellSkillMode,
     bool HasDeteriorationChance,
     bool HasMultistrikeChance,
-    bool IsComboSkill = false);
+    bool IsComboSkill = false,
+    bool IsFocusSkill = false);
 
 /// <summary>
 /// 计算页菜单显示条件（纯规则，界面只做绑定）：
@@ -108,6 +113,7 @@ public readonly record struct CalculatorMenuContext(
 ///   <item>投射物：仅所选技能带「投射物」标签。</item>
 ///   <item>战吼：仅玩家技能（主动 / 被动技能栏）中存在带「战吼」标签的技能。</item>
 ///   <item>召唤物：仅所选技能带「召唤」标签；魔灵：仅所选技能带「魔灵」标签。</item>
+///   <item>贯注：仅所选技能为贯注被动技能（带「贯注」标签，见 <see cref="TalentUnlockRules.IsFocusSkill"/>）时显示，增益计算模式下也与「增益」并列显示。</item>
 /// </list>
 /// </summary>
 public static class CalculatorMenuRules
@@ -132,7 +138,8 @@ public static class CalculatorMenuRules
             SpellSkillMode: spellSkillMode,
             HasDeteriorationChance: hasDeteriorationChance,
             HasMultistrikeChance: hasMultistrikeChance,
-            IsComboSkill: SkillModeRules.IsComboSkill(skill));
+            IsComboSkill: SkillModeRules.IsComboSkill(skill),
+            IsFocusSkill: TalentUnlockRules.IsFocusSkill(skill));
 
     /// <summary>指定菜单在当前上下文下是否显示。</summary>
     public static bool IsVisible(CalculatorMenu menu, CalculatorMenuContext context) => menu switch
@@ -160,6 +167,7 @@ public static class CalculatorMenuRules
         CalculatorMenu.Warcry => context.HasWarcrySkill,
         CalculatorMenu.Summon => context.IsSummonSkill,
         CalculatorMenu.Magus => context.IsMagusSkill,
+        CalculatorMenu.Focus => context.IsFocusSkill,
         _ => true,
     };
 
@@ -168,7 +176,7 @@ public static class CalculatorMenuRules
     {
         CalculatorMenu[] all =
         {
-            CalculatorMenu.Core, CalculatorMenu.Attack, CalculatorMenu.Spell, CalculatorMenu.Dot,
+            CalculatorMenu.Core, CalculatorMenu.Focus, CalculatorMenu.Attack, CalculatorMenu.Spell, CalculatorMenu.Dot,
             CalculatorMenu.Survival, CalculatorMenu.SurvivalState, CalculatorMenu.Other,
             CalculatorMenu.SpellBurst, CalculatorMenu.Tangle, CalculatorMenu.Combo, CalculatorMenu.Deterioration,
             CalculatorMenu.Multistrike, CalculatorMenu.Ailment, CalculatorMenu.Ground,

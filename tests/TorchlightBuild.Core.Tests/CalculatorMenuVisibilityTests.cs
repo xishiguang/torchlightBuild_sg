@@ -19,7 +19,7 @@ public class CalculatorMenuVisibilityTests
         CalculatorMenu.Multistrike, CalculatorMenu.Ailment, CalculatorMenu.Ground,
         CalculatorMenu.Projectile, CalculatorMenu.Warcry, CalculatorMenu.AuraMagus,
         CalculatorMenu.Elixir, CalculatorMenu.FrostParalysis, CalculatorMenu.Summon,
-        CalculatorMenu.Magus, CalculatorMenu.Immune,
+        CalculatorMenu.Magus, CalculatorMenu.Immune, CalculatorMenu.Focus,
     };
 
     private static Skill SkillOf(string id)
@@ -272,6 +272,7 @@ public class CalculatorMenuVisibilityTests
         Assert.DoesNotContain(CalculatorMenu.Ground, visible);
         Assert.DoesNotContain(CalculatorMenu.Summon, visible);
         Assert.DoesNotContain(CalculatorMenu.Magus, visible);
+        Assert.DoesNotContain(CalculatorMenu.Focus, visible);
         Assert.True(CalculatorMenuRules.IsVisible(CalculatorMenu.Buff, ctx));
     }
 }
