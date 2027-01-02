@@ -24,11 +24,59 @@ public class WeaponRestrictionAndDualWieldTests
         Assert.Contains("双手剑", WeaponRestrictionRules.AllowedWeaponTypes("限定剑、斧、锤"));
         Assert.Contains("双手斧", WeaponRestrictionRules.AllowedWeaponTypes("限定剑、斧、锤"));
         Assert.Contains("空手", WeaponRestrictionRules.AllowedWeaponTypes("限定空手、剑、斧、锤、武杖、锡杖"));
-        Assert.Contains("武杖", WeaponRestrictionRules.AllowedWeaponTypes("限定法杖、长杖、手杖、魔杖、剑"));
-        Assert.Contains("锡杖", WeaponRestrictionRules.AllowedWeaponTypes("限定法杖、长杖、手杖、魔杖、剑"));
         Assert.Equal(5, WeaponRestrictionRules.AllowedWeaponTypes("限定远程武器").Count);
         Assert.Contains("火枪", WeaponRestrictionRules.AllowedWeaponTypes("限定远程武器"));
         Assert.Contains("手枪", WeaponRestrictionRules.AllowedWeaponTypes("限定远程武器"));
+        // 「枪」包含手枪 + 火枪（用户口径 2027-01-02）；「长杖」「杖」为多余分类，不展开
+        Assert.Contains("手枪", WeaponRestrictionRules.AllowedWeaponTypes("限定弓、弩、枪、炮"));
+        Assert.Contains("火枪", WeaponRestrictionRules.AllowedWeaponTypes("限定弓、弩、枪、炮"));
+        Assert.DoesNotContain("武杖", WeaponRestrictionRules.AllowedWeaponTypes("限定法杖、长杖、手杖、魔杖、剑"));
+        Assert.DoesNotContain("锡杖", WeaponRestrictionRules.AllowedWeaponTypes("限定法杖、长杖、手杖、魔杖、剑"));
+        Assert.Contains("武杖", WeaponRestrictionRules.AllowedWeaponTypes("限定法杖、武杖、手杖、魔杖、剑"));
+    }
+
+    [Fact]
+    public void Evaluate_GunRestriction_AllowsPistol()
+    {
+        AttackWeaponSnapshot pistol = Weapon("止战之徒的短枪", "手枪", "1.5 攻击速度");
+        Assert.True(WeaponRestrictionRules.Evaluate("限定弓、弩、枪、炮", pistol, null).IsUsable);
+        Assert.False(WeaponRestrictionRules.Evaluate("限定弓、弩、枪、炮", pistol, null).IsOfficialError);
+    }
+
+    [Fact]
+    public void SpellSkill_WeaponRestriction_IsOfficialError_AndNeverBlocksDamage()
+    {
+        AttackWeaponSnapshot sword = Weapon("测试单手剑", "单手剑", "1.5 攻击速度");
+        SkillWeaponRequirementResult result = WeaponRestrictionRules.Evaluate(
+            "限定法杖、长杖、手杖、魔杖、剑", sword, null, isSpellSkill: true);
+        Assert.True(result.IsUsable);
+        Assert.True(result.CanTrigger);
+        Assert.True(result.HasDamageTrigger);
+        Assert.True(result.IsOfficialError);
+        Assert.Contains("官方失误", result.OfficialErrorNote, StringComparison.Ordinal);
+        Assert.DoesNotContain("归零", result.FormulaHint, StringComparison.Ordinal);
+
+        // 法术技能无武器要求时不属于官方失误
+        SkillWeaponRequirementResult clean = WeaponRestrictionRules.Evaluate(null, sword, null, isSpellSkill: true);
+        Assert.True(clean.IsUsable);
+        Assert.False(clean.IsOfficialError);
+    }
+
+    [Fact]
+    public void SkillDatabase_NoSpellSkillHasWeaponRestriction()
+    {
+        foreach (Skill skill in SkillDatabase.Default.AllSkills)
+        {
+            if (!skill.IsSpellSkill)
+            {
+                continue;
+            }
+
+            Assert.True(string.IsNullOrWhiteSpace(skill.WeaponRestriction),
+                $"官方失误：法术技能「{skill.Name}」({skill.Id}) 不应带有武器类别限制「{skill.WeaponRestriction}」");
+        }
+
+        Assert.True(SkillDatabase.Default.Find("Moons_Dawn")!.IsSpellSkill);
     }
 
     [Fact]

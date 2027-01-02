@@ -742,3 +742,13 @@ dotnet run --project src/TorchlightBuild.App
   - 追忆互斥（`MemoryState.cs` / `MemoryViewModels.cs` / `MemoryTests.cs` / `BuildDataTransfer.cs` / `docs/agents/core-rules.md`）：main 此前已实现同类别互斥语义（并含稀有度 T 阶上限等 `ClampTierIndex` / `ClampTieredAffixes` 逻辑），全部取 HEAD；仅把 `MemoryState` 类注释口径改为「固有之间 / 随机之间互斥，固有与随机允许同一条」。
   - `docs/agents/mechanics.md`：8.3 / 第 43 节取 HEAD（保留稀有度 T 阶上限行）；追加 0.1.0 的「药香师药材三选一配置」「英雄追忆同类别互斥修正」两节，统一重编号为第 100 / 101 节（原重复编号的「未实现技能库」改第 98 节、「技能模式门槛」改第 99 节，并同步 `AGENTS.md` 第 71 节引用）。
 - **验证**：`dotnet build TorchlightBuild.sln` 0 警告 0 错误；`dotnet test` 全量 **1850 项**通过。
+
+## 73. 2027-01-02 武器类别修正与法术技能无武器限制规则
+
+- **用户口径**：「长杖、杖都是多余的武器类别，删除多余的，补充遗漏的手枪。检查工程中月之黎明是否含有『法术』标签，含有『法术』标签的技能，注释它们的武器类别限制，此为官方失误。并新增规则，法术技能永远都没有武器类别限制，再次出现直接判定为官方失误！」
+- **核查**：`skills.json` 全库 41 条武器要求中，仅「月之黎明」（`Moons_Dawn`）同时带「法术」标签与武器类别限制（原 `限定法杖、长杖、手杖、魔杖、剑`）；装备库 `typeName` 共 19 种，不存在「长杖」「杖」类型，且「月之黎明」的 `tags` 含「法术」。
+- **`WeaponRestrictionRules`**：`Expand` 删除 `"长杖" => { 武杖, 锡杖 }` 与 `"杖" => {...}`；`"枪" => { "手枪", "火枪" }`；`SkillWeaponRequirementResult` 新增 `IsOfficialError` / `OfficialErrorNote`；`Evaluate` 新增 `bool isSpellSkill = false`，当法术技能带武器要求时直接返回 `IsUsable = true` + `IsOfficialError = true` + `OfficialErrorNote = "官方失误：…"`，不归零伤害。
+- **接线**：`Skill.IsSpellSkill => HasTag("法术")`；`CalculatorComputation` 传入 `isSpellSkill` 并把 `OfficialErrorNote` 附到核心「每次击中伤害」行计算口径提示；`CalcAffixStatRow` 与 `docs/agents/core-rules.md` 第 9 节同步。
+- **数据注释**：`skills.json` 中「月之黎明」的 `"weaponRestriction"` 以 `//` 注释停用并注明官方失误（`SkillDatabase.JsonOptions.ReadCommentHandling = JsonCommentHandling.Skip` 支持）；重新抓取覆盖后由运行时硬规则兜底。
+- **`AffixTags`**：删除 `LongStaff = "长杖"` 常量与 `EquipmentSlot` 注册；`docs/agents/core-rules.md` 标签表同步。
+- **测试**：`WeaponRestrictionAndDualWieldTests` 更新泛称展开并新增 `Evaluate_GunRestriction_AllowsPistol`、`SpellSkill_WeaponRestriction_IsOfficialError_AndNeverBlocksDamage`、`SkillDatabase_NoSpellSkillHasWeaponRestriction`（全库数据守卫）。
