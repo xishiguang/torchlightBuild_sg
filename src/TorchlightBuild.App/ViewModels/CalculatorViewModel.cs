@@ -45,6 +45,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
     private SurvivalValueResult? _lastSurvivalValue;
     private DpsResult? _lastDps;
     private BurstSkillCalculationResult? _lastBurst;
+    private const string HitDamageGenericToolTip = "每次击中伤害 = 基础点伤 × 全部每击适配倍率（普通增伤、额外乘区、承伤系数、暴击期望、技能等级、幻影、冰结 / 麻痹、霰弹有效命中倍率、连续攻击伤害递增等），不含每秒频率与恶化秒伤；每秒击中伤害 = 每次击中伤害 × 每秒频率；未选择技能或召唤物模式显示 --";
     private SeethingSpiritCalculationResult? _lastSeething;
     private RangerOfGloryCalculationResult? _lastRanger;
     private LethalFlashCalculationResult? _lastLethalFlash;
@@ -524,8 +525,7 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
 
         // 2027-01-01 计算页菜单配置（docs/计算页设计.md）：22 个分类、175 个行位。
         // 同名行跨菜单复用同一 VM 实例；攻击 / 法术的「基础五系伤害、基础暴击值、暴击率、暴击伤害」按菜单口径各自独立。
-        var hitDamageStat = LinkedStat(DetailStatKind.HitDamage, "每次击中伤害", DpsAccentHex,
-            "每次击中伤害 = 基础点伤 × 全部每击适配倍率（普通增伤、额外乘区、承伤系数、暴击期望、技能等级、幻影、冰结 / 麻痹、霰弹有效命中倍率、连续攻击伤害递增等），不含每秒频率与恶化秒伤；每秒击中伤害 = 每次击中伤害 × 每秒频率；未选择技能或召唤物模式显示 --");
+        var hitDamageStat = LinkedStat(DetailStatKind.HitDamage, "每次击中伤害", DpsAccentHex, HitDamageGenericToolTip);
         var playerSurvivalStat = LinkedStat(DetailStatKind.SurvivalValue, "玩家承伤", "#58D6A4",
             "承伤 = 一次性受到多少伤害时角色会死亡 = 十类伤害（物理/火焰/冰霜/闪电/腐蚀 × 击中/持续）一击致死线的平均值 =（X1 + … + X10）÷ 10；每类一击致死线 X = 有效生命池（最终生命 + 最终护盾）÷ 该类承伤系数 D（计入护甲（非物理 60%、上限 80%）、抗性（上限 90%）、三类减伤乘区与承伤转换）；数值越大越耐打");
         var moveSpeedStat = LinkedStat(DetailStatKind.MoveSpeed, "移动速度", "#58C6FF", MoveSpeedToolTip);
@@ -2773,7 +2773,16 @@ public sealed class CalculatorViewModel : ObservableObject, IDisposable
             string triggerText = burstSelected.IsSpell ? "仅暴气状态下由击中触发（不限攻击）" : "仅暴气状态下由攻击命中触发";
             _dpsStat.ValueText = DpsCalculator.FormatDps(burstSelected.ExpectedDps);
             _dpsStat.ToolTipText = $"{name} DPS = {name}单次期望伤害 {FormatNumber(burstSelected.ExpectedHit)} × 触发频率 {FormatNumber(burstSelected.TriggerRate)} 次/秒（{name}冷却 {FormatNumber(burstSelected.CooldownSeconds)} 秒，{triggerText}）；点击查看明细";
+            if (_linkedStatVms.TryGetValue(DetailStatKind.HitDamage, out var burstHitStat))
+            {
+                burstHitStat.ToolTipText = $"选中「{name}」特殊技能：每次击中伤害 = {name}单次期望伤害 {FormatNumber(burstSelected.ExpectedHit)}（与英雄独立算法一致）；每秒击中伤害 = {name} DPS = {FormatNumber(burstSelected.ExpectedHit)} × {FormatNumber(burstSelected.TriggerRate)} 次/秒 = {FormatNumber(burstSelected.ExpectedDps)}；点击查看明细";
+            }
             return;
+        }
+
+        if (_linkedStatVms.TryGetValue(DetailStatKind.HitDamage, out var genericHitStat))
+        {
+            genericHitStat.ToolTipText = HitDamageGenericToolTip;
         }
 
         if (dps is null || !dps.HasSkill)

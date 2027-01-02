@@ -457,5 +457,11 @@ public class AngerTraitTests
         Assert.Equal(withoutSpellBurst.ExpectedHit * spellBurst.CapStacks, result.Burst.ExpectedHit, 6);
         Assert.Equal("爆裂术技能等级", result.StatResults[CalcAffixStatRow.BurstSkillLevel].Name);
         Assert.Equal("爆裂术单次期望伤害", result.StatResults[CalcAffixStatRow.BurstDamage].Name);
+        // 核心「每次 / 每秒击中伤害」应与英雄独立算法的爆裂单次 / DPS 完全一致（避免 138 vs 9396.84 口径割裂）
+        StatAffixResult hitRow = result.StatResults[CalcAffixStatRow.HitDamage];
+        Assert.Equal(result.Burst.ExpectedHit, hitRow.ResultValue, 6);
+        Assert.Equal(DpsCalculator.FormatDps(result.Burst.ExpectedHit), hitRow.ValueText);
+        Assert.Equal(DpsCalculator.FormatDps(result.Burst.ExpectedDps), hitRow.BaseValueText);
+        Assert.Contains("次/秒", hitRow.FlatTotalText);
     }
 }

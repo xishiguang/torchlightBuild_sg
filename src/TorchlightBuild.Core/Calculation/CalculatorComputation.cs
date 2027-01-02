@@ -979,7 +979,7 @@ public static class CalculatorComputation
 
         // 2027-01-01 计算页菜单重构：新增行（口径见 docs/计算页设计.md 第四、五节），在全部专项结果合并之后填充。
         AddMenuConfigRows(combinedStats, input, list, stats, dps, monster, multistrike, isSentrySkill, spellBurst,
-            tangle, tangleHarmony, phantoms, skillInnate);
+            tangle, tangleHarmony, phantoms, skillInnate, burst);
 
         return new CalculatorComputationResult(
             list,
@@ -1072,7 +1072,8 @@ public static class CalculatorComputation
         TangleSnapshot tangle,
         StatAffixContribution? tangleHarmony,
         PhantomSnapshot phantoms,
-        SkillInnateAffixResult skillInnate)
+        SkillInnateAffixResult skillInnate,
+        BurstSkillCalculationResult? burst = null)
     {
         // 攻击速度加成 / 额外攻击速度加成 / 攻击与法术基础暴击值（由通用行派生，属专项行）
         foreach ((CalcAffixStatRow derivedRow, StatAffixResult derivedResult) in AffixStatCalculator.BuildMenuDerivedRows(stats))
@@ -1083,18 +1084,30 @@ public static class CalculatorComputation
         // 1) 核心 · 每次击中伤害 = 基础点伤 × 全部每击适配倍率（不含每秒频率、不含恶化秒伤）；
         //    每秒击中伤害 = 每次击中伤害 × 每秒频率（速度 × 连续攻击频率倍率）；未选技能或召唤物模式显示 --。
         bool hitAvailable = dps.HasSkill && input.CalcMode != DamageCalcMode.Summon;
-        double perHit = hitAvailable ? dps.HitDamage : 0;
-        double hitDps = hitAvailable ? dps.TotalDps : 0;
-        double hitFrequency = hitAvailable ? dps.FrequencyPerSecond : 0;
+        // 选中「爆裂」/「爆裂术」特殊技能时，核心「每次 / 每秒击中伤害」与右侧英雄独立算法保持同一口径：
+        // 每次 = 爆裂单次期望伤害，每秒 = 爆裂 DPS = 单次 × 触发频率；避免核心行沿用通用直击单次伤害导致两行不匹配。
+        bool useBurst = burst is not null;
+        double perHit = useBurst ? burst!.ExpectedHit : (hitAvailable ? dps.HitDamage : 0);
+        double hitDps = useBurst ? burst!.ExpectedDps : (hitAvailable ? dps.TotalDps : 0);
+        double hitFrequency = useBurst ? burst!.TriggerRate : (hitAvailable ? dps.FrequencyPerSecond : 0);
+        string burstName = burst?.SkillName ?? "爆裂";
         target[CalcAffixStatRow.HitDamage] = MenuRow(
             CalcAffixStatRow.HitDamage, "每次击中伤害",
-            hitAvailable ? DpsCalculator.FormatDps(perHit) : "--", perHit,
-            "每秒击中伤害", hitAvailable ? DpsCalculator.FormatDps(hitDps) : "--",
-            "每秒击中伤害 = 每次击中伤害 × 每秒频率（已含暴击期望、霰弹有效命中倍率、承伤系数与连续攻击倍率；不含恶化秒伤）",
-            "每秒频率", hitAvailable ? $"{MenuFmt(hitFrequency)} 次/秒（{dps.SpeedKind} × 连续攻击频率倍率）" : "--",
-            "计算口径", "每次击中伤害 = 基础点伤 × 全部每击适配倍率",
+            hitAvailable || useBurst ? DpsCalculator.FormatDps(perHit) : "--", perHit,
+            "每秒击中伤害", hitAvailable || useBurst ? DpsCalculator.FormatDps(hitDps) : "--",
+            useBurst
+                ? $"{burstName} DPS = {burstName}单次期望伤害 × {burstName}触发频率（与英雄独立算法一致）"
+                : "每秒击中伤害 = 每次击中伤害 × 每秒频率（已含暴击期望、霰弹有效命中倍率、承伤系数与连续攻击倍率；不含恶化秒伤）",
+            "每秒频率", hitAvailable || useBurst
+                ? useBurst
+                    ? $"{MenuFmt(hitFrequency)} 次/秒（{burstName}冷却 {MenuFmt(burst!.CooldownSeconds)} 秒，暴气状态击中触发）"
+                    : $"{MenuFmt(hitFrequency)} 次/秒（{dps.SpeedKind} × 连续攻击频率倍率）"
+                : "--",
+            "计算口径", useBurst ? $"{burstName}单次期望伤害" : "每次击中伤害 = 基础点伤 × 全部每击适配倍率",
             "每次击中伤害", "行值显示单次击中平均伤害（不含每秒频率）",
-            "公式：每次击中伤害 = Σ 各元素 [ 基础点伤 ×（1 + 普通增伤% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 × 霰弹有效命中倍率 × … ]；每秒击中伤害 = 每次击中伤害 × 每秒频率；未选择技能或召唤物模式显示 --。",
+            useBurst
+                ? $"选中「{burstName}」特殊技能：每次击中伤害 = {burstName}单次期望伤害（与英雄独立算法同值）；每秒击中伤害 = {burstName}单次期望伤害 × {burstName}触发频率 = {burstName} DPS。"
+                : "公式：每次击中伤害 = Σ 各元素 [ 基础点伤 ×（1 + 普通增伤% ÷ 100）× 额外乘区 × 承伤系数 × 暴击期望 × 霰弹有效命中倍率 × … ]；每秒击中伤害 = 每次击中伤害 × 每秒频率；未选择技能或召唤物模式显示 --。",
             "未选择技能或召唤物模式。", Array.Empty<StatAffixContribution>());
 
         // 2) 攻击 / 法术 · 护甲穿透 = 怪物护甲减伤穿透合计
